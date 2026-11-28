@@ -164,7 +164,7 @@ export function parsePlayerGg(items, { now = Date.now() } = {}) {
         const summary = [`${ev.title ? ev.title + ", " : ""}${when}${g.companies ? `, by ${g.companies}` : ""}.`, String(g.shortDescription ?? "").replace(/\s+/g, " ").trim()].filter(Boolean).join(" ").slice(0, 300);
         const image = safeUrl(g.imageUrl ?? ""), steamApp = /\/steam\/apps\/(\d+)\//.exec(g.imageUrl ?? "")?.[1];
         out.push({ id: `pgg:${g.slug}:${ev.event_id ?? ev.start}`, source: "playergg", sourceName: "player.gg", game: String(g.title).slice(0, 100), type: "", kind: "playtest", label: signup ? "Playtest sign-up" : "Playtest", url,
-            date: Math.min(start, now), summary, image, tags: (g.genres ?? []).filter(x => typeof x === "string").slice(0, 12), ...(steamApp ? { appid: Number(steamApp) } : {}) });
+            date: Math.min(start, now), start, ...(Number.isFinite(end) ? { end } : {}), summary, image, tags: (g.genres ?? []).filter(x => typeof x === "string").slice(0, 12), ...(steamApp ? { appid: Number(steamApp) } : {}) });
     }
     return out.sort((a, b) => b.date - a.date);
 }

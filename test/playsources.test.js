@@ -239,6 +239,7 @@ test("player.gg: the playtest list is read from the page, sign-ups and running t
     assert.match(harbor.summary, /^Alpha Tech Test 3, Dec 3 to Dec 6, by Castilva Games, Wandering Wizard\./);
     assert.ok(harbor.date <= now, "a test that has not started yet is dated now, never in the future");
     assert.equal(zlin.date, Date.parse("2026-11-17T00:00:00Z"));
+    assert.ok(Number.isFinite(harbor.start) && harbor.end > harbor.start, "start and end ride along so reminders can use them");
     assert.ok(harbor.tags.includes("Indie"));
     assert.equal(parsePlayerGg(page.items, { now: Date.parse("2026-12-05T00:00:00Z") }).some(x => x.game === "Project Shiva"), false, "Project Shiva ended Nov 29");
     assert.throws(() => readPlayerGgPage("<html>redesigned</html>"), /no playtest list/);

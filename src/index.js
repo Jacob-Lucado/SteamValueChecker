@@ -91,6 +91,7 @@ import { runAlertWins } from "./alertwins.js";
 import { runReviewDrops, runWinBack, runTimeCapsule } from "./smartalerts.js";
 import { runSocialDigest } from "./socialdigest.js";
 import { runPlaytests, refreshPlaytestChannel } from "./playtests.js";
+import { runPlaytestReminders } from "./playreminders.js";
 import { createNowPlaying, runSquadUps } from "./nowplaying.js";
 import { createClubHandlers, runGameClubs } from "./gameclub.js";
 import { createSantaHandlers } from "./santa.js";
@@ -508,6 +509,7 @@ client.once(Events.ClientReady, c => {
             result.news = await ops.job("news", () => runNews({ db, news, notifier, log }));
             result.gameClub = await ops.job("game club", () => runGameClubs({ db, notifier, log }));
             result.playtests = await ops.job("playtests", () => runPlaytests({ db, news, abg, notifier, log }));
+            result.playtestReminders = await ops.job("playtest reminders", () => runPlaytestReminders({ db, abg, notifier, log }));
             result.epicSoon = await ops.job("epic soon", () => runEpicSoon({ db, soon: epicSoon, notifier, log }));
             result.channelAudit = await ops.job("channel check", () => runChannelAudit({ db, health: feedHealth, guildIds: [...client.guilds.cache.keys()], inspectFor: gid => clientInspector(client, gid, PermissionFlagsBits), log: m => console.warn(`[feeds] ${m}`) }));
             result.feeds = await ops.job("server feeds", () => runGuildFeeds({ db, itad, notifier, log, health: feedHealth }));

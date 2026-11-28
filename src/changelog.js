@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.11.132", date: "2026-11-28", title: "Playtest reminders", items: [
+        "If a playtest for a game on your wishlist is about to open, or about to close, you now get one heads-up about a day ahead, with the exact time shown in your own time zone. It's so a window you already knew about doesn't slip by.",
+        "This works for sources that publish real dates, which today means player.gg. You can turn it off the same way as other playtest alerts, with `/alerts playtests`.",
+    ] },
     { version: "2026.11.131", date: "2026-11-27", title: "player.gg playtests", items: [
         "Playtest alerts now also read player.gg's curated playtest list. It tells you the dates of each test, who is running it, and whether sign-ups are open, so a game on your wishlist that opens a playtest there gets you an alert too.",
         "It shows up as its own source on the Playtests page, in the playtest channel settings, and in the per-source switches, so you can leave it out or have a server post every listing. It starts quiet, so today's list is not dumped on you.",
