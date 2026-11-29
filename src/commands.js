@@ -159,6 +159,19 @@ const pactCmd = new SlashCommandBuilder()
     .addNumberOption(o => o.setName("price").setDescription("Ping everyone at or below this price").setRequired(true).setMinValue(0.5).setMaxValue(1000))
     .addIntegerOption(o => o.setName("players").setDescription("How many must be in before I ping (default 2)").setMinValue(2).setMaxValue(20));
 
+const splitCmd = new SlashCommandBuilder()
+    .setName("split")
+    .setDescription("Split a bundle's cost: friends claim games, each pays their share")
+    .addStringOption(o => o.setName("bundle").setDescription("The bundle's name").setRequired(true).setMaxLength(80))
+    .addNumberOption(o => o.setName("price").setDescription("What you'll pay for it").setRequired(true).setMinValue(0.01).setMaxValue(1000))
+    .addStringOption(o => o.setName("games").setDescription("The games in it, separated by commas").setRequired(true).setMaxLength(1500))
+    .addStringOption(o => o.setName("link").setDescription("A link to the bundle (https)").setMaxLength(300));
+
+const insightsCmd = new SlashCommandBuilder()
+    .setName("insights")
+    .setDescription("How this server is doing: activity, voice, joins and the best time for events")
+    .addIntegerOption(o => o.setName("days").setDescription("How far back (default 30)").addChoices({ name: "7 days", value: 7 }, { name: "30 days", value: 30 }, { name: "60 days", value: 60 }));
+
 const pledgeCmd = new SlashCommandBuilder()
     .setName("pledge")
     .setDescription("Pledge hours to a game you own; no game shows the board")
@@ -1015,7 +1028,7 @@ const playerCmd = new SlashCommandBuilder()
 
 export const commands = [
     ...[value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
-    ...[alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd].map(serverOnly),
+    ...[alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd, splitCmd, insightsCmd].map(serverOnly),
     ...[serverlist, leaderboard, serverstats, calendarCmd].map(serverOrDm)
 ].map(c => c.toJSON());
 
@@ -1024,11 +1037,11 @@ export const commands = [
 // noisy list that way, so they are folded into a few grouped commands. The handlers still think in the old names:
 // legacyRoute() turns "/me wishlist add" back into ("wishlist", "add") before anything else runs.
 const HUBS = [
-    { name: "games", description: "Prices, deals, free games and sales", kind: "everywhere", flat: ["value", "fixmatch", "regions", "bundle", "sales", "freegames", "watch", "pact", "pledge", "redeem"], groups: ["saleprep", "codes"] },
+    { name: "games", description: "Prices, deals, free games and sales", kind: "everywhere", flat: ["value", "fixmatch", "regions", "bundle", "sales", "freegames", "watch", "pact", "pledge", "split", "redeem"], groups: ["saleprep", "codes"] },
     { name: "me", description: "Your wishlist, library, Steam link, alerts and data", kind: "everywhere", flat: ["currency", "profilecard", "publicpage"], groups: ["wishlist", "library", "steam", "friend", "profile", "mydata"] },
     { name: "together", description: "Play together: game nights, tournaments, LFG, events, trivia and Secret Santa", kind: "serverOrDm", flat: ["gamenight", "coop", "compare", "nowplaying"], groups: ["tournament", "lfg", "calendar", "club", "trivia", "santa"] },
     { name: "server", description: "Your server: giveaways, levels, boards, suggestions and streams", kind: "serverOrDm", flat: ["rank", "levels", "serverstats", "leaderboard", "suggest", "tag"], groups: ["giveaway", "promos", "serverlist", "invites", "stream"] },
-    { name: "manage", description: "Server managers: setup, community, alert channels and emoji", kind: "serverOnly", perm: PermissionFlagsBits.ManageGuild, flat: ["setup", "features", "leaderboardrefresh"], groups: ["community", "alertchannel", "emoji", "memes", "rolemenu", "starboard", "suggestions", "tags", "poll"] },
+    { name: "manage", description: "Server managers: setup, community, alert channels and emoji", kind: "serverOnly", perm: PermissionFlagsBits.ManageGuild, flat: ["setup", "insights", "features", "leaderboardrefresh"], groups: ["community", "alertchannel", "emoji", "memes", "rolemenu", "starboard", "suggestions", "tags", "poll"] },
     { name: "bot", description: "About the bot, its status, changelog, support and ideas", kind: "everywhere", flat: ["about", "vote", "privacy", "status", "changelog", "supporter", "bug", "grabberad"], groups: ["support", "feature"] }
 ];
 const KEEP = ["help", "dashboard", "alerts", "language", "mod", "music", "play", "player"];

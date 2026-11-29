@@ -4584,3 +4584,28 @@ test("calendar sign-ups on the dashboard: managers add roles and a cap, members 
     assert.equal((await t.request("/api/calendar/rsvp", { method: "POST", body: { id: 9999, choice: "going" } })).status, 404);
     await t.close();
 });
+
+test("bundle splits and insights on the dashboard: members claim, managers alone see insights", async () => {
+    const { createSplitService } = await import("../src/bundlesplit.js");
+    const { createInsights } = await import("../src/insights.js");
+    let splits, insights;
+    const t = await setup({ extra: db => {
+        splits = createSplitService({ db, itad: { lookupTitles: async x => x.map(y => ({ id: null })), getPrices: async () => new Map() }, discord: { post: async () => ({ id: "m" }), edit: async () => {}, dm: async () => {} } });
+        insights = createInsights({ db });
+        return { splits, insights, botGuilds: () => true };
+    } });
+    t.advance(Date.now()); await t.signIn();
+    const sp = await splits.create({ guildId: "g-admin", channelId: "c1", buyerId: "buyer", title: "Choice", price: 9, games: "A, B, C" });
+    const list = await t.request("/api/splits?guild=g-admin");
+    assert.equal(list.status, 200); assert.deepEqual(list.data.splits[0].games.map(g => g.share), [3, 3, 3]);
+    const c = await t.request("/api/splits/act", { method: "POST", body: { id: sp.id, action: "claim", games: [1] } });
+    assert.deepEqual(c.data.got, ["B"]); assert.equal(c.data.split.mine.owe, 3);
+    t.advance(2000);
+    assert.equal((await t.request("/api/splits/act", { method: "POST", body: { id: sp.id, action: "bought" } })).status, 400, "only the buyer");
+    assert.equal((await t.request("/api/splits?guild=g-member")).data.splits.length, 0);
+    insights.onMessage("g-admin", "c1", "u1"); insights.onJoin("g-admin");
+    const ins = await t.request("/api/insights?guild=g-admin&days=7");
+    assert.equal(ins.status, 200, ins.text); assert.equal(ins.data.totals.messages, 1); assert.equal(ins.data.channels[0].name, "alerts");
+    assert.equal((await t.request("/api/insights?guild=g-member")).status, 403, "managers only");
+    await t.close();
+});

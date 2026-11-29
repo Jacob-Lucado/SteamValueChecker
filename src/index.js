@@ -126,6 +126,9 @@ import { createPledgeService } from "./pledge.js";
 import { createTourneyService } from "./tourneysvc.js";
 import { createTourneyHandlers } from "./tourneyhandlers.js";
 import { createShield } from "./shield.js";
+import { createSplitService } from "./bundlesplit.js";
+import { createSplitHandlers } from "./splithandlers.js";
+import { bestTimes, createInsights } from "./insights.js";
 import { createDashboard, restrictedText } from "./dashboard/server.js";
 import { createDiscordRest } from "./dashboard/discord.js";
 import { createVault } from "./vault.js";
@@ -435,6 +438,30 @@ const pledge = createPledgeService({ db, discord: gwDiscord, log: m => console.l
 const lfgUi = createLfgHandlers({ db, lfg, pact, pledge });
 const tourney = createTourneyService({ db, discord: gwDiscord, publicUrl: cfg.dashboard?.publicUrl ? cfg.dashboard.publicUrl.replace(/\/$/, "") : null, log: m => console.log(`[tournament] ${m}`) });
 const tourneyUi = createTourneyHandlers({ db, tourney });
+const splits = createSplitService({ db, itad, discord: gwDiscord, publicUrl: cfg.dashboard?.publicUrl ? cfg.dashboard.publicUrl.replace(/\/$/, "") : null, log: m => console.log(`[split] ${m}`) });
+const splitUi = createSplitHandlers({ db, splits });
+const insights = createInsights({ db });
+/** /manage insights: the last few weeks at a glance, with a link to the full page. */
+async function handleInsights(i) {
+    if (!i.guildId) return reply(i, "Use this in a server.");
+    const days = i.options.getInteger("days") ?? 30, r = insights.report(i.guildId, days);
+    if (!r.tracking) return reply(i, "Nothing counted yet. Insights start the moment I'm in your server, so check back tomorrow.");
+    const pct = (a, b) => (b ? `${a >= b ? "▲" : "▼"} ${Math.abs(Math.round((a - b) / b * 100))}%` : "new");
+    const best = bestTimes(r.hours, 0, 3).map(b => `<t:${Math.floor(nextAt(b.dow, b.hour) / 1000)}:t> on ${["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][b.dow]}`);
+    const base = cfg.dashboard?.publicUrl ? cfg.dashboard.publicUrl.replace(/\/$/, "") : null;
+    return i.reply({ flags: MessageFlags.Ephemeral, embeds: [{ color: 0x4da3ff, title: `📈 ${i.guild?.name ?? "Server"} · last ${days} days`, fields: [
+        { name: "Messages", value: `**${r.totals.messages.toLocaleString()}** ${pct(r.totals.messages, r.before.messages)}`, inline: true },
+        { name: "Active members", value: `**${r.totals.active.toLocaleString()}** ${pct(r.totals.active, r.before.active)}`, inline: true },
+        { name: "Voice", value: `**${Math.round(r.totals.voice / 60).toLocaleString()} h** ${pct(r.totals.voice, r.before.voice)}`, inline: true },
+        { name: "Joined · left", value: `**${r.totals.joins}** · **${r.totals.leaves}** (net ${r.totals.joins - r.totals.leaves >= 0 ? "+" : ""}${r.totals.joins - r.totals.leaves})`, inline: true },
+        { name: "Busiest channels", value: r.channels.slice(0, 3).map(c => `<#${c.channel_id}> ${c.messages.toLocaleString()}`).join("\n") || "—", inline: true },
+        { name: "Best times for an event", value: best.join("\n") || "Not enough yet", inline: true }],
+        footer: { text: (r.drifted ? `${r.drifted} member${r.drifted === 1 ? "" : "s"} went quiet this period · ` : "") + (base ? "Charts and the full heatmap are on the Insights page" : "Only counts are kept, never what anyone wrote") } }],
+        components: base ? [{ type: 1, components: [{ type: 2, style: 5, label: "Open Insights", url: `${base}/insights` }] }] : [] });
+}
+/** The next time this weekday and UTC hour comes round, so Discord shows it in each reader's own time. */
+function nextAt(dow, hour) { const d = new Date(); d.setUTCMinutes(0, 0, 0); for (let k = 0; k < 8 * 24; k++) { if (d.getUTCDay() === dow && d.getUTCHours() === hour && d > Date.now()) return d.getTime(); d.setUTCHours(d.getUTCHours() + 1); } return Date.now(); }
+setInterval(() => { try { insights.flush(); } catch (err) { console.error(`[insights] ${err.message}`); } }, 60_000).unref();
 // Raid Shield (shield.js) reaches Discord only through this.
 const shieldDiscord = {
     async lockdown(guildId, untilMs) {
@@ -781,6 +808,8 @@ async function chatVote(m) {
 // ---- community: XP, welcome, invites ----
 // A winner replies to the bot's DM with a screenshot after confirming a prize.
 const proofSeen = new Map(); // userId -> last time we handled a DM, so a spammer can't make us download file after file
+// Insights: a count per message (never the text), per server, channel and hour.
+client.on(Events.MessageCreate, m => { if (m.guildId && !m.author?.bot && !m.webhookId) insights.onMessage(m.guildId, m.channelId, m.author.id); });
 client.on(Events.MessageCreate, async m => {
     try {
         if (m.guildId || m.author.bot || !giveaways || !giveaways.awaitingProof(m.author.id)) return;
@@ -854,6 +883,7 @@ client.on(Events.GuildMemberUpdate, (before, after) => {
 client.on(Events.GuildMemberAdd, async member => {
     if (!member.user?.bot) pushOverlayEvent(member.guild.id, { type: "join", name: member.displayName ?? member.user?.username, avatar: member.displayAvatarURL?.({ size: 128, extension: "png" }), count: member.guild.memberCount ?? null });
     if (member.id === cfg.ownerId) ensureCreatorRole(member.guild, cfg.ownerId, console.warn);
+    if (!member.user?.bot) insights.onJoin(member.guild.id);
     if (!member.user?.bot) shield.onJoin(member.guild.id).catch(err => console.error(`[shield] ${err.message}`));
     if (!member.user?.bot && await automod.onJoin({ guildId: member.guild.id, userId: member.id, createdAtMs: member.user?.createdTimestamp ?? null })) return; // the raid guard handled them: no welcome message
     if (member.guild.id === mainGuild.detect?.()) supporters.onJoin(member.id);
@@ -861,6 +891,7 @@ client.on(Events.GuildMemberAdd, async member => {
     catch (err) { console.error(`[welcome] ${err.name}: ${err.message}`); }
 });
 client.on(Events.GuildMemberRemove, async member => {
+    if (!member.user?.bot) insights.onLeave(member.guild.id);
     try { await community.onLeave({ guildId: member.guild.id, member: { id: member.id, username: member.user?.username ?? "someone", bot: member.user?.bot } }); }
     catch (err) { console.error(`[leave] ${err.name}: ${err.message}`); }
 });
@@ -870,6 +901,9 @@ client.on(Events.InviteDelete, inv => { /* kept in the cache until the next join
 setInterval(async () => {
     try {
         for (const g of client.guilds.cache.values()) {
+            // insights count everyone in voice, whether or not the server uses XP
+            const inVoice = [...g.voiceStates.cache.values()].filter(v => v.channelId && v.channelId !== g.afkChannelId && !v.member?.user?.bot).map(v => v.id);
+            if (inVoice.length) insights.onVoice(g.id, inVoice);
             if (!db.getCommunity(g.id).xp_on) continue;
             const by = new Map();
             for (const v of g.voiceStates.cache.values()) { if (!v.channelId || v.member?.user?.bot || v.channelId === g.afkChannelId) continue; if (!by.has(v.channelId)) by.set(v.channelId, []); by.get(v.channelId).push(v); }
@@ -1098,6 +1132,7 @@ async function onInteraction(i, again = false) {
     if (i.isStringSelectMenu() && i.customId.startsWith("mu_pick:")) return musicUi ? musicUi.handleSelect(i) : musicOff(i);
     if ((i.isButton() || i.isModalSubmit()) && tourneyUi.isMine(i.customId)) return tourneyUi.handleComponent(i);
     if ((i.isButton() || i.isStringSelectMenu()) && calendarUi.isMine(i.customId)) return calendarUi.handleComponent(i);
+    if ((i.isButton() || i.isStringSelectMenu()) && splitUi.isMine(i.customId)) return splitUi.handleComponent(i);
     if (i.isButton() && i.customId.startsWith("gn_poll:")) return handlers.handleGameNightPoll(i);
     if (i.isButton() && i.customId.startsWith("gn_veto:")) return handlers.handleVetoStart(i);
     if ((i.isStringSelectMenu() && i.customId === "gn_vetopick") || (i.isButton() && i.customId === "gn_vetoskip")) return handlers.handleVetoMove(i);
@@ -1229,6 +1264,8 @@ async function onInteraction(i, again = false) {
             case "club": return await clubUi.handle(i);
             case "santa": return await santaUi.handle(i);
             case "tournament": return await tourneyUi.handleCommand(i);
+            case "split": return await splitUi.handleCommand(i);
+            case "insights": return await handleInsights(i);
             case "trivia": return await triviaUi.handle(i);
             case "publicpage": return await handlers.handlePublicPage(i);
             case "friend": return await handlers.handleFriend(i);
@@ -1275,7 +1312,7 @@ const broadcaster = createBroadcaster({ publicUrl: publicBase, db, ownerId: cfg.
         return { attachment: Buffer.from(toPng(guildBannerSvg({ name: info.name, art: art(info.icon), logo: brandLogo() }))), name: "for-your-server.png", description: `Steam Value Checker message for ${info.name}` };
     },
     promoPayload: () => grabberPromo({ base: publicBase, url: process.env.EXTENSION_STORE_URL || EXTENSION_STORE_URL, dashboardUrl: publicBase }) });
-const dashboard = createDashboard({ tourney, shield, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
+const dashboard = createDashboard({ tourney, shield, splits, insights, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
         const g = client.guilds.cache.get(id);
         if (!g) throw new Error("The bot isn't in that server.");
         const me = g.members.me;

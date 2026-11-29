@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.11.140", date: "2026-11-29", title: "Server insights", items: [
+        "Managers get a new Insights page (and `/manage insights`): messages, active members, voice time, and who joined and left, each compared with the period before.",
+        "A heatmap shows when your members are actually around, in your own time zone, with the best times to put an event. You also see the busiest channels and how many people have gone quiet lately.",
+        "Only counts are kept, never what anyone wrote, and nothing older than 60 days.",
+    ] },
+    { version: "2026.11.139", date: "2026-11-29", title: "Bundle split", items: [
+        "Going halves on a bundle? `/games split` (or the new Bundle split page under Deals) posts the bundle with a menu where friends claim the games they want.",
+        "Each game's share follows its regular price, so the headline game costs more than the filler, and the buyer keeps (and pays for) whatever nobody claims. The numbers always add up to the exact price.",
+        "When the buyer marks it bought, everyone who claimed gets a message with their share, and presses I've paid once they have. Money and keys change hands between you; the bot only keeps the tally.",
+    ] },
     { version: "2026.11.138", date: "2026-11-29", title: "The LFG network and Find players", items: [
         "Looking-for-group posts can now reach past your own server. Add `network:True` to `/together lfg post` (or tick the box on the Looking for group page) and your post shows up in every server that's in the LFG network, so a small server can fill a squad from a bigger one.",
         "Managers choose where network posts from other servers land with `/together lfg network channel:#lfg`, or on the Looking for group page. Leave the channel out to step out of the network.",

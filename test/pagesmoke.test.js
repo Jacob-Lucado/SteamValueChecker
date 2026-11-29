@@ -1286,3 +1286,44 @@ test("the public Find players page lists network groups and lets a signed-in mem
         await ctx.close();
     } finally { await browser.close(); await o.close(); }
 });
+
+test("the Bundle split and Insights pages draw and work in the browser", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const { createSplitService } = await import("../src/bundlesplit.js");
+    const { createInsights } = await import("../src/insights.js");
+    let splits, insights;
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: db => {
+        splits = createSplitService({ db, itad: { lookupTitles: async x => x.map(() => ({ id: null })), getPrices: async () => new Map() }, discord: { post: async () => ({ id: "m" }), edit: async () => {}, dm: async () => {} } });
+        insights = createInsights({ db });
+        return { splits, insights, botGuilds: () => true };
+    } });
+    o.advance(Date.now());
+    try {
+        await o.signIn(); o.db.updateUser("u1", { welcomed: 1 });
+        await splits.create({ guildId: "g-admin", channelId: "c1", buyerId: "buyer", title: "Humble Choice", price: 12, games: "Hades, Celeste, Inside" });
+        for (let i = 0; i < 25; i++) insights.onMessage("g-admin", "c1", "u" + (i % 4));
+        insights.onJoin("g-admin");
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/bundle-split`, { waitUntil: "load" });
+        const card = page.locator(".bs-card", { hasText: "Humble Choice" });
+        await card.waitFor({ timeout: 10_000 });
+        await card.locator(".bs-game", { hasText: "Celeste" }).locator("input").check();
+        await card.getByRole("button", { name: "Claim the ticked games" }).click();
+        await page.locator(".bs-card .bs-game.mine", { hasText: "Celeste" }).waitFor({ timeout: 10_000 });
+        assert.match(await page.locator(".bs-card .bs-owe").innerText(), /Your share: \$4\.00/);
+        await page.goto(`${o.base}/insights`, { waitUntil: "load" });
+        await page.locator(".ins-tile").first().waitFor({ timeout: 10_000 });
+        assert.match(await page.locator(".ins-tile").first().innerText(), /Messages[\s\S]*25/i);
+        assert.equal(await page.locator(".ins-hm-c").count(), 7 * 24);
+        assert.match(await page.locator(".ins-best").innerText(), /Best times for an event/);
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});
