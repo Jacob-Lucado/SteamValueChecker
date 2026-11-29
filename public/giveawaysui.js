@@ -2,7 +2,7 @@
 // app.js hands over its helpers (ctx) and calls LiveGiveawaysUI.view(ctx).
 (function (root) {
   "use strict";
-  const KINDS = [["all", "Everything"], ["soon", "Ending soon"], ["mine", "Entered"], ["network", "Network-wide"], ["key", "Game keys"], ["nitro", "Nitro"], ["gift", "Gift cards"], ["cash", "Cash & other"]];
+  const KINDS = [["all", "Everything"], ["soon", "Ending soon"], ["mine", "Entered"], ["wishlist", "Wishlist raffles"], ["network", "Network-wide"], ["key", "Game keys"], ["nitro", "Nitro"], ["gift", "Gift cards"], ["cash", "Cash & other"]];
   const SORTS = [["end", "Ending soonest"], ["prizes", "Most prizes"], ["odds", "Best odds"], ["new", "Most popular"]];
 
   /** "2d 4h", "3h 12m", "4m 08s": the biggest two units, so it stays short. */
@@ -66,13 +66,28 @@
       if (g.image) { const im = h("img", { src: g.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }); im.addEventListener("error", () => { im.remove(); cover.classList.remove("has"); }); cover.append(im); }
       const icon = g.prizes[0]?.icon || "🎉";
       cover.append(h("span", { class: "gv-icon", text: icon }), h("span", { class: "gv-clock", "data-end": g.ends_at, text: left(g.ends_at - d.now) }));
-      if (g.network) cover.append(h("span", { class: "gv-ribbon", text: "Network-wide" }));
+      if (g.wishlist) cover.append(h("span", { class: "gv-ribbon wish", text: "📜 Wishlist raffle" }));
+      else if (g.network) cover.append(h("span", { class: "gv-ribbon", text: "Network-wide" }));
       const who = g.network ? (g.host || "Steam Value Checker") : (g.server?.name || "A server");
       const badge = h("div", { class: "gv-server" }, g.server?.icon && !g.network
         ? h("img", { src: `https://cdn.discordapp.com/icons/${g.server.id}/${g.server.icon}.png?size=64`, alt: "", loading: "lazy", referrerpolicy: "no-referrer" })
         : h("span", { class: "gv-av", text: who.slice(0, 1).toUpperCase() }), h("span", { text: who }));
       const prizes = h("div", { class: "gv-prizes" }, g.prizes.slice(0, 4).map(p => h("span", { class: "gv-chip", text: `${p.icon} ${p.label}` })), g.prize_count > 4 ? h("span", { class: "gv-chip more", text: `+${g.prize_count - 4} more` }) : null);
       const rules = g.rules.length ? h("ul", { class: "gv-rules" }, g.rules.map(r => h("li", {}, h("span", { text: r.icon }), " " + r.text))) : h("p", { class: "gv-open", text: "✅ Open to everyone in the server." });
+      // Wishlist raffles: one tap puts the game on your wishlist (you also get its sale alerts), then you can enter.
+      let wishBox = null;
+      if (g.wishlist) {
+        wishBox = h("div", { class: "gv-wish" + (g.wishlisted ? " done" : "") }, h("span", { text: "📜" }), h("span", {}, g.wishlisted ? "On your wishlist: " : "Wishlist ", h("b", { text: g.wishlist }), g.wishlisted ? " ✓" : " to enter"));
+        if (d.signedIn && !g.wishlisted) {
+          const add = h("button", { class: "btn gray small", type: "button", text: "Add to my wishlist" });
+          add.addEventListener("click", async () => {
+            add.disabled = true;
+            try { await api("/api/wishlist/add", { title: g.wishlist }); g.wishlisted = true; wishBox.classList.add("done"); wishBox.replaceChildren(h("span", { text: "📜" }), h("span", {}, "On your wishlist: ", h("b", { text: g.wishlist }), " ✓")); toast("Added to your wishlist. Now you can enter.", "ok"); }
+            catch (e) { add.disabled = false; toast(e.message, "error"); }
+          });
+          wishBox.append(add);
+        }
+      }
       const steps = g.steps.length ? h("div", { class: "gv-steps" }, h("b", { text: "Before you enter" }), g.steps.map(s => ext(s.url, s.label, "gv-step"))) : null;
       const meter = h("div", { class: "gv-meter", title: "Rough chance for one entry" }, h("span", { class: "gv-bar" }, (() => { const i = h("i"); i.style.width = odds(g) + "%"; return i; })()), h("span", { class: "gv-odds", text: oddsText(g) }));
       const status = h("p", { class: "gv-status", role: "status" });
@@ -104,7 +119,7 @@
         action = btn;
       }
       el.append(cover, h("div", { class: "gv-body" }, badge, h("h3", { text: g.title }), g.game && g.game !== g.title ? h("p", { class: "gv-game", text: g.game }) : null, prizes,
-        g.description ? h("p", { class: "gv-desc", text: g.description }) : null, rules, steps, meter, action, status,
+        g.description ? h("p", { class: "gv-desc", text: g.description }) : null, wishBox, rules, steps, meter, action, status,
         g.server?.invite && !g.network ? h("p", { class: "gv-invite" }, ext(g.server.invite, "Join this server", "gv-link")) : null));
       return el;
     }
@@ -114,6 +129,7 @@
       let list = d.giveaways.filter(g => {
         if (kind === "mine" && !g.mine) return false;
         if (kind === "network" && !g.network) return false;
+        if (kind === "wishlist" && !g.wishlist) return false;
         if (kind === "soon" && !(g.ends_at - d.now < 86400_000)) return false;
         if (["key", "nitro", "gift", "cash"].includes(kind) && kindOf(g) !== kind) return false;
         return !q || [g.title, g.game, g.server?.name, g.host, ...g.prizes.map(p => p.label)].some(s => String(s || "").toLowerCase().includes(q));
@@ -140,7 +156,14 @@
     search.addEventListener("input", () => { term = search.value; draw(); });
     sorter.addEventListener("change", () => { sort = sorter.value; draw(); });
     const controls = d.giveaways.length > 1 ? [h("div", { class: "gv-bar-row" }, search, sorter), chips] : [];
-    shell.replaceChildren(hero, ...controls, grid, soonBox,
+    const how = h("section", { class: "gv-how" }, h("h2", { text: "How it works" }), h("div", { class: "gv-how-grid" },
+      [["1", "Pick a giveaway", "Everything here is live in a server that uses Steam Value Checker. Filter by prize, ending soon or wishlist raffles."],
+        ["2", "Enter right here", "Sign in with Discord and press enter. The server's own rules still apply, and for a server giveaway you join the server first."],
+        ["3", "Win and claim", "When the timer runs out, winners are drawn at random and get a Discord message with a Claim button for their key."]]
+        .map(([n, t, x]) => h("div", { class: "gv-how-step" }, h("span", { class: "gv-how-n", text: n }), h("h3", { text: t }), h("p", { class: "muted", text: x })))),
+      h("div", { class: "gv-host" }, h("div", {}, h("h3", { text: "Run giveaways in your own server" }), h("p", { class: "muted", text: "Game keys, Nitro and gift cards, role and region rules, wishlist raffles for indie devs, and claims that stay private. Your giveaways show up here too once your server is in the community directory." })),
+        h("a", { class: "btn blue", href: "/servers", text: "Add the bot" })));
+    shell.replaceChildren(hero, ...controls, grid, soonBox, how,
       d.signedIn ? null : h("p", { class: "gv-foot muted", text: "Sign in with Discord to join. Entering uses the same rules as the button in Discord, so a server's roles and requirements still apply." }));
     draw(); drawSoon();
 

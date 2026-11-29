@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.11.142", date: "2026-11-29", title: "Wishlist raffles and a better Giveaways page", items: [
+        "Giveaways can be wishlist raffles now: to enter, people need the game on their wishlist (added here or synced from Steam). It's a nice way for indie devs to collect wishlists. Set it with `/server giveaway rules wishlist:` or the Wishlist raffle box on the Run giveaways page.",
+        "On the Giveaways page, a wishlist raffle shows the game to wishlist and an Add to my wishlist button, so it's one tap and then you can enter. There's a Wishlist raffles filter too.",
+        "Giveaways without their own picture now show the game's Steam art, and the page explains how it all works, with a spot for servers that want to run their own.",
+    ] },
     { version: "2026.11.141", date: "2026-11-29", title: "Server shop", items: [
         "Servers can open their own shop. Members earn points from the XP they already get for chatting and hanging out in voice, plus a prize for winning a tournament, and spend them on whatever the server stocks.",
         "Managers stock it on the new Server shop page: game keys (encrypted, and each one only ever shown to the person who bought it), roles that are given on the spot, or anything else they hand out themselves. They set how much XP a point takes, and can give or take points.",

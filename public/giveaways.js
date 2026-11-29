@@ -71,6 +71,7 @@
       const reqAll = select([["any", "Any one of them"], ["all", "All of them"]], "any");
       const steps = stepsEditor(stepKinds);
       const boosters = h("input", { type: "checkbox" }), steamV = h("input", { type: "checkbox" });
+      const wishG = h("input", { type: "text", maxlength: "100", placeholder: "Optional: a game people must wishlist to enter" });
       const startIn = text("Start later, e.g. 2h or 1d (blank = now)", 20), rounds = text("1", 2, "number"), repeatEvery = text("e.g. 7d", 20);
       const keys = h("textarea", { placeholder: "Hades | AAAAA-BBBBB-CCCCC\nCeleste | DDDDD-EEEEE-FFFFF\n(a key on its own uses the game name)", maxlength: "20000", autocomplete: "off", spellcheck: "false" });
       for (const el of [keys, game, image]) el.addEventListener("input", refreshPreview);
@@ -98,7 +99,7 @@
           image: image.value, thumbnail: thumb.value, auto_image: auto.checked, color: color.value, button_label: label.value,
           claim_hours: num(claim), min_account_days: num(acct), min_member_days: num(memb), bonus_entries: num(bonusN),
           require_role_ids: reqRole.value, require_all: reqAll.value === "all", override_role_ids: overRole.value, bonus_role_ids: bonusRole.value, ping_role_id: pingRole.value, vouch_channel_id: vouchSel.value, regions: regions.value, keys: keys.value,
-          boosters: boosters.checked, steam_verified: steamV.checked, start_in: startIn.value, rounds: num(rounds), repeat_every: repeatEvery.value, steps: steps.get()
+          boosters: boosters.checked, steam_verified: steamV.checked, wishlist: wishG.value, start_in: startIn.value, rounds: num(rounds), repeat_every: repeatEvery.value, steps: steps.get()
         });
         keys.value = "";
         toast(r.rounds > 1 ? `Series created: ${r.rounds} rounds scheduled.` : r.scheduled ? `Giveaway #${r.id} is scheduled.` : `Giveaway #${r.id} is live with ${r.prizes} prize${r.prizes === 1 ? "" : "s"}.`, "ok");
@@ -135,6 +136,7 @@
           field("Regions allowed", regions),
           h("p", { class: "muted small", text: window.GwExtras.regionHelp }),
           h("label", { class: "check" }, steamV, "Only Steam Verified members can enter"),
+          field("Wishlist raffle", wishG), h("p", { class: "muted small", text: "Great for indie devs: entrants need this game on their wishlist (added here or synced from Steam)." }),
           h("h4", { text: "Schedule" }),
           h("div", { class: "row" }, field("Start in", startIn), field("Rounds (prizes are split across them)", rounds), field("Repeat every", repeatEvery))),
         h("p"), create);
@@ -146,13 +148,14 @@
       const mode = select([["any", "Any one of them"], ["all", "All of them"]], "any");
       const extra = h("input", { type: "number", min: "2", max: "10", placeholder: "Extra entries (2-10)" });
       const steam = h("input", { type: "checkbox" });
+      const wish = h("input", { type: "text", maxlength: "100", placeholder: "Game to wishlist (type none to stop)", value: g.require_wishlist || "" });
       const rg = h("input", { type: "text", maxlength: "200", placeholder: "Regions allowed, e.g. US, EU (type worldwide to clear)", value: g.regions || "" });
       const save = h("button", { class: "btn blue small", type: "button", text: "Save rules" }), wipe = h("button", { class: "btn red small", type: "button", text: "Remove all rules" });
       const send = (b, extraBody, msg) => busy(b, async () => { await api("/api/giveaways/rules", { guild_id: guild.value, id: g.id, ...extraBody }); toast(msg, "ok"); into.replaceChildren(); });
-      save.addEventListener("click", () => send(save, { require_role_ids: req.value, require_all: mode.value === "all", override_role_ids: over.value, bonus_role_ids: bonus.value, bonus_entries: extra.value || undefined, regions: rg.value.trim() ? rg.value : undefined, steam_verified: steam.checked ? true : undefined }, "Rules updated. The giveaway message now shows them."));
+      save.addEventListener("click", () => send(save, { wishlist: wish.value.trim() ? (/^(none|off)$/i.test(wish.value.trim()) ? "" : wish.value) : undefined, require_role_ids: req.value, require_all: mode.value === "all", override_role_ids: over.value, bonus_role_ids: bonus.value, bonus_entries: extra.value || undefined, regions: rg.value.trim() ? rg.value : undefined, steam_verified: steam.checked ? true : undefined }, "Rules updated. The giveaway message now shows them."));
       wipe.addEventListener("click", () => send(wipe, { clear: true }, "All rules removed."));
       into.replaceChildren(h("div", { class: "panel" }, h("h4", { text: `Rules for #${g.id} (only what you fill in is added)` }),
-        field("Roles needed to enter", req), field("Entrants need", mode), field("Skip every rule with this role", over), field("Roles that get extra entries", bonus), field("Bonus entries", extra), field("Regions allowed", rg), h("p", { class: "muted small", text: window.GwExtras.regionHelp }),
+        field("Roles needed to enter", req), field("Entrants need", mode), field("Skip every rule with this role", over), field("Roles that get extra entries", bonus), field("Bonus entries", extra), field("Regions allowed", rg), field("Wishlist raffle", wish), h("p", { class: "muted small", text: window.GwExtras.regionHelp }),
         h("label", { class: "check" }, steam, "Only Steam Verified members can enter"), h("div", { class: "row" }, save, wipe)));
     }
 

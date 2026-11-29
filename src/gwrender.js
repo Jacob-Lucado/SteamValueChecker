@@ -33,6 +33,7 @@ function requirements(g) {
     if (g.regions) r.push(`🌍 Regions: ${describeRegions(g.regions)}${g.require_steam ? " (checked through Steam)" : " (checked against your Steam country or the region you set)"}`);
     if (g.require_boost) r.push("Server boosters only");
     if (g.require_steam) r.push("Must be Steam Verified");
+    if (g.require_wishlist) r.push(`📜 Wishlist raffle: have **${g.require_wishlist}** on your wishlist`);
     const need = roleIds(g.require_role_id);
     if (need.length) r.push(need.length === 1 ? `Must have ${role(need[0])}` : `Must have ${g.require_all ? "all of" : "one of"}: ${need.map(role).join(", ")}`);
     if (g.min_account_days) r.push(`Discord account at least ${g.min_account_days} days old`);

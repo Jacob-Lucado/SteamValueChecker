@@ -130,7 +130,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         const o = i.options, ids = names => names.map(n => o.getRole(n)?.id).filter(Boolean);
         const patch = {
             clear: o.getBoolean("clear") === true, require_role_ids: ids(["requirerole", "requirerole2"]), override_role_ids: ids(["overriderole"]), bonus_role_ids: ids(["bonusrole"]),
-            bonus_entries: o.getInteger("bonusentries") ?? undefined, require_all: o.getBoolean("needall") ?? undefined, regions: o.getString("regions") ?? undefined, require_steam: o.getBoolean("steamverified") ?? undefined
+            bonus_entries: o.getInteger("bonusentries") ?? undefined, require_all: o.getBoolean("needall") ?? undefined, regions: o.getString("regions") ?? undefined, require_wishlist: (w => (w === null ? undefined : /^(none|off|no)$/i.test(w.trim()) ? "" : w))(o.getString("wishlist")), require_steam: o.getBoolean("steamverified") ?? undefined
         };
         await i.deferReply({ flags: MessageFlags.Ephemeral });
         const row = await giveaways.updateRules(g.id, patch);
@@ -141,6 +141,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         if (row.bonus_role_id) lines.push(`${row.bonus_entries} entries for: ${list(row.bonus_role_id)}`);
         if (row.regions) lines.push(`Regions: ${describeRegions(row.regions)}`);
         if (row.require_steam) lines.push("Steam Verified members only");
+        if (row.require_wishlist) lines.push(`Wishlist raffle: ${row.require_wishlist} must be on their wishlist`);
         return i.editReply({ content: `Updated the rules for giveaway #${g.id}.\n${lines.join("\n")}`, allowedMentions: { parse: [] } });
     }
 

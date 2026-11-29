@@ -429,6 +429,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     addColumn("giveaways", "host_links", "TEXT");
     addColumn("giveaways", "host_logo", "TEXT");
     addColumn("giveaways", "steps", "TEXT");
+    addColumn("giveaways", "require_wishlist", "TEXT");
     addColumn("guilds", "group_min", "INTEGER NOT NULL DEFAULT 0");
     addColumn("guilds", "weekly_digest", "INTEGER NOT NULL DEFAULT 0");
     addColumn("guilds", "digest_at", "INTEGER");

@@ -50,6 +50,14 @@ async function steamSearch(title, fetchFn) {
  * fallback. Results are cached for a few hours so repeat looks, including the dashboard's live preview, cost nothing.
  * Returns { image, thumbnail } or null.
  */
+const norm = t => String(t ?? "").toLowerCase().replace(/[™®©]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** True when a game is on someone's wishlist, matched by its name the way people usually type it. */
+export function onWishlist(db, userId, title) {
+    const want = norm(title);
+    if (!want) return true;
+    return db.listItems(userId).some(it => { const have = norm(it.title); return have === want || (want.length >= 4 && (have.startsWith(want + " ") || want.startsWith(have + " "))); });
+}
+
 export async function autoImage(itad, gameTitle, { fetchFn = globalThis.fetch, nowFn = Date.now } = {}) {
     const title = String(gameTitle ?? "").trim().slice(0, 100);
     if (!title) return null;
@@ -230,7 +238,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             ping_role_id: input.ping_role_id ?? db.getCommunity?.(input.guild_id)?.ping_giveaway ?? null, require_role_id: roleList(input.require_role_ids ?? input.require_role_id), bonus_role_id: roleList(input.bonus_role_ids ?? input.bonus_role_id), override_role_id: roleList(input.override_role_ids ?? input.override_role_id), require_all: input.require_all ? 1 : 0,
             bonus_entries: clampInt(input.bonus_entries, 1, 10, 1), min_account_days: clampInt(input.min_account_days, 0, 3650, 0),
             min_member_days: clampInt(input.min_member_days, 0, 3650, 0), claim_hours: clampInt(input.claim_hours, 1, 168, 48),
-            regions: parseRegions(input.regions), vouch_channel_id: input.vouch_channel_id ?? null, require_boost: input.require_boost ? 1 : 0, require_steam: input.require_steam ? 1 : 0, duration_ms: input.duration_ms,
+            regions: parseRegions(input.regions), vouch_channel_id: input.vouch_channel_id ?? null, require_boost: input.require_boost ? 1 : 0, require_steam: input.require_steam ? 1 : 0, require_wishlist: cleanText(input.require_wishlist, 100), duration_ms: input.duration_ms,
             is_global: input.is_global ? 1 : 0, host_name: input.host?.host_name ?? null, host_kind: input.host?.host_kind ?? null, host_links: input.host?.host_links ?? null, host_logo: input.host?.host_logo ?? null, steps: input.steps?.length ? JSON.stringify(input.steps) : null,
             status: startAt ? "scheduled" : "active", starts_at: startAt, ends_at: (startAt ?? now()) + input.duration_ms
         };
@@ -270,6 +278,8 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         if (patch.bonus_role_ids?.length) next.bonus_role_id = roleList(patch.bonus_role_ids);
         if (patch.bonus_entries) next.bonus_entries = clampInt(patch.bonus_entries, 1, 10, 2);
         if (patch.require_steam !== undefined) next.require_steam = patch.require_steam ? 1 : 0;
+        if (patch.require_wishlist !== undefined) next.require_wishlist = cleanText(patch.require_wishlist, 100) || null;
+        if (patch.clear && patch.require_wishlist === undefined) next.require_wishlist = null;
         db.setGiveawayRules(g.id, next);
         await refresh(g.id);
         return db.getGiveaway(g.id);
@@ -307,6 +317,10 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             }
             const v = regionCheck(g.regions, { steam: link, userRegion: db.getUser?.(who.userId)?.region, strict: Boolean(g.require_steam) });
             if (!v.ok) throw new UserError(v.reason);
+        }
+        // A wishlist raffle: the game has to be on their wishlist (added here or synced from Steam). Like regions, no role skips it.
+        if (g.require_wishlist && !onWishlist(db, who.userId, g.require_wishlist)) {
+            throw new UserError(`This is a wishlist raffle: add **${g.require_wishlist}** to your wishlist first, then enter again. Use \`/me wishlist add\`, the Wishlist page, or sync your Steam wishlist.`);
         }
         // Someone with an override role (usually the booster role) skips every entry rule below.
         if (!hasAnyRole(have, g.override_role_id)) {

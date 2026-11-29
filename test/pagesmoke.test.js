@@ -1050,7 +1050,7 @@ test("the public Giveaways page shows live giveaways and lets you join and leave
         port, config: { publicUrl: `http://127.0.0.1:${port}` },
         giveawayService: db => createGiveawayService({ db, vault: createVault("pagesmoke-secret-123456"), discord: { post: async () => ({ id: "m" }), edit: async () => {}, dm: async () => {}, memberOk: async () => true, findChannelByName: async () => null } }),
         restExtra: { getMember: async () => ({ roles: [], joined_at: "2020-01-01T00:00:00Z" }) },
-        extra: db => { db.setGuildSocial("g-admin", { listed: true }); return { botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", icon: null, members: 5 }] }; }
+        extra: db => { db.setGuildSocial("g-admin", { listed: true }); return { botGuilds: () => true, giveawayArt: async () => null, guildList: () => [{ id: "g-admin", name: "Mine", icon: null, members: 5 }] }; }
     });
     try {
         const mk = (extra = {}) => o.db.createGiveaway({ guild_id: "g-admin", channel_id: "c1", host_id: "host", title: "Hades night", description: "A roguelike classic.", ends_at: Date.now() + 5 * 3600_000, status: "active", color: 0x7c6cff, ...extra }, [{ label: "Hades", enc: "K1", kind: "key" }, { label: "Celeste", enc: "K2", kind: "key" }]);
@@ -1366,6 +1366,46 @@ test("the Server shop page: a manager opens the shop and stocks a key, and buyin
         await page.getByRole("button", { name: "Done" }).click();
         await page.locator(".shop-hero h2", { hasText: "15 points" }).waitFor({ timeout: 10_000 });
         assert.equal(await page.locator(".shop-item").getByRole("button", { name: "Sold out" }).count(), 1);
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("a wishlist raffle on the Giveaways page: add the game to your wishlist in one tap, then enter", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const { createGiveawayService } = await import("../src/giveaway.js");
+    const { createVault } = await import("../src/vault.js");
+    const o = await signedIn({
+        port, config: { publicUrl: `http://127.0.0.1:${port}` },
+        giveawayService: db => createGiveawayService({ db, vault: createVault("pagesmoke-secret-123456"), discord: { post: async () => ({ id: "m" }), edit: async () => {}, dm: async () => ({}), memberOk: async () => true, findChannelByName: async () => null } }),
+        restExtra: { getMember: async () => ({ roles: [], joined_at: "2020-01-01T00:00:00Z" }) },
+        extra: db => { db.setGuildSocial("g-admin", { listed: true }); return { botGuilds: () => true, giveawayArt: async () => null, guildList: () => [{ id: "g-admin", name: "Mine", icon: null, members: 5 }] }; }
+    });
+    try {
+        o.db.updateUser("u1", { welcomed: 1 });
+        o.db.createGiveaway({ guild_id: "g-admin", channel_id: "c1", host_id: "host", title: "Lost Eidolons Steam Key", ends_at: Date.now() + 3600_000, status: "active", require_wishlist: "Degen Drools" }, [{ label: "Lost Eidolons", enc: "x", kind: "key" }]);
+        o.db.createGiveaway({ guild_id: "g-admin", channel_id: "c1", host_id: "host", title: "Plain one", ends_at: Date.now() + 7200_000, status: "active" }, [{ label: "Hades", enc: "y", kind: "key" }]);
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/live-giveaways`, { waitUntil: "load" });
+        await page.getByRole("button", { name: "Wishlist raffles" }).click();
+        assert.equal(await page.locator(".gv-card").count(), 1);
+        const card = page.locator(".gv-card", { hasText: "Lost Eidolons" });
+        await card.getByRole("button", { name: /Enter giveaway/ }).click();
+        await card.getByText(/wishlist raffle/i).first().waitFor({ timeout: 10_000 });
+        await card.getByRole("button", { name: "Add to my wishlist" }).click();
+        await card.locator(".gv-wish.done").waitFor({ timeout: 10_000 });
+        o.advance(2000);
+        await card.getByRole("button", { name: /Enter giveaway/ }).click();
+        await card.getByText("You're in. Good luck!").waitFor({ timeout: 10_000 });
+        assert.ok(o.db.listItems("u1").some(i => /degen drools/i.test(i.title)), "it really is on their wishlist");
+        assert.equal(await page.locator(".gv-how-step").count(), 3);
         assert.deepEqual(errors, []);
         await ctx.close();
     } finally { await browser.close(); await o.close(); }

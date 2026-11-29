@@ -7,13 +7,18 @@ import { describeRegions } from "../gwregion.js";
 import { roleIds } from "../gwroles.js";
 import { isVideoLink } from "../gwparse.js";
 import { kindInfo, theme } from "../prizes.js";
+import { autoImage, onWishlist } from "../giveaway.js";
 
 const https = u => (typeof u === "string" && /^https:\/\//i.test(u) && !isVideoLink(u) ? u : null);
 const hex = n => (Number.isInteger(n) ? "#" + (n & 0xffffff).toString(16).padStart(6, "0") : null);
 const createdAtOf = id => { try { return Number((BigInt(id) >> 22n) + 1420070400000n); } catch { return null; } };
 
 export function createGiveawayPublicRoutes(ctx) {
-    const { clientIp, cooldown, db, directory, giveaways, guildList, now, rest, session, socialRead, softSession } = ctx;
+    const { clientIp, cooldown, db, directory, giveaways, guildList, itad = null, giveawayArt = null, now, rest, session, socialRead, softSession } = ctx;
+    const lookArt = giveawayArt ?? (title => autoImage(itad, title));
+    // Cards without their own picture get the game's Steam art. autoImage remembers what it found, so this is quick after the first look.
+    const art = g => (g.image_url || !(g.game_title || g.title) ? Promise.resolve(null)
+        : Promise.race([Promise.resolve(lookArt(g.game_title || g.title)).catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))]).then(a => https(a?.image)));
 
     /** What anyone may see about a giveaway: the same things the Discord post shows, never a key or a winner. */
     function shape(g, server, userId) {
@@ -31,7 +36,8 @@ export function createGiveawayPublicRoutes(ctx) {
         const mine = userId ? db.getEntry(g.id, userId) : null;
         return {
             id: g.id, title: g.title, description: String(g.description ?? "").slice(0, 600) || null, game: g.game_title ?? null,
-            image: https(g.image_url), thumb: https(g.thumbnail_url), color: hex(g.color) ?? hex(th.color), theme: th.name,
+            image: https(g.image_url) ?? g.art ?? null, thumb: https(g.thumbnail_url), wishlist: g.require_wishlist ?? null,
+            wishlisted: Boolean(userId && g.require_wishlist) && onWishlist(db, userId, g.require_wishlist), color: hex(g.color) ?? hex(th.color), theme: th.name,
             status: g.status === "active" ? "active" : "soon", starts_at: g.starts_at ?? null, ends_at: g.status === "active" ? g.ends_at : null,
             entries: db.countEntries(g.id), button: String(g.button_label ?? "").slice(0, 30) || null,
             prizes: keys.slice(0, 12).map(k => ({ label: String(k.label).slice(0, 80), icon: kindInfo(k.kind).icon })), prize_count: keys.length,
@@ -48,6 +54,8 @@ export function createGiveawayPublicRoutes(ctx) {
             if (!socialRead.hit(clientIp(req)).ok) throw new HttpError(429, "Slow down a little.");
             const listed = new Set(directory().map(g => g.id)), info = new Map((guildList?.() ?? []).map(g => [g.id, g]));
             const rows = db.listPublicGiveaways(now()).filter(g => g.is_global || listed.has(g.guild_id));
+            const arts = await Promise.all(rows.map(art));
+            rows.forEach((g, i) => { g.art = arts[i]; });
             const out = rows.map(g => {
                 const s = info.get(g.guild_id), social = db.guildSocial(g.guild_id);
                 return shape(g, s ? { id: s.id, name: s.name, icon: s.icon, invite: social?.invite || null } : null, sess?.userId ?? null);
@@ -83,7 +91,7 @@ export function createGiveawayPublicRoutes(ctx) {
                 });
                 giveaways.refresh(g.id).catch(() => {}); // keep the Discord post's count fresh
                 return { status: r.status, entries: r.entries ?? 0, total: r.total ?? db.countEntries(g.id), steps: (r.steps ?? []).map(x => ({ label: x.label, url: x.url })) };
-            } catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message.replace(/<@&?\d+>/g, "the required role").replace(/<t:\d+:[a-zA-Z]>/g, "later")); throw e; }
+            } catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message.replace(/\*\*|`/g, "").replace(/<@&?\d+>/g, "the required role").replace(/<t:\d+:[a-zA-Z]>/g, "later")); throw e; }
         }
     };
 }

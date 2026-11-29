@@ -4441,7 +4441,7 @@ test("public giveaways page: lists listed servers only, joins and leaves with th
     const t = await setup({
         giveawayService: db => createGiveawayService({ db, vault: createVault("dashboard-test-secret-123"), discord: { post: async () => ({ id: "m" }), edit: async () => {}, dm: async () => {}, memberOk: async () => true, findChannelByName: async () => null } }),
         restExtra: { getMember: async () => member },
-        extra: db => { db.setGuildSocial("g-admin", { listed: true }); db.setGuildSocial("g-secret", { listed: false }); return { botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", icon: "abc", members: 5 }, { id: "g-secret", name: "Secret", icon: null, members: 5 }] }; }
+        extra: db => { db.setGuildSocial("g-admin", { listed: true }); db.setGuildSocial("g-secret", { listed: false }); return { botGuilds: () => true, giveawayArt: async t => (t === "Gift g-admin" ? { image: "https://cdn.example/art.jpg" } : null), guildList: () => [{ id: "g-admin", name: "Mine", icon: "abc", members: 5 }, { id: "g-secret", name: "Secret", icon: null, members: 5 }] }; }
     });
     const mk = (guild, extra = {}) => t.db.createGiveaway({ guild_id: guild, channel_id: "c1", host_id: "host", title: "Gift " + guild, ends_at: Date.now() + 3600_000, status: "active", ...extra }, [{ label: "Hades", enc: "SECRET-KEY-1", kind: "key" }]);
     const open = mk("g-admin"), hidden = mk("g-secret");
@@ -4634,5 +4634,26 @@ test("the Server shop on the dashboard: managers open and stock it, members buy,
     assert.equal(mine[0].hasCode, true);
     t.advance(3000);
     assert.equal((await t.request("/api/shop/code", { method: "POST", body: { guild_id: "g-admin", order: mine[0].id } })).data.code, "KEY-ONE");
+    await t.close();
+});
+
+test("wishlist raffles: the public page shows the game and Steam art, and entry needs the game on your wishlist", async () => {
+    const t = await setup({
+        giveawayService: db => createGiveawayService({ db, vault: createVault("dashboard-test-secret-123"), discord: { post: async () => ({ id: "m" }), edit: async () => {}, dm: async () => {}, memberOk: async () => true, findChannelByName: async () => null } }),
+        restExtra: { getMember: async () => ({ roles: [], joined_at: "2020-01-01T00:00:00Z" }) },
+        extra: db => { db.setGuildSocial("g-admin", { listed: true }); return { botGuilds: () => true, giveawayArt: async title => ({ image: `https://cdn.example/${encodeURIComponent(title)}.jpg` }), guildList: () => [{ id: "g-admin", name: "Mine", icon: null, members: 5 }] }; }
+    });
+    const id = t.db.createGiveaway({ guild_id: "g-admin", channel_id: "c1", host_id: "host", title: "Indie drop", game_title: "Degen Drools", ends_at: Date.now() + 3600_000, status: "active", require_wishlist: "Degen Drools" }, [{ label: "Lost Eidolons", enc: "x", kind: "key" }]);
+    await t.signIn();
+    const card = (await t.request("/api/public/giveaways")).data.giveaways.find(g => g.id === id);
+    assert.equal(card.wishlist, "Degen Drools"); assert.equal(card.wishlisted, false);
+    assert.equal(card.image, "https://cdn.example/Degen%20Drools.jpg", "no picture of its own, so the game's art");
+    const no = await t.request("/api/public/giveaways/enter", { method: "POST", body: { id } });
+    assert.equal(no.status, 400); assert.match(no.data.error, /wishlist raffle: add Degen Drools to your wishlist first/i); assert.ok(!no.data.error.includes("**"));
+    t.db.addItems("u1", [{ itad_id: "id-degen", title: "DEGEN DROOLS™" }]);
+    t.advance(2000);
+    assert.equal((await t.request("/api/public/giveaways")).data.giveaways.find(g => g.id === id).wishlisted, true);
+    const ok = await t.request("/api/public/giveaways/enter", { method: "POST", body: { id } });
+    assert.equal(ok.status, 200, ok.text); assert.equal(ok.data.status, "entered");
     await t.close();
 });

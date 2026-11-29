@@ -2341,3 +2341,19 @@ a.fd-name:hover { text-decoration: underline; }
 .shop-reveal-in .row { justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .shop-item { transition: none; } .shop-item:hover { transform: none; } }
 .shop-restock { display: grid; gap: 6px; margin: 0 0 10px; }
+
+/* Giveaways: wishlist raffles, how it works */
+.gv-ribbon.wish { background: linear-gradient(90deg, #1d9b6c, #3ddc97); color: #04261a; }
+.gv-wish { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; border-radius: 10px; background: var(--soft); border: 1px dashed var(--line); font-size: .86rem; }
+.gv-wish.done { border-style: solid; border-color: var(--good); background: var(--good-bg); }
+.gv-wish .btn { margin-left: auto; }
+.gv-how { display: grid; gap: 14px; margin-top: 10px; }
+.gv-how h2 { margin: 0; text-align: center; }
+.gv-how-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.gv-how-step { padding: 18px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.gv-how-step h3 { margin: 8px 0 4px; }
+.gv-how-step p { margin: 0; }
+.gv-how-n { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #fff; font-weight: 700; }
+.gv-host { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 22px; border-radius: 18px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent-2) 22%, var(--panel)), var(--panel)); border: 1px solid var(--line); }
+.gv-host h3 { margin: 0 0 4px; }
+.gv-host p { margin: 0; max-width: 60ch; }

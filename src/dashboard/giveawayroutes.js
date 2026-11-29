@@ -87,6 +87,7 @@ export function createGiveawayRoutes(ctx) {
             if (body.bonus_entries !== undefined) patch.bonus_entries = Number(body.bonus_entries);
             if (body.regions !== undefined) patch.regions = String(body.regions);
             if (body.steam_verified !== undefined) patch.require_steam = body.steam_verified === true;
+            if (body.wishlist !== undefined) patch.require_wishlist = String(body.wishlist).slice(0, 100);
             await giveaways.updateRules(x.id, patch);
             return { ok: true };
         },
