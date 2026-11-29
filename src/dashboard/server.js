@@ -55,6 +55,7 @@ import { createSocialRoutes } from "./socialroutes.js";
 import { createIndieRoutes } from "./indieroutes.js";
 import { createCommunityRoutes } from "./communityroutes.js";
 import { createGiveawayRoutes } from "./giveawayroutes.js";
+import { createGiveawayPublicRoutes } from "./giveawaypublic.js";
 import { botInviteUrl } from "../community.js";
 import { listModels } from "../aiproviders.js";
 import { connectionPayload } from "../linkedroles.js";
@@ -196,6 +197,8 @@ const FILES = {
     "/codesui.js": ["codesui.js", "text/javascript; charset=utf-8"],
     "/playtestsui.js": ["playtestsui.js", "text/javascript; charset=utf-8"],
     "/discoverui.js": ["discoverui.js", "text/javascript; charset=utf-8"],
+    "/giveawaysui.js": ["giveawaysui.js", "text/javascript; charset=utf-8"],
+    "/page-live-giveaways.jpg": ["page-live-giveaways.jpg", "image/jpeg"],
     "/communitiesui.js": ["communitiesui.js", "text/javascript; charset=utf-8"],
     "/xpui.js": ["xpui.js", "text/javascript; charset=utf-8"],
     "/triviaui.js": ["triviaui.js", "text/javascript; charset=utf-8"],
@@ -298,7 +301,7 @@ const ADMIN_SESSION_MS = 12 * 3600_000; // a password sign-in is shorter lived t
 const STATE_COOKIE = "svc_state";
 const REF_COOKIE = "svc_ref", STEAM_STATE_COOKIE = "svc_steamstate", STEAM_PENDING_COOKIE = "svc_steampending", STEAM_KNOWN_COOKIE = "svc_steamknown", NEXT_COOKIE = "svc_next";
 const MUTE_DAYS = 3650;
-const COOLDOWNS = { appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
+const COOLDOWNS = { gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
 const MAX_HISTORY_POINTS = 180;
 const MANAGE_GUILD = 0x20n;
 const ADMINISTRATOR = 0x8n;
@@ -1028,6 +1031,7 @@ export function createDashboard({ channelCheck = null, feedHealth = null, logFee
     // what the public indie pages and the admin review queue both show of a game
     const indiePublic = g => ({ id: g.id, appid: g.appid, title: g.title, studio: g.studio, blurb: g.blurb, pitch: g.pitch, genres: g.genres, image: g.image, price: g.price, release: g.release, links: g.links, featured: g.featured, verified: Boolean(g.verified), likes: g.likes, steamUrl: `https://store.steampowered.com/app/${g.appid}/` });
     const adminRoutes = createAdminRoutes({ indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter });
+    const giveawayPublicRoutes = createGiveawayPublicRoutes({ clientIp, cooldown, db, directory, giveaways, guildList, now, rest, session, socialRead, softSession });
     const giveawayRoutes = createGiveawayRoutes({ cooldown, db, giveawayOf, giveaways, itad, managerGuild, needGiveaways, outcomeOf, pendingClaimsFor, rest, session });
     const communityRoutes = createCommunityRoutes({ channelCheck, feedHealth, db, botGuilds, botIn, cd, comm, cooldown, guildFor, guildList, isManager, managerGuild, playtests, session });
     const indieRoutes = createIndieRoutes({ CRAWLER, adminRoutes, clientIp, config, db, decideKeyRequest, devSession, indieApi, indieHerald, indieKeyLimit, indieLookupLimit, indiePublic, indieReportLimit, indieSyncLimit, indieUpdateLimit, indieVerifyLimit, indieWriteLimit, isOwner, now, origin, session, socialWrite, softSession, syncIndieDev });
@@ -1062,6 +1066,7 @@ export function createDashboard({ channelCheck = null, feedHealth = null, logFee
         ...overlayRoutes,
         ...adminRoutes,
         ...giveawayRoutes,
+        ...giveawayPublicRoutes,
         ...communityRoutes,
         ...indieRoutes,
         ...socialRoutes,
@@ -1995,7 +2000,7 @@ export function createDashboard({ channelCheck = null, feedHealth = null, logFee
                 const ld = items.length ? [{ "@context": "https://schema.org", "@type": "ItemList", name: "Fortnite item shop today", itemListElement: items.map((e, i) => ({ "@type": "ListItem", position: i + 1, item: { "@type": "Product", name: e.name, ...(e.art ? { image: e.art } : {}), offers: { "@type": "Offer", price: String(e.price), priceCurrency: "VBUCKS", url: buy } } })) }] : [];
                 return await servePageShell(res, "fortnite", false, { seo, html, ld });
             } }
-            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
+            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
             { const m = req.method === "GET" && /^\/indie(\/[a-z0-9\/-]*)?$/.exec(url.pathname); if (m && !onAdminHost(req) && !onMusicHost(req)) {
                 const path = url.pathname.replace(/\/+$/, ""), gm = /^\/indie\/game\/(\d{1,9})$/.exec(path), game = gm ? db.indieGet(gm[1]) : null;
                 const seo = indieSeo(path, game && game.status === "approved" ? game : null);
@@ -2012,7 +2017,7 @@ export function createDashboard({ channelCheck = null, feedHealth = null, logFee
                 return send(res, 302, "", { Location: botInviteUrl(config.clientId), "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
             }
             if (req.method === "GET" && url.pathname === "/robots.txt") {
-                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /help\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /help\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
             }
             if (req.method === "GET" && url.pathname === "/.well-known/security.txt") {
                 const expires = new Date(now() + 365 * 86400_000).toISOString();

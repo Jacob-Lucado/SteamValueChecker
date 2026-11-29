@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.11.133", date: "2026-11-28", title: "A Giveaways page for everyone", items: [
+        "There's a new public Giveaways page on the website. It shows every giveaway running right now in the servers that list themselves in the community directory, plus the network-wide ones, with live countdowns, the prizes, who can enter and how many people are already in.",
+        "Sign in with Discord and you can enter or leave straight from the card. It follows the same rules as the button in Discord, so roles, boosters, Steam Verified, account age and regions all still count, and for a server giveaway you need to be a member of that server. Servers that keep themselves out of the directory don't show up.",
+        "Giveaways that haven't started yet appear under \"Starting soon\", so you can see what's coming.",
+    ] },
     { version: "2026.11.132", date: "2026-11-28", title: "Playtest reminders", items: [
         "If a playtest for a game on your wishlist is about to open, or about to close, you now get one heads-up about a day ahead, with the exact time shown in your own time zone. It's so a window you already knew about doesn't slip by.",
         "This works for sources that publish real dates, which today means player.gg. You can turn it off the same way as other playtest alerts, with `/alerts playtests`.",

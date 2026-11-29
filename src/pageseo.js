@@ -79,6 +79,17 @@ export const PAGE_SEO = {
         alt: "Discover Discord servers that use Steam Value Checker",
         faq: [["How do I list my server?", "Add the bot, run the community setup and turn on your public listing from the dashboard."]]
     },
+    "live-giveaways": {
+        title: "Live Discord giveaways: free Steam keys and Nitro",
+        desc: "Every giveaway running right now in gaming Discord servers that use Steam Value Checker: free Steam keys, Discord Nitro and gift cards. Sign in with Discord and enter in one click.",
+        alt: "Live giveaways: free Steam keys, Nitro and gift cards from Discord servers",
+        faq: [
+            ["How do I enter a giveaway here?", "Sign in with Discord, pick a giveaway and press the enter button. It runs the same rules as the button in the server, and you can leave again any time before it ends."],
+            ["Do I need to be in the server?", "For a server giveaway, yes. Join the server from the card first. Network-wide giveaways are open to everyone."],
+            ["What can I win?", "Steam game keys, Discord Nitro, gift cards and sometimes cash or other prizes, depending on what each server is giving away."],
+            ["Which servers show up?", "Servers that list themselves in the community directory, plus giveaways that run across every server."]
+        ]
+    },
     communities: {
         title: "Gaming communities on Steam Value Checker",
         desc: "Browse gaming communities that run on Steam Value Checker: servers with free game posts, giveaways, game nights and shared wishlists.",

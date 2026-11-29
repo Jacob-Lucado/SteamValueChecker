@@ -134,6 +134,8 @@ export function giveawayStore({ db, run, get, all, clean, now }) {
     const getGiveaway = id => clean(get("SELECT * FROM giveaways WHERE id = ?", id));
     const listGiveaways = (guildId, { limit = 25 } = {}) =>
         all("SELECT * FROM giveaways WHERE guild_id = ? ORDER BY (status = 'active') DESC, created_at DESC LIMIT ?", guildId, limit).map(clean);
+    /** Everything running or about to start, soonest ending first. The public page decides which servers may be shown. */
+    const listPublicGiveaways = ms => all("SELECT * FROM giveaways WHERE (status = 'active' AND ends_at > ?) OR status = 'scheduled' ORDER BY (status = 'active') DESC, CASE WHEN status = 'active' THEN ends_at ELSE starts_at END ASC LIMIT 200", ms).map(clean);
     const countActiveGiveaways = guildId => get("SELECT COUNT(*) AS n FROM giveaways WHERE guild_id = ? AND status IN ('active','scheduled')", guildId).n;
     const dueScheduled = ms => all("SELECT * FROM giveaways WHERE status = 'scheduled' AND starts_at <= ?", ms).map(clean);
     const startGiveaway = (id, endsAt) => run("UPDATE giveaways SET status = 'active', ends_at = ? WHERE id = ? AND status = 'scheduled'", endsAt, id).changes > 0;
@@ -335,7 +337,7 @@ export function giveawayStore({ db, run, get, all, clean, now }) {
     return {
         markSoon, unmarkSoon, soonIds, listSoon,
         listTemplates, saveTemplate, removeTemplate, prizesFor, giveawayStats, lastWinAt, blockUser, unblockUser, isBlocked, listBlocked,
-        setGiveawayRules, getGiveaway, listGiveaways, markGlobal, addMirror, listMirrors, listGlobalGiveaways, giveawayDestinations, countActiveGiveaways, dueScheduled, startGiveaway, dueGiveaways, giveawayByMessage, createGiveaway, setGiveawayMessage, setAnnounceMessage,
+        setGiveawayRules, getGiveaway, listGiveaways, listPublicGiveaways, markGlobal, addMirror, listMirrors, listGlobalGiveaways, giveawayDestinations, countActiveGiveaways, dueScheduled, startGiveaway, dueGiveaways, giveawayByMessage, createGiveaway, setGiveawayMessage, setAnnounceMessage,
         setGiveawayStatus, markLeftoverNotified, deleteGiveaway, getEntry, addEntry, entryChannel, setNotifyState, removeEntry, listEntries, countEntries,
         saveVideo, getVideo, hasVideo, dropVideo, openProof, keyAwaitingProof, setProof, listKeys, getKey, getKeyEnc, setRemindStage, pendingClaims, keyForWinner, assignKey, releaseKey, bumpRedraw, markDelivered, markConfirmed, markProblem, replaceKeyEnc,
         wipeKey, setConfirmAt, excludeFor, excludedFor, expiredClaims, duePrompts, purgeKeys, purgeGiveaways,

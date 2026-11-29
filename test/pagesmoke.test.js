@@ -80,7 +80,7 @@ async function setup({ port = 0, sendFails = false, guildsOf, config = {}, givea
 }
 const signedIn = async (opts) => { const t = await setup(opts); await t.signIn(); return t; };
 
-const PAGES = ["home", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
+const PAGES = ["home", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
 
 test("every dashboard page opens without script errors", { timeout: 240_000 }, async t => {
     const browser = await launchBrowser();
@@ -1035,6 +1035,59 @@ test("the Support page: saving a supporter wall name redraws the page without an
         await page.getByText("Back to the default").waitFor({ timeout: 10_000 }).catch(() => {});
         assert.equal(await page.getByText("is not defined").count(), 0, "no error toast after saving");
         assert.equal(await page.getByPlaceholder("A name to show, like Jacob").inputValue(), "Sam", "the page redrew with the saved name");
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("the public Giveaways page shows live giveaways and lets you join and leave one", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const { createGiveawayService } = await import("../src/giveaway.js");
+    const { createVault } = await import("../src/vault.js");
+    const o = await signedIn({
+        port, config: { publicUrl: `http://127.0.0.1:${port}` },
+        giveawayService: db => createGiveawayService({ db, vault: createVault("pagesmoke-secret-123456"), discord: { post: async () => ({ id: "m" }), edit: async () => {}, dm: async () => {}, memberOk: async () => true, findChannelByName: async () => null } }),
+        restExtra: { getMember: async () => ({ roles: [], joined_at: "2020-01-01T00:00:00Z" }) },
+        extra: db => { db.setGuildSocial("g-admin", { listed: true }); return { botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", icon: null, members: 5 }] }; }
+    });
+    try {
+        const mk = (extra = {}) => o.db.createGiveaway({ guild_id: "g-admin", channel_id: "c1", host_id: "host", title: "Hades night", description: "A roguelike classic.", ends_at: Date.now() + 5 * 3600_000, status: "active", color: 0x7c6cff, ...extra }, [{ label: "Hades", enc: "K1", kind: "key" }, { label: "Celeste", enc: "K2", kind: "key" }]);
+        mk(); mk({ title: "Boosters only", require_boost: 1 });
+        const shot = process.env.GW_SHOT;
+        o.db.updateUser("u1", { welcomed: 1 });
+        const anon = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        const ap = await anon.newPage();
+        await ap.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        await ap.goto(`${o.base}/live-giveaways`, { waitUntil: "load" });
+        await ap.locator(".gv-card").first().waitFor({ timeout: 10_000 });
+        assert.equal(await ap.locator(".gv-card").count(), 2);
+        assert.ok(await ap.getByText("Sign in with Discord to enter").count() >= 1);
+        await anon.close();
+
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/live-giveaways`, { waitUntil: "load" });
+        const card = page.locator(".gv-card", { hasText: "Hades night" });
+        await card.waitFor({ timeout: 10_000 });
+        await page.waitForTimeout(900);
+        if (shot) await page.screenshot({ path: shot, fullPage: true });
+        await card.getByRole("button", { name: "Enter giveaway" }).click();
+        await card.getByText("You're in. Good luck!").waitFor({ timeout: 10_000 });
+        assert.ok(await card.getByRole("button", { name: /You're in/ }).count() === 1);
+        await page.getByRole("button", { name: "Entered" }).click();
+        assert.equal(await page.locator(".gv-card").count(), 1, "the Entered filter keeps only the one joined");
+        o.advance(2000);
+        await card.getByRole("button", { name: /You're in/ }).click();
+        await card.getByText("You left this giveaway.").waitFor({ timeout: 10_000 });
+        o.advance(2000);
+        await page.getByRole("button", { name: "Everything" }).click();
+        await page.locator(".gv-card", { hasText: "Boosters only" }).getByRole("button", { name: "Enter giveaway" }).click();
+        await page.getByText(/boosters only/i).first().waitFor({ timeout: 10_000 });
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
 });

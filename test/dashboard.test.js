@@ -3443,7 +3443,7 @@ test("sale alerts that link through IsThereAnyDeal's redirect go to a landing pa
 test("each public page has its own title, description, picture and questions, and a single ticket stays out of search", async () => {
     const o = await signedIn({ config: { ownerId: "u1" } });
     const seen = new Set();
-    for (const k of ["support", "help", "about", "status", "tip", "feed", "discover", "communities"]) {
+    for (const k of ["support", "help", "about", "status", "tip", "feed", "discover", "communities", "live-giveaways"]) {
         const html = await o.request("/" + k, { raw: true }).then(r => r.text());
         assert.match(html, new RegExp(`rel="canonical" href="[^"]*/${k}"`), k); assert.match(html, new RegExp(`og:image" content="[^"]*/page-${k}\\.jpg`), k);
         assert.match(html, /"@type":"FAQPage"/, k); assert.match(html, /name="robots" content="index,follow/, k); assert.match(html, /<noscript><main><h1>/, k);
@@ -4434,4 +4434,46 @@ test("backlog pledges from the dashboard: make one from your library, back someo
         assert.equal((await t.request("/api/pledges/back", { method: "POST", body: { guild_id: "g-admin", id: other.id } })).status, 404, "a pledge from another server is not reachable");
         assert.equal((await t.request("/api/pledges/cancel", { method: "POST", body: { guild_id: "g-member", id } })).status, 200);
     } finally { await t.close(); }
+});
+
+test("public giveaways page: lists listed servers only, joins and leaves with the server's rules, never leaks keys", async () => {
+    let member = { roles: [], joined_at: "2020-01-01T00:00:00Z" };
+    const t = await setup({
+        giveawayService: db => createGiveawayService({ db, vault: createVault("dashboard-test-secret-123"), discord: { post: async () => ({ id: "m" }), edit: async () => {}, dm: async () => {}, memberOk: async () => true, findChannelByName: async () => null } }),
+        restExtra: { getMember: async () => member },
+        extra: db => { db.setGuildSocial("g-admin", { listed: true }); db.setGuildSocial("g-secret", { listed: false }); return { botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", icon: "abc", members: 5 }, { id: "g-secret", name: "Secret", icon: null, members: 5 }] }; }
+    });
+    const mk = (guild, extra = {}) => t.db.createGiveaway({ guild_id: guild, channel_id: "c1", host_id: "host", title: "Gift " + guild, ends_at: Date.now() + 3600_000, status: "active", ...extra }, [{ label: "Hades", enc: "SECRET-KEY-1", kind: "key" }]);
+    const open = mk("g-admin"), hidden = mk("g-secret");
+    const boost = mk("g-admin", { require_boost: 1, title: "Boosters" });
+    const soon = mk("g-admin", { status: "scheduled", starts_at: Date.now() + 7200_000, title: "Later" });
+
+    const anon = await t.request("/api/public/giveaways");
+    assert.equal(anon.status, 200);
+    assert.equal(anon.data.signedIn, false);
+    assert.deepEqual(anon.data.giveaways.map(g => g.title).sort(), ["Boosters", "Gift g-admin"]);
+    assert.equal(anon.data.upcoming.length, 1);
+    assert.equal(anon.data.stats.live, 2);
+    assert.ok(!anon.text.includes("SECRET-KEY-1") && !anon.text.includes("g-secret"));
+    assert.equal((await t.request("/api/public/giveaways/enter", { method: "POST", body: { id: open } })).status, 401);
+
+    await t.signIn();
+    const r1 = await t.request("/api/public/giveaways/enter", { method: "POST", body: { id: open } });
+    assert.equal(r1.status, 200, r1.text); assert.equal(r1.data.status, "entered"); assert.equal(r1.data.total, 1);
+    assert.equal((await t.request("/api/public/giveaways")).data.giveaways.find(g => g.id === open).mine.entries, 1);
+    t.advance(2000);
+    const r2 = await t.request("/api/public/giveaways/enter", { method: "POST", body: { id: open } });
+    assert.equal(r2.data.status, "left");
+    t.advance(2000);
+    const bad = await t.request("/api/public/giveaways/enter", { method: "POST", body: { id: boost } });
+    assert.equal(bad.status, 400); assert.match(bad.data.error, /boosters/i);
+    t.advance(2000);
+    assert.equal((await t.request("/api/public/giveaways/enter", { method: "POST", body: { id: hidden } })).status, 404, "an unlisted server's giveaway can't be entered here");
+    t.advance(2000);
+    assert.equal((await t.request("/api/public/giveaways/enter", { method: "POST", body: { id: soon } })).status, 404, "not started yet");
+    t.advance(2000);
+    member = null;
+    const out = await t.request("/api/public/giveaways/enter", { method: "POST", body: { id: open } });
+    assert.equal(out.status, 403); assert.match(out.data.error, /in Mine/);
+    await t.close();
 });
