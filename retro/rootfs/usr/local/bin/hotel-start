@@ -290,6 +290,9 @@ set_env TRUSTED_PROXIES '*'
 # Discord sign-in. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET as Fly secrets; PHP never sees the machine's own env.
 set_env DISCORD_CLIENT_ID "${DISCORD_CLIENT_ID:-}"
 set_env DISCORD_CLIENT_SECRET "${DISCORD_CLIENT_SECRET:-}"
+# Optional: with both set, players who sign in with Discord are added to the support server. The bot must already be in it.
+set_env DISCORD_BOT_TOKEN "${DISCORD_BOT_TOKEN:-}"
+set_env DISCORD_GUILD_ID "${DISCORD_GUILD_ID:-}"
 # Shop top-ups through Square. Set these as Fly secrets; SQUARE_ENVIRONMENT is sandbox or production.
 set_env SQUARE_ENVIRONMENT "${SQUARE_ENVIRONMENT:-sandbox}"
 set_env SQUARE_ACCESS_TOKEN "${SQUARE_ACCESS_TOKEN:-}"
