@@ -1013,3 +1013,28 @@ test("the Looking for group page makes a backlog pledge from your library and sh
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("the Support page: saving a supporter wall name redraws the page without an error toast", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const { createSupporters } = await import("../src/supporters.js");
+    const o = await signedIn({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: db => ({ supporters: createSupporters({ db }) }) });
+    try {
+        o.db.setMeta("supporter:u1", String(Date.now() + 30 * 86_400_000));
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/tip`, { waitUntil: "load" });
+        await page.getByPlaceholder("A name to show, like Jacob").fill("Sam");
+        await page.locator(".pass-wall-opt", { hasText: "Supporter wall" }).getByRole("button", { name: "Save" }).evaluate(el => el.click());
+        await page.getByText("You're on the wall.").waitFor({ timeout: 10_000 });
+        await page.getByText("Back to the default").waitFor({ timeout: 10_000 }).catch(() => {});
+        assert.equal(await page.getByText("is not defined").count(), 0, "no error toast after saving");
+        assert.equal(await page.getByPlaceholder("A name to show, like Jacob").inputValue(), "Sam", "the page redrew with the saved name");
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); await o.close(); }
+});
