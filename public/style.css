@@ -2316,3 +2316,28 @@ a.fd-name:hover { text-decoration: underline; }
 .ins-bar-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
 .ins-bar b { text-align: right; }
 @media (max-width: 560px) { .ins-hm { grid-template-columns: 30px repeat(24, 12px); } .bs-game { grid-template-columns: auto 1fr auto; } .bs-game .muted { display: none; } }
+
+/* ---------- Server shop ---------- */
+.shop { display: grid; gap: 16px; margin-top: 14px; }
+.shop-hero { padding: 24px 26px; border-radius: 20px; color: #fff; background: linear-gradient(135deg, #3b1d6b, #7c3aa8 50%, #d1488a); border: 1px solid var(--line); }
+.shop-hero h2 { margin: 2px 0 4px; color: #fff; font-size: clamp(1.8rem, 5vw, 2.6rem); }
+.shop-hero .muted { color: rgba(255, 255, 255, .8); }
+.shop-eyebrow { margin: 0; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; font-weight: 700; opacity: .9; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.shop-item { display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); transition: transform .15s ease, border-color .15s ease; }
+.shop-item:hover { transform: translateY(-2px); border-color: var(--accent-2); }
+.shop-item.out { opacity: .55; }
+.shop-item h3 { margin: 0; }
+.shop-icon { font-size: 2rem; }
+.shop-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.shop-price { font-size: 1.15rem; color: var(--white); }
+.shop-top { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.shop-top li { display: flex; justify-content: space-between; gap: 10px; }
+.shop-top li.you { color: var(--good); font-weight: 600; }
+.shop-reveal { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 18px; background: rgba(6, 11, 20, .7); }
+.shop-reveal-in { width: min(440px, 100%); display: grid; gap: 10px; padding: 24px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); text-align: center; }
+.shop-reveal-in h3 { margin: 0; }
+.shop-code { display: block; padding: 14px; border-radius: 12px; background: var(--input-bg); border: 1px dashed var(--accent); font-size: 1.1rem; letter-spacing: .04em; user-select: all; overflow-wrap: anywhere; }
+.shop-reveal-in .row { justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .shop-item { transition: none; } .shop-item:hover { transform: none; } }
+.shop-restock { display: grid; gap: 6px; margin: 0 0 10px; }

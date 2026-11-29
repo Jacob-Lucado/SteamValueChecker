@@ -159,6 +159,16 @@ const pactCmd = new SlashCommandBuilder()
     .addNumberOption(o => o.setName("price").setDescription("Ping everyone at or below this price").setRequired(true).setMinValue(0.5).setMaxValue(1000))
     .addIntegerOption(o => o.setName("players").setDescription("How many must be in before I ping (default 2)").setMinValue(2).setMaxValue(20));
 
+const shopCmd = new SlashCommandBuilder()
+    .setName("shop")
+    .setDescription("The server shop: spend points you earn by being around")
+    .addSubcommand(s => s.setName("view").setDescription("What's for sale, your points, and a menu to buy"))
+    .addSubcommand(s => s.setName("top").setDescription("Who has earned the most points"))
+    .addSubcommand(s => s.setName("give").setDescription("Managers: give (or take, with a minus) points")
+        .addUserOption(o => o.setName("member").setDescription("Who").setRequired(true))
+        .addIntegerOption(o => o.setName("points").setDescription("How many (negative takes them away)").setRequired(true).setMinValue(-100000).setMaxValue(100000))
+        .addStringOption(o => o.setName("reason").setDescription("Why, for the record").setMaxLength(100)));
+
 const splitCmd = new SlashCommandBuilder()
     .setName("split")
     .setDescription("Split a bundle's cost: friends claim games, each pays their share")
@@ -1028,7 +1038,7 @@ const playerCmd = new SlashCommandBuilder()
 
 export const commands = [
     ...[value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
-    ...[alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd, splitCmd, insightsCmd].map(serverOnly),
+    ...[alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd, splitCmd, insightsCmd, shopCmd].map(serverOnly),
     ...[serverlist, leaderboard, serverstats, calendarCmd].map(serverOrDm)
 ].map(c => c.toJSON());
 
@@ -1040,7 +1050,7 @@ const HUBS = [
     { name: "games", description: "Prices, deals, free games and sales", kind: "everywhere", flat: ["value", "fixmatch", "regions", "bundle", "sales", "freegames", "watch", "pact", "pledge", "split", "redeem"], groups: ["saleprep", "codes"] },
     { name: "me", description: "Your wishlist, library, Steam link, alerts and data", kind: "everywhere", flat: ["currency", "profilecard", "publicpage"], groups: ["wishlist", "library", "steam", "friend", "profile", "mydata"] },
     { name: "together", description: "Play together: game nights, tournaments, LFG, events, trivia and Secret Santa", kind: "serverOrDm", flat: ["gamenight", "coop", "compare", "nowplaying"], groups: ["tournament", "lfg", "calendar", "club", "trivia", "santa"] },
-    { name: "server", description: "Your server: giveaways, levels, boards, suggestions and streams", kind: "serverOrDm", flat: ["rank", "levels", "serverstats", "leaderboard", "suggest", "tag"], groups: ["giveaway", "promos", "serverlist", "invites", "stream"] },
+    { name: "server", description: "Your server: giveaways, levels, boards, suggestions and streams", kind: "serverOrDm", flat: ["rank", "levels", "serverstats", "leaderboard", "suggest", "tag"], groups: ["giveaway", "shop", "promos", "serverlist", "invites", "stream"] },
     { name: "manage", description: "Server managers: setup, community, alert channels and emoji", kind: "serverOnly", perm: PermissionFlagsBits.ManageGuild, flat: ["setup", "insights", "features", "leaderboardrefresh"], groups: ["community", "alertchannel", "emoji", "memes", "rolemenu", "starboard", "suggestions", "tags", "poll"] },
     { name: "bot", description: "About the bot, its status, changelog, support and ideas", kind: "everywhere", flat: ["about", "vote", "privacy", "status", "changelog", "supporter", "bug", "grabberad"], groups: ["support", "feature"] }
 ];

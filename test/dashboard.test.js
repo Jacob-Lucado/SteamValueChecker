@@ -4609,3 +4609,30 @@ test("bundle splits and insights on the dashboard: members claim, managers alone
     assert.equal((await t.request("/api/insights?guild=g-member")).status, 403, "managers only");
     await t.close();
 });
+
+test("the Server shop on the dashboard: managers open and stock it, members buy, keys only reach the buyer", async () => {
+    const { createShop } = await import("../src/shop.js");
+    let shop;
+    const t = await signedIn({ extra: db => { shop = createShop({ db, vault: createVault("dashboard-shop-secret-1234"), discord: { dm: async () => {}, addRole: async () => {}, notify: async () => {} } }); return { shop, botGuilds: () => true }; } });
+    assert.equal((await t.request("/api/shop/settings", { method: "POST", body: { guild_id: "g-member", on: true } })).status, 403, "only managers");
+    assert.equal((await t.request("/api/shop/settings", { method: "POST", body: { guild_id: "g-admin", on: true, rate: 5, name: "Loot" } })).data.settings.name, "Loot");
+    const bad = await t.request("/api/shop/items", { method: "POST", body: { guild_id: "g-admin", kind: "role", title: "VIP", price: 5, role_id: "999999999999999999" } });
+    assert.equal(bad.status, 400);
+    t.advance(3000);
+    const made = await t.request("/api/shop/items", { method: "POST", body: { guild_id: "g-admin", kind: "key", title: "Hades", price: 40, codes: "KEY-ONE\nKEY-TWO" } });
+    assert.equal(made.status, 200, made.text);
+    const view = await t.request("/api/shop?guild=g-admin");
+    assert.equal(view.data.items[0].left, 2); assert.ok(!view.text.includes("KEY-ONE"));
+    assert.equal((await t.request("/api/shop/buy", { method: "POST", body: { guild_id: "g-admin", item: made.data.id } })).status, 400, "no points yet");
+    t.advance(3000);
+    assert.equal((await t.request("/api/shop/give", { method: "POST", body: { guild_id: "g-admin", user: "<@u1>", points: 100 } })).status, 400, "needs a real id");
+    assert.equal((await t.request("/api/shop/give", { method: "POST", body: { guild_id: "g-admin", user: "<@100000000000000001>", points: 100 } })).data.balance, 100);
+    t.db.addPoints("g-admin", "u1", 50);
+    const bought = await t.request("/api/shop/buy", { method: "POST", body: { guild_id: "g-admin", item: made.data.id } });
+    assert.equal(bought.data.code, "KEY-ONE"); assert.equal(bought.data.balance, 10);
+    const mine = (await t.request("/api/shop?guild=g-admin")).data.mine;
+    assert.equal(mine[0].hasCode, true);
+    t.advance(3000);
+    assert.equal((await t.request("/api/shop/code", { method: "POST", body: { guild_id: "g-admin", order: mine[0].id } })).data.code, "KEY-ONE");
+    await t.close();
+});

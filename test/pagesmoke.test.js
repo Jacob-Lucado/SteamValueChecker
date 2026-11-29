@@ -1327,3 +1327,46 @@ test("the Bundle split and Insights pages draw and work in the browser", { timeo
         await ctx.close();
     } finally { await browser.close(); await o.close(); }
 });
+
+test("the Server shop page: a manager opens the shop and stocks a key, and buying it shows the key", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const { createShop } = await import("../src/shop.js");
+    const { createVault } = await import("../src/vault.js");
+    let shop;
+    const o = await signedIn({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: db => { shop = createShop({ db, vault: createVault("pagesmoke-shop-secret-123"), discord: { dm: async () => {}, addRole: async () => {}, notify: async () => {} } }); return { shop, botGuilds: () => true }; } });
+    try {
+        o.db.updateUser("u1", { welcomed: 1 });
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        page.on("dialog", d => d.accept());
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/shop`, { waitUntil: "load" });
+        const admin = page.locator(".shop-admin");
+        await admin.waitFor({ timeout: 10_000 });
+        await admin.locator("label.check input").check();
+        await admin.getByRole("button", { name: "Save", exact: true }).click();
+        await page.getByText("Shop settings saved.").waitFor({ timeout: 10_000 });
+        await page.locator(".shop-hero").waitFor({ timeout: 10_000 });
+        await page.locator(".shop-admin").getByPlaceholder("Hades (Steam)").fill("Celeste");
+        await page.locator(".shop-admin").getByPlaceholder("500").fill("30");
+        await page.locator(".shop-admin textarea").first().fill("CELESTE-KEY-1");
+        await page.getByRole("button", { name: "Add to the shop" }).click();
+        await page.locator(".shop-item", { hasText: "Celeste" }).waitFor({ timeout: 10_000 });
+        assert.match(await page.locator(".shop-item").innerText(), /Need 30 more/);
+        o.db.addPoints("g-admin", "u1", 45);
+        await page.reload({ waitUntil: "load" });
+        await page.locator(".shop-item").getByRole("button", { name: "Buy" }).click();
+        await page.locator(".shop-code").waitFor({ timeout: 10_000 });
+        assert.equal(await page.locator(".shop-code").innerText(), "CELESTE-KEY-1");
+        await page.getByRole("button", { name: "Done" }).click();
+        await page.locator(".shop-hero h2", { hasText: "15 points" }).waitFor({ timeout: 10_000 });
+        assert.equal(await page.locator(".shop-item").getByRole("button", { name: "Sold out" }).count(), 1);
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});

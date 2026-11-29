@@ -108,3 +108,15 @@ test("the bracket picture escapes names", () => {
     const svg = bracketSvg({ title: "<Cup>", format: "single", status: "running" }, [{ round: 1, pos: 0, p1: "a", p2: "b", status: "ready" }], new Map([["a", "<script>"], ["b", "B&B"]]));
     assert.ok(!svg.includes("<script>") && svg.includes("&lt;script&gt;") && svg.includes("B&amp;B") && svg.includes("&lt;Cup&gt;"));
 });
+
+test("a server with a shop pays the champion in points, and says so", async () => {
+    const db = openDb(":memory:"), posts = [], won = [];
+    const svc = createTourneyService({ db, discord: { post: async (c, p) => { posts.push(p); return { id: "m" }; }, edit: async () => {} }, rand: () => 0.5, onChampion: async (g, u, t) => { won.push([g, u, t.title]); return 150; } });
+    const t = await svc.create({ guildId: "g", channelId: "c", hostId: "h", title: "Duel", max: 2 });
+    await svc.join(t.id, "a", "A"); await svc.join(t.id, "b", "B");
+    await svc.start(t.id, "h");
+    const m = db.tourneyMatches(t.id)[0];
+    await svc.report(m.id, "h", 2, 0);
+    assert.equal(won.length, 1); assert.equal(won[0][2], "Duel");
+    assert.match(posts.at(-1).embeds[0].description, /150 shop points/);
+});

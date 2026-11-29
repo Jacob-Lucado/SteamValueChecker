@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.11.141", date: "2026-11-29", title: "Server shop", items: [
+        "Servers can open their own shop. Members earn points from the XP they already get for chatting and hanging out in voice, plus a prize for winning a tournament, and spend them on whatever the server stocks.",
+        "Managers stock it on the new Server shop page: game keys (encrypted, and each one only ever shown to the person who bought it), roles that are given on the spot, or anything else they hand out themselves. They set how much XP a point takes, and can give or take points.",
+        "In Discord, `/server shop view` shows the shop and your points with a menu to buy, `/server shop top` lists the top earners, and managers use `/server shop give`. A bought key shows up right away and in your DMs, and you can see it again under Your orders.",
+        "If something goes wrong (it sells out a moment before you, or I can't give the role), your points come straight back.",
+    ] },
     { version: "2026.11.140", date: "2026-11-29", title: "Server insights", items: [
         "Managers get a new Insights page (and `/manage insights`): messages, active members, voice time, and who joined and left, each compared with the period before.",
         "A heatmap shows when your members are actually around, in your own time zone, with the best times to put an event. You also see the busiest channels and how many people have gone quiet lately.",

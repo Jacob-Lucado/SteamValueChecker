@@ -9,7 +9,7 @@ export const TN = { join: "tn_join:", leave: "tn_leave:", start: "tn_start:", re
 export const MAX_OPEN_PER_SERVER = 5;
 const GOLD = 0xf2b84b, PURPLE = 0x7c6cff;
 
-export function createTourneyService({ db, discord, publicUrl = null, now = () => Date.now(), rand = Math.random, log = () => {} }) {
+export function createTourneyService({ db, discord, onChampion = null, publicUrl = null, now = () => Date.now(), rand = Math.random, log = () => {} }) {
     const must = id => { const t = db.getTourney(id); if (!t) throw new UserError("That tournament doesn't exist."); return t; };
     const names = id => new Map(db.tourneyPlayers(id).map(p => [p.discord_id, p.name]));
     const pageUrl = t => (publicUrl ? `${publicUrl}/tournaments/${t.id}` : null);
@@ -166,7 +166,9 @@ export function createTourneyService({ db, discord, publicUrl = null, now = () =
 
     async function celebrate(t) {
         await refresh(t);
-        try { await discord.post(t.channel_id, { content: `<@${t.winner_id}>`, embeds: [{ color: GOLD, title: `👑 ${t.title}: we have a champion!`, description: `Congratulations <@${t.winner_id}>${t.prize ? `, you win **${t.prize}**` : ""}! Thanks to everyone who played.` }], allowedMentions: { users: [t.winner_id] } }); }
+        let pts = 0;
+        try { pts = Number(await onChampion?.(t.guild_id, t.winner_id, t)) || 0; } catch (e) { log(`champion prize for ${t.id}: ${e.message}`); }
+        try { await discord.post(t.channel_id, { content: `<@${t.winner_id}>`, embeds: [{ color: GOLD, title: `👑 ${t.title}: we have a champion!`, description: `Congratulations <@${t.winner_id}>${t.prize ? `, you win **${t.prize}**` : ""}!${pts ? ` That's also **${pts.toLocaleString()} shop points**.` : ""} Thanks to everyone who played.` }], allowedMentions: { users: [t.winner_id] } }); }
         catch (e) { log(`could not post the champion for ${t.id}: ${e.message}`); }
     }
 
