@@ -1961,7 +1961,7 @@ window.SVC_SITE = envIn => {
       people.length ? h("div", { class: "fd-people fd-compact" }, people.slice(0, 8).map(p => personRow(p))) : null);
   }
 
-  async function liveGiveawaysView() { return (await lazy("GiveawaysUI")).view({ api, app, ext, h, toast }); }
+  async function liveGiveawaysView() { return (await lazy("LiveGiveawaysUI")).view({ api, app, ext, h, toast }); }
 
   async function communitiesView() { return (await lazy("CommunitiesUI")).view({ FEED_STATE, api, app, ext, h, leaderboardPanel, manageRow, navigate, pageHead }); }
 

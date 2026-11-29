@@ -1,5 +1,5 @@
 // The public Giveaways page: every giveaway running in the servers that list themselves, with a join button on each card.
-// app.js hands over its helpers (ctx) and calls GiveawaysUI.view(ctx).
+// app.js hands over its helpers (ctx) and calls LiveGiveawaysUI.view(ctx).
 (function (root) {
   "use strict";
   const KINDS = [["all", "Everything"], ["soon", "Ending soon"], ["mine", "Entered"], ["network", "Network-wide"], ["key", "Game keys"], ["nitro", "Nitro"], ["gift", "Gift cards"], ["cash", "Cash & other"]];
@@ -151,5 +151,5 @@
       for (const el of shell.querySelectorAll(".gv-clock")) { const ms = Number(el.dataset.end) - t; el.textContent = left(ms); el.classList.toggle("hot", ms < 3600_000); }
     }, 1000);
   }
-  root.GiveawaysUI = { view };
+  root.LiveGiveawaysUI = { view };
 })(window);
