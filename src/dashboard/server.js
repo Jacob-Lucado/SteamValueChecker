@@ -2020,11 +2020,12 @@ export function createDashboard({ giveawayArt = null, tourney = null, shield = n
             { if (req.method === "GET" && url.pathname === "/fortnite" && !onAdminHost(req) && !onMusicHost(req)) {
                 // Its own title and answers, and today's shop written out as plain text with the creator code up front, for search and link cards.
                 const code = fnSvc.creatorCode || "", buy = code ? `https://www.fortnite.com/item-shop?creator-code=${encodeURIComponent(code)}` : "https://www.fortnite.com/item-shop";
+                const buyFor = e => { if (!e.url) return buy; const u = new URL(e.url); if (code) u.searchParams.set("creator-code", code); return u.toString(); };
                 let items = [];
                 try { items = (await fnSvc.shop()).sections.flatMap(sec => sec.entries).filter(e => e.price > 0).slice(0, 10); } catch { /* the page still stands without the list */ }
                 const seo = { ...PAGE_SEO.fortnite, desc: code ? PAGE_SEO.fortnite.desc.replace("LUCADO", code) : PAGE_SEO.fortnite.desc.replace(" Support the creator with code LUCADO when you buy.", "") };
                 const html = `<p>Buying in the Fortnite item shop? Enter creator code <strong>${escHtml(code || "LUCADO")}</strong> first, or use these links: it costs you nothing extra.</p>`
-                    + (items.length ? `<h2>In the Fortnite item shop now</h2><ul>${items.map(e => `<li>${escHtml(e.name)}: ${Number(e.price).toLocaleString("en-US")} V-Bucks (<a href="${escHtml(buy)}">buy with code ${escHtml(code || "LUCADO")}</a>)</li>`).join("")}</ul>` : "");
+                    + (items.length ? `<h2>In the Fortnite item shop now</h2><ul>${items.map(e => `<li>${escHtml(e.name)}: ${Number(e.price).toLocaleString("en-US")} V-Bucks (<a href="${escHtml(buyFor(e))}">buy with code ${escHtml(code || "LUCADO")}</a>)</li>`).join("")}</ul>` : "");
                 const ld = items.length ? [{ "@context": "https://schema.org", "@type": "ItemList", name: "Fortnite item shop today", itemListElement: items.map((e, i) => ({ "@type": "ListItem", position: i + 1, item: { "@type": "Product", name: e.name, ...(e.art ? { image: e.art } : {}), offers: { "@type": "Offer", price: String(e.price), priceCurrency: "VBUCKS", url: buy } } })) }] : [];
                 return await servePageShell(res, "fortnite", false, { seo, html, ld });
             } }

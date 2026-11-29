@@ -3800,7 +3800,7 @@ test("LucadoOS windows run the site natively through SVC_SITE", async () => {
 
 // ---- Fortnite ----
 const fnEntry = (over = {}) => ({ regularPrice: 1500, finalPrice: 1200, offerId: "o1", devName: "dev", sortPriority: 1, inDate: "2026-11-01T00:00:00Z", outDate: "2026-11-30T00:00:00Z", giftable: true, tileSize: "Size_1_x_1", colors: { color1: "112233ff", color3: "445566ff", textBackgroundColor: "778899ff" },
-    layout: { name: "Peak Style", rank: 50, index: 2, displayType: "tileGrid" }, brItems: [{ id: "Character_X", name: "Peak Guy", type: { value: "outfit", displayValue: "Outfit" }, rarity: { value: "epic", displayValue: "Epic" }, images: { icon: "https://fortnite-api.com/i.png", smallIcon: "https://fortnite-api.com/s.png" } }], ...over });
+    layout: { name: "Peak Style", rank: 50, index: 2, displayType: "tileGrid" }, brItems: [{ id: "Character_X", name: "Peak Guy", type: { value: "outfit", displayValue: "Outfit", backendValue: "AthenaCharacter" }, rarity: { value: "epic", displayValue: "Epic" }, images: { icon: "https://fortnite-api.com/i.png", smallIcon: "https://fortnite-api.com/s.png" } }], ...over });
 const fnFetch = (calls = []) => async url => { calls.push(String(url)); const u = String(url);
     if (/v2\/shop/.test(u)) return { ok: true, status: 200, json: async () => ({ data: { date: "2026-11-10T00:00:00Z", entries: [fnEntry(), fnEntry({ offerId: "o2", layout: { name: "Jam Tracks", rank: 10, index: 1, displayType: "expandableList" }, brItems: undefined, tracks: [{ title: "Song", artist: "Band", albumArt: "https://cdn.fortnite-api.com/a.jpg" }] }), fnEntry({ offerId: "o3", layout: undefined, tileSize: "Size_2_x_1" })] } }) };
     if (/creatorcode/.test(u)) return { ok: true, status: 200, json: async () => ({ data: { code: "lucado", account: { name: "Jacob Lucado" }, status: "ACTIVE", verified: false } }) };
@@ -3846,7 +3846,8 @@ test("/fortnite has its own title and share card, and writes today's shop out wi
     assert.match(html, /<title>Fortnite item shop today/);
     assert.match(html, /og:image" content="[^"]*\/page-fortnite\.jpg/);
     assert.match(html, /creator code <strong>LUCADO<\/strong>/);
-    assert.match(html, /item-shop\?creator-code=LUCADO/);
+    assert.ok(html.includes("https://www.fortnite.com/item-shop/outfits/peak-guy-76e602a2?creator-code=LUCADO"), "each item links to its own page, with the code");
+    assert.ok(html.includes("https://www.fortnite.com/item-shop?assetType=Jam+Track&amp;title=Song&amp;creator-code=LUCADO"), "a jam track opens the shop searched for it");
     assert.match(html, /V-Bucks/);
     assert.match(html, /"@type":"ItemList"/);
     assert.equal((await t.request("/page-fortnite.jpg")).status, 200);

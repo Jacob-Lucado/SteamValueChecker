@@ -81,6 +81,7 @@
       btn.style.setProperty("--c1", c1); btn.style.setProperty("--c2", c2); btn.style.setProperty("--rar", rarityColor(e.rarity));
       btn.append(
         e.art ? h("img", { class: "fn-art", src: e.art, alt: "", loading: "lazy", width: "512", height: "512" }) : h("span", { class: "fn-noart", text: e.name.slice(0, 1) }),
+        e.preview ? h("span", { class: "fn-has-preview", title: "Has a video preview", "aria-hidden": "true", text: "▶" }) : null,
         h("span", { class: "fn-badges" }, isNew ? h("em", { class: "new", text: "New" }) : null, e.price < e.regular ? h("em", { class: "sale", text: "-" + Math.round((1 - e.price / e.regular) * 100) + "%" }) : null, leaving ? h("em", { class: "leave", text: "Leaves in " + span(left) }) : null),
         h("span", { class: "fn-label" }, h("b", { text: e.name }), h("small", { text: e.bundle ? (e.bundleInfo || "Bundle") + (e.items.length ? ` · ${e.items.length} items` : "") : e.kind === "jamtrack" ? e.artist : kindName(e.kind).replace(/s$/, "") }), price(e.price, e.regular)));
       btn.addEventListener("click", () => detail(e));
@@ -127,11 +128,30 @@
       paint();
     }
     /** The item shop link with the creator code baked in, so the code is already applied when they land there. */
-    const shopLink = () => { const c = st.status && st.status.creatorCode; return "https://www.fortnite.com/item-shop" + (c ? "?creator-code=" + encodeURIComponent(c.toUpperCase()) : ""); };
+    // An item's own page when we have one, so they land on exactly what they clicked, always with the creator code applied.
+    const shopLink = (url = null) => {
+      const c = st.status && st.status.creatorCode;
+      let u; try { u = new URL(url && /^https:\/\/www\.fortnite\.com\/item-shop/.test(url) ? url : "https://www.fortnite.com/item-shop"); } catch { u = new URL("https://www.fortnite.com/item-shop"); }
+      if (c) u.searchParams.set("creator-code", c.toUpperCase());
+      return u.toString();
+    };
     function buyRow(url) {
       const copy = h("button", { type: "button", class: "btn gray small", text: "Copy link", onclick: async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(url); } catch { /* the link is on the button to copy by hand */ } b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy link"; }, 1500); } });
       const code = st.status && st.status.creatorCode;
       return h("div", { class: "fn-buy" }, h("a", { class: "btn blue", href: url, target: "_blank", rel: "noopener noreferrer", text: "Buy in the Fortnite shop" }), copy, code ? h("small", { class: "muted", text: `Opens with creator code ${code.toUpperCase()} already applied.` }) : null);
+    }
+    /** Epic's showcase video in place of the picture. Muted and looping, like the preview in the game; tap for sound. */
+    function previewIn(art, id, name) {
+      if (!id) return;
+      const play = h("button", { type: "button", class: "fn-play", "aria-label": "Play the preview of " + name }, h("span", { text: "▶" }), h("b", { text: "Preview" }));
+      const start = () => {
+        const f = h("iframe", { class: "fn-video", src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&loop=1&playlist=${encodeURIComponent(id)}&controls=1&rel=0&playsinline=1&modestbranding=1`,
+          title: "Preview of " + name, allow: "autoplay; encrypted-media; picture-in-picture", allowfullscreen: "true", loading: "lazy", referrerpolicy: "strict-origin-when-cross-origin" });
+        art.replaceChildren(f); art.classList.add("playing");
+      };
+      play.addEventListener("click", start);
+      art.append(play);
+      return start;
     }
     function detail(e) {
       const back = h("div", { class: "fn-modal", role: "dialog", "aria-modal": "true", "aria-label": e.name });
@@ -143,6 +163,8 @@
       const c1 = e.colors[0] ? "#" + e.colors[0] : rarityColor(e.rarity), c2 = e.colors[1] ? "#" + e.colors[1] : "#101826";
       const art = h("div", { class: "fn-d-art" }, e.art ? h("img", { src: e.art, alt: e.name, width: "512", height: "512" }) : null);
       art.style.setProperty("--c1", c1); art.style.setProperty("--c2", c2);
+      const go = previewIn(art, e.preview, e.name);
+      if (go && /dance|emote/i.test(e.kind)) go(); // an emote is all about the moves, so it starts by itself
       const card = h("div", { class: "fn-d" }, art, h("div", { class: "fn-d-info" },
         h("span", { class: "fn-eyebrow", text: [kindName(e.kind).replace(/s$/, ""), e.rarityName].filter(Boolean).join(" · ") }), h("h2", { text: e.name }),
         h("div", { class: "fn-d-price" }, price(e.price, e.regular), e.price < e.regular ? h("span", { class: "fn-chip sale", text: "Save " + n(e.regular - e.price) }) : null),
@@ -151,7 +173,7 @@
         e.giftable ? h("p", { class: "muted small", text: "Can be gifted." }) : null,
         e.items.length > 1 || e.bundle ? h("div", { class: "fn-d-items" }, h("h4", { text: "Included" }), e.items.map(i => h("div", { class: "fn-d-item" }, i.art ? h("img", { src: i.art, alt: "", width: "40", height: "40", loading: "lazy" }) : null, h("span", {}, h("b", { text: i.name }), h("small", { text: i.type }))))) : null,
         e.tracks.length ? h("div", { class: "fn-d-items" }, h("h4", { text: "Jam tracks" }), e.tracks.map(t => h("p", { class: "small", text: `${t.title} · ${t.artist}` }))) : null,
-        buyRow(shopLink()),
+        buyRow(shopLink(e.url)),
         h("button", { type: "button", class: "btn gray small", text: "Close", onclick: close })));
       back.append(card); document.body.append(back);
     }
@@ -179,11 +201,13 @@
       const close = () => { back.remove(); document.removeEventListener("keydown", esc); }; const esc = ev => { if (ev.key === "Escape") close(); };
       document.addEventListener("keydown", esc); back.addEventListener("click", ev => { if (ev.target === back) close(); });
       const art = h("div", { class: "fn-d-art" }, h("img", { src: c.art, alt: c.name, width: "512", height: "512" })); art.style.setProperty("--c1", rarityColor(c.rarity)); art.style.setProperty("--c2", "#101826");
+      const go = previewIn(art, c.preview, c.name);
+      if (go && /emote/i.test(c.type)) go();
       back.append(h("div", { class: "fn-d" }, art, h("div", { class: "fn-d-info" }, h("span", { class: "fn-eyebrow", text: [c.typeName, c.rarityName].filter(Boolean).join(" · ") }), h("h2", { text: c.name }),
         c.desc ? h("p", { text: c.desc }) : null, c.set ? h("p", { class: "muted small", text: "Set: " + c.set }) : null, c.intro ? h("p", { class: "muted small", text: c.intro }) : null,
         c.added ? h("p", { class: "muted small", text: "Added " + day(c.added) }) : null,
         h("p", { class: "small", text: c.shopHistory ? `Seen in the item shop ${c.shopHistory} ${c.shopHistory === 1 ? "time" : "times"}${c.lastSeen ? `, last on ${day(c.lastSeen)}` : ""}.` : "Not in the item shop yet." }),
-        buyRow(shopLink()),
+        buyRow(shopLink(c.url)),
         h("button", { type: "button", class: "btn gray small", text: "Close", onclick: close }))));
       document.body.append(back);
     }

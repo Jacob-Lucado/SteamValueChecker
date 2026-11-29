@@ -1,6 +1,7 @@
 // Fortnite data for the dashboard: the item shop, news, map, new cosmetics, cosmetic search and (with a key) player stats.
 // Everything comes from the free fortnite-api.com, cached for a few minutes so the dashboard never hammers it, and trimmed down
 // to just what the page draws. A slow or broken upstream never takes the page down: the last good copy keeps being served.
+import { createHash } from "node:crypto";
 import { UserError } from "./errors.js";
 
 const BASE = "https://fortnite-api.com";
@@ -9,6 +10,34 @@ const TTL = { shop: 10 * MIN, news: 15 * MIN, map: 60 * MIN, fresh: 30 * MIN, st
 
 const https = u => (typeof u === "string" && /^https:\/\//i.test(u) ? u : null);
 const clip = (t, n) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+// fortnite.com has a page for every cosmetic: /item-shop/<category>/<name>-<last 8 hex of md5("<BackendType>:<id in lower case>")>,
+// for example /item-shop/outfits/oro-9aa861fa or /item-shop/emotes/get-griddy-da648865. Only the categories checked against
+// real pages are deep-linked; anything else (and bundles, whose ids work differently) opens the shop searched for that name.
+const ITEM_PAGES = { AthenaCharacter: "outfits", AthenaPickaxe: "pickaxes", AthenaDance: "emotes", AthenaBackpack: "back-bling" };
+const SEARCH_TYPES = { AthenaCharacter: "Outfit", AthenaPickaxe: "Pickaxe", AthenaDance: "Emote", AthenaBackpack: "Back Bling", AthenaGlider: "Glider", AthenaItemWrap: "Wrap" };
+const SHOP = "https://www.fortnite.com/item-shop";
+export const itemSlug = name => String(name ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\s]/g, "").trim().replace(/\s+/g, "-");
+/** The fortnite.com page for one cosmetic, or null when its category isn't one we know the address of. */
+export function itemPage(backend, id, name) {
+    const cat = ITEM_PAGES[backend], slug = itemSlug(name);
+    if (!cat || !id || !slug) return null;
+    return `${SHOP}/${cat}/${slug}-${createHash("md5").update(`${backend}:${String(id).toLowerCase()}`).digest("hex").slice(24)}`;
+}
+/** The shop searched for one thing by name, which fortnite.com supports for anything in it. */
+export const shopSearch = (title, assetType = null) => `${SHOP}?${new URLSearchParams({ ...(assetType ? { assetType } : {}), title: String(title ?? "") })}`;
+/** Where "Buy in the Fortnite shop" should go for a shop entry: the item's own page when we can, else the shop searched for it. */
+export function entryLink(e) {
+    const first = e.brItems?.[0] ?? null;
+    if (e.bundle?.name) return shopSearch(e.bundle.name, "Offer");
+    if (first) return itemPage(first.type?.backendValue, first.id, first.name) ?? shopSearch(first.name, SEARCH_TYPES[first.type?.backendValue] ?? null);
+    if (e.tracks?.length) return shopSearch(e.tracks[0].title, "Jam Track");
+    const other = e.cars?.[0] ?? e.instruments?.[0];
+    return other?.name ? shopSearch(other.name) : null;
+}
+
+/** Epic's showcase video for a cosmetic (a YouTube id), when it has one. Emotes almost always do. */
+export const videoOf = i => (typeof i?.showcaseVideo === "string" && /^[A-Za-z0-9_-]{11}$/.test(i.showcaseVideo) ? i.showcaseVideo : null);
 
 /** What kind of thing a shop entry is, in the words the page uses for its filter. */
 function kindOf(e) {
@@ -28,7 +57,9 @@ export function slimEntry(e) {
     const art = https(e.newDisplayAsset?.renderImages?.[0]?.image) ?? https(e.bundle?.image) ?? https(first?.images?.featured) ?? https(first?.images?.icon) ?? https(track?.albumArt) ?? https(car?.images?.large) ?? https(inst?.images?.large) ?? https(first?.images?.smallIcon);
     const name = clip(e.bundle?.name ?? lead?.name ?? track?.title ?? e.devName, 80);
     const rarity = lead?.series?.value ? String(lead.series.backendValue ?? lead.series.value) : String(lead?.rarity?.value ?? "common");
-    const items = [...(e.brItems ?? []), ...(e.cars ?? []), ...(e.instruments ?? [])].map(i => ({ name: clip(i.name, 60), type: String(i.type?.displayValue ?? ""), art: https(i.images?.smallIcon ?? i.images?.small ?? i.images?.icon), })).slice(0, 12);
+    const items = [...(e.brItems ?? []), ...(e.cars ?? []), ...(e.instruments ?? [])].map(i => ({ name: clip(i.name, 60), type: String(i.type?.displayValue ?? ""), art: https(i.images?.smallIcon ?? i.images?.small ?? i.images?.icon), video: videoOf(i) })).slice(0, 12);
+    // the preview: the lead item's video, or for a bundle the first item that has one (an emote shows best)
+    const preview = videoOf(first) ?? videoOf((e.brItems ?? []).find(i => i.type?.backendValue === "AthenaDance" && videoOf(i))) ?? videoOf((e.brItems ?? []).find(videoOf));
     const tracks = (e.tracks ?? []).slice(0, 3).map(t => ({ title: clip(t.title, 60), artist: clip(t.artist, 60) }));
     return {
         id: String(e.offerId ?? e.devName ?? name), name, kind: kindOf(e), rarity, rarityName: clip(lead?.series?.value ?? lead?.rarity?.displayValue ?? "", 40),
@@ -38,7 +69,7 @@ export function slimEntry(e) {
         artist: track ? clip(track.artist, 60) : "", items, tracks,
         set: clip(first?.set?.value, 60), intro: first?.introduction ? clip(first.introduction.text, 80) : "",
         colors: e.colors && typeof e.colors === "object" ? [e.colors.color1, e.colors.color3, e.colors.textBackgroundColor].filter(c => /^[0-9a-f]{6,8}$/i.test(c ?? "")).map(c => c.slice(0, 6)) : [],
-        display: String(e.layout?.displayType ?? "tileGrid")
+        display: String(e.layout?.displayType ?? "tileGrid"), url: entryLink(e), preview
     };
 }
 
@@ -171,5 +202,5 @@ function slimCosmetic(c) {
     if (!c?.name) return null;
     const art = https(c.images?.icon) ?? https(c.images?.smallIcon);
     if (!art) return null;
-    return { id: String(c.id ?? c.name), name: clip(c.name, 80), type: String(c.type?.value ?? ""), typeName: clip(c.type?.displayValue, 30), rarity: String(c.series?.backendValue ?? c.rarity?.value ?? "common"), rarityName: clip(c.series?.value ?? c.rarity?.displayValue ?? "", 40), art, desc: clip(c.description, 160), set: clip(c.set?.value, 60), intro: clip(c.introduction?.text, 80), added: c.added ?? null, shopHistory: Array.isArray(c.shopHistory) ? c.shopHistory.length : 0, lastSeen: Array.isArray(c.shopHistory) && c.shopHistory.length ? c.shopHistory[c.shopHistory.length - 1] : null };
+    return { preview: videoOf(c), url: itemPage(c.type?.backendValue, c.id, c.name) ?? shopSearch(c.name, SEARCH_TYPES[c.type?.backendValue] ?? null), id: String(c.id ?? c.name), name: clip(c.name, 80), type: String(c.type?.value ?? ""), typeName: clip(c.type?.displayValue, 30), rarity: String(c.series?.backendValue ?? c.rarity?.value ?? "common"), rarityName: clip(c.series?.value ?? c.rarity?.displayValue ?? "", 40), art, desc: clip(c.description, 160), set: clip(c.set?.value, 60), intro: clip(c.introduction?.text, 80), added: c.added ?? null, shopHistory: Array.isArray(c.shopHistory) ? c.shopHistory.length : 0, lastSeen: Array.isArray(c.shopHistory) && c.shopHistory.length ? c.shopHistory[c.shopHistory.length - 1] : null };
 }
