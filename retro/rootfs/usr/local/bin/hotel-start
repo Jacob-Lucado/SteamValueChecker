@@ -75,7 +75,13 @@ if [ ! -f "$DATA/texts/ExternalTexts.json" ]; then
 fi
 ln -sf "$DATA/texts/ExternalTexts.json" "$HOTEL/hotel-files/gamedata/ExternalTexts.json"
 cp /etc/hotel/seasonal-texts.json "$HOTEL/hotel-files/gamedata/seasonal-texts.json"
-chown -R www-data:www-data "$DATA/badges" "$DATA/ads" "$DATA/texts"
+# Logos made with the logo generator live on the volume too, or a redeploy loses the hotel's logo.
+mkdir -p "$DATA/logos"
+if [ ! -L "$CMS/public/assets/images/generated-logos" ]; then
+    rm -rf "$CMS/public/assets/images/generated-logos"
+    ln -s "$DATA/logos" "$CMS/public/assets/images/generated-logos"
+fi
+chown -R www-data:www-data "$DATA/badges" "$DATA/ads" "$DATA/texts" "$DATA/logos"
 if [ ! -f "$DATA/storage/app/public/website_news_images/default.png" ]; then
     cp "$CMS/public/assets/images/hotel.png" "$DATA/storage/app/public/website_news_images/default.png"
 fi
@@ -288,6 +294,8 @@ set_env SESSION_SECURE_COOKIE "$([ "$HTTPS_FLAG" = on ] && echo true || echo fal
 # Every request comes through Fly's proxy and then nginx.
 set_env TRUSTED_PROXIES '*'
 # Discord sign-in. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET as Fly secrets; PHP never sees the machine's own env.
+# Badges, texts, ads and logos are kept on the volume, so the website may save files there.
+set_env HOTEL_FILE_ROOTS "$DATA"
 set_env DISCORD_CLIENT_ID "${DISCORD_CLIENT_ID:-}"
 set_env DISCORD_CLIENT_SECRET "${DISCORD_CLIENT_SECRET:-}"
 # Optional: with both set, players who sign in with Discord are added to the support server. The bot must already be in it.
@@ -332,6 +340,16 @@ $user = App\Models\User::where('username', getenv('ADMIN_USER'))->firstOrFail();
 $user->forceFill(['username' => getenv('ADMIN_USER'), 'mail' => getenv('ADMIN_EMAIL'), 'password' => getenv('ADMIN_PASSWORD')])->save();
 PHP
 fi
+
+# A logo made before generated logos were kept on the volume is gone; show the default one instead.
+logo=$(sql plus -N -e "SELECT value FROM website_settings WHERE \`key\` = 'cms_logo'" 2>/dev/null || true)
+case "$logo" in
+    /assets/images/generated-logos/*)
+        if [ ! -f "$CMS/public$logo" ]; then
+            sql plus -e "UPDATE website_settings SET value = '/assets/images/lucado-logo.png' WHERE \`key\` = 'cms_logo'"
+        fi
+        ;;
+esac
 
 sql plus <<EOF
 UPDATE website_settings SET value = CASE \`key\`
