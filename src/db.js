@@ -46,6 +46,7 @@ import { rsvpSchema, rsvpStore } from "./eventrsvp.js";
 import { splitSchema, splitStore } from "./bundlesplit.js";
 import { insightsSchema, insightsStore } from "./insights.js";
 import { shopSchema, shopStore } from "./shop.js";
+import { fnVideoSchema, fnVideoStore } from "./fortnitevideo.js";
 import { hiddenGuilds, isHidden } from "./hidden.js";
 import { giftSchema, giftStore } from "./giftstore.js";
 import { socialSchema, socialStore } from "./socialstore.js";
@@ -249,7 +250,8 @@ ${shieldSchema}
 ${rsvpSchema}
 ${splitSchema}
 ${insightsSchema}
-${shopSchema}`;
+${shopSchema}
+${fnVideoSchema}`;
 
 
 export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.now() } = {}) {
@@ -456,6 +458,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     const splitsDb = splitStore({ run, get, all, now });
     const insightsDb = insightsStore({ run, get, all });
     const shopDb = shopStore({ run, get, all, now });
+    const fnVideos = fnVideoStore({ run, get, now });
     // XP also fills the server shop wallet, when that server has a shop
     const addXpAndPoints = (guildId, userId, amount, opts) => { const r = community.addXp(guildId, userId, amount, opts); if (amount > 0 && !isHidden(guildId)) shopDb.earnFromXp(guildId, userId, Math.round(amount)); return r; };
     const grabber = grabberStore({ run, get, clean, now });
@@ -1033,6 +1036,6 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
         countLibrary, listLibrary, upsertLibrary, setLibraryPaid, removeLibrary, setLibraryStatus, setProfile, publicProfileIds, getProfileBySlug, upsertSnapshot, listSnapshots, hasSnapshotToday, usersWithLibrary, sharedLeaderboard, sharedFinished, sharedUsers, sharedHours, sharedHoursBetween, sharedGameHours,
         purgeHiddenGuilds, prunePolls, ownersOf, sharingMembers, setGameNight, gameNightOn, guildsWithGameNight, setGroupMin, setWeeklyDigest, guildsWithDigest, markGuildDigest, sharedWatchedItems, setFreeFeed, guildsWithFreeFeed, setHotMin, guildsWithHot, setSaleFeed, guildsWithSaleFeed, guildHasSeen, guildMarkSeen, pruneGuildSeen, guildStats, guildsWithGroupPings, getGuildDeal, setGuildDeal,
         addServerGame, listServerGames, getServerGame, toggleVote, removeServerGame,
-        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, addXp: addXpAndPoints
+        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, addXp: addXpAndPoints
     };
 }

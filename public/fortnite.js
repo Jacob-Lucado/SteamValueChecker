@@ -140,18 +140,24 @@
       const code = st.status && st.status.creatorCode;
       return h("div", { class: "fn-buy" }, h("a", { class: "btn blue", href: url, target: "_blank", rel: "noopener noreferrer", text: "Buy in the Fortnite shop" }), copy, code ? h("small", { class: "muted", text: `Opens with creator code ${code.toUpperCase()} already applied.` }) : null);
     }
-    /** Epic's showcase video in place of the picture. Muted and looping, like the preview in the game; tap for sound. */
-    function previewIn(art, id, name) {
-      if (!id) return;
-      const play = h("button", { type: "button", class: "fn-play", "aria-label": "Play the preview of " + name }, h("span", { text: "▶" }), h("b", { text: "Preview" }));
-      const start = () => {
-        const f = h("iframe", { class: "fn-video", src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&loop=1&playlist=${encodeURIComponent(id)}&controls=1&rel=0&playsinline=1&modestbranding=1`,
-          title: "Preview of " + name, allow: "autoplay; encrypted-media; picture-in-picture", allowfullscreen: "true", loading: "lazy", referrerpolicy: "strict-origin-when-cross-origin" });
-        art.replaceChildren(f); art.classList.add("playing");
+    /** Epic's own render video (the one fortnite.com plays) over the picture: muted and looping like the game's preview, with a button for sound. */
+    function previewIn(art, preview, name, page) {
+      const show = p => {
+        if (!p || !p.sm || art.querySelector("video")) return;
+        const wide = window.matchMedia("(min-width: 721px)").matches;
+        const v = h("video", { class: "fn-video", src: wide ? p.md : p.sm, autoplay: "", muted: "", loop: "", playsinline: "", preload: "auto", "aria-label": "Preview of " + name });
+        v.muted = true; v.defaultMuted = true;
+        const img = art.querySelector("img"); if (img) v.poster = img.src;
+        const sound = h("button", { type: "button", class: "fn-sound", "aria-label": "Turn the sound on", "aria-pressed": "false" }, h("span", { text: "🔇" }), h("b", { text: "Sound" }));
+        sound.addEventListener("click", () => { v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); sound.setAttribute("aria-pressed", String(!v.muted)); sound.setAttribute("aria-label", v.muted ? "Turn the sound on" : "Turn the sound off"); sound.firstChild.textContent = v.muted ? "🔇" : "🔊"; });
+        v.addEventListener("error", () => { v.remove(); sound.remove(); art.classList.remove("playing"); }, { once: true });
+        v.addEventListener("playing", () => art.classList.add("playing"), { once: true });
+        art.append(v, sound);
+        v.play().catch(() => {});
       };
-      play.addEventListener("click", start);
-      art.append(play);
-      return start;
+      if (preview) { show(preview); return; }
+      // not looked up yet (an item that isn't in today's shop): ask once, quietly
+      if (page) api("/api/fortnite/video?page=" + encodeURIComponent(page)).then(r => show(r && r.preview)).catch(() => {});
     }
     function detail(e) {
       const back = h("div", { class: "fn-modal", role: "dialog", "aria-modal": "true", "aria-label": e.name });
@@ -163,8 +169,7 @@
       const c1 = e.colors[0] ? "#" + e.colors[0] : rarityColor(e.rarity), c2 = e.colors[1] ? "#" + e.colors[1] : "#101826";
       const art = h("div", { class: "fn-d-art" }, e.art ? h("img", { src: e.art, alt: e.name, width: "512", height: "512" }) : null);
       art.style.setProperty("--c1", c1); art.style.setProperty("--c2", c2);
-      const go = previewIn(art, e.preview, e.name);
-      if (go && /dance|emote/i.test(e.kind)) go(); // an emote is all about the moves, so it starts by itself
+      previewIn(art, e.preview, e.name, e.page);
       const card = h("div", { class: "fn-d" }, art, h("div", { class: "fn-d-info" },
         h("span", { class: "fn-eyebrow", text: [kindName(e.kind).replace(/s$/, ""), e.rarityName].filter(Boolean).join(" · ") }), h("h2", { text: e.name }),
         h("div", { class: "fn-d-price" }, price(e.price, e.regular), e.price < e.regular ? h("span", { class: "fn-chip sale", text: "Save " + n(e.regular - e.price) }) : null),
@@ -201,8 +206,7 @@
       const close = () => { back.remove(); document.removeEventListener("keydown", esc); }; const esc = ev => { if (ev.key === "Escape") close(); };
       document.addEventListener("keydown", esc); back.addEventListener("click", ev => { if (ev.target === back) close(); });
       const art = h("div", { class: "fn-d-art" }, h("img", { src: c.art, alt: c.name, width: "512", height: "512" })); art.style.setProperty("--c1", rarityColor(c.rarity)); art.style.setProperty("--c2", "#101826");
-      const go = previewIn(art, c.preview, c.name);
-      if (go && /emote/i.test(c.type)) go();
+      previewIn(art, c.preview, c.name, c.page);
       back.append(h("div", { class: "fn-d" }, art, h("div", { class: "fn-d-info" }, h("span", { class: "fn-eyebrow", text: [c.typeName, c.rarityName].filter(Boolean).join(" · ") }), h("h2", { text: c.name }),
         c.desc ? h("p", { text: c.desc }) : null, c.set ? h("p", { class: "muted small", text: "Set: " + c.set }) : null, c.intro ? h("p", { class: "muted small", text: c.intro }) : null,
         c.added ? h("p", { class: "muted small", text: "Added " + day(c.added) }) : null,

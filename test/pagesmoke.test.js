@@ -1411,39 +1411,47 @@ test("a wishlist raffle on the Giveaways page: add the game to your wishlist in 
     } finally { await browser.close(); await o.close(); }
 });
 
-test("the Fortnite shop: each item's buy button goes to that item with the creator code, and an emote plays its preview", { timeout: 120_000 }, async t => {
+test("the Fortnite shop: each item's buy button goes to that item with the creator code, and an emote plays Epic's own render", { timeout: 120_000 }, async t => {
     const browser = await launchBrowser();
     if (!browser) return t.skip("no Chromium here");
     const { createServer } = await import("node:net");
     const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
     const { createFortnite } = await import("../src/fortnite.js");
+    const { createFnVideos } = await import("../src/fortnitevideo.js");
     const entry = (over) => ({ regularPrice: 500, finalPrice: 500, offerId: "o", devName: "d", sortPriority: 1, inDate: "2026-11-27T00:00:00Z", outDate: "2099-01-01T00:00:00Z", tileSize: "Size_1_x_1", layout: { name: "Featured", rank: 1, index: 0, displayType: "tileGrid" }, ...over });
     const fetchImpl = async url => {
         const u = String(url);
         if (/v2\/shop/.test(u)) return { ok: true, status: 200, json: async () => ({ data: { date: "2026-11-29T00:00:00Z", entries: [
-            entry({ offerId: "e1", brItems: [{ id: "EID_BrainFlame", name: "SHE DID IT AGAIN", showcaseVideo: "AtBjfhAEX34", type: { value: "emote", displayValue: "Emote", backendValue: "AthenaDance" }, rarity: { value: "icon" }, images: { icon: "https://fortnite-api.com/i.png" } }] }),
+            entry({ offerId: "e1", brItems: [{ id: "EID_BrainFlame", name: "SHE DID IT AGAIN", type: { value: "emote", displayValue: "Emote", backendValue: "AthenaDance" }, rarity: { value: "icon" }, images: { icon: "https://fortnite-api.com/i.png" } }] }),
             entry({ offerId: "e2", brItems: [{ id: "CID_675_Athena_Commando_M_TheGoldenSkeleton", name: "Oro", type: { value: "outfit", displayValue: "Outfit", backendValue: "AthenaCharacter" }, rarity: { value: "legendary" }, images: { icon: "https://fortnite-api.com/o.png" } }] })
         ] } }) };
         if (/creatorcode/.test(u)) return { ok: true, status: 200, json: async () => ({ data: { code: "lucado", status: "ACTIVE" } }) };
-        return { ok: false, status: 404, json: async () => ({}) };
+        // fortnite.com's item page data: the emote has Epic's render video, the outfit page says nothing about one
+        if (/she-did-it-again-[0-9a-f]{8}\.data$/.test(u)) return { ok: true, status: 200, text: async () => '"video/webm","https://cosmo.fdeb.live.use1a.on.epicgames.com/v1/item/9g6pENdYYkPaE1kIW5HNGkzNsCuEydC2Kn9IBP29Dc0/webm-sm"' };
+        return { ok: false, status: 404, json: async () => ({}), text: async () => "" };
     };
-    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: { fortniteSvc: createFortnite({ fetchImpl, creatorCode: "LUCADO" }) } });
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: { fortniteSvc: createFortnite({ fetchImpl, creatorCode: "LUCADO", videos: createFnVideos({ fetchImpl, gapMs: 0 }) }) } });
     try {
         const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
         const page = await ctx.newPage();
         await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
-        await page.route(/youtube-nocookie\.com/, r => r.fulfill({ status: 200, contentType: "text/html", body: "<p>video</p>" }));
+        const asked = []; await page.route(/cosmo\.fdeb/, r => { asked.push(r.request().url()); }); // held open, so the video element stays put
+        await page.route(/youtube/, r => { asked.push(r.request().url()); return r.abort(); });
         const errors = []; page.on("pageerror", e => errors.push(e.message));
         await page.goto(`${o.base}/fortnite`, { waitUntil: "load" });
         await page.getByRole("button", { name: /^Oro,/ }).click();
         const buy = page.getByRole("link", { name: "Buy in the Fortnite shop" });
         assert.equal(await buy.getAttribute("href"), "https://www.fortnite.com/item-shop/outfits/oro-9aa861fa?creator-code=LUCADO");
-        assert.equal(await page.locator(".fn-video").count(), 0, "an outfit waits for a tap");
+        await page.waitForTimeout(600);
+        assert.equal(await page.locator(".fn-video").count(), 0, "no video for an item that doesn't have one");
         await page.keyboard.press("Escape");
         await page.getByRole("button", { name: /^SHE DID IT AGAIN,/ }).click();
         const video = page.locator(".fn-video");
         await video.waitFor({ state: "attached", timeout: 10_000 });
-        assert.match(await video.getAttribute("src"), /youtube-nocookie\.com\/embed\/AtBjfhAEX34\?autoplay=1&mute=1&loop=1/);
+        assert.equal(await video.getAttribute("src"), "https://cosmo.fdeb.live.use1a.on.epicgames.com/v1/item/9g6pENdYYkPaE1kIW5HNGkzNsCuEydC2Kn9IBP29Dc0/webm-md", "Epic's own video, the bigger size on a wide screen");
+        assert.equal(await video.evaluate(v => v.muted && v.loop && v.autoplay), true, "muted and looping, like the game");
+        assert.equal(await page.locator(".fn-sound").count(), 1, "with a sound button");
+        assert.ok(!asked.some(u => /youtube/.test(u)), "nothing from YouTube");
         assert.match(await page.getByRole("link", { name: "Buy in the Fortnite shop" }).getAttribute("href"), /\/item-shop\/emotes\/she-did-it-again-[0-9a-f]{8}\?creator-code=LUCADO$/);
         assert.deepEqual(errors, []);
         await ctx.close();

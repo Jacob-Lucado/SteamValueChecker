@@ -3,6 +3,7 @@
 // to just what the page draws. A slow or broken upstream never takes the page down: the last good copy keeps being served.
 import { createHash } from "node:crypto";
 import { UserError } from "./errors.js";
+import { videoUrls } from "./fortnitevideo.js";
 
 const BASE = "https://fortnite-api.com";
 const MIN = 60_000;
@@ -36,8 +37,13 @@ export function entryLink(e) {
     return other?.name ? shopSearch(other.name) : null;
 }
 
-/** Epic's showcase video for a cosmetic (a YouTube id), when it has one. Emotes almost always do. */
-export const videoOf = i => (typeof i?.showcaseVideo === "string" && /^[A-Za-z0-9_-]{11}$/.test(i.showcaseVideo) ? i.showcaseVideo : null);
+const pageOf = i => (i ? itemPage(i.type?.backendValue, i.id, i.name) : null);
+/** Whose video to show for a shop entry: the lead item, or in a bundle an emote if it has one (the moves show best), else the first item with a page. */
+export function previewPage(e) {
+    const br = e.brItems ?? [];
+    if (!e.bundle) return pageOf(br[0]);
+    return pageOf(br.find(i => i.type?.backendValue === "AthenaDance")) ?? br.map(pageOf).find(Boolean) ?? null;
+}
 
 /** What kind of thing a shop entry is, in the words the page uses for its filter. */
 function kindOf(e) {
@@ -57,9 +63,7 @@ export function slimEntry(e) {
     const art = https(e.newDisplayAsset?.renderImages?.[0]?.image) ?? https(e.bundle?.image) ?? https(first?.images?.featured) ?? https(first?.images?.icon) ?? https(track?.albumArt) ?? https(car?.images?.large) ?? https(inst?.images?.large) ?? https(first?.images?.smallIcon);
     const name = clip(e.bundle?.name ?? lead?.name ?? track?.title ?? e.devName, 80);
     const rarity = lead?.series?.value ? String(lead.series.backendValue ?? lead.series.value) : String(lead?.rarity?.value ?? "common");
-    const items = [...(e.brItems ?? []), ...(e.cars ?? []), ...(e.instruments ?? [])].map(i => ({ name: clip(i.name, 60), type: String(i.type?.displayValue ?? ""), art: https(i.images?.smallIcon ?? i.images?.small ?? i.images?.icon), video: videoOf(i) })).slice(0, 12);
-    // the preview: the lead item's video, or for a bundle the first item that has one (an emote shows best)
-    const preview = videoOf(first) ?? videoOf((e.brItems ?? []).find(i => i.type?.backendValue === "AthenaDance" && videoOf(i))) ?? videoOf((e.brItems ?? []).find(videoOf));
+    const items = [...(e.brItems ?? []), ...(e.cars ?? []), ...(e.instruments ?? [])].map(i => ({ name: clip(i.name, 60), type: String(i.type?.displayValue ?? ""), art: https(i.images?.smallIcon ?? i.images?.small ?? i.images?.icon) })).slice(0, 12);
     const tracks = (e.tracks ?? []).slice(0, 3).map(t => ({ title: clip(t.title, 60), artist: clip(t.artist, 60) }));
     return {
         id: String(e.offerId ?? e.devName ?? name), name, kind: kindOf(e), rarity, rarityName: clip(lead?.series?.value ?? lead?.rarity?.displayValue ?? "", 40),
@@ -69,11 +73,13 @@ export function slimEntry(e) {
         artist: track ? clip(track.artist, 60) : "", items, tracks,
         set: clip(first?.set?.value, 60), intro: first?.introduction ? clip(first.introduction.text, 80) : "",
         colors: e.colors && typeof e.colors === "object" ? [e.colors.color1, e.colors.color3, e.colors.textBackgroundColor].filter(c => /^[0-9a-f]{6,8}$/i.test(c ?? "")).map(c => c.slice(0, 6)) : [],
-        display: String(e.layout?.displayType ?? "tileGrid"), url: entryLink(e), preview
+        display: String(e.layout?.displayType ?? "tileGrid"), url: entryLink(e), page: previewPage(e), preview: null
     };
 }
 
-export function createFortnite({ fetchImpl = globalThis.fetch, now = () => Date.now(), apiKey = "", creatorCode = "LUCADO", log = () => {} } = {}) {
+export function createFortnite({ fetchImpl = globalThis.fetch, now = () => Date.now(), apiKey = "", creatorCode = "LUCADO", log = () => {}, videos = null } = {}) {
+    // Epic's render videos, filled in from what we already know each time a list goes out; anything new gets looked up in the background
+    const withVideos = list => { videos?.want(list.map(x => x.page).filter(Boolean)); return list.map(x => ({ ...x, preview: videoUrls(videos?.get(x.page)) })); };
     const cache = new Map();
     const get = async (key, ttl, load) => {
         const hit = cache.get(key);
@@ -101,7 +107,7 @@ export function createFortnite({ fetchImpl = globalThis.fetch, now = () => Date.
                 for (const s of sections) s.entries.sort((a, b) => (b.sort - a.sort) || (b.price - a.price));
                 const next = new Date(now()); next.setUTCHours(24, 0, 0, 0);
                 return { date: d?.date ?? null, refreshAt: next.getTime(), count: entries.length, sections };
-            });
+            }).then(s => ({ ...s, sections: s.sections.map(x => ({ ...x, entries: withVideos(x.entries) })) }));
         } catch { throw down(); }
     }
 
@@ -139,7 +145,7 @@ export function createFortnite({ fetchImpl = globalThis.fetch, now = () => Date.
                 const d = await json("/v2/cosmetics/new");
                 const items = (d?.items?.br ?? []).map(slimCosmetic).filter(Boolean);
                 return { build: clip(String(d?.build ?? "").replace(/^\+\+Fortnite\+/, ""), 60), items };
-            });
+            }).then(f => ({ ...f, items: withVideos(f.items) }));
         } catch { throw down(); }
     }
 
@@ -151,7 +157,7 @@ export function createFortnite({ fetchImpl = globalThis.fetch, now = () => Date.
             return await get("s:" + term.toLowerCase(), TTL.search, async () => {
                 const d = await json(`/v2/cosmetics/br/search/all?matchMethod=contains&language=en&name=${encodeURIComponent(term)}`).catch(e => { if (e.status === 404) return []; throw e; });
                 return (d ?? []).map(slimCosmetic).filter(Boolean).slice(0, 60);
-            });
+            }).then(list => list.map(x => ({ ...x, preview: videoUrls(videos?.get(x.page)) })));
         } catch (e) { if (e instanceof UserError) throw e; throw down(); }
     }
 
@@ -195,12 +201,14 @@ export function createFortnite({ fetchImpl = globalThis.fetch, now = () => Date.
             });
         } catch { throw down(); }
     }
-    return { creator, creatorCode: clip(creatorCode, 30), shop, news: newsFeed, map, fresh, search, status, stats, hasStats: Boolean(apiKey) };
+    /** Someone opened an item we have no video for yet: look it up now (fortnite.com's page for it, once). */
+    async function video(page) { return videos ? videoUrls(await videos.lookup(page)) : null; }
+    return { video, videoStatus: () => videos?.status() ?? null, creator, creatorCode: clip(creatorCode, 30), shop, news: newsFeed, map, fresh, search, status, stats, hasStats: Boolean(apiKey) };
 }
 
 function slimCosmetic(c) {
     if (!c?.name) return null;
     const art = https(c.images?.icon) ?? https(c.images?.smallIcon);
     if (!art) return null;
-    return { preview: videoOf(c), url: itemPage(c.type?.backendValue, c.id, c.name) ?? shopSearch(c.name, SEARCH_TYPES[c.type?.backendValue] ?? null), id: String(c.id ?? c.name), name: clip(c.name, 80), type: String(c.type?.value ?? ""), typeName: clip(c.type?.displayValue, 30), rarity: String(c.series?.backendValue ?? c.rarity?.value ?? "common"), rarityName: clip(c.series?.value ?? c.rarity?.displayValue ?? "", 40), art, desc: clip(c.description, 160), set: clip(c.set?.value, 60), intro: clip(c.introduction?.text, 80), added: c.added ?? null, shopHistory: Array.isArray(c.shopHistory) ? c.shopHistory.length : 0, lastSeen: Array.isArray(c.shopHistory) && c.shopHistory.length ? c.shopHistory[c.shopHistory.length - 1] : null };
+    return { page: pageOf(c), preview: null, url: itemPage(c.type?.backendValue, c.id, c.name) ?? shopSearch(c.name, SEARCH_TYPES[c.type?.backendValue] ?? null), id: String(c.id ?? c.name), name: clip(c.name, 80), type: String(c.type?.value ?? ""), typeName: clip(c.type?.displayValue, 30), rarity: String(c.series?.backendValue ?? c.rarity?.value ?? "common"), rarityName: clip(c.series?.value ?? c.rarity?.displayValue ?? "", 40), art, desc: clip(c.description, 160), set: clip(c.set?.value, 60), intro: clip(c.introduction?.text, 80), added: c.added ?? null, shopHistory: Array.isArray(c.shopHistory) ? c.shopHistory.length : 0, lastSeen: Array.isArray(c.shopHistory) && c.shopHistory.length ? c.shopHistory[c.shopHistory.length - 1] : null };
 }

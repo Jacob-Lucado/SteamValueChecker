@@ -1,8 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
-    { version: "2026.11.143", date: "2026-11-29", title: "Fortnite: straight to the item, with previews", items: [
+    { version: "2026.11.143", date: "2026-11-29", title: "Fortnite: straight to the item, with Epic's own previews", items: [
         "On the Fortnite page, \"Buy in the Fortnite shop\" now opens that exact item on fortnite.com (outfits, emotes, pickaxes and back blings), with creator code LUCADO already applied. Bundles, jam tracks and everything else open the shop searched for that item.",
-        "Items with a showcase video now have a Preview. Emotes start playing as soon as you open them (muted, on a loop, tap for sound), and a little play badge on a tile tells you there's a video.",
+        "Open an item and it plays Epic's own render, the same video fortnite.com shows: the emote dancing, the outfit turning. It loops muted, and there's a Sound button for the music. A little play badge on a tile tells you there's a video.",
     ] },
     { version: "2026.11.142", date: "2026-11-29", title: "Wishlist raffles and a better Giveaways page", items: [
         "Giveaways can be wishlist raffles now: to enter, people need the game on their wishlist (added here or synced from Steam). It's a nice way for indie devs to collect wishlists. Set it with `/server giveaway rules wishlist:` or the Wishlist raffle box on the Run giveaways page.",
