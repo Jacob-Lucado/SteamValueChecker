@@ -6,7 +6,7 @@
     const { api, app, busy, field, h, pageHead, select, serverPicker, state, toast } = ctx;
     const servers = state.me.servers.filter(g => g.bot !== false);
     const guild = serverPicker(servers), out = h("div");
-    app.replaceChildren(pageHead("Trivia", "Guess the game from clues that get easier. Tap the right title; the sooner you get it, the more points. Scores add up per server. In Discord: /server trivia.",),
+    app.replaceChildren(pageHead("Trivia", "Guess the game from clues that get easier. Tap the right title; the sooner you get it, the more points. Scores add up per server. In Discord: /together trivia.",),
       h("div", { class: "panel" }, servers.length > 1 ? field("Server", guild) : null), out);
     async function load() {
       if (!servers.length) { out.replaceChildren(h("p", { class: "muted", text: "Invite the bot to a server first." })); return; }
@@ -60,7 +60,7 @@
           h("div", { class: "row" }, hi, lo));
       };
       start.addEventListener("click", () => busy(start, async () => { const res = await step({}); stage.replaceChildren(gameCard(res.round, 0, res.token, null)); }));
-      box.append(h("p", { class: "muted small", text: "Guess whether the next game's launch price, Steam review count or Metacritic score is higher or lower. Every right guess keeps the streak going. In Discord: /server trivia hilo." }), stage, h("div", { class: "row" }, start));
+      box.append(h("p", { class: "muted small", text: "Guess whether the next game's launch price, Steam review count or Metacritic score is higher or lower. Every right guess keeps the streak going. In Discord: /together trivia hilo." }), stage, h("div", { class: "row" }, start));
       stage.replaceChildren();
       if (d.hilo.top.length) box.append(h("ul", { class: "plain" }, d.hilo.top.map((r, i) => h("li", { text: `${["🥇", "🥈", "🥉"][i] || (i + 1) + "."} ${r.name}: ${r.best} in a row` }))));
       if (d.hilo.mine) box.append(h("p", { class: "muted small", text: `Your best here: ${d.hilo.mine.best}.` }));

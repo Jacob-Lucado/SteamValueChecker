@@ -123,6 +123,9 @@ import { createCalendarHandlers } from "./calendarhandlers.js";
 import { createLfgHandlers } from "./lfghandlers.js";
 import { createPactService } from "./pact.js";
 import { createPledgeService } from "./pledge.js";
+import { createTourneyService } from "./tourneysvc.js";
+import { createTourneyHandlers } from "./tourneyhandlers.js";
+import { createShield } from "./shield.js";
 import { createDashboard, restrictedText } from "./dashboard/server.js";
 import { createDiscordRest } from "./dashboard/discord.js";
 import { createVault } from "./vault.js";
@@ -216,7 +219,7 @@ const CONTENT_INTENT = Boolean(APP_FLAGS & ((1 << 18) | (1 << 19)));
 console.log(CONTENT_INTENT ? "[ai] Message Content intent is on: \"Hey AI\" and mentions work." : "[ai] Message Content intent is off: only mentions of the bot work. Turn it on in the Developer Portal (Bot > Privileged Gateway Intents) so \"Hey AI\" works too.");
 console.log(cfg.anthropicKey ? "[ai] The bot has its own AI key." : "[ai] No bot AI key: the bot answers common questions itself, and servers can bring their own key.");
 console.log(MEMBERS_INTENT ? "[community] Server Members intent is on: welcome messages and invite tracking are active." : "[community] Server Members intent is off: turn it on in the Developer Portal (Bot > Privileged Gateway Intents) for welcome messages and invite tracking.");
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildMessageReactions, ...(MEMBERS_INTENT ? [GatewayIntentBits.GuildMembers] : []), ...(CONTENT_INTENT ? [GatewayIntentBits.MessageContent] : [])], partials: [Partials.Channel] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.GuildInvites, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildModeration, ...(MEMBERS_INTENT ? [GatewayIntentBits.GuildMembers] : []), ...(CONTENT_INTENT ? [GatewayIntentBits.MessageContent] : [])], partials: [Partials.Channel] });
 client.setMaxListeners(30); // each feature adds its own startup listener, and there are now more than the default ten
 const lastRun = new Map();
 const db = openDb(cfg.dbPath);
@@ -233,7 +236,7 @@ panels.register("alerts", alertPanel({ db }));
 // "Run it" in a hub menu replays the command as if it had been typed, minus options (only commands with none are offered).
 const runFromPanel = (i, hub, path, vals) => { try { db.bumpMeta(`pnuse:${hub} ${path.join(" ")}`); } catch { /* counting is best effort */ } return replayAsCommand(i, hub, path, onInteraction, vals); };
 const glanceFor = areaGlance(db);
-const HUB_MENUS = ["games", "me", "server", "manage", "bot", "mod", "music"];
+const HUB_MENUS = ["games", "me", "together", "server", "manage", "bot", "mod", "music"];
 const GLANCE = {
     me: ctx => { const u = ctx.user; return ["", `Watching **${ctx.db.countItems(u.discord_id)}** games · prices in **${u.region}** · alerts ${u.paused ? "paused" : "on"}`]; }
 };
@@ -305,7 +308,7 @@ const topgg = createTopgg({
 });
 const moderation = createModeration({ db, api: botRest, appealUrl: cfg.dashboard?.publicUrl ?? null, dm: (id, p) => discord.sendDm(id, p), botId: () => client.user?.id ?? cfg.clientId });
 const automod = createAutomod({ db, api: botRest, mod: moderation, botId: () => client.user?.id ?? cfg.clientId, log: t => console.warn(`[automod] ${t}`) });
-const modUi = createModHandlers({ db, mod: moderation, automod, publicUrl: cfg.dashboard?.publicUrl ?? null });
+const modUi = createModHandlers({ db, mod: moderation, automod, shield: () => shield, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const streamGw = createStreamGiveaways({ db, giveaways: () => giveaways });
 const streams = createStreams({ db, api: botRest, onEnd: (g, u) => streamGw.onEnd(g, u) });
 const memes = createMemes();
@@ -430,6 +433,62 @@ const lfg = createLfgService({ db, discord: gwDiscord, log: m => console.log(`[l
 const pact = createPactService({ db, itad, discord: gwDiscord, log: m => console.log(`[pact] ${m}`) });
 const pledge = createPledgeService({ db, discord: gwDiscord, log: m => console.log(`[pledge] ${m}`), refresh: async userId => { const link = db.getSteamLink(userId); if (link?.steamid) await syncSteamLibrary({ db, itad, userId, steamid: link.steamid, apiKey: cfg.steamApiKey, achievements: false }); } });
 const lfgUi = createLfgHandlers({ db, lfg, pact, pledge });
+const tourney = createTourneyService({ db, discord: gwDiscord, publicUrl: cfg.dashboard?.publicUrl ? cfg.dashboard.publicUrl.replace(/\/$/, "") : null, log: m => console.log(`[tournament] ${m}`) });
+const tourneyUi = createTourneyHandlers({ db, tourney });
+// Raid Shield (shield.js) reaches Discord only through this.
+const shieldDiscord = {
+    async lockdown(guildId, untilMs) {
+        const iso = untilMs ? new Date(untilMs).toISOString() : null;
+        await client.rest.put(`/guilds/${guildId}/incident-actions`, { body: { invites_disabled_until: iso, dms_disabled_until: iso } });
+    },
+    async stripRoles(guildId, userId, reason) {
+        const g = await client.guilds.fetch(guildId), m = await g.members.fetch(userId);
+        const roles = [...m.roles.cache.values()].filter(r => r.id !== g.id && !r.managed && r.editable);
+        if (roles.length) await m.roles.remove(roles, reason);
+        return roles.map(r => r.name);
+    },
+    async postLog(guildId, payload) {
+        const c = db.getCommunity(guildId), ch = c.mod_log_channel ?? c.log_channel ?? null;
+        if (ch) await gwDiscord.post(ch, payload);
+    },
+    async dmOwner(guildId, payload) { const g = await client.guilds.fetch(guildId); await gwDiscord.dm(g.ownerId, payload); },
+    async snapshot(guildId) {
+        const g = await client.guilds.fetch(guildId);
+        const roles = [...(await g.roles.fetch()).values()].filter(r => r.id !== g.id && !r.managed)
+            .map(r => ({ id: r.id, name: r.name, color: r.color, hoist: r.hoist, mentionable: r.mentionable, permissions: r.permissions.bitfield.toString(), position: r.position }));
+        const channels = [...(await g.channels.fetch()).values()].filter(c => c && !c.isThread?.())
+            .map(c => ({ id: c.id, name: c.name, type: c.type, parentId: c.parentId ?? null, position: c.rawPosition ?? c.position ?? 0, topic: c.topic ?? null, nsfw: Boolean(c.nsfw), rateLimitPerUser: c.rateLimitPerUser ?? 0,
+                bitrate: c.bitrate ?? null, userLimit: c.userLimit ?? null,
+                overwrites: [...(c.permissionOverwrites?.cache?.values() ?? [])].map(o => ({ id: o.id, type: o.type, allow: o.allow.bitfield.toString(), deny: o.deny.bitfield.toString() })) }));
+        return { roles, channels };
+    },
+    async live(guildId) {
+        const g = await client.guilds.fetch(guildId);
+        return { roles: [...(await g.roles.fetch()).keys()], channels: [...(await g.channels.fetch()).keys()] };
+    },
+    /** Recreates roles first (so channel permissions can point at them), then categories, then the channels inside them. */
+    async restore(guildId, { roles, channels }) {
+        const g = await client.guilds.fetch(guildId), map = new Map(), why = "Raid Shield: restored from a snapshot";
+        let r = 0, c = 0;
+        for (const x of [...roles].sort((a, b) => a.position - b.position)) {
+            const made = await g.roles.create({ name: x.name, color: x.color, hoist: x.hoist, mentionable: x.mentionable, permissions: BigInt(x.permissions), reason: why });
+            map.set(x.id, made.id); r++;
+        }
+        const live = new Set((await g.roles.fetch()).keys()), liveChans = await g.channels.fetch();
+        const ow = list => list.map(o => ({ id: map.get(o.id) ?? o.id, type: o.type, allow: BigInt(o.allow), deny: BigInt(o.deny) })).filter(o => o.type === 1 || live.has(o.id) || [...map.values()].includes(o.id));
+        for (const x of [...channels].sort((a, b) => (a.type === 4 ? 0 : 1) - (b.type === 4 ? 0 : 1) || a.position - b.position)) {
+            const parent = x.parentId ? (map.get(x.parentId) ?? (liveChans.has(x.parentId) ? x.parentId : null)) : null;
+            const made = await g.channels.create({ name: x.name, type: x.type, parent, topic: x.topic ?? undefined, nsfw: x.nsfw, rateLimitPerUser: x.rateLimitPerUser || undefined,
+                bitrate: x.bitrate ?? undefined, userLimit: x.userLimit ?? undefined, permissionOverwrites: ow(x.overwrites ?? []), reason: why });
+            map.set(x.id, made.id); c++;
+        }
+        return { roles: r, channels: c };
+    }
+};
+const shield = createShield({ db, discord: shieldDiscord, log: m => console.log(`[shield] ${m}`) });
+client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => {
+    shield.onAudit(guild.id, { action: entry.action, executorId: entry.executorId, ownerId: guild.ownerId, botId: client.user?.id }).catch(err => console.error(`[shield] ${err.message}`));
+});
 const calendar = createCalendarService({ db, discord: gwDiscord, log: m => console.log(`[calendar] ${m}`) });
 const clubUi = createClubHandlers({ db });
 const santaUi = createSantaHandlers({ db, itad, sendDm: (id, p) => discord.sendDm(id, p), nameOf: async id => { const u = await client.users.fetch(id).catch(() => null); return u ? (u.globalName || u.username) : `<@${id}>`; } });
@@ -473,6 +532,7 @@ client.once(Events.ClientReady, c => {
 
     // Support tickets: quiet ones resolve and close on their own
     sched(async () => { await calendar.tick(); }, 5 * 60_000, { onError: err => { console.error(`[calendar] ${err.name}: ${err.message}`); ops.error("calendar", err); } });
+    sched(async () => { await shield.daily([...client.guilds.cache.keys()]); }, 60 * 60_000, { firstRunMs: 10 * 60_000, onError: err => { console.error(`[shield] ${err.name}: ${err.message}`); ops.error("raid shield", err); } });
     sched(async () => { await pledge.tick(); }, 30 * 60_000, { onError: err => { console.error(`[pledge] ${err.name}: ${err.message}`); ops.error("pledge", err); } });
     sched(async () => { await pact.tick(); }, 20 * 60_000, { onError: err => { console.error(`[pact] ${err.name}: ${err.message}`); ops.error("pact", err); } });
     sched(async () => { await lfg.tick(); }, 5 * 60_000, { onError: err => { console.error(`[lfg] ${err.name}: ${err.message}`); ops.error("lfg", err); } });
@@ -794,6 +854,7 @@ client.on(Events.GuildMemberUpdate, (before, after) => {
 client.on(Events.GuildMemberAdd, async member => {
     if (!member.user?.bot) pushOverlayEvent(member.guild.id, { type: "join", name: member.displayName ?? member.user?.username, avatar: member.displayAvatarURL?.({ size: 128, extension: "png" }), count: member.guild.memberCount ?? null });
     if (member.id === cfg.ownerId) ensureCreatorRole(member.guild, cfg.ownerId, console.warn);
+    if (!member.user?.bot) shield.onJoin(member.guild.id).catch(err => console.error(`[shield] ${err.message}`));
     if (!member.user?.bot && await automod.onJoin({ guildId: member.guild.id, userId: member.id, createdAtMs: member.user?.createdTimestamp ?? null })) return; // the raid guard handled them: no welcome message
     if (member.guild.id === mainGuild.detect?.()) supporters.onJoin(member.id);
     try { await community.onJoin({ guildId: member.guild.id, guildName: member.guild.name, count: humanCount(member.guild), member: { id: member.id, username: member.user.username, avatar: member.user.avatar, bot: member.user.bot } }); }
@@ -1035,6 +1096,7 @@ async function onInteraction(i, again = false) {
     if (i.isButton() && i.customId === "mu:cmds") return panels.open(i, "hub-music");
     if (i.isButton() && i.customId.startsWith("mu:")) return musicUi ? musicUi.handleButton(i) : musicOff(i);
     if (i.isStringSelectMenu() && i.customId.startsWith("mu_pick:")) return musicUi ? musicUi.handleSelect(i) : musicOff(i);
+    if ((i.isButton() || i.isModalSubmit()) && tourneyUi.isMine(i.customId)) return tourneyUi.handleComponent(i);
     if (i.isButton() && i.customId.startsWith("gn_poll:")) return handlers.handleGameNightPoll(i);
     if (i.isButton() && i.customId.startsWith("gn_veto:")) return handlers.handleVetoStart(i);
     if ((i.isStringSelectMenu() && i.customId === "gn_vetopick") || (i.isButton() && i.customId === "gn_vetoskip")) return handlers.handleVetoMove(i);
@@ -1165,6 +1227,7 @@ async function onInteraction(i, again = false) {
             case "nowplaying": return await handlers.handleNowPlaying(i);
             case "club": return await clubUi.handle(i);
             case "santa": return await santaUi.handle(i);
+            case "tournament": return await tourneyUi.handleCommand(i);
             case "trivia": return await triviaUi.handle(i);
             case "publicpage": return await handlers.handlePublicPage(i);
             case "friend": return await handlers.handleFriend(i);
@@ -1211,7 +1274,7 @@ const broadcaster = createBroadcaster({ publicUrl: publicBase, db, ownerId: cfg.
         return { attachment: Buffer.from(toPng(guildBannerSvg({ name: info.name, art: art(info.icon), logo: brandLogo() }))), name: "for-your-server.png", description: `Steam Value Checker message for ${info.name}` };
     },
     promoPayload: () => grabberPromo({ base: publicBase, url: process.env.EXTENSION_STORE_URL || EXTENSION_STORE_URL, dashboardUrl: publicBase }) });
-const dashboard = createDashboard({ channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
+const dashboard = createDashboard({ tourney, shield, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
         const g = client.guilds.cache.get(id);
         if (!g) throw new Error("The bot isn't in that server.");
         const me = g.members.me;

@@ -95,7 +95,7 @@ export function createPlayRoutes(ctx) {
             throw new HttpError(400, "Unknown action.");
         },
         "GET /api/nowplaying": async (req, _b, url) => {
-            // Same rules as /server nowplaying: members who turned it on (/alerts nowplaying) and share their library.
+            // Same rules as /together nowplaying: members who turned it on (/alerts nowplaying) and share their library.
             const s = session(req);
             const g = guildFor(s, String(url.searchParams.get("guild") ?? ""));
             if (!nowPlaying?.enabled) return { enabled: false, games: [], watching: 0 };
@@ -104,7 +104,7 @@ export function createPlayRoutes(ctx) {
             return { enabled: true, games, watching: r.watching };
         },
         "GET /api/compare": async (req, _b, url) => {
-            // Same rules as /server compare: a friend in one of your servers who turned on sharing (/alerts share).
+            // Same rules as /together compare: a friend in one of your servers who turned on sharing (/alerts share).
             const s = session(req);
             const g = guildFor(s, String(url.searchParams.get("guild") ?? ""));
             const them = String(url.searchParams.get("user") ?? "");

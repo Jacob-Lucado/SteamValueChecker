@@ -6,7 +6,7 @@
     const { api, app, busy, field, h, pageHead, select, serverPicker, state, toast } = ctx;
     const servers = state.me.servers.filter(g => g.bot !== false);
     const guild = serverPicker(servers), out = h("div");
-    app.replaceChildren(pageHead("Secret Santa", "Draw names in your server and get a private message with who you're buying for and what's on their wishlist inside the budget. Joining shares your wishlist with only whoever draws you. In Discord: /server santa."),
+    app.replaceChildren(pageHead("Secret Santa", "Draw names in your server and get a private message with who you're buying for and what's on their wishlist inside the budget. Joining shares your wishlist with only whoever draws you. In Discord: /together santa."),
       h("div", { class: "panel" }, servers.length > 1 ? field("Server", guild) : null), out);
     async function load() {
       if (!servers.length) { out.replaceChildren(h("p", { class: "muted", text: "Invite the bot to a server first." })); return; }
@@ -34,7 +34,7 @@
           h("div", { class: "row" }, ...actions), mine));
         if (d.canManage) {
           const draw = h("button", { class: "btn blue", type: "button", text: "Draw names", disabled: ev.status !== "open" }), reveal = h("button", { class: "btn red small", type: "button", text: "Reveal and finish" });
-          draw.addEventListener("click", () => run(draw, () => post({ action: "draw" }), r => `Drawn. ${r.count} people messaged${r.failed ? `, ${r.failed} with closed DMs (they can use /server santa ideas)` : ""}.`));
+          draw.addEventListener("click", () => run(draw, () => post({ action: "draw" }), r => `Drawn. ${r.count} people messaged${r.failed ? `, ${r.failed} with closed DMs (they can use /together santa ideas)` : ""}.`));
           reveal.addEventListener("click", () => { if (confirm("Show who had who and finish this Secret Santa?")) run(reveal, () => post({ action: "reveal" }), "Finished."); });
           parts.push(h("div", { class: "panel" }, h("h3", { text: "Manage (Manage Server)" }), h("p", { class: "muted small", text: "Drawing needs at least three people. Everyone gets a private message with their giftee and ideas." }), h("div", { class: "row" }, draw, reveal)));
         }

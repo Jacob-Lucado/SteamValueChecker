@@ -2,11 +2,46 @@
 // server.js passes in the helpers it already has (ctx) and merges these routes into its table.
 import { HttpError } from "./http.js";
 import { createSiteAppeals } from "../siteappeal.js";
+import { UserError } from "../errors.js";
 
 export function createModRoutes(ctx) {
-    const { MOD_ACTION_PERM, MOD_PERMS, appealLimit, botIn, clientIp, config, cooldown, db, dm, hasGuildPerm, isManager, isOwner, md, modGuild, mod, modr, now, session } = ctx;
+    const { MOD_ACTION_PERM, MOD_PERMS, appealLimit, botIn, clientIp, config, cooldown, db, dm, hasGuildPerm, isManager, isOwner, md, modGuild, mod, modr, now, session, shield, guildFor } = ctx;
     const siteAppeals = createSiteAppeals({ db, config, dm, now });
+    const needShield = () => { if (!shield) throw new HttpError(503, "Raid Shield is not available right now."); };
+    const sh = async fn => { try { return await fn(); } catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message); if (e?.status === 403 || e?.code === 50013) throw new HttpError(400, "I'm missing a permission for that. Give my role Manage Server, Manage Roles and Manage Channels, and keep it near the top."); throw e; } };
+    // Changing it needs Manage Server; looking needs that or Moderate Members.
+    const shieldGuild = (s, id, edit = false) => {
+        needShield();
+        const g = edit || hasGuildPerm(guildFor(s, String(id ?? "")), "manageGuild") ? modGuild(s, String(id ?? ""), "manageGuild") : modGuild(s, String(id ?? ""), "moderate");
+        botIn(g); return g;
+    };
     return {
+        // Raid Shield: lockdown on a join flood, the nuke guard, and daily snapshots of roles and channels
+        "GET /api/mod/shield": async (req, _b, url) => {
+            const s = session(req); const g = shieldGuild(s, url.searchParams.get("guild"));
+            return { ...shield.status(g.id), canEdit: hasGuildPerm(g, "manageGuild"), logChannel: Boolean(db.getCommunity(g.id).mod_log_channel ?? db.getCommunity(g.id).log_channel) };
+        },
+        "POST /api/mod/shield": async (req, body) => {
+            const s = session(req); const g = shieldGuild(s, body.guild_id, true);
+            return { settings: shield.save(g.id, body.settings ?? {}) };
+        },
+        "POST /api/mod/shield/action": async (req, body) => {
+            const s = session(req); const g = shieldGuild(s, body.guild_id, true);
+            const who = s.username || "a moderator";
+            if (body.action === "lockdown") { cooldown(s.userId, "shield"); return { ok: await sh(() => shield.lockdown(g.id, { hours: Number(body.hours) || shield.get(g.id).lockdown.hours, why: `Locked down by ${who} from the website`, by: who })) }; }
+            if (body.action === "lift") { cooldown(s.userId, "shield"); await sh(() => shield.lift(g.id, who)); return { ok: true }; }
+            if (body.action === "snapshot") { cooldown(s.userId, "snapshot"); return await sh(() => shield.takeSnapshot(g.id)); }
+            throw new HttpError(400, "Pick an action.");
+        },
+        "GET /api/mod/shield/missing": async (req, _b, url) => {
+            const s = session(req); const g = shieldGuild(s, url.searchParams.get("guild"));
+            return sh(() => shield.missing(g.id, url.searchParams.get("snapshot") || null));
+        },
+        "POST /api/mod/shield/restore": async (req, body) => {
+            const s = session(req); const g = shieldGuild(s, body.guild_id, true);
+            cooldown(s.userId, "shieldrestore");
+            return sh(() => shield.restore(g.id, { snapshotId: body.snapshot || null, ids: Array.isArray(body.ids) ? body.ids.slice(0, 200) : [] }, s.username || "a moderator"));
+        },
         "GET /api/mod": async (req, _b, url) => {
             const s = session(req); const g = modGuild(s, url.searchParams.get("guild"), "moderate"); botIn(g);
             return modr(() => md.overview(g.id, { manager: isManager(g), perms: Object.keys(MOD_PERMS).filter(k => hasGuildPerm(g, k)) }));

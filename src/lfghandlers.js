@@ -1,4 +1,4 @@
-// /server lfg: Discord side of looking-for-group posts.
+// /together lfg: Discord side of looking-for-group posts.
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
 import { parseWhen } from "./lfg.js";
 import { LFG_JOIN, LFG_LEAVE, LFG_CLOSE } from "./lfgrender.js";
@@ -31,7 +31,7 @@ export function createLfgHandlers({ db, lfg, pact, pledge }) {
                         description: posts.slice(0, 15).map(p => `**#${p.id}** ${p.game}, <t:${Math.floor(p.starts_at / 1000)}:R>, ${db.lfgMembers(p.id).length}/${p.slots}${p.message_id ? ` [open](https://discord.com/channels/${p.guild_id}/${p.channel_id}/${p.message_id})` : ""}`).join("\n") },
                         { color: 0x4da3ff, title: "Open buy pacts", description: lines.join("\n") }] });
                 }
-                if (!posts.length) return eph(i, "No open posts here. Start one with `/server lfg post`, or a buy pact with `/games pact`.");
+                if (!posts.length) return eph(i, "No open posts here. Start one with `/together lfg post`, or a buy pact with `/games pact`.");
                 return i.reply({ flags: MessageFlags.Ephemeral, embeds: [{ color: 0x57f287, title: "Open looking-for-group posts",
                     description: posts.slice(0, 15).map(p => `**#${p.id}** ${p.game}, <t:${Math.floor(p.starts_at / 1000)}:R>, ${db.lfgMembers(p.id).length}/${p.slots}${p.message_id ? ` [open](https://discord.com/channels/${p.guild_id}/${p.channel_id}/${p.message_id})` : ""}`).join("\n") }] });
             }

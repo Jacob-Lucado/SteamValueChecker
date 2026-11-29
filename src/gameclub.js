@@ -55,7 +55,7 @@ export function clubEmbed(club, prog, { rollCall = false } = {}) {
     return {
         color: 0x5865f2, title: `📚 Game club: ${club.title}`, ...(club.appid ? { url: `https://store.steampowered.com/app/${club.appid}/`, thumbnail: { url: steamArt(club.appid) } } : {}),
         description: prog.owners.length ? (rollCall ? "Roll call! Where is everyone at?" : `${prog.owners.length} of ${prog.sharing} sharing members own it.`) : "Nobody who shares their library owns it yet. Share with `/alerts share` and it counts you in.",
-        fields, footer: { text: `${club.month} pick  •  /server club status` }
+        fields, footer: { text: `${club.month} pick  •  /together club status` }
     };
 }
 
@@ -69,7 +69,7 @@ export async function runGameClubs({ db, notifier, now = () => Date.now(), log =
             if (club.month !== monthOf(t)) {
                 if (club.ended_post !== club.month) {
                     const prog = clubProgress(db, club), fin = prog.owners.filter(r => r.finished).length;
-                    const ok = await notifier.postChannel(club.channel_id, { embeds: [{ ...clubEmbed(club, prog), title: `📚 ${club.month} is over: ${club.title}`, description: `${fin} finished it. A manager can set the next pick with \`/server club pick\`.` }], allowedMentions: { parse: [] } }, null);
+                    const ok = await notifier.postChannel(club.channel_id, { embeds: [{ ...clubEmbed(club, prog), title: `📚 ${club.month} is over: ${club.title}`, description: `${fin} finished it. A manager can set the next pick with \`/together club pick\`.` }], allowedMentions: { parse: [] } }, null);
                     if (ok) { db.setClub(club.guild_id, { ended_post: club.month }); stats.posted++; }
                 }
                 continue;
@@ -101,11 +101,11 @@ export function createClubHandlers({ db, now = () => Date.now() }) {
             const sub = i.options.getSubcommand();
             if (sub === "status") {
                 const club = db.getClub(i.guildId);
-                if (!club?.title) return void await eph(i, "This server has no game club pick yet. A manager can set one with `/server club pick`.");
+                if (!club?.title) return void await eph(i, "This server has no game club pick yet. A manager can set one with `/together club pick`.");
                 return void await i.reply({ embeds: [clubEmbed(club, clubProgress(db, club))], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
             }
             manage(i);
-            if (sub === "pick") { const c = setPick(db, i.guildId, i.options.getString("game", true), i.user.id, now()); return void await eph(i, `This month's club pick is **${c.title}**.${c.appid ? "" : " I could not match it to a member's Steam library, so progress will match by name."}${c.channel_id ? " A card is posted in <#" + c.channel_id + "> every week." : " Choose where the weekly card goes with `/server club channel`."}`); }
+            if (sub === "pick") { const c = setPick(db, i.guildId, i.options.getString("game", true), i.user.id, now()); return void await eph(i, `This month's club pick is **${c.title}**.${c.appid ? "" : " I could not match it to a member's Steam library, so progress will match by name."}${c.channel_id ? " A card is posted in <#" + c.channel_id + "> every week." : " Choose where the weekly card goes with `/together club channel`."}`); }
             if (sub === "channel") { db.setClub(i.guildId, { channel_id: i.options.getChannel("channel", true).id }); return void await eph(i, "Saved. The weekly game club card goes there."); }
             if (sub === "off") { db.removeClub(i.guildId); return void await eph(i, "Game club turned off."); }
         } catch (err) {

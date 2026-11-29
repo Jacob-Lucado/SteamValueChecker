@@ -80,8 +80,8 @@ export function eventEmbed(event, entries, { guildName = null } = {}) {
         color: 0xe74c3c,
         title: `🎅 ${event.title}`,
         description: open
-            ? `Join with \`/server santa join\`. When a manager draws names, you'll get a private message with who you're buying for, plus what's on their wishlist inside the budget.\n\nJoining shares your wishlist with **only** the person who draws you.`
-            : event.status === "drawn" ? "Names are drawn and everyone has been told privately. Check `/server santa ideas` if you lost your message." : "This one is wrapped up.",
+            ? `Join with \`/together santa join\`. When a manager draws names, you'll get a private message with who you're buying for, plus what's on their wishlist inside the budget.\n\nJoining shares your wishlist with **only** the person who draws you.`
+            : event.status === "drawn" ? "Names are drawn and everyone has been told privately. Check `/together santa ideas` if you lost your message." : "This one is wrapped up.",
         fields: [
             { name: "💰 Budget", value: money(event.budget, event.currency), inline: true },
             { name: "👥 In", value: String(entries.length), inline: true },
@@ -108,7 +108,7 @@ export function giftDm({ event, giftee, guildName, ideas, wishlist }) {
 /** Starts a new event for the server. Only one can be going at a time. */
 export function createEvent(db, { guildId, channelId = null, title, budget, region = "US", by }) {
     const cur = db.getSanta(guildId);
-    if (cur && cur.status !== "ended") throw new UserError("This server already has a Secret Santa going. Finish it with `/server santa reveal` first.");
+    if (cur && cur.status !== "ended") throw new UserError("This server already has a Secret Santa going. Finish it with `/together santa reveal` first.");
     const b = Number(budget);
     if (!Number.isFinite(b) || b < 1 || b > 1000) throw new UserError("Pick a budget between 1 and 1000.");
     const id = db.createSanta({ guild_id: guildId, channel_id: channelId, title: String(title ?? "").trim().slice(0, 80) || "Secret Santa", budget: Math.round(b * 100) / 100, region, currency: currencyOf(region), created_by: by });
@@ -192,7 +192,7 @@ export function createSantaHandlers({ db, itad, sendDm, nameOf = async id => `<@
             if (sub === "leave") { const { left } = leaveEvent(db, gid, i.user.id); return void await eph(i, left ? "You've left the Secret Santa." : "You weren't in it."); }
             if (sub === "status") {
                 const ev = db.getSanta(gid);
-                if (!ev) return void await eph(i, "There's no Secret Santa here yet. A manager can start one with `/server santa create`.");
+                if (!ev) return void await eph(i, "There's no Secret Santa here yet. A manager can start one with `/together santa create`.");
                 return void await i.reply({ embeds: [eventEmbed(ev, db.santaEntries(ev.id), { guildName })], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
             }
             if (sub === "ideas") {
@@ -203,7 +203,7 @@ export function createSantaHandlers({ db, itad, sendDm, nameOf = async id => `<@
             if (sub === "draw") {
                 await i.deferReply({ flags: MessageFlags.Ephemeral });
                 const r = await drawEvent({ db, itad, sendDm, nameOf, guildName, guildId: gid });
-                return void await i.editReply(`Drawn! ${r.count} people have been told who they have.${r.failed.length ? `\nI couldn't message ${r.failed.map(id => `<@${id}>`).join(", ")} (DMs closed). They can use \`/server santa ideas\` to see theirs.` : ""}`);
+                return void await i.editReply(`Drawn! ${r.count} people have been told who they have.${r.failed.length ? `\nI couldn't message ${r.failed.map(id => `<@${id}>`).join(", ")} (DMs closed). They can use \`/together santa ideas\` to see theirs.` : ""}`);
             }
             if (sub === "reveal") {
                 const { event, entries } = endEvent(db, gid);

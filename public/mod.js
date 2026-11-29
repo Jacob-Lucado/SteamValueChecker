@@ -19,11 +19,64 @@
       h("div", {}, h("b", { text: `#${c.case_no} ${ICON[c.action] ?? ""} ${LABEL[c.action] ?? c.action}${c.cleared ? " (cleared)" : ""}` }), " ",
         h("span", { class: "muted", text: `${c.user_name || c.user_id || ""}${c.duration_s ? " · " + len(c.duration_s) : ""} · ${new Date(c.created_at).toLocaleString()}${c.mod_name ? " · by " + c.mod_name : ""}` })),
       c.reason ? h("div", { class: "muted small", text: c.reason }) : null);
+    /** Raid Shield: lockdown on a join flood, the nuke guard and daily snapshots, with a restore list. */
+    function shieldPanel() {
+      const box = h("div", { class: "panel shield" }, h("h3", { text: "🛡️ Raid Shield" }), h("p", { class: "muted", text: "Loading…" }));
+      const draw = async () => {
+        let st;
+        try { st = await api("/api/mod/shield?guild=" + encodeURIComponent(guild.value)); } catch (e) { box.replaceChildren(h("h3", { text: "🛡️ Raid Shield" }), h("div", { class: "notice warn", text: e.message })); return; }
+        const s = st.settings, ro = !st.canEdit;
+        const num = (v, min, max) => h("input", { type: "number", min: String(min), max: String(max), value: String(v), class: "narrow", disabled: ro });
+        const chk = v => h("input", { type: "checkbox", checked: v, disabled: ro });
+        const lOn = chk(s.lockdown.on), lJ = num(s.lockdown.joins, 4, 100), lS = num(s.lockdown.seconds, 5, 300), lH = num(s.lockdown.hours, 1, 24);
+        const nOn = chk(s.nuke.on), nL = num(s.nuke.limit, 2, 20), nS = num(s.nuke.seconds, 10, 600), nA = select([["strip", "Remove their roles"], ["alert", "Only alert"]], s.nuke.action);
+        const trusted = h("input", { type: "text", value: s.nuke.trusted.join(", "), placeholder: "User IDs the guard never touches (optional)", disabled: ro });
+        const sOn = chk(s.snapshots.on);
+        nA.disabled = ro;
+        const save = h("button", { class: "btn blue", type: "button", text: "Save Raid Shield", hidden: ro });
+        save.addEventListener("click", () => busy(save, async () => {
+          await post("/api/mod/shield", { settings: { lockdown: { on: lOn.checked, joins: lJ.value, seconds: lS.value, hours: lH.value }, nuke: { on: nOn.checked, limit: nL.value, seconds: nS.value, action: nA.value, trusted: trusted.value }, snapshots: { on: sOn.checked } } });
+          toast("Raid Shield saved.", "ok"); draw();
+        }));
+        const act = (label, action, cls, msg) => { const b = h("button", { class: "btn small " + cls, type: "button", text: label, hidden: ro }); b.addEventListener("click", () => busy(b, async () => { const r = await post("/api/mod/shield/action", { action }); toast(typeof msg === "function" ? msg(r) : msg, "ok"); draw(); })); return b; };
+        const lockBtns = st.lockedUntil ? [h("span", { class: "chip warn", text: "Locked until " + new Date(st.lockedUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }), act("Lift lockdown", "lift", "green", "Lockdown lifted.")] : [act("Lock down now", "lockdown", "red", "Locked down. Invites and DMs are paused.")];
+        const restoreBox = h("div", { class: "shield-restore" });
+        const showMissing = async () => {
+          restoreBox.replaceChildren(h("p", { class: "muted small", text: "Comparing with the latest snapshot…" }));
+          try {
+            const m = await api("/api/mod/shield/missing?guild=" + encodeURIComponent(guild.value));
+            if (!m.snapshot) { restoreBox.replaceChildren(h("p", { class: "muted small", text: "No snapshot yet." })); return; }
+            const items = [...m.roles.map(r => ({ ...r, kind: "Role" })), ...m.channels.map(c => ({ ...c, kind: c.type === 4 ? "Category" : c.type === 2 ? "Voice channel" : "Channel" }))];
+            if (!items.length) { restoreBox.replaceChildren(h("p", { class: "muted small", text: `✅ Nothing is missing since the snapshot of ${new Date(m.snapshot.taken_at).toLocaleString()}.` })); return; }
+            const boxes = items.map(x => ({ x, c: h("input", { type: "checkbox", checked: true }) }));
+            const go = h("button", { class: "btn blue small", type: "button", text: "Restore the ticked ones", hidden: ro });
+            go.addEventListener("click", () => busy(go, async () => { const r = await post("/api/mod/shield/restore", { snapshot: m.snapshot.id, ids: boxes.filter(b => b.c.checked).map(b => b.x.id) }); toast(`Restored ${r.roles} roles and ${r.channels} channels.`, "ok"); showMissing(); draw(); }));
+            restoreBox.replaceChildren(h("p", { class: "small", text: `Missing since ${new Date(m.snapshot.taken_at).toLocaleString()}:` }),
+              ...boxes.map(({ x, c }) => h("label", { class: "check" }, c, ` ${x.kind}: ${x.kind === "Role" ? "@" : x.kind === "Category" ? "" : "#"}${x.name}${x.parent ? " (in " + x.parent + ")" : ""}`)), go);
+          } catch (e) { restoreBox.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
+        };
+        const check = h("button", { class: "btn gray small", type: "button", text: "What's missing?" });
+        check.addEventListener("click", showMissing);
+        const ICON = { lockdown: "🔒", lift: "🔓", nuke: "🚨", restore: "♻️", error: "⚠️" };
+        box.replaceChildren(h("h3", { text: "🛡️ Raid Shield" }),
+          h("p", { class: "muted small", text: "Steps in when a server is under attack: pauses invites during a join flood, takes the roles off anyone mass-deleting or mass-banning, and keeps daily copies of your roles and channels so deleted ones can come back with their permissions." }),
+          st.logChannel ? null : h("div", { class: "notice warn", text: "Pick a mod log channel below so Raid Shield has somewhere to post alerts. The server owner also gets a DM." }),
+          h("div", { class: "shield-grid" },
+            h("div", { class: "shield-card" }, h("label", { class: "check" }, lOn, h("b", { text: " Lockdown on a join flood" })), h("div", { class: "row" }, h("span", { text: "When" }), lJ, h("span", { text: "people join within" }), lS, h("span", { text: "seconds, pause invites and DMs for" }), lH, h("span", { text: "hours." })), h("div", { class: "row" }, ...lockBtns)),
+            h("div", { class: "shield-card" }, h("label", { class: "check" }, nOn, h("b", { text: " Nuke guard" })), h("div", { class: "row" }, h("span", { text: "If someone deletes channels or roles, bans or kicks" }), nL, h("span", { text: "times within" }), nS, h("span", { text: "seconds:" }), nA), trusted, h("p", { class: "muted small", text: "The owner and the bot are always trusted. My role has to sit above theirs to take their roles away." })),
+            h("div", { class: "shield-card" }, h("label", { class: "check" }, sOn, h("b", { text: " Daily snapshots" })), h("p", { class: "muted small", text: st.snapshots.length ? `${st.snapshots.length} kept · latest ${new Date(st.snapshots[0].taken_at).toLocaleString()}` : "No snapshots yet." }),
+              h("div", { class: "row" }, act("Take one now", "snapshot", "gray", r => `Saved ${r.roles} roles and ${r.channels} channels.`), check), restoreBox)),
+          save,
+          st.incidents.length ? h("div", {}, h("h4", { text: "Recent activity" }), h("ul", { class: "plain small" }, st.incidents.map(x => h("li", {}, `${ICON[x.kind] ?? "•"} ${new Date(x.at).toLocaleString()} · ${x.detail.replace(/<@(\d+)>/g, "user $1")}`)))) : null);
+      };
+      draw();
+      return box;
+    }
     async function load() {
       holder.replaceChildren(h("p", { class: "muted", text: "Loading…" }));
       try {
         d = await api("/api/mod?guild=" + encodeURIComponent(guild.value));
-      } catch (e) { holder.replaceChildren(servers.length > 1 ? h("div", { class: "panel" }, field("Server", guild)) : null, h("div", { class: "notice warn", text: e.message })); return; }
+      } catch (e) { holder.replaceChildren(servers.length > 1 ? h("div", { class: "panel" }, field("Server", guild)) : null, h("div", { class: "notice warn", text: e.message }), shieldPanel()); return; }
       const allowed = ACTIONS.filter(a => d.perms.includes(a[2]));
       const act = select(allowed.map(a => [a[0], a[1]]), allowed[0]?.[0]);
       const user = h("input", { type: "text", placeholder: "User ID or @mention", maxlength: "40" });
@@ -170,7 +223,7 @@
       fBtn.addEventListener("click", () => { filterUser = fUser.value.trim(); page = 1; loadCases(); });
       clearBtn.addEventListener("click", () => busy(clearBtn, async () => { const r = await post("/api/mod/clearwarns", { user: filterUser }); toast(`Cleared ${r.cleared} warning${r.cleared === 1 ? "" : "s"}.`, "ok"); loadCases(); }));
       const casesPanel = h("div", { class: "panel" }, h("h3", { text: "Cases" }), h("div", { class: "row" }, fUser, fBtn, clearBtn), list, pager);
-      holder.replaceChildren(...[servers.length > 1 ? h("div", { class: "panel" }, field("Server", guild)) : null, stats, actionPanel, teamPanel, autoPanel, logPanel, casesPanel].filter(Boolean));
+      holder.replaceChildren(...[servers.length > 1 ? h("div", { class: "panel" }, field("Server", guild)) : null, stats, actionPanel, shieldPanel(), teamPanel, autoPanel, logPanel, casesPanel].filter(Boolean));
       loadCases();
     }
     guild.addEventListener("change", () => { page = 1; filterUser = ""; load(); });

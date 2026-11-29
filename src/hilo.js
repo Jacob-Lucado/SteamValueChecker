@@ -143,7 +143,7 @@ export function hiloMessage(round, { uid, streak, note = null }) {
             color: 0x57f287, title: `🔼🔽 Higher or lower?${streak ? `  •  Streak ${streak}` : ""}`,
             description: `${note ? note + "\n\n" : ""}${questionLines(round)}`,
             ...(round.b.header ? { thumbnail: { url: round.b.header } } : {}),
-            footer: { text: "Only the player who started can answer  •  /server trivia hilo" }
+            footer: { text: "Only the player who started can answer  •  /together trivia hilo" }
         }],
         components: [{ type: 1, components: [
             { type: 2, style: 3, label: "Higher ⬆️", custom_id: idFor(uid, streak, round, "h") },
@@ -154,7 +154,7 @@ export function hiloMessage(round, { uid, streak, note = null }) {
 
 export function createHiloHandlers({ hilo, db }) {
     const eph = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral });
-    /** `/server trivia hilo`: starts a game for the caller in this channel. */
+    /** `/together trivia hilo`: starts a game for the caller in this channel. */
     async function start(i) {
         if (!i.guildId) throw new UserError("Use this in a server.");
         await i.deferReply();
@@ -163,20 +163,20 @@ export function createHiloHandlers({ hilo, db }) {
     }
     async function handleButton(i) {
         const [, uid, streak, a, b, stat, dir] = i.customId.split(":");
-        if (uid !== i.user.id) return void await eph(i, "That one belongs to someone else. Start your own with `/server trivia hilo`.").catch(() => {});
+        if (uid !== i.user.id) return void await eph(i, "That one belongs to someone else. Start your own with `/together trivia hilo`.").catch(() => {});
         if (!STATS[stat] || (dir !== "h" && dir !== "l")) return;
         try {
             await i.deferUpdate();
             const [fa, fb] = await Promise.all([hilo.reload(Number(a)), hilo.reload(Number(b))]);
             const round = { stat, a: fa, b: fb };
             const j = fa && fb ? judge(round, dir) : null;
-            if (!j) return void await i.editReply({ embeds: [{ color: 0xed4245, description: "I lost track of that round. Start a new one with `/server trivia hilo`." }], components: [] });
+            if (!j) return void await i.editReply({ embeds: [{ color: 0xed4245, description: "I lost track of that round. Start a new one with `/together trivia hilo`." }], components: [] });
             const S = STATS[stat], n = Number(streak) || 0;
             const reveal = `**${fb.name}** has **${S.fmt(j.b)}**.`;
             if (!j.correct) {
                 db.noteHilo(i.guildId, i.user.id, n, true);
                 const best = db.hiloBest(i.guildId, i.user.id)?.best ?? n;
-                return void await i.editReply({ embeds: [{ color: 0xed4245, title: `❌ Not this time${n ? `  •  Streak ${n}` : ""}`, description: `${reveal}\n\n${n ? `You got **${n}** in a row.` : "No streak this time."} Your best in this server is **${best}**. Play again with \`/server trivia hilo\`.` }], components: [] });
+                return void await i.editReply({ embeds: [{ color: 0xed4245, title: `❌ Not this time${n ? `  •  Streak ${n}` : ""}`, description: `${reveal}\n\n${n ? `You got **${n}** in a row.` : "No streak this time."} Your best in this server is **${best}**. Play again with \`/together trivia hilo\`.` }], components: [] });
             }
             const next = n + 1;
             db.noteHilo(i.guildId, i.user.id, next);
@@ -185,7 +185,7 @@ export function createHiloHandlers({ hilo, db }) {
             await i.editReply(hiloMessage(nextRound, { uid: i.user.id, streak: next, note: `✅ ${reveal}` }));
         } catch (err) {
             if (!(err instanceof UserError)) console.error(`[hilo] ${err.message}`);
-            await i.editReply({ embeds: [{ color: 0xed4245, description: err instanceof UserError ? err.message : "Something went wrong. Start a new game with `/server trivia hilo`." }], components: [] }).catch(() => {});
+            await i.editReply({ embeds: [{ color: 0xed4245, description: err instanceof UserError ? err.message : "Something went wrong. Start a new game with `/together trivia hilo`." }], components: [] }).catch(() => {});
         }
     }
     const topLines = (guildId) => db.hiloTop(guildId, 5).map((r, i) => `${medal(i)} <@${r.user_id}>: **${r.best}** in a row`);

@@ -8,7 +8,7 @@ export const AREAS = [
     { id: "moderation", name: "Moderation", emoji: "🛡️", about: "/mod and the auto-moderator's commands", commands: ["mod"] },
     { id: "giveaways", name: "Giveaways", emoji: "🎁", about: "/server giveaway", commands: ["giveaway"] },
     { id: "levels", name: "Levels and XP", emoji: "⭐", about: "/server rank, /server levels and earning XP", commands: ["rank", "levels", "leaderboardrefresh"] },
-    { id: "groups", name: "Game nights and looking for group", emoji: "🎮", about: "/server gamenight, coop and lfg", commands: ["gamenight", "coop", "lfg"] },
+    { id: "groups", name: "Game nights and looking for group", emoji: "🎮", about: "/together gamenight, coop and lfg", commands: ["gamenight", "coop", "lfg"] },
     { id: "streams", name: "Streams", emoji: "📺", about: "/server stream and go-live posts' commands", commands: ["stream"] },
     { id: "fun", name: "Memes, trivia and polls", emoji: "🎲", about: "/server memes, trivia, tags and suggestions", commands: ["memes", "trivia", "poll", "suggest", "tag", "tags", "suggestions", "santa"] },
     { id: "codes", name: "Game codes and promo drops", emoji: "🔑", about: "/games codes and /server promos", commands: ["codes", "promos"] }

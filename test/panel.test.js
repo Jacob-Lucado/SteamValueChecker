@@ -167,7 +167,7 @@ test("alerts panel More page: mute, code games, history; area status lines never
     assert.ok(h.out.reply.embeds[0].title);
     const { areaGlance } = await import("../src/panelglance.js");
     const g = areaGlance(db), ctx = { user: db.getUser("u1"), i: { guildId: "g1" } };
-    for (const k of ["me/wishlist", "me/library", "me/steam", "me/friend", "server/giveaway", "server/serverlist", "server/lfg", "server/calendar", "server/invites", "server/stream", "server/club", "server/main", "manage/community", "manage/alertchannel", "bot/support", "mod/main", "server/promos"]) {
+    for (const k of ["me/wishlist", "me/library", "me/steam", "me/friend", "server/giveaway", "server/serverlist", "together/lfg", "together/calendar", "server/invites", "server/stream", "together/club", "server/main", "manage/community", "manage/alertchannel", "bot/support", "mod/main", "server/promos"]) {
         const [hub, area] = k.split("/"); const lines = g(ctx, hub, area);
         assert.ok(Array.isArray(lines) && lines.length >= 1, k);
     }
@@ -181,7 +181,7 @@ test("area status shows real rows, not only counts", async () => {
     db.setStreamLive("g1", "u1", { title: "T", url: "https://x.example", game: "Hades", started: Date.now() });
     const g = areaGlance(db), ctx = { user: db.getUser("u1"), i: { guildId: "g1" } };
     const w = g(ctx, "me", "wishlist").join("\n");
-    assert.match(g(ctx, "server", "lfg").join("\n"), /• Deep Rock <t:/);
+    assert.match(g(ctx, "together", "lfg").join("\n"), /• Deep Rock <t:/);
     assert.match(g(ctx, "server", "stream").join("\n"), /<@u1> playing Hades/);
     assert.match(w, /\*\*2\*\* games/); assert.match(w, /• Celeste/); assert.match(w, /• Hades/);
 });

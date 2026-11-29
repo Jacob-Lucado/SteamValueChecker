@@ -957,7 +957,7 @@ export function createHandlers({ ownerId = null, panels, db, itad, nowPlaying = 
                 if (!join) return await i.editReply({ content: "You are off the Now playing board and out of squad-up posts." });
                 const link = db.getSteamLink(i.user.id), u = db.getUser(i.user.id);
                 const todo = [!link && "link Steam with `/me steam link`", !u.share && "turn on `/alerts share` so your server may see you", "set Game details to Public in your Steam privacy settings (Steam only reports what you are playing when it is)"].filter(Boolean);
-                return await i.editReply({ content: `You are on. Members of your server can see which game you are in right now (\`/server nowplaying\`), and when two or more of you are in the same game the bot may post a squad-up card naming you. Only the game and your name, never your friends list or anything else. To make it work: ${todo.join("; ")}.` });
+                return await i.editReply({ content: `You are on. Members of your server can see which game you are in right now (\`/together nowplaying\`), and when two or more of you are in the same game the bot may post a squad-up card naming you. Only the game and your name, never your friends list or anything else. To make it work: ${todo.join("; ")}.` });
             }
             if (!nowPlaying?.enabled) return await i.editReply({ content: "Now playing isn't set up on this bot yet (it needs a Steam API key)." });
             const gid = await homeGuild(i);

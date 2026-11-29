@@ -170,7 +170,7 @@ export function createExtraTools({ db, itad, fetchImpl = globalThis.fetch, dashU
         async add_server_event({ title: t, when, notes }, ctx) {
             if (!calendar) return { error: "Events aren't available right now." };
             if (!ctx.guildId) return { error: "Only works inside a server." };
-            if (!ctx.canManage) return { error: "Only server managers can add events. Ask a manager, or use /server calendar add if you have the permission." };
+            if (!ctx.canManage) return { error: "Only server managers can add events. Ask a manager, or use /together calendar add if you have the permission." };
             const user = db.ensureUser(ctx.userId, ctx.guildId);
             const startsAt = parseWhen(String(when ?? ""), { tz: validTimezone(user.tz) ? user.tz : DEFAULT_TZ });
             if (!Number.isFinite(startsAt)) return { error: "I couldn't read that time. Try 'friday 9pm' or 'tomorrow 19:30'." };

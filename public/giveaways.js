@@ -219,7 +219,7 @@
     }
 
     guild.addEventListener("change", load);
-    app.replaceChildren(pageHead("Giveaways", "Give away game keys to your server. Winners claim with a button, and confirm when it worked."),
+    app.replaceChildren(pageHead("Run giveaways", "Give away game keys to your server. Winners claim with a button, and confirm when it worked."),
       ...(servers.length > 1 ? [h("div", { class: "panel" }, field("Server", guild))] : []), holder);
     load();
   }

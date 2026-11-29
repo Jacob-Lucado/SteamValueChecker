@@ -4503,3 +4503,61 @@ test("the dashboard mirrors of /alerts history, /value fixes and a game's owners
     assert.equal((await t.request("/api/social/game?appid=nope")).status, 400);
     await t.close();
 });
+
+test("tournaments on the dashboard: members join and report, the bracket page is public only for listed servers", async () => {
+    const { createTourneyService } = await import("../src/tourneysvc.js");
+    let svc;
+    const t = await setup({ extra: db => { svc = createTourneyService({ db, discord: { post: async () => ({ id: "m" }), edit: async () => {} }, rand: () => 0.3 }); db.setGuildSocial("g-admin", { listed: false }); return { tourney: svc, botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", members: 3 }] }; } });
+    const made = await svc.create({ guildId: "g-admin", channelId: "c1", hostId: "u9", title: "Cup", max: 8 });
+    for (const u of ["u2", "u3", "u4"]) await svc.join(made.id, u, "P" + u);
+    assert.equal((await t.request("/api/tournament?id=" + made.id)).status, 404, "an unlisted server's bracket isn't public");
+    await t.signIn();
+    const list = await t.request("/api/tournaments?guild=g-admin");
+    assert.equal(list.status, 200); assert.equal(list.data.tournaments[0].players, 3);
+    assert.equal((await t.request("/api/tournaments?guild=g-nope")).status, 403);
+    assert.equal((await t.request("/api/tournament/join", { method: "POST", body: { id: made.id } })).status, 200);
+    const v = (await t.request("/api/tournament?id=" + made.id)).data;
+    assert.equal(v.joined, true); assert.equal(v.member, true); assert.equal(v.manage, true);
+    assert.ok(!JSON.stringify(v).match(/"u[0-9]"/), "no Discord ids in the page");
+    assert.equal((await t.request("/api/tournament/start", { method: "POST", body: { id: made.id } })).status, 200, "a manager may start it");
+    const after = (await t.request("/api/tournament?id=" + made.id)).data;
+    assert.equal(after.status, "running"); assert.equal(after.matches.filter(m => m.status === "ready").length, 2);
+    const mine = after.matches.find(m => m.mine && m.status === "ready");
+    const r = await t.request("/api/tournament/report", { method: "POST", body: { match: mine.id, mine: 2, theirs: 0 } });
+    assert.equal(r.status, 200); assert.equal(r.data.result, "waiting");
+    t.advance(2000);
+    const other = after.matches.find(m => !m.mine && m.status === "ready");
+    assert.equal((await t.request("/api/tournament/report", { method: "POST", body: { match: other.id, mine: 1, theirs: 1 } })).status, 400, "no draws in a knockout");
+    t.advance(2000);
+    assert.equal((await t.request("/api/tournament/report", { method: "POST", body: { match: other.id, mine: 3, theirs: 1 } })).data.result, "final", "a manager's result counts at once");
+    t.db.setGuildSocial("g-admin", { listed: true });
+    await t.request("/auth/logout", { method: "POST", body: {} });
+    const pub = await t.request("/api/tournament?id=" + made.id);
+    assert.equal(pub.status, 200); assert.equal(pub.data.member, false); assert.equal(pub.data.server.name, "Mine");
+    await t.close();
+});
+
+test("Raid Shield on the Moderation page: managers change it, moderators only look, and restore reports what came back", async () => {
+    const { createShield } = await import("../src/shield.js");
+    const calls = [];
+    const fake = { lockdown: async (g, u) => calls.push(["lock", u]), stripRoles: async () => [], postLog: async () => {}, dmOwner: async () => {},
+        snapshot: async () => ({ roles: [{ id: "r9", name: "Gone", color: 0, permissions: "0", position: 1 }], channels: [] }), live: async () => ({ roles: [], channels: [] }), restore: async (g, x) => ({ roles: x.roles.length, channels: 0 }) };
+    let sh;
+    const t = await signedIn({ extra: db => { sh = createShield({ db, discord: fake }); return { shield: sh, botGuilds: () => true }; } });
+    const st = await t.request("/api/mod/shield?guild=g-admin");
+    assert.equal(st.status, 200, st.text); assert.equal(st.data.canEdit, true); assert.equal(st.data.settings.lockdown.on, false);
+    assert.equal((await t.request("/api/mod/shield?guild=g-member")).status, 403);
+    const saved = await t.request("/api/mod/shield", { method: "POST", body: { guild_id: "g-admin", settings: { lockdown: { on: true, joins: 2 }, nuke: { on: true } } } });
+    assert.equal(saved.data.settings.lockdown.joins, 4, "clamped"); assert.equal(saved.data.settings.nuke.on, true);
+    assert.equal((await t.request("/api/mod/shield/action", { method: "POST", body: { guild_id: "g-admin", action: "lockdown" } })).data.ok, true);
+    assert.ok(calls[0][1] > Date.now());
+    const snap = await t.request("/api/mod/shield/action", { method: "POST", body: { guild_id: "g-admin", action: "snapshot" } });
+    assert.deepEqual(snap.data, { roles: 1, channels: 0 });
+    const miss = await t.request("/api/mod/shield/missing?guild=g-admin");
+    assert.deepEqual(miss.data.roles.map(r => r.name), ["Gone"]);
+    t.advance(61_000);
+    const back = await t.request("/api/mod/shield/restore", { method: "POST", body: { guild_id: "g-admin", ids: ["r9"] } });
+    assert.deepEqual(back.data, { roles: 1, channels: 0 });
+    assert.ok((await t.request("/api/mod/shield?guild=g-admin")).data.incidents.some(x => x.kind === "restore"));
+    await t.close();
+});

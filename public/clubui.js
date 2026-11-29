@@ -6,7 +6,7 @@
     const { api, app, busy, ext, field, h, pageHead, select, serverPicker, state, toast } = ctx;
     const servers = state.me.servers.filter(g => g.bot !== false);
     const guild = serverPicker(servers), out = h("div");
-    app.replaceChildren(pageHead("Game club", "One game a month for the whole server. Members who share their library (/alerts share) show up with their hours and achievements. In Discord: /server club."),
+    app.replaceChildren(pageHead("Game club", "One game a month for the whole server. Members who share their library (/alerts share) show up with their hours and achievements. In Discord: /together club."),
       h("div", { class: "panel" }, servers.length > 1 ? field("Server", guild) : null), out);
     async function load() {
       if (!servers.length) { out.replaceChildren(h("p", { class: "muted", text: "Invite the bot to a server first." })); return; }

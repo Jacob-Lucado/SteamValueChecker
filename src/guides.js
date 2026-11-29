@@ -140,10 +140,10 @@ export const GUIDES = [
     { id: "lfg", title: "Find people to play with", color: COLOR.social, topic: /(find|looking for|need|get|make|post).{0,20}(a )?(group|party|team|squad|players?|teammates?|people to play)|\blfg\b|play together|game ?night/, loose: null,
         intro: "Post a game and a time. Others join with one press, and everyone gets a reminder.",
         steps: [
-            { text: "Post what you want to play and when.", cmd: "/server lfg post" },
+            { text: "Post what you want to play and when.", cmd: "/together lfg post" },
             { text: "Members press Join on the post. I count the slots." },
-            { text: "See what is open.", cmd: "/server lfg list" },
-            { text: "Close it when you are done.", cmd: "/server lfg close" }
+            { text: "See what is open.", cmd: "/together lfg list" },
+            { text: "Close it when you are done.", cmd: "/together lfg close" }
         ],
         tips: ["Add `event:true` to also create a Discord event."], buttons: [] },
 

@@ -137,7 +137,7 @@ export function createTrivia({ db, fetchImpl = fetch, sendMessage, editMessage, 
             color: 0x9b59b6,
             title,
             description: rows.length ? rows.map(([id, s], i) => `${medal(i)} <@${id}>: **${s.points}** pts (${s.correct} right)`).join("\n") : "Nobody scored this time.",
-            footer: { text: stopped ? "Stopped early. Scores so far are saved." : "Scores are added to the server's trivia board  •  /server trivia top" }
+            footer: { text: stopped ? "Stopped early. Scores so far are saved." : "Scores are added to the server's trivia board  •  /together trivia top" }
         };
     }
 
@@ -227,7 +227,7 @@ export function createTrivia({ db, fetchImpl = fetch, sendMessage, editMessage, 
             const rows = db.triviaTop(guildId, 10);
             return {
                 color: 0x9b59b6, title: `🏆 Trivia leaderboard${guildName ? " • " + guildName : ""}`,
-                description: rows.length ? rows.map((r, i) => `${medal(i)} <@${r.user_id}>: **${r.points}** pts, ${r.correct} right, ${r.wins} win${r.wins === 1 ? "" : "s"}`).join("\n") : "No games played yet. A manager can start one with `/server trivia start`.",
+                description: rows.length ? rows.map((r, i) => `${medal(i)} <@${r.user_id}>: **${r.points}** pts, ${r.correct} right, ${r.wins} win${r.wins === 1 ? "" : "s"}`).join("\n") : "No games played yet. A manager can start one with `/together trivia start`.",
                 ...(db.hiloTop ? (() => { const h = db.hiloTop(guildId, 5); return h.length ? { fields: [{ name: "🔼🔽 Higher or lower: longest streaks", value: h.map((r, i) => `${medal(i)} <@${r.user_id}>: **${r.best}** in a row`).join("\n") }] } : {}; })() : {}),
                 footer: { text: "All-time for this server" }
             };

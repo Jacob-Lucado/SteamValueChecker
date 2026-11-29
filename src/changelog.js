@@ -1,5 +1,18 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.11.136", date: "2026-11-28", title: "Raid Shield", items: [
+        "A new Raid Shield on the Moderation page (and `/mod shield`) for when a server comes under attack. It's off until a manager turns it on.",
+        "Lockdown: when lots of people join in a few seconds, I use Discord's own security switch to pause new invites and DMs from strangers for a couple of hours, post in your mod log, and message the server owner. You can also lock down by hand, and lift it early.",
+        "Nuke guard: if one account deletes channels or roles, bans or kicks several times in a minute, I take their roles away straight away (or just alert, if you'd rather). The owner, the bot and anyone you list as trusted are never touched.",
+        "Daily snapshots: a copy of your roles and channels, with their permissions, every day. If something gets deleted, the Moderation page shows what's missing and puts back the ones you tick.",
+    ] },
+    { version: "2026.11.135", date: "2026-11-28", title: "Tournaments", items: [
+        "Run a tournament in your server with `/server tournament create`, or from the new Tournaments page on the website. Members press Join, and when the host starts it the bot draws a random bracket: single elimination for up to 64 players, or a round robin for 3 to 12.",
+        "Every match gets its own card in Discord. Either player reports the score and the other confirms it (or disputes it, which calls the host), then the winner moves on by themselves. The main card turns into a picture of the live bracket, and the champion gets a proper send-off.",
+        "Each tournament has a live bracket page you can share. Players can report and confirm scores from it too, and it updates on its own while matches are being played.",
+        "The play-together commands have their own home: game nights, tournaments, looking for group, the calendar, trivia, game club and Secret Santa are now under `/together` (for example `/together lfg post`), and `/server` keeps giveaways, levels, boards, suggestions and streams. `/vote` moved to `/bot vote`.",
+        "The website menu is tidier: Giveaways, Fortnite and Playtests sit with the other deals and free stuff, Secret Santa joined Play together, and the server-side giveaway tools are now called Run giveaways so they're easy to tell apart.",
+    ] },
     { version: "2026.11.134", date: "2026-11-28", title: "Four bot features land on the website", items: [
         "The Alert settings page now lists your recent alerts, with the price each game was at and what it normally costs, the same as `/alerts history` in Discord.",
         "The Value Checker page shows the title fixes it remembers for you, and you can remove one that points at the wrong game.",

@@ -147,7 +147,7 @@ const lfgCmd = new SlashCommandBuilder()
         .addBooleanOption(o => o.setName("event").setDescription("Also create a Discord event")))
     .addSubcommand(s => s.setName("list").setDescription("Open posts in this server"))
     .addSubcommand(s => s.setName("close").setDescription("Close a post you made (managers can close any)")
-        .addIntegerOption(o => o.setName("id").setDescription("The post number from /server lfg list").setRequired(true).setMinValue(1)));
+        .addIntegerOption(o => o.setName("id").setDescription("The post number from /together lfg list").setRequired(true).setMinValue(1)));
 
 const pactCmd = new SlashCommandBuilder()
     .setName("pact")
@@ -176,7 +176,7 @@ const calendarCmd = new SlashCommandBuilder()
         .addIntegerOption(o => o.setName("reminder").setDescription("When to remind (default 1 hour before)").addChoices(
             { name: "No reminder", value: 0 }, { name: "15 minutes before", value: 15 }, { name: "1 hour before", value: 60 }, { name: "1 day before", value: 1440 })))
     .addSubcommand(s => s.setName("remove").setDescription("Remove a server event (managers)")
-        .addIntegerOption(o => o.setName("id").setDescription("The event number from /server calendar view").setRequired(true).setMinValue(1)))
+        .addIntegerOption(o => o.setName("id").setDescription("The event number from /together calendar view").setRequired(true).setMinValue(1)))
     .addSubcommand(s => s.setName("feed").setDescription("A private link for Google, Apple or Outlook calendars")
         .addStringOption(o => o.setName("action").setDescription("What to do (default: make a link)").addChoices(
             { name: "Make a new link", value: "new" }, { name: "Turn the link off", value: "off" })));
@@ -473,6 +473,23 @@ const clubCmd = new SlashCommandBuilder()
     .addSubcommand(s => s.setName("pick").setDescription("Managers: set this month's game").addStringOption(o => o.setName("game").setDescription("Game title").setRequired(true).setMaxLength(100)))
     .addSubcommand(s => s.setName("channel").setDescription("Managers: where the weekly club card is posted").addChannelOption(o => o.setName("channel").setDescription("Text channel").setRequired(true).addChannelTypes(ChannelType.GuildText)))
     .addSubcommand(s => s.setName("off").setDescription("Managers: turn the game club off"));
+
+const tournamentCmd = new SlashCommandBuilder()
+    .setName("tournament")
+    .setDescription("Tournaments: sign-ups, a live bracket and scores both players confirm")
+    .addSubcommand(s => s.setName("create").setDescription("Post a tournament here for sign-ups")
+        .addStringOption(o => o.setName("name").setDescription("What it's called").setRequired(true).setMaxLength(80))
+        .addStringOption(o => o.setName("game").setDescription("The game being played").setMaxLength(60))
+        .addStringOption(o => o.setName("format").setDescription("How it's played (default: single elimination)").addChoices({ name: "Single elimination", value: "single" }, { name: "Round robin (3-12 players)", value: "robin" }))
+        .addIntegerOption(o => o.setName("players").setDescription("Most players (default 16, or 8 for round robin)").setMinValue(2).setMaxValue(64))
+        .addStringOption(o => o.setName("prize").setDescription("What the winner gets, if anything").setMaxLength(80)))
+    .addSubcommand(s => s.setName("list").setDescription("Tournaments in this server"))
+    .addSubcommand(s => s.setName("result").setDescription("Report a match score by its number (players or the host)")
+        .addIntegerOption(o => o.setName("match").setDescription("The match number from the bracket page").setRequired(true).setMinValue(1))
+        .addIntegerOption(o => o.setName("score").setDescription("Your score (the host: player one's)").setRequired(true).setMinValue(0).setMaxValue(999))
+        .addIntegerOption(o => o.setName("opponent").setDescription("The other side's score").setRequired(true).setMinValue(0).setMaxValue(999)))
+    .addSubcommand(s => s.setName("cancel").setDescription("Call a tournament off (host or managers)")
+        .addIntegerOption(o => o.setName("id").setDescription("The tournament number").setRequired(true).setMinValue(1)));
 
 const santaCmd = new SlashCommandBuilder()
     .setName("santa")
@@ -817,7 +834,11 @@ const modCmd = new SlashCommandBuilder()
             { name: "Risky file types", value: "files" }, { name: "Links from brand-new members", value: "newlinks" }))
         .addBooleanOption(o => o.setName("enabled").setDescription("Turn it on or off")))
     .addSubcommand(s => s.setName("log").setDescription("Choose where moderation actions are logged (Manage Server)")
-        .addChannelOption(o => o.setName("channel").setDescription("The mod log channel").addChannelTypes(...textChan)));
+        .addChannelOption(o => o.setName("channel").setDescription("The mod log channel").addChannelTypes(...textChan)))
+    .addSubcommand(s => s.setName("shield").setDescription("Raid Shield: lockdown, nuke guard and snapshots (Manage Server)")
+        .addStringOption(o => o.setName("action").setDescription("What to do (default: status)").addChoices(
+            { name: "Status", value: "status" }, { name: "Lock down now", value: "lockdown" }, { name: "Lift the lockdown", value: "lift" },
+            { name: "Take a snapshot", value: "snapshot" }, { name: "Restore what was deleted", value: "restore" })));
 
 const emojiCmd = new SlashCommandBuilder()
     .setName("emoji")
@@ -988,7 +1009,7 @@ const playerCmd = new SlashCommandBuilder()
 
 export const commands = [
     ...[value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
-    ...[alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, clubCmd, santaCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd].map(serverOnly),
+    ...[alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd].map(serverOnly),
     ...[serverlist, leaderboard, serverstats, calendarCmd].map(serverOrDm)
 ].map(c => c.toJSON());
 
@@ -999,11 +1020,12 @@ export const commands = [
 const HUBS = [
     { name: "games", description: "Prices, deals, free games and sales", kind: "everywhere", flat: ["value", "fixmatch", "regions", "bundle", "sales", "freegames", "watch", "pact", "pledge", "redeem"], groups: ["saleprep", "codes"] },
     { name: "me", description: "Your wishlist, library, Steam link, alerts and data", kind: "everywhere", flat: ["currency", "profilecard", "publicpage"], groups: ["wishlist", "library", "steam", "friend", "profile", "mydata"] },
-    { name: "server", description: "Your server: giveaways, game nights, levels, boards and events", kind: "serverOrDm", flat: ["gamenight", "coop", "compare", "nowplaying", "rank", "levels", "serverstats", "leaderboard", "suggest", "tag"], groups: ["club", "santa", "trivia", "giveaway", "promos", "serverlist", "lfg", "calendar", "invites", "stream"] },
+    { name: "together", description: "Play together: game nights, tournaments, LFG, events, trivia and Secret Santa", kind: "serverOrDm", flat: ["gamenight", "coop", "compare", "nowplaying"], groups: ["tournament", "lfg", "calendar", "club", "trivia", "santa"] },
+    { name: "server", description: "Your server: giveaways, levels, boards, suggestions and streams", kind: "serverOrDm", flat: ["rank", "levels", "serverstats", "leaderboard", "suggest", "tag"], groups: ["giveaway", "promos", "serverlist", "invites", "stream"] },
     { name: "manage", description: "Server managers: setup, community, alert channels and emoji", kind: "serverOnly", perm: PermissionFlagsBits.ManageGuild, flat: ["setup", "features", "leaderboardrefresh"], groups: ["community", "alertchannel", "emoji", "memes", "rolemenu", "starboard", "suggestions", "tags", "poll"] },
-    { name: "bot", description: "About the bot, its status, changelog, support and ideas", kind: "everywhere", flat: ["about", "privacy", "status", "changelog", "supporter", "bug", "grabberad"], groups: ["support", "feature"] }
+    { name: "bot", description: "About the bot, its status, changelog, support and ideas", kind: "everywhere", flat: ["about", "vote", "privacy", "status", "changelog", "supporter", "bug", "grabberad"], groups: ["support", "feature"] }
 ];
-const KEEP = ["help", "dashboard", "alerts", "language", "vote", "mod", "music", "play", "player"];
+const KEEP = ["help", "dashboard", "alerts", "language", "mod", "music", "play", "player"];
 const KINDS = { everywhere, serverOnly, serverOrDm };
 const byName = new Map(commands.map(c => [c.name, c]));
 

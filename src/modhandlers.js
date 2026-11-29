@@ -4,7 +4,7 @@ import { ModError, ACTIONS, fmtDuration } from "./moderation.js";
 const EPHEMERAL = 64;
 const BIT = { kick: 1n << 1n, ban: 1n << 2n, manageGuild: 1n << 5n, manageMessages: 1n << 13n, manageChannels: 1n << 4n, moderate: 1n << 40n };
 /** What each /mod command needs, the same permissions Discord's own moderation uses. */
-export const NEEDS = { warn: "moderate", warnings: "moderate", clearwarns: "moderate", cases: "moderate", timeout: "moderate", untimeout: "moderate", kick: "kick", ban: "ban", unban: "ban", stats: "moderate", appeals: "ban", settings: "manageGuild", purge: "manageMessages", log: "manageGuild" , note: "moderate", slowmode: "manageChannels", lock: "manageChannels", unlock: "manageChannels", automod: "manageGuild" };
+export const NEEDS = { shield: "manageGuild", warn: "moderate", warnings: "moderate", clearwarns: "moderate", cases: "moderate", timeout: "moderate", untimeout: "moderate", kick: "kick", ban: "ban", unban: "ban", stats: "moderate", appeals: "ban", settings: "manageGuild", purge: "manageMessages", log: "manageGuild" , note: "moderate", slowmode: "manageChannels", lock: "manageChannels", unlock: "manageChannels", automod: "manageGuild" };
 export const PERMISSION_TEXT = { moderate: "Moderate Members", kick: "Kick Members", ban: "Ban Members", manageMessages: "Manage Messages", manageChannels: "Manage Channels", manageGuild: "Manage Server" };
 
 export const caseLine = c => {
@@ -12,7 +12,7 @@ export const caseLine = c => {
     return `**#${c.case_no}** ${a.icon} ${a.label}${c.cleared ? " (cleared)" : ""} · <t:${Math.floor(c.created_at / 1000)}:R>${c.mod_id ? ` · by <@${c.mod_id}>` : ""}${c.duration_s ? ` · ${fmtDuration(c.duration_s)}` : ""}${c.reason ? `\n> ${String(c.reason).slice(0, 150)}` : ""}`;
 };
 
-export function createModHandlers({ db, mod, automod = null, publicUrl = null }) {
+export function createModHandlers({ db, mod, automod = null, shield = () => null, publicUrl = null }) {
     const eph = (i, content) => i.reply({ content, flags: EPHEMERAL, allowedMentions: { parse: [] } });
     const historyEmbed = (title, h, who) => ({
         color: 0x5865f2, title,
@@ -29,6 +29,30 @@ export function createModHandlers({ db, mod, automod = null, publicUrl = null })
         const user = () => o.getUser("user", true).id;
         const reason = () => o.getString("reason");
         try {
+            if (sub === "shield") {
+                const sh = shield();
+                if (!sh) return eph(i, "Raid Shield is not available right now.");
+                const action = o.getString("action") ?? "status";
+                await i.deferReply({ flags: EPHEMERAL });
+                const say = content => i.editReply({ content, allowedMentions: { parse: [] } });
+                if (action === "lockdown") return void await say(await sh.lockdown(gid, { hours: sh.get(gid).lockdown.hours, why: `Locked down by ${i.user.username}`, by: i.user.username }) ? "Locked down: new invites and DMs are paused." : "I couldn't lock the server down. I need the Manage Server permission.");
+                if (action === "lift") { await sh.lift(gid, i.user.username); return void await say("Lockdown lifted."); }
+                if (action === "snapshot") { const r = await sh.takeSnapshot(gid); return void await say(`Snapshot saved: ${r.roles} roles and ${r.channels} channels. I keep the last 7.`); }
+                if (action === "restore") {
+                    const gone = await sh.missing(gid);
+                    if (!gone.snapshot) return void await say("There's no snapshot yet. Take one with `/mod shield action:Take a snapshot`.");
+                    if (!gone.roles.length && !gone.channels.length) return void await say("Nothing is missing since the last snapshot.");
+                    const r = await sh.restore(gid, {}, i.user.username);
+                    return void await say(`Restored ${r.roles} role${r.roles === 1 ? "" : "s"} and ${r.channels} channel${r.channels === 1 ? "" : "s"} with their permissions.`);
+                }
+                const st = sh.status(gid), s2 = st.settings, onoff = b => (b ? "✅ on" : "⬜ off");
+                return void await i.editReply({ embeds: [{ color: 0x7c6cff, title: "🛡️ Raid Shield", description: [
+                    `**Lockdown** ${onoff(s2.lockdown.on)}: ${s2.lockdown.joins} joins in ${s2.lockdown.seconds}s pauses invites and DMs for ${s2.lockdown.hours}h.${st.lockedUntil ? ` **Locked until <t:${Math.floor(st.lockedUntil / 1000)}:t>.**` : ""}`,
+                    `**Nuke guard** ${onoff(s2.nuke.on)}: ${s2.nuke.limit} deletes, bans or kicks in ${s2.nuke.seconds}s ${s2.nuke.action === "strip" ? "removes that person's roles" : "sends an alert"}.`,
+                    `**Daily snapshots** ${onoff(s2.snapshots.on)}: ${st.snapshots.length ? `latest <t:${Math.floor(st.snapshots[0].taken_at / 1000)}:R>` : "none yet"}.`,
+                    st.incidents.length ? `\n**Recent**\n${st.incidents.slice(0, 5).map(x => `<t:${Math.floor(x.at / 1000)}:R> ${x.detail}`).join("\n").slice(0, 1500)}` : "",
+                    publicUrl ? `\nChange the settings on the [Moderation page](${publicUrl}/mod).` : ""].join("\n") }], allowedMentions: { parse: [] } });
+            }
             if (sub === "log") {
                 const ch = o.getChannel("channel");
                 if (ch) { db.setCommunity(gid, { mod_log_channel: ch.id }); return eph(i, `Moderation actions will be logged in <#${ch.id}>.`); }

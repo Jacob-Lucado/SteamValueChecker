@@ -1144,3 +1144,76 @@ test("the screens that mirror /alerts history, /value fixes, /me steam taste and
         await ctx.close();
     } finally { await browser.close(); await o.close(); }
 });
+
+test("the Tournaments page: start a bracket, report a score and see it advance", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const { createTourneyService } = await import("../src/tourneysvc.js");
+    let svc;
+    const o = await signedIn({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: db => { svc = createTourneyService({ db, discord: { post: async () => ({ id: "m" }), edit: async () => {} }, rand: () => 0.3 }); return { tourney: svc, botGuilds: () => true }; } });
+    try {
+        o.db.updateUser("u1", { welcomed: 1 });
+        const made = await svc.create({ guildId: "g-admin", channelId: "c1", hostId: "u1", title: "Friday Cup", game: "Rocket League", prize: "A Steam key", max: 8 });
+        for (const u of ["u2", "u3", "u4"]) await svc.join(made.id, u, "Player " + u.slice(1));
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/tournaments`, { waitUntil: "load" });
+        await page.locator(".tn-card", { hasText: "Friday Cup" }).click();
+        await page.getByRole("button", { name: "Join" }).click();
+        await page.locator(".tn-players li.you").waitFor({ timeout: 10_000 });
+        await page.getByRole("button", { name: "Start the bracket" }).click();
+        await page.locator(".tn-bracket").waitFor({ timeout: 10_000 });
+        assert.equal(await page.locator(".tn-col").count(), 2, "four players: semifinals and a final");
+        const other = page.locator(".tn-match.ready:not(.mine)").first();
+        await other.locator("input").nth(0).fill("3"); await other.locator("input").nth(1).fill("1");
+        await other.getByRole("button", { name: "Set result" }).click();
+        await page.locator(".tn-col").nth(1).locator(".tn-side.won, .tn-side").filter({ hasText: /Player/ }).first().waitFor({ timeout: 10_000 });
+        assert.equal(await page.locator(".tn-match.done").count(), 1);
+        assert.match(await page.locator(".notice.ok").innerText(), /You're up!/);
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("the Moderation page's Raid Shield panel saves its switches and lists what a snapshot can bring back", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const { createShield } = await import("../src/shield.js");
+    let live = { roles: ["r1"], channels: ["c1"] };
+    const fake = { lockdown: async () => {}, stripRoles: async () => [], postLog: async () => {}, dmOwner: async () => {},
+        snapshot: async () => ({ roles: [{ id: "r1", name: "Mods", color: 0, permissions: "0", position: 1 }], channels: [{ id: "c1", name: "general", type: 0, parentId: null, position: 0, overwrites: [] }] }),
+        live: async () => live, restore: async (g, x) => { live = { roles: ["r1"], channels: ["c1"] }; return { roles: x.roles.length, channels: x.channels.length }; } };
+    let sh;
+    const o = await signedIn({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: db => { sh = createShield({ db, discord: fake }); return { shield: sh, botGuilds: () => true }; } });
+    try {
+        o.db.updateUser("u1", { welcomed: 1 });
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/mod`, { waitUntil: "load" });
+        const panel = page.locator(".panel.shield");
+        await panel.locator(".shield-card").first().waitFor({ timeout: 20_000 });
+        await panel.locator(".shield-card").nth(1).locator("input[type=checkbox]").check();
+        await panel.getByRole("button", { name: "Save Raid Shield" }).click();
+        await page.getByText("Raid Shield saved.").waitFor({ timeout: 10_000 });
+        assert.equal(sh.get("g-admin").nuke.on, true);
+        await panel.getByRole("button", { name: "Take one now" }).click();
+        await page.getByText("Saved 1 roles and 1 channels.").waitFor({ timeout: 10_000 });
+        live = { roles: [], channels: ["c1"] };
+        await panel.getByRole("button", { name: "What's missing?" }).click();
+        await panel.getByText("Role: @Mods").waitFor({ timeout: 10_000 });
+        await panel.getByRole("button", { name: "Restore the ticked ones" }).click();
+        await page.getByText("Restored 1 roles and 0 channels.").waitFor({ timeout: 10_000 });
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});

@@ -88,7 +88,7 @@
         toast(r.announced ? "Event added and announced." : "Event added.", "ok"); title.value = ""; notes.value = ""; load();
       }));
       admin.replaceChildren(h("h2", { text: "Add a server event" }), h("div", { class: "panel" },
-        h("p", { class: "muted small", text: "Members see it here and with /server calendar view. If you pick a channel it is announced there now and members get a reminder before it starts." }),
+        h("p", { class: "muted small", text: "Members see it here and with /together calendar view. If you pick a channel it is announced there now and members get a reminder before it starts." }),
         mgr.length > 1 ? field("Server", guild) : "", h("div", { class: "row" }, field("Title", title), field("Date and time (your browser's time zone)", when)), field("Notes", notes), h("div", { class: "row" }, field("Announce", chan), field("Reminder", remind)), h("p", {}, add)));
     }
 
