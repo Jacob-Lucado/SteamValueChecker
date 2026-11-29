@@ -4477,3 +4477,29 @@ test("public giveaways page: lists listed servers only, joins and leaves with th
     assert.equal(out.status, 403); assert.match(out.data.error, /in Mine/);
     await t.close();
 });
+
+test("the dashboard mirrors of /alerts history, /value fixes and a game's owners: data shape and library privacy", async () => {
+    const t = await signedIn();
+    t.db.logAlert({ discord_id: "u1", itad_id: "i1", title: "Hades", kind: "sale", price: 9.99, regular: 24.99, shop: "Steam", via: "dm" });
+    const hist = await t.request("/api/alerts/history");
+    assert.equal(hist.status, 200);
+    assert.equal(hist.data.currency, "USD");
+    assert.deepEqual(hist.data.alerts.map(a => [a.title, a.kind, a.price, a.regular, a.shop]), [["Hades", "sale", 9.99, 24.99, "Steam"]]);
+
+    const { fixKey } = await import("../src/titlefix.js");
+    t.db.setTitleFix("u1", fixKey("hk"), "hk", "id-hk", "Hollow Knight");
+    assert.deepEqual((await t.request("/api/value/fixes")).data.fixes, [{ typed: "hk", title: "Hollow Knight" }]);
+    assert.equal((await t.request("/api/value/fix/remove", { method: "POST", body: { typed: "hk" } })).data.ok, true);
+    assert.equal((await t.request("/api/value/fixes")).data.fixes.length, 0);
+
+    // a game's owners: only members who show their Steam library publicly
+    t.db.ensureUser("u2"); t.db.setProfile("u2", { slug: "pat", isPublic: true });
+    t.db.syncSteamGames("u2", [{ itad_id: "id-hades", title: "Hades", appid: 1145360, minutes: 600 }]);
+    const owners = async () => (await t.request("/api/social/game?appid=1145360")).data;
+    assert.equal((await owners()).owners, 0, "a public page that keeps its library private doesn't count");
+    t.db.setProfileData("u2", { sections: [{ key: "steam", vis: "public" }] });
+    const o = await owners();
+    assert.equal(o.owners, 1); assert.equal(o.people[0].slug, "pat");
+    assert.equal((await t.request("/api/social/game?appid=nope")).status, 400);
+    await t.close();
+});

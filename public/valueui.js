@@ -11,6 +11,18 @@
     const stores = select([["all", "All tracked stores, including key sites"], ["major", "Major stores only"]], state.me.settings.stores);
     const sort = select([["input", "As entered"], ["name", "Name (A-Z)"], ["msrp", "MSRP (high to low)"], ["cheapest", "Cheapest price (high to low)"]], "input");
     const results = h("div");
+    // Titles you corrected once are matched the same way next time (the bot's /value fixes). This lists them so a wrong one can go.
+    const fixes = h("div", { class: "panel", hidden: true });
+    const drawFixes = () => api("/api/value/fixes").then(d => {
+      fixes.hidden = !d.fixes.length;
+      fixes.replaceChildren(h("h3", { text: "Remembered title fixes" }),
+        h("p", { class: "muted small", text: "When you tell the checker which game a title meant, it remembers. Remove one if it picks the wrong game." }),
+        h("div", {}, d.fixes.map(f => {
+          const rm = h("button", { class: "btn gray small", type: "button", text: "Remove" });
+          rm.addEventListener("click", () => busy(rm, async () => { await api("/api/value/fix/remove", { typed: f.typed }); drawFixes(); }));
+          return h("div", { class: "game-line" }, h("span", {}, h("b", { text: f.typed }), " → " + f.title), rm);
+        })));
+    }).catch(() => { fixes.hidden = true; });
 
     const run = h("button", { class: "btn green", text: "Check value", onclick: () => busy(run, async () => {
       let upload = null;
@@ -23,6 +35,7 @@
         titles: titles.value, file: upload, paid: paid.value, region: region.value, stores: stores.value, sort: sort.value
       });
       renderValue(results, data);
+      drawFixes();
     }) });
 
     app.replaceChildren(
@@ -34,7 +47,8 @@
         h("p", { class: "muted small", text: "Never paste game keys. Anything that looks like a key is ignored." }),
         run),
       fanaticalCard(), voteCard(),
-      results);
+      results, fixes);
+    drawFixes();
   }
   root.ValueUI = { view };
 })(window);

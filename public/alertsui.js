@@ -124,8 +124,22 @@
         h("p", { class: "muted small", text: "Counted when a game you were alerted about shows up in your Steam library within two weeks, against the regular price. Wins are kept for good, and the goal counts this calendar year." }));
     };
     api("/api/alerts/wins").then(drawWins).catch(() => {});
+    // The last alerts the bot sent you, with the price at the time (the bot's /alerts history).
+    const KIND = { sale: "💸 Sale", low: "📉 Record low", free: "🎁 Free", bundle: "📦 Bundle", sub: "🎮 Subscription", dlc: "🧩 DLC sale", nudge: "🎲 Backlog pick", refund: "↩️ Refund", code: "🔑 Code", playtest: "🧪 Playtest" };
+    const history = h("div", { class: "panel", hidden: true });
+    api("/api/alerts/history").then(d => {
+      if (!d.alerts.length) return;
+      const money = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur || "USD" }).format(n); } catch { return String(n); } };
+      const rows = d.alerts.slice(0, 15).map(a => h("div", { class: "game-line" },
+        h("span", {}, h("span", { class: "chip", text: KIND[a.kind] || a.kind }), " ", h("b", { text: a.title || "A game" }),
+          a.price != null ? h("span", { class: "muted", text: ` · ${money(a.price, d.currency)}${a.regular && a.regular > a.price ? ` (was ${money(a.regular, d.currency)})` : ""}${a.shop ? " at " + a.shop : ""}` }) : null),
+        h("span", { class: "muted small", text: new Date(a.at).toLocaleDateString(undefined, { month: "short", day: "numeric" }) })));
+      history.hidden = false;
+      history.replaceChildren(h("h3", { text: "Recent alerts" }), h("div", {}, rows),
+        d.alerts.length > 15 ? h("p", { class: "muted small", text: `Showing the last 15 of ${d.alerts.length}.` }) : null);
+    }).catch(() => {});
     app.replaceChildren(
-      pageHead("Alert settings", "How and where you hear about sales, free games, codes and giveaways."), reachBox, wins,
+      pageHead("Alert settings", "How and where you hear about sales, free games, codes and giveaways."), reachBox, wins, history,
       h("div", { class: "panel" },
         h("h3", { text: "Delivery" }),
         h("label", { class: "check" }, dm, "Direct message. If it cannot be delivered, the server alert channel is used as a fallback."),
@@ -167,7 +181,7 @@
         h("h3", { text: "Share with your server" }),
         h("label", { class: "check" }, share, "Count me in group alerts (“3 members are watching…”) and on the savings leaderboard. Shows only my name, my game count and my percent saved.")),
       h("p", { class: "muted", text: `Watching ${state.me.games} game${state.me.games === 1 ? "" : "s"}. Prices are checked about once an hour.` }),
-      h("p", { class: "muted small" }, "Everything the bot has sent you is kept on the ", h("a", { href: "#/notifications", text: "Notifications" }), " page, including what you muted."),
+      h("p", { class: "muted small" }, "Everything the bot has sent you is kept on the ", h("a", { href: "/notifications", text: "Notifications" }), " page, including what you muted."),
       save);
   }
   root.AlertsUI = { view };

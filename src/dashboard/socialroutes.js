@@ -169,7 +169,10 @@ export function createSocialRoutes(ctx) {
             const sess = softSession(req);
             const appid = Number(url.searchParams.get("appid"));
             if (!Number.isInteger(appid) || appid <= 0) throw new HttpError(400, "Which game?");
-            return { appid, art: steamArt(appid), owners: db.ownerCount(appid), people: peopleList(db.gameOwners(appid, 12), sess?.userId ?? null) };
+            // Only people who show their Steam library on their page: owning a game is part of the library they chose to share.
+            const shows = id => (db.getProfileData(id).data.sections ?? []).some(x => x.key === "steam" && x.vis === "public");
+            const owners = db.gameOwners(appid, 200).filter(r => shows(r.discord_id));
+            return { appid, art: steamArt(appid), owners: owners.length, people: peopleList(owners.slice(0, 12), sess?.userId ?? null) };
         },
         // Two libraries side by side. Only for members who chose to show their Steam stats, since this shows what they own.
         "GET /api/social/compare": async (req, _b, url) => {

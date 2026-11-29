@@ -241,7 +241,7 @@ export function createWishlistRoutes(ctx) {
         },
         "GET /api/alerts/history": async (req) => {
             const s = session(req);
-            return { alerts: db.listAlerts(s.userId, 100).map(a => ({ at: a.at, kind: a.kind, title: a.title, price: a.price, regular: a.regular, shop: a.shop, via: a.via })) };
+            return { currency: currencyOfRegion(db.getUser(s.userId)?.region), alerts: db.listAlerts(s.userId, 100).map(a => ({ at: a.at, kind: a.kind, title: a.title, price: a.price, regular: a.regular, shop: a.shop, via: a.via })) };
         },
         "GET /api/steam": async (req) => {
             const s = session(req);

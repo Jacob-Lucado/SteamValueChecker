@@ -2,6 +2,24 @@
 // app.js hands over its helpers (ctx) and calls SteamUI.view(ctx).
 (function (root) {
   "use strict";
+  /** What you actually play, by genre, and the wishlist games that fit it best. Same as /me steam taste. */
+  function tastePanel(ctx, cur) {
+    const { api, h, money } = ctx;
+    const box = h("div", { class: "panel taste" }, h("h3", { text: "Your taste" }), h("p", { class: "muted", text: "Reading your library…" }));
+    api("/api/steam/taste").then(t => {
+      if (!t.genres.length) { box.replaceChildren(h("h3", { text: "Your taste" }), h("p", { class: "muted", text: "Not enough to go on yet. Play a few games and sync again, and this fills in." })); return; }
+      const bars = t.genres.slice(0, 6).map(g => {
+        const fill = h("i"); fill.style.width = Math.max(3, g.pct) + "%";
+        return h("div", { class: "taste-row" }, h("span", { class: "taste-name", text: g.name }), h("span", { class: "taste-bar" }, fill), h("span", { class: "taste-pct", text: g.pct + "%" }));
+      });
+      box.replaceChildren(h("h3", { text: "Your taste" }),
+        h("p", { class: "muted small", text: `Built from ${t.tagged} of your ${t.games} games, weighted by the hours you put in.` + (t.coop ? ` About ${t.coop}% of your playtime is in co-op games.` : "") }),
+        h("div", { class: "taste-bars" }, bars),
+        t.picks.length ? h("div", {}, h("h4", { text: "Wishlist games that fit you" }), h("ul", { class: "plain" }, t.picks.map(p => h("li", {}, h("b", { text: p.title }), p.price != null ? h("span", { class: "muted", text: " · " + money(p.price, t.currency || cur) }) : null, h("div", { class: "muted small", text: p.why }))))) : null);
+    }).catch(e => box.replaceChildren(h("h3", { text: "Your taste" }), h("p", { class: "muted", text: e.message })));
+    return box;
+  }
+
   async function view(ctx) {
     const { LOC, analyticsPanel, api, app, busy, field, h, hoursText, money, pageHead, recapPanel, replaceUrl, state, steamArt, steamLoginBtn, steamProfileCard, toast, twitchLinkPanel } = ctx;
     const out = h("div", { class: "muted", text: "Loading…" });
@@ -120,6 +138,7 @@
             st.value.top.length ? h("p", { class: "muted small", text: "Most valuable: " + st.value.top.map(r => `${r.title} (${money(r.msrp, cur)})`).join(", ") }) : null,
             h("p", { class: "muted small", text: `${st.value.priced} of ${d.link.games} games priced. An estimate from current prices, not what was paid. Free, removed or unlisted games are not counted.` })),
           recapPanel(),
+          tastePanel(ctx, cur),
           h("div", { class: "panel" }, h("h3", { text: "What should I play next?" }),
             h("p", { class: "muted small", text: "A pick from your own library: what you are playing, games you started and never finished, then the most valuable ones you never touched." }), nextBtn),
           nextOut,

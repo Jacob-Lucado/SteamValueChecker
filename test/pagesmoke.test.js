@@ -1091,3 +1091,56 @@ test("the public Giveaways page shows live giveaways and lets you join and leave
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("the screens that mirror /alerts history, /value fixes, /me steam taste and a game's owners draw in the browser", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const GID = "018d0000-0000-7000-8000-000000000001";
+    const o = await signedIn({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: { botGuilds: () => true },
+        itadExtra: { getTitle: async id => (id === GID ? { title: "Hades", appid: 1145360, release: Date.UTC(2020, 8, 17) } : null), getBundles: async () => new Map(), getGiveaways: async () => new Map() } });
+    try {
+        const { fixKey } = await import("../src/titlefix.js");
+        o.db.updateUser("u1", { welcomed: 1 });
+        o.db.logAlert({ discord_id: "u1", itad_id: "i1", title: "Hades", kind: "sale", price: 9.99, regular: 24.99, shop: "Steam", via: "dm" });
+        o.db.setTitleFix("u1", fixKey("hk"), "hk", "id-hk", "Hollow Knight");
+        o.db.setSteamLink("u1", "76561198000000001", { verified: true });
+        o.db.syncSteamGames("u1", [{ itad_id: "a1", title: "Rogue One", appid: 11, minutes: 900 }, { itad_id: "a2", title: "Rogue Two", appid: 12, minutes: 300 }, { itad_id: "a3", title: "Puzzle Box", appid: 13, minutes: 60 }]);
+        for (const [id, g] of [[11, ["Action", "Indie"]], [12, ["Action", "RPG"]], [13, ["Puzzle"]]]) o.db.saveAppTags(id, g, ["Single-player"]);
+        o.db.ensureUser("u2"); o.db.setProfile("u2", { slug: "pat", isPublic: true });
+        o.db.syncSteamGames("u2", [{ itad_id: GID, title: "Hades", appid: 1145360, minutes: 600 }]);
+        o.db.setProfileData("u2", { name: "Pat", sections: [{ key: "steam", vis: "public" }] });
+
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+
+        await page.goto(`${o.base}/alerts`, { waitUntil: "load" });
+        const recent = page.locator(".panel", { hasText: "Recent alerts" });
+        await recent.waitFor({ timeout: 15_000 });
+        assert.match(await recent.innerText(), /Hades · \$9\.99 \(was \$24\.99\) at Steam/);
+
+        await page.goto(`${o.base}/value`, { waitUntil: "load" });
+        const fixes = page.locator(".panel", { hasText: "Remembered title fixes" });
+        await fixes.waitFor({ timeout: 15_000 });
+        assert.match(await fixes.innerText(), /hk → Hollow Knight/);
+        await fixes.getByRole("button", { name: "Remove" }).click();
+        await fixes.waitFor({ state: "hidden", timeout: 10_000 });
+        assert.equal(o.db.listTitleFixes("u1").length, 0);
+
+        await page.goto(`${o.base}/steam`, { waitUntil: "load" });
+        const taste = page.locator(".panel.taste");
+        await taste.getByText("Built from 3 of your 3 games").waitFor({ timeout: 20_000 });
+        assert.equal(await taste.locator(".taste-row").first().locator(".taste-name").innerText(), "Action", "the genre with the most hours comes first");
+
+        await page.goto(`${o.base}/g/${GID}`, { waitUntil: "load" });
+        const owners = page.locator(".panel", { hasText: "Members who own this" });
+        await owners.waitFor({ timeout: 15_000 });
+        assert.equal(await owners.locator("a.owner").getAttribute("href"), "/u/pat");
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});

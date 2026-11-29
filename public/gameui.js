@@ -4,6 +4,19 @@
   "use strict";
   async function view(ctx, id) {
     const { api, app, busy, ext, h, lineChart, money, pageHead, steamArt, toast } = ctx;
+    /** Members with public pages who own this game and show their library. Hidden when there are none. */
+    const ownersPanel = appid => {
+      const box = h("div", { class: "panel", hidden: true });
+      api("/api/social/game?appid=" + appid).then(d => {
+        if (!d.people.length) return;
+        box.hidden = false;
+        box.replaceChildren(h("h3", { text: "Members who own this" }),
+          h("p", { class: "muted small", text: d.owners === 1 ? "1 member shows it on their page." : `${d.owners} members show it on their pages.` }),
+          h("div", { class: "owner-row" }, d.people.map(p => h("a", { class: "owner", href: "/u/" + encodeURIComponent(p.slug), title: p.name },
+            p.avatar ? h("img", { src: p.avatar, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("span", { class: "owner-init", text: p.name.slice(0, 1).toUpperCase() }), h("span", { text: p.name })))));
+      }).catch(() => {});
+      return box;
+    };
     const holder = h("div", { class: "muted", text: "Loading…" });
     app.replaceChildren(holder);
     try {
@@ -27,6 +40,7 @@
         g.points.length ? h("div", { class: "panel" }, h("h3", { text: "Price over the last year" }), lineChart([{ name: "Price", cls: "s0", points: g.points.map(p => ({ x: p.t, y: p.price })) }], { format: v => money(v, cur), label: "Price history for " + g.title })) : "",
         g.free.length ? h("div", { class: "panel" }, h("h3", { text: "Free right now" }), g.free.map(f => h("div", { class: "game-line" }, h("span", {}, h("b", { text: f.title }), " on " + f.shop), f.url ? ext(f.url, "Claim", "btn green small") : ""))) : "",
         g.bundles.length ? h("div", { class: "panel" }, h("h3", { text: "In a bundle" }), g.bundles.map(b => h("div", { class: "game-line" }, h("span", {}, h("b", { text: b.title }), ` (${b.shop || "bundle"}) from ${money(b.price, b.currency || cur)}`), b.url ? ext(b.url, "Open", "btn gray small") : ""))) : "",
+        g.appid ? ownersPanel(g.appid) : "",
         g.watchers ? h("p", { class: "muted", text: `${g.watchers} member${g.watchers === 1 ? "" : "s"} of your server ${g.watchers === 1 ? "is" : "are"} watching this (only people who opted in with /alerts share).` }) : "");
     } catch (e) { holder.className = ""; holder.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
   }

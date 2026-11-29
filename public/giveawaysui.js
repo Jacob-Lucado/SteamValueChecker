@@ -139,7 +139,8 @@
     }
     search.addEventListener("input", () => { term = search.value; draw(); });
     sorter.addEventListener("change", () => { sort = sorter.value; draw(); });
-    shell.replaceChildren(hero, h("div", { class: "gv-bar-row" }, search, sorter), chips, grid, soonBox,
+    const controls = d.giveaways.length > 1 ? [h("div", { class: "gv-bar-row" }, search, sorter), chips] : [];
+    shell.replaceChildren(hero, ...controls, grid, soonBox,
       d.signedIn ? null : h("p", { class: "gv-foot muted", text: "Sign in with Discord to join. Entering uses the same rules as the button in Discord, so a server's roles and requirements still apply." }));
     draw(); drawSoon();
 

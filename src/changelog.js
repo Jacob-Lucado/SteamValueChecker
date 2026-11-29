@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.11.134", date: "2026-11-28", title: "Four bot features land on the website", items: [
+        "The Alert settings page now lists your recent alerts, with the price each game was at and what it normally costs, the same as `/alerts history` in Discord.",
+        "The Value Checker page shows the title fixes it remembers for you, and you can remove one that points at the wrong game.",
+        "The Steam page has a \"Your taste\" card: the genres you actually play, weighted by hours, plus the wishlist games that fit them best.",
+        "A game's page shows members who own it, as long as they've chosen to show their Steam library on their page. Nobody who keeps their library private is listed.",
+        "Smaller fixes: the Licenses page no longer runs off the edge on phones, and the Giveaways page hides its filters when there's nothing to filter.",
+    ] },
     { version: "2026.11.133", date: "2026-11-28", title: "A Giveaways page for everyone", items: [
         "There's a new public Giveaways page on the website. It shows every giveaway running right now in the servers that list themselves in the community directory, plus the network-wide ones, with live countdowns, the prizes, who can enter and how many people are already in.",
         "Sign in with Discord and you can enter or leave straight from the card. It follows the same rules as the button in Discord, so roles, boosters, Steam Verified, account age and regions all still count, and for a server giveaway you need to be a member of that server. Servers that keep themselves out of the directory don't show up.",
