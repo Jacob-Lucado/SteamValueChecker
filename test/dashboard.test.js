@@ -3443,7 +3443,7 @@ test("sale alerts that link through IsThereAnyDeal's redirect go to a landing pa
 test("each public page has its own title, description, picture and questions, and a single ticket stays out of search", async () => {
     const o = await signedIn({ config: { ownerId: "u1" } });
     const seen = new Set();
-    for (const k of ["support", "help", "about", "status", "tip", "feed", "discover", "communities", "live-giveaways"]) {
+    for (const k of ["support", "help", "about", "status", "tip", "feed", "discover", "communities", "live-giveaways", "find-players"]) {
         const html = await o.request("/" + k, { raw: true }).then(r => r.text());
         assert.match(html, new RegExp(`rel="canonical" href="[^"]*/${k}"`), k); assert.match(html, new RegExp(`og:image" content="[^"]*/page-${k}\\.jpg`), k);
         assert.match(html, /"@type":"FAQPage"/, k); assert.match(html, /name="robots" content="index,follow/, k); assert.match(html, /<noscript><main><h1>/, k);
@@ -4559,5 +4559,28 @@ test("Raid Shield on the Moderation page: managers change it, moderators only lo
     const back = await t.request("/api/mod/shield/restore", { method: "POST", body: { guild_id: "g-admin", ids: ["r9"] } });
     assert.deepEqual(back.data, { roles: 1, channels: 0 });
     assert.ok((await t.request("/api/mod/shield?guild=g-admin")).data.incidents.some(x => x.kind === "restore"));
+    await t.close();
+});
+
+test("calendar sign-ups on the dashboard: managers add roles and a cap, members answer, nobody's name leaves Discord", async () => {
+    const { createCalendarService } = await import("../src/calendar.js");
+    let cal;
+    const t = await setup({ extra: db => { cal = createCalendarService({ db, discord: { post: async () => ({ id: "m" }), edit: async () => {}, dm: async () => {} } }); return { calendar: cal, botGuilds: () => true }; } });
+    t.advance(Date.now()); await t.signIn();
+    const at = Date.now() + 2 * 86400_000;
+    const bad = await t.request("/api/calendar/events", { method: "POST", body: { guild_id: "g-admin", title: "Raid", starts_at: at, signup: true, slots: "Tank 0" } });
+    assert.equal(bad.status, 400); assert.match(bad.data.error, /1 to 100/);
+    const made = await t.request("/api/calendar/events", { method: "POST", body: { guild_id: "g-admin", title: "Raid", starts_at: at, signup: true, slots: "Tank 1, DPS 3" } });
+    assert.equal(made.status, 200, made.text);
+    t.db.setRsvp(made.data.id, "someone", "going", "Tank");
+    const ev = (await t.request("/api/calendar?days=30")).data.entries.find(e => e.kind === "event");
+    assert.deepEqual(ev.signup.slots, [{ name: "Tank", max: 1, count: 1 }, { name: "DPS", max: 3, count: 0 }]);
+    assert.ok(!JSON.stringify(ev).includes("someone"));
+    const r = await t.request("/api/calendar/rsvp", { method: "POST", body: { id: made.data.id, choice: "going", slot: "Tank" } });
+    assert.equal(r.data.status, "wait"); assert.equal(r.data.signup.mine.status, "wait");
+    t.advance(2000);
+    assert.equal((await t.request("/api/calendar/rsvp", { method: "POST", body: { id: made.data.id, choice: "going", slot: "DPS" } })).data.status, "going");
+    t.advance(2000);
+    assert.equal((await t.request("/api/calendar/rsvp", { method: "POST", body: { id: 9999, choice: "going" } })).status, 404);
     await t.close();
 });

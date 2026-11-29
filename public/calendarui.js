@@ -24,6 +24,29 @@
       b.addEventListener("click", () => busy(b, async () => { await api("/api/calendar/events/delete", { guild_id: e.guild_id, id: e.id }); toast("Removed.", "ok"); load(); }));
       return b;
     }
+    /** Going / Maybe / Can't for an event that takes sign-ups, with the count per role. */
+    function signupBox(e) {
+      const su = e.signup;
+      if (!su || e.start <= Date.now()) return null;
+      const box = h("div", { class: "rsvp" });
+      const ask = (choice, slot) => api("/api/calendar/rsvp", { id: e.id, choice, slot }).then(r => {
+        e.signup = r.signup; box.replaceWith(signupBox(e));
+        toast(r.status === "going" ? "You're going." : r.status === "wait" ? "It's full, so you're on the waitlist. You'll get a message if a place opens." : r.status === "maybe" ? "Marked as maybe." : "Marked as can't make it.", "ok");
+      }).catch(err => toast(err.message, "error"));
+      const mine = su.mine?.status, chips = [];
+      if (su.slots.length) for (const s of su.slots) {
+        const full = s.max && s.count >= s.max, on = mine === "going" && su.mine.slot === s.name;
+        const b = h("button", { type: "button", class: "btn small " + (on ? "green" : "gray"), text: `${s.name} ${s.count}${s.max ? "/" + s.max : ""}${full && !on ? " · waitlist" : ""}` });
+        b.addEventListener("click", () => ask("going", s.name)); chips.push(b);
+      } else {
+        const b = h("button", { type: "button", class: "btn small " + (mine === "going" ? "green" : "gray"), text: `✅ Going ${su.going}${su.cap ? "/" + su.cap : ""}` });
+        b.addEventListener("click", () => ask("going")); chips.push(b);
+      }
+      const maybe = h("button", { type: "button", class: "btn small " + (mine === "maybe" ? "blue" : "gray"), text: `❔ Maybe ${su.maybe}` }); maybe.addEventListener("click", () => ask("maybe"));
+      const no = h("button", { type: "button", class: "btn small " + (mine === "no" ? "red" : "gray"), text: "Can't make it" }); no.addEventListener("click", () => ask("no"));
+      box.append(...chips, maybe, no, mine === "wait" ? h("span", { class: "chip warn", text: "You're on the waitlist" }) : null, su.wait && mine !== "wait" ? h("span", { class: "muted small", text: `${su.wait} waiting` }) : null);
+      return box;
+    }
     function drawList() {
       const list = visible().filter(e => (e.allDay ? (e.end || e.start) : e.start) >= data.now - 3600_000);
       if (!list.length) return out.replaceChildren(h("div", { class: "empty", text: "Nothing coming up. Wishlisted games with a release date, Steam sales and server events appear here." }));
@@ -34,7 +57,7 @@
         ...rows.map(e => h("div", { class: "cal-row" },
           
           h("div", {}, h("div", { class: "cal-title" }, e.url ? h("a", { href: e.url, target: "_blank", rel: "noopener noreferrer", text: e.title + " ↗" }) : e.title), h("div", { class: "muted small", text: [timeText(e), e.server, e.notes].filter(Boolean).join(" · ") })),
-          removeBtn(e) || "")))));
+          removeBtn(e) || "", signupBox(e))))));
     }
     function drawMonth() {
       const first = new Date(st.month), startDow = first.getDay();
@@ -81,15 +104,19 @@
       const remind = select([["60", "Remind 1 hour before"], ["15", "Remind 15 minutes before"], ["1440", "Remind 1 day before"], ["0", "No reminder"]], "60");
       const loadChans = () => api("/api/servers/channels?guild=" + encodeURIComponent(guild.value)).then(c => chan.replaceChildren(h("option", { value: "", text: "Do not announce in a channel" }), ...c.channels.map(x => h("option", { value: x.id, text: "Announce in #" + x.name })))).catch(() => {});
       guild.addEventListener("change", loadChans); loadChans();
+      const signup = h("input", { type: "checkbox" });
+      const roles = h("input", { type: "text", maxlength: "200", placeholder: "Optional roles, like: Tank 2, Healer 2, DPS 6" });
+      const cap = h("input", { type: "number", min: "1", max: "500", placeholder: "No limit", class: "narrow" });
       const add = h("button", { class: "btn green", text: "Add event" });
       add.addEventListener("click", () => busy(add, async () => {
         const at = when.value ? new Date(when.value).getTime() : NaN;
-        const r = await api("/api/calendar/events", { guild_id: guild.value, title: title.value, notes: notes.value, starts_at: at, channel_id: chan.value || undefined, remind_min: Number(remind.value) });
+        const r = await api("/api/calendar/events", { guild_id: guild.value, title: title.value, notes: notes.value, starts_at: at, channel_id: chan.value || undefined, remind_min: Number(remind.value), signup: signup.checked || Boolean(roles.value.trim()) || Boolean(cap.value), slots: roles.value, cap: cap.value ? Number(cap.value) : null });
         toast(r.announced ? "Event added and announced." : "Event added.", "ok"); title.value = ""; notes.value = ""; load();
       }));
       admin.replaceChildren(h("h2", { text: "Add a server event" }), h("div", { class: "panel" },
         h("p", { class: "muted small", text: "Members see it here and with /together calendar view. If you pick a channel it is announced there now and members get a reminder before it starts." }),
-        mgr.length > 1 ? field("Server", guild) : "", h("div", { class: "row" }, field("Title", title), field("Date and time (your browser's time zone)", when)), field("Notes", notes), h("div", { class: "row" }, field("Announce", chan), field("Reminder", remind)), h("p", {}, add)));
+        mgr.length > 1 ? field("Server", guild) : "", h("div", { class: "row" }, field("Title", title), field("Date and time (your browser's time zone)", when)), field("Notes", notes), h("div", { class: "row" }, field("Announce", chan), field("Reminder", remind)),
+        h("label", { class: "check" }, signup, " Take sign-ups (Going / Maybe / Can't, with a waitlist)"), h("div", { class: "row" }, field("Roles", roles), field("Most people going", cap)), h("p", {}, add)));
     }
 
     function drawSync() {

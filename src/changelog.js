@@ -1,5 +1,16 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.11.138", date: "2026-11-29", title: "The LFG network and Find players", items: [
+        "Looking-for-group posts can now reach past your own server. Add `network:True` to `/together lfg post` (or tick the box on the Looking for group page) and your post shows up in every server that's in the LFG network, so a small server can fill a squad from a bigger one.",
+        "Managers choose where network posts from other servers land with `/together lfg network channel:#lfg`, or on the Looking for group page. Leave the channel out to step out of the network.",
+        "There's a new public Find players page with every open network group. Sign in, press Join, and you get a Discord message when the game starts.",
+        "Every copy of a post stays in step: joins, leaves and closing show up everywhere at once, and only the person who posted it (or a manager of their own server) can close it.",
+    ] },
+    { version: "2026.11.137", date: "2026-11-29", title: "Event sign-ups", items: [
+        "Server events can take sign-ups now. Add one with `/together calendar add signup:True` (or tick \"Take sign-ups\" on the Calendar page) and the event card gets Going, Maybe and Can't make it buttons with everyone listed.",
+        "Need a balanced group? Give it roles with limits, like \"Tank 2, Healer 2, DPS 6\", and people pick theirs from a menu. You can also cap the total.",
+        "When a role or the event is full, people join a waitlist instead of being turned away, and the first in line moves up by themselves (with a message) when someone drops out. The reminder pings everyone who's going.",
+    ] },
     { version: "2026.11.136", date: "2026-11-28", title: "Raid Shield", items: [
         "A new Raid Shield on the Moderation page (and `/mod shield`) for when a server comes under attack. It's off until a manager turns it on.",
         "Lockdown: when lots of people join in a few seconds, I use Discord's own security switch to pause new invites and DMs from strangers for a couple of hours, post in your mod log, and message the server owner. You can also lock down by hand, and lift it early.",

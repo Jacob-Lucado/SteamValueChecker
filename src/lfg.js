@@ -49,14 +49,31 @@ export function parseWhen(text, { tz = DEFAULT_TZ, now = Date.now() } = {}) {
     return zonedMs(addDays(here.ymd, c <= here.minutes ? 1 : 0), c, tz);
 }
 
-export function createLfgService({ db, discord, now = () => Date.now(), log = () => {} }) {
+export const MAX_NETWORK_SERVERS = 60;
+export function createLfgService({ db, discord, guildName = () => null, now = () => Date.now(), log = () => {} }) {
     const refresh = async post => {
-        if (!post.message_id) return;
-        try { await discord.edit(post.channel_id, post.message_id, lfgPayload(post, db.lfgMembers(post.id))); }
-        catch (err) { log(`could not update post ${post.id}: ${err.message}`); }
+        const members = db.lfgMembers(post.id);
+        if (post.message_id) {
+            try { await discord.edit(post.channel_id, post.message_id, lfgPayload(post, members)); }
+            catch (err) { log(`could not update post ${post.id}: ${err.message}`); }
+        }
+        if (post.network) for (const m of db.lfgMirrors(post.id)) {
+            try { await discord.edit(m.channel_id, m.message_id, lfgPayload(post, members, { from: guildName(post.guild_id) })); }
+            catch (err) { log(`could not update the copy of post ${post.id} in ${m.guild_id}: ${err.message}`); }
+        }
     };
+    /** Posts a network post in every other server that has an LFG network channel. Returns how many servers got it. */
+    async function spread(post) {
+        let n = 0;
+        const from = guildName(post.guild_id), members = db.lfgMembers(post.id);
+        for (const c of db.lfgNetworkChannels().filter(c => c.guild_id !== post.guild_id && !db.isGuildBlocked?.(c.guild_id)).slice(0, MAX_NETWORK_SERVERS)) {
+            try { const m = await discord.post(c.channel_id, lfgPayload(post, members, { from })); db.addLfgMirror(post.id, c.guild_id, c.channel_id, m.id); n++; }
+            catch (err) { log(`network post ${post.id} could not go to ${c.guild_id}: ${err.message}`); }
+        }
+        return n;
+    }
 
-    async function create({ guildId, channelId, creatorId, game, startsAt, slots, note, event = false }) {
+    async function create({ guildId, channelId, creatorId, game, startsAt, slots, note, event = false, network = false }) {
         game = String(game ?? "").trim().slice(0, 80);
         if (!game) throw new UserError("Say which game.");
         slots = Math.round(Number(slots ?? 4));
@@ -78,7 +95,14 @@ export function createLfgService({ db, discord, now = () => Date.now(), log = ()
             }
         }
         db.setLfgMessage(post.id, msg.id, eventId);
-        return { post: db.getLfg(post.id), eventError };
+        let shared = 0;
+        if (network) {
+            db.setLfgNetwork(post.id);
+            const p = db.getLfg(post.id);
+            await discord.edit(channelId, msg.id, lfgPayload(p, db.lfgMembers(p.id))).catch(() => {});
+            shared = await spread(p);
+        }
+        return { post: db.getLfg(post.id), eventError, shared };
     }
 
     async function join(id, userId) {
@@ -96,10 +120,11 @@ export function createLfgService({ db, discord, now = () => Date.now(), log = ()
         await refresh(p);
         return p;
     }
-    async function close(id, userId, { canManage = false } = {}) {
+    async function close(id, userId, { canManage = false, guildId = null } = {}) {
         const p = db.getLfg(id);
         if (!p) throw new UserError("I can't find that post.");
-        if (p.creator_id !== userId && !canManage) throw new UserError("Only the person who posted it, or a server manager, can close it.");
+        // a manager of a server that only shows a network copy can't close someone else's post
+        if (p.creator_id !== userId && !(canManage && (!guildId || guildId === p.guild_id))) throw new UserError("Only the person who posted it, or a server manager, can close it.");
         if (!db.closeLfg(id)) throw new UserError("That post is already closed.");
         await refresh({ ...p, status: "closed" });
         return p;
@@ -115,6 +140,8 @@ export function createLfgService({ db, discord, now = () => Date.now(), log = ()
             if (m.length >= 2) {
                 try { await discord.post(p.channel_id, { content: `**${p.game}** is starting: ${m.map(x => `<@${x}>`).join(" ")}`, allowedMentions: { users: m } }); reminded++; }
                 catch (err) { log(`reminder failed for post ${p.id}: ${err.message}`); }
+                // players from other servers may not see that channel, so a network group also gets a direct message
+                if (p.network && discord.dm) for (const u of m.filter(x => x !== p.creator_id)) await discord.dm(u, { embeds: [{ color: 0x57f287, title: `🎮 ${p.game} is starting`, description: `Your network group with <@${p.creator_id}> starts now (${m.length}/${p.slots} players).${p.note ? `\n\n${p.note}` : ""}` }], allowedMentions: { parse: [] } }).catch(() => {});
             }
         }
         for (const p of db.lfgToExpire(at, GRACE_MS)) { db.closeLfg(p.id); await refresh({ ...p, status: "closed" }); expired++; }

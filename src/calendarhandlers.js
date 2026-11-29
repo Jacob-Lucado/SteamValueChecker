@@ -4,6 +4,7 @@ import { calendarEntries, KINDS } from "./calendar.js";
 import { parseWhen } from "./lfg.js";
 import { validTimezone, DEFAULT_TZ } from "./timeutil.js";
 import { UserError } from "./errors.js";
+import { RSVP } from "./eventrsvp.js";
 
 const ICON = { release: "🎮", sale: "🏷️", event: "📅", lfg: "👥" };
 
@@ -43,7 +44,7 @@ export function createCalendarHandlers({ db, calendar, publicUrl }) {
                 if (startsAt === null) throw new UserError("I could not read that time. Try `tomorrow 19:30`, `friday 9pm` or `2026-11-07 20:00` (in your time zone, set with `/alerts quiethours`).");
                 const announce = i.options.getBoolean("announce") !== false;
                 const remind = i.options.getInteger("reminder");
-                const r = await calendar.create({ guildId: i.guildId, creatorId: i.user.id, title: i.options.getString("title", true), notes: i.options.getString("notes"), startsAt, channelId: announce ? i.channelId : null, remindMin: remind ?? 60 });
+                const r = await calendar.create({ guildId: i.guildId, creatorId: i.user.id, title: i.options.getString("title", true), notes: i.options.getString("notes"), startsAt, channelId: announce ? i.channelId : null, remindMin: remind ?? 60 , signup: { on: Boolean(i.options.getBoolean("signup") || i.options.getString("roles") || i.options.getInteger("cap")), slots: i.options.getString("roles"), cap: i.options.getInteger("cap") } });
                 return void await eph(i, `Added event \`#${r.id}\`.${announce ? (r.announced ? " Announced in this channel." : " I could not post the announcement here. Check my permissions in this channel.") : ""} Members see it with \`/together calendar view\`${base ? " and on the dashboard's Calendar page" : ""}.`);
             }
             if (sub === "remove") {
@@ -64,5 +65,16 @@ export function createCalendarHandlers({ db, calendar, publicUrl }) {
             }
         } catch (err) { await failed(i, err); }
     }
-    return { handle };
+    /** The Going / Maybe / Can't buttons and the role menu on an event card. */
+    async function handleComponent(i) {
+        const id = i.customId, ev = Number(id.slice(id.indexOf(":") + 1));
+        try {
+            const choice = id.startsWith(RSVP.maybe) ? "maybe" : id.startsWith(RSVP.no) ? "no" : "going";
+            const slot = id.startsWith(RSVP.slot) ? i.values?.[0] ?? null : null;
+            const r = await calendar.rsvp(ev, i.user.id, choice, slot);
+            const msg = r.status === "going" ? `You're going${r.slot ? ` as **${r.slot}**` : ""}. I'll ping you when it starts.` : r.status === "wait" ? `It's full${r.slot ? ` for ${r.slot}` : ""}, so you're on the waitlist. I'll message you if a place opens.` : r.status === "maybe" ? "Marked as maybe." : "Got it, you can't make this one.";
+            return void await eph(i, msg);
+        } catch (err) { await failed(i, err); }
+    }
+    return { handle, handleComponent, isMine: id => Object.values(RSVP).some(p => id.startsWith(p)) };
 }

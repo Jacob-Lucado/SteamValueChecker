@@ -80,7 +80,7 @@ async function setup({ port = 0, sendFails = false, guildsOf, config = {}, givea
 }
 const signedIn = async (opts) => { const t = await setup(opts); await t.signIn(); return t; };
 
-const PAGES = ["home", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
+const PAGES = ["home", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
 
 test("every dashboard page opens without script errors", { timeout: 240_000 }, async t => {
     const browser = await launchBrowser();
@@ -1213,6 +1213,75 @@ test("the Moderation page's Raid Shield panel saves its switches and lists what 
         await panel.getByText("Role: @Mods").waitFor({ timeout: 10_000 });
         await panel.getByRole("button", { name: "Restore the ticked ones" }).click();
         await page.getByText("Restored 1 roles and 0 channels.").waitFor({ timeout: 10_000 });
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("the Calendar page: a manager adds an event with sign-up roles and a member picks one", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const { createCalendarService } = await import("../src/calendar.js");
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: db => ({ calendar: createCalendarService({ db, discord: { post: async () => ({ id: "m" }), edit: async () => {}, dm: async () => {} } }), botGuilds: () => true }) });
+    o.advance(Date.now()); await o.signIn();
+    try {
+        o.db.updateUser("u1", { welcomed: 1 });
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/calendar`, { waitUntil: "load" });
+        await page.getByPlaceholder("e.g. Co-op night: Helldivers 2").fill("Raid night");
+        const when = new Date(Date.now() + 2 * 86400_000); when.setMinutes(0, 0, 0);
+        const local = new Date(when.getTime() - when.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+        await page.locator("input[type=datetime-local]").fill(local);
+        await page.getByPlaceholder("Optional roles, like: Tank 2, Healer 2, DPS 6").fill("Tank 1, DPS 3");
+        await page.getByRole("button", { name: "Add event" }).click();
+        await page.getByText("Event added.").waitFor({ timeout: 10_000 });
+        const tank = page.locator(".rsvp").getByRole("button", { name: /^Tank 0\/1/ });
+        await tank.waitFor({ timeout: 10_000 });
+        await tank.click();
+        await page.locator(".rsvp").getByRole("button", { name: /^Tank 1\/1/ }).waitFor({ timeout: 10_000 });
+        assert.equal(await page.locator(".rsvp .btn.green").count(), 1, "your pick is highlighted");
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("the public Find players page lists network groups and lets a signed-in member join one", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const { createLfgService } = await import("../src/lfg.js");
+    let lfg;
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: db => { lfg = createLfgService({ db, discord: { post: async () => ({ id: "m" }), edit: async () => {} } }); return { lfg, botGuilds: () => true, guildList: () => [{ id: "g-other", name: "Bravo Squad" }] }; } });
+    o.advance(Date.now());
+    try {
+        await lfg.create({ guildId: "g-other", channelId: "c9", creatorId: "host", game: "Deep Rock Galactic", startsAt: Date.now() + 2 * 3600_000, slots: 4, note: "Haz 4, chill", network: true });
+        await lfg.create({ guildId: "g-other", channelId: "c9", creatorId: "host2", game: "Not shared", startsAt: Date.now() + 3600_000, slots: 4 });
+        const anon = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        const ap = await anon.newPage();
+        await ap.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        await ap.goto(`${o.base}/find-players`, { waitUntil: "load" });
+        await ap.locator(".fp-card").first().waitFor({ timeout: 10_000 });
+        assert.equal(await ap.locator(".fp-card").count(), 1, "only network posts are public");
+        assert.match(await ap.locator(".fp-card").innerText(), /Bravo Squad[\s\S]*Deep Rock Galactic[\s\S]*Haz 4, chill/i);
+        await ap.getByText("Sign in with Discord to join").waitFor();
+        await anon.close();
+        await o.signIn(); o.db.updateUser("u1", { welcomed: 1 });
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/find-players`, { waitUntil: "load" });
+        await page.getByRole("button", { name: "Join this group" }).click();
+        await page.locator(".fp-card.in").waitFor({ timeout: 10_000 });
+        assert.equal(await page.locator(".fp-seats span.on").count(), 2);
         assert.deepEqual(errors, []);
         await ctx.close();
     } finally { await browser.close(); await o.close(); }

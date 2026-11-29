@@ -2262,3 +2262,27 @@ a.fd-name:hover { text-decoration: underline; }
 .shield-card .row { align-items: center; gap: 6px; flex-wrap: wrap; }
 .shield-card input.narrow { width: 72px; }
 .shield-restore { display: grid; gap: 4px; }
+
+/* Calendar: event sign-ups */
+.rsvp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; }
+.cal-row { flex-wrap: wrap; }
+.cal-row > .rsvp { flex-basis: 100%; }
+
+/* ---------- Find players (LFG network) ---------- */
+.fp { display: grid; gap: 18px; }
+.fp-hero { background: linear-gradient(135deg, #0f5132, #1d6b4f 45%, #1b6fb5); }
+.fp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.fp-card { display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); transition: transform .15s ease, border-color .15s ease; }
+.fp-card:hover { transform: translateY(-2px); border-color: var(--good); }
+.fp-card.in { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
+.fp-card h3 { margin: 0; font-size: 1.15rem; }
+.fp-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.fp-when { font-weight: 700; color: var(--good); font-size: .9rem; }
+.fp-server { font-size: .8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-note { margin: 0; font-size: .9rem; }
+.fp-foot { display: flex; align-items: center; gap: 10px; }
+.fp-seats { display: flex; gap: 4px; flex-wrap: wrap; }
+.fp-seats span { width: 14px; height: 14px; border-radius: 50%; background: var(--soft-2); border: 1px solid var(--line); }
+.fp-seats span.on { background: var(--good); border-color: var(--good); }
+.fp-status { margin: 0; min-height: 1em; font-size: .85rem; color: var(--good); }
+@media (prefers-reduced-motion: reduce) { .fp-card { transition: none; } .fp-card:hover { transform: none; } }

@@ -429,7 +429,7 @@ const giveaways = cfg.keySecret
 const gw = createGiveawayHandlers({ db, giveaways });
 const twitchChat = createTwitchChat({ db, giveaways, streamGw, member: (g, u) => discord.memberInfo(g, u), site: publicBase ?? "", env: process.env, log: m => console.log(`[twitch chat] ${m}`) });
 client.once(Events.ClientReady, () => { if (giveaways && process.env.TWITCH_CHAT !== "off") twitchChat.start(); });
-const lfg = createLfgService({ db, discord: gwDiscord, log: m => console.log(`[lfg] ${m}`) });
+const lfg = createLfgService({ db, discord: gwDiscord, guildName: id => client.guilds.cache.get(id)?.name ?? null, log: m => console.log(`[lfg] ${m}`) });
 const pact = createPactService({ db, itad, discord: gwDiscord, log: m => console.log(`[pact] ${m}`) });
 const pledge = createPledgeService({ db, discord: gwDiscord, log: m => console.log(`[pledge] ${m}`), refresh: async userId => { const link = db.getSteamLink(userId); if (link?.steamid) await syncSteamLibrary({ db, itad, userId, steamid: link.steamid, apiKey: cfg.steamApiKey, achievements: false }); } });
 const lfgUi = createLfgHandlers({ db, lfg, pact, pledge });
@@ -1097,6 +1097,7 @@ async function onInteraction(i, again = false) {
     if (i.isButton() && i.customId.startsWith("mu:")) return musicUi ? musicUi.handleButton(i) : musicOff(i);
     if (i.isStringSelectMenu() && i.customId.startsWith("mu_pick:")) return musicUi ? musicUi.handleSelect(i) : musicOff(i);
     if ((i.isButton() || i.isModalSubmit()) && tourneyUi.isMine(i.customId)) return tourneyUi.handleComponent(i);
+    if ((i.isButton() || i.isStringSelectMenu()) && calendarUi.isMine(i.customId)) return calendarUi.handleComponent(i);
     if (i.isButton() && i.customId.startsWith("gn_poll:")) return handlers.handleGameNightPoll(i);
     if (i.isButton() && i.customId.startsWith("gn_veto:")) return handlers.handleVetoStart(i);
     if ((i.isStringSelectMenu() && i.customId === "gn_vetopick") || (i.isButton() && i.customId === "gn_vetoskip")) return handlers.handleVetoMove(i);

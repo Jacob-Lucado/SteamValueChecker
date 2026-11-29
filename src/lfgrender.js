@@ -1,7 +1,7 @@
 // Look and feel of a looking-for-group post. Plain objects, no Discord library needed.
 export const LFG_JOIN = "lfg_join", LFG_LEAVE = "lfg_leave", LFG_CLOSE = "lfg_close";
 
-export function lfgEmbed(post, members) {
+export function lfgEmbed(post, members, { from = null } = {}) {
     const ts = Math.floor(post.starts_at / 1000);
     const full = members.length >= post.slots;
     const closed = post.status !== "open";
@@ -14,7 +14,8 @@ export function lfgEmbed(post, members) {
             { name: "When", value: `<t:${ts}:F>\n<t:${ts}:R>`, inline: true },
             { name: `Players (${members.length}/${post.slots})`, value: members.length ? members.map(m => `<@${m}>`).join("\n") : "Nobody yet", inline: true }
         ],
-        footer: { text: `Join with the button. The post closes by itself a few hours after the start.` }
+        ...(post.network ? { author: { name: `🌐 LFG network${from ? ` · posted in ${from}` : ""}` } } : {}),
+        footer: { text: post.network ? "Open to players from every server in the network. Join with the button." : `Join with the button. The post closes by itself a few hours after the start.` }
     };
 }
 
@@ -28,4 +29,4 @@ export function lfgComponents(post, members) {
     ] }];
 }
 
-export const lfgPayload = (post, members) => ({ embeds: [lfgEmbed(post, members)], components: lfgComponents(post, members), allowedMentions: { parse: [] } });
+export const lfgPayload = (post, members, opts = {}) => ({ embeds: [lfgEmbed(post, members, opts)], components: lfgComponents(post, members), allowedMentions: { parse: [] } });

@@ -17,6 +17,13 @@ CREATE TABLE IF NOT EXISTS lfg_posts (
     created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS lfg_guild ON lfg_posts(guild_id, status);
+CREATE TABLE IF NOT EXISTS lfg_mirrors (
+    post_id    INTEGER NOT NULL,
+    guild_id   TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    PRIMARY KEY (post_id, guild_id)
+);
 CREATE TABLE IF NOT EXISTS lfg_members (
     post_id   INTEGER NOT NULL,
     user_id   TEXT NOT NULL,
@@ -56,6 +63,12 @@ export function lfgStore({ db, run, get, all, clean, now }) {
         run("DELETE FROM lfg_members WHERE user_id = ?", userId);
         run("UPDATE lfg_posts SET status = 'closed' WHERE creator_id = ? AND status = 'open'", userId);
     }
+    // The LFG network: a post marked network also appears in every server that picked a network channel.
+    const setLfgNetwork = id => run("UPDATE lfg_posts SET network = 1 WHERE id = ?", id);
+    const addLfgMirror = (postId, guildId, channelId, messageId) => run("INSERT OR REPLACE INTO lfg_mirrors (post_id, guild_id, channel_id, message_id) VALUES (?,?,?,?)", postId, guildId, channelId, messageId);
+    const lfgMirrors = postId => all("SELECT * FROM lfg_mirrors WHERE post_id = ?", postId);
+    const lfgNetworkChannels = () => all("SELECT guild_id, lfg_network_channel AS channel_id FROM community WHERE lfg_network_channel IS NOT NULL AND lfg_network_channel != ''");
+    const listNetworkLfg = (limit = 60) => all("SELECT * FROM lfg_posts WHERE network = 1 AND status = 'open' ORDER BY starts_at LIMIT ?", limit).map(clean);
     const lfgForUser = userId => all("SELECT p.id, p.game, p.starts_at, p.status FROM lfg_posts p JOIN lfg_members m ON m.post_id = p.id WHERE m.user_id = ? ORDER BY p.starts_at DESC LIMIT 100", userId).map(clean);
-    return { getLfg, lfgMembers, createLfg, setLfgMessage, joinLfg, leaveLfg, closeLfg, listOpenLfg, countOpenLfgBy, lfgToRemind, markLfgReminded, lfgToExpire, forgetLfgUser, lfgForUser };
+    return { setLfgNetwork, addLfgMirror, lfgMirrors, lfgNetworkChannels, listNetworkLfg, getLfg, lfgMembers, createLfg, setLfgMessage, joinLfg, leaveLfg, closeLfg, listOpenLfg, countOpenLfgBy, lfgToRemind, markLfgReminded, lfgToExpire, forgetLfgUser, lfgForUser };
 }

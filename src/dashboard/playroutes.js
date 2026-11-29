@@ -2,6 +2,7 @@
 // server.js passes in the helpers it already has (ctx) and merges these routes into its table.
 import { HttpError } from "./http.js";
 import { KINDS, calendarEntries } from "../calendar.js";
+import { roster, slotsOf } from "../eventrsvp.js";
 import { UserError } from "../errors.js";
 import { compareLibraries } from "../compare.js";
 import { createEvent, drawEvent, endEvent, eventEmbed, joinEvent, leaveEvent, myAssignment, revealEmbed } from "../santa.js";
@@ -9,7 +10,14 @@ import { gameNight } from "../gamenight.js";
 import { whoIsPlaying } from "../nowplaying.js";
 
 export function createPlayRoutes(ctx) {
-    const { botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow } = ctx;
+    const { guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow } = ctx;
+    /** An event's sign-ups for the Calendar page: counts per role and what the viewer picked. Names stay in Discord. */
+    const signupOf = (eventId, userId) => {
+        const ev = db.getCalEvent(eventId);
+        if (!ev?.rsvp) return null;
+        const rows = db.listRsvps(ev.id), r = roster(ev, rows), me = rows.find(x => x.discord_id === userId) ?? null;
+        return { slots: slotsOf(ev).map(x => ({ name: x.name, max: x.max, count: r.slots.find(y => y.name === x.name)?.people.length ?? 0 })), going: r.going.length, cap: r.cap, maybe: r.maybe.length, wait: r.wait.length, mine: me ? { status: me.status, slot: me.slot } : null };
+    };
     return {
         // Game night on the dashboard: pick opted-in members of a server and see what they can play and buy together.
         "GET /api/gamenight/members": async (req, _b, url) => {
@@ -120,9 +128,9 @@ export function createPlayRoutes(ctx) {
             const posts = db.listOpenLfg(g.id);
             const ids = [...new Set(posts.flatMap(p => [p.creator_id, ...db.lfgMembers(p.id)]))].slice(0, 40);
             const names = Object.fromEntries(await Promise.all(ids.map(async id => [id, (await rest.memberName(g.id, id).catch(() => null)) || "Member " + id.slice(-4)])));
-            return { me: s.userId, manageable: isManager(g), posts: posts.map(p => {
+            return { me: s.userId, manageable: isManager(g), networkChannel: db.getCommunity(g.id).lfg_network_channel ?? null, posts: posts.map(p => {
                 const members = db.lfgMembers(p.id);
-                return { id: p.id, game: p.game, starts_at: p.starts_at, slots: p.slots, note: p.note, host: names[p.creator_id] ?? p.creator_id, members: members.map(m => names[m] ?? "Member " + m.slice(-4)),
+                return { id: p.id, network: Boolean(p.network), game: p.game, starts_at: p.starts_at, slots: p.slots, note: p.note, host: names[p.creator_id] ?? p.creator_id, members: members.map(m => names[m] ?? "Member " + m.slice(-4)),
                     joined: members.includes(s.userId), canClose: p.creator_id === s.userId || isManager(g), url: p.message_id ? `https://discord.com/channels/${p.guild_id}/${p.channel_id}/${p.message_id}` : null };
             }) };
         },
@@ -135,8 +143,43 @@ export function createPlayRoutes(ctx) {
             const channelId = String(body.channel_id ?? "");
             if (!channels.some(c => c.id === channelId)) throw new HttpError(400, "Pick one of the server's text channels.");
             const startsAt = Number(body.starts_at);
-            const { post, eventError } = await lfg.create({ guildId: g.id, channelId, creatorId: s.userId, game: body.game, startsAt, slots: body.slots, note: body.note, event: body.event === true });
-            return { id: post.id, eventError };
+            const { post, eventError, shared } = await lfg.create({ guildId: g.id, channelId, creatorId: s.userId, game: body.game, startsAt, slots: body.slots, note: body.note, event: body.event === true, network: body.network === true });
+            return { id: post.id, eventError, shared };
+        },
+        "POST /api/lfg/network": async (req, body) => {
+            const s = session(req);
+            const g = managerGuild(s, String(body.guild_id));
+            const channelId = body.channel_id ? String(body.channel_id) : null;
+            if (channelId) {
+                let channels;
+                try { channels = await rest.listChannels(g.id); } catch { throw new HttpError(400, "The bot is not in that server yet. Invite it first."); }
+                if (!channels.some(c => c.id === channelId)) throw new HttpError(400, "Pick one of the server's text channels.");
+            }
+            db.setCommunity(g.id, { lfg_network_channel: channelId });
+            return { networkChannel: channelId };
+        },
+        // The public Find players board: open network posts from every server, joinable by anyone signed in.
+        "GET /api/public/lfg": async req => {
+            const s = softSession(req);
+            const names = new Map((guildList?.() ?? []).map(g => [g.id, g.name]));
+            const posts = db.listNetworkLfg(60).filter(p => p.starts_at > now() - 3 * 3600_000);
+            return { signedIn: Boolean(s), now: now(), servers: db.lfgNetworkChannels().length, posts: posts.map(p => {
+                const members = db.lfgMembers(p.id);
+                return { id: p.id, game: p.game, starts_at: p.starts_at, slots: p.slots, count: members.length, note: p.note, server: names.get(p.guild_id) ?? "A server",
+                    joined: Boolean(s) && members.includes(s.userId), host: Boolean(s) && p.creator_id === s.userId };
+            }) };
+        },
+        "POST /api/public/lfg/join": async (req, body) => {
+            const s = session(req);
+            if (!lfg) throw new HttpError(503, "Looking for group is not available.");
+            const p = db.getLfg(Number(body.id));
+            if (!p || !p.network) throw new HttpError(404, "I can't find that post.");
+            cooldown(s.userId, "lfgjoin");
+            try {
+                if (body.leave) { await lfg.leave(p.id, s.userId); return { result: "left", count: db.lfgMembers(p.id).length }; }
+                const r = await lfg.join(p.id, s.userId);
+                return { result: r.result, count: db.lfgMembers(p.id).length };
+            } catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message); throw e; }
         },
         "POST /api/lfg/join": async (req, body) => {
             const s = session(req);
@@ -161,7 +204,7 @@ export function createPlayRoutes(ctx) {
             const g = guildFor(s, String(body.guild_id));
             const p = db.getLfg(Number(body.id));
             if (!p || p.guild_id !== g.id) throw new HttpError(404, "I can't find that post.");
-            await lfg.close(p.id, s.userId, { canManage: isManager(g) });
+            await lfg.close(p.id, s.userId, { canManage: isManager(g), guildId: g.id });
             return { ok: true };
         },
         // Buy pacts: any member can start one, like /games pact in Discord
@@ -288,8 +331,18 @@ export function createPlayRoutes(ctx) {
             const names = Object.fromEntries(mine.map(g => [g.id, g.name]));
             const feed = db.getCalFeed(s.userId);
             return { now: t, servers: mine.map(g => ({ id: g.id, name: g.name, manageable: isManager(g) })),
-                entries: entries.map(e => ({ ...e, server: e.guild_id ? names[e.guild_id] ?? null : null, canRemove: e.kind === "event" && isManager(mine.find(g => g.id === e.guild_id) ?? {}) })),
+                entries: entries.map(e => ({ ...e, server: e.guild_id ? names[e.guild_id] ?? null : null, canRemove: e.kind === "event" && isManager(mine.find(g => g.id === e.guild_id) ?? {}), signup: e.kind === "event" ? signupOf(e.id, s.userId) : null })),
                 feed: feed ? { created_at: feed.created_at, used_at: feed.used_at } : null };
+        },
+        "POST /api/calendar/rsvp": async (req, body) => {
+            const s = session(req);
+            if (!calendar) throw new HttpError(503, "The calendar is not available.");
+            const ev = db.getCalEvent(Number(body.id));
+            if (!ev) throw new HttpError(404, "That event is gone.");
+            guildFor(s, ev.guild_id);
+            cooldown(s.userId, "rsvp");
+            try { const r = await calendar.rsvp(ev.id, s.userId, ["going", "maybe", "no"].includes(body.choice) ? body.choice : "going", body.slot ? String(body.slot) : null); return { status: r.status, slot: r.slot, signup: signupOf(ev.id, s.userId) }; }
+            catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message); throw e; }
         },
         "POST /api/calendar/events": async (req, body) => {
             const s = session(req);
@@ -302,7 +355,8 @@ export function createPlayRoutes(ctx) {
                 channelId = String(body.channel_id);
                 if (!channels.some(c => c.id === channelId)) throw new HttpError(400, "Pick one of the server's text channels.");
             }
-            const r = await calendar.create({ guildId: g.id, creatorId: s.userId, title: body.title, notes: body.notes, startsAt: Number(body.starts_at), channelId, remindMin: body.remind_min === undefined ? 60 : Number(body.remind_min) });
+            const r = await calendar.create({ guildId: g.id, creatorId: s.userId, title: body.title, notes: body.notes, startsAt: Number(body.starts_at), channelId, remindMin: body.remind_min === undefined ? 60 : Number(body.remind_min),
+                signup: body.signup ? { on: true, slots: body.slots, cap: body.cap || null } : null }).catch(e => { if (e instanceof UserError) throw new HttpError(400, e.message); throw e; });
             return r;
         },
         "POST /api/calendar/events/delete": async (req, body) => {

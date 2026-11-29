@@ -35,6 +35,16 @@
             p.url ? ext(p.url, "Open in Discord") : null)) : [h("p", { class: "muted small", text: "No open pacts. Start one above or with /games pact in Discord." })]));
       } catch (e) { pactBox.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
     }
+    /** Managers: where network posts from other servers show up in this server. */
+    function networkBox(d) {
+      const chan = select([["", "Off: don't show network posts here"]], "");
+      api("/api/servers/channels?guild=" + encodeURIComponent(guild.value)).then(c => { chan.replaceChildren(h("option", { value: "", text: "Off: don't show network posts here" }), ...c.channels.map(x => h("option", { value: x.id, text: "#" + x.name }))); chan.value = d.networkChannel || ""; }).catch(() => {});
+      const save = h("button", { class: "btn gray small", type: "button", text: "Save" });
+      save.addEventListener("click", () => busy(save, async () => { const r = await api("/api/lfg/network", { guild_id: guild.value, channel_id: chan.value || null }); toast(r.networkChannel ? "Network posts will show up in that channel." : "This server is out of the LFG network.", "ok"); }));
+      return h("div", { class: "subpanel lfg-net" }, h("h4", { text: "🌐 LFG network" }),
+        h("p", { class: "muted small", text: "Servers in the network share their looking-for-group posts, so a small server can fill a squad from a big one. Pick a channel to show other servers' posts here. Anyone can browse them on the public Find players page." }),
+        h("div", { class: "row" }, chan, save, h("a", { href: "/find-players", text: "Find players ↗" })));
+    }
     async function loadPledges() {
       try {
         const d = await api("/api/pledges?guild=" + encodeURIComponent(guild.value));
@@ -74,14 +84,16 @@
           const note = h("input", { type: "text", maxlength: "200", placeholder: "Optional" });
           const chan = select([["", "Loading channels…"]], "");
           const evt = h("input", { type: "checkbox" });
+          const net = h("input", { type: "checkbox" });
           api("/api/servers/channels?guild=" + encodeURIComponent(guild.value)).then(c => { chan.replaceChildren(...c.channels.map(x => h("option", { value: x.id, text: "#" + x.name }))); }).catch(() => {});
           const post = h("button", { class: "btn blue", text: "Post", onclick: () => busy(post, async () => {
             if (!when.value) throw new Error("Pick a date and time.");
-            const r = await api("/api/lfg", { guild_id: guild.value, channel_id: chan.value, game: game.value, starts_at: new Date(when.value).getTime(), slots: Number(slots.value), note: note.value, event: evt.checked });
-            toast("Posted." + (r.eventError ? " " + r.eventError : ""), r.eventError ? "warn" : "ok"); load();
+            const r = await api("/api/lfg", { guild_id: guild.value, channel_id: chan.value, game: game.value, starts_at: new Date(when.value).getTime(), slots: Number(slots.value), note: note.value, event: evt.checked, network: net.checked });
+            toast("Posted." + (net.checked ? ` Shared with ${r.shared} other server${r.shared === 1 ? "" : "s"}.` : "") + (r.eventError ? " " + r.eventError : ""), r.eventError ? "warn" : "ok"); load();
           }) });
           form.replaceChildren(h("div", { class: "grid two" }, field("Game", game), field("When (your local time)", when), field("Players, counting you", slots), field("Channel", chan)), field("Note", note),
-            h("label", { class: "check" }, evt, " Also create a Discord event (the bot needs Manage Events)"), h("p"), post);
+            h("label", { class: "check" }, evt, " Also create a Discord event (the bot needs Manage Events)"),
+            h("label", { class: "check" }, net, " Share it with the LFG network, so players from other servers can join"), h("p"), post, networkBox(d));
         } else form.replaceChildren(h("p", { class: "muted small", text: "Server managers can post from here. Everyone can post with /together lfg post in Discord, and join from here or from the post." }));
         out.className = "";
         if (!d.posts.length) { out.replaceChildren(h("div", { class: "empty", text: "No open posts. Start one with /together lfg post." + (g ? "" : "") })); return; }
@@ -89,7 +101,7 @@
           const act = async (path, msg) => { try { await api(path, { guild_id: guild.value, id: p.id }); toast(msg, "ok"); load(); } catch (e) { toast(e.message, "error"); } };
           const join = h("button", { class: "btn green small", text: p.joined ? "Leave" : "Join", onclick: () => act(p.joined ? "/api/lfg/leave" : "/api/lfg/join", p.joined ? "You left." : "You are in.") });
           const close = p.canClose ? h("button", { class: "btn red small", text: "Close", onclick: () => act("/api/lfg/close", "Closed.") }) : null;
-          return h("div", { class: "panel" }, h("h3", { text: p.game }), h("p", { class: "muted", text: new Date(p.starts_at).toLocaleString() + " · hosted by " + p.host + " · " + p.members.length + "/" + p.slots }),
+          return h("div", { class: "panel" }, h("h3", { text: (p.network ? "🌐 " : "") + p.game }), h("p", { class: "muted", text: new Date(p.starts_at).toLocaleString() + " · hosted by " + p.host + " · " + p.members.length + "/" + p.slots }),
             p.note ? h("p", { text: p.note }) : null, h("p", { class: "muted small", text: "Players: " + p.members.join(", ") }), h("div", { class: "row" }, join, close, p.url ? ext(p.url, "Open in Discord") : null));
         }));
       } catch (e) { out.className = ""; out.replaceChildren(h("div", { class: "notice warn", text: e.message })); }

@@ -35,19 +35,25 @@ export function createLfgHandlers({ db, lfg, pact, pledge }) {
                 return i.reply({ flags: MessageFlags.Ephemeral, embeds: [{ color: 0x57f287, title: "Open looking-for-group posts",
                     description: posts.slice(0, 15).map(p => `**#${p.id}** ${p.game}, <t:${Math.floor(p.starts_at / 1000)}:R>, ${db.lfgMembers(p.id).length}/${p.slots}${p.message_id ? ` [open](https://discord.com/channels/${p.guild_id}/${p.channel_id}/${p.message_id})` : ""}`).join("\n") }] });
             }
+            if (sub === "network") {
+                if (!canManage(i)) return eph(i, "You need the Manage Server permission for that.");
+                const ch = i.options.getChannel("channel");
+                db.setCommunity(i.guildId, { lfg_network_channel: ch ? ch.id : null });
+                return eph(i, ch ? `Network LFG posts from other servers will show up in <#${ch.id}>. Your members can join them with the button, and share their own with \`/together lfg post network:True\`.` : "This server is out of the LFG network. Posts from other servers won't show up here any more.");
+            }
             if (sub === "close") {
-                const p = await lfg.close(i.options.getInteger("id", true), i.user.id, { canManage: canManage(i) });
+                const p = await lfg.close(i.options.getInteger("id", true), i.user.id, { canManage: canManage(i), guildId: i.guildId });
                 return eph(i, `Closed **${p.game}**.`);
             }
             const user = db.ensureUser(i.user.id, i.guildId);
             const tz = validTimezone(user.tz) ? user.tz : DEFAULT_TZ;
             const startsAt = parseWhen(i.options.getString("when", true), { tz });
             await i.deferReply({ flags: MessageFlags.Ephemeral });
-            const { post, eventError } = await lfg.create({
+            const { post, eventError, shared } = await lfg.create({
                 guildId: i.guildId, channelId: i.channelId, creatorId: i.user.id, game: i.options.getString("game", true),
-                startsAt: startsAt ?? NaN, slots: i.options.getInteger("slots") ?? 4, note: i.options.getString("note"), event: Boolean(i.options.getBoolean("event"))
+                startsAt: startsAt ?? NaN, slots: i.options.getInteger("slots") ?? 4, note: i.options.getString("note"), event: Boolean(i.options.getBoolean("event")), network: Boolean(i.options.getBoolean("network"))
             });
-            return void await i.editReply(`Posted **${post.game}** in this channel.${eventError ? ` ${eventError}` : ""}`);
+            return void await i.editReply(`Posted **${post.game}** in this channel.${post.network ? ` Shared with ${shared} other server${shared === 1 ? "" : "s"} in the LFG network.` : ""}${eventError ? ` ${eventError}` : ""}`);
         } catch (err) { await failed(i, err); }
     }
 
@@ -102,7 +108,7 @@ export function createLfgHandlers({ db, lfg, pact, pledge }) {
                 return eph(i, r.result === "already" ? "You are already in." : `You are in for **${r.post.game}**.`);
             }
             if (action === LFG_LEAVE) { const p = await lfg.leave(id, i.user.id); return eph(i, `You left **${p.game}**.`); }
-            if (action === LFG_CLOSE) { const p = await lfg.close(id, i.user.id, { canManage: canManage(i) }); return eph(i, `Closed **${p.game}**.`); }
+            if (action === LFG_CLOSE) { const p = await lfg.close(id, i.user.id, { canManage: canManage(i), guildId: i.guildId }); return eph(i, `Closed **${p.game}**.`); }
         } catch (err) { await failed(i, err); }
     }
     return { handleCommand, handleButton, handlePact, handlePledge };

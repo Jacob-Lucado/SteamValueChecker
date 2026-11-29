@@ -79,6 +79,16 @@ export const PAGE_SEO = {
         alt: "Discover Discord servers that use Steam Value Checker",
         faq: [["How do I list my server?", "Add the bot, run the community setup and turn on your public listing from the dashboard."]]
     },
+    "find-players": {
+        title: "Find players: Discord looking-for-group across gaming servers",
+        desc: "Open looking-for-group posts from gaming Discord servers that use Steam Value Checker. Find a squad for tonight, join with one click and get a message when it starts.",
+        alt: "Find players: looking-for-group posts shared across Discord servers",
+        faq: [
+            ["How do I find people to play with?", "Pick a group on this page and press Join. You'll get a Discord message when it starts."],
+            ["How do I post my own group?", "In a server with Steam Value Checker, use /together lfg post with network turned on. It shows up here and in every server in the network."],
+            ["How does a server join the network?", "A manager picks a channel with /together lfg network, or on the Looking for group page."]
+        ]
+    },
     "live-giveaways": {
         title: "Live Discord giveaways: free Steam keys and Nitro",
         desc: "Every giveaway running right now in gaming Discord servers that use Steam Value Checker: free Steam keys, Discord Nitro and gift cards. Sign in with Discord and enter in one click.",
