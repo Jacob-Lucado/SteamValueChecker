@@ -140,6 +140,22 @@ server {
         alias /var/www/hotel/hotel-files/;
         expires 7d;
     }
+    # Quest, achievement and notification art the hotel files lack comes from Habbo's own image server.
+    location ~ ^/hotel-files/c_images/(Quests|notifications)/[A-Za-z0-9_.-]+\.(png|gif)$ {
+        root /var/www/hotel;
+        expires 7d;
+        try_files $uri @habbo_c_images;
+    }
+    location @habbo_c_images {
+        resolver 1.1.1.1 8.8.8.8 valid=300s ipv6=off;
+        rewrite ^/hotel-files/(.*)$ /$1 break;
+        proxy_pass https://images.habbo.com;
+        proxy_ssl_server_name on;
+        proxy_set_header Host images.habbo.com;
+        proxy_set_header Cookie "";
+        proxy_hide_header Set-Cookie;
+        expires 7d;
+    }
     # Furni and catalog icons the hotel files lack show as blank instead of filling the console with 404s.
     location ~ ^/hotel-files/c_images/(hof_furni/icons|catalogue)/[^/]+\.png$ {
         root /var/www/hotel;
