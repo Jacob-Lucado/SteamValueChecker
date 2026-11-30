@@ -55,7 +55,7 @@
 	"room.camera.follow_user": true,
 	"room.camera.move.speed": 12,
 	"discord.url": "https://discord.gg/uCqSXgwSCQ",
-	"discord.servers": [{ "label": "Lucado Hotel", "url": "https://discord.gg/uCqSXgwSCQ" }],
+	"discord.servers": [{ "label": "Game Junkies", "url": "https://discord.gg/uCqSXgwSCQ" }],
 	"habbicons.enabled": true,
 	"habbicons.asset.root": "/client/habbicons",
 	"habbicons.asset.hash": "habbo-225e1f8a",
