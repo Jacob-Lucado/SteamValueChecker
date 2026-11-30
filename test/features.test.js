@@ -452,6 +452,7 @@ test("every slash command has a dashboard counterpart", async () => {
         "starboard/setup": "POST /api/tools/starboard", "starboard/off": "POST /api/tools/starboard", "starboard/status": "GET /api/tools",
         "suggestions/setup": "POST /api/tools/suggest", "suggestions/decide": "POST /api/tools/suggest", "suggestions/list": "GET /api/tools",
         "tags/add": "POST /api/tools/tag", "tags/remove": "POST /api/tools/tag", "tags/list": "GET /api/tools", "poll/create": "POST /api/tools/poll", "poll/end": "POST /api/tools/poll", suggest: "POST /api/tools/suggest", tag: "GET /api/tools",
+        bump: "POST /api/social/bump", "remind/set": "POST /api/reminders/add", "remind/list": "GET /api/reminders", "remind/cancel": "POST /api/reminders/cancel",
         value: "POST /api/value", "wishlist/import": "POST /api/wishlist/import", "wishlist/add": "POST /api/wishlist/add",
         "wishlist/remove": "POST /api/wishlist/remove", "wishlist/view": "GET /api/wishlist", "wishlist/check": "GET /api/wishlist/history", "wishlist/cards": "POST /api/settings",
         "wishlist/alert": "POST /api/wishlist/alert", "wishlist/cleanup": "POST /api/wishlist/cleanup", "wishlist/priority": "POST /api/wishlist/priority", "wishlist/wallet": "GET /api/wishlist/wallet", "trivia/hilo": "POST /api/hilo",

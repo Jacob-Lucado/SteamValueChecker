@@ -58,6 +58,7 @@ import { createGiveawayRoutes } from "./giveawayroutes.js";
 import { createGiveawayPublicRoutes } from "./giveawaypublic.js";
 import { createTourneyRoutes } from "./tourneyroutes.js";
 import { createSplitRoutes } from "./splitroutes.js";
+import { createReminderRoutes } from "./reminderroutes.js";
 import { createShopRoutes } from "./shoproutes.js";
 import { botInviteUrl } from "../community.js";
 import { listModels } from "../aiproviders.js";
@@ -207,6 +208,9 @@ const FILES = {
     "/shopui.js": ["shopui.js", "text/javascript; charset=utf-8"],
     "/insightsui.js": ["insightsui.js", "text/javascript; charset=utf-8"],
     "/page-find-players.jpg": ["page-find-players.jpg", "image/jpeg"],
+    "/page-commands.jpg": ["page-commands.jpg", "image/jpeg"],
+    "/commandsui.js": ["commandsui.js", "text/javascript; charset=utf-8"],
+    "/remindersui.js": ["remindersui.js", "text/javascript; charset=utf-8"],
     "/page-live-giveaways.jpg": ["page-live-giveaways.jpg", "image/jpeg"],
     "/communitiesui.js": ["communitiesui.js", "text/javascript; charset=utf-8"],
     "/xpui.js": ["xpui.js", "text/javascript; charset=utf-8"],
@@ -310,7 +314,7 @@ const ADMIN_SESSION_MS = 12 * 3600_000; // a password sign-in is shorter lived t
 const STATE_COOKIE = "svc_state";
 const REF_COOKIE = "svc_ref", STEAM_STATE_COOKIE = "svc_steamstate", STEAM_PENDING_COOKIE = "svc_steampending", STEAM_KNOWN_COOKIE = "svc_steamknown", NEXT_COOKIE = "svc_next";
 const MUTE_DAYS = 3650;
-const COOLDOWNS = { shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
+const COOLDOWNS = { remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
 const MAX_HISTORY_POINTS = 180;
 const MANAGE_GUILD = 0x20n;
 const ADMINISTRATOR = 0x8n;
@@ -333,7 +337,7 @@ const isManager = g => {
     } catch { return false; }
 };
 
-export function createDashboard({ giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
+export function createDashboard({ reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
     const origin = new URL(config.publicUrl).origin;
     // The admin panel can live on its own subdomain. It shares the sign-in with the main site through a cookie for the whole domain.
     const adminOrigin = config.adminUrl ? new URL(config.adminUrl).origin : null;
@@ -1042,6 +1046,7 @@ export function createDashboard({ giveawayArt = null, tourney = null, shield = n
     const adminRoutes = createAdminRoutes({ indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter });
     const shopRoutes = createShopRoutes({ cooldown, db, guildFor, isManager, managerGuild, rest, session, shop });
     const splitRoutes = createSplitRoutes({ cooldown, db, guildFor, isManager, rest, session, splits });
+    const reminderRoutes = createReminderRoutes({ cooldown, db, reminders, session });
     const insightRoutes = {
         // Server insights for managers: counts only, with channel names filled in for the busiest ones.
         "GET /api/insights": async (req, _b, url) => {
@@ -1059,7 +1064,7 @@ export function createDashboard({ giveawayArt = null, tourney = null, shield = n
     const giveawayRoutes = createGiveawayRoutes({ cooldown, db, giveawayOf, giveaways, itad, managerGuild, needGiveaways, outcomeOf, pendingClaimsFor, rest, session });
     const communityRoutes = createCommunityRoutes({ channelCheck, feedHealth, db, botGuilds, botIn, cd, comm, cooldown, guildFor, guildList, isManager, managerGuild, playtests, session });
     const indieRoutes = createIndieRoutes({ CRAWLER, adminRoutes, clientIp, config, db, decideKeyRequest, devSession, indieApi, indieHerald, indieKeyLimit, indieLookupLimit, indiePublic, indieReportLimit, indieSyncLimit, indieUpdateLimit, indieVerifyLimit, indieWriteLimit, isOwner, now, origin, session, socialWrite, softSession, syncIndieDev });
-    const socialRoutes = createSocialRoutes({ authorCard, clientIp, config, db, directory, guildList, isManager, isOwner, mayPost, notifySocial, now, peopleList, reactSeen, serverFilter, session, shapeItems, slugOwner, socialRead, socialWrite, softSession, userRow });
+    const socialRoutes = createSocialRoutes({ bumps, cooldown, authorCard, clientIp, config, db, directory, guildList, isManager, isOwner, mayPost, notifySocial, now, peopleList, reactSeen, serverFilter, session, shapeItems, slugOwner, socialRead, socialWrite, softSession, userRow });
     const serverRoutes = createServerRoutes({ channelCheck, botGuilds, bundleFeed, cd, codes, comm, communityRoutes, config, cooldown, db, drops, guildChoices, guildFor, isManager, itad, managedGuild, managerGuild, names, now, rest, session, userRow });
     const streamRoutes = createStreamRoutes({ cardsFor, clientIp, cooldown, db, guildChoices, gwOverlayPicks, isManager, isOwner, musicCall, musicMember, now, origin, overlayLimit, remember, rest, rolesIn, session, streamAccess, streamGw, streams, twitchReply, userRow });
     const musicRoutes = createMusicRoutes({ botGuilds, chat, cooldown, db, guildChoices, isManager, isOwner, managedGuild, mayStream, music, musicCall, musicGuild, musicMember, musicOrigin, origin, remember, rest, session, stations, streamAccess, streamRoutes });
@@ -1093,6 +1098,7 @@ export function createDashboard({ giveawayArt = null, tourney = null, shield = n
         ...giveawayPublicRoutes,
         ...tourneyRoutes,
         ...splitRoutes,
+        ...reminderRoutes,
         ...shopRoutes,
         ...insightRoutes,
         ...communityRoutes,
@@ -2029,7 +2035,7 @@ export function createDashboard({ giveawayArt = null, tourney = null, shield = n
                 const ld = items.length ? [{ "@context": "https://schema.org", "@type": "ItemList", name: "Fortnite item shop today", itemListElement: items.map((e, i) => ({ "@type": "ListItem", position: i + 1, item: { "@type": "Product", name: e.name, ...(e.art ? { image: e.art } : {}), offers: { "@type": "Offer", price: String(e.price), priceCurrency: "VBUCKS", url: buy } } })) }] : [];
                 return await servePageShell(res, "fortnite", false, { seo, html, ld });
             } }
-            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
+            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
             { const m = req.method === "GET" && /^\/indie(\/[a-z0-9\/-]*)?$/.exec(url.pathname); if (m && !onAdminHost(req) && !onMusicHost(req)) {
                 const path = url.pathname.replace(/\/+$/, ""), gm = /^\/indie\/game\/(\d{1,9})$/.exec(path), game = gm ? db.indieGet(gm[1]) : null;
                 const seo = indieSeo(path, game && game.status === "approved" ? game : null);
@@ -2046,7 +2052,7 @@ export function createDashboard({ giveawayArt = null, tourney = null, shield = n
                 return send(res, 302, "", { Location: botInviteUrl(config.clientId), "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
             }
             if (req.method === "GET" && url.pathname === "/robots.txt") {
-                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /help\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /help\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
             }
             if (req.method === "GET" && url.pathname === "/.well-known/security.txt") {
                 const expires = new Date(now() + 365 * 86400_000).toISOString();

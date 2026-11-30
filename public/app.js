@@ -72,6 +72,8 @@ window.SVC_SITE = envIn => {
       else if (k === "text") el.textContent = tx(v);
       else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
       else if (k === "value" || k === "checked" || k === "disabled" || k === "selected") el[k] = v;
+      // the page's security policy blocks style="" attributes, but setting styles through the style object is fine
+      else if (k === "style") { if (typeof v === "string") el.style.cssText = v; else Object.assign(el.style, v); }
       else el.setAttribute(k, v === true ? "" : TX_ATTRS.has(k) ? tx(v) : v);
     }
     for (const kid of kids.flat()) {
@@ -241,13 +243,13 @@ window.SVC_SITE = envIn => {
     { id: "social", label: "Play together", pages: [["gamenight", "Game night"], ["tournaments", "Tournaments"], ["lfg", "Looking for group"], ["find-players", "Find players"], ["calendar", "Calendar"], ["nowplaying", "Now playing"], ["club", "Game club"], ["trivia", "Trivia"], ["santa", "Secret Santa"]] },
     { id: "servers", label: "Servers", pages: [["servers", "My servers"], ["setup", "Setup"], ["insights", "Insights"], ["community", "Community"], ["xp", "Server XP"], ["shop", "Server shop"], ["mod", "Moderation"], ["giveaways", "Run giveaways"], ["tools", "Server tools"], ["music", "Music"]] },
     { id: "indie", label: "Creators", pages: [["indie", "Indie showcase & tools"], ["devpanel", "Dev panel"], ["streamer", "Streamer hub"], ["overlays", "Overlay studio"], ["streams", "Go live"], ["streamers", "Who is live"]] },
-    { id: "account", label: "Account", pages: [["profile", "My profile"], ["mypage", "My page"], ["notifications", "Notifications"], ["alerts", "Alert settings"], ["mydata", "My data"]] },
-    { id: "help", label: "Help", pages: [["help", "Help"], ["support", "Support"], ["tip", "Chip in"], ["requests", "Feature requests"], ["status", "Status"], ["changelog", "What's new"], ["about", "About"]] },
+    { id: "account", label: "Account", pages: [["profile", "My profile"], ["mypage", "My page"], ["notifications", "Notifications"], ["reminders", "Reminders"], ["alerts", "Alert settings"], ["mydata", "My data"]] },
+    { id: "help", label: "Help", pages: [["help", "Help"], ["commands", "Commands"], ["support", "Support"], ["tip", "Chip in"], ["requests", "Feature requests"], ["status", "Status"], ["changelog", "What's new"], ["about", "About"]] },
     { id: "admin", label: "Admin", pages: [["admin", "Admin"]] }
   ];
   // Pages that are not tabs themselves but belong to a section: one game's page sits under Deals.
   const HUB_ALIAS = { g: "deals" };
-  const PUBLIC_PAGES = new Set(["fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "find-players"]);
+  const PUBLIC_PAGES = new Set(["fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "find-players", "commands"]);
   function pageVisible(id) {
     const me = state.me;
     if (id === "home" && me) return false; // the logo already goes home when signed in
@@ -1805,6 +1807,7 @@ window.SVC_SITE = envIn => {
   // ---------- looking for group ----------
   async function tournamentsView() { return (await lazy("TourneyUI")).view({ api, app, busy, ext, field, h, navigate, pageHead, select, serverPicker, state, toast }, currentParam()); }
   async function findPlayersView() { return (await lazy("FindPlayersUI")).view({ api, app, busy, h, toast }); }
+  async function remindersView() { return (await lazy("RemindersUI")).view({ api, app, busy, field, h, pageHead, select, toast }); }
   async function splitView() { return (await lazy("SplitUI")).view({ api, app, busy, ext, field, h, pageHead, select, serverPicker, state, toast }); }
   async function insightsView() { return (await lazy("InsightsUI")).view({ api, app, field, h, lineChart, pageHead, select, serverPicker, state }); }
   async function shopView() { return (await lazy("ShopUI")).view({ api, app, busy, field, h, pageHead, select, serverPicker, state, toast }); }
@@ -1966,9 +1969,10 @@ window.SVC_SITE = envIn => {
       people.length ? h("div", { class: "fd-people fd-compact" }, people.slice(0, 8).map(p => personRow(p))) : null);
   }
 
+  async function commandsView() { return (await lazy("CommandsUI")).view({ api, app, h, toast }); }
   async function liveGiveawaysView() { return (await lazy("LiveGiveawaysUI")).view({ api, app, ext, h, toast }); }
 
-  async function communitiesView() { return (await lazy("CommunitiesUI")).view({ FEED_STATE, api, app, ext, h, leaderboardPanel, manageRow, navigate, pageHead }); }
+  async function communitiesView() { return (await lazy("CommunitiesUI")).view({ FEED_STATE, api, app, ext, h, leaderboardPanel, manageRow, navigate, pageHead, toast }); }
 
   /** Who is posting, finishing and unlocking the most, for every server or one of them. Only members with a public page appear. */
   function leaderboardPanel(servers) {
@@ -2088,7 +2092,7 @@ window.SVC_SITE = envIn => {
   const indieView = () => window.IndieUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const fortniteView = () => window.FortniteUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const devPanelView = () => window.DevPanel.view({ h, api, app, state, navigate, pageHead, toast, busy });
-  const VIEWS = { shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: landing, mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
+  const VIEWS = { reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: landing, mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
 
   /** Hands the whole page to the LucadoOS desktop: one icon for each section, and every page opens in its own window. */
   function osMount() {
@@ -2127,7 +2131,7 @@ window.SVC_SITE = envIn => {
     }
     if (state.me && !EMBED && view !== "connect") { let pend = false; try { pend = localStorage.getItem("svc_connect") === "1"; } catch { /* storage blocked */ } if (pend) { replaceUrl("/connect"); return route(); } }
     if (!view && state.me && !EMBED) { replaceUrl("/home"); return route(); } // signed in, the bare address (and the logo) lands on Home
-    if (!state.me && view !== "help" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal") return landing();
+    if (!state.me && view !== "help" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && view !== "commands" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal") return landing();
     if (view === "u" && currentParam()) { publicProfileView(currentParam()); scrollTop0(); return; }
     if (view === "g" && state.me && currentParam()) { gameView(currentParam()); scrollTop0(); return; }
     if (view === "servers" && state.me && currentParam()) { serverDetail(currentParam()); scrollTop0(); return; }

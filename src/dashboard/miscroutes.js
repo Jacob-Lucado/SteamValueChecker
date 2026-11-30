@@ -8,7 +8,7 @@ import { PLANS, SUPPORTER_XP_BOOST } from "../square.js";
 import { REGIONS } from "../constants.js";
 import { VOTE_XP } from "../topgg.js";
 import { cleanRequest, limitMessage } from "../requests.js";
-import { commandGuide } from "../hubpanel.js";
+import { commandGuide, commandDirectory } from "../hubpanel.js";
 import { hubCommands } from "../commands.js";
 import { prefsPatch } from "../prefs.js";
 import { publishRequest } from "../requestsync.js";
@@ -33,6 +33,7 @@ export function createMiscRoutes(ctx) {
         },
         "POST /api/notifications/read": async (req) => { const s = session(req); userRow(s); db.readNotifications(s.userId); return { unread: 0 }; },
         "GET /api/commands": async () => remember("commandguide", 3600_000, () => ({ hubs: commandGuide(hubCommands) })),
+        "GET /api/public/commands": async () => remember("commanddir", 3600_000, () => ({ commands: commandDirectory(hubCommands) })),
         "GET /api/changelog": async (req) => {
             const s = session(req); const u = userRow(s);
             db.updateUser(s.userId, { seen_version: LATEST });

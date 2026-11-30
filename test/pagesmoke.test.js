@@ -1430,7 +1430,9 @@ test("the Fortnite shop: each item's buy button goes to that item with the creat
         if (/she-did-it-again-[0-9a-f]{8}\.data$/.test(u)) return { ok: true, status: 200, text: async () => '"video/webm","https://cosmo.fdeb.live.use1a.on.epicgames.com/v1/item/9g6pENdYYkPaE1kIW5HNGkzNsCuEydC2Kn9IBP29Dc0/webm-sm"' };
         return { ok: false, status: 404, json: async () => ({}), text: async () => "" };
     };
-    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: { fortniteSvc: createFortnite({ fetchImpl, creatorCode: "LUCADO", videos: createFnVideos({ fetchImpl, gapMs: 0 }) }) } });
+    const fnSvc = createFortnite({ fetchImpl, creatorCode: "LUCADO", videos: createFnVideos({ fetchImpl, gapMs: 0 }) });
+    await fnSvc.shop(); await new Promise(r => setTimeout(r, 50)); // the video ids are looked up in the background after the first load
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: { fortniteSvc: fnSvc } });
     try {
         const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
         const page = await ctx.newPage();
@@ -1455,5 +1457,78 @@ test("the Fortnite shop: each item's buy button goes to that item with the creat
         assert.match(await page.getByRole("link", { name: "Buy in the Fortnite shop" }).getAttribute("href"), /\/item-shop\/emotes\/she-did-it-again-[0-9a-f]{8}\?creator-code=LUCADO$/);
         assert.deepEqual(errors, []);
         await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("the public Commands page lists every command, searches, filters, and copies", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` } });
+    try {
+        const shell = await (await fetch(`${o.base}/commands`)).text();
+        assert.match(shell, /<title>Steam Value Checker commands/); assert.match(shell, /page-commands\.jpg/);
+        for (const [name, viewport] of [["desk", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+            const ctx = await browser.newContext({ viewport, permissions: ["clipboard-read", "clipboard-write"] });
+            const page = await ctx.newPage();
+            const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+            await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+            await page.goto(`${o.base}/commands`, { waitUntil: "load" });
+            await page.locator(".cmdx-row").first().waitFor({ timeout: 10_000 });
+            const total = await page.locator(".cmdx-row").count();
+            assert.ok(total > 200, "every command is listed");
+            await page.fill(".cmdx-search", "lfg post");
+            assert.equal(await page.locator(".cmdx-cmd").first().textContent(), "/together lfg post");
+            assert.match(page.url(), /\?q=lfg\+post/, "the search is kept in the address so it can be shared");
+            await page.locator(".cmdx-copy").first().click();
+            if (name === "desk") assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "/together lfg post ");
+            await page.locator(".cmdx-copy.done").waitFor();
+            await page.fill(".cmdx-search", "");
+            await page.locator(".cmdx-chip", { hasText: "Play together" }).click();
+            const together = await page.locator(".cmdx-row").count();
+            assert.ok(together > 10 && together < total);
+            assert.ok(await page.locator(".cmdx-group-h code", { hasText: "/together" }).count() > 0);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll on " + name);
+            if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/commands-${name}.jpg`, type: "jpeg", quality: 75 });
+            assert.deepEqual(errors, []);
+            await ctx.close();
+        }
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("the Reminders page adds, lists and cancels reminders", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const { createReminders } = await import("../src/reminders.js");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: db => ({ reminders: createReminders({ db, deliver: async () => {} }) }) });
+    o.advance(Date.now());
+    try {
+        await o.signIn(); o.db.updateUser("u1", { welcomed: 1 });
+        for (const [name, viewport] of [["desk", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+            o.advance(5_000); // the test clock stands still; step past the add cooldown
+            const ctx = await browser.newContext({ viewport });
+            await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
+            const page = await ctx.newPage();
+            await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+            const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+            await page.goto(`${o.base}/reminders`, { waitUntil: "load" });
+            await page.getByText("Nothing waiting").waitFor({ timeout: 10_000 });
+            await page.getByLabel("What to remind you about").fill("Check the Steam sale " + name);
+            await page.locator(".rem-chip", { hasText: "3 hours" }).click();
+            const resp = page.waitForResponse(r => r.url().includes("/api/reminders/add"));
+            await page.getByRole("button", { name: "Remind me" }).click();
+            const rr = await resp; assert.equal(rr.status(), 200, await rr.text());
+            await page.locator(".rem-card").first().waitFor();
+            assert.match(await page.locator(".rem-card").innerText(), new RegExp(`Check the Steam sale ${name}[\\s\\S]*in 3 hours[\\s\\S]*by DM`));
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll on " + name);
+            if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/reminders-${name}.jpg`, type: "jpeg", quality: 75 });
+            await page.getByRole("button", { name: "Cancel this reminder" }).click();
+            await page.getByText("Nothing waiting").waitFor();
+            assert.deepEqual(errors, []);
+            await ctx.close();
+        }
     } finally { await browser.close(); await o.close(); }
 });

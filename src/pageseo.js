@@ -89,6 +89,16 @@ export const PAGE_SEO = {
             ["How does a server join the network?", "A manager picks a channel with /together lfg network, or on the Looking for group page."]
         ]
     },
+    commands: {
+        title: "Steam Value Checker commands: every slash command",
+        desc: "Every slash command the Steam Value Checker Discord bot has, searchable, with a copy button on each: wishlist alerts, deals, giveaways, LFG, tournaments, music and server tools.",
+        alt: "Steam Value Checker commands: search every slash command and copy it in one click",
+        faq: [
+            ["How do I use a command?", "Copy it here, paste it in any channel where the bot is, and Discord shows the options to fill in. Most commands also work in DMs with the bot."],
+            ["Is there a way without typing?", "Yes. Most menus have a menu command, like /server menu, that opens a panel where you pick a command and fill it in."],
+            ["Why can't I see some commands?", "Commands marked Managers only show up for people who can manage the server."]
+        ]
+    },
     "live-giveaways": {
         title: "Live Discord giveaways: free Steam keys and Nitro",
         desc: "Every giveaway running right now in gaming Discord servers that use Steam Value Checker: free Steam keys, Discord Nitro and gift cards. Sign in with Discord and enter in one click.",

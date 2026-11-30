@@ -3,7 +3,6 @@ import { createStartChannel } from "./startchannel.js";
 import { withoutInflated } from "./fakedeals.js";
 import { steamReviews } from "./reviews.js";
 import { createFortnite } from "./fortnite.js";
-import { createFnVideos } from "./fortnitevideo.js";
 import "dotenv/config";
 import { pingIndexNow } from "./indexnow.js";
 import { dailySocial } from "./socialevents.js";
@@ -129,6 +128,10 @@ import { createTourneyHandlers } from "./tourneyhandlers.js";
 import { createShield } from "./shield.js";
 import { createSplitService } from "./bundlesplit.js";
 import { createSplitHandlers } from "./splithandlers.js";
+import { createBump } from "./bump.js";
+import { createBumpHandlers } from "./bumphandlers.js";
+import { createReminders, reminderPayload } from "./reminders.js";
+import { createReminderHandlers } from "./reminderhandlers.js";
 import { bestTimes, createInsights } from "./insights.js";
 import { createShop } from "./shop.js";
 import { createShopHandlers } from "./shophandlers.js";
@@ -449,6 +452,21 @@ const tourney = createTourneyService({ db, discord: gwDiscord, onChampion: (guil
 const tourneyUi = createTourneyHandlers({ db, tourney });
 const splits = createSplitService({ db, itad, discord: gwDiscord, publicUrl: cfg.dashboard?.publicUrl ? cfg.dashboard.publicUrl.replace(/\/$/, "") : null, log: m => console.log(`[split] ${m}`) });
 const splitUi = createSplitHandlers({ db, splits });
+const bumps = createBump({ db, isListed: gid => !isHidden(gid) && Boolean(client.guilds.cache.get(gid)) && db.guildSocial(gid).listed, reward: (gid, uid) => shop.bumpReward(gid, uid),
+    post: (channelId, payload) => gwDiscord.post(channelId, payload), guildName: gid => client.guilds.cache.get(gid)?.name ?? null,
+    publicUrl: cfg.dashboard?.publicUrl ? cfg.dashboard.publicUrl.replace(/\/$/, "") : null, log: m => console.log(`[bump] ${m}`) });
+const bumpUi = createBumpHandlers({ bumps });
+// a reminder goes to DMs, or the channel it was set in if asked (and there too if DMs are closed)
+const reminders = createReminders({ db, log: m => console.log(`[remind] ${m}`),
+    async deliver(r) {
+        if (r.here && r.channel_id) return void await gwDiscord.post(r.channel_id, reminderPayload(r, { mention: true }));
+        try { await gwDiscord.dm(r.discord_id, reminderPayload(r)); }
+        catch (err) { if (r.channel_id) await gwDiscord.post(r.channel_id, reminderPayload(r, { mention: true })); else throw err; }
+    },
+    notify: r => db.addNotification(r.discord_id, { type: "reminder", title: "⏰ Reminder", body: r.text, url: "/reminders" }) });
+const reminderUi = createReminderHandlers({ db, reminders, publicUrl: cfg.dashboard?.publicUrl ? cfg.dashboard.publicUrl.replace(/\/$/, "") : null });
+setInterval(() => { if (client.isReady()) reminders.tick().catch(err => console.error(`[remind] ${err.message}`)); }, 20_000).unref();
+setInterval(() => { if (client.isReady()) bumps.remind().catch(err => console.error(`[bump] ${err.message}`)); }, 60_000).unref();
 const insights = createInsights({ db });
 /** /manage insights: the last few weeks at a glance, with a link to the full page. */
 async function handleInsights(i) {
@@ -1142,6 +1160,8 @@ async function onInteraction(i, again = false) {
     if ((i.isButton() || i.isModalSubmit()) && tourneyUi.isMine(i.customId)) return tourneyUi.handleComponent(i);
     if ((i.isButton() || i.isStringSelectMenu()) && calendarUi.isMine(i.customId)) return calendarUi.handleComponent(i);
     if ((i.isButton() || i.isStringSelectMenu()) && splitUi.isMine(i.customId)) return splitUi.handleComponent(i);
+    if (i.isButton() && bumpUi.isMine(i.customId)) return bumpUi.handleComponent(i);
+    if ((i.isButton() || i.isStringSelectMenu()) && reminderUi.isMine(i.customId)) return reminderUi.handleComponent(i);
     if ((i.isButton() || i.isStringSelectMenu()) && shopUi.isMine(i.customId)) return shopUi.handleComponent(i);
     if (i.isButton() && i.customId.startsWith("gn_poll:")) return handlers.handleGameNightPoll(i);
     if (i.isButton() && i.customId.startsWith("gn_veto:")) return handlers.handleVetoStart(i);
@@ -1275,6 +1295,8 @@ async function onInteraction(i, again = false) {
             case "santa": return await santaUi.handle(i);
             case "tournament": return await tourneyUi.handleCommand(i);
             case "split": return await splitUi.handleCommand(i);
+            case "bump": return await bumpUi.handleCommand(i);
+            case "remind": return await reminderUi.handleCommand(i, i.options.getSubcommand());
             case "shop": return await shopUi.handleCommand(i);
             case "insights": return await handleInsights(i);
             case "trivia": return await triviaUi.handle(i);
@@ -1323,7 +1345,7 @@ const broadcaster = createBroadcaster({ publicUrl: publicBase, db, ownerId: cfg.
         return { attachment: Buffer.from(toPng(guildBannerSvg({ name: info.name, art: art(info.icon), logo: brandLogo() }))), name: "for-your-server.png", description: `Steam Value Checker message for ${info.name}` };
     },
     promoPayload: () => grabberPromo({ base: publicBase, url: process.env.EXTENSION_STORE_URL || EXTENSION_STORE_URL, dashboardUrl: publicBase }) });
-const dashboard = createDashboard({ tourney, shield, splits, insights, shop, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`), videos: createFnVideos({ store: db, log: m => console.log(`[fortnite] ${m}`) }) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
+const dashboard = createDashboard({ reminders, bumps, tourney, shield, splits, insights, shop, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
         const g = client.guilds.cache.get(id);
         if (!g) throw new Error("The bot isn't in that server.");
         const me = g.members.me;

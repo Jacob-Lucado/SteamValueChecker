@@ -492,6 +492,22 @@ const alertchannel = new SlashCommandBuilder()
     .addSubcommand(s => s.setName("group").setDescription("Post when several opted-in members watch the same game and it hits their alert")
         .addIntegerOption(o => o.setName("minimum").setDescription("How many members (2 to 20). 0 turns it off").setRequired(true).setMinValue(0).setMaxValue(20)));
 
+const remindCmd = new SlashCommandBuilder()
+    .setName("remind")
+    .setDescription("Reminders: I message you when it's time")
+    .addSubcommand(s => s.setName("set").setDescription("Remind me about something")
+        .addStringOption(o => o.setName("when").setDescription("in 30m, in 2 hours, tomorrow 9am, friday 8pm…").setRequired(true).setMaxLength(60))
+        .addStringOption(o => o.setName("text").setDescription("What to remind you about").setRequired(true).setMaxLength(300))
+        .addStringOption(o => o.setName("repeat").setDescription("Do it again every day or week").addChoices({ name: "Every day", value: "daily" }, { name: "Every week", value: "weekly" }))
+        .addBooleanOption(o => o.setName("here").setDescription("Post it in this channel instead of a DM")))
+    .addSubcommand(s => s.setName("list").setDescription("Your reminders, with a menu to cancel one"))
+    .addSubcommand(s => s.setName("cancel").setDescription("Cancel a reminder by its number")
+        .addIntegerOption(o => o.setName("id").setDescription("The # from /me remind list").setRequired(true).setMinValue(1)));
+
+const bumpCmd = new SlashCommandBuilder()
+    .setName("bump")
+    .setDescription("Push this server to the top of the community directory (once an hour)");
+
 const serverstats = new SlashCommandBuilder()
     .setName("serverstats")
     .setDescription("This server's most wanted games, savings and top savers");
@@ -1040,7 +1056,8 @@ const playerCmd = new SlashCommandBuilder()
 export const commands = [
     ...[value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
     ...[alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd, splitCmd, insightsCmd, shopCmd].map(serverOnly),
-    ...[serverlist, leaderboard, serverstats, calendarCmd].map(serverOrDm)
+    ...[serverlist, leaderboard, serverstats, calendarCmd].map(serverOrDm),
+    serverOnly(bumpCmd), everywhere(remindCmd)
 ].map(c => c.toJSON());
 
 // ---------- the commands people actually see ----------
@@ -1049,9 +1066,9 @@ export const commands = [
 // legacyRoute() turns "/me wishlist add" back into ("wishlist", "add") before anything else runs.
 const HUBS = [
     { name: "games", description: "Prices, deals, free games and sales", kind: "everywhere", flat: ["value", "fixmatch", "regions", "bundle", "sales", "freegames", "watch", "pact", "pledge", "split", "redeem"], groups: ["saleprep", "codes"] },
-    { name: "me", description: "Your wishlist, library, Steam link, alerts and data", kind: "everywhere", flat: ["currency", "profilecard", "publicpage"], groups: ["wishlist", "library", "steam", "friend", "profile", "mydata"] },
+    { name: "me", description: "Your wishlist, library, Steam link, alerts and data", kind: "everywhere", flat: ["currency", "profilecard", "publicpage"], groups: ["wishlist", "library", "steam", "friend", "profile", "remind", "mydata"] },
     { name: "together", description: "Play together: game nights, tournaments, LFG, events, trivia and Secret Santa", kind: "serverOrDm", flat: ["gamenight", "coop", "compare", "nowplaying"], groups: ["tournament", "lfg", "calendar", "club", "trivia", "santa"] },
-    { name: "server", description: "Your server: giveaways, levels, boards, suggestions and streams", kind: "serverOrDm", flat: ["rank", "levels", "serverstats", "leaderboard", "suggest", "tag"], groups: ["giveaway", "shop", "promos", "serverlist", "invites", "stream"] },
+    { name: "server", description: "Your server: giveaways, levels, boards, suggestions and streams", kind: "serverOrDm", flat: ["rank", "levels", "serverstats", "leaderboard", "bump", "suggest", "tag"], groups: ["giveaway", "shop", "promos", "serverlist", "invites", "stream"] },
     { name: "manage", description: "Server managers: setup, community, alert channels and emoji", kind: "serverOnly", perm: PermissionFlagsBits.ManageGuild, flat: ["setup", "insights", "features", "leaderboardrefresh"], groups: ["community", "alertchannel", "emoji", "memes", "rolemenu", "starboard", "suggestions", "tags", "poll"] },
     { name: "bot", description: "About the bot, its status, changelog, support and ideas", kind: "everywhere", flat: ["about", "vote", "privacy", "status", "changelog", "supporter", "bug", "grabberad"], groups: ["support", "feature"] }
 ];

@@ -53,9 +53,9 @@
     function managerPanel() {
       const s = d.settings;
       const on = h("input", { type: "checkbox", checked: s.on }), name = h("input", { type: "text", maxlength: "40", value: s.name });
-      const rate = h("input", { type: "number", min: "1", max: "1000", value: String(s.rate), class: "narrow" }), win = h("input", { type: "number", min: "0", max: "100000", value: String(s.tourney_win), class: "narrow" });
+      const rate = h("input", { type: "number", min: "1", max: "1000", value: String(s.rate), class: "narrow" }), win = h("input", { type: "number", min: "0", max: "100000", value: String(s.tourney_win), class: "narrow" }), bumpWin = h("input", { type: "number", min: "0", max: "10000", value: String(s.bump_win ?? 5), class: "narrow" });
       const saveS = h("button", { class: "btn blue small", type: "button", text: "Save" });
-      saveS.addEventListener("click", () => busy(saveS, async () => { await post("/api/shop/settings", { on: on.checked, name: name.value, rate: Number(rate.value), tourney_win: Number(win.value) }); toast("Shop settings saved.", "ok"); load(); }));
+      saveS.addEventListener("click", () => busy(saveS, async () => { await post("/api/shop/settings", { on: on.checked, name: name.value, rate: Number(rate.value), tourney_win: Number(win.value), bump_win: Number(bumpWin.value) }); toast("Shop settings saved.", "ok"); load(); }));
       const kind = select([["key", "🎮 Game keys"], ["role", "🏷️ A server role"], ["custom", "🎁 Something else (you hand it out)"]], "key");
       const title = h("input", { type: "text", maxlength: "80", placeholder: "Hades (Steam)" }), desc = h("input", { type: "text", maxlength: "200", placeholder: "Optional" });
       const price = h("input", { type: "number", min: "1", placeholder: "500", class: "narrow" }), codes = h("textarea", { rows: "4", maxlength: "20000", placeholder: "One key per line. They're encrypted and only shown to whoever buys each one." });
@@ -86,7 +86,7 @@
       give.addEventListener("click", () => busy(give, async () => { const r = await post("/api/shop/give", { user: who.value, points: Number(pts.value), reason: why.value }); toast(`Done. They have ${r.balance.toLocaleString()} now.`, "ok"); load(); }));
       const pend = (d.orders || []).filter(o => o.status === "pending");
       return h("div", { class: "panel shop-admin" }, h("h3", { text: "Run the shop" }),
-        h("label", { class: "check" }, on, " The shop is open"), h("div", { class: "row" }, field("Name", name), field("XP per point", rate), field("Points for winning a tournament", win), saveS),
+        h("label", { class: "check" }, on, " The shop is open"), h("div", { class: "row" }, field("Name", name), field("XP per point", rate), field("Points for winning a tournament", win), field("Points for a /server bump", bumpWin), saveS),
         !d.vault ? h("div", { class: "notice warn", text: "Game keys need the bot owner to set an encryption secret. Roles and other items work now." }) : null,
         h("h4", { text: "Add an item" }), h("div", { class: "grid two" }, field("Type", kind), field("Name", title), field("Price (points)", price), field("Description", desc), roleF, stockF), codesF, add,
         rows.length ? h("div", {}, h("h4", { text: "Items" }), rows) : null,

@@ -5,9 +5,12 @@ import { REACTIONS } from "../socialstore.js";
 import { decodeUpload } from "../profilebg.js";
 import { friendFromFollow } from "../friends.js";
 import { steamArt } from "../render.js";
+import { BUMP_EVERY, BUMP_FRESH } from "../bump.js";
+
+const fresh = (g, t) => (g.bumpedAt && t - g.bumpedAt < BUMP_FRESH ? 1 : 0);
 
 export function createSocialRoutes(ctx) {
-    const { authorCard, clientIp, config, db, directory, guildList, isManager, isOwner, mayPost, notifySocial, now, peopleList, reactSeen, serverFilter, session, shapeItems, slugOwner, socialRead, socialWrite, softSession, userRow } = ctx;
+    const { bumps = null, cooldown = () => {}, authorCard, clientIp, config, db, directory, guildList, isManager, isOwner, mayPost, notifySocial, now, peopleList, reactSeen, serverFilter, session, shapeItems, slugOwner, socialRead, socialWrite, softSession, userRow } = ctx;
     return {
         // ---- the community feed
         "GET /api/social/feed": async (req, _b, url) => {
@@ -32,10 +35,14 @@ export function createSocialRoutes(ctx) {
             const sess = softSession(req);
             if (!socialRead.hit(clientIp(req)).ok) throw new HttpError(429, "Slow down a little.");
             const dir = directory(), stats = db.socialGuildStats(dir.map(g => g.id), now() - 7 * 86400_000);
-            const list = dir.map(g => { const st = stats.get(g.id) ?? { people: 0, active: 0 }, gs = db.guildSocial(g.id); return { id: g.id, name: g.name, members: g.members, people: st.people, active: st.active, about: gs.about, invite: gs.invite || null }; })
-                .sort((a, b) => b.active - a.active || b.people - a.people || (b.members ?? 0) - (a.members ?? 0) || a.name.localeCompare(b.name));
+            const bumped = db.bumpsFor(dir.map(g => g.id)), t = now(), inIt = new Set((sess?.guilds ?? []).map(g => g.id));
+            const list = dir.map(g => { const st = stats.get(g.id) ?? { people: 0, active: 0 }, gs = db.guildSocial(g.id), b = bumped.get(g.id);
+                return { id: g.id, name: g.name, members: g.members, people: st.people, active: st.active, about: gs.about, invite: gs.invite || null,
+                    bumpedAt: b?.bumped_at ?? null, bumps: b?.total ?? 0, member: inIt.has(g.id), nextBump: bumps && inIt.has(g.id) ? bumps.nextAt(g.id) || 0 : null }; })
+                // a bump in the last few hours puts a server on top, newest bump first; then the busiest
+                .sort((a, b) => fresh(b, t) - fresh(a, t) || (fresh(a, t) ? b.bumpedAt - a.bumpedAt : 0) || b.active - a.active || b.people - a.people || (b.members ?? 0) - (a.members ?? 0) || a.name.localeCompare(b.name));
             const mine = sess ? (sess.guilds ?? []).filter(g => isManager(g) && (guildList?.() ?? []).some(x => x.id === g.id)).map(g => ({ id: g.id, name: g.name, ...db.guildSocial(g.id) })) : [];
-            return { servers: list, manage: mine };
+            return { servers: list, manage: mine, now: t, bumpEvery: BUMP_EVERY };
         },
         "GET /api/social/server": async (req, _b, url) => {
             const sess = softSession(req);
@@ -44,6 +51,16 @@ export function createSocialRoutes(ctx) {
             if (!g) throw new HttpError(404, "That server isn't in the community directory.");
             const st = db.socialGuildStats([id], now() - 7 * 86400_000).get(id) ?? { people: 0, active: 0 }, gs = db.guildSocial(id);
             return { server: { id, name: g.name, members: g.members, people: st.people, active: st.active, about: gs.about, invite: gs.invite || null }, people: peopleList(db.guildMembers(id, 24), sess?.userId ?? null) };
+        },
+        // Any member can bump a listed server they're in, once an hour, same as /server bump.
+        "POST /api/social/bump": async (req, body) => {
+            const s = session(req);
+            if (!bumps) throw new HttpError(503, "Bumping isn't available right now.");
+            const g = s.guilds.find(x => x.id === String(body.guild ?? ""));
+            if (!g) throw new HttpError(403, "Join that server first. Only its members can bump it.");
+            cooldown(s.userId, "bump");
+            const r = bumps.bump(g.id, s.userId, null);
+            return { bumpedAt: r.at, nextBump: r.nextAt, points: r.points, bumps: r.total };
         },
         // A server's managers choose whether it is listed, what it says about itself and where people can join.
         "POST /api/social/server": async (req, body) => {

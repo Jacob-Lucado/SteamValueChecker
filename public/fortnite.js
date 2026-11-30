@@ -155,9 +155,7 @@
         art.append(v, sound);
         v.play().catch(() => {});
       };
-      if (preview) { show(preview); return; }
-      // not looked up yet (an item that isn't in today's shop): ask once, quietly
-      if (page) api("/api/fortnite/video?page=" + encodeURIComponent(page)).then(r => show(r && r.preview)).catch(() => {});
+      show(preview);
     }
     function detail(e) {
       const back = h("div", { class: "fn-modal", role: "dialog", "aria-modal": "true", "aria-label": e.name });

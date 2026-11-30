@@ -5,7 +5,7 @@ import { UserError } from "./errors.js";
 
 export const KINDS = { key: "Game key", role: "Server role", custom: "Something else" };
 export const SHOP = { buy: "shop_buy:", confirm: "shop_ok:", show: "shop_view:" };
-export const SHOP_DEFAULTS = { on: 0, name: "Server shop", rate: 10, tourney_win: 100 };
+export const SHOP_DEFAULTS = { on: 0, name: "Server shop", rate: 10, tourney_win: 100, bump_win: 5 };
 const MAX_ITEMS = 25, MAX_CODES = 200;
 
 export const shopSchema = `
@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS shop_settings (
     on_         INTEGER NOT NULL DEFAULT 0,
     name        TEXT NOT NULL DEFAULT 'Server shop',
     rate        INTEGER NOT NULL DEFAULT 10,
-    tourney_win INTEGER NOT NULL DEFAULT 100
+    tourney_win INTEGER NOT NULL DEFAULT 100,
+    bump_win    INTEGER NOT NULL DEFAULT 5
 );
 CREATE TABLE IF NOT EXISTS shop_wallets (
     guild_id   TEXT NOT NULL,
@@ -68,9 +69,9 @@ CREATE TABLE IF NOT EXISTS shop_grants (
 );`;
 
 export function shopStore({ run, get, all, now }) {
-    const shopSettings = guildId => { const r = get("SELECT * FROM shop_settings WHERE guild_id = ?", guildId); return r ? { on: Boolean(r.on_), name: r.name, rate: r.rate, tourney_win: r.tourney_win } : { ...SHOP_DEFAULTS, on: false }; };
-    const saveShopSettings = (guildId, s) => run(`INSERT INTO shop_settings (guild_id, on_, name, rate, tourney_win) VALUES (?,?,?,?,?)
-        ON CONFLICT(guild_id) DO UPDATE SET on_ = excluded.on_, name = excluded.name, rate = excluded.rate, tourney_win = excluded.tourney_win`, guildId, s.on ? 1 : 0, s.name, s.rate, s.tourney_win);
+    const shopSettings = guildId => { const r = get("SELECT * FROM shop_settings WHERE guild_id = ?", guildId); return r ? { on: Boolean(r.on_), name: r.name, rate: r.rate, tourney_win: r.tourney_win, bump_win: r.bump_win ?? SHOP_DEFAULTS.bump_win } : { ...SHOP_DEFAULTS, on: false }; };
+    const saveShopSettings = (guildId, s) => run(`INSERT INTO shop_settings (guild_id, on_, name, rate, tourney_win, bump_win) VALUES (?,?,?,?,?,?)
+        ON CONFLICT(guild_id) DO UPDATE SET on_ = excluded.on_, name = excluded.name, rate = excluded.rate, tourney_win = excluded.tourney_win, bump_win = excluded.bump_win`, guildId, s.on ? 1 : 0, s.name, s.rate, s.tourney_win, s.bump_win ?? SHOP_DEFAULTS.bump_win);
     const wallet = (guildId, userId) => get("SELECT * FROM shop_wallets WHERE guild_id = ? AND discord_id = ?", guildId, userId) ?? { guild_id: guildId, discord_id: userId, balance: 0, earned: 0, xp_pool: 0 };
     const addPoints = (guildId, userId, n) => run(`INSERT INTO shop_wallets (guild_id, discord_id, balance, earned) VALUES (?,?,?,?)
         ON CONFLICT(guild_id, discord_id) DO UPDATE SET balance = balance + excluded.balance, earned = earned + MAX(0, excluded.earned)`, guildId, userId, n, Math.max(0, n));
@@ -139,7 +140,8 @@ export function createShop({ db, vault = null, discord, now = () => Date.now(), 
     function save(guildId, p) {
         const cur = settings(guildId);
         const s = { on: p.on === undefined ? cur.on : Boolean(p.on), name: String(p.name ?? cur.name).trim().slice(0, 40) || "Server shop",
-            rate: int(p.rate ?? cur.rate, 1, 1000) ?? cur.rate, tourney_win: int(p.tourney_win ?? cur.tourney_win, 0, 100000) ?? cur.tourney_win };
+            rate: int(p.rate ?? cur.rate, 1, 1000) ?? cur.rate, tourney_win: int(p.tourney_win ?? cur.tourney_win, 0, 100000) ?? cur.tourney_win,
+            bump_win: int(p.bump_win ?? cur.bump_win, 0, 10000) ?? cur.bump_win };
         db.saveShopSettings(guildId, s);
         return settings(guildId);
     }
@@ -152,6 +154,13 @@ export function createShop({ db, vault = null, discord, now = () => Date.now(), 
         if (n < 0 && db.wallet(guildId, userId).balance + n < 0) throw new UserError("That would leave them below zero.");
         db.addPoints(guildId, userId, n); db.addGrant(guildId, userId, n, reason ? String(reason).slice(0, 100) : null, by);
         return db.wallet(guildId, userId);
+    }
+    /** A few points for bumping the server up the directory, if the shop is on. */
+    function bumpReward(guildId, userId) {
+        const s = settings(guildId);
+        if (!s.on || !s.bump_win) return 0;
+        db.addPoints(guildId, userId, s.bump_win); db.addGrant(guildId, userId, s.bump_win, "Bumped the server", null);
+        return s.bump_win;
     }
     /** A tournament champion's prize, if the server set one. */
     function award(guildId, userId, reason) {
@@ -249,7 +258,7 @@ export function createShop({ db, vault = null, discord, now = () => Date.now(), 
             items: db.shopItems(guildId).map(it => ({ id: it.id, kind: it.kind, title: it.title, description: it.description, price: it.price, left: it.kind === "key" ? it.codes_left : it.stock, soldOut: !inStock(it) })),
             top: db.shopTop(guildId, 10).map(r => ({ id: r.discord_id, balance: r.balance, earned: r.earned })) };
     }
-    return { settings, save, grant, award, addItem, restock, editItem, buy, deliver, myCode, view, inStock, canKeys: Boolean(vault) };
+    return { settings, save, grant, award, bumpReward, addItem, restock, editItem, buy, deliver, myCode, view, inStock, canKeys: Boolean(vault) };
 }
 
 /** The shop card in Discord: balance, what's for sale, and a menu to buy. */
@@ -259,7 +268,7 @@ export function shopEmbed(v, userName = null) {
     return {
         embeds: [{ color: 0x7c6cff, title: `🛍️ ${v.settings.name}`, description: lines.slice(0, 3800),
             fields: w ? [{ name: "Your points", value: `**${w.balance.toLocaleString()}** to spend · ${w.earned.toLocaleString()} earned so far`, inline: false }] : [],
-            footer: { text: `You earn a point for every ${v.settings.rate} XP${v.settings.tourney_win ? `, and ${v.settings.tourney_win} for winning a tournament` : ""}.` } }],
+            footer: { text: `You earn a point for every ${v.settings.rate} XP${v.settings.bump_win ? `, ${v.settings.bump_win} for a /server bump` : ""}${v.settings.tourney_win ? `, and ${v.settings.tourney_win} for winning a tournament` : ""}.` } }],
         components: v.items.some(it => !it.soldOut) ? [{ type: 1, components: [{ type: 3, custom_id: SHOP.buy + "pick", placeholder: "Buy something…",
             options: v.items.filter(it => !it.soldOut).slice(0, 25).map(it => ({ label: it.title.slice(0, 100), value: String(it.id), description: `${it.price.toLocaleString()} points${w && w.balance < it.price ? " (not enough yet)" : ""}`.slice(0, 100) })) }] }] : []
     };

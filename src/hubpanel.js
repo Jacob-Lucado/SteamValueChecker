@@ -238,19 +238,45 @@ export function replayAsCommand(i, hub, path, dispatch, vals = {}) {
 const DASH_PAGE = {
     "games/main": "deals", "games/saleprep": "warroom", "games/codes": "codes",
     "me/main": "mypage", "me/wishlist": "wishlist", "me/library": "library", "me/steam": "steam", "me/friend": "friends", "me/profile": "profile", "me/mydata": "mydata",
-    "server/main": "servers", "server/giveaway": "giveaways", "server/promos": "codes", "server/serverlist": "servers", "server/lfg": "lfg", "server/calendar": "calendar", "server/invites": "community", "server/stream": "streamer",
-    "manage/main": "setup", "manage/community": "community", "manage/alertchannel": "servers", "manage/emoji": "community", "manage/memes": "community",
+    "server/main": "servers", "server/giveaway": "giveaways", "server/shop": "shop", "server/promos": "codes", "server/serverlist": "servers", "server/invites": "community", "server/stream": "streamer",
+    "together/main": "gamenight", "together/tournament": "tournaments", "together/lfg": "lfg", "together/calendar": "calendar", "together/club": "club", "together/trivia": "trivia", "together/santa": "santa",
+    "manage/main": "setup", "manage/community": "community", "manage/rolemenu": "community", "manage/starboard": "community", "manage/suggestions": "community", "manage/tags": "community", "manage/poll": "community", "manage/alertchannel": "servers", "manage/emoji": "community", "manage/memes": "community",
     "bot/main": "help", "bot/support": "support", "bot/feature": "requests",
-    "mod/main": "mod", "alerts/main": "alerts", "music/main": "music"
+    "mod/main": "mod", "alerts/main": "alerts", "music/main": "music",
+    "help/main": "help", "dashboard/main": "home", "language/main": "profile", "play/main": "music", "player/main": "music"
 };
 
 /** What the dashboard's Help page shows: every hub, its areas, and how to use each command. */
 export function commandGuide(jsons) {
-    return jsons.filter(j => ["games", "me", "server", "manage", "bot", "mod", "alerts", "music"].includes(j.name)).map(j => ({
+    return jsons.filter(j => ["games", "me", "together", "server", "manage", "bot", "mod", "alerts", "music"].includes(j.name)).map(j => ({
         name: j.name, description: j.description, menu: j.name !== "alerts" && j.name !== "music",
         areas: catalog(j).map(a => ({
             label: a.label, desc: a.desc, page: DASH_PAGE[`${j.name}/${a.key}`] ?? null,
             items: a.items.map(i => ({ usage: usage(j.name, i), desc: i.desc, options: i.opts.map(o => ({ name: o.name, required: !!o.required, desc: o.description })) }))
         }))
     }));
+}
+
+// Who each hub is for, as the Commands page groups them.
+const HUB_KIND = { games: "Games & deals", me: "You", together: "Play together", server: "Your server", manage: "Server managers", mod: "Server managers", bot: "The bot", help: "The bot", dashboard: "The bot", language: "The bot", alerts: "Games & deals", music: "Music", play: "Music", player: "Music" };
+const MANAGER_HUBS = new Set(["manage", "mod"]);
+
+/** Every command as one flat list, for the Commands page: what to type, what it does, its options, and where it lives on the dashboard. */
+export function commandDirectory(jsons) {
+    const out = [];
+    for (const j of jsons) {
+        const kind = HUB_KIND[j.name] ?? "More", manager = MANAGER_HUBS.has(j.name);
+        const add = (path, desc, opts, area, areaKey) => out.push({
+            cmd: `/${[j.name, ...path].join(" ")}`, hub: j.name, kind, area, desc: desc || j.description, manager,
+            page: DASH_PAGE[`${j.name}/${areaKey}`] ?? DASH_PAGE[`${j.name}/main`] ?? null,
+            options: (opts ?? []).filter(o => o.type !== 1 && o.type !== 2).map(o => ({ name: o.name, required: !!o.required, desc: o.description, choices: (o.choices ?? []).slice(0, 12).map(c => c.name) }))
+        });
+        const subs = (j.options ?? []).filter(o => o.type === 1 || o.type === 2);
+        if (!subs.length) { add([], j.description, j.options, null, "main"); continue; }
+        for (const o of subs) {
+            if (o.type === 1) add([o.name], o.description, o.options, null, "main");
+            else for (const s2 of o.options ?? []) add([o.name, s2.name], s2.description, s2.options, o.name, o.name);
+        }
+    }
+    return out;
 }

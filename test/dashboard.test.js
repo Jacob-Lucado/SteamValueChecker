@@ -4658,3 +4658,29 @@ test("wishlist raffles: the public page shows the game and Steam art, and entry 
     assert.equal(ok.status, 200, ok.text); assert.equal(ok.data.status, "entered");
     await t.close();
 });
+
+test("members bump their server to the top of the directory, once an hour", async () => {
+    const { createBump } = await import("../src/bump.js");
+    let bumps;
+    const t = await setup({ config: { authPerMinute: 500, apiPerMinute: 5000 }, extra: db => {
+        bumps = createBump({ db, isListed: gid => db.guildSocial(gid).listed, now: () => Date.now() });
+        return { bumps, guildList: () => [{ id: "g-admin", name: "Mine", members: 5 }, { id: "g-member", name: "Other", members: 900 }, { id: "g-out", name: "Elsewhere", members: 50 }] };
+    } });
+    try {
+        t.advance(Date.now());
+        await t.signIn();
+        let d = (await t.request("/api/social/servers")).data;
+        assert.equal(d.servers[0].name, "Other", "biggest first before anyone bumps");
+        assert.equal(d.servers.find(s => s.id === "g-admin").nextBump, 0, "a member can bump right away");
+        assert.equal(d.servers.find(s => s.id === "g-out").nextBump, null, "no bump button for a server you're not in");
+        assert.equal((await t.request("/api/social/bump", { method: "POST", body: { guild: "g-out" } })).status, 403);
+        const r = await t.request("/api/social/bump", { method: "POST", body: { guild: "g-admin" } });
+        assert.equal(r.status, 200); assert.equal(r.data.bumps, 1);
+        d = (await t.request("/api/social/servers")).data;
+        assert.equal(d.servers[0].name, "Mine", "a fresh bump goes on top");
+        assert.ok(d.servers[0].bumpedAt && d.servers[0].nextBump > d.now);
+        t.advance(5_000);
+        const again = await t.request("/api/social/bump", { method: "POST", body: { guild: "g-admin" } });
+        assert.equal(again.status, 400); assert.match(again.data.error, /again in 60 minutes/);
+    } finally { await t.close?.(); }
+});
