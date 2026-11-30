@@ -78,6 +78,11 @@ server {
     location = /client/configuration/furnidata-version.json {
         proxy_pass http://127.0.0.1:8080/api/gamedata/furnidata/version;
     }
+    # The loader reads the build manifest to find the current bundle; the dotfile rule below would hide it.
+    location = /client/.vite/manifest.json {
+        alias /var/www/hotel/client/.vite/manifest.json;
+        expires -1;
+    }
     location = /client { return 301 /client/; }
 
     # Camera photos and room thumbnails, written by the game server.

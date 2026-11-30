@@ -1,0 +1,79 @@
+{
+  "soundboard": [
+    {
+      "classname": "applauso",
+      "name": "Applause",
+      "file": "applauso.mp3"
+    },
+    {
+      "classname": "bong",
+      "name": "Bong",
+      "file": "bong.ogg"
+    },
+    {
+      "classname": "campanella",
+      "name": "Bell",
+      "file": "campanella.mp3"
+    },
+    {
+      "classname": "click",
+      "name": "Click",
+      "file": "click.ogg"
+    },
+    {
+      "classname": "close",
+      "name": "Close",
+      "file": "close.ogg"
+    },
+    {
+      "classname": "confirmation",
+      "name": "Confirm",
+      "file": "confirmation.ogg"
+    },
+    {
+      "classname": "error",
+      "name": "Error",
+      "file": "error.ogg"
+    },
+    {
+      "classname": "glass",
+      "name": "Glass",
+      "file": "glass.ogg"
+    },
+    {
+      "classname": "glitch",
+      "name": "Glitch",
+      "file": "glitch.ogg"
+    },
+    {
+      "classname": "open",
+      "name": "Open",
+      "file": "open.ogg"
+    },
+    {
+      "classname": "pluck",
+      "name": "Pluck",
+      "file": "pluck.ogg"
+    },
+    {
+      "classname": "question",
+      "name": "Question",
+      "file": "question.ogg"
+    },
+    {
+      "classname": "select",
+      "name": "Select",
+      "file": "select.ogg"
+    },
+    {
+      "classname": "switch",
+      "name": "Switch",
+      "file": "switch.ogg"
+    },
+    {
+      "classname": "tick",
+      "name": "Tick",
+      "file": "tick.ogg"
+    }
+  ]
+}

@@ -84,6 +84,15 @@ RUN mkdir -p furni-sql hotel-files/c_images/hof_furni/icons \
          cp "$pack"furniture.sql "furni-sql/$slug.sql"; \
        done
 
+# Achievement and notification images the client asks for that the hotel files pack leaves out.
+COPY hotel-extra/c_images.txt c_images.txt
+COPY hotel-extra/gamedata/ hotel-files/gamedata/
+RUN grep -v '^#' c_images.txt | while read -r path; do \
+         [ -n "$path" ] || continue; \
+         mkdir -p "hotel-files/c_images/$(dirname "$path")"; \
+         curl -fsSL --retry 3 "https://images.habbo.com/c_images/$path" -o "hotel-files/c_images/$path" || rm -f "hotel-files/c_images/$path"; \
+       done
+
 # ---------------------------------------------------------------- runtime
 FROM ubuntu:24.04
 # The commit ids are declared only where they are used: every RUN after an ARG sees it, so a new commit

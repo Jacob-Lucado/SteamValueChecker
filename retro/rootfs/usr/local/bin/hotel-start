@@ -88,9 +88,11 @@ chmod -R g+w "$DATA/badges"
 find "$DATA/badges" -type d -exec chmod g+s {} +
 # Files players upload in the game (voice messages, Gram photos) and the hotel view art live on the volume too.
 mkdir -p "$DATA/usercontent" "$DATA/reception"
+# The hotel view art ships under assets/images/reception; the client and uploads read it here.
+cp -rn "$HOTEL/hotel-files/assets/images/reception/." "$DATA/reception/" 2> /dev/null || true
 if [ ! -L "$HOTEL/hotel-files/images/reception" ]; then
     mkdir -p "$HOTEL/hotel-files/images/reception"
-    cp -rn "$HOTEL/hotel-files/images/reception/." "$DATA/reception/"
+    cp -rn "$HOTEL/hotel-files/images/reception/." "$DATA/reception/" 2> /dev/null || true
     rm -rf "$HOTEL/hotel-files/images/reception"
     ln -s "$DATA/reception" "$HOTEL/hotel-files/images/reception"
 fi
@@ -206,6 +208,9 @@ for pair in renderer-config.json:renderer-config.json.example.json ui-config.jso
     render "$merged" "$HOTEL/client/configuration/$file"
     rm -f "$merged"
 done
+
+# Pet colours and names ship as an example only.
+[ -e "$HOTEL/client/configuration/pets.json" ] || cp "$HOTEL/client/configuration/pets.json.example.json" "$HOTEL/client/configuration/pets.json"
 
 # Client settings saved in housekeeping go on top, and the website may update the live file.
 install -d -o www-data -g www-data "$DATA/client-config"
