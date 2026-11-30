@@ -207,6 +207,17 @@ for pair in renderer-config.json:renderer-config.json.example.json ui-config.jso
     rm -f "$merged"
 done
 
+# Client settings saved in housekeeping go on top, and the website may update the live file.
+install -d -o www-data -g www-data "$DATA/client-config"
+if [ -s "$DATA/client-config/ui-config.json" ] && jq -e 'type == "object"' "$DATA/client-config/ui-config.json" >/dev/null 2>&1; then
+    merged=$(mktemp)
+    jq -s '.[0] + .[1]' "$HOTEL/client/configuration/ui-config.json" "$DATA/client-config/ui-config.json" > "$merged"
+    cat "$merged" > "$HOTEL/client/configuration/ui-config.json"
+    rm -f "$merged"
+fi
+chown www-data:www-data "$HOTEL/client/configuration/ui-config.json"
+chmod 664 "$HOTEL/client/configuration/ui-config.json"
+
 # The browser tab shows the hotel's name.
 HOTEL_NAME=$HOTEL_NAME php -r '$f = $argv[1]; $t = htmlspecialchars(getenv("HOTEL_NAME") ?: "Hotel", ENT_QUOTES); file_put_contents($f, preg_replace("#<title>[^<]*</title>#", "<title>$t</title>", file_get_contents($f), 1));' "$HOTEL/client/index.html"
 
@@ -288,6 +299,8 @@ set_env APP_DEBUG false
 set_env APP_URL "$SITE_URL"
 set_env LOG_CHANNEL stderr
 set_env LOG_LEVEL warning
+set_env OLYMPUS_CLIENT_OVERRIDES "$DATA/client-config/ui-config.json"
+set_env OLYMPUS_CLIENT_UI_CONFIG "$HOTEL/client/configuration/ui-config.json"
 set_env DB_CONNECTION mariadb
 set_env DB_HOST 127.0.0.1
 set_env DB_PORT 3306
