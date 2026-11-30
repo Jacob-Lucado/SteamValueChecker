@@ -57,7 +57,8 @@ RUN echo "OlympusPlus $OLYMPUS_SHA" \
     && git clone -q --depth 1 --branch "$OLYMPUS_REF" "$OLYMPUS_REPO" OlympusPlus \
     && (cd OlympusPlus/renderer && yarn install --immutable) \
     && (cd OlympusPlus/client && yarn install --immutable && yarn build) \
-    && test -f OlympusPlus/client/dist/index.html
+    && test -f OlympusPlus/client/dist/index.html \
+    && cp OlympusPlus/client/dist/configuration/UITexts_en.jsonc.example OlympusPlus/client/dist/configuration/UITexts-olympus.jsonc
 
 # ---------------------------------------------------------------- hotel files
 FROM ubuntu:24.04 AS downloads

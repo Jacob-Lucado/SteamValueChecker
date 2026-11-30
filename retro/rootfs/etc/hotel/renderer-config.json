@@ -15,6 +15,7 @@
     "external.texts.url": [
         "${gamedata.url}/ExternalTexts.json?t=%timestamp%",
         "${gamedata.url}/UITexts.jsonc?t=%timestamp%",
+        "{{SITE_URL}}/client/configuration/UITexts-olympus.jsonc?t=%timestamp%",
         "${gamedata.url}/hotel-texts.json?t=%timestamp%",
         "${gamedata.url}/wired-texts.json?t=%timestamp%",
         "${gamedata.url}/introduction-task-texts.json?t=%timestamp%",
