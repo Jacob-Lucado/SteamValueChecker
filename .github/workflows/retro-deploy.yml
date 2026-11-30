@@ -41,12 +41,13 @@ jobs:
           fi
       # The image is built here with a build cache, so a deploy only rebuilds and uploads the part that
       # changed: usually just the website or the game server, never the hotel files or the system packages.
-      - name: Find the newest website and game server commits
+      - name: Find the newest website, game server and client commits
         id: commits
         run: |
           echo "cms=$(git ls-remote https://github.com/Jacob-Lucado/CMS.git refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
           echo "emu=$(git ls-remote https://github.com/Jacob-Lucado/EMU.git refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
-          echo "volt=$(git ls-remote https://github.com/Jacob-Lucado/Volt.git refs/heads/lucadoos | cut -f1)" >> "$GITHUB_OUTPUT"
+          echo "olympus=$(git ls-remote https://github.com/Jacob-Lucado/OlympusPlus.git refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
+          echo "plugin=$(git ls-remote https://github.com/Jacob-Lucado/OlympusPlusPlugin.git refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
       # Deleting these takes over a minute, so it runs alongside the build instead of before it. The first
       # build steps need little disk.
       - name: Make room for the build
@@ -67,7 +68,8 @@ jobs:
           build-args: |
             CMS_SHA=${{ steps.commits.outputs.cms }}
             EMU_SHA=${{ steps.commits.outputs.emu }}
-            VOLT_SHA=${{ steps.commits.outputs.volt }}
+            OLYMPUS_SHA=${{ steps.commits.outputs.olympus }}
+            OLYMPUS_PLUGIN_SHA=${{ steps.commits.outputs.plugin }}
           # The build cache lives next to the image in Fly's registry. GitHub's cache tops out at 10 GB, which
           # the hotel files and build tools fill, so older layers kept getting thrown out and rebuilt.
           cache-from: |

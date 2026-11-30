@@ -61,7 +61,7 @@ server {
         proxy_send_timeout 1d;
     }
 
-    # The game client (Volt). Hashed bundles never change; its settings are read fresh every load.
+    # The game client (Olympus). Hashed bundles never change; its settings are read fresh every load.
     location /client/ {
         alias /var/www/hotel/client/;
         index index.html;

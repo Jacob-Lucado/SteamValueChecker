@@ -1,5 +1,5 @@
 # The hotel at retro.steamvaluechecker.com in one image: the game server from the EMU repo, the LucadoOS
-# website from the CMS repo, the Volt game client and its hotel files, MariaDB, PHP and nginx.
+# website from the CMS repo, the Olympus game client and its hotel files, MariaDB, PHP and nginx.
 # Everything that has to survive a deploy lives on the /data volume (see hotel-start).
 
 ARG EMU_REPO=https://github.com/Jacob-Lucado/EMU.git
@@ -9,12 +9,14 @@ ARG EMU_SHA=unknown
 ARG CMS_SHA=unknown
 ARG CMS_REPO=https://github.com/Jacob-Lucado/CMS.git
 ARG CMS_REF=main
-# The game client is Jacob's own Volt, on its lucadoos branch. VOLT_SHA is the commit to build.
-ARG VOLT_REPO=https://github.com/Jacob-Lucado/Volt.git
-ARG VOLT_REF=lucadoos
-ARG VOLT_SHA=unknown
-# The renderer commit that matches this client.
-ARG VOLT_RENDERER_REF=v1.0.13
+# The game client is the Olympus interface on the PlusEMU renderer; both are in the OlympusPlus repo.
+ARG OLYMPUS_REPO=https://github.com/Jacob-Lucado/OlympusPlus.git
+ARG OLYMPUS_REF=main
+ARG OLYMPUS_SHA=unknown
+# The server half of Olympus, a PlusEMU plugin.
+ARG OLYMPUS_PLUGIN_REPO=https://github.com/Jacob-Lucado/OlympusPlusPlugin.git
+ARG OLYMPUS_PLUGIN_REF=main
+ARG OLYMPUS_PLUGIN_SHA=unknown
 ARG ADMINER_VERSION=6.3.0
 ARG HOTEL_FILES_URL=https://github.com/plus-emulator/plusemu-installer/releases/download/hotel-files
 
@@ -33,24 +35,29 @@ RUN echo "EMU $EMU_SHA" && git clone --depth 1 --branch "$EMU_REF" "$EMU_REPO" .
     && mkdir -p /out/CameraRenderer \
     && cp CameraRenderer/package.json CameraRenderer/package-lock.json CameraRenderer/*.mjs /out/CameraRenderer/ \
     && rm -f /out/CameraRenderer/*.test.mjs
+# The plugin builds against the emulator source above and goes in the emulator's plugins folder.
+ARG OLYMPUS_PLUGIN_REPO
+ARG OLYMPUS_PLUGIN_REF
+ARG OLYMPUS_PLUGIN_SHA
+RUN echo "OlympusPlusPlugin $OLYMPUS_PLUGIN_SHA" \
+    && git clone --depth 1 --branch "$OLYMPUS_PLUGIN_REF" "$OLYMPUS_PLUGIN_REPO" /plugin \
+    && dotnet build /plugin/src -c Release -p:PlusEmuDir=/src \
+    && mkdir -p /out/plugins \
+    && cp -r /plugin/src/bin/Release/plugin/OlympusPlus /out/plugins/OlympusPlus \
+    && test -f /out/plugins/OlympusPlus/OlympusPlus.dll
 
 # ---------------------------------------------------------------- game client, built from source
 FROM node:22 AS client
-ARG VOLT_REPO
-ARG VOLT_REF
-ARG VOLT_SHA
-ARG VOLT_RENDERER_REF
+ARG OLYMPUS_REPO
+ARG OLYMPUS_REF
+ARG OLYMPUS_SHA
 WORKDIR /w
-RUN git clone -q https://github.com/plus-emulator/Volt-Renderer.git Volt-Renderer \
-    && git -C Volt-Renderer checkout -q "$VOLT_RENDERER_REF"
-COPY client/patches/ patches/
-RUN for patch in patches/renderer-*.patch; do git -C Volt-Renderer apply "/w/$patch"; done
-RUN corepack enable && (cd Volt-Renderer && yarn install --immutable)
-# Everything above stays cached. Only a new client commit rebuilds from here.
-RUN echo "Volt $VOLT_SHA" \
-    && git clone -q --depth 1 --branch "$VOLT_REF" "$VOLT_REPO" Volt \
-    && (cd Volt && yarn install --immutable && yarn vite build) \
-    && test -f Volt/dist/index.html
+RUN corepack enable
+RUN echo "OlympusPlus $OLYMPUS_SHA" \
+    && git clone -q --depth 1 --branch "$OLYMPUS_REF" "$OLYMPUS_REPO" OlympusPlus \
+    && (cd OlympusPlus/renderer && yarn install --immutable) \
+    && (cd OlympusPlus/client && yarn install --immutable && yarn build) \
+    && test -f OlympusPlus/client/dist/index.html
 
 # ---------------------------------------------------------------- hotel files
 FROM ubuntu:24.04 AS downloads
@@ -103,7 +110,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 RUN npx -y playwright@1.63.0 install --with-deps --only-shell chromium && rm -rf /root/.npm /var/lib/apt/lists/*
 
 # The big files that rarely change come first, so a website or game server change never re-uploads them.
-COPY --from=client /w/Volt/dist "$HOTEL/client"
+COPY --from=client /w/OlympusPlus/client/dist "$HOTEL/client"
 COPY --from=downloads /dl/hotel-files "$HOTEL/hotel-files"
 COPY --from=downloads /dl/furni-sql /etc/hotel/furni/
 COPY --from=downloads /dl/adminer.php "$HOTEL/adminer/adminer.php"
