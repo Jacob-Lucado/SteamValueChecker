@@ -215,6 +215,15 @@ if [ -s "$DATA/client-config/ui-config.json" ] && jq -e 'type == "object"' "$DAT
     cat "$merged" > "$HOTEL/client/configuration/ui-config.json"
     rm -f "$merged"
 fi
+# The client keeps the first value it reads and reads renderer-config first, so settings the website
+# manages live only in ui-config.
+merged=$(mktemp)
+jq -s '["discord.servers", "loading.logo.url"] as $managed
+    | [(.[0] | with_entries(select(.key | IN($managed[]) | not))), ((.[0] | with_entries(select(.key | IN($managed[])))) + .[1])]' \
+    "$HOTEL/client/configuration/renderer-config.json" "$HOTEL/client/configuration/ui-config.json" > "$merged"
+jq '.[0]' "$merged" > "$HOTEL/client/configuration/renderer-config.json"
+jq '.[1]' "$merged" > "$HOTEL/client/configuration/ui-config.json"
+rm -f "$merged"
 chown www-data:www-data "$HOTEL/client/configuration/ui-config.json"
 chmod 664 "$HOTEL/client/configuration/ui-config.json"
 

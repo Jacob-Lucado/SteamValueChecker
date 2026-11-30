@@ -131,6 +131,7 @@
     "guides.enabled": true,
     "buildersclub.enabled": true,
     "toolbar.hide.quests": true,
+    "discord.servers": [{ "label": "Game Junkies", "url": "https://discord.gg/uCqSXgwSCQ" }],
     "toolbar.buildersclub.enabled": true,
     "show.google.ads": false,
     "catalog.classic.style": false,
