@@ -82,6 +82,19 @@ if [ ! -L "$CMS/public/assets/images/generated-logos" ]; then
     ln -s "$DATA/logos" "$CMS/public/assets/images/generated-logos"
 fi
 chown -R www-data:www-data "$DATA/badges" "$DATA/ads" "$DATA/texts" "$DATA/logos"
+# The game server saves badges uploaded in the hotel to the same folder as the website, so both may write to it.
+usermod -aG www-data plusemu
+chmod -R g+w "$DATA/badges"
+find "$DATA/badges" -type d -exec chmod g+s {} +
+# Files players upload in the game (voice messages, Gram photos) and the hotel view art live on the volume too.
+mkdir -p "$DATA/usercontent" "$DATA/reception"
+if [ ! -L "$HOTEL/hotel-files/images/reception" ]; then
+    mkdir -p "$HOTEL/hotel-files/images/reception"
+    cp -rn "$HOTEL/hotel-files/images/reception/." "$DATA/reception/"
+    rm -rf "$HOTEL/hotel-files/images/reception"
+    ln -s "$DATA/reception" "$HOTEL/hotel-files/images/reception"
+fi
+chown -R plusemu:plusemu "$DATA/usercontent" "$DATA/reception"
 if [ ! -f "$DATA/storage/app/public/website_news_images/default.png" ]; then
     cp "$CMS/public/assets/images/hotel.png" "$DATA/storage/app/public/website_news_images/default.png"
 fi
@@ -350,6 +363,16 @@ case "$logo" in
         fi
         ;;
 esac
+
+# Where the game server's plugin keeps uploads, and the address players fetch them from.
+sql plus <<EOF || echo "[hotel] The game server settings table is not ready yet; uploads are set up on the next start."
+INSERT INTO server_settings (\`key\`, value) VALUES
+    ('olympus.usercontent.directory', '$DATA/usercontent'),
+    ('olympus.usercontent.url', '$SITE_URL/usercontent/'),
+    ('olympus.custombadges.directory', '$DATA/badges'),
+    ('olympus.reception.directory', '$DATA/reception')
+ON DUPLICATE KEY UPDATE value = VALUES(value);
+EOF
 
 sql plus <<EOF
 UPDATE website_settings SET value = CASE \`key\`

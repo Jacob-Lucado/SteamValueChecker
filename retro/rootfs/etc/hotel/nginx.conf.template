@@ -127,6 +127,8 @@ server {
 
     location = /api/gamedata/furnidata { proxy_pass http://127.0.0.1:8080; }
     location = /api/badges/leaderboard { proxy_pass http://127.0.0.1:8080; }
+    # Voice messages, Gram photos and custom badges the game server saved.
+    location /usercontent/ { proxy_pass http://127.0.0.1:8080; }
 
     # Furniture, clothes, badges and texts.
     location /hotel-files/ {

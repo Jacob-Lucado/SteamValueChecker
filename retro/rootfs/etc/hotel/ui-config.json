@@ -1,4 +1,5 @@
 {
+    "chat.attachments.voice.url": "{{SITE_URL}}/usercontent/voice/",
     "landing.view.background_gradient_top.uri": "",
     "landing.view.background_gradient.uri": "",
     "landing.view.background_left.uri": "",
