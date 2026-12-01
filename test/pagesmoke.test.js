@@ -80,7 +80,7 @@ async function setup({ port = 0, sendFails = false, guildsOf, config = {}, givea
 }
 const signedIn = async (opts) => { const t = await setup(opts); await t.signIn(); return t; };
 
-const PAGES = ["home", "reminders", "commands", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
+const PAGES = ["home", "embeds", "reminders", "commands", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
 
 test("every dashboard page opens without script errors", { timeout: 240_000 }, async t => {
     const browser = await launchBrowser();
@@ -1571,5 +1571,41 @@ test("Server tools sets up join-to-create voice, and Communities has a Bump butt
         if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/communities-bump.jpg`, type: "jpeg", quality: 75 });
         assert.deepEqual(errors, []);
         await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("the Embed publisher previews as you type, then posts", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const posted = [];
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, restExtra: { sendMessage: async (c, p) => { posted.push([c, p]); return { id: "m1" }; } },
+        extra: { botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", members: 10 }] } });
+    try {
+        await o.signIn(); o.db.updateUser("u1", { welcomed: 1 });
+        for (const [name, viewport] of [["desk", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+            o.advance(5_000);
+            const ctx = await browser.newContext({ viewport });
+            await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
+            const page = await ctx.newPage();
+            await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+            const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+            await page.goto(`${o.base}/embeds`, { waitUntil: "load" });
+            await page.getByText("Your post shows up here as you type.").waitFor({ timeout: 10_000 });
+            await page.locator(".emb-editor select").first().selectOption("welcome");
+            await page.getByLabel("Title", { exact: true }).fill("👋 Welcome to Game Junkies");
+            assert.equal(await page.locator(".emb-title").textContent(), "👋 Welcome to Game Junkies", "the preview follows the typing");
+            assert.ok(await page.locator(".emb-desc code", { hasText: "/together lfg post" }).count(), "markdown shows as Discord would");
+            assert.equal(await page.locator(".emb-field.inline").count(), 2);
+            await page.locator(".emb-actions select").selectOption("c1");
+            await page.getByRole("button", { name: "Post it" }).click();
+            await page.getByText("Posted.").waitFor();
+            assert.equal(posted.at(-1)[1].embeds[0].title, "👋 Welcome to Game Junkies");
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll on " + name);
+            if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/embeds-${name}.jpg`, type: "jpeg", quality: 75, fullPage: name === "desk" });
+            assert.deepEqual(errors, []);
+            await ctx.close();
+        }
     } finally { await browser.close(); await o.close(); }
 });

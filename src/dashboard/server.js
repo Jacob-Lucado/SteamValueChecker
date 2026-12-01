@@ -59,6 +59,7 @@ import { createGiveawayPublicRoutes } from "./giveawaypublic.js";
 import { createTourneyRoutes } from "./tourneyroutes.js";
 import { createSplitRoutes } from "./splitroutes.js";
 import { createReminderRoutes } from "./reminderroutes.js";
+import { createEmbedRoutes } from "./embedroutes.js";
 import { createShopRoutes } from "./shoproutes.js";
 import { botInviteUrl } from "../community.js";
 import { listModels } from "../aiproviders.js";
@@ -211,6 +212,7 @@ const FILES = {
     "/page-commands.jpg": ["page-commands.jpg", "image/jpeg"],
     "/commandsui.js": ["commandsui.js", "text/javascript; charset=utf-8"],
     "/remindersui.js": ["remindersui.js", "text/javascript; charset=utf-8"],
+    "/embedsui.js": ["embedsui.js", "text/javascript; charset=utf-8"],
     "/page-live-giveaways.jpg": ["page-live-giveaways.jpg", "image/jpeg"],
     "/communitiesui.js": ["communitiesui.js", "text/javascript; charset=utf-8"],
     "/xpui.js": ["xpui.js", "text/javascript; charset=utf-8"],
@@ -314,7 +316,7 @@ const ADMIN_SESSION_MS = 12 * 3600_000; // a password sign-in is shorter lived t
 const STATE_COOKIE = "svc_state";
 const REF_COOKIE = "svc_ref", STEAM_STATE_COOKIE = "svc_steamstate", STEAM_PENDING_COOKIE = "svc_steampending", STEAM_KNOWN_COOKIE = "svc_steamknown", NEXT_COOKIE = "svc_next";
 const MUTE_DAYS = 3650;
-const COOLDOWNS = { remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
+const COOLDOWNS = { embedpost: 3_000, remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
 const MAX_HISTORY_POINTS = 180;
 const MANAGE_GUILD = 0x20n;
 const ADMINISTRATOR = 0x8n;
@@ -1047,6 +1049,7 @@ export function createDashboard({ tempVoice = null, reminders = null, bumps = nu
     const shopRoutes = createShopRoutes({ cooldown, db, guildFor, isManager, managerGuild, rest, session, shop });
     const splitRoutes = createSplitRoutes({ cooldown, db, guildFor, isManager, rest, session, splits });
     const reminderRoutes = createReminderRoutes({ cooldown, db, reminders, session });
+    const embedRoutes = createEmbedRoutes({ cooldown, db, guildFor, isManager, isOwner, rest, session, now });
     const insightRoutes = {
         // Server insights for managers: counts only, with channel names filled in for the busiest ones.
         "GET /api/insights": async (req, _b, url) => {
@@ -1099,6 +1102,7 @@ export function createDashboard({ tempVoice = null, reminders = null, bumps = nu
         ...tourneyRoutes,
         ...splitRoutes,
         ...reminderRoutes,
+        ...embedRoutes,
         ...shopRoutes,
         ...insightRoutes,
         ...communityRoutes,

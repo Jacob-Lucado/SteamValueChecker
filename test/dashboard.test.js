@@ -4706,3 +4706,27 @@ test("join-to-create voice is set up from Server tools, with the server's own vo
         assert.equal((await t.request("/api/tools?guild=g-admin")).data.tempvoice.on, false);
     } finally { await t.close?.(); }
 });
+
+test("the embed publisher saves, posts, updates and deletes, for managers only", async () => {
+    const sentMsgs = [], edits = [];
+    const t = await setup({ restExtra: { sendMessage: async (c, p) => { sentMsgs.push([c, p]); return { id: "m" + sentMsgs.length }; }, editMessage: async (c, m, p) => { edits.push([c, m, p]); return {}; } } });
+    try {
+        await t.signIn();
+        const design = { title: "Rules", description: "Be kind", color: "#3ddc97" };
+        const saved = await t.request("/api/embeds/save", { method: "POST", body: { guild_id: "g-admin", name: "Rules", design } });
+        assert.equal(saved.status, 200); const id = saved.data.embed.id;
+        assert.equal((await t.request("/api/embeds/save", { method: "POST", body: { guild_id: "g-member", design } })).status, 403);
+        assert.equal((await t.request("/api/embeds/post", { method: "POST", body: { guild_id: "g-admin", id, channel_id: "elsewhere" } })).status, 400, "only this server's channels");
+        const posted = await t.request("/api/embeds/post", { method: "POST", body: { guild_id: "g-admin", id, channel_id: "c1" } });
+        assert.equal(posted.status, 200); assert.match(posted.data.link, /discord\.com\/channels\/g-admin\/c1\/m1/);
+        assert.equal(sentMsgs[0][1].embeds[0].title, "Rules");
+        await t.request("/api/embeds/save", { method: "POST", body: { guild_id: "g-admin", id, name: "Rules", design: { ...design, description: "Be very kind" } } });
+        t.advance(5_000);
+        assert.equal((await t.request("/api/embeds/update", { method: "POST", body: { guild_id: "g-admin", id } })).status, 200);
+        assert.equal(edits[0][1], "m1"); assert.equal(edits[0][2].embeds[0].description, "Be very kind");
+        const list = (await t.request("/api/embeds?guild=g-admin")).data;
+        assert.equal(list.embeds.length, 1); assert.equal(list.embeds[0].messageId, "m1");
+        assert.equal((await t.request("/api/embeds/delete", { method: "POST", body: { guild_id: "g-admin", id } })).status, 200);
+        assert.equal((await t.request("/api/embeds?guild=g-admin")).data.embeds.length, 0);
+    } finally { await t.close?.(); }
+});
