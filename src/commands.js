@@ -169,6 +169,19 @@ const shopCmd = new SlashCommandBuilder()
         .addIntegerOption(o => o.setName("points").setDescription("How many (negative takes them away)").setRequired(true).setMinValue(-100000).setMaxValue(100000))
         .addStringOption(o => o.setName("reason").setDescription("Why, for the record").setMaxLength(100)));
 
+const canirunCmd = new SlashCommandBuilder()
+    .setName("canirun")
+    .setDescription("Can your PC run a game? Its Steam requirements next to your PC")
+    .addStringOption(o => o.setName("game").setDescription("The game").setRequired(true).setMaxLength(120))
+    .addStringOption(o => o.setName("gpu").setDescription("Your graphics card, like RTX 3060 (saved for next time)").setMaxLength(80))
+    .addStringOption(o => o.setName("cpu").setDescription("Your processor, like Ryzen 5 5600 (saved)").setMaxLength(80))
+    .addIntegerOption(o => o.setName("ram").setDescription("Your memory in GB (saved)").setMinValue(1).setMaxValue(1024));
+
+const guidesCmd = new SlashCommandBuilder()
+    .setName("guides")
+    .setDescription("Player-written guides for a game: tips, builds, routes")
+    .addStringOption(o => o.setName("game").setDescription("The game").setRequired(true).setMaxLength(120));
+
 const splitCmd = new SlashCommandBuilder()
     .setName("split")
     .setDescription("Split a bundle's cost: friends claim games, each pays their share")
@@ -1065,7 +1078,7 @@ const playerCmd = new SlashCommandBuilder()
     .setDescription("Open the big music player for this server");
 
 export const commands = [
-    ...[remindCmd, value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
+    ...[canirunCmd, guidesCmd, remindCmd, value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
     ...[bumpCmd, alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, tempvoiceCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd, splitCmd, insightsCmd, shopCmd].map(serverOnly),
     ...[serverlist, leaderboard, serverstats, calendarCmd].map(serverOrDm),
 ].map(c => c.toJSON());
@@ -1075,7 +1088,7 @@ export const commands = [
 // noisy list that way, so they are folded into a few grouped commands. The handlers still think in the old names:
 // legacyRoute() turns "/me wishlist add" back into ("wishlist", "add") before anything else runs.
 const HUBS = [
-    { name: "games", description: "Prices, deals, free games and sales", kind: "everywhere", flat: ["value", "fixmatch", "regions", "bundle", "sales", "freegames", "watch", "pact", "pledge", "split", "redeem"], groups: ["saleprep", "codes"] },
+    { name: "games", description: "Prices, deals, free games and sales", kind: "everywhere", flat: ["value", "fixmatch", "regions", "bundle", "sales", "freegames", "watch", "pact", "pledge", "split", "guides", "canirun", "redeem"], groups: ["saleprep", "codes"] },
     { name: "me", description: "Your wishlist, library, Steam link, alerts and data", kind: "everywhere", flat: ["currency", "profilecard", "publicpage"], groups: ["wishlist", "library", "steam", "friend", "profile", "remind", "mydata"] },
     { name: "together", description: "Play together: game nights, tournaments, LFG, events, trivia and Secret Santa", kind: "serverOrDm", flat: ["gamenight", "coop", "compare", "nowplaying"], groups: ["tournament", "lfg", "calendar", "club", "trivia", "santa"] },
     { name: "server", description: "Your server: giveaways, levels, boards, suggestions and streams", kind: "serverOrDm", flat: ["rank", "levels", "serverstats", "leaderboard", "bump", "suggest", "tag"], groups: ["giveaway", "shop", "promos", "serverlist", "invites", "stream"] },

@@ -17,6 +17,18 @@
       }).catch(() => {});
       return box;
     };
+    /** Player-written guides for this game, best first, with a nudge to write the first one. */
+    const guidesPanel = gameId => {
+      const box = h("div", { class: "panel gd-gamepanel" }, h("h3", { text: "📖 Guides" }), h("p", { class: "muted small", text: "Loading…" }));
+      api("/api/public/guides?game=" + encodeURIComponent(gameId)).then(d => {
+        const write = h("a", { class: "btn green small", href: "/guides?write=1&game=" + encodeURIComponent(gameId), text: d.guides.length ? "✍️ Write one" : "✍️ Write the first guide" });
+        box.replaceChildren(h("h3", { text: "📖 Guides" }),
+          d.guides.length ? h("ul", { class: "plain gd-mini" }, d.guides.slice(0, 4).map(x => h("li", {}, h("a", { href: "/guides/" + x.id, text: x.title }), h("span", { class: "muted small", text: ` ▲ ${x.votes} · by ${x.author.name}` }))))
+            : h("p", { class: "muted small", text: "No guides for this game yet. Tips, builds and routes from players go here." }),
+          h("div", { class: "row" }, write, d.guides.length > 4 ? h("a", { class: "btn gray small", href: "/guides?game=" + encodeURIComponent(gameId), text: `All ${d.guides.length}${d.more ? "+" : ""} guides` }) : null));
+      }).catch(() => box.remove());
+      return box;
+    };
     const holder = h("div", { class: "muted", text: "Loading…" });
     app.replaceChildren(holder);
     try {
@@ -41,6 +53,7 @@
         g.free.length ? h("div", { class: "panel" }, h("h3", { text: "Free right now" }), g.free.map(f => h("div", { class: "game-line" }, h("span", {}, h("b", { text: f.title }), " on " + f.shop), f.url ? ext(f.url, "Claim", "btn green small") : ""))) : "",
         g.bundles.length ? h("div", { class: "panel" }, h("h3", { text: "In a bundle" }), g.bundles.map(b => h("div", { class: "game-line" }, h("span", {}, h("b", { text: b.title }), ` (${b.shop || "bundle"}) from ${money(b.price, b.currency || cur)}`), b.url ? ext(b.url, "Open", "btn gray small") : ""))) : "",
         g.appid ? ownersPanel(g.appid) : "",
+        guidesPanel(g.id),
         g.watchers ? h("p", { class: "muted", text: `${g.watchers} member${g.watchers === 1 ? "" : "s"} of your server ${g.watchers === 1 ? "is" : "are"} watching this (only people who opted in with /alerts share).` }) : "");
     } catch (e) { holder.className = ""; holder.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
   }

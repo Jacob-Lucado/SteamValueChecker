@@ -136,6 +136,8 @@ import { createTempVoice } from "./tempvoice.js";
 import { createTempVoiceHandlers } from "./tempvoicehandlers.js";
 import { createForms } from "./forms.js";
 import { createFormHandlers } from "./formhandlers.js";
+import { createGuideHandlers } from "./guidehandlers.js";
+import { createCanIRunHandler } from "./canihandlers.js";
 import { bestTimes, createInsights } from "./insights.js";
 import { createShop } from "./shop.js";
 import { createShopHandlers } from "./shophandlers.js";
@@ -500,6 +502,8 @@ const forms = createForms({ db, log: m => console.log(`[forms] ${m}`), api: {
     guildName: guildId => client.guilds.cache.get(guildId)?.name ?? null
 } });
 const formUi = createFormHandlers({ db, forms });
+const guidesUi = createGuideHandlers({ db, itad, publicUrl: cfg.dashboard?.publicUrl ?? null });
+const canIRunUi = createCanIRunHandler({ db, itad, publicUrl: cfg.dashboard?.publicUrl ?? null });
 client.on(Events.VoiceStateUpdate, (oldS, newS) => {
     if (newS.member?.user?.bot || oldS.channelId === newS.channelId) return;
     tempVoice.onVoice({ guildId: newS.guild.id, userId: newS.id, userName: newS.member?.displayName ?? newS.member?.user?.username, from: oldS.channelId, to: newS.channelId })
@@ -1343,6 +1347,8 @@ async function onInteraction(i, again = false) {
             case "bump": return await bumpUi.handleCommand(i);
             case "remind": return await reminderUi.handleCommand(i, i.options.getSubcommand());
             case "tempvoice": return await tempVoiceUi.handleCommand(i, i.options.getSubcommand());
+            case "guides": return await guidesUi(i);
+            case "canirun": return await canIRunUi(i);
             case "shop": return await shopUi.handleCommand(i);
             case "insights": return await handleInsights(i);
             case "trivia": return await triviaUi.handle(i);

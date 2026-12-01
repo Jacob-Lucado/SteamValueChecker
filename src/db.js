@@ -52,6 +52,7 @@ import { reminderSchema, reminderStore } from "./reminders.js";
 import { tempVoiceSchema, tempVoiceStore } from "./tempvoice.js";
 import { embedSchema, embedStore } from "./embedpub.js";
 import { formSchema, formStore } from "./forms.js";
+import { guideSchema, guideStore } from "./gameguides.js";
 import { hiddenGuilds, isHidden } from "./hidden.js";
 import { giftSchema, giftStore } from "./giftstore.js";
 import { socialSchema, socialStore } from "./socialstore.js";
@@ -261,7 +262,8 @@ ${bumpSchema}
 ${reminderSchema}
 ${tempVoiceSchema}
 ${embedSchema}
-${formSchema}`;
+${formSchema}
+${guideSchema}`;
 
 
 export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.now() } = {}) {
@@ -404,6 +406,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     addColumn("users", "promo_off", "INTEGER NOT NULL DEFAULT 0");
     addColumn("users", "wish_sync", "INTEGER NOT NULL DEFAULT 1");
     addColumn("users", "wish_synced_at", "INTEGER");
+    addColumn("users", "pc_specs", "TEXT");
     addColumn("community", "announce_channel", "TEXT");
     addColumn("community", "rules_channel", "TEXT");
     addColumn("community", "rules_text", "TEXT");
@@ -475,6 +478,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     const tempVoiceDb = tempVoiceStore({ run, get, all });
     const embedsDb = embedStore({ run, get, all });
     const formsDb = formStore({ run, get, all });
+    const guidesDb = guideStore({ run, get, all });
     // XP also fills the server shop wallet, when that server has a shop
     const addXpAndPoints = (guildId, userId, amount, opts) => { const r = community.addXp(guildId, userId, amount, opts); if (amount > 0 && !isHidden(guildId)) shopDb.earnFromXp(guildId, userId, Math.round(amount)); return r; };
     const grabber = grabberStore({ run, get, clean, now });
@@ -516,7 +520,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     }
     const getUser = id => clean(get("SELECT * FROM users WHERE discord_id = ?", id));
 
-    const SETTABLE = new Set(["hide_facts", "wish_sync", "wish_synced_at", "muted", "seen_version", "lang", "welcomed", "tipped",
+    const SETTABLE = new Set(["pc_specs", "hide_facts", "wish_sync", "wish_synced_at", "muted", "seen_version", "lang", "welcomed", "tipped",
         "steam_id", "region", "stores", "delivery", "paused", "dm_failures", "guild_id",
         "quiet_start", "quiet_end", "tz", "digest", "digest_day", "last_digest_at", "bundles", "news", "dlc", "refund", "milestones", "yearly", "nudge", "achv", "smart", "playtest", "playtest_skip", "nowplaying", "share", "free", "free_dlc", "min_discount", "max_price", "lows_only", "promo_off", "last_seen"
     ]);
@@ -980,6 +984,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
             bumpsDb.forgetBumpUser(discordId);
             remindersDb.forgetReminderUser(discordId);
             formsDb.forgetFormUser(discordId);
+            guidesDb.forgetGuideUser(discordId);
             indie.forgetIndieUser(discordId);
             tickets.deleteUserTickets(discordId);
             social.forgetSocialUser(discordId);
@@ -1055,6 +1060,6 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
         countLibrary, listLibrary, upsertLibrary, setLibraryPaid, removeLibrary, setLibraryStatus, setProfile, publicProfileIds, getProfileBySlug, upsertSnapshot, listSnapshots, hasSnapshotToday, usersWithLibrary, sharedLeaderboard, sharedFinished, sharedUsers, sharedHours, sharedHoursBetween, sharedGameHours,
         purgeHiddenGuilds, prunePolls, ownersOf, sharingMembers, setGameNight, gameNightOn, guildsWithGameNight, setGroupMin, setWeeklyDigest, guildsWithDigest, markGuildDigest, sharedWatchedItems, setFreeFeed, guildsWithFreeFeed, setHotMin, guildsWithHot, setSaleFeed, guildsWithSaleFeed, guildHasSeen, guildMarkSeen, pruneGuildSeen, guildStats, guildsWithGroupPings, getGuildDeal, setGuildDeal,
         addServerGame, listServerGames, getServerGame, toggleVote, removeServerGame,
-        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, ...embedsDb, ...formsDb, addXp: addXpAndPoints
+        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, ...embedsDb, ...formsDb, ...guidesDb, addXp: addXpAndPoints
     };
 }

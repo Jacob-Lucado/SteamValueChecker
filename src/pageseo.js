@@ -89,6 +89,26 @@ export const PAGE_SEO = {
             ["How does a server join the network?", "A manager picks a channel with /together lfg network, or on the Looking for group page."]
         ]
     },
+    "can-i-run": {
+        title: "Can I run it? Check a game's PC requirements against your PC",
+        desc: "Put any Steam game's minimum and recommended system requirements next to your graphics card, processor and memory, part by part, with a clear verdict.",
+        alt: "Can I run it: Steam system requirements compared with your PC",
+        faq: [
+            ["How does it know my graphics card?", "Press Detect and your browser tells the page which graphics card it's using. Or type it in. Your processor and memory you pick yourself."],
+            ["How accurate is it?", "It's a quick estimate from rough benchmark scores. Laptop versions, drivers and settings can make a difference, so treat a close call as a maybe."],
+            ["Can I check from Discord?", "Yes: /games canirun game: compares with the PC you saved, or add cpu:, gpu: and ram: to check and save at once."]
+        ]
+    },
+    guides: {
+        title: "Game guides by players: tips, builds and walkthroughs",
+        desc: "Player-written game guides: beginner tips, builds, 100% routes and the stuff nobody tells you. Upvote what helps; the best writers earn their rank.",
+        alt: "Game guides by players on Steam Value Checker",
+        faq: [
+            ["Who writes the guides?", "Players. Anyone can sign in with Discord and write one for any game."],
+            ["How are guides ranked?", "By upvotes from other players. Upvotes also add up to the writer's rank: Helpful, Trusted writer, then Legend."],
+            ["Can I find guides in Discord?", "Yes: /games guides game: shows the top guides for a game with links."]
+        ]
+    },
     commands: {
         title: "Steam Value Checker commands: every slash command",
         desc: "Every slash command the Steam Value Checker Discord bot has, searchable, with a copy button on each: wishlist alerts, deals, giveaways, LFG, tournaments, music and server tools.",

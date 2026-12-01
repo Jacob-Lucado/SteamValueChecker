@@ -80,7 +80,7 @@ async function setup({ port = 0, sendFails = false, guildsOf, config = {}, givea
 }
 const signedIn = async (opts) => { const t = await setup(opts); await t.signIn(); return t; };
 
-const PAGES = ["home", "forms", "embeds", "reminders", "commands", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
+const PAGES = ["home", "can-i-run", "guides", "forms", "embeds", "reminders", "commands", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
 
 test("every dashboard page opens without script errors", { timeout: 240_000 }, async t => {
     const browser = await launchBrowser();
@@ -1654,5 +1654,99 @@ test("Forms: build from a template, post the Apply button, review an application
         assert.equal(forms.subs("g-admin", f.id, "accepted").length, 1);
         assert.deepEqual(errors, []);
         await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("Guides: write one, read it, upvote it from another account, and find it in the list", { timeout: 150_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const GID = "018d937f-0000-7000-8000-000000000001";
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` },
+        itadExtra: { lookupTitles: async ts => ts.map(x => (/hades/i.test(x) ? { title: x, id: GID, matched: "Hades II" } : { title: x, id: null })), getTitle: async () => ({ title: "Hades II", appid: null }) } });
+    try {
+        await o.signIn(); o.db.updateUser("u1", { welcomed: 1 });
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); }); page.on("response", r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+        await page.goto(`${o.base}/guides`, { waitUntil: "load" });
+        await page.getByText("No guides here yet").waitFor({ timeout: 10_000 });
+        await page.getByRole("link", { name: "✍️ Write a guide" }).click();
+        await page.getByLabel("Game").fill("hades 2"); await page.getByLabel("Game").press("Tab");
+        await page.getByText("Writing for").waitFor();
+        await page.getByLabel("Guide title").fill("Beginner tips for your first runs");
+        await page.getByLabel("Guide text").fill("## Start here\n- Take the **staff** first\n- Spend bones on the cauldron\n\n> Tip: don't skip the Hex.\n\nThat's enough to clear the first area within a few nights.");
+        assert.equal(await page.locator(".gd-preview h3").textContent(), "Start here", "the preview renders as you type");
+        assert.equal(await page.locator(".gd-preview strong").textContent(), "staff");
+        await page.getByRole("button", { name: "Publish guide" }).click();
+        await page.waitForURL(/\/guides\/\d+$/);
+        await page.locator(".gd-read h1").waitFor();
+        assert.equal(await page.locator(".gd-read h1").textContent(), "Beginner tips for your first runs");
+        assert.equal(await page.locator(".gd-read-bar .gd-vote").isDisabled(), true, "you can't upvote your own");
+        if (process.env.SHOT_DIR) await page.waitForTimeout(1200);
+        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/guide-read.jpg`, type: "jpeg", quality: 75 });
+        const gid = Number(page.url().split("/").pop());
+        // someone else upvotes it
+        o.db.toggleGuideVote(gid, "u2", Date.now());
+        await page.goto(`${o.base}/guides`, { waitUntil: "load" });
+        await page.locator(".gd-card").first().waitFor();
+        assert.match(await page.locator(".gd-card").first().innerText(), /Hades II[\s\S]*Beginner tips[\s\S]*1/i);
+        assert.match(await page.locator(".gd-writers").innerText(), /Writer · 1/, "the writer shows with their rank");
+        if (process.env.SHOT_DIR) await page.waitForTimeout(1200);
+        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/guides-list.jpg`, type: "jpeg", quality: 75 });
+        // signed out, it's still readable
+        const anon = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const p2 = await anon.newPage();
+        await p2.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        await p2.goto(`${o.base}/guides/${gid}`, { waitUntil: "load" });
+        await p2.locator(".gd-read h1").waitFor({ timeout: 10_000 });
+        assert.equal(await p2.locator(".gd-body blockquote").count(), 1);
+        assert.equal(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll on a phone");
+        const shell = await (await fetch(`${o.base}/guides`)).text();
+        assert.match(shell, /<title>Game guides by players/);
+        await anon.close();
+        assert.deepEqual(errors, []);
+        await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("Can I run it? compares a game's real Steam requirements with your PC", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const { readFileSync } = await import("node:fs");
+    const REAL = JSON.parse(readFileSync(new URL("./fixtures/steam-requirements.json", import.meta.url), "utf8"));
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const GID = "018d937f-0000-7000-8000-000000000002";
+    const steam = async u => { const id = /appids=(\d+)/.exec(u)[1]; return { ok: true, json: async () => ({ [id]: { success: true, data: { name: REAL[id].name, header_image: null, pc_requirements: REAL[id].pc_requirements } } }) }; };
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, extra: { canIRunFetch: steam },
+        itadExtra: { lookupTitles: async ts => ts.map(x => ({ title: x, id: /elden/i.test(x) ? GID : null, matched: "ELDEN RING" })), getTitle: async () => ({ title: "ELDEN RING", appid: 1245620 }) } });
+    try {
+        for (const [name, viewport] of [["desk", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+            const ctx = await browser.newContext({ viewport });
+            const page = await ctx.newPage();
+            await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+            const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); }); page.on("response", r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+            await page.goto(`${o.base}/can-i-run`, { waitUntil: "load" });
+            await page.getByLabel("Graphics card").fill("RTX 3060");
+            await page.getByLabel("Processor").fill("Ryzen 5 3600");
+            await page.getByLabel("Memory").selectOption("16");
+            await page.getByLabel("Game").fill("elden ring");
+            await page.getByRole("button", { name: "Check" }).click();
+            await page.locator(".cir-verdict").waitFor({ timeout: 10_000 });
+            assert.match(await page.locator(".cir-verdict").innerText(), /Runs great/);
+            assert.match(await page.locator(".cir-table").innerText(), /GTX 1060 3 GB[\s\S]*GTX 1070 8 GB[\s\S]*RTX 3060/i);
+            assert.match(page.url(), /\?game=elden\+ring/, "a link you can share");
+            if (process.env.SHOT_DIR) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOT_DIR}/canirun-${name}.jpg`, type: "jpeg", quality: 75, fullPage: true }); }
+            await page.getByLabel("Memory").selectOption("8"); await page.getByLabel("Graphics card").fill("GTX 970");
+            await page.getByRole("button", { name: "Check" }).click();
+            await page.locator(".cir-verdict.v-no").waitFor();
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll on " + name);
+            assert.deepEqual(errors, []);
+            await ctx.close();
+        }
     } finally { await browser.close(); await o.close(); }
 });
