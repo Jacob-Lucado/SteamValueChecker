@@ -240,7 +240,7 @@ const DASH_PAGE = {
     "me/main": "mypage", "me/wishlist": "wishlist", "me/library": "library", "me/steam": "steam", "me/friend": "friends", "me/profile": "profile", "me/mydata": "mydata",
     "server/main": "servers", "server/giveaway": "giveaways", "server/shop": "shop", "server/promos": "codes", "server/serverlist": "servers", "server/invites": "community", "server/stream": "streamer",
     "together/main": "gamenight", "together/tournament": "tournaments", "together/lfg": "lfg", "together/calendar": "calendar", "together/club": "club", "together/trivia": "trivia", "together/santa": "santa",
-    "manage/main": "setup", "manage/community": "community", "manage/rolemenu": "community", "manage/starboard": "community", "manage/suggestions": "community", "manage/tags": "community", "manage/poll": "community", "manage/alertchannel": "servers", "manage/emoji": "community", "manage/memes": "community",
+    "manage/main": "setup", "manage/tempvoice": "tools", "manage/community": "community", "manage/rolemenu": "community", "manage/starboard": "community", "manage/suggestions": "community", "manage/tags": "community", "manage/poll": "community", "manage/alertchannel": "servers", "manage/emoji": "community", "manage/memes": "community",
     "bot/main": "help", "bot/support": "support", "bot/feature": "requests",
     "mod/main": "mod", "alerts/main": "alerts", "music/main": "music",
     "help/main": "help", "dashboard/main": "home", "language/main": "profile", "play/main": "music", "player/main": "music"

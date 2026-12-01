@@ -99,26 +99,26 @@ const library = new SlashCommandBuilder()
 
 const steam = new SlashCommandBuilder()
     .setName("steam")
-    .setDescription("Link your public Steam profile: your library, hours played, account value and what to play next")
-    .addSubcommand(s => s.setName("link").setDescription("Link your Steam account (sign in through Steam on the dashboard) and import your games")
-        .addStringOption(o => o.setName("profile").setDescription("Optional: a profile link, custom name or SteamID64 instead of signing in through Steam").setMaxLength(200)))
+    .setDescription("Your Steam: library, hours, account value and what to play next")
+    .addSubcommand(s => s.setName("link").setDescription("Link your Steam account and import your games")
+        .addStringOption(o => o.setName("profile").setDescription("A profile link, custom name or SteamID64 instead of signing in").setMaxLength(200)))
     .addSubcommand(s => s.setName("sync").setDescription("Refresh your games and playtime from Steam"))
-    .addSubcommand(s => s.setName("taste").setDescription("Your taste in games from what you play, and wishlist picks that fit it"))
+    .addSubcommand(s => s.setName("taste").setDescription("Your taste in games, and wishlist picks that fit it"))
     .addSubcommand(s => s.setName("recap").setDescription("Hours tracked per month, and your top games")
         .addBooleanOption(o => o.setName("public").setDescription("Post it in the channel so others can see it")))
-    .addSubcommand(s => s.setName("wrapped").setDescription("Your year in games as five shareable pictures: hours, top games, best month and player type")
+    .addSubcommand(s => s.setName("wrapped").setDescription("Your year in games: hours, top games, best month and player type")
         .addIntegerOption(o => o.setName("year").setDescription("Which year (default: this one)").setMinValue(2020).setMaxValue(2100))
         .addBooleanOption(o => o.setName("public").setDescription("Post it in the channel so others can see it")))
     .addSubcommand(s => s.setName("goal").setDescription("Set a goal for hours played this year")
         .addIntegerOption(o => o.setName("hours").setDescription("Hours to play this year (1 to 5000). 0 clears it. Leave empty to see progress").setMinValue(0).setMaxValue(5000)))
     .addSubcommand(s => s.setName("view").setDescription("Your Steam library, hours played and worth"))
     .addSubcommand(s => s.setName("next").setDescription("What should I play next? A pick from your own library"))
-    .addSubcommand(s => s.setName("verify").setDescription("Get the Steam Verified role here and show your Steam on your Discord profile"))
+    .addSubcommand(s => s.setName("verify").setDescription("Get the Steam Verified role and show Steam on your profile"))
     .addSubcommand(s => s.setName("foryou").setDescription("Deals picked for you from your taste and wishlist"))
-    .addSubcommand(s => s.setName("value").setDescription("Your Steam account value as a picture: at full price, today's cheapest and all-time-low prices")
+    .addSubcommand(s => s.setName("value").setDescription("Your Steam account value: full price, cheapest today and all-time low")
         .addBooleanOption(o => o.setName("public").setDescription("Post it in the channel so others can see it")))
-    .addSubcommand(s => s.setName("family").setDescription("Your Steam Family: games they own are skipped in sale alerts and bundle checks")
-        .addStringOption(o => o.setName("add").setDescription("Add someone: their Steam profile link, custom name or SteamID64 (game details must be public)").setMaxLength(200))
+    .addSubcommand(s => s.setName("family").setDescription("Your Steam Family: their games are skipped in alerts")
+        .addStringOption(o => o.setName("add").setDescription("Their Steam profile link, custom name or SteamID64 (games public)").setMaxLength(200))
         .addStringOption(o => o.setName("remove").setDescription("Remove someone: their name as listed, or their profile link").setMaxLength(200)))
     .addSubcommand(s => s.setName("unlink").setDescription("Forget your Steam profile")
         .addBooleanOption(o => o.setName("remove_games").setDescription("Also remove the games that came from Steam")));
@@ -333,8 +333,8 @@ const wishlist = new SlashCommandBuilder()
 
 const friendCmd = new SlashCommandBuilder()
     .setName("friend")
-    .setDescription("Gift helper: your friends' birthdays and what is on sale on their public wishlists")
-    .addSubcommand(s => s.setName("add").setDescription("Add or update a friend (a reminder comes a week before their birthday)")
+    .setDescription("Gift helper: friends' birthdays and sales on their wishlists")
+    .addSubcommand(s => s.setName("add").setDescription("Add a friend (reminder a week before their birthday)")
         .addStringOption(o => o.setName("name").setDescription("A nickname").setRequired(true).setMaxLength(30))
         .addStringOption(o => o.setName("birthday").setDescription("Month and day as MM-DD, for example 03-27").setMaxLength(5))
         .addStringOption(o => o.setName("page").setDescription("Their public wishlist page name (from /me publicpage)").setMaxLength(24)))
@@ -350,15 +350,15 @@ const status = new SlashCommandBuilder()
 
 const publicpage = new SlashCommandBuilder()
     .setName("publicpage")
-    .setDescription("A public page of your wishlist and its best prices that you can share, for gifts")
+    .setDescription("A shareable page of your wishlist and best prices, for gifts")
     .addBooleanOption(o => o.setName("share").setDescription("Post your page link in this channel for everyone to see"))
     .addBooleanOption(o => o.setName("enabled").setDescription("Turn the page on or off"))
     .addStringOption(o => o.setName("name").setDescription("Page name, 3 to 24 letters, numbers, - or _").setMinLength(3).setMaxLength(24))
-    .addBooleanOption(o => o.setName("reset_claims").setDescription("Clear every \"I'm gifting this\" mark visitors made on your page"));
+    .addBooleanOption(o => o.setName("reset_claims").setDescription("Clear every \"I'm gifting this\" mark on your page"));
 
 const currency = new SlashCommandBuilder()
     .setName("currency")
-    .setDescription("Choose the currency prices are shown in (also used on the dashboard). Leave empty to see yours")
+    .setDescription("The currency prices show in (dashboard too). Leave empty to see yours")
     .addStringOption(o => o.setName("currency").setDescription("Currency and region").addChoices(...REGIONS));
 
 const redeem = new SlashCommandBuilder()
@@ -494,14 +494,14 @@ const alertchannel = new SlashCommandBuilder()
 
 const remindCmd = new SlashCommandBuilder()
     .setName("remind")
-    .setDescription("Reminders: I message you when it's time")
-    .addSubcommand(s => s.setName("set").setDescription("Remind me about something")
-        .addStringOption(o => o.setName("when").setDescription("in 30m, in 2 hours, tomorrow 9am, friday 8pm…").setRequired(true).setMaxLength(60))
+    .setDescription("Reminders, sent when it's time")
+    .addSubcommand(s => s.setName("set").setDescription("Set a reminder")
+        .addStringOption(o => o.setName("when").setDescription("in 30m, 2h, tomorrow 9am, friday 8pm").setRequired(true).setMaxLength(60))
         .addStringOption(o => o.setName("text").setDescription("What to remind you about").setRequired(true).setMaxLength(300))
-        .addStringOption(o => o.setName("repeat").setDescription("Do it again every day or week").addChoices({ name: "Every day", value: "daily" }, { name: "Every week", value: "weekly" }))
-        .addBooleanOption(o => o.setName("here").setDescription("Post it in this channel instead of a DM")))
-    .addSubcommand(s => s.setName("list").setDescription("Your reminders, with a menu to cancel one"))
-    .addSubcommand(s => s.setName("cancel").setDescription("Cancel a reminder by its number")
+        .addStringOption(o => o.setName("repeat").setDescription("Repeat it").addChoices({ name: "Every day", value: "daily" }, { name: "Every week", value: "weekly" }))
+        .addBooleanOption(o => o.setName("here").setDescription("Post here instead of a DM")))
+    .addSubcommand(s => s.setName("list").setDescription("Your reminders"))
+    .addSubcommand(s => s.setName("cancel").setDescription("Cancel one")
         .addIntegerOption(o => o.setName("id").setDescription("The # from /me remind list").setRequired(true).setMinValue(1)));
 
 const bumpCmd = new SlashCommandBuilder()
@@ -570,7 +570,7 @@ const PROFILE_SECTIONS = [["about", "About me (bio and links)"], ["favorites", "
 const LINK_KIND_CHOICES = ["twitch", "kick", "youtube", "x", "bluesky", "steam", "github", "website"].map(v => ({ name: v === "x" ? "X" : v[0].toUpperCase() + v.slice(1), value: v }));
 const profileCmd = new SlashCommandBuilder()
     .setName("profile")
-    .setDescription("Your public profile page: bio, look, links, favorites and a profile song")
+    .setDescription("Your public profile: bio, look, links, favorites, song")
     .addSubcommand(s => s.setName("view").setDescription("See your profile settings and what each section shows"))
     .addSubcommand(s => s.setName("bio").setDescription("Write the short bio on your profile")
         .addStringOption(o => o.setName("text").setDescription("Up to 300 characters").setRequired(true).setMaxLength(300)))
@@ -602,7 +602,7 @@ const profileCmd = new SlashCommandBuilder()
 
 const profilecard = new SlashCommandBuilder()
     .setName("profilecard")
-    .setDescription("Your profile page as a card picture: favorites, achievements, wishlist and links")
+    .setDescription("Your profile as a card picture")
     .addBooleanOption(o => o.setName("public").setDescription("Post it in the channel so others can see it"));
 
 const mydata = new SlashCommandBuilder()
@@ -717,6 +717,17 @@ const rolemenuCmd = new SlashCommandBuilder()
     .addSubcommand(s => s.setName("delete").setDescription("Delete a menu and its message")
         .addIntegerOption(o => o.setName("menu").setDescription("The menu number").setRequired(true).setMinValue(1)))
     .addSubcommand(s => s.setName("list").setDescription("All the role menus in this server"));
+
+const tempvoiceCmd = new SlashCommandBuilder()
+    .setName("tempvoice")
+    .setDescription("Join-to-create voice: join a channel, get your own room")
+    .addSubcommand(s => s.setName("setup").setDescription("Pick the voice channel people join to get a room")
+        .addChannelOption(o => o.setName("hub").setDescription("Joining this makes a new room").addChannelTypes(ChannelType.GuildVoice).setRequired(true))
+        .addChannelOption(o => o.setName("category").setDescription("Where rooms go (default: next to the hub)").addChannelTypes(ChannelType.GuildCategory))
+        .addStringOption(o => o.setName("name").setDescription("Room name, {user} is the person's name (default: {user}'s room)").setMaxLength(60))
+        .addIntegerOption(o => o.setName("limit").setDescription("How many people fit in a new room (0 = no limit)").setMinValue(0).setMaxValue(99)))
+    .addSubcommand(s => s.setName("off").setDescription("Stop making rooms"))
+    .addSubcommand(s => s.setName("status").setDescription("How it's set up"));
 
 const starboardCmd = new SlashCommandBuilder()
     .setName("starboard")
@@ -1054,10 +1065,9 @@ const playerCmd = new SlashCommandBuilder()
     .setDescription("Open the big music player for this server");
 
 export const commands = [
-    ...[value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
-    ...[alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd, splitCmd, insightsCmd, shopCmd].map(serverOnly),
+    ...[remindCmd, value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
+    ...[bumpCmd, alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, tempvoiceCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd, splitCmd, insightsCmd, shopCmd].map(serverOnly),
     ...[serverlist, leaderboard, serverstats, calendarCmd].map(serverOrDm),
-    serverOnly(bumpCmd), everywhere(remindCmd)
 ].map(c => c.toJSON());
 
 // ---------- the commands people actually see ----------
@@ -1069,7 +1079,7 @@ const HUBS = [
     { name: "me", description: "Your wishlist, library, Steam link, alerts and data", kind: "everywhere", flat: ["currency", "profilecard", "publicpage"], groups: ["wishlist", "library", "steam", "friend", "profile", "remind", "mydata"] },
     { name: "together", description: "Play together: game nights, tournaments, LFG, events, trivia and Secret Santa", kind: "serverOrDm", flat: ["gamenight", "coop", "compare", "nowplaying"], groups: ["tournament", "lfg", "calendar", "club", "trivia", "santa"] },
     { name: "server", description: "Your server: giveaways, levels, boards, suggestions and streams", kind: "serverOrDm", flat: ["rank", "levels", "serverstats", "leaderboard", "bump", "suggest", "tag"], groups: ["giveaway", "shop", "promos", "serverlist", "invites", "stream"] },
-    { name: "manage", description: "Server managers: setup, community, alert channels and emoji", kind: "serverOnly", perm: PermissionFlagsBits.ManageGuild, flat: ["setup", "insights", "features", "leaderboardrefresh"], groups: ["community", "alertchannel", "emoji", "memes", "rolemenu", "starboard", "suggestions", "tags", "poll"] },
+    { name: "manage", description: "Server managers: setup, community, alert channels and emoji", kind: "serverOnly", perm: PermissionFlagsBits.ManageGuild, flat: ["setup", "insights", "features", "leaderboardrefresh"], groups: ["community", "alertchannel", "emoji", "memes", "rolemenu", "starboard", "suggestions", "tags", "poll", "tempvoice"] },
     { name: "bot", description: "About the bot, its status, changelog, support and ideas", kind: "everywhere", flat: ["about", "vote", "privacy", "status", "changelog", "supporter", "bug", "grabberad"], groups: ["support", "feature"] }
 ];
 const KEEP = ["help", "dashboard", "alerts", "language", "mod", "music", "play", "player"];

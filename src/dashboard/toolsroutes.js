@@ -4,7 +4,7 @@ import { HttpError } from "./http.js";
 import { createRoleMenus, createPolls, createSuggestions, getStarboard, cleanStarboard, getSuggestCfg, cleanSuggest, SUGGEST_STATUS, parseOptions, parseEmoji, saveTagChecked, roleIsSafe } from "../servertools.js";
 
 export function createToolsRoutes(ctx) {
-    const { db, guildFor, isManager, isOwner, rest, session, now, push = null } = ctx;
+    const { db, guildFor, isManager, isOwner, rest, session, now, push = null, tempVoice = null } = ctx;
     const menus = createRoleMenus({ db, api: rest }), polls = createPolls({ db, api: rest, now }), suggestions = createSuggestions({ db, api: rest, now });
     const wrap = async fn => {
         try { return await fn(); } catch (e) {
@@ -43,7 +43,9 @@ export function createToolsRoutes(ctx) {
             const { g, can } = manager(req, url.searchParams.get("guild"));
             const tags = db.listTags(g.id).map(t => ({ name: t.name, uses: t.uses, response: can ? t.response : undefined }));
             if (!can) return { canManage: false, tags: tags.map(t => ({ name: t.name })) };
-            const [channels, roles] = await Promise.all([textChannels(g.id), rest.allRoles(g.id).catch(() => [])]);
+            const [all, roles] = await Promise.all([rest.listChannels(g.id).catch(() => []), rest.allRoles(g.id).catch(() => [])]);
+            const channels = all.filter(c => c.type === undefined || c.type === 0 || c.type === 5).map(c => ({ id: c.id, name: c.name }));
+            const tv = db.getTempVoice(g.id);
             const top = db.topStarPosts(g.id, 5);
             return {
                 canManage: true, channels, roles: roles.filter(r => roleIsSafe(r, g.id)).sort((a, b) => (b.position ?? 0) - (a.position ?? 0)).map(r => ({ id: r.id, name: r.name })),
@@ -51,7 +53,9 @@ export function createToolsRoutes(ctx) {
                 starboard: { ...getStarboard(db, g.id), posts: db.starCount(g.id), top: top.map(p => ({ stars: p.stars, link: `https://discord.com/channels/${g.id}/${p.source_channel}/${p.source_id}` })) },
                 suggest: { ...getSuggestCfg(db, g.id), statuses: Object.entries(SUGGEST_STATUS).map(([id, v]) => ({ id, label: v.label })), items: db.listSuggestions(g.id, { limit: 25 }).map(s => ({ id: s.id, text: s.text, status: s.status, note: s.note, author_id: s.author_id, votes: db.suggestionVotes(s.id) })) },
                 polls: db.listPolls(g.id, 10).map(p => ({ id: p.id, question: p.question, options: p.options, closed: Boolean(p.closed), ends_at: p.ends_at, votes: db.pollVotes(p.id).length })),
-                tags
+                tags,
+                tempvoice: { on: Boolean(tv), hub: tv?.hub_id ?? "", category: tv?.category_id ?? "", name: tv?.name_tpl ?? "{user}'s room", limit: tv?.user_limit ?? 0, rooms: db.guildRooms(g.id).length,
+                    voice: all.filter(c => c.type === 2).map(c => ({ id: c.id, name: c.name })), categories: all.filter(c => c.type === 4).map(c => ({ id: c.id, name: c.name })) }
             };
         },
         "POST /api/tools/rolemenu": async (req, b) => {
@@ -64,6 +68,16 @@ export function createToolsRoutes(ctx) {
                 if (b.action === "delete") { await menus.remove({ guildId: g.id, menuId }); return { ok: true }; }
                 throw new HttpError(400, "Unknown action.");
             });
+        },
+        // Join-to-create voice, same as /manage tempvoice
+        "POST /api/tools/tempvoice": async (req, b) => {
+            const { g } = must(req, b.guild_id);
+            if (!b.on) { db.clearTempVoice(g.id); return { ok: true }; }
+            const all = await rest.listChannels(g.id).catch(() => []);
+            if (!all.some(c => c.id === String(b.hub_id ?? "") && c.type === 2)) throw new HttpError(400, "Pick a voice channel from this server for people to join.");
+            if (b.category_id && !all.some(c => c.id === String(b.category_id) && c.type === 4)) throw new HttpError(400, "Pick a category from this server, or leave it empty.");
+            const set = tempVoice ? s2 => tempVoice.configure(g.id, s2) : s2 => db.setTempVoice(g.id, { hub_id: s2.hubId, category_id: s2.categoryId, name_tpl: s2.nameTpl, user_limit: s2.userLimit });
+            return wrap(async () => { set({ hubId: String(b.hub_id), categoryId: b.category_id ? String(b.category_id) : null, nameTpl: String(b.name ?? "{user}'s room"), userLimit: Number(b.limit) || 0 }); return { ok: true }; });
         },
         "POST /api/tools/starboard": async (req, b) => {
             const { g } = must(req, b.guild_id);

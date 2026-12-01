@@ -4684,3 +4684,25 @@ test("members bump their server to the top of the directory, once an hour", asyn
         assert.equal(again.status, 400); assert.match(again.data.error, /again in 60 minutes/);
     } finally { await t.close?.(); }
 });
+
+test("join-to-create voice is set up from Server tools, with the server's own voice channels only", async () => {
+    const chans = [{ id: "c1", name: "general", type: 0 }, { id: "v1", name: "Join to create", type: 2 }, { id: "k1", name: "Rooms", type: 4 }];
+    const t = await setup({ restExtra: { listChannels: async () => chans, allRoles: async () => [] } });
+    try {
+        await t.signIn();
+        let d = (await t.request("/api/tools?guild=g-admin")).data;
+        assert.deepEqual(d.tempvoice.voice, [{ id: "v1", name: "Join to create" }]);
+        assert.deepEqual(d.tempvoice.categories, [{ id: "k1", name: "Rooms" }]);
+        assert.equal(d.tempvoice.on, false);
+        assert.deepEqual(d.channels, [{ id: "c1", name: "general" }], "text channel pickers don't get voice channels");
+        const bad = await t.request("/api/tools/tempvoice", { method: "POST", body: { guild_id: "g-admin", on: true, hub_id: "c1" } });
+        assert.equal(bad.status, 400, "a text channel can't be the hub");
+        const ok = await t.request("/api/tools/tempvoice", { method: "POST", body: { guild_id: "g-admin", on: true, hub_id: "v1", category_id: "k1", name: "{user}'s den", limit: 5 } });
+        assert.equal(ok.status, 200);
+        d = (await t.request("/api/tools?guild=g-admin")).data;
+        assert.equal(d.tempvoice.on, true); assert.equal(d.tempvoice.name, "{user}'s den"); assert.equal(d.tempvoice.limit, 5);
+        assert.equal((await t.request("/api/tools/tempvoice", { method: "POST", body: { guild_id: "g-member", on: true, hub_id: "v1" } })).status, 403, "members can't");
+        await t.request("/api/tools/tempvoice", { method: "POST", body: { guild_id: "g-admin", on: false } });
+        assert.equal((await t.request("/api/tools?guild=g-admin")).data.tempvoice.on, false);
+    } finally { await t.close?.(); }
+});

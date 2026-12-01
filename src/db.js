@@ -49,6 +49,7 @@ import { shopSchema, shopStore } from "./shop.js";
 import { fnVideoSchema, fnVideoStore } from "./fortnitevideo.js";
 import { bumpSchema, bumpStore } from "./bump.js";
 import { reminderSchema, reminderStore } from "./reminders.js";
+import { tempVoiceSchema, tempVoiceStore } from "./tempvoice.js";
 import { hiddenGuilds, isHidden } from "./hidden.js";
 import { giftSchema, giftStore } from "./giftstore.js";
 import { socialSchema, socialStore } from "./socialstore.js";
@@ -255,7 +256,8 @@ ${insightsSchema}
 ${shopSchema}
 ${fnVideoSchema}
 ${bumpSchema}
-${reminderSchema}`;
+${reminderSchema}
+${tempVoiceSchema}`;
 
 
 export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.now() } = {}) {
@@ -466,6 +468,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     const fnVideos = fnVideoStore({ run, get, now });
     const bumpsDb = bumpStore({ run, get, all });
     const remindersDb = reminderStore({ run, get, all });
+    const tempVoiceDb = tempVoiceStore({ run, get, all });
     // XP also fills the server shop wallet, when that server has a shop
     const addXpAndPoints = (guildId, userId, amount, opts) => { const r = community.addXp(guildId, userId, amount, opts); if (amount > 0 && !isHidden(guildId)) shopDb.earnFromXp(guildId, userId, Math.round(amount)); return r; };
     const grabber = grabberStore({ run, get, clean, now });
@@ -852,7 +855,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
                 "DELETE FROM mod_cases WHERE guild_id = ?", "DELETE FROM invite_joins WHERE guild_id = ?", "DELETE FROM member_xp WHERE guild_id = ?",
                 "DELETE FROM announcements WHERE guild_id = ?", "DELETE FROM guild_seen WHERE guild_id = ?", "DELETE FROM guild_deals WHERE guild_id = ?",
                 "DELETE FROM referral_rewards WHERE guild_id = ?", "DELETE FROM lfg_mirrors WHERE guild_id = ?1 OR post_id IN (SELECT id FROM lfg_posts WHERE guild_id = ?1)", "DELETE FROM lfg_posts WHERE guild_id = ?", "DELETE FROM pact_members WHERE pact_id IN (SELECT id FROM pacts WHERE guild_id = ?)", "DELETE FROM pacts WHERE guild_id = ?", "DELETE FROM pledge_votes WHERE pledge_id IN (SELECT id FROM pledges WHERE guild_id = ?)", "DELETE FROM pledges WHERE guild_id = ?", "DELETE FROM tourney_matches WHERE tournament_id IN (SELECT id FROM tournaments WHERE guild_id = ?)", "DELETE FROM tourney_players WHERE tournament_id IN (SELECT id FROM tournaments WHERE guild_id = ?)", "DELETE FROM tournaments WHERE guild_id = ?", "DELETE FROM calendar_rsvps WHERE event_id IN (SELECT id FROM calendar_events WHERE guild_id = ?)", "DELETE FROM bundle_split_games WHERE split_id IN (SELECT id FROM bundle_splits WHERE guild_id = ?)", "DELETE FROM bundle_splits WHERE guild_id = ?", "DELETE FROM guild_activity WHERE guild_id = ?", "DELETE FROM guild_active WHERE guild_id = ?", "DELETE FROM guild_hours WHERE guild_id = ?", "DELETE FROM guild_channel_day WHERE guild_id = ?", "DELETE FROM shop_codes WHERE item_id IN (SELECT id FROM shop_items WHERE guild_id = ?)", "DELETE FROM shop_items WHERE guild_id = ?", "DELETE FROM shop_wallets WHERE guild_id = ?", "DELETE FROM shop_orders WHERE guild_id = ?", "DELETE FROM shop_grants WHERE guild_id = ?", "DELETE FROM shield_snapshots WHERE guild_id = ?", "DELETE FROM shield_incidents WHERE guild_id = ?", "DELETE FROM calendar_events WHERE guild_id = ?",
-                "DELETE FROM tickets WHERE guild_id = ?", "DELETE FROM giveaways WHERE guild_id = ?", "DELETE FROM guild_bumps WHERE guild_id = ?"
+                "DELETE FROM tickets WHERE guild_id = ?", "DELETE FROM giveaways WHERE guild_id = ?", "DELETE FROM guild_bumps WHERE guild_id = ?", "DELETE FROM tempvoice_settings WHERE guild_id = ?", "DELETE FROM tempvoice_rooms WHERE guild_id = ?"
             ]) { try { gone += Number(run(sql, id).changes); } catch { /* a table this build does not have */ } }
         }
         return gone;
@@ -1045,6 +1048,6 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
         countLibrary, listLibrary, upsertLibrary, setLibraryPaid, removeLibrary, setLibraryStatus, setProfile, publicProfileIds, getProfileBySlug, upsertSnapshot, listSnapshots, hasSnapshotToday, usersWithLibrary, sharedLeaderboard, sharedFinished, sharedUsers, sharedHours, sharedHoursBetween, sharedGameHours,
         purgeHiddenGuilds, prunePolls, ownersOf, sharingMembers, setGameNight, gameNightOn, guildsWithGameNight, setGroupMin, setWeeklyDigest, guildsWithDigest, markGuildDigest, sharedWatchedItems, setFreeFeed, guildsWithFreeFeed, setHotMin, guildsWithHot, setSaleFeed, guildsWithSaleFeed, guildHasSeen, guildMarkSeen, pruneGuildSeen, guildStats, guildsWithGroupPings, getGuildDeal, setGuildDeal,
         addServerGame, listServerGames, getServerGame, toggleVote, removeServerGame,
-        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, addXp: addXpAndPoints
+        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, addXp: addXpAndPoints
     };
 }

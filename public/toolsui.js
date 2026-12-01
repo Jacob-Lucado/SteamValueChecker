@@ -6,7 +6,7 @@
     const { api, app, busy, field, h, pageHead, select, serverPicker, state, toast } = ctx;
     const servers = state.me.servers.filter(g => g.bot !== false);
     const guild = serverPicker(servers), out = h("div");
-    app.replaceChildren(pageHead("Server tools", "Role menus, a starboard, polls, a suggestion box and your own custom commands. In Discord: /manage rolemenu, /manage starboard, /manage poll, /server suggest and /server tag."),
+    app.replaceChildren(pageHead("Server tools", "Join-to-create voice, role menus, a starboard, polls, a suggestion box and your own custom commands. In Discord: /manage rolemenu, /manage starboard, /manage poll, /server suggest and /server tag."),
       h("div", { class: "panel" }, servers.length > 1 ? field("Server", guild) : null), out);
     const post = (path, body) => api(path, { guild_id: guild.value, ...body });
     const run = (btn, fn, msg) => busy(btn, async () => { await fn(); if (msg) toast(msg, "ok"); await load(); });
@@ -32,6 +32,26 @@
       return h("div", { class: "panel" }, h("h3", { text: "Role menus" }),
         h("p", { class: "muted small", text: "Members press a button to get or drop a role. Only plain roles can be offered: roles that can moderate or manage the server are hidden on purpose. Keep my role above the ones you offer." }),
         ...cards, h("div", { class: "subpanel" }, h("h4", { text: "New menu" }), field("Title", title), field("Channel", ch), field("How picking works", mode), h("div", { class: "row" }, make)));
+    }
+
+    function voicePanel(d) {
+      const t = d.tempvoice, on = h("input", { type: "checkbox", checked: t.on });
+      const hub = select([["", "Pick a voice channel"], ...t.voice.map(c => [c.id, "🔊 " + c.name])], t.hub);
+      const cat = select([["", "Same place as the hub"], ...t.categories.map(c => [c.id, c.name])], t.category);
+      const name = h("input", { type: "text", maxlength: "60", value: t.name, placeholder: "{user}'s room" });
+      const limit = h("input", { type: "number", min: "0", max: "99", value: String(t.limit), class: "narrow" });
+      const save = btn("Save");
+      save.addEventListener("click", () => {
+        if (on.checked && !hub.value) return toast("Pick the voice channel people join first.", "error");
+        run(save, () => post("/api/tools/tempvoice", { on: on.checked, hub_id: hub.value, category_id: cat.value, name: name.value, limit: Number(limit.value) }), on.checked ? "Saved. Join the channel to try it." : "Turned off.");
+      });
+      return h("div", { class: "panel" }, h("h3", { text: "🎧 Join-to-create voice" }),
+        h("p", { class: "muted small", text: "Join one voice channel and I make you your own room, move you in, and give you buttons to lock, hide, rename or limit it. It's deleted when everyone leaves. I need Manage Channels and Move Members." }),
+        h("label", { class: "check" }, on, " Make rooms when people join the hub"),
+        h("div", { class: "row" }, field("Hub channel", hub), field("Put rooms in", cat)),
+        h("div", { class: "row" }, field("Room name ({user} is their name)", name), field("People per room (0 = any)", limit)),
+        t.rooms ? h("p", { class: "muted small", text: `${t.rooms} room${t.rooms === 1 ? " is" : "s are"} open right now.` }) : null,
+        h("div", { class: "row" }, save));
     }
 
     function starPanel(d) {
@@ -83,7 +103,7 @@
       let d;
       try { d = await api("/api/tools?guild=" + encodeURIComponent(guild.value)); } catch (e) { out.replaceChildren(h("div", { class: "notice warn", text: e.message })); return; }
       if (!d.canManage) { out.replaceChildren(h("div", { class: "notice", text: "You need the Manage Server permission to change these. Here are this server's custom commands." }), tagPanel(d, false)); return; }
-      out.replaceChildren(menusPanel(d), starPanel(d), pollPanel(d), suggestPanel(d), tagPanel(d, true));
+      out.replaceChildren(voicePanel(d), menusPanel(d), starPanel(d), pollPanel(d), suggestPanel(d), tagPanel(d, true));
     }
     guild.addEventListener("change", load); await load();
   }
