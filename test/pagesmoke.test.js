@@ -76,11 +76,11 @@ async function setup({ port = 0, sendFails = false, guildsOf, config = {}, givea
         return request(`/auth/callback?code=good&state=${state}`);
     }
 
-    return { db, dash, base, cookie: () => cookie, request, signIn, sent, advance: ms => { clock += ms; }, close: () => dash.close() };
+    return { db, dash, base, cookie: () => cookie, request, signIn, sent, now: () => clock, advance: ms => { clock += ms; }, close: () => dash.close() };
 }
 const signedIn = async (opts) => { const t = await setup(opts); await t.signIn(); return t; };
 
-const PAGES = ["home", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
+const PAGES = ["home", "reminders", "commands", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
 
 test("every dashboard page opens without script errors", { timeout: 240_000 }, async t => {
     const browser = await launchBrowser();
@@ -1530,5 +1530,46 @@ test("the Reminders page adds, lists and cancels reminders", { timeout: 120_000 
             assert.deepEqual(errors, []);
             await ctx.close();
         }
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("Server tools sets up join-to-create voice, and Communities has a Bump button", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const { createBump } = await import("../src/bump.js");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const chans = [{ id: "c1", name: "general", type: 0 }, { id: "v1", name: "Join to create", type: 2 }, { id: "k1", name: "Rooms", type: 4 }];
+    let clockOf = () => Date.now();
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, restExtra: { listChannels: async () => chans, allRoles: async () => [] },
+        extra: db => ({ bumps: createBump({ db, isListed: () => true, now: () => clockOf() }), botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", members: 10 }, { id: "g-member", name: "Other", members: 900 }] }) });
+    o.advance(Date.now()); clockOf = o.now; // the bump service and the dashboard share the test clock
+    try {
+        await o.signIn(); o.db.updateUser("u1", { welcomed: 1 });
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+        await page.goto(`${o.base}/tools`, { waitUntil: "load" });
+        const panel = page.locator(".panel", { has: page.locator("h3", { hasText: "Join-to-create voice" }) });
+        await panel.waitFor({ timeout: 10_000 });
+        await panel.locator("label.check input").check();
+        await panel.locator("select").first().selectOption("v1");
+        await panel.locator("select").nth(1).selectOption("k1");
+        await panel.getByRole("button", { name: "Save" }).click();
+        await page.getByText("Saved. Join the channel to try it.").waitFor();
+        assert.equal(o.db.getTempVoice("g-admin").hub_id, "v1"); assert.equal(o.db.getTempVoice("g-admin").category_id, "k1");
+        if (process.env.SHOT_DIR) await panel.screenshot({ path: `${process.env.SHOT_DIR}/tools-voice.jpg`, type: "jpeg", quality: 80 });
+        await page.goto(`${o.base}/communities`, { waitUntil: "load" });
+        const bump = page.locator(".fd-server-card", { hasText: "Mine" }).getByRole("button", { name: "🚀 Bump" });
+        await bump.waitFor({ timeout: 10_000 });
+        await bump.click();
+        await page.locator(".fd-bumped").first().waitFor();
+        assert.match(await page.locator(".fd-server-card").first().innerText(), /Mine[\s\S]*Bumped/, "the bumped server moves to the top");
+        assert.match(await page.locator(".fd-server-card").first().getByRole("button", { name: /Bump in/ }).innerText(), /Bump in 60 min/);
+        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/communities-bump.jpg`, type: "jpeg", quality: 75 });
+        assert.deepEqual(errors, []);
+        await ctx.close();
     } finally { await browser.close(); await o.close(); }
 });
