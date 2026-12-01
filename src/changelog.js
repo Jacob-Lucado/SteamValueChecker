@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.147", date: "2026-12-01", title: "Everything in its place", items: [
+        "The sidebar is sorted into smaller headings now: Deals splits into Your deals, Free stuff and Bundles; Servers into Your servers, Members and Posts and tools; Help into Learn, Get help and About us. Play together and Creators got the same treatment.",
+        "A few pages moved to where you'd look for them: Alert settings sits with your Wishlist under Deals, Steam account sits in Library, and Guides joined Social.",
+    ] },
     { version: "2026.12.146", date: "2026-12-01", title: "A new sidebar", items: [
         "Every section and page now lives in a sidebar on the left, so nothing gets cut off anymore. The section you're in opens by itself, and any other section opens with a click and stays how you left it.",
         "On phones and small windows the sidebar slides in from the Menu button, with your account controls at the top.",

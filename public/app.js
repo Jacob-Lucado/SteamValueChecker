@@ -236,22 +236,32 @@ window.SVC_SITE = envIn => {
   // ---------- chrome ----------
   // Menu sections. Each one is a single link in the top bar; its pages show as tabs just under it, so related pages sit together
   // and the bar stays short.
+  // Every page, by section. ["", "Label"] is a small subheading inside a long section (the sidebar draws it; everything else skips it).
   const NAV = [
     { id: "home", label: "Home", pages: [["home", "Home"]] },
-    { id: "library", label: "Library", pages: [["library", "My library"], ["steam", "Steam"], ["wrapped", "Wrapped"], ["value", "Value Checker"], ["can-i-run", "Can I run it?"], ["redeem", "Batch redeem"]] },
-    { id: "deals", label: "Deals", pages: [["wishlist", "Wishlist"], ["foryou", "For you"], ["deals", "Check a deal"], ["warroom", "Sale planner"], ["free", "Free games"], ["live-giveaways", "Giveaways"], ["bundles", "Bundles"], ["bundle-split", "Bundle split"], ["codes", "Codes & promos"], ["playtests", "Playtests"], ["fortnite", "Fortnite shop"]] },
-    { id: "feed", label: "Social", pages: [["feed", "Feed"], ["people", "People"], ["friends", "Friends"], ["compare", "Compare"], ["communities", "Communities"], ["guides", "Guides"], ["discover", "Discover"]] },
-    { id: "social", label: "Play together", pages: [["gamenight", "Game night"], ["tournaments", "Tournaments"], ["lfg", "Looking for group"], ["find-players", "Find players"], ["calendar", "Calendar"], ["nowplaying", "Now playing"], ["club", "Game club"], ["trivia", "Trivia"], ["santa", "Secret Santa"]] },
-    { id: "servers", label: "Servers", pages: [["servers", "My servers"], ["setup", "Setup"], ["insights", "Insights"], ["community", "Community"], ["xp", "Server XP"], ["shop", "Server shop"], ["mod", "Moderation"], ["giveaways", "Run giveaways"], ["embeds", "Embed publisher"], ["forms", "Forms"], ["tools", "Server tools"], ["music", "Music"]] },
-    { id: "indie", label: "Creators", pages: [["indie", "Indie showcase & tools"], ["devpanel", "Dev panel"], ["streamer", "Streamer hub"], ["overlays", "Overlay studio"], ["streams", "Go live"], ["streamers", "Who is live"]] },
-    { id: "account", label: "Account", pages: [["profile", "My profile"], ["mypage", "My page"], ["notifications", "Notifications"], ["reminders", "Reminders"], ["alerts", "Alert settings"], ["mydata", "My data"]] },
-    { id: "help", label: "Help", pages: [["help", "Help"], ["commands", "Commands"], ["partners", "Partners"], ["support", "Support"], ["tip", "Chip in"], ["requests", "Feature requests"], ["status", "Status"], ["changelog", "What's new"], ["about", "About"]] },
+    { id: "library", label: "Library", pages: [["library", "My library"], ["steam", "Steam account"], ["value", "Value Checker"], ["wrapped", "Wrapped"], ["can-i-run", "Can I run it?"], ["redeem", "Batch redeem"]] },
+    { id: "deals", label: "Deals", pages: [["", "Your deals"], ["wishlist", "Wishlist"], ["foryou", "For you"], ["deals", "Check a deal"], ["warroom", "Sale planner"], ["alerts", "Alert settings"],
+      ["", "Free stuff"], ["free", "Free games"], ["live-giveaways", "Giveaways"], ["codes", "Codes & promos"], ["playtests", "Playtests"],
+      ["", "Bundles & more"], ["bundles", "Bundles"], ["bundle-split", "Bundle split"], ["fortnite", "Fortnite shop"]] },
+    { id: "feed", label: "Social", pages: [["feed", "Feed"], ["discover", "Discover"], ["communities", "Communities"], ["guides", "Guides"], ["people", "People"], ["friends", "Friends"], ["compare", "Compare"]] },
+    { id: "social", label: "Play together", pages: [["", "Find people"], ["lfg", "Looking for group"], ["find-players", "Find players"], ["nowplaying", "Now playing"],
+      ["", "Plan and play"], ["gamenight", "Game night"], ["calendar", "Calendar"], ["tournaments", "Tournaments"], ["club", "Game club"], ["trivia", "Trivia"], ["santa", "Secret Santa"]] },
+    { id: "servers", label: "Servers", pages: [["", "Your servers"], ["servers", "My servers"], ["setup", "Setup"], ["insights", "Insights"],
+      ["", "Members"], ["community", "Community"], ["xp", "Server XP"], ["shop", "Server shop"], ["mod", "Moderation"],
+      ["", "Posts and tools"], ["giveaways", "Run giveaways"], ["embeds", "Embed publisher"], ["forms", "Forms"], ["tools", "Server tools"], ["music", "Music"]] },
+    { id: "indie", label: "Creators", pages: [["", "Streamers"], ["streamer", "Streamer hub"], ["streams", "Go live"], ["streamers", "Who is live"], ["overlays", "Overlay studio"],
+      ["", "Game developers"], ["indie", "Indie showcase"], ["devpanel", "Dev panel"]] },
+    { id: "account", label: "Account", pages: [["mypage", "Overview"], ["profile", "Profile page"], ["notifications", "Notifications"], ["reminders", "Reminders"], ["mydata", "My data"]] },
+    { id: "help", label: "Help", pages: [["", "Learn"], ["help", "Help"], ["commands", "Commands"], ["changelog", "What's new"],
+      ["", "Get help"], ["support", "Support"], ["requests", "Feature requests"], ["status", "Status"],
+      ["", "About us"], ["about", "About"], ["partners", "Partners"], ["tip", "Chip in"]] },
     { id: "admin", label: "Admin", pages: [["admin", "Admin"]] }
   ];
   // Pages that are not tabs themselves but belong to a section: one game's page sits under Deals.
   const HUB_ALIAS = { g: "deals" };
   const PUBLIC_PAGES = new Set(["fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "find-players", "commands", "guides", "can-i-run", "partners"]);
   function pageVisible(id) {
+    if (!id) return false; // a subheading, not a page
     const me = state.me;
     if (id === "home" && me) return false; // the logo already goes home when signed in
     if (id === "admin") return Boolean(me && me.isOwner);
@@ -398,8 +408,17 @@ window.SVC_SITE = envIn => {
         return h("a", { class: "side-link solo" + (active ? " active" : ""), href, "aria-current": active ? "page" : null }, icon, h("span", { class: "side-label" }, navText(group.id, group.label)), badge(unread));
       }
       const open = active || Boolean(sideOpen[group.id]);
+      // keep a subheading only when a page you can see follows it
+      const items = [];
+      let heading = null;
+      for (const entry of group.pages) {
+        if (!entry[0]) { heading = entry; continue; }
+        if (!pageVisible(entry[0])) continue;
+        if (heading) { items.push(heading); heading = null; }
+        items.push(entry);
+      }
       const list = h("div", { class: "side-pages", id: "side-" + group.id, hidden: !open },
-        ...pages.map(([id, text]) => h("a", { class: "side-page" + (view === id ? " active" : ""), href: "#/" + id, "aria-current": view === id ? "page" : null }, h("span", {}, navText(id, text)), id === "notifications" ? badge(state.me && state.me.unread) : null)),
+        ...items.map(([id, text]) => !id ? h("div", { class: "side-sub", role: "presentation", text: navText("sub:" + text, text) }) : h("a", { class: "side-page" + (view === id ? " active" : ""), href: "#/" + id, "aria-current": view === id ? "page" : null }, h("span", {}, navText(id, text)), id === "notifications" ? badge(state.me && state.me.unread) : null)),
         group.id === "help" && state.cfg && state.cfg.fanaticalUrl ? ext(state.cfg.fanaticalUrl, "FanaticalGrabber ↗", "side-page") : null,
         group.id === "help" ? h("a", { class: "side-page", href: "/ai" }, h("span", { text: "AI companion (beta)" })) : null);
       const head = h("button", { type: "button", class: "side-head" + (active ? " here" : ""), "aria-expanded": String(open), "aria-controls": "side-" + group.id },
@@ -1833,8 +1852,8 @@ window.SVC_SITE = envIn => {
   const TOUR_SLIDES = [
     { nav: "Welcome", title: "Welcome to Steam Value Checker", lead: "This dashboard and the Discord bot are one account. Change something here and the bot follows, change it in Discord and it shows up here. The next few screens explain each part. Then we set up your alerts, which takes about two minutes.",
       points: [["Price alerts that fit you", "Add the games you want and get told when one is cheap enough, by your own rules."], ["Everything you own, valued", "See what your library is worth, what you paid and what you have not played yet."], ["Free games and deals", "A live list of what is free right now and which discounts suit your taste."], ["Built for servers", "Share with friends, vote on what to play and run giveaways and playtest channels."]] },
-    { nav: "Finding your way", title: "Finding your way around", lead: "The menu at the top groups pages by what you are doing. Pick a group and its pages appear as tabs underneath.",
-      points: [["Library and Deals", "Your games, price tools, and everything free or code-based, all under Deals."], ["Friends and Servers", "Birthdays and gifts on one side, the servers you share with the bot on the other."], ["Press / to search", "On any page with a search box, / jumps straight to it. The search button in the menu finds pages and settings."], ["My page", "Every feature as a card with its status. Switch the simple ones on there, pin the ones you use."], ["Install it", "Your browser can add this site to your home screen or desktop as an app. Look for Install in the address bar or share menu."]] },
+    { nav: "Finding your way", title: "Finding your way around", lead: "The sidebar groups pages by what you are doing, with smaller headings inside each group. On a phone, tap Menu to open it.",
+      points: [["Library and Deals", "Your games and PC tools live in Library. Wishlist, free games, codes and bundles live in Deals."], ["Friends and Servers", "Birthdays and gifts on one side, the servers you share with the bot on the other."], ["Press / to search", "On any page with a search box, / jumps straight to it. The search button in the menu finds pages and settings."], ["My page", "Every feature as a card with its status. Switch the simple ones on there, pin the ones you use."], ["Install it", "Your browser can add this site to your home screen or desktop as an app. Look for Install in the address bar or share menu."]] },
     { nav: "Wishlist", title: "Wishlist and sale alerts", lead: "Your wishlist is the heart of the bot. Every game on it is watched, and you choose what counts as a good price.",
       points: [["Import or add", "Import your public Steam wishlist in one click, or add any game by title."], ["A rule for each game", "Alert on any sale, a percent off, a price you set, or only at an all-time low."], ["Priority and quiet", "Star the ones you care about. Snooze a game for a week or a month, or mute it until you want it back."], ["Saved views", "Name a sort and filter combination, like Sale, hide owned, and bring it back later."], ["Buy or wait", "The check card compares today with the game's history, shows its Steam review score and charts the last year."]] },
     { nav: "Alerts", title: "How alerts reach you", lead: "Alerts arrive by direct message or in a server channel. Everything is also kept on the Notifications page, so a missed message is never lost.",

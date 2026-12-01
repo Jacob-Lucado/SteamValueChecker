@@ -2686,3 +2686,6 @@ body.has-side .hubbar { display: none !important; }
 body.has-side #account .theme-btn[aria-label="Search"] { display: none; }
 /* the top bar no longer holds every section, so there's room for the name and your username again */
 @media (min-width: 900px) { body.has-side .brand span { display: block; } body.has-side .user-chip .who { display: inline; } }
+/* small headings inside a long section of the sidebar */
+.side-sub { padding: 10px 12px 3px 22px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.side-pages > .side-sub:first-child { padding-top: 4px; }

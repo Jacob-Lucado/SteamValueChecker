@@ -7,6 +7,20 @@ export const ORDER = ["es", "fr", "de", "pt", "it", "ru", "pl", "tr", "ja", "ko"
 
 export const ROWS = [
   // top bar and sections
+  ["Overview", "Resumen", "Vue d'ensemble", "Übersicht", "Visão geral", "Panoramica", "Обзор", "Przegląd", "Genel bakış", "概要", "개요", "概览"],
+  ["Profile page", "Página de perfil", "Page de profil", "Profilseite", "Página de perfil", "Pagina profilo", "Страница профиля", "Strona profilu", "Profil sayfası", "プロフィールページ", "프로필 페이지", "个人主页"],
+  ["Steam account", "Cuenta de Steam", "Compte Steam", "Steam-Konto", "Conta Steam", "Account Steam", "Аккаунт Steam", "Konto Steam", "Steam hesabı", "Steamアカウント", "Steam 계정", "Steam 账户"],
+  ["Indie showcase", "Escaparate indie", "Vitrine indé", "Indie-Schaufenster", "Vitrine indie", "Vetrina indie", "Инди-витрина", "Wystawa indie", "Bağımsız vitrin", "インディー紹介", "인디 쇼케이스", "独立游戏展示"],
+  ["Your deals", "Tus ofertas", "Vos offres", "Deine Angebote", "Suas ofertas", "Le tue offerte", "Ваши скидки", "Twoje okazje", "Fırsatların", "あなたのセール", "내 할인", "你的优惠"],
+  ["Free stuff", "Gratis", "Gratuit", "Gratis", "Grátis", "Gratis", "Бесплатно", "Za darmo", "Ücretsiz", "無料", "무료", "免费"],
+  ["Bundles & more", "Paquetes y más", "Packs et plus", "Bundles und mehr", "Pacotes e mais", "Bundle e altro", "Наборы и другое", "Paczki i więcej", "Paketler ve dahası", "バンドルなど", "번들 외", "捆绑包及更多"],
+  ["Find people", "Encontrar gente", "Trouver des joueurs", "Leute finden", "Encontrar pessoas", "Trova persone", "Найти людей", "Znajdź ludzi", "Oyuncu bul", "仲間を探す", "사람 찾기", "找人"],
+  ["Plan and play", "Planear y jugar", "Organiser et jouer", "Planen und spielen", "Planejar e jogar", "Organizza e gioca", "Планы и игры", "Planuj i graj", "Planla ve oyna", "計画してプレイ", "계획하고 플레이", "计划与游玩"],
+  ["Posts and tools", "Publicaciones y herramientas", "Publications et outils", "Beiträge und Tools", "Publicações e ferramentas", "Post e strumenti", "Посты и инструменты", "Posty i narzędzia", "Gönderiler ve araçlar", "投稿とツール", "게시물과 도구", "帖子与工具"],
+  ["Game developers", "Desarrolladores", "Développeurs de jeux", "Spieleentwickler", "Desenvolvedores", "Sviluppatori", "Разработчики игр", "Twórcy gier", "Oyun geliştiricileri", "ゲーム開発者", "게임 개발자", "游戏开发者"],
+  ["Learn", "Aprender", "Apprendre", "Lernen", "Aprender", "Impara", "Обучение", "Nauka", "Öğren", "使い方", "배우기", "了解"],
+  ["Get help", "Obtener ayuda", "Obtenir de l'aide", "Hilfe bekommen", "Obter ajuda", "Ottieni aiuto", "Помощь", "Uzyskaj pomoc", "Yardım al", "サポート", "도움 받기", "获取帮助"],
+  ["About us", "Sobre nosotros", "À propos de nous", "Über uns", "Sobre nós", "Chi siamo", "О нас", "O nas", "Hakkımızda", "私たちについて", "소개", "关于我们"],
   // community feed, servers and people
   ["Social", "Social", "Social", "Community", "Social", "Social", "Сообщество", "Społeczność", "Sosyal", "ソーシャル", "소셜", "社交"],
   ["Creators", "Creadores", "Créateurs", "Creator", "Criadores", "Creator", "Авторам", "Twórcy", "Üreticiler", "クリエイター", "크리에이터", "创作者"],

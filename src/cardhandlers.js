@@ -14,7 +14,7 @@ export function createCardHandlers({ db, itad = null, nowPlaying = null, fetchIm
             const w = COOLDOWN_MS - (Date.now() - (last.get(i.user.id) ?? 0));
             if (w > 0) throw new UserError(`Slow down a little. Try again in ${Math.ceil(w / 1000)}s.`);
             const owner = db.getUser(i.user.id);
-            const link = publicUrl ? `${publicUrl}/profile` : "the dashboard's My profile page";
+            const link = publicUrl ? `${publicUrl}/profile` : "the Profile page on the dashboard";
             if (!profilesOn()) throw new UserError("Profile pages are switched off right now.");
             if (!owner?.profile_slug || !owner.profile_public) throw new UserError(`The card is your profile page as a picture, so turn your page on first. Choose a name, switch it on and design it at ${link}.`);
             if (db.getProfileData(i.user.id).blocked) throw new UserError("Your profile page is not available right now.");

@@ -76,7 +76,7 @@
           flag("dm", "Also send those to me on Discord (at most five an hour)", "You'll get them on Discord too.", "No Discord messages for feed activity."),
           flag("guestbook", "Let visitors sign the guestbook on my page", "Your guestbook is open.", "Your guestbook is closed."));
         prefs.append(h("label", { class: "fd-check" }, ev, h("span", { text: "Show my finished games, rare unlocks and trophies in the feed" })), h("label", { class: "fd-check" }, dg, h("span", { text: "Send me a weekly rundown of the people I follow on Discord" })),
-          h("p", { class: "muted small", text: "Your page has to be on for anything to show. Turn it on under My profile." }));
+          h("p", { class: "muted small", text: "Your page has to be on for anything to show. Turn it on under Account, Profile page." }));
       }).catch(() => {});
       app.append(prefs);
     } else composer.replaceChildren(h("div", { class: "notice", role: "status" }, "You're reading as a guest. ", h("a", { href: "/auth/login", text: "Sign in with Discord" }), " to follow people, post and react."));
