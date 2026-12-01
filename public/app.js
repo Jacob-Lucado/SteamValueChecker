@@ -277,7 +277,16 @@ window.SVC_SITE = envIn => {
   // On phones the top bar folds into a Menu button so it doesn't cover the page.
   const bar = document.querySelector(".topbar"), tog = document.getElementById("navtoggle");
   if (bar && tog && !NATIVE) { // the admin panel and other pages that share this script have no top bar
-    const setOpen = on => { bar.classList.toggle("open", on); tog.setAttribute("aria-expanded", String(on)); };
+    // with the sidebar, Menu opens it as a drawer; the account controls move into it on small screens
+    const setOpen = on => { bar.classList.toggle("open", on); tog.setAttribute("aria-expanded", String(on)); setSide(on); };
+    document.getElementById("sidescrim")?.addEventListener("click", () => setOpen(false));
+    document.getElementById("sidenav")?.addEventListener("click", e => { if (e.target.closest("a")) setOpen(false); });
+    const narrow = window.matchMedia("(max-width: 899px)"), acctEl = document.getElementById("account"), inner = document.querySelector(".topbar-inner"), sideEl = document.getElementById("sidenav");
+    const placeAccount = () => { if (!acctEl || !sideEl) return; if (narrow.matches) { if (acctEl.parentElement !== sideEl) sideEl.prepend(acctEl); } else if (acctEl.parentElement !== inner) inner.append(acctEl); };
+    placeAccount(); narrow.addEventListener?.("change", () => { placeAccount(); setOpen(false); });
+    // the sidebar sits just under the top bar, whatever height the bar ends up
+    const tbh = () => document.documentElement.style.setProperty("--tbh", bar.offsetHeight + "px");
+    tbh(); window.addEventListener("resize", tbh); if (window.ResizeObserver) new ResizeObserver(tbh).observe(bar);
     tog.addEventListener("click", () => setOpen(!bar.classList.contains("open")));
     window.addEventListener("hashchange", () => setOpen(false));
     document.getElementById("nav")?.addEventListener("click", e => { if (e.target.closest("a")) setOpen(false); });
@@ -367,6 +376,51 @@ window.SVC_SITE = envIn => {
 
   let nativeLinkClick = null; // a desktop window's link handling, shared by its page and its row of section tabs
   /** The tabs for the section you are in (only when it has more than one page you can see). A desktop window keeps its own row above its page. */
+  // The sidebar: every section with its pages. The one you're in is open; others open with a click and stay how you left them.
+  // On wide screens it sits on the left; on phones and small windows it slides in from the Menu button.
+  const SECTION_ICON = { home: "🏠", library: "📚", deals: "🏷️", feed: "💬", social: "🎮", servers: "🛡️", indie: "🎨", account: "👤", help: "❓", admin: "🔧" };
+  let sideOpen = {};
+  try { sideOpen = JSON.parse(localStorage.getItem("svc_side_open") || "{}") || {}; } catch { /* fine without */ }
+  function drawSidebar(view, here) {
+    const side = document.getElementById("sidenav");
+    if (!side || NATIVE || ADMIN_MODE || EMBED) return;
+    document.body.classList.add("has-side");
+    const badge = n => (n ? h("span", { class: "badge-count", text: String(Math.min(99, n)) }) : null);
+    const search = h("button", { type: "button", class: "side-search", onclick: () => { setSide(false); openSearch(); } }, h("span", { "aria-hidden": "true", text: "🔍" }), h("span", { text: "Search" }), h("kbd", { text: "/" }));
+    const groups = NAV.map(group => {
+      const pages = group.pages.filter(([id]) => pageVisible(id));
+      if (!pages.length) return null;
+      const unread = state.me ? (group.id === "account" ? state.me.unread : group.id === "admin" ? state.me.bugsNew : 0) : 0;
+      const active = group === here, icon = h("span", { class: "side-ic", "aria-hidden": "true", text: SECTION_ICON[group.id] || "•" });
+      // one-page sections (Home, Admin) are plain links
+      if (pages.length === 1) {
+        const href = group.id === "admin" && state.me && state.me.adminUrl ? state.me.adminUrl : "#/" + pages[0][0];
+        return h("a", { class: "side-link solo" + (active ? " active" : ""), href, "aria-current": active ? "page" : null }, icon, h("span", { class: "side-label" }, navText(group.id, group.label)), badge(unread));
+      }
+      const open = active || Boolean(sideOpen[group.id]);
+      const list = h("div", { class: "side-pages", id: "side-" + group.id, hidden: !open },
+        ...pages.map(([id, text]) => h("a", { class: "side-page" + (view === id ? " active" : ""), href: "#/" + id, "aria-current": view === id ? "page" : null }, h("span", {}, navText(id, text)), id === "notifications" ? badge(state.me && state.me.unread) : null)),
+        group.id === "help" && state.cfg && state.cfg.fanaticalUrl ? ext(state.cfg.fanaticalUrl, "FanaticalGrabber ↗", "side-page") : null,
+        group.id === "help" ? h("a", { class: "side-page", href: "/ai" }, h("span", { text: "AI companion (beta)" })) : null);
+      const head = h("button", { type: "button", class: "side-head" + (active ? " here" : ""), "aria-expanded": String(open), "aria-controls": "side-" + group.id },
+        icon, h("span", { class: "side-label" }, navText(group.id, group.label)), badge(unread), h("span", { class: "side-chev", "aria-hidden": "true" }));
+      head.addEventListener("click", () => {
+        const now = list.hidden; list.hidden = !now; head.setAttribute("aria-expanded", String(now));
+        sideOpen[group.id] = now; try { localStorage.setItem("svc_side_open", JSON.stringify(sideOpen)); } catch { /* fine */ }
+      });
+      return h("div", { class: "side-group" + (active ? " here" : "") }, head, list);
+    }).filter(Boolean);
+    // on small screens your account controls live at the top of the drawer; keep them when redrawing
+    const acctEl = side.querySelector(":scope > #account");
+    side.replaceChildren(...(acctEl ? [acctEl] : []), search, h("nav", { class: "side-groups", "aria-label": "Main" }, groups));
+    side.querySelector(".side-page.active")?.scrollIntoView?.({ block: "nearest" });
+  }
+  function setSide(on) {
+    document.body.classList.toggle("side-open", on);
+    const scrim = document.getElementById("sidescrim"); if (scrim) scrim.hidden = !on;
+    document.getElementById("navtoggle")?.setAttribute("aria-expanded", String(on));
+  }
+
   function drawHubbar(view) {
     const hubOf = id => (HUB_ALIAS[id] ? NAV.find(g => g.id === HUB_ALIAS[id]) : NAV.find(g => g.pages.some(([p]) => p === id)));
     const here = hubOf(view);
@@ -434,6 +488,7 @@ window.SVC_SITE = envIn => {
       acct.replaceChildren(...[...links, support, osButton(), languagePicker(), themeButton(), steamLoginBtn("Steam", "btn steam small"), h("a", { class: "btn green", href: "/auth/login", text: "Sign in with Discord" })].filter(Boolean));
     }
     drawHubbar(view);
+    drawSidebar(view, here);
     const cr = state.creator;
     document.getElementById("footer-links").replaceChildren(
       ...(cr ? [h("a", { class: "copyright", href: safeHref(cr.url), target: "_blank", rel: "noopener noreferrer" },

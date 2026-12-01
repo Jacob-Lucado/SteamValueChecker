@@ -2632,3 +2632,57 @@ a.emb-title { color: #00a8fc; text-decoration: none; }
 .pt-feat { margin-left: 8px; font-size: .75rem; font-weight: 800; color: var(--warn); }
 .pt-desc { margin: 0; }
 .pt-card .btn { justify-self: start; }
+
+/* ---------- the sidebar ----------
+   Wide screens: fixed on the left under the top bar, the page sits to its right, and the old top links and tab row go away.
+   Under 900px: it slides in from the Menu button as a drawer, with your account controls at the top. */
+:root { --side-w: 248px; --tbh: 64px; }
+.sidenav { position: fixed; left: 0; top: var(--tbh); bottom: 0; width: var(--side-w); z-index: 9; display: flex; flex-direction: column; gap: 10px; padding: 14px 12px 24px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  background: var(--nav); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-right: 1px solid var(--line); }
+.sidenav:empty { display: none; }
+body:not(.has-side) .sidenav { display: none; }
+.side-search { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+.side-search:hover { color: var(--white); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.side-search kbd { margin-left: auto; font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--line); }
+.side-groups { display: grid; gap: 2px; }
+.side-head, .side-link { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: 14.5px; font-weight: 650; cursor: pointer; text-align: left; text-decoration: none; }
+.side-head:hover, .side-link:hover { background: var(--soft); color: var(--white); }
+.side-head.here { color: var(--white); }
+.side-link.active { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--white); }
+.side-ic { width: 22px; text-align: center; flex: none; font-size: 16px; }
+.side-label { flex: 1; min-width: 0; }
+.side-chev { width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); opacity: .5; transition: transform .15s ease; margin-right: 2px; }
+.side-head[aria-expanded="true"] .side-chev { transform: rotate(45deg); }
+.side-pages { display: grid; gap: 1px; margin: 2px 0 8px 22px; padding-left: 12px; border-left: 1px solid var(--line); }
+.side-pages[hidden] { display: none; }
+.side-page { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 550; text-decoration: none; }
+.side-page:hover { color: var(--white); background: var(--soft); }
+.side-page.active { color: var(--white); background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+.side-page span:first-child { flex: 1; min-width: 0; }
+.sidescrim { position: fixed; inset: 0; z-index: 8; background: rgba(4, 8, 16, .5); }
+.sidescrim[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) { .sidenav { transition: transform .2s ease; } }
+
+body.has-side .hubbar { display: none !important; }
+@media (min-width: 900px) {
+  body.has-side #nav, body.has-side .navtoggle { display: none !important; }
+  body.has-side > main, body.has-side > .footer, body.has-side > .hubbar { margin-left: var(--side-w); width: auto; }
+  body.has-side > main.page { max-width: none; padding-left: max(28px, calc((100vw - var(--side-w) - 1100px) / 2)); padding-right: max(28px, calc((100vw - var(--side-w) - 1100px) / 2)); }
+  body.has-side .topbar-inner { max-width: none; padding-left: 18px; }
+  body.has-side #account { margin-left: auto; }
+  .sidescrim { display: none !important; }
+}
+@media (max-width: 899px) {
+  body.has-side .navtoggle { display: inline-flex; flex: 0 0 auto; margin-left: auto; }
+  body.has-side #nav { display: none !important; }
+  body.has-side .topbar-inner { flex-wrap: nowrap; }
+  .sidenav { top: 0; width: min(320px, 86vw); z-index: 30; transform: translateX(-102%); padding-top: 16px; box-shadow: 0 0 40px rgba(0, 0, 0, .35); background: var(--bg, #0f1724); }
+  body.side-open .sidenav { transform: none; }
+  .sidescrim { z-index: 29; }
+  .sidenav #account { display: flex !important; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); margin: 0; }
+  body.has-side .topbar.open .topbar-inner { max-height: none; overflow: visible; }
+}
+/* the sidebar has its own search box, so the top bar's search button would be a second one */
+body.has-side #account .theme-btn[aria-label="Search"] { display: none; }
+/* the top bar no longer holds every section, so there's room for the name and your username again */
+@media (min-width: 900px) { body.has-side .brand span { display: block; } body.has-side .user-chip .who { display: inline; } }

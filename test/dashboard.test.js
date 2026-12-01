@@ -4795,3 +4795,4 @@ test("partners: everyone sees them, only the owner edits", async () => {
         assert.equal((await other.request("/api/public/partners")).data.canEdit, false);
     } finally { await other.close?.(); }
 });
+

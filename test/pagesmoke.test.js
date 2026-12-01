@@ -1785,25 +1785,56 @@ test("Partners: the owner adds one on the page; Discover filters players by tag"
     } finally { await browser.close(); await o.close(); }
 });
 
-test("the section tabs under the top bar never hide a page on a computer screen", { timeout: 120_000 }, async t => {
+test("the sidebar shows every page on a computer, and slides in from Menu on a phone", { timeout: 150_000 }, async t => {
     const browser = await launchBrowser();
     if (!browser) return t.skip("no Chromium here");
     const o = await signedIn({ config: { ownerId: "u1" }, extra: { botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", members: 10 }] } });
     try {
         o.db.updateUser("u1", { welcomed: 1 });
-        for (const width of [1280, 1000]) {
-            const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+        for (const [name, viewport, colorScheme] of [["wide", { width: 1440, height: 900 }, "dark"], ["laptop", { width: 1000, height: 760 }], ["tablet", { width: 820, height: 1100 }], ["phone", { width: 390, height: 844 }]]) {
+            const ctx = await browser.newContext({ viewport });
             await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
             const page = await ctx.newPage();
             await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
-            for (const view of ["tools", "help", "feed", "gamenight", "library", "deals"]) {
+            const errors = []; page.on("pageerror", e => errors.push(e.message));
+            const drawer = viewport.width < 900;
+            if (colorScheme) await page.emulateMedia({ colorScheme });
+            for (const view of ["tools", "help", "feed", "library"]) {
                 await page.goto(`${o.base}/${view}`, { waitUntil: "load" });
-                await page.locator(".hubbar .hubtab").first().waitFor({ timeout: 10_000 });
-                const cut = await page.evaluate(() => [...document.querySelectorAll(".hubbar .hubtab")].filter(a => { const r = a.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).map(a => a.textContent));
-                assert.deepEqual(cut, [], `${view} at ${width}px`);
-                if (process.env.SHOT_DIR && view === "tools") await page.screenshot({ path: `${process.env.SHOT_DIR}/tabs-${width}.jpg`, type: "jpeg", quality: 70, clip: { x: 0, y: 0, width, height: 260 } });
+                await page.locator(".sidenav .side-groups").waitFor({ state: "attached", timeout: 10_000 });
+                if (drawer) {
+                    assert.equal(await page.locator(".sidenav").evaluate(el => el.getBoundingClientRect().right <= 0), true, `${name}: the drawer starts closed`);
+                    await page.getByRole("button", { name: "Menu" }).click();
+                    await page.waitForTimeout(300);
+                }
+                const box = await page.locator(".sidenav").boundingBox();
+                assert.ok(box.x >= 0 && box.x + box.width <= viewport.width, `${name}: the sidebar is on screen`);
+                const active = page.locator(".side-page.active");
+                assert.equal(await active.count(), 1, `${name} ${view}: the page you're on is marked`);
+                const r = await active.boundingBox();
+                assert.ok(r.x >= 0 && r.x + r.width <= viewport.width, `${name} ${view}: not cut off`);
+                assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${name} ${view}: no sideways scroll`);
+                assert.equal(await page.locator(".hubbar").isVisible(), false, "the old tab row is gone");
+                if (process.env.SHOT_DIR && view === "tools") { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.SHOT_DIR}/side-${name}.jpg`, type: "jpeg", quality: 70 }); }
+                if (drawer) {
+                    await page.locator(".side-group.here .side-page:not(.active)").first().click({ timeout: 4000 });
+                    await page.waitForTimeout(250);
+                    assert.equal(await page.evaluate(() => document.body.classList.contains("side-open")), false, `${name}: picking a page closes the drawer`);
+                }
             }
+            // a closed section opens with a click and stays open next time
+            if (!drawer) {
+                await page.goto(`${o.base}/tools`, { waitUntil: "load" });
+                const head = page.locator(".side-head", { hasText: "Deals" });
+                await head.click();
+                assert.equal(await head.getAttribute("aria-expanded"), "true");
+                await page.reload({ waitUntil: "load" });
+                assert.equal(await page.locator(".side-head", { hasText: "Deals" }).getAttribute("aria-expanded"), "true");
+            }
+            assert.deepEqual(errors, []);
             await ctx.close();
         }
     } finally { await browser.close(); await o.close(); }
 });
+
+

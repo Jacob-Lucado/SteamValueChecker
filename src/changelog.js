@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.146", date: "2026-12-01", title: "A new sidebar", items: [
+        "Every section and page now lives in a sidebar on the left, so nothing gets cut off anymore. The section you're in opens by itself, and any other section opens with a click and stays how you left it.",
+        "On phones and small windows the sidebar slides in from the Menu button, with your account controls at the top.",
+    ] },
     { version: "2026.11.145", date: "2026-11-30", title: "Guides, Can I run it?, player tags and partners", items: [
         "Game guides (Social → Guides): write tips, builds and walkthroughs for any game, upvote the ones that help, and earn a writer rank from Helpful up to Legend. Every game page shows its guides, and `/games guides` finds them in Discord.",
         "Can I run it? (Library → Can I run it?): any Steam game's minimum and recommended specs next to your PC, part by part, with a clear verdict. It can detect your graphics card, and `/games canirun` does the same in Discord and remembers your PC.",
