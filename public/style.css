@@ -2489,3 +2489,22 @@ a.emb-title { color: #00a8fc; text-decoration: none; }
 .emb-empty { color: #949ba4; margin: 6px 0; }
 @media (max-width: 900px) { .emb-grid { grid-template-columns: 1fr; } .emb-sticky { position: static; } .emb-row.two { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .emb-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .emb-preview { padding: 12px; } .emb-msg { gap: 10px; } .emb-avatar { width: 32px; height: 32px; } }
+
+/* ---------- Forms ---------- */
+.frm-list { display: grid; gap: 12px; }
+.frm-card, .frm-sub { display: grid; gap: 8px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
+.frm-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.frm-card-top h3 { margin: 0; }
+.frm-card p { margin: 0; }
+.frm-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.frm-n { font-size: .85rem; padding: 3px 10px; border-radius: 999px; background: var(--soft-2); }
+.frm-n.pending { background: rgba(242, 184, 75, .16); color: var(--warn); font-weight: 700; }
+.frm-actions { align-items: center; flex-wrap: wrap; }
+.frm-actions select { max-width: 260px; }
+.frm-edit, .frm-review { display: grid; gap: 10px; }
+.frm-subs { display: grid; gap: 10px; }
+.frm-qa { margin: 0; display: grid; gap: 4px; }
+.frm-qa dt { font-weight: 700; font-size: .85rem; color: var(--muted); }
+.frm-qa dd { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.frm-actions input[type="text"] { flex: 1; min-width: 200px; }
+.frm-card .chip.good { background: rgba(61, 220, 151, .16); color: var(--good); }

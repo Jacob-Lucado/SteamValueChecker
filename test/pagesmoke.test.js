@@ -80,7 +80,7 @@ async function setup({ port = 0, sendFails = false, guildsOf, config = {}, givea
 }
 const signedIn = async (opts) => { const t = await setup(opts); await t.signIn(); return t; };
 
-const PAGES = ["home", "embeds", "reminders", "commands", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
+const PAGES = ["home", "forms", "embeds", "reminders", "commands", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
 
 test("every dashboard page opens without script errors", { timeout: 240_000 }, async t => {
     const browser = await launchBrowser();
@@ -1607,5 +1607,52 @@ test("the Embed publisher previews as you type, then posts", { timeout: 120_000 
             assert.deepEqual(errors, []);
             await ctx.close();
         }
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("Forms: build from a template, post the Apply button, review an application", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const { createForms } = await import("../src/forms.js");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const posts = [];
+    let forms;
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}` }, restExtra: { allRoles: async () => [{ id: "r-staff", name: "Staff" }] },
+        extra: db => { forms = createForms({ db, api: { post: async (c, p) => { posts.push([c, p]); return { id: "m" + posts.length }; }, edit: async () => {}, addRole: async () => {}, dm: async () => {} } });
+            return { forms, botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", members: 10 }] }; } });
+    try {
+        await o.signIn(); o.db.updateUser("u1", { welcomed: 1 });
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+        await page.goto(`${o.base}/forms`, { waitUntil: "load" });
+        await page.getByText("No forms yet").waitFor({ timeout: 10_000 });
+        await page.getByRole("button", { name: "+ New form" }).click();
+        await page.locator(".frm-edit select").first().selectOption("staff");
+        assert.equal(await page.locator(".frm-edit .emb-row").count(), 4, "the template fills in four questions");
+        await page.locator(".frm-edit select").nth(1).selectOption("c1");
+        await page.locator(".frm-edit select").nth(2).selectOption("r-staff");
+        await page.getByRole("button", { name: "Create form" }).click();
+        await page.locator(".frm-card").first().waitFor();
+        assert.match(await page.locator(".frm-card").innerText(), /Staff application[\s\S]*4 questions[\s\S]*#alerts[\s\S]*gives a role/i);
+        await page.locator(".frm-card select").selectOption("c2");
+        await page.locator(".frm-card").getByRole("button", { name: "Post" }).click();
+        await page.getByText("Posted.").waitFor();
+        assert.equal(posts[0][0], "c2");
+        const f = forms.list("g-admin")[0];
+        await forms.submit(f.id, "u7", ["19", "EST, evenings", "I want to help", ""]);
+        await page.reload({ waitUntil: "load" });
+        await page.getByRole("button", { name: "Review (1)" }).click();
+        await page.locator(".frm-sub").waitFor();
+        assert.match(await page.locator(".frm-sub").innerText(), /How old are you\?[\s\S]*19[\s\S]*I want to help/);
+        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/forms-review.jpg`, type: "jpeg", quality: 75 });
+        await page.locator(".frm-sub").getByRole("button", { name: "✅ Accept" }).click();
+        await page.getByText("Accepted. They've been told.").waitFor();
+        assert.equal(forms.subs("g-admin", f.id, "accepted").length, 1);
+        assert.deepEqual(errors, []);
+        await ctx.close();
     } finally { await browser.close(); await o.close(); }
 });

@@ -4730,3 +4730,30 @@ test("the embed publisher saves, posts, updates and deletes, for managers only",
         assert.equal((await t.request("/api/embeds?guild=g-admin")).data.embeds.length, 0);
     } finally { await t.close?.(); }
 });
+
+test("forms: managers build, post and review; members can't", async () => {
+    const { createForms } = await import("../src/forms.js");
+    const posts = [], dms = [];
+    let forms;
+    const t = await setup({ restExtra: { allRoles: async () => [{ id: "g-admin", name: "@everyone" }, { id: "r-staff", name: "Staff" }] },
+        extra: db => { forms = createForms({ db, api: { post: async (c, p) => { posts.push([c, p]); return { id: "m" + posts.length }; }, edit: async () => {}, addRole: async () => {}, dm: async (u, p) => { dms.push(u); } } }); return { forms }; } });
+    try {
+        await t.signIn();
+        const body = { guild_id: "g-admin", title: "Staff application", questions: [{ label: "Why?", long: true }], review_channel: "c1", role_id: "r-staff" };
+        assert.equal((await t.request("/api/forms/save", { method: "POST", body: { ...body, review_channel: "nope" } })).status, 400);
+        assert.equal((await t.request("/api/forms/save", { method: "POST", body: { ...body, role_id: "g-admin" } })).status, 400, "not @everyone");
+        const saved = await t.request("/api/forms/save", { method: "POST", body });
+        assert.equal(saved.status, 200); const id = saved.data.form.id;
+        assert.equal((await t.request("/api/forms/save", { method: "POST", body: { ...body, guild_id: "g-member" } })).status, 403);
+        const d = (await t.request("/api/forms?guild=g-admin")).data;
+        assert.deepEqual(d.roles.map(r => r.name), ["Staff"]); assert.equal(d.forms[0].counts.pending, null);
+        t.advance(5_000);
+        assert.equal((await t.request("/api/forms/post", { method: "POST", body: { guild_id: "g-admin", id, channel_id: "c2" } })).status, 200);
+        const sub = await forms.submit(id, "u5", ["Because"]);
+        const subs = (await t.request(`/api/forms/subs?guild=g-admin&form=${id}&status=pending`)).data.subs;
+        assert.equal(subs.length, 1); assert.deepEqual(subs[0].answers, ["Because"]);
+        const dec = await t.request("/api/forms/decide", { method: "POST", body: { guild_id: "g-admin", sub_id: sub.id, status: "accepted", note: "Welcome" } });
+        assert.equal(dec.status, 200); assert.deepEqual(dms, ["u5"]);
+        assert.equal((await t.request("/api/forms?guild=g-admin")).data.forms[0].counts.accepted, 1);
+    } finally { await t.close?.(); }
+});

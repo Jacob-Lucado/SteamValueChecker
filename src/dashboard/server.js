@@ -60,6 +60,7 @@ import { createTourneyRoutes } from "./tourneyroutes.js";
 import { createSplitRoutes } from "./splitroutes.js";
 import { createReminderRoutes } from "./reminderroutes.js";
 import { createEmbedRoutes } from "./embedroutes.js";
+import { createFormRoutes } from "./formroutes.js";
 import { createShopRoutes } from "./shoproutes.js";
 import { botInviteUrl } from "../community.js";
 import { listModels } from "../aiproviders.js";
@@ -213,6 +214,7 @@ const FILES = {
     "/commandsui.js": ["commandsui.js", "text/javascript; charset=utf-8"],
     "/remindersui.js": ["remindersui.js", "text/javascript; charset=utf-8"],
     "/embedsui.js": ["embedsui.js", "text/javascript; charset=utf-8"],
+    "/formsui.js": ["formsui.js", "text/javascript; charset=utf-8"],
     "/page-live-giveaways.jpg": ["page-live-giveaways.jpg", "image/jpeg"],
     "/communitiesui.js": ["communitiesui.js", "text/javascript; charset=utf-8"],
     "/xpui.js": ["xpui.js", "text/javascript; charset=utf-8"],
@@ -339,7 +341,7 @@ const isManager = g => {
     } catch { return false; }
 };
 
-export function createDashboard({ tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
+export function createDashboard({ forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
     const origin = new URL(config.publicUrl).origin;
     // The admin panel can live on its own subdomain. It shares the sign-in with the main site through a cookie for the whole domain.
     const adminOrigin = config.adminUrl ? new URL(config.adminUrl).origin : null;
@@ -1050,6 +1052,7 @@ export function createDashboard({ tempVoice = null, reminders = null, bumps = nu
     const splitRoutes = createSplitRoutes({ cooldown, db, guildFor, isManager, rest, session, splits });
     const reminderRoutes = createReminderRoutes({ cooldown, db, reminders, session });
     const embedRoutes = createEmbedRoutes({ cooldown, db, guildFor, isManager, isOwner, rest, session, now });
+    const formRoutes = createFormRoutes({ cooldown, db, forms, guildFor, isManager, isOwner, rest, session });
     const insightRoutes = {
         // Server insights for managers: counts only, with channel names filled in for the busiest ones.
         "GET /api/insights": async (req, _b, url) => {
@@ -1103,6 +1106,7 @@ export function createDashboard({ tempVoice = null, reminders = null, bumps = nu
         ...splitRoutes,
         ...reminderRoutes,
         ...embedRoutes,
+        ...formRoutes,
         ...shopRoutes,
         ...insightRoutes,
         ...communityRoutes,
