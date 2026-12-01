@@ -124,6 +124,15 @@ export function songEmbed(song) {
 export const songLink = song => (!song ? null : song.provider === "radio" ? song.id : song.provider === "youtube" ? `https://youtu.be/${song.id}` : song.provider === "soundcloud" ? `https://soundcloud.com/${song.id}` : `https://open.spotify.com/${song.kind}/${song.id}`);
 
 // ---------------------------------------------------------------- the whole profile
+/** What someone is, shown on their page and used to filter the player list. Up to three. */
+export const PROFILE_TAGS = {
+    gamer: ["🎮", "Gamer"], streamer: ["📺", "Streamer"], creator: ["🎬", "Content creator"], developer: ["🛠️", "Game developer"], artist: ["🎨", "Artist"],
+    esports: ["🏆", "Competitive"], speedrunner: ["⏱️", "Speedrunner"], modder: ["🧩", "Modder"], collector: ["🗃️", "Collector"], completionist: ["💯", "Completionist"],
+    retro: ["🕹️", "Retro"], casual: ["☕", "Casual"]
+};
+export const MAX_TAGS = 3;
+export const tagList = tags => (Array.isArray(tags) ? tags : []).filter(t => PROFILE_TAGS[t]).slice(0, MAX_TAGS);
+
 export function cleanProfile(input, prev = {}) {
     const has = k => input[k] !== undefined;
     const out = { ...prev };
@@ -148,6 +157,11 @@ export function cleanProfile(input, prev = {}) {
         out.favorites = [...new Set(input.favorites.map(x => clean(x, 80)).filter(Boolean))].slice(0, 5);
     }
     if (has("song")) out.song = cleanSong(input.song);
+    if (has("tags")) {
+        if (!Array.isArray(input.tags)) throw new UserError("Tags should be a list.");
+        if (new Set(input.tags).size > MAX_TAGS) throw new UserError(`Pick up to ${MAX_TAGS} tags.`);
+        out.tags = tagList([...new Set(input.tags)]);
+    }
     if (has("enter")) out.enter = Boolean(input.enter);
     if (has("sections")) {
         if (!Array.isArray(input.sections)) throw new UserError("Sections should be a list.");
@@ -173,7 +187,7 @@ function mergeSections(saved) {
 
 export function withDefaults(data = {}) {
     return {
-        name: data.name ?? "", bio: data.bio ?? "", theme: PROFILE_THEMES[data.theme] ? data.theme : "night", style: PROFILE_STYLES[data.style] ? data.style : "classic", accent: HEX.test(data.accent ?? "") ? data.accent : null,
+        name: data.name ?? "", bio: data.bio ?? "", tags: tagList(data.tags), theme: PROFILE_THEMES[data.theme] ? data.theme : "night", style: PROFILE_STYLES[data.style] ? data.style : "classic", accent: HEX.test(data.accent ?? "") ? data.accent : null,
         bgstyle: BG_STYLES.includes(data.bgstyle) ? data.bgstyle : "gradient", layout: LAYOUTS.includes(data.layout) ? data.layout : "classic",
         banner: ["gradient", "game", "none"].includes(data.banner) ? data.banner : "gradient", avatar: Boolean(data.avatar),
         pagebg: { ...defaultPageBg(), ...(data.pagebg && typeof data.pagebg === "object" ? data.pagebg : {}) },
@@ -266,7 +280,7 @@ export async function buildProfile({ db, itad, nowPlaying = null }, owner, viewe
     return {
         enter: Boolean(song && cfg.enter),
         supporter, founder: isFounder(db, owner.discord_id),
-        slug: owner.profile_slug, name: cfg.name || owner.profile_slug, bio: cfg.bio, avatar: cfg.avatar && steam?.avatar ? steam.avatar : null,
+        slug: owner.profile_slug, name: cfg.name || owner.profile_slug, bio: cfg.bio, tags: cfg.tags.map(t => ({ id: t, emoji: PROFILE_TAGS[t][0], label: PROFILE_TAGS[t][1] })), avatar: cfg.avatar && steam?.avatar ? steam.avatar : null,
         theme: { key: themeKey, style: st === PROFILE_STYLES.classic ? "classic" : cfg.style, fx: st.fx ?? null, bg: theme.bg, accent: cfg.accent ?? theme.accent, light: theme.light, bgstyle: cfg.bgstyle, layout: cfg.layout },
         banner: { kind: cfg.banner, art: bannerGame },
         pagebg: pageBgFor(db, owner, cfg.pagebg),

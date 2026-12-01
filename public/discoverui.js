@@ -28,6 +28,32 @@
     } catch (e) { box.className = ""; box.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
     };
     run();
+    app.append(playersPanel());
+
+    // Browse players by what they're into: the tags people pick for their page.
+    function playersPanel() {
+      let tag = new URLSearchParams(location.search).get("tag") || "", term = "";
+      const chips = h("div", { class: "cmdx-chips", role: "group", "aria-label": "Show players who are" }), list = h("div", { class: "pl-list" });
+      const search = h("input", { type: "search", class: "fd-search", placeholder: "Find a player", "aria-label": "Find a player" });
+      let timer; search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { term = search.value.trim(); load(); }, 250); });
+      async function load() {
+        let d;
+        try { d = await api(`/api/public/players?tag=${encodeURIComponent(tag)}&q=${encodeURIComponent(term)}`); } catch (e) { list.replaceChildren(h("div", { class: "notice warn", text: e.message })); return; }
+        chips.replaceChildren(...[{ id: "", emoji: "", label: "Everyone", count: d.total }, ...d.tags.filter(t => t.count || t.id === tag)].map(t => {
+          const b = h("button", { type: "button", class: "cmdx-chip" + (tag === t.id ? " on" : ""), "aria-pressed": String(tag === t.id), text: `${t.emoji ? t.emoji + " " : ""}${t.label} · ${t.count}` });
+          b.addEventListener("click", () => { tag = t.id; try { const u = new URL(location.href); if (tag) u.searchParams.set("tag", tag); else u.searchParams.delete("tag"); history.replaceState(history.state, "", u); } catch { /* fine */ } load(); });
+          return b;
+        }));
+        list.replaceChildren(...(d.players.length ? d.players.map(p => h("a", { class: "pl-card", href: "/u/" + encodeURIComponent(p.slug) },
+          httpsOnly(p.avatar) ? h("img", { src: p.avatar, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("span", { class: "gd-av init", text: (p.name || "?").slice(0, 1).toUpperCase() }),
+          h("div", { class: "pl-who" }, h("b", { text: p.name }), h("span", { class: "pl-tags", text: p.tags.length ? p.tags.map(t => `${t.emoji} ${t.label}`).join(" · ") : "@" + p.slug }))))
+          : [h("p", { class: "muted", text: tag ? "Nobody with that tag yet. Add tags to your own page in the profile editor." : "No public pages match that." })]));
+      }
+      load();
+      return h("div", { class: "panel" }, h("h3", { text: "Browse players" }),
+        h("p", { class: "muted small", text: "People with a public page. Add up to three tags to yours (Streamer, Developer, Speedrunner…) in the profile editor so people can find you." }),
+        search, chips, list);
+    }
   }
   root.DiscoverUI = { view };
 })(window);

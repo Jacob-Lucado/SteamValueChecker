@@ -80,7 +80,7 @@ async function setup({ port = 0, sendFails = false, guildsOf, config = {}, givea
 }
 const signedIn = async (opts) => { const t = await setup(opts); await t.signIn(); return t; };
 
-const PAGES = ["home", "can-i-run", "guides", "forms", "embeds", "reminders", "commands", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
+const PAGES = ["home", "partners", "can-i-run", "guides", "forms", "embeds", "reminders", "commands", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
 
 test("every dashboard page opens without script errors", { timeout: 240_000 }, async t => {
     const browser = await launchBrowser();
@@ -1748,5 +1748,39 @@ test("Can I run it? compares a game's real Steam requirements with your PC", { t
             assert.deepEqual(errors, []);
             await ctx.close();
         }
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("Partners: the owner adds one on the page; Discover filters players by tag", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const o = await setup({ port, config: { publicUrl: `http://127.0.0.1:${port}`, ownerId: "u1" } });
+    try {
+        await o.signIn(); o.db.updateUser("u1", { welcomed: 1 });
+        o.db.setProfile("u1", { slug: "jacob", isPublic: true }); o.db.setProfileData("u1", { name: "Jacob", tags: ["streamer", "developer"] });
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); }); page.on("response", r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+        await page.goto(`${o.base}/partners`, { waitUntil: "load" });
+        await page.getByRole("button", { name: "+ Add a partner" }).click();
+        await page.locator(".panel input").first().fill("Game Junkies");
+        await page.locator(".panel input[type=url]").first().fill("https://discord.gg/gamejunkies");
+        await page.locator(".panel textarea").fill("Gamers who live for a good deal.");
+        await page.getByRole("button", { name: "Add partner" }).click();
+        await page.locator(".pt-card").waitFor();
+        assert.match(await page.locator(".pt-card").innerText(), /Game Junkies[\s\S]*Discord server[\s\S]*Gamers who live/);
+        if (process.env.SHOT_DIR) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOT_DIR}/partners.jpg`, type: "jpeg", quality: 75 }); }
+        await page.goto(`${o.base}/discover?tag=streamer`, { waitUntil: "load" });
+        await page.locator(".pl-card").waitFor({ timeout: 10_000 });
+        assert.match(await page.locator(".pl-card").innerText(), /Jacob[\s\S]*Streamer · 🛠️ Game developer/);
+        assert.equal(await page.locator(".cmdx-chip.on").innerText(), "📺 Streamer · 1");
+        await page.locator(".cmdx-chip", { hasText: "Game developer" }).click();
+        await page.locator(".cmdx-chip.on", { hasText: "Game developer" }).waitFor();
+        assert.deepEqual(errors, []);
+        await ctx.close();
     } finally { await browser.close(); await o.close(); }
 });

@@ -63,6 +63,7 @@ import { createEmbedRoutes } from "./embedroutes.js";
 import { createFormRoutes } from "./formroutes.js";
 import { createGuideRoutes } from "./guideroutes.js";
 import { createCanIRunRoutes } from "./caniroutes.js";
+import { createPartnerRoutes } from "./partnerroutes.js";
 import { createShopRoutes } from "./shoproutes.js";
 import { botInviteUrl } from "../community.js";
 import { listModels } from "../aiproviders.js";
@@ -73,7 +74,7 @@ import { valueBadgeSvg } from "../valuebadge.js";
 
 
 import { isSupporter } from "../supporters.js";
-import { buildProfile, withDefaults, PROFILE_THEMES, PROFILE_STYLES, BG_STYLES, LAYOUTS, SECTIONS, LINK_KIND_NAMES } from "../profilepage.js";
+import { buildProfile, withDefaults, PROFILE_TAGS, tagList, PROFILE_THEMES, PROFILE_STYLES, BG_STYLES, LAYOUTS, SECTIONS, LINK_KIND_NAMES } from "../profilepage.js";
 import { enrichFree, withOwnership } from "../freeinfo.js";
 import { forYou } from "../foryou.js";
 import { steamLoginUrl, verifySteamLogin } from "../steamopenid.js";
@@ -219,6 +220,8 @@ const FILES = {
     "/formsui.js": ["formsui.js", "text/javascript; charset=utf-8"],
     "/guidesui.js": ["guidesui.js", "text/javascript; charset=utf-8"],
     "/caniui.js": ["caniui.js", "text/javascript; charset=utf-8"],
+    "/partnersui.js": ["partnersui.js", "text/javascript; charset=utf-8"],
+    "/page-partners.jpg": ["page-partners.jpg", "image/jpeg"],
     "/page-can-i-run.jpg": ["page-can-i-run.jpg", "image/jpeg"],
     "/page-guides.jpg": ["page-guides.jpg", "image/jpeg"],
     "/page-live-giveaways.jpg": ["page-live-giveaways.jpg", "image/jpeg"],
@@ -824,7 +827,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
             slug: u.profile_slug ?? null, public: Boolean(u.profile_public), blocked, config: withDefaults(data), birthday: { value: db.getBirthday(u.discord_id)?.mmdd ?? "", share: Boolean(db.getBirthday(u.discord_id)?.share) },
             steamLinked: Boolean(db.getSteamLink(u.discord_id)),
             backgrounds: db.listProfileBgs(u.discord_id).map(b => ({ id: b.id, source: b.source, bytes: b.bytes, url: `/pbg/${b.id}?v=${b.created_at}` })), maxBackgrounds: MAX_BG_STORED, presets: PAGE_PRESETS,
-            choices: { themes: Object.entries(PROFILE_THEMES).map(([k, v]) => ({ key: k, bg: v.bg, accent: v.accent, locked: Boolean(v.supporter) && !isSupporter(db, u.discord_id, now()) })), styles: Object.entries(PROFILE_STYLES).map(([k, v]) => ({ key: k, name: v.name, blurb: v.blurb, bg: v.bg ?? null, accent: v.accent ?? null, locked: Boolean(v.supporter) && !isSupporter(db, u.discord_id, now()) })), bgstyles: BG_STYLES, layouts: LAYOUTS, sections: Object.entries(SECTIONS), links: LINK_KIND_NAMES, titles },
+            choices: { tags: Object.entries(PROFILE_TAGS).map(([id, [emoji, label]]) => ({ id, emoji, label })), themes: Object.entries(PROFILE_THEMES).map(([k, v]) => ({ key: k, bg: v.bg, accent: v.accent, locked: Boolean(v.supporter) && !isSupporter(db, u.discord_id, now()) })), styles: Object.entries(PROFILE_STYLES).map(([k, v]) => ({ key: k, name: v.name, blurb: v.blurb, bg: v.bg ?? null, accent: v.accent ?? null, locked: Boolean(v.supporter) && !isSupporter(db, u.discord_id, now()) })), bgstyles: BG_STYLES, layouts: LAYOUTS, sections: Object.entries(SECTIONS), links: LINK_KIND_NAMES, titles },
             profile: u.profile_slug ? await buildProfile({ db, itad, nowPlaying }, u, { owner: true, sameServer: true }) : null
         };
     }
@@ -1060,6 +1063,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
     const embedRoutes = createEmbedRoutes({ cooldown, db, guildFor, isManager, isOwner, rest, session, now });
     const formRoutes = createFormRoutes({ cooldown, db, forms, guildFor, isManager, isOwner, rest, session });
     const guideRoutes = createGuideRoutes({ authorCard, clientIp, cooldown, db, isOwner, itad, now, session, softSession });
+    const partnerRoutes = createPartnerRoutes({ config, db, isOwner, now, session, softSession });
     const canIRunRoutes = createCanIRunRoutes({ clientIp, db, fetchImpl: canIRunFetch, fortniteLimit, itad, now, session, softSession });
     const insightRoutes = {
         // Server insights for managers: counts only, with channel names filled in for the busiest ones.
@@ -1117,6 +1121,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         ...formRoutes,
         ...guideRoutes,
         ...canIRunRoutes,
+        ...partnerRoutes,
         ...shopRoutes,
         ...insightRoutes,
         ...communityRoutes,
@@ -2053,7 +2058,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
                 const ld = items.length ? [{ "@context": "https://schema.org", "@type": "ItemList", name: "Fortnite item shop today", itemListElement: items.map((e, i) => ({ "@type": "ListItem", position: i + 1, item: { "@type": "Product", name: e.name, ...(e.art ? { image: e.art } : {}), offers: { "@type": "Offer", price: String(e.price), priceCurrency: "VBUCKS", url: buy } } })) }] : [];
                 return await servePageShell(res, "fortnite", false, { seo, html, ld });
             } }
-            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
+            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
             { const m = req.method === "GET" && /^\/indie(\/[a-z0-9\/-]*)?$/.exec(url.pathname); if (m && !onAdminHost(req) && !onMusicHost(req)) {
                 const path = url.pathname.replace(/\/+$/, ""), gm = /^\/indie\/game\/(\d{1,9})$/.exec(path), game = gm ? db.indieGet(gm[1]) : null;
                 const seo = indieSeo(path, game && game.status === "approved" ? game : null);
@@ -2070,7 +2075,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
                 return send(res, 302, "", { Location: botInviteUrl(config.clientId), "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
             }
             if (req.method === "GET" && url.pathname === "/robots.txt") {
-                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /guides\nAllow: /can-i-run\nAllow: /help\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /guides\nAllow: /can-i-run\nAllow: /partners\nAllow: /help\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
             }
             if (req.method === "GET" && url.pathname === "/.well-known/security.txt") {
                 const expires = new Date(now() + 365 * 86400_000).toISOString();

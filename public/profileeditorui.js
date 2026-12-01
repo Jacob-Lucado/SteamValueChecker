@@ -67,7 +67,22 @@
     const bio = h("textarea", { maxlength: "300", rows: "4", placeholder: "A line or two about you and what you play." }); bio.value = cfg.bio;
     const count = h("span", { class: "muted small", text: `${cfg.bio.length}/300` });
     bio.addEventListener("input", () => { cfg.bio = bio.value; count.textContent = `${bio.value.length}/300`; changed(); });
-    const about = h("div", { class: "panel" }, h("h3", { text: "About you" }), field("Display name", name), field("Bio", bio), count);
+    // tags: up to three, shown under your name and used to filter the player list
+    const tagBox = h("div", { class: "pf-tagpick", role: "group", "aria-label": "Tags" });
+    const drawTags = () => tagBox.replaceChildren(...(d.choices.tags || []).map(t => {
+      const on = cfg.tags.includes(t.id), b = h("button", { type: "button", class: "cmdx-chip" + (on ? " on" : ""), "aria-pressed": String(on), text: `${t.emoji} ${t.label}` });
+      b.addEventListener("click", () => {
+        if (on) cfg.tags = cfg.tags.filter(x => x !== t.id);
+        else if (cfg.tags.length >= 3) { toast("Pick up to three. Turn one off first.", "error"); return; }
+        else cfg.tags = [...cfg.tags, t.id];
+        drawTags(); changed();
+      });
+      return b;
+    }));
+    if (!Array.isArray(cfg.tags)) cfg.tags = [];
+    drawTags();
+    const about = h("div", { class: "panel" }, h("h3", { text: "About you" }), field("Display name", name), field("Bio", bio), count,
+      h("div", { class: "field" }, h("span", { text: "What you're into (up to three, people can find you by these)" }), tagBox));
     // The birthday is kept apart from the page design: it saves on its own and never shows on the page.
     const bdIn = h("input", { type: "text", maxlength: "5", placeholder: "MM-DD", value: (d.birthday && d.birthday.value) || "", "aria-label": "Your birthday" });
     const bdShare = h("input", { type: "checkbox", checked: Boolean(d.birthday && d.birthday.share) });

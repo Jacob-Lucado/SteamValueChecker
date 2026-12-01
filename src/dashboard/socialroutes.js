@@ -6,6 +6,7 @@ import { decodeUpload } from "../profilebg.js";
 import { friendFromFollow } from "../friends.js";
 import { steamArt } from "../render.js";
 import { BUMP_EVERY, BUMP_FRESH } from "../bump.js";
+import { PROFILE_TAGS, tagList } from "../profilepage.js";
 
 const fresh = (g, t) => (g.bumpedAt && t - g.bumpedAt < BUMP_FRESH ? 1 : 0);
 
@@ -168,6 +169,18 @@ export function createSocialRoutes(ctx) {
                 { key: "active", title: "Most active this week", unit: "posts", rows: shape(b.active) },
                 { key: "finished", title: "Most games finished this month", unit: "finished", rows: shape(b.finished) },
                 { key: "rare", title: "Most rare achievements", unit: "rare", rows: shape(b.rare) }] };
+        },
+        // Everyone with a public page, filterable by what they're into (the tags on their page). Public, like the pages themselves.
+        "GET /api/public/players": async (req, _b, url) => {
+            if (!socialRead.hit(clientIp(req)).ok) throw new HttpError(429, "Slow down a little.");
+            const tag = PROFILE_TAGS[url.searchParams.get("tag")] ? url.searchParams.get("tag") : null;
+            const q = String(url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 40);
+            const all = db.publicProfileIds().map(id => ({ id, tags: tagList(db.getProfileData(id).data.tags) }));
+            const counts = Object.fromEntries(Object.keys(PROFILE_TAGS).map(k => [k, all.filter(p => p.tags.includes(k)).length]));
+            const hits = all.filter(p => !tag || p.tags.includes(tag)).map(p => ({ ...authorCard(p.id), tags: p.tags })).filter(p => p.slug && (!q || p.name.toLowerCase().includes(q) || p.slug.includes(q)))
+                .sort((a, b) => b.tags.length - a.tags.length || a.name.localeCompare(b.name)).slice(0, 60);
+            return { players: hits.map(p => ({ slug: p.slug, name: p.name, avatar: p.avatar, tags: p.tags.map(t => ({ id: t, emoji: PROFILE_TAGS[t][0], label: PROFILE_TAGS[t][1] })) })),
+                tags: Object.entries(PROFILE_TAGS).map(([id, [emoji, label]]) => ({ id, emoji, label, count: counts[id] })), total: all.length };
         },
         "GET /api/social/discover": async (req, _b, url) => {
             const sess = softSession(req);

@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.11.145", date: "2026-11-30", title: "Guides, Can I run it?, player tags and partners", items: [
+        "Game guides (Social → Guides): write tips, builds and walkthroughs for any game, upvote the ones that help, and earn a writer rank from Helpful up to Legend. Every game page shows its guides, and `/games guides` finds them in Discord.",
+        "Can I run it? (Library → Can I run it?): any Steam game's minimum and recommended specs next to your PC, part by part, with a clear verdict. It can detect your graphics card, and `/games canirun` does the same in Discord and remembers your PC.",
+        "Profile tags: pick up to three (Streamer, Game developer, Speedrunner, Collector…) in the profile editor. They show under your name, and Discover has a new Browse players list you can filter by them.",
+        "A Partners page for the communities, creators and tools we team up with, with a Become a partner button.",
+    ] },
     { version: "2026.11.144", date: "2026-11-30", title: "Bumps, reminders, voice rooms, forms and more", items: [
         "Every command now has its own page at /commands: search it, press Copy, paste it in Discord. Each one links to where you can do the same on the dashboard.",
         "Bump your server to the top of the community directory once an hour with `/server bump` or the new Bump button on the Communities page. Bumped servers glow and sort first, I say in the channel when the next bump is ready, and servers with a shop can pay a few points per bump.",

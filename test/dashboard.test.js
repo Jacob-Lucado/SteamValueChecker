@@ -4757,3 +4757,41 @@ test("forms: managers build, post and review; members can't", async () => {
         assert.equal((await t.request("/api/forms?guild=g-admin")).data.forms[0].counts.accepted, 1);
     } finally { await t.close?.(); }
 });
+
+test("profile tags: up to three, shown on the page, and the public player list filters by them", async () => {
+    const t = await setup({});
+    try {
+        await t.signIn();
+        t.db.setProfile("u1", { slug: "jacob", isPublic: true });
+        assert.equal((await t.request("/api/profile/page", { method: "POST", body: { tags: ["streamer", "developer", "speedrunner", "artist"] } })).status, 400, "four is too many");
+        const ok = await t.request("/api/profile/page", { method: "POST", body: { tags: ["streamer", "developer", "nonsense"] } });
+        assert.equal(ok.status, 200); assert.deepEqual(ok.data.config.tags, ["streamer", "developer"], "unknown tags are dropped");
+        assert.ok(ok.data.choices.tags.some(x => x.id === "speedrunner"));
+        const all = (await t.request("/api/public/players")).data;
+        assert.equal(all.total, 1); assert.deepEqual(all.players[0].tags.map(x => x.label), ["Streamer", "Game developer"]);
+        assert.equal(all.tags.find(x => x.id === "streamer").count, 1);
+        assert.equal((await t.request("/api/public/players?tag=streamer")).data.players.length, 1);
+        assert.equal((await t.request("/api/public/players?tag=artist")).data.players.length, 0);
+        const page = (await t.request("/api/u/jacob")).data;
+        if (page?.profile) assert.deepEqual(page.profile.tags.map(x => x.id), ["streamer", "developer"]);
+    } finally { await t.close?.(); }
+});
+
+test("partners: everyone sees them, only the owner edits", async () => {
+    const t = await setup({ config: { ownerId: "u1" } });
+    try {
+        await t.signIn();
+        assert.equal((await t.request("/api/partners/save", { method: "POST", body: { name: "Game Junkies", url: "http://insecure.example" } })).status, 400, "https links only");
+        const r = await t.request("/api/partners/save", { method: "POST", body: { name: "Game Junkies", kind: "server", url: "https://discord.gg/abc", description: "Gamers hanging out", featured: true } });
+        assert.equal(r.status, 200);
+        const d = (await t.request("/api/public/partners")).data;
+        assert.equal(d.canEdit, true); assert.equal(d.partners[0].name, "Game Junkies"); assert.equal(d.partners[0].kindLabel, "Discord server");
+        assert.equal((await t.request("/api/partners/delete", { method: "POST", body: { id: r.data.id } })).status, 200);
+    } finally { await t.close?.(); }
+    const other = await setup({ config: { ownerId: "someone-else" } });
+    try {
+        await other.signIn();
+        assert.equal((await other.request("/api/partners/save", { method: "POST", body: { name: "Mine", url: "https://x.example" } })).status, 403);
+        assert.equal((await other.request("/api/public/partners")).data.canEdit, false);
+    } finally { await other.close?.(); }
+});

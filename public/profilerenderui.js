@@ -15,7 +15,8 @@
       banner.style.backgroundImage = hero !== p.banner.art ? `url("${hero}"), url("${p.banner.art}")` : `url("${p.banner.art}")`; }
     const avatar = httpsOnly(p.avatar) ? h("img", { class: "pf-avatar" + (p.supporter ? " sup" : ""), src: p.avatar, alt: "" }) : h("div", { class: "pf-avatar init" + (p.supporter ? " sup" : ""), text: (p.name || "?").slice(0, 1).toUpperCase() });
     const head = h("div", { class: "pf-head" }, avatar,
-      h("div", { class: "pf-who" }, h("h1", { text: p.name }), h("div", { class: "muted small", text: "@" + p.slug }), p.supporter ? h("span", { class: "pf-badge", title: "Supports Steam Value Checker", text: "★ Supporter" }) : null, p.founder ? h("span", { class: "pf-badge founder", title: "One of the first 50 supporters", text: "✦ Founding supporter" }) : null),
+      h("div", { class: "pf-who" }, h("h1", { text: p.name }), h("div", { class: "muted small", text: "@" + p.slug }), p.supporter ? h("span", { class: "pf-badge", title: "Supports Steam Value Checker", text: "★ Supporter" }) : null, p.founder ? h("span", { class: "pf-badge founder", title: "One of the first 50 supporters", text: "✦ Founding supporter" }) : null,
+        p.tags && p.tags.length ? h("div", { class: "pf-tags" }, p.tags.map(t => h("a", { class: "pf-tag", href: "/discover?tag=" + encodeURIComponent(t.id), text: `${t.emoji} ${t.label}` }))) : null),
       h("div", { class: "pf-actions" }, p.owner && !preview ? h("a", { class: "btn gray small", href: "#/profile", text: "Edit profile" }) : null, !p.owner && !preview ? pfReport(p.slug) : null));
     root.append(banner, head);
     if (social && !preview) root.append(pfSocial(p, social));

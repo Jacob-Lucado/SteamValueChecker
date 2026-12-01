@@ -89,6 +89,12 @@ export const PAGE_SEO = {
             ["How does a server join the network?", "A manager picks a channel with /together lfg network, or on the Looking for group page."]
         ]
     },
+    partners: {
+        title: "Steam Value Checker partners",
+        desc: "Discord communities, creators and tools that team up with Steam Value Checker. Run a server or make content? Come talk to us about partnering.",
+        alt: "Steam Value Checker partners",
+        faq: [["How do I become a partner?", "Press Become a partner and come say hi in the support server. Tell us about your community or channel."]]
+    },
     "can-i-run": {
         title: "Can I run it? Check a game's PC requirements against your PC",
         desc: "Put any Steam game's minimum and recommended system requirements next to your graphics card, processor and memory, part by part, with a clear verdict.",
