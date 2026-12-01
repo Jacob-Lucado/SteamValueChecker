@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.11.144", date: "2026-11-30", title: "Bumps, reminders, voice rooms, forms and more", items: [
+        "Every command now has its own page at /commands: search it, press Copy, paste it in Discord. Each one links to where you can do the same on the dashboard.",
+        "Bump your server to the top of the community directory once an hour with `/server bump` or the new Bump button on the Communities page. Bumped servers glow and sort first, I say in the channel when the next bump is ready, and servers with a shop can pay a few points per bump.",
+        "Reminders: `/me remind set when: in 2h text: check the sale`. I DM you on time with snooze buttons, and they can repeat daily or weekly. There's a Reminders page under Account too.",
+        "Join-to-create voice: pick a hub channel with `/manage tempvoice setup` or on Server tools. Join it and you get your own room with buttons to lock, hide, rename, limit or claim it, and it's deleted when everyone leaves.",
+        "Embed publisher (Servers → Embed publisher): design a post with a live preview that looks exactly like Discord, post it, and update the same message later. Starts from Rules, Welcome or Event templates.",
+        "Forms (Servers → Forms): staff applications, partner requests, event sign-ups. Post an Apply button, answers land in your review channel with Accept and Deny, accepting can give a role, and the applicant is DMed either way.",
+    ] },
     { version: "2026.11.143", date: "2026-11-29", title: "Fortnite: straight to the item", items: [
         "On the Fortnite page, \"Buy in the Fortnite shop\" now opens that exact item on fortnite.com (outfits, emotes, pickaxes and back blings), with creator code LUCADO already applied. Bundles, jam tracks and everything else open the shop searched for that item.",
     ] },

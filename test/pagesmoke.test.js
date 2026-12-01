@@ -1472,7 +1472,7 @@ test("the public Commands page lists every command, searches, filters, and copie
         for (const [name, viewport] of [["desk", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
             const ctx = await browser.newContext({ viewport, permissions: ["clipboard-read", "clipboard-write"] });
             const page = await ctx.newPage();
-            const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+            const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); }); page.on("response", r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
             await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
             await page.goto(`${o.base}/commands`, { waitUntil: "load" });
             await page.locator(".cmdx-row").first().waitFor({ timeout: 10_000 });
@@ -1513,7 +1513,7 @@ test("the Reminders page adds, lists and cancels reminders", { timeout: 120_000 
             await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
             const page = await ctx.newPage();
             await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
-            const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+            const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); }); page.on("response", r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
             await page.goto(`${o.base}/reminders`, { waitUntil: "load" });
             await page.getByText("Nothing waiting").waitFor({ timeout: 10_000 });
             await page.getByLabel("What to remind you about").fill("Check the Steam sale " + name);
@@ -1550,7 +1550,7 @@ test("Server tools sets up join-to-create voice, and Communities has a Bump butt
         await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
         const page = await ctx.newPage();
         await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
-        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); }); page.on("response", r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
         await page.goto(`${o.base}/tools`, { waitUntil: "load" });
         const panel = page.locator(".panel", { has: page.locator("h3", { hasText: "Join-to-create voice" }) });
         await panel.waitFor({ timeout: 10_000 });
@@ -1590,7 +1590,7 @@ test("the Embed publisher previews as you type, then posts", { timeout: 120_000 
             await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
             const page = await ctx.newPage();
             await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
-            const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+            const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); }); page.on("response", r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
             await page.goto(`${o.base}/embeds`, { waitUntil: "load" });
             await page.getByText("Your post shows up here as you type.").waitFor({ timeout: 10_000 });
             await page.locator(".emb-editor select").first().selectOption("welcome");
@@ -1627,7 +1627,7 @@ test("Forms: build from a template, post the Apply button, review an application
         await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
         const page = await ctx.newPage();
         await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
-        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/^Failed to load resource/.test(m.text())) errors.push(m.text()); }); page.on("response", r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
         await page.goto(`${o.base}/forms`, { waitUntil: "load" });
         await page.getByText("No forms yet").waitFor({ timeout: 10_000 });
         await page.getByRole("button", { name: "+ New form" }).click();
