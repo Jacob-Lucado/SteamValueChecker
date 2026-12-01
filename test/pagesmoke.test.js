@@ -1784,3 +1784,26 @@ test("Partners: the owner adds one on the page; Discover filters players by tag"
         await ctx.close();
     } finally { await browser.close(); await o.close(); }
 });
+
+test("the section tabs under the top bar never hide a page on a computer screen", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const o = await signedIn({ config: { ownerId: "u1" }, extra: { botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", members: 10 }] } });
+    try {
+        o.db.updateUser("u1", { welcomed: 1 });
+        for (const width of [1280, 1000]) {
+            const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+            await ctx.addCookies(o.cookie().split("; ").map(p => { const [n, ...v] = p.split("="); return { name: n, value: v.join("="), url: o.base }; }));
+            const page = await ctx.newPage();
+            await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+            for (const view of ["tools", "help", "feed", "gamenight", "library", "deals"]) {
+                await page.goto(`${o.base}/${view}`, { waitUntil: "load" });
+                await page.locator(".hubbar .hubtab").first().waitFor({ timeout: 10_000 });
+                const cut = await page.evaluate(() => [...document.querySelectorAll(".hubbar .hubtab")].filter(a => { const r = a.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth; }).map(a => a.textContent));
+                assert.deepEqual(cut, [], `${view} at ${width}px`);
+                if (process.env.SHOT_DIR && view === "tools") await page.screenshot({ path: `${process.env.SHOT_DIR}/tabs-${width}.jpg`, type: "jpeg", quality: 70, clip: { x: 0, y: 0, width, height: 260 } });
+            }
+            await ctx.close();
+        }
+    } finally { await browser.close(); await o.close(); }
+});
