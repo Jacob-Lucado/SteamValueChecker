@@ -441,7 +441,7 @@ window.SVC_SITE = envIn => {
   }
 
   function drawHubbar(view) {
-    const hubOf = id => (HUB_ALIAS[id] ? NAV.find(g => g.id === HUB_ALIAS[id]) : NAV.find(g => g.pages.some(([p]) => p === id)));
+    const hubOf = id => (HUB_ALIAS[id] ? NAV.find(g => g.id === HUB_ALIAS[id]) : NAV.find(g => id && g.pages.some(([p]) => p === id)));
     const here = hubOf(view);
     const badge = n => (n ? h("span", { class: "badge-count", text: String(Math.min(99, n)) }) : null);
     let bar = NATIVE ? app.parentElement?.querySelector(":scope > .hubbar") : document.getElementById("hubbar");
@@ -461,7 +461,7 @@ window.SVC_SITE = envIn => {
   const BASE_TITLE = document.title;
   let pageLabel = null;
   function setPageTitle(view) {
-    const label = pageLabel = view === "home" ? null : NAV.flatMap(g => g.pages).find(([id]) => id === view)?.[1] ?? (HUB_ALIAS[view] ? "Game" : null);
+    const label = pageLabel = view === "home" ? null : NAV.flatMap(g => g.pages).find(([id]) => id && id === view)?.[1] ?? (HUB_ALIAS[view] ? "Game" : null);
     const count = /^\(\d+\) /.exec(document.title)?.[0] ?? "";
     document.title = count + (label ? `${label} · Steam Value Checker` : BASE_TITLE.replace(/^\(\d+\) /, ""));
   }
@@ -482,7 +482,7 @@ window.SVC_SITE = envIn => {
     const nav = document.getElementById("nav");
     const badge = n => (n ? h("span", { class: "badge-count", text: String(Math.min(99, n)) }) : null);
     closeMenu();
-    const hubOf = id => (HUB_ALIAS[id] ? NAV.find(g => g.id === HUB_ALIAS[id]) : NAV.find(g => g.pages.some(([p]) => p === id)));
+    const hubOf = id => (HUB_ALIAS[id] ? NAV.find(g => g.id === HUB_ALIAS[id]) : NAV.find(g => id && g.pages.some(([p]) => p === id)));
     const here = hubOf(view);
     nav.replaceChildren(...NAV.map(group => {
       const pages = group.pages.filter(([id]) => pageVisible(id));

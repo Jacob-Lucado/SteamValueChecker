@@ -1838,3 +1838,70 @@ test("the sidebar shows every page on a computer, and slides in from Menu on a p
 });
 
 
+
+// Every screen from a small phone up to 4K: nothing may poke out past the window's edge or force a sideways scroll.
+const SCREENS = [[320, 640], [390, 844], [768, 1024], [1024, 768], [1366, 768], [1920, 1080], [2560, 1440], [3840, 2160]];
+async function overflowOf(page) {
+    return page.evaluate(() => {
+        const vw = document.documentElement.clientWidth, bad = [];
+        const clipped = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o !== "visible") return true; } return false; };
+        for (const el of document.querySelectorAll("body *")) {
+            const r = el.getBoundingClientRect();
+            if (!r.width || r.right <= vw + 1 || clipped(el) || getComputedStyle(el).position === "fixed") continue;
+            bad.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}.${String(el.className).trim().split(/\s+/).slice(0, 2).join(".")} ${Math.round(r.right)}>${vw}`);
+            if (bad.length > 4) break;
+        }
+        for (const el of document.querySelectorAll("main li, main p, main td, main h1, main h2, main h3, main span, main a, main code")) {
+            if (bad.length > 4) break;
+            const range = document.createRange(); range.selectNodeContents(el); const r = range.getBoundingClientRect();
+            if (r.width && r.right > vw + 1 && !clipped(el)) bad.push(`text in ${el.tagName.toLowerCase()}.${String(el.className).trim().split(/\s+/)[0]} ${Math.round(r.right)}>${vw}: ${el.textContent.trim().slice(0, 40)}`);
+        }
+        const scroll = document.documentElement.scrollWidth > vw + 1 ? [`page scrolls sideways: ${document.documentElement.scrollWidth}>${vw}`] : [];
+        return [...scroll, ...bad];
+    });
+}
+
+test("the landing page fits every screen size, from a small phone to 4K", { timeout: 180_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const o = await setup({ config: { ownerId: "u1" }, extra: { botGuilds: () => true } });
+    try {
+        const problems = [];
+        for (const [width, height] of SCREENS) {
+            const page = await (await browser.newContext({ viewport: { width, height } })).newPage();
+            await page.goto(`${o.base}/`, { waitUntil: "load" });
+            await page.waitForFunction(() => (document.getElementById("app")?.innerText ?? "").trim().length > 200, null, { timeout: 15000 });
+            await page.waitForTimeout(400);
+            for (const p of await overflowOf(page)) problems.push(`${width}px: ${p}`);
+            const main = await page.evaluate(() => { const r = document.querySelector("main").getBoundingClientRect(); return { left: r.left, right: r.right, vw: document.documentElement.clientWidth }; });
+            if (main.right > main.vw + 1) problems.push(`${width}px: main ends at ${Math.round(main.right)}`);
+            if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/landing-${width}.jpg`, type: "jpeg", quality: 70 });
+            assert.doesNotMatch(await page.title(), /Your deals/, "the home page isn't named after a menu heading");
+            await page.close();
+        }
+        assert.deepEqual(problems, []);
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("every dashboard page fits a phone, a laptop and a 4K screen", { timeout: 900_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const o = await signedIn({ config: { ownerId: "u1" }, extra: { botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", members: 10, boosts: 0 }] } });
+    try {
+        const problems = [];
+        for (const [width, height] of [[320, 640], [1366, 768], [3840, 2160]]) {
+            const ctx = await browser.newContext({ viewport: { width, height } });
+            await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+            const page = await ctx.newPage();
+            await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+            for (const id of (process.env.ONLY ? process.env.ONLY.split(",") : PAGES)) {
+                await page.goto(`${o.base}/${id === "home" ? "" : id}`, { waitUntil: "load" });
+                await page.waitForFunction(() => (document.getElementById("app")?.innerText ?? "").trim().length >= 30, null, { timeout: 4000 }).catch(() => {});
+                await page.waitForTimeout(200);
+                for (const p of await overflowOf(page)) problems.push(`${width}px /${id}: ${p}`);
+            }
+            await ctx.close();
+        }
+        assert.deepEqual(problems, []);
+    } finally { await browser.close(); await o.close(); }
+});
