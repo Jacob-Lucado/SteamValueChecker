@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS partners (
     description TEXT NOT NULL DEFAULT '',
     url         TEXT NOT NULL,
     image       TEXT,
+    banner      TEXT,
     featured    INTEGER NOT NULL DEFAULT 0,
     sort        INTEGER NOT NULL DEFAULT 0,
     created_at  INTEGER NOT NULL
@@ -19,8 +20,8 @@ CREATE TABLE IF NOT EXISTS partners (
 export function partnerStore({ run, get, all }) {
     const listPartners = () => all("SELECT * FROM partners ORDER BY featured DESC, sort, id");
     const getPartner = id => get("SELECT * FROM partners WHERE id = ?", id) ?? null;
-    const addPartner = (p, at) => Number(run("INSERT INTO partners (name, kind, description, url, image, featured, sort, created_at) VALUES (?,?,?,?,?,?,?,?)", p.name, p.kind, p.description, p.url, p.image, p.featured ? 1 : 0, p.sort, at).lastInsertRowid);
-    const savePartner = (id, p) => run("UPDATE partners SET name = ?, kind = ?, description = ?, url = ?, image = ?, featured = ?, sort = ? WHERE id = ?", p.name, p.kind, p.description, p.url, p.image, p.featured ? 1 : 0, p.sort, id);
+    const addPartner = (p, at) => Number(run("INSERT INTO partners (name, kind, description, url, image, banner, featured, sort, created_at) VALUES (?,?,?,?,?,?,?,?,?)", p.name, p.kind, p.description, p.url, p.image, p.banner, p.featured ? 1 : 0, p.sort, at).lastInsertRowid);
+    const savePartner = (id, p) => run("UPDATE partners SET name = ?, kind = ?, description = ?, url = ?, image = ?, banner = ?, featured = ?, sort = ? WHERE id = ?", p.name, p.kind, p.description, p.url, p.image, p.banner, p.featured ? 1 : 0, p.sort, id);
     const dropPartner = id => run("DELETE FROM partners WHERE id = ?", id);
     return { listPartners, getPartner, addPartner, savePartner, dropPartner };
 }
@@ -35,6 +36,6 @@ const https = (v, what, required = false) => {
 export function cleanPartner(p = {}) {
     const name = String(p.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
     if (!name) throw new UserError("Give the partner a name.");
-    return { name, kind: PARTNER_KINDS[p.kind] ? p.kind : "server", description: String(p.description ?? "").trim().slice(0, 300), url: https(p.url, "partner's", true),
-        image: https(p.image, "picture"), featured: Boolean(p.featured), sort: Math.max(-999, Math.min(999, Math.round(Number(p.sort) || 0))) };
+    return { name, kind: PARTNER_KINDS[p.kind] ? p.kind : "server", description: String(p.description ?? "").replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 500), url: https(p.url, "partner's", true),
+        image: https(p.image, "logo"), banner: https(p.banner, "banner"), featured: Boolean(p.featured), sort: Math.max(-999, Math.min(999, Math.round(Number(p.sort) || 0))) };
 }

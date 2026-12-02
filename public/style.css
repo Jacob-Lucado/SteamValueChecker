@@ -2788,3 +2788,28 @@ body.has-side #account .theme-btn[aria-label="Search"] { display: none; }
 .md-del { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .md-del .field { flex: 1 1 220px; margin: 0; }
 @media (max-width: 560px) { .md-row { flex-wrap: wrap; } .md-row > div { flex-basis: calc(100% - 40px); } .md-hero { padding: 16px; } }
+
+/* ---------- Partner cards ---------- */
+.ptn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 18px; margin-top: 18px; align-items: start; }
+@media (min-width: 1000px) { .ptn-card.featured { grid-column: span 2; } }
+.ptn-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); transition: transform .18s ease, box-shadow .2s ease, border-color .18s ease; }
+.ptn-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.ptn-card.featured { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); box-shadow: 0 10px 30px -16px rgba(242, 184, 75, .55); }
+.ptn-banner { display: block; aspect-ratio: 1400 / 440; background: var(--soft); }
+.ptn-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ptn-body { display: flex; flex-direction: column; gap: 12px; padding: 18px; flex: 1; }
+.ptn-head { display: flex; gap: 14px; align-items: center; }
+.has-banner .ptn-head { margin-top: -50px; align-items: flex-end; }
+.ptn-logo { flex: none; width: 64px; height: 64px; border-radius: 16px; object-fit: cover; background: var(--soft-2); border: 3px solid var(--panel); box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
+.has-banner .ptn-logo { width: 76px; height: 76px; border-radius: 18px; }
+.ptn-logo.init { display: grid; place-items: center; font-size: 1.8rem; }
+.ptn-id { min-width: 0; display: grid; gap: 6px; }
+.has-banner .ptn-id { padding-bottom: 2px; }
+.ptn-id h3 { margin: 0; font-size: 1.2rem; text-transform: none; letter-spacing: 0; color: var(--white); line-height: 1.2; }
+.ptn-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ptn-kind { font-size: .76rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--text); border: 1px solid var(--line); }
+.ptn-feat { font-size: .76rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; color: var(--warn); background: rgba(242, 184, 75, .14); }
+.ptn-desc { margin: 0; color: var(--muted); line-height: 1.6; white-space: pre-line; }
+.ptn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 4px; }
+.ptn-owner { display: flex; gap: 6px; margin-left: auto; }
+@media (max-width: 560px) { .has-banner .ptn-head { margin-top: -30px; } .has-banner .ptn-logo { width: 60px; height: 60px; border-radius: 14px; } }

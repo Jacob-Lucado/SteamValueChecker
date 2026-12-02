@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.150", date: "2026-12-01", title: "Partner banners", items: [
+        "Partners can have a wide banner across the top of their card now, with their small logo sitting on it. Featured partners get a double-wide card, and descriptions keep their line breaks.",
+    ] },
     { version: "2026.12.149", date: "2026-12-01", title: "A sidebar you can tuck away", items: [
         "Every sidebar section has its own color now, and its subheadings (Your servers, Members, Learn…) light up in it so they stand out.",
         "On a computer, the little tab on the sidebar's edge slides it out of the way and back. The [ key does the same, and it remembers your choice.",

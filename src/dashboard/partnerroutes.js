@@ -7,7 +7,7 @@ export function createPartnerRoutes(ctx) {
     const { config, db, isOwner, now, session, softSession } = ctx;
     const owner = req => { const s = session(req); if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can change partners."); return s; };
     const wrap = fn => { try { return fn(); } catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message); throw e; } };
-    const shape = p => ({ id: p.id, name: p.name, kind: p.kind, kindLabel: PARTNER_KINDS[p.kind]?.[1] ?? "Partner", emoji: PARTNER_KINDS[p.kind]?.[0] ?? "🤝", description: p.description, url: p.url, image: p.image, featured: Boolean(p.featured), sort: p.sort });
+    const shape = p => ({ id: p.id, name: p.name, kind: p.kind, kindLabel: PARTNER_KINDS[p.kind]?.[1] ?? "Partner", emoji: PARTNER_KINDS[p.kind]?.[0] ?? "🤝", description: p.description, url: p.url, image: p.image, banner: p.banner ?? null, featured: Boolean(p.featured), sort: p.sort });
     return {
         "GET /api/public/partners": async req => {
             const s = softSession(req);
