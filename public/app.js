@@ -405,7 +405,7 @@ window.SVC_SITE = envIn => {
       // one-page sections (Home, Admin) are plain links
       if (pages.length === 1) {
         const href = group.id === "admin" && state.me && state.me.adminUrl ? state.me.adminUrl : "#/" + pages[0][0];
-        return h("a", { class: "side-link solo" + (active ? " active" : ""), href, "aria-current": active ? "page" : null }, icon, h("span", { class: "side-label" }, navText(group.id, group.label)), badge(unread));
+        return h("a", { class: "side-link solo" + (active ? " active" : ""), "data-g": group.id, href, "aria-current": active ? "page" : null }, icon, h("span", { class: "side-label" }, navText(group.id, group.label)), badge(unread));
       }
       const open = active || Boolean(sideOpen[group.id]);
       // keep a subheading only when a page you can see follows it
@@ -419,20 +419,38 @@ window.SVC_SITE = envIn => {
       }
       const list = h("div", { class: "side-pages", id: "side-" + group.id, hidden: !open },
         ...items.map(([id, text]) => !id ? h("div", { class: "side-sub", role: "presentation", text: navText("sub:" + text, text) }) : h("a", { class: "side-page" + (view === id ? " active" : ""), href: "#/" + id, "aria-current": view === id ? "page" : null }, h("span", {}, navText(id, text)), id === "notifications" ? badge(state.me && state.me.unread) : null)),
-        group.id === "help" && state.cfg && state.cfg.fanaticalUrl ? ext(state.cfg.fanaticalUrl, "FanaticalGrabber ↗", "side-page") : null,
-        group.id === "help" ? h("a", { class: "side-page", href: "/ai" }, h("span", { text: "AI companion (beta)" })) : null);
+        group.id === "help" ? h("div", { class: "side-sub", role: "presentation", text: navText("sub:More from us", "More from us") }) : null,
+        group.id === "help" ? h("a", { class: "side-page", href: "/ai" }, h("span", { text: "AI companion (beta)" })) : null,
+        group.id === "help" && state.cfg && state.cfg.fanaticalUrl ? ext(state.cfg.fanaticalUrl, "FanaticalGrabber ↗", "side-page") : null);
       const head = h("button", { type: "button", class: "side-head" + (active ? " here" : ""), "aria-expanded": String(open), "aria-controls": "side-" + group.id },
         icon, h("span", { class: "side-label" }, navText(group.id, group.label)), badge(unread), h("span", { class: "side-chev", "aria-hidden": "true" }));
       head.addEventListener("click", () => {
         const now = list.hidden; list.hidden = !now; head.setAttribute("aria-expanded", String(now));
         sideOpen[group.id] = now; try { localStorage.setItem("svc_side_open", JSON.stringify(sideOpen)); } catch { /* fine */ }
       });
-      return h("div", { class: "side-group" + (active ? " here" : "") }, head, list);
+      return h("div", { class: "side-group" + (active ? " here" : ""), "data-g": group.id }, head, list);
     }).filter(Boolean);
     // on small screens your account controls live at the top of the drawer; keep them when redrawing
     const acctEl = side.querySelector(":scope > #account");
     side.replaceChildren(...(acctEl ? [acctEl] : []), search, h("nav", { class: "side-groups", "aria-label": "Main" }, groups));
     side.querySelector(".side-page.active")?.scrollIntoView?.({ block: "nearest" });
+    // On a computer the sidebar can slide out of the way and back. The little tab on its edge does it, and so does [.
+    if (!document.getElementById("sidetab")) {
+      const tab = h("button", { type: "button", id: "sidetab", class: "sidetab", onclick: () => setSideHidden(!document.body.classList.contains("side-hidden")) }, h("span", { class: "sidetab-chev", "aria-hidden": "true" }));
+      document.body.append(tab);
+      document.addEventListener("keydown", e => {
+        if (e.key !== "[" || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+        if (window.matchMedia("(min-width: 900px)").matches) setSideHidden(!document.body.classList.contains("side-hidden"));
+      });
+      let hidden = false; try { hidden = localStorage.getItem("svc_side_hidden") === "1"; } catch { /* fine */ }
+      setSideHidden(hidden, true);
+    }
+  }
+  function setSideHidden(on, quiet) {
+    document.body.classList.toggle("side-hidden", on);
+    const tab = document.getElementById("sidetab");
+    if (tab) { tab.setAttribute("aria-label", on ? "Show the menu" : "Hide the menu"); tab.title = (on ? "Show the menu" : "Hide the menu") + " ( [ )"; tab.setAttribute("aria-expanded", String(!on)); }
+    if (!quiet) try { localStorage.setItem("svc_side_hidden", on ? "1" : "0"); } catch { /* fine */ }
   }
   function setSide(on) {
     document.body.classList.toggle("side-open", on);

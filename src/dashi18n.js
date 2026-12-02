@@ -13,6 +13,7 @@ export const ROWS = [
   ["Indie showcase", "Escaparate indie", "Vitrine indé", "Indie-Schaufenster", "Vitrine indie", "Vetrina indie", "Инди-витрина", "Wystawa indie", "Bağımsız vitrin", "インディー紹介", "인디 쇼케이스", "独立游戏展示"],
   ["Your deals", "Tus ofertas", "Vos offres", "Deine Angebote", "Suas ofertas", "Le tue offerte", "Ваши скидки", "Twoje okazje", "Fırsatların", "あなたのセール", "내 할인", "你的优惠"],
   ["Free stuff", "Gratis", "Gratuit", "Gratis", "Grátis", "Gratis", "Бесплатно", "Za darmo", "Ücretsiz", "無料", "무료", "免费"],
+  ["More from us", "Más de nosotros", "Plus de notre part", "Mehr von uns", "Mais de nós", "Altro da noi", "Ещё от нас", "Więcej od nas", "Bizden daha fazlası", "その他のサービス", "더 보기", "更多作品"],
   ["Bundles & more", "Paquetes y más", "Packs et plus", "Bundles und mehr", "Pacotes e mais", "Bundle e altro", "Наборы и другое", "Paczki i więcej", "Paketler ve dahası", "バンドルなど", "번들 외", "捆绑包及更多"],
   ["Find people", "Encontrar gente", "Trouver des joueurs", "Leute finden", "Encontrar pessoas", "Trova persone", "Найти людей", "Znajdź ludzi", "Oyuncu bul", "仲間を探す", "사람 찾기", "找人"],
   ["Plan and play", "Planear y jugar", "Organiser et jouer", "Planen und spielen", "Planejar e jogar", "Organizza e gioca", "Планы и игры", "Planuj i graj", "Planla ve oyna", "計画してプレイ", "계획하고 플레이", "计划与游玩"],

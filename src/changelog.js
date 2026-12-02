@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.149", date: "2026-12-01", title: "A sidebar you can tuck away", items: [
+        "Every sidebar section has its own color now, and its subheadings (Your servers, Members, Learn…) light up in it so they stand out.",
+        "On a computer, the little tab on the sidebar's edge slides it out of the way and back. The [ key does the same, and it remembers your choice.",
+    ] },
     { version: "2026.12.148", date: "2026-12-01", title: "A real My data page, and cleaner game news", items: [
         "My data now shows everything stored about you, counted live and grouped by area, with a download that really includes all of it.",
         "New on My data: privacy switches in one place, every browser and phone you're signed in on (sign any of them out), your linked accounts, and Clear buttons for one thing at a time, like just your alert history.",
