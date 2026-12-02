@@ -963,6 +963,51 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
         return until || founder || wall || payments.length ? { pass_ends: until, founder, wall_name: wall, alert_color: color, payments } : null;
     }
 
+    // My data: every table with a column that holds the member's own id. Found by looking at the database itself,
+    // so a new feature's table shows up on the page and in the download without anyone remembering to add it.
+    const OWN_COLS = new Set(["discord_id", "user_id", "author_id", "owner_id", "host_id", "added_by", "claimer_id", "creator_id", "winner_id", "buyer_id"]);
+    // Sign-ins, staff tools and moderation records aren't the member's to browse (a report would show who made it).
+    const NOT_THEIRS = new Set(["web_sessions", "admin_login", "admin_access", "staff_react", "staff_reads", "bans", "temp_bans", "mod_cases", "social_bans",
+        "giveaway_blocked", "giveaway_excluded", "gift_bans", "gift_reports", "feed_reports", "announcements"]);
+    const SECRET_COL = /token|secret|password|hash|verify_code|endpoint|p256dh|^auth$/i;
+    let ownList = null;
+    function ownTables() {
+        if (ownList) return ownList;
+        ownList = [];
+        for (const { name } of all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")) {
+            if (NOT_THEIRS.has(name)) continue;
+            const names = cols(name), mine = names.filter(c => OWN_COLS.has(c));
+            if (mine.length) ownList.push({ table: name, mine, keep: names.filter(c => !SECRET_COL.test(c)) });
+        }
+        return ownList;
+    }
+    const whereMine = t => t.mine.map(c => `"${c}" = ?`).join(" OR ");
+    /** [{ table, n }] for every table holding at least one row about this member. */
+    const userFootprint = id => ownTables().map(t => ({ table: t.table, n: get(`SELECT COUNT(*) AS n FROM "${t.table}" WHERE ${whereMine(t)}`, ...t.mine.map(() => id)).n })).filter(r => r.n > 0);
+    /** Every row about this member, table by table, without secrets. Pictures become a note of their size. */
+    function userRecords(id, cap = 2000) {
+        const out = {};
+        for (const t of ownTables()) {
+            const rows = all(`SELECT ${t.keep.map(c => `"${c}"`).join(", ")} FROM "${t.table}" WHERE ${whereMine(t)} LIMIT ${cap}`, ...t.mine.map(() => id));
+            if (rows.length) out[t.table] = rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v instanceof Uint8Array ? `(picture, ${v.length} bytes)` : v])));
+        }
+        return out;
+    }
+    // The pieces a member can wipe on their own without deleting the whole account.
+    const CLEARABLE = new Set(["items", "seen", "alert_log", "notifications", "library", "library_snapshots", "playtime_log", "reminders", "ai_notes", "title_fixes", "grabber_links", "calendar_feeds", "push_subs"]);
+    function clearUserTables(id, tables) {
+        let n = 0;
+        db.exec("BEGIN");
+        try {
+            for (const t of tables) {
+                if (!CLEARABLE.has(t)) throw new Error(`Can't clear ${t}`);
+                n += Number(run(`DELETE FROM ${t} WHERE ${cols(t).includes("discord_id") ? "discord_id" : "user_id"} = ?`, id).changes);
+            }
+            db.exec("COMMIT");
+        } catch (e) { db.exec("ROLLBACK"); throw e; }
+        return n;
+    }
+
     function deleteUser(discordId) {
         db.exec("BEGIN");
         try {
@@ -1063,6 +1108,6 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
         countLibrary, listLibrary, upsertLibrary, setLibraryPaid, removeLibrary, setLibraryStatus, setProfile, publicProfileIds, getProfileBySlug, upsertSnapshot, listSnapshots, hasSnapshotToday, usersWithLibrary, sharedLeaderboard, sharedFinished, sharedUsers, sharedHours, sharedHoursBetween, sharedGameHours,
         purgeHiddenGuilds, prunePolls, ownersOf, sharingMembers, setGameNight, gameNightOn, guildsWithGameNight, setGroupMin, setWeeklyDigest, guildsWithDigest, markGuildDigest, sharedWatchedItems, setFreeFeed, guildsWithFreeFeed, setHotMin, guildsWithHot, setSaleFeed, guildsWithSaleFeed, guildHasSeen, guildMarkSeen, pruneGuildSeen, guildStats, guildsWithGroupPings, getGuildDeal, setGuildDeal,
         addServerGame, listServerGames, getServerGame, toggleVote, removeServerGame,
-        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, ...embedsDb, ...formsDb, ...guidesDb, ...partnersDb, addXp: addXpAndPoints
+        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, userFootprint, userRecords, clearUserTables, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, ...embedsDb, ...formsDb, ...guidesDb, ...partnersDb, addXp: addXpAndPoints
     };
 }

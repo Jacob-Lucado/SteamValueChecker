@@ -10,7 +10,11 @@ const IMG = /\{STEAM_CLAN_IMAGE\}\/([A-Za-z0-9/_.-]+\.(?:png|jpe?g|gif|webp))/i;
 
 /** Plain text from a Steam post: no BBCode, HTML or Steam image tags, short, on whole words. */
 export function cleanPost(text, max = 380) {
-    let t = String(text ?? "").replace(/\{STEAM_CLAN_IMAGE\}\S*/g, " ").replace(/\[\/?[a-z0-9*]+(?:=[^\]]*)?\]/gi, " ").replace(/<[^>]+>/g, " ").replace(/https?:\/\/\S+/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#?\w+;/g, " ").replace(/\s+/g, " ").trim();
+    let t = String(text ?? "").replace(/\{STEAM_CLAN_IMAGE\}\S*/g, " ")
+        // Headings, paragraphs and line breaks end a thought, so they never glue two sentences together ("ReloadedSeason 1").
+        .replace(/\[\/(?:h[1-6]|p|list|olist|\*)\]|\[\*\]|<\/(?:h[1-6]|p|li|div)>|<br\s*\/?>|\r?\n/gi, " \u2029 ").replace(/\[\/?[a-z0-9*]+(?:=[^\]]*)?\]/gi, " ").replace(/<[^>]+>/g, " ").replace(/https?:\/\/\S+/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#?\w+;/g, " ").replace(/[^\S\u2029]+/g, " ").trim()
+        // A break right after a full stop is just a space; one after a heading or list item ("Full Intel") gets a dot so it still reads.
+        .replace(/([.!?:;…])\s*(?:\u2029\s*)+/g, "$1 ").replace(/(?:\s*\u2029\s*)+/g, " · ").replace(/^ · | · $/g, "").trim();
     if (t.length > max) t = t.slice(0, max).replace(/\s+\S*$/, "") + "…";
     return t;
 }
@@ -41,7 +45,7 @@ export function createNews({ fetchImpl = globalThis.fetch, now = () => Date.now(
         if (hit && now() - hit.at < ttlMs) return hit.items;
         if (now() < pausedUntil) return hit?.items ?? [];
         try {
-            const res = await fetchImpl(`https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${appid}&count=${perGame}&maxlength=6000&feeds=steam_community_announcements`, { signal: AbortSignal.timeout(8000) });
+            const res = await fetchImpl(`https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${appid}&count=${perGame}&maxlength=0&feeds=steam_community_announcements`, { signal: AbortSignal.timeout(8000) });
             if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { code: `http${res.status}` });
             const items = parseNews(await res.json(), appid);
             cache.set(appid, { at: now(), items }); state.lastOkAt = now(); note(true);

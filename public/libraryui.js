@@ -64,10 +64,15 @@
         if (!d.known) { out.className = "notice warn"; out.textContent = "I don't know any of your Steam games yet. Link Steam on the Steam page or import your wishlist."; return; }
         if (!d.posts.length) { out.className = "muted small"; out.textContent = "No recent news for your games right now."; return; }
         out.className = "news-list";
+        const when = t => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
         out.replaceChildren(...d.posts.map(p => h("a", { class: "news-card" + (p.patch ? " patch" : ""), href: p.url, target: "_blank", rel: "noopener noreferrer" },
-          p.image ? h("img", { src: p.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : steamArt(p.appid, "news-art", 120, 56),
-          h("div", { class: "news-text" }, h("div", { class: "news-game", text: (p.patch ? "🛠️ Patch notes · " : "📰 ") + p.game + " · " + new Date(p.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }) }),
-            h("div", { class: "news-title", text: p.title }), h("div", { class: "muted small", text: p.summary || "" })))));
+          h("div", { class: "news-media" }, p.image ? h("img", { src: p.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : steamArt(p.appid, "news-art", 460, 215),
+            h("span", { class: "news-tag", text: p.patch ? "🛠️ Patch notes" : "📰 News" })),
+          h("div", { class: "news-text" },
+            h("div", { class: "news-game" }, h("span", { class: "news-gname", text: p.game }), h("span", { text: when(p.date) })),
+            h("div", { class: "news-title", text: p.title }),
+            p.summary ? h("p", { class: "news-sum", text: p.summary }) : null,
+            h("span", { class: "news-more", text: "Read on Steam ↗" })))));
         go.textContent = "Refresh";
       }));
       return h("div", { class: "panel" }, h("div", { class: "row" }, h("h3", { text: "News for your games" }), go), out);

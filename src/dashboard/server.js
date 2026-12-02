@@ -103,7 +103,8 @@ import { fillGifted, fillPrices, fillRetail, importLibrary } from "../library.js
 import { regionPrices } from "../regions.js";
 import { calendarEntries, toIcs } from "../calendar.js";
 import { createLimiter } from "../ratelimit.js";
-import { publicWishlist } from "../profile.js";
+import { publicWishlist, setProfile as setProfilePage } from "../profile.js";
+import { groupFootprint, CLEAR as CLEARABLE_DATA, deviceName } from "../mydata.js";
 import { steamArt } from "../render.js";
 import { summarize } from "../report.js";
 import { buyOrWait } from "../advice.js";
@@ -1479,6 +1480,61 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
 
 
 
+        // My data: what's stored, where you're signed in, what's linked, privacy switches, and clearing one thing at a time.
+        "GET /api/mydata": async (req) => {
+            const s = session(req); const u = userRow(s);
+            const foot = db.userFootprint(s.userId), count = t => foot.find(r => r.table === t)?.n ?? 0;
+            const cur = sidKey(cookies(req)[COOKIE]);
+            const signins = [...sessions.entries()].filter(([, v]) => v.userId === s.userId && !v.adminOnly && v.expires > now())
+                .map(([k, v]) => ({ id: k.slice(2, 18), device: v.device ?? "A browser", kind: v.deviceKind ?? "computer", since: v.since ?? null, current: k === cur }))
+                .sort((a, b) => (b.current - a.current) || ((b.since ?? 0) - (a.since ?? 0)));
+            const steam = db.getSteamLink?.(s.userId), twitch = db.getTwitchLink?.(s.userId), prefs = db.getPrefs(s.userId);
+            return {
+                since: u.created_at ?? null,
+                total: foot.reduce((n, r) => n + r.n, 0),
+                groups: groupFootprint(foot),
+                signins,
+                linked: {
+                    steam: steam ? { id: steam.steamid, games: steam.games ?? 0 } : null,
+                    twitch: twitch ? { login: twitch.login } : null,
+                    extension: count("grabber_links"), calendar: count("calendar_feeds"), push: count("push_subs")
+                },
+                privacy: {
+                    profile: { on: Boolean(u.profile_public), slug: u.profile_slug ?? null },
+                    share: Boolean(u.share), nowplaying: Boolean(u.nowplaying), feed: Boolean(prefs.events), guestbook: Boolean(prefs.guestbook), dm: Boolean(prefs.dm)
+                },
+                clear: CLEARABLE_DATA.map(([id, label, desc, tables]) => ({ id, label, desc, n: tables.reduce((n, t) => n + count(t), 0) }))
+            };
+        },
+        "POST /api/mydata/clear": async (req, body) => {
+            const s = session(req); userRow(s);
+            const linked = { extension: ["grabber_links"], calendar: ["calendar_feeds"], push: ["push_subs"] };
+            const tables = CLEARABLE_DATA.find(c => c[0] === body.what)?.[3] ?? linked[body.what];
+            if (!tables) throw new HttpError(400, "Unknown thing to clear.");
+            const removed = db.clearUserTables(s.userId, tables);
+            pushEvent(db, "adminlog:datareq", { kind: "clear " + body.what, via: "Dashboard", at: now() }, 100);
+            return { removed };
+        },
+        "POST /api/mydata/privacy": async (req, body) => {
+            const s = session(req); const u = userRow(s), on = Boolean(body.on);
+            if (body.key === "profile") {
+                if (on && !u.profile_slug) throw new HttpError(400, "Pick a link for your page on the Profile page first.");
+                setProfilePage(db, s.userId, { enabled: on, slug: u.profile_slug });
+            } else if (body.key === "share" || body.key === "nowplaying") db.updateUser(s.userId, { [body.key]: on ? 1 : 0 });
+            else if (["feed", "guestbook", "dm"].includes(body.key)) db.setPrefs(s.userId, { [body.key === "feed" ? "events" : body.key]: on });
+            else throw new HttpError(400, "Unknown setting.");
+            return { ok: true, on };
+        },
+        // Sign out one other browser, or every one but this.
+        "POST /api/mydata/signout": async (req, body) => {
+            const s = session(req), cur = sidKey(cookies(req)[COOKIE]);
+            let n = 0;
+            for (const [k, v] of [...sessions.entries()]) {
+                if (v.userId !== s.userId || k === cur || v.adminOnly) continue;
+                if (body.all === true || k.slice(2, 18) === String(body.id ?? "")) { sessions.delete(k); n++; }
+            }
+            return { signedOut: n };
+        },
         "POST /api/mydata/delete": async (req, body) => {
             const s = session(req);
             if (body.confirm !== "DELETE") throw new HttpError(400, "Type DELETE to confirm.");
@@ -1592,7 +1648,9 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         if (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value);
         const id = randomBytes(32).toString("hex");
         if (data.userId && !data.adminOnly && Array.isArray(data.guilds) && data.guilds.length) { try { db.rememberGuilds(data.userId, data.guilds.map(g => g.id)); } catch { /* the server chip is a nicety */ } }
-        sessions.set(id, { ...data, expires: now() + ttl });
+        // Which browser and when, so My data can list the places you're signed in. Nothing more than the browser and system name.
+        const dev = deviceName(res.req?.headers?.["user-agent"]);
+        sessions.set(id, { ...data, device: dev.name, deviceKind: dev.kind, since: now(), expires: now() + ttl });
         setCookie(res, COOKIE, id, ttl / 1000);
     }
 
@@ -2145,8 +2203,11 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
 
             if (key === "GET /api/mydata/download") {
                 const s = session(req);
-                const data = exportJson(db, s.userId);
-                if (!data) throw new HttpError(404, "Nothing is stored about you.");
+                const base = exportJson(db, s.userId);
+                const records = db.userRecords(s.userId);
+                if (!base && !Object.keys(records).length) throw new HttpError(404, "Nothing is stored about you.");
+                // The easy-to-read summary first, then every stored row, table by table (sign-in keys and other secrets left out).
+                const data = JSON.stringify({ ...(base ? JSON.parse(base) : {}), exported_at: new Date(now()).toISOString(), everything: records }, null, 2);
                 pushEvent(db, "adminlog:datareq", { kind: "export", via: "Dashboard", at: now() }, 100);
                 return send(res, 200, data, {
                     "Content-Type": "application/json; charset=utf-8",

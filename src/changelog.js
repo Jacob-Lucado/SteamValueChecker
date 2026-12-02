@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.148", date: "2026-12-01", title: "A real My data page, and cleaner game news", items: [
+        "My data now shows everything stored about you, counted live and grouped by area, with a download that really includes all of it.",
+        "New on My data: privacy switches in one place, every browser and phone you're signed in on (sign any of them out), your linked accounts, and Clear buttons for one thing at a time, like just your alert history.",
+        "News for your games has new cards: big game art, a Patch notes badge, and previews that read properly instead of running sentences together.",
+    ] },
     { version: "2026.12.147", date: "2026-12-01", title: "Everything in its place", items: [
         "The sidebar is sorted into smaller headings now: Deals splits into Your deals, Free stuff and Bundles; Servers into Your servers, Members and Posts and tools; Help into Learn, Get help and About us. Play together and Creators got the same treatment.",
         "A few pages moved to where you'd look for them: Alert settings sits with your Wishlist under Deals, Steam account sits in Library, and Guides joined Social.",
