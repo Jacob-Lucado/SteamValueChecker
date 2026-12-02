@@ -13,7 +13,7 @@ test("posts are cleaned, linked to Steam, sorted, and patch notes are told apart
     const out = parseNews(feedJson([post("1", "Weekly sale", 5), post("2", "Patch 1.2.3 notes", 1, "[h1]Fixes[/h1][list][*]Fixed a crash[/list] {STEAM_CLAN_IMAGE}/44/abc.png see https://x.example/y &amp; more"), { gid: "", title: "x", date: 1 }]), 1245620);
     assert.deepEqual(out.map(p => p.gid), ["2", "1"]);
     assert.equal(out[0].patch, true); assert.equal(out[1].patch, false);
-    assert.equal(out[0].summary, "Fixes Fixed a crash see & more"); assert.equal(out[0].image, "https://clan.fastly.steamstatic.com/images/44/abc.png");
+    assert.equal(out[0].summary, "Fixes · Fixed a crash · see & more"); // a heading and a list item no longer run into the next sentence assert.equal(out[0].image, "https://clan.fastly.steamstatic.com/images/44/abc.png");
     assert.equal(out[0].url, "https://steamcommunity.com/games/1245620/announcements/detail/2");
     assert.equal(cleanPost("a ".repeat(400), 50).endsWith("…"), true);
     for (const t of ["Hotfix 3", "Update 4: new map", "v1.0.2", "Changelog"]) assert.equal(isPatchNote(t), true, t);

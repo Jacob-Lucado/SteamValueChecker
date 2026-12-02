@@ -2739,7 +2739,8 @@ body.has-side #account .theme-btn[aria-label="Search"] { display: none; }
 .md-stat { display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px; background: var(--soft); }
 .md-stat b { font-size: 1.6rem; line-height: 1.15; letter-spacing: -.01em; }
 .md-stat span { color: var(--muted); font-size: .82rem; }
-.md-hero-actions { display: grid; gap: 6px; flex: 0 1 300px; }
+.md-hero-actions { display: grid; gap: 6px; flex: 1 1 240px; min-width: 0; }
+.md-hero-actions .btn { white-space: normal; text-align: center; }
 .md-hero-actions p { margin: 0; }
 .md-sec { margin-bottom: 18px; }
 .md-sec-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
