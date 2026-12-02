@@ -225,6 +225,8 @@ const FILES = {
     "/page-partners.jpg": ["page-partners.jpg", "image/jpeg"],
     "/page-can-i-run.jpg": ["page-can-i-run.jpg", "image/jpeg"],
     "/page-guides.jpg": ["page-guides.jpg", "image/jpeg"],
+    "/partner-gamehub.webp": ["partner-gamehub.webp", "image/webp"],
+    "/partner-gamehub-wide.webp": ["partner-gamehub-wide.webp", "image/webp"],
     "/page-live-giveaways.jpg": ["page-live-giveaways.jpg", "image/jpeg"],
     "/communitiesui.js": ["communitiesui.js", "text/javascript; charset=utf-8"],
     "/xpui.js": ["xpui.js", "text/javascript; charset=utf-8"],
