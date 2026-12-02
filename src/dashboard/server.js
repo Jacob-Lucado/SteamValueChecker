@@ -105,6 +105,9 @@ import { calendarEntries, toIcs } from "../calendar.js";
 import { createLimiter } from "../ratelimit.js";
 import { publicWishlist, setProfile as setProfilePage } from "../profile.js";
 import { groupFootprint, CLEAR as CLEARABLE_DATA, deviceName } from "../mydata.js";
+import { partnersShareSvg } from "../partnerart.js";
+import { PARTNER_KINDS } from "../partners.js";
+import { svgToPng, fetchImageDataUri } from "../imgrender.js";
 import { steamArt } from "../render.js";
 import { summarize } from "../report.js";
 import { buyOrWait } from "../advice.js";
@@ -226,6 +229,8 @@ const FILES = {
     "/page-can-i-run.jpg": ["page-can-i-run.jpg", "image/jpeg"],
     "/page-guides.jpg": ["page-guides.jpg", "image/jpeg"],
     "/partner-gamehub.webp": ["partner-gamehub.webp", "image/webp"],
+    "/partner-gamehub.png": ["partner-gamehub.png", "image/png"],
+    "/partner-gamehub-wide.png": ["partner-gamehub-wide.png", "image/png"],
     "/partner-gamehub-wide.webp": ["partner-gamehub-wide.webp", "image/webp"],
     "/page-live-giveaways.jpg": ["page-live-giveaways.jpg", "image/jpeg"],
     "/communitiesui.js": ["communitiesui.js", "text/javascript; charset=utf-8"],
@@ -1795,25 +1800,68 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         }
         return send(res, 200, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
     }
+    // The Partners page's link picture: the site's branding plus the featured partner (the first in the list), redrawn when the list changes.
+    let partnerArt = null;
+    const partnerList = () => { try { return db.listPartners?.() ?? []; } catch { return []; } };
+    const partnersKey = list => createHash("sha1").update(JSON.stringify(list.map(p => [p.id, p.name, p.kind, p.description, p.image, p.banner, p.featured, p.sort]))).digest("hex").slice(0, 10);
+    async function partnerImage(link) {
+        if (!link) return null;
+        let u; try { u = new URL(link, origin); } catch { return null; }
+        if (u.origin === new URL(origin).origin) {
+            // our own files: the picture renderer can't read WebP, so use the PNG copy next to it when there is one
+            let path = u.pathname;
+            if (/\.webp$/i.test(path) && FILES[path.replace(/\.webp$/i, ".png")]) path = path.replace(/\.webp$/i, ".png");
+            const f = FILES[path];
+            if (!f || !/^image\/(png|jpeg)$/.test(f[1])) return null;
+            const buf = await loadFile(f[0]);
+            return buf ? `data:${f[1]};base64,${Buffer.from(buf).toString("base64")}` : null;
+        }
+        const uri = await fetchImageDataUri(u.href).catch(() => null);
+        return uri && /^data:image\/(png|jpeg|gif)/.test(uri) ? uri : null;
+    }
+    async function partnersPng() {
+        const list = partnerList(), key = partnersKey(list);
+        if (partnerArt?.key === key) return partnerArt.png;
+        const kind = p => PARTNER_KINDS[p.kind] ?? ["", "Partner"];
+        const [top, ...rest] = list;
+        const logo = await loadFile("logo.png");
+        const featured = top ? { name: top.name, kindLabel: kind(top)[1], description: top.description, logo: await partnerImage(top.image), banner: await partnerImage(top.banner) } : null;
+        const others = await Promise.all(rest.slice(0, 6).map(async p => ({ name: p.name, logo: await partnerImage(p.image) })));
+        const png = svgToPng(partnersShareSvg({ featured, others, total: list.length, siteLogo: logo ? `data:image/png;base64,${Buffer.from(logo).toString("base64")}` : null, host: new URL(origin).host }), 1200);
+        partnerArt = { key, png };
+        return png;
+    }
+
     // The app's public pages each get their own title, description, picture and questions (see pageseo.js), so search results and link cards
     // say what the page is for instead of repeating the home page. A single ticket (/support/12) is private and kept out of search.
     async function servePageShell(res, key, ticket, extra = null) {
         const seo = extra?.seo ?? PAGE_SEO[key], body = await loadFile("index.html");
         if (!seo || !body) return send(res, 404, "Not found", { "Content-Type": "text/plain" });
         let html = body.toString("utf8");
-        const { title, desc } = seo, faq = seo.faq ?? [], url = extra?.url ?? `${origin}/${key}`, img = extra?.img ?? `${origin}/page-${key}.jpg?v=1`;
+        let { title, desc } = seo, alt = seo.alt, imgType = "image/jpeg";
+        const faq = seo.faq ?? [], url = extra?.url ?? `${origin}/${key}`;
+        let img = extra?.img ?? `${origin}/page-${key}.jpg?v=1`;
+        // Partners: the picture is drawn from the list, with the featured partner on it, and the text names them too.
+        if (key === "partners" && !extra?.img) {
+            const list = partnerList();
+            if (list.length) {
+                img = `${origin}/og/partners.png?v=${partnersKey(list)}`; imgType = "image/png";
+                desc = `${desc} Featuring ${list[0].name}${list.length > 1 ? ` and ${list.length - 1} more` : ""}.`;
+                alt = `Steam Value Checker partners, featuring ${list[0].name}`;
+            }
+        }
         const set = (re, v) => { html = html.replace(re, `$1${escHtml(v).replace(/\$/g, "$$$$")}"`); };
         set(/(<meta property="og:title" content=")[^"]*"/, title); set(/(<meta name="twitter:title" content=")[^"]*"/, title);
         set(/(<meta property="og:description" content=")[^"]*"/, desc); set(/(<meta name="twitter:description" content=")[^"]*"/, desc); set(/(<meta name="description" content=")[^"]*"/, desc);
         set(/(<meta property="og:url" content=")[^"]*"/, url); set(/(<link rel="canonical" href=")[^"]*"/, url);
         set(/(<meta property="og:image" content=")[^"]*"/, img); set(/(<meta name="twitter:image" content=")[^"]*"/, img);
-        set(/(<meta property="og:image:alt" content=")[^"]*"/, seo.alt); set(/(<meta name="twitter:image:alt" content=")[^"]*"/, seo.alt);
+        set(/(<meta property="og:image:alt" content=")[^"]*"/, alt); set(/(<meta name="twitter:image:alt" content=")[^"]*"/, alt);
         const ld = [{ "@context": "https://schema.org", "@type": key === "support" ? "ContactPage" : key === "about" ? "AboutPage" : "WebPage", name: title, url, description: desc, isPartOf: { "@type": "WebSite", name: "Steam Value Checker", url: origin }, primaryImageOfPage: img.replace(/\?.*/, "") },
             { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Steam Value Checker", item: origin + "/" }, { "@type": "ListItem", position: 2, name: title.split(/ [|:] /)[0], item: url }] },
             ...(extra?.ld ?? []),
             ...(faq.length ? [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }] : [])];
         html = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/, () => ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, "\\u003c")}</script>`).join("\n"))
-            .replace(/<meta property="og:image:type" content="[^"]*">/, '<meta property="og:image:type" content="image/jpeg">')
+            .replace(/<meta property="og:image:type" content="[^"]*">/, `<meta property="og:image:type" content="${imgType}">`)
             .replace(/<title>[^<]*<\/title>/, () => `<title>${escHtml(title)}</title>`)
             .replace(/<meta name="robots" content="[^"]*">/, ticket || seo.noindex ? '<meta name="robots" content="noindex,nofollow">' : '<meta name="robots" content="index,follow,max-image-preview:large">');
         // the same answers as plain text, for anything that doesn't run the page's scripts
@@ -2203,6 +2251,10 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
                 return send(res, 200, Buffer.from(hit.pngs[Number(wrappedPng[1]) - 1]), { "Content-Type": "image/png", "Cache-Control": "private, max-age=300", "Content-Disposition": `inline; filename="wrapped-${year}-${wrappedPng[1]}.png"` });
             }
 
+            if (key === "GET /og/partners.png") {
+                if (!partnerList().length) return send(res, 302, "", { Location: "/page-partners.jpg?v=1" });
+                return send(res, 200, Buffer.from(await partnersPng()), { "Content-Type": "image/png", "Cache-Control": "public, max-age=600" });
+            }
             if (key === "GET /api/mydata/download") {
                 const s = session(req);
                 const base = exportJson(db, s.userId);
