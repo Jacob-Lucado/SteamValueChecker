@@ -309,7 +309,7 @@ window.SVC_SITE = envIn => {
   const setLoc = path => { const u = new URL(String(path).replace(/^#/, ""), location.origin); LOC.pathname = u.pathname; LOC.search = u.search; LOC.hash = ""; };
   if (NATIVE) setLoc(env.path || "/");
   const routeText = () => {
-    const h = LOC.hash.replace(/^#\/?/, "");
+    const h = /^#\//.test(LOC.hash) ? LOC.hash.slice(2) : ""; // only #/page is a page; #pc=… and #section belong to the page itself
     return h || LOC.pathname.replace(/^\/+|\/+$/g, "") + LOC.search;
   };
   const navigate = path => {

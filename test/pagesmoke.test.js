@@ -1751,6 +1751,58 @@ test("Can I run it? compares a game's real Steam requirements with your PC", { t
     } finally { await browser.close(); await o.close(); }
 });
 
+test("Can I run it? fills in a whole PC from the PowerShell link, Steam's System Information or a DxDiag file", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { readFileSync } = await import("node:fs");
+    const REAL = JSON.parse(readFileSync(new URL("./fixtures/steam-requirements.json", import.meta.url), "utf8"));
+    const GID = "018d937f-0000-7000-8000-000000000002";
+    const steam = async u => { const id = /appids=(\d+)/.exec(u)[1]; return { ok: true, json: async () => ({ [id]: { success: true, data: { name: REAL[id].name, header_image: null, pc_requirements: REAL[id].pc_requirements } } }) }; };
+    const o = await setup({ extra: { canIRunFetch: steam },
+        itadExtra: { lookupTitles: async ts => ts.map(x => ({ title: x, id: /elden/i.test(x) ? GID : null, matched: "ELDEN RING" })), getTitle: async () => ({ title: "ELDEN RING", appid: 1245620 }) } });
+    const STEAM_INFO = "Computer Information:\n    Manufacturer:  Micro-Star International Co., Ltd.\n\nProcessor Information:\n    CPU Vendor:  AuthenticAMD\n    CPU Brand:  AMD Ryzen 5 5600X 6-Core Processor              \n    Speed:  3701 MHz\n    12 logical processors\n    6 physical processors\n\nOperating System Version:\n    Windows 11 (64 bit)\n    NTFS:  Supported\n\nVideo Card:\n    Driver:  NVIDIA GeForce RTX 3060\n    DirectX Driver Name:  nvldumd.dll\n\nMemory:\n    RAM:  16310 Mb\n\nHard Drives:\n    Total Hard Disk Space Available:  1907726 MB\n    Largest Free Hard Disk Block:  40960 MB\n";
+    const DXDIAG = "------------------\nSystem Information\n------------------\n      Operating System: Windows 10 Pro 64-bit (10.0, Build 19045)\n             Processor: Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz (8 CPUs), ~3.6GHz\n                Memory: 32768MB RAM\n       DirectX Version: DirectX 12\n---------------\nDisplay Devices\n---------------\n           Card name: NVIDIA GeForce RTX 2070 SUPER\n-------------\nDisk & DVD/CD-ROM Drives\n-------------\n      Drive: C:\n Free Space: 310.5 GB\n      Drive: D:\n Free Space: 1.2 TB\n";
+    try {
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        // 1. The PowerShell line's link: everything filled in, and the answers dropped from the address.
+        const pc = encodeURIComponent(JSON.stringify({ cpu: "AMD Ryzen 7 5800X3D 8-Core Processor           ", t: 16, gpu: "NVIDIA GeForce RTX 3070", mb: 32693, os: "Microsoft Windows 11 Pro", b: "64-bit", free: 512 }));
+        await page.goto(`${o.base}/can-i-run?game=elden+ring#pc=${pc}`, { waitUntil: "load" });
+        await page.locator(".cir-verdict").waitFor({ timeout: 10_000 });
+        assert.equal(await page.getByLabel("Processor").inputValue(), "AMD Ryzen 7 5800X3D");
+        assert.equal(await page.getByLabel("Graphics card").inputValue(), "NVIDIA GeForce RTX 3070");
+        assert.equal(await page.getByLabel("Memory").inputValue(), "32");
+        assert.doesNotMatch(page.url(), /#pc=/, "the answers don't stay in the address");
+        assert.match(await page.locator(".cir-chips").innerText(), /Windows 11, 64-bit[\s\S]*16[\s\S]*512 GB/);
+        assert.match(await page.locator(".cir-table").innerText(), /512 GB free[\s\S]*Windows 11, 64-bit[\s\S]*Version 12/);
+        // 2. Steam's System Information, pasted: only 40 GB free, so the storage row and a heads-up say so.
+        await page.getByRole("button", { name: "⚡ Fill in my PC for me" }).click();
+        await page.locator("textarea[aria-label^='Steam']").fill(STEAM_INFO);
+        await page.getByRole("button", { name: "Read it" }).click();
+        await page.locator(".cir-verdict").waitFor();
+        await page.waitForFunction(() => /40 GB free/.test(document.querySelector(".cir-table")?.innerText || ""));
+        assert.equal(await page.getByLabel("Processor").inputValue(), "AMD Ryzen 5 5600X");
+        assert.equal(await page.getByLabel("Memory").inputValue(), "16");
+        assert.match(await page.locator(".notice.warn").innerText(), /enough free space/);
+        // 3. A DxDiag report, uploaded.
+        await page.getByRole("button", { name: "⚡ Fill in my PC for me" }).click();
+        await page.locator("input[aria-label='DxDiag text file']").setInputFiles({ name: "DxDiag.txt", mimeType: "text/plain", buffer: Buffer.from(DXDIAG) });
+        await page.waitForFunction(() => document.querySelector("input[aria-label='Processor']").value === "Intel Core i7-9700K");
+        assert.equal(await page.getByLabel("Graphics card").inputValue(), "NVIDIA GeForce RTX 2070 SUPER");
+        assert.equal(await page.getByLabel("Memory").inputValue(), "32");
+        await page.waitForFunction(() => /1,228 GB free/.test(document.querySelector(".cir-table")?.innerText || ""));
+        assert.match(await page.locator(".cir-chips").innerText(), /Windows 10 Pro, 64-bit/);
+        // The command itself points back at this site.
+        await page.getByRole("button", { name: "⚡ Fill in my PC for me" }).click();
+        assert.match(await page.locator("textarea.cir-cmd").inputValue(), new RegExp(`Start-Process \\("${o.base.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}/can-i-run#pc=`));
+        assert.deepEqual(errors, []);
+        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/canirun-fill.jpg`, type: "jpeg", quality: 75, fullPage: true });
+        await ctx.close();
+    } finally { await browser.close(); await o.close(); }
+});
+
 test("Partners: the owner adds one on the page; Discover filters players by tag", { timeout: 120_000 }, async t => {
     const browser = await launchBrowser();
     if (!browser) return t.skip("no Chromium here");

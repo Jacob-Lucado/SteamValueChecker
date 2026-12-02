@@ -25,8 +25,9 @@
       return bits.length ? h("div", { class: "lx-proof" }, bits) : null;
     };
     // Three ways in, right under the hero, each with a tiny picture of what you get.
+    const toAreas = e => { e.preventDefault(); document.getElementById("lx-areas")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
     const tiles = () => h("section", { class: "lx-sec lx-start" },
-      h("div", { class: "lx-start-head" }, h("h2", { text: "Start with what you came for" }), h("a", { href: "#lx-areas", text: "See all six areas →" })),
+      h("div", { class: "lx-start-head" }, h("h2", { text: "Start with what you came for" }), h("a", { href: "#lx-areas", text: "See all six areas →", onclick: toAreas })),
       h("div", { class: "lx-tiles" },
         h("a", { class: "lx-tile t-deals", href: state.me ? "#/wishlist" : "/discord-game-deals-bot" },
           h("span", { class: "lx-tile-k", text: "Deals and alerts" }), h("b", { text: "Get pinged at your price" }), h("span", { text: "Any sale, a percent off, your number, or only an all-time low." }),
@@ -36,7 +37,7 @@
         h("a", { class: "lx-tile t-lib", href: state.me ? "#/value" : "/steam-library-value" },
           h("span", { class: "lx-tile-k", text: "Your library" }), h("b", { text: "See what it's really worth" }), h("span", { text: "Link Steam once. Get paid vs. worth, hours, and what you never played." }),
           h("div", { class: "lx-tile-split", "aria-hidden": "true" }, h("i", { class: "a" }), h("i", { class: "b" })), h("div", { class: "lx-tv-row small", "aria-hidden": "true" }, h("span", { text: "Paid 40%" }), h("span", { text: "Saved 60%" }))),
-        h("a", { class: "lx-tile t-srv", href: state.me ? "#/setup" : "#lx-areas" },
+        h("a", { class: "lx-tile t-srv", href: state.me ? "#/setup" : "#lx-areas", onclick: state.me ? null : toAreas },
           h("span", { class: "lx-tile-k", text: "Your server" }), h("b", { text: "Run it from one page" }), h("span", { text: "Free games, giveaways, game nights, XP and a shop, switched on in a click." }),
           h("div", { class: "lx-tile-chips", "aria-hidden": "true" }, h("span", { text: "#free-games" }), h("span", { text: "#giveaways" }), h("span", { text: "#game-night" })))));
 

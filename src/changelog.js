@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.152", date: "2026-12-02", title: "Can I run it? fills in your whole PC", items: [
+        "Four ways to fill in your PC: one copy-and-paste command for Windows, Steam's System Information, a DxDiag report, or asking your browser. The first three get your exact processor, memory and free space.",
+        "Results now check your Windows version, free storage and DirectX against the game too, with a heads-up when one of them falls short.",
+    ] },
     { version: "2026.12.151", date: "2026-12-02", title: "A cleaner front door and a real home page", items: [
         "Signed in, Home is your own dashboard now: your library's worth, games that hit your price, wishlist games getting close, the next setup steps, free games to claim, your servers and what's coming up.",
         "The top bar is down to a notification bell, one settings gear (theme, contrast, language, currency, desktop theme) and your name, which opens your account pages and Log out.",

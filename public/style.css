@@ -2991,3 +2991,29 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 /* Steam is the main way in, so it leads the Sign in menu and looks like the button it is. */
 .menu a.tb-steam { background: #1b2838; border: 1px solid #2a475e; color: #fff; font-weight: 650; margin-bottom: 4px; }
 .menu a.tb-steam:hover { background: #2a475e; color: #fff; }
+/* Can I run it: what we know beyond the three boxes, and the paste-from-Steam panel. */
+.cir-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cir-chips:empty { display: none; }
+.cir-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 11px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); font-size: 13px; }
+.cir-chip .k { color: var(--muted); }
+.cir-chip b { color: var(--white); font-weight: 650; }
+.cir-paste { display: grid; gap: 12px; padding: 14px; border-radius: 12px; border: 1px dashed var(--line); background: var(--soft); }
+.cir-paste-how { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; }
+.cir-paste-how ol { margin: 6px 0 0; padding-left: 20px; color: var(--text); font-size: 14px; line-height: 1.6; }
+.cir-paste-how input[type="file"] { max-width: 100%; font-size: 13px; }
+.cir-paste textarea { min-height: 110px; }
+.cir-cmd-wrap { display: grid; gap: 8px; }
+.cir-cmd-wrap ol { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.cir-cmd { font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-height: 0 !important; resize: none; }
+.cir-or { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.cir-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 700px) { .cir-ways { grid-template-columns: minmax(0, 1fr); } }
+.cir-way { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.cir-way-head { display: flex; align-items: center; gap: 10px; }
+.cir-way-head h4 { margin: 0; font-size: 15px; color: var(--white); }
+.cir-way-n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 12px; font-weight: 800; background: var(--accent); color: var(--on-accent); }
+.cir-gets { margin: 0; font-size: 12.5px; color: var(--good); font-weight: 600; }
+.cir-way ol { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+.cir-way textarea { min-height: 70px; font-size: 12px; }
+.cir-way input[type="file"] { max-width: 100%; font-size: 13px; }
+.cir-way > .btn, .cir-way > .chips { margin-top: auto; }
