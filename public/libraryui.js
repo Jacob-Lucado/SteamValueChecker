@@ -20,11 +20,24 @@
       toast(`Added ${r.added}, updated ${r.updated}.` + (r.notFound.length ? ` ${r.notFound.length} not found.` : ""), "ok"); load();
     }) });
 
+    // One line that says what's connected and what's missing, instead of a wall of instructions at the top.
+    let extLinked = null, unpriced = null;
+    const statusLine = h("div", { class: "lib-status", role: "status" });
+    const dot = cls => h("i", { class: "lib-dot " + cls, "aria-hidden": "true" });
+    function drawStatus() {
+      const steam = state.me.steam && state.me.steam.linked;
+      const bits = [h("a", { class: "lib-st", href: "#/steam" }, dot(steam ? "ok" : "warn"), steam ? "Steam linked" : "Steam not linked: link it to sync every game you own, with playtime")];
+      if (extLinked !== null) bits.push(h("span", { class: "lib-st" + (extLinked ? "" : " muted") }, dot(extLinked ? "ok" : "warn"), extLinked ? "FanaticalGrabber connected" : unpriced ? `FanaticalGrabber not connected, so ${unpriced} game${unpriced === 1 ? " has" : "s have"} no price paid yet` : "FanaticalGrabber not connected"));
+      if (extLinked === false) bits.push(h("button", { type: "button", class: "btn gray small lib-st-go", text: "Connect it", onclick: () => openDrawer(true) }));
+      statusLine.replaceChildren(...bits);
+    }
+
     // One-click send from the FanaticalGrabber extension: a link code the extension keeps, shown here only once.
     const grabberOut = h("div", { class: "muted small", text: "Loading…" });
     async function grabberLoad() {
       try {
         const { link } = await api("/api/grabber");
+        extLinked = Boolean(link); drawStatus();
         const make = h("button", { class: "btn blue small", text: link ? "Make a new code" : "Make a link code" });
         make.addEventListener("click", () => busy(make, async () => {
           const { token } = await api("/api/grabber/token", { action: "new" });
@@ -113,6 +126,9 @@
         state.me.library = d.rows.length;
         if (!d.rows.length) { body.className = ""; body.replaceChildren(h("div", { class: "empty", text: "Your library is empty. Add games above, import a FanaticalGrabber export, or send results from the Value Checker." }), bundlesPanel(() => load())); return; }
         const t = d.totals, cur = d.currency;
+        unpriced = t.estGames || 0; drawStatus();
+        const hours = d.rows.reduce((a, r) => a + (r.minutes || 0), 0) / 60;
+        const num5 = (k, v, sub, cls) => h("div", { class: "lib-num" }, h("span", { class: "k", text: k }), h("span", { class: "v" + (cls ? " " + cls : ""), text: v }), sub ? h("span", { class: "s", text: sub }) : null);
         const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: v }), sub && h("div", { class: "s", text: sub }));
         const snaps = d.snapshots;
         const b = d.buyer;
@@ -299,33 +315,68 @@
           h("div", { class: "chips" }, chip("Co-op games only", view.coop, () => { view.coop = !view.coop; view.page = 0; drawFilters(); drawTable(); })),
           allGenres.length ? h("div", {}, h("div", { class: "muted small", text: "Genres (a game must match all you pick)" }), h("div", { class: "chips" }, allGenres.map(g => chip(g, view.genres.has(g), () => { view.genres.has(g) ? view.genres.delete(g) : view.genres.add(g); view.page = 0; drawFilters(); drawTable(); })))) : h("p", { class: "muted small", text: "Genres appear after your Steam library has been read once." }),
           view.genres.size || view.play !== "all" || view.coop ? h("button", { class: "btn gray small", type: "button", text: "Clear filters", onclick: () => { view.genres.clear(); view.coop = false; view.play = "all"; playSel.value = "all"; view.page = 0; drawFilters(); drawTable(); } }) : null);
+        // Quick tabs over the table, and the legend under the totals, both jump straight to a slice of the library.
+        const by = st => d.rows.filter(r => (r.status || "backlog") === st).length;
+        const never = d.rows.filter(r => !r.minutes && (r.status || "backlog") === "backlog").length;
+        const show = (status, play) => () => { view.status = status; view.play = play; statusFilter.value = status; playSel.value = play; view.page = 0; drawFilters(); drawTable(); drawQuick(); };
+        const split = [["Finished", by("finished"), "fin", show("finished", "all")], ["Playing", by("playing"), "ply", show("playing", "all")], ["Played", by("played") + by("dropped"), "pld", show("played", "all")],
+          ["Started", by("backlog") - never, "sta", show("backlog", "light")], ["Never played", never, "nev", show("backlog", "never")]];
+        const quick = h("div", { class: "lib-quick", role: "group", "aria-label": "Show" });
+        const QUICK = [["All", d.rows.length, "all", "all"], ["Playing", by("playing"), "playing", "all"], ["Never played", never, "backlog", "never"], ["Finished", by("finished"), "finished", "all"]];
+        function drawQuick() {
+          quick.replaceChildren(...QUICK.map(([label, count, st, pl]) => h("button", { type: "button", class: "lib-q", "aria-pressed": String(view.status === st && view.play === pl), onclick: show(st, pl) }, label, h("b", { text: count.toLocaleString() }))));
+        }
+        statusFilter.addEventListener("change", drawQuick); playSel.addEventListener("change", drawQuick);
+        drawQuick();
         drawFilters(); syncHead();
         drawTable();
 
         body.className = "";
         body.replaceChildren(
-          h("div", { class: "grid five" }, tile("Games", String(t.games), t.paidGames < t.games ? `${t.paidGames} with what you paid` : ""), tile("You paid", money(t.paid, cur), t.paidGames ? `real prices, ${t.paidGames} games` : "no prices logged yet"),
-            tile("Estimated paid", (t.estGames ? "~" : "") + money(t.estPaid, cur), t.estGames ? `${t.estGames} games guessed at their lowest-ever price. Log real prices with the extension.` : "every game has a real price"),
-            tile("Worth at MSRP", money(t.msrp, cur)), tile("Saved vs MSRP", money(t.saved, cur), t.msrpPaid > 0 ? Math.round(t.savedPct) + "% off" : "add prices to see savings")),
-          h("div", { class: "grid four" }, tile("Not started", String(t.backlogGames), t.backlogPaid > 0 ? money(t.backlogPaid, cur) + " spent on unplayed games" : ""), tile("Playing", String(t.playing)), tile("Finished", String(t.finished)),
-            h("div", { class: "tile" }, h("div", { class: "k", text: "What to play next" }), nextBtn)),
+          h("section", { class: "panel lib-totals", "aria-label": "Totals" },
+            h("div", { class: "lib-nums" },
+              num5("Worth at full price", money(t.msrp, cur)),
+              t.paidGames ? num5("You paid", money(t.paid, cur), t.paidGames < t.games ? `${t.paidGames} of ${t.games} games priced` : null) : num5("Estimated paid", "~" + money(t.estPaid, cur), "lowest-ever prices until you log real ones"),
+              num5("Saved", t.msrpPaid > 0 ? money(t.saved, cur) : "–", t.msrpPaid > 0 ? Math.round(t.savedPct) + "% off" : "add prices to see it", "good"),
+              num5("Hours played", hours ? Math.round(hours).toLocaleString() : "–", hours ? null : "link Steam for playtime"),
+              num5("Cost per hour", hours && t.paidGames ? money(t.paid / hours, cur) : "–")),
+            h("div", { class: "lib-split", role: "img", "aria-label": split.map(x => `${x[1]} ${x[0].toLowerCase()}`).join(", ") }, split.filter(x => x[1]).map(x => h("i", { class: x[2], style: { flexGrow: String(x[1]) } }))),
+            h("div", { class: "lib-legend" }, split.map(x => h("button", { type: "button", class: "lib-leg", onclick: x[3] }, h("i", { class: x[2] }), `${x[1].toLocaleString()} ${x[0].toLowerCase()}`)),
+              t.backlogPaid > 0 ? h("span", { class: "muted small", text: `${money(t.backlogPaid, cur)} spent on games you haven't started` }) : null)),
+          h("div", { class: "panel" }, libHead, quick, h("div", { class: "library-controls" }, search, statusFilter, sortBy), filterPanel, bar, tableHost),
+          h("div", { class: "lib-trio" },
+            t.backlogGames ? forecastPanel() : null,
+            h("div", { class: "panel lib-pick" }, h("h3", { text: "Not sure what to play?" }), h("p", { class: "muted small", text: `One pick from your ${t.backlogGames} backlog game${t.backlogGames === 1 ? "" : "s"}, biggest unplayed spend first.` }), nextBtn)),
           nextOut,
-          t.backlogGames ? forecastPanel() : "",
           newsPanel(),
-          challengePanel(), badgesPanel(), spendPanel(), bundlesPanel(() => load()), buyer || "", chart, backlogChart || "",
-          h("div", { class: "panel" }, libHead, h("div", { class: "library-controls" }, search, statusFilter, sortBy), filterPanel, bar, tableHost));
+          challengePanel(), buyer || "", chart, backlogChart || "", badgesPanel(), spendPanel(), bundlesPanel(() => load()));
       } catch (e) { body.className = ""; body.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
     }
 
-    app.replaceChildren(pageHead("Library", "Games you own and what you paid, against what they are worth now."),
-      h("div", { class: "grid two" },
-        h("div", { class: "panel" }, h("h3", { text: "Add a game" }), field("Title", title), field("Paid", paid), h("p"), add),
-        h("div", { class: "panel" }, h("h3", { text: "Import" }), field("FanaticalGrabber export (a Paid column is used)", file), h("p"), imp)),
-      h("div", { class: "notice" }, "Want it filled in for you? ", h("a", { href: "#/steam", text: "Link your Steam profile" }), " to sync every game you own, with playtime. Steam does not share what you paid: the FanaticalGrabber extension fills it in from your Steam purchase history (see below)."),
-      h("div", { class: "panel" }, h("h3", { text: "FanaticalGrabber one-click send" }), grabberOut,
+    // Adding and importing live in a drawer under "+ Add games", so your numbers and games come first.
+    const extPanel = h("div", { class: "panel" }, h("h3", { text: "FanaticalGrabber one-click send" }), grabberOut,
         h("h4", { text: "Fill in what you paid, from Steam" }),
         h("p", { class: "muted small", text: "With the extension (2.6 or newer) and the link code above saved in it, open your Steam purchase history and press Send what I paid. Single-game purchases get their real price. Cart and bundle purchases have one total for several games, so those are skipped; add them with the bundle tool on this page. For games you activated with a key, open store.steampowered.com/account/licenses and press Record retail prices for my keys: they get the retail price, and prices you already have are kept." }),
-        h("a", { class: "btn blue small", href: "https://store.steampowered.com/account/history", target: "_blank", rel: "noopener noreferrer", text: "Open my Steam purchase history" })),
+        h("a", { class: "btn blue small", href: "https://store.steampowered.com/account/history", target: "_blank", rel: "noopener noreferrer", text: "Open my Steam purchase history" }));
+    const drawer = h("div", { class: "lib-drawer", id: "lib-add", hidden: true },
+      h("div", { class: "grid two" },
+        h("div", { class: "panel" }, h("h3", { text: "Add a game" }), field("Title", title), field("Paid", paid), h("p"), add),
+        h("div", { class: "panel" }, h("h3", { text: "Import a file" }), field("FanaticalGrabber export (a Paid column is used)", file), h("p"), imp,
+          h("p", { class: "muted small" }, "Or ", h("a", { href: "#/steam", text: "link your Steam profile" }), " to sync every game you own, with playtime."))),
+      extPanel);
+    const addBtn = h("button", { type: "button", class: "btn green", "aria-expanded": "false", "aria-controls": "lib-add", text: "+ Add games" });
+    function openDrawer(toExt) {
+      const open = toExt ? true : drawer.hidden;
+      drawer.hidden = !open; addBtn.setAttribute("aria-expanded", String(open));
+      if (open) (toExt ? extPanel : drawer).scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    addBtn.addEventListener("click", () => openDrawer(false));
+    drawStatus();
+    app.replaceChildren(
+      h("div", { class: "lib-top" }, pageHead("Library", "Games you own and what you paid, against what they are worth now."),
+        h("div", { class: "lib-top-act" }, h("a", { class: "btn gray", href: "#/steam", text: state.me.steam && state.me.steam.linked ? "Steam sync" : "Link Steam" }), addBtn)),
+      statusLine,
+      drawer,
       body);
     grabberLoad();
     load();

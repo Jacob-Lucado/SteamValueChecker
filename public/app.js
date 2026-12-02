@@ -6,8 +6,6 @@ window.SVC_SITE = envIn => {
   // element (env.root), with its own address, so pages open inside the desktop without a frame around each of them.
   const NATIVE = Boolean(env.root);
   // Read before the visitor counter marks this browser as seen, so the desktop-theme hint only goes to someone brand new.
-  let FIRST_VISIT = false;
-  try { FIRST_VISIT = !NATIVE && !localStorage.getItem("svc_visited") && !localStorage.getItem("svc_os_intro"); } catch { /* no storage, no hint */ }
 
   // A profile's address is /u/name, so chat apps can show a preview. The address bar keeps that form while one is open,
   // which means whatever people copy from it shares properly.
@@ -327,63 +325,6 @@ window.SVC_SITE = envIn => {
 
   // Prices come from one saved setting, the region (it decides the currency). It is kept on the account, so the Discord bot uses it too.
   /** The switch to the LucadoOS desktop theme (wide screens only; Classic stays the default). */
-  const osButton = () => (window.LucadoOS?.canUse() ? h("button", { class: "theme-btn", type: "button", text: "🖥️", title: "Switch to the LucadoOS desktop", "aria-label": "Switch to the LucadoOS desktop", onclick: () => window.LucadoOS.setMode("os") }) : null);
-  function currencyPicker() {
-    const regions = state.cfg.regions;
-    const current = regions.find(r => r.value === state.me.settings.region);
-    const code = (current && current.name.match(/\(([A-Z]{3})\)/) || [])[1] || state.me.settings.region;
-    const btn = h("button", { type: "button", class: "nav-btn cur-btn", "aria-haspopup": "true", "aria-expanded": "false", title: "Currency for prices here and in the Discord bot", "aria-label": "Currency: " + (current ? current.name : code) }, code, " ▾");
-    const menu = h("div", { class: "menu right scroll", role: "menu", hidden: true },
-      ...regions.map(r => {
-        const item = h("button", { type: "button", role: "menuitem", class: r.value === state.me.settings.region ? "active" : "", text: r.name });
-        item.addEventListener("click", async () => {
-          closeMenu();
-          if (r.value === state.me.settings.region) return;
-          try {
-            const res = await api("/api/settings", { region: r.value });
-            state.me.settings = res.settings;
-            toast("Prices are now in " + r.name + ".", "ok");
-            route();
-          } catch (e) { toast(e.message, "error"); }
-        });
-        return item;
-      }));
-    const wrap = h("div", { class: "nav-group" }, btn, menu);
-    btn.addEventListener("click", e => {
-      e.stopPropagation();
-      const wasOpen = openMenu && openMenu.btn === btn;
-      closeMenu();
-      if (!wasOpen) { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); openMenu = { wrap, btn, menu }; }
-    });
-    return wrap;
-  }
-
-  // The language is one setting for the dashboard and the Discord bot: signed in, it is saved on the account too.
-  function languagePicker() {
-    const btn = h("button", { type: "button", class: "nav-btn cur-btn", "aria-haspopup": "true", "aria-expanded": "false", title: "Language", "aria-label": "Language: " + I18N.LANGS[LANG] }, "🌐 " + LANG.toUpperCase());
-    const menu = h("div", { class: "menu right scroll", role: "menu", hidden: true },
-      ...Object.entries(I18N.LANGS).map(([code, name]) => {
-        const item = h("button", { type: "button", role: "menuitem", lang: code, class: code === LANG ? "active" : "", text: name });
-        item.addEventListener("click", async () => {
-          closeMenu();
-          if (code === LANG) return;
-          await I18N.load(code);
-          LANG = code; I18N.remember(code); document.documentElement.lang = code;
-          if (state.me) { try { const res = await api("/api/settings", { lang: code }); state.me.settings = res.settings; } catch { /* the page still switches */ } }
-          renderChrome(); route();
-        });
-        return item;
-      }));
-    const wrap = h("div", { class: "nav-group" }, btn, menu);
-    btn.addEventListener("click", e => {
-      e.stopPropagation();
-      const wasOpen = openMenu && openMenu.btn === btn;
-      closeMenu();
-      if (!wasOpen) { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); openMenu = { wrap, btn, menu }; }
-    });
-    return wrap;
-  }
-
   let nativeLinkClick = null; // a desktop window's link handling, shared by its page and its row of section tabs
   /** The tabs for the section you are in (only when it has more than one page you can see). A desktop window keeps its own row above its page. */
   // The sidebar: every section with its pages. The one you're in is open; others open with a click and stay how you left them.
@@ -432,7 +373,14 @@ window.SVC_SITE = envIn => {
     }).filter(Boolean);
     // on small screens your account controls live at the top of the drawer; keep them when redrawing
     const acctEl = side.querySelector(":scope > #account");
-    side.replaceChildren(...(acctEl ? [acctEl] : []), search, h("nav", { class: "side-groups", "aria-label": "Main" }, groups));
+    // The desktop theme is offered here, quietly, instead of a pop-up over the page. Closing it hides it for good.
+    let deskOff = false; try { deskOff = localStorage.getItem("svc_side_desk") === "0"; } catch { /* fine */ }
+    const desk = !deskOff && !EMBED && !ADMIN_MODE && window.LucadoOS?.canUse() && !window.LucadoOS.active()
+      ? h("div", { class: "side-desk" },
+          h("button", { type: "button", class: "side-desk-go", onclick: () => window.LucadoOS.setMode("os") }, h("b", { text: "Try the desktop theme" }), h("span", { text: "Windows, a taskbar, your wallpaper" })),
+          h("button", { type: "button", class: "side-desk-x", "aria-label": "Hide this", text: "×", onclick: e => { try { localStorage.setItem("svc_side_desk", "0"); } catch { /* fine */ } e.currentTarget.parentElement.remove(); } }))
+      : null;
+    side.replaceChildren(...(acctEl ? [acctEl] : []), search, h("nav", { class: "side-groups", "aria-label": "Main" }, groups), desk);
     side.querySelector(".side-page.active")?.scrollIntoView?.({ block: "nearest" });
     // On a computer the sidebar can slide out of the way and back. The little tab on its edge does it, and so does [.
     if (!document.getElementById("sidetab")) {
@@ -510,19 +458,13 @@ window.SVC_SITE = envIn => {
       return h("a", { href: group.id === "admin" && state.me && state.me.adminUrl ? state.me.adminUrl : "#/" + pages[0][0], class: active ? "active" : "", "data-pages": pages.map(p => p[0]).join(" "), "aria-current": active ? "page" : null }, navText(group.id, group.label), badge(unread));
     }).filter(Boolean));
     const acct = document.getElementById("account");
-    const support = state.cfg && state.cfg.supportUrl ? ext(state.cfg.supportUrl, "Support server", "btn gray small support-btn") : null;
-    const links = state.me ? [] : [h("a", { href: "/ai", text: "AI companion" }), state.cfg && ext(state.cfg.fanaticalUrl, "FanaticalGrabber ↗")].filter(Boolean); // signed in: it lives in the Help menu
+    const support = state.cfg && state.cfg.supportUrl ? ext(state.cfg.supportUrl, "Support server", "tb-link") : null;
     if (state.me) {
-      acct.replaceChildren(...[...links, support,
-        h("button", { class: "theme-btn", type: "button", text: "🔍", title: "Search (press /)", "aria-label": "Search", onclick: openSearch }),
-        osButton(), currencyPicker(), languagePicker(), displayMenu(),
-        // The signed-in name and Log out always sit together, set slightly apart from the tools.
-        h("div", { class: "user-chip" },
-          state.me.user.avatar && h("img", { class: "avatar", src: state.me.user.avatar, alt: "" }),
-          h("span", { class: "who", text: state.me.user.username }),
-          h("button", { class: "btn gray small", text: "Log out", onclick: async () => { try { await api("/auth/logout", {}); } catch {} state.me = null; if (EMBED_FRAME) { window.parent.location.reload(); return; } if (NATIVE) { location.reload(); return; } navigate("/"); boot(); } }))].filter(Boolean));
+      const unread = state.me.unread || 0;
+      const bell = h("a", { class: "theme-btn tb-bell", href: "#/notifications", title: "Notifications", "aria-label": unread ? `Notifications, ${unread} new` : "Notifications" }, "🔔", unread ? h("span", { class: "tb-dot", text: String(Math.min(99, unread)) }) : null);
+      acct.replaceChildren(...[support, bell, settingsMenu(), userMenu()].filter(Boolean));
     } else {
-      acct.replaceChildren(...[...links, support, osButton(), languagePicker(), themeButton(), steamLoginBtn("Steam", "btn steam small"), h("a", { class: "btn green", href: "/auth/login", text: "Sign in with Discord" })].filter(Boolean));
+      acct.replaceChildren(...[support, settingsMenu(), signInMenu()].filter(Boolean));
     }
     drawHubbar(view);
     drawSidebar(view, here);
@@ -1742,26 +1684,76 @@ window.SVC_SITE = envIn => {
   function contrastOn() { try { return localStorage.getItem("svc_contrast") === "1"; } catch { return false; } }
   function applyContrast(on) { document.documentElement.toggleAttribute("data-contrast", on); try { localStorage.setItem("svc_contrast", on ? "1" : "0"); } catch {} }
   applyContrast(contrastOn());
-  // One display menu instead of two separate buttons: theme and high contrast.
-  function displayMenu() {
-    const btn = h("button", { type: "button", class: "theme-btn", "aria-haspopup": "true", "aria-expanded": "false", text: "◐", title: "Display", "aria-label": "Display: theme and contrast" });
-    const light = () => window.svcTheme && window.svcTheme.current() === "light";
-    const themeItem = h("button", { type: "button", role: "menuitem" }), contrastItem = h("button", { type: "button", role: "menuitem" });
-    const paint = () => { themeItem.textContent = light() ? "☾ Switch to dark theme" : "☀ Switch to light theme"; contrastItem.textContent = (contrastOn() ? "✓ " : "") + "High contrast"; };
-    themeItem.addEventListener("click", () => { if (window.svcTheme) window.svcTheme.toggle(); paint(); });
-    contrastItem.addEventListener("click", () => { applyContrast(!contrastOn()); paint(); });
-    paint();
-    const menu = h("div", { class: "menu right", role: "menu", hidden: true }, themeItem, contrastItem);
+  // A button that opens a small panel under it. Clicks inside the panel keep it open; anywhere else closes it.
+  function popMenu(btn, menu) {
     const wrap = h("div", { class: "nav-group" }, btn, menu);
     btn.addEventListener("click", e => {
       e.stopPropagation();
       const wasOpen = openMenu && openMenu.btn === btn;
       closeMenu();
-      if (!wasOpen) { paint(); menu.hidden = false; btn.setAttribute("aria-expanded", "true"); openMenu = { wrap, btn, menu }; }
+      if (!wasOpen) { menu.hidden = false; btn.setAttribute("aria-expanded", "true"); openMenu = { wrap, btn, menu }; }
     });
     return wrap;
   }
-
+  // One gear for everything about how the site looks and reads: theme, contrast, language, currency and the desktop theme.
+  function settingsMenu() {
+    const btn = h("button", { type: "button", class: "theme-btn", "aria-haspopup": "true", "aria-expanded": "false", text: "⚙", title: "Settings", "aria-label": "Settings: theme, language" + (state.me ? ", currency" : "") });
+    const light = () => window.svcTheme && window.svcTheme.current() === "light";
+    const dark = h("button", { type: "button", class: "tb-seg", text: "Dark" }), lite = h("button", { type: "button", class: "tb-seg", text: "Light" });
+    const paint = () => { dark.setAttribute("aria-pressed", String(!light())); lite.setAttribute("aria-pressed", String(light())); };
+    dark.addEventListener("click", () => { if (light() && window.svcTheme) window.svcTheme.toggle(); paint(); });
+    lite.addEventListener("click", () => { if (!light() && window.svcTheme) window.svcTheme.toggle(); paint(); });
+    paint();
+    const contrast = h("input", { type: "checkbox", checked: contrastOn() });
+    contrast.addEventListener("change", () => applyContrast(contrast.checked));
+    const lang = h("select", { "aria-label": "Language" }, Object.entries(I18N.LANGS).map(([code, name]) => h("option", { value: code, text: name, selected: code === LANG })));
+    lang.addEventListener("change", async () => {
+      const code = lang.value; closeMenu();
+      await I18N.load(code);
+      LANG = code; I18N.remember(code); document.documentElement.lang = code;
+      if (state.me) { try { const res = await api("/api/settings", { lang: code }); state.me.settings = res.settings; } catch { /* the page still switches */ } }
+      renderChrome(); route();
+    });
+    let cur = null;
+    if (state.me && state.cfg?.regions) {
+      cur = h("select", { "aria-label": "Currency" }, state.cfg.regions.map(r => h("option", { value: r.value, text: r.name, selected: r.value === state.me.settings.region })));
+      cur.addEventListener("change", async () => {
+        try { const res = await api("/api/settings", { region: cur.value }); state.me.settings = res.settings; toast("Prices are now in " + cur.selectedOptions[0].text + ".", "ok"); route(); }
+        catch (e) { toast(e.message, "error"); }
+      });
+    }
+    const row = (label, ctl) => h("label", { class: "tb-row" }, h("span", { text: label }), ctl);
+    const desk = window.LucadoOS?.canUse() ? h("button", { type: "button", class: "tb-wide", text: "🖥️ Try the desktop theme", onclick: () => { closeMenu(); window.LucadoOS.setMode("os"); } }) : null;
+    const menu = h("div", { class: "menu right tb-panel", role: "dialog", "aria-label": "Settings", hidden: true },
+      h("div", { class: "tb-row" }, h("span", { text: "Theme" }), h("div", { class: "tb-segs" }, dark, lite)),
+      h("label", { class: "tb-row" }, h("span", { text: "High contrast" }), contrast),
+      row("Language", lang), cur ? row("Currency", cur) : null, desk);
+    return popMenu(btn, menu);
+  }
+  // Signed out: one Sign in button that offers both ways in.
+  function signInMenu() {
+    const btn = h("button", { type: "button", class: "btn green", "aria-haspopup": "true", "aria-expanded": "false", text: "Sign in ▾" });
+    const menu = h("div", { class: "menu right tb-list", role: "menu", hidden: true },
+      h("a", { role: "menuitem", class: "tb-steam", href: "/auth/steam" }, steamIcon(), " Sign in through Steam"),
+      h("a", { role: "menuitem", href: "/auth/login", text: "Sign in with Discord" }),
+      h("p", { class: "tb-note", text: "Never asks for a password or a game key." }));
+    return popMenu(btn, menu);
+  }
+  // Signed in: your name opens your own pages and Log out.
+  function userMenu() {
+    const u = state.me.user;
+    const btn = h("button", { type: "button", class: "user-chip tb-user", "aria-haspopup": "true", "aria-expanded": "false" },
+      u.avatar ? h("img", { class: "avatar", src: u.avatar, alt: "" }) : null, h("span", { class: "who", text: u.username }), h("span", { "aria-hidden": "true", text: "▾" }));
+    const out = h("button", { type: "button", role: "menuitem", text: "Log out" });
+    out.addEventListener("click", async () => { try { await api("/auth/logout", {}); } catch {} state.me = null; if (EMBED_FRAME) { window.parent.location.reload(); return; } if (NATIVE) { location.reload(); return; } navigate("/"); boot(); });
+    const menu = h("div", { class: "menu right tb-list", role: "menu", hidden: true },
+      h("a", { role: "menuitem", href: "#/mypage", text: "Account overview" }),
+      h("a", { role: "menuitem", href: "#/profile", text: "Profile page" }),
+      h("a", { role: "menuitem", href: "#/alerts", text: "Alert settings" }),
+      h("a", { role: "menuitem", href: "#/mydata", text: "My data" }),
+      h("hr", {}), out);
+    return popMenu(btn, menu);
+  }
 
   // Search overlay: press / anywhere. Keyboard: g then w/l/a/s/n/h jumps to a page, ? lists the keys.
   let searchEl = null;
@@ -1900,6 +1892,11 @@ window.SVC_SITE = envIn => {
   // ---------- looking for group ----------
   async function tournamentsView() { return (await lazy("TourneyUI")).view({ api, app, busy, ext, field, h, navigate, pageHead, select, serverPicker, state, toast }, currentParam()); }
   async function findPlayersView() { return (await lazy("FindPlayersUI")).view({ api, app, busy, h, toast }); }
+  // Signed in, Home is your own dashboard; the "what's new" note is one small link there instead of a banner.
+  async function homeView() {
+    const newsLink = state.me.news ? h("a", { href: "#/changelog", text: "What's new: " + (state.me.newsTitle || "see what changed"), onclick: () => { state.me.news = null; api("/api/changelog/seen", {}).catch(() => {}); } }) : null;
+    return (await lazy("HomeUI")).view({ api, app, h, money, newsLink, state, steamArt });
+  }
   async function partnersView() { return (await lazy("PartnersUI")).view({ api, app, busy, field, h, select, toast }); }
   async function canIRunView() { return (await lazy("CanIRunUI")).view({ api, app, busy, h, state, toast }); }
   async function guidesView() { return (await lazy("GuidesUI")).view({ api, app, h, navigate, state, toast }, currentParam()); }
@@ -2190,7 +2187,7 @@ window.SVC_SITE = envIn => {
   const indieView = () => window.IndieUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const fortniteView = () => window.FortniteUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const devPanelView = () => window.DevPanel.view({ h, api, app, state, navigate, pageHead, toast, busy });
-  const VIEWS = { partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: landing, mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
+  const VIEWS = { partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
 
   /** Hands the whole page to the LucadoOS desktop: one icon for each section, and every page opens in its own window. */
   function osMount() {
@@ -2267,21 +2264,7 @@ window.SVC_SITE = envIn => {
       return;
     }
     route();
-    osIntro();
     if (state.me && state.me.tour && !EMBED && !window.LucadoOS?.active()) setTimeout(() => { if (state.me && state.me.tour && !document.getElementById("tour")) startTour(); }, 700);
-  }
-
-  /** One small card, once, for someone's very first visit, so they know the desktop theme exists. */
-  function osIntro() {
-    if (!FIRST_VISIT || EMBED || ADMIN_MODE || !window.LucadoOS?.canUse() || window.LucadoOS.active()) return;
-    try { localStorage.setItem("svc_os_intro", "1"); } catch { return; }
-    const close = () => card.remove();
-    const card = h("div", { class: "os-intro", role: "dialog", "aria-label": "Desktop theme" },
-      h("button", { type: "button", class: "os-intro-x", "aria-label": "Close", text: "×", onclick: close }),
-      h("b", { text: "🖥️ There's a desktop theme" }),
-      h("p", { text: "LucadoOS turns the site into a desktop with windows you can move and snap. Want to see it? Switching back takes one click." }),
-      h("div", { class: "os-intro-btns" }, h("button", { type: "button", class: "btn blue small", text: "Try it", onclick: () => window.LucadoOS.setMode("os") }), h("button", { type: "button", class: "btn gray small", text: "Not now", onclick: close })));
-    setTimeout(() => { if (!document.getElementById("wiz")) document.body.append(card); }, 3500);
   }
 
   // Visitor counter: totals only. A browser counts as new once (remembered here), no cookies and no addresses stored.

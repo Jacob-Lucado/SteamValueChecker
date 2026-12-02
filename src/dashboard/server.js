@@ -105,6 +105,7 @@ import { calendarEntries, toIcs } from "../calendar.js";
 import { createLimiter } from "../ratelimit.js";
 import { publicWishlist, setProfile as setProfilePage } from "../profile.js";
 import { groupFootprint, CLEAR as CLEARABLE_DATA, deviceName } from "../mydata.js";
+import { createHomeRoutes } from "./homeroutes.js";
 import { partnersShareSvg } from "../partnerart.js";
 import { PARTNER_KINDS } from "../partners.js";
 import { svgToPng, fetchImageDataUri } from "../imgrender.js";
@@ -225,6 +226,7 @@ const FILES = {
     "/guidesui.js": ["guidesui.js", "text/javascript; charset=utf-8"],
     "/caniui.js": ["caniui.js", "text/javascript; charset=utf-8"],
     "/partnersui.js": ["partnersui.js", "text/javascript; charset=utf-8"],
+    "/homeui.js": ["homeui.js", "text/javascript; charset=utf-8"],
     "/page-partners.jpg": ["page-partners.jpg", "image/jpeg"],
     "/page-can-i-run.jpg": ["page-can-i-run.jpg", "image/jpeg"],
     "/page-guides.jpg": ["page-guides.jpg", "image/jpeg"],
@@ -1099,6 +1101,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
     const getAbg = () => abg ?? (abg = createPlaytestSources());
     const ticketRoutes = createTicketRoutes({ db, isManager, isOwner, logs, managerGuild, needTickets, session, settingsView, ticketAccess, tickets });
     const libraryRoutes = createLibraryRoutes({ cooldown, db, getNews, itad, num, session, userRow });
+    const homeRoutes = createHomeRoutes({ botGuilds, db, itad, now, session, userRow });
     const wishlistRoutes = createWishlistRoutes({ MAX_HISTORY_POINTS, MUTE_DAYS, clientIp, config, cooldown, db, dm, giveawayRoutes, idFinderLimit, isStaff, itad, libraryRoutes, now, num, profileCard, profileOrLinked, session, steamFetch, userRow });
     const fortniteRoutes = createFortniteRoutes({ clientIp, fnSvc, fortniteCall, fortniteLimit, ticketRoutes });
     /** Where "add the bot" clicks came from over the last 30 days, and how many servers it joined in that time. */
@@ -1140,6 +1143,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         ...musicRoutes,
         ...ticketRoutes,
         ...libraryRoutes,
+        ...homeRoutes,
         ...wishlistRoutes,
         ...fortniteRoutes,
         ...adminExtraRoutes,

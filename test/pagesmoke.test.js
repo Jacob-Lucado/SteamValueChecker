@@ -158,7 +158,7 @@ test("the moderation page shows the auto-moderator and saves a change", { timeou
         await page.waitForTimeout(1500);
         assert.equal((await o.request("/api/mod/automod?guild=g-admin")).data.settings.scam.on, false, "and the toggle saves");
         assert.equal((await o.request("/api/mod/automod?guild=g-admin")).data.settings.rules.lines.on, true);
-        const options = await page.locator("select").first().locator("option").allTextContents();
+        const options = await page.locator("main select").first().locator("option").allTextContents();
         for (const want of ["Add a staff note", "Slowmode", "Lock a channel", "Unlock a channel"]) assert.ok(options.includes(want), `action list has ${want}`);
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
@@ -914,7 +914,7 @@ test("the Alerts page shows Alert wins once an alert was followed by owning the 
         await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
         const errors = []; page.on("pageerror", e => errors.push(e.message));
         await page.goto(`${o.base}/alerts`, { waitUntil: "load" });
-        await page.getByText("Alert settings").first().waitFor({ timeout: 20_000 });
+        await page.locator("main").getByText("Alert settings").first().waitFor({ timeout: 20_000 });
         await page.getByText("🏆 Alert wins").waitFor({ timeout: 20_000 });
         assert.equal(await page.getByText("No wins yet.").count(), 1, "an empty state, with the goal box ready, before there is a win");
         o.db.logAlert({ discord_id: "u1", itad_id: "a", title: "Hades", kind: "sale", price: 10, regular: 25, shop: "Steam", via: "dm" });
@@ -1771,8 +1771,8 @@ test("Partners: the owner adds one on the page; Discover filters players by tag"
         await page.locator(".panel input[type=url]").first().fill("https://discord.gg/gamejunkies");
         await page.locator(".panel textarea").fill("Gamers who live for a good deal.");
         await page.getByRole("button", { name: "Add partner" }).click();
-        await page.locator(".pt-card").waitFor();
-        assert.match(await page.locator(".pt-card").innerText(), /Game Junkies[\s\S]*Discord server[\s\S]*Gamers who live/);
+        await page.locator(".ptn-card").waitFor();
+        assert.match(await page.locator(".ptn-card").innerText(), /Game Junkies[\s\S]*Discord server[\s\S]*Gamers who live/);
         if (process.env.SHOT_DIR) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOT_DIR}/partners.jpg`, type: "jpeg", quality: 75 }); }
         await page.goto(`${o.base}/discover?tag=streamer`, { waitUntil: "load" });
         await page.locator(".pl-card").waitFor({ timeout: 10_000 });

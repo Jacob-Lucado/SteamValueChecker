@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.151", date: "2026-12-02", title: "A cleaner front door and a real home page", items: [
+        "Signed in, Home is your own dashboard now: your library's worth, games that hit your price, wishlist games getting close, the next setup steps, free games to claim, your servers and what's coming up.",
+        "The top bar is down to a notification bell, one settings gear (theme, contrast, language, currency, desktop theme) and your name, which opens your account pages and Log out.",
+        "The home page for visitors is calmer: one announcement, two buttons with Sign in through Steam up front, the live numbers in one line, and three ways in right under it.",
+        "The Library page puts your numbers and your games first. Adding games, importing and the extension tools live under + Add games, and one line shows what's connected.",
+    ] },
     { version: "2026.12.150", date: "2026-12-01", title: "Partner banners", items: [
         "Partners can have a wide banner across the top of their card now, with their small logo sitting on it. Featured partners get a double-wide card, and descriptions keep their line breaks.",
     ] },

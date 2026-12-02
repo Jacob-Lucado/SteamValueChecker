@@ -3,17 +3,42 @@
 (function (root) {
   "use strict";
   function view(shared) {
-    const { LOC, api, app, ext, fanaticalCard, h, newsBanner, osPreview, setupCard, state, steamLoginBtn } = shared;
+    const { LOC, api, app, ext, fanaticalCard, h, newsBanner, setupCard, state, steamLoginBtn } = shared;
     const failed = new URLSearchParams(LOC.search).get("error");
     const ab = state.about;
     const n = v => (v === null || v === undefined ? null : Number(v).toLocaleString());
     const invite = state.cfg && state.cfg.inviteUrl;
-    const onDesk = Boolean(window.LucadoOS?.active()); // already inside the desktop theme: offer the way back, not the way in
+    // One main button and one quiet one. The other ways in sit in a line of small links under them.
     const cta = (extra = "") => h("div", { class: "lp-cta " + extra },
-      invite && ext(invite, "Add to a server", "btn green big"),
-      state.cfg && state.cfg.supportUrl && ext(state.cfg.supportUrl, "Join the support server", "btn gray big"),
-      state.cfg && state.cfg.userInstallUrl && ext(state.cfg.userInstallUrl, "Add to your account", "btn blue big"),
-      state.me ? h("a", { class: "btn blue big", href: "#/value", text: "Open the dashboard" }) : [steamLoginBtn("Sign in through Steam", "btn steam big"), h("a", { class: "btn blue big", href: "/auth/login", text: "Sign in with Discord" })]);
+      invite && ext(invite, "Add to Discord", "btn green big"),
+      state.me ? h("a", { class: "btn gray big", href: "#/home", text: "Open the dashboard" }) : steamLoginBtn("Sign in through Steam", "btn steam big"));
+    const ways = () => h("p", { class: "lx-ways" }, ...[
+      !state.me && ["or ", h("a", { href: "/auth/login", text: "sign in with Discord" })],
+      state.cfg && state.cfg.userInstallUrl && ext(state.cfg.userInstallUrl, "add it to your account"),
+      state.cfg && state.cfg.supportUrl && ext(state.cfg.supportUrl, "join the support server")
+    ].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x])).flat(), " · never asks for a password or a game key");
+    // The live numbers, as one line under the buttons instead of their own row of boxes.
+    const proof = () => {
+      const bits = [ab && n(ab.servers) && [n(ab.servers), " servers"], ab && n(ab.gamesWatched) && [n(ab.gamesWatched), " games watched"], ab && n(ab.alerts24h) && [n(ab.alerts24h), " alerts today"]].filter(Boolean)
+        .map(([v, t]) => h("span", {}, h("b", { text: v }), t));
+      if (state.freeNow) bits.push(h("a", { class: "lx-live", href: state.me ? "#/free" : "/free-game-alerts" }, h("i", { class: "lp-dot" }), h("b", { text: n(state.freeNow) }), ` free offer${state.freeNow === 1 ? "" : "s"} live`));
+      return bits.length ? h("div", { class: "lx-proof" }, bits) : null;
+    };
+    // Three ways in, right under the hero, each with a tiny picture of what you get.
+    const tiles = () => h("section", { class: "lx-sec lx-start" },
+      h("div", { class: "lx-start-head" }, h("h2", { text: "Start with what you came for" }), h("a", { href: "#lx-areas", text: "See all six areas →" })),
+      h("div", { class: "lx-tiles" },
+        h("a", { class: "lx-tile t-deals", href: state.me ? "#/wishlist" : "/discord-game-deals-bot" },
+          h("span", { class: "lx-tile-k", text: "Deals and alerts" }), h("b", { text: "Get pinged at your price" }), h("span", { text: "Any sale, a percent off, your number, or only an all-time low." }),
+          h("div", { class: "lx-tile-viz", "aria-hidden": "true" },
+            h("div", { class: "lx-tv-row" }, h("span", { text: "Balatro" }), h("span", { class: "hit", text: "$11.99 · hit" })), h("div", { class: "lx-tv-bar full" }),
+            h("div", { class: "lx-tv-row" }, h("span", { text: "Hades II" }), h("span", { text: "$29.99 → $20" })), h("div", { class: "lx-tv-bar" }, h("i", {})))),
+        h("a", { class: "lx-tile t-lib", href: state.me ? "#/value" : "/steam-library-value" },
+          h("span", { class: "lx-tile-k", text: "Your library" }), h("b", { text: "See what it's really worth" }), h("span", { text: "Link Steam once. Get paid vs. worth, hours, and what you never played." }),
+          h("div", { class: "lx-tile-split", "aria-hidden": "true" }, h("i", { class: "a" }), h("i", { class: "b" })), h("div", { class: "lx-tv-row small", "aria-hidden": "true" }, h("span", { text: "Paid 40%" }), h("span", { text: "Saved 60%" }))),
+        h("a", { class: "lx-tile t-srv", href: state.me ? "#/setup" : "#lx-areas" },
+          h("span", { class: "lx-tile-k", text: "Your server" }), h("b", { text: "Run it from one page" }), h("span", { text: "Free games, giveaways, game nights, XP and a shop, switched on in a click." }),
+          h("div", { class: "lx-tile-chips", "aria-hidden": "true" }, h("span", { text: "#free-games" }), h("span", { text: "#giveaways" }), h("span", { text: "#game-night" })))));
 
     // The hero collage: a sale alert and two of the pictures the AI companion posts.
     const pic = (src, cls) => h("img", { class: "lx-pic " + cls, src, alt: "", loading: "eager", width: "480", height: "260" });
@@ -30,7 +55,6 @@
 
     const sec = (cls, ...kids) => h("section", { class: "lx-sec " + cls }, ...kids);
     const head = (kicker, title, sub) => h("div", { class: "lx-head" }, h("div", { class: "lx-kick", text: kicker }), h("h2", { text: title }), sub && h("p", { class: "lx-lede", text: sub }));
-    const stat = (label, value) => { if (!value) return value; const v = h("div", { class: "v", text: value }), num = Number(String(value).replace(/,/g, "")); if (Number.isFinite(num) && num > 0) v.setAttribute("data-count", String(num)); return h("div", { class: "lp-stat" }, v, h("div", { class: "k", text: label })); };
 
     // The features, by area. Tabs switch the grid under them.
     const AREAS = [
@@ -119,28 +143,14 @@
         h("div", { class: "lx-hero-text" },
           failed && h("div", { class: "notice warn", text: "Sign-in didn't work. Give it another go." }),
           h("a", { class: "lx-new", href: "/ai" }, h("b", { text: "NEW" }), "Meet the AI companion", h("span", { class: "lx-beta", text: "BETA" }), h("i", { text: "→" })),
-          h("a", { class: "lx-new lx-new-indie", href: "/indie" }, h("b", { text: "NEW" }), "Creators: indie showcase and free tools", h("i", { text: "→" })),
-          state.freeNow ? h("a", { class: "lp-live", href: state.me ? "#/free" : "/auth/login" }, h("i", { class: "lp-dot" }), `${state.freeNow} free offer${state.freeNow === 1 ? "" : "s"} live right now`) : null,
-          h("h1", {}, "Your whole gaming life, ", h("span", { class: "lx-grad", text: "worth every penny" }), "."),
-          h("p", { class: "lp-sub", text: "I made this bot because I kept losing track of what I'd paid for games. Now it prices your library, watches your wishlist, answers questions with pictures, and runs your gaming server. All free, in Discord and on the web." }),
+          h("h1", {}, "Your whole gaming life,", h("br", {}), h("span", { class: "lx-grad", text: "worth every penny" }), "."),
+          h("p", { class: "lp-sub", text: "I made this bot because I kept losing track of what I'd paid for games. Now it prices your library, watches your wishlist and runs your gaming server. Free, in Discord and on the web." }),
           cta(),
-          h("p", { class: "muted small", text: "It will never ask for a password or a game key. Signing in only shares your name, avatar and server list." })),
+          ways(),
+          proof()),
         collage),
 
-      h("div", { class: "lp-ticker", "aria-hidden": "true" }, h("div", { class: "lp-ticker-track" },
-        ...[0, 1].flatMap(() => ["AI companion", "Indie showcase", "Developer tools", "Library value", "Price graphs", "Wishlist alerts", "Free games", "Steam Verified", "Levels and XP", "Looking for group", "Giveaways", "Stream overlays", "Music", "Guides", "Profiles"].map(t => h("span", { text: t }))))),
-
-      ab && (n(ab.servers) || n(ab.gamesWatched)) ? h("section", { class: "lp-stats" },
-        stat("Servers", n(ab.servers)), stat("Games watched", n(ab.gamesWatched)), stat("Alerts in the last 24h", n(ab.alerts24h)), stat("Giveaway keys redeemed", n(ab.redeemed))) : null,
-
-      sec("lx-os",
-        h("div", { class: "lx-os-text" },
-          h("span", { class: "lx-kick", text: "Desktop theme" }),
-          h("h2", { text: onDesk ? "You're on the desktop theme" : "Want it to feel like a desktop?" }),
-          h("p", { class: "lp-sub", text: onDesk ? "Every page is an icon and every page you open is a window. Drag them, resize them, snap them side by side, and use Personalize for your own wallpaper and colors. Prefer the regular site? It's one click away." : "LucadoOS turns the whole site into a desktop. Every page is an icon, every page you open is a window you can move, resize and snap side by side, and there's a taskbar and a Start menu. Pick your own wallpaper and colors in Personalize." }),
-          h("div", { class: "lp-cta" }, onDesk ? h("button", { class: "btn gray big", type: "button", text: "Back to the classic site", onclick: () => window.LucadoOS.setMode("classic") }) : window.LucadoOS?.canUse() ? h("button", { class: "btn blue big", type: "button", text: "Try the desktop", onclick: () => window.LucadoOS.setMode("os") }) : null),
-          h("p", { class: "muted small", text: onDesk ? "Your windows and settings are kept if you come back." : "It's a choice, not a change. Classic stays the default, and you can switch back from the taskbar any time. Desktop view needs a screen at least 900 pixels wide." })),
-        osPreview()),
+      tiles(),
 
       sec("lx-ai",
         h("i", { class: "lx-aurora a3" }),
@@ -162,10 +172,11 @@
 
       sec("",
         head("Fresh from the workshop", "What's new", "Everything added in the last few days."),
-        h("div", { class: "lx-new-grid" }, ...shipped.map(([tag, t, d]) => h("div", { class: "lx-newcard" }, h("b", { class: "lx-tag" + (tag === "AI" ? " ai" : ""), text: tag }), h("h3", { text: t }), h("p", { text: d })))),
+        h("div", { class: "lx-new-grid" }, ...shipped.slice(0, 3).map(([tag, t, d]) => h("div", { class: "lx-newcard" }, h("b", { class: "lx-tag" + (tag === "AI" ? " ai" : ""), text: tag }), h("h3", { text: t }), h("p", { text: d })))),
         h("p", { class: "lx-more" }, h("a", { href: "#/changelog", text: "See the full changelog →" }))),
 
       sec("",
+        h("span", { id: "lx-areas" }),
         head("Everything in one bot", "Pick an area", "Six areas, one bot, one dashboard."),
         tabsHost, gridHost),
 
@@ -201,7 +212,7 @@
       h("section", { class: "lp-final lx-final" },
         h("i", { class: "lx-aurora a1" }),
         h("h2", { text: "Add it to your server" }),
-        cta("center"))].filter(Boolean));
+        cta("center"), ways())].filter(Boolean));
   }
   root.LandingUI = { view };
 })(window);
