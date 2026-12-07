@@ -624,7 +624,8 @@ function takePool(pv) {
   if (!pv.inHand) cue.place = null;
 }
 const RAIL = 44;
-const DPR = Math.min(2, Math.max(1, window.devicePixelRatio || 1)); // sharp balls on sharp screens
+const TW = 1088, TH = 588; // the table's drawing size; the canvas itself matches the screen pixels it covers
+let SCALE = 1;
 // The table you play on depends on your Arcade level: a new cloth (and rails) every few levels.
 const CLOTHS = [
   { at: 0, name: "Classic Blue", a: "#1c9cc4", b: "#0f6f92", edge: "#0e6b8f", r1: "#6b3d1d", r2: "#3b200d" },
@@ -638,7 +639,7 @@ const clothFor = lvl => [...CLOTHS].reverse().find(c => (lvl ?? 0) >= c.at) ?? C
 const creatorImg = new Image(); creatorImg.src = "creator.png";
 function poolScreen(v) {
   const g = v.pool, me = g.players.findIndex(p => p.id === v.me);
-  const canvas = h("canvas", { id: "pooltable", class: "pooltable", width: (g.table.L + RAIL * 2) * DPR, height: (g.table.W + RAIL * 2) * DPR });
+  const canvas = h("canvas", { id: "pooltable", class: "pooltable", width: TW, height: TH });
   const players = h("div", { class: "pplayers" }, ...g.players.map((p, i) => h("div", { class: "pp" + (i === g.turn && !g.over ? " turn" : "") },
     avatar(p, 36), h("div", {}, h("b", { text: p.name }), h("span", { text: g.variant === "pool8" ? (p.group ? p.group[0].toUpperCase() + p.group.slice(1) : "Open table") : p.bot ? "Bot" : "" })),
     g.variant === "pool8" && p.group ? h("div", { class: "grp" }, ...[1, 2, 3, 4, 5, 6, 7].map(k => p.group === "solids" ? k : k + 8).map(n => h("span", { class: "mini" + (g.sunk.includes(n) ? " gone" : "") + (n > 8 ? " striped" : ""), style: { background: n > 8 ? "#fff" : ballColor(n), "--c": ballColor(n) } }))) : null)));
@@ -668,7 +669,7 @@ function clothNote(v) {
   return h("div", { class: "clothnote" }, h("span", { class: "swatch", style: { background: now_.a, borderColor: now_.r1 } }), `Your table: ${now_.name}`,
     next ? h("span", { class: "muted", text: ` · ${next.name} unlocks at level ${next.at}` }) : h("span", { class: "muted", text: " · the best table there is" }));
 }
-function tableXY(canvas, e) { const r = canvas.getBoundingClientRect(), k = canvas.width / DPR / r.width; return [(e.clientX - r.left) * k - RAIL, (e.clientY - r.top) * k - RAIL]; }
+function tableXY(canvas, e) { const r = canvas.getBoundingClientRect(), k = TW / r.width; return [(e.clientX - r.left) * k - RAIL, (e.clientY - r.top) * k - RAIL]; }
 function cuePos() { if (cue.place) return cue.place; const c = cue.balls.find(b => b[0] === 0); return c ? [c[1], c[2]] : null; }
 // Aiming: move over the table to aim (until you click). Press where you want to aim, pull back for power, let go to shoot.
 // A short click just locks the aim, so you can reach for the Shoot button without it moving.
@@ -720,9 +721,14 @@ function startPoolLoop() {
 function paintPool() {
   const c = document.getElementById("pooltable"); if (!c) return;
   const g = view.pool, T = g.table, ctx = c.getContext("2d");
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // keep the canvas exactly as many pixels as it shows on screen, so nothing is stretched or blurred
+  const want = Math.max(300, Math.round(c.getBoundingClientRect().width * Math.min(3, window.devicePixelRatio || 1)));
+  if (Math.abs(c.width - want) > 1) { c.width = want; c.height = Math.round(want * TH / TW); }
+  SCALE = c.width / TW;
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.imageSmoothingQuality = "high";
   // rails, cloth, pockets
-  const CW = c.width / DPR, CH = c.height / DPR;
+  const CW = TW, CH = TH;
   ctx.clearRect(0, 0, CW, CH);
   const cl = clothFor(view.level?.level);
   const grd = ctx.createLinearGradient(0, 0, 0, CH); grd.addColorStop(0, cl.r1); grd.addColorStop(1, cl.r2);
@@ -796,7 +802,7 @@ function drawBall(ctx, n, x, y, r, sinkingNow = false) {
   const m = orient.get(n)?.m ?? [1, 0, 0, 0, 1, 0, 0, 0, 1];
   // shadow
   if (!sinkingNow) { ctx.fillStyle = "#00000059"; ctx.beginPath(); ctx.ellipse(x + r * 0.28, y + r * 0.38, r * 0.98, r * 0.82, 0, 0, Math.PI * 2); ctx.fill(); }
-  const px = Math.max(8, Math.ceil(r * 2 * DPR)), half = px / 2;
+  const px = Math.max(8, Math.ceil(r * 2 * SCALE)), half = px / 2;
   sprite.width = px; sprite.height = px;
   const sc = sprite.getContext("2d"), img = sc.createImageData(px, px), d = img.data;
   const base = n === 0 ? [246, 246, 238] : hex(ballColor(n)), white = [248, 246, 236];
@@ -811,7 +817,7 @@ function drawBall(ctx, n, x, y, r, sinkingNow = false) {
     if (n > 0) { if (bx > spot) col = white; else if (striped && Math.abs(bz) > 0.45) col = white; }
     // light: a soft diffuse and a sharp highlight
     const diff = Math.max(0, -(sx * LIGHT[0] + sy * LIGHT[1] + sz * LIGHT[2]));
-    const shade = 0.6 + 0.5 * diff;
+    const shade = col === white || n === 0 ? 0.86 + 0.22 * diff : 0.74 + 0.4 * diff; // white stays white, not gray
     const spec = Math.pow(diff, 36) * 0.5 + Math.pow(Math.max(0, 1 - Math.hypot(sx + 0.38, sy + 0.42) / 0.3), 2) * 0.7;
     const edge = Math.min(1, (1 - q) * px * 0.9); // soft edge
     const o = (j * px + i) * 4;
