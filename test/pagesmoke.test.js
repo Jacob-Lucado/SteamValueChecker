@@ -2410,3 +2410,30 @@ test("Creator Studio ties into the rest: game links, welcome cards, Discord even
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("the Fortnite videos admin page takes a pasted video address and hands it to the video store", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const page1 = "https://www.fortnite.com/item-shop/emotes/get-griddy-da648865", token = "Ab".repeat(21) + "C";
+    const got = [];
+    const fortniteSvc = { status: async () => ({ ok: true }), videoStatus: () => ({ fetched: 3, found: 1, queued: 1, blocked: true, lastStatus: 403, stored: { n: 4, v: 1 } }),
+        videoQueue: () => (got.length ? [] : [page1]), videoPut: async list => { got.push(...list); return list.filter(x => x.token).length; } };
+    const o = await signedIn({ port, config: { publicUrl: `http://127.0.0.1:${port}`, ownerId: "u1" }, extra: { botGuilds: () => true, fortniteSvc } });
+    try {
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/admin#/fnvideos`, { waitUntil: "load" });
+        await page.getByText("Turning the bot away").first().waitFor({ timeout: 20_000 });
+        await page.locator(`input[aria-label="Video address for ${page1}"]`).fill(`https://cosmo.fdeb.live.use1a.on.epicgames.com/v1/item/${token}/webm-md`);
+        await page.getByRole("button", { name: "Save" }).click();
+        await page.waitForFunction(() => !document.querySelector("input[aria-label^='Video address']"), null, { timeout: 10_000 });
+        assert.deepEqual(got, [{ page: page1, token }], "the id was read out of the pasted address");
+        assert.equal((await o.request("/api/admin/fortnite/videos")).status, 200);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); await o.close(); }
+});

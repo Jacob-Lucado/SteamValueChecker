@@ -621,7 +621,7 @@
       ["Insights", [["growth", "Growth", "↗", "New members and alerts over the last 30 days."], ["features", "Usage", "▦", "Who uses what, and the most watched games."], ["community", "Server features", "◎", "Community features across every server."], ["votes", "Top.gg votes", "▲", "Who voted for the bot and the XP it paid out."], ["panels", "Panel runs", "▤", "Which commands people run from menus and panels."], ["traffic", "Link traffic", "↗", "How many people open the bot's links and click through to the stores."]]],
       ["People and moderation", [["servers", "Servers", "▣", "Every server the bot is in."], ["members", "People and restrictions", "☺", "Find anyone, see who is active, restrict or restore."], ["supporters", "Supporters", "★", "Who has a supporter pass, and a way to hand one out."], ["profiles", "Profile pages", "▭", "Reported profile pages, and a way to hide or restore one."], ["gifts", "Gift marks", "🎁", "Reported gift marks and who is blocked from making them."], ["social", "Feed posts", "💬", "Reported feed posts and who is blocked from posting."]]],
       ["Publish and promote", [["announce", "Announcements", "✉", "Tell members and servers something."], ["giveaway", "Giveaways", "★", "Network-wide key giveaways."], ["xposts", "X posting", "✕", "Post to the project's X account: ads, scheduled posts and the automatic free-game posts."], ["indie", "Indie showcase", "◈", "Review submissions, feature games and pause the form."]]],
-      ["Bot", [["settings", "Bot settings", "☰", "Switches and numbers you can change without a restart."], ["ai", "AI companion", "✦", "Turn it on or off, tune it, see who uses it, try it."], ["music", "Music sessions", "♫", "Voice sessions running right now."], ["radio", "Radio", "📻", "Add SoundCloud links and play them together."]]],
+      ["Bot", [["settings", "Bot settings", "☰", "Switches and numbers you can change without a restart."], ["ai", "AI companion", "✦", "Turn it on or off, tune it, see who uses it, try it."], ["music", "Music sessions", "♫", "Voice sessions running right now."], ["radio", "Radio", "📻", "Add SoundCloud links and play them together."], ["fnvideos", "Fortnite videos", "▶", "Add the turntable video for Fortnite items fortnite.com plays."]]],
       ["Team and safety", [["chat", "Staff chat", "💬", "Chat with the team, and answer tickets and bug reports without leaving."], ["admins", "Admin users", "👤", "Give other people their own login to this admin panel."], ["audit", "Audit log", "☰", "What you did in this panel, newest first."], ["datareq", "Data requests", "⌫", "Who asked to export or delete their data, and when."], ["tools", "Backups and logs", "⚙", "Download a backup, reset failed DMs, read the log."], ["account", "Account and security", "⚿", "A username and password as a second way in, and a two-step code."], ["personalize", "Personalize", "🎨", "Pick the look and the wallpaper of your desktop. Only you see it."]]]
     ];
     const ADMIN_PAGES = Object.fromEntries(ADMIN_NAV.flatMap(([, items]) => items.map(([id, title, icon, sub]) => [id, { title, icon, sub }])));
@@ -972,6 +972,7 @@
       if (page === "traffic") return void adminTraffic(body, fail);
       if (page === "indie") return void adminIndie(body, fail);
       if (page === "votes") return void adminVotes(body, fail);
+      if (page === "fnvideos") return void adminFnVideos(body, fail);
       if (page === "datareq") return void adminDataReq(body, fail);
       if (page === "supporters") return void adminSupporters(body, fail);
       if (page === "profiles") return void adminProfiles(body, fail);
@@ -1425,6 +1426,30 @@
         adminTimer = setTimeout(() => draw().catch(() => {}), 10_000);
       };
       try { await draw(); } catch (e) { fail(e); }
+    }
+
+    /** Items still missing their turntable video. Open one on fortnite.com, right-click the video, Copy video address, paste it here. */
+    async function adminFnVideos(body, fail) {
+      try {
+        const d = await api("/api/admin/fortnite/videos");
+        const st = d.status || {};
+        const tile = (k, val, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: String(val) }), sub && h("div", { class: "s", text: sub }));
+        const tokenOf = v => (/\/v1\/item\/([A-Za-z0-9_-]{43})\//.exec(String(v || "")) || /^([A-Za-z0-9_-]{43})$/.exec(String(v || "").trim()) || [])[1] || null;
+        const rows = d.pages.map(page => {
+          const inp = h("input", { type: "text", placeholder: "Paste the video address", "aria-label": "Video address for " + page });
+          const save = async token => { try { const r = await api("/api/admin/fortnite/videos", { items: [{ page, token }] }); if (token && !r.saved) throw new Error("Epic's video host didn't recognize that link. Copy the video's address again."); row.remove(); toast(token ? "Saved." : "Marked as having no video.", "ok"); } catch (e) { toast(e.message, "error"); } };
+          const ok = h("button", { type: "button", class: "btn green small", text: "Save" }); ok.addEventListener("click", () => { const t = tokenOf(inp.value); if (!t) return toast("That isn't a fortnite.com video address.", "error"); save(t); });
+          const none = h("button", { type: "button", class: "btn gray small", text: "No video" }); none.addEventListener("click", () => save(null));
+          const row = h("div", { class: "row", style: { alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+            h("a", { href: page, target: "_blank", rel: "noopener noreferrer", text: page.replace("https://www.fortnite.com/item-shop/", "") }), inp, ok, none);
+          return row;
+        });
+        body.replaceChildren(
+          h("div", { class: "grid four" }, tile("Items checked", st.stored ? st.stored.n : "–"), tile("With a video", st.stored ? st.stored.v : "–"), tile("Waiting", d.pages.length), tile("fortnite.com", st.blocked ? "Turning the bot away" : "Answering", st.lastStatus ? "Last answer: " + st.lastStatus : "")),
+          h("div", { class: "panel" }, h("h3", { text: "How to add one" }),
+            h("p", { text: "Open an item below, right-click its video on fortnite.com and pick Copy video address, then paste it here and press Save. Each link is checked with Epic before it's kept. Until an item has its video, the site offers its showcase video from YouTube." })),
+          h("div", { class: "panel" }, h("h3", { text: "Waiting for a video" }), rows.length ? h("div", { style: { display: "grid", gap: "8px" } }, ...rows) : h("p", { class: "muted", text: "Nothing waiting. Items show up here when someone opens them on the Fortnite pages." })));
+      } catch (e) { fail(e); }
     }
 
     async function adminVotes(body, fail) {

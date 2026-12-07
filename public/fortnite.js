@@ -141,7 +141,7 @@
       return h("div", { class: "fn-buy" }, h("a", { class: "btn blue", href: url, target: "_blank", rel: "noopener noreferrer", text: "Buy in the Fortnite shop" }), copy, code ? h("small", { class: "muted", text: `Opens with creator code ${code.toUpperCase()} already applied.` }) : null);
     }
     /** Epic's own render video (the one fortnite.com plays) over the picture: muted and looping like the game's preview, with a button for sound. */
-    function previewIn(art, preview, name, page) {
+    function previewIn(art, preview, name, page, showcase = null) {
       const show = p => {
         if (!p || !p.sm || art.querySelector("video")) return;
         const wide = window.matchMedia("(min-width: 721px)").matches;
@@ -156,6 +156,15 @@
         v.play().catch(() => {});
       };
       show(preview);
+      // no turntable video yet: offer Epic's official showcase video (YouTube's privacy-friendly player) instead
+      if ((!preview || !preview.sm) && showcase && /^[A-Za-z0-9_-]{11}$/.test(showcase)) {
+        const b = h("button", { type: "button", class: "fn-sound fn-watch", "aria-label": "Watch the showcase video of " + name }, h("span", { text: "▶" }), h("b", { text: "Watch" }));
+        b.addEventListener("click", () => {
+          const f = h("iframe", { class: "fn-yt", src: `https://www.youtube-nocookie.com/embed/${showcase}?autoplay=1&rel=0&modestbranding=1`, title: "Showcase video of " + name, allow: "autoplay; encrypted-media; picture-in-picture", allowfullscreen: "", loading: "lazy" });
+          art.classList.add("playing"); b.remove(); art.append(f);
+        });
+        art.append(b);
+      }
     }
     function detail(e) {
       const back = h("div", { class: "fn-modal", role: "dialog", "aria-modal": "true", "aria-label": e.name });
@@ -167,7 +176,7 @@
       const c1 = e.colors[0] ? "#" + e.colors[0] : rarityColor(e.rarity), c2 = e.colors[1] ? "#" + e.colors[1] : "#101826";
       const art = h("div", { class: "fn-d-art" }, e.art ? h("img", { src: e.art, alt: e.name, width: "512", height: "512" }) : null);
       art.style.setProperty("--c1", c1); art.style.setProperty("--c2", c2);
-      previewIn(art, e.preview, e.name, e.page);
+      previewIn(art, e.preview, e.name, e.page, e.showcase);
       const card = h("div", { class: "fn-d" }, art, h("div", { class: "fn-d-info" },
         h("span", { class: "fn-eyebrow", text: [kindName(e.kind).replace(/s$/, ""), e.rarityName].filter(Boolean).join(" · ") }), h("h2", { text: e.name }),
         h("div", { class: "fn-d-price" }, price(e.price, e.regular), e.price < e.regular ? h("span", { class: "fn-chip sale", text: "Save " + n(e.regular - e.price) }) : null),
@@ -204,7 +213,7 @@
       const close = () => { back.remove(); document.removeEventListener("keydown", esc); }; const esc = ev => { if (ev.key === "Escape") close(); };
       document.addEventListener("keydown", esc); back.addEventListener("click", ev => { if (ev.target === back) close(); });
       const art = h("div", { class: "fn-d-art" }, h("img", { src: c.art, alt: c.name, width: "512", height: "512" })); art.style.setProperty("--c1", rarityColor(c.rarity)); art.style.setProperty("--c2", "#101826");
-      previewIn(art, c.preview, c.name, c.page);
+      previewIn(art, c.preview, c.name, c.page, c.showcase);
       back.append(h("div", { class: "fn-d" }, art, h("div", { class: "fn-d-info" }, h("span", { class: "fn-eyebrow", text: [c.typeName, c.rarityName].filter(Boolean).join(" · ") }), h("h2", { text: c.name }),
         c.desc ? h("p", { text: c.desc }) : null, c.set ? h("p", { class: "muted small", text: "Set: " + c.set }) : null, c.intro ? h("p", { class: "muted small", text: c.intro }) : null,
         c.added ? h("p", { class: "muted small", text: "Added " + day(c.added) }) : null,

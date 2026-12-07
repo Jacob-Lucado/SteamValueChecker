@@ -57,6 +57,7 @@ function kindOf(e) {
 }
 
 /** One shop entry, cut down: a name, a picture, the price and when it leaves. */
+const ytId = v => (typeof v === "string" && /^[A-Za-z0-9_-]{11}$/.test(v) ? v : null); // fortnite-api.com's official showcase video (a YouTube id)
 export function slimEntry(e) {
     const first = e.brItems?.[0] ?? null, track = e.tracks?.[0] ?? null, car = e.cars?.[0] ?? null, inst = e.instruments?.[0] ?? null;
     const lead = first ?? car ?? inst;
@@ -73,7 +74,8 @@ export function slimEntry(e) {
         artist: track ? clip(track.artist, 60) : "", items, tracks,
         set: clip(first?.set?.value, 60), intro: first?.introduction ? clip(first.introduction.text, 80) : "",
         colors: e.colors && typeof e.colors === "object" ? [e.colors.color1, e.colors.color3, e.colors.textBackgroundColor].filter(c => /^[0-9a-f]{6,8}$/i.test(c ?? "")).map(c => c.slice(0, 6)) : [],
-        display: String(e.layout?.displayType ?? "tileGrid"), url: entryLink(e), page: previewPage(e), preview: null
+        display: String(e.layout?.displayType ?? "tileGrid"), url: entryLink(e), page: previewPage(e), preview: null,
+        showcase: ytId(first?.showcaseVideo) ?? ytId(car?.showcaseVideo) ?? ytId(inst?.showcaseVideo)
     };
 }
 
@@ -203,12 +205,12 @@ export function createFortnite({ fetchImpl = globalThis.fetch, now = () => Date.
     }
     /** Someone opened an item we have no video for yet: look it up now (fortnite.com's page for it, once). */
     async function video(page) { return videos ? videoUrls(await videos.lookup(page)) : null; }
-    return { video, videoStatus: () => videos?.status() ?? null, creator, creatorCode: clip(creatorCode, 30), shop, news: newsFeed, map, fresh, search, status, stats, hasStats: Boolean(apiKey) };
+    return { videoQueue: () => videos?.wanted() ?? [], videoPut: list => videos?.put(list) ?? 0, video, videoStatus: () => videos?.status() ?? null, creator, creatorCode: clip(creatorCode, 30), shop, news: newsFeed, map, fresh, search, status, stats, hasStats: Boolean(apiKey) };
 }
 
 function slimCosmetic(c) {
     if (!c?.name) return null;
     const art = https(c.images?.icon) ?? https(c.images?.smallIcon);
     if (!art) return null;
-    return { page: pageOf(c), preview: null, url: itemPage(c.type?.backendValue, c.id, c.name) ?? shopSearch(c.name, SEARCH_TYPES[c.type?.backendValue] ?? null), id: String(c.id ?? c.name), name: clip(c.name, 80), type: String(c.type?.value ?? ""), typeName: clip(c.type?.displayValue, 30), rarity: String(c.series?.backendValue ?? c.rarity?.value ?? "common"), rarityName: clip(c.series?.value ?? c.rarity?.displayValue ?? "", 40), art, desc: clip(c.description, 160), set: clip(c.set?.value, 60), intro: clip(c.introduction?.text, 80), added: c.added ?? null, shopHistory: Array.isArray(c.shopHistory) ? c.shopHistory.length : 0, lastSeen: Array.isArray(c.shopHistory) && c.shopHistory.length ? c.shopHistory[c.shopHistory.length - 1] : null };
+    return { page: pageOf(c), preview: null, showcase: ytId(c.showcaseVideo), url: itemPage(c.type?.backendValue, c.id, c.name) ?? shopSearch(c.name, SEARCH_TYPES[c.type?.backendValue] ?? null), id: String(c.id ?? c.name), name: clip(c.name, 80), type: String(c.type?.value ?? ""), typeName: clip(c.type?.displayValue, 30), rarity: String(c.series?.backendValue ?? c.rarity?.value ?? "common"), rarityName: clip(c.series?.value ?? c.rarity?.displayValue ?? "", 40), art, desc: clip(c.description, 160), set: clip(c.set?.value, 60), intro: clip(c.introduction?.text, 80), added: c.added ?? null, shopHistory: Array.isArray(c.shopHistory) ? c.shopHistory.length : 0, lastSeen: Array.isArray(c.shopHistory) && c.shopHistory.length ? c.shopHistory[c.shopHistory.length - 1] : null };
 }

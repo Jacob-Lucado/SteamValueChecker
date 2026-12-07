@@ -79,3 +79,31 @@ test("the shop hands out Epic's video links once they're known", async () => {
     assert.equal(e.preview.sm, COSMO + "9g6pENdYYkPaE1kIW5HNGkzNsCuEydC2Kn9IBP29Dc0/webm-sm");
     assert.ok(!JSON.stringify(e).includes("youtube"));
 });
+
+test("the owner can hand in a video link by hand: it's checked with Epic first, and 'no video' is remembered too", async () => {
+    const db = openDb(":memory:");
+    const page = "https://www.fortnite.com/item-shop/emotes/get-griddy-da648865", page2 = "https://www.fortnite.com/item-shop/outfits/oro-9aa861fa";
+    const good = "A".repeat(43), bad = "B".repeat(43), asked = [];
+    const fetchImpl = async (u, init) => {
+        asked.push([String(u), init?.method ?? "GET"]);
+        if (String(u).endsWith(".data")) return { ok: false, status: 403, text: async () => "" }; // fortnite.com turns the server away
+        return { ok: String(u).includes(good), headers: new Map([["content-type", "video/webm"]]) };
+    };
+    const v = createFnVideos({ store: db, fetchImpl, gapMs: 0, sleep: async () => {} });
+    v.want([page, page2]);
+    await new Promise(r => setTimeout(r, 10));
+    assert.deepEqual(v.wanted().sort(), [page, page2].sort(), "both wait for a video while the server is shut out");
+    assert.equal(await v.put([{ page, token: bad }]), 0, "a link Epic doesn't serve is not kept");
+    assert.equal(v.get(page), null);
+    assert.equal(await v.put([{ page, token: good }, { page: "https://evil.example/x", token: good }, { page: page2, token: null }]), 1);
+    assert.equal(v.get(page), good);
+    assert.deepEqual(v.wanted(), [], "both left the waiting list");
+    assert.ok(asked.some(([u, m]) => u === COSMO + good + "/webm-sm" && m === "HEAD"), "checked with a quick HEAD request");
+});
+
+test("shop entries and items carry their official showcase video id when fortnite-api.com has one", () => {
+    const e = slimEntry({ offerId: "o1", finalPrice: 800, regularPrice: 800, brItems: [{ id: "EID_X", name: "Get Griddy", type: { value: "emote", backendValue: "AthenaDance" }, rarity: { value: "rare" }, images: { icon: "https://fortnite-api.com/i.png" }, showcaseVideo: "fpBlzmTLmaE" }] });
+    assert.equal(e.showcase, "fpBlzmTLmaE");
+    const none = slimEntry({ offerId: "o2", finalPrice: 800, regularPrice: 800, brItems: [{ id: "EID_Y", name: "Y", type: { value: "emote", backendValue: "AthenaDance" }, rarity: { value: "rare" }, images: { icon: "https://fortnite-api.com/i.png" }, showcaseVideo: "<script>" }] });
+    assert.equal(none.showcase, null, "anything that isn't a YouTube id is dropped");
+});

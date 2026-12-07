@@ -71,7 +71,7 @@ export function createFnVideos({ store = null, fetchImpl = globalThis.fetch, now
             while (queue.size && now() >= blockedUntil) {
                 const page = queue.values().next().value; queue.delete(page);
                 if (!stale(known(page))) continue;
-                await fetchOne(page);
+                if ((await fetchOne(page)) === undefined && now() < blockedUntil) { queue.add(page); break; } // turned away: it stays waiting (the owner can add it by hand)
                 if (queue.size) await sleep(gapMs);
             }
         } finally { running = false; }
@@ -88,8 +88,25 @@ export function createFnVideos({ store = null, fetchImpl = globalThis.fetch, now
         if (!stale(v)) return v.token;
         if (now() < blockedUntil) return null;
         queue.delete(page);
-        return (await fetchOne(page)) ?? null;
+        const token = await fetchOne(page);
+        if (token === undefined) queue.add(page); // turned away: keep it waiting for the owner
+        return token ?? null;
+    }
+    /** Pages still waiting for a video id (what the owner's browser should look up while the server is shut out). */
+    const wanted = () => [...queue];
+    /** Ids handed in by the owner's browser. Each one is checked against Epic's video host before it's kept. */
+    async function put(list) {
+        let saved = 0;
+        for (const { page, token } of list.slice(0, 400)) {
+            if (!isItemPage(page)) continue;
+            if (token === null) { remember(page, null); queue.delete(page); continue; }
+            if (!/^[A-Za-z0-9_-]{43}$/.test(String(token))) continue;
+            const ok = await fetchImpl(COSMO + token + "/webm-sm", { method: "HEAD", signal: AbortSignal.timeout(8000) }).then(r => r.ok && /video\//.test(r.headers.get("content-type") ?? "")).catch(() => false);
+            if (!ok) continue;
+            remember(page, token); queue.delete(page); found++; saved++;
+        }
+        return saved;
     }
     const status = () => ({ fetched, found, queued: queue.size, blocked: now() < blockedUntil, lastStatus, ...(store?.fnVideoCount ? { stored: store.fnVideoCount() } : {}) });
-    return { get, want, lookup, status, pump };
+    return { get, want, lookup, status, pump, wanted, put };
 }

@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.158", date: "2026-12-07", title: "Fortnite: showcase videos, and turntable videos added by hand", items: [
+        "Fortnite items without their turntable video now offer the official showcase video. Press Watch on the item and it plays right there.",
+        "Items waiting for a turntable video stay on the list instead of being forgotten when fortnite.com is busy."
+    ] },
     { version: "2026.12.157", date: "2026-12-07", title: "Creator Studio, everywhere: welcome cards, Discord events, embeds and more", items: [
         "Welcome cards: put your own design behind every new member's welcome card. The preview on the Community page shows it too.",
         "Discord events: make a server event with your design as the cover, straight from the studio.",
