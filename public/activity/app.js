@@ -111,7 +111,7 @@ function topbar(v) {
   const g = v.games[v.game];
   return h("header", { class: "top" },
     h("div", { class: "brand" }, h("img", { src: "logo.png", alt: "", width: 28, height: 28 }), h("span", {}, "GAME NIGHT ", h("b", { text: "ARCADE" }))),
-    v.phase === "lobby" || v.phase === "results" ? null : h("div", { class: "where" }, h("span", { class: "gname", text: `${g.emoji} ${g.name}` }), h("span", { class: "rnd", text: `Round ${v.round} of ${v.total}` })));
+    v.phase === "lobby" || v.phase === "results" ? null : h("div", { class: "where" }, h("span", { class: "gname", text: `${g.emoji} ${g.name}` }), h("span", { class: "rnd", text: `Round ${v.round} of ${v.total}` }), h("span", { class: "secs", id: "secs" })));
 }
 
 function playersPanel(v) {
@@ -238,14 +238,7 @@ function results(v) {
 // the parts that change every check-in without redrawing the screen (so typing isn't interrupted)
 function update(v) {
   paintPlayers(v);
-  const bar = document.getElementById("bar");
-  if (bar && v.deadline) {
-    const len = v.phase === "question" ? v.seconds * 1000 : 7000;
-    const left = Math.max(0, v.deadline - serverNow());
-    bar.style.transition = "none"; bar.style.width = (100 * left / len) + "%";
-    requestAnimationFrame(() => { bar.style.transition = `width ${left}ms linear`; bar.style.width = "0%"; });
-    bar.classList.toggle("low", v.phase === "question" && left < 5000);
-  }
+  startClock();
   const nextIn = document.getElementById("nextIn");
   if (nextIn && v.phase === "reveal") nextIn.textContent = `Next in ${Math.max(0, Math.ceil((v.deadline - serverNow()) / 1000))}s`;
   if (v.phase === "question" && v.question?.kind === "guess") {
@@ -259,6 +252,22 @@ function update(v) {
       if (hints.dataset.k !== want.join("|")) { hints.dataset.k = want.join("|"); hints.replaceChildren(...(want.length ? want.map(t => h("span", { class: "chip", text: t })) : [h("span", { class: "chip dim", text: "Hints appear as the picture clears" })])); }
     }
   }
+}
+
+// the timer bar and seconds, redrawn every frame from the server's deadline
+let clockOn = false;
+function startClock() {
+  if (clockOn) return; clockOn = true;
+  const frame = () => {
+    const v = view, bar = document.getElementById("bar"), secs = document.getElementById("secs");
+    if (v && v.deadline && (v.phase === "question" || v.phase === "reveal")) {
+      const len = v.phase === "question" ? v.seconds * 1000 : 7000, left = Math.max(0, v.deadline - serverNow());
+      if (bar) { bar.style.width = Math.min(100, 100 * left / len).toFixed(2) + "%"; bar.classList.toggle("low", v.phase === "question" && left < 5000); }
+      if (secs) { secs.textContent = v.phase === "question" ? String(Math.ceil(left / 1000)) : ""; secs.classList.toggle("low", left < 5000); }
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 
 // ---------- actions ----------
