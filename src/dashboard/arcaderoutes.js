@@ -76,6 +76,13 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 const pinned = /^v=[0-9a-f]{10}$/.test(url.search.slice(1)) || p === "/activity/three-0.187.js"; // the 3D library's name carries its version
                 return send(res, 200, await file(name), headers(type, { "Cache-Control": pinned || type.startsWith("font/") || p.endsWith(".png") ? "public, max-age=31536000, immutable" : "no-store, max-age=0" })), true;
             }
+            // The Arcade's own artwork (game emojis, launch-link covers). Anyone may load these, so the Developer Portal can too.
+            const artName = /^\/activity\/art\/((?:emoji|link)-[a-z0-9]+\.(png|jpg))$/.exec(p);
+            if (req.method === "GET" && artName) {
+                const data = await file("activity/art/" + artName[1]).catch(() => null);
+                if (!data) throw new HttpError(404, "Not found.");
+                return send(res, 200, data, { "Content-Type": artName[2] === "png" ? "image/png" : "image/jpeg", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*", "Content-Security-Policy": "default-src 'none'; sandbox" }), true;
+            }
             // Steam art and Discord avatars come through here: an Activity may only load pictures from its own address.
             if (req.method === "GET" && p === "/activity/img") {
                 const a = await art(url.searchParams.get("u"));
