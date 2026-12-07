@@ -1850,7 +1850,13 @@
       t = setTimeout(async () => {
         try {
           const { games } = await S.api("/api/studio/games?q=" + encodeURIComponent(q));
-          out.replaceChildren(...(games.length ? games.map(g => { const b = el("button", { type: "button", class: "cs-result" }, el("img", { src: g.art, alt: "", loading: "lazy" }), el("span", { text: g.name })); b.addEventListener("click", () => pickGame(g.appid, after)); return b; }) : [el("p", { class: "cs-hint", text: "Nothing on Steam by that name." })]));
+          out.replaceChildren(...(games.length ? games.map(g => {
+            // if Steam's picture won't load, show the game's initial on a tile instead of a broken image
+            const ph = el("span", { class: "cs-resph", text: (g.name.match(/[A-Za-z0-9]/)?.[0] || "?").toUpperCase(), hidden: true });
+            const img = el("img", { src: g.art, alt: "", loading: "lazy" });
+            img.addEventListener("error", () => { img.remove(); ph.hidden = false; });
+            const b = el("button", { type: "button", class: "cs-result" }, img, ph, el("span", { text: g.name })); b.addEventListener("click", () => pickGame(g.appid, after)); return b;
+          }) : [el("p", { class: "cs-hint", text: "Nothing on Steam by that name." })]));
         } catch (e) { out.replaceChildren(el("p", { class: "cs-hint", text: e.message })); }
       }, 280);
     });

@@ -413,7 +413,18 @@ export function createStudioRoutes(ctx) {
                     const infos = await Promise.all(hits.map(g => itad.getTitle(g.id).catch(() => null)));
                     list = infos.map((info, n) => info?.appid ? { appid: info.appid, name: info.title || hits[n].title, art: cap(info.appid) } : null).filter(Boolean);
                 }
-                return { games: list.filter((g, n, a) => a.findIndex(x => x.appid === g.appid) === n) };
+                list = list.filter((g, n, a) => a.findIndex(x => x.appid === g.appid) === n);
+                // Steam's Web API knows where each game's small picture really lives (newer games keep theirs under a different address)
+                try {
+                    const input = { ids: list.map(g => ({ appid: g.appid })), context: { language: "english", country_code: "US" }, data_request: { include_assets: true } };
+                    const items = (await getJson(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`))?.response?.store_items ?? [];
+                    const cdn = "https://shared.akamai.steamstatic.com/store_item_assets/";
+                    for (const it of items) {
+                        const g = list.find(x => x.appid === it?.appid), fmt = it?.assets?.asset_url_format, f = it?.assets?.small_capsule || it?.assets?.header;
+                        if (g && fmt && f) g.art = cdn + fmt.replace("${FILENAME}", f);
+                    }
+                } catch { /* the old addresses still work for most games */ }
+                return { games: list };
             },
             "GET /api/studio/game": async (_req, _b, url) => {
                 const appid = Number(url.searchParams.get("appid"));
