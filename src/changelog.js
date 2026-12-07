@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.164", date: "2026-12-07", title: "Game Night Arcade: XP, levels and prizes", items: [
+        "Every Arcade game earns XP: more for a good score, a win, and your first game of the day. Your Arcade level follows you to every server.",
+        "In servers with levels switched on, Arcade games also give server XP.",
+        "Server managers can put prizes up for grabs on the dashboard's Trivia page: a game key (stored encrypted) for this week's top Arcade scorer or the first player to reach a number of wins. The winner gets a DM and reveals the key on the dashboard."
+    ] },
     { version: "2026.12.163", date: "2026-12-07", title: "Game Night Arcade: 12 games and bots", items: [
         "Nine new Arcade games: Release Year, Critic Score, Screenshot Sprint, Description Detective, Who Made It?, Timeline, Zoom Out, Sketch It (take turns drawing a game while everyone guesses) and Marathon, a shuffled mix.",
         "Add up to 5 bots from the lobby to try any game, even on your own. Bots never count on the leaderboard.",

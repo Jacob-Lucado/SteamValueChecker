@@ -1,0 +1,171 @@
+// Game Night Arcade rewards: XP and levels for playing, and a prize shelf server managers fill with game keys (or any prize).
+// XP is the player's own (it follows them to every server). When a server has levels switched on, Arcade games also give a
+// little server XP. Prizes are won two ways: "weekly" goes to the server's top Arcade scorer each week, "wins" to the first
+// player who reaches a number of Arcade wins after the prize was posted. Keys are encrypted and only shown to the winner.
+import { levelFromXp } from "./communitystore.js";
+import { UserError } from "./errors.js";
+
+export const arcadeRewardSchema = `
+CREATE TABLE IF NOT EXISTS arcade_xp (
+    user_id  TEXT PRIMARY KEY,
+    name     TEXT,
+    xp       INTEGER NOT NULL DEFAULT 0,
+    games    INTEGER NOT NULL DEFAULT 0,
+    wins     INTEGER NOT NULL DEFAULT 0,
+    last_day TEXT
+);
+CREATE TABLE IF NOT EXISTS arcade_log (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id TEXT NOT NULL,
+    user_id  TEXT NOT NULL,
+    game     TEXT,
+    points   INTEGER NOT NULL DEFAULT 0,
+    won      INTEGER NOT NULL DEFAULT 0,
+    at       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS arcade_log_guild ON arcade_log(guild_id, at);
+CREATE TABLE IF NOT EXISTS arcade_prizes (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id   TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    enc        TEXT,
+    rule       TEXT NOT NULL,
+    target     INTEGER NOT NULL DEFAULT 0,
+    status     TEXT NOT NULL DEFAULT 'open',
+    created_by TEXT,
+    created_at INTEGER NOT NULL,
+    ends_at    INTEGER,
+    winner_id  TEXT,
+    winner_name TEXT,
+    won_at     INTEGER,
+    claimed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS arcade_prizes_guild ON arcade_prizes(guild_id, status);
+`;
+
+export const MAX_PRIZES = 10;
+const WEEK = 7 * 86400_000;
+/** Next Monday at midnight UTC: when a weekly prize is decided. */
+export function nextMonday(t) {
+    const d = new Date(t); d.setUTCHours(0, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() + (((8 - d.getUTCDay()) % 7) || 7));
+    return d.getTime();
+}
+/** XP for one finished game: showing up, how well you did, a win, and the first game of the day. */
+export function xpFor({ score, won, firstToday }) {
+    return 30 + Math.min(120, Math.round(Math.max(0, score) / 40)) + (won ? 80 : 0) + (firstToday ? 50 : 0);
+}
+
+export function arcadeRewardStore({ run, get, all }) {
+    return {
+        arcadeXp: user => get("SELECT * FROM arcade_xp WHERE user_id = ?", String(user)) ?? null,
+        addArcadeXp: (user, name, xp, won, day) => run(
+            "INSERT INTO arcade_xp (user_id, name, xp, games, wins, last_day) VALUES (?,?,?,1,?,?) ON CONFLICT(user_id) DO UPDATE SET name = excluded.name, xp = xp + excluded.xp, games = games + 1, wins = wins + excluded.wins, last_day = excluded.last_day",
+            String(user), String(name ?? "").slice(0, 40), Math.max(0, Math.round(xp)), won ? 1 : 0, day),
+        logArcade: (guild, user, game, points, won, at) => run("INSERT INTO arcade_log (guild_id, user_id, game, points, won, at) VALUES (?,?,?,?,?,?)", String(guild), String(user), game, Math.round(points), won ? 1 : 0, at),
+        arcadeWinsSince: (guild, since) => all("SELECT user_id, SUM(won) AS wins FROM arcade_log WHERE guild_id = ? AND at >= ? GROUP BY user_id ORDER BY wins DESC", String(guild), since),
+        arcadeTopSince: (guild, since, until) => all("SELECT user_id, SUM(points) AS points, SUM(won) AS wins FROM arcade_log WHERE guild_id = ? AND at >= ? AND at < ? GROUP BY user_id ORDER BY points DESC, wins DESC LIMIT 10", String(guild), since, until),
+        addArcadePrize: p => Number(run("INSERT INTO arcade_prizes (guild_id, title, enc, rule, target, created_by, created_at, ends_at) VALUES (?,?,?,?,?,?,?,?)", p.guild, p.title, p.enc, p.rule, p.target, p.by, p.at, p.ends ?? null).lastInsertRowid),
+        arcadePrizes: (guild, statuses = ["open", "won", "claimed"]) => all(`SELECT * FROM arcade_prizes WHERE guild_id = ? AND status IN (${statuses.map(() => "?").join(",")}) ORDER BY id DESC LIMIT 50`, String(guild), ...statuses),
+        arcadePrize: id => get("SELECT * FROM arcade_prizes WHERE id = ?", Number(id)) ?? null,
+        openArcadePrizes: () => all("SELECT * FROM arcade_prizes WHERE status = 'open'"),
+        awardArcadePrize: (id, user, name, at) => run("UPDATE arcade_prizes SET status = 'won', winner_id = ?, winner_name = ?, won_at = ? WHERE id = ? AND status = 'open'", String(user), String(name ?? "").slice(0, 40), at, Number(id)).changes > 0,
+        moveArcadePrize: (id, ends) => run("UPDATE arcade_prizes SET ends_at = ? WHERE id = ?", ends, Number(id)),
+        claimArcadePrize: (id, at) => run("UPDATE arcade_prizes SET status = 'claimed', claimed_at = ? WHERE id = ?", at, Number(id)),
+        removeArcadePrize: (guild, id) => run("DELETE FROM arcade_prizes WHERE guild_id = ? AND id = ? AND status = 'open'", String(guild), Number(id)).changes > 0,
+        wonArcadePrizes: user => all("SELECT * FROM arcade_prizes WHERE winner_id = ? ORDER BY won_at DESC LIMIT 50", String(user))
+    };
+}
+
+export function createArcadeRewards({ db, vault = null, dm = null, publicUrl = null, guildName = () => null, serverXp = null, now = () => Date.now(), log = () => {} }) {
+    const base = publicUrl ? String(publicUrl).replace(/\/$/, "") : null;
+    const day = t => new Date(t).toISOString().slice(0, 10);
+    const level = user => { const row = db.arcadeXp(user); const L = levelFromXp(row?.xp ?? 0); return { xp: row?.xp ?? 0, level: L.level, into: L.into, need: L.need, games: row?.games ?? 0, wins: row?.wins ?? 0 }; };
+
+    function tell(prize) {
+        if (!dm || !prize.winner_id) return;
+        const where = guildName(prize.guild_id);
+        dm(prize.winner_id, { embeds: [{ color: 0xfbbf24, title: "🏆 You won an Arcade prize!", description: `You won **${prize.title}**${where ? ` in **${where}**` : ""} by ${prize.rule === "weekly" ? "topping the Game Night Arcade this week" : `reaching ${prize.target} Arcade win${prize.target === 1 ? "" : "s"} first`}. Nice playing!`,
+            fields: [{ name: "Get your prize", value: base ? `Open [your Arcade prizes](${base}/trivia) on the dashboard and press Reveal. It's only shown to you.` : "Open the dashboard's Trivia page and press Reveal." }] }],
+            ...(base ? { components: [{ type: 1, components: [{ type: 2, style: 5, label: "Reveal my prize", url: `${base}/trivia` }] }] } : {}) }).catch(e => log(`arcade prize DM failed: ${e?.message ?? e}`));
+    }
+    function award(prize, user, name) {
+        if (!db.awardArcadePrize(prize.id, user, name, now())) return null;
+        const p = db.arcadePrize(prize.id); tell(p);
+        return { id: p.id, title: p.title, winner: name };
+    }
+
+    /** After a game: logs it, gives XP (and server XP where levels are on), and hands out any "wins" prize someone just reached. */
+    function onFinish({ guildId, game, ranked }) {
+        const out = { players: {}, prizes: [] };
+        const people = ranked.filter(p => !p.bot);
+        const top = ranked[0]?.score ?? 0;
+        const t = now(), today = day(t);
+        for (const p of people) {
+            const won = top > 0 && p.score === top;
+            const before = level(p.id);
+            const firstToday = db.arcadeXp(p.id)?.last_day !== today;
+            const xp = xpFor({ score: p.score, won, firstToday });
+            try {
+                db.addArcadeXp(p.id, p.name, xp, won, today);
+                if (guildId) db.logArcade(guildId, p.id, game, p.score, won, t);
+            } catch (e) { log(`arcade xp: ${e.message}`); continue; }
+            const after = level(p.id);
+            out.players[p.id] = { xp, firstToday, level: after.level, into: after.into, need: after.need, leveled: after.level > before.level };
+            if (guildId && serverXp) Promise.resolve(serverXp(guildId, p.id, Math.round(xp / 2))).catch(() => {});
+        }
+        if (guildId) {
+            for (const prize of db.arcadePrizes(guildId, ["open"]).filter(x => x.rule === "wins").reverse()) {
+                const wins = new Map(db.arcadeWinsSince(guildId, prize.created_at).map(r => [r.user_id, Number(r.wins)]));
+                // the player who just reached the mark gets it (the best placed one if two did at once)
+                const hit = people.find(p => (wins.get(p.id) ?? 0) >= prize.target);
+                if (hit) { const a = award(prize, hit.id, hit.name); if (a) out.prizes.push(a); }
+            }
+        }
+        return out;
+    }
+
+    /** Weekly prizes: when the week ends, the top scorer since the prize was posted wins it. Nobody played? It rolls over a week. */
+    function tick() {
+        const t = now();
+        for (const prize of db.openArcadePrizes()) {
+            if (prize.rule !== "weekly" || !prize.ends_at || prize.ends_at > t) continue;
+            const [best] = db.arcadeTopSince(prize.guild_id, Math.max(prize.created_at, prize.ends_at - WEEK), prize.ends_at);
+            if (!best || !(Number(best.points) > 0)) { db.moveArcadePrize(prize.id, prize.ends_at + WEEK); continue; }
+            const name = db.arcadeXp(best.user_id)?.name || "a player";
+            award(prize, best.user_id, name);
+        }
+    }
+
+    // ---- server managers' prize shelf ----
+    function add({ guildId, by, title, key, rule, target }) {
+        const name = String(title ?? "").trim().slice(0, 80);
+        if (!name) throw new UserError("Say what the prize is, like a game's name.");
+        if (!["weekly", "wins"].includes(rule)) throw new UserError("Pick how the prize is won.");
+        const n = rule === "wins" ? Math.round(Number(target)) : 0;
+        if (rule === "wins" && !(n >= 1 && n <= 100)) throw new UserError("Pick a number of wins from 1 to 100.");
+        const secret = String(key ?? "").trim().slice(0, 500);
+        if (secret && !vault) throw new UserError("Keys can't be stored safely here, so leave the key out and hand the prize over yourself.");
+        if (db.arcadePrizes(guildId, ["open"]).length >= MAX_PRIZES) throw new UserError(`Up to ${MAX_PRIZES} prizes can be waiting at once.`);
+        const t = now();
+        return db.addArcadePrize({ guild: guildId, title: name, enc: secret ? vault.encrypt(secret) : null, rule, target: n, by, at: t, ends: rule === "weekly" ? nextMonday(t) : null });
+    }
+    const shelf = guildId => db.arcadePrizes(guildId).map(p => ({ id: p.id, title: p.title, rule: p.rule, target: p.target, status: p.status, hasKey: Boolean(p.enc), endsAt: p.ends_at, winner: p.winner_name, wonAt: p.won_at, claimedAt: p.claimed_at }));
+    const remove = (guildId, id) => { if (!db.removeArcadePrize(guildId, id)) throw new UserError("Only a prize nobody has won yet can be taken down."); };
+    /** Prizes this player won, with where they came from. */
+    const mine = user => db.wonArcadePrizes(user).map(p => ({ id: p.id, title: p.title, server: guildName(p.guild_id), hasKey: Boolean(p.enc), wonAt: p.won_at, claimed: p.status === "claimed" }));
+    /** The winner (and only the winner) sees the key. */
+    function reveal(user, id) {
+        const p = db.arcadePrize(id);
+        if (!p || p.winner_id !== String(user)) throw new UserError("That prize isn't yours.");
+        if (p.status !== "claimed") db.claimArcadePrize(p.id, now());
+        if (!p.enc) return { title: p.title, key: null, note: "This prize has no code. The server's staff will hand it over, so reach out to them." };
+        let key = null; try { key = vault?.decrypt(p.enc) ?? null; } catch { key = null; }
+        if (!key) throw new UserError("That key couldn't be opened. Ask the server's staff for it.");
+        return { title: p.title, key };
+    }
+    /** What the Activity shows: this server's open prizes (no keys). */
+    const showcase = guildId => (guildId ? db.arcadePrizes(guildId, ["open"]).map(p => ({ title: p.title, rule: p.rule, target: p.target, endsAt: p.ends_at })) : []);
+
+    return { onFinish, tick, add, shelf, remove, mine, reveal, showcase, level };
+}

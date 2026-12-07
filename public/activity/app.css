@@ -234,3 +234,14 @@ img { display: block; }
 .pod .botav { border: 3px solid var(--line); }
 .startbar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 0 6px; margin-top: 6px; background: linear-gradient(180deg, transparent, #0b111cf2 30%); }
 .startbar .pills { margin: 0; }
+.lvl { display: flex; align-items: center; gap: 8px; background: #ffffff10; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+.lvl b { font: 400 20px/1 Bebas, sans-serif; color: var(--gold); letter-spacing: 1px; }
+.lvlbar { width: 70px; height: 6px; border-radius: 99px; background: #ffffff1f; overflow: hidden; display: block; }
+.lvlbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), #fb923c); border-radius: 99px; }
+.lvl.big .lvlbar { width: 120px; }
+.prizebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -6px 0 14px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(90deg, #fbbf2422, #fbbf2408); border: 1px solid #fbbf2455; }
+.prizebar b { color: var(--gold); }
+.prizewin { max-width: 640px; margin: 0 auto 12px; padding: 12px 16px; border-radius: 14px; background: linear-gradient(90deg, #fbbf2433, #fb923c22); border: 1px solid #fbbf2477; animation: pop .6s cubic-bezier(.2,1.4,.3,1) both .6s; }
+.xpgain { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 auto 16px; animation: pop .5s cubic-bezier(.2,1.4,.3,1) both .4s; }
+.xpgain strong { font: 400 34px/1 Bebas, sans-serif; color: var(--gold); text-shadow: 0 0 24px #fbbf2455; }
+.levelup { font: 400 26px/1 Bebas, sans-serif; color: #04210f; background: var(--green); padding: 4px 12px; border-radius: 10px; animation: pulse 1s ease-in-out infinite; }

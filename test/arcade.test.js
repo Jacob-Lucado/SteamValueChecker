@@ -187,3 +187,56 @@ test("the new games: year and score guesses, four-answer rounds, Timeline, Zoom 
     assert.equal(r.view.players.find(p => p.id === artist).gained, 150, "the artist scores for each right guess");
     adv(1);
 });
+
+test("rewards: XP and levels for playing, server XP where levels are on, and prizes for the weekly top scorer or the first to N wins", async () => {
+    const { createArcadeRewards, nextMonday, xpFor } = await import("../src/arcadeprizes.js");
+    let t = Date.UTC(2026, 11, 9, 15); // a Wednesday
+    const db = openDb(":memory:");
+    const vault = { encrypt: s => "enc:" + s, decrypt: s => s.slice(4) };
+    const dms = [], sxp = [];
+    const R = createArcadeRewards({ db, vault, dm: async (id, p) => { dms.push([id, p.embeds[0].description]); }, publicUrl: "https://svc.test", guildName: () => "Game Junkies", now: () => t, serverXp: (g, u, n) => sxp.push([g, u, n]) });
+    assert.equal(xpFor({ score: 4000, won: true, firstToday: true }), 30 + 100 + 80 + 50);
+    assert.equal(new Date(nextMonday(t)).toISOString(), "2026-12-14T00:00:00.000Z");
+    assert.throws(() => R.add({ guildId: "g", by: "m", title: "", rule: "weekly" }), /Say what the prize is/);
+    assert.throws(() => R.add({ guildId: "g", by: "m", title: "Hades II", rule: "wins", target: 0 }), /1 to 100/);
+    const weekly = R.add({ guildId: "g", by: "m", title: "Hades II", key: "AAAA-BBBB", rule: "weekly" });
+    R.add({ guildId: "g", by: "m", title: "Celeste", key: "CCCC", rule: "wins", target: 2 });
+    assert.equal(db.arcadePrize(weekly).enc, "enc:AAAA-BBBB", "keys are stored encrypted");
+    assert.deepEqual(R.showcase("g").map(p => p.title).sort(), ["Celeste", "Hades II"]);
+    const game = (a, b) => R.onFinish({ guildId: "g", game: "price", ranked: [{ id: "u1", name: "Jacob", score: a }, { id: "u2", name: "Pal", score: b }, { id: "bot:byte", name: "Byte", score: 9999, bot: true }].sort((x, y) => y.score - x.score) });
+    // a bot on top means no person "won"
+    let r = game(3000, 1000);
+    assert.equal(r.players.u1.xp, 30 + 75 + 0 + 50); assert.equal(r.players["bot:byte"], undefined);
+    assert.deepEqual(sxp[0], ["g", "u1", Math.round(r.players.u1.xp / 2)]);
+    t += 3600_000; r = game(3000, 1000); // same day: no first-game bonus
+    assert.equal(r.players.u1.firstToday, false);
+    // with the bot gone, Jacob wins twice and takes the "first to 2 wins" prize
+    const game2 = () => R.onFinish({ guildId: "g", game: "price", ranked: [{ id: "u1", name: "Jacob", score: 3000 }, { id: "u2", name: "Pal", score: 1000 }] });
+    t += 60_000; assert.deepEqual(game2().prizes, []);
+    t += 60_000; r = game2();
+    assert.deepEqual(r.prizes.map(p => [p.title, p.winner]), [["Celeste", "Jacob"]]);
+    await new Promise(x => setTimeout(x, 5));
+    assert.equal(dms[0][0], "u1"); assert.match(dms[0][1], /Celeste.*Game Junkies.*2 Arcade wins/);
+    assert.throws(() => R.reveal("u2", r.prizes[0].id), /isn't yours/);
+    assert.equal(R.reveal("u1", r.prizes[0].id).key, "CCCC");
+    assert.equal(R.mine("u1")[0].claimed, true);
+    // the week ends: the top scorer that week gets Hades II
+    t = nextMonday(t) + 1000; R.tick();
+    assert.equal(db.arcadePrize(weekly).winner_id, "u1");
+    assert.ok(R.level("u1").level >= 1 && R.level("u1").xp > 500);
+    // only a prize nobody won can be taken down
+    assert.throws(() => R.remove("g", weekly), /nobody has won/);
+});
+
+test("finishing an Arcade game hands out XP through the rewards hook", async () => {
+    const { createArcadeRewards } = await import("../src/arcadeprizes.js");
+    let t = 1_000_000; const db = openDb(":memory:");
+    const rewards = createArcadeRewards({ db, now: () => t });
+    const a = createArcade({ db, rewards, loadFacts: async id => FACTS.find(f => f.appid === id) ?? null, pool: FACTS.map(f => f.appid), now: () => t });
+    a.join({ instance: "x", guildId: "g", user: u("me", "Me") });
+    a.control({ instance: "x", userId: "me", action: "addbot" });
+    await a.start({ instance: "x", userId: "me", game: "hilo", rounds: 5 });
+    for (let i = 0; i < 12; i++) { t += 15_000; a.state({ instance: "x", userId: "me" }); }
+    const v = a.state({ instance: "x", userId: "me" });
+    assert.equal(v.phase, "results"); assert.ok(v.results.mine.xp >= 80); assert.ok(v.level.xp >= 80);
+});

@@ -95,6 +95,7 @@ import { renderWrapped } from "../wrapped.js";
 import { createBroadcaster } from "../broadcast.js";
 import { grabberPromo, studioPromo, studioVideo } from "../promo.js";
 import { createArcade } from "../arcade.js";
+import { createArcadeRewards } from "../arcadeprizes.js";
 import { createFactsLoader } from "../hilo.js";
 import { createArcadeHttp } from "./arcaderoutes.js";
 import { noticePreset } from "../noticepresets.js";
@@ -357,7 +358,7 @@ const ADMIN_SESSION_MS = 12 * 3600_000; // a password sign-in is shorter lived t
 const STATE_COOKIE = "svc_state";
 const REF_COOKIE = "svc_ref", STEAM_STATE_COOKIE = "svc_steamstate", STEAM_PENDING_COOKIE = "svc_steampending", STEAM_KNOWN_COOKIE = "svc_steamknown", NEXT_COOKIE = "svc_next";
 const MUTE_DAYS = 3650;
-const COOLDOWNS = { studiohost: 1_500, studiobanner: 1_500, studiopub: 20_000, studiosave: 800, studiouse: 1_500, guidesave: 3_000, guidelookup: 1_000, embedpost: 3_000, remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
+const COOLDOWNS = { arcadeprize: 2_000, studiohost: 1_500, studiobanner: 1_500, studiopub: 20_000, studiosave: 800, studiouse: 1_500, guidesave: 3_000, guidelookup: 1_000, embedpost: 3_000, remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
 const MAX_HISTORY_POINTS = 180;
 const MANAGE_GUILD = 0x20n;
 const ADMINISTRATOR = 0x8n;
@@ -1101,7 +1102,17 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         if (!c?.ai_key || !config.aiKeyVault) return null;
         try { const key = config.aiKeyVault.decrypt(c.ai_key); return key ? { key, provider: c.ai_provider || "anthropic", model: c.ai_model || null } : null; } catch { return null; }
     };
-    const arcadeSvc = arcade ?? createArcade({ db, loadFacts: createFactsLoader({ db, fetchImpl: canIRunFetch }) });
+    // Arcade rewards: XP (and server XP where levels are on) and the prize shelf
+    const arcadeRewards = createArcadeRewards({ db, vault: config.aiKeyVault ?? null, dm, publicUrl: config.publicUrl, now,
+        guildName: id => (guildList ? guildList() : []).find(g => g.id === id)?.name ?? null,
+        serverXp: async (guildId, userId, amount) => {
+            const c = db.getCommunity?.(guildId);
+            if (!c?.xp_on || !amount) return;
+            const r = db.addXp(guildId, userId, amount);
+            if (r.after > r.before && community?.syncLevelRoles) await community.syncLevelRoles(guildId, userId, r.after);
+        }, log: m => console.warn(m) });
+    const arcadeTimer = setInterval(() => { try { arcadeRewards.tick(); } catch { /* next time */ } }, 5 * 60_000); arcadeTimer.unref?.();
+    const arcadeSvc = arcade ?? createArcade({ db, loadFacts: createFactsLoader({ db, fetchImpl: canIRunFetch }), rewards: arcadeRewards });
     const studio = createStudioRoutes({ origin, aiKeyFor: studioAiKey, cooldown, db, fetchImpl: canIRunFetch, isManager, isOwner, itad, now, rest, session, softSession });
     const arcadeHttp = createArcadeHttp({ arcade: arcadeSvc, rest, clientId: config.clientId, send, readJson, art: u => studio.art(u) });
     const studioTimer = setInterval(() => { studio.tick().catch(() => {}); }, 30_000); studioTimer.unref?.();
@@ -1147,7 +1158,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const adminExtraRoutes = createAdminExtraRoutes({ feedHealth, logFeed, ai, authorCard, bundleFeed, codes, config, dayKey, db, dm, guildList, health, inviteReport, isOwner, itad, logs, music, musicCall, now, ops, origin, rest, rt, session, square, storage, supporters, topgg, weekly, xposter });
     const toolsRoutes = createToolsRoutes({ db, guildFor, isManager, isOwner, rest, session, now, push, tempVoice });
     const profileRoutes = createProfileRoutes({ authorCard, bgLimit, config, cooldown, db, guildFor, isManager, isOwner, itad, mayPost, notifySocial, now, nowPlaying, profileEditorPayload, rest, session, slugOwner, socialRoutes, socialWrite, steamFetch, userRow });
-    const playRoutes = createPlayRoutes({ guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow });
+    const playRoutes = createPlayRoutes({ arcadeRewards, guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow });
     const redeemRoutes = createRedeemRoutes({ adminExtraRoutes, botGuilds, codes, cooldown, db, dm, fortniteRoutes, indieRoutes, isOwner, itad, musicRoutes, now, overlayRoutes, serverRoutes, session, userRow, wishlistRoutes });
     const modRoutes = createModRoutes({ MOD_ACTION_PERM, MOD_PERMS, appealLimit, botIn, clientIp, config, cooldown, db, dm, hasGuildPerm, isManager, isOwner, md, modGuild, mod: moderation, modr, now, session, shield, guildFor });
     const miscRoutes = createMiscRoutes({ dm, PAGES, checkoutLimit, config, cooldown, db, isOwner, log, now, origin, publicSettings, referrals, remember, rest, session, square, supporters, topgg, userRow });

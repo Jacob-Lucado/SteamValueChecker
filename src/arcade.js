@@ -167,7 +167,7 @@ export function buildQuestions(game, facts, count, rand = Math.random) {
     return out;
 }
 
-export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = () => Date.now(), rand = Math.random }) {
+export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = () => Date.now(), rand = Math.random, rewards = null }) {
     const rooms = new Map();
 
     function room(id) {
@@ -289,6 +289,8 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         r.phase = "results"; r.deadline = 0;
         const ranked = [...r.players.values()].sort((a, b) => b.score - a.score);
         r.last = { game: r.game, ranked: ranked.map(p => ({ id: p.id, name: p.name, avatar: p.avatar, score: p.score, bot: Boolean(p.bot) })) };
+        // XP for everyone who played, and any prize someone just won
+        if (rewards) { try { r.last.rewards = rewards.onFinish({ guildId: r.guildId, game: r.game, ranked: r.last.ranked }); } catch { /* the game still ends */ } }
         if (db?.noteArcade && r.guildId) {
             const top = ranked[0]?.score ?? 0;
             for (const p of ranked) { if (p.bot) continue; try { db.noteArcade(r.guildId, p.id, p.name, p.score, top > 0 && p.score === top); } catch { /* the game still ends */ } }
@@ -442,7 +444,10 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             room: r.id, version: r.version, phase: r.phase, loading: Boolean(r.loading), game: r.game, games: GAMES, groups: GROUPS, rounds: r.rounds,
             round: r.idx + 1, total: r.questions.length, host: r.host, me, isHost: r.host === me,
             serverNow: now(), deadline: r.deadline, startedAt: r.startedAt, seconds: q ? q.seconds : GAMES[r.game].seconds,
-            players, question, results: r.phase === "results" ? r.last : null,
+            players, question,
+            results: r.phase === "results" && r.last ? { game: r.last.game, ranked: r.last.ranked, mine: r.last.rewards?.players?.[me] ?? null, prizes: r.last.rewards?.prizes ?? [] } : null,
+            level: rewards && !String(me).startsWith("bot:") ? rewards.level(me) : null,
+            prizes: r.phase === "lobby" || r.phase === "results" ? (rewards?.showcase(r.guildId) ?? []) : [],
             you: mine ? { answer: mine.answer === null ? null : fmtAns(mine) ?? mine.answer, raw: mine.answer, gained: open && !TEXTISH.has(q?.kind) ? null : mine.gained, guesses: mine.guesses } : null
         };
     }

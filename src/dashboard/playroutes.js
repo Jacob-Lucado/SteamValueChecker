@@ -12,7 +12,7 @@ import { whoIsPlaying } from "../nowplaying.js";
 import { GAMES as ARCADE_GAMES } from "../arcade.js";
 
 export function createPlayRoutes(ctx) {
-    const { guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow } = ctx;
+    const { arcadeRewards = null, guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow } = ctx;
     /** An event's sign-ups for the Calendar page: counts per role and what the viewer picked. Names stay in Discord. */
     const signupOf = (eventId, userId) => {
         const ev = db.getCalEvent(eventId);
@@ -85,7 +85,25 @@ export function createPlayRoutes(ctx) {
         // Game Night Arcade (the voice channel Activity): its games and this server's leaderboard.
         "GET /api/arcade": async (req, _b, url) => {
             const s = session(req), g = guildFor(s, String(url.searchParams.get("guild") ?? ""));
-            return { games: ARCADE_GAMES, top: (db.arcadeTop?.(g.id, 10) ?? []).map(r => ({ name: r.name || "Player", wins: r.wins, points: r.points, games: r.games })) };
+            const canManage = isManager(g) || isOwner(s);
+            return { games: ARCADE_GAMES, top: (db.arcadeTop?.(g.id, 10) ?? []).map(r => ({ name: r.name || "Player", wins: r.wins, points: r.points, games: r.games })),
+                level: arcadeRewards ? arcadeRewards.level(s.userId) : null, mine: arcadeRewards ? arcadeRewards.mine(s.userId) : [],
+                canManage, prizes: arcadeRewards ? (canManage ? arcadeRewards.shelf(g.id) : arcadeRewards.showcase(g.id)) : [] };
+        },
+        // Managers fill the Arcade prize shelf: a title, an optional key (encrypted) and how it's won.
+        "POST /api/arcade/prizes": async (req, body) => {
+            const s = session(req), g = managerGuild(s, String(body.guild_id ?? ""));
+            if (!arcadeRewards) throw new HttpError(400, "Arcade prizes aren't available here.");
+            if (body.remove) { arcadeRewards.remove(g.id, Number(body.remove)); return { prizes: arcadeRewards.shelf(g.id) }; }
+            cooldown(s.userId, "arcadeprize");
+            arcadeRewards.add({ guildId: g.id, by: s.userId, title: body.title, key: body.key, rule: String(body.rule ?? ""), target: body.target });
+            return { prizes: arcadeRewards.shelf(g.id) };
+        },
+        // The winner reveals their prize's key. Nobody else can.
+        "POST /api/arcade/reveal": async (req, body) => {
+            const s = session(req);
+            if (!arcadeRewards) throw new HttpError(400, "Arcade prizes aren't available here.");
+            return arcadeRewards.reveal(s.userId, Number(body.id));
         },
         // Higher or lower. No token starts a round; a token and "h" or "l" answers it. Streaks count for the chosen server.
         "POST /api/hilo": async (req, body) => {

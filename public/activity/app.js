@@ -126,7 +126,7 @@ function topbar(v) {
   const g = v.question ? { emoji: v.question.emoji, name: v.game === "mix" ? `Marathon · ${v.question.title}` : v.question.title } : v.games[v.game];
   return h("header", { class: "top" },
     h("div", { class: "brand" }, h("img", { src: "logo.png", alt: "", width: 28, height: 28 }), h("span", {}, "GAME NIGHT ", h("b", { text: "ARCADE" }))),
-    v.phase === "lobby" || v.phase === "results" ? null : h("div", { class: "where" }, h("span", { class: "gname", text: `${g.emoji} ${g.name}` }), h("span", { class: "rnd", text: `Round ${v.round} of ${v.total}` }), h("span", { class: "secs", id: "secs" })));
+    v.phase === "lobby" || v.phase === "results" ? (v.level ? h("div", { class: "lvl", title: `${v.level.xp.toLocaleString("en-US")} Arcade XP` }, h("b", { text: `LV ${v.level.level}` }), h("span", { class: "lvlbar" }, h("i", { style: { width: Math.round(100 * v.level.into / v.level.need) + "%" } }))) : null) : h("div", { class: "where" }, h("span", { class: "gname", text: `${g.emoji} ${g.name}` }), h("span", { class: "rnd", text: `Round ${v.round} of ${v.total}` }), h("span", { class: "secs", id: "secs" })));
 }
 
 function playersPanel(v) {
@@ -165,6 +165,7 @@ function lobby(v) {
     h("div", { class: "cols" },
       h("section", { class: "main" },
         h("h1", { class: "title" }, "PICK A ", h("span", { text: "GAME" })),
+        v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${p.rule === "weekly" ? "this week's top scorer" : `first to ${p.target} win${p.target === 1 ? "" : "s"}`}` }))) : null,
         ...cards, h("div", { class: "startbar" }, rounds, start),
         host ? h("p", { class: "hint", text: "Everyone in the voice channel can join by opening the Activity." }) : null),
       h("div", { class: "side" }, playersPanel(v), board)));
@@ -388,6 +389,10 @@ function results(v) {
   return h("div", { class: "screen results" }, topbar(v),
     h("h1", { class: "title" }, (a && a.id === v.me) ? "YOU " : "", h("span", { text: a ? (a.id === v.me ? "WIN!" : `${a.name.toUpperCase()} WINS!`) : "GAME OVER" })),
     h("div", { class: "podium" }, pod(b, 2), pod(a, 1), pod(c, 3)),
+    ...(v.results?.prizes || []).map(p => h("div", { class: "prizewin" }, `🏆 ${p.winner} won `, h("b", { text: p.title }), "! The key is waiting on their dashboard.")),
+    v.results?.mine ? h("div", { class: "xpgain" }, h("strong", { text: `+${v.results.mine.xp} XP` }), v.results.mine.firstToday ? h("span", { class: "chip", text: "First game today +50" }) : null,
+      h("span", { class: "lvl big" }, h("b", { text: `LV ${v.results.mine.level}` }), h("span", { class: "lvlbar" }, h("i", { style: { width: Math.round(100 * v.results.mine.into / v.results.mine.need) + "%" } }))),
+      v.results.mine.leveled ? h("span", { class: "levelup", text: "LEVEL UP!" }) : null) : null,
     r.length > 3 ? h("ol", { class: "rest", start: "4" }, ...r.slice(3).map(p => h("li", {}, h("span", { text: p.name }), h("b", { text: p.score.toLocaleString("en-US") })))) : null,
     v.isHost ? h("div", { class: "row center" },
       h("button", { class: "btn big", text: "Play again", onclick: () => startGame(v.game, v.rounds) }),

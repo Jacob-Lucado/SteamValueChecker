@@ -40,12 +40,49 @@
     // Game Night Arcade: the voice channel Activity. It's played inside Discord, so this is what it is, how to open it, and the board.
     async function arcadePanel() {
       let a; try { a = await api("/api/arcade?guild=" + encodeURIComponent(guild.value)); } catch { return null; }
-      return h("div", { class: "panel" }, h("h3", { text: "🕹️ Game Night Arcade" }),
-        h("p", { class: "muted small", text: "Party games played together inside a Discord voice channel. Join a call, then use /together arcade or the 🚀 Activities button in the call and pick Steam Value Checker." }),
-        h("div", { class: "grid three" }, Object.values(a.games).map(g => h("div", { class: "card" }, h("b", { text: `${g.emoji} ${g.name}` }), h("p", { class: "muted small", text: g.blurb })))),
-        a.top.length ? h("ul", { class: "plain" }, a.top.slice(0, 5).map((r, i) => h("li", { text: `${["🥇", "🥈", "🥉"][i] || (i + 1) + "."} ${r.name}: ${r.wins} win${r.wins === 1 ? "" : "s"}, ${r.points.toLocaleString("en-US")} points` })))
+      const box = h("div", { class: "panel" }, h("h3", { text: "🕹️ Game Night Arcade" }));
+      const paint = () => {
+        const kids = [h("p", { class: "muted small", text: "Party games played together inside a Discord voice channel. Join a call, then use /together arcade or the 🚀 Activities button in the call and pick Steam Value Checker. Bots can fill in if you're on your own." })];
+        if (a.level) kids.push(h("p", {}, h("b", { text: `Your Arcade level: ${a.level.level}` }), h("span", { class: "muted small", text: ` · ${a.level.xp.toLocaleString("en-US")} XP, ${a.level.need - a.level.into} to the next level · ${a.level.games} games, ${a.level.wins} wins` })));
+        kids.push(h("div", { class: "grid three" }, Object.values(a.games).map(g => h("div", { class: "card" }, h("b", { text: `${g.emoji} ${g.name}` }), h("p", { class: "muted small", text: g.blurb })))));
+        kids.push(h("h4", { text: "This server's best" }), a.top.length ? h("ul", { class: "plain" }, a.top.slice(0, 5).map((r, i) => h("li", { text: `${["🥇", "🥈", "🥉"][i] || (i + 1) + "."} ${r.name}: ${r.wins} win${r.wins === 1 ? "" : "s"}, ${r.points.toLocaleString("en-US")} points` })))
           : h("p", { class: "muted small", text: "No Arcade games in this server yet." }));
+        // prizes I won, with the key behind a Reveal button
+        if (a.mine.length) kids.push(h("h4", { text: "🏆 Your prizes" }), h("ul", { class: "plain" }, a.mine.map(p => {
+          const out = h("span");
+          const btn = h("button", { class: "btn green small", type: "button", text: p.claimed ? "Show again" : "Reveal", onclick: () => busy(btn, async () => {
+            const r = await api("/api/arcade/reveal", { id: p.id });
+            out.replaceChildren(r.key ? h("code", { class: "keybox", text: r.key }) : h("span", { class: "muted small", text: r.note }));
+          }) });
+          return h("li", {}, h("b", { text: p.title }), h("span", { class: "muted small", text: ` from ${p.server || "a server"} ` }), btn, " ", out);
+        })));
+        // what's up for grabs; managers can add and take down prizes
+        const rule = p => (p.rule === "weekly" ? "this week's top Arcade scorer" : `first to ${p.target} Arcade win${p.target === 1 ? "" : "s"}`);
+        const shelf = a.prizes.filter(p => !p.status || p.status === "open");
+        kids.push(h("h4", { text: "Prizes up for grabs" }), shelf.length ? h("ul", { class: "plain" }, shelf.map(p => h("li", {}, h("b", { text: p.title }), h("span", { class: "muted small", text: ` · ${rule(p)}${p.hasKey ? " · key stored" : ""}` }),
+          a.canManage ? h("button", { class: "btn red small", type: "button", text: "Take down", onclick: e => busy(e.currentTarget, async () => { a.prizes = (await api("/api/arcade/prizes", { guild_id: guild.value, remove: p.id })).prizes; paint(); }) }) : null)))
+          : h("p", { class: "muted small", text: a.canManage ? "None yet. Add a game key below and players will compete for it." : "No prizes right now." }));
+        if (a.canManage) {
+          const won = a.prizes.filter(p => p.status === "won" || p.status === "claimed");
+          if (won.length) kids.push(h("p", { class: "muted small", text: "Won: " + won.map(p => `${p.title} → ${p.winner}${p.status === "claimed" ? " (claimed)" : ""}`).join(" · ") }));
+          const title = h("input", { type: "text", maxlength: "80", placeholder: "Prize, like Hades II (Steam key)" });
+          const key = h("input", { type: "text", maxlength: "500", placeholder: "The key (optional, kept encrypted)", autocomplete: "off", spellcheck: "false" });
+          const how = h("select", {}, h("option", { value: "weekly", text: "This week's top Arcade scorer" }), h("option", { value: "wins", text: "First player to reach a number of wins" }));
+          const target = h("input", { type: "number", min: "1", max: "100", value: "3", "aria-label": "Wins needed" });
+          const tRow = h("label", { class: "field" }, "Wins needed", target); tRow.hidden = true;
+          how.addEventListener("change", () => { tRow.hidden = how.value !== "wins"; });
+          const add = h("button", { class: "btn green", type: "button", text: "Add prize", onclick: () => busy(add, async () => {
+            a.prizes = (await api("/api/arcade/prizes", { guild_id: guild.value, title: title.value, key: key.value, rule: how.value, target: Number(target.value) })).prizes; paint();
+          }) });
+          kids.push(h("div", { class: "row" }, field("Prize", title), field("Key", key)), h("div", { class: "row" }, field("How it's won", how), tRow, h("div", { class: "shrink" }, add)),
+            h("p", { class: "muted small", text: "Weekly prizes are decided every Monday (midnight UTC). The winner gets a DM and reveals the key on this page; only they can see it." }));
+        }
+        box.replaceChildren(box.firstChild, ...kids);
+      };
+      paint();
+      return box;
     }
+
     // Higher or lower: a solo streak game. Best streaks count for the server picked above.
     function hiloPanel(d) {
       const box = h("div", { class: "panel" }, h("h3", { text: "🔼🔽 Higher or lower" }));
