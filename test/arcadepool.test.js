@@ -14,14 +14,23 @@ test("racks: 15 balls with the 8 in the middle for 8-ball, a diamond with the 9 
     for (const r of [r8, r9, r10]) for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) assert.ok(Math.hypot(r[i].x - r[j].x, r[i].y - r[j].y) >= 2 * TABLE.R - 0.5);
 });
 
-test("physics: a straight hit passes the speed on, a ball rolled at a pocket drops, and balls stop", () => {
-    let r = simulate([ball(0, 200, 250), ball(1, 300, 250)], { angle: 0, power: 0.2 });
-    assert.equal(r.ev.first, 1); assert.ok(r.balls[1].x > 500, "the object ball took the speed"); assert.ok(r.balls[0].x < 340, "the cue ball nearly stops (no spin)");
-    r = simulate([ball(0, 900, 400), ball(1, 300, 50)], { angle: Math.atan2(500 - 400, 1000 - 900), power: 0.3 });
+test("physics: balls skid then roll, a center hit up close stops the cue ball, draw brings it back, follow carries on", () => {
+    const go = spin => simulate([ball(0, 300, 250), ball(1, 400, 250)], { angle: 0, power: 0.4, spin });
+    const stun = go(0), draw = go(-1), follow = go(1);
+    for (const r of [stun, draw, follow]) { assert.equal(r.ev.first, 1); assert.ok(r.balls[1].x > 600, "the object ball takes the speed"); }
+    assert.ok(Math.abs(stun.balls[0].x - 377) < 40, `stun shot: the cue ball stops near the hit (${stun.balls[0].x.toFixed(0)})`);
+    assert.ok(draw.balls[0].x < 250, `draw: the cue ball comes back (${draw.balls[0].x.toFixed(0)})`);
+    assert.ok(follow.balls[0].x > 500, `follow: the cue ball rolls through (${follow.balls[0].x.toFixed(0)})`);
+    // a rolled ball slows far more gently than a skidding one: a soft shot still travels a good way
+    const soft = simulate([ball(0, 100, 250)], { angle: 0.0001, power: 0.2 });
+    assert.ok(soft.balls[0].x > 250 && soft.balls[0].x < 900, `soft shot distance ${soft.balls[0].x.toFixed(0)}`);
+    // into a pocket: a scratch
+    const r = simulate([ball(0, 900, 400), ball(1, 300, 50)], { angle: Math.atan2(100, 100), power: 0.3 });
     assert.deepEqual(r.ev.pocketed, [0]); assert.equal(r.ev.scratch, true);
-    r = simulate([ball(0, 200, 250), ball(1, 300, 250)], { angle: 0, power: 0.2, spin: 1 });
-    assert.ok(r.balls[0].x > 400, "follow: the cue ball rolls on after the hit");
-    assert.ok(r.frames.length > 10 && r.frames.length < 30 * 15);
+    // the sounds come with times: the strike first, then a clack
+    assert.equal(stun.sounds[0][1], "c"); assert.ok(stun.sounds.some(([t, k]) => k === "b" && t > 0));
+    assert.ok(r.sounds.some(([, k]) => k === "p"), "the pocket drop is heard");
+    assert.ok(stun.frames.length > 10 && stun.frames.length < 30 * 20);
 });
 
 test("8-ball: a scratch hands the other player ball in hand, groups are set by the first pot, and the 8 early loses", () => {

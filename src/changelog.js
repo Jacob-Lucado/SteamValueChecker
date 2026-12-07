@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.169", date: "2026-12-07", title: "Pool: real rolling, real spin, and sound", items: [
+        "Balls now skid, then grip the cloth and roll, like on a real table. Follow and draw come from actual spin: hit low and the cue ball comes back, hit high and it rolls through.",
+        "Balls turn as they roll, so you can watch the numbers and stripes tumble, and potted balls drop into the pocket.",
+        "Sound: the rack, the cue strike, ball clacks, cushions, pockets, fouls, your turn, and a win or lose jingle. Cards and chips have sounds in poker too. Use the speaker button to mute."
+    ] },
     { version: "2026.12.168", date: "2026-12-07", title: "Pool: tables you unlock", items: [
         "Your pool table changes as your Arcade level goes up: Classic Blue, then Tournament Green at level 2, Ruby at 5, Royal Purple at 10, Midnight at 15 and the Gold Edition at 20.",
         "Under the table you can see which one you have and what unlocks next."

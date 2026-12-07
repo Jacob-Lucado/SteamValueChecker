@@ -385,8 +385,11 @@ function nextBar(v) {
   return h("div", { class: "next" }, h("span", { id: "nextIn" }), v.isHost ? h("button", { class: "btn ghost", text: last ? "See the results" : "Next round →", onclick: () => act({ action: "next" }) }) : null);
 }
 
+let resultSound = null;
 function results(v) {
   const r = v.results?.ranked || v.players;
+  const tag = `${v.results?.game}:${r.map(p => p.id + p.score).join()}`;
+  if (resultSound !== tag) { resultSound = tag; const mine = r.findIndex(p => p.id === v.me); if (mine === 0) sfx.play("win"); else if (mine > 0) sfx.play("lose"); }
   const [a, b, c] = r;
   const pod = (p, place) => p ? h("div", { class: "pod p" + place }, avatar(p, place === 1 ? 84 : 64), h("b", { text: p.name }), h("span", { text: p.score.toLocaleString("en-US") + " pts" }), h("div", { class: "step", text: String(place) })) : h("div", { class: "pod empty" });
   return h("div", { class: "screen results" }, topbar(v),
@@ -470,8 +473,20 @@ function cardEl(c, cls = "") {
   const red = c[1] === "h" || c[1] === "d";
   return h("span", { class: "pcard " + (red ? "red " : "") + cls }, h("b", { text: c[0] === "T" ? "10" : c[0] }), h("i", { text: SUIT[c[1]] }));
 }
+let pokerSeen = { hand: 0, street: "", board: 0, pot: 0, turn: -1 };
+function pokerSounds(t, me) {
+  const s = pokerSeen;
+  if (t.hand !== s.hand) sfx.play("card"), sfx.play("card", 1, 0.12);
+  else if (t.board.length > s.board) for (let i = 0; i < t.board.length - s.board; i++) sfx.play("card", 1, i * 0.1);
+  if (t.pot > s.pot && t.hand === s.hand) sfx.play("chip");
+  if (t.street === "showdown" && s.street !== "showdown" && t.result?.winners?.some(w => w.id === me)) sfx.play("chip"), sfx.play("chip", 1, 0.15);
+  const myTurn = t.toAct >= 0 && t.seats[t.toAct]?.id === me;
+  if (myTurn && s.turn !== t.toAct) sfx.play("turn");
+  pokerSeen = { hand: t.hand, street: t.street, board: t.board.length, pot: t.pot, turn: myTurn ? t.toAct : -1 };
+}
 function tableScreen(v) {
   const t = v.table, n = t.seats.length;
+  pokerSounds(t, v.me);
   const meI = t.seats.findIndex(s => s.id === v.me);
   const winners = new Map((t.result?.winners || []).map(w => [w.id, w]));
   // seats around an oval, with you at the bottom
@@ -515,7 +530,7 @@ function tableScreen(v) {
   }
   return h("div", { class: "screen table" },
     h("header", { class: "top" }, h("div", { class: "brand" }, h("img", { src: "logo.png", alt: "", width: 28, height: 28 }), h("span", {}, "GAME NIGHT ", h("b", { text: "ARCADE" }))),
-      h("div", { class: "where" }, h("span", { class: "gname", text: "🃏 Texas Hold'em" }), h("span", { class: "rnd", text: `Hand ${t.hand} · Blinds ${t.sb}/${t.bb}` }),
+      h("div", { class: "where" }, muteBtn(), h("span", { class: "gname", text: "🃏 Texas Hold'em" }), h("span", { class: "rnd", text: `Hand ${t.hand} · Blinds ${t.sb}/${t.bb}` }),
         v.isHost ? h("button", { class: "btn ghost small", text: "End game", onclick: () => act({ action: "end" }) }) : null)),
     felt, bar, h("div", { class: "plog" }, ...t.log.map(l => h("span", { text: l }))));
 }
@@ -524,13 +539,82 @@ async function pmove(m) {
   try { take(await api("api/move", { instance, move: m })); } catch (e) { toast(e.message, "bad"); } finally { busy = false; }
 }
 
+// ---------- sound ----------
+// Everything is made on the fly with Web Audio, so there are no sound files to load. Browsers only allow sound after
+// the first click or tap, so the audio starts then. The 🔊 button mutes it (remembered on this device).
+const sfx = (() => {
+  let ac = null, master = null, muted = false;
+  try { muted = localStorage.getItem("svc_arcade_mute") === "1"; } catch { /* no storage */ }
+  const ctx = () => {
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination); } catch { return null; } }
+    if (ac.state === "suspended") ac.resume().catch(() => {});
+    return ac;
+  };
+  addEventListener("pointerdown", () => ctx(), { capture: true });
+  addEventListener("keydown", () => ctx(), { capture: true });
+  let noiseBuf = null;
+  const noise = a => { if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 0.5, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return noiseBuf; };
+  const env = (a, node, t, peak, attack, decay) => { const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay); node.connect(g); g.connect(master); return g; };
+  const tone = (a, t, freq, peak, decay, type = "sine", attack = 0.002, slideTo = null) => { const o = a.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + decay); env(a, o, t, peak, attack, decay); o.start(t); o.stop(t + attack + decay + 0.05); };
+  const burst = (a, t, freq, q, peak, decay, type = "bandpass") => { const n = a.createBufferSource(); n.buffer = noise(a); const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; n.connect(f); env(a, f, t, peak, 0.001, decay); n.start(t, Math.random() * 0.3); n.stop(t + decay + 0.05); };
+  const at = (a, delay) => a.currentTime + Math.max(0, delay);
+  const vol = (v, full) => Math.min(1, Math.max(0.04, v / full));
+  const play = {
+    // the tip of the cue on the cue ball
+    cue: (a, t, v) => { const k = vol(v, 2600); burst(a, t, 1800, 1.2, 0.5 * k, 0.05); tone(a, t, 180, 0.35 * k, 0.07, "sine"); },
+    // phenolic resin clack: bright, short, a little different every time
+    ball: (a, t, v) => { const k = vol(v, 1800), f = 2600 + Math.random() * 900; tone(a, t, f, 0.45 * k, 0.045, "sine"); tone(a, t, f * 1.52, 0.18 * k, 0.03, "sine"); burst(a, t, 4200, 2, 0.22 * k, 0.025); },
+    rail: (a, t, v) => { const k = vol(v, 1600); tone(a, t, 110, 0.5 * k, 0.12, "sine", 0.004, 70); burst(a, t, 400, 1, 0.18 * k, 0.06, "lowpass"); },
+    // into the pocket: a hollow knock, then a short roll down the return
+    pocket: (a, t) => { tone(a, t, 240, 0.5, 0.16, "triangle", 0.003, 140); burst(a, t + 0.05, 900, 0.8, 0.12, 0.35, "lowpass"); tone(a, t + 0.2, 170, 0.18, 0.12, "triangle"); },
+    rack: (a, t) => { for (let i = 0; i < 9; i++) { const k = 0.35 + Math.random() * 0.4; play.ball(a, t + i * (0.035 + Math.random() * 0.03), 1800 * k); } play.rail(a, t + 0.42, 500); },
+    turn: (a, t) => { tone(a, t, 880, 0.18, 0.18, "sine"); tone(a, t + 0.11, 1320, 0.15, 0.25, "sine"); },
+    foul: (a, t) => { tone(a, t, 220, 0.22, 0.25, "square", 0.005); tone(a, t + 0.18, 175, 0.22, 0.35, "square", 0.005); },
+    win: (a, t) => { [523, 659, 784, 1047].forEach((f, i) => { tone(a, t + i * 0.12, f, 0.28, 0.35, "triangle"); tone(a, t + i * 0.12, f * 2, 0.06, 0.25, "sine"); }); tone(a, t + 0.5, 1568, 0.18, 0.8, "sine"); },
+    lose: (a, t) => { [392, 349, 311, 262].forEach((f, i) => tone(a, t + i * 0.2, f, 0.24, 0.4, "triangle")); },
+    chip: (a, t) => { for (let i = 0; i < 4; i++) tone(a, t + i * 0.04, 3200 + Math.random() * 1200, 0.12, 0.03, "sine"); },
+    card: (a, t) => burst(a, t, 3000, 0.7, 0.18, 0.06, "highpass")
+  };
+  return {
+    get muted() { return muted; },
+    toggle() { muted = !muted; try { localStorage.setItem("svc_arcade_mute", muted ? "1" : "0"); } catch { /* fine */ } return muted; },
+    /** play a named sound, `delay` seconds from now */
+    play(name, v = 1000, delay = 0) { if (muted) return; const a = ctx(); if (!a || a.state !== "running" || !play[name]) return; try { play[name](a, at(a, delay), v); } catch { /* never let sound break the game */ } },
+    /** a shot's sounds, lined up with its replay */
+    shot(list, startedAt) {
+      if (muted || !Array.isArray(list)) return;
+      const names = { c: "cue", b: "ball", r: "rail", p: "pocket" }, since = (serverNow() - startedAt) / 1000;
+      let last = -1;
+      for (const [t, k, v] of list) {
+        if (t < since - 0.05) continue;
+        if (k === "b" && t - last < 0.012) continue; // a cluster of clacks at once (like the break) is one bigger sound
+        if (k === "b") last = t;
+        this.play(names[k], v, t - since);
+      }
+    }
+  };
+})();
+function muteBtn() {
+  const b = h("button", { class: "btn ghost small mute", title: "Sound on or off", text: sfx.muted ? "🔇" : "🔊" });
+  b.addEventListener("click", () => { b.textContent = sfx.toggle() ? "🔇" : "🔊"; });
+  return b;
+}
+
 // ---------- Pool ----------
 const BALL = { 1: "#f5c400", 2: "#1f4fd1", 3: "#d8261c", 4: "#5b2a86", 5: "#f07b18", 6: "#0f7b3e", 7: "#7a1f1f", 8: "#111111" };
 const ballColor = n => BALL[n > 8 ? n - 8 : n] ?? "#ddd";
 // the shot being replayed, what you're aiming, and the balls as they stand
 const cue = { seen: -1, frames: null, at: 0, balls: [], aim: 0, power: 0.55, spin: 0, place: null, dragging: false, aimSet: false };
 function takePool(pv) {
-  if (pv.anim && pv.anim.shot !== cue.seen && pv.anim.frames) { cue.frames = pv.anim.frames; cue.at = pv.anim.at; cue.seen = pv.anim.shot; cue.place = null; cue.aimSet = false; cue.locked = false; cue.pull = null; }
+  if (pv.anim && pv.anim.shot !== cue.seen && pv.anim.frames) { cue.frames = pv.anim.frames; cue.at = pv.anim.at; cue.seen = pv.anim.shot; cue.place = null; cue.aimSet = false; cue.locked = false; cue.pull = null; sfx.shot(pv.anim.sounds, pv.anim.at); }
+  // a fresh rack, a foul, and your turn coming up each get a sound
+  if (cue.lastShot === undefined || pv.shot < cue.lastShot) { cue.lastShot = pv.shot; cue.waitAfter = 0; if (pv.breakShot) sfx.play("rack"); } // a new game
+  if (pv.shot !== cue.lastShot) { cue.lastShot = pv.shot; cue.waitAfter = pv.animUntil; cue.pendingMsg = pv.msg; cue.wasMine = pv.yourTurn; }
+  if (cue.waitAfter && serverNow() >= cue.waitAfter) {
+    cue.waitAfter = 0;
+    if (/^Foul/.test(cue.pendingMsg || "")) sfx.play("foul");
+    else if (pv.yourTurn && !pv.over) sfx.play("turn");
+  }
   else if (pv.anim && pv.anim.shot !== cue.seen && !pv.anim.frames) cue.seen = -1; // missed it: ask for it again
   if (!pv.anim && cue.seen !== -1) cue.seen = -1;
   cue.balls = pv.balls;
@@ -540,6 +624,7 @@ function takePool(pv) {
   if (!pv.inHand) cue.place = null;
 }
 const RAIL = 44;
+const DPR = Math.min(2, Math.max(1, window.devicePixelRatio || 1)); // sharp balls on sharp screens
 // The table you play on depends on your Arcade level: a new cloth (and rails) every few levels.
 const CLOTHS = [
   { at: 0, name: "Classic Blue", a: "#1c9cc4", b: "#0f6f92", edge: "#0e6b8f", r1: "#6b3d1d", r2: "#3b200d" },
@@ -553,7 +638,7 @@ const clothFor = lvl => [...CLOTHS].reverse().find(c => (lvl ?? 0) >= c.at) ?? C
 const creatorImg = new Image(); creatorImg.src = "creator.png";
 function poolScreen(v) {
   const g = v.pool, me = g.players.findIndex(p => p.id === v.me);
-  const canvas = h("canvas", { id: "pooltable", class: "pooltable", width: g.table.L + RAIL * 2, height: g.table.W + RAIL * 2 });
+  const canvas = h("canvas", { id: "pooltable", class: "pooltable", width: (g.table.L + RAIL * 2) * DPR, height: (g.table.W + RAIL * 2) * DPR });
   const players = h("div", { class: "pplayers" }, ...g.players.map((p, i) => h("div", { class: "pp" + (i === g.turn && !g.over ? " turn" : "") },
     avatar(p, 36), h("div", {}, h("b", { text: p.name }), h("span", { text: g.variant === "pool8" ? (p.group ? p.group[0].toUpperCase() + p.group.slice(1) : "Open table") : p.bot ? "Bot" : "" })),
     g.variant === "pool8" && p.group ? h("div", { class: "grp" }, ...[1, 2, 3, 4, 5, 6, 7].map(k => p.group === "solids" ? k : k + 8).map(n => h("span", { class: "mini" + (g.sunk.includes(n) ? " gone" : "") + (n > 8 ? " striped" : ""), style: { background: n > 8 ? "#fff" : ballColor(n), "--c": ballColor(n) } }))) : null)));
@@ -575,7 +660,7 @@ function poolScreen(v) {
   setTimeout(paintLock, 0);
   return h("div", { class: "screen poolscreen" },
     h("header", { class: "top" }, h("div", { class: "brand" }, h("img", { src: "logo.png", alt: "", width: 28, height: 28 }), h("span", {}, "GAME NIGHT ", h("b", { text: "ARCADE" }))),
-      h("div", { class: "where" }, h("span", { class: "gname", text: `🎱 ${g.name}` }), h("span", { class: "rnd", id: "poolsecs" }), v.isHost ? h("button", { class: "btn ghost small", text: "End game", onclick: () => act({ action: "end" }) }) : null)),
+      h("div", { class: "where" }, muteBtn(), h("span", { class: "gname", text: `🎱 ${g.name}` }), h("span", { class: "rnd", id: "poolsecs" }), v.isHost ? h("button", { class: "btn ghost small", text: "End game", onclick: () => act({ action: "end" }) }) : null)),
     players, h("div", { class: "tablewrap" }, canvas), h("div", { class: "poolmsg", id: "poolmsg", text: g.msg || "" }), controls, clothNote(v));
 }
 function clothNote(v) {
@@ -583,7 +668,7 @@ function clothNote(v) {
   return h("div", { class: "clothnote" }, h("span", { class: "swatch", style: { background: now_.a, borderColor: now_.r1 } }), `Your table: ${now_.name}`,
     next ? h("span", { class: "muted", text: ` · ${next.name} unlocks at level ${next.at}` }) : h("span", { class: "muted", text: " · the best table there is" }));
 }
-function tableXY(canvas, e) { const r = canvas.getBoundingClientRect(), k = canvas.width / r.width; return [(e.clientX - r.left) * k - RAIL, (e.clientY - r.top) * k - RAIL]; }
+function tableXY(canvas, e) { const r = canvas.getBoundingClientRect(), k = canvas.width / DPR / r.width; return [(e.clientX - r.left) * k - RAIL, (e.clientY - r.top) * k - RAIL]; }
 function cuePos() { if (cue.place) return cue.place; const c = cue.balls.find(b => b[0] === 0); return c ? [c[1], c[2]] : null; }
 // Aiming: move over the table to aim (until you click). Press where you want to aim, pull back for power, let go to shoot.
 // A short click just locks the aim, so you can reach for the Shoot button without it moving.
@@ -635,11 +720,13 @@ function startPoolLoop() {
 function paintPool() {
   const c = document.getElementById("pooltable"); if (!c) return;
   const g = view.pool, T = g.table, ctx = c.getContext("2d");
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   // rails, cloth, pockets
-  ctx.fillStyle = "#4a2a14"; ctx.fillRect(0, 0, c.width, c.height);
+  const CW = c.width / DPR, CH = c.height / DPR;
+  ctx.clearRect(0, 0, CW, CH);
   const cl = clothFor(view.level?.level);
-  const grd = ctx.createLinearGradient(0, 0, 0, c.height); grd.addColorStop(0, cl.r1); grd.addColorStop(1, cl.r2);
-  ctx.fillStyle = grd; roundRect(ctx, 0, 0, c.width, c.height, 26); ctx.fill();
+  const grd = ctx.createLinearGradient(0, 0, 0, CH); grd.addColorStop(0, cl.r1); grd.addColorStop(1, cl.r2);
+  ctx.fillStyle = grd; roundRect(ctx, 0, 0, CW, CH, 26); ctx.fill();
   ctx.fillStyle = cl.edge; ctx.fillRect(RAIL - 10, RAIL - 10, T.L + 20, T.W + 20);
   const cloth = ctx.createRadialGradient(RAIL + T.L / 2, RAIL + T.W / 2, 60, RAIL + T.L / 2, RAIL + T.W / 2, T.L * 0.65); cloth.addColorStop(0, cl.a); cloth.addColorStop(1, cl.b);
   ctx.fillStyle = cloth; ctx.fillRect(RAIL, RAIL, T.L, T.W);
@@ -654,28 +741,94 @@ function paintPool() {
   // balls: mid-replay or at rest
   let balls = cue.balls, moving = false;
   if (cue.frames) {
-    const i = Math.floor((serverNow() - cue.at) / 1000 * 30);
-    if (i < cue.frames.length) { const f = cue.frames[Math.max(0, i)]; balls = []; for (let k = 0; k < f.length; k += 3) balls.push([f[k], f[k + 1], f[k + 2]]); moving = true; }
-    else cue.frames = null;
+    // between two recorded frames, so the replay is smooth at any frame rate
+    const fi = Math.max(0, (serverNow() - cue.at) / 1000 * 30), i = Math.floor(fi), k = fi - i;
+    if (i < cue.frames.length - 1) {
+      const A = cue.frames[i], B = cue.frames[i + 1], nb = new Map();
+      for (let q = 0; q < B.length; q += 3) nb.set(B[q], [B[q + 1], B[q + 2]]);
+      balls = [];
+      for (let q = 0; q < A.length; q += 3) { const to = nb.get(A[q]); if (to) balls.push([A[q], A[q + 1] + (to[0] - A[q + 1]) * k, A[q + 2] + (to[1] - A[q + 2]) * k]); else balls.push([A[q], A[q + 1], A[q + 2], true]); }
+      moving = true;
+    } else cue.frames = null;
   }
-  const show = balls.map(b => (b[0] === 0 && cue.place && !moving ? [0, cue.place[0], cue.place[1]] : b));
+  const show = balls.filter(b => !b[3]).map(b => (b[0] === 0 && cue.place && !moving ? [0, cue.place[0], cue.place[1]] : b));
+  // balls that just dropped slide into the pocket and sink
+  for (const b of balls) if (b[3] && !sinking.has(b[0])) sinking.set(b[0], { x: b[1], y: b[2], t: performance.now(), pocket: nearestPocket(g, b[1], b[2]) });
   if (!moving && g.yourTurn) aimGuide(ctx, g, show);
-  for (const [n, x, y] of show) drawBall(ctx, n, RAIL + x, RAIL + y, T.R);
+  for (const [n, s] of sinking) {
+    const k = Math.min(1, (performance.now() - s.t) / 260);
+    if (k >= 1 && !moving) { sinking.delete(n); continue; }
+    if (k >= 1) continue;
+    const x = s.x + (s.pocket[0] - s.x) * k, y = s.y + (s.pocket[1] - s.y) * k;
+    ctx.save(); ctx.globalAlpha = 1 - k * 0.6; drawBall(ctx, n, RAIL + x, RAIL + y, T.R * (1 - 0.45 * k), true); ctx.restore();
+  }
+  if (!moving) for (const n of [...sinking.keys()]) if (!balls.some(b => b[0] === n && b[3])) sinking.delete(n);
+  for (const [n, x, y] of show) { roll(n, x, y, T.R); drawBall(ctx, n, RAIL + x, RAIL + y, T.R); }
   if (!moving && g.yourTurn) drawCueStick(ctx, show, T.R);
   const secs = document.getElementById("poolsecs"); if (secs) secs.textContent = !g.over && !moving ? `${Math.max(0, Math.ceil((g.deadline - serverNow()) / 1000))}s` : "";
 }
 function roundRect(ctx, x, y, w, h_, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h_, r); ctx.arcTo(x + w, y + h_, x, y + h_, r); ctx.arcTo(x, y + h_, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function dot(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
-function drawBall(ctx, n, x, y, r) {
-  ctx.save();
-  ctx.fillStyle = "#0005"; dot(ctx, x + 2, y + 3, r);
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
-  ctx.fillStyle = n === 0 ? "#f8f8f2" : n > 8 ? "#f8f8f2" : ballColor(n); ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  if (n > 8) { ctx.fillStyle = ballColor(n); ctx.fillRect(x - r, y - r * 0.55, r * 2, r * 1.1); }
-  if (n > 0) { ctx.fillStyle = "#fff"; dot(ctx, x, y, r * 0.48); ctx.fillStyle = "#111"; ctx.font = `800 ${Math.round(r * (n > 9 ? 0.62 : 0.72))}px Inter, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(n), x, y + 0.5); }
-  const shine = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, 1, x, y, r * 1.1); shine.addColorStop(0, "#ffffffaa"); shine.addColorStop(0.3, "#ffffff22"); shine.addColorStop(1, "#00000044");
-  ctx.fillStyle = shine; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  ctx.restore();
+// ---- balls that really roll ----
+// Each ball keeps an orientation (a 3x3 rotation). Moving d units turns it d/r radians about the axis across its path,
+// so the number and stripe roll over the top. Balls are drawn a pixel at a time as lit spheres.
+const orient = new Map(), sinking = new Map(), sprite = document.createElement("canvas");
+function rotM(ax, ay, az, a) {
+  const c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+  return [t * ax * ax + c, t * ax * ay - s * az, t * ax * az + s * ay, t * ax * ay + s * az, t * ay * ay + c, t * ay * az - s * ax, t * ax * az - s * ay, t * ay * az + s * ax, t * az * az + c];
+}
+const mul = (A, B) => [0, 1, 2].flatMap(r => [0, 1, 2].map(c => A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c]));
+function roll(n, x, y, r) {
+  let o = orient.get(n);
+  if (!o) {
+    const up = rotM(0, 1, 0, Math.PI / 2); // body x -> world -z: the number faces us
+    const tilt = rotM(Math.cos(n), Math.sin(n), 0, (Math.random() - 0.5) * 0.7), spinZ = rotM(0, 0, 1, Math.random() * 6.28);
+    o = { m: mul(spinZ, mul(tilt, up)), x, y }; orient.set(n, o);
+  }
+  const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
+  if (d > 0.001 && d < 80) o.m = mul(rotM(dy / d, -dx / d, 0, d / r), o.m); // top of the ball moves the way it travels
+  o.x = x; o.y = y;
+}
+function nearestPocket(g, x, y) { let best = g.pockets[0]; for (const p of g.pockets) if (Math.hypot(p[0] - x, p[1] - y) < Math.hypot(best[0] - x, best[1] - y)) best = p; return [best[0], best[1]]; }
+const hex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+const LIGHT = (() => { const v = [-0.45, -0.55, -0.7], l = Math.hypot(...v); return v.map(x => x / l); })();
+function drawBall(ctx, n, x, y, r, sinkingNow = false) {
+  const m = orient.get(n)?.m ?? [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  // shadow
+  if (!sinkingNow) { ctx.fillStyle = "#00000059"; ctx.beginPath(); ctx.ellipse(x + r * 0.28, y + r * 0.38, r * 0.98, r * 0.82, 0, 0, Math.PI * 2); ctx.fill(); }
+  const px = Math.max(8, Math.ceil(r * 2 * DPR)), half = px / 2;
+  sprite.width = px; sprite.height = px;
+  const sc = sprite.getContext("2d"), img = sc.createImageData(px, px), d = img.data;
+  const base = n === 0 ? [246, 246, 238] : hex(ballColor(n)), white = [248, 246, 236];
+  const striped = n > 8, spot = Math.cos(0.6); // number circle: about 29 degrees across
+  for (let j = 0; j < px; j++) for (let i = 0; i < px; i++) {
+    const sx = (i + 0.5 - half) / half, sy = (j + 0.5 - half) / half, q = sx * sx + sy * sy;
+    if (q > 1) continue;
+    const sz = -Math.sqrt(1 - q); // the surface facing us
+    // into the ball's own frame (transpose of its rotation)
+    const bx = m[0] * sx + m[3] * sy + m[6] * sz, by = m[1] * sx + m[4] * sy + m[7] * sz, bz = m[2] * sx + m[5] * sy + m[8] * sz;
+    let col = base;
+    if (n > 0) { if (bx > spot) col = white; else if (striped && Math.abs(bz) > 0.45) col = white; }
+    // light: a soft diffuse and a sharp highlight
+    const diff = Math.max(0, -(sx * LIGHT[0] + sy * LIGHT[1] + sz * LIGHT[2]));
+    const shade = 0.6 + 0.5 * diff;
+    const spec = Math.pow(diff, 36) * 0.5 + Math.pow(Math.max(0, 1 - Math.hypot(sx + 0.38, sy + 0.42) / 0.3), 2) * 0.7;
+    const edge = Math.min(1, (1 - q) * px * 0.9); // soft edge
+    const o = (j * px + i) * 4;
+    d[o] = Math.min(255, col[0] * shade + 255 * spec); d[o + 1] = Math.min(255, col[1] * shade + 255 * spec); d[o + 2] = Math.min(255, col[2] * shade + 255 * spec); d[o + 3] = 255 * edge;
+  }
+  sc.putImageData(img, 0, 0);
+  ctx.drawImage(sprite, x - r, y - r, r * 2, r * 2);
+  // the number, where its white circle faces us
+  if (n > 0) {
+    const wx = m[0], wy = m[3], wz = m[6], face = -wz;
+    if (face > 0.15) {
+      ctx.save(); ctx.translate(x + wx * r, y + wy * r);
+      ctx.globalAlpha *= Math.min(1, (face - 0.15) * 2.5);
+      ctx.fillStyle = "#111"; ctx.font = `800 ${(r * (n > 9 ? 0.6 : 0.72) * (0.55 + 0.45 * face)).toFixed(1)}px Inter, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(n), 0, 0.5); ctx.restore();
+    }
+  }
 }
 /** Where the aimed cue ball first touches a ball: the ghost ball, and where that ball heads. */
 function aimGuide(ctx, g, balls) {
@@ -734,7 +887,9 @@ async function startGame(game, rounds) {
 async function send(value) {
   try {
     const r = await api("api/answer", { instance, value });
-    if (r.result === "right") toast(`Got it! +${r.view.you?.gained ?? ""}`, "good");
+    if (r.result === "right") { toast(`Got it! +${r.view.you?.gained ?? ""}`, "good"); sfx.play("turn"); }
+    else if (r.result === "wrong") sfx.play("card");
+    else if (r.result === undefined || r.result === null) sfx.play("chip");
     take(r.view);
     return r.result;
   } catch (e) { toast(e.message, "bad"); return null; }

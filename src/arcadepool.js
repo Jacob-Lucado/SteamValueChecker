@@ -5,10 +5,13 @@
 export const TABLE = { L: 1000, W: 500, R: 11.5 };
 const { L, W, R } = TABLE;
 const POCKETS = [[0, 0, 30], [L / 2, -4, 24], [L, 0, 30], [0, W, 30], [L / 2, W + 4, 24], [L, W, 30]]; // x, y, capture radius
-const FRICTION = 260;       // rolling slow-down, units/s²
-const CUSHION = 0.78;       // bounce off a rail
-const BALL_E = 0.96;        // ball-to-ball bounce
-const MAX_SPEED = 2600;     // a full-power shot
+// Units: the table is 1000 long (about 100 inches), so one unit is about 2.5 mm and gravity is about 3860 units/s².
+const G = 3860;
+const MU_SLIDE = 0.2;       // cloth friction while a ball skids
+const MU_ROLL = 0.038;      // rolling resistance once it rolls (much gentler)
+const CUSHION = 0.76;       // bounce off a rail
+const BALL_E = 0.95;        // ball-to-ball bounce
+const MAX_SPEED = 3100;     // a full-power shot (about 8 m/s)
 const DT = 1 / 480;
 const FPS = 30;
 export const SHOT_MS = 45_000;
@@ -55,68 +58,87 @@ export function rack(variant, rand = Math.random) {
 
 /** Simulates one shot. Returns the balls at rest, what happened, and frames for the replay. */
 export function simulate(balls, { angle, power, spin = 0 }, { frames: keep = true } = {}) {
-    const b = balls.map(x => ({ ...x, vx: 0, vy: 0 }));
+    // Each ball has a velocity (v) and the velocity its spin would roll it at (s, "roll"). While they differ the ball skids
+    // and cloth friction pulls them together (the spin changes 2.5 times as fast as the speed, as for a solid sphere);
+    // once they match it rolls and only rolling resistance slows it. Follow and draw fall out of this on their own.
+    const b = balls.map(x => ({ ...x, vx: 0, vy: 0, sx: 0, sy: 0 }));
     const cue = b.find(x => x.n === 0);
-    const speed = Math.max(0.02, Math.min(1, power)) * MAX_SPEED;
-    cue.vx = Math.cos(angle) * speed; cue.vy = Math.sin(angle) * speed;
+    const p = Math.max(0.02, Math.min(1, power));
+    const speed = MAX_SPEED * Math.pow(p, 1.35);
+    const dx0 = Math.cos(angle), dy0 = Math.sin(angle);
+    const sp = Math.max(-1, Math.min(1, Number(spin) || 0));
+    cue.vx = dx0 * speed; cue.vy = dy0 * speed;
+    cue.sx = dx0 * speed * sp * 1.6; cue.sy = dy0 * speed * sp * 1.6; // top spin rolls it forward, back spin backward
     const ev = { first: null, pocketed: [], scratch: false, railAfter: false, cueRail: false };
-    let spinLeft = Math.max(-1, Math.min(1, Number(spin) || 0)), shotDir = [Math.cos(angle), Math.sin(angle)];
-    const frames = [];
+    const frames = [], sounds = [];
+    // what everyone should hear, and when (seconds into the shot): the strike, clacks, cushions and pockets
+    const hear = (k, v = 0) => { if (keep && sounds.length < 160) sounds.push([Math.round(t * 1000) / 1000, k, Math.round(v)]); };
+    let t = 0;
+    hear("c", speed);
     const snap = () => { const f = []; for (const x of b) if (!x.in) f.push(x.n, Math.round(x.x * 10) / 10, Math.round(x.y * 10) / 10); frames.push(f); };
     if (keep) snap();
-    let t = 0, nextFrame = 1 / FPS;
+    let nextFrame = 1 / FPS;
     const near = (x, y) => POCKETS.some(([px, py, pr]) => Math.hypot(x - px, y - py) < pr + 6);
-    for (let step = 0; step < 15 / DT; step++) {
+    const slideDv = MU_SLIDE * G * DT, rollDv = MU_ROLL * G * DT;
+    for (let step = 0; step < 20 / DT; step++) {
         t += DT;
         let moving = false;
         for (const x of b) {
             if (x.in) continue;
+            const ux = x.vx - x.sx, uy = x.vy - x.sy, u = Math.hypot(ux, uy); // how fast the ball skids over the cloth
             const v = Math.hypot(x.vx, x.vy);
-            if (v < 2) { x.vx = 0; x.vy = 0; continue; }
+            if (v < 1.5 && u < 1.5) { x.vx = x.vy = x.sx = x.sy = 0; continue; }
             moving = true;
-            const dv = Math.min(v, FRICTION * DT);
-            x.vx -= (x.vx / v) * dv; x.vy -= (x.vy / v) * dv;
+            if (u > 3.5 * slideDv) {
+                // skidding: friction slows the ball along the slip and spins it up the other way
+                x.vx -= (ux / u) * slideDv; x.vy -= (uy / u) * slideDv;
+                x.sx += (ux / u) * slideDv * 2.5; x.sy += (uy / u) * slideDv * 2.5;
+            } else {
+                // rolling: speed and spin match and fade together
+                x.sx = x.vx; x.sy = x.vy;
+                const dv = Math.min(v, rollDv);
+                if (v > 0) { x.vx -= (x.vx / v) * dv; x.vy -= (x.vy / v) * dv; }
+                x.sx = x.vx; x.sy = x.vy;
+            }
             x.x += x.vx * DT; x.y += x.vy * DT;
             // pockets
-            for (const [px, py, pr] of POCKETS) if (Math.hypot(x.x - px, x.y - py) < pr) { x.in = true; x.vx = x.vy = 0; ev.pocketed.push(x.n); if (x.n === 0) ev.scratch = true; break; }
+            for (const [px, py, pr] of POCKETS) if (Math.hypot(x.x - px, x.y - py) < pr) { hear("p", v); x.in = true; x.vx = x.vy = x.sx = x.sy = 0; ev.pocketed.push(x.n); if (x.n === 0) ev.scratch = true; break; }
             if (x.in) continue;
-            // rails (left open at the pocket mouths)
+            // rails (left open at the pocket mouths): the bounce takes some speed, and the rail scrubs some spin
             if (!near(x.x, x.y)) {
                 let hit = false;
-                if (x.x < R) { x.x = R; x.vx = -x.vx * CUSHION; hit = true; }
-                if (x.x > L - R) { x.x = L - R; x.vx = -x.vx * CUSHION; hit = true; }
-                if (x.y < R) { x.y = R; x.vy = -x.vy * CUSHION; hit = true; }
-                if (x.y > W - R) { x.y = W - R; x.vy = -x.vy * CUSHION; hit = true; }
+                if (x.x < R) { x.x = R; x.vx = -x.vx * CUSHION; x.sx = -x.sx * 0.5; x.sy *= 0.85; hit = true; }
+                if (x.x > L - R) { x.x = L - R; x.vx = -x.vx * CUSHION; x.sx = -x.sx * 0.5; x.sy *= 0.85; hit = true; }
+                if (x.y < R) { x.y = R; x.vy = -x.vy * CUSHION; x.sy = -x.sy * 0.5; x.sx *= 0.85; hit = true; }
+                if (x.y > W - R) { x.y = W - R; x.vy = -x.vy * CUSHION; x.sy = -x.sy * 0.5; x.sx *= 0.85; hit = true; }
+                if (hit && v > 40) hear("r", v);
                 if (hit && ev.first !== null) ev.railAfter = true;
                 if (hit && x.n === 0) ev.cueRail = true;
             } else if (x.x < -20 || x.x > L + 20 || x.y < -20 || x.y > W + 20) { x.in = true; ev.pocketed.push(x.n); if (x.n === 0) ev.scratch = true; }
         }
-        // ball against ball
+        // ball against ball: equal masses swap the speed along the line between them; spin stays with each ball
         for (let i = 0; i < b.length; i++) {
-            const p = b[i]; if (p.in) continue;
+            const pb = b[i]; if (pb.in) continue;
             for (let j = i + 1; j < b.length; j++) {
                 const q = b[j]; if (q.in) continue;
-                const dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
+                const dx = q.x - pb.x, dy = q.y - pb.y, d2 = dx * dx + dy * dy;
                 if (d2 >= 4 * R * R || d2 === 0) continue;
                 const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
-                const rel = (p.vx - q.vx) * nx + (p.vy - q.vy) * ny;
+                const rel = (pb.vx - q.vx) * nx + (pb.vy - q.vy) * ny;
                 const overlap = 2 * R - d;
-                p.x -= nx * overlap / 2; p.y -= ny * overlap / 2; q.x += nx * overlap / 2; q.y += ny * overlap / 2;
+                pb.x -= nx * overlap / 2; pb.y -= ny * overlap / 2; q.x += nx * overlap / 2; q.y += ny * overlap / 2;
                 if (rel <= 0) continue;
                 const imp = rel * (1 + BALL_E) / 2;
-                p.vx -= imp * nx; p.vy -= imp * ny; q.vx += imp * nx; q.vy += imp * ny;
-                if (ev.first === null && (p.n === 0 || q.n === 0)) {
-                    ev.first = p.n === 0 ? q.n : p.n;
-                    // follow or draw: the cue ball picks up speed along the shot line after the hit
-                    if (spinLeft) { const c = p.n === 0 ? p : q; const k = rel * 0.55 * spinLeft; c.vx += shotDir[0] * k; c.vy += shotDir[1] * k; spinLeft = 0; }
-                }
+                if (rel > 15) hear("b", rel);
+                pb.vx -= imp * nx; pb.vy -= imp * ny; q.vx += imp * nx; q.vy += imp * ny;
+                if (ev.first === null && (pb.n === 0 || q.n === 0)) ev.first = pb.n === 0 ? q.n : pb.n;
             }
         }
         if (keep && t >= nextFrame) { snap(); nextFrame += 1 / FPS; }
         if (!moving && step > 10) break;
     }
     if (keep) snap();
-    return { balls: b.map(({ vx, vy, ...x }) => x), ev, frames };
+    return { balls: b.map(({ vx, vy, sx, sy, ...x }) => x), ev, frames, sounds };
 }
 
 /** A new game between two players. */
@@ -160,7 +182,7 @@ export function shoot(g, id, m, { now = Date.now(), rand = Math.random } = {}) {
     const before = { turn: g.turn, groups: g.players.map(p => p.group) };
     const r = simulate(g.balls, { angle, power, spin: m.spin });
     g.balls = r.balls; g.shot++;
-    g.anim = { shot: g.shot, frames: r.frames, at: now };
+    g.anim = { shot: g.shot, frames: r.frames, sounds: r.sounds, at: now };
     g.animUntil = now + (r.frames.length / FPS) * 1000 + 300;
     judge(g, r.ev, before, rand);
     g.deadline = g.animUntil + SHOT_MS;
@@ -321,7 +343,7 @@ export function poolView(g, me, seenShot = -1) {
         sunk: g.balls.filter(b => b.in && b.n !== 0).map(b => b.n),
         players: g.players.map(p => ({ id: p.id, name: p.name, avatar: p.avatar, bot: p.bot, group: p.group, fouls: p.fouls })),
         turn: g.turn, yourTurn: seat === g.turn && !g.over, inHand: g.inHand, breakShot: g.breakShot, targets: g.over ? [] : targets(g, g.turn),
-        shot: g.shot, anim: g.anim && g.anim.shot !== Number(seenShot) ? g.anim : g.anim ? { shot: g.anim.shot, at: g.anim.at, frames: null, length: g.anim.frames.length } : null,
+        shot: g.shot, anim: g.anim && g.anim.shot !== Number(seenShot) ? g.anim : g.anim ? { shot: g.anim.shot, at: g.anim.at, frames: null, sounds: null, length: g.anim.frames.length } : null,
         animUntil: g.animUntil, deadline: g.deadline, msg: g.msg, log: g.log.slice(-4), winner: g.winner, over: g.over, table: TABLE, pockets: POCKETS
     };
 }
