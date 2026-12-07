@@ -2,7 +2,7 @@
 export const CHANGELOG = [
     { version: "2026.12.160", date: "2026-12-07", title: "Creator Studio: start a real giveaway from your design", items: [
         "Use it has a new Start a giveaway option. It runs a real bot giveaway with your design as the picture: entries, a timer, winners and prize claiming.",
-        "Giveaway designs open straight on it, pick your #giveaways channel by themselves, and can end when the picture says (like \"Ends Sunday\"). The real end time can go on the picture too.",
+        "The Giveaway template now says to tap Enter giveaway, matching the bot's button. Giveaway designs open straight on it, pick your #giveaways channel by themselves, and can end when the picture says (like \"Ends Sunday\"). The real end time can go on the picture too.",
         "More options opens the Giveaways page with the picture, title, prizes and channel already filled in, for required roles, bonus entries and the rest."
     ] },
     { version: "2026.12.159", date: "2026-12-07", title: "Creator Studio: Deal alert on full-price games", items: [

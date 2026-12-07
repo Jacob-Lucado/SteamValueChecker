@@ -189,7 +189,7 @@
       { t: "img", srcs: [g.art.header, g.art.capsule, ...wide(g)].filter(Boolean), x: w * .5, y: h * .17, w: w * .44, h: w * .44 * .4675, role: "art", rx: 18, shadow: { color: "#0008", blur: 40, y: 16 }, angle: 4 },
       { t: "text", text: "GIVEAWAY", x: 60, y: 120, w: w * .45, size: 128, font: "Bebas Neue", color: "#fff", role: "label", lh: .9 },
       { t: "text", text: g.name, x: 64, y: 260, w: w * .42, size: 46, font: "Montserrat", weight: 800, color: "#fff", role: "title" },
-      { t: "text", text: "React with 🎉 to enter", x: 64, y: h - 150, w: w * .5, size: 34, font: "Inter", weight: 700, color: "#ffffffdd" },
+      { t: "text", text: "Tap 🎉 Enter giveaway to join", x: 64, y: h - 150, w: w * .5, size: 34, font: "Inter", weight: 700, color: "#ffffffdd" },
       { t: "text", text: "Ends Sunday", x: 64, y: h - 100, w: w * .5, size: 28, font: "Inter", weight: 400, color: "#ffffffaa", role: "date" },
       { t: "emoji", text: "🎁", x: w * .82, y: h * .78, size: 120, angle: -12 }
     ] }) },
@@ -2518,7 +2518,7 @@
   // a design made for a giveaway: the Giveaway template, or words on it that say so
   function looksLikeGiveaway() {
     if (S.tplId === "giveaway") return true;
-    return (S.canvas?.getObjects() || []).some(o => isText(o) && o.visible && /\bgiveaway\b|react with .{1,4} to enter|\bwin (a|an|this)\b/i.test(o.text || ""));
+    return (S.canvas?.getObjects() || []).some(o => isText(o) && o.visible && /\bgiveaway\b|to enter\b|\bwin (a|an|this)\b/i.test(o.text || ""));
   }
   // "Ends Sunday" on the picture: hours from now until that day at 8 PM, so the real giveaway ends when the picture says
   function hoursUntilPictureDay() {
@@ -2530,7 +2530,7 @@
     end.setHours(20, 0, 0, 0);
     let add = (want - now.getDay() + 7) % 7; if (add === 0 && end <= now) add = 7;
     end.setDate(end.getDate() + add);
-    return { day: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), hours: Math.max(1, Math.round((end - now) / 3600_000)) };
+    return { day: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), minutes: Math.max(5, Math.round((end - now) / 60_000)) };
   }
   async function useBox(u, box) {
     const out = el("div", { class: "cs-out" }), form = el("form", {});
@@ -2719,9 +2719,9 @@
       const prizes = el("textarea", { rows: "3", maxlength: "20000", autocomplete: "off", spellcheck: "false", "aria-label": "Prizes", placeholder: `${gameName || "Game name"} | AAAAA-BBBBB-CCCCC\n(one prize per line, a key on its own uses the game name)` });
       const day = hoursUntilPictureDay();
       const len = el("select", { "aria-label": "How long" },
-        ...(day ? [el("option", { value: day.hours + "h", text: `Until ${day.day} at 8 PM (like the picture says)` })] : []),
+        ...(day ? [el("option", { value: day.minutes + "m", text: `Until ${day.day} at 8 PM (like the picture says)` })] : []),
         ...[["1h", "1 hour"], ["6h", "6 hours"], ["24h", "1 day"], ["3d", "3 days"], ["1w", "1 week"]].map(([v, t]) => el("option", { value: v, text: t, selected: !day && v === "24h" })));
-      const ms = v => { const m = /^(\d+)([hdw])$/.exec(v); return m ? +m[1] * { h: 3600_000, d: 86400_000, w: 604800_000 }[m[2]] : 86400_000; };
+      const ms = v => { const m = /^(\d+)([mhdw])$/.exec(v); return m ? +m[1] * { m: 60_000, h: 3600_000, d: 86400_000, w: 604800_000 }[m[2]] : 86400_000; };
       const endText = () => { const e = new Date(Date.now() + ms(len.value)); return "Ends " + e.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) + " · " + e.toLocaleTimeString("en-US", { hour: "numeric", minute: e.getMinutes() ? "2-digit" : undefined }); };
       const dateObj = objs.find(o => o.svcRole === "date" && isText(o));
       const dateOn = el("input", { type: "checkbox", checked: Boolean(dateObj) });

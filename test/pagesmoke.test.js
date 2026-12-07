@@ -2467,6 +2467,7 @@ test("Creator Studio starts a real giveaway from a giveaway design, or hands it 
         await page.locator(".cs-use.on[data-id=giveaway]").waitFor();
         await page.locator(".cs-uses .cs-use").first().filter({ hasText: "Start a giveaway" }).waitFor();
         assert.match(await page.locator("select[aria-label='How long'] option").first().textContent(), /^Until Sunday at 8 PM/);
+        assert.match(await page.locator("select[aria-label='How long'] option").first().getAttribute("value"), /^\d+m$/, "to the minute, so it really ends at 8 PM");
         await page.locator("select[aria-label=Channel] option", { hasText: "# giveaways" }).waitFor({ state: "attached" });
         assert.equal(await page.locator("select[aria-label=Channel]").inputValue(), "c9", "a #giveaways channel is picked by itself");
         await page.locator("select[aria-label='How long']").selectOption("3d");
