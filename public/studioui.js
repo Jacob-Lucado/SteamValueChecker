@@ -50,7 +50,7 @@
     ["LOWEST EVER", "#7c6cff", "#fff"], ["GIVEAWAY", "#eb459e", "#fff"], ["LIMITED TIME", "#ffd60a", "#111"], ["OUT NOW", "#ffffff", "#111"], ["TONIGHT", "#9146ff", "#fff"]];
   const BLENDS = [["source-over", "Normal"], ["multiply", "Multiply"], ["screen", "Screen"], ["overlay", "Overlay"], ["darken", "Darken"], ["lighten", "Lighten"],
     ["color-dodge", "Color dodge"], ["color-burn", "Color burn"], ["hard-light", "Hard light"], ["soft-light", "Soft light"], ["difference", "Difference"], ["hue", "Hue"], ["color", "Color"], ["luminosity", "Luminosity"]];
-  const CUSTOM = ["svcRole", "svcName", "svcLocked", "svcFrame", "svcMask", "svcQR", "svcCurve", "svcFx"];
+  const CUSTOM = ["svcRole", "svcName", "svcLocked", "svcFrame", "svcMask", "svcQR", "svcCurve", "svcFx", "svcGif"];
   const BRAND = "svc_studio_colors";
   const brandColors = () => { try { return JSON.parse(localStorage.getItem(BRAND) || "[]").filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 16); } catch { return []; } };
   const saveBrand = list => { try { localStorage.setItem(BRAND, JSON.stringify(list.slice(0, 16))); } catch { /* fine */ } };
@@ -541,7 +541,7 @@
   function updateUndo() { S.undoB.disabled = S.hi <= 0; S.redoB.disabled = S.hi >= S.hist.length - 1; }
   async function restore(i) {
     S.loading = true;
-    try { await S.canvas.loadFromJSON(S.hist[i]); await fontsFor(S.canvas.getObjects()); } finally { S.loading = false; }
+    try { await S.canvas.loadFromJSON(S.hist[i]); await fontsFor(S.canvas.getObjects()); players.clear(); await attachAllGifs(); } finally { S.loading = false; }
     S.hi = i; updateUndo(); applyZoom(); markDirty(); drawProps(); drawLayersIfOpen(); previewSoon();
   }
   function undo() { if (S.hi > 0) restore(S.hi - 1); }
@@ -554,7 +554,7 @@
     for (const [name, data] of Object.entries(d.fonts || {})) await registerFont(name, data).catch(() => {});
     await setSize({ ...p, w: d.w, h: d.h }, { keep: false });
     S.loading = true;
-    try { await S.canvas.loadFromJSON(d.canvas); await fontsFor(S.canvas.getObjects()); } finally { S.loading = false; }
+    try { await S.canvas.loadFromJSON(d.canvas); await fontsFor(S.canvas.getObjects()); players.clear(); await attachAllGifs(); } finally { S.loading = false; }
     S.hist = []; S.hi = -1; commit(true); applyZoom(); drawProps(); S.dirty = false;
   }
   function setSave(text, kind) { S.saveLbl.textContent = text; S.saveLbl.className = "cs-save" + (kind ? " " + kind : ""); }
@@ -665,10 +665,14 @@
     const url = URL.createObjectURL(file);
     try {
       const im = new Image(); im.src = url; await im.decode();
-      const data = file.type === "image/gif" ? await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); }) : shrink(im);
+      const gif = file.type === "image/gif";
+      if (gif && file.size > 4 * 1024 * 1024) { S.toast("GIFs can be up to 4 MB here. Try a shorter or smaller one.", "error"); return; }
+      const data = gif ? await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); }) : shrink(im);
       const o = await F.FabricImage.fromURL(data);
+      if (gif) { o.svcGif = data; if (!root.ImageDecoder) S.toast("This browser can't play GIFs in the editor, so it shows the first frame. Chrome, Edge and Firefox can."); }
       fitInside(o, S.w * .7, S.h * .7); o.svcName = file.name.replace(/\.[a-z]+$/i, "").slice(0, 40) || "Picture";
       place(o);
+      if (o.svcGif) { await attachGif(o); S.canvas.requestRenderAll(); commit(); }
     } catch { S.toast("That file didn't open as a picture.", "error"); }
     finally { URL.revokeObjectURL(url); }
   }
@@ -820,7 +824,7 @@
     S.canvas.discardActiveObject();
     c.set({ left: c.left + 24, top: c.top + 24 });
     if (c.type === "activeselection") { c.canvas = S.canvas; c.forEachObject(o => S.canvas.add(o)); c.setCoords(); } else S.canvas.add(c);
-    S.canvas.setActiveObject(c); S.canvas.requestRenderAll(); commit();
+    S.canvas.setActiveObject(c); S.canvas.requestRenderAll(); commit(); attachAllGifs();
   }
   async function copySel() { S.clip = await Promise.all(selList().map(o => o.clone(CUSTOM))); }
   async function pasteSel() {
@@ -829,7 +833,7 @@
     made.forEach(o => { o.set({ left: o.left + 24, top: o.top + 24 }); S.canvas.add(o); });
     S.clip = made;
     if (made.length === 1) S.canvas.setActiveObject(made[0]); else if (made.length) S.canvas.setActiveObject(new F.ActiveSelection(made, { canvas: S.canvas }));
-    S.canvas.requestRenderAll(); commit();
+    S.canvas.requestRenderAll(); commit(); attachAllGifs();
   }
   function removeSel() { const l = selList(); if (!l.length) return; S.canvas.discardActiveObject(); S.loading = true; l.forEach(o => S.canvas.remove(o)); S.loading = false; S.canvas.requestRenderAll(); commit(); drawProps(); }
   function group() {
@@ -1039,6 +1043,7 @@
 
   /** A white cut-out edge around a picture, like a real sticker. Works best on pictures with see-through backgrounds. */
   async function stickerBorder(o, frac = .035) {
+    stopGif(o);
     const e = o.getElement(), n = natural(o), t = Math.max(3, Math.round(Math.max(n.w, n.h) * frac));
     const c = document.createElement("canvas"); c.width = n.w + t * 2; c.height = n.h + t * 2;
     const x = c.getContext("2d");
@@ -1059,6 +1064,7 @@
       try {
         const im = new Image(); im.src = url; await im.decode();
         const frame = o.svcFrame, w = o.getScaledWidth();
+        stopGif(o);
         await o.setSrc(shrink(im));
         if (frame) cover(o, frame.w, frame.h, frame.fx, frame.fy); else { o.set({ cropX: 0, cropY: 0 }); o.set({ scaleX: w / o.width, scaleY: w / o.width }); }
         if (o.filters?.length) o.applyFilters();
@@ -1089,8 +1095,56 @@
     return o.toDataURL("image/png");
   }
 
+  // ---------- GIFs that play inside the editor ----------
+  const players = new Map(); // picture -> { frames: [{ c, delay }], el, i, next, total }
+  let ticking = false;
+  async function decodeGif(dataUrl) {
+    const dec = new root.ImageDecoder({ data: b64bytes(dataUrl), type: "image/gif" });
+    await dec.tracks.ready;
+    const count = Math.min(300, dec.tracks.selectedTrack?.frameCount || 1), frames = [];
+    for (let i = 0; i < count; i++) {
+      const { image } = await dec.decode({ frameIndex: i });
+      const c = document.createElement("canvas"); c.width = image.displayWidth; c.height = image.displayHeight;
+      c.getContext("2d").drawImage(image, 0, 0);
+      frames.push({ c, delay: Math.max(20, (image.duration || 100000) / 1000) });
+      image.close();
+    }
+    dec.close();
+    return frames;
+  }
+  function drawFrame(o, p, i) {
+    p.i = i; const x = p.el.getContext("2d"); x.clearRect(0, 0, p.el.width, p.el.height); x.drawImage(p.frames[i].c, 0, 0);
+    if (o.filters?.length) o.applyFilters(); o.dirty = true;
+  }
+  function tick(now) {
+    if (!S.canvas || !S.rootEl?.isConnected || !players.size) { ticking = false; return; }
+    let any = false;
+    for (const [o, p] of players) {
+      if (!S.canvas.getObjects().includes(o) && !o.group) { players.delete(o); continue; }
+      if (S.gifBusy || now < p.next) continue;
+      drawFrame(o, p, (p.i + 1) % p.frames.length); p.next = now + p.frames[p.i].delay; any = true;
+    }
+    if (any) S.canvas.requestRenderAll();
+    requestAnimationFrame(tick);
+  }
+  /** Turns a picture with a saved GIF into one that plays, keeping its size, crop, filters and mask. */
+  async function attachGif(o) {
+    if (!o.svcGif || players.has(o) || !root.ImageDecoder) return;
+    let frames; try { frames = await decodeGif(o.svcGif); } catch { return; }
+    if (frames.length < 2) return;
+    const el = document.createElement("canvas"); el.width = frames[0].c.width; el.height = frames[0].c.height;
+    const keep = { cropX: o.cropX, cropY: o.cropY, width: o.width, height: o.height, scaleX: o.scaleX, scaleY: o.scaleY };
+    o.setElement(el); o.set(keep);
+    const p = { frames, el, i: 0, next: 0, total: frames.reduce((a, f) => a + f.delay, 0) };
+    players.set(o, p); drawFrame(o, p, 0);
+    if (!ticking) { ticking = true; requestAnimationFrame(tick); }
+  }
+  async function attachAllGifs() { for (const o of S.canvas.getObjects()) if (o.svcGif) await attachGif(o); S.canvas.requestRenderAll(); }
+  function stopGif(o) { players.delete(o); o.svcGif = null; }
+  const frameAt = (p, ms) => { let t = ms % p.total; for (let i = 0; i < p.frames.length; i++) { if (t < p.frames[i].delay) return i; t -= p.frames[i].delay; } return 0; };
+
   // ---------- animated GIFs ----------
-  const ANIMS = [["pop", "Pop in, one by one"], ["slide", "Slide in"], ["pulse", "Pulse the big text"], ["float", "Gentle float"], ["shine", "Shine sweep"], ["blink", "Blink the badges"]];
+  const ANIMS = [["none", "None (just play the GIFs)"], ["pop", "Pop in, one by one"], ["slide", "Slide in"], ["pulse", "Pulse the big text"], ["float", "Gentle float"], ["shine", "Shine sweep"], ["blink", "Blink the badges"]];
   /** Plays the design with one of the animations and records it as a looping GIF. Returns a data URL. */
   async function makeGif(style, maxSide = 640, onStep) {
     if (!root.gifenc) await addScript("/studio/gifenc.js");
@@ -1102,7 +1156,9 @@
     const big = keep.filter(k => isText(k.o) && k.o.fontSize * k.o.scaleY >= Math.min(S.w, S.h) / 9 || ["label", "cut", "price"].includes(k.o.svcRole));
     const badges = keep.filter(k => ["cut", "label"].includes(k.o.svcRole) || /badge|burst|pill/i.test(k.o.svcName || ""));
     const sc = Math.min(1, maxSide / Math.max(S.w, S.h)), w = Math.round(S.w * sc), hh = Math.round(S.h * sc);
-    const fps = 15, n = style === "pop" || style === "slide" ? 42 : 36;
+    const fps = 15, longest = Math.max(0, ...[...players.values()].map(p => p.total));
+    const n = Math.min(120, Math.max(style === "pop" || style === "slide" ? 42 : 36, Math.ceil(longest / (1000 / fps))));
+    S.gifBusy = true;
     const clear = !c.backgroundColor;
     const gif = GIFEncoder();
     const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
@@ -1120,6 +1176,7 @@
           if (style === "float" && isText(o)) o.set({ top: k.top + Math.sin(t * Math.PI * 2 + i) * S.h * .015 });
           if (style === "blink" && badges.includes(k)) o.set({ opacity: k.opacity * (Math.floor(t * 6) % 2 ? .25 : 1) });
         });
+        for (const [o, p] of players) drawFrame(o, p, frameAt(p, f * 1000 / fps));
         const frame = c.toCanvasElement(sc / S.z);
         const x = frame.getContext("2d", { willReadFrequently: true });
         if (style === "shine") {
@@ -1139,7 +1196,7 @@
       }
     } finally {
       keep.forEach(k => k.o.set({ left: k.left, top: k.top, opacity: k.opacity, scaleX: k.scaleX, scaleY: k.scaleY }));
-      c.requestRenderAll();
+      S.gifBusy = false; c.requestRenderAll();
     }
     gif.finish();
     const bytes = gif.bytes();
