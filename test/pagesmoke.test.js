@@ -2269,3 +2269,75 @@ test("Creator Studio: video, the size pack, icon and banner together, a brand ki
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("Creator Studio: background remover, crop, text styles, equal spacing and scheduled posts", { timeout: 240_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { svgToPng } = await import("../src/imgrender.js");
+    const SHOT = process.env.SHOT_DIR;
+    const o = await setup({ restExtra: { listChannels: async () => [{ id: "c1", name: "announcements", type: 0 }] } });
+    o.advance(Date.now() - o.now()); // the test server's clock starts in 1970; scheduling needs today's date
+    await o.signIn();
+    try {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        await ctx.route(`${o.base}/api/**`, async r => { if (r.request().method() !== "POST") return r.continue(); const headers = { ...r.request().headers() }; delete headers.origin; return r.fulfill({ response: await ctx.request.fetch(r.request(), { headers }) }); });
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); } catch { /* no storage */ } new MutationObserver(() => document.querySelector("#wiz")?.remove()).observe(document, { childList: true, subtree: true }); });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept());
+        await page.goto(`${o.base}/creator-studio`, { waitUntil: "load" });
+        await page.locator(".cs-stage canvas").first().waitFor({ timeout: 15_000 });
+        // a photo-like picture: a plain light background with something in the middle
+        const pic = Buffer.from(svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#f2f2f2"/><circle cx="200" cy="150" r="90" fill="#1d4ed8"/><rect x="170" y="120" width="60" height="60" fill="#f59e0b"/></svg>`, 400));
+        await page.locator(".cs-tab", { hasText: "Uploads" }).click();
+        await page.locator(".cs-drawer input[type=file]").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: pic });
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().some(x => x.type === "image"));
+        await page.getByRole("button", { name: "✂ Remove background" }).click();
+        await page.getByRole("button", { name: "Put it back" }).waitFor();
+        const alpha = await page.evaluate(() => { const o = window.StudioUI._S.canvas.getObjects().find(x => x.type === "image"), e = o.getElement(), c = document.createElement("canvas"); c.width = e.width; c.height = e.height; const x = c.getContext("2d"); x.drawImage(e, 0, 0); return [x.getImageData(5, 5, 1, 1).data[3], x.getImageData(200, 150, 1, 1).data[3], x.getImageData(200, 70, 1, 1).data[3]]; });
+        assert.equal(alpha[0], 0, "the corner is see-through"); assert.equal(alpha[1], 255, "the middle stays"); assert.equal(alpha[2], 255, "the blue circle stays");
+        // crop: shrink the frame and apply
+        await page.getByRole("button", { name: "⬚ Crop the picture" }).click();
+        await page.locator(".cs-cropbar").waitFor();
+        await page.evaluate(() => { const S = window.StudioUI._S, f = S.canvas.getActiveObject(); f.set({ scaleX: .5, scaleY: .5 }); f.setCoords(); f.fire("modified"); });
+        await page.getByRole("button", { name: "✓ Crop" }).click();
+        const crop = await page.evaluate(() => { const o = window.StudioUI._S.canvas.getObjects().find(x => x.type === "image"); return { w: Math.round(o.width), h: Math.round(o.height), cx: Math.round(o.cropX), n: window.StudioUI._S.canvas.getObjects().length }; });
+        assert.deepEqual(crop, { w: 200, h: 150, cx: 100, n: 1 }, "the middle half is kept and the frame is gone");
+        // a text style
+        await page.evaluate(() => { const S = window.StudioUI._S; S.canvas.discardActiveObject(); S.canvas.fire("selection:cleared", {}); });
+        await page.locator(".cs-tab", { hasText: "Text" }).click();
+        await page.getByRole("button", { name: "Add a heading" }).click();
+        await page.locator(".cs-props .cs-chip", { hasText: /^Chrome$/ }).click();
+        assert.ok(await page.evaluate(() => Boolean(window.StudioUI._S.canvas.getActiveObject().fill.colorStops)), "Chrome is a gradient");
+        // equal spacing: drag the middle box close to halfway and it snaps there
+        const gap = await page.evaluate(() => {
+            const S = window.StudioUI._S, F = window.fabric, mk = x => { const r = new F.Rect({ left: x, top: 300, width: 100, height: 100, fill: "#4da3ff" }); S.canvas.add(r); return r; };
+            const a = mk(200), b = mk(605), c = mk(1000); S.canvas.setActiveObject(b);
+            S.canvas.fire("object:moving", { target: b, e: {} });
+            const ra = a.getBoundingRect(), rb = b.getBoundingRect(), rc = c.getBoundingRect();
+            return [Math.round(rb.left - (ra.left + ra.width)), Math.round(rc.left - (rb.left + rb.width))];
+        });
+        assert.equal(gap[0], gap[1], `equal gaps ${gap}`);
+        // schedule a post for tomorrow, then let the clock reach it
+        await page.getByRole("button", { name: "Use it ✦" }).click();
+        await page.locator(".cs-use", { hasText: "Post in a channel" }).click();
+        await page.locator("select[aria-label=Channel] option", { hasText: "# announcements" }).waitFor({ state: "attached" });
+        await page.locator("select[aria-label=When]").selectOption("later");
+        const at = await page.evaluate(() => { const d = new Date(Date.now() + 86400_000), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T09:30`; });
+        await page.locator("input[aria-label='Post at']").fill(at);
+        await page.locator("select[aria-label=Repeat]").selectOption("weekly");
+        await page.locator(".cs-usebox textarea").fill("Weekly schedule is up");
+        await page.getByRole("button", { name: "Schedule it" }).click();
+        await page.locator(".cs-done", { hasText: "every week" }).waitFor();
+        if (SHOT) await page.screenshot({ path: `${SHOT}/studio-schedule.png` });
+        const list = (await o.request("/api/studio/schedule")).data.posts;
+        assert.equal(list.length, 1); assert.equal(list[0].repeat, "weekly");
+        const before = o.sent.length;
+        o.advance(2 * 86400_000);
+        await o.dash.studioTick();
+        assert.equal(o.sent.length, before + 1); assert.equal(o.sent.at(-1).id, "c1"); assert.equal(o.sent.at(-1).p.content, "Weekly schedule is up");
+        const after = (await o.request("/api/studio/schedule")).data.posts;
+        assert.ok(after[0].at > list[0].at + 6 * 86400_000, "a weekly post moves to next week");
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); await o.close(); }
+});

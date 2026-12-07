@@ -136,8 +136,43 @@ export function createStudioRoutes(ctx) {
         throw err;
     }
 
+    const MEDIA_URL = /^data:(image|video)\/(png|jpeg|gif|webp|mp4|webm);base64,([A-Za-z0-9+/=]+)$/;
+    /** Posts a picture or video to a channel as a file, with a message above it. Returns the sent message. */
+    async function postMedia(guildId, channelId, dataUrl, name, message) {
+        const m = MEDIA_URL.exec(String(dataUrl ?? ""));
+        if (!m) throw new HttpError(400, "That picture didn't come through. Try again.");
+        const bytes = Buffer.from(m[3], "base64");
+        if (bytes.length > 9_500_000) throw new HttpError(413, "That's too big to post (Discord's limit is 10 MB).");
+        const channels = await rest.listChannels(guildId).catch(e => discordFail(e, "View Channels"));
+        const ch = channels.find(c => c.id === String(channelId ?? "") && [0, 5].includes(c.type));
+        if (!ch) throw new HttpError(400, "Pick a text channel to post in.");
+        const ext = m[2] === "jpeg" ? "jpg" : m[2];
+        const file = `${clean(name, 40).replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() || "design"}.${ext}`;
+        const sent = await rest.sendMessage(ch.id, { content: clean(message, 2000), files: [{ name: file, data: bytes, contentType: `${m[1]}/${m[2]}` }], allowed_mentions: { parse: [] } }).catch(e => discordFail(e, "Send Messages and Attach Files"));
+        return { sent, ch };
+    }
+    /** Sends scheduled posts that are due. Runs every half minute. */
+    let ticking = false;
+    async function tick() {
+        if (ticking) return; ticking = true;
+        try {
+            for (const r of db.studioSchedDue(now())) {
+                try {
+                    await postMedia(r.guild_id, r.channel_id, r.data, r.name, r.message);
+                    const step = r.repeat === "daily" ? 86400_000 : r.repeat === "weekly" ? 7 * 86400_000 : 0;
+                    let next = step ? r.at + step : 0; while (next && next <= now()) next += step;
+                    db.studioSchedDone(r.id, next);
+                    db.bumpUsage?.("studio_sched_sent");
+                } catch (err) {
+                    const fails = db.studioSchedFail(r.id, now() + 10 * 60_000);
+                    if (fails >= 3) db.studioSchedDone(r.id, 0); // give up after three tries
+                }
+            }
+        } finally { ticking = false; }
+    }
+
     return {
-        art,
+        art, tick,
         routes: {
             "GET /api/studio/projects": async (req) => {
                 const s = session(req);
@@ -247,6 +282,47 @@ export function createStudioRoutes(ctx) {
                 }
                 if (task === "ideas") return { ideas: text.split(/\n+/).map(x => x.replace(/^[\s\-*\d.)"]+|["\s]+$/g, "").trim()).filter(Boolean).slice(0, 5), left: 39 - used };
                 return { text: text.replace(/^"|"$/g, "").slice(0, 2000), left: 39 - used };
+            },
+            // ---- scheduled posts ----
+            "GET /api/studio/schedule": async (req) => {
+                const s = session(req);
+                const names = new Map(s.guilds.map(g => [g.id, g.name]));
+                return { posts: db.studioSchedList(s.userId).map(r => ({ id: r.id, guild: names.get(r.guild_id) ?? "A server", name: r.name, message: r.message, thumb: r.thumb, at: r.at, repeat: r.repeat, retrying: r.fails > 0, lastSent: r.last_sent })) };
+            },
+            "POST /api/studio/schedule": async (req, body) => {
+                const s = session(req);
+                const g = managed(s, body.guild);
+                cooldown(s.userId, "studiouse");
+                const at = Math.round(Number(body.at));
+                if (!(at > now() + 30_000 && at < now() + 120 * 86400_000)) throw new HttpError(400, "Pick a time from a minute from now up to four months ahead.");
+                const repeat = ["once", "daily", "weekly"].includes(body.repeat) ? body.repeat : "once";
+                const m = MEDIA_URL.exec(String(body.data ?? ""));
+                if (!m) throw new HttpError(400, "That picture didn't come through. Try again.");
+                if (Buffer.byteLength(m[3], "base64") > 8_000_000) throw new HttpError(413, "Scheduled posts can be up to 8 MB.");
+                const channels = await rest.listChannels(g.id).catch(e => discordFail(e, "View Channels"));
+                const ch = channels.find(c => c.id === String(body.channel ?? "") && [0, 5].includes(c.type));
+                if (!ch) throw new HttpError(400, "Pick a text channel to post in.");
+                const thumb = typeof body.thumb === "string" && body.thumb.length < 90_000 && /^data:image\/(jpeg|png|webp);base64,/.test(body.thumb) ? body.thumb : null;
+                try {
+                    const id = db.studioSchedAdd(s.userId, { guild: g.id, channel: ch.id, name: clean(body.name, 60) || "Design", message: clean(body.message, 2000), data: String(body.data), thumb, at, repeat });
+                    db.bumpUsage?.("studio_sched");
+                    return { id, done: `Scheduled for #${ch.name}${repeat === "once" ? "" : repeat === "daily" ? ", every day" : ", every week"}.` };
+                } catch (e) { throw new HttpError(400, e.message); }
+            },
+            "POST /api/studio/schedule/cancel": async (req, body) => {
+                const s = session(req);
+                if (!db.studioSchedCancel(s.userId, body.id)) throw new HttpError(404, "That post isn't scheduled anymore.");
+                return { ok: true };
+            },
+            "POST /api/studio/schedule/now": async (req, body) => { // "send it now" for a scheduled post
+                const s = session(req);
+                const r = db.studioSchedDue(Infinity).find(x => x.id === Number(body.id) && x.user_id === s.userId) ?? null;
+                if (!r) throw new HttpError(404, "That post isn't scheduled anymore.");
+                managed(s, r.guild_id);
+                await postMedia(r.guild_id, r.channel_id, r.data, r.name, r.message);
+                const step = r.repeat === "daily" ? 86400_000 : r.repeat === "weekly" ? 7 * 86400_000 : 0;
+                db.studioSchedDone(r.id, step ? r.at + (r.at <= now() ? step : 0) : 0);
+                return { ok: true };
             },
             // ---- the community gallery ----
             "GET /api/studio/gallery": async (req, _b, url) => {

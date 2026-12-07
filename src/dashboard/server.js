@@ -1097,6 +1097,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         try { const key = config.aiKeyVault.decrypt(c.ai_key); return key ? { key, provider: c.ai_provider || "anthropic", model: c.ai_model || null } : null; } catch { return null; }
     };
     const studio = createStudioRoutes({ aiKeyFor: studioAiKey, cooldown, db, fetchImpl: canIRunFetch, isManager, isOwner, itad, now, rest, session, softSession });
+    const studioTimer = setInterval(() => { studio.tick().catch(() => {}); }, 30_000); studioTimer.unref?.();
     const canIRunRoutes = createCanIRunRoutes({ clientIp, db, fetchImpl: canIRunFetch, fortniteLimit, itad, now, session, softSession });
     const insightRoutes = {
         // Server insights for managers: counts only, with channel names filled in for the busiest ones.
@@ -2564,7 +2565,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
                     if (uploadsOpen >= 8) throw new HttpError(503, "Busy right now. Try again in a moment.");
                 }
                 if (big) uploadsOpen++;
-                try { body = await readJson(req, key === "POST /api/value" ? MAX_UPLOAD_CHARS * 2 + 50_000 : key === "POST /api/giveaways/create" || key === "POST /api/streams/giveaway" || key === "POST /api/admin/giveaways/create" ? 14_500_000 : key === "POST /api/admin/xposter/post" ? 7_200_000 : key === "POST /api/profile/background" || key === "POST /api/social/post" ? 1_700_000 : key === "POST /api/community/emoji" ? 400_000 : key === "POST /api/studio/project" || key === "POST /api/studio/gallery/publish" ? 4_400_000 : key === "POST /api/studio/brand" ? 6_200_000 : key === "POST /api/studio/use" ? 13_000_000 : 20_000); }
+                try { body = await readJson(req, key === "POST /api/value" ? MAX_UPLOAD_CHARS * 2 + 50_000 : key === "POST /api/giveaways/create" || key === "POST /api/streams/giveaway" || key === "POST /api/admin/giveaways/create" ? 14_500_000 : key === "POST /api/admin/xposter/post" ? 7_200_000 : key === "POST /api/profile/background" || key === "POST /api/social/post" ? 1_700_000 : key === "POST /api/community/emoji" ? 400_000 : key === "POST /api/studio/project" || key === "POST /api/studio/gallery/publish" ? 4_400_000 : key === "POST /api/studio/brand" ? 6_200_000 : key === "POST /api/studio/schedule" ? 11_000_000 : key === "POST /api/studio/use" ? 13_000_000 : 20_000); }
                 finally { if (big) uploadsOpen--; }
             }
             const out = await handler(req, body, url);
@@ -2579,7 +2580,8 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
     return {
         server,
         listen: (port = config.port, host = config.host) => new Promise(resolve => server.listen(port, host, () => resolve(server.address()))),
-        close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); }),
+        studioTick: () => studio.tick(), // sends scheduled studio posts that are due (runs on its own every 30 seconds)
+        close: () => new Promise(resolve => { clearInterval(studioTimer); server.close(resolve); server.closeAllConnections?.(); }),
         _sessions: sessions
     };
 }

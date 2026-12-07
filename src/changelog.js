@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.156", date: "2026-12-07", title: "Creator Studio: background remover, cropping, scheduled posts and new text styles", items: [
+        "Remove a picture's background in one click. It works in from the edges, so the person, logo or object in the middle stays, with a Strength slider and a way to put it back.",
+        "Crop any picture by dragging a frame over it. Enter applies, Esc cancels.",
+        "Schedule a post: the bot posts your design to a channel at the time you pick, once, every day or every week, even with the page closed. See, send now or cancel them any time.",
+        "New text styles: Chrome, Gold, Fire, Ice, Retro, Glitch and Comic.",
+        "Equal spacing: drag something between two others and it snaps exactly halfway, with markers showing the matching gaps."
+    ] },
     { version: "2026.12.155", date: "2026-12-07", title: "Creator Studio: videos, a size pack, your brand kit and version history", items: [
         "Turn any animation into a video (MP4): smoother and much smaller than a GIF, made to loop for as long as you want. The bot can post videos to a channel too.",
         "Size pack: one design in every Discord, Twitch, YouTube and X size, downloaded together as a ZIP. Pick Fit to keep everything (with soft blurred edges) or Fill to crop.",

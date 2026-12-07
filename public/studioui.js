@@ -424,6 +424,7 @@
       else if (mod && k === "g") { e.preventDefault(); e.shiftKey ? ungroup() : group(); }
       else if (mod && k === "a") { e.preventDefault(); const objs = canvas.getObjects().filter(o => !o.svcLocked && o.visible); if (objs.length) { canvas.setActiveObject(new F.ActiveSelection(objs, { canvas })); canvas.requestRenderAll(); } }
       else if ((k === "delete" || k === "backspace") && a) { e.preventDefault(); removeSel(); }
+      else if (S.crop && (k === "enter" || k === "escape")) { e.preventDefault(); S.crop.finish(k === "enter"); }
       else if (k === " " && !mod) { e.preventDefault(); play(); }
       else if (k === "escape") { stopPlay(); canvas.discardActiveObject(); canvas.requestRenderAll(); closeCtx(); if (canvas.isDrawingMode) { canvas.isDrawingMode = false; drawDrawer(); } }
       else if (e.key === "?") { e.preventDefault(); helpModal(); }
@@ -560,14 +561,31 @@
       const r = x.getBoundingRect(); xs.push(r.left, r.left + r.width / 2, r.left + r.width); ys.push(r.top, r.top + r.height / 2, r.top + r.height);
     }
     const near = (edges, lines) => { let best = null; for (const ed of edges) for (const l of lines) { const d = l - ed; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, l }; } return best; };
-    const bx = near([b.left, b.left + b.width / 2, b.left + b.width], xs), by = near([b.top, b.top + b.height / 2, b.top + b.height], ys);
+    let bx = near([b.left, b.left + b.width / 2, b.left + b.width], xs), by = near([b.top, b.top + b.height / 2, b.top + b.height], ys);
+    // equal spacing: halfway between the nearest thing on each side (left/right, or above/below)
+    const others = S.canvas.getObjects().filter(x => x !== o && x.visible && !x.svcFx && !(o.type === "activeselection" && o.contains?.(x))).map(x => x.getBoundingRect())
+      .filter(r => r.width < S.w * .9 || r.height < S.h * .9);
+    let ex = null, ey = null;
+    const overlapsY = r => r.top < b.top + b.height && r.top + r.height > b.top, overlapsX = r => r.left < b.left + b.width && r.left + r.width > b.left;
+    const L = others.filter(r => overlapsY(r) && r.left + r.width <= b.left + tol).sort((p, q) => (q.left + q.width) - (p.left + p.width))[0];
+    const R = others.filter(r => overlapsY(r) && r.left >= b.left + b.width - tol).sort((p, q) => p.left - q.left)[0];
+    if (L && R) { const want = (L.left + L.width + R.left - b.width) / 2, dd = want - b.left; if (Math.abs(dd) <= tol && (!bx || Math.abs(dd) < Math.abs(bx.d))) { bx = null; ex = { d: dd, a: L.left + L.width, b: want, c: want + b.width, e: R.left }; } }
+    const T = others.filter(r => overlapsX(r) && r.top + r.height <= b.top + tol).sort((p, q) => (q.top + q.height) - (p.top + p.height))[0];
+    const B = others.filter(r => overlapsX(r) && r.top >= b.top + b.height - tol).sort((p, q) => p.top - q.top)[0];
+    if (T && B) { const want = (T.top + T.height + B.top - b.height) / 2, dd = want - b.top; if (Math.abs(dd) <= tol && (!by || Math.abs(dd) < Math.abs(by.d))) { by = null; ey = { d: dd, a: T.top + T.height, b: want, c: want + b.height, e: B.top }; } }
     if (bx) o.set({ left: o.left + bx.d }); if (by) o.set({ top: o.top + by.d });
+    if (ex) o.set({ left: o.left + ex.d }); if (ey) o.set({ top: o.top + ey.d });
     o.setCoords();
     const g = S.guidesC.getContext("2d"), dpr = window.devicePixelRatio || 1;
     g.setTransform(dpr * S.z, 0, 0, dpr * S.z, 0, 0); g.clearRect(0, 0, S.w, S.h);
     g.strokeStyle = "#ff3ea5"; g.lineWidth = 1 / S.z; g.setLineDash([5 / S.z, 4 / S.z]);
     if (bx) { g.beginPath(); g.moveTo(bx.l, 0); g.lineTo(bx.l, S.h); g.stroke(); }
     if (by) { g.beginPath(); g.moveTo(0, by.l); g.lineTo(S.w, by.l); g.stroke(); }
+    // equal-gap markers: two matching arrows in the gaps
+    g.setLineDash([]); g.strokeStyle = "#ff3ea5"; g.lineWidth = 2 / S.z;
+    const nb = o.getBoundingRect(), cy = nb.top + nb.height / 2, cx = nb.left + nb.width / 2;
+    if (ex) [[ex.a, nb.left], [nb.left + nb.width, ex.e]].forEach(([p, q]) => { g.beginPath(); g.moveTo(p, cy); g.lineTo(q, cy); g.moveTo(p, cy - 6 / S.z); g.lineTo(p, cy + 6 / S.z); g.moveTo(q, cy - 6 / S.z); g.lineTo(q, cy + 6 / S.z); g.stroke(); });
+    if (ey) [[ey.a, nb.top], [nb.top + nb.height, ey.e]].forEach(([p, q]) => { g.beginPath(); g.moveTo(cx, p); g.lineTo(cx, q); g.moveTo(cx - 6 / S.z, p); g.lineTo(cx + 6 / S.z, p); g.moveTo(cx - 6 / S.z, q); g.lineTo(cx + 6 / S.z, q); g.stroke(); });
   }
   function clearGuides() { const g = S.guidesC?.getContext("2d"); if (g) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S.guidesC.width, S.guidesC.height); } }
 
@@ -576,6 +594,7 @@
   function commit(initial) {
     if (S.loading) return;
     if (S.play) stopPlay(); // a preview frame must never end up in the history or a save
+    if (S.crop) return;     // nor a half-done crop
     const snap = snapshot();
     if (S.hist[S.hi] === snap) return;
     S.hist = S.hist.slice(0, S.hi + 1); S.hist.push(snap);
@@ -1112,6 +1131,98 @@
     const d = v > 0 ? `M ${-sx} ${sy} A ${R} ${R} 0 ${th > Math.PI ? 1 : 0} 1 ${sx} ${sy}` : `M ${-sx} ${-sy} A ${R} ${R} 0 ${th > Math.PI ? 1 : 0} 0 ${sx} ${-sy}`;
     o.set({ path: new F.Path(d, { visible: false, fill: "", stroke: "" }), pathAlign: "center", pathSide: "left", pathStartOffset: 0 });
     o.initDimensions(); o.setCoords();
+  }
+
+  // ---------- background remover: floods in from the picture's edges, so the middle stays ----------
+  const bgCut = new WeakMap(); // picture -> { orig: canvas, tol }
+  function elementCanvas(e) { const c = document.createElement("canvas"); c.width = e.naturalWidth || e.width; c.height = e.naturalHeight || e.height; c.getContext("2d").drawImage(e, 0, 0); return c; }
+  /** Makes the background see-through. tol: how different a color can be and still count as background (0 to .5). */
+  async function removeBg(o, tol = .16) {
+    stopGif(o);
+    const keep = { cropX: o.cropX, cropY: o.cropY, width: o.width, height: o.height, scaleX: o.scaleX, scaleY: o.scaleY };
+    const info = bgCut.get(o) || { orig: elementCanvas(o.getElement()) };
+    const src = info.orig, w = src.width, h = src.height;
+    const x = document.createElement("canvas"); x.width = w; x.height = h;
+    const ctx = x.getContext("2d", { willReadFrequently: true }); ctx.drawImage(src, 0, 0);
+    const img = ctx.getImageData(0, 0, w, h), d = img.data, n = w * h;
+    // the background's colors: the most common colors around the edge
+    const counts = new Map(), edge = [];
+    for (let i = 0; i < w; i++) edge.push(i, (h - 1) * w + i);
+    for (let j = 0; j < h; j++) edge.push(j * w, j * w + w - 1);
+    for (const p of edge) { const k = (d[p * 4] >> 4) << 8 | (d[p * 4 + 1] >> 4) << 4 | (d[p * 4 + 2] >> 4); const c = counts.get(k) || { n: 0, r: 0, g: 0, b: 0 }; c.n++; c.r += d[p * 4]; c.g += d[p * 4 + 1]; c.b += d[p * 4 + 2]; counts.set(k, c); }
+    const refs = [...counts.values()].sort((a, b) => b.n - a.n).filter(c => c.n >= edge.length * .03).slice(0, 6).map(c => [c.r / c.n, c.g / c.n, c.b / c.n]);
+    const lim = (tol * 441) ** 2;
+    const isBg = p => { const i = p * 4; if (d[i + 3] < 24) return true; for (const r of refs) { const a = d[i] - r[0], b = d[i + 1] - r[1], c = d[i + 2] - r[2]; if (a * a + b * b + c * c <= lim) return true; } return false; };
+    const gone = new Uint8Array(n), stack = new Int32Array(n); let top = 0;
+    for (const p of edge) if (!gone[p] && isBg(p)) { gone[p] = 1; stack[top++] = p; }
+    while (top) {
+      const p = stack[--top], px = p % w;
+      const nb = [px > 0 ? p - 1 : -1, px < w - 1 ? p + 1 : -1, p - w, p + w];
+      for (const q of nb) if (q >= 0 && q < n && !gone[q] && isBg(q)) { gone[q] = 1; stack[top++] = q; }
+    }
+    let removed = 0;
+    for (let p = 0; p < n; p++) {
+      if (gone[p]) { d[p * 4 + 3] = 0; removed++; continue; }
+      // soften the edge: pixels touching the removed area get half see-through
+      const px = p % w;
+      if ((px > 0 && gone[p - 1]) || (px < w - 1 && gone[p + 1]) || (p >= w && gone[p - w]) || (p < n - w && gone[p + w])) d[p * 4 + 3] = Math.round(d[p * 4 + 3] * .55);
+    }
+    if (!refs.length || removed < n * .01) throw new Error("I couldn't find a clear background around the edges. Try more Strength, or crop closer first.");
+    ctx.putImageData(img, 0, 0);
+    await o.setSrc(x.toDataURL("image/png"));
+    o.set(keep); if (o.svcMask) setMask(o, o.svcMask); if (o.filters?.length) o.applyFilters();
+    bgCut.set(o, { orig: src, tol });
+    o.setCoords(); S.canvas.requestRenderAll(); commit(); drawProps();
+  }
+  async function restoreBg(o) {
+    const info = bgCut.get(o); if (!info) return;
+    const keep = { cropX: o.cropX, cropY: o.cropY, width: o.width, height: o.height, scaleX: o.scaleX, scaleY: o.scaleY };
+    await o.setSrc(info.orig.toDataURL("image/png")); o.set(keep); if (o.svcMask) setMask(o, o.svcMask); if (o.filters?.length) o.applyFilters();
+    bgCut.delete(o); o.setCoords(); S.canvas.requestRenderAll(); commit(); drawProps();
+  }
+
+  // ---------- crop: drag a frame over the whole picture, then apply ----------
+  function startCrop(o) {
+    if (S.crop) return;
+    stopPlay();
+    const c = S.canvas, n = natural(o), angle = o.angle || 0;
+    o.rotate(0); o.setCoords();
+    const sx = o.scaleX, sy = o.scaleY, cx0 = o.cropX || 0, cy0 = o.cropY || 0, vw = o.width, vh = o.height;
+    const tl = o.getPointByOrigin("left", "top"); // where the visible part starts, in canvas space
+    const full = { left: tl.x - cx0 * sx, top: tl.y - cy0 * sy };
+    const before = { cropX: cx0, cropY: cy0, width: vw, height: vh, left: o.left, top: o.top, clipPath: o.clipPath, angle, svcFrame: o.svcFrame };
+    o.set({ cropX: 0, cropY: 0, width: n.w, height: n.h, clipPath: null }); o.setPositionByOrigin(new F.Point(full.left, full.top), "left", "top");
+    o.set({ opacity: o.opacity, selectable: false, evented: false }); o.setCoords();
+    const frame = new F.Rect({ left: tl.x + vw * sx / 2, top: tl.y + vh * sy / 2, width: vw * sx, height: vh * sy, fill: "rgba(77,163,255,.08)", stroke: "#4da3ff", strokeWidth: 2 / S.z, strokeDashArray: [6 / S.z, 4 / S.z], lockRotation: true, cornerColor: "#4da3ff", svcName: "Crop frame", noScaleCache: true, strokeUniform: true });
+    frame.setControlsVisibility?.({ mtr: false });
+    S.loading = true; c.add(frame); S.loading = false;
+    c.setActiveObject(frame); c.requestRenderAll();
+    const fb = () => { const w = frame.width * frame.scaleX, h = frame.height * frame.scaleY; return { left: frame.left - w / 2, top: frame.top - h / 2, width: w, height: h }; }; // the area, without its outline
+    const limit = () => { // keep the frame inside the picture
+      const b = fb(), W = n.w * sx, H = n.h * sy;
+      let w = Math.min(b.width, W), h = Math.min(b.height, H);
+      const left = clamp(b.left, full.left, full.left + W - w), top = clamp(b.top, full.top, full.top + H - h);
+      frame.set({ scaleX: w / frame.width, scaleY: h / frame.height, left: left + w / 2, top: top + h / 2 }); frame.setCoords();
+    };
+    frame.on("modified", limit);
+    const bar = el("div", { class: "cs-cropbar" }, el("span", { text: "Drag the frame and its corners, then" }), btn("✓ Crop", () => finish(true), "cs-ib cs-go"), btn("Cancel", () => finish(false)));
+    S.stage.append(bar);
+    S.crop = { finish };
+    function finish(ok) {
+      limit();
+      const b = fb();
+      S.loading = true; c.remove(frame); S.loading = false;
+      bar.remove(); S.crop = null;
+      if (ok) {
+        const cx = (b.left - full.left) / sx, cy = (b.top - full.top) / sy, cw = b.width / sx, ch = b.height / sy;
+        o.set({ cropX: cx, cropY: cy, width: cw, height: ch, svcFrame: null });
+        o.setPositionByOrigin(new F.Point(b.left, b.top), "left", "top");
+        const mid = o.getCenterPoint(); o.rotate(angle); o.setPositionByOrigin(mid, "center", "center");
+        if (o.svcMask) setMask(o, o.svcMask);
+      } else { o.set(before); }
+      o.set({ selectable: !o.svcLocked, evented: !o.svcLocked }); o.setCoords();
+      c.setActiveObject(o); c.requestRenderAll(); commit(); drawProps();
+    }
   }
 
   /** A white cut-out edge around a picture, like a real sticker. Works best on pictures with see-through backgrounds. */
@@ -2122,7 +2233,14 @@
         ["Lift", { shadow: new F.Shadow({ color: "#000000", blur: 0, offsetX: o.fontSize / 16, offsetY: o.fontSize / 16 }) }],
         ["Glow", { shadow: new F.Shadow({ color: typeof o.fill === "string" ? o.fill : "#4da3ff", blur: o.fontSize / 3 }) }],
         ["Neon", { fill: "#ffffff", shadow: new F.Shadow({ color: "#f47fff", blur: o.fontSize / 2.5 }), stroke: "#f47fff", strokeWidth: Math.max(1, o.fontSize / 40), paintFirst: "fill" }],
-        ["Hollow", { fill: "", stroke: typeof o.fill === "string" && o.fill ? o.fill : "#ffffff", strokeWidth: Math.max(2, o.fontSize / 20), paintFirst: "fill" }]
+        ["Hollow", { fill: "", stroke: typeof o.fill === "string" && o.fill ? o.fill : "#ffffff", strokeWidth: Math.max(2, o.fontSize / 20), paintFirst: "fill" }],
+        ["Chrome", { fill: gradient({ angle: 180, stops: [[0, "#ffffff"], [.45, "#b8c2cc"], [.5, "#5d6b78"], [.55, "#e6ecf2"], [1, "#8d99a6"]] }), stroke: "#1b2430", strokeWidth: Math.max(2, o.fontSize / 22), paintFirst: "stroke", shadow: new F.Shadow({ color: "#00000088", blur: o.fontSize / 10, offsetY: o.fontSize / 24 }) }],
+        ["Gold", { fill: gradient({ angle: 180, stops: [[0, "#fff3b0"], [.45, "#f5c542"], [.55, "#b8860b"], [1, "#ffe07a"]] }), stroke: "#4a3200", strokeWidth: Math.max(2, o.fontSize / 24), paintFirst: "stroke", shadow: new F.Shadow({ color: "#ffbf0066", blur: o.fontSize / 4 }) }],
+        ["Fire", { fill: gradient({ angle: 180, stops: [[0, "#fff6a8"], [.4, "#ffb300"], [1, "#ff2a00"]] }), stroke: "#3b0a00", strokeWidth: Math.max(1, o.fontSize / 30), paintFirst: "stroke", shadow: new F.Shadow({ color: "#ff5a00", blur: o.fontSize / 2.5 }) }],
+        ["Ice", { fill: gradient({ angle: 180, stops: [[0, "#ffffff"], [1, "#7fe3ff"]] }), stroke: "#0a3a52", strokeWidth: Math.max(1, o.fontSize / 30), paintFirst: "stroke", shadow: new F.Shadow({ color: "#5fd6ff", blur: o.fontSize / 3 }) }],
+        ["Retro", { fill: gradient({ angle: 180, stops: [[0, "#ffd36e"], [.5, "#ff6ec7"], [1, "#7b2ff7"]] }), stroke: "#1a0533", strokeWidth: Math.max(2, o.fontSize / 18), paintFirst: "stroke", shadow: new F.Shadow({ color: "#00e5ff", blur: 0, offsetX: o.fontSize / 14, offsetY: o.fontSize / 14 }) }],
+        ["Glitch", { fill: "#ffffff", stroke: "#ff2a6d", strokeWidth: Math.max(1, o.fontSize / 40), paintFirst: "stroke", shadow: new F.Shadow({ color: "#05d9e8", blur: 0, offsetX: -o.fontSize / 18, offsetY: 0 }) }],
+        ["Comic", { fill: "#ffe600", stroke: "#111111", strokeWidth: Math.max(3, o.fontSize / 9), paintFirst: "stroke", shadow: new F.Shadow({ color: "#111111", blur: 0, offsetX: o.fontSize / 12, offsetY: o.fontSize / 12 }) }]
       ].map(([n, v]) => btn(n, () => { o.set({ ...v, strokeLineJoin: "round" }); o.initDimensions(); S.canvas.requestRenderAll(); commit(); drawProps(); }, "cs-chip"))))
     ];
   }
@@ -2141,6 +2259,12 @@
         btn("Set as background", () => { fillCanvasWith(o); S.canvas.sendObjectToBack(o); o.svcName = "Background picture"; setLock(o, true); })),
         framed ? slider("Show left/right", Math.round((framed.fx ?? .5) * 100), 0, 100, 1, v => { cover(o, framed.w, framed.h, v / 100, framed.fy ?? .5); if (o.svcMask) setMask(o, o.svcMask); }, v => v + "%") : null,
         framed ? slider("Show up/down", Math.round((framed.fy ?? .5) * 100), 0, 100, 1, v => { cover(o, framed.w, framed.h, framed.fx ?? .5, v / 100); if (o.svcMask) setMask(o, o.svcMask); }, v => v + "%") : null),
+      sec("Background", el("div", { class: "cs-row", style: { flexWrap: "wrap" } },
+          btn(bgCut.has(o) ? "Remove it again" : "✂ Remove background", () => removeBg(o, bgCut.get(o)?.tol ?? .16).catch(e => S.toast(e.message, "error"))),
+          bgCut.has(o) ? btn("Put it back", () => restoreBg(o)) : null),
+        bgCut.has(o) ? slider("Strength", Math.round(bgCut.get(o).tol * 100), 2, 45, 1, v => { clearTimeout(S.bgT); S.bgT = setTimeout(() => removeBg(o, v / 100), 180); }) : null,
+        el("p", { class: "cs-hint", text: "Works from the picture's edges inward, so it keeps the person, logo or object in the middle. Best on plain or simple backgrounds." })),
+      sec("Crop", btn("⬚ Crop the picture", () => startCrop(o))),
       sec("Shape", masks, el("div", { class: "cs-row", style: { flexWrap: "wrap" } },
         btn("Sticker border", () => stickerBorder(o)), btn("Replace picture", () => replacePicture(o)))),
       sec("Looks", el("div", { class: "cs-chips" }, ...[["Original", {}], ["Vivid", { saturation: .35, contrast: .12 }], ["Warm", { tint: "#ff8a00", tintAmt: .18, saturation: .1 }], ["Cool", { tint: "#3a7bff", tintAmt: .18 }],
@@ -2155,7 +2279,7 @@
         el("div", { class: "cs-row" }, tint, el("div", { style: { flex: "1" } }, slider("Tint", Math.round((f.tintAmt || 0) * 100), 0, 100, 1, v => { if (!f.tint) f.tint = tint.value; upd("tintAmt", v / 100); }, v => v + "%"))),
         el("div", { class: "cs-row", style: { flexWrap: "wrap" } },
           btn(f.gray ? "Color" : "Black & white", () => { upd("gray", !f.gray); S.canvas.requestRenderAll(); commit(); drawProps(); }),
-          btn("Remove plain background", () => {
+          btn("Remove one color everywhere", () => {
             const e = o.getElement(), c = document.createElement("canvas"); c.width = 4; c.height = 4;
             const x = c.getContext("2d"); x.drawImage(e, 0, 0, 1, 1, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data;
             upd("remove", "#" + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, "0")).join("")); f.removeDist = .14; setFilters(o, f); S.canvas.requestRenderAll(); commit(); drawProps();
@@ -2300,6 +2424,26 @@
           catch (e) { S.toast(e.message, "error"); }
         })))));
     } catch (e) { list.replaceChildren(el("p", { class: "cs-hint", text: e.message })); }
+  }
+
+  /** Everything you scheduled: when it goes out, where, and buttons to send it now or cancel it. */
+  async function scheduledModal() {
+    const list = el("div", { class: "cs-designs" }, el("p", { class: "cs-hint", text: "Loading…" }));
+    modal("Scheduled posts", el("p", { class: "cs-hint", text: "The bot posts these for you, even when this page is closed." }), list);
+    const load = async () => {
+      try {
+        const { posts } = await S.api("/api/studio/schedule");
+        if (!posts.length) { list.replaceChildren(el("p", { class: "cs-hint", text: "Nothing scheduled. In Use it → Post in a channel, pick \"Schedule it\"." })); return; }
+        list.replaceChildren(...posts.map(p => el("div", { class: "cs-design" },
+          el("div", { class: "cs-thumb" }, p.thumb ? el("img", { src: p.thumb, alt: "" }) : el("span", { text: "✦" })),
+          el("b", { text: p.name }),
+          el("small", { text: `${p.guild} · ${new Date(p.at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${p.repeat === "daily" ? " · every day" : p.repeat === "weekly" ? " · every week" : ""}${p.retrying ? " · retrying" : ""}` }),
+          el("div", { class: "cs-row" },
+            btn("Send now", async () => { try { await S.api("/api/studio/schedule/now", { id: p.id }); S.toast("Sent."); load(); } catch (e) { S.toast(e.message, "error"); } }),
+            btn("Cancel", async () => { if (!confirm(`Cancel "${p.name}"?`)) return; try { await S.api("/api/studio/schedule/cancel", { id: p.id }); load(); } catch (e) { S.toast(e.message, "error"); } })))));
+      } catch (e) { list.replaceChildren(el("p", { class: "cs-hint", text: e.message })); }
+    };
+    load();
   }
 
   // ---------- "Use it": put the design to work ----------
@@ -2501,8 +2645,10 @@
         msg.value = r.text;
       }));
       const animOn = el("input", { type: "checkbox" }), videoOn = el("input", { type: "checkbox" }), anim = animPicker(), still = data;
-      videoOn.addEventListener("change", () => { if (videoOn.checked && animOn.checked) { animOn.checked = false; data = still; outImg(still); } });
-      animOn.addEventListener("change", () => { if (animOn.checked) videoOn.checked = false; });
+      const animWrap = el("label", { class: "cs-field", hidden: true }, "Animation", anim);
+      const syncAnim = () => { animWrap.hidden = !animOn.checked && !videoOn.checked; };
+      videoOn.addEventListener("change", () => { if (videoOn.checked && animOn.checked) { animOn.checked = false; data = still; outImg(still); } syncAnim(); });
+      animOn.addEventListener("change", () => { if (animOn.checked) videoOn.checked = false; syncAnim(); });
       let gifFor = null;
       const showAnim = async () => {
         if (!animOn.checked) { data = still; outImg(still); return; }
@@ -2511,17 +2657,42 @@
         if (animOn.checked && anim.value === want && g) { data = g; gifFor = want; outImg(g); }
       };
       animOn.addEventListener("change", showAnim); anim.addEventListener("change", showAnim);
-      form.append(el("label", { class: "cs-field" }, "Channel", chan), el("label", { class: "cs-field" }, "Message", msg), writeIt,
-        el("label", { class: "cs-row" }, animOn, el("span", { text: "Post it animated (GIF)" })), el("label", { class: "cs-row" }, videoOn, el("span", { text: "Post it as a video (MP4), smoother and smaller" })), anim, done,
-        go("Post it", async () => {
+      // now, or later (once, every day or every week)
+      const when = el("select", { "aria-label": "When" }, el("option", { value: "now", text: "Post it now" }), el("option", { value: "later", text: "Schedule it" }));
+      const pad = n => String(n).padStart(2, "0"), soon = new Date(Date.now() + 3600_000);
+      const at = el("input", { type: "datetime-local", "aria-label": "Post at", value: `${soon.getFullYear()}-${pad(soon.getMonth() + 1)}-${pad(soon.getDate())}T${pad(soon.getHours())}:00` });
+      const rep = el("select", { "aria-label": "Repeat" }, el("option", { value: "once", text: "Just once" }), el("option", { value: "daily", text: "Every day" }), el("option", { value: "weekly", text: "Every week" }));
+      const laterBox = el("div", { class: "cs-pair", hidden: true }, el("label", { class: "cs-field" }, "Post at (your time)", at), el("label", { class: "cs-field" }, "Repeat", rep));
+      const postBtn = el("button", { type: "submit", class: "btn green small", text: "Post it" });
+      when.addEventListener("change", () => { laterBox.hidden = when.value !== "later"; postBtn.textContent = when.value === "later" ? "Schedule it" : "Post it"; });
+      const deliver = async () => {
+        if (when.value !== "later") return send({ channel: chan.value, message: msg.value, name: S.name });
+        const t = new Date(at.value).getTime();
+        if (!t) throw new Error("Pick a date and time.");
+        const thumb = exportURL({ format: "jpeg", quality: .7, scale: Math.min(1, 240 / Math.max(S.w, S.h)), bg: "#0f1724" });
+        const r = await S.api("/api/studio/schedule", { guild: guild.value, channel: chan.value, message: msg.value, name: S.name, data, thumb, at: t, repeat: rep.value });
+        done.replaceChildren(el("div", { class: "cs-done" }, "✓ " + r.done + " ", (() => { const a = el("a", { href: "#", text: "See your scheduled posts" }); a.addEventListener("click", e => { e.preventDefault(); scheduledModal(); }); return a; })()));
+      };
+      postBtn.addEventListener("click", async () => {
+        postBtn.disabled = true; const label = postBtn.textContent; postBtn.textContent = "Working…";
+        try {
           if (videoOn.checked) {
             const v = await makeVideo(anim.value, { maxSide: 1280, seconds: 6 });
             if (v.blob.size > 9_500_000) throw new Error("That video is over Discord's 10 MB limit. Try Download with a smaller size.");
             data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(v.blob); });
             out.replaceChildren(el("video", { src: URL.createObjectURL(v.blob), autoplay: true, loop: true, muted: true, playsinline: true, style: { maxWidth: "100%", maxHeight: "260px" } }));
-            const r = await send({ channel: chan.value, message: msg.value, name: S.name }); data = still; return r;
+            try { await deliver(); } finally { data = still; }
+          } else {
+            if (animOn.checked && gifFor !== anim.value) { data = await makeGif(anim.value, 640); gifFor = anim.value; outImg(data); }
+            await deliver();
           }
-          if (animOn.checked && gifFor !== anim.value) { data = await makeGif(anim.value, 640); gifFor = anim.value; outImg(data); } return send({ channel: chan.value, message: msg.value, name: S.name }); }));
+        } catch (e) { S.toast(e.message, "error"); }
+        finally { postBtn.disabled = false; postBtn.textContent = label; }
+      });
+      form.append(el("label", { class: "cs-field" }, "Channel", chan), el("label", { class: "cs-field" }, "Message", msg), writeIt,
+        el("label", { class: "cs-row" }, animOn, el("span", { text: "Post it animated (GIF)" })), el("label", { class: "cs-row" }, videoOn, el("span", { text: "Post it as a video (MP4), smoother and smaller" })), animWrap,
+        el("label", { class: "cs-field" }, "When", when), laterBox, done, postBtn,
+        (() => { const a = el("a", { href: "#", class: "cs-mini", text: "Your scheduled posts" }); a.addEventListener("click", e => { e.preventDefault(); scheduledModal(); }); return a; })());
       return;
     }
     if (u.id === "iconbanner") {
