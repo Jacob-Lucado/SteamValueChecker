@@ -208,7 +208,7 @@ const cfg = loadConfig();
 const STARTED_AT = Date.now();
 const VERSION = (() => { try { return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version; } catch { return "1.0.0"; } })();
 // Recent log lines for the dashboard's Admin page. Errors are also kept in a file so crashes survive a restart.
-const logs = createLogBuffer({ file: join(dirname(cfg.dbPath), "errors.jsonl"), secrets: [cfg.token, cfg.itadKey, cfg.keySecret, cfg.dashboard?.clientSecret, cfg.steamApiKey, process.env.TOPGG_TOKEN] });
+const logs = createLogBuffer({ file: join(dirname(cfg.dbPath), "errors.jsonl"), secrets: [cfg.token, cfg.itadKey, cfg.keySecret, cfg.dashboard?.clientSecret, cfg.steamApiKey, process.env.TOPGG_TOKEN, process.env.BOTBOARD_TOKEN] });
 logs.capture();
 const luna = createLuna({ enabled: process.env.LUNA_CLAIMS !== "off", log: m => console.log(`[luna] ${m}`) });
 const epicSoon = createEpicSoon();
@@ -1047,6 +1047,20 @@ client.once(Events.ClientReady, () => { // Top.gg votes, checked every three min
     let busy = false;
     const tick = () => { if (busy) return; busy = true; topgg.poll().catch(e => console.log(`[topgg] ${e.message}`)).finally(() => { busy = false; }); };
     setTimeout(tick, 45_000).unref?.(); setInterval(tick, 3 * 60_000).unref?.();
+});
+client.once(Events.ClientReady, () => { // BotBoard listing: the live server count on start-up, then every 30 minutes (needs the BOTBOARD_TOKEN secret)
+    const key = process.env.BOTBOARD_TOKEN;
+    if (!key) return;
+    const push = async () => {
+        try {
+            const res = await fetch(`https://www.botboard.gg/api/v1/bots/${client.user.id}/stats`, {
+                method: "POST", headers: { Authorization: key, "Content-Type": "application/json" },
+                body: JSON.stringify({ server_count: client.guilds.cache.size }), signal: AbortSignal.timeout(15_000)
+            });
+            if (!res.ok) console.log(`[botboard] server count push answered ${res.status}`);
+        } catch (e) { console.log(`[botboard] ${e.message}`); }
+    };
+    setTimeout(push, 20_000).unref?.(); setInterval(push, 30 * 60_000).unref?.();
 });
 client.once(Events.ClientReady, () => { // squad-up posts: two or more members in the same game (checked every three minutes)
     if (!nowPlaying.enabled) return;
