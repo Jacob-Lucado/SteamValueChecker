@@ -1089,6 +1089,65 @@
     return o.toDataURL("image/png");
   }
 
+  // ---------- animated GIFs ----------
+  const ANIMS = [["pop", "Pop in, one by one"], ["slide", "Slide in"], ["pulse", "Pulse the big text"], ["float", "Gentle float"], ["shine", "Shine sweep"], ["blink", "Blink the badges"]];
+  /** Plays the design with one of the animations and records it as a looping GIF. Returns a data URL. */
+  async function makeGif(style, maxSide = 640, onStep) {
+    if (!root.gifenc) await addScript("/studio/gifenc.js");
+    const { GIFEncoder, quantize, applyPalette } = root.gifenc;
+    const c = S.canvas, objs = c.getObjects().filter(o => o.visible), active = c.getActiveObject();
+    if (active?.isEditing) active.exitEditing();
+    c.discardActiveObject();
+    const keep = objs.map(o => ({ o, left: o.left, top: o.top, opacity: o.opacity, scaleX: o.scaleX, scaleY: o.scaleY }));
+    const big = keep.filter(k => isText(k.o) && k.o.fontSize * k.o.scaleY >= Math.min(S.w, S.h) / 9 || ["label", "cut", "price"].includes(k.o.svcRole));
+    const badges = keep.filter(k => ["cut", "label"].includes(k.o.svcRole) || /badge|burst|pill/i.test(k.o.svcName || ""));
+    const sc = Math.min(1, maxSide / Math.max(S.w, S.h)), w = Math.round(S.w * sc), hh = Math.round(S.h * sc);
+    const fps = 15, n = style === "pop" || style === "slide" ? 42 : 36;
+    const clear = !c.backgroundColor;
+    const gif = GIFEncoder();
+    const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+    try {
+      for (let f = 0; f < n; f++) {
+        const t = f / n;
+        keep.forEach((k, i) => {
+          const o = k.o; o.set({ left: k.left, top: k.top, opacity: k.opacity, scaleX: k.scaleX, scaleY: k.scaleY });
+          if (style === "pop" || style === "slide") {
+            const start = keep.length > 1 ? (i / keep.length) * .55 : 0, a = ease((t - start) / .18);
+            if (style === "pop") o.set({ opacity: k.opacity * a, scaleX: k.scaleX * (.6 + .4 * a), scaleY: k.scaleY * (.6 + .4 * a) });
+            else o.set({ opacity: k.opacity * a, left: k.left - S.w * .12 * (1 - a) });
+          }
+          if (style === "pulse" && big.includes(k)) { const p = 1 + .06 * Math.sin(t * Math.PI * 4); o.set({ scaleX: k.scaleX * p, scaleY: k.scaleY * p }); }
+          if (style === "float" && isText(o)) o.set({ top: k.top + Math.sin(t * Math.PI * 2 + i) * S.h * .015 });
+          if (style === "blink" && badges.includes(k)) o.set({ opacity: k.opacity * (Math.floor(t * 6) % 2 ? .25 : 1) });
+        });
+        const frame = c.toCanvasElement(sc / S.z);
+        const x = frame.getContext("2d", { willReadFrequently: true });
+        if (style === "shine") {
+          const pos = -0.4 + t * 1.8, g = x.createLinearGradient(w * pos, 0, w * (pos + .35), hh);
+          g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)");
+          x.globalCompositeOperation = "source-atop"; x.fillStyle = g; x.fillRect(0, 0, w, hh); x.globalCompositeOperation = "source-over";
+        }
+        const data = x.getImageData(0, 0, frame.width, frame.height).data;
+        const format = clear ? "rgba4444" : "rgb565";
+        const palette = quantize(data, 256, { format, oneBitAlpha: clear });
+        const index = applyPalette(data, palette, format);
+        const ti = clear ? palette.findIndex(p => p[3] === 0) : -1;
+        const last = f === n - 1;
+        gif.writeFrame(index, frame.width, frame.height, { palette, delay: last ? 1600 : Math.round(1000 / fps), ...(ti >= 0 ? { transparent: true, transparentIndex: ti } : {}), dispose: clear ? 2 : -1 });
+        onStep?.(f / n);
+        if (f % 4 === 3) await new Promise(r => setTimeout(r, 0));
+      }
+    } finally {
+      keep.forEach(k => k.o.set({ left: k.left, top: k.top, opacity: k.opacity, scaleX: k.scaleX, scaleY: k.scaleY }));
+      c.requestRenderAll();
+    }
+    gif.finish();
+    const bytes = gif.bytes();
+    let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return "data:image/gif;base64," + btoa(bin);
+  }
+  function animPicker() { return el("select", { "aria-label": "Animation" }, ...ANIMS.map(([v, t]) => el("option", { value: v, text: t }))); }
+
   // right-click menu on the canvas
   function closeCtx() { document.querySelector(".cs-ctx")?.remove(); }
   function ctxMenu(ev) {
@@ -1697,13 +1756,18 @@
     const go = (label, fn) => { const b = el("button", { type: "submit", class: "btn green small", text: label }); b.addEventListener("click", async () => { b.disabled = true; const t = b.textContent; b.textContent = "Working…"; try { await fn(); } catch (e) { S.toast(e.message, "error"); } finally { b.disabled = false; b.textContent = t; } }); return b; };
 
     if (u.id === "download") {
-      const fmt = el("select", { "aria-label": "Format" }, el("option", { value: "png", text: "PNG (best, keeps see-through parts)" }), el("option", { value: "jpeg", text: "JPG (smaller file)" }), el("option", { value: "webp", text: "WebP (smallest)" }));
+      const fmt = el("select", { "aria-label": "Format" }, el("option", { value: "png", text: "PNG (best, keeps see-through parts)" }), el("option", { value: "jpeg", text: "JPG (smaller file)" }), el("option", { value: "webp", text: "WebP (smallest)" }), el("option", { value: "gif", text: "Animated GIF ✦" }));
+      const anim = animPicker(), gsize = el("select", { "aria-label": "GIF size" }, ...[[480, "Small (480 wide)"], [640, "Medium (640 wide)"], [960, "Large (960 wide)"]].map(([v, t]) => el("option", { value: String(v), text: t, selected: v === 640 })));
+      const gifBox = el("div", { class: "cs-sec", hidden: true }, el("label", { class: "cs-field" }, "Animation", anim), el("label", { class: "cs-field" }, "GIF size", gsize),
+        btn("Preview it", async () => { outImg(await makeGif(anim.value, 480)); }), el("p", { class: "cs-hint", text: "GIFs play on Discord, X, forums and most sites. Bigger sizes make bigger files." }));
+      fmt.addEventListener("change", () => { gifBox.hidden = fmt.value !== "gif"; sc.closest("label").hidden = fmt.value === "gif"; });
       const sc = el("select", { "aria-label": "Size" }, ...[[.5, "Half size"], [1, "Full size"], [2, "Double size"]].map(([v, t]) => el("option", { value: String(v), text: `${t} · ${Math.round(S.w * v)}×${Math.round(S.h * v)}`, selected: v === 1 })));
       outImg(exportURL({ format: "png", scale: Math.min(1, 600 / Math.max(S.w, S.h)) }));
       const trim = el("input", { type: "checkbox" });
       form.append(el("label", { class: "cs-field" }, "Format", fmt), el("label", { class: "cs-field" }, "Size", sc),
+        gifBox,
         el("label", { class: "cs-row" }, trim, el("span", { text: "Trim empty see-through edges (PNG)" })),
-        go("Download", async () => { const f = fmt.value; let url = exportURL({ format: f, quality: .92, scale: +sc.value, bg: f === "png" ? null : "#0f1724" }); if (trim.checked && f === "png") url = await trimmed(url); download(url, fileName(f === "jpeg" ? "jpg" : f)); }));
+        go("Download", async () => { const f = fmt.value; if (f === "gif") { const g = await makeGif(anim.value, +gsize.value); outImg(g); download(g, fileName("gif")); return; } let url = exportURL({ format: f, quality: .92, scale: +sc.value, bg: f === "png" ? null : "#0f1724" }); if (trim.checked && f === "png") url = await trimmed(url); download(url, fileName(f === "jpeg" ? "jpg" : f)); }));
       return;
     }
     if (u.id === "copy") {
@@ -1764,7 +1828,10 @@
       };
       guild.addEventListener("change", loadCh); loadCh();
       nameIn.value = S.name;
-      form.append(el("label", { class: "cs-field" }, "Channel", chan), el("label", { class: "cs-field" }, "Message", msg), done, go("Post it", () => send({ channel: chan.value, message: msg.value, name: S.name })));
+      const animOn = el("input", { type: "checkbox" }), anim = animPicker();
+      form.append(el("label", { class: "cs-field" }, "Channel", chan), el("label", { class: "cs-field" }, "Message", msg),
+        el("label", { class: "cs-row" }, animOn, el("span", { text: "Post it animated (GIF)" })), anim, done,
+        go("Post it", async () => { if (animOn.checked) { data = await makeGif(anim.value, 640); outImg(data); } return send({ channel: chan.value, message: msg.value, name: S.name }); }));
       return;
     }
     form.append(done, go({ icon: "Set as server icon", banner: "Set as banner", splash: "Set as invite background" }[u.id], () => send({})));

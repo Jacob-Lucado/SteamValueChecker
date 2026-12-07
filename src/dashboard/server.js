@@ -338,6 +338,7 @@ FILES["/studio/fabric.min.js"] = ["studio/fabric.min.js", "text/javascript; char
 FILES["/studio/fonts.css"] = ["studio/fonts.css", "text/css; charset=utf-8"];
 FILES["/studio/studio.css"] = ["studio/studio.css", "text/css; charset=utf-8"];
 FILES["/studio/qrcode.js"] = ["studio/qrcode.js", "text/javascript; charset=utf-8"];
+FILES["/studio/gifenc.js"] = ["studio/gifenc.js", "text/javascript; charset=utf-8"];
 try { for (const f of readdirSync(join(PUBLIC_DIR, "studio/fonts"))) if (/^[a-z0-9-]+\.woff2$/.test(f)) FILES[`/studio/fonts/${f}`] = [`studio/fonts/${f}`, "font/woff2"]; } catch { /* no fonts shipped */ }
 const SESSION_MS = 7 * 24 * 3600_000;
 const MAX_SESSIONS = 10_000;

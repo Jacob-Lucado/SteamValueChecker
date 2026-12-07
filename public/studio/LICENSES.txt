@@ -5,3 +5,5 @@ fabric.min.js: Fabric.js 6.5.4, MIT License, Copyright (c) 2008-2015 Printio (Ju
 fonts/: Bebas Neue, Anton, Montserrat, Press Start 2P, Bangers, Orbitron, Russo One, Inter, Oswald, Lilita One and Rubik Mono One are under the SIL Open Font License 1.1. Permanent Marker is under the Apache License 2.0. Files from the @fontsource packages.
 
 qrcode.js: qrcode-generator 1.4.4 by Kazuhiko Arase, MIT License.
+
+gifenc.js: gifenc 1.0.3 by Matt DesLauriers, MIT License.
