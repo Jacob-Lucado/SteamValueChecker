@@ -291,3 +291,25 @@ img { display: block; }
 .plog { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: 12px; }
 .plog span { background: #ffffff0a; border-radius: 99px; padding: 2px 9px; }
 @media (max-width: 700px) { .seat { min-width: 90px; } .splate b { max-width: 64px; } .splate .av { display: none; } }
+
+/* ---- Pool ---- */
+.poolscreen .tablewrap { display: flex; justify-content: center; margin: 6px 0; }
+.pooltable { width: min(100%, calc((100vh - 270px) * 1.85)); height: auto; aspect-ratio: 1088 / 588; border-radius: 18px; box-shadow: 0 24px 60px #000a; touch-action: none; cursor: crosshair; }
+.pplayers { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.pp { display: flex; align-items: center; gap: 10px; background: #121a2acc; border: 2px solid var(--line); border-radius: 14px; padding: 6px 12px; min-width: 200px; }
+.pp b { display: block; font-size: 14px; } .pp span { font-size: 12px; color: var(--muted); }
+.pp.turn { border-color: var(--green); box-shadow: 0 0 0 3px #3ddc9733; }
+.grp { display: flex; gap: 3px; margin-left: auto; }
+.mini { width: 13px; height: 13px; border-radius: 50%; display: inline-block; box-shadow: inset 0 -2px 0 #0004; }
+.mini.striped { background: linear-gradient(180deg, #fff 0 28%, var(--c) 28% 72%, #fff 72%) !important; }
+.mini.gone { opacity: .2; }
+.poolmsg { text-align: center; color: var(--muted); min-height: 20px; font-size: 14px; }
+.poolctl { max-width: 900px; width: 100%; margin: 6px auto 0; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: #121a2ae6; border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; }
+.poolctl.idle { justify-content: center; color: var(--muted); min-height: 52px; }
+.pcol { display: flex; flex-direction: column; gap: 4px; } .pcol.grow { flex: 1; min-width: 160px; }
+.pcol small { color: var(--muted); font-size: 12px; } .pcol small b { color: var(--text); }
+.pcol input[type=range] { accent-color: var(--gold); width: 100%; }
+.row.tight { margin: 0; gap: 6px; }
+.btn.small.on { background: var(--green); color: #04210f; }
+.shootbtn { padding: 14px 34px; }
+@media (max-width: 700px) { .pp { min-width: 0; } .grp { display: none; } .poolctl { gap: 10px; } }

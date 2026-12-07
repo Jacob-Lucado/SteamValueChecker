@@ -7,6 +7,7 @@ import { POOL, maskTitle } from "./trivia.js";
 import { STATS } from "./hilo.js";
 import { UserError } from "./errors.js";
 import { newTable, step as tableStep, act as tableAct, tableView, MAX_SEATS } from "./arcadepoker.js";
+import { newPool, poolStep, shoot as poolShoot, poolView } from "./arcadepool.js";
 
 export const arcadeSchema = `
 CREATE TABLE IF NOT EXISTS arcade_scores (
@@ -43,6 +44,9 @@ export const GAMES = {
     zoom: { name: "Zoom Out", emoji: "🔭", group: "party", blurb: "A tiny corner of a screenshot slowly zooms out. Name the game as soon as you know it.", seconds: 25 },
     sketch: { name: "Sketch It", emoji: "🎨", group: "party", blurb: "Take turns drawing a game while everyone else guesses. Bots can guess too.", seconds: 75 },
     mix: { name: "Marathon", emoji: "🎲", group: "party", blurb: "A bit of everything: a shuffled mix of the number and quick-fire games.", seconds: 15 },
+    pool8: { name: "8-Ball Pool", emoji: "🎱", group: "table", table: true, pool: true, blurb: "Solids or stripes, then sink the 8. Real table physics, follow and draw. 2 players (or you vs a bot).", seconds: 45 },
+    pool9: { name: "9-Ball Pool", emoji: "🟡", group: "table", table: true, pool: true, blurb: "Always hit the lowest ball first. Whoever sinks the 9 wins, combos and all.", seconds: 45 },
+    pool10: { name: "10-Ball Pool", emoji: "🔟", group: "table", table: true, pool: true, blurb: "Like 9-ball with one more ball and a tougher rack. Sink the 10 to win.", seconds: 45 },
     poker: { name: "Texas Hold'em", emoji: "🃏", group: "table", table: true, blurb: "No-limit poker for 2 to 8 players with play chips. Blinds go up every 10 hands; last one with chips wins.", seconds: 25 }
 };
 export const GROUPS = { table: "Table games", number: "Guess the number", quick: "Quick-fire", party: "Big party" };
@@ -207,6 +211,11 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         // with no people left, the bots go home too
         if (![...r.players.values()].some(p => !p.bot)) { for (const p of [...r.players.values()]) r.players.delete(p.id); return; }
         if (!r.players.has(r.host) || r.players.get(r.host)?.bot) { const h = [...r.players.values()].find(p => !p.bot); if (h && h.id !== r.host) { r.host = h.id; bump(r); } }
+        if (r.phase === "table" && r.pool) {
+            if (poolStep(r.pool, { now: now(), rand, present: id => { const p = r.players.get(id); return Boolean(p && (p.bot || now() - p.seen < IDLE_MS)); } })) bump(r);
+            if (r.pool.over && now() >= r.pool.animUntil + 2500) finishPool(r);
+            return;
+        }
         if (r.phase === "table") {
             if (r.table && tableStep(r.table, { now: now(), rand, present: id => { const p = r.players.get(id); return Boolean(p && (p.bot || now() - p.seen < IDLE_MS)); } })) bump(r);
             if (r.table?.over) finishTable(r);
@@ -303,10 +312,28 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         bump(r);
     }
 
-    /** A move at a table game (poker). */
+    /** A pool game ends: the winner stays on, the other player goes to the back of the line. */
+    function finishPool(r) {
+        const g = r.pool, w = g.players.find(p => p.id === g.winner), l = g.players.find(p => p.id !== g.winner);
+        const ranked = [w, l].filter(Boolean).map((p, i) => ({ id: p.id, name: p.name, avatar: p.avatar, bot: p.bot, score: i === 0 ? 2000 : 400 }));
+        r.queue = [...(r.queue ?? []).filter(id => id !== l?.id), ...(l ? [l.id] : [])];
+        r.phase = "results"; r.deadline = 0;
+        r.last = { game: r.game, ranked, note: g.msg };
+        if (rewards) { try { r.last.rewards = rewards.onFinish({ guildId: r.guildId, game: r.game, ranked }); } catch { /* fine */ } }
+        if (db?.noteArcade && r.guildId) for (const p of ranked) { if (p.bot) continue; try { db.noteArcade(r.guildId, p.id, p.name, p.score, p.id === w?.id); } catch { /* fine */ } }
+        bump(r);
+    }
+
+    /** A move at a table game: a poker action or a pool shot. */
     function move({ instance, userId, move: m }) {
         const r = room(instance); tick(r);
         const p = r.players.get(userId); if (p) p.seen = now();
+        if (r.phase === "table" && r.pool) {
+            const err = poolShoot(r.pool, userId, m, { now: now(), rand });
+            if (err) throw new UserError(err);
+            bump(r);
+            return view(r, userId);
+        }
         if (r.phase !== "table" || !r.table) throw new UserError("There's no table game going.");
         const err = tableAct(r.table, userId, m, { now: now(), rand });
         if (err) throw new UserError(err);
@@ -335,11 +362,23 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         if (!GAMES[game]) throw new UserError("Pick a game.");
         if (game === "sketch" && present(r).length < 2) throw new UserError("Sketch It needs at least 2 players: someone has to guess!");
         if (r.loading) throw new UserError("Getting the games ready…");
+        if (GAMES[game].pool) {
+            // two at the table: the winner of the last game (if still here) and whoever has waited longest
+            const here = present(r), q = (r.queue ?? []).filter(id => here.some(p => p.id === id));
+            const order = [...here.filter(p => !q.includes(p.id)), ...q.map(id => here.find(p => p.id === id))];
+            const lastWinner = r.last?.game === game ? r.last.ranked?.[0]?.id : null;
+            if (lastWinner && order.some(p => p.id === lastWinner)) order.unshift(...order.splice(order.findIndex(p => p.id === lastWinner), 1));
+            if (order.length < 2) throw new UserError(`${GAMES[game].name} needs 2 players. Add a bot to play against.`);
+            Object.assign(r, { game, phase: "table", pool: newPool(game, order.slice(0, 2), { rand, now: now() }), table: null, questions: [], idx: -1, last: null });
+            r.queue = order.slice(2).map(p => p.id);
+            bump(r);
+            return view(r, userId);
+        }
         if (GAMES[game].table) {
             const seated = present(r);
             if (seated.length < 2) throw new UserError(`${GAMES[game].name} needs at least 2 players. Add a bot to play on your own.`);
             if (seated.length > MAX_SEATS) throw new UserError(`The table seats ${MAX_SEATS}. Take a bot or two out first.`);
-            Object.assign(r, { game, phase: "table", table: newTable(seated, { rand, now: now() }), questions: [], idx: -1, last: null });
+            Object.assign(r, { game, phase: "table", table: newTable(seated, { rand, now: now() }), pool: null, questions: [], idx: -1, last: null });
             for (const p of r.players.values()) p.score = 0;
             bump(r);
             return view(r, userId);
@@ -432,7 +471,8 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
     }
 
     /** What one player sees. Answers stay hidden until the reveal; during a question you see who has answered, not what. */
-    function view(r, me, { since = 0, gen = -1 } = {}) {
+    function view(r, me, opts = {}) {
+        const { since = 0, gen = -1 } = opts;
         const q = r.questions[r.idx] ?? null, open = r.phase === "question";
         const fmtAns = (p) => {
             if (!q || p.answer === null || p.answer === undefined) return null;
@@ -483,7 +523,8 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             round: r.idx + 1, total: r.questions.length, host: r.host, me, isHost: r.host === me,
             serverNow: now(), deadline: r.deadline, startedAt: r.startedAt, seconds: q ? q.seconds : GAMES[r.game].seconds,
             players, question, table: r.phase === "table" && r.table ? tableView(r.table, me) : null,
-            results: r.phase === "results" && r.last ? { game: r.last.game, ranked: r.last.ranked, mine: r.last.rewards?.players?.[me] ?? null, prizes: r.last.rewards?.prizes ?? [] } : null,
+            pool: r.phase === "table" && r.pool ? poolView(r.pool, me, opts.seenShot) : null,
+            results: r.phase === "results" && r.last ? { game: r.last.game, note: r.last.note ?? null, ranked: r.last.ranked, mine: r.last.rewards?.players?.[me] ?? null, prizes: r.last.rewards?.prizes ?? [] } : null,
             level: rewards && !String(me).startsWith("bot:") ? rewards.level(me) : null,
             prizes: r.phase === "lobby" || r.phase === "results" ? (rewards?.showcase(r.guildId) ?? []) : [],
             you: mine ? { answer: mine.answer === null ? null : fmtAns(mine) ?? mine.answer, raw: mine.answer, gained: open && !TEXTISH.has(q?.kind) ? null : mine.gained, guesses: mine.guesses } : null
@@ -506,22 +547,22 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             const id = String(game ?? "");
             if (r.players.get(id)?.bot) r.players.delete(id);
         }
-        else if (action === "lobby") { r.phase = "lobby"; r.idx = -1; r.questions = []; r.table = null; for (const p of r.players.values()) { p.score = 0; p.answer = null; p.gained = 0; } }
+        else if (action === "lobby") { r.phase = "lobby"; r.idx = -1; r.questions = []; r.table = null; r.pool = null; for (const p of r.players.values()) { p.score = 0; p.answer = null; p.gained = 0; } }
         else if (action === "skip" && r.phase === "question") reveal(r);
-        else if (action === "end" && r.phase === "table") finishTable(r);
+        else if (action === "end" && r.phase === "table") { if (r.pool) { const g = r.pool; if (!g.over) { const lead = g.players[0]; g.winner = lead.id; g.over = true; g.msg = "The host ended the game."; } finishPool(r); } else finishTable(r); }
         else if (action === "next" && r.phase === "reveal") { if (r.idx + 1 >= r.questions.length) finish(r); else ask(r, r.idx + 1); }
         bump(r);
         return view(r, userId);
     }
 
     /** A player checking in (every second or so). Keeps them in the room and moves the game along. */
-    function state({ instance, userId, since = 0, gen = -1 }) {
+    function state({ instance, userId, since = 0, gen = -1, seenShot = -1 }) {
         const r = room(instance);
         const p = r.players.get(userId);
         if (!p) throw new UserError("Join the game first.");
         p.seen = now(); r.touched = now();
         tick(r);
-        return view(r, userId, { since: Number(since) || 0, gen: Number.isFinite(Number(gen)) ? Number(gen) : -1 });
+        return view(r, userId, { since: Number(since) || 0, gen: Number.isFinite(Number(gen)) ? Number(gen) : -1, seenShot: seenShot === null || seenShot === undefined ? -1 : Number(seenShot) });
     }
 
     const leaderboard = guild => (db?.arcadeTop && guild ? db.arcadeTop(guild, 10) : []);

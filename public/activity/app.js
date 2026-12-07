@@ -61,6 +61,7 @@ function take(v) {
     }
   }
   if (q?.kind === "sketch" && v.phase === "reveal" && Array.isArray(q.strokes) && q.from === 0 && (pad.gen !== q.gen || pad.strokes.length !== q.total)) { pad.strokes = q.strokes.slice(); pad.gen = q.gen; pad.dirty = true; }
+  if (v.pool) takePool(v.pool);
   view = v;
   draw();
 }
@@ -82,7 +83,7 @@ async function boot() {
     instance = sdk.instanceId; guild = sdk.guildId; channel = sdk.channelId;
     take(await api("api/join", { instance, guild, channel }));
     // launched from a Quick Launch button: the host's game is already picked
-    const want = /^arcade:([a-z]+)$/.exec(sdk.customId || "")?.[1];
+    const want = /^arcade:([a-z0-9]+)$/.exec(sdk.customId || "")?.[1];
     if (want && view.games[want] && view.isHost && view.phase === "lobby") take(await api("api/control", { instance, action: "settings", game: want, rounds: view.rounds }));
     loop();
     if (guild) api("api/top?guild=" + encodeURIComponent(guild)).then(r => { leaderboard = r.top; if (view?.phase === "lobby") { screenKey = ""; draw(); } }).catch(() => {});
@@ -105,7 +106,7 @@ async function loop() {
   const me_ = ++polling;
   while (me_ === polling) {
     const sk = view?.phase === "question" && view.question?.kind === "sketch";
-    try { take(await api("api/state?i=" + encodeURIComponent(instance) + (sk ? `&s=${pad.strokes.length}&g=${pad.gen}` : ""))); }
+    try { take(await api("api/state?i=" + encodeURIComponent(instance) + (sk ? `&s=${pad.strokes.length}&g=${pad.gen}` : "") + (view?.pool ? `&ps=${cue.seen}` : ""))); }
     catch (e) { if (/closed/.test(e.message)) { try { take(await api("api/join", { instance, guild, channel })); } catch { /* try again */ } } }
     await sleep(view?.phase === "question" ? (view.question?.kind === "sketch" ? 300 : 600) : 1000);
   }
@@ -115,10 +116,11 @@ async function loop() {
 function draw() {
   const v = view;
   const tk = v.table ? `${v.table.hand}:${v.table.street}:${v.table.toAct}:${v.table.board.length}:${JSON.stringify(v.table.you)}:${v.table.seats.map(x => x.stack + "/" + x.bet + "/" + x.folded + "/" + x.out + "/" + x.last).join(",")}` : "";
-  const key = `${tk}${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
+  const pk = v.pool ? `pool:${v.pool.turn}:${v.pool.inHand}:${v.pool.over}:${v.pool.yourTurn}:${v.pool.players.map(p => p.group).join()}:${v.pool.sunk.length}` : "";
+  const key = `${tk}${pk}${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
   if (key !== screenKey) {
     screenKey = key;
-    app.replaceChildren(v.phase === "lobby" ? lobby(v) : v.phase === "results" ? results(v) : v.phase === "table" ? tableScreen(v) : play(v));
+    app.replaceChildren(v.phase === "lobby" ? lobby(v) : v.phase === "results" ? results(v) : v.phase === "table" ? (v.pool ? poolScreen(v) : tableScreen(v)) : play(v));
   }
   update(v);
 }
@@ -389,6 +391,7 @@ function results(v) {
   const pod = (p, place) => p ? h("div", { class: "pod p" + place }, avatar(p, place === 1 ? 84 : 64), h("b", { text: p.name }), h("span", { text: p.score.toLocaleString("en-US") + " pts" }), h("div", { class: "step", text: String(place) })) : h("div", { class: "pod empty" });
   return h("div", { class: "screen results" }, topbar(v),
     h("h1", { class: "title" }, (a && a.id === v.me) ? "YOU " : "", h("span", { text: a ? (a.id === v.me ? "WIN!" : `${a.name.toUpperCase()} WINS!`) : "GAME OVER" })),
+    v.results?.note ? h("p", { class: "wait", text: v.results.note }) : null,
     h("div", { class: "podium" }, pod(b, 2), pod(a, 1), pod(c, 3)),
     ...(v.results?.prizes || []).map(p => h("div", { class: "prizewin" }, `🏆 ${p.winner} won `, h("b", { text: p.title }), "! The key is waiting on their dashboard.")),
     v.results?.mine ? h("div", { class: "xpgain" }, h("strong", { text: `+${v.results.mine.xp} XP` }), v.results.mine.firstToday ? h("span", { class: "chip", text: "First game today +50" }) : null,
@@ -519,6 +522,155 @@ function tableScreen(v) {
 async function pmove(m) {
   if (busy) return; busy = true;
   try { take(await api("api/move", { instance, move: m })); } catch (e) { toast(e.message, "bad"); } finally { busy = false; }
+}
+
+// ---------- Pool ----------
+const BALL = { 1: "#f5c400", 2: "#1f4fd1", 3: "#d8261c", 4: "#5b2a86", 5: "#f07b18", 6: "#0f7b3e", 7: "#7a1f1f", 8: "#111111" };
+const ballColor = n => BALL[n > 8 ? n - 8 : n] ?? "#ddd";
+// the shot being replayed, what you're aiming, and the balls as they stand
+const cue = { seen: -1, frames: null, at: 0, balls: [], aim: 0, power: 0.55, spin: 0, place: null, dragging: false, aimSet: false };
+function takePool(pv) {
+  if (pv.anim && pv.anim.shot !== cue.seen && pv.anim.frames) { cue.frames = pv.anim.frames; cue.at = pv.anim.at; cue.seen = pv.anim.shot; cue.place = null; cue.aimSet = false; }
+  else if (pv.anim && pv.anim.shot !== cue.seen && !pv.anim.frames) cue.seen = -1; // missed it: ask for it again
+  if (!pv.anim && cue.seen !== -1) cue.seen = -1;
+  cue.balls = pv.balls;
+  if (pv.breakShot && pv.yourTurn && !cue.breakSet) { cue.power = 0.92; cue.breakSet = true; } // a break wants power
+  if (!pv.breakShot) cue.breakSet = false;
+  if (pv.yourTurn && pv.inHand && !cue.place) { const c = pv.balls.find(b => b[0] === 0); cue.place = c ? [c[1], c[2]] : [250, 250]; }
+  if (!pv.inHand) cue.place = null;
+}
+const RAIL = 44;
+function poolScreen(v) {
+  const g = v.pool, me = g.players.findIndex(p => p.id === v.me);
+  const canvas = h("canvas", { id: "pooltable", class: "pooltable", width: g.table.L + RAIL * 2, height: g.table.W + RAIL * 2 });
+  const players = h("div", { class: "pplayers" }, ...g.players.map((p, i) => h("div", { class: "pp" + (i === g.turn && !g.over ? " turn" : "") },
+    avatar(p, 36), h("div", {}, h("b", { text: p.name }), h("span", { text: g.variant === "pool8" ? (p.group ? p.group[0].toUpperCase() + p.group.slice(1) : "Open table") : p.bot ? "Bot" : "" })),
+    g.variant === "pool8" && p.group ? h("div", { class: "grp" }, ...[1, 2, 3, 4, 5, 6, 7].map(k => p.group === "solids" ? k : k + 8).map(n => h("span", { class: "mini" + (g.sunk.includes(n) ? " gone" : "") + (n > 8 ? " striped" : ""), style: { background: n > 8 ? "#fff" : ballColor(n), "--c": ballColor(n) } }))) : null)));
+  const mine = g.yourTurn;
+  const powerIn = h("input", { type: "range", min: "5", max: "100", value: String(Math.round(cue.power * 100)), "aria-label": "Power" });
+  const powerOut = h("b", { text: `${Math.round(cue.power * 100)}%` });
+  powerIn.addEventListener("input", () => { cue.power = Number(powerIn.value) / 100; powerOut.textContent = powerIn.value + "%"; });
+  const spinB = (label, val) => h("button", { class: "btn ghost small" + (cue.spin === val ? " on" : ""), text: label, onclick: e => { cue.spin = val; e.currentTarget.parentElement.querySelectorAll(".btn").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } });
+  const nudge = d => h("button", { class: "btn ghost small", text: d < 0 ? "◀" : "▶", title: "Fine-tune the aim", onclick: () => { cue.aim += d; cue.aimSet = true; } });
+  const controls = mine ? h("div", { class: "poolctl" },
+    h("div", { class: "pcol" }, h("small", { text: g.inHand ? "Ball in hand: drag the white ball, then aim" : "Move over the table to aim" }), h("div", { class: "row tight" }, nudge(-0.004), nudge(0.004))),
+    h("div", { class: "pcol grow" }, h("small", {}, "Power ", powerOut), powerIn),
+    h("div", { class: "pcol" }, h("small", { text: "Spin" }), h("div", { class: "row tight" }, spinB("Draw", -1), spinB("Center", 0), spinB("Follow", 1))),
+    h("button", { class: "btn big shootbtn", text: "Shoot", onclick: poolShoot }))
+    : h("div", { class: "poolctl idle" }, h("span", { text: g.over ? g.msg : `${g.players[g.turn]?.name} is shooting…` }));
+  hookPool(canvas);
+  startPoolLoop();
+  return h("div", { class: "screen poolscreen" },
+    h("header", { class: "top" }, h("div", { class: "brand" }, h("img", { src: "logo.png", alt: "", width: 28, height: 28 }), h("span", {}, "GAME NIGHT ", h("b", { text: "ARCADE" }))),
+      h("div", { class: "where" }, h("span", { class: "gname", text: `🎱 ${g.name}` }), h("span", { class: "rnd", id: "poolsecs" }), v.isHost ? h("button", { class: "btn ghost small", text: "End game", onclick: () => act({ action: "end" }) }) : null)),
+    players, h("div", { class: "tablewrap" }, canvas), h("div", { class: "poolmsg", id: "poolmsg", text: g.msg || "" }), controls);
+}
+function tableXY(canvas, e) { const r = canvas.getBoundingClientRect(), k = canvas.width / r.width; return [(e.clientX - r.left) * k - RAIL, (e.clientY - r.top) * k - RAIL]; }
+function cuePos() { if (cue.place) return cue.place; const c = cue.balls.find(b => b[0] === 0); return c ? [c[1], c[2]] : null; }
+function hookPool(canvas) {
+  canvas.addEventListener("pointerdown", e => {
+    const g = view?.pool; if (!g?.yourTurn) return;
+    const [x, y] = tableXY(canvas, e), c = cuePos();
+    if (g.inHand && c && Math.hypot(x - c[0], y - c[1]) < 30) { cue.dragging = true; canvas.setPointerCapture(e.pointerId); return; }
+    if (c) { cue.aim = Math.atan2(y - c[1], x - c[0]); cue.aimSet = true; }
+  });
+  canvas.addEventListener("pointermove", e => {
+    const g = view?.pool; if (!g?.yourTurn) return;
+    const [x, y] = tableXY(canvas, e), T = g.table;
+    if (cue.dragging) { cue.place = [Math.max(T.R, Math.min((g.inHand === "kitchen" ? T.L * 0.25 : T.L - T.R), x)), Math.max(T.R, Math.min(T.W - T.R, y))]; return; }
+    if (e.pointerType === "mouse") { const c = cuePos(); if (c) { cue.aim = Math.atan2(y - c[1], x - c[0]); cue.aimSet = true; } }
+  });
+  const up = () => { cue.dragging = false; };
+  canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
+}
+let poolLoop = false;
+function startPoolLoop() {
+  if (poolLoop) return; poolLoop = true;
+  const frame = () => { if (view?.pool && view.phase === "table") paintPool(); requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+}
+function paintPool() {
+  const c = document.getElementById("pooltable"); if (!c) return;
+  const g = view.pool, T = g.table, ctx = c.getContext("2d");
+  // rails, cloth, pockets
+  ctx.fillStyle = "#4a2a14"; ctx.fillRect(0, 0, c.width, c.height);
+  const grd = ctx.createLinearGradient(0, 0, 0, c.height); grd.addColorStop(0, "#6b3d1d"); grd.addColorStop(1, "#3b200d");
+  ctx.fillStyle = grd; roundRect(ctx, 0, 0, c.width, c.height, 26); ctx.fill();
+  ctx.fillStyle = "#0e6b8f"; ctx.fillRect(RAIL - 10, RAIL - 10, T.L + 20, T.W + 20);
+  const cloth = ctx.createRadialGradient(RAIL + T.L / 2, RAIL + T.W / 2, 60, RAIL + T.L / 2, RAIL + T.W / 2, T.L * 0.65); cloth.addColorStop(0, "#1c9cc4"); cloth.addColorStop(1, "#0f6f92");
+  ctx.fillStyle = cloth; ctx.fillRect(RAIL, RAIL, T.L, T.W);
+  ctx.strokeStyle = "#ffffff22"; ctx.beginPath(); ctx.moveTo(RAIL + T.L * 0.25, RAIL); ctx.lineTo(RAIL + T.L * 0.25, RAIL + T.W); ctx.stroke();
+  ctx.fillStyle = "#e8d8b0"; for (let i = 1; i < 8; i++) { if (i === 4) continue; dot(ctx, RAIL + T.L * i / 8, RAIL / 2 - 2, 3); dot(ctx, RAIL + T.L * i / 8, RAIL + T.W + RAIL / 2 + 2, 3); } for (let i = 1; i < 4; i++) { dot(ctx, RAIL / 2 - 2, RAIL + T.W * i / 4, 3); dot(ctx, RAIL + T.L + RAIL / 2 + 2, RAIL + T.W * i / 4, 3); }
+  for (const [px, py, pr] of g.pockets) { ctx.fillStyle = "#050505"; dot(ctx, RAIL + px, RAIL + py, pr * 0.85); }
+  // balls: mid-replay or at rest
+  let balls = cue.balls, moving = false;
+  if (cue.frames) {
+    const i = Math.floor((serverNow() - cue.at) / 1000 * 30);
+    if (i < cue.frames.length) { const f = cue.frames[Math.max(0, i)]; balls = []; for (let k = 0; k < f.length; k += 3) balls.push([f[k], f[k + 1], f[k + 2]]); moving = true; }
+    else cue.frames = null;
+  }
+  const show = balls.map(b => (b[0] === 0 && cue.place && !moving ? [0, cue.place[0], cue.place[1]] : b));
+  if (!moving && g.yourTurn) aimGuide(ctx, g, show);
+  for (const [n, x, y] of show) drawBall(ctx, n, RAIL + x, RAIL + y, T.R);
+  if (!moving && g.yourTurn) drawCueStick(ctx, show, T.R);
+  const secs = document.getElementById("poolsecs"); if (secs) secs.textContent = !g.over && !moving ? `${Math.max(0, Math.ceil((g.deadline - serverNow()) / 1000))}s` : "";
+}
+function roundRect(ctx, x, y, w, h_, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h_, r); ctx.arcTo(x + w, y + h_, x, y + h_, r); ctx.arcTo(x, y + h_, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function dot(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+function drawBall(ctx, n, x, y, r) {
+  ctx.save();
+  ctx.fillStyle = "#0005"; dot(ctx, x + 2, y + 3, r);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = n === 0 ? "#f8f8f2" : n > 8 ? "#f8f8f2" : ballColor(n); ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  if (n > 8) { ctx.fillStyle = ballColor(n); ctx.fillRect(x - r, y - r * 0.55, r * 2, r * 1.1); }
+  if (n > 0) { ctx.fillStyle = "#fff"; dot(ctx, x, y, r * 0.48); ctx.fillStyle = "#111"; ctx.font = `800 ${Math.round(r * (n > 9 ? 0.62 : 0.72))}px Inter, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(n), x, y + 0.5); }
+  const shine = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, 1, x, y, r * 1.1); shine.addColorStop(0, "#ffffffaa"); shine.addColorStop(0.3, "#ffffff22"); shine.addColorStop(1, "#00000044");
+  ctx.fillStyle = shine; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}
+/** Where the aimed cue ball first touches a ball: the ghost ball, and where that ball heads. */
+function aimGuide(ctx, g, balls) {
+  const c = balls.find(b => b[0] === 0); if (!c) return;
+  const T = g.table, dx = Math.cos(cue.aim), dy = Math.sin(cue.aim);
+  let best = null;
+  for (const [n, x, y] of balls) {
+    if (n === 0) continue;
+    const fx = x - c[1], fy = y - c[2], t = fx * dx + fy * dy; if (t <= 0) continue;
+    const d2 = fx * fx + fy * fy - t * t, rr = 4 * T.R * T.R; if (d2 > rr) continue;
+    const hit = t - Math.sqrt(rr - d2); if (!best || hit < best.t) best = { t: hit, n, x, y };
+  }
+  // otherwise to the rail
+  let tRail = Infinity;
+  for (const [lim, comp, base] of [[T.R, dx, c[1]], [T.L - T.R, dx, c[1]], [T.R, dy, c[2]], [T.W - T.R, dy, c[2]]]) { if (!comp) continue; const tt = (lim - base) / comp; if (tt > 0 && tt < tRail) tRail = tt; }
+  const len = best ? best.t : tRail, gx = c[1] + dx * len, gy = c[2] + dy * len;
+  ctx.save(); ctx.strokeStyle = "#ffffffcc"; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(RAIL + c[1], RAIL + c[2]); ctx.lineTo(RAIL + gx, RAIL + gy); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(RAIL + gx, RAIL + gy, T.R, 0, Math.PI * 2); ctx.strokeStyle = "#ffffffaa"; ctx.stroke();
+  if (best) {
+    const ox = best.x - gx, oy = best.y - gy, ol = Math.hypot(ox, oy) || 1;
+    const good = g.targets.includes(best.n);
+    ctx.strokeStyle = good ? "#3ddc97" : "#f43f5e"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(RAIL + best.x, RAIL + best.y); ctx.lineTo(RAIL + best.x + ox / ol * 110, RAIL + best.y + oy / ol * 110); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawCueStick(ctx, balls, r) {
+  const c = balls.find(b => b[0] === 0); if (!c) return;
+  const back = 14 + cue.power * 70, dx = Math.cos(cue.aim), dy = Math.sin(cue.aim);
+  const sx = RAIL + c[1] - dx * (r + back), sy = RAIL + c[2] - dy * (r + back);
+  ctx.save(); ctx.lineCap = "round";
+  ctx.strokeStyle = "#00000055"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(sx + 3, sy + 4); ctx.lineTo(sx - dx * 420 + 3, sy - dy * 420 + 4); ctx.stroke();
+  const grd = ctx.createLinearGradient(sx, sy, sx - dx * 420, sy - dy * 420); grd.addColorStop(0, "#f1e4c8"); grd.addColorStop(0.03, "#3b82f6"); grd.addColorStop(0.05, "#e9d3a7"); grd.addColorStop(0.7, "#a0622d"); grd.addColorStop(1, "#2b1608");
+  ctx.strokeStyle = grd; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - dx * 420, sy - dy * 420); ctx.stroke();
+  ctx.restore();
+}
+async function poolShoot() {
+  const g = view?.pool; if (!g?.yourTurn || busy) return;
+  busy = true;
+  try {
+    const m = { type: "shoot", angle: cue.aim, power: cue.power, spin: cue.spin, ...(g.inHand && cue.place ? { x: cue.place[0], y: cue.place[1] } : {}) };
+    take(await api("api/move", { instance, move: m }));
+  } catch (e) { toast(e.message, "bad"); } finally { busy = false; }
 }
 
 // ---------- actions ----------

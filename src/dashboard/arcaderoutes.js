@@ -91,7 +91,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                     const b = await body(req);
                     return out(res, 200, arcade.join({ instance: inst(b.instance), guildId: snow(b.guild), channelId: snow(b.channel), user: me })), true;
                 }
-                if (req.method === "GET" && p === "/activity/api/state") return out(res, 200, arcade.state({ instance: inst(url.searchParams.get("i")), userId: u.id, since: url.searchParams.get("s"), gen: url.searchParams.has("g") ? url.searchParams.get("g") : -1 })), true;
+                if (req.method === "GET" && p === "/activity/api/state") return out(res, 200, arcade.state({ instance: inst(url.searchParams.get("i")), userId: u.id, since: url.searchParams.get("s"), gen: url.searchParams.has("g") ? url.searchParams.get("g") : -1, seenShot: url.searchParams.has("ps") ? url.searchParams.get("ps") : -1 })), true;
                 if (req.method === "POST" && p === "/activity/api/move") {
                     const b = await body(req);
                     const m = b.move && typeof b.move === "object" ? { type: String(b.move.type ?? ""), to: Number(b.move.to), ...(b.move.angle !== undefined ? { angle: Number(b.move.angle), power: Number(b.move.power), spin: b.move.spin, x: Number(b.move.x), y: Number(b.move.y), call: b.move.call } : {}) } : null;
