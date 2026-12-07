@@ -144,12 +144,12 @@
       { t: "rect", x: 0, y: 0, w, h, fill: { angle: 90, stops: [[0, c.dark + "f2"], [.55, c.dark + "c0"], [1, c.dark + "10"]] }, name: "Shade" },
       { t: "logo", src: g.art.logo, x: 60, y: 70, w: 560, h: 170, align: "left" },
       { t: "text", text: g.name, x: 60, y: 90, w: 600, size: 64, font: "Montserrat", weight: 900, color: "#fff", role: "title", lh: 1 },
-      { t: "text", text: "ON SALE", x: 60, y: 290, w: 400, size: 28, font: "Montserrat", weight: 800, color: c.accent, spacing: 300, role: "label" },
+      { t: "text", text: g.price?.cut ? "ON SALE" : "AVAILABLE NOW", x: 60, y: 290, w: 400, size: 28, font: "Montserrat", weight: 800, color: c.accent, spacing: 300, role: "label" },
       { t: "text", text: money(g.price?.now ?? 0, g.price?.currency), x: 60, y: 330, w: 520, size: 120, font: "Bebas Neue", color: "#fff", role: "price" },
-      { t: "text", text: g.price?.regular ? "was " + money(g.price.regular, g.price.currency) : "", x: 64, y: 478, w: 520, size: 34, font: "Inter", weight: 700, color: "#ffffffaa", role: "regular", strike: true },
+      { t: "text", text: g.price?.regular && g.price?.cut ? "was " + money(g.price.regular, g.price.currency) : "", x: 64, y: 478, w: 520, size: 34, font: "Inter", weight: 700, color: "#ffffffaa", role: "regular", strike: true },
       { t: "text", text: g.price?.low ? "Lowest ever: " + money(g.price.low, g.price.currency) : "", x: 64, y: 532, w: 560, size: 30, font: "Inter", weight: 700, color: c.accent2, role: "low" },
       { t: "star", cx: w - 190, cy: 180, R: 140, r: 118, n: 18, fill: c.accent, name: "Burst", shadow: { color: "#0008", blur: 30, y: 10 } },
-      { t: "text", text: "-" + (g.price?.cut ?? 0) + "%", x: w - 330, y: 135, w: 280, size: 88, font: "Bebas Neue", color: "#fff", align: "center", role: "cut", shadow: { color: "#0006", blur: 8, y: 3 } }
+      { t: "text", text: g.price?.cut ? "-" + g.price.cut + "%" : "DEAL", x: w - 330, y: 135, w: 280, size: 88, font: "Bebas Neue", color: "#fff", align: "center", role: "cut", shadow: { color: "#0006", blur: 8, y: 3 } }
     ] }) },
     { id: "free", name: "Free game", preset: "dc-post", tags: "Game", build: ({ w, h, g, c, free }) => ({ bg: "#06121f", parts: [
       { t: "img", srcs: wide(g), x: 0, y: 0, w, h, role: "art" },
