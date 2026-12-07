@@ -639,7 +639,7 @@ const clothFor = lvl => [...CLOTHS].reverse().find(c => (lvl ?? 0) >= c.at) ?? C
 const creatorImg = new Image(); creatorImg.src = "creator.png";
 function poolScreen(v) {
   const g = v.pool, me = g.players.findIndex(p => p.id === v.me);
-  const canvas = h("canvas", { id: "pooltable", class: "pooltable", width: TW, height: TH });
+  const canvas = poolCanvas();
   const players = h("div", { class: "pplayers" }, ...g.players.map((p, i) => h("div", { class: "pp" + (i === g.turn && !g.over ? " turn" : "") },
     avatar(p, 36), h("div", {}, h("b", { text: p.name }), h("span", { text: g.variant === "pool8" ? (p.group ? p.group[0].toUpperCase() + p.group.slice(1) : "Open table") : p.bot ? "Bot" : "" })),
     g.variant === "pool8" && p.group ? h("div", { class: "grp" }, ...[1, 2, 3, 4, 5, 6, 7].map(k => p.group === "solids" ? k : k + 8).map(n => h("span", { class: "mini" + (g.sunk.includes(n) ? " gone" : "") + (n > 8 ? " striped" : ""), style: { background: n > 8 ? "#fff" : ballColor(n), "--c": ballColor(n) } }))) : null)));
@@ -656,12 +656,11 @@ function poolScreen(v) {
     h("div", { class: "pcol" }, h("small", { text: "Spin" }), h("div", { class: "row tight" }, spinB("Draw", -1), spinB("Center", 0), spinB("Follow", 1))),
     h("button", { class: "btn big shootbtn", text: "Shoot", onclick: poolShoot }))
     : h("div", { class: "poolctl idle" }, h("span", { text: g.over ? g.msg : `${g.players[g.turn]?.name} is shooting…` }));
-  hookPool(canvas);
   startPoolLoop();
   setTimeout(paintLock, 0);
   return h("div", { class: "screen poolscreen" },
     h("header", { class: "top" }, h("div", { class: "brand" }, h("img", { src: "logo.png", alt: "", width: 28, height: 28 }), h("span", {}, "GAME NIGHT ", h("b", { text: "ARCADE" }))),
-      h("div", { class: "where" }, muteBtn(), h("span", { class: "gname", text: `🎱 ${g.name}` }), h("span", { class: "rnd", id: "poolsecs" }), v.isHost ? h("button", { class: "btn ghost small", text: "End game", onclick: () => act({ action: "end" }) }) : null)),
+      h("div", { class: "where" }, viewBtn(), muteBtn(), h("span", { class: "gname", text: `🎱 ${g.name}` }), h("span", { class: "rnd", id: "poolsecs" }), v.isHost ? h("button", { class: "btn ghost small", text: "End game", onclick: () => act({ action: "end" }) }) : null)),
     players, h("div", { class: "tablewrap" }, canvas), h("div", { class: "poolmsg", id: "poolmsg", text: g.msg || "" }), controls, clothNote(v));
 }
 function clothNote(v) {
@@ -669,7 +668,28 @@ function clothNote(v) {
   return h("div", { class: "clothnote" }, h("span", { class: "swatch", style: { background: now_.a, borderColor: now_.r1 } }), `Your table: ${now_.name}`,
     next ? h("span", { class: "muted", text: ` · ${next.name} unlocks at level ${next.at}` }) : h("span", { class: "muted", text: " · the best table there is" }));
 }
-function tableXY(canvas, e) { const r = canvas.getBoundingClientRect(), k = TW / r.width; return [(e.clientX - r.left) * k - RAIL, (e.clientY - r.top) * k - RAIL]; }
+function tableXY(canvas, e) {
+  if (cue.mode === "3d") return cue.r3d.pick(e.clientX, e.clientY) ?? [-9999, -9999];
+  const r = canvas.getBoundingClientRect(), k = TW / r.width; return [(e.clientX - r.left) * k - RAIL, (e.clientY - r.top) * k - RAIL];
+}
+// One canvas for the whole game (screens around it are redrawn, the table isn't). It tries 3D first and
+// falls back to the flat table where 3D graphics aren't available.
+function poolCanvas() {
+  if (cue.canvasEl) return cue.canvasEl;
+  const canvas = h("canvas", { id: "pooltable", class: "pooltable", width: TW, height: TH });
+  cue.canvasEl = canvas; cue.mode = "loading";
+  hookPool(canvas);
+  import(`./pool3d.js?v=${document.body.dataset.p3d || "1"}`)
+    .then(m => { try { cue.r3d = m.createPool3D(canvas); cue.mode = "3d"; canvas.classList.add("gl"); paintViewBtn(); } catch { cue.mode = "2d"; } })
+    .catch(() => { cue.mode = "2d"; });
+  return canvas;
+}
+function viewBtn() {
+  const b = h("button", { class: "btn ghost small", id: "viewbtn", title: "Switch between the 3D view and looking straight down", onclick: () => { if (!cue.r3d) return; cue.r3d.setView(cue.r3d.view === "3d" ? "top" : "3d"); paintViewBtn(); } });
+  setTimeout(paintViewBtn, 0);
+  return b;
+}
+function paintViewBtn() { const b = document.getElementById("viewbtn"); if (!b) return; b.hidden = cue.mode !== "3d"; b.textContent = cue.r3d?.view === "top" ? "🎥 3D view" : "📐 Top view"; }
 function cuePos() { if (cue.place) return cue.place; const c = cue.balls.find(b => b[0] === 0); return c ? [c[1], c[2]] : null; }
 // Aiming: move over the table to aim (until you click). Press where you want to aim, pull back for power, let go to shoot.
 // A short click just locks the aim, so you can reach for the Shoot button without it moving.
@@ -720,30 +740,8 @@ function startPoolLoop() {
 }
 function paintPool() {
   const c = document.getElementById("pooltable"); if (!c) return;
-  const g = view.pool, T = g.table, ctx = c.getContext("2d");
-  // keep the canvas exactly as many pixels as it shows on screen, so nothing is stretched or blurred
-  const want = Math.max(300, Math.round(c.getBoundingClientRect().width * Math.min(3, window.devicePixelRatio || 1)));
-  if (Math.abs(c.width - want) > 1) { c.width = want; c.height = Math.round(want * TH / TW); }
-  SCALE = c.width / TW;
-  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-  ctx.imageSmoothingQuality = "high";
-  // rails, cloth, pockets
-  const CW = TW, CH = TH;
-  ctx.clearRect(0, 0, CW, CH);
-  const cl = clothFor(view.level?.level);
-  const grd = ctx.createLinearGradient(0, 0, 0, CH); grd.addColorStop(0, cl.r1); grd.addColorStop(1, cl.r2);
-  ctx.fillStyle = grd; roundRect(ctx, 0, 0, CW, CH, 26); ctx.fill();
-  ctx.fillStyle = cl.edge; ctx.fillRect(RAIL - 10, RAIL - 10, T.L + 20, T.W + 20);
-  const cloth = ctx.createRadialGradient(RAIL + T.L / 2, RAIL + T.W / 2, 60, RAIL + T.L / 2, RAIL + T.W / 2, T.L * 0.65); cloth.addColorStop(0, cl.a); cloth.addColorStop(1, cl.b);
-  ctx.fillStyle = cloth; ctx.fillRect(RAIL, RAIL, T.L, T.W);
-  // the logo, faded into the middle of the cloth
-  if (creatorImg.complete && creatorImg.naturalWidth) {
-    const s = T.W * 0.72, w = s * creatorImg.naturalWidth / creatorImg.naturalHeight;
-    ctx.save(); ctx.globalAlpha = 0.11; ctx.drawImage(creatorImg, RAIL + T.L / 2 - w / 2, RAIL + T.W / 2 - s / 2, w, s); ctx.restore();
-  }
-  ctx.strokeStyle = "#ffffff22"; ctx.beginPath(); ctx.moveTo(RAIL + T.L * 0.25, RAIL); ctx.lineTo(RAIL + T.L * 0.25, RAIL + T.W); ctx.stroke();
-  ctx.fillStyle = "#e8d8b0"; for (let i = 1; i < 8; i++) { if (i === 4) continue; dot(ctx, RAIL + T.L * i / 8, RAIL / 2 - 2, 3); dot(ctx, RAIL + T.L * i / 8, RAIL + T.W + RAIL / 2 + 2, 3); } for (let i = 1; i < 4; i++) { dot(ctx, RAIL / 2 - 2, RAIL + T.W * i / 4, 3); dot(ctx, RAIL + T.L + RAIL / 2 + 2, RAIL + T.W * i / 4, 3); }
-  for (const [px, py, pr] of g.pockets) { ctx.fillStyle = "#050505"; dot(ctx, RAIL + px, RAIL + py, pr * 0.85); }
+  if (cue.mode === "loading") return; // waiting to hear whether 3D works here
+  const g = view.pool, T = g.table;
   // balls: mid-replay or at rest
   let balls = cue.balls, moving = false;
   if (cue.frames) {
@@ -760,18 +758,49 @@ function paintPool() {
   const show = balls.filter(b => !b[3]).map(b => (b[0] === 0 && cue.place && !moving ? [0, cue.place[0], cue.place[1]] : b));
   // balls that just dropped slide into the pocket and sink
   for (const b of balls) if (b[3] && !sinking.has(b[0])) sinking.set(b[0], { x: b[1], y: b[2], t: performance.now(), pocket: nearestPocket(g, b[1], b[2]) });
-  if (!moving && g.yourTurn) aimGuide(ctx, g, show);
+  const sinkNow = [];
   for (const [n, s] of sinking) {
-    const k = Math.min(1, (performance.now() - s.t) / 260);
+    const k = Math.min(1, (performance.now() - s.t) / 300);
     if (k >= 1 && !moving) { sinking.delete(n); continue; }
     if (k >= 1) continue;
-    const x = s.x + (s.pocket[0] - s.x) * k, y = s.y + (s.pocket[1] - s.y) * k;
-    ctx.save(); ctx.globalAlpha = 1 - k * 0.6; drawBall(ctx, n, RAIL + x, RAIL + y, T.R * (1 - 0.45 * k), true); ctx.restore();
+    sinkNow.push({ n, x: s.x + (s.pocket[0] - s.x) * k, y: s.y + (s.pocket[1] - s.y) * k, k });
   }
   if (!moving) for (const n of [...sinking.keys()]) if (!balls.some(b => b[0] === n && b[3])) sinking.delete(n);
-  for (const [n, x, y] of show) { roll(n, x, y, T.R); drawBall(ctx, n, RAIL + x, RAIL + y, T.R); }
-  if (!moving && g.yourTurn) drawCueStick(ctx, show, T.R);
+  const aiming = !moving && g.yourTurn;
+  if (cue.mode === "3d") {
+    const cb = show.find(b => b[0] === 0);
+    cue.r3d.render({ balls: show, sinking: sinkNow, cloth: clothFor(view.level?.level),
+      guide: aiming ? guideData(g, show) : null, stick: aiming && cb ? { x: cb[1], y: cb[2], angle: cue.aim, pull: cue.power } : null });
+  } else paint2D(c, g, T, show, sinkNow, aiming);
   const secs = document.getElementById("poolsecs"); if (secs) secs.textContent = !g.over && !moving ? `${Math.max(0, Math.ceil((g.deadline - serverNow()) / 1000))}s` : "";
+}
+// the flat table, for devices without 3D graphics
+function paint2D(c, g, T, show, sinkNow, aiming) {
+  const ctx = c.getContext("2d");
+  const want = Math.max(300, Math.round(c.getBoundingClientRect().width * Math.min(3, window.devicePixelRatio || 1)));
+  if (Math.abs(c.width - want) > 1) { c.width = want; c.height = Math.round(want * TH / TW); }
+  SCALE = c.width / TW;
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.imageSmoothingQuality = "high";
+  const CW = TW, CH = TH;
+  ctx.clearRect(0, 0, CW, CH);
+  const cl = clothFor(view.level?.level);
+  const grd = ctx.createLinearGradient(0, 0, 0, CH); grd.addColorStop(0, cl.r1); grd.addColorStop(1, cl.r2);
+  ctx.fillStyle = grd; roundRect(ctx, 0, 0, CW, CH, 26); ctx.fill();
+  ctx.fillStyle = cl.edge; ctx.fillRect(RAIL - 10, RAIL - 10, T.L + 20, T.W + 20);
+  const cloth = ctx.createRadialGradient(RAIL + T.L / 2, RAIL + T.W / 2, 60, RAIL + T.L / 2, RAIL + T.W / 2, T.L * 0.65); cloth.addColorStop(0, cl.a); cloth.addColorStop(1, cl.b);
+  ctx.fillStyle = cloth; ctx.fillRect(RAIL, RAIL, T.L, T.W);
+  if (creatorImg.complete && creatorImg.naturalWidth) {
+    const s = T.W * 0.72, w = s * creatorImg.naturalWidth / creatorImg.naturalHeight;
+    ctx.save(); ctx.globalAlpha = 0.11; ctx.drawImage(creatorImg, RAIL + T.L / 2 - w / 2, RAIL + T.W / 2 - s / 2, w, s); ctx.restore();
+  }
+  ctx.strokeStyle = "#ffffff22"; ctx.beginPath(); ctx.moveTo(RAIL + T.L * 0.25, RAIL); ctx.lineTo(RAIL + T.L * 0.25, RAIL + T.W); ctx.stroke();
+  ctx.fillStyle = "#e8d8b0"; for (let i = 1; i < 8; i++) { if (i === 4) continue; dot(ctx, RAIL + T.L * i / 8, RAIL / 2 - 2, 3); dot(ctx, RAIL + T.L * i / 8, RAIL + T.W + RAIL / 2 + 2, 3); } for (let i = 1; i < 4; i++) { dot(ctx, RAIL / 2 - 2, RAIL + T.W * i / 4, 3); dot(ctx, RAIL + T.L + RAIL / 2 + 2, RAIL + T.W * i / 4, 3); }
+  for (const [px, py, pr] of g.pockets) { ctx.fillStyle = "#050505"; dot(ctx, RAIL + px, RAIL + py, pr * 0.85); }
+  if (aiming) aimGuide(ctx, g, show);
+  for (const s of sinkNow) { ctx.save(); ctx.globalAlpha = 1 - s.k * 0.6; drawBall(ctx, s.n, RAIL + s.x, RAIL + s.y, T.R * (1 - 0.45 * s.k), true); ctx.restore(); }
+  for (const [n, x, y] of show) { roll(n, x, y, T.R); drawBall(ctx, n, RAIL + x, RAIL + y, T.R); }
+  if (aiming) drawCueStick(ctx, show, T.R);
 }
 function roundRect(ctx, x, y, w, h_, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h_, r); ctx.arcTo(x + w, y + h_, x, y + h_, r); ctx.arcTo(x, y + h_, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function dot(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
@@ -836,9 +865,9 @@ function drawBall(ctx, n, x, y, r, sinkingNow = false) {
     }
   }
 }
-/** Where the aimed cue ball first touches a ball: the ghost ball, and where that ball heads. */
-function aimGuide(ctx, g, balls) {
-  const c = balls.find(b => b[0] === 0); if (!c) return;
+/** Where the aimed cue ball first touches a ball (the ghost ball), and where that ball heads. */
+function guideData(g, balls) {
+  const c = balls.find(b => b[0] === 0); if (!c) return null;
   const T = g.table, dx = Math.cos(cue.aim), dy = Math.sin(cue.aim);
   let best = null;
   for (const [n, x, y] of balls) {
@@ -847,19 +876,20 @@ function aimGuide(ctx, g, balls) {
     const d2 = fx * fx + fy * fy - t * t, rr = 4 * T.R * T.R; if (d2 > rr) continue;
     const hit = t - Math.sqrt(rr - d2); if (!best || hit < best.t) best = { t: hit, n, x, y };
   }
-  // otherwise to the rail
   let tRail = Infinity;
   for (const [lim, comp, base] of [[T.R, dx, c[1]], [T.L - T.R, dx, c[1]], [T.R, dy, c[2]], [T.W - T.R, dy, c[2]]]) { if (!comp) continue; const tt = (lim - base) / comp; if (tt > 0 && tt < tRail) tRail = tt; }
   const len = best ? best.t : tRail, gx = c[1] + dx * len, gy = c[2] + dy * len;
+  let obj = null;
+  if (best) { const ox = best.x - gx, oy = best.y - gy, ol = Math.hypot(ox, oy) || 1; obj = [best.x, best.y, best.x + ox / ol * 110, best.y + oy / ol * 110]; }
+  return { from: [c[1], c[2]], to: [gx, gy], obj, good: best ? g.targets.includes(best.n) : false };
+}
+function aimGuide(ctx, g, balls) {
+  const d = guideData(g, balls); if (!d) return;
+  const T = g.table;
   ctx.save(); ctx.strokeStyle = "#ffffffcc"; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(RAIL + c[1], RAIL + c[2]); ctx.lineTo(RAIL + gx, RAIL + gy); ctx.stroke(); ctx.setLineDash([]);
-  ctx.beginPath(); ctx.arc(RAIL + gx, RAIL + gy, T.R, 0, Math.PI * 2); ctx.strokeStyle = "#ffffffaa"; ctx.stroke();
-  if (best) {
-    const ox = best.x - gx, oy = best.y - gy, ol = Math.hypot(ox, oy) || 1;
-    const good = g.targets.includes(best.n);
-    ctx.strokeStyle = good ? "#3ddc97" : "#f43f5e"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(RAIL + best.x, RAIL + best.y); ctx.lineTo(RAIL + best.x + ox / ol * 110, RAIL + best.y + oy / ol * 110); ctx.stroke();
-  }
+  ctx.beginPath(); ctx.moveTo(RAIL + d.from[0], RAIL + d.from[1]); ctx.lineTo(RAIL + d.to[0], RAIL + d.to[1]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(RAIL + d.to[0], RAIL + d.to[1], T.R, 0, Math.PI * 2); ctx.strokeStyle = "#ffffffaa"; ctx.stroke();
+  if (d.obj) { ctx.strokeStyle = d.good ? "#3ddc97" : "#f43f5e"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(RAIL + d.obj[0], RAIL + d.obj[1]); ctx.lineTo(RAIL + d.obj[2], RAIL + d.obj[3]); ctx.stroke(); }
   ctx.restore();
 }
 function drawCueStick(ctx, balls, r) {

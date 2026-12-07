@@ -13,6 +13,8 @@ const FILES = {
     "/activity/app.js": ["activity/app.js", "text/javascript; charset=utf-8"],
     "/activity/app.css": ["activity/app.css", "text/css; charset=utf-8"],
     "/activity/sdk.js": ["activity/sdk.js", "text/javascript; charset=utf-8"],
+    "/activity/pool3d.js": ["activity/pool3d.js", "text/javascript; charset=utf-8"],
+    "/activity/three-0.187.js": ["activity/three-0.187.js", "text/javascript; charset=utf-8"],
     "/activity/logo.png": ["logo.png", "image/png"],
     "/activity/creator.png": ["creator.png", "image/png"],
     "/activity/fonts/bebas.woff2": ["studio/fonts/bebas-neue-latin-400-normal.woff2", "font/woff2"],
@@ -54,10 +56,10 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     // Each file's address carries a fingerprint of its contents, so Discord (and browsers) never keep running an old copy.
     const stamp = async name => createHash("sha1").update(await file(name)).digest("hex").slice(0, 10);
     async function page() {
-        const [js, css] = await Promise.all([stamp("activity/app.js"), stamp("activity/app.css")]);
+        const [js, css, p3d] = await Promise.all([stamp("activity/app.js"), stamp("activity/app.css"), stamp("activity/pool3d.js")]);
         return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Game Night Arcade</title><link rel="stylesheet" href="app.css?v=${css}"></head>
-<body data-client="${String(clientId ?? "").replace(/[^\d]/g, "")}"><main id="app"><div class="boot"><img src="logo.png" alt="" width="64" height="64"><p>Loading Game Night Arcade…</p></div></main>
+<body data-client="${String(clientId ?? "").replace(/[^\d]/g, "")}" data-p3d="${p3d}"><main id="app"><div class="boot"><img src="logo.png" alt="" width="64" height="64"><p>Loading Game Night Arcade…</p></div></main>
 <script type="module" src="app.js?v=${js}"></script></body></html>`;
     }
 
@@ -71,7 +73,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
             if (req.method === "GET" && FILES[p]) {
                 const [name, type] = FILES[p];
                 // fingerprinted addresses can be kept forever; plain ones must be checked every time
-                const pinned = /^v=[0-9a-f]{10}$/.test(url.search.slice(1));
+                const pinned = /^v=[0-9a-f]{10}$/.test(url.search.slice(1)) || p === "/activity/three-0.187.js"; // the 3D library's name carries its version
                 return send(res, 200, await file(name), headers(type, { "Cache-Control": pinned || type.startsWith("font/") || p.endsWith(".png") ? "public, max-age=31536000, immutable" : "no-store, max-age=0" })), true;
             }
             // Steam art and Discord avatars come through here: an Activity may only load pictures from its own address.

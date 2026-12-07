@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.170", date: "2026-12-07", title: "Pool in 3D", items: [
+        "The pool table is now a real 3D scene: wooden rails with pearl diamonds, chrome-rimmed leather pockets, cushions, a woven cloth and a lamp overhead casting soft shadows.",
+        "Glossy balls roll in 3D, the cue stick draws back as you add power, and the aim guide lies on the table. Switch to a straight-down view any time with the Top view button.",
+        "Devices without 3D graphics still get the flat table."
+    ] },
     { version: "2026.12.169", date: "2026-12-07", title: "Pool: real rolling, real spin, and sound", items: [
         "Balls now skid, then grip the cloth and roll, like on a real table. Follow and draw come from actual spin: hit low and the cue ball comes back, hit high and it rolls through.",
         "Balls turn as they roll, so you can watch the numbers and stripes tumble, and potted balls drop into the pocket.",
