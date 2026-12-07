@@ -33,7 +33,16 @@
           h("div", { class: "rule inline" },
             c && h("a", { class: "btn blue", href: safeHref(c.url), target: "_blank", rel: "noopener noreferrer", text: "Created by " + c.name }),
             h("a", { class: "btn gray", href: safeHref(state.cfg.fanaticalUrl), target: "_blank", rel: "noopener noreferrer", text: "FanaticalGrabber" }),
-            h("a", { class: "btn gray", href: "/licenses.html", text: "Licenses" }))));
+            h("a", { class: "btn gray", href: "/licenses.html", text: "Licenses" }))),
+        // Live badges from our BotBoard listing; each one opens the listing (counted there as a badge click).
+        h("div", { class: "panel" },
+          h("h3", { text: "Find us on BotBoard" }),
+          h("p", { class: "muted", text: "Vote for the bot or leave a review. It helps more servers find us." }),
+          h("div", { class: "row", style: { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" } },
+            ...["servers", "votes", "health", "rating"].map(t => h("a", { href: "https://www.botboard.gg/bots/steam-value-checker?ref=badge", target: "_blank", rel: "noopener noreferrer" },
+              h("img", { src: "https://www.botboard.gg/api/badge/steam-value-checker?type=" + t, alt: "BotBoard " + t, height: "20", loading: "lazy" })))),
+          h("div", { class: "rule inline", style: { marginTop: "12px" } },
+            h("a", { class: "btn blue small", href: "https://www.botboard.gg/bots/steam-value-checker?ref=owner-share", target: "_blank", rel: "noopener noreferrer", text: "Vote or review on BotBoard" }))));
     } catch (e) { holder.className = ""; holder.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
   }
   root.AboutUI = { view };
