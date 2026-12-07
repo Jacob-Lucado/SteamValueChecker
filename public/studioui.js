@@ -1817,7 +1817,10 @@
       const anim = animPicker(), gsize = el("select", { "aria-label": "GIF size" }, ...[[480, "Small (480 wide)"], [640, "Medium (640 wide)"], [960, "Large (960 wide)"]].map(([v, t]) => el("option", { value: String(v), text: t, selected: v === 640 })));
       const gifBox = el("div", { class: "cs-sec", hidden: true }, el("label", { class: "cs-field" }, "Animation", anim), el("label", { class: "cs-field" }, "GIF size", gsize),
         btn("Preview it", async () => { outImg(await makeGif(anim.value, 480)); }), el("p", { class: "cs-hint", text: "GIFs play on Discord, X, forums and most sites. Bigger sizes make bigger files." }));
-      fmt.addEventListener("change", () => { gifBox.hidden = fmt.value !== "gif"; sc.closest("label").hidden = fmt.value === "gif"; });
+      const stillUrl = exportURL({ format: "png", scale: Math.min(1, 600 / Math.max(S.w, S.h)) });
+      const prevGif = async () => { out.replaceChildren(el("div", { class: "cs-hint", text: "Making the GIF…" })); outImg(await makeGif(anim.value, 480)); };
+      fmt.addEventListener("change", () => { gifBox.hidden = fmt.value !== "gif"; sc.closest("label").hidden = fmt.value === "gif"; if (fmt.value === "gif") prevGif(); else outImg(stillUrl); });
+      anim.addEventListener("change", () => { if (fmt.value === "gif") prevGif(); });
       const sc = el("select", { "aria-label": "Size" }, ...[[.5, "Half size"], [1, "Full size"], [2, "Double size"]].map(([v, t]) => el("option", { value: String(v), text: `${t} · ${Math.round(S.w * v)}×${Math.round(S.h * v)}`, selected: v === 1 })));
       outImg(exportURL({ format: "png", scale: Math.min(1, 600 / Math.max(S.w, S.h)) }));
       const trim = el("input", { type: "checkbox" });
@@ -1879,16 +1882,24 @@
       const chan = el("select", { "aria-label": "Channel" }, el("option", { text: "Loading channels…" }));
       const msg = el("textarea", { placeholder: "Say something with it (optional)", maxlength: "2000", rows: "3" });
       const loadCh = async () => {
-        try { const { channels } = await S.api("/api/servers/channels?guild=" + encodeURIComponent(guild.value)); const txt = channels.filter(c => c.type === 0 || c.type === 5);
+        try { const { channels } = await S.api("/api/servers/channels?guild=" + encodeURIComponent(guild.value)); const txt = channels.filter(c => c.type === undefined || c.type === 0 || c.type === 5);
           chan.replaceChildren(...(txt.length ? txt.map(c => el("option", { value: c.id, text: "# " + c.name })) : [el("option", { text: "No text channels the bot can see" })])); }
         catch (e) { chan.replaceChildren(el("option", { text: e.message })); }
       };
       guild.addEventListener("change", loadCh); loadCh();
       nameIn.value = S.name;
-      const animOn = el("input", { type: "checkbox" }), anim = animPicker();
+      const animOn = el("input", { type: "checkbox" }), anim = animPicker(), still = data;
+      let gifFor = null;
+      const showAnim = async () => {
+        if (!animOn.checked) { data = still; outImg(still); return; }
+        const want = anim.value; out.replaceChildren(el("div", { class: "cs-hint", text: "Making the GIF…" }));
+        const g = await makeGif(want, 640).catch(() => null);
+        if (animOn.checked && anim.value === want && g) { data = g; gifFor = want; outImg(g); }
+      };
+      animOn.addEventListener("change", showAnim); anim.addEventListener("change", showAnim);
       form.append(el("label", { class: "cs-field" }, "Channel", chan), el("label", { class: "cs-field" }, "Message", msg),
         el("label", { class: "cs-row" }, animOn, el("span", { text: "Post it animated (GIF)" })), anim, done,
-        go("Post it", async () => { if (animOn.checked) { data = await makeGif(anim.value, 640); outImg(data); } return send({ channel: chan.value, message: msg.value, name: S.name }); }));
+        go("Post it", async () => { if (animOn.checked && gifFor !== anim.value) { data = await makeGif(anim.value, 640); gifFor = anim.value; outImg(data); } return send({ channel: chan.value, message: msg.value, name: S.name }); }));
       return;
     }
     form.append(done, go({ icon: "Set as server icon", banner: "Set as banner", splash: "Set as invite background" }[u.id], () => send({})));

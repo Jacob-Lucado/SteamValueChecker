@@ -73,7 +73,7 @@ export function createDiscordRest({ clientId, clientSecret, redirectUri, botToke
             return (Array.isArray(all) ? all : [])
                 .filter(c => c.type === 0 || c.type === 5)
                 .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-                .map(c => ({ id: c.id, name: c.name }));
+                .map(c => ({ id: c.id, name: c.name, type: c.type }));
         },
 
         /** Voice and stage channels, for choosing where the Auto DJ sits. */
