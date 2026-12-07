@@ -11,7 +11,7 @@ export const APP_EMOJI = {
     pool10: "1579592074796339241", blackjack: "1579592076016754859", connect4: "1579592077468106873", liars: "1579592078508294236", poker: "1579592079875772446"
 };
 // Launch links made in the Developer Portal: anyone who taps one in a voice channel opens the Arcade on that game.
-const ACTIVITY_LINK = "https://discord.com/activities/1564149488426164324?link_id=";
+export const ACTIVITY_LINK = "https://discord.com/activities/1564149488426164324?link_id=";
 export const LAUNCH_LINKS = {
     pool8: "0-1579592264143867914", poker: "0-1579592316929310720", blackjack: "0-1579592355139420342",
     connect4: "0-1579592375532265502", liars: "0-1579592396432212098", sketch: "0-1579592415759700101", arcade: "0-1579592436198547598"

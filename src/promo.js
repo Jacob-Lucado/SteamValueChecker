@@ -1,5 +1,6 @@
-// The advertisements the bot owner can send: FanaticalGrabber and the Creator Studio. Opt-out is one button on the message itself.
+// The advertisements the bot owner can send: FanaticalGrabber, the Creator Studio and Game Night Arcade. Opt-out is one button on the message itself.
 import { readFileSync } from "node:fs";
+import { APP_EMOJI, LAUNCH_LINKS, ACTIVITY_LINK } from "./arcadebot.js";
 export const PROMO_OFF_ID = "promo_off";
 
 export function grabberPromo({ base = null, url = "https://jacob-lucado.github.io/FanaticalGrabber/", dashboardUrl = null }) {
@@ -37,6 +38,28 @@ export function studioVideo() {
     if (!videoCache) return null;
     // both shapes: discord.js reads `attachment`, the dashboard's own Discord client reads `data`
     return { name: "creator-studio.mp4", attachment: videoCache, data: videoCache, contentType: "video/mp4", description: "Creator Studio showcase" };
+}
+
+// Game Night Arcade: the newest games, each with a button that opens it straight in a voice channel.
+export function arcadePromo({ base = null } = {}) {
+    const root = base ? String(base).replace(/\/$/, "") : null;
+    const e = id => `<:arcade_${id}:${APP_EMOJI[id]}>`;
+    const embed = { color: 0x3ddc97, author: { name: "A message from the Steam Value Checker developer" }, title: `${e("arcade")} Game night, right in your voice channel`,
+        description: "**Game Night Arcade** is a Discord Activity built into the bot: 19 games you play together inside a voice call, free for every server. No crowd? Add bots and play on your own.",
+        fields: [
+            { name: `${e("pool8")} 8, 9 and 10-Ball Pool`, value: "A real 3D table with proper spin and physics. Pull back to shoot, and your table color unlocks as you level up.", inline: false },
+            { name: `${e("poker")} Texas Hold'em  ·  ${e("blackjack")} Blackjack`, value: "No-limit poker with rising blinds, and Blackjack against the dealer for up to six.", inline: false },
+            { name: `${e("connect4")} Connect Four  ·  ${e("liars")} Liar's Dice`, value: "Head to head with the winner staying on, or bluff your friends until one person has dice left.", inline: false },
+            { name: `${e("sketch")} Party games`, value: "Sketch It, Price Check, Release Year, Screenshot Sprint, Timeline and more, all with real Steam games.", inline: false },
+            { name: "🏆 Earn as you play", value: "Every game gives Arcade XP. Level up for new tables, and watch for game-key prize drops.", inline: false }
+        ],
+        ...(root ? { image: { url: `${root}/activity/art/link-arcade.jpg` } } : {}),
+        footer: { text: "Tap a button while you're in a voice channel. Don't want these messages? Use No more promos." } };
+    const link = (id, label) => ({ type: 2, style: 5, label, url: `${ACTIVITY_LINK}${LAUNCH_LINKS[id]}`, emoji: { id: APP_EMOJI[id], name: `arcade_${id}` } });
+    return { embeds: [embed], components: [
+        { type: 1, components: [link("pool8", "Play Pool"), link("poker", "Play Poker"), link("blackjack", "Play Blackjack"), link("arcade", "Open the Arcade")] },
+        { type: 1, components: [{ type: 2, style: 2, label: "No more promos", custom_id: PROMO_OFF_ID }] }
+    ], allowed_mentions: { parse: [] } };
 }
 
 export function studioPromo({ base = null, video = null } = {}) {

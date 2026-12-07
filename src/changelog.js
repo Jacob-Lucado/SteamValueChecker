@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.173", date: "2026-12-07", title: "Admin: Arcade announcement", items: [
+        "Admins can send a ready-made Game Night Arcade announcement, with buttons that open Pool, Poker, Blackjack or the whole Arcade in a voice channel."
+    ] },
     { version: "2026.12.172", date: "2026-12-07", title: "Arcade: game icons and share links", items: [
         "Every Arcade game has its own icon now, on the /together arcade menu and its buttons.",
         "Share a game: the menu has links that open the Arcade straight into 8-Ball Pool, Texas Hold'em, Blackjack, Connect Four, Liar's Dice or Sketch It for anyone in a voice channel."

@@ -251,6 +251,21 @@
             h("video", { src: "/creator-studio-showcase.mp4", poster: "/creator-studio-poster.jpg", controls: true, muted: true, playsinline: true, preload: "none", class: "ad-video", width: "640", height: "360" }),
             h("div", { class: "row" }, field("Send to", pWho), field("Type SEND to confirm", pConfirm)), h("div", { class: "row" }, pBtn));
         };
+        const arcadePanel = () => {
+          const aWho = select([["me", "Only me (preview)"], ["dm", `DMs to members who have not opted out (${info.counts.promoDm})`], ["channels", `Every server's #announcements channel (${info.counts.channels})`], ["both", `Both (${info.counts.promoDm + info.counts.channels})`]], "me");
+          const aConfirm = h("input", { type: "text", placeholder: "SEND", maxlength: "4", autocomplete: "off", "aria-label": "Type SEND to confirm" });
+          const aBtn = h("button", { class: "btn red", type: "button", text: "Send the Arcade announcement" });
+          aBtn.addEventListener("click", () => busy(aBtn, async () => {
+            const r = await api("/api/admin/broadcast", { kind: "promo", promo: "arcade", audience: aWho.value, confirm: aConfirm.value });
+            toast(aWho.value === "me" ? "Preview sent to your DMs." : `Sending to ${r.total} places. You can leave this page.`, "ok");
+            if (aWho.value !== "me") aConfirm.value = "";
+            await refresh();
+          }));
+          return h("div", { class: "panel" }, h("h3", { text: "Announce Game Night Arcade" }),
+            h("p", { class: "muted small", text: "A message from you (marked as from the bot developer) about the Arcade: 3D pool, poker, Blackjack, Connect Four, Liar's Dice and the party games, with buttons that open Pool, Poker, Blackjack or the whole Arcade straight in a voice channel. It goes to the same people as the other ads, and anyone who pressed No more promos is skipped. Send yourself the preview first." }),
+            h("img", { src: "/activity/art/link-arcade.jpg", alt: "", loading: "lazy", width: "537", height: "300", class: "ad-thumb" }),
+            h("div", { class: "row" }, field("Send to", aWho), field("Type SEND to confirm", aConfirm)), h("div", { class: "row" }, aBtn));
+        };
         const quickPanel = () => {
           const kinds = { restart: ["Restarting for an update", "Tells people the bot is restarting, that nothing is lost and that missed alerts catch up."], dev: ["Still in active development", "A heads-up that updates and random downtime are normal while the bot is being built, and where to report bugs."], thanks: ["Thank you", "A thank-you note from you for using the bot."] };
           const pick = select(Object.entries(kinds).map(([k, v]) => [k, v[0]]), "restart");
@@ -313,7 +328,7 @@
               h("div", { class: "row" }, field("Send to", who), mentionRow, field("Type SEND to confirm", confirm)),
               h("p", { class: "muted small", text: "The ping only goes on the server-channel copy (never DMs). Each server needs to let the bot mention everyone, otherwise Discord just shows the text." }),
               h("div", { class: "row" }, test, send)),
-            quickPanel(), studioPanel(), promoPanel(),
+            quickPanel(), arcadePanel(), studioPanel(), promoPanel(),
             h("div", { class: "panel" }, h("h3", { text: "Progress" }), progress, h("h4", { text: "Recent announcements" }), history));
         }).catch(e => box.replaceChildren(h("div", { class: "notice warn", text: e.message })));
         return [box];

@@ -540,7 +540,7 @@ export function createAdminRoutes(ctx) {
             if (audience !== "me" && body.confirm !== "SEND") throw new HttpError(400, "Type SEND to confirm.");
             const undo = audience !== "me" ? cooldown(s.userId, "broadcast") : () => {};
             try {
-                const r = broadcaster().start({ title: body.title, body: body.body, audience, promo: body.kind === "promo" ? (body.promo === "studio" ? "studio" : "grabber") : false, preset: body.kind === "preset" ? String(body.preset ?? "") : null, mention: ["everyone", "here"].includes(body.mention) ? body.mention : "none" });
+                const r = broadcaster().start({ title: body.title, body: body.body, audience, promo: body.kind === "promo" ? (["studio", "arcade"].includes(body.promo) ? body.promo : "grabber") : false, preset: body.kind === "preset" ? String(body.preset ?? "") : null, mention: ["everyone", "here"].includes(body.mention) ? body.mention : "none" });
                 log(`Bot owner started broadcast #${r.id} to ${audience} (${r.total} recipient${r.total === 1 ? "" : "s"})`);
                 return { ...r, current: broadcaster().current() };
             } catch (e) { undo(); if (e instanceof UserError) throw new HttpError(400, e.message); throw e; }
