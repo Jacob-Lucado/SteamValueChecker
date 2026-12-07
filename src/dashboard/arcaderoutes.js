@@ -14,6 +14,7 @@ const FILES = {
     "/activity/app.css": ["activity/app.css", "text/css; charset=utf-8"],
     "/activity/sdk.js": ["activity/sdk.js", "text/javascript; charset=utf-8"],
     "/activity/logo.png": ["logo.png", "image/png"],
+    "/activity/creator.png": ["creator.png", "image/png"],
     "/activity/fonts/bebas.woff2": ["studio/fonts/bebas-neue-latin-400-normal.woff2", "font/woff2"],
     "/activity/fonts/inter-700.woff2": ["studio/fonts/inter-latin-700-normal.woff2", "font/woff2"],
     "/activity/fonts/inter-800.woff2": ["studio/fonts/inter-latin-800-normal.woff2", "font/woff2"]

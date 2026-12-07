@@ -540,6 +540,17 @@ function takePool(pv) {
   if (!pv.inHand) cue.place = null;
 }
 const RAIL = 44;
+// The table you play on depends on your Arcade level: a new cloth (and rails) every few levels.
+const CLOTHS = [
+  { at: 0, name: "Classic Blue", a: "#1c9cc4", b: "#0f6f92", edge: "#0e6b8f", r1: "#6b3d1d", r2: "#3b200d" },
+  { at: 2, name: "Tournament Green", a: "#22a05c", b: "#0f6b3a", edge: "#0d5e33", r1: "#6b3d1d", r2: "#3b200d" },
+  { at: 5, name: "Ruby", a: "#c0303f", b: "#7d1522", edge: "#6d111c", r1: "#3a2a22", r2: "#1a110c" },
+  { at: 10, name: "Royal Purple", a: "#7c4dcc", b: "#4a2490", edge: "#3f1f7c", r1: "#2c2c34", r2: "#111116" },
+  { at: 15, name: "Midnight", a: "#2b3445", b: "#121822", edge: "#0f141c", r1: "#1c1c1c", r2: "#050505" },
+  { at: 20, name: "Gold Edition", a: "#2b3445", b: "#121822", edge: "#0f141c", r1: "#e9c46a", r2: "#9a6b12" }
+];
+const clothFor = lvl => [...CLOTHS].reverse().find(c => (lvl ?? 0) >= c.at) ?? CLOTHS[0];
+const creatorImg = new Image(); creatorImg.src = "creator.png";
 function poolScreen(v) {
   const g = v.pool, me = g.players.findIndex(p => p.id === v.me);
   const canvas = h("canvas", { id: "pooltable", class: "pooltable", width: g.table.L + RAIL * 2, height: g.table.W + RAIL * 2 });
@@ -565,7 +576,12 @@ function poolScreen(v) {
   return h("div", { class: "screen poolscreen" },
     h("header", { class: "top" }, h("div", { class: "brand" }, h("img", { src: "logo.png", alt: "", width: 28, height: 28 }), h("span", {}, "GAME NIGHT ", h("b", { text: "ARCADE" }))),
       h("div", { class: "where" }, h("span", { class: "gname", text: `🎱 ${g.name}` }), h("span", { class: "rnd", id: "poolsecs" }), v.isHost ? h("button", { class: "btn ghost small", text: "End game", onclick: () => act({ action: "end" }) }) : null)),
-    players, h("div", { class: "tablewrap" }, canvas), h("div", { class: "poolmsg", id: "poolmsg", text: g.msg || "" }), controls);
+    players, h("div", { class: "tablewrap" }, canvas), h("div", { class: "poolmsg", id: "poolmsg", text: g.msg || "" }), controls, clothNote(v));
+}
+function clothNote(v) {
+  const lvl = v.level?.level ?? 0, now_ = clothFor(lvl), next = CLOTHS.find(c => c.at > lvl);
+  return h("div", { class: "clothnote" }, h("span", { class: "swatch", style: { background: now_.a, borderColor: now_.r1 } }), `Your table: ${now_.name}`,
+    next ? h("span", { class: "muted", text: ` · ${next.name} unlocks at level ${next.at}` }) : h("span", { class: "muted", text: " · the best table there is" }));
 }
 function tableXY(canvas, e) { const r = canvas.getBoundingClientRect(), k = canvas.width / r.width; return [(e.clientX - r.left) * k - RAIL, (e.clientY - r.top) * k - RAIL]; }
 function cuePos() { if (cue.place) return cue.place; const c = cue.balls.find(b => b[0] === 0); return c ? [c[1], c[2]] : null; }
@@ -621,11 +637,17 @@ function paintPool() {
   const g = view.pool, T = g.table, ctx = c.getContext("2d");
   // rails, cloth, pockets
   ctx.fillStyle = "#4a2a14"; ctx.fillRect(0, 0, c.width, c.height);
-  const grd = ctx.createLinearGradient(0, 0, 0, c.height); grd.addColorStop(0, "#6b3d1d"); grd.addColorStop(1, "#3b200d");
+  const cl = clothFor(view.level?.level);
+  const grd = ctx.createLinearGradient(0, 0, 0, c.height); grd.addColorStop(0, cl.r1); grd.addColorStop(1, cl.r2);
   ctx.fillStyle = grd; roundRect(ctx, 0, 0, c.width, c.height, 26); ctx.fill();
-  ctx.fillStyle = "#0e6b8f"; ctx.fillRect(RAIL - 10, RAIL - 10, T.L + 20, T.W + 20);
-  const cloth = ctx.createRadialGradient(RAIL + T.L / 2, RAIL + T.W / 2, 60, RAIL + T.L / 2, RAIL + T.W / 2, T.L * 0.65); cloth.addColorStop(0, "#1c9cc4"); cloth.addColorStop(1, "#0f6f92");
+  ctx.fillStyle = cl.edge; ctx.fillRect(RAIL - 10, RAIL - 10, T.L + 20, T.W + 20);
+  const cloth = ctx.createRadialGradient(RAIL + T.L / 2, RAIL + T.W / 2, 60, RAIL + T.L / 2, RAIL + T.W / 2, T.L * 0.65); cloth.addColorStop(0, cl.a); cloth.addColorStop(1, cl.b);
   ctx.fillStyle = cloth; ctx.fillRect(RAIL, RAIL, T.L, T.W);
+  // the logo, faded into the middle of the cloth
+  if (creatorImg.complete && creatorImg.naturalWidth) {
+    const s = T.W * 0.72, w = s * creatorImg.naturalWidth / creatorImg.naturalHeight;
+    ctx.save(); ctx.globalAlpha = 0.11; ctx.drawImage(creatorImg, RAIL + T.L / 2 - w / 2, RAIL + T.W / 2 - s / 2, w, s); ctx.restore();
+  }
   ctx.strokeStyle = "#ffffff22"; ctx.beginPath(); ctx.moveTo(RAIL + T.L * 0.25, RAIL); ctx.lineTo(RAIL + T.L * 0.25, RAIL + T.W); ctx.stroke();
   ctx.fillStyle = "#e8d8b0"; for (let i = 1; i < 8; i++) { if (i === 4) continue; dot(ctx, RAIL + T.L * i / 8, RAIL / 2 - 2, 3); dot(ctx, RAIL + T.L * i / 8, RAIL + T.W + RAIL / 2 + 2, 3); } for (let i = 1; i < 4; i++) { dot(ctx, RAIL / 2 - 2, RAIL + T.W * i / 4, 3); dot(ctx, RAIL + T.L + RAIL / 2 + 2, RAIL + T.W * i / 4, 3); }
   for (const [px, py, pr] of g.pockets) { ctx.fillStyle = "#050505"; dot(ctx, RAIL + px, RAIL + py, pr * 0.85); }
