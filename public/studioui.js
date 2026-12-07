@@ -1124,7 +1124,15 @@
       if (S.gifBusy || now < p.next) continue;
       drawFrame(o, p, (p.i + 1) % p.frames.length); p.next = now + p.frames[p.i].delay; any = true;
     }
-    if (any) S.canvas.requestRenderAll();
+    if (any) {
+      S.canvas.requestRenderAll();
+      // the "See it in place" preview plays along, a little less often
+      if (pvBox?.isConnected && S.pvImgs?.length && now - (S.pvAt || 0) > 80) {
+        S.pvAt = now;
+        const u = exportURL({ format: "png", scale: Math.min(1, 360 / Math.max(S.w, S.h)) });
+        S.pvImgs.forEach(i => { if (i.isConnected) i.src = u; });
+      }
+    }
     requestAnimationFrame(tick);
   }
   /** Turns a picture with a saved GIF into one that plays, keeping its size, crop, filters and mask. */
@@ -1713,7 +1721,8 @@
     const url = exportURL({ format: "png", scale: Math.min(1, 560 / Math.max(S.w, S.h)) });
     const me = S.signedIn ? S.ctx.state.me.user?.username || "you" : "you";
     const who = el("div", { class: "who" }, me, el("small", { text: "Today at 8:02 PM" }));
-    const img = (style, cls) => el("img", { src: url, alt: "Preview", class: cls, style });
+    S.pvImgs = [];
+    const img = (style, cls) => { const i = el("img", { src: url, alt: "Preview", class: cls, style }); S.pvImgs.push(i); return i; };
     let box;
     if (kind === "icon") box = el("div", { class: "cs-pv" }, el("div", { class: "rail" }, el("i"), img({ width: "40px", height: "40px", borderRadius: "50%" }), el("i"), el("i")),
       el("div", { class: "cs-row" }, img({ width: "80px", height: "80px", borderRadius: "50%" }), el("div", {}, el("b", { text: S.server || "Your server" }), el("div", { style: { fontSize: "11px", color: "#949ba4" }, text: "1,204 members" }))));
