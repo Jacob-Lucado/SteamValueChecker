@@ -1,4 +1,5 @@
-// The FanaticalGrabber advertisement the bot owner can send. Opt-out is one button on the message itself.
+// The advertisements the bot owner can send: FanaticalGrabber and the Creator Studio. Opt-out is one button on the message itself.
+import { readFileSync } from "node:fs";
 export const PROMO_OFF_ID = "promo_off";
 
 export function grabberPromo({ base = null, url = "https://jacob-lucado.github.io/FanaticalGrabber/", dashboardUrl = null }) {
@@ -25,4 +26,34 @@ export function grabberPromo({ base = null, url = "https://jacob-lucado.github.i
     if (dashboardUrl) buttons.push({ type: 2, style: 5, label: "Open the dashboard", url: dashboardUrl });
     buttons.push({ type: 2, style: 2, label: "No more promos", custom_id: PROMO_OFF_ID });
     return { embeds, components: [{ type: 1, components: buttons }], allowed_mentions: { parse: [] } };
+}
+
+// The Creator Studio showcase video, read once. It goes out attached so it plays right inside Discord.
+let videoCache;
+export function studioVideo() {
+    if (videoCache === undefined) {
+        try { videoCache = readFileSync(new URL("../public/creator-studio-showcase.mp4", import.meta.url)); } catch { videoCache = null; }
+    }
+    if (!videoCache) return null;
+    // both shapes: discord.js reads `attachment`, the dashboard's own Discord client reads `data`
+    return { name: "creator-studio.mp4", attachment: videoCache, data: videoCache, contentType: "video/mp4", description: "Creator Studio showcase" };
+}
+
+export function studioPromo({ base = null, video = null } = {}) {
+    const root = base ? String(base).replace(/\/$/, "") : null;
+    const studio = root ? `${root}/creator-studio` : null;
+    const embed = { color: 0x3ddc97, ...(studio ? { url: studio } : {}), author: { name: "A message from the Steam Value Checker developer" }, title: "Meet the Creator Studio 🎨",
+        description: "Making art for your server used to mean Photoshop, digging up game art and typing prices in by hand. I built the **Creator Studio** so you don't have to. It's free on the dashboard for every server, and the video above shows the whole thing in about a minute.",
+        fields: [
+            { name: "🔎 Any Steam game, filled in for you", value: "Search a game and its real art, logo, price and discount drop into your design. 26+ templates for deal alerts, free games, game nights, stream screens, banners and more.", inline: false },
+            { name: "✨ Animate it, or just describe it", value: "Animate every layer in one click and export a GIF, video, animated emoji or sticker. Or type what you want and AI assist builds it, running on your server's own AI.", inline: false },
+            { name: "🎉 Real giveaways, straight from the design", value: "Make a giveaway graphic, then start the actual giveaway from it: entries, a timer, winners and prize claiming, with your design on the post.", inline: false },
+            { name: "💬 Straight into your server", value: "Post it now or schedule it, or set it as your server icon, banner, emoji, sticker, event cover or welcome card. No downloading and re-uploading.", inline: false }
+        ],
+        ...(root ? { thumbnail: { url: `${root}/creator.png` } } : {}),
+        footer: { text: "Free for every server. Don't want these messages? Use the button below to turn them off." } };
+    const buttons = [];
+    if (studio) buttons.push({ type: 2, style: 5, label: "Open the Creator Studio", url: studio });
+    buttons.push({ type: 2, style: 2, label: "No more promos", custom_id: PROMO_OFF_ID });
+    return { embeds: [embed], ...(video ? { files: [video] } : {}), components: [{ type: 1, components: buttons }], allowed_mentions: { parse: [] } };
 }

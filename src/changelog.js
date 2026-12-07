@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.161", date: "2026-12-07", title: "A Creator Studio showcase video", items: [
+        "There's now a short video showing the Creator Studio in action, from picking a game to starting a real giveaway."
+    ] },
     { version: "2026.12.160", date: "2026-12-07", title: "Creator Studio: start a real giveaway from your design", items: [
         "Use it has a new Start a giveaway option. It runs a real bot giveaway with your design as the picture: entries, a timer, winners and prize claiming.",
         "The Giveaway template now says to tap Enter giveaway, matching the bot's button. Giveaway designs open straight on it, pick your #giveaways channel by themselves, and can end when the picture says (like \"Ends Sunday\"). The real end time can go on the picture too.",

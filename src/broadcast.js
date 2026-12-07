@@ -66,12 +66,12 @@ export function createBroadcaster({ publicUrl = null, db, sendDm, sendChannel, o
         if (promo && !promoPayload) throw new UserError("The advertisement is not available here.");
         const presetBody = preset ? presetPayload?.(preset) : null;
         if (preset && !presetBody) throw new UserError("That announcement isn't available.");
-        const { t, b } = preset ? { t: presetBody.embeds[0].title, b: "(ready-made announcement)" } : promo ? { t: "FanaticalGrabber advertisement", b: "(advertisement)" } : clean(title, body);
+        const { t, b } = preset ? { t: presetBody.embeds[0].title, b: "(ready-made announcement)" } : promo ? { t: promo === "studio" ? "Creator Studio advertisement" : "FanaticalGrabber advertisement", b: "(advertisement)" } : clean(title, body);
         const base = publicUrl ? String(publicUrl).replace(/\/$/, "") : null;
         // @everyone / @here only ever go on the server-channel copy, never in DMs, and never on the advertisement.
         const ping = !promo && !preset && (mention === "everyone" || mention === "here") ? mention : null;
         const pingBits = ping ? { content: `@${ping}`, allowed_mentions: { parse: ["everyone"] } } : { allowed_mentions: { parse: [] } };
-        const payload = preset ? presetBody : promo ? promoPayload() : { embeds: [noticeEmbed(t, b, base)], allowed_mentions: { parse: [] } };
+        const payload = preset ? presetBody : promo ? promoPayload(promo === "studio" ? "studio" : "grabber") : { embeds: [noticeEmbed(t, b, base)], allowed_mentions: { parse: [] } };
         const chPayload = promo || preset ? payload : { ...payload, ...pingBits };
         const chGuild = !promo && !preset && guildInfo ? db.broadcastChannelGuilds() : new Map();
         const payloadFor = async cid => {

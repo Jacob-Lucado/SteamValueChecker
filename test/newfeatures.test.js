@@ -389,3 +389,31 @@ test("FanaticalGrabber advertisement: features and images, a gallery of embeds, 
     assert.equal(db.listBroadcasts(1)[0].title, "FanaticalGrabber advertisement");
     assert.throws(() => createBroadcaster({ db, ownerId: "a", sendDm: async () => {}, sendChannel: async () => {} }).start({ audience: "me", promo: true }), /not available/);
 });
+
+test("Creator Studio advertisement: the showcase video goes out attached, with the opt-out, to people who haven't opted out", async () => {
+    const { studioPromo, studioVideo, PROMO_OFF_ID } = await import("../src/promo.js");
+    const { createBroadcaster } = await import("../src/broadcast.js");
+    const v = studioVideo();
+    assert.ok(v && v.data.length > 500_000 && v.data.length < 9_000_000, "the video is there and under Discord's upload limit");
+    assert.equal(v.attachment, v.data); assert.equal(v.contentType, "video/mp4"); assert.match(v.name, /\.mp4$/);
+    assert.equal(v.data.subarray(4, 8).toString(), "ftyp", "a real MP4");
+    const p = studioPromo({ base: "https://dash.test/", video: v });
+    assert.equal(p.files[0], v);
+    assert.equal(p.embeds[0].url, "https://dash.test/creator-studio");
+    const text = JSON.stringify(p.embeds);
+    for (const f of ["Any Steam game", "Animate", "AI assist", "Real giveaways", "Straight into your server"]) assert.match(text, new RegExp(f, "i"));
+    assert.deepEqual(p.components[0].components.map(c => c.label), ["Open the Creator Studio", "No more promos"]);
+    assert.equal(p.components[0].components[1].custom_id, PROMO_OFF_ID);
+    assert.equal(studioPromo({}).files, undefined, "no video, no attachment");
+    const db = openDb(":memory:");
+    for (const id of ["a", "b", "c"]) db.ensureUser(id, "g1");
+    db.updateUser("b", { promo_off: 1 });
+    const got = [], kinds = [];
+    const b = createBroadcaster({ db, ownerId: "a", delayMs: 0, sleep: async () => {}, sendDm: async (id, payload) => { got.push([id, payload.files?.[0]?.name]); }, sendChannel: async () => {},
+        promoPayload: k => { kinds.push(k); return k === "studio" ? p : { embeds: [{}] }; } });
+    b.start({ audience: "dm", promo: "studio" });
+    for (let i = 0; i < 50 && b.running(); i++) await new Promise(x => setTimeout(x, 5));
+    assert.deepEqual(kinds, ["studio"]);
+    assert.deepEqual(got, [["a", "creator-studio.mp4"], ["c", "creator-studio.mp4"]]);
+    assert.equal(db.listBroadcasts(1)[0].title, "Creator Studio advertisement");
+});

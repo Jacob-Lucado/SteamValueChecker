@@ -236,6 +236,21 @@
             h("div", { class: "grid three" }, ["hero", "cart", "paid"].map(n => h("img", { src: `/grabber-ad-${n}.png`, alt: "", loading: "lazy", width: "300", height: "158", class: "ad-thumb" }))),
             h("div", { class: "row" }, field("Send to", pWho), field("Type SEND to confirm", pConfirm)), h("div", { class: "row" }, pBtn));
         };
+        const studioPanel = () => {
+          const pWho = select([["me", "Only me (preview)"], ["dm", `DMs to members who have not opted out (${info.counts.promoDm})`], ["channels", `Every server's #announcements channel (${info.counts.channels})`], ["both", `Both (${info.counts.promoDm + info.counts.channels})`]], "me");
+          const pConfirm = h("input", { type: "text", placeholder: "SEND", maxlength: "4", autocomplete: "off", "aria-label": "Type SEND to confirm" });
+          const pBtn = h("button", { class: "btn red", type: "button", text: "Send the Creator Studio ad" });
+          pBtn.addEventListener("click", () => busy(pBtn, async () => {
+            const r = await api("/api/admin/broadcast", { kind: "promo", promo: "studio", audience: pWho.value, confirm: pConfirm.value });
+            toast(pWho.value === "me" ? "Preview sent to your DMs." : `Sending to ${r.total} places. You can leave this page.`, "ok");
+            if (pWho.value !== "me") pConfirm.value = "";
+            await refresh();
+          }));
+          return h("div", { class: "panel" }, h("h3", { text: "Advertise the Creator Studio" }),
+            h("p", { class: "muted small", text: "A message from you (marked as from the bot developer) with the showcase video attached, so it plays right in Discord. It covers game art, animation, AI assist, real giveaways and posting to servers, with Open the Creator Studio and No more promos buttons. It goes to the same people as the FanaticalGrabber ad, and anyone who pressed No more promos is skipped." }),
+            h("video", { src: "/creator-studio-showcase.mp4", poster: "/creator-studio-poster.jpg", controls: true, muted: true, playsinline: true, preload: "none", class: "ad-video", width: "640", height: "360" }),
+            h("div", { class: "row" }, field("Send to", pWho), field("Type SEND to confirm", pConfirm)), h("div", { class: "row" }, pBtn));
+        };
         const quickPanel = () => {
           const kinds = { restart: ["Restarting for an update", "Tells people the bot is restarting, that nothing is lost and that missed alerts catch up."], dev: ["Still in active development", "A heads-up that updates and random downtime are normal while the bot is being built, and where to report bugs."], thanks: ["Thank you", "A thank-you note from you for using the bot."] };
           const pick = select(Object.entries(kinds).map(([k, v]) => [k, v[0]]), "restart");
@@ -298,7 +313,7 @@
               h("div", { class: "row" }, field("Send to", who), mentionRow, field("Type SEND to confirm", confirm)),
               h("p", { class: "muted small", text: "The ping only goes on the server-channel copy (never DMs). Each server needs to let the bot mention everyone, otherwise Discord just shows the text." }),
               h("div", { class: "row" }, test, send)),
-            quickPanel(), promoPanel(),
+            quickPanel(), studioPanel(), promoPanel(),
             h("div", { class: "panel" }, h("h3", { text: "Progress" }), progress, h("h4", { text: "Recent announcements" }), history));
         }).catch(e => box.replaceChildren(h("div", { class: "notice warn", text: e.message })));
         return [box];

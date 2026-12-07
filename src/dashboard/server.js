@@ -93,7 +93,7 @@ import { reachNotice } from "../reach.js";
 import { renderSteamValue, renderRecap, renderProfileShare } from "../cardimg.js";
 import { renderWrapped } from "../wrapped.js";
 import { createBroadcaster } from "../broadcast.js";
-import { grabberPromo } from "../promo.js";
+import { grabberPromo, studioPromo, studioVideo } from "../promo.js";
 import { noticePreset } from "../noticepresets.js";
 import { createNews } from "../news.js";
 import { playtestBoard } from "../playboard.js";
@@ -153,6 +153,8 @@ const FILES = {
     "/grabber-ad-hero.png": ["grabber-ad-hero.png", "image/png"],
     "/grabber-ad-cart.png": ["grabber-ad-cart.png", "image/png"],
     "/grabber-ad-paid.png": ["grabber-ad-paid.png", "image/png"],
+    "/creator-studio-showcase.mp4": ["creator-studio-showcase.mp4", "video/mp4"],
+    "/creator-studio-poster.jpg": ["creator-studio-poster.jpg", "image/jpeg"],
     "/notice-restart.png": ["notice-restart.png", "image/png"],
     "/notice-dev.png": ["notice-dev.png", "image/png"],
     "/notice-thanks.png": ["notice-thanks.png", "image/png"],
@@ -959,7 +961,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
     let broadcasterInstance = null;
     const broadcaster = () => sharedBroadcaster ?? (broadcasterInstance ??= createBroadcaster({ publicUrl: config.publicUrl, db, ownerId: config.ownerId, delayMs: config.broadcastDelayMs ?? 1100,
         guildInfo: id => { const g = (guildList ? guildList() : []).find(x => x.id === id); return g ? { name: g.name, icon: g.icon ?? null } : null; },
-        sendDm: (id, p) => dm(id, p), sendChannel: (id, p) => rest.sendMessage(id, p), presetPayload: id => noticePreset(id, { base: config.publicUrl, dashboardUrl: config.publicUrl, creator: config.creator }), promoPayload: () => grabberPromo({ base: config.publicUrl, url: process.env.EXTENSION_STORE_URL || EXTENSION_STORE_URL, dashboardUrl: config.publicUrl }) }));
+        sendDm: (id, p) => dm(id, p), sendChannel: (id, p) => rest.sendMessage(id, p), presetPayload: id => noticePreset(id, { base: config.publicUrl, dashboardUrl: config.publicUrl, creator: config.creator }), promoPayload: kind => (kind === "studio" ? studioPromo({ base: config.publicUrl, video: studioVideo() }) : grabberPromo({ base: config.publicUrl, url: process.env.EXTENSION_STORE_URL || EXTENSION_STORE_URL, dashboardUrl: config.publicUrl })) }));
 
     function managerGuild(s, id) {
         const g = guildFor(s, id);
@@ -2018,6 +2020,15 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         const pinned = !/\.html$/.test(file) && res.req?.url?.split("?")[1] === `v=${createHash("sha1").update(body).digest("hex").slice(0, 10)}`; // only when the fingerprint is this file's own // asked for by its fingerprint: this address never changes meaning
         const headers = { "Content-Type": type, "Cache-Control": pinned ? "public, max-age=31536000, immutable" : text ? "no-cache" : "public, max-age=3600", ETag: etag, ...extra };
         if (res.req?.headers?.["if-none-match"] === etag) return send(res, 304, "", { ETag: etag, "Cache-Control": headers["Cache-Control"] });
+        // videos: Safari won't play one without byte ranges
+        const range = type.startsWith("video/") ? /^bytes=(\d*)-(\d*)$/.exec(String(res.req?.headers?.range ?? "")) : null;
+        if (range && (range[1] || range[2])) {
+            const total = body.length;
+            let start = range[1] ? Number(range[1]) : Math.max(0, total - Number(range[2])), end = range[1] && range[2] ? Math.min(Number(range[2]), total - 1) : total - 1;
+            if (start > end || start >= total) return send(res, 416, "", { "Content-Range": `bytes */${total}` });
+            return send(res, 206, body.subarray(start, end + 1), { ...headers, "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${total}` });
+        }
+        if (type.startsWith("video/")) headers["Accept-Ranges"] = "bytes";
         const enc = COMPRESSIBLE.test(type) ? encodingOf(res.req) : null;
         if (enc) {
             let z = zcache.get(`${file}:${enc}:${etag}`);

@@ -2500,3 +2500,39 @@ test("Creator Studio starts a real giveaway from a giveaway design, or hands it 
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("Admin: the Creator Studio ad shows its video and sends a preview to the owner with the video attached", { timeout: 120_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createServer } = await import("node:net");
+    const port = await new Promise(r => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+    const dms = [];
+    const o = await signedIn({ port, config: { publicUrl: `http://127.0.0.1:${port}`, ownerId: "u1" }, extra: { botGuilds: () => true, dm: async (id, p) => { dms.push({ id, p }); } } });
+    try {
+        // the video is served to the page, in pieces too (Safari asks for byte ranges)
+        const whole = await o.request("/creator-studio-showcase.mp4", { raw: true });
+        assert.equal(whole.headers.get("content-type"), "video/mp4");
+        const part = await o.request("/creator-studio-showcase.mp4", { raw: true, headers: { Range: "bytes=0-99" } });
+        assert.equal(part.status, 206); assert.equal((await part.arrayBuffer()).byteLength, 100);
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/admin#/announce`, { waitUntil: "load" });
+        await page.getByText("Advertise the Creator Studio").first().waitFor({ timeout: 20_000 });
+        const v = page.locator("video.ad-video");
+        await v.scrollIntoViewIfNeeded();
+        await v.evaluate(el => { el.preload = "auto"; el.load(); });
+        await page.waitForFunction(() => document.querySelector("video.ad-video").readyState >= 1, null, { timeout: 15_000 });
+        assert.ok(await v.evaluate(el => el.duration > 60), "the whole showcase loads in the panel");
+        if (process.env.SHOT_DIR) await page.locator(".panel", { hasText: "Advertise the Creator Studio" }).screenshot({ path: `${process.env.SHOT_DIR}/studio-ad.png` });
+        await page.getByRole("button", { name: "Send the Creator Studio ad" }).click();
+        await page.waitForFunction(() => /Preview sent/.test(document.body.textContent), null, { timeout: 15_000 });
+        for (let i = 0; i < 50 && !dms.length; i++) await new Promise(r => setTimeout(r, 50));
+        assert.equal(dms.length, 1); assert.equal(dms[0].id, "u1");
+        assert.equal(dms[0].p.files[0].name, "creator-studio.mp4");
+        assert.equal(dms[0].p.embeds[0].title, "Meet the Creator Studio 🎨");
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); await o.close(); }
+});
