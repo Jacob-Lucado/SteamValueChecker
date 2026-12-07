@@ -1599,7 +1599,6 @@ test("the Embed publisher previews as you type, then posts", { timeout: 120_000 
             assert.ok(await page.locator(".emb-desc code", { hasText: "/together lfg post" }).count(), "markdown shows as Discord would");
             assert.equal(await page.locator(".emb-field.inline").count(), 2);
             await page.locator(".emb-actions select").selectOption("c1");
-            (await import("node:fs")).writeFileSync("/tmp/box.txt", await page.locator(".cs-modal").innerText());
         await page.getByRole("button", { name: "Post it", exact: true }).click();
             await page.getByText("Posted.").waitFor();
             assert.equal(posted.at(-1)[1].embeds[0].title, "👋 Welcome to Game Junkies");
