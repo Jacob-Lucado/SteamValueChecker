@@ -1,0 +1,223 @@
+// Creator Studio: saving designs, Steam game art for them, and the one-click uses (server icon, emoji, sticker, a post...).
+import { HttpError } from "./http.js";
+import { DiscordApiError } from "./discord.js";
+import { STUDIO_MAX_DOC, STUDIO_MAX_THUMB } from "../studio.js";
+import { summarize } from "../report.js";
+
+// Pictures the editor may pull in through the site, so they can be drawn on the canvas and saved again.
+const ART_HOSTS = new Set(["cdn.akamai.steamstatic.com", "shared.akamai.steamstatic.com", "cdn.cloudflare.steamstatic.com", "shared.cloudflare.steamstatic.com",
+    "cdn.fastly.steamstatic.com", "shared.fastly.steamstatic.com", "steamcdn-a.akamaihd.net", "cdn.discordapp.com", "media.discordapp.net", "assets.isthereanydeal.com",
+    "shared.steamstatic.com", "cdn.steamstatic.com", "clan.akamai.steamstatic.com", "clan.cloudflare.steamstatic.com", "avatars.steamstatic.com", "avatars.akamai.steamstatic.com",
+    "avatars.cloudflare.steamstatic.com", "static-cdn.jtvnw.net"]);
+const ART_MAX = 8 * 1024 * 1024;
+const PNG_URL = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/;
+const IMG_URL = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/=]+)$/;
+
+export const STUDIO_USES = ["icon", "banner", "splash", "emoji", "sticker", "post"];
+
+export function createStudioRoutes(ctx) {
+    const { cooldown, db, fetchImpl = globalThis.fetch, isManager, itad, now = Date.now, rest, session } = ctx;
+    const artCache = new Map(); // url -> { at, type, body }
+    let artBytes = 0;
+    const games = new Map();    // appid -> { at, data }
+
+    /** A Steam (or Discord) picture fetched through the site. Returns { type, body } or throws. */
+    async function art(raw) {
+        let u;
+        try { u = new URL(String(raw ?? "")); } catch { throw new HttpError(400, "That isn't a picture address."); }
+        if (u.protocol !== "https:" || !ART_HOSTS.has(u.hostname)) throw new HttpError(400, "Only Steam and Discord pictures can be pulled in this way.");
+        const key = u.toString();
+        const hit = artCache.get(key);
+        if (hit && now() - hit.at < 6 * 3600_000) return hit;
+        const res = await fetchImpl(key, { signal: AbortSignal.timeout(10_000), redirect: "follow" }).catch(() => null);
+        if (!res?.ok) throw new HttpError(404, "That picture isn't there.");
+        const type = String(res.headers.get("content-type") ?? "").split(";")[0].trim();
+        if (!/^image\/(png|jpeg|gif|webp|avif)$/.test(type)) throw new HttpError(415, "That isn't a picture.");
+        const body = Buffer.from(await res.arrayBuffer());
+        if (body.length > ART_MAX) throw new HttpError(413, "That picture is too big.");
+        const out = { at: now(), type, body };
+        artCache.set(key, out); artBytes += body.length;
+        while (artBytes > 60 * 1024 * 1024 && artCache.size) { const [k, v] = artCache.entries().next().value; artCache.delete(k); artBytes -= v.body.length; }
+        return out;
+    }
+
+    async function getJson(url) {
+        const r = await fetchImpl(url, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+        return r?.ok ? r.json().catch(() => null) : null;
+    }
+
+    /** Everything the editor can drop in for one Steam game: its store art, library art, screenshots and today's price. */
+    async function game(appid) {
+        const hit = games.get(appid);
+        if (hit && now() - hit.at < 3 * 3600_000) return hit.data;
+        const d = (await getJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=english&cc=us`))?.[appid]?.data;
+        if (!d) throw new HttpError(404, "I couldn't find that game on Steam.");
+        const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}`;
+        const strip = s => (typeof s === "string" ? s.split("?")[0] : null);
+        const pics = [
+            ["header", "Store header", strip(d.header_image) ?? `${base}/header.jpg`],
+            ["capsule", "Big capsule", strip(d.capsule_image)?.replace(/capsule_231x87/, "capsule_616x353") ?? `${base}/capsule_616x353.jpg`],
+            ["hero", "Library hero", `${base}/library_hero.jpg`],
+            ["logo", "Logo (see-through)", `${base}/logo.png`],
+            ["portrait", "Library cover", `${base}/library_600x900.jpg`],
+            ["background", "Store background", strip(d.background_raw) ?? strip(d.background)]
+        ].filter(p => p[2]).map(([kind, label, url]) => ({ kind, label, url }));
+        for (const [i, s] of (Array.isArray(d.screenshots) ? d.screenshots : []).slice(0, 10).entries()) if (s?.path_full) pics.push({ kind: "shot", label: `Screenshot ${i + 1}`, url: strip(s.path_full) });
+        let price = null;
+        if (d.is_free) price = { free: true };
+        else {
+            try {
+                const id = (await itad.lookupShopIds(61, [`app/${appid}`])).get(`app/${appid}`);
+                const entry = id ? (await itad.getPrices([id])).get(id) : null;
+                const p = entry ? summarize(entry) : null;
+                if (p?.hasPrices) price = { currency: p.currency, now: p.steam ?? p.best?.price ?? null, regular: p.msrp, cut: p.cut, best: p.best ? { price: p.best.price, shop: p.best.shop } : null, low: p.atl };
+            } catch { /* prices are a bonus */ }
+            if (!price && d.price_overview) price = { currency: d.price_overview.currency, now: d.price_overview.final / 100, regular: d.price_overview.initial / 100, cut: d.price_overview.discount_percent, best: null, low: null };
+        }
+        const data = {
+            appid, name: String(d.name ?? ""), dev: Array.isArray(d.developers) ? d.developers[0] ?? null : null,
+            genres: (Array.isArray(d.genres) ? d.genres : []).map(g => g.description).slice(0, 3),
+            release: d.release_date?.coming_soon ? `Coming ${d.release_date.date}` : d.release_date?.date ?? null,
+            blurb: String(d.short_description ?? "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#39;/g, "'").slice(0, 300),
+            pics, price, url: `https://store.steampowered.com/app/${appid}/`
+        };
+        games.set(appid, { at: now(), data });
+        if (games.size > 400) games.delete(games.keys().next().value);
+        return data;
+    }
+
+    const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
+    function managed(s, id) {
+        const g = s.guilds.find(x => x.id === String(id ?? ""));
+        if (!g || !isManager(g)) throw new HttpError(403, "You need the Manage Server permission there.");
+        return g;
+    }
+    const bytesOf = (data, re) => {
+        const m = re.exec(String(data ?? ""));
+        if (!m) throw new HttpError(400, "That picture didn't come through. Try again.");
+        return Buffer.from(m[m.length - 1], "base64");
+    };
+    function discordFail(err, need) {
+        if (err instanceof DiscordApiError) {
+            if (err.status === 403) throw new HttpError(400, `The bot needs the ${need} permission in that server.`);
+            if (err.status === 404) throw new HttpError(400, "The bot is not in that server yet. Invite it first.");
+            const msg = String(err.detail ?? "");
+            if (/code 30008\b|maximum number of emojis/i.test(msg)) throw new HttpError(400, "That server's emoji slots are full.");
+            if (/code 30039\b|maximum number of stickers/i.test(msg)) throw new HttpError(400, "That server's sticker slots are full. Boosts add more.");
+            if (/banner|splash|feature/i.test(msg)) throw new HttpError(400, "That server needs more boosts for this one (banners need level 2, invite backgrounds level 1).");
+            throw new HttpError(400, "Discord didn't take it. Check the size and try again.");
+        }
+        throw err;
+    }
+
+    return {
+        art,
+        routes: {
+            "GET /api/studio/projects": async (req) => {
+                const s = session(req);
+                return { projects: db.studioList(s.userId) };
+            },
+            "GET /api/studio/project": async (req, _b, url) => {
+                const s = session(req);
+                const p = db.studioGet(s.userId, url.searchParams.get("id"));
+                if (!p) throw new HttpError(404, "That design isn't here anymore.");
+                return { project: p };
+            },
+            "POST /api/studio/project": async (req, body) => {
+                const s = session(req);
+                cooldown(s.userId, "studiosave");
+                const doc = typeof body.doc === "string" ? body.doc : "";
+                if (!doc || doc.length > STUDIO_MAX_DOC) throw new HttpError(413, "That design is too big to save. Use smaller pictures.");
+                try { JSON.parse(doc); } catch { throw new HttpError(400, "That design didn't come through. Try again."); }
+                const w = Math.round(Number(body.w)), h = Math.round(Number(body.h));
+                if (!(w >= 16 && w <= 4096 && h >= 16 && h <= 4096)) throw new HttpError(400, "Designs can be 16 to 4096 pixels on each side.");
+                const thumb = typeof body.thumb === "string" && body.thumb.length <= STUDIO_MAX_THUMB && /^data:image\/(jpeg|png|webp);base64,/.test(body.thumb) ? body.thumb : null;
+                try {
+                    const id = db.studioSave(s.userId, { id: body.id ? Number(body.id) : null, name: clean(body.name, 80) || "Untitled design", w, h, preset: clean(body.preset, 40) || null, doc, thumb });
+                    db.bumpUsage?.("studio_save");
+                    return { id, saved: now() };
+                } catch (e) { throw new HttpError(400, e.message); }
+            },
+            "POST /api/studio/project/rename": async (req, body) => {
+                const s = session(req);
+                if (!db.studioRename(s.userId, body.id, clean(body.name, 80) || "Untitled design")) throw new HttpError(404, "That design isn't here anymore.");
+                return { ok: true };
+            },
+            "POST /api/studio/project/delete": async (req, body) => {
+                const s = session(req);
+                if (!db.studioDelete(s.userId, body.id)) throw new HttpError(404, "That design isn't here anymore.");
+                return { ok: true };
+            },
+            "GET /api/studio/games": async (_req, _b, url) => {
+                const q = clean(url.searchParams.get("q"), 80);
+                if (q.length < 2) return { games: [] };
+                const found = await getJson(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&l=english&cc=us`);
+                return { games: (found?.items ?? []).filter(i => i?.type === "app" && i.id).slice(0, 10).map(i => ({ appid: i.id, name: i.name, art: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${i.id}/capsule_231x87.jpg` })) };
+            },
+            "GET /api/studio/game": async (_req, _b, url) => {
+                const appid = Number(url.searchParams.get("appid"));
+                if (!Number.isInteger(appid) || appid <= 0) throw new HttpError(400, "Pick a game first.");
+                return { game: await game(appid) };
+            },
+            /** Puts a finished design to work in a server: its icon, banner, invite background, a new emoji or sticker, or a post. */
+            "POST /api/studio/use": async (req, body) => {
+                const s = session(req);
+                const use = String(body.use ?? "");
+                if (!STUDIO_USES.includes(use)) throw new HttpError(400, "Pick what to do with it.");
+                const g = managed(s, body.guild);
+                const undo = cooldown(s.userId, "studiouse");
+                try {
+                    if (use === "icon" || use === "banner" || use === "splash") {
+                        const data = String(body.data ?? "");
+                        const bytes = bytesOf(data, IMG_URL);
+                        if (bytes.length > 9_500_000) throw new HttpError(413, "That picture is too big for Discord.");
+                        if (use !== "icon") {
+                            const info = await rest.getGuild(g.id).catch(e => discordFail(e, "View Server"));
+                            const feats = Array.isArray(info?.features) ? info.features : [];
+                            if (use === "banner" && !feats.includes("BANNER")) throw new HttpError(400, `${g.name} needs boost level 2 before it can have a banner.`);
+                            if (use === "splash" && !feats.includes("INVITE_SPLASH")) throw new HttpError(400, `${g.name} needs boost level 1 before it can have an invite background.`);
+                        }
+                        await rest.editGuild(g.id, { [use]: data }).catch(e => discordFail(e, "Manage Server"));
+                        db.bumpUsage?.(`studio_${use}`);
+                        return { done: use === "icon" ? `It's ${g.name}'s server icon now.` : use === "banner" ? `It's ${g.name}'s banner now.` : `It's ${g.name}'s invite background now.` };
+                    }
+                    if (use === "emoji") {
+                        const data = String(body.data ?? "");
+                        if (bytesOf(data, IMG_URL).length > 256 * 1024) throw new HttpError(413, "Emojis can be 256 KB at most. Make it simpler or smaller.");
+                        const name = clean(body.name, 32).replace(/[^A-Za-z0-9_]/g, "_");
+                        if (name.length < 2) throw new HttpError(400, "Give the emoji a name of at least 2 letters or numbers.");
+                        const e = await rest.createEmoji(g.id, { name, image: data }).catch(err => discordFail(err, "Manage Expressions"));
+                        db.bumpUsage?.("studio_emoji");
+                        return { done: `Added :${e?.name ?? name}: to ${g.name}.` };
+                    }
+                    if (use === "sticker") {
+                        const bytes = bytesOf(body.data, PNG_URL);
+                        if (bytes.length > 512 * 1024) throw new HttpError(413, "Stickers can be 512 KB at most. Make it simpler.");
+                        const name = clean(body.name, 30);
+                        if (name.length < 2) throw new HttpError(400, "Give the sticker a name of at least 2 characters.");
+                        const tags = clean(body.tags, 200).replace(/:/g, "") || "star";
+                        const description = clean(body.description, 100);
+                        await rest.createSticker(g.id, { name, tags, description: description.length >= 2 ? description : "", data: bytes }).catch(err => discordFail(err, "Manage Expressions"));
+                        db.bumpUsage?.("studio_sticker");
+                        return { done: `Added the "${name}" sticker to ${g.name}.` };
+                    }
+                    // A post: the picture as an attachment, with your words above it.
+                    const m = IMG_URL.exec(String(body.data ?? ""));
+                    if (!m) throw new HttpError(400, "That picture didn't come through. Try again.");
+                    const bytes = Buffer.from(m[2], "base64");
+                    if (bytes.length > 9_500_000) throw new HttpError(413, "That picture is too big to post.");
+                    const channels = await rest.listChannels(g.id).catch(e => discordFail(e, "View Channels"));
+                    const ch = channels.find(c => c.id === String(body.channel ?? "") && [0, 5].includes(c.type));
+                    if (!ch) throw new HttpError(400, "Pick a text channel to post in.");
+                    const ext = m[1] === "jpeg" ? "jpg" : m[1];
+                    const file = `${clean(body.name, 40).replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() || "design"}.${ext}`;
+                    const content = clean(body.message, 2000);
+                    const payload = { content, files: [{ name: file, data: bytes, contentType: `image/${m[1]}` }], allowed_mentions: { parse: [] } };
+                    const sent = await rest.sendMessage(ch.id, payload).catch(e => discordFail(e, "Send Messages and Attach Files"));
+                    db.bumpUsage?.("studio_post");
+                    return { done: `Posted in #${ch.name}.`, link: sent?.id ? `https://discord.com/channels/${g.id}/${sent.channel_id ?? ch.id}/${sent.id}` : null };
+                } catch (err) { undo(); throw err; }
+            }
+        }
+    };
+}

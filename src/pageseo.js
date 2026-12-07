@@ -95,6 +95,16 @@ export const PAGE_SEO = {
         alt: "Steam Value Checker partners",
         faq: [["How do I become a partner?", "Press Become a partner and come say hi in the support server. Tell us about your community or channel."]]
     },
+    "creator-studio": {
+        title: "Creator Studio: make Discord server icons, emojis, stickers, banners and thumbnails",
+        desc: "A free design studio for gamers, streamers and Discord servers. Steam game art, templates that fill in live prices, sizes for Discord, Twitch, YouTube and X, then set it as your server icon, emoji or sticker in one click.",
+        alt: "Creator Studio: design Discord server icons, emojis, stickers and stream screens",
+        faq: [
+            ["Is it free?", "Yes. Anyone can design and download. Sign in to save designs to your account and to use them in your servers."],
+            ["Can it change my server icon or add emojis for me?", "Yes. Press Use it, pick a server where you have Manage Server, and the bot sets the icon, banner or invite background, or adds the emoji or sticker."],
+            ["Where does the game art come from?", "Straight from Steam: store pictures, library art with see-through logos, and screenshots for any game you search."]
+        ]
+    },
     "can-i-run": {
         title: "Can I run it? Check a game's PC requirements against your PC",
         desc: "Put any Steam game's minimum and recommended system requirements next to your graphics card, processor and memory, part by part, with a clear verdict.",

@@ -1599,7 +1599,8 @@ test("the Embed publisher previews as you type, then posts", { timeout: 120_000 
             assert.ok(await page.locator(".emb-desc code", { hasText: "/together lfg post" }).count(), "markdown shows as Discord would");
             assert.equal(await page.locator(".emb-field.inline").count(), 2);
             await page.locator(".emb-actions select").selectOption("c1");
-            await page.getByRole("button", { name: "Post it" }).click();
+            (await import("node:fs")).writeFileSync("/tmp/box.txt", await page.locator(".cs-modal").innerText());
+        await page.getByRole("button", { name: "Post it", exact: true }).click();
             await page.getByText("Posted.").waitFor();
             assert.equal(posted.at(-1)[1].embeds[0].title, "👋 Welcome to Game Junkies");
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no sideways scroll on " + name);
@@ -1955,5 +1956,100 @@ test("every dashboard page fits a phone, a laptop and a 4K screen", { timeout: 9
             await ctx.close();
         }
         assert.deepEqual(problems, []);
+    } finally { await browser.close(); await o.close(); }
+});
+
+test("Creator Studio: game templates, saving to your account, and putting a design to work in a server", { timeout: 180_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { svgToPng } = await import("../src/imgrender.js");
+    const png = (w, hh) => Buffer.from(svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}"><rect width="${w}" height="${hh}" fill="#c2793a"/><circle cx="${w / 2}" cy="${hh / 2}" r="${hh / 3}" fill="#1d2b53"/></svg>`, w));
+    const fetched = [];
+    const steam = async u => {
+        const s = String(u); fetched.push(s);
+        if (/storesearch/.test(s)) return { ok: true, json: async () => ({ items: [{ type: "app", id: 1245620, name: "ELDEN RING" }] }) };
+        if (/appdetails/.test(s)) return { ok: true, json: async () => ({ 1245620: { success: true, data: { name: "ELDEN RING", header_image: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/header.jpg", screenshots: [{ path_full: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/ss_1.jpg" }], genres: [{ description: "RPG" }], release_date: { date: "Feb 24, 2022" }, price_overview: { currency: "USD", initial: 5999, final: 2399, discount_percent: 60 } } } }) };
+        if (/logo\.png/.test(s)) return { ok: false, status: 404 };
+        return { ok: true, headers: new Map([["content-type", "image/png"]]), arrayBuffer: async () => png(/header/.test(s) ? 460 : 960, /header/.test(s) ? 215 : 540) };
+    };
+    const calls = [];
+    const o = await setup({ extra: { canIRunFetch: steam }, restExtra: {
+        listChannels: async () => [{ id: "c1", name: "art", type: 0 }, { id: "v1", name: "Voice", type: 2 }],
+        createEmoji: async (g, b) => { calls.push(["emoji", g, b.name, b.image.slice(0, 22)]); return { name: b.name }; },
+        createSticker: async (g, b) => { calls.push(["sticker", g, b.name, b.tags, b.data.length]); return { id: "s1" }; },
+        editGuild: async (g, b) => { calls.push(["guild", g, Object.keys(b)[0]]); return {}; },
+        getGuild: async () => ({ features: [] })
+    } });
+    await o.signIn();
+    try {
+        // the picture proxy only takes Steam and Discord pictures
+        assert.equal((await o.request("/api/studio/art?u=" + encodeURIComponent("https://evil.example/x.png"))).status, 400);
+        assert.equal((await o.request("/api/studio/art?u=" + encodeURIComponent("https://shared.akamai.steamstatic.com/a/header.jpg"), { raw: true })).headers.get("content-type"), "image/png");
+        // a banner needs boosts, and says so before trying
+        const tiny = "data:image/png;base64," + png(16, 16).toString("base64");
+        assert.match((await o.request("/api/studio/use", { method: "POST", body: { use: "banner", guild: "g-admin", data: tiny } })).data.error, /boost level 2/);
+        assert.equal((await o.request("/api/studio/use", { method: "POST", body: { use: "icon", guild: "g-member", data: tiny } })).status, 403, "only servers you manage");
+
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        await ctx.route(`${o.base}/api/**`, async r => { if (r.request().method() !== "POST") return r.continue(); const headers = { ...r.request().headers() }; delete headers.origin; return r.fulfill({ response: await ctx.request.fetch(r.request(), { headers }) }); });
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); } catch { /* no storage */ } new MutationObserver(() => document.querySelector("#wiz")?.remove()).observe(document, { childList: true, subtree: true }); });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        await page.goto(`${o.base}/creator-studio`, { waitUntil: "load" });
+        await page.locator(".cs-stage canvas").first().waitFor({ timeout: 15_000 });
+        // pick a game, then a template: its name, price and discount come from Steam
+        await page.locator(".cs-drawer input[type=search]").fill("elden");
+        await page.locator(".cs-result").first().click();
+        await page.locator(".cs-gamecard").waitFor();
+        await page.locator(".cs-tile b", { hasText: /^Deal alert$/ }).click();
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().some(x => x.svcRole === "price"), null, { timeout: 15_000 });
+        const texts = await page.evaluate(() => Object.fromEntries(window.StudioUI._S.canvas.getObjects().filter(x => x.svcRole && x.text !== undefined).map(x => [x.svcRole, x.text])));
+        assert.equal(texts.price, "$23.99"); assert.equal(texts.cut, "-60%"); assert.equal(texts.title, "ELDEN RING", "no logo on Steam, so the name shows");
+        assert.ok(fetched.some(u => /store_item_assets\/steam\/apps\/1245620\/header\.jpg/.test(u)), "the art came through the site");
+        // it saves to the account by itself
+        await page.waitForFunction(() => /Saved to your account/.test(document.querySelector(".cs-save")?.textContent || ""), null, { timeout: 15_000 });
+        const saved = (await o.request("/api/studio/projects")).data.projects;
+        assert.equal(saved.length, 1); assert.match(saved[0].name, /Deal alert · ELDEN RING/); assert.match(saved[0].thumb, /^data:image\/jpeg/);
+        // undo takes the template back off
+        await page.locator(".cs-stage").click({ position: { x: 5, y: 5 } });
+        await page.keyboard.press("Control+z");
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().length === 0);
+        await page.keyboard.press("Control+y");
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().length > 5);
+        // put it to work: an emoji, a sticker, a post and the server icon
+        await page.getByRole("button", { name: "Use it ✦" }).click();
+        await page.locator(".cs-use", { hasText: "Server emoji" }).click();
+        await page.getByRole("button", { name: "Add emoji" }).click();
+        await page.locator(".cs-done").waitFor();
+        o.advance(5000);
+        await page.locator(".cs-use", { hasText: "Server sticker" }).click();
+        await page.getByRole("button", { name: "Add sticker" }).click();
+        await page.locator(".cs-done", { hasText: "sticker" }).waitFor();
+        o.advance(5000);
+        await page.locator(".cs-use", { hasText: "Post in a channel" }).click();
+        await page.locator("select[aria-label=Channel] option", { hasText: "# art" }).waitFor({ state: "attached" });
+        await page.locator(".cs-usebox textarea").fill("New deal art");
+        await page.getByRole("button", { name: "Post it", exact: true }).click();
+        await page.locator(".cs-done", { hasText: "Posted in #art" }).waitFor();
+        o.advance(5000);
+        await page.locator(".cs-use", { hasText: "Server icon" }).click();
+        await page.getByRole("button", { name: "Set as server icon" }).click();
+        await page.locator(".cs-done", { hasText: "server icon" }).waitFor();
+        assert.deepEqual(calls.map(c => c[0]), ["emoji", "sticker", "guild"]);
+        assert.match(calls[0][3], /^data:image\/png;base64/);
+        assert.equal(calls[1][3], "⭐");
+        assert.equal(calls[2][2], "icon");
+        const post = o.sent.at(-1);
+        assert.equal(post.id, "c1"); assert.equal(post.p.content, "New deal art"); assert.equal(post.p.files[0].contentType, "image/png");
+        assert.deepEqual(errors, []);
+        // a phone gets the canvas first, with nothing wider than the screen
+        const ph = await browser.newContext({ viewport: { width: 360, height: 760 }, isMobile: true, hasTouch: true });
+        const pp = await ph.newPage();
+        await pp.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); } catch { /* no storage */ } new MutationObserver(() => document.querySelector("#wiz")?.remove()).observe(document, { childList: true, subtree: true }); });
+        await pp.goto(`${o.base}/creator-studio`, { waitUntil: "load" });
+        await pp.locator(".cs-stage canvas").first().waitFor({ timeout: 15_000 });
+        assert.ok(await pp.evaluate(() => document.documentElement.scrollWidth <= 360), "no sideways scrolling on a phone");
+        assert.match(await pp.locator(".cs-drawer").innerText(), /Templates/i);
     } finally { await browser.close(); await o.close(); }
 });

@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.153", date: "2026-12-06", title: "Creator Studio: design it, then use it in one click", items: [
+        "A full design studio under Creators: server icons, banners, emojis, stickers, stream screens, YouTube thumbnails and posts, with sizes for Discord, Twitch, YouTube and X and guides for what gets covered.",
+        "Search any Steam game and 23 templates fill in its art, name, live price, discount and colors. Pick another game later and your design swaps it in, layout kept.",
+        "Text with 12 gaming fonts (or your own), outlines, glow, neon, curves and highlights. Pictures with crops, shapes, filters, looks, sticker borders and background removal for plain backdrops.",
+        "Shapes, badges, emoji, QR codes, server cards, film grain, scanlines, light leaks and more. Layers, snapping, grid, undo, right-click actions, drawing and keyboard shortcuts.",
+        "Use it: set your server icon, banner or invite background, add it as an emoji or sticker, post it in a channel, share it on the feed or make it your profile background. Or download and copy.",
+        "Designs save to your account as you work and open on any device. It works on phones too."
+    ] },
     { version: "2026.12.152", date: "2026-12-02", title: "Can I run it? fills in your whole PC", items: [
         "Four ways to fill in your PC: one copy-and-paste command for Windows, Steam's System Information, a DxDiag report, or asking your browser. The first three get your exact processor, memory and free space.",
         "Results now check your Windows version, free storage and DirectX against the game too, with a heads-up when one of them falls short.",

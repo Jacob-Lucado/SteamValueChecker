@@ -136,6 +136,15 @@ export function createDiscordRest({ clientId, clientSecret, redirectUri, botToke
         addRole: (guildId, userId, roleId) => call(`/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`, { method: "PUT", headers: bot }),
         removeRole: (guildId, userId, roleId) => call(`/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`, { method: "DELETE", headers: bot }),
         listEmojis: guildId => call(`/guilds/${encodeURIComponent(guildId)}/emojis`, { headers: bot }),
+        /** A server sticker from a PNG (320x320, 512 KB at most). Discord only takes these as a form upload. */
+        createSticker(guildId, { name, tags, description = "", data }) {
+            const form = new FormData();
+            form.append("name", name);
+            form.append("tags", tags);
+            form.append("description", description);
+            form.append("file", new Blob([data], { type: "image/png" }), "sticker.png");
+            return call(`/guilds/${encodeURIComponent(guildId)}/stickers`, { method: "POST", headers: { ...bot }, body: form });
+        },
         createEmoji: (guildId, body) => call(`/guilds/${encodeURIComponent(guildId)}/emojis`, { method: "POST", headers: { ...bot, "Content-Type": "application/json" }, body: JSON.stringify(body) }),
         createInvite: (channelId, body) => call(`/channels/${encodeURIComponent(channelId)}/invites`, { method: "POST", headers: { ...bot, "Content-Type": "application/json" }, body: JSON.stringify(body) }),
         listInvites: guildId => call(`/guilds/${encodeURIComponent(guildId)}/invites`, { headers: bot }),

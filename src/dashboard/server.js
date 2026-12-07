@@ -63,6 +63,7 @@ import { createEmbedRoutes } from "./embedroutes.js";
 import { createFormRoutes } from "./formroutes.js";
 import { createGuideRoutes } from "./guideroutes.js";
 import { createCanIRunRoutes } from "./caniroutes.js";
+import { createStudioRoutes } from "./studioroutes.js";
 import { createPartnerRoutes } from "./partnerroutes.js";
 import { createShopRoutes } from "./shoproutes.js";
 import { botInviteUrl } from "../community.js";
@@ -227,8 +228,10 @@ const FILES = {
     "/caniui.js": ["caniui.js", "text/javascript; charset=utf-8"],
     "/partnersui.js": ["partnersui.js", "text/javascript; charset=utf-8"],
     "/homeui.js": ["homeui.js", "text/javascript; charset=utf-8"],
+    "/studioui.js": ["studioui.js", "text/javascript; charset=utf-8"],
     "/page-partners.jpg": ["page-partners.jpg", "image/jpeg"],
     "/page-can-i-run.jpg": ["page-can-i-run.jpg", "image/jpeg"],
+    "/page-creator-studio.jpg": ["page-creator-studio.jpg", "image/jpeg"],
     "/page-guides.jpg": ["page-guides.jpg", "image/jpeg"],
     "/partner-gamehub.webp": ["partner-gamehub.webp", "image/webp"],
     "/partner-gamehub.png": ["partner-gamehub.png", "image/png"],
@@ -330,6 +333,12 @@ const FILES = {
     "/img/codes/hsr.jpg": ["img/codes/hsr.jpg", "image/jpeg"],
     "/img/codes/zzz.jpg": ["img/codes/zzz.jpg", "image/jpeg"]
 };
+// The Creator Studio's drawing engine and fonts, served from the site so the page needs nothing from elsewhere.
+FILES["/studio/fabric.min.js"] = ["studio/fabric.min.js", "text/javascript; charset=utf-8"];
+FILES["/studio/fonts.css"] = ["studio/fonts.css", "text/css; charset=utf-8"];
+FILES["/studio/studio.css"] = ["studio/studio.css", "text/css; charset=utf-8"];
+FILES["/studio/qrcode.js"] = ["studio/qrcode.js", "text/javascript; charset=utf-8"];
+try { for (const f of readdirSync(join(PUBLIC_DIR, "studio/fonts"))) if (/^[a-z0-9-]+\.woff2$/.test(f)) FILES[`/studio/fonts/${f}`] = [`studio/fonts/${f}`, "font/woff2"]; } catch { /* no fonts shipped */ }
 const SESSION_MS = 7 * 24 * 3600_000;
 const MAX_SESSIONS = 10_000;
 const COOKIE = "svc_session";
@@ -337,7 +346,7 @@ const ADMIN_SESSION_MS = 12 * 3600_000; // a password sign-in is shorter lived t
 const STATE_COOKIE = "svc_state";
 const REF_COOKIE = "svc_ref", STEAM_STATE_COOKIE = "svc_steamstate", STEAM_PENDING_COOKIE = "svc_steampending", STEAM_KNOWN_COOKIE = "svc_steamknown", NEXT_COOKIE = "svc_next";
 const MUTE_DAYS = 3650;
-const COOLDOWNS = { guidesave: 3_000, guidelookup: 1_000, embedpost: 3_000, remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
+const COOLDOWNS = { studiosave: 800, studiouse: 1_500, guidesave: 3_000, guidelookup: 1_000, embedpost: 3_000, remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
 const MAX_HISTORY_POINTS = 180;
 const MANAGE_GUILD = 0x20n;
 const ADMINISTRATOR = 0x8n;
@@ -553,7 +562,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
     const squeeze = (buf, enc, quality) => (enc === "br" ? brotliCompressSync(buf, { params: { [zc.BROTLI_PARAM_QUALITY]: quality } }) : gzipSync(buf, { level: Math.min(9, quality) }));
     const CSP =
 "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://cdn.discordapp.com https://cdn.akamai.steamstatic.com https://shared.akamai.steamstatic.com https://cdn.cloudflare.steamstatic.com https://shared.akamai.steamstatic.com https://assets.isthereanydeal.com https://media.discordapp.net https: data:; " +
-        "media-src 'self' blob: https:; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-src 'self' https://www.youtube-nocookie.com https://w.soundcloud.com https://open.spotify.com; object-src 'self'; frame-ancestors 'none'";
+        "font-src 'self'; media-src 'self' blob: https:; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-src 'self' https://www.youtube-nocookie.com https://w.soundcloud.com https://open.spotify.com; object-src 'self'; frame-ancestors 'none'";
     // ---------- public game pages ----------
     // The sitemap only lists a game page by its official address. Library titles differ from the store's (those links just redirect) and
     // some apps have no page at all, so each app is looked up once in the background and the answer is remembered ("-" = no page).
@@ -1074,6 +1083,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
     const formRoutes = createFormRoutes({ cooldown, db, forms, guildFor, isManager, isOwner, rest, session });
     const guideRoutes = createGuideRoutes({ authorCard, clientIp, cooldown, db, isOwner, itad, now, session, softSession });
     const partnerRoutes = createPartnerRoutes({ config, db, isOwner, now, session, softSession });
+    const studio = createStudioRoutes({ cooldown, db, fetchImpl: canIRunFetch, isManager, itad, now, rest, session });
     const canIRunRoutes = createCanIRunRoutes({ clientIp, db, fetchImpl: canIRunFetch, fortniteLimit, itad, now, session, softSession });
     const insightRoutes = {
         // Server insights for managers: counts only, with channel names filled in for the busiest ones.
@@ -1132,6 +1142,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         ...formRoutes,
         ...guideRoutes,
         ...canIRunRoutes,
+        ...studio.routes,
         ...partnerRoutes,
         ...shopRoutes,
         ...insightRoutes,
@@ -2170,7 +2181,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
                 const ld = items.length ? [{ "@context": "https://schema.org", "@type": "ItemList", name: "Fortnite item shop today", itemListElement: items.map((e, i) => ({ "@type": "ListItem", position: i + 1, item: { "@type": "Product", name: e.name, ...(e.art ? { image: e.art } : {}), offers: { "@type": "Offer", price: String(e.price), priceCurrency: "VBUCKS", url: buy } } })) }] : [];
                 return await servePageShell(res, "fortnite", false, { seo, html, ld });
             } }
-            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
+            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners|creator-studio)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
             { const m = req.method === "GET" && /^\/indie(\/[a-z0-9\/-]*)?$/.exec(url.pathname); if (m && !onAdminHost(req) && !onMusicHost(req)) {
                 const path = url.pathname.replace(/\/+$/, ""), gm = /^\/indie\/game\/(\d{1,9})$/.exec(path), game = gm ? db.indieGet(gm[1]) : null;
                 const seo = indieSeo(path, game && game.status === "approved" ? game : null);
@@ -2255,6 +2266,10 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
                 return send(res, 200, Buffer.from(hit.pngs[Number(wrappedPng[1]) - 1]), { "Content-Type": "image/png", "Cache-Control": "private, max-age=300", "Content-Disposition": `inline; filename="wrapped-${year}-${wrappedPng[1]}.png"` });
             }
 
+            if (key === "GET /api/studio/art") {
+                const a = await studio.art(url.searchParams.get("u"));
+                return send(res, 200, a.body, { "Content-Type": a.type, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" });
+            }
             if (key === "GET /og/partners.png") {
                 if (!partnerList().length) return send(res, 302, "", { Location: "/page-partners.jpg?v=1" });
                 return send(res, 200, Buffer.from(await partnersPng()), { "Content-Type": "image/png", "Cache-Control": "public, max-age=600" });
@@ -2515,7 +2530,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
                     if (uploadsOpen >= 8) throw new HttpError(503, "Busy right now. Try again in a moment.");
                 }
                 if (big) uploadsOpen++;
-                try { body = await readJson(req, key === "POST /api/value" ? MAX_UPLOAD_CHARS * 2 + 50_000 : key === "POST /api/giveaways/create" || key === "POST /api/streams/giveaway" || key === "POST /api/admin/giveaways/create" ? 14_500_000 : key === "POST /api/admin/xposter/post" ? 7_200_000 : key === "POST /api/profile/background" || key === "POST /api/social/post" ? 1_700_000 : key === "POST /api/community/emoji" ? 400_000 : 20_000); }
+                try { body = await readJson(req, key === "POST /api/value" ? MAX_UPLOAD_CHARS * 2 + 50_000 : key === "POST /api/giveaways/create" || key === "POST /api/streams/giveaway" || key === "POST /api/admin/giveaways/create" ? 14_500_000 : key === "POST /api/admin/xposter/post" ? 7_200_000 : key === "POST /api/profile/background" || key === "POST /api/social/post" ? 1_700_000 : key === "POST /api/community/emoji" ? 400_000 : key === "POST /api/studio/project" ? 4_300_000 : key === "POST /api/studio/use" ? 13_000_000 : 20_000); }
                 finally { if (big) uploadsOpen--; }
             }
             const out = await handler(req, body, url);

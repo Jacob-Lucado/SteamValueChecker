@@ -1,0 +1,1751 @@
+// Creator Studio: design server icons, banners, emojis, stickers, stream screens and thumbnails, then put them to work in one click.
+// app.js hands over its helpers (ctx) and calls StudioUI.view(ctx). The drawing engine (Fabric.js) and fonts load on first open.
+(function (root) {
+  "use strict";
+
+  // ---------- sizes ----------
+  // zones: dashed areas drawn over the canvas (never saved in the picture). cover = something sits on top there.
+  const PRESETS = [
+    { group: "Discord", items: [
+      { id: "dc-icon", name: "Server icon", w: 512, h: 512, use: "icon", pv: "icon", zones: [{ circle: true, label: "Shown as a circle" }] },
+      { id: "dc-banner", name: "Server banner", w: 960, h: 540, use: "banner", pv: "banner", zones: [{ x: 0, y: 0, w: 960, h: 64, cover: true, label: "Server name sits here" }] },
+      { id: "dc-splash", name: "Invite background", w: 1920, h: 1080, use: "splash", pv: "post" },
+      { id: "dc-emoji", name: "Emoji", w: 128, h: 128, use: "emoji", pv: "emoji", clear: true },
+      { id: "dc-sticker", name: "Sticker", w: 320, h: 320, use: "sticker", pv: "sticker", clear: true },
+      { id: "dc-post", name: "Post image", w: 1200, h: 675, use: "post", pv: "post" },
+      { id: "dc-event", name: "Event cover", w: 800, h: 320, use: "post", pv: "post" },
+      { id: "dc-profile", name: "Profile banner", w: 680, h: 240, pv: "profile", zones: [{ x: 22, y: 152, w: 184, h: 88, cover: true, label: "Your picture" }] }
+    ] },
+    { group: "Twitch", items: [
+      { id: "tw-offline", name: "Offline / starting soon", w: 1920, h: 1080, pv: "post" },
+      { id: "tw-panel", name: "Panel", w: 320, h: 160, pv: "panel" },
+      { id: "tw-banner", name: "Profile banner", w: 1200, h: 480, pv: "post" },
+      { id: "tw-emote", name: "Emote", w: 112, h: 112, pv: "emoji", clear: true }
+    ] },
+    { group: "YouTube", items: [
+      { id: "yt-thumb", name: "Thumbnail", w: 1280, h: 720, pv: "yt", zones: [{ x: 1120, y: 652, w: 146, h: 56, cover: true, label: "Video length" }] },
+      { id: "yt-banner", name: "Channel banner", w: 2560, h: 1440, pv: "ytbanner", zones: [{ x: 507, y: 508, w: 1546, h: 423, label: "Shows on every device" }, { x: 0, y: 508, w: 2560, h: 423, label: "Computers" }] }
+    ] },
+    { group: "X and more", items: [
+      { id: "x-post", name: "X post", w: 1600, h: 900, use: "post", pv: "post" },
+      { id: "x-header", name: "X header", w: 1500, h: 500, pv: "post", zones: [{ x: 40, y: 360, w: 220, h: 140, cover: true, label: "Profile picture" }] },
+      { id: "poster", name: "Poster (4:5)", w: 1080, h: 1350, use: "post", pv: "post" },
+      { id: "square", name: "Square", w: 1080, h: 1080, use: "post", pv: "post" },
+      { id: "story", name: "Story (9:16)", w: 1080, h: 1920, pv: "post" },
+      { id: "strip", name: "Header strip", w: 1200, h: 300, use: "post", pv: "post" },
+      { id: "site-bg", name: "Profile page background", w: 1920, h: 1080, pv: "post" }
+    ] }
+  ];
+  const PRESET = Object.fromEntries(PRESETS.flatMap(g => g.items.map(p => [p.id, { ...p, group: g.group }])));
+
+  const FONTS = [["Inter", [400, 700, 800, 900]], ["Montserrat", [400, 700, 800, 900]], ["Bebas Neue", [400]], ["Anton", [400]], ["Oswald", [400, 700]],
+    ["Bangers", [400]], ["Permanent Marker", [400]], ["Orbitron", [400, 700, 900]], ["Russo One", [400]], ["Lilita One", [400]], ["Rubik Mono One", [400]],
+    ["Press Start 2P", [400]], ["Arial", [400, 700]], ["Georgia", [400, 700]], ["Impact", [400]], ["Courier New", [400, 700]]];
+  const SWATCHES = ["#ffffff", "#000000", "#0f1724", "#1b2838", "#4da3ff", "#7c6cff", "#5865f2", "#9146ff", "#ff0033", "#ff6b6b", "#ff8a00", "#ffd60a",
+    "#3ddc97", "#00d1b2", "#eb459e", "#f47fff", "#8396ad", "#cdd9e8"];
+  const GRADIENTS = [["#4da3ff", "#7c6cff"], ["#ff512f", "#dd2476"], ["#11998e", "#38ef7d"], ["#fc466b", "#3f5efb"], ["#f7971e", "#ffd200"], ["#0f2027", "#2c5364"],
+    ["#8e2de2", "#4a00e0"], ["#000000", "#434343"], ["#9146ff", "#5c16c5"], ["#5865f2", "#eb459e"], ["#ff0033", "#7a0019"], ["#00c6ff", "#0072ff"]];
+  const EMOJI = "🎮 🕹️ 👾 🏆 🥇 🔥 💯 ⭐ 🌟 ✨ ⚡ 💥 🎉 🎁 💰 💸 🤑 🛒 🏷️ 📢 🔔 ❤️ 💜 💙 💚 🖤 👑 💎 🚀 🎯 ⚔️ 🛡️ 🗡️ 🏹 🧙 🐉 👻 💀 🤖 👽 😂 😎 😤 🥶 🥵 😱 🤯 🫡 👀 👍 👎 🙌 🤝 ✅ ❌ ⚠️ 🔴 🟢 🔵 ⏰ 📅 🎵 🎧 📺 🎥 📸 🌙 ☀️ 🌈 🍕 🥤 ☕".split(" ");
+  const BADGES = [["FREE", "#3ddc97", "#06121f"], ["-75%", "#ff3b5c", "#fff"], ["ON SALE", "#ff8a00", "#fff"], ["NEW", "#4da3ff", "#06121f"], ["LIVE", "#ff0033", "#fff"],
+    ["LOWEST EVER", "#7c6cff", "#fff"], ["GIVEAWAY", "#eb459e", "#fff"], ["LIMITED TIME", "#ffd60a", "#111"], ["OUT NOW", "#ffffff", "#111"], ["TONIGHT", "#9146ff", "#fff"]];
+  const BLENDS = [["source-over", "Normal"], ["multiply", "Multiply"], ["screen", "Screen"], ["overlay", "Overlay"], ["darken", "Darken"], ["lighten", "Lighten"],
+    ["color-dodge", "Color dodge"], ["color-burn", "Color burn"], ["hard-light", "Hard light"], ["soft-light", "Soft light"], ["difference", "Difference"], ["hue", "Hue"], ["color", "Color"], ["luminosity", "Luminosity"]];
+  const CUSTOM = ["svcRole", "svcName", "svcLocked", "svcFrame", "svcMask", "svcQR", "svcCurve", "svcFx"];
+  const BRAND = "svc_studio_colors";
+  const brandColors = () => { try { return JSON.parse(localStorage.getItem(BRAND) || "[]").filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 16); } catch { return []; } };
+  const saveBrand = list => { try { localStorage.setItem(BRAND, JSON.stringify(list.slice(0, 16))); } catch { /* fine */ } };
+  const DRAFT = "svc_studio_draft";
+  const art = u => (u ? "/api/studio/art?u=" + encodeURIComponent(u) : null);
+
+  let F = null; // the drawing engine, once loaded
+  const S = {}; // the open studio
+
+  // ---------- loading ----------
+  const loadOnce = new Map();
+  function addScript(src) {
+    if (!loadOnce.has(src)) loadOnce.set(src, new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => { loadOnce.delete(src); rej(new Error("The editor didn't load. Check your connection and try again.")); }; document.head.append(s); }));
+    return loadOnce.get(src);
+  }
+  function addCss(href) {
+    if (document.querySelector(`link[href="${href}"]`)) return;
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.append(l);
+  }
+  async function fontReady(family, weight = 400) {
+    if (!document.fonts || /^(Arial|Georgia|Impact|Courier New)$/.test(family)) return;
+    try { await document.fonts.load(`${weight} 40px "${family}"`); } catch { /* falls back to a system font */ }
+  }
+  async function fontsFor(objs) {
+    const want = new Set();
+    const walk = list => list.forEach(o => { if (o.fontFamily) want.add(`${o.fontWeight || 400}|${o.fontFamily}`); if (o._objects) walk(o._objects); });
+    walk(objs);
+    await Promise.all([...want].map(k => { const [w, f] = k.split("|"); return fontReady(f, w); }));
+    [...want].forEach(k => { try { F.cache.clearFontCache(k.split("|")[1]); } catch { /* fine */ } });
+    const fix = list => list.forEach(o => { if (o.initDimensions) { o.initDimensions(); o.setCoords(); } if (o._objects) fix(o._objects); });
+    fix(objs);
+  }
+
+  // ---------- small helpers ----------
+  let H = null; // ctx.h
+  const el = (...a) => H(...a);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const money = (n, cur) => { if (n === null || n === undefined) return ""; try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur || "USD" }).format(n); } catch { return "$" + Number(n).toFixed(2); } };
+  const dateOf = t => { try { return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }); } catch { return ""; } };
+  const isText = o => o && (o.type === "textbox" || o.type === "i-text" || o.type === "text");
+  const isImg = o => o && o.type === "image";
+  const editing = () => { const a = S.canvas?.getActiveObject(); return Boolean(a && a.isEditing); };
+  function gradient(spec) {
+    if (!spec || typeof spec === "string") return spec;
+    const a = ((spec.angle ?? 135) - 90) * Math.PI / 180, c = Math.cos(a) / 2, s = Math.sin(a) / 2;
+    return new F.Gradient({ type: spec.radial ? "radial" : "linear", gradientUnits: "percentage",
+      coords: spec.radial ? { x1: .5, y1: .5, r1: 0, x2: .5, y2: .5, r2: .75 } : { x1: .5 - c, y1: .5 - s, x2: .5 + c, y2: .5 + s },
+      colorStops: spec.stops.map(([offset, color]) => ({ offset, color })) });
+  }
+  const gradInfo = f => (f && typeof f === "object" && f.colorStops ? { a: f.colorStops[0]?.color, b: f.colorStops[f.colorStops.length - 1]?.color, angle: Math.round((Math.atan2(f.coords.y2 - f.coords.y1, f.coords.x2 - f.coords.x1) * 180 / Math.PI + 90 + 360) % 360), radial: f.type === "radial" } : null);
+  const hexOf = c => {
+    if (!c || typeof c !== "string") return "#ffffff";
+    if (/^#[0-9a-f]{6}$/i.test(c)) return c;
+    if (/^#[0-9a-f]{3}$/i.test(c)) return "#" + c.slice(1).split("").map(x => x + x).join("");
+    const m = c.match(/\d+(\.\d+)?/g); if (!m) return "#ffffff";
+    return "#" + m.slice(0, 3).map(n => clamp(Math.round(+n), 0, 255).toString(16).padStart(2, "0")).join("");
+  };
+  const starPoints = (n, R, r) => Array.from({ length: n * 2 }, (_, i) => { const rad = i % 2 ? r : R, a = Math.PI * i / n - Math.PI / 2; return { x: Math.cos(a) * rad, y: Math.sin(a) * rad }; });
+  const polyPoints = (n, R) => Array.from({ length: n }, (_, i) => { const a = 2 * Math.PI * i / n - Math.PI / 2; return { x: Math.cos(a) * R, y: Math.sin(a) * R }; });
+
+  /** A few colors pulled from a picture: a bright accent, a second accent and a deep shade for backgrounds. */
+  function paletteOf(imgEl) {
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 48;
+      const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(imgEl, 0, 0, 48, 48);
+      const d = x.getImageData(0, 0, 48, 48).data, buckets = new Map();
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200) continue;
+        const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4);
+        const b = buckets.get(k) ?? { n: 0, r: 0, g: 0, b: 0 }; b.n++; b.r += d[i]; b.g += d[i + 1]; b.b += d[i + 2]; buckets.set(k, b);
+      }
+      const cols = [...buckets.values()].map(b => { const r = b.r / b.n, g = b.g / b.n, bl = b.b / b.n, mx = Math.max(r, g, bl), mn = Math.min(r, g, bl); return { n: b.n, r, g, b: bl, sat: mx ? (mx - mn) / mx : 0, lum: (0.299 * r + 0.587 * g + 0.114 * bl) / 255 }; });
+      const hex = o => "#" + [o.r, o.g, o.b].map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+      const bright = cols.filter(o => o.lum > .3 && o.lum < .92).sort((a, b) => b.n * (b.sat + .15) ** 2 - a.n * (a.sat + .15) ** 2);
+      const dark = cols.filter(o => o.lum < .3).sort((a, b) => b.n - a.n)[0];
+      const a1 = bright[0], a2 = bright.find(o => Math.abs(o.r - a1.r) + Math.abs(o.g - a1.g) + Math.abs(o.b - a1.b) > 120);
+      if (!a1) return null;
+      return { accent: hex(a1), accent2: a2 ? hex(a2) : "#ffffff", dark: dark ? hex({ r: dark.r * .6, g: dark.g * .6, b: dark.b * .6 }) : "#0b0f19" };
+    } catch { return null; }
+  }
+
+  // ---------- templates ----------
+  // Each returns a background and a list of parts. Parts with a role (title, price, art...) refill when you swap the game.
+  const SAMPLE = { name: "Your Game Here", art: {}, price: { currency: "USD", now: 14.99, regular: 59.99, cut: 75, low: 12.99 }, genres: ["Action", "Co-op"], release: "Out now", dev: "" };
+  const wide = g => [g.art.hero, g.art.background, g.art.shots?.[0], g.art.capsule, g.art.header].filter(Boolean);
+  const T = [
+    { id: "deal", name: "Deal alert", preset: "dc-post", tags: "Game", build: ({ w, h, g, c }) => ({ bg: c.dark, parts: [
+      { t: "img", srcs: wide(g), x: 0, y: 0, w, h, role: "art", opacity: .95 },
+      { t: "rect", x: 0, y: 0, w, h, fill: { angle: 90, stops: [[0, c.dark + "f2"], [.55, c.dark + "c0"], [1, c.dark + "10"]] }, name: "Shade" },
+      { t: "logo", src: g.art.logo, x: 60, y: 70, w: 560, h: 170, align: "left" },
+      { t: "text", text: g.name, x: 60, y: 90, w: 600, size: 64, font: "Montserrat", weight: 900, color: "#fff", role: "title", lh: 1 },
+      { t: "text", text: "ON SALE", x: 60, y: 290, w: 400, size: 28, font: "Montserrat", weight: 800, color: c.accent, spacing: 300, role: "label" },
+      { t: "text", text: money(g.price?.now ?? 0, g.price?.currency), x: 60, y: 330, w: 520, size: 120, font: "Bebas Neue", color: "#fff", role: "price" },
+      { t: "text", text: g.price?.regular ? "was " + money(g.price.regular, g.price.currency) : "", x: 64, y: 478, w: 520, size: 34, font: "Inter", weight: 700, color: "#ffffffaa", role: "regular", strike: true },
+      { t: "text", text: g.price?.low ? "Lowest ever: " + money(g.price.low, g.price.currency) : "", x: 64, y: 532, w: 560, size: 30, font: "Inter", weight: 700, color: c.accent2, role: "low" },
+      { t: "star", cx: w - 190, cy: 180, R: 140, r: 118, n: 18, fill: c.accent, name: "Burst", shadow: { color: "#0008", blur: 30, y: 10 } },
+      { t: "text", text: "-" + (g.price?.cut ?? 0) + "%", x: w - 330, y: 135, w: 280, size: 88, font: "Bebas Neue", color: "#fff", align: "center", role: "cut", shadow: { color: "#0006", blur: 8, y: 3 } }
+    ] }) },
+    { id: "free", name: "Free game", preset: "dc-post", tags: "Game", build: ({ w, h, g, c, free }) => ({ bg: "#06121f", parts: [
+      { t: "img", srcs: wide(g), x: 0, y: 0, w, h, role: "art" },
+      { t: "rect", x: 0, y: h * .42, w, h: h * .58, fill: { angle: 180, stops: [[0, "#06121f00"], [.5, "#06121fdd"], [1, "#06121f"]] }, name: "Shade" },
+      { t: "rect", x: 56, y: 54, w: 210, h: 74, fill: "#3ddc97", rx: 18, name: "Pill" },
+      { t: "text", text: "FREE", x: 56, y: 60, w: 210, size: 62, font: "Bebas Neue", color: "#06121f", align: "center", role: "label" },
+      { t: "text", text: g.name, x: 56, y: h - 250, w: w - 112, size: 76, font: "Montserrat", weight: 900, color: "#fff", role: "title", lh: 1, shadow: { color: "#000a", blur: 18, y: 4 } },
+      { t: "text", text: free ? `Claim it on ${free.shop}${free.expiry ? " until " + dateOf(free.expiry) : ""}` : "Claim it free for a limited time", x: 56, y: h - 105, w: w - 112, size: 34, font: "Inter", weight: 700, color: "#3ddc97", role: "store" }
+    ] }) },
+    { id: "gamenight", name: "Game night", preset: "poster", tags: "Game", build: ({ w, h, g, c, server }) => ({ bg: c.dark, parts: [
+      { t: "img", srcs: [g.art.portrait, ...wide(g)].filter(Boolean), x: 0, y: 0, w, h: h * .62, role: "art" },
+      { t: "rect", x: 0, y: h * .3, w, h: h * .33, fill: { angle: 180, stops: [[0, c.dark + "00"], [1, c.dark]] }, name: "Shade" },
+      { t: "text", text: "GAME NIGHT", x: 40, y: h * .58, w: w - 80, size: 170, font: "Bebas Neue", color: "#fff", align: "center", role: "label", shadow: { color: c.accent, blur: 40 } },
+      { t: "text", text: g.name, x: 60, y: h * .73, w: w - 120, size: 54, font: "Montserrat", weight: 800, color: c.accent, align: "center", role: "title" },
+      { t: "rect", x: w / 2 - 300, y: h * .82, w: 600, h: 86, fill: "#ffffff14", rx: 43, stroke: "#ffffff40", sw: 2, name: "Date pill" },
+      { t: "text", text: "FRIDAY · 8 PM ET", x: w / 2 - 300, y: h * .82 + 18, w: 600, size: 44, font: "Oswald", weight: 700, color: "#fff", align: "center", role: "date", spacing: 80 },
+      { t: "text", text: server || "Your server", x: 40, y: h - 90, w: w - 80, size: 30, font: "Inter", weight: 700, color: "#ffffff99", align: "center", role: "server" }
+    ] }) },
+    { id: "event", name: "Event cover", preset: "dc-event", tags: "Game", build: ({ w, h, g, c }) => ({ bg: c.dark, parts: [
+      { t: "img", srcs: wide(g), x: w * .38, y: 0, w: w * .62, h, role: "art" },
+      { t: "rect", x: w * .38 - 2, y: 0, w: 260, h, fill: { angle: 90, stops: [[0, c.dark], [1, c.dark + "00"]] }, name: "Fade" },
+      { t: "text", text: "TONIGHT", x: 40, y: 50, w: 360, size: 26, font: "Montserrat", weight: 800, color: c.accent, spacing: 300, role: "label" },
+      { t: "text", text: g.name, x: 40, y: 90, w: 380, size: 52, font: "Bebas Neue", color: "#fff", role: "title", lh: 1 },
+      { t: "rect", x: 40, y: h - 90, w: 180, h: 50, fill: c.accent, rx: 25, name: "Button" },
+      { t: "text", text: "Join us", x: 40, y: h - 80, w: 180, size: 24, font: "Inter", weight: 800, color: "#06121f", align: "center" }
+    ] }) },
+    { id: "outnow", name: "Out now", preset: "dc-post", tags: "Game", build: ({ w, h, g, c }) => ({ bg: "#000", parts: [
+      { t: "img", srcs: wide(g), x: 0, y: 0, w, h, role: "art" },
+      { t: "rect", x: 0, y: 0, w, h, fill: { radial: true, stops: [[0, "#00000000"], [1, "#000000d0"]] }, name: "Vignette" },
+      { t: "logo", src: g.art.logo, x: w * .2, y: h * .2, w: w * .6, h: h * .36, align: "center" },
+      { t: "text", text: g.name, x: 60, y: h * .3, w: w - 120, size: 90, font: "Montserrat", weight: 900, color: "#fff", align: "center", role: "title", lh: 1 },
+      { t: "rect", x: w / 2 - 170, y: h * .66, w: 340, h: 76, fill: "#fff", rx: 8, name: "Ribbon", angle: -3 },
+      { t: "text", text: "OUT NOW", x: w / 2 - 170, y: h * .66 + 6, w: 340, size: 64, font: "Bebas Neue", color: "#000", align: "center", role: "label", angle: -3 },
+      { t: "text", text: (g.genres || []).join("  ·  "), x: 60, y: h * .82, w: w - 120, size: 30, font: "Inter", weight: 700, color: "#ffffffcc", align: "center", role: "genres" }
+    ] }) },
+    { id: "giveaway", name: "Giveaway", preset: "dc-post", tags: "Game", build: ({ w, h, g, c }) => ({ bg: { angle: 135, stops: [[0, "#eb459e"], [1, "#5865f2"]] }, parts: [
+      { t: "img", srcs: [g.art.header, g.art.capsule, ...wide(g)].filter(Boolean), x: w * .5, y: h * .17, w: w * .44, h: w * .44 * .4675, role: "art", rx: 18, shadow: { color: "#0008", blur: 40, y: 16 }, angle: 4 },
+      { t: "text", text: "GIVEAWAY", x: 60, y: 120, w: w * .45, size: 128, font: "Bebas Neue", color: "#fff", role: "label", lh: .9 },
+      { t: "text", text: g.name, x: 64, y: 260, w: w * .42, size: 46, font: "Montserrat", weight: 800, color: "#fff", role: "title" },
+      { t: "text", text: "React with 🎉 to enter", x: 64, y: h - 150, w: w * .5, size: 34, font: "Inter", weight: 700, color: "#ffffffdd" },
+      { t: "text", text: "Ends Sunday", x: 64, y: h - 100, w: w * .5, size: 28, font: "Inter", weight: 400, color: "#ffffffaa", role: "date" },
+      { t: "emoji", text: "🎁", x: w * .82, y: h * .78, size: 120, angle: -12 }
+    ] }) },
+    { id: "review", name: "Review score", preset: "yt-thumb", tags: "Game", build: ({ w, h, g, c }) => ({ bg: c.dark, parts: [
+      { t: "img", srcs: [g.art.shots?.[0], ...wide(g)].filter(Boolean), x: 0, y: 0, w, h, role: "art" },
+      { t: "rect", x: 0, y: 0, w, h, fill: { angle: 90, stops: [[0, "#000000e6"], [.6, "#00000066"], [1, "#00000000"]] }, name: "Shade" },
+      { t: "circle", cx: 250, cy: 300, r: 170, fill: c.accent, stroke: "#fff", sw: 10, name: "Score ring" },
+      { t: "text", text: "9", x: 80, y: 175, w: 340, size: 230, font: "Bebas Neue", color: "#fff", align: "center", role: "score" },
+      { t: "text", text: "WORTH IT?", x: 470, y: 160, w: 780, size: 150, font: "Anton", color: "#ffd60a", stroke: "#000", sw: 12, role: "label", shadow: { color: "#000", blur: 0, x: 8, y: 8 } },
+      { t: "text", text: g.name, x: 474, y: 360, w: 760, size: 64, font: "Montserrat", weight: 900, color: "#fff", role: "title", stroke: "#000", sw: 6 }
+    ] }) },
+    { id: "yt", name: "Thumbnail", preset: "yt-thumb", tags: "Game", build: ({ w, h, g, c }) => ({ bg: "#000", parts: [
+      { t: "img", srcs: [g.art.shots?.[1], g.art.shots?.[0], ...wide(g)].filter(Boolean), x: 0, y: 0, w, h, role: "art", filters: { saturation: .25, contrast: .1 } },
+      { t: "rect", x: 0, y: h * .45, w, h: h * .55, fill: { angle: 180, stops: [[0, "#00000000"], [1, "#000000cc"]] }, name: "Shade" },
+      { t: "text", text: "I TRIED IT", x: 50, y: h - 300, w: w - 300, size: 190, font: "Anton", color: "#fff", stroke: "#000", sw: 14, role: "label", shadow: { color: "#000", blur: 0, x: 10, y: 10 }, angle: -4 },
+      { t: "shape", kind: "arrow", cx: w - 230, cy: h * .4, size: 260, fill: "#ff0033", angle: 140, stroke: "#fff", sw: 8 },
+      { t: "rect", x: 50, y: 50, w: 280, h: 70, fill: "#ff0033", rx: 12, name: "Tag" },
+      { t: "text", text: g.name.toUpperCase().slice(0, 18), x: 50, y: 62, w: 280, size: 40, font: "Bebas Neue", color: "#fff", align: "center", role: "title" }
+    ] }) },
+    { id: "starting", name: "Starting soon", preset: "tw-offline", tags: "Stream", build: ({ w, h, g, c }) => ({ bg: { angle: 135, stops: [[0, "#0b0f19"], [1, c.dark === "#0b0f19" ? "#1a1040" : c.dark]] }, parts: [
+      { t: "circle", cx: w * .85, cy: h * .1, r: 520, fill: { radial: true, stops: [[0, c.accent + "66"], [1, c.accent + "00"]] }, name: "Glow" },
+      { t: "circle", cx: w * .1, cy: h * .95, r: 600, fill: { radial: true, stops: [[0, "#9146ff55"], [1, "#9146ff00"]] }, name: "Glow 2" },
+      { t: "text", text: "STARTING SOON", x: 120, y: 330, w: 1100, size: 210, font: "Bebas Neue", color: "#fff", lh: .9, role: "label" },
+      { t: "text", text: "Grab a drink. We're live in a few minutes.", x: 126, y: 560, w: 1000, size: 44, font: "Inter", weight: 700, color: "#ffffffaa" },
+      { t: "img", srcs: [g.art.header, g.art.capsule, ...wide(g)].filter(Boolean), x: 1240, y: 330, w: 560, h: 262, role: "art", rx: 22, shadow: { color: "#0009", blur: 50, y: 20 } },
+      { t: "text", text: "TODAY: " + g.name.toUpperCase(), x: 1240, y: 620, w: 560, size: 34, font: "Montserrat", weight: 800, color: c.accent, role: "title" }
+    ] }) },
+    { id: "brb", name: "Be right back", preset: "tw-offline", tags: "Stream", build: ({ w, h, c }) => ({ bg: { angle: 160, stops: [[0, "#141e30"], [1, "#243b55"]] }, parts: [
+      { t: "text", text: "BE RIGHT BACK", x: 0, y: h / 2 - 150, w, size: 220, font: "Bebas Neue", color: "#fff", align: "center", shadow: { color: c.accent, blur: 60 }, role: "label" },
+      { t: "text", text: "Don't go anywhere", x: 0, y: h / 2 + 90, w, size: 48, font: "Permanent Marker", color: c.accent, align: "center" },
+      { t: "emoji", text: "☕", x: w / 2, y: h / 2 + 260, size: 110 }
+    ] }) },
+    { id: "offline", name: "Offline screen", preset: "tw-offline", tags: "Stream", build: ({ w, h, c, server }) => ({ bg: "#0b0f19", parts: [
+      { t: "rect", x: 0, y: 0, w, h, fill: { angle: 120, stops: [[0, "#9146ff33"], [1, "#00000000"]] }, name: "Tint" },
+      { t: "text", text: "OFFLINE", x: 140, y: 260, w: 1200, size: 260, font: "Bebas Neue", color: "#fff", role: "label" },
+      { t: "text", text: "Live every Tue · Thu · Sat at 8 PM ET", x: 146, y: 560, w: 1400, size: 52, font: "Oswald", weight: 700, color: "#9146ff", role: "date" },
+      { t: "text", text: "Join " + (server || "the Discord") + " while you wait", x: 146, y: 650, w: 1400, size: 40, font: "Inter", weight: 700, color: "#ffffffaa", role: "server" }
+    ] }) },
+    { id: "panel", name: "Stream panel", preset: "tw-panel", tags: "Stream", build: ({ w, h }) => ({ bg: { angle: 135, stops: [[0, "#9146ff"], [1, "#5c16c5"]] }, parts: [
+      { t: "rect", x: 8, y: 8, w: w - 16, h: h - 16, fill: "#00000000", stroke: "#ffffff66", sw: 3, rx: 14, name: "Frame" },
+      { t: "text", text: "ABOUT ME", x: 0, y: h / 2 - 36, w, size: 64, font: "Bebas Neue", color: "#fff", align: "center", role: "label" }
+    ] }) },
+    { id: "icon", name: "Server icon", preset: "dc-icon", tags: "Server", build: ({ w, c, server }) => ({ bg: "", parts: [
+      { t: "circle", cx: w / 2, cy: w / 2, r: w / 2, fill: { angle: 135, stops: [[0, c.accent], [1, c.dark === "#0b0f19" ? "#7c6cff" : c.dark]] }, name: "Circle" },
+      { t: "circle", cx: w / 2, cy: w / 2, r: w / 2 - 34, fill: "#00000000", stroke: "#ffffff55", sw: 8, name: "Ring" },
+      { t: "text", text: (server || "Game Junkies").split(/\s+/).map(s => s[0]).join("").slice(0, 3).toUpperCase(), x: 0, y: w / 2 - 125, w, size: 230, font: "Russo One", color: "#fff", align: "center", role: "label", shadow: { color: "#0006", blur: 20, y: 8 } }
+    ] }) },
+    { id: "banner", name: "Server banner", preset: "dc-banner", tags: "Server", build: ({ w, h, g, c, server }) => ({ bg: c.dark, parts: [
+      { t: "img", srcs: wide(g), x: 0, y: 0, w, h, role: "art" },
+      { t: "rect", x: 0, y: 0, w, h, fill: { angle: 180, stops: [[0, "#00000000"], [1, c.dark + "f0"]] }, name: "Shade" },
+      { t: "text", text: server || "Your server", x: 40, y: h - 170, w: w - 80, size: 84, font: "Bebas Neue", color: "#fff", role: "server" },
+      { t: "text", text: "Deals, game nights and good people", x: 42, y: h - 80, w: w - 80, size: 30, font: "Inter", weight: 700, color: c.accent }
+    ] }) },
+    { id: "welcome", name: "Welcome banner", preset: "strip", tags: "Server", build: ({ w, h, c, server }) => ({ bg: { angle: 90, stops: [[0, "#5865f2"], [1, "#eb459e"]] }, parts: [
+      { t: "text", text: "WELCOME", x: 50, y: 50, w: 700, size: 130, font: "Bebas Neue", color: "#fff", role: "label" },
+      { t: "text", text: "to " + (server || "the server"), x: 56, y: 185, w: 800, size: 44, font: "Montserrat", weight: 800, color: "#ffffffdd", role: "server" },
+      { t: "emoji", text: "👋", x: w - 150, y: h / 2, size: 150, angle: 10 }
+    ] }) },
+    { id: "rules", name: "Rules header", preset: "strip", tags: "Server", build: ({ w, h, c }) => ({ bg: "#0f1724", parts: [
+      { t: "rect", x: 0, y: h - 14, w, h: 14, fill: { angle: 90, stops: [[0, c.accent], [1, "#7c6cff"]] }, name: "Bar" },
+      { t: "text", text: "📜", x: 60, y: 80, w: 140, size: 120, font: "Inter" },
+      { t: "text", text: "SERVER RULES", x: 220, y: 85, w: 900, size: 130, font: "Bebas Neue", color: "#fff", role: "label" }
+    ] }) },
+    { id: "emoji-gg", name: "GG emoji", preset: "dc-emoji", tags: "Emoji", build: ({ w }) => ({ bg: "", parts: [
+      { t: "text", text: "GG", x: 0, y: 14, w, size: 96, font: "Lilita One", color: { angle: 90, stops: [[0, "#ffd60a"], [1, "#ff8a00"]] }, align: "center", stroke: "#1b1030", sw: 14, role: "label" }
+    ] }) },
+    { id: "sticker", name: "Let's go sticker", preset: "dc-sticker", tags: "Emoji", build: ({ w, c }) => ({ bg: "", parts: [
+      { t: "star", cx: w / 2, cy: w / 2, R: 150, r: 128, n: 14, fill: c.accent, stroke: "#fff", sw: 12, name: "Burst" },
+      { t: "text", text: "LET'S GO!", x: 20, y: w / 2 - 78, w: w - 40, size: 76, font: "Bangers", color: "#fff", align: "center", stroke: "#1b1030", sw: 10, lh: .9, role: "label", angle: -8 }
+    ] }) },
+    { id: "wishlist", name: "Wishlist now", preset: "x-post", tags: "Game", build: ({ w, h, g, c }) => ({ bg: c.dark, parts: [
+      { t: "img", srcs: wide(g), x: 0, y: 0, w, h, role: "art", filters: { blur: .08 }, opacity: .6 },
+      { t: "rect", x: 0, y: 0, w, h, fill: { angle: 90, stops: [[0, c.dark + "f5"], [1, c.dark + "40"]] }, name: "Shade" },
+      { t: "img", srcs: [g.art.header, g.art.capsule].filter(Boolean), x: w * .53, y: h * .22, w: w * .4, h: w * .4 * .4675, role: "art", rx: 16, shadow: { color: "#000a", blur: 50, y: 20 } },
+      { t: "text", text: g.name, x: 90, y: h * .24, w: w * .42, size: 84, font: "Montserrat", weight: 900, color: "#fff", role: "title", lh: 1 },
+      { t: "text", text: g.release || "Coming soon", x: 92, y: h * .55, w: w * .4, size: 36, font: "Inter", weight: 700, color: c.accent, role: "release" },
+      { t: "rect", x: 90, y: h * .7, w: 470, h: 96, fill: c.accent, rx: 48, name: "Button" },
+      { t: "text", text: "WISHLIST ON STEAM", x: 90, y: h * .7 + 26, w: 470, size: 40, font: "Bebas Neue", color: "#06121f", align: "center", role: "label", spacing: 60 }
+    ] }) },
+    { id: "soon", name: "Coming soon", preset: "square", tags: "Game", build: ({ w, h, g, c }) => ({ bg: "#000", parts: [
+      { t: "img", srcs: [g.art.portrait, ...wide(g)].filter(Boolean), x: 0, y: 0, w, h, role: "art" },
+      { t: "rect", x: 0, y: h * .45, w, h: h * .55, fill: { angle: 180, stops: [[0, "#00000000"], [1, "#000000f0"]] }, name: "Shade" },
+      { t: "text", text: "COMING SOON", x: 0, y: h * .68, w, size: 130, font: "Bebas Neue", color: "#fff", align: "center", role: "label", spacing: 120 },
+      { t: "text", text: g.release || "Stay tuned", x: 0, y: h * .82, w, size: 44, font: "Inter", weight: 800, color: c.accent, align: "center", role: "release" }
+    ] }) },
+    { id: "patch", name: "Patch notes", preset: "dc-post", tags: "Server", build: ({ w, h, g, c }) => ({ bg: "#0f1724", parts: [
+      { t: "img", srcs: wide(g), x: w * .55, y: 0, w: w * .45, h, role: "art", opacity: .9 },
+      { t: "rect", x: w * .55 - 2, y: 0, w: 280, h, fill: { angle: 90, stops: [[0, "#0f1724"], [1, "#0f172400"]] }, name: "Fade" },
+      { t: "text", text: "PATCH NOTES", x: 60, y: 70, w: 700, size: 104, font: "Bebas Neue", color: "#fff", role: "label" },
+      { t: "text", text: "v1.4 · " + g.name, x: 64, y: 180, w: 640, size: 32, font: "Inter", weight: 800, color: c.accent, role: "title" },
+      { t: "text", text: "✦ New map and two new heroes\n✦ Ranked season 3 starts today\n✦ Fixed the jump bug everyone loved", x: 64, y: 270, w: 620, size: 34, font: "Inter", weight: 700, color: "#ffffffdd", lh: 1.6 }
+    ] }) },
+    { id: "spotlight", name: "Member spotlight", preset: "square", tags: "Server", build: ({ w, h, c, server }) => ({ bg: { angle: 150, stops: [[0, "#5865f2"], [1, "#1a1040"]] }, parts: [
+      { t: "circle", cx: w / 2, cy: h * .4, r: 230, fill: { radial: true, stops: [[0, "#ffffff40"], [1, "#ffffff00"]] }, name: "Glow" },
+      { t: "img", srcs: [S.signedIn ? S.ctx.state.me.user?.avatar?.replace(/size=\d+/, "size=512") : null].filter(Boolean), x: w / 2 - 170, y: h * .4 - 170, w: 340, h: 340, role: "avatar", mask: "circle" },
+      { t: "text", text: "MEMBER OF THE MONTH", x: 0, y: 80, w, size: 64, font: "Bebas Neue", color: "#ffd60a", align: "center", spacing: 120 },
+      { t: "text", text: S.signedIn ? (S.ctx.state.me.user?.username || "Their name") : "Their name", x: 0, y: h * .66, w, size: 90, font: "Montserrat", weight: 900, color: "#fff", align: "center" },
+      { t: "text", text: "Thanks for making " + (server || "the server") + " better", x: 60, y: h * .8, w: w - 120, size: 36, font: "Inter", weight: 700, color: "#ffffffbb", align: "center", role: "server" }
+    ] }) },
+    { id: "ytbanner", name: "Channel banner", preset: "yt-banner", tags: "Stream", build: ({ w, h, g, c }) => ({ bg: c.dark, parts: [
+      { t: "img", srcs: wide(g), x: 0, y: 0, w, h, role: "art", opacity: .55 },
+      { t: "rect", x: 0, y: 0, w, h, fill: { angle: 90, stops: [[0, c.dark], [.5, c.dark + "55"], [1, c.dark]] }, name: "Shade" },
+      { t: "text", text: "YOUR CHANNEL", x: 507, y: 560, w: 1546, size: 190, font: "Bebas Neue", color: "#fff", align: "center", role: "label" },
+      { t: "text", text: "New videos every Friday", x: 507, y: 780, w: 1546, size: 64, font: "Inter", weight: 800, color: c.accent, align: "center", role: "date" }
+    ] }) }
+  ];
+
+  // ---------- the editor ----------
+  async function view(ctx) {
+    const { api, app, h, state, toast } = ctx;
+    H = h;
+    app.replaceChildren(el("div", { class: "panel", text: "Opening the Creator Studio…" }));
+    addCss("/studio/fonts.css"); addCss("/studio/studio.css");
+    try { await addScript("/studio/fabric.min.js"); } catch (e) { app.replaceChildren(el("div", { class: "notice warn", text: e.message })); return; }
+    F = root.fabric;
+    F.FabricObject.customProperties = CUSTOM;
+    Object.assign(F.InteractiveFabricObject.ownDefaults, { cornerColor: "#ffffff", cornerStrokeColor: "#4da3ff", borderColor: "#4da3ff", cornerStyle: "circle", transparentCorners: false,
+      cornerSize: 11, touchCornerSize: 26, borderScaleFactor: 1.6, padding: 2, originX: "center", originY: "center" });
+    Object.assign(F.FabricObject.ownDefaults, { originX: "center", originY: "center" });
+    await fontReady("Inter", 700);
+
+    const signedIn = Boolean(state.me);
+    const servers = signedIn ? (state.me.servers || []).filter(g => g.manageable && g.bot !== false) : [];
+    Object.assign(S, { ctx, api, toast, signedIn, servers, server: servers[0]?.name || "", preset: PRESET["dc-post"], w: 1200, h: 675, z: 1, hist: [], hi: -1, loading: false,
+      id: null, name: "Untitled design", dirty: false, game: null, free: null, colors: null, tab: "templates", guides: true, snap: true, clip: [] });
+
+    // the parts of the page
+    const nameIn = el("input", { type: "text", value: S.name, "aria-label": "Design name", maxlength: "80" });
+    const sizeLbl = el("span", { class: "cs-size" });
+    const saveLbl = el("span", { class: "cs-save", "aria-live": "polite" });
+    const undoB = el("button", { type: "button", class: "cs-ib", title: "Undo (Ctrl+Z)", "aria-label": "Undo", text: "↶" });
+    const redoB = el("button", { type: "button", class: "cs-ib", title: "Redo (Ctrl+Y)", "aria-label": "Redo", text: "↷" });
+    const zoomLbl = el("span", { class: "cs-zoom" });
+    const ib = (text, title, fn, lbl) => { const b = el("button", { type: "button", class: "cs-ib", title, "aria-label": title }, text, lbl ? el("span", { class: "cs-lbl", text: lbl }) : null); b.addEventListener("click", fn); return b; };
+    const guideB = ib("▦", "Show or hide guides", () => { S.guides = !S.guides; guideB.classList.toggle("on", S.guides); drawZones(); });
+    guideB.classList.add("on");
+    const bar = el("div", { class: "cs-bar" },
+      el("div", { class: "cs-name" }, nameIn, sizeLbl),
+      el("div", { class: "cs-tools" }, undoB, redoB, ib("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomLbl, ib("+", "Zoom in", () => zoomBy(1.25)), ib("⤢", "Fit to screen", fit), guideB),
+      saveLbl,
+      el("div", { class: "cs-tools" },
+        ib("📁", "My designs", () => designsModal(), "My designs"),
+        ib("＋", "New design", () => newModal(), "New"),
+        ib("⬇", "Download PNG", () => quickDownload(), "Download"),
+        (() => { const b = el("button", { type: "button", class: "cs-ib cs-go", text: "Use it ✦" }); b.addEventListener("click", () => useModal()); return b; })()));
+
+    const rail = el("nav", { class: "cs-rail", "aria-label": "Studio tools" });
+    const drawer = el("aside", { class: "cs-drawer" });
+    const props = el("aside", { class: "cs-props" });
+    const cEl = el("canvas");
+    const zones = el("div", { class: "cs-over" });
+    const guidesC = el("canvas", { class: "cs-guides" });
+    const empty = el("div", { class: "cs-empty" });
+    const paper = el("div", { class: "cs-paper" }, cEl, zones, guidesC, empty);
+    const floatBar = el("div", { class: "cs-float", hidden: true });
+    const stage = el("div", { class: "cs-stage" }, paper, floatBar);
+    const main = el("div", { class: "cs-main" }, rail, drawer, stage, props);
+    const rootEl = el("div", { class: "cs" }, bar, main);
+    app.replaceChildren(rootEl);
+    document.body.classList.add("studio-on");
+    // The studio wants the room: tuck the site menu away while it's open (not saved, so it comes back after).
+    if (ctx.setSideHidden && window.innerWidth < 1750 && !document.body.classList.contains("side-hidden")) { ctx.setSideHidden(true, true); S.autoHid = true; setTimeout(() => fit(), 320); }
+    Object.assign(S, { rootEl, stage, paper, zones, guidesC, empty, drawer, props, floatBar, nameIn, sizeLbl, saveLbl, undoB, redoB, zoomLbl });
+
+    const canvas = new F.Canvas(cEl, { preserveObjectStacking: true, backgroundColor: "#0f1724", stopContextMenu: true, fireRightClick: true, selectionColor: "rgba(77,163,255,.12)", selectionBorderColor: "#4da3ff", selectionLineWidth: 1.5 });
+    S.canvas = canvas;
+
+    // tabs
+    const TABS = [["templates", "🪄", "Templates"], ["sizes", "📐", "Sizes"], ["text", "𝐓", "Text"], ["shapes", "◆", "Shapes"], ["uploads", "⬆", "Uploads"],
+      ["games", "🎮", "Game art"], ["elements", "✨", "Elements"], ["draw", "✏️", "Draw"], ["bg", "🎨", "Colors"], ["layers", "☰", "Layers"]];
+    function drawRail() {
+      rail.replaceChildren(...TABS.map(([id, ic, label]) => {
+        const b = el("button", { type: "button", class: "cs-tab" + (S.tab === id ? " on" : ""), "aria-pressed": String(S.tab === id) }, el("b", { "aria-hidden": "true", text: ic }), label);
+        b.addEventListener("click", () => { if (S.tab === "draw" && id !== "draw" && S.canvas.isDrawingMode) S.canvas.isDrawingMode = false; S.tab = id; drawRail(); drawDrawer(); });
+        return b;
+      }));
+    }
+    S.drawDrawer = () => drawDrawer();
+
+    // ---------- events ----------
+    canvas.on("object:added", () => { if (!S.loading) { commit(); } });
+    canvas.on("object:removed", () => { if (!S.loading) { commit(); } });
+    canvas.on("object:modified", () => { if (!S.loading) commit(); clearGuides(); });
+    canvas.on("text:changed", () => commitSoon());
+    canvas.on("selection:created", selChanged); canvas.on("selection:updated", selChanged); canvas.on("selection:cleared", selChanged);
+    canvas.on("object:moving", snapMove);
+    canvas.on("object:rotating", e => { if (e.e?.shiftKey) { e.target.rotate(Math.round(e.target.angle / 15) * 15); } });
+    canvas.on("path:created", e => { e.path.set({ svcName: "Drawing" }); });
+    canvas.on("mouse:down", e => { closeCtx(); if (e.e?.button === 2) { if (e.target && !e.target.svcLocked && !selList().includes(e.target)) canvas.setActiveObject(e.target); canvas.requestRenderAll(); ctxMenu(e.e); } });
+    canvas.on("mouse:up", clearGuides);
+    canvas.on("object:scaling", e => { if (isImg(e.target) && e.target.svcFrame) { /* a framed picture keeps its frame */ } });
+    canvas.on("mouse:dblclick", e => { if (isImg(e.target)) { S.tab = "layers"; } });
+
+    nameIn.addEventListener("input", () => { S.name = nameIn.value.trim() || "Untitled design"; markDirty(); });
+    undoB.addEventListener("click", undo); redoB.addEventListener("click", redo);
+
+    // keys, paste and dropped files, only while the studio is open
+    const onKey = e => {
+      if (!rootEl.isConnected) return cleanup();
+      if (document.querySelector(".cs-modal-bg")) { if (e.key === "Escape") document.querySelector(".cs-modal-bg")?.remove(); return; }
+      const t = e.target, tag = (t?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || t?.isContentEditable || editing()) return;
+      const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), a = canvas.getActiveObject();
+      if (mod && k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      else if (mod && k === "y") { e.preventDefault(); redo(); }
+      else if (mod && k === "s") { e.preventDefault(); saveNow(); }
+      else if (mod && k === "d") { e.preventDefault(); duplicate(); }
+      else if (mod && k === "c" && a) { copySel(); }
+      else if (mod && k === "g") { e.preventDefault(); e.shiftKey ? ungroup() : group(); }
+      else if (mod && k === "a") { e.preventDefault(); const objs = canvas.getObjects().filter(o => !o.svcLocked && o.visible); if (objs.length) { canvas.setActiveObject(new F.ActiveSelection(objs, { canvas })); canvas.requestRenderAll(); } }
+      else if ((k === "delete" || k === "backspace") && a) { e.preventDefault(); removeSel(); }
+      else if (k === "escape") { canvas.discardActiveObject(); canvas.requestRenderAll(); closeCtx(); if (canvas.isDrawingMode) { canvas.isDrawingMode = false; drawDrawer(); } }
+      else if (e.key === "?") { e.preventDefault(); helpModal(); }
+      else if (mod && k === "x" && a) { e.preventDefault(); copySel().then(removeSel); }
+      else if (a && k.startsWith("arrow")) { e.preventDefault(); const d = e.shiftKey ? 10 : 1; a.set({ left: a.left + (k === "arrowleft" ? -d : k === "arrowright" ? d : 0), top: a.top + (k === "arrowup" ? -d : k === "arrowdown" ? d : 0) }); a.setCoords(); canvas.requestRenderAll(); commitSoon(); refreshProps(); }
+    };
+    const onPaste = async e => {
+      if (!rootEl.isConnected) return cleanup();
+      const tag = (e.target?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || editing()) return;
+      const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith("image/"));
+      if (files.length) { e.preventDefault(); for (const f of files) await addFile(f); return; }
+      if (S.clip.length) { e.preventDefault(); return pasteSel(); }
+      const text = e.clipboardData?.getData("text/plain");
+      if (text && text.trim()) { e.preventDefault(); if (/^https:\/\/\S+\.(png|jpe?g|webp|gif)(\?\S*)?$/i.test(text.trim())) addImageUrl(text.trim()); else addText(text.trim().slice(0, 500), { size: 56 }); }
+    };
+    const onResize = () => { if (!rootEl.isConnected) return cleanup(); fit(); };
+    function cleanup() {
+      document.removeEventListener("keydown", onKey); document.removeEventListener("paste", onPaste); window.removeEventListener("resize", onResize);
+      document.body.classList.remove("studio-on");
+      if (S.autoHid && ctx.setSideHidden) { let keep = false; try { keep = localStorage.getItem("svc_side_hidden") === "1"; } catch { /* fine */ } if (!keep) ctx.setSideHidden(false, true); S.autoHid = false; }
+      clearTimeout(S.saveT);
+      if (S.dirty && S.signedIn) saveNow(true);
+      try { canvas.dispose(); } catch { /* already gone */ }
+    }
+    document.addEventListener("keydown", onKey); document.addEventListener("paste", onPaste); window.addEventListener("resize", onResize);
+    document.addEventListener("mousedown", e => { if (!e.target.closest?.(".cs-ctx")) closeCtx(); }, true);
+    new MutationObserver((_m, obs) => { if (!rootEl.isConnected) { obs.disconnect(); cleanup(); } }).observe(app, { childList: true });
+    stage.addEventListener("dragover", e => { e.preventDefault(); stage.classList.add("drop"); });
+    stage.addEventListener("dragleave", () => stage.classList.remove("drop"));
+    stage.addEventListener("drop", async e => { e.preventDefault(); stage.classList.remove("drop"); for (const f of [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith("image/"))) await addFile(f); });
+    stage.addEventListener("wheel", e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
+    stage.addEventListener("mousedown", e => { if (e.target === stage) { canvas.discardActiveObject(); canvas.requestRenderAll(); } });
+
+    drawRail(); drawDrawer(); drawProps();
+
+    // open what they had last, or a fresh post-sized canvas
+    let draft = null; try { draft = JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch { draft = null; }
+    const want = new URLSearchParams(location.search).get("design");
+    if (want && signedIn) { try { await openProject(want); } catch { await fresh(); } }
+    else if (draft?.doc) { S.id = draft.id || null; S.name = draft.name || "Untitled design"; nameIn.value = S.name; await loadDoc(draft.doc); }
+    else await fresh();
+    requestAnimationFrame(fit);
+  }
+
+  async function fresh(presetId = "dc-post") {
+    S.id = null; S.name = "Untitled design"; S.nameIn.value = S.name;
+    await setSize(PRESET[presetId], { keep: false });
+    S.canvas.clear(); S.canvas.backgroundColor = PRESET[presetId].clear ? "" : "#0f1724";
+    S.hist = []; S.hi = -1; commit(true);
+    S.dirty = false; setSave("");
+  }
+
+  // ---------- size and zoom ----------
+  async function setSize(p, { keep = true, scale = false } = {}) {
+    const ow = S.w, oh = S.h;
+    S.preset = p; S.w = p.w; S.h = p.h;
+    if (keep && scale && ow && oh) {
+      const s = Math.min(p.w / ow, p.h / oh);
+      S.canvas.getObjects().forEach(o => { o.set({ left: (o.left - ow / 2) * s + p.w / 2, top: (o.top - oh / 2) * s + p.h / 2, scaleX: o.scaleX * s, scaleY: o.scaleY * s }); o.setCoords(); });
+      S.canvas.getObjects().filter(o => o.svcRole === "bgimg" || (isImg(o) && o.svcFrame && Math.abs(o.getScaledWidth() - ow * s) < 2)).forEach(o => fillCanvasWith(o));
+    }
+    S.sizeLbl.textContent = `${p.name} · ${p.w}×${p.h}`;
+    fit(); drawZones();
+  }
+  function applyZoom() {
+    const c = S.canvas, w = Math.max(1, Math.round(S.w * S.z)), hh = Math.max(1, Math.round(S.h * S.z));
+    c.setDimensions({ width: w, height: hh }); c.setZoom(S.z);
+    Object.assign(S.paper.style, { width: w + "px", height: hh + "px" });
+    const dpr = window.devicePixelRatio || 1;
+    S.guidesC.width = w * dpr; S.guidesC.height = hh * dpr;
+    S.zoomLbl.textContent = Math.round(S.z * 100) + "%";
+    c.calcOffset(); c.requestRenderAll(); drawZones();
+  }
+  function fit() {
+    const st = S.stage; if (!st || !st.isConnected) return;
+    const phone = window.innerWidth < 760, pad = phone ? 30 : 60;
+    const aw = Math.max(80, st.clientWidth - pad);
+    if (phone) { // the canvas takes the width and stays pinned at the top while the tools scroll under it
+      S.z = clamp(Math.min(aw / S.w, (window.innerHeight * .42) / S.h, S.w <= 160 ? 2.5 : 1), .04, 4);
+      st.style.height = Math.round(S.h * S.z + pad) + "px";
+    } else {
+      st.style.height = "";
+      const ah = Math.max(80, st.clientHeight - pad);
+      S.z = clamp(Math.min(aw / S.w, ah / S.h, S.w <= 160 ? 3 : 1), .04, 4);
+    }
+    applyZoom();
+  }
+  function zoomBy(f) { S.z = clamp(S.z * f, .04, 4); applyZoom(); }
+  function drawZones() {
+    const p = S.preset; S.zones.replaceChildren();
+    if (S.grid) { const g = S.grid / S.w * 100, gv = S.grid / S.h * 100; S.zones.append(el("div", { style: { position: "absolute", inset: "0", backgroundImage: "linear-gradient(to right, rgba(77,163,255,.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(77,163,255,.28) 1px, transparent 1px)", backgroundSize: `${g}% ${gv}%` } })); }
+    if (!S.guides || !p?.zones) return;
+    for (const zn of p.zones) {
+      if (zn.circle) { S.zones.append(el("div", { class: "cs-zone circle", style: { inset: "0" } })); continue; }
+      S.zones.append(el("div", { class: "cs-zone" + (zn.cover ? " cover" : ""), style: { left: zn.x / p.w * 100 + "%", top: zn.y / p.h * 100 + "%", width: zn.w / p.w * 100 + "%", height: zn.h / p.h * 100 + "%" } },
+        el("span", { text: zn.label })));
+    }
+  }
+
+  // ---------- snapping ----------
+  function snapMove(e) {
+    const o = e.target;
+    if (S.grid && !e.e?.altKey) { const b0 = o.getBoundingRect(), gx = Math.round(b0.left / S.grid) * S.grid - b0.left, gy = Math.round(b0.top / S.grid) * S.grid - b0.top; o.set({ left: o.left + gx, top: o.top + gy }); o.setCoords(); return; }
+    if (!S.snap || e.e?.altKey) return clearGuides();
+    const b = o.getBoundingRect(), tol = 7 / S.z, xs = [0, S.w / 2, S.w], ys = [0, S.h / 2, S.h];
+    for (const x of S.canvas.getObjects()) {
+      if (x === o || !x.visible || (o.type === "activeselection" && o.contains?.(x))) continue;
+      const r = x.getBoundingRect(); xs.push(r.left, r.left + r.width / 2, r.left + r.width); ys.push(r.top, r.top + r.height / 2, r.top + r.height);
+    }
+    const near = (edges, lines) => { let best = null; for (const ed of edges) for (const l of lines) { const d = l - ed; if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, l }; } return best; };
+    const bx = near([b.left, b.left + b.width / 2, b.left + b.width], xs), by = near([b.top, b.top + b.height / 2, b.top + b.height], ys);
+    if (bx) o.set({ left: o.left + bx.d }); if (by) o.set({ top: o.top + by.d });
+    o.setCoords();
+    const g = S.guidesC.getContext("2d"), dpr = window.devicePixelRatio || 1;
+    g.setTransform(dpr * S.z, 0, 0, dpr * S.z, 0, 0); g.clearRect(0, 0, S.w, S.h);
+    g.strokeStyle = "#ff3ea5"; g.lineWidth = 1 / S.z; g.setLineDash([5 / S.z, 4 / S.z]);
+    if (bx) { g.beginPath(); g.moveTo(bx.l, 0); g.lineTo(bx.l, S.h); g.stroke(); }
+    if (by) { g.beginPath(); g.moveTo(0, by.l); g.lineTo(S.w, by.l); g.stroke(); }
+  }
+  function clearGuides() { const g = S.guidesC?.getContext("2d"); if (g) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S.guidesC.width, S.guidesC.height); } }
+
+  // ---------- history, saving ----------
+  const snapshot = () => JSON.stringify(S.canvas.toObject(CUSTOM));
+  function commit(initial) {
+    if (S.loading) return;
+    const snap = snapshot();
+    if (S.hist[S.hi] === snap) return;
+    S.hist = S.hist.slice(0, S.hi + 1); S.hist.push(snap);
+    if (S.hist.length > 80) S.hist.shift();
+    S.hi = S.hist.length - 1;
+    updateUndo();
+    if (!initial) markDirty();
+    S.empty.textContent = S.canvas.getObjects().length ? "" : "Pick a template, add text, or drop a picture here";
+    drawLayersIfOpen(); previewSoon();
+  }
+  function commitSoon() { clearTimeout(S.cT); S.cT = setTimeout(() => commit(), 300); }
+  function updateUndo() { S.undoB.disabled = S.hi <= 0; S.redoB.disabled = S.hi >= S.hist.length - 1; }
+  async function restore(i) {
+    S.loading = true;
+    try { await S.canvas.loadFromJSON(S.hist[i]); await fontsFor(S.canvas.getObjects()); } finally { S.loading = false; }
+    S.hi = i; updateUndo(); applyZoom(); markDirty(); drawProps(); drawLayersIfOpen(); previewSoon();
+  }
+  function undo() { if (S.hi > 0) restore(S.hi - 1); }
+  function redo() { if (S.hi < S.hist.length - 1) restore(S.hi + 1); }
+  function docOf() { return JSON.stringify({ v: 1, w: S.w, h: S.h, preset: S.preset.id, fonts: S.fonts || {}, canvas: S.canvas.toObject(CUSTOM) }); }
+  async function loadDoc(raw) {
+    const d = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const p = PRESET[d.preset] ?? { id: "custom", name: "Custom", w: d.w, h: d.h, pv: "post" };
+    S.fonts = {};
+    for (const [name, data] of Object.entries(d.fonts || {})) await registerFont(name, data).catch(() => {});
+    await setSize({ ...p, w: d.w, h: d.h }, { keep: false });
+    S.loading = true;
+    try { await S.canvas.loadFromJSON(d.canvas); await fontsFor(S.canvas.getObjects()); } finally { S.loading = false; }
+    S.hist = []; S.hi = -1; commit(true); applyZoom(); drawProps(); S.dirty = false;
+  }
+  function setSave(text, kind) { S.saveLbl.textContent = text; S.saveLbl.className = "cs-save" + (kind ? " " + kind : ""); }
+  function markDirty() {
+    S.dirty = true;
+    try { localStorage.setItem(DRAFT, JSON.stringify({ id: S.id, name: S.name, doc: docOf() })); } catch { /* too big for this browser's storage; the account copy still works */ }
+    if (!S.signedIn) { setSave("Saved in this browser"); return; }
+    setSave("Saving…"); clearTimeout(S.saveT); S.saveT = setTimeout(() => saveNow(), 2500);
+  }
+  function thumb() {
+    const m = Math.min(1, 360 / Math.max(S.w, S.h));
+    return exportURL({ format: "jpeg", quality: .72, scale: m, bg: "#0f1724" });
+  }
+  async function saveNow(quiet) {
+    if (!S.signedIn) { if (!quiet) S.toast("Sign in to keep designs on your account. This one is saved in this browser for now."); return; }
+    clearTimeout(S.saveT);
+    if (S.saving) { S.saveAgain = true; return; }
+    if (Date.now() - (S.lastSave || 0) < 1000) { clearTimeout(S.saveT); S.saveT = setTimeout(() => saveNow(quiet), 1100); return; }
+    S.saving = true;
+    try {
+      const r = await S.api("/api/studio/project", { id: S.id, name: S.name, w: S.w, h: S.h, preset: S.preset.id, doc: docOf(), thumb: thumb() });
+      S.id = r.id; S.dirty = false;
+      try { localStorage.setItem(DRAFT, JSON.stringify({ id: S.id, name: S.name, doc: docOf() })); } catch { /* fine */ }
+      setSave("✓ Saved to your account", "ok");
+    } catch (e) {
+      if (/slow down/i.test(e.message)) { setSave("Saving…"); S.saveT = setTimeout(() => saveNow(true), 2500); }
+      else setSave("Couldn't save: " + e.message, "bad");
+    }
+    finally { S.saving = false; S.lastSave = Date.now(); if (S.saveAgain) { S.saveAgain = false; clearTimeout(S.saveT); S.saveT = setTimeout(() => saveNow(true), 1200); } }
+  }
+  async function openProject(id) {
+    const { project } = await S.api("/api/studio/project?id=" + encodeURIComponent(id));
+    S.id = project.id; S.name = project.name; S.nameIn.value = project.name;
+    await loadDoc(project.doc);
+    setSave("✓ Saved to your account", "ok");
+  }
+
+  // ---------- export ----------
+  function exportURL({ format = "png", quality = .92, scale = 1, bg = null } = {}) {
+    const c = S.canvas, old = c.backgroundColor;
+    const active = c.getActiveObject(); if (active?.isEditing) active.exitEditing();
+    if (bg && (!old || format === "jpeg")) c.backgroundColor = old || bg;
+    try { return c.toDataURL({ format, quality, multiplier: scale / S.z, enableRetinaScaling: false }); }
+    finally { c.backgroundColor = old; }
+  }
+  /** The design drawn into a set size (cropped to fill, like a cover photo). */
+  async function renderTo(tw, th, mime = "image/png", quality = .9) {
+    const src = new Image(); src.src = exportURL({ format: "png", scale: Math.min(1, Math.max(tw / S.w, th / S.h) * 1.001) });
+    await src.decode();
+    const c = document.createElement("canvas"); c.width = tw; c.height = th;
+    const x = c.getContext("2d");
+    if (mime === "image/jpeg") { x.fillStyle = typeof S.canvas.backgroundColor === "string" && S.canvas.backgroundColor ? S.canvas.backgroundColor : "#0f1724"; x.fillRect(0, 0, tw, th); }
+    const s = Math.max(tw / src.width, th / src.height), dw = src.width * s, dh = src.height * s;
+    x.imageSmoothingQuality = "high"; x.drawImage(src, (tw - dw) / 2, (th - dh) / 2, dw, dh);
+    return c.toDataURL(mime, quality);
+  }
+  const fileName = ext => `${(S.name || "design").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "design"}.${ext}`;
+  function download(url, name) { const a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); }
+  function quickDownload() { download(exportURL({ format: "png" }), fileName("png")); }
+
+  // ---------- adding things ----------
+  function place(o, { select = true } = {}) {
+    if (o.left === undefined || (o.left === 0 && o.top === 0)) o.set({ left: S.w / 2, top: S.h / 2 });
+    S.canvas.add(o);
+    if (select) { S.canvas.setActiveObject(o); }
+    S.canvas.requestRenderAll();
+    return o;
+  }
+  async function addText(text, { size = 72, font = "Montserrat", weight = 800, color = "#ffffff", role: _role, ...more } = {}) {
+    await fontReady(font, weight);
+    const width = Math.min(S.w * .85, Math.max(size * 2, text.length * size * .62));
+    const t = new F.Textbox(text, { left: S.w / 2, top: S.h / 2, width, fontSize: size, fontFamily: font, fontWeight: weight, fill: color, textAlign: "center", lineHeight: 1.05, splitByGrapheme: false, ...more });
+    return place(t);
+  }
+  function shapeOf(kind, size, fill = "#4da3ff") {
+    const r = size / 2, base = { fill, left: S.w / 2, top: S.h / 2, strokeUniform: true };
+    switch (kind) {
+      case "rect": return new F.Rect({ ...base, width: size * 1.4, height: size, svcName: "Rectangle" });
+      case "round": return new F.Rect({ ...base, width: size * 1.4, height: size, rx: size * .18, ry: size * .18, svcName: "Rounded box" });
+      case "pill": return new F.Rect({ ...base, width: size * 2, height: size * .6, rx: size * .3, ry: size * .3, svcName: "Pill" });
+      case "circle": return new F.Circle({ ...base, radius: r, svcName: "Circle" });
+      case "triangle": return new F.Triangle({ ...base, width: size, height: size * .9, svcName: "Triangle" });
+      case "star": return new F.Polygon(starPoints(5, r, r * .45), { ...base, svcName: "Star" });
+      case "burst": return new F.Polygon(starPoints(16, r, r * .82), { ...base, svcName: "Burst" });
+      case "hex": return new F.Polygon(polyPoints(6, r), { ...base, svcName: "Hexagon" });
+      case "diamond": return new F.Polygon(polyPoints(4, r), { ...base, svcName: "Diamond" });
+      case "line": return new F.Rect({ ...base, width: size * 2, height: Math.max(4, size * .05), svcName: "Line" });
+      case "arrow": return new F.Path("M0 35 H60 V10 L100 50 L60 90 V65 H0 Z", { ...base, scaleX: size / 100, scaleY: size / 100, svcName: "Arrow" });
+      case "heart": return new F.Path("M50 88 C20 65 2 48 2 28 C2 12 15 2 28 2 C38 2 46 8 50 16 C54 8 62 2 72 2 C85 2 98 12 98 28 C98 48 80 65 50 88 Z", { ...base, scaleX: size / 100, scaleY: size / 100, svcName: "Heart" });
+      case "bubble": return new F.Path("M12 4 H88 Q96 4 96 12 V62 Q96 70 88 70 H40 L20 92 L24 70 H12 Q4 70 4 62 V12 Q4 4 12 4 Z", { ...base, scaleX: size / 100, scaleY: size / 100, svcName: "Speech bubble" });
+      case "ring": return new F.Circle({ ...base, radius: r, fill: "", stroke: fill, strokeWidth: Math.max(4, size * .08), svcName: "Ring" });
+      default: return new F.Rect({ ...base, width: size, height: size });
+    }
+  }
+  /** Shrinks big pictures before they go in, so designs stay quick to save and open. */
+  function shrink(img, max = 2000) {
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0, c.width, c.height);
+    let alpha = false;
+    try { const d = x.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 7) if (d[i] < 250) { alpha = true; break; } } catch { alpha = true; }
+    const webp = c.toDataURL("image/webp", .9);
+    if (webp.startsWith("data:image/webp")) return webp;
+    return alpha ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", .9);
+  }
+  async function addFile(file) {
+    if (file.size > 25 * 1024 * 1024) { S.toast("That picture is over 25 MB. Try a smaller one.", "error"); return; }
+    const url = URL.createObjectURL(file);
+    try {
+      const im = new Image(); im.src = url; await im.decode();
+      const data = file.type === "image/gif" ? await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); }) : shrink(im);
+      const o = await F.FabricImage.fromURL(data);
+      fitInside(o, S.w * .7, S.h * .7); o.svcName = file.name.replace(/\.[a-z]+$/i, "").slice(0, 40) || "Picture";
+      place(o);
+    } catch { S.toast("That file didn't open as a picture.", "error"); }
+    finally { URL.revokeObjectURL(url); }
+  }
+  async function addImageUrl(u, opts = {}) {
+    try {
+      const o = await F.FabricImage.fromURL(/^https:/.test(u) ? art(u) : u, { crossOrigin: "anonymous" });
+      if (!o.width) throw new Error("empty");
+      fitInside(o, S.w * (opts.size ?? .7), S.h * (opts.size ?? .7)); o.svcName = opts.name || "Picture";
+      if (opts.fill) fillCanvasWith(o);
+      place(o);
+      if (opts.fill) { S.canvas.sendObjectToBack(o); commit(); }
+      return o;
+    } catch { S.toast("That picture couldn't be loaded.", "error"); return null; }
+  }
+  function fitInside(o, bw, bh) { const s = Math.min(bw / o.width, bh / o.height, 1e9); o.set({ scaleX: s, scaleY: s }); }
+  const natural = o => { const e = o.getElement(); return { w: e.naturalWidth || e.width, h: e.naturalHeight || e.height }; };
+  /** Crops a picture to fill a frame (fx/fy pick which part shows, 0 to 1). */
+  function cover(o, fw, fh, fx = .5, fy = .5) {
+    const n = natural(o), s = Math.max(fw / n.w, fh / n.h), cw = fw / s, ch = fh / s;
+    o.set({ cropX: (n.w - cw) * fx, cropY: (n.h - ch) * fy, width: cw, height: ch, scaleX: s, scaleY: s, svcFrame: { w: fw, h: fh, fx, fy } });
+    o.setCoords();
+  }
+  function fillCanvasWith(o) { cover(o, S.w, S.h, o.svcFrame?.fx ?? .5, o.svcFrame?.fy ?? .5); o.set({ left: S.w / 2, top: S.h / 2, angle: 0 }); o.setCoords(); }
+
+  // ---------- templates: building and refilling ----------
+  async function loadImg(srcs) {
+    for (const s of srcs) {
+      if (!s) continue;
+      try { const o = await F.FabricImage.fromURL(art(s), { crossOrigin: "anonymous" }); if (o.width > 2) return o; } catch { /* try the next one */ }
+    }
+    return null;
+  }
+  function gameData(g) {
+    if (!g) return SAMPLE;
+    const by = k => g.pics.find(p => p.kind === k)?.url;
+    return { ...g, art: { hero: by("hero"), header: by("header"), capsule: by("capsule"), logo: by("logo"), portrait: by("portrait"), background: by("background"), shots: g.pics.filter(p => p.kind === "shot").map(p => p.url) } };
+  }
+  async function colorsFor(g) {
+    if (!g) return { accent: "#4da3ff", accent2: "#ffd60a", dark: "#0b0f19" };
+    if (S.colors?.appid === g.appid) return S.colors;
+    const o = await loadImg([g.art.header, g.art.capsule, g.art.hero]);
+    const p = (o && paletteOf(o.getElement())) || { accent: "#4da3ff", accent2: "#ffd60a", dark: "#0b0f19" };
+    S.colors = { ...p, appid: g.appid };
+    return S.colors;
+  }
+  async function partOf(p, ctx) {
+    const common = { opacity: p.opacity ?? 1, angle: p.angle ?? 0, svcRole: p.role, svcName: p.name };
+    const sh = p.shadow ? new F.Shadow({ color: p.shadow.color, blur: p.shadow.blur ?? 0, offsetX: p.shadow.x ?? 0, offsetY: p.shadow.y ?? 0 }) : null;
+    if (p.t === "rect") return new F.Rect({ ...common, left: p.x + p.w / 2, top: p.y + p.h / 2, width: p.w, height: p.h, rx: p.rx ?? 0, ry: p.rx ?? 0, fill: gradient(p.fill), stroke: p.stroke ?? null, strokeWidth: p.sw ?? 0, strokeUniform: true, shadow: sh });
+    if (p.t === "circle") return new F.Circle({ ...common, left: p.cx, top: p.cy, radius: p.r, fill: gradient(p.fill), stroke: p.stroke ?? null, strokeWidth: p.sw ?? 0, shadow: sh });
+    if (p.t === "star") return new F.Polygon(starPoints(p.n ?? 5, p.R, p.r), { ...common, left: p.cx, top: p.cy, fill: gradient(p.fill), stroke: p.stroke ?? null, strokeWidth: p.sw ?? 0, strokeLineJoin: "round", shadow: sh, svcName: p.name ?? "Star" });
+    if (p.t === "shape") { const o = shapeOf(p.kind, p.size, p.fill); o.set({ ...common, left: p.cx, top: p.cy, stroke: p.stroke ?? null, strokeWidth: p.sw ?? 0, strokeLineJoin: "round", shadow: sh }); return o; }
+    if (p.t === "text" || p.t === "emoji") {
+      if (p.t === "text" && !p.text) return null;
+      const font = p.font ?? "Inter"; await fontReady(font, p.weight ?? 400);
+      const t = new F.Textbox(p.text, { ...common, fontFamily: p.t === "emoji" ? "Inter" : font, fontWeight: p.weight ?? 400, fontSize: p.size, fill: gradient(p.color ?? "#fff"), width: p.w ?? p.size * 1.4,
+        textAlign: p.align ?? (p.t === "emoji" ? "center" : "left"), lineHeight: p.lh ?? 1.08, charSpacing: p.spacing ?? 0, stroke: p.stroke ?? null, strokeWidth: p.sw ?? 0, paintFirst: "stroke",
+        strokeLineJoin: "round", linethrough: Boolean(p.strike), shadow: sh, originX: p.t === "emoji" ? "center" : "left", originY: p.t === "emoji" ? "center" : "top", left: p.x, top: p.y });
+      t.initDimensions();
+      // keep the text where the template meant, but turn the anchor into the middle like everything else
+      const c = t.getCenterPoint(); t.set({ originX: "center", originY: "center" }); t.setPositionByOrigin(c, "center", "center");
+      if (!p.align && t.textAlign === "left" && p.t === "text") t.set({ textAlign: "left" });
+      return t;
+    }
+    if (p.t === "img") {
+      const o = await loadImg(p.srcs || []);
+      if (!o) return new F.Rect({ ...common, left: p.x + p.w / 2, top: p.y + p.h / 2, width: p.w, height: p.h, rx: p.rx ?? 0, ry: p.rx ?? 0, fill: gradient({ angle: 135, stops: [[0, ctx.c.accent + "55"], [1, ctx.c.dark]] }), svcName: "Picture spot", svcRole: p.role });
+      cover(o, p.w, p.h);
+      o.set({ ...common, left: p.x + p.w / 2, top: p.y + p.h / 2, shadow: sh, svcName: p.name ?? "Game art" });
+      if (p.rx) setMask(o, "rounded", p.rx);
+      if (p.mask) setMask(o, p.mask);
+      if (p.filters) { setFilters(o, p.filters); }
+      return o;
+    }
+    if (p.t === "logo") {
+      if (!p.src) return null;
+      const o = await loadImg([p.src]);
+      if (!o) return null;
+      const s = Math.min(p.w / o.width, p.h / o.height);
+      o.set({ scaleX: s, scaleY: s, svcRole: "logo", svcName: "Game logo", left: p.align === "left" ? p.x + o.width * s / 2 : p.x + p.w / 2, top: p.y + p.h / 2, shadow: new F.Shadow({ color: "#000a", blur: 24, offsetY: 6 }) });
+      return o;
+    }
+    return null;
+  }
+  async function applyTemplate(tpl) {
+    const p = PRESET[tpl.preset];
+    if (S.canvas.getObjects().length && !confirm("Replace what's on the canvas with this template? (Undo brings it back.)")) return;
+    S.drawer.classList.add("busy");
+    try {
+      const g = gameData(S.game), c = await colorsFor(S.game ? g : null);
+      const ctx = { w: p.w, h: p.h, g, c, server: S.server, free: S.free };
+      const spec = tpl.build(ctx);
+      await setSize(p, { keep: false });
+      S.loading = true;
+      S.canvas.clear();
+      S.canvas.backgroundColor = spec.bg ? gradient(spec.bg) : "";
+      const objs = [];
+      for (const part of spec.parts) { const o = await partOf(part, ctx); if (o) objs.push(o); }
+      if (objs.some(o => o.svcRole === "logo")) objs.filter(o => o.svcRole === "title" && (o.fontSize ?? 0) >= 60).forEach(o => o.set({ visible: false }));
+      objs.forEach(o => S.canvas.add(o));
+      if (S.name === "Untitled design" || S.name.startsWith(S.lastTplName || "\u0000")) { S.name = tpl.name + (S.game ? " · " + S.game.name : ""); S.nameIn.value = S.name; S.lastTplName = tpl.name; }
+    } finally { S.loading = false; S.drawer.classList.remove("busy"); }
+    S.canvas.requestRenderAll(); fit(); commit(); drawProps();
+    if (window.innerWidth < 760) S.stage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  /** Puts the picked game into the design you already have: its art, logo, name, price and dates. */
+  async function swapGame() {
+    if (!S.game) return;
+    const g = gameData(S.game), objs = S.canvas.getObjects();
+    const priced = g.price && !g.price.free;
+    const set = (role, text) => objs.filter(o => o.svcRole === role && isText(o)).forEach(o => { if (text === null) return; o.set({ text }); o.initDimensions?.(); });
+    S.loading = true;
+    try {
+      set("title", g.name);
+      if (priced) { set("price", money(g.price.now, g.price.currency)); set("regular", g.price.regular ? "was " + money(g.price.regular, g.price.currency) : ""); set("low", g.price.low ? "Lowest ever: " + money(g.price.low, g.price.currency) : ""); set("cut", "-" + (g.price.cut ?? 0) + "%"); }
+      else if (g.price?.free) set("price", "FREE");
+      set("genres", (g.genres || []).join("  ·  "));
+      set("release", g.release || ""); set("dev", g.dev ? "by " + g.dev : ""); set("blurb", g.blurb || "");
+      for (const o of objs.filter(x => x.svcRole === "storeqr" && x.svcQR)) await redoQR(o, { ...o.svcQR, text: g.url });
+      for (const o of objs.filter(x => x.svcRole === "art")) {
+        const fresh = await loadImg(isImg(o) && o.width / o.height < .8 ? [g.art.portrait, ...wide(g)] : wide(g));
+        if (!fresh) continue;
+        const fw = o.svcFrame?.w ?? o.getScaledWidth(), fh = o.svcFrame?.h ?? o.getScaledHeight();
+        cover(fresh, fw, fh);
+        fresh.set({ left: o.left, top: o.top, angle: o.angle, opacity: o.opacity, shadow: o.shadow, clipPath: isImg(o) ? o.clipPath : null, filters: isImg(o) ? o.filters : [], globalCompositeOperation: o.globalCompositeOperation, svcRole: "art", svcName: o.svcName === "Picture spot" ? "Game art" : o.svcName, svcMask: o.svcMask });
+        if (fresh.filters?.length) fresh.applyFilters();
+        const i = S.canvas.getObjects().indexOf(o); S.canvas.remove(o); S.canvas.insertAt(i, fresh);
+      }
+      const logos = objs.filter(x => x.svcRole === "logo");
+      for (const o of logos) {
+        const fresh = await loadImg([g.art.logo]);
+        const titles = S.canvas.getObjects().filter(x => x.svcRole === "title");
+        if (!fresh) { S.canvas.remove(o); titles.forEach(t => t.set({ visible: true })); continue; }
+        const bw = o.getScaledWidth(), bh = o.getScaledHeight(), s = Math.min(bw / fresh.width, bh / fresh.height) || 1;
+        fresh.set({ left: o.left, top: o.top, scaleX: s, scaleY: s, shadow: o.shadow, opacity: o.opacity, svcRole: "logo", svcName: "Game logo" });
+        const i = S.canvas.getObjects().indexOf(o); S.canvas.remove(o); S.canvas.insertAt(i, fresh);
+      }
+    } finally { S.loading = false; }
+    S.canvas.requestRenderAll(); commit(); drawProps();
+    S.toast(`Swapped in ${g.name}.`);
+  }
+
+  // ---------- selection tools ----------
+  const sel = () => S.canvas.getActiveObject();
+  const selList = () => { const a = sel(); return !a ? [] : a.type === "activeselection" ? a.getObjects() : [a]; };
+  async function duplicate() {
+    const a = sel(); if (!a) return;
+    const c = await a.clone(CUSTOM);
+    S.canvas.discardActiveObject();
+    c.set({ left: c.left + 24, top: c.top + 24 });
+    if (c.type === "activeselection") { c.canvas = S.canvas; c.forEachObject(o => S.canvas.add(o)); c.setCoords(); } else S.canvas.add(c);
+    S.canvas.setActiveObject(c); S.canvas.requestRenderAll(); commit();
+  }
+  async function copySel() { S.clip = await Promise.all(selList().map(o => o.clone(CUSTOM))); }
+  async function pasteSel() {
+    const made = await Promise.all(S.clip.map(o => o.clone(CUSTOM)));
+    S.canvas.discardActiveObject();
+    made.forEach(o => { o.set({ left: o.left + 24, top: o.top + 24 }); S.canvas.add(o); });
+    S.clip = made;
+    if (made.length === 1) S.canvas.setActiveObject(made[0]); else if (made.length) S.canvas.setActiveObject(new F.ActiveSelection(made, { canvas: S.canvas }));
+    S.canvas.requestRenderAll(); commit();
+  }
+  function removeSel() { const l = selList(); if (!l.length) return; S.canvas.discardActiveObject(); S.loading = true; l.forEach(o => S.canvas.remove(o)); S.loading = false; S.canvas.requestRenderAll(); commit(); drawProps(); }
+  function group() {
+    const a = sel(); if (!a || a.type !== "activeselection") return;
+    const objs = a.getObjects(); S.canvas.discardActiveObject();
+    S.loading = true; objs.forEach(o => S.canvas.remove(o));
+    const g = new F.Group(objs, { svcName: "Group" }); S.canvas.add(g); S.loading = false;
+    S.canvas.setActiveObject(g); S.canvas.requestRenderAll(); commit();
+  }
+  function ungroup() {
+    const a = sel(); if (!a || a.type !== "group") return;
+    S.loading = true;
+    const i = S.canvas.getObjects().indexOf(a);
+    const objs = a.removeAll(); S.canvas.remove(a);
+    objs.forEach((o, n) => S.canvas.insertAt(i + n, o)); S.loading = false;
+    S.canvas.setActiveObject(new F.ActiveSelection(objs, { canvas: S.canvas })); S.canvas.requestRenderAll(); commit();
+  }
+  function align(how) {
+    const l = selList(); if (!l.length) return;
+    const a = sel(), multi = l.length > 1;
+    const box = multi ? a.getBoundingRect() : { left: 0, top: 0, width: S.w, height: S.h };
+    if (multi) { const objs = l; S.canvas.discardActiveObject(); objs.forEach(o => alignOne(o, how, box)); S.canvas.setActiveObject(new F.ActiveSelection(objs, { canvas: S.canvas })); }
+    else alignOne(a, how, box);
+    S.canvas.requestRenderAll(); commit(); refreshProps();
+  }
+  function alignOne(o, how, box) {
+    const r = o.getBoundingRect(), cx = o.left - (r.left + r.width / 2), cy = o.top - (r.top + r.height / 2);
+    if (how === "left") o.set({ left: box.left + r.width / 2 + cx });
+    if (how === "center") o.set({ left: box.left + box.width / 2 + cx });
+    if (how === "right") o.set({ left: box.left + box.width - r.width / 2 + cx });
+    if (how === "top") o.set({ top: box.top + r.height / 2 + cy });
+    if (how === "middle") o.set({ top: box.top + box.height / 2 + cy });
+    if (how === "bottom") o.set({ top: box.top + box.height - r.height / 2 + cy });
+    o.setCoords();
+  }
+  function arrange(how) {
+    const a = sel(); if (!a) return;
+    const c = S.canvas;
+    ({ front: () => c.bringObjectToFront(a), forward: () => c.bringObjectForward(a), backward: () => c.sendObjectBackwards(a), back: () => c.sendObjectToBack(a) })[how]();
+    c.requestRenderAll(); commit();
+  }
+  function setLock(o, on) {
+    o.set({ svcLocked: on, selectable: !on, evented: !on, lockMovementX: on, lockMovementY: on, lockScalingX: on, lockScalingY: on, lockRotation: on, hasControls: !on });
+    if (on && S.canvas.getActiveObject() === o) S.canvas.discardActiveObject();
+    S.canvas.requestRenderAll(); commit(); drawProps();
+  }
+  function setMask(o, kind, rx) {
+    const w = o.width, hh = o.height, m = Math.min(w, hh);
+    o.svcMask = kind;
+    o.clipPath = kind === "circle" ? new F.Circle({ radius: m / 2, originX: "center", originY: "center" })
+      : kind === "rounded" ? new F.Rect({ width: w, height: hh, rx: (rx ?? m * .08) / (o.scaleX || 1), ry: (rx ?? m * .08) / (o.scaleX || 1), originX: "center", originY: "center" })
+      : kind === "hex" ? new F.Polygon(polyPoints(6, m / 2), { originX: "center", originY: "center" })
+      : kind === "star" ? new F.Polygon(starPoints(5, m / 2, m / 4.4), { originX: "center", originY: "center" })
+      : null;
+    o.dirty = true;
+  }
+  function setFilters(o, f) {
+    const list = [];
+    if (f.brightness) list.push(new F.filters.Brightness({ brightness: f.brightness }));
+    if (f.contrast) list.push(new F.filters.Contrast({ contrast: f.contrast }));
+    if (f.saturation) list.push(new F.filters.Saturation({ saturation: f.saturation }));
+    if (f.hue) list.push(new F.filters.HueRotation({ rotation: f.hue }));
+    if (f.blur) list.push(new F.filters.Blur({ blur: f.blur }));
+    if (f.gray) list.push(new F.filters.Grayscale());
+    if (f.tint && f.tintAmt) list.push(new F.filters.BlendColor({ color: f.tint, mode: "tint", alpha: f.tintAmt }));
+    if (f.remove) list.push(new F.filters.RemoveColor({ color: f.remove, distance: f.removeDist ?? .12 }));
+    o.filters = list; o.svcFilters = f; o.applyFilters();
+  }
+  function filtersOf(o) {
+    const f = {};
+    for (const x of o.filters || []) {
+      if (x.type === "Brightness") f.brightness = x.brightness; if (x.type === "Contrast") f.contrast = x.contrast; if (x.type === "Saturation") f.saturation = x.saturation;
+      if (x.type === "HueRotation") f.hue = x.rotation; if (x.type === "Blur") f.blur = x.blur; if (x.type === "Grayscale") f.gray = true;
+      if (x.type === "BlendColor") { f.tint = x.color; f.tintAmt = x.alpha; } if (x.type === "RemoveColor") { f.remove = x.color; f.removeDist = x.distance; }
+    }
+    return f;
+  }
+
+
+  // ---------- extras: effects, QR codes, server cards, game details, fonts, curves, borders ----------
+  const imgFrom = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  function tile(w, hh, draw) { const c = document.createElement("canvas"); c.width = w; c.height = hh; draw(c.getContext("2d"), w, hh); return c.toDataURL("image/png"); }
+  async function patternRect(src, opts) {
+    const im = await imgFrom(src);
+    return new F.Rect({ left: S.w / 2, top: S.h / 2, width: S.w, height: S.h, fill: new F.Pattern({ source: im, repeat: "repeat" }), ...opts });
+  }
+  async function addEffect(kind) {
+    const acc = S.colors?.accent || "#4da3ff";
+    let o;
+    if (kind === "grain") o = await patternRect(tile(200, 200, (x, w, hh) => { const d = x.createImageData(w, hh); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 70; } x.putImageData(d, 0, 0); }), { globalCompositeOperation: "overlay", opacity: .6, svcName: "Film grain" });
+    else if (kind === "scan") o = await patternRect(tile(4, 4, x => { x.fillStyle = "rgba(0,0,0,.55)"; x.fillRect(0, 0, 4, 2); }), { globalCompositeOperation: "multiply", opacity: .35, svcName: "Scanlines" });
+    else if (kind === "halftone") o = await patternRect(tile(14, 14, x => { x.fillStyle = "rgba(0,0,0,.6)"; x.beginPath(); x.arc(7, 7, 3, 0, Math.PI * 2); x.fill(); }), { globalCompositeOperation: "multiply", opacity: .3, svcName: "Halftone dots" });
+    else if (kind === "vignette") o = new F.Rect({ left: S.w / 2, top: S.h / 2, width: S.w, height: S.h, fill: new F.Gradient({ type: "radial", gradientUnits: "percentage", coords: { x1: .5, y1: .5, r1: .25, x2: .5, y2: .5, r2: .75 }, colorStops: [{ offset: 0, color: "rgba(0,0,0,0)" }, { offset: 1, color: "rgba(0,0,0,.85)" }] }), opacity: .8, svcName: "Vignette" });
+    else if (kind === "leak") o = new F.Rect({ left: S.w / 2, top: S.h / 2, width: S.w, height: S.h, fill: new F.Gradient({ type: "radial", gradientUnits: "percentage", coords: { x1: 0, y1: 0, r1: 0, x2: 0, y2: 0, r2: .9 }, colorStops: [{ offset: 0, color: "rgba(255,170,60,.95)" }, { offset: .45, color: "rgba(255,60,90,.45)" }, { offset: 1, color: "rgba(255,60,90,0)" }] }), globalCompositeOperation: "screen", opacity: .75, svcName: "Light leak" });
+    else if (kind === "orb") { const r = Math.min(S.w, S.h) * .45; o = new F.Circle({ left: S.w * .7, top: S.h * .35, radius: r, fill: gradient({ radial: true, stops: [[0, acc + "cc"], [1, acc + "00"]] }), globalCompositeOperation: "screen", svcName: "Glow" }); }
+    else if (kind === "fade") o = new F.Rect({ left: S.w / 2, top: S.h / 2, width: S.w, height: S.h, fill: gradient({ angle: 180, stops: [[0, "#00000000"], [.55, "#00000000"], [1, "#000000e0"]] }), svcName: "Dark fade" });
+    else if (kind === "wash") o = new F.Rect({ left: S.w / 2, top: S.h / 2, width: S.w, height: S.h, fill: acc, globalCompositeOperation: "color", opacity: .45, svcName: "Color wash" });
+    if (!o) return;
+    o.svcFx = kind;
+    place(o, { select: false });
+    // effects cover everything, so they don't catch clicks meant for things underneath (pick them in Layers)
+    o.set({ svcLocked: true, selectable: false, evented: false, lockMovementX: true, lockMovementY: true, lockScalingX: true, lockScalingY: true, lockRotation: true, hasControls: false });
+    S.canvas.requestRenderAll(); commit();
+    S.toast(`Added ${o.svcName}. It's locked so you can still click what's under it. Open Layers to change it.`);
+  }
+
+  async function qrURL(text, fg = "#000000", bg = "#ffffff") {
+    if (!root.qrcode) await addScript("/studio/qrcode.js");
+    const q = root.qrcode(0, "M"); q.addData(unescape(encodeURIComponent(text))); q.make();
+    const n = q.getModuleCount(), m = 12, pad = 2;
+    return tile((n + pad * 2) * m, (n + pad * 2) * m, (x, w, hh) => {
+      if (bg) { x.fillStyle = bg; x.fillRect(0, 0, w, hh); }
+      x.fillStyle = fg;
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + pad) * m, (r + pad) * m, m, m);
+    });
+  }
+  async function addQR(text, opts = {}) {
+    try {
+      const o = await F.FabricImage.fromURL(await qrURL(text));
+      const s = Math.min(S.w, S.h) * .32 / o.width;
+      o.set({ scaleX: s, scaleY: s, svcQR: { text, fg: "#000000", bg: "#ffffff" }, svcName: "QR code", svcRole: opts.role, imageSmoothing: false });
+      return place(o);
+    } catch { S.toast("That's too long for a QR code. Try a shorter link.", "error"); return null; }
+  }
+  async function redoQR(o, q) {
+    const w = o.getScaledWidth();
+    await o.setSrc(await qrURL(q.text, q.fg, q.bg));
+    o.set({ scaleX: w / o.width, scaleY: w / o.width, svcQR: q }); o.setCoords(); S.canvas.requestRenderAll(); commit();
+  }
+  function qrProps(o) {
+    const q = { ...o.svcQR };
+    const t = el("input", { type: "text", value: q.text, "aria-label": "QR code link" });
+    const fg = el("input", { type: "color", value: hexOf(q.fg) }), bg = el("input", { type: "color", value: hexOf(q.bg || "#ffffff") });
+    const clear = el("input", { type: "checkbox", checked: !q.bg });
+    const go = () => redoQR(o, { text: t.value.trim() || q.text, fg: fg.value, bg: clear.checked ? "" : bg.value }).catch(() => S.toast("That's too long for a QR code.", "error"));
+    t.addEventListener("change", go); fg.addEventListener("change", go); bg.addEventListener("change", go); clear.addEventListener("change", go);
+    return sec("QR code", t, el("div", { class: "cs-row" }, el("span", { class: "cs-hint", text: "Dots" }), fg, el("span", { class: "cs-hint", text: "Back" }), bg, el("label", { class: "cs-row" }, clear, el("span", { text: "See-through" }))),
+      el("p", { class: "cs-hint", text: "Keep strong contrast between the dots and the back so phones can read it." }));
+  }
+
+  async function addServerCard(g) {
+    await fontReady("Inter", 800);
+    const W = 640, Hh = 180, parts = [new F.Rect({ left: 0, top: 0, width: W, height: Hh, rx: 28, ry: 28, fill: "#1e1f22", stroke: "#ffffff1f", strokeWidth: 2 })];
+    if (g.icon) {
+      try { const ic = await F.FabricImage.fromURL(art(g.icon.replace(/size=\d+/, "size=256")), { crossOrigin: "anonymous" }); const s = 120 / ic.width; ic.set({ left: -W / 2 + 90, top: 0, scaleX: s, scaleY: s, clipPath: new F.Circle({ radius: ic.width / 2, originX: "center", originY: "center" }) }); parts.push(ic); }
+      catch { /* no icon */ }
+    }
+    if (parts.length === 1) parts.push(new F.Circle({ left: -W / 2 + 90, top: 0, radius: 60, fill: "#5865f2" }));
+    const name = new F.Textbox(g.name, { left: 60, top: -22, width: 430, fontFamily: "Inter", fontWeight: 800, fontSize: 40, fill: "#ffffff" });
+    const sub = new F.Textbox("Join us on Discord", { left: 60, top: 30, width: 430, fontFamily: "Inter", fontWeight: 700, fontSize: 26, fill: "#949ba4" });
+    parts.push(name, sub);
+    parts[0].set({ left: 0, top: 0 });
+    const grp = new F.Group(parts, { svcName: `${g.name} card` });
+    const s = Math.min(S.w * .6 / W, 1.5); grp.set({ scaleX: s, scaleY: s });
+    place(grp);
+  }
+
+  function gameBits() {
+    const g = gameData(S.game), pr = g.price || {}, cur = pr.currency, sz = Math.round(Math.min(S.w, S.h) / 9);
+    const tx = (text, role, o = {}) => () => text ? addText(text, { size: sz, font: "Montserrat", weight: 800, role, svcRole: role, ...o }) : S.toast("This game doesn't have that right now.");
+    return [
+      ["Name", tx(g.name, "title")],
+      ["Price", tx(pr.free ? "FREE" : pr.now != null ? money(pr.now, cur) : "", "price", { font: "Bebas Neue", weight: 400, size: sz * 1.6 })],
+      ["Discount", tx(pr.cut ? `-${pr.cut}%` : "", "cut", { font: "Bebas Neue", weight: 400, size: sz * 1.4, fill: "#3ddc97" })],
+      ["Was price", tx(pr.regular && pr.cut ? "was " + money(pr.regular, cur) : "", "regular", { weight: 700, size: sz * .6, linethrough: true, fill: "#ffffffaa" })],
+      ["Lowest ever", tx(pr.low ? "Lowest ever: " + money(pr.low, cur) : "", "low", { weight: 700, size: sz * .6 })],
+      ["Release date", tx(g.release || "", "release", { weight: 700, size: sz * .6 })],
+      ["Genres", tx((g.genres || []).join("  ·  "), "genres", { weight: 700, size: sz * .55 })],
+      ["Developer", tx(g.dev ? "by " + g.dev : "", "dev", { weight: 700, size: sz * .55 })],
+      ["Description", tx(g.blurb || "", "blurb", { font: "Inter", weight: 400, size: sz * .4, width: S.w * .6, textAlign: "left" })],
+      ["Store page QR", () => addQR(g.url || "https://store.steampowered.com", { role: "storeqr" })]
+    ];
+  }
+
+  function b64bytes(dataUrl) { const b = atob(String(dataUrl).split(",")[1] || ""); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  async function registerFont(name, dataUrl) {
+    const face = new FontFace(name, b64bytes(dataUrl));
+    await face.load(); document.fonts.add(face);
+    S.fonts = S.fonts || {}; S.fonts[name] = dataUrl;
+  }
+  async function uploadFont(file) {
+    if (file.size > 1_500_000) return S.toast("That font is over 1.5 MB. Try the WOFF2 version.", "error");
+    if (Object.keys(S.fonts || {}).length >= 4) return S.toast("A design can hold 4 of your own fonts.", "error");
+    const name = file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[^\w -]+/g, " ").trim().slice(0, 40) || "My font";
+    const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
+    try { await registerFont(name, data); } catch { return S.toast("That file didn't open as a font.", "error"); }
+    S.toast(`Added ${name}.`); await useFont(name); markDirty(); drawDrawer();
+  }
+  async function useFont(f) {
+    const l = selList().filter(isText);
+    if (!l.length) return addText(f, { font: f, weight: 400, size: S.h / 9 });
+    l.forEach(o => { o.set({ fontFamily: f }); o.initDimensions(); });
+    S.canvas.requestRenderAll(); commit(); drawProps();
+  }
+
+  /** Bends text along an arc. Positive bends up like a rainbow, negative like a smile. */
+  function curveText(o, v) {
+    o.svcCurve = v;
+    if (!v) { o.set({ path: null }); o.initDimensions(); o.setCoords(); return; }
+    o.set({ path: null }); o.initDimensions();
+    const len = Math.max(20, Math.max(...o.text.split("\n").map((_, i) => o.getLineWidth(i)))) * 1.02;
+    const th = Math.abs(v) / 100 * Math.PI * 1.25, R = len / th, sx = R * Math.sin(th / 2), sy = R * (1 - Math.cos(th / 2));
+    const d = v > 0 ? `M ${-sx} ${sy} A ${R} ${R} 0 ${th > Math.PI ? 1 : 0} 1 ${sx} ${sy}` : `M ${-sx} ${-sy} A ${R} ${R} 0 ${th > Math.PI ? 1 : 0} 0 ${sx} ${-sy}`;
+    o.set({ path: new F.Path(d, { visible: false, fill: "", stroke: "" }), pathAlign: "center", pathSide: "left", pathStartOffset: 0 });
+    o.initDimensions(); o.setCoords();
+  }
+
+  /** A white cut-out edge around a picture, like a real sticker. Works best on pictures with see-through backgrounds. */
+  async function stickerBorder(o, frac = .035) {
+    const e = o.getElement(), n = natural(o), t = Math.max(3, Math.round(Math.max(n.w, n.h) * frac));
+    const c = document.createElement("canvas"); c.width = n.w + t * 2; c.height = n.h + t * 2;
+    const x = c.getContext("2d");
+    for (let a = 0; a < 360; a += 12) x.drawImage(e, t + Math.cos(a * Math.PI / 180) * t, t + Math.sin(a * Math.PI / 180) * t);
+    x.globalCompositeOperation = "source-in"; x.fillStyle = "#ffffff"; x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = "source-over"; x.drawImage(e, t, t);
+    const w = o.getScaledWidth() * (c.width / (o.width || n.w));
+    await o.setSrc(c.toDataURL("image/png"));
+    o.set({ cropX: 0, cropY: 0, svcFrame: null, scaleX: w / o.width, scaleY: w / o.width, shadow: o.shadow || new F.Shadow({ color: "#00000055", blur: t * 1.5, offsetY: t / 2 }) });
+    if (o.svcMask) setMask(o, o.svcMask);
+    o.setCoords(); S.canvas.requestRenderAll(); commit(); drawProps();
+  }
+  function replacePicture(o) {
+    const f = el("input", { type: "file", accept: "image/*" });
+    f.addEventListener("change", async () => {
+      const file = f.files[0]; if (!file) return;
+      const url = URL.createObjectURL(file);
+      try {
+        const im = new Image(); im.src = url; await im.decode();
+        const frame = o.svcFrame, w = o.getScaledWidth();
+        await o.setSrc(shrink(im));
+        if (frame) cover(o, frame.w, frame.h, frame.fx, frame.fy); else { o.set({ cropX: 0, cropY: 0 }); o.set({ scaleX: w / o.width, scaleY: w / o.width }); }
+        if (o.filters?.length) o.applyFilters();
+        if (o.svcMask) setMask(o, o.svcMask);
+        o.setCoords(); S.canvas.requestRenderAll(); commit(); drawProps();
+      } catch { S.toast("That file didn't open as a picture.", "error"); }
+      finally { URL.revokeObjectURL(url); }
+    });
+    f.click();
+  }
+  function distribute(axis) {
+    const l = selList(); if (l.length < 3) return;
+    S.canvas.discardActiveObject();
+    const box = o => o.getBoundingRect(), mid = o => { const r = box(o); return axis === "x" ? r.left + r.width / 2 : r.top + r.height / 2; };
+    const sorted = l.slice().sort((a, b) => mid(a) - mid(b)), first = mid(sorted[0]), step = (mid(sorted[sorted.length - 1]) - first) / (sorted.length - 1);
+    sorted.forEach((o, i) => { const dlt = first + step * i - mid(o); o.set(axis === "x" ? { left: o.left + dlt } : { top: o.top + dlt }); o.setCoords(); });
+    S.canvas.setActiveObject(new F.ActiveSelection(l, { canvas: S.canvas })); S.canvas.requestRenderAll(); commit();
+  }
+  async function trimmed(url) {
+    const im = await imgFrom(url), c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let t = c.height, b = -1, l = c.width, r = -1;
+    for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) if (d[(y * c.width + xx) * 4 + 3] > 8) { if (y < t) t = y; if (y > b) b = y; if (xx < l) l = xx; if (xx > r) r = xx; }
+    if (b < 0) return url;
+    const o = document.createElement("canvas"); o.width = r - l + 1; o.height = b - t + 1;
+    o.getContext("2d").drawImage(c, l, t, o.width, o.height, 0, 0, o.width, o.height);
+    return o.toDataURL("image/png");
+  }
+
+  // right-click menu on the canvas
+  function closeCtx() { document.querySelector(".cs-ctx")?.remove(); }
+  function ctxMenu(ev) {
+    closeCtx();
+    const a = sel(), l = selList(), one = l.length === 1 ? l[0] : null;
+    const item = (t, fn, on = true) => on ? (() => { const b = el("button", { type: "button", role: "menuitem", text: t }); b.addEventListener("click", () => { closeCtx(); fn(); }); return b; })() : null;
+    const items = a ? [
+      item("Copy  ·  Ctrl+C", copySel), item("Paste  ·  Ctrl+V", pasteSel, S.clip.length > 0), item("Duplicate  ·  Ctrl+D", duplicate), item("Delete  ·  Del", removeSel),
+      el("hr"), item("Bring to front", () => arrange("front")), item("Send to back", () => arrange("back")),
+      item("Group  ·  Ctrl+G", group, a.type === "activeselection"), item("Ungroup", ungroup, a.type === "group"),
+      item("Lock in place", () => setLock(one, true), Boolean(one)),
+      item("Fill the canvas", () => { fillCanvasWith(one); S.canvas.requestRenderAll(); commit(); }, Boolean(one && isImg(one))),
+      item("Edit text", () => { one.enterEditing(); one.selectAll(); S.canvas.requestRenderAll(); }, Boolean(one && isText(one)))
+    ] : [item("Paste  ·  Ctrl+V", pasteSel, S.clip.length > 0), item("Add text", () => addText("Your text", { size: Math.round(S.h / 9) })), item("Select everything  ·  Ctrl+A", () => { const objs = S.canvas.getObjects().filter(o => !o.svcLocked && o.visible); if (objs.length) { S.canvas.setActiveObject(new F.ActiveSelection(objs, { canvas: S.canvas })); S.canvas.requestRenderAll(); } }),
+      item("Undo  ·  Ctrl+Z", undo, S.hi > 0), item("Keyboard shortcuts  ·  ?", helpModal)];
+    const m = el("div", { class: "cs-ctx", role: "menu" }, ...items.filter(Boolean));
+    document.body.append(m);
+    const r = m.getBoundingClientRect();
+    Object.assign(m.style, { left: Math.min(ev.clientX, window.innerWidth - r.width - 8) + "px", top: Math.min(ev.clientY, window.innerHeight - r.height - 8) + "px" });
+  }
+  function helpModal() {
+    const rows = [["Ctrl+Z / Ctrl+Y", "Undo / redo"], ["Ctrl+C, Ctrl+X, Ctrl+V", "Copy, cut, paste (pictures too)"], ["Ctrl+D", "Duplicate"], ["Delete", "Remove"], ["Ctrl+G / Ctrl+Shift+G", "Group / ungroup"],
+      ["Ctrl+A", "Select everything"], ["Arrows", "Nudge 1 pixel (Shift: 10)"], ["Shift while rotating", "Turn in 15° steps"], ["Alt while dragging", "Skip snapping"], ["Ctrl+scroll", "Zoom"], ["Ctrl+S", "Save now"],
+      ["Double-click text", "Edit it on the canvas"], ["Right-click", "More actions"], ["Esc", "Deselect, stop drawing"], ["?", "This list"]];
+    modal("Keyboard shortcuts", el("div", { class: "cs-keys" }, ...rows.flatMap(([k, t]) => [el("kbd", { text: k }), el("span", { text: t })])));
+  }
+
+  // ---------- the left drawer ----------
+  function drawLayersIfOpen() { if (S.tab === "layers") drawDrawer(); }
+  function sec(label, ...kids) { return el("div", { class: "cs-sec" }, label ? el("div", { class: "cs-label", text: label }) : null, ...kids); }
+  function btn(text, fn, cls = "cs-ib") { const b = el("button", { type: "button", class: cls }, text); b.addEventListener("click", fn); return b; }
+
+  function gamePicker(after) {
+    const box = el("div", { class: "cs-sec" });
+    const input = el("input", { type: "search", placeholder: "Search any Steam game…", "aria-label": "Search Steam games" });
+    const out = el("div", { class: "cs-results" });
+    let t = 0;
+    input.addEventListener("input", () => {
+      clearTimeout(t);
+      const q = input.value.trim(); if (q.length < 2) { out.replaceChildren(); return; }
+      t = setTimeout(async () => {
+        try {
+          const { games } = await S.api("/api/studio/games?q=" + encodeURIComponent(q));
+          out.replaceChildren(...(games.length ? games.map(g => { const b = el("button", { type: "button", class: "cs-result" }, el("img", { src: g.art, alt: "", loading: "lazy" }), el("span", { text: g.name })); b.addEventListener("click", () => pickGame(g.appid, after)); return b; }) : [el("p", { class: "cs-hint", text: "Nothing on Steam by that name." })]));
+        } catch (e) { out.replaceChildren(el("p", { class: "cs-hint", text: e.message })); }
+      }, 280);
+    });
+    box.append(input, out);
+    if (S.game) {
+      const g = S.game, pr = g.price;
+      box.prepend(el("div", { class: "cs-gamecard" },
+        el("img", { src: art(g.pics[0]?.url), alt: "", style: { width: "100%", borderRadius: "7px" } }),
+        el("b", { text: g.name }),
+        el("small", { class: "cs-hint", text: pr?.free ? "Free to play" : pr?.now != null ? `${money(pr.now, pr.currency)}${pr.cut ? ` (−${pr.cut}%)` : ""}${pr.low ? ` · lowest ever ${money(pr.low, pr.currency)}` : ""}` : "No price right now" }),
+        el("div", { class: "cs-row" }, btn("Put into my design", () => swapGame(), "cs-ib cs-go"), btn("Clear", () => { S.game = null; S.free = null; drawDrawer(); }))));
+    }
+    return box;
+  }
+  async function pickGame(appid, after) {
+    S.drawer.classList.add("busy");
+    try { const { game } = await S.api("/api/studio/game?appid=" + appid); S.game = game; S.colors = null; if (S.free && S.free.appid !== appid) S.free = null; }
+    catch (e) { S.toast(e.message, "error"); }
+    finally { S.drawer.classList.remove("busy"); }
+    drawDrawer(); after?.();
+  }
+
+  async function drawDrawer() {
+    const d = S.drawer, tab = S.tab;
+    if (tab === "templates") {
+      const free = el("div", { class: "cs-chips" });
+      if (S.signedIn) {
+        S.api("/api/free").then(r => {
+          const games = (r.platforms || []).flatMap(p => p.games.filter(g => !g.dlc).map(g => ({ ...g, shop: p.shop }))).slice(0, 8);
+          free.replaceChildren(...games.map(g => { const b = el("button", { type: "button", class: "cs-chip", text: "🎁 " + g.title }); b.addEventListener("click", async () => {
+            try { const { games: hits } = await S.api("/api/studio/games?q=" + encodeURIComponent(g.title)); if (!hits[0]) throw new Error("I couldn't find that one on Steam."); S.free = { shop: g.shop, expiry: g.expiry, appid: hits[0].appid }; await pickGame(hits[0].appid); }
+            catch (e) { S.toast(e.message, "error"); }
+          }); return b; }));
+        }).catch(() => {});
+      }
+      const groups = [...new Set(T.map(t => t.tags))];
+      d.replaceChildren(el("h3", { text: "Templates" }),
+        el("p", { class: "cs-hint", text: "Pick a game first and the templates fill in its art, name, price and colors. Everything stays editable." }),
+        gamePicker(),
+        S.signedIn ? sec("Free right now", free) : null,
+        ...groups.map(gr => sec(gr === "Game" ? "For a game" : gr, el("div", { class: "cs-grid" }, ...T.filter(t => t.tags === gr).map(t => {
+          const p = PRESET[t.preset];
+          const b = el("button", { type: "button", class: "cs-tile" }, tplThumb(t), el("b", { text: t.name }), el("small", { text: `${p.name} · ${p.w}×${p.h}` }));
+          b.addEventListener("click", () => applyTemplate(t));
+          return b;
+        })))));
+      return;
+    }
+    if (tab === "sizes") {
+      const scaleIn = el("input", { type: "checkbox", checked: true, id: "cs-scale" });
+      const copyIn = el("input", { type: "checkbox", id: "cs-copy" });
+      const afterSize = () => { if (copyIn.checked) { S.id = null; S.name = `${S.name.replace(/ \(\d+×\d+\)$/, "")} (${S.w}×${S.h})`; S.nameIn.value = S.name; S.toast("Made a copy in the new size. The original is still in My designs."); } };
+      const cw = el("input", { type: "number", min: "16", max: "4096", value: String(S.w), "aria-label": "Width" }), ch = el("input", { type: "number", min: "16", max: "4096", value: String(S.h), "aria-label": "Height" });
+      d.replaceChildren(el("h3", { text: "Sizes" }),
+        el("label", { class: "cs-row", for: "cs-scale" }, scaleIn, el("span", { class: "cs-hint", text: "Resize what's on the canvas to fit" })),
+        S.signedIn ? el("label", { class: "cs-row", for: "cs-copy" }, copyIn, el("span", { class: "cs-hint", text: "Keep the original and make a copy in the new size" })) : null,
+        ...PRESETS.map(g => sec(g.group, el("div", { class: "cs-sizes" }, ...g.items.map(p => {
+          const b = el("button", { type: "button", class: "cs-size-btn" + (S.preset.id === p.id ? " on" : "") }, el("span", { text: p.name }), el("small", { text: `${p.w}×${p.h}` }));
+          b.addEventListener("click", async () => { await setSize(PRESET[p.id], { scale: scaleIn.checked }); afterSize(); if (p.clear && !S.canvas.getObjects().length) S.canvas.backgroundColor = ""; S.canvas.requestRenderAll(); commit(); drawDrawer(); });
+          return b;
+        })))),
+        sec("Custom size", el("div", { class: "cs-row" }, cw, el("span", { text: "×" }), ch, btn("Set", async () => {
+          const w = clamp(Math.round(+cw.value || 0), 16, 4096), hh = clamp(Math.round(+ch.value || 0), 16, 4096);
+          await setSize({ id: "custom", name: "Custom", w, h: hh, pv: "post", use: "post" }, { scale: scaleIn.checked }); afterSize(); commit(); drawDrawer();
+        }))));
+      return;
+    }
+    if (tab === "text") {
+      const add = (label, o) => { const b = el("button", { type: "button", style: { fontFamily: `"${o.font}"`, fontWeight: String(o.weight), fontSize: Math.min(26, o.size / 3) + "px" }, text: label }); b.addEventListener("click", () => addText(o.text ?? label, o)); return b; };
+      d.replaceChildren(el("h3", { text: "Text" }),
+        el("div", { class: "cs-textadd" },
+          add("Add a heading", { font: "Montserrat", weight: 900, size: Math.round(S.h / 7), text: "Your heading" }),
+          add("Add a subheading", { font: "Inter", weight: 700, size: Math.round(S.h / 14), text: "A short line" }),
+          add("Add body text", { font: "Inter", weight: 400, size: Math.round(S.h / 22), text: "Something worth reading" })),
+        sec("Ready-made styles", el("div", { class: "cs-grid" }, ...[
+          ["BIG NEWS", { font: "Bebas Neue", size: S.h / 4, color: "#ffffff", shadow: new F.Shadow({ color: "#4da3ffcc", blur: 40 }) }],
+          ["GG EZ", { font: "Lilita One", size: S.h / 5, color: "#ffd60a", stroke: "#1b1030", strokeWidth: S.h / 50, paintFirst: "stroke" }],
+          ["Free this week", { font: "Montserrat", weight: 900, size: S.h / 8, color: "#3ddc97" }],
+          ["NEON", { font: "Orbitron", weight: 900, size: S.h / 6, color: "#f47fff", shadow: new F.Shadow({ color: "#f47fff", blur: 30 }) }],
+          ["WOW!", { font: "Bangers", size: S.h / 4, color: "#ff3b5c", stroke: "#ffffff", strokeWidth: S.h / 60, paintFirst: "stroke", angle: -6 }],
+          ["Level up", { font: "Press Start 2P", size: S.h / 14, color: "#ffffff", shadow: new F.Shadow({ color: "#ff0033", blur: 0, offsetX: 4, offsetY: 4 }) }],
+          ["sale ends soon", { font: "Permanent Marker", size: S.h / 9, color: "#ffffff" }],
+          ["RANKED", { font: "Russo One", size: S.h / 6, color: gradient({ angle: 90, stops: [[0, "#ffd60a"], [1, "#ff8a00"]] }) }]
+        ].map(([t, o]) => { const b = el("button", { type: "button", class: "cs-tile" }, el("div", { class: "cs-ph", style: { fontFamily: `"${o.font}"`, fontSize: "18px", color: typeof o.color === "string" ? o.color : "#ffd60a" }, text: t })); b.addEventListener("click", () => addText(t, { weight: 400, ...o })); return b; }))),
+        sec("Your own font", (() => { const f = el("input", { type: "file", accept: ".ttf,.otf,.woff,.woff2", hidden: true }); f.addEventListener("change", async () => { const file = f.files[0]; f.value = ""; if (file) await uploadFont(file); }); const b = el("button", { type: "button", class: "cs-drop" }, el("b", { text: "Aa" }), "Upload a font file", el("small", { text: "TTF, OTF or WOFF, up to 1.5 MB. It's saved with your design." })); b.addEventListener("click", () => f.click()); return el("div", {}, b, f); })(),
+          Object.keys(S.fonts || {}).length ? el("div", { class: "cs-fontlist" }, ...Object.keys(S.fonts).map(f => { const b = el("button", { type: "button", class: "cs-font", style: { fontFamily: `"${f}"` }, text: f }); b.addEventListener("click", () => useFont(f)); return b; })) : null),
+        sec("Fonts", el("div", { class: "cs-fontlist" }, ...FONTS.map(([f]) => { const b = el("button", { type: "button", class: "cs-font", style: { fontFamily: `"${f}"` }, text: f });
+          b.addEventListener("click", async () => { const l = selList().filter(isText); if (!l.length) return addText(f, { font: f, weight: 400, size: S.h / 9 }); await fontReady(f); l.forEach(o => { o.set({ fontFamily: f }); o.initDimensions(); }); S.canvas.requestRenderAll(); commit(); drawProps(); });
+          return b; }))));
+      return;
+    }
+    if (tab === "shapes") {
+      const SH = [["rect", "■"], ["round", "▢"], ["pill", "⬭"], ["circle", "●"], ["ring", "○"], ["triangle", "▲"], ["star", "★"], ["burst", "✹"], ["hex", "⬢"], ["diamond", "◆"], ["line", "━"], ["arrow", "➜"], ["heart", "♥"], ["bubble", "💬"]];
+      d.replaceChildren(el("h3", { text: "Shapes" }), el("p", { class: "cs-hint", text: "Click to add. Change colors, gradients, outlines and corners on the right." }),
+        el("div", { class: "cs-shapes" }, ...SH.map(([k, ic]) => { const b = el("button", { type: "button", class: "cs-shape", title: k, text: ic }); b.addEventListener("click", () => { place(shapeOf(k, Math.min(S.w, S.h) * .35)); }); return b; })));
+      return;
+    }
+    if (tab === "uploads") {
+      const file = el("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
+      file.addEventListener("change", async () => { for (const f of file.files) await addFile(f); file.value = ""; });
+      const drop = el("button", { type: "button", class: "cs-drop" }, el("b", { text: "⬆" }), "Upload pictures", el("small", { text: "Or drag them onto the canvas, or paste with Ctrl+V" }));
+      drop.addEventListener("click", () => file.click());
+      const urlIn = el("input", { type: "text", placeholder: "Paste a Steam or Discord picture link" });
+      const avatars = [];
+      if (S.signedIn && S.ctx.state.me.user?.avatar) avatars.push(["Your Discord picture", S.ctx.state.me.user.avatar.replace(/size=\d+/, "size=512")]);
+      S.servers.filter(g => g.icon).slice(0, 6).forEach(g => avatars.push([g.name, g.icon.replace(/size=\d+/, "size=512")]));
+      d.replaceChildren(el("h3", { text: "Uploads" }), drop, file,
+        sec("From a link", el("div", { class: "cs-row" }, urlIn, btn("Add", () => { const u = urlIn.value.trim(); if (u) addImageUrl(u); }))),
+        avatars.length ? sec("Yours", el("div", { class: "cs-grid" }, ...avatars.map(([n, u]) => { const b = el("button", { type: "button", class: "cs-tile sq" }, el("img", { src: u, alt: "" }), el("small", { text: n })); b.addEventListener("click", () => addImageUrl(u, { size: .45, name: n })); return b; }))) : null,
+        el("p", { class: "cs-hint", text: "Pictures stay with your design. Big ones are shrunk a little so designs open fast." }));
+      return;
+    }
+    if (tab === "games") {
+      const pics = S.game ? S.game.pics : [];
+      d.replaceChildren(el("h3", { text: "Game art" }), el("p", { class: "cs-hint", text: "Official art from Steam: store pictures, library art with see-through logos, and screenshots." }),
+        gamePicker(),
+        S.game ? sec("Add game details", el("div", { class: "cs-chips" }, ...gameBits().map(([t, fn]) => btn(t, fn, "cs-chip"))), el("p", { class: "cs-hint", text: "These refill when you pick another game and press Put into my design." })) : null,
+        pics.length ? sec("Click to add · ⤢ to fill the canvas", el("div", { class: "cs-grid" }, ...pics.map(p => {
+          const tile = el("div", { class: "cs-tile" }, el("img", { src: art(p.url), alt: p.label, loading: "lazy", onerror: e => { e.target.closest(".cs-tile")?.remove(); } }), el("small", { text: p.label }));
+          tile.addEventListener("click", e => { if (e.target.closest("button")) return; addImageUrl(p.url, { name: `${S.game.name}: ${p.label}` }); });
+          tile.append(btn("⤢ Fill", e => { e.stopPropagation(); addImageUrl(p.url, { fill: true, name: `${S.game.name}: ${p.label}` }); }, "cs-chip"));
+          return tile;
+        }))) : null);
+      return;
+    }
+    if (tab === "elements") {
+      const qrIn = el("input", { type: "text", placeholder: "A link, like your server invite", value: S.lastQR || "" });
+      const effects = [["Film grain", "grain"], ["Vignette", "vignette"], ["Scanlines", "scan"], ["Light leak", "leak"], ["Glow", "orb"], ["Halftone dots", "halftone"], ["Dark fade", "fade"], ["Color wash", "wash"]];
+      d.replaceChildren(el("h3", { text: "Elements" }),
+        sec("Effects", el("div", { class: "cs-chips" }, ...effects.map(([t, k]) => btn(t, () => addEffect(k), "cs-chip"))), el("p", { class: "cs-hint", text: "Laid over the whole design. Change the strength with Opacity, or how it mixes with Blend." })),
+        sec("QR code", el("div", { class: "cs-row" }, qrIn, btn("Add", () => { const v = qrIn.value.trim(); if (!v) return S.toast("Type a link or some text first."); S.lastQR = v; addQR(v); })), el("p", { class: "cs-hint", text: "Great on posters and stream screens. Pick it later to change the link or colors." })),
+        S.servers.length ? sec("Server card", el("div", { class: "cs-chips" }, ...S.servers.slice(0, 8).map(g => btn(g.name, () => addServerCard(g), "cs-chip")))) : null,
+        sec("Badges", el("div", { class: "cs-badges" }, ...BADGES.map(([t, bg, fg]) => { const b = el("button", { type: "button", class: "cs-badge", style: { background: bg, color: fg }, text: t }); b.addEventListener("click", () => addBadge(t, bg, fg)); return b; }))),
+        sec("Emoji", el("div", { class: "cs-emoji" }, ...EMOJI.map(e => { const b = el("button", { type: "button", text: e, "aria-label": e }); b.addEventListener("click", () => addText(e, { font: "Inter", weight: 400, size: Math.min(S.w, S.h) * .3, width: Math.min(S.w, S.h) * .4 })); return b; }))),
+        el("p", { class: "cs-hint", text: "Emoji are drawn by your device, so they look a little different on Windows, Mac and phones. Download once you like it and it stays that way." }));
+      return;
+    }
+    if (tab === "draw") {
+      const c = S.canvas;
+      S.brush = S.brush || { kind: "pencil", color: "#ffffff", width: 12 };
+      const apply = () => {
+        const b = S.brush;
+        const br = b.kind === "spray" ? new F.SprayBrush(c) : b.kind === "circle" ? new F.CircleBrush(c) : new F.PencilBrush(c);
+        br.color = b.kind === "marker" ? b.color + "88" : b.color; br.width = b.kind === "marker" ? b.width * 2.4 : b.width;
+        if (b.kind === "glow") br.shadow = new F.Shadow({ color: b.color, blur: b.width * 1.6 });
+        if (br.decimate !== undefined) br.decimate = 2;
+        c.freeDrawingBrush = br;
+      };
+      const on = el("button", { type: "button", class: "btn " + (c.isDrawingMode ? "gray" : "green") + " small", text: c.isDrawingMode ? "Stop drawing" : "Start drawing" });
+      on.addEventListener("click", () => { c.isDrawingMode = !c.isDrawingMode; if (c.isDrawingMode) { c.discardActiveObject(); apply(); } c.requestRenderAll(); drawDrawer(); });
+      const kinds = el("div", { class: "cs-chips" }, ...[["pencil", "Pen"], ["marker", "Marker"], ["glow", "Neon"], ["spray", "Spray"], ["circle", "Dots"]].map(([k, t]) => btn(t, () => { S.brush.kind = k; apply(); drawDrawer(); }, "cs-chip" + (S.brush.kind === k ? " on" : ""))));
+      d.replaceChildren(el("h3", { text: "Draw" }), el("p", { class: "cs-hint", text: "Draw straight on the design, like circling something in a screenshot. Each stroke becomes its own layer you can move or delete." }),
+        on, sec("Brush", kinds), sec("Color", colorRow(S.brush.color, v => { S.brush.color = v || "#ffffff"; apply(); })),
+        sec("Size", slider("Width", S.brush.width, 1, 120, 1, v => { S.brush.width = v; apply(); })));
+      if (c.isDrawingMode) apply();
+      return;
+    }
+    if (tab === "bg") {
+      const set = v => { S.canvas.backgroundColor = v; S.canvas.requestRenderAll(); commit(); };
+      const color = el("input", { type: "color", value: hexOf(typeof S.canvas.backgroundColor === "string" ? S.canvas.backgroundColor : "#0f1724") });
+      color.addEventListener("input", () => { S.canvas.backgroundColor = color.value; S.canvas.requestRenderAll(); commitSoon(); });
+      d.replaceChildren(el("h3", { text: "Background" }),
+        sec("Color", el("div", { class: "cs-row" }, color, el("span", { class: "cs-hint", text: "Pick any color" })),
+          el("div", { class: "cs-swatches" }, (() => { const b = el("button", { type: "button", class: "cs-sw none", title: "See-through", "aria-label": "See-through" }); b.addEventListener("click", () => set("")); return b; })(),
+            ...SWATCHES.map(c => { const b = el("button", { type: "button", class: "cs-sw", style: { background: c }, title: c, "aria-label": c }); b.addEventListener("click", () => set(c)); return b; }))),
+        sec("Gradients", el("div", { class: "cs-swatches" }, ...GRADIENTS.map(([a, b2]) => { const b = el("button", { type: "button", class: "cs-sw", style: { background: `linear-gradient(135deg, ${a}, ${b2})` } }); b.addEventListener("click", () => set(gradient({ angle: 135, stops: [[0, a], [1, b2]] }))); return b; }))),
+        S.colors ? sec("From the game's art", el("div", { class: "cs-swatches" }, ...[S.colors.dark, S.colors.accent, S.colors.accent2].map(c => { const b = el("button", { type: "button", class: "cs-sw", style: { background: c } }); b.addEventListener("click", () => set(c)); return b; }),
+          (() => { const b = el("button", { type: "button", class: "cs-sw", style: { background: `linear-gradient(135deg, ${S.colors.accent}, ${S.colors.dark})` } }); b.addEventListener("click", () => set(gradient({ angle: 135, stops: [[0, S.colors.accent], [1, S.colors.dark]] }))); return b; })())) : null,
+        el("p", { class: "cs-hint", text: "For a picture background, add one from Uploads or Game art and press ⤢ Fill." }));
+      return;
+    }
+    if (tab === "layers") {
+      const objs = S.canvas.getObjects().slice().reverse(), active = new Set(selList());
+      let dragging = null;
+      const rows = objs.map(o => {
+        const name = o.svcName || (isText(o) ? `“${(o.text || "").slice(0, 28)}”` : isImg(o) ? "Picture" : o.type === "group" ? "Group" : o.type[0].toUpperCase() + o.type.slice(1));
+        const icon = isText(o) ? "𝐓" : isImg(o) ? "🖼" : o.type === "group" ? "▣" : "◆";
+        const eye = btn(o.visible ? "👁" : "◌", e => { e.stopPropagation(); o.set({ visible: !o.visible }); if (!o.visible) S.canvas.discardActiveObject(); S.canvas.requestRenderAll(); commit(); });
+        eye.title = o.visible ? "Hide" : "Show";
+        const lock = btn(o.svcLocked ? "🔒" : "🔓", e => { e.stopPropagation(); setLock(o, !o.svcLocked); drawDrawer(); });
+        lock.title = o.svcLocked ? "Unlock" : "Lock in place";
+        eye.className = lock.className = "";
+        const row = el("div", { class: "cs-layer" + (active.has(o) ? " on" : "") + (o.visible ? "" : " off"), draggable: "true", role: "button", tabindex: "0" }, el("span", { class: "cs-lic", text: icon }), el("span", { class: "cs-lname", text: name }), eye, lock);
+        row.addEventListener("click", () => { if (o.svcLocked) { S.toast("Unlock it first (🔒) to move it on the canvas."); } S.canvas.setActiveObject(o); S.canvas.requestRenderAll(); drawProps(); drawDrawer(); });
+        row.addEventListener("dblclick", () => { const n = prompt("Name this layer", o.svcName || name); if (n !== null) { o.svcName = n.slice(0, 40); commit(); } });
+        row.addEventListener("dragstart", () => { dragging = o; row.classList.add("drag"); });
+        row.addEventListener("dragend", () => row.classList.remove("drag"));
+        row.addEventListener("dragover", e => { e.preventDefault(); row.classList.add("over"); });
+        row.addEventListener("dragleave", () => row.classList.remove("over"));
+        row.addEventListener("drop", e => { e.preventDefault(); row.classList.remove("over"); if (!dragging || dragging === o) return; const to = S.canvas.getObjects().indexOf(o); S.canvas.moveObjectTo(dragging, to); S.canvas.requestRenderAll(); commit(); });
+        return row;
+      });
+      d.replaceChildren(el("h3", { text: "Layers" }), el("p", { class: "cs-hint", text: "Top of the list is in front. Drag to reorder, double-click to rename." }),
+        rows.length ? el("div", { class: "cs-layers" }, ...rows) : el("p", { class: "cs-hint", text: "Nothing here yet." }));
+    }
+  }
+  const thumbs = new Map();
+  let thumbQ = Promise.resolve();
+  /** Draws a small live preview of a template (with the picked game's art), one at a time so the page stays quick. */
+  function liveThumb(t, img) {
+    const key = t.id + ":" + (S.game?.appid || 0);
+    if (thumbs.has(key)) { img.src = thumbs.get(key); img.hidden = false; return; }
+    thumbQ = thumbQ.then(async () => {
+      if (!img.isConnected) return;
+      const p = PRESET[t.preset], tw = 320, z = tw / Math.max(p.w, p.h * 16 / 9);
+      const ce = document.createElement("canvas");
+      const sc = new F.StaticCanvas(ce, { width: Math.round(p.w * z), height: Math.round(p.h * z), enableRetinaScaling: false, renderOnAddRemove: false });
+      try {
+        const g = gameData(S.game), c = await colorsFor(S.game ? g : null);
+        const spec = t.build({ w: p.w, h: p.h, g, c, server: S.server, free: S.free });
+        sc.backgroundColor = spec.bg ? gradient(spec.bg) : "";
+        for (const part of spec.parts) { const o = await partOf(part, { c }); if (o) sc.add(o); }
+        const objs = sc.getObjects();
+        if (objs.some(o => o.svcRole === "logo")) objs.filter(o => o.svcRole === "title" && (o.fontSize ?? 0) >= 60).forEach(o => o.set({ visible: false }));
+        sc.setZoom(z); sc.renderAll();
+        const url = sc.toDataURL({ format: "png" });
+        thumbs.set(key, url); img.src = url; img.hidden = false;
+      } catch { /* keep the icon */ }
+      finally { sc.dispose(); }
+    });
+  }
+  function tplThumb(t) {
+    const p = PRESET[t.preset];
+    const ic = { deal: "🏷️", free: "🎁", gamenight: "🌙", event: "📅", outnow: "🚀", giveaway: "🎉", review: "⭐", yt: "▶️", starting: "⏳", brb: "☕", offline: "💤", panel: "🟪", icon: "🔵", banner: "🏞️", welcome: "👋", rules: "📜", "emoji-gg": "😎", sticker: "💥", ytbanner: "📺" }[t.id] || "✦";
+    const box = el("div", { class: "cs-ph", style: { background: "linear-gradient(135deg, color-mix(in srgb, var(--accent) 35%, var(--input-bg)), color-mix(in srgb, var(--accent-2) 30%, var(--input-bg)))" } }, el("span", { text: ic }));
+    const im = el("img", { alt: "", hidden: true, style: { position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "contain", borderRadius: "7px", background: "repeating-conic-gradient(#7c8594 0 25%, #a8b0bd 0 50%) 0 0 / 10px 10px" } });
+    box.style.position = "relative"; box.append(im);
+    liveThumb(t, im);
+    return box;
+  }
+  async function addBadge(text, bg, fg) {
+    const size = Math.min(S.w, S.h) * .09;
+    await fontReady("Montserrat", 900);
+    const t = new F.Textbox(text, { fontFamily: "Montserrat", fontWeight: 900, fontSize: size, fill: fg, textAlign: "center", charSpacing: 60, left: 0, top: 0 });
+    t.set({ width: t.calcTextWidth() + 4 }); t.initDimensions();
+    const r = new F.Rect({ width: t.width + size * 1.1, height: t.height + size * .55, rx: size * .3, ry: size * .3, fill: bg, left: 0, top: 0 });
+    const g = new F.Group([r, t], { left: S.w / 2, top: S.h / 2, svcName: `${text} badge` });
+    place(g);
+  }
+
+  // ---------- the right panel: settings for what's selected ----------
+  function selChanged() { drawProps(); drawLayersIfOpen(); drawFloat(); }
+  function refreshProps() { if (!S.props.contains(document.activeElement)) drawProps(); }
+  S.refresh = () => refreshProps();
+  function slider(label, value, min, max, step, onInput, fmt = v => v) {
+    const out = el("output", { text: String(fmt(value)) });
+    const r = el("input", { type: "range", min: String(min), max: String(max), step: String(step), value: String(value), "aria-label": label });
+    r.addEventListener("input", () => { out.textContent = String(fmt(+r.value)); onInput(+r.value); S.canvas.requestRenderAll(); commitSoon(); });
+    return el("label", { class: "cs-slider" }, el("span", { text: label }), r, out);
+  }
+  function colorRow(value, onInput, allowNone) {
+    const c = el("input", { type: "color", value: hexOf(value) });
+    c.addEventListener("input", () => { onInput(c.value); S.canvas.requestRenderAll(); commitSoon(); });
+    const pickTo = x => { c.value = x; onInput(x); S.canvas.requestRenderAll(); commit(); };
+    const drop = root.EyeDropper ? btn("💧", async () => { try { const r = await new root.EyeDropper().open(); pickTo(r.sRGBHex.length === 7 ? r.sRGBHex : hexOf(r.sRGBHex)); } catch { /* they pressed Escape */ } }) : null;
+    if (drop) drop.title = "Pick a color from the screen";
+    const mine = brandColors();
+    const save = btn("＋", () => { const list = [c.value, ...brandColors().filter(x => x.toLowerCase() !== c.value.toLowerCase())]; saveBrand(list); S.toast("Saved to your colors."); drawProps(); if (S.tab === "bg" || S.tab === "draw") drawDrawer(); });
+    save.title = "Save this color to your colors";
+    const brandRow = el("div", { class: "cs-swatches" }, ...mine.map(x => { const b = el("button", { type: "button", class: "cs-sw", style: { background: x }, title: "Your color " + x }); b.addEventListener("click", () => pickTo(x)); b.addEventListener("contextmenu", e => { e.preventDefault(); saveBrand(brandColors().filter(y => y !== x)); drawProps(); }); return b; }));
+    const gameRow = S.colors ? el("div", { class: "cs-swatches" }, ...[S.colors.accent, S.colors.accent2, S.colors.dark].map(x => { const b = el("button", { type: "button", class: "cs-sw", style: { background: x }, title: "From the game's art" }); b.addEventListener("click", () => pickTo(x)); return b; })) : null;
+    const sw = el("div", { class: "cs-swatches" }, ...(allowNone ? [(() => { const b = el("button", { type: "button", class: "cs-sw none", title: "None" }); b.addEventListener("click", () => { onInput(""); S.canvas.requestRenderAll(); commit(); drawProps(); }); return b; })()] : []),
+      ...SWATCHES.slice(0, 11).map(x => { const b = el("button", { type: "button", class: "cs-sw", style: { background: x }, title: x }); b.addEventListener("click", () => { c.value = x; onInput(x); S.canvas.requestRenderAll(); commit(); }); return b; }));
+    return el("div", { class: "cs-sec" }, el("div", { class: "cs-row" }, c, drop, save, el("span", { class: "cs-hint", text: allowNone && !value ? "None" : hexOf(value) })), sw,
+      mine.length ? el("div", { class: "cs-mini", text: "Your colors (right-click to remove)" }) : null, mine.length ? brandRow : null,
+      gameRow ? el("div", { class: "cs-mini", text: "From the game" }) : null, gameRow);
+  }
+  function fillEditor(o, key = "fill") {
+    const cur = o[key], gi = gradInfo(cur);
+    const mode = el("div", { class: "cs-chips" });
+    const body = el("div", { class: "cs-sec" });
+    const solid = () => body.replaceChildren(colorRow(typeof cur === "string" ? cur : gi?.a ?? "#ffffff", v => o.set({ [key]: v }), key === "stroke"));
+    const grad = () => {
+      const g = gi ?? { a: typeof cur === "string" && cur ? cur : "#4da3ff", b: "#7c6cff", angle: 135, radial: false };
+      const a = el("input", { type: "color", value: hexOf(g.a) }), b = el("input", { type: "color", value: hexOf(g.b) });
+      let ang = g.angle, radial = g.radial;
+      const apply = () => { o.set({ [key]: gradient({ angle: ang, radial, stops: [[0, a.value], [1, b.value]] }) }); if (isText(o)) o.dirty = true; S.canvas.requestRenderAll(); commitSoon(); };
+      a.addEventListener("input", apply); b.addEventListener("input", apply);
+      const rad = el("input", { type: "checkbox", checked: radial }); rad.addEventListener("change", () => { radial = rad.checked; apply(); });
+      body.replaceChildren(el("div", { class: "cs-row" }, a, el("span", { text: "→" }), b, el("label", { class: "cs-row" }, rad, el("span", { text: "Round" }))), slider("Angle", ang, 0, 360, 5, v => { ang = v; apply(); }, v => v + "°"));
+      if (!gi) apply();
+    };
+    const chip = (t, on, fn) => { const c = el("button", { type: "button", class: "cs-chip" + (on ? " on" : ""), text: t }); c.addEventListener("click", () => { mode.querySelectorAll(".cs-chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); fn(); }); return c; };
+    mode.append(chip("Solid", !gi, () => { o.set({ [key]: gi?.a ?? "#ffffff" }); S.canvas.requestRenderAll(); commit(); solid(); }), chip("Gradient", Boolean(gi), grad));
+    gi ? grad() : solid();
+    return el("div", { class: "cs-sec" }, mode, body);
+  }
+  function shadowEditor(o) {
+    const s = o.shadow;
+    const on = el("input", { type: "checkbox", checked: Boolean(s) });
+    const body = el("div", { class: "cs-sec" });
+    const draw = () => {
+      const x = o.shadow;
+      if (!x) { body.replaceChildren(); return; }
+      body.replaceChildren(colorRow(x.color, v => { x.color = v + (x.color?.length === 9 ? x.color.slice(7) : ""); o.dirty = true; }),
+        slider("Softness", x.blur, 0, 120, 1, v => { x.blur = v; o.dirty = true; }),
+        slider("Right", x.offsetX, -60, 60, 1, v => { x.offsetX = v; o.dirty = true; }),
+        slider("Down", x.offsetY, -60, 60, 1, v => { x.offsetY = v; o.dirty = true; }),
+        el("div", { class: "cs-chips" }, ...[["Soft", { color: "#000000aa", blur: 30, offsetX: 0, offsetY: 12 }], ["Glow", { color: "#4da3ff", blur: 40, offsetX: 0, offsetY: 0 }], ["Hard", { color: "#000000", blur: 0, offsetX: 8, offsetY: 8 }], ["Neon", { color: "#f47fff", blur: 25, offsetX: 0, offsetY: 0 }]]
+          .map(([n, v]) => btn(n, () => { o.set({ shadow: new F.Shadow(v) }); S.canvas.requestRenderAll(); commit(); draw(); }, "cs-chip"))));
+    };
+    on.addEventListener("change", () => { o.set({ shadow: on.checked ? new F.Shadow({ color: "#000000aa", blur: 24, offsetX: 0, offsetY: 8 }) : null }); S.canvas.requestRenderAll(); commit(); draw(); });
+    draw();
+    return el("div", { class: "cs-sec" }, el("label", { class: "cs-row" }, on, el("span", { text: "Shadow or glow" })), body);
+  }
+  function drawProps() {
+    const p = S.props, a = sel(), l = selList();
+    if (!a) { p.replaceChildren(...canvasProps(), previewBox()); return; }
+    const one = l.length === 1 ? l[0] : null;
+    const kids = [];
+    // what it is and quick actions
+    kids.push(el("div", { class: "cs-row", style: { justifyContent: "space-between" } }, el("h3", { text: one ? (one.svcName || (isText(one) ? "Text" : isImg(one) ? "Picture" : one.type === "group" ? "Group" : "Shape")) : `${l.length} selected` }),
+      el("div", { class: "cs-row" }, btn("⧉", duplicate), btn("🗑", removeSel))));
+    // position
+    const num = (label, get, setter) => { const i = el("input", { type: "number", value: String(Math.round(get())), "aria-label": label }); i.addEventListener("input", () => { if (i.value === "") return; setter(+i.value); a.setCoords(); S.canvas.requestRenderAll(); commitSoon(); }); return el("label", { class: "cs-field" }, label, i); };
+    const r = a.getBoundingRect();
+    kids.push(sec("Position", el("div", { class: "cs-quad" },
+      num("X", () => r.left, v => a.set({ left: a.left + (v - r.left) })), num("Y", () => r.top, v => a.set({ top: a.top + (v - r.top) })),
+      num("W", () => a.getScaledWidth(), v => { if (v < 1) return; if (isText(a)) { a.set({ width: v / a.scaleX }); a.initDimensions(); } else a.set({ scaleX: v / a.width }); }),
+      num("H", () => a.getScaledHeight(), v => { if (v < 1 || isText(a)) return; a.set({ scaleY: v / a.height }); })),
+      slider("Rotate", Math.round(a.angle || 0), -180, 180, 1, v => a.rotate(v), v => v + "°"),
+      el("div", { class: "cs-quad" }, ...[["⇤", "left", "Align left"], ["↔", "center", "Center"], ["⇥", "right", "Align right"], ["⇱", "top", "Align top"], ["↕", "middle", "Middle"], ["⇲", "bottom", "Align bottom"]].map(([t, k, ti]) => { const b = btn(t, () => align(k)); b.title = ti; b.setAttribute("aria-label", ti); return b; }),
+        (() => { const b = btn("⇋", () => { a.set({ flipX: !a.flipX }); S.canvas.requestRenderAll(); commit(); }); b.title = "Flip sideways"; return b; })(), (() => { const b = btn("⇵", () => { a.set({ flipY: !a.flipY }); S.canvas.requestRenderAll(); commit(); }); b.title = "Flip upside down"; return b; })()),
+      el("div", { class: "cs-quad" }, ...[["⤒ Front", "front"], ["↑", "forward"], ["↓", "backward"], ["⤓ Back", "back"]].map(([t, k]) => btn(t, () => arrange(k)))),
+      l.length > 2 ? el("div", { class: "cs-row" }, btn("⇹ Space evenly across", () => distribute("x")), btn("Space evenly down", () => distribute("y"))) : null,
+      el("div", { class: "cs-row" }, l.length > 1 ? btn("▣ Group", group) : null, a.type === "group" ? btn("Ungroup", ungroup) : null, one ? (one.svcLocked ? btn("🔓 Unlock", () => setLock(one, false)) : btn("🔒 Lock", () => setLock(one, true))) : null)));
+    if (one && isText(one)) kids.push(...textProps(one));
+    if (one && isImg(one) && one.svcQR) kids.push(qrProps(one));
+    if (one && isImg(one) && !one.svcQR) kids.push(...imageProps(one));
+    if (one && one.svcFx) kids.push(sec("Effect", el("p", { class: "cs-hint", text: "Turn it down with Opacity below, or try another Blend for a different look." }), btn("Unlock to move or resize", () => setLock(one, false))));
+    if (one && !isImg(one) && one.type !== "group" && !(one.svcFx && one.fill && typeof one.fill === "object" && !one.fill.colorStops)) {
+      kids.push(sec(isText(one) ? "Text color" : "Fill", fillEditor(one, "fill")));
+      kids.push(sec("Outline", colorRow(typeof one.stroke === "string" ? one.stroke : "", v => one.set({ stroke: v || null, strokeUniform: true, paintFirst: "stroke", strokeLineJoin: "round" }), true),
+        slider("Thickness", one.strokeWidth || 0, 0, isText(one) ? 40 : 60, 1, v => { one.set({ strokeWidth: v, paintFirst: "stroke", strokeLineJoin: "round", strokeUniform: true }); if (v && !one.stroke) one.set({ stroke: "#000000" }); if (isText(one)) one.initDimensions(); })));
+      if (one.type === "rect") kids.push(sec("Corners", slider("Round", one.rx || 0, 0, Math.round(Math.min(one.width, one.height) / 2), 1, v => one.set({ rx: v, ry: v }))));
+    }
+    kids.push(sec("Look", slider("Opacity", Math.round((a.opacity ?? 1) * 100), 0, 100, 1, v => a.set({ opacity: v / 100 }), v => v + "%"),
+      (() => { const s = el("select", { "aria-label": "Blend mode" }, ...BLENDS.map(([v, t]) => el("option", { value: v, text: t, selected: (a.globalCompositeOperation || "source-over") === v }))); s.addEventListener("change", () => { l.forEach(o => o.set({ globalCompositeOperation: s.value })); S.canvas.requestRenderAll(); commit(); }); return el("label", { class: "cs-field" }, "Blend", s); })()));
+    if (one) kids.push(sec("Shadow", shadowEditor(one)));
+    p.replaceChildren(...kids, previewBox());
+  }
+  function textProps(o) {
+    const area = el("textarea", { value: o.text, "aria-label": "Text", rows: "3" });
+    area.value = o.text;
+    area.addEventListener("input", () => { o.set({ text: area.value }); o.initDimensions(); S.canvas.requestRenderAll(); commitSoon(); });
+    const font = el("select", { "aria-label": "Font" }, ...FONTS.map(([f]) => el("option", { value: f, text: f, selected: o.fontFamily === f })));
+    font.addEventListener("change", async () => { await fontReady(font.value, o.fontWeight); o.set({ fontFamily: font.value }); o.initDimensions(); S.canvas.requestRenderAll(); commit(); });
+    const weights = FONTS.find(f => f[0] === o.fontFamily)?.[1] || [400, 700];
+    const weight = el("select", { "aria-label": "Weight" }, ...[400, 700, 800, 900].map(w => el("option", { value: String(w), text: { 400: "Regular", 700: "Bold", 800: "Extra bold", 900: "Black" }[w] + (weights.includes(w) ? "" : " (faked)"), selected: String(o.fontWeight) === String(w) })));
+    weight.addEventListener("change", async () => { await fontReady(o.fontFamily, weight.value); o.set({ fontWeight: +weight.value }); o.initDimensions(); S.canvas.requestRenderAll(); commit(); });
+    const tog = (label, on, fn) => { const b = btn(label, () => { fn(); o.initDimensions(); S.canvas.requestRenderAll(); commit(); drawProps(); }); if (on) b.classList.add("on"); return b; };
+    return [
+      sec("Text", area,
+        el("div", { class: "cs-pair" }, font, weight),
+        slider("Size", Math.round(o.fontSize), 6, 600, 1, v => { o.set({ fontSize: v }); o.initDimensions(); }),
+        el("div", { class: "cs-row", style: { flexWrap: "wrap" } },
+          tog("L", o.textAlign === "left", () => o.set({ textAlign: "left" })), tog("C", o.textAlign === "center", () => o.set({ textAlign: "center" })), tog("R", o.textAlign === "right", () => o.set({ textAlign: "right" })),
+          tog("I", o.fontStyle === "italic", () => o.set({ fontStyle: o.fontStyle === "italic" ? "normal" : "italic" })), tog("U", o.underline, () => o.set({ underline: !o.underline })), tog("S", o.linethrough, () => o.set({ linethrough: !o.linethrough })),
+          tog("AA", false, () => o.set({ text: o.text === o.text.toUpperCase() ? o.text.toLowerCase() : o.text.toUpperCase() }))),
+        slider("Spacing", o.charSpacing || 0, -100, 800, 10, v => { o.set({ charSpacing: v }); o.initDimensions(); }),
+        slider("Lines", Math.round((o.lineHeight || 1) * 100), 60, 200, 5, v => { o.set({ lineHeight: v / 100 }); o.initDimensions(); }, v => (v / 100).toFixed(2)),
+        slider("Curve", o.svcCurve || 0, -100, 100, 1, v => curveText(o, v), v => (v > 0 ? "∩ " : v < 0 ? "∪ " : "") + Math.abs(v))),
+      sec("Highlight behind text", colorRow(o.textBackgroundColor || "", v => o.set({ textBackgroundColor: v || "" }), true)),
+      sec("Text effects", el("div", { class: "cs-chips" }, ...[
+        ["None", { stroke: null, strokeWidth: 0, shadow: null }],
+        ["Outline", { stroke: "#000000", strokeWidth: Math.max(2, o.fontSize / 12), paintFirst: "stroke", shadow: null }],
+        ["Sticker", { stroke: "#ffffff", strokeWidth: Math.max(3, o.fontSize / 6), paintFirst: "stroke", shadow: new F.Shadow({ color: "#00000066", blur: 8, offsetY: 4 }) }],
+        ["Shadow", { shadow: new F.Shadow({ color: "#000000aa", blur: o.fontSize / 5, offsetY: o.fontSize / 18 }) }],
+        ["Lift", { shadow: new F.Shadow({ color: "#000000", blur: 0, offsetX: o.fontSize / 16, offsetY: o.fontSize / 16 }) }],
+        ["Glow", { shadow: new F.Shadow({ color: typeof o.fill === "string" ? o.fill : "#4da3ff", blur: o.fontSize / 3 }) }],
+        ["Neon", { fill: "#ffffff", shadow: new F.Shadow({ color: "#f47fff", blur: o.fontSize / 2.5 }), stroke: "#f47fff", strokeWidth: Math.max(1, o.fontSize / 40), paintFirst: "fill" }],
+        ["Hollow", { fill: "", stroke: typeof o.fill === "string" && o.fill ? o.fill : "#ffffff", strokeWidth: Math.max(2, o.fontSize / 20), paintFirst: "fill" }]
+      ].map(([n, v]) => btn(n, () => { o.set({ ...v, strokeLineJoin: "round" }); o.initDimensions(); S.canvas.requestRenderAll(); commit(); drawProps(); }, "cs-chip"))))
+    ];
+  }
+  function imageProps(o) {
+    const f = filtersOf(o);
+    const upd = (k, v) => { f[k] = v; setFilters(o, f); };
+    const masks = el("div", { class: "cs-chips" }, ...[["none", "None"], ["rounded", "Rounded"], ["circle", "Circle"], ["hex", "Hexagon"], ["star", "Star"]].map(([k, t]) => {
+      const b = btn(t, () => { setMask(o, k === "none" ? null : k); S.canvas.requestRenderAll(); commit(); drawProps(); }, "cs-chip" + ((o.svcMask || "none") === k ? " on" : "")); return b; }));
+    const tint = el("input", { type: "color", value: hexOf(f.tint || "#4da3ff") });
+    tint.addEventListener("input", () => { upd("tint", tint.value); if (!f.tintAmt) upd("tintAmt", .4); S.canvas.requestRenderAll(); commitSoon(); });
+    const framed = o.svcFrame;
+    return [
+      sec("Picture", el("div", { class: "cs-row", style: { flexWrap: "wrap" } },
+        btn("⤢ Fill canvas", () => { fillCanvasWith(o); S.canvas.requestRenderAll(); commit(); drawProps(); }),
+        btn("Fit", () => { const n = natural(o); o.set({ cropX: 0, cropY: 0, width: n.w, height: n.h, svcFrame: null }); fitInside(o, S.w, S.h); o.set({ left: S.w / 2, top: S.h / 2 }); if (o.svcMask) setMask(o, o.svcMask); S.canvas.requestRenderAll(); commit(); drawProps(); }),
+        btn("Set as background", () => { fillCanvasWith(o); S.canvas.sendObjectToBack(o); o.svcName = "Background picture"; setLock(o, true); })),
+        framed ? slider("Show left/right", Math.round((framed.fx ?? .5) * 100), 0, 100, 1, v => { cover(o, framed.w, framed.h, v / 100, framed.fy ?? .5); if (o.svcMask) setMask(o, o.svcMask); }, v => v + "%") : null,
+        framed ? slider("Show up/down", Math.round((framed.fy ?? .5) * 100), 0, 100, 1, v => { cover(o, framed.w, framed.h, framed.fx ?? .5, v / 100); if (o.svcMask) setMask(o, o.svcMask); }, v => v + "%") : null),
+      sec("Shape", masks, el("div", { class: "cs-row", style: { flexWrap: "wrap" } },
+        btn("Sticker border", () => stickerBorder(o)), btn("Replace picture", () => replacePicture(o)))),
+      sec("Looks", el("div", { class: "cs-chips" }, ...[["Original", {}], ["Vivid", { saturation: .35, contrast: .12 }], ["Warm", { tint: "#ff8a00", tintAmt: .18, saturation: .1 }], ["Cool", { tint: "#3a7bff", tintAmt: .18 }],
+        ["Noir", { gray: true, contrast: .3 }], ["Vintage", { tint: "#c49a6c", tintAmt: .3, contrast: -.08, saturation: -.3 }], ["Cinematic", { tint: "#008b8b", tintAmt: .14, contrast: .18, saturation: -.12 }], ["Faded", { contrast: -.25, brightness: .06, saturation: -.25 }], ["Dreamy", { blur: .06, brightness: .08, saturation: .15 }]]
+        .map(([t, f2]) => btn(t, () => { setFilters(o, f2); S.canvas.requestRenderAll(); commit(); drawProps(); }, "cs-chip")))),
+      sec("Adjust",
+        slider("Brightness", Math.round((f.brightness || 0) * 100), -100, 100, 1, v => upd("brightness", v / 100)),
+        slider("Contrast", Math.round((f.contrast || 0) * 100), -100, 100, 1, v => upd("contrast", v / 100)),
+        slider("Saturation", Math.round((f.saturation || 0) * 100), -100, 100, 1, v => upd("saturation", v / 100)),
+        slider("Hue", Math.round((f.hue || 0) * 100), -100, 100, 1, v => upd("hue", v / 100)),
+        slider("Blur", Math.round((f.blur || 0) * 100), 0, 100, 1, v => upd("blur", v / 100)),
+        el("div", { class: "cs-row" }, tint, el("div", { style: { flex: "1" } }, slider("Tint", Math.round((f.tintAmt || 0) * 100), 0, 100, 1, v => { if (!f.tint) f.tint = tint.value; upd("tintAmt", v / 100); }, v => v + "%"))),
+        el("div", { class: "cs-row", style: { flexWrap: "wrap" } },
+          btn(f.gray ? "Color" : "Black & white", () => { upd("gray", !f.gray); S.canvas.requestRenderAll(); commit(); drawProps(); }),
+          btn("Remove plain background", () => {
+            const e = o.getElement(), c = document.createElement("canvas"); c.width = 4; c.height = 4;
+            const x = c.getContext("2d"); x.drawImage(e, 0, 0, 1, 1, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data;
+            upd("remove", "#" + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, "0")).join("")); f.removeDist = .14; setFilters(o, f); S.canvas.requestRenderAll(); commit(); drawProps();
+          }),
+          btn("Reset", () => { setFilters(o, {}); S.canvas.requestRenderAll(); commit(); drawProps(); })),
+        f.remove ? slider("Remove amount", Math.round((f.removeDist ?? .12) * 100), 1, 60, 1, v => upd("removeDist", v / 100)) : null)
+    ];
+  }
+  function canvasProps() {
+    const p = S.preset;
+    return [el("h3", { text: "Your design" }),
+      el("p", { class: "cs-hint", text: `${p.name}, ${S.w}×${S.h}. Click anything on the canvas to change it. Drag pictures in, or paste them.` }),
+      sec("Background", fillEditor(S.canvas, "backgroundColor"),
+        btn("See-through background", () => { S.canvas.backgroundColor = ""; S.canvas.requestRenderAll(); commit(); drawProps(); })),
+      sec("Helpers", el("label", { class: "cs-row" }, (() => { const c = el("input", { type: "checkbox", checked: S.snap }); c.addEventListener("change", () => { S.snap = c.checked; }); return c; })(), el("span", { text: "Snap to edges and centers (hold Alt to skip)" }))),
+      sec("Shortcuts", el("p", { class: "cs-hint", text: "Ctrl+Z undo · Ctrl+D duplicate · Ctrl+G group · arrows nudge (Shift for 10) · Delete removes · Ctrl+S saves · Ctrl+scroll zooms" }))];
+  }
+  function drawFloat() {
+    const f = S.floatBar, a = sel();
+    if (!a || window.innerWidth > 760) { f.hidden = true; return; }
+    f.hidden = false;
+    f.replaceChildren(btn("⧉", duplicate), btn("⤒", () => arrange("front")), btn("⤓", () => arrange("back")), btn("🗑", removeSel), btn("✕", () => { S.canvas.discardActiveObject(); S.canvas.requestRenderAll(); }));
+  }
+
+  // ---------- live preview: how it looks where it's going ----------
+  let pvBox = null;
+  function previewBox() {
+    pvBox = el("div", { class: "cs-preview" });
+    const d = el("details", { open: true }, el("summary", { class: "cs-label", text: "See it in place", style: { cursor: "pointer", fontSize: "11px", fontWeight: "700", letterSpacing: ".06em", textTransform: "uppercase", color: "var(--muted)" } }), pvBox);
+    previewSoon(10);
+    return d;
+  }
+  function previewSoon(ms = 450) { clearTimeout(S.pvT); S.pvT = setTimeout(drawPreview, ms); }
+  function drawPreview() {
+    if (!pvBox || !pvBox.isConnected || !S.canvas) return;
+    const p = S.preset, kind = p.pv || "post";
+    const url = exportURL({ format: "png", scale: Math.min(1, 560 / Math.max(S.w, S.h)) });
+    const me = S.signedIn ? S.ctx.state.me.user?.username || "you" : "you";
+    const who = el("div", { class: "who" }, me, el("small", { text: "Today at 8:02 PM" }));
+    const img = (style, cls) => el("img", { src: url, alt: "Preview", class: cls, style });
+    let box;
+    if (kind === "icon") box = el("div", { class: "cs-pv" }, el("div", { class: "rail" }, el("i"), img({ width: "40px", height: "40px", borderRadius: "50%" }), el("i"), el("i")),
+      el("div", { class: "cs-row" }, img({ width: "80px", height: "80px", borderRadius: "50%" }), el("div", {}, el("b", { text: S.server || "Your server" }), el("div", { style: { fontSize: "11px", color: "#949ba4" }, text: "1,204 members" }))));
+    else if (kind === "emoji") box = el("div", { class: "cs-pv" }, el("div", { class: "msg" }, el("div", { class: "ava" }), el("div", {}, who, el("div", {}, "that was close ", img({ width: "22px", height: "22px", display: "inline", verticalAlign: "-5px" })), img({ width: "48px", height: "48px", marginTop: "6px" }))));
+    else if (kind === "sticker") box = el("div", { class: "cs-pv" }, el("div", { class: "msg" }, el("div", { class: "ava" }), el("div", {}, who, img({ width: "160px", height: "160px" }))));
+    else if (kind === "banner") box = el("div", { class: "cs-pv" }, el("div", { class: "head" }, img({ width: "100%" }), el("span", { text: S.server || "Your server" })), el("div", { style: { fontSize: "11px", color: "#949ba4" }, text: "# general" }));
+    else if (kind === "profile") box = el("div", { class: "cs-pv" }, el("div", { style: { position: "relative" } }, img({ width: "100%", borderRadius: "8px 8px 0 0" }),
+      el("div", { style: { position: "absolute", left: "4%", bottom: "-26%", width: "27%", aspectRatio: "1", borderRadius: "50%", background: "linear-gradient(135deg, #5865f2, #eb459e)", border: "5px solid #313338" } })), el("div", { style: { height: "26px" } }), el("b", { text: me }));
+    else if (kind === "yt") box = el("div", { class: "cs-pv light" }, el("div", { class: "yt" }, el("div", { class: "th" }, img({ width: "100%" }), el("em", { text: "14:07" })), el("b", { text: S.name }), el("small", { text: "Your channel · 12K views · 2 hours ago" })));
+    else if (kind === "ytbanner") {
+      const crop = (label, cw, ch) => { const wrap = el("div", { style: { aspectRatio: `${cw} / ${ch}` } }, el("img", { src: url, alt: "", style: { width: `${S.w / cw * 100}%`, left: `${-((S.w - cw) / 2) / cw * 100}%`, top: `${-((S.h - ch) / 2) / ch * 100}%` } })); return el("div", { class: "crop" }, label, wrap); };
+      box = el("div", { class: "cs-pv" }, crop("On a computer", 2560, 423), crop("On a phone", 1546, 423), crop("On a TV", 2560, 1440));
+    }
+    else if (kind === "panel") box = el("div", { class: "cs-pv", style: { background: "#18181b" } }, img({ width: "100%", maxWidth: "320px", borderRadius: "4px" }), el("div", { style: { fontSize: "12px", color: "#adadb8" }, text: "Panels show at 320 pixels wide under your stream." }));
+    else box = el("div", { class: "cs-pv" }, el("div", { class: "msg" }, el("div", { class: "ava" }), el("div", {}, who, el("div", { style: { margin: "2px 0 6px" }, text: "check this out" }), img({ width: "100%", maxWidth: "400px", borderRadius: "8px" }))));
+    pvBox.replaceChildren(box);
+  }
+
+  // ---------- windows ----------
+  function modal(title, ...kids) {
+    document.querySelector(".cs-modal-bg")?.remove();
+    const close = btn("✕", () => bg.remove());
+    close.setAttribute("aria-label", "Close");
+    const box = el("div", { class: "cs-modal", role: "dialog", "aria-modal": "true", "aria-label": title }, el("header", {}, el("h2", { text: title }), close), ...kids);
+    const bg = el("div", { class: "cs-modal-bg" }, box);
+    bg.addEventListener("mousedown", e => { if (e.target === bg) bg.remove(); });
+    document.body.append(bg);
+    return { bg, box, close: () => bg.remove() };
+  }
+  function signInBox(what) {
+    return el("div", { class: "cs-sec" }, el("p", { class: "cs-hint", text: `Sign in to ${what}. Your design stays here while you do.` }),
+      el("div", { class: "cs-row", style: { flexWrap: "wrap" } }, el("a", { class: "btn steam small", href: "/auth/steam" }, "Sign in through Steam"), el("a", { class: "btn gray small", href: "/auth/login" }, "Sign in with Discord")));
+  }
+  async function newModal() {
+    const m = modal("Start something new",
+      el("div", { class: "cs-start" },
+        el("p", { class: "cs-hint", text: "Pick a size. You can change it later, and the template list works with any of them." }),
+        ...PRESETS.map(g => sec(g.group, el("div", { class: "cs-grid" }, ...g.items.map(p => {
+          const b = el("button", { type: "button", class: "cs-tile" }, el("div", { class: "cs-ph", style: { aspectRatio: `${Math.max(.6, Math.min(3, p.w / p.h))}` } }, el("span", { style: { fontSize: "12px" }, text: `${p.w}×${p.h}` })), el("b", { text: p.name }));
+          b.addEventListener("click", async () => { m.close(); if (S.dirty && S.signedIn) await saveNow(true); await fresh(p.id); S.tab = "templates"; drawDrawer(); drawProps(); });
+          return b;
+        }))))));
+  }
+  async function designsModal() {
+    if (!S.signedIn) { modal("My designs", signInBox("keep designs on your account and open them on any device")); return; }
+    const list = el("div", { class: "cs-designs" }, el("p", { class: "cs-hint", text: "Loading…" }));
+    const m = modal("My designs", list);
+    try {
+      const { projects } = await S.api("/api/studio/projects");
+      if (!projects.length) { list.replaceChildren(el("p", { class: "cs-hint", text: "Nothing saved yet. Designs save on their own as you work." })); return; }
+      list.replaceChildren(...projects.map(p => {
+        const open = async () => { m.close(); if (S.dirty) await saveNow(true); try { await openProject(p.id); } catch (e) { S.toast(e.message, "error"); } };
+        const th = el("div", { class: "cs-thumb", role: "button", tabindex: "0", title: "Open" }, p.thumb ? el("img", { src: p.thumb, alt: "" }) : el("span", { text: "✦" }));
+        th.addEventListener("click", open);
+        return el("div", { class: "cs-design" + (p.id === S.id ? " on" : "") }, th, el("b", { text: p.name }), el("small", { text: `${p.w}×${p.h} · ${new Date(p.updated).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` }),
+          el("div", { class: "cs-row" },
+            btn("Open", open),
+            btn("Copy", async () => { m.close(); try { await openProject(p.id); S.id = null; S.name = p.name + " (copy)"; S.nameIn.value = S.name; await saveNow(); } catch (e) { S.toast(e.message, "error"); } }),
+            btn("🗑", async () => { if (!confirm(`Delete "${p.name}"? This can't be undone.`)) return; try { await S.api("/api/studio/project/delete", { id: p.id }); if (S.id === p.id) S.id = null; designsModal(); } catch (e) { S.toast(e.message, "error"); } })));
+      }));
+    } catch (e) { list.replaceChildren(el("p", { class: "cs-hint", text: e.message })); }
+  }
+
+  // ---------- "Use it": put the design to work ----------
+  const USES = [
+    { id: "download", ic: "⬇", name: "Download", sub: "PNG, JPG or WebP, any size" },
+    { id: "copy", ic: "📋", name: "Copy picture", sub: "Paste it straight into Discord or anywhere" },
+    { id: "post", ic: "💬", name: "Post in a channel", sub: "The bot posts it with your message", server: true },
+    { id: "icon", ic: "🔵", name: "Server icon", sub: "Set it as a server's icon", server: true, w: 512, h: 512 },
+    { id: "banner", ic: "🏞️", name: "Server banner", sub: "Needs boost level 2", server: true, w: 960, h: 540 },
+    { id: "splash", ic: "✉️", name: "Invite background", sub: "Needs boost level 1", server: true, w: 1920, h: 1080 },
+    { id: "emoji", ic: "😎", name: "Server emoji", sub: "Added at 128×128", server: true, w: 128, h: 128 },
+    { id: "sticker", ic: "💥", name: "Server sticker", sub: "Added at 320×320", server: true, w: 320, h: 320 },
+    { id: "background", ic: "🖼️", name: "My profile background", sub: "Your page on this site", account: true, w: 1920, h: 1080 },
+    { id: "feed", ic: "📣", name: "Share on the feed", sub: "Post it for your friends here", account: true }
+  ];
+  function useModal() {
+    const pick = el("div", { class: "cs-uses" }), box = el("div");
+    const m = modal("Use it", pick, box);
+    const want = S.preset.use;
+    const show = u => {
+      pick.querySelectorAll(".cs-use").forEach(x => x.classList.toggle("on", x.dataset.id === u.id));
+      box.replaceChildren(el("div", { class: "cs-hint", text: "Getting it ready…" }));
+      useBox(u, box).catch(e => box.replaceChildren(el("div", { class: "notice warn", text: e.message })));
+    };
+    USES.forEach(u => { const b = el("button", { type: "button", class: "cs-use", "data-id": u.id }, el("i", { text: u.ic }), el("b", { text: u.name }), el("small", { text: u.sub })); b.addEventListener("click", () => show(u)); pick.append(b); });
+    show(USES.find(u => u.id === want) || USES[0]);
+    return m;
+  }
+  async function useBox(u, box) {
+    const out = el("div", { class: "cs-out" }), form = el("form", {});
+    form.addEventListener("submit", e => e.preventDefault());
+    box.replaceChildren(el("div", { class: "cs-usebox" }, out, form));
+    const outImg = src => { out.replaceChildren(el("img", { src, alt: "What will be used", class: u.id === "icon" ? "round" : "" })); };
+    const aspectWarn = u.w && Math.abs(u.w / u.h - S.w / S.h) > .02 ? el("p", { class: "cs-hint", text: `This size is ${u.w}×${u.h}, so the edges of your ${S.w}×${S.h} design get trimmed to fit. Switch to the ${USES.find(x => x.id === u.id).name.toLowerCase()} size under Sizes for a perfect fit.` }) : null;
+    const done = el("div");
+    const go = (label, fn) => { const b = el("button", { type: "submit", class: "btn green small", text: label }); b.addEventListener("click", async () => { b.disabled = true; const t = b.textContent; b.textContent = "Working…"; try { await fn(); } catch (e) { S.toast(e.message, "error"); } finally { b.disabled = false; b.textContent = t; } }); return b; };
+
+    if (u.id === "download") {
+      const fmt = el("select", { "aria-label": "Format" }, el("option", { value: "png", text: "PNG (best, keeps see-through parts)" }), el("option", { value: "jpeg", text: "JPG (smaller file)" }), el("option", { value: "webp", text: "WebP (smallest)" }));
+      const sc = el("select", { "aria-label": "Size" }, ...[[.5, "Half size"], [1, "Full size"], [2, "Double size"]].map(([v, t]) => el("option", { value: String(v), text: `${t} · ${Math.round(S.w * v)}×${Math.round(S.h * v)}`, selected: v === 1 })));
+      outImg(exportURL({ format: "png", scale: Math.min(1, 600 / Math.max(S.w, S.h)) }));
+      const trim = el("input", { type: "checkbox" });
+      form.append(el("label", { class: "cs-field" }, "Format", fmt), el("label", { class: "cs-field" }, "Size", sc),
+        el("label", { class: "cs-row" }, trim, el("span", { text: "Trim empty see-through edges (PNG)" })),
+        go("Download", async () => { const f = fmt.value; let url = exportURL({ format: f, quality: .92, scale: +sc.value, bg: f === "png" ? null : "#0f1724" }); if (trim.checked && f === "png") url = await trimmed(url); download(url, fileName(f === "jpeg" ? "jpg" : f)); }));
+      return;
+    }
+    if (u.id === "copy") {
+      const url = exportURL({ format: "png" }); outImg(url);
+      form.append(el("p", { class: "cs-hint", text: "Copies the full-size picture. Then press Ctrl+V in Discord, a chat, or another app." }),
+        go("Copy picture", async () => { const blob = await (await fetch(url)).blob(); if (!navigator.clipboard?.write || !root.ClipboardItem) throw new Error("This browser can't copy pictures. Use Download instead."); await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); S.toast("Copied. Paste it anywhere."); }));
+      return;
+    }
+    if (!S.signedIn) { outImg(exportURL({ format: "png", scale: Math.min(1, 600 / Math.max(S.w, S.h)) })); form.append(signInBox(u.account ? "set your profile background" : "put designs to work in your servers")); return; }
+
+    // pictures for each use, at the size Discord wants
+    let data;
+    if (u.id === "icon") data = await renderTo(512, 512);
+    else if (u.id === "emoji") { data = await renderTo(128, 128); if (data.length * .75 > 250_000) data = await renderTo(96, 96); }
+    else if (u.id === "sticker") data = await renderTo(320, 320);
+    else if (u.id === "banner") data = await renderTo(960, 540, "image/png");
+    else if (u.id === "splash") data = await renderTo(1920, 1080, "image/jpeg", .9);
+    else if (u.id === "background") { const w = Math.min(1920, S.w), hh = Math.round(w * 9 / 16); data = await renderTo(w, hh, "image/jpeg", .86); if (data.length * .75 > 1_000_000) data = await renderTo(1600, 900, "image/jpeg", .78); }
+    else if (u.id === "feed") { const sc = Math.min(1, 1600 / Math.max(S.w, S.h)); data = exportURL({ format: "jpeg", quality: .88, scale: sc, bg: "#0f1724" }); if (data.length * .75 > 1_000_000) data = exportURL({ format: "jpeg", quality: .72, scale: sc * .8, bg: "#0f1724" }); }
+    else if (u.id === "post") { data = exportURL({ format: "png" }); if (data.length * .75 > 8_000_000) data = exportURL({ format: "jpeg", quality: .9, bg: "#0f1724" }); }
+    outImg(data);
+
+    if (u.id === "feed") {
+      const msg = el("textarea", { placeholder: "Say something about it", maxlength: "500", rows: "3" });
+      msg.value = `Made this in the Creator Studio ✦`;
+      form.append(el("label", { class: "cs-field" }, "Your post", msg), done,
+        go("Share it", async () => { const r = await S.api("/api/social/post", { body: msg.value.trim() || "✦", image: data }); done.replaceChildren(el("div", { class: "cs-done" }, "✓ Shared on your feed. ", el("a", { href: "/feed", text: "See it" }))); }));
+      return;
+    }
+    if (u.id === "background") {
+      form.append(el("p", { class: "cs-hint", text: "Sets the picture behind your profile page and keeps it in your saved backgrounds." }), done,
+        go("Use as my background", async () => { await S.api("/api/profile/background", { action: "upload", data }); done.replaceChildren(el("div", { class: "cs-done" }, "✓ It's your profile background now. ", el("a", { href: "/profile", text: "See it" }))); }));
+      return;
+    }
+    if (!S.servers.length) { form.append(el("p", { class: "cs-hint", text: "You need a server where you have Manage Server and the bot is in it." }), el("a", { class: "btn green small", href: "/invite?src=studio", text: "Add the bot to a server" })); return; }
+    const guild = el("select", { "aria-label": "Server" }, ...S.servers.map(g => el("option", { value: g.id, text: g.name })));
+    form.append(el("label", { class: "cs-field" }, "Server", guild));
+    if (aspectWarn) form.append(aspectWarn);
+    const nameIn = el("input", { type: "text", maxlength: u.id === "emoji" ? "32" : "30", value: (S.name || "design").toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, u.id === "emoji" ? 32 : 30) || "my_design" });
+    const send = async extra => {
+      const r = await S.api("/api/studio/use", { use: u.id, guild: guild.value, data, name: nameIn.value, ...extra });
+      done.replaceChildren(el("div", { class: "cs-done" }, "✓ " + r.done + " ", r.link ? el("a", { href: r.link, target: "_blank", rel: "noopener", text: "Open in Discord" }) : null));
+    };
+    if (u.id === "emoji") { form.append(el("label", { class: "cs-field" }, "Emoji name (letters, numbers, _)", nameIn), done, go("Add emoji", () => send({}))); return; }
+    if (u.id === "sticker") {
+      const tag = el("input", { type: "text", value: "⭐", maxlength: "20", "aria-label": "Related emoji" }), desc = el("input", { type: "text", maxlength: "100", placeholder: "What it's for (optional)" });
+      form.append(el("label", { class: "cs-field" }, "Sticker name", nameIn), el("label", { class: "cs-field" }, "Related emoji (helps people find it)", tag), el("label", { class: "cs-field" }, "Description", desc), done,
+        go("Add sticker", () => send({ tags: tag.value, description: desc.value })));
+      return;
+    }
+    if (u.id === "post") {
+      const chan = el("select", { "aria-label": "Channel" }, el("option", { text: "Loading channels…" }));
+      const msg = el("textarea", { placeholder: "Say something with it (optional)", maxlength: "2000", rows: "3" });
+      const loadCh = async () => {
+        try { const { channels } = await S.api("/api/servers/channels?guild=" + encodeURIComponent(guild.value)); const txt = channels.filter(c => c.type === 0 || c.type === 5);
+          chan.replaceChildren(...(txt.length ? txt.map(c => el("option", { value: c.id, text: "# " + c.name })) : [el("option", { text: "No text channels the bot can see" })])); }
+        catch (e) { chan.replaceChildren(el("option", { text: e.message })); }
+      };
+      guild.addEventListener("change", loadCh); loadCh();
+      nameIn.value = S.name;
+      form.append(el("label", { class: "cs-field" }, "Channel", chan), el("label", { class: "cs-field" }, "Message", msg), done, go("Post it", () => send({ channel: chan.value, message: msg.value, name: S.name })));
+      return;
+    }
+    form.append(done, go({ icon: "Set as server icon", banner: "Set as banner", splash: "Set as invite background" }[u.id], () => send({})));
+  }
+
+  root.StudioUI = { view, _S: S, _T: T, _PRESETS: PRESETS };
+})(window);
