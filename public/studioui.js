@@ -326,7 +326,7 @@
     guideB.classList.add("on");
     const bar = el("div", { class: "cs-bar" },
       el("div", { class: "cs-name" }, nameIn, sizeLbl),
-      el("div", { class: "cs-tools" }, undoB, redoB, ib("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomLbl, ib("+", "Zoom in", () => zoomBy(1.25)), ib("⤢", "Fit to screen", fit), guideB),
+      el("div", { class: "cs-tools" }, undoB, redoB, ib("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomLbl, ib("+", "Zoom in", () => zoomBy(1.25)), ib("⤢", "Fit to screen", () => { S.manualZoom = false; fit(); }), guideB),
       saveLbl,
       el("div", { class: "cs-tools" },
         ib("📁", "My designs", () => designsModal(), "My designs"),
@@ -432,6 +432,9 @@
     stage.addEventListener("wheel", e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
     stage.addEventListener("mousedown", e => { if (e.target === stage) { canvas.discardActiveObject(); canvas.requestRenderAll(); } });
 
+    // Fit again whenever the work area changes size (styles arriving, the menu sliding away, a window resize), unless they zoomed by hand.
+    let fitT = 0;
+    if (root.ResizeObserver) new ResizeObserver(() => { if (!rootEl.isConnected || S.manualZoom) return; clearTimeout(fitT); fitT = setTimeout(fit, 60); }).observe(stage);
     drawRail(); drawDrawer(); drawProps();
 
     // open what they had last, or a fresh post-sized canvas
@@ -486,7 +489,7 @@
     }
     applyZoom();
   }
-  function zoomBy(f) { S.z = clamp(S.z * f, .04, 4); applyZoom(); }
+  function zoomBy(f) { S.manualZoom = true; S.z = clamp(S.z * f, .04, 4); applyZoom(); }
   function drawZones() {
     const p = S.preset; S.zones.replaceChildren();
     if (S.grid) { const g = S.grid / S.w * 100, gv = S.grid / S.h * 100; S.zones.append(el("div", { style: { position: "absolute", inset: "0", backgroundImage: "linear-gradient(to right, rgba(77,163,255,.28) 1px, transparent 1px), linear-gradient(to bottom, rgba(77,163,255,.28) 1px, transparent 1px)", backgroundSize: `${g}% ${gv}%` } })); }
