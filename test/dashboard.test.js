@@ -2113,7 +2113,7 @@ test("the extension can ask which version is newest without signing in, and the 
 
 test("game codes: signed-in members see the list, managers set up their server, the owner can retire a code", async () => {
     const { cleanEntry } = await import("../src/codesource.js");
-    const mk = (n, game) => cleanEntry({ code: `AAAA${n}-BBBBB-CCCCC-DDDDD-EEEEE`, type: "shift", game, platform: "universal", reward: "3 Golden Keys", expires: "Dec 5, 2026", archived: "2026-10-30 10:00:00+00:00" }, Date.UTC(2026, 9, 30));
+    const mk = (n, game) => cleanEntry({ code: `AAAA${n}-BBBBB-CCCCC-DDDDD-EEEEE`, type: "shift", game, platform: "universal", reward: "3 Golden Keys", expires: new Date(Date.now() + 30 * 86400_000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), archived: "2026-10-30 10:00:00+00:00" }, Date.UTC(2026, 9, 30));
     let polled = 0;
     const o = await signedIn({ config: { ownerId: "u1" }, extra: { codes: { poll: async () => { polled++; return { added: 0, posted: 0 }; } } } });
     o.db.upsertCode(mk(1, "Borderlands 4")); o.db.upsertCode(mk(2, "Borderlands 2"));
@@ -2222,7 +2222,7 @@ test("the Deals page can load its bundle and sale prep parts back to back withou
 
 test("game codes: the Borderlands filter covers all six games, and the art files are served", async () => {
     const { cleanEntry } = await import("../src/codesource.js");
-    const mk = (n, game) => cleanEntry({ code: `AAAA${n}-BBBBB-CCCCC-DDDDD-EEEEE`, type: "shift", game, platform: "universal", reward: "3 Golden Keys", expires: "Dec 5, 2026", archived: "2026-10-30 10:00:00+00:00" }, Date.UTC(2026, 9, 30));
+    const mk = (n, game) => cleanEntry({ code: `AAAA${n}-BBBBB-CCCCC-DDDDD-EEEEE`, type: "shift", game, platform: "universal", reward: "3 Golden Keys", expires: new Date(Date.now() + 30 * 86400_000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), archived: "2026-10-30 10:00:00+00:00" }, Date.UTC(2026, 9, 30));
     const o = await signedIn({});
     o.db.upsertCode(mk(1, "Borderlands 4")); o.db.upsertCode(mk(2, "Borderlands 2"));
     o.db.upsertCode({ provider: "hoyo", key: "hoyo:zzz:ABCD1234", code: "ABCD1234", game: "zzz", reward: "20 Polychrome", expiresAt: null, seenAt: Date.now() });

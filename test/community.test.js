@@ -954,7 +954,7 @@ test("running setup again gives an older server the Game code and Promo drop pin
     const { cleanEntry } = await import("../src/codesource.js");
     db.setCodeSettings("G", { channel_id: "c1" });
     const sentCodes = [];
-    const code = cleanEntry({ code: "AAAA1-BBBBB-CCCCC-DDDDD-EEEEE", type: "shift", game: "Borderlands 4", platform: "universal", reward: "3 Golden Keys", expires: "Dec 5, 2026", archived: "2026-11-01 11:00:00+00:00" }, Date.now());
+    const code = cleanEntry({ code: "AAAA1-BBBBB-CCCCC-DDDDD-EEEEE", type: "shift", game: "Borderlands 4", platform: "universal", reward: "3 Golden Keys", expires: new Date(Date.now() + 30 * 86400_000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), archived: "2026-11-01 11:00:00+00:00" }, Date.now());
     await runCodes({ db, api: { sendMessage: async (ch, p) => { sentCodes.push(p); return { id: "m" }; }, editMessage: async () => ({}) }, fetchCodes: async () => [code], now: () => Date.now(), sleep: async () => {} });
     assert.equal(sentCodes[0].content, `<@&${c.ping_codes}>`);
     db.setCodeSettings("G", { role_id: "custom" });

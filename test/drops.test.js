@@ -220,7 +220,7 @@ import { sendCodeAlerts, sendNewsAlerts } from "../src/dropalerts.js";
 import { cleanEntry } from "../src/codesource.js";
 import { runCodes } from "../src/codes.js";
 
-const shiftCode = (n, game = "Borderlands 4", at = Date.now()) => cleanEntry({ code: `AAAA${n}-BBBBB-CCCCC-DDDDD-EEEEE`, type: "shift", game, platform: "universal", reward: "3 Golden Keys", expires: "Dec 5, 2026", archived: "2026-11-01 11:00:00+00:00" }, at);
+const shiftCode = (n, game = "Borderlands 4", at = Date.now()) => cleanEntry({ code: `AAAA${n}-BBBBB-CCCCC-DDDDD-EEEEE`, type: "shift", game, platform: "universal", reward: "3 Golden Keys", expires: new Date(at + 30 * 86400_000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), archived: "2026-11-01 11:00:00+00:00" }, at);
 function fakeNotifier({ ok = true } = {}) {
     const sent = [];
     return { sent, deliver: async (user, payload, type) => { sent.push({ id: user.discord_id, payload, type }); return ok ? { ok: true, via: "dm" } : { ok: false, reason: "dm_failed_no_channel" }; } };
