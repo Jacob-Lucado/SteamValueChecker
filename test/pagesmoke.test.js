@@ -2053,3 +2053,87 @@ test("Creator Studio: game templates, saving to your account, and putting a desi
         assert.match(await pp.locator(".cs-drawer").innerText(), /Templates/i);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("Creator Studio: layer animations, animated emojis and stickers, icons, and the community gallery", { timeout: 240_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const SHOT = process.env.SHOT_DIR;
+    const calls = [];
+    const o = await setup({ restExtra: {
+        createEmoji: async (g, b) => { calls.push(["emoji", b.image.slice(0, 22), Math.floor((b.image.length - 22) * .75)]); return { name: b.name }; },
+        createSticker: async (g, b) => { calls.push(["sticker", b.data.length, b.data.includes(Buffer.from("acTL")) ? "acTL" : "none"]); return { id: "s1" }; }
+    } });
+    await o.signIn();
+    try {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        await ctx.route(`${o.base}/api/**`, async r => { if (r.request().method() !== "POST") return r.continue(); const headers = { ...r.request().headers() }; delete headers.origin; return r.fulfill({ response: await ctx.request.fetch(r.request(), { headers }) }); });
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); } catch { /* no storage */ } new MutationObserver(() => document.querySelector("#wiz")?.remove()).observe(document, { childList: true, subtree: true }); });
+        const errors = []; page.on("pageerror", e => errors.push(e.message));
+        page.on("dialog", d => d.accept());
+        await page.goto(`${o.base}/creator-studio`, { waitUntil: "load" });
+        await page.locator(".cs-stage canvas").first().waitFor({ timeout: 15_000 });
+        // a sticker-sized design with a template, then "Pop in, one by one" for every layer
+        await page.locator(".cs-tile b", { hasText: /^Let's go sticker$/ }).click();
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().length >= 2);
+        await page.getByRole("button", { name: "Pop in, one by one" }).click();
+        assert.ok(await page.evaluate(() => window.StudioUI._S.canvas.getObjects().every(x => x.svcAnim?.in === "pop")), "every layer got an entrance");
+        // the preview moves things, and stopping puts them back exactly
+        // the preview moves things, and stopping puts every layer back exactly
+        const base = await page.evaluate(() => window.StudioUI._S.play.snaps.map(k => [k.left, k.top, k.scaleX, k.opacity]));
+        const frames = [];
+        for (let i = 0; i < 4; i++) { frames.push(await page.evaluate(() => JSON.stringify(window.StudioUI._S.canvas.getObjects().map(x => [x.left, x.top, x.scaleX, x.opacity])))); await page.waitForTimeout(120); }
+        assert.ok(new Set(frames).size > 1, "Play animates the canvas: " + frames.join(" | "));
+        await page.locator("button[title='Stop']").click();
+        assert.deepEqual(await page.evaluate(() => window.StudioUI._S.canvas.getObjects().map(x => [x.left, x.top, x.scaleX, x.opacity])), base, "stopping restores every layer");
+        // a loop on one layer, set from its own Animation panel
+        await page.evaluate(() => { const S = window.StudioUI._S, x = S.canvas.getObjects().find(y => y.svcRole === "label"); S.canvas.setActiveObject(x); S.canvas.fire("selection:created", { selected: [x] }); });
+        await page.locator(".cs-props select[aria-label=Loop]").selectOption("wobble");
+        assert.equal(await page.evaluate(() => window.StudioUI._S.canvas.getObjects().find(y => y.svcRole === "label").svcAnim.loop), "wobble");
+        await page.keyboard.press("Escape");
+        // an icon from the library, recolorable
+        await page.locator(".cs-tab", { hasText: "Elements" }).click();
+        await page.locator(".cs-drawer input[aria-label='Search icons']").fill("trophy");
+        await page.locator(".cs-icons button[title='trophy']").click();
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().some(x => x.svcIcon === "trophy"));
+        await page.locator(".cs-props").getByText("Icon", { exact: true }).waitFor();
+        await page.keyboard.press("Escape");
+        if (SHOT) await page.screenshot({ path: `${SHOT}/studio-anim.png` });
+        // animated emoji: a GIF under Discord's 256 KB
+        await page.getByRole("button", { name: "Use it ✦" }).click();
+        await page.locator(".cs-use", { hasText: "Server emoji" }).click();
+        await page.locator(".cs-usebox .cs-hint", { hasText: /fits Discord's limit/ }).waitFor({ timeout: 60_000 });
+        await page.getByRole("button", { name: "Add emoji" }).click();
+        await page.locator(".cs-done").waitFor();
+        assert.equal(calls[0][1], "data:image/gif;base64,"); assert.ok(calls[0][2] <= 256 * 1024, `emoji is ${calls[0][2]} bytes`);
+        // animated sticker: an APNG (has an acTL chunk) under 512 KB
+        o.advance(5000);
+        await page.locator(".cs-use", { hasText: "Server sticker" }).click();
+        await page.locator(".cs-usebox .cs-hint", { hasText: /fits Discord's limit/ }).waitFor({ timeout: 60_000 });
+        await page.getByRole("button", { name: "Add sticker" }).click();
+        await page.locator(".cs-done", { hasText: "sticker" }).waitFor();
+        assert.ok(calls[1][1] <= 512 * 1024); assert.equal(calls[1][2], "acTL", "it's an animated PNG");
+        // share it as a template
+        await page.locator(".cs-use", { hasText: "Share as a template" }).click();
+        await page.locator(".cs-usebox input[placeholder^='A name']").fill("Let's go hype sticker");
+        await page.locator(".cs-usebox input[placeholder^='Tags']").fill("hype, sticker");
+        await page.locator(".cs-usebox input[type=checkbox]").check();
+        await page.getByRole("button", { name: "Share it" }).click();
+        await page.locator(".cs-done", { hasText: "Shared" }).waitFor({ timeout: 30_000 });
+        if (SHOT) await page.screenshot({ path: `${SHOT}/studio-publish.png` });
+        await page.locator(".cs-done a", { hasText: "See it in Community" }).click();
+        await page.locator(".cs-gal", { hasText: "Let's go hype sticker" }).waitFor();
+        const pub = (await o.request("/api/studio/gallery?sort=new")).data.items;
+        assert.equal(pub.length, 1); assert.equal(pub[0].animated, true); assert.match(pub[0].thumb, /^data:image\/gif/); assert.equal(pub[0].tags, "hype sticker");
+        // like it, then remix it from the share link: a fresh copy with the animations kept
+        await page.locator(".cs-gal .cs-like").click();
+        await page.locator(".cs-gal .cs-like.on", { hasText: "1" }).waitFor();
+        if (SHOT) await page.screenshot({ path: `${SHOT}/studio-community.png` });
+        await page.goto(`${o.base}/creator-studio?remix=${pub[0].id}`, { waitUntil: "load" });
+        await page.waitForFunction(() => /\(remix\)$/.test(window.StudioUI?._S?.name || ""), null, { timeout: 15_000 });
+        assert.ok(await page.evaluate(() => window.StudioUI._S.id === null && window.StudioUI._S.canvas.getObjects().some(x => x.svcAnim?.loop === "wobble")));
+        assert.equal((await o.request("/api/studio/gallery?sort=new")).data.items[0].remixes, 1);
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); await o.close(); }
+});

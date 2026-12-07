@@ -1,7 +1,7 @@
 // Creator Studio: saving designs, Steam game art for them, and the one-click uses (server icon, emoji, sticker, a post...).
 import { HttpError } from "./http.js";
 import { DiscordApiError } from "./discord.js";
-import { STUDIO_MAX_DOC, STUDIO_MAX_THUMB } from "../studio.js";
+import { STUDIO_MAX_DOC, STUDIO_MAX_THUMB, GALLERY_MAX_THUMB } from "../studio.js";
 import { summarize } from "../report.js";
 
 // Pictures the editor may pull in through the site, so they can be drawn on the canvas and saved again.
@@ -16,7 +16,7 @@ const IMG_URL = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/=]+)$/;
 export const STUDIO_USES = ["icon", "banner", "splash", "emoji", "sticker", "post"];
 
 export function createStudioRoutes(ctx) {
-    const { cooldown, db, fetchImpl = globalThis.fetch, isManager, itad, now = Date.now, rest, session } = ctx;
+    const { cooldown, db, fetchImpl = globalThis.fetch, isManager, isOwner = () => false, itad, now = Date.now, rest, session, softSession = () => null } = ctx;
     const artCache = new Map(); // url -> { at, type, body }
     let artBytes = 0;
     const games = new Map();    // appid -> { at, data }
@@ -171,6 +171,64 @@ export function createStudioRoutes(ctx) {
             "POST /api/studio/project/delete": async (req, body) => {
                 const s = session(req);
                 if (!db.studioDelete(s.userId, body.id)) throw new HttpError(404, "That design isn't here anymore.");
+                return { ok: true };
+            },
+            // ---- the community gallery ----
+            "GET /api/studio/gallery": async (req, _b, url) => {
+                const viewer = softSession(req)?.userId ?? null;
+                const items = db.galleryList({ sort: url.searchParams.get("sort") || "top", q: clean(url.searchParams.get("q"), 60), kind: url.searchParams.get("kind") || "", offset: Number(url.searchParams.get("offset")) || 0, viewer });
+                return { items: items.map(r => ({ id: r.id, name: r.name, tags: r.tags, w: r.w, h: r.h, preset: r.preset, thumb: r.thumb, animated: Boolean(r.animated), likes: r.likes, remixes: r.remixes, created: r.created, author: r.author, avatar: r.avatar, liked: Boolean(r.liked), mine: viewer === r.user_id })) };
+            },
+            "GET /api/studio/gallery/item": async (req, _b, url) => {
+                const g = db.galleryGet(url.searchParams.get("id"));
+                const s = softSession(req);
+                if (!g || (g.hidden && !(s && (isOwner(s) || s.userId === g.user_id)))) throw new HttpError(404, "That design isn't shared anymore.");
+                if (url.searchParams.get("remix") === "1") db.galleryRemix(g.id);
+                return { item: { id: g.id, name: g.name, w: g.w, h: g.h, preset: g.preset, doc: g.doc, author: g.author } };
+            },
+            "GET /api/studio/gallery/mine": async (req) => {
+                const s = session(req);
+                return { items: db.galleryMine(s.userId).map(r => ({ id: r.id, name: r.name, thumb: r.thumb, likes: r.likes, remixes: r.remixes, hidden: Boolean(r.hidden), created: r.created })), hidden: isOwner(s) ? db.galleryHidden() : [] };
+            },
+            "POST /api/studio/gallery/publish": async (req, body) => {
+                const s = session(req);
+                cooldown(s.userId, "studiopub");
+                const doc = typeof body.doc === "string" ? body.doc : "";
+                if (!doc || doc.length > STUDIO_MAX_DOC) throw new HttpError(413, "That design is too big to share. Use smaller pictures.");
+                try { JSON.parse(doc); } catch { throw new HttpError(400, "That design didn't come through. Try again."); }
+                const thumb = typeof body.thumb === "string" && body.thumb.length <= GALLERY_MAX_THUMB && /^data:image\/(jpeg|png|webp|gif);base64,/.test(body.thumb) ? body.thumb : null;
+                if (!thumb) throw new HttpError(400, "The preview picture didn't come through. Try again.");
+                const w = Math.round(Number(body.w)), h = Math.round(Number(body.h));
+                if (!(w >= 16 && w <= 4096 && h >= 16 && h <= 4096)) throw new HttpError(400, "Designs can be 16 to 4096 pixels on each side.");
+                const name = clean(body.name, 60);
+                if (name.length < 3) throw new HttpError(400, "Give it a name people can search for (3 letters or more).");
+                if (body.agree !== true) throw new HttpError(400, "Please confirm the design is yours to share.");
+                const tags = clean(body.tags, 120).toLowerCase().split(/[,#\s]+/).filter(Boolean).slice(0, 8).join(" ");
+                try {
+                    const id = db.galleryPublish(s.userId, { author: clean(s.username, 40) || "Someone", avatar: s.avatar || null, name, tags, w, h, preset: clean(body.preset, 40) || null, doc, thumb, animated: Boolean(body.animated) });
+                    db.bumpUsage?.("studio_publish");
+                    return { id };
+                } catch (e) { throw new HttpError(400, e.message); }
+            },
+            "POST /api/studio/gallery/like": async (req, body) => {
+                const s = session(req);
+                const r = db.galleryLike(s.userId, body.id);
+                if (!r) throw new HttpError(404, "That design isn't shared anymore.");
+                return r;
+            },
+            "POST /api/studio/gallery/report": async (req, body) => {
+                const s = session(req);
+                if (!db.galleryReport(s.userId, body.id)) throw new HttpError(404, "That design isn't shared anymore.");
+                return { ok: true };
+            },
+            "POST /api/studio/gallery/remove": async (req, body) => {
+                const s = session(req);
+                if (!db.galleryRemove(body.id, s.userId, isOwner(s))) throw new HttpError(404, "That design isn't yours, or it's already gone.");
+                return { ok: true };
+            },
+            "POST /api/studio/gallery/restore": async (req, body) => {
+                const s = session(req);
+                if (!isOwner(s) || !db.galleryRestore(body.id)) throw new HttpError(403, "Only the bot owner can do that.");
                 return { ok: true };
             },
             "GET /api/studio/games": async (_req, _b, url) => {

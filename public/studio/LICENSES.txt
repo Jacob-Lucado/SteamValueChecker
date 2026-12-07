@@ -7,3 +7,6 @@ fonts/: Bebas Neue, Anton, Montserrat, Press Start 2P, Bangers, Orbitron, Russo 
 qrcode.js: qrcode-generator 1.4.4 by Kazuhiko Arase, MIT License.
 
 gifenc.js: gifenc 1.0.3 by Matt DesLauriers, MIT License.
+
+apng.js: pako 1.0.11 (MIT and Zlib licenses, Andrey Tupitsin and Vitaly Puzrin) and UPNG.js 2.1.0 by Photopea (MIT License).
+icons.json: icons from Tabler Icons 3.24.0 by Paweł Kuna, MIT License.

@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.154", date: "2026-12-07", title: "Creator Studio: animation, animated emojis and stickers, and a community gallery", items: [
+        "Animate any layer: entrances like pop, slide, bounce, spin and type-it-out, plus loops like pulse, heartbeat, float, wobble, glow and color cycle. Press ▶ (or Space) to watch it on the canvas.",
+        "Animate everything in one click with quick presets, then fine-tune each layer's timing and speed.",
+        "Animated server emojis and stickers. The studio squeezes them to fit Discord's size limits and adds them for you.",
+        "Community templates: share your design, browse what others made, like the good ones and remix any of them into your own copy. Every shared design has a link you can send.",
+        "A searchable icon library with 129 icons you can recolor, thicken or fill."
+    ] },
     { version: "2026.12.153", date: "2026-12-06", title: "Creator Studio: design it, then use it in one click", items: [
         "A full design studio under Creators: server icons, banners, emojis, stickers, stream screens, YouTube thumbnails and posts, with sizes for Discord, Twitch, YouTube and X and guides for what gets covered.",
         "Search any Steam game and 23 templates fill in its art, name, live price, discount and colors. Pick another game later and your design swaps it in, layout kept.",

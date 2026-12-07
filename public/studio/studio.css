@@ -229,3 +229,18 @@ body.studio-on main > .notice, body.studio-on main > .site-notice { max-width: 1
 .cs-mini { font-size: 11px; color: var(--muted); }
 .cs-drawer.busy, .cs-props.busy { opacity: .6; pointer-events: none; }
 @media (max-width: 520px) { .cs-keys { grid-template-columns: 1fr; gap: 3px; } .cs-keys kbd { margin-top: 8px; } }
+
+/* community gallery */
+.cs-switch { padding: 3px; border-radius: 999px; background: var(--input-bg); border: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.cs-switch .cs-chip { border: 0; text-align: center; }
+.cs-gal { cursor: pointer; }
+.cs-galpic { position: relative; border-radius: 7px; overflow: hidden; background: repeating-conic-gradient(#7c8594 0 25%, #a8b0bd 0 50%) 0 0 / 10px 10px; aspect-ratio: 16 / 10; display: grid; place-items: center; }
+.cs-galpic img { width: 100%; height: 100%; object-fit: contain; aspect-ratio: auto; border-radius: 0; background: none; }
+.cs-gal .cs-row { gap: 4px; }
+.cs-gal .cs-chip { padding: 3px 8px; font-size: 11.5px; }
+.cs-like.on { background: color-mix(in srgb, #ff3b5c 25%, transparent); border-color: #ff3b5c; color: var(--white); font-weight: 700; }
+/* icons */
+.cs-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 5px; }
+.cs-icons button { aspect-ratio: 1; border-radius: 9px; border: 1px solid var(--line); background: var(--soft); color: var(--white); cursor: pointer; display: grid; place-items: center; padding: 6px; }
+.cs-icons button:hover { background: var(--soft-2); }
+.cs-icons svg { width: 100%; height: 100%; }

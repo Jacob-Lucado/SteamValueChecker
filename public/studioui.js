@@ -50,7 +50,7 @@
     ["LOWEST EVER", "#7c6cff", "#fff"], ["GIVEAWAY", "#eb459e", "#fff"], ["LIMITED TIME", "#ffd60a", "#111"], ["OUT NOW", "#ffffff", "#111"], ["TONIGHT", "#9146ff", "#fff"]];
   const BLENDS = [["source-over", "Normal"], ["multiply", "Multiply"], ["screen", "Screen"], ["overlay", "Overlay"], ["darken", "Darken"], ["lighten", "Lighten"],
     ["color-dodge", "Color dodge"], ["color-burn", "Color burn"], ["hard-light", "Hard light"], ["soft-light", "Soft light"], ["difference", "Difference"], ["hue", "Hue"], ["color", "Color"], ["luminosity", "Luminosity"]];
-  const CUSTOM = ["svcRole", "svcName", "svcLocked", "svcFrame", "svcMask", "svcQR", "svcCurve", "svcFx", "svcGif"];
+  const CUSTOM = ["svcRole", "svcName", "svcLocked", "svcFrame", "svcMask", "svcQR", "svcCurve", "svcFx", "svcGif", "svcAnim", "svcIcon"];
   const BRAND = "svc_studio_colors";
   const brandColors = () => { try { return JSON.parse(localStorage.getItem(BRAND) || "[]").filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 16); } catch { return []; } };
   const saveBrand = list => { try { localStorage.setItem(BRAND, JSON.stringify(list.slice(0, 16))); } catch { /* fine */ } };
@@ -326,7 +326,7 @@
     guideB.classList.add("on");
     const bar = el("div", { class: "cs-bar" },
       el("div", { class: "cs-name" }, nameIn, sizeLbl),
-      el("div", { class: "cs-tools" }, undoB, redoB, ib("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomLbl, ib("+", "Zoom in", () => zoomBy(1.25)), ib("⤢", "Fit to screen", () => { S.manualZoom = false; fit(); }), guideB),
+      el("div", { class: "cs-tools" }, undoB, redoB, ib("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomLbl, ib("+", "Zoom in", () => zoomBy(1.25)), (S.playBtn = ib("▶", "Play the animation", () => play())), ib("⤢", "Fit to screen", () => { S.manualZoom = false; fit(); }), guideB),
       saveLbl,
       el("div", { class: "cs-tools" },
         ib("📁", "My designs", () => designsModal(), "My designs"),
@@ -366,6 +366,7 @@
       }));
     }
     S.drawDrawer = () => drawDrawer();
+    S.drawRail = () => drawRail(); S.isOwner = Boolean(state.me?.isOwner);
 
     // ---------- events ----------
     canvas.on("object:added", () => { if (!S.loading) { commit(); } });
@@ -376,7 +377,7 @@
     canvas.on("object:moving", snapMove);
     canvas.on("object:rotating", e => { if (e.e?.shiftKey) { e.target.rotate(Math.round(e.target.angle / 15) * 15); } });
     canvas.on("path:created", e => { e.path.set({ svcName: "Drawing" }); });
-    canvas.on("mouse:down", e => { closeCtx(); if (e.e?.button === 2) { if (e.target && !e.target.svcLocked && !selList().includes(e.target)) canvas.setActiveObject(e.target); canvas.requestRenderAll(); ctxMenu(e.e); } });
+    canvas.on("mouse:down", e => { if (S.play) { stopPlay(); return; } closeCtx(); if (e.e?.button === 2) { if (e.target && !e.target.svcLocked && !selList().includes(e.target)) canvas.setActiveObject(e.target); canvas.requestRenderAll(); ctxMenu(e.e); } });
     canvas.on("mouse:up", clearGuides);
     canvas.on("object:scaling", e => { if (isImg(e.target) && e.target.svcFrame) { /* a framed picture keeps its frame */ } });
     canvas.on("mouse:dblclick", e => { if (isImg(e.target)) { S.tab = "layers"; } });
@@ -399,7 +400,8 @@
       else if (mod && k === "g") { e.preventDefault(); e.shiftKey ? ungroup() : group(); }
       else if (mod && k === "a") { e.preventDefault(); const objs = canvas.getObjects().filter(o => !o.svcLocked && o.visible); if (objs.length) { canvas.setActiveObject(new F.ActiveSelection(objs, { canvas })); canvas.requestRenderAll(); } }
       else if ((k === "delete" || k === "backspace") && a) { e.preventDefault(); removeSel(); }
-      else if (k === "escape") { canvas.discardActiveObject(); canvas.requestRenderAll(); closeCtx(); if (canvas.isDrawingMode) { canvas.isDrawingMode = false; drawDrawer(); } }
+      else if (k === " " && !mod) { e.preventDefault(); play(); }
+      else if (k === "escape") { stopPlay(); canvas.discardActiveObject(); canvas.requestRenderAll(); closeCtx(); if (canvas.isDrawingMode) { canvas.isDrawingMode = false; drawDrawer(); } }
       else if (e.key === "?") { e.preventDefault(); helpModal(); }
       else if (mod && k === "x" && a) { e.preventDefault(); copySel().then(removeSel); }
       else if (a && k.startsWith("arrow")) { e.preventDefault(); const d = e.shiftKey ? 10 : 1; a.set({ left: a.left + (k === "arrowleft" ? -d : k === "arrowright" ? d : 0), top: a.top + (k === "arrowup" ? -d : k === "arrowdown" ? d : 0) }); a.setCoords(); canvas.requestRenderAll(); commitSoon(); refreshProps(); }
@@ -435,12 +437,14 @@
     // Fit again whenever the work area changes size (styles arriving, the menu sliding away, a window resize), unless they zoomed by hand.
     let fitT = 0;
     if (root.ResizeObserver) new ResizeObserver(() => { if (!rootEl.isConnected || S.manualZoom) return; clearTimeout(fitT); fitT = setTimeout(fit, 60); }).observe(stage);
+    [props, drawer].forEach(x => x.addEventListener("pointerdown", e => { if (S.play && !e.target.closest("button")) stopPlay(); }));
     drawRail(); drawDrawer(); drawProps();
 
     // open what they had last, or a fresh post-sized canvas
     let draft = null; try { draft = JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch { draft = null; }
-    const want = new URLSearchParams(location.search).get("design");
-    if (want && signedIn) { try { await openProject(want); } catch { await fresh(); } }
+    const want = new URLSearchParams(location.search).get("design"), remixId = new URLSearchParams(location.search).get("remix");
+    if (remixId) { try { await remix(remixId); } catch (e) { toast(e.message, "error"); await fresh(); } }
+    else if (want && signedIn) { try { await openProject(want); } catch { await fresh(); } }
     else if (draft?.doc) { S.id = draft.id || null; S.name = draft.name || "Untitled design"; nameIn.value = S.name; await loadDoc(draft.doc); }
     else await fresh();
     requestAnimationFrame(fit);
@@ -527,6 +531,7 @@
   const snapshot = () => JSON.stringify(S.canvas.toObject(CUSTOM));
   function commit(initial) {
     if (S.loading) return;
+    if (S.play) stopPlay(); // a preview frame must never end up in the history or a save
     const snap = snapshot();
     if (S.hist[S.hi] === snap) return;
     S.hist = S.hist.slice(0, S.hi + 1); S.hist.push(snap);
@@ -572,6 +577,7 @@
     if (!S.signedIn) { if (!quiet) S.toast("Sign in to keep designs on your account. This one is saved in this browser for now."); return; }
     clearTimeout(S.saveT);
     if (S.saving) { S.saveAgain = true; return; }
+    if (S.play) { S.saveT = setTimeout(() => saveNow(quiet), 1500); return; } // never save a frame from the middle of a preview
     if (Date.now() - (S.lastSave || 0) < 1000) { clearTimeout(S.saveT); S.saveT = setTimeout(() => saveNow(quiet), 1100); return; }
     S.saving = true;
     try {
@@ -1151,75 +1157,174 @@
   function stopGif(o) { players.delete(o); o.svcGif = null; }
   const frameAt = (p, ms) => { let t = ms % p.total; for (let i = 0; i < p.frames.length; i++) { if (t < p.frames[i].delay) return i; t -= p.frames[i].delay; } return 0; };
 
-  // ---------- animated GIFs ----------
-  const ANIMS = [["none", "None (just play the GIFs)"], ["pop", "Pop in, one by one"], ["slide", "Slide in"], ["pulse", "Pulse the big text"], ["float", "Gentle float"], ["shine", "Shine sweep"], ["blink", "Blink the badges"]];
-  /** Plays the design with one of the animations and records it as a looping GIF. Returns a data URL. */
-  async function makeGif(style, maxSide = 640, onStep) {
-    if (!root.gifenc) await addScript("/studio/gifenc.js");
-    const { GIFEncoder, quantize, applyPalette } = root.gifenc;
-    const c = S.canvas, objs = c.getObjects().filter(o => o.visible), active = c.getActiveObject();
+  // ---------- animation: every layer can have its own entrance and loop ----------
+  const ENTRANCES = [["none", "None"], ["fade", "Fade in"], ["pop", "Pop"], ["slideL", "Slide from the left"], ["slideR", "Slide from the right"], ["slideU", "Rise up"], ["slideD", "Drop down"],
+    ["zoom", "Zoom in"], ["spin", "Spin in"], ["bounce", "Bounce in"], ["typing", "Type it out (text)"]];
+  const LOOPS = [["none", "None"], ["pulse", "Pulse"], ["heartbeat", "Heartbeat"], ["float", "Float"], ["shake", "Shake"], ["wobble", "Wobble"], ["swing", "Swing"], ["spin", "Spin"],
+    ["blink", "Blink"], ["glow", "Glow"], ["rainbow", "Color cycle"]];
+  const ANIMS = [["mine", "My animations"], ["none", "None (just play the GIFs)"], ["pop", "Pop in, one by one"], ["slide", "Slide in"], ["pulse", "Pulse the big text"], ["float", "Gentle float"], ["shine", "Shine sweep"], ["blink", "Blink the badges"]];
+  const easeOut = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const backOut = x => { x = clamp(x, 0, 1); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  const bounceOut = x => { x = clamp(x, 0, 1); const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + .75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + .9375; return n * (x -= 2.625 / d) * x + .984375; };
+  const hasAnim = a => Boolean(a && ((a.in && a.in !== "none") || (a.loop && a.loop !== "none")));
+  const isMoving = () => (S.canvas?.getObjects() || []).some(o => o.visible && hasAnim(o.svcAnim)) || players.size > 0;
+  /** Which animation each layer gets: their own settings, or one of the quick presets. */
+  function animsFor(style) {
+    const objs = S.canvas.getObjects().filter(o => o.visible), m = new Map();
+    const isBig = o => (isText(o) && o.fontSize * o.scaleY >= Math.min(S.w, S.h) / 9) || ["label", "cut", "price"].includes(o.svcRole);
+    const isBadge = o => ["cut", "label"].includes(o.svcRole) || /badge|burst|pill/i.test(o.svcName || "");
+    if (style === "mine") { objs.forEach(o => { if (hasAnim(o.svcAnim)) m.set(o, o.svcAnim); }); if (!m.size && !players.size) return animsFor("pop"); }
+    else if (style === "pop" || style === "slide") objs.forEach((o, i) => { if (!o.svcFx) m.set(o, { in: style === "pop" ? "pop" : "slideL", delay: i * 120, dur: 550 }); });
+    else if (style === "pulse") objs.filter(isBig).forEach(o => m.set(o, { loop: "pulse", speed: 1 }));
+    else if (style === "float") objs.filter(isText).forEach(o => m.set(o, { loop: "float", speed: .7 }));
+    else if (style === "blink") objs.filter(isBadge).forEach(o => m.set(o, { loop: "blink", speed: 1.5 }));
+    return m;
+  }
+  /** How long one loop of the whole design lasts, in ms. */
+  function timelineLength(anims) {
+    let entr = 0, minSpeed = 0;
+    for (const a of anims.values()) {
+      if (a.in && a.in !== "none") entr = Math.max(entr, (a.delay || 0) + (a.dur || 600));
+      if (a.loop && a.loop !== "none") minSpeed = minSpeed ? Math.min(minSpeed, a.speed || 1) : (a.speed || 1);
+    }
+    let L = entr ? entr + 1400 : 2000;
+    if (!entr && minSpeed) { const period = 1000 / minSpeed; L = period * Math.max(1, Math.round(2000 / period)); }
+    const longest = Math.max(0, ...[...players.values()].map(p => p.total));
+    return Math.min(8000, Math.max(L, longest));
+  }
+  const snapOf = o => ({ o, left: o.left, top: o.top, opacity: o.opacity, scaleX: o.scaleX, scaleY: o.scaleY, angle: o.angle, text: o.text, fill: o.fill, sBlur: o.shadow?.blur, sColor: o.shadow?.color, shadow: o.shadow });
+  function restoreSnap(k) {
+    const o = k.o; o.set({ left: k.left, top: k.top, opacity: k.opacity, scaleX: k.scaleX, scaleY: k.scaleY, angle: k.angle, fill: k.fill, shadow: k.shadow });
+    if (k.shadow) { k.shadow.blur = k.sBlur; k.shadow.color = k.sColor; }
+    if (isText(o) && o.text !== k.text) { o.set({ text: k.text }); o.initDimensions(); }
+    o.setCoords();
+  }
+  /** Puts one layer where it should be at a moment of the animation. */
+  function pose(k, a, ms) {
+    restoreSnap(k);
+    const o = k.o, dur = a.dur || 600, t0 = a.delay || 0, p = (ms - t0) / dur;
+    let sx = 1, op = 1, dx = 0, dy = 0, rot = 0;
+    if (a.in && a.in !== "none") {
+      const e = easeOut(p);
+      if (a.in === "fade") op = e;
+      else if (a.in === "pop") { op = clamp(p * 3, 0, 1); sx = Math.max(.01, backOut(p)); }
+      else if (a.in === "slideL") { dx = -S.w * .3 * (1 - e); op = e; }
+      else if (a.in === "slideR") { dx = S.w * .3 * (1 - e); op = e; }
+      else if (a.in === "slideU") { dy = S.h * .3 * (1 - e); op = e; }
+      else if (a.in === "slideD") { dy = -S.h * .3 * (1 - e); op = e; }
+      else if (a.in === "zoom") { sx = .2 + .8 * e; op = e; }
+      else if (a.in === "spin") { rot = -200 * (1 - e); sx = Math.max(.01, e); op = clamp(p * 2, 0, 1); }
+      else if (a.in === "bounce") { dy = -S.h * .45 * (1 - bounceOut(p)); op = p > 0 ? 1 : 0; }
+      else if (a.in === "typing" && isText(o)) { const n = Math.floor(k.text.length * clamp(p, 0, 1)); op = p > 0 ? 1 : 0; if (n < k.text.length) { o.set({ text: k.text.slice(0, n) || " " }); o.initDimensions(); } }
+    }
+    if (a.loop && a.loop !== "none") {
+      const from = a.in && a.in !== "none" ? t0 + dur : 0;
+      const lt = Math.max(0, ms - from) / 1000 * (a.speed || 1), w = Math.sin(lt * Math.PI * 2);
+      if (a.loop === "pulse") sx *= 1 + .07 * w;
+      else if (a.loop === "heartbeat") { const b = lt % 1; sx *= 1 + .14 * Math.max(0, Math.sin(b * Math.PI * 4)) * (b < .5 ? 1 : 0); }
+      else if (a.loop === "float") dy += w * S.h * .02;
+      else if (a.loop === "shake") dx += Math.sin(lt * Math.PI * 16) * S.w * .006 * (lt % 1 < .35 ? 1 : 0);
+      else if (a.loop === "wobble") rot += w * 5;
+      else if (a.loop === "swing") rot += w * 14;
+      else if (a.loop === "spin") rot += 360 * lt;
+      else if (a.loop === "blink") op *= lt % 1 < .5 ? 1 : .15;
+      else if (a.loop === "glow") { const col = typeof o.fill === "string" && o.fill ? o.fill : "#4da3ff"; o.set({ shadow: new F.Shadow({ color: col, blur: (12 + 26 * (.5 + .5 * w)) * (o.fontSize ? o.fontSize / 60 : 1), offsetX: 0, offsetY: 0 }) }); }
+      else if (a.loop === "rainbow" && typeof k.fill === "string" && k.fill) o.set({ fill: `hsl(${Math.round((lt * 360) % 360)}, 90%, 62%)` });
+    }
+    o.set({ left: k.left + dx, top: k.top + dy, opacity: k.opacity * op, scaleX: k.scaleX * sx, scaleY: k.scaleY * sx, angle: (k.angle || 0) + rot });
+  }
+  /** Plays the design and hands each frame (a canvas) to onFrame. Used for GIFs, APNGs and the in-editor preview. */
+  async function record(style, { maxSide = 640, fps = 15, tw = 0, th = 0, onFrame }) {
+    const c = S.canvas, active = c.getActiveObject();
     if (active?.isEditing) active.exitEditing();
-    c.discardActiveObject();
-    const keep = objs.map(o => ({ o, left: o.left, top: o.top, opacity: o.opacity, scaleX: o.scaleX, scaleY: o.scaleY }));
-    const big = keep.filter(k => isText(k.o) && k.o.fontSize * k.o.scaleY >= Math.min(S.w, S.h) / 9 || ["label", "cut", "price"].includes(k.o.svcRole));
-    const badges = keep.filter(k => ["cut", "label"].includes(k.o.svcRole) || /badge|burst|pill/i.test(k.o.svcName || ""));
-    const sc = Math.min(1, maxSide / Math.max(S.w, S.h)), w = Math.round(S.w * sc), hh = Math.round(S.h * sc);
-    // keep what's on screen still while the frames are drawn behind the scenes
+    stopPlay(); c.discardActiveObject();
+    const anims = animsFor(style), shine = style === "shine";
+    const snaps = c.getObjects().filter(o => o.visible).map(snapOf);
+    const L = shine ? Math.max(2400, timelineLength(anims)) : timelineLength(anims);
+    const n = Math.max(8, Math.min(140, Math.round(L / (1000 / fps))));
+    const sc = tw ? Math.min(4, Math.max(tw / S.w, th / S.h)) : Math.min(1, maxSide / Math.max(S.w, S.h));
     const freeze = el("img", { src: exportURL({ format: "png", scale: S.z }), alt: "", style: { position: "absolute", inset: "0", width: "100%", height: "100%", zIndex: "5", pointerEvents: "none" } });
-    S.paper.append(freeze);
-    const fps = 15, longest = Math.max(0, ...[...players.values()].map(p => p.total));
-    const n = Math.min(120, Math.max(style === "pop" || style === "slide" ? 42 : 36, Math.ceil(longest / (1000 / fps))));
-    S.gifBusy = true;
-    const clear = !c.backgroundColor;
-    const gif = GIFEncoder();
-    const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+    S.paper.append(freeze); S.gifBusy = true;
     try {
       for (let f = 0; f < n; f++) {
-        const t = f / n;
-        keep.forEach((k, i) => {
-          const o = k.o; o.set({ left: k.left, top: k.top, opacity: k.opacity, scaleX: k.scaleX, scaleY: k.scaleY });
-          if (style === "pop" || style === "slide") {
-            const start = keep.length > 1 ? (i / keep.length) * .55 : 0, a = ease((t - start) / .18);
-            if (style === "pop") o.set({ opacity: k.opacity * a, scaleX: k.scaleX * (.6 + .4 * a), scaleY: k.scaleY * (.6 + .4 * a) });
-            else o.set({ opacity: k.opacity * a, left: k.left - S.w * .12 * (1 - a) });
-          }
-          if (style === "pulse" && big.includes(k)) { const p = 1 + .06 * Math.sin(t * Math.PI * 4); o.set({ scaleX: k.scaleX * p, scaleY: k.scaleY * p }); }
-          if (style === "float" && isText(o)) o.set({ top: k.top + Math.sin(t * Math.PI * 2 + i) * S.h * .015 });
-          if (style === "blink" && badges.includes(k)) o.set({ opacity: k.opacity * (Math.floor(t * 6) % 2 ? .25 : 1) });
-        });
-        for (const [o, p] of players) drawFrame(o, p, frameAt(p, f * 1000 / fps));
-        const frame = c.toCanvasElement(sc / S.z);
-        const x = frame.getContext("2d", { willReadFrequently: true });
-        if (style === "shine") {
-          const pos = -0.4 + t * 1.8, g = x.createLinearGradient(w * pos, 0, w * (pos + .35), hh);
+        const ms = f * L / n;
+        snaps.forEach(k => { const a = anims.get(k.o); if (a) pose(k, a, ms); else restoreSnap(k); });
+        for (const [o, p] of players) drawFrame(o, p, frameAt(p, ms));
+        let frame = c.toCanvasElement(sc / S.z);
+        if (tw) { // fill the target size, like a cover photo
+          const t = document.createElement("canvas"); t.width = tw; t.height = th;
+          const s2 = Math.max(tw / frame.width, th / frame.height), dw = frame.width * s2, dh = frame.height * s2;
+          const tx = t.getContext("2d"); tx.imageSmoothingQuality = "high"; tx.drawImage(frame, (tw - dw) / 2, (th - dh) / 2, dw, dh); frame = t;
+        }
+        if (shine) {
+          const x = frame.getContext("2d"), w = frame.width, hh = frame.height, pos = -0.4 + (f / n) * 1.8, g = x.createLinearGradient(w * pos, 0, w * (pos + .35), hh);
           g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)");
           x.globalCompositeOperation = "source-atop"; x.fillStyle = g; x.fillRect(0, 0, w, hh); x.globalCompositeOperation = "source-over";
         }
-        const data = x.getImageData(0, 0, frame.width, frame.height).data;
-        const format = clear ? "rgba4444" : "rgb565";
-        const palette = quantize(data, clear ? 255 : 256, { format, oneBitAlpha: clear });
-        const index = applyPalette(data, palette, format);
-        let ti = -1;
-        if (clear) { // every see-through pixel points at one see-through color, even on frames that are almost empty
-          ti = palette.findIndex(p => p[3] === 0);
-          if (ti < 0) { palette.push([0, 0, 0, 0]); ti = palette.length - 1; }
-          for (let i = 0, j = 3; i < index.length; i++, j += 4) if (data[j] < 128) index[i] = ti;
-        }
-        const last = f === n - 1;
-        gif.writeFrame(index, frame.width, frame.height, { palette, delay: last ? 1600 : Math.round(1000 / fps), ...(ti >= 0 ? { transparent: true, transparentIndex: ti } : {}), dispose: clear ? 2 : -1 });
-        onStep?.(f / n);
-        if (f % 4 === 3) await new Promise(r => setTimeout(r, 0));
+        await onFrame(frame, f === n - 1 ? Math.round(L / n) + (hasAnimIn(anims) ? 1200 : 0) : Math.round(L / n), f, n);
+        if (f % 3 === 2) await new Promise(r => setTimeout(r, 0));
       }
     } finally {
-      keep.forEach(k => k.o.set({ left: k.left, top: k.top, opacity: k.opacity, scaleX: k.scaleX, scaleY: k.scaleY }));
+      snaps.forEach(restoreSnap);
       S.gifBusy = false; c.requestRenderAll(); freeze.remove();
     }
-    gif.finish();
-    const bytes = gif.bytes();
-    let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    return "data:image/gif;base64," + btoa(bin);
   }
-  function animPicker() { return el("select", { "aria-label": "Animation" }, ...ANIMS.map(([v, t]) => el("option", { value: v, text: t }))); }
+  const hasAnimIn = anims => [...anims.values()].some(a => a.in && a.in !== "none");
+  /** A looping GIF of the design. colors: up to 256; fewer makes smaller files. */
+  async function makeGif(style, maxSide = 640, { fps = 15, colors = 256, tw = 0, th = 0 } = {}) {
+    if (!root.gifenc) await addScript("/studio/gifenc.js");
+    const { GIFEncoder, quantize, applyPalette } = root.gifenc;
+    const clear = !S.canvas.backgroundColor, gif = GIFEncoder();
+    await record(style, { maxSide, fps, tw, th, onFrame: (frame, delay) => {
+      const data = frame.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, frame.width, frame.height).data;
+      const format = clear ? "rgba4444" : "rgb565";
+      const palette = quantize(data, clear ? Math.min(255, colors) : colors, { format, oneBitAlpha: clear });
+      const index = applyPalette(data, palette, format);
+      let ti = -1;
+      if (clear) { // every see-through pixel points at one see-through color, even on frames that are almost empty
+        ti = palette.findIndex(p => p[3] === 0);
+        if (ti < 0) { palette.push([0, 0, 0, 0]); ti = palette.length - 1; }
+        for (let i = 0, j = 3; i < index.length; i++, j += 4) if (data[j] < 128) index[i] = ti;
+      }
+      gif.writeFrame(index, frame.width, frame.height, { palette, delay, ...(ti >= 0 ? { transparent: true, transparentIndex: ti } : {}), dispose: clear ? 2 : -1 });
+    } });
+    gif.finish();
+    return "data:image/gif;base64," + bytesB64(gif.bytes());
+  }
+  /** An animated PNG (what Discord wants for animated stickers). cnum 0 keeps every color; 256 or fewer makes it smaller. */
+  async function makeApng(style, tw, th, { fps = 12, cnum = 256 } = {}) {
+    if (!root.UPNG) await addScript("/studio/apng.js");
+    const bufs = [], delays = [];
+    await record(style, { fps, tw, th, onFrame: (frame, delay) => { bufs.push(frame.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, tw, th).data.buffer.slice(0)); delays.push(delay); } });
+    const out = root.UPNG.encode(bufs, tw, th, cnum, delays);
+    return "data:image/png;base64," + bytesB64(new Uint8Array(out));
+  }
+  function bytesB64(bytes) { let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
+  const sizeOf = url => Math.floor((url.length - url.indexOf(",") - 1) * .75);
+  function animPicker(value = "mine") { return el("select", { "aria-label": "Animation" }, ...ANIMS.map(([v, t]) => el("option", { value: v, text: t, selected: v === value }))); }
+
+  // the ▶ Play button: the whole design animates right on the canvas
+  function stopPlay() {
+    if (!S.play) return;
+    cancelAnimationFrame(S.play.raf); S.play.snaps.forEach(restoreSnap);
+    const c = S.canvas; c.selection = true; c.skipTargetFind = false; c.requestRenderAll();
+    S.play = null; S.playBtn && (S.playBtn.textContent = "▶", S.playBtn.title = "Play the animation");
+  }
+  function play() {
+    if (S.play) return stopPlay();
+    const c = S.canvas, active = c.getActiveObject(); if (active?.isEditing) active.exitEditing();
+    c.discardActiveObject(); c.selection = false; c.skipTargetFind = true;
+    const anims = animsFor("mine"), L = timelineLength(anims), snaps = c.getObjects().filter(o => o.visible).map(snapOf), t0 = performance.now();
+    S.play = { snaps, raf: 0 };
+    S.playBtn && (S.playBtn.textContent = "■", S.playBtn.title = "Stop");
+    const step = now => {
+      if (!S.play || !S.rootEl?.isConnected) return;
+      const ms = (now - t0) % (L + (hasAnimIn(anims) ? 1200 : 0));
+      snaps.forEach(k => { const a = anims.get(k.o); if (a) pose(k, a, Math.min(ms, L)); });
+      c.requestRenderAll(); S.play.raf = requestAnimationFrame(step);
+    };
+    S.play.raf = requestAnimationFrame(step);
+  }
 
   // right-click menu on the canvas
   function closeCtx() { document.querySelector(".cs-ctx")?.remove(); }
@@ -1246,6 +1351,115 @@
       ["Ctrl+A", "Select everything"], ["Arrows", "Nudge 1 pixel (Shift: 10)"], ["Shift while rotating", "Turn in 15° steps"], ["Alt while dragging", "Skip snapping"], ["Ctrl+scroll", "Zoom"], ["Ctrl+S", "Save now"],
       ["Double-click text", "Edit it on the canvas"], ["Right-click", "More actions"], ["Esc", "Deselect, stop drawing"], ["?", "This list"]];
     modal("Keyboard shortcuts", el("div", { class: "cs-keys" }, ...rows.flatMap(([k, t]) => [el("kbd", { text: k }), el("span", { text: t })])));
+  }
+
+  // ---------- icons (Tabler Icons, MIT) ----------
+  let ICONS = null;
+  const iconSvg = (name, color = "currentColor", width = 2) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+  function iconSection() {
+    const grid = el("div", { class: "cs-icons" }, el("p", { class: "cs-hint", text: "Loading icons…" }));
+    const q = el("input", { type: "search", placeholder: "Search icons: trophy, controller, twitch…", "aria-label": "Search icons" });
+    const draw = () => {
+      if (!ICONS) return;
+      const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const names = Object.keys(ICONS).filter(n => words.every(w => n.replace(/-/g, " ").includes(w) || (w === "controller" && n.includes("gamepad")) || (w === "money" && /coin|dollar|discount/.test(n))));
+      grid.replaceChildren(...(names.length ? names.slice(0, 160).map(n => { const b = el("button", { type: "button", title: n.replace(/-/g, " "), "aria-label": n.replace(/-/g, " ") }); b.innerHTML = iconSvg(n); b.addEventListener("click", () => addIcon(n)); return b; }) : [el("p", { class: "cs-hint", text: "No icon by that name." })]));
+    };
+    q.addEventListener("input", draw);
+    (ICONS ? Promise.resolve() : fetch("/studio/icons.json").then(r => r.json()).then(j => { ICONS = j; })).then(draw).catch(() => grid.replaceChildren(el("p", { class: "cs-hint", text: "Icons didn't load." })));
+    return sec("Icons", q, grid);
+  }
+  async function addIcon(name, color = "#ffffff") {
+    const { objects, options } = await F.loadSVGFromString(iconSvg(name, color, 2));
+    const g = F.util.groupSVGElements(objects.filter(Boolean), options);
+    const size = Math.min(S.w, S.h) * .28, s2 = size / Math.max(g.width, g.height);
+    g.set({ scaleX: s2, scaleY: s2, left: S.w / 2, top: S.h / 2, svcIcon: name, svcName: name.replace(/-/g, " ") + " icon" });
+    place(g);
+  }
+  const iconParts = o => (o.type === "group" ? o.getObjects() : [o]);
+  function iconProps(o) {
+    const first = iconParts(o)[0];
+    return sec("Icon", colorRow(first?.stroke || "#ffffff", v => { iconParts(o).forEach(p => p.set({ stroke: v || "#ffffff" })); o.dirty = true; }),
+      slider("Thickness", Math.round((first?.strokeWidth || 2) * 10), 5, 40, 1, v => { iconParts(o).forEach(p => p.set({ strokeWidth: v / 10 })); o.dirty = true; }, v => (v / 10).toFixed(1)),
+      el("label", { class: "cs-row" }, (() => { const c = el("input", { type: "checkbox", checked: Boolean(first?.fill && first.fill !== "none") }); c.addEventListener("change", () => { iconParts(o).forEach(p => p.set({ fill: c.checked ? p.stroke : "" })); o.dirty = true; S.canvas.requestRenderAll(); commit(); }); return c; })(), el("span", { text: "Filled in" })));
+  }
+
+  // ---------- the community gallery ----------
+  function viewSwitch() {
+    const mk = (v, t) => btn(t, () => { S.tplView = v; drawDrawer(); }, "cs-chip" + ((S.tplView || "ready") === v ? " on" : ""));
+    return el("div", { class: "cs-chips cs-switch" }, mk("ready", "Ready-made"), mk("community", "✦ Community"));
+  }
+  async function remix(id) {
+    const { item } = await S.api(`/api/studio/gallery/item?id=${encodeURIComponent(id)}&remix=1`);
+    if (S.dirty && S.signedIn) await saveNow(true);
+    S.id = null; S.name = `${item.name} (remix)`; S.nameIn.value = S.name;
+    await loadDoc(item.doc); markDirty();
+    S.toast(`Remixing "${item.name}" by ${item.author}. It's your copy now, change anything.`);
+    try { history.replaceState(null, "", "/creator-studio"); } catch { /* fine */ }
+  }
+  function shareLink(id) { return `${location.origin}/creator-studio?remix=${id}`; }
+  async function drawCommunity(d) {
+    S.gal = S.gal || { sort: "top", kind: "", q: "" };
+    const g = S.gal, grid = el("div", { class: "cs-grid" }, el("p", { class: "cs-hint", text: "Loading…" }));
+    const q = el("input", { type: "search", placeholder: "Search shared designs…", value: g.q, "aria-label": "Search shared designs" });
+    let t = 0; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { g.q = q.value.trim(); load(); }, 300); });
+    const chip = (key, v, label) => btn(label, () => { g[key] = g[key] === v && key === "kind" ? "" : v; drawDrawer(); }, "cs-chip" + (g[key] === v ? " on" : ""));
+    d.replaceChildren(el("h3", { text: "Templates" }), viewSwitch(),
+      el("p", { class: "cs-hint", text: "Designs other people made and shared. Remix one and it becomes your own copy." }), q,
+      el("div", { class: "cs-chips" }, chip("sort", "top", "Popular"), chip("sort", "new", "Newest"), chip("sort", "remixed", "Most remixed")),
+      el("div", { class: "cs-chips" }, chip("kind", "animated", "Animated"), chip("kind", "square", "Square"), chip("kind", "wide", "Wide"), chip("kind", "tall", "Tall")),
+      grid, S.signedIn ? btn("✦ Share this design", () => useModal("publish"), "btn green small") : null);
+    async function load() {
+      try {
+        const { items } = await S.api(`/api/studio/gallery?sort=${g.sort}&kind=${g.kind}&q=${encodeURIComponent(g.q)}`);
+        if (!grid.isConnected) return;
+        if (!items.length) { grid.replaceChildren(el("p", { class: "cs-hint", text: g.q || g.kind ? "Nothing matches that yet." : "Nobody has shared a design yet. Be the first: press Share this design." })); return; }
+        grid.replaceChildren(...items.map(it => {
+          const like = btn((it.liked ? "♥ " : "♡ ") + it.likes, async e => {
+            e.stopPropagation();
+            if (!S.signedIn) return S.toast("Sign in to like designs.");
+            try { const r = await S.api("/api/studio/gallery/like", { id: it.id }); it.liked = r.liked; it.likes = r.likes; like.textContent = (r.liked ? "♥ " : "♡ ") + r.likes; like.classList.toggle("on", r.liked); } catch (err) { S.toast(err.message, "error"); }
+          }, "cs-chip cs-like" + (it.liked ? " on" : ""));
+          like.title = "Like";
+          const more = btn("⋯", e => {
+            e.stopPropagation();
+            const r = more.getBoundingClientRect();
+            ctxMenuAt(r.left, r.bottom, [
+              ["Remix it", () => remix(it.id).catch(err => S.toast(err.message, "error"))],
+              ["Copy share link", async () => { try { await navigator.clipboard.writeText(shareLink(it.id)); S.toast("Link copied. Anyone who opens it gets their own copy to edit."); } catch { prompt("Copy this link", shareLink(it.id)); } }],
+              it.mine || S.isOwner ? ["Remove from the gallery", async () => { if (!confirm(`Remove "${it.name}" from the gallery?`)) return; try { await S.api("/api/studio/gallery/remove", { id: it.id }); load(); } catch (err) { S.toast(err.message, "error"); } }] : null,
+              !it.mine && S.signedIn ? ["Report it", async () => { if (!confirm("Report this design as not OK to share?")) return; try { await S.api("/api/studio/gallery/report", { id: it.id }); S.toast("Thanks. It gets hidden for a check if others report it too."); } catch (err) { S.toast(err.message, "error"); } }] : null
+            ].filter(Boolean));
+          }, "cs-chip");
+          more.setAttribute("aria-label", "More");
+          const tile = el("div", { class: "cs-tile cs-gal", role: "button", tabindex: "0", title: `Remix "${it.name}"` },
+            el("div", { class: "cs-galpic" }, el("img", { src: it.thumb, alt: it.name, loading: "lazy" }), it.animated ? el("span", { class: "cs-tag", text: "▶ GIF" }) : null),
+            el("b", { text: it.name }), el("small", { text: `by ${it.author} · ${it.w}×${it.h}` }),
+            el("div", { class: "cs-row" }, like, el("span", { class: "cs-mini", text: it.remixes ? `${it.remixes} remix${it.remixes === 1 ? "" : "es"}` : "" }), el("span", { style: { flex: "1" } }), more));
+          const go = () => remix(it.id).catch(err => S.toast(err.message, "error"));
+          tile.addEventListener("click", go); tile.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+          return tile;
+        }));
+      } catch (e) { grid.replaceChildren(el("p", { class: "cs-hint", text: e.message })); }
+    }
+    load();
+  }
+  function ctxMenuAt(x, y, items) {
+    closeCtx();
+    const m = el("div", { class: "cs-ctx", role: "menu" }, ...items.map(([t, fn]) => { const b = el("button", { type: "button", role: "menuitem", text: t }); b.addEventListener("click", () => { closeCtx(); fn(); }); return b; }));
+    document.body.append(m);
+    const r = m.getBoundingClientRect();
+    Object.assign(m.style, { left: Math.min(x, window.innerWidth - r.width - 8) + "px", top: Math.min(y, window.innerHeight - r.height - 8) + "px" });
+  }
+  /** The picture people see in the gallery: a small GIF if the design moves, otherwise a JPEG. */
+  async function galleryThumb() {
+    const moving = isMoving();
+    if (moving) {
+      for (const [side, fps, colors] of [[360, 10, 128], [300, 8, 96], [240, 8, 64]]) { const g = await makeGif("mine", side, { fps, colors }); if (sizeOf(g) <= 250_000) return { thumb: g, animated: true }; }
+    }
+    let q = .82, url;
+    do { url = exportURL({ format: "jpeg", quality: q, scale: Math.min(1, 520 / Math.max(S.w, S.h)), bg: "#0f1724" }); q -= .12; } while (sizeOf(url) > 250_000 && q > .3);
+    return { thumb: url, animated: moving };
   }
 
   // ---------- the left drawer ----------
@@ -1308,6 +1522,7 @@
 
   async function drawDrawer() {
     const d = S.drawer, tab = S.tab;
+    if (tab === "templates" && S.tplView === "community") { return drawCommunity(d); }
     if (tab === "templates") {
       const free = el("div", { class: "cs-chips" });
       if (S.signedIn) {
@@ -1320,7 +1535,7 @@
         }).catch(() => {});
       }
       const groups = [...new Set(T.map(t => t.tags))];
-      d.replaceChildren(el("h3", { text: "Templates" }),
+      d.replaceChildren(el("h3", { text: "Templates" }), viewSwitch(),
         el("p", { class: "cs-hint", text: "Pick a game first and the templates fill in its art, name, price and colors. Everything stays editable." }),
         gamePicker(),
         serverPicker(),
@@ -1414,6 +1629,7 @@
       const qrIn = el("input", { type: "text", placeholder: "A link, like your server invite", value: S.lastQR || "" });
       const effects = [["Film grain", "grain"], ["Vignette", "vignette"], ["Scanlines", "scan"], ["Light leak", "leak"], ["Glow", "orb"], ["Halftone dots", "halftone"], ["Dark fade", "fade"], ["Color wash", "wash"]];
       d.replaceChildren(el("h3", { text: "Elements" }),
+        iconSection(),
         sec("Effects", el("div", { class: "cs-chips" }, ...effects.map(([t, k]) => btn(t, () => addEffect(k), "cs-chip"))), el("p", { class: "cs-hint", text: "Laid over the whole design. Change the strength with Opacity, or how it mixes with Blend." })),
         sec("QR code", el("div", { class: "cs-row" }, qrIn, btn("Add", () => { const v = qrIn.value.trim(); if (!v) return S.toast("Type a link or some text first."); S.lastQR = v; addQR(v); })), el("p", { class: "cs-hint", text: "Great on posters and stream screens. Pick it later to change the link or colors." })),
         S.servers.length ? sec("Server card", el("div", { class: "cs-chips" }, ...S.servers.slice(0, 8).map(g => btn(g.name, () => addServerCard(g), "cs-chip")))) : null,
@@ -1612,6 +1828,7 @@
       l.length > 2 ? el("div", { class: "cs-row" }, btn("⇹ Space evenly across", () => distribute("x")), btn("Space evenly down", () => distribute("y"))) : null,
       el("div", { class: "cs-row" }, l.length > 1 ? btn("▣ Group", group) : null, a.type === "group" ? btn("Ungroup", ungroup) : null, one ? (one.svcLocked ? btn("🔓 Unlock", () => setLock(one, false)) : btn("🔒 Lock", () => setLock(one, true))) : null)));
     if (one && isText(one)) kids.push(...textProps(one));
+    if (one && one.svcIcon) kids.push(iconProps(one));
     if (one && isImg(one) && one.svcQR) kids.push(qrProps(one));
     if (one && isImg(one) && !one.svcQR) kids.push(...imageProps(one));
     if (one && one.svcFx) kids.push(sec("Effect", el("p", { class: "cs-hint", text: "Turn it down with Opacity below, or try another Blend for a different look." }), btn("Unlock to move or resize", () => setLock(one, false))));
@@ -1624,6 +1841,7 @@
     kids.push(sec("Look", slider("Opacity", Math.round((a.opacity ?? 1) * 100), 0, 100, 1, v => a.set({ opacity: v / 100 }), v => v + "%"),
       (() => { const s = el("select", { "aria-label": "Blend mode" }, ...BLENDS.map(([v, t]) => el("option", { value: v, text: t, selected: (a.globalCompositeOperation || "source-over") === v }))); s.addEventListener("change", () => { l.forEach(o => o.set({ globalCompositeOperation: s.value })); S.canvas.requestRenderAll(); commit(); }); return el("label", { class: "cs-field" }, "Blend", s); })()));
     if (one) kids.push(sec("Shadow", shadowEditor(one)));
+    if (one) kids.push(animEditor(one));
     p.replaceChildren(...kids, previewBox());
   }
   function textProps(o) {
@@ -1698,12 +1916,28 @@
         f.remove ? slider("Remove amount", Math.round((f.removeDist ?? .12) * 100), 1, 60, 1, v => upd("removeDist", v / 100)) : null)
     ];
   }
+  /** Entrance and loop for one layer. Changes play right away so you can see them. */
+  function animEditor(o) {
+    const a = { in: "none", loop: "none", delay: 0, dur: 600, speed: 1, ...(o.svcAnim || {}) };
+    const save = () => { o.svcAnim = hasAnim(a) ? { ...a } : null; commit(); };
+    const pick = (list, key) => { const x = el("select", { "aria-label": key === "in" ? "Entrance" : "Loop" }, ...list.map(([v, t]) => el("option", { value: v, text: t, selected: a[key] === v }))); x.addEventListener("change", () => { a[key] = x.value; save(); drawProps(); previewSoonPlay(); }); return x; };
+    const kids = [el("label", { class: "cs-field" }, "Entrance", pick(ENTRANCES, "in")), el("label", { class: "cs-field" }, "Loop", pick(LOOPS, "loop"))];
+    if (a.in !== "none") kids.push(slider("Starts after", a.delay, 0, 4000, 50, v => { a.delay = v; save(); }, v => (v / 1000).toFixed(2) + "s"), slider("Takes", a.dur, 150, 2500, 50, v => { a.dur = v; save(); }, v => (v / 1000).toFixed(2) + "s"));
+    if (a.loop !== "none") kids.push(slider("Speed", Math.round(a.speed * 100), 20, 400, 5, v => { a.speed = v / 100; save(); }, v => (v / 100).toFixed(2) + "×"));
+    kids.push(el("div", { class: "cs-row" }, btn("▶ Play", () => play()), hasAnim(a) ? btn("Remove", () => { o.svcAnim = null; commit(); drawProps(); }) : null));
+    return sec("Animation", ...kids, el("p", { class: "cs-hint", text: "Plays when you press ▶, and in GIFs, animated emojis and stickers." }));
+  }
+  function previewSoonPlay() { if (!S.play) play(); clearTimeout(S.autoStop); S.autoStop = setTimeout(stopPlay, 3500); }
   function canvasProps() {
     const p = S.preset;
+    const quick = el("div", { class: "cs-chips" }, ...[["pop", "Pop in, one by one"], ["slide", "Slide in"], ["pulse", "Pulse the big text"], ["float", "Float the text"], ["blink", "Blink the badges"]].map(([k, t]) => btn(t, () => {
+      const m = animsFor(k); S.canvas.getObjects().forEach(o => { o.svcAnim = m.get(o) || null; }); commit(); S.toast("Animated. Press ▶ to watch, or pick a layer to fine-tune it."); play(); }, "cs-chip")),
+      btn("Clear all", () => { S.canvas.getObjects().forEach(o => { o.svcAnim = null; }); commit(); stopPlay(); }, "cs-chip"));
     return [el("h3", { text: "Your design" }),
       el("p", { class: "cs-hint", text: `${p.name}, ${S.w}×${S.h}. Click anything on the canvas to change it. Drag pictures in, or paste them.` }),
       sec("Background", fillEditor(S.canvas, "backgroundColor"),
         btn("See-through background", () => { S.canvas.backgroundColor = ""; S.canvas.requestRenderAll(); commit(); drawProps(); })),
+      sec("Animate everything", quick, el("p", { class: "cs-hint", text: "A quick start. Each layer gets its own animation you can change after." })),
       sec("Helpers", el("label", { class: "cs-row" }, (() => { const c = el("input", { type: "checkbox", checked: S.snap }); c.addEventListener("change", () => { S.snap = c.checked; }); return c; })(), el("span", { text: "Snap to edges and centers (hold Alt to skip)" }))),
       sec("Shortcuts", el("p", { class: "cs-hint", text: "Ctrl+Z undo · Ctrl+D duplicate · Ctrl+G group · arrows nudge (Shift for 10) · Delete removes · Ctrl+S saves · Ctrl+scroll zooms" }))];
   }
@@ -1802,12 +2036,13 @@
     { id: "icon", ic: "🔵", name: "Server icon", sub: "Set it as a server's icon", server: true, w: 512, h: 512 },
     { id: "banner", ic: "🏞️", name: "Server banner", sub: "Needs boost level 2", server: true, w: 960, h: 540 },
     { id: "splash", ic: "✉️", name: "Invite background", sub: "Needs boost level 1", server: true, w: 1920, h: 1080 },
-    { id: "emoji", ic: "😎", name: "Server emoji", sub: "Added at 128×128", server: true, w: 128, h: 128 },
-    { id: "sticker", ic: "💥", name: "Server sticker", sub: "Added at 320×320", server: true, w: 320, h: 320 },
+    { id: "emoji", ic: "😎", name: "Server emoji", sub: "Still or animated, 128×128", server: true, w: 128, h: 128 },
+    { id: "sticker", ic: "💥", name: "Server sticker", sub: "Still or animated, 320×320", server: true, w: 320, h: 320 },
     { id: "background", ic: "🖼️", name: "My profile background", sub: "Your page on this site", account: true, w: 1920, h: 1080 },
-    { id: "feed", ic: "📣", name: "Share on the feed", sub: "Post it for your friends here", account: true }
+    { id: "feed", ic: "📣", name: "Share on the feed", sub: "Post it for your friends here", account: true },
+    { id: "publish", ic: "✦", name: "Share as a template", sub: "Others can find it and remix it", account: true }
   ];
-  function useModal() {
+  function useModal(preselect) {
     const pick = el("div", { class: "cs-uses" }), box = el("div");
     const m = modal("Use it", pick, box);
     const want = S.preset.use;
@@ -1817,7 +2052,7 @@
       useBox(u, box).catch(e => box.replaceChildren(el("div", { class: "notice warn", text: e.message })));
     };
     USES.forEach(u => { const b = el("button", { type: "button", class: "cs-use", "data-id": u.id }, el("i", { text: u.ic }), el("b", { text: u.name }), el("small", { text: u.sub })); b.addEventListener("click", () => show(u)); pick.append(b); });
-    show(USES.find(u => u.id === want) || USES[0]);
+    show(USES.find(u => u.id === (preselect || want)) || USES[0]);
     return m;
   }
   async function useBox(u, box) {
@@ -1867,6 +2102,21 @@
     else if (u.id === "post") { data = exportURL({ format: "png" }); if (data.length * .75 > 8_000_000) data = exportURL({ format: "jpeg", quality: .9, bg: "#0f1724" }); }
     outImg(data);
 
+    if (u.id === "publish") {
+      const nm = el("input", { type: "text", maxlength: "60", value: S.name.replace(/ \(remix\)$/, "").replace(/^Untitled design$/, ""), placeholder: "A name people will search for" });
+      const tags = el("input", { type: "text", maxlength: "120", placeholder: "Tags, like: deal, twitch, horror, emoji" });
+      const agree = el("input", { type: "checkbox" });
+      const { thumb, animated } = await galleryThumb(); outImg(thumb);
+      form.append(el("p", { class: "cs-hint", text: "Your design goes in the Community templates. Anyone can remix their own copy; yours stays as it is. Your Discord name shows as the maker." }),
+        el("label", { class: "cs-field" }, "Name", nm), el("label", { class: "cs-field" }, "Tags (optional)", tags),
+        el("label", { class: "cs-row" }, agree, el("span", { text: "It's mine to share, and it's OK for everyone (no NSFW, nothing hateful)" })), done,
+        go("Share it", async () => {
+          const r = await S.api("/api/studio/gallery/publish", { name: nm.value.trim(), tags: tags.value, w: S.w, h: S.h, preset: S.preset.id, doc: docOf(), thumb, animated, agree: agree.checked });
+          done.replaceChildren(el("div", { class: "cs-done" }, "✓ Shared. ", (() => { const b = el("a", { href: shareLink(r.id), text: "Copy the link" }); b.addEventListener("click", async e => { e.preventDefault(); try { await navigator.clipboard.writeText(shareLink(r.id)); S.toast("Link copied."); } catch { prompt("Copy this link", shareLink(r.id)); } }); return b; })(),
+            " · ", (() => { const b = el("a", { href: "#", text: "See it in Community" }); b.addEventListener("click", e => { e.preventDefault(); document.querySelector(".cs-modal-bg")?.remove(); S.tab = "templates"; S.tplView = "community"; S.gal = { sort: "new", kind: "", q: "" }; S.drawRail(); drawDrawer(); }); return b; })()));
+        }));
+      return;
+    }
     if (u.id === "feed") {
       const msg = el("textarea", { placeholder: "Say something about it", maxlength: "500", rows: "3" });
       msg.value = `Made this in the Creator Studio ✦`;
@@ -1888,11 +2138,32 @@
       const r = await S.api("/api/studio/use", { use: u.id, guild: guild.value, data, name: nameIn.value, ...extra });
       done.replaceChildren(el("div", { class: "cs-done" }, "✓ " + r.done + " ", r.link ? el("a", { href: r.link, target: "_blank", rel: "noopener", text: "Open in Discord" }) : null));
     };
-    if (u.id === "emoji") { form.append(el("label", { class: "cs-field" }, "Emoji name (letters, numbers, _)", nameIn), done, go("Add emoji", () => send({}))); return; }
-    if (u.id === "sticker") {
+    if (u.id === "emoji" || u.id === "sticker") {
+      // animated versions: a GIF emoji (256 KB at most) or an APNG sticker (512 KB at most), squeezed until it fits
+      const moving = isMoving();
+      const animOn = el("input", { type: "checkbox", checked: moving }), anim = animPicker("mine"), note = el("p", { class: "cs-hint" }), still = data;
+      let made = null;
+      const build = async () => {
+        if (!animOn.checked) { data = still; outImg(still); note.textContent = ""; return; }
+        const want = anim.value; out.replaceChildren(el("div", { class: "cs-hint", text: u.id === "emoji" ? "Making the animated emoji…" : "Making the animated sticker…" }));
+        let url = null;
+        const tries = u.id === "emoji" ? [[128, 15, 256], [128, 12, 128], [112, 10, 96], [96, 10, 64], [80, 8, 48]] : [[320, 12, 256], [320, 10, 128], [320, 8, 64], [320, 6, 32]];
+        for (const [size, fps, colors] of tries) {
+          url = u.id === "emoji" ? await makeGif(want, size, { fps, colors, tw: size, th: size }) : await makeApng(want, size, size, { fps, cnum: colors });
+          if (sizeOf(url) <= (u.id === "emoji" ? 255_000 : 510_000)) break;
+        }
+        if (anim.value !== want || !animOn.checked) return;
+        const kb = Math.round(sizeOf(url) / 1024);
+        if (sizeOf(url) > (u.id === "emoji" ? 255_000 : 510_000)) { note.textContent = `Even squeezed it's ${kb} KB, over Discord's limit. Try fewer moving layers or a shorter animation.`; data = still; outImg(still); return; }
+        data = url; made = want; outImg(url); note.textContent = `${kb} KB, fits Discord's limit.`;
+      };
+      animOn.addEventListener("change", build); anim.addEventListener("change", build);
+      const animRow = [el("label", { class: "cs-row" }, animOn, el("span", { text: u.id === "emoji" ? "Animated emoji (GIF)" : "Animated sticker (APNG)" })), anim, note];
+      if (moving) build();
+      if (u.id === "emoji") { form.append(el("label", { class: "cs-field" }, "Emoji name (letters, numbers, _)", nameIn), ...animRow, done, go("Add emoji", async () => { if (animOn.checked && made !== anim.value) await build(); return send({}); })); return; }
       const tag = el("input", { type: "text", value: "⭐", maxlength: "20", "aria-label": "Related emoji" }), desc = el("input", { type: "text", maxlength: "100", placeholder: "What it's for (optional)" });
-      form.append(el("label", { class: "cs-field" }, "Sticker name", nameIn), el("label", { class: "cs-field" }, "Related emoji (helps people find it)", tag), el("label", { class: "cs-field" }, "Description", desc), done,
-        go("Add sticker", () => send({ tags: tag.value, description: desc.value })));
+      form.append(el("label", { class: "cs-field" }, "Sticker name", nameIn), el("label", { class: "cs-field" }, "Related emoji (helps people find it)", tag), el("label", { class: "cs-field" }, "Description", desc), ...animRow, done,
+        go("Add sticker", async () => { if (animOn.checked && made !== anim.value) await build(); return send({ tags: tag.value, description: desc.value }); }));
       return;
     }
     if (u.id === "post") {
