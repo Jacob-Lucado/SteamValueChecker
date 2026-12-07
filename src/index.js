@@ -98,6 +98,7 @@ import { createSantaHandlers } from "./santa.js";
 import { createTrivia, createTriviaHandlers } from "./trivia.js";
 import { createHilo, createHiloHandlers } from "./hilo.js";
 import { createArcadeHandlers } from "./arcadebot.js";
+import { createGrabberAdHandler } from "./grabberadhandler.js";
 import { createStreamGiveaways } from "./streamgiveaway.js";
 import { createTwitchChat } from "./twitchchat.js";
 import { createAbgFeed } from "./abgfeed.js";
@@ -708,7 +709,6 @@ client.once(Events.ClientReady, c => {
 
 // If the bot is removed from a server, forget that server's alert channel.
 // A short setup guide for whoever owns a server the bot just joined. Once per server; a closed DM is ignored.
-let adLast = 0;
 // A heads-up for the owner whenever the bot is added to or removed from a server, and a short history for the admin Servers page.
 client.on(Events.GuildCreate, async guild => {
     try {
@@ -1318,20 +1318,7 @@ async function onInteraction(i, again = false) {
             case "codes": return await codeUi.handleCommand(i);
             case "promos": return i.options.getSubcommand() === "bundles" ? await bundleUi.handle(i) : await dropUi.handleCommand(i);
             case "music": case "play": case "player": return musicUi ? await musicUi.handleCommand(i) : await musicOff(i);
-            case "grabberad": {
-                const eph = content => i.reply({ content, flags: MessageFlags.Ephemeral });
-                if (!cfg.ownerId || i.user.id !== cfg.ownerId) return await eph("Only the bot owner can use this.");
-                const audience = i.options.getString("audience", true);
-                if (audience !== "me" && i.options.getString("confirm") !== "SEND") return await eph("To send it to other people, type SEND in the confirm option. Use audience \"Only me\" to preview it.");
-                if (audience !== "me" && Date.now() - adLast < 120_000) return await eph("You just sent one. Wait a couple of minutes.");
-                if (!broadcaster) return await eph("Ads can only be sent while the dashboard is running.");
-                try {
-                    const r = broadcaster.start({ audience, promo: true });
-                    if (audience !== "me") adLast = Date.now();
-                    db.bumpUsage("cmd:grabberad/" + audience);
-                    return await eph(audience === "me" ? "Sent the preview to your DMs." : `Sending the FanaticalGrabber advertisement to ${r.total} places (about one a second). Follow progress on the dashboard's Admin page.`);
-                } catch (e) { return await eph(e.userFacing || e.name === "UserError" ? e.message : "I could not start that."); }
-            }
+            case "grabberad": return await handleGrabberAd(i);
             case "gamenight": return await handlers.handleGameNight(i);
             case "coop": return await handlers.handleCoop(i);
             case "lfg": return await lfgUi.handleCommand(i);
@@ -1404,6 +1391,7 @@ client.on(Events.InteractionCreate, i => onInteraction(i));
 
 // Set up with the dashboard below; /bot grabberad uses it too.
 let broadcaster = null;
+const handleGrabberAd = createGrabberAdHandler({ ownerId: cfg.ownerId, db, broadcaster: () => broadcaster });
 if (cfg.dashboard) {
     const d = cfg.dashboard;
     const rest = brandRest(createDiscordRest({

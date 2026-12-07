@@ -15,6 +15,8 @@ const FILES = {
     "/activity/app.css": ["activity/app.css", "text/css; charset=utf-8"],
     "/activity/sdk.js": ["activity/sdk.js", "text/javascript; charset=utf-8"],
     "/activity/pool3d.js": ["activity/pool3d.js", "text/javascript; charset=utf-8"],
+    "/activity/tables.js": ["activity/tables.js", "text/javascript; charset=utf-8"],
+    "/activity/pool.js": ["activity/pool.js", "text/javascript; charset=utf-8"],
     "/activity/three-0.187.js": ["activity/three-0.187.js", "text/javascript; charset=utf-8"],
     "/activity/logo.png": ["logo.png", "image/png"],
     "/activity/creator.png": ["creator.png", "image/png"],
