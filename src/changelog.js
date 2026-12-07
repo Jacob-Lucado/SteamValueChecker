@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.167", date: "2026-12-07", title: "Pool: pull back to shoot", items: [
+        "Press on the table where you want to aim, pull back for power, and let go to shoot.",
+        "A click locks your aim, so moving to the controls no longer swings it around."
+    ] },
     { version: "2026.12.166", date: "2026-12-07", title: "Game Night Arcade: pool", items: [
         "8-Ball, 9-Ball and 10-Ball pool in your voice channel, with real table physics, an aiming guide, power and follow or draw spin.",
         "Full rules: open table and groups, scratches and fouls with ball in hand, lowest ball first in 9- and 10-ball, and combos count.",

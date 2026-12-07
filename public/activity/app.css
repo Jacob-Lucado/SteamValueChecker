@@ -313,3 +313,5 @@ img { display: block; }
 .btn.small.on { background: var(--green); color: #04210f; }
 .shootbtn { padding: 14px 34px; }
 @media (max-width: 700px) { .pp { min-width: 0; } .grp { display: none; } .poolctl { gap: 10px; } }
+.lockbtn { white-space: nowrap; }
+.lockbtn.on { background: #fbbf2433; color: #fde68a; }
