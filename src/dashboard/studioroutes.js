@@ -61,16 +61,33 @@ export function createStudioRoutes(ctx) {
         }
         if (!d) throw new HttpError(404, "I couldn't find that game on Steam.");
         const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}`;
+        // Steam's own list of the game's full-size art (hero, background, screenshots), from its public Web API.
+        let big = null;
+        try {
+            const input = { ids: [{ appid }], context: { language: "english", country_code: "US" }, data_request: { include_assets: true, include_screenshots: true, include_basic_info: true } };
+            const it = (await getJson(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`))?.response?.store_items?.[0];
+            const fmt = it?.assets?.asset_url_format, cdn = "https://shared.akamai.steamstatic.com/store_item_assets/";
+            const asset = f => (fmt && f ? cdn + fmt.replace("${FILENAME}", f) : null);
+            if (it) big = {
+                hero: asset(it.assets?.library_hero_2x) ?? asset(it.assets?.library_hero), logo: asset(it.assets?.library_logo_2x) ?? asset(it.assets?.library_logo),
+                header: asset(it.assets?.header), capsule: asset(it.assets?.main_capsule), portrait: asset(it.assets?.library_capsule_2x) ?? asset(it.assets?.library_capsule),
+                background: asset(it.assets?.page_background),
+                shots: (it.screenshots?.all_ages_screenshots ?? []).slice(0, 10).map(x => (x?.filename ? (x.filename.includes("/") ? cdn + x.filename : asset(x.filename)) : null)).filter(Boolean),
+                name: it.name ?? null
+            };
+        } catch { /* fine without */ }
+        if (big?.name && !d.name) d.name = big.name;
         const strip = s => (typeof s === "string" ? s.split("?")[0] : null);
         const pics = [
-            ["header", "Store header", strip(d.header_image) ?? `${base}/header.jpg`],
-            ["capsule", "Big capsule", strip(d.capsule_image)?.replace(/capsule_231x87/, "capsule_616x353") ?? `${base}/capsule_616x353.jpg`],
-            ["hero", "Library hero", `${base}/library_hero.jpg`],
-            ["logo", "Logo (see-through)", `${base}/logo.png`],
-            ["portrait", "Library cover", `${base}/library_600x900.jpg`],
-            ["background", "Store background", strip(d.background_raw) ?? strip(d.background)]
+            ["header", "Store header", big?.header ?? strip(d.header_image) ?? `${base}/header.jpg`],
+            ["capsule", "Big capsule", big?.capsule ?? strip(d.capsule_image)?.replace(/capsule_231x87/, "capsule_616x353") ?? `${base}/capsule_616x353.jpg`],
+            ["hero", "Library hero", big?.hero ?? `${base}/library_hero.jpg`],
+            ["logo", "Logo (see-through)", big?.logo ?? `${base}/logo.png`],
+            ["portrait", "Library cover", big?.portrait ?? `${base}/library_600x900.jpg`],
+            ["background", "Store background", strip(d.background_raw) ?? strip(d.background) ?? big?.background]
         ].filter(p => p[2]).map(([kind, label, url]) => ({ kind, label, url }));
-        for (const [i, s] of (Array.isArray(d.screenshots) ? d.screenshots : []).slice(0, 10).entries()) if (s?.path_full) pics.push({ kind: "shot", label: `Screenshot ${i + 1}`, url: strip(s.path_full) });
+        const shots = (Array.isArray(d.screenshots) && d.screenshots.length ? d.screenshots.map(x => strip(x?.path_full)) : big?.shots ?? []).filter(Boolean).slice(0, 10);
+        shots.forEach((url, i) => pics.push({ kind: "shot", label: `Screenshot ${i + 1}`, url }));
         let price = null;
         if (d.is_free) price = { free: true };
         else {
