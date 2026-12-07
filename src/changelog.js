@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.172", date: "2026-12-07", title: "Arcade: game icons and share links", items: [
+        "Every Arcade game has its own icon now, on the /together arcade menu and its buttons.",
+        "Share a game: the menu has links that open the Arcade straight into 8-Ball Pool, Texas Hold'em, Blackjack, Connect Four, Liar's Dice or Sketch It for anyone in a voice channel."
+    ] },
     { version: "2026.12.171", date: "2026-12-07", title: "Arcade: Blackjack, Connect Four and Liar's Dice", items: [
         "Blackjack for up to six at one table against the dealer: bet with chips, hit, stand or double down, and blackjack pays 3 to 2. Eight hands, and the biggest stack wins.",
         "Connect Four, head to head. Discs drop into place and the winning four light up. With more people watching, the winner stays on.",
