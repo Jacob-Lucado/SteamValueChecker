@@ -1670,11 +1670,22 @@
     const { plan } = await askAi("design", prompt, { templates: T.map(t => `${t.id} (${t.name}, ${PRESET[t.preset].name})`) });
     const tpl = T.find(t => t.id === plan.template) || T.find(t => plan.template.startsWith(t.id)) || T.find(t => t.id === "deal");
     if (S.canvas.getObjects().length && !confirm("Replace what's on the canvas with the AI's design? (Undo brings it back.)")) return;
-    if (plan.game) { try { const { games } = await S.api("/api/studio/games?q=" + encodeURIComponent(plan.game)); if (games[0]) await pickGame(games[0].appid); } catch { /* fine without the game */ } }
+    // a fresh start: never keep the last game's art when the AI picked a different game (or none)
+    S.game = null; S.colors = null; S.free = null;
+    const wanted = plan.game || "";
+    if (wanted) {
+      try {
+        const { games } = await S.api("/api/studio/games?q=" + encodeURIComponent(wanted));
+        const norm = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, "");
+        const best = games.find(g => norm(g.name) === norm(wanted)) || games[0];
+        if (best) await pickGame(best.appid);
+        if (!S.game) S.toast(`I couldn't load ${wanted} from Steam, so the design has a picture spot you can fill from Game art or Uploads.`);
+      } catch { /* fine without the game */ }
+    }
     if (plan.texts.server) S.server = plan.texts.server;
     await applyTemplate(tpl, { ask: false, colors: { ...(plan.accent ? { accent: plan.accent } : {}), ...(plan.background ? { dark: plan.background } : {}) } });
     const set = (role, text) => { if (!text) return; S.canvas.getObjects().filter(o => o.svcRole === role && isText(o)).forEach(o => { o.set({ text: /^[A-Z0-9 !?'.-]+$/.test(o.text) ? text.toUpperCase() : text }); o.initDimensions(); }); };
-    set("label", plan.texts.label); set("date", plan.texts.date); if (!plan.game) set("title", plan.texts.title);
+    set("label", plan.texts.label); set("date", plan.texts.date); if (!S.game) set("title", plan.texts.title || plan.game);
     if (plan.background) S.canvas.backgroundColor = gradient({ angle: 135, stops: [[0, plan.background], [1, plan.accent || plan.background]] });
     if (plan.name) { S.name = plan.name; S.nameIn.value = plan.name; }
     S.canvas.requestRenderAll(); commit(); drawProps();

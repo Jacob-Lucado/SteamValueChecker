@@ -61,12 +61,11 @@ export function createStudioRoutes(ctx) {
                 if (info?.title) d = { name: info.title, release_date: info.release ? { date: new Date(info.release).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), coming_soon: info.release > now() } : null };
             } catch { /* not found either way */ }
         }
-        if (!d) throw new HttpError(404, "I couldn't find that game on Steam.");
         const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}`;
         // Steam's own list of the game's full-size art (hero, background, screenshots), from its public Web API.
         let big = null;
         try {
-            const input = { ids: [{ appid }], context: { language: "english", country_code: "US" }, data_request: { include_assets: true, include_screenshots: true, include_basic_info: true } };
+            const input = { ids: [{ appid }], context: { language: "english", country_code: "US" }, data_request: { include_assets: true, include_screenshots: true, include_basic_info: true, include_release: true, include_all_purchase_options: true } };
             const it = (await getJson(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`))?.response?.store_items?.[0];
             const fmt = it?.assets?.asset_url_format, cdn = "https://shared.akamai.steamstatic.com/store_item_assets/";
             const asset = f => (fmt && f ? cdn + fmt.replace("${FILENAME}", f) : null);
@@ -75,9 +74,14 @@ export function createStudioRoutes(ctx) {
                 header: asset(it.assets?.header), capsule: asset(it.assets?.main_capsule), portrait: asset(it.assets?.library_capsule_2x) ?? asset(it.assets?.library_capsule),
                 background: asset(it.assets?.page_background),
                 shots: (it.screenshots?.all_ages_screenshots ?? []).slice(0, 10).map(x => (x?.filename ? (x.filename.includes("/") ? cdn + x.filename : asset(x.filename)) : null)).filter(Boolean),
-                name: it.name ?? null
+                name: it.name ?? null,
+                release: Number(it.release?.steam_release_date) || null,
+                price: it.best_purchase_option?.final_price_in_cents ? { currency: "USD", final: Number(it.best_purchase_option.final_price_in_cents), initial: Number(it.best_purchase_option.original_price_in_cents || it.best_purchase_option.final_price_in_cents), discount_percent: Number(it.best_purchase_option.discount_pct || 0) } : null,
+                free: Boolean(it.is_free)
             };
         } catch { /* fine without */ }
+        if (!d && big?.name) d = { name: big.name, release_date: big.release ? { date: new Date(big.release * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), coming_soon: big.release * 1000 > now() } : null, price_overview: big.price ?? undefined, is_free: big.free };
+        if (!d) throw new HttpError(404, "I couldn't find that game on Steam.");
         if (big?.name && !d.name) d.name = big.name;
         const strip = s => (typeof s === "string" ? s.split("?")[0] : null);
         const pics = [
