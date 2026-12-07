@@ -1,0 +1,290 @@
+// Turn-based table games for Game Night Arcade: Blackjack, Connect Four and Liar's Dice. Play chips only.
+// Each game is plain data plus four functions the room calls: create, step (bots, timers, dealing), act (a player's
+// move: returns an error message or null), view (what one player may see) and ranked (the final order, or null).
+
+const shuffle = (a, rand) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const seat = p => ({ id: p.id, name: p.name, avatar: p.avatar ?? null, bot: Boolean(p.bot), skill: p.skill ?? 0.55 });
+const say = (g, text) => { g.log.push(text); if (g.log.length > 6) g.log.shift(); };
+
+// ======================= Blackjack =======================
+const BJ_TURN = 20_000, BJ_HANDS = 8, BETS = [25, 50, 100, 250];
+function bjValue(cards) {
+    let v = 0, aces = 0;
+    for (const c of cards) { const r = c[0]; if (r === "A") { aces++; v += 11; } else v += "TJQK".includes(r) ? 10 : Number(r); }
+    while (v > 21 && aces) { v -= 10; aces--; }
+    return { v, soft: aces > 0 };
+}
+const blackjack = {
+    name: "Blackjack", min: 1, max: 6,
+    create(players, { rand, now }) {
+        return { kind: "blackjack", seats: players.slice(0, 6).map(p => ({ ...seat(p), stack: 1000, bet: 0, cards: [], done: false, result: null, out: false })),
+            shoe: [], dealer: [], phase: "bet", hand: 1, toAct: -1, deadline: now + BJ_TURN, nextAt: 0, log: ["Place your bets."], over: false };
+    },
+    draw(g, rand) {
+        if (g.shoe.length < 30) { g.shoe = []; for (let d = 0; d < 6; d++) for (const s of "shdc") for (const r of "23456789TJQKA") g.shoe.push(r + s); shuffle(g.shoe, rand); }
+        return g.shoe.pop();
+    },
+    act(g, id, m, { now, rand }) {
+        const i = g.seats.findIndex(s => s.id === id), s = g.seats[i];
+        if (!s || s.out) return "You're not at the table.";
+        if (g.phase === "bet") {
+            if (s.bet) return "You've already bet.";
+            const b = Number(m?.bet); if (!BETS.includes(b)) return "Pick a bet.";
+            s.bet = Math.min(b, s.stack); say(g, `${s.name} bets ${s.bet}`);
+            if (g.seats.every(x => x.out || x.bet)) blackjack.deal(g, now, rand);
+            return null;
+        }
+        if (g.phase !== "play" || i !== g.toAct) return "It's not your turn.";
+        if (m?.type === "hit") { s.cards.push(blackjack.draw(g, rand)); const v = bjValue(s.cards).v; if (v >= 21) { s.done = true; if (v > 21) say(g, `${s.name} busts`); } }
+        else if (m?.type === "stand") { s.done = true; say(g, `${s.name} stands on ${bjValue(s.cards).v}`); }
+        else if (m?.type === "double") {
+            if (s.cards.length !== 2 || s.stack < s.bet * 2) return "You can only double on your first two cards, with chips to cover it.";
+            s.bet *= 2; s.cards.push(blackjack.draw(g, rand)); s.done = true; say(g, `${s.name} doubles`);
+        } else return "Pick hit, stand or double.";
+        blackjack.next(g, now, rand);
+        return null;
+    },
+    deal(g, now, rand) {
+        g.dealer = [blackjack.draw(g, rand), blackjack.draw(g, rand)];
+        for (const s of g.seats) if (!s.out) { s.cards = [blackjack.draw(g, rand), blackjack.draw(g, rand)]; s.done = bjValue(s.cards).v === 21; s.result = null; }
+        g.phase = "play"; g.toAct = -1;
+        if (bjValue(g.dealer).v === 21) return blackjack.settle(g, now, rand); // the dealer has blackjack
+        blackjack.next(g, now, rand);
+    },
+    next(g, now, rand) {
+        const i = g.seats.findIndex((s, k) => k > g.toAct && !s.out && !s.done);
+        if (i >= 0) { g.toAct = i; g.deadline = now + BJ_TURN; return; }
+        blackjack.settle(g, now, rand);
+    },
+    settle(g, now, rand) {
+        g.phase = "dealer"; g.toAct = -1;
+        const live = g.seats.some(s => !s.out && bjValue(s.cards).v <= 21 && !(s.cards.length === 2 && bjValue(s.cards).v === 21));
+        while (live && bjValue(g.dealer).v < 17) g.dealer.push(blackjack.draw(g, rand));
+        const d = bjValue(g.dealer).v, dbj = g.dealer.length === 2 && d === 21;
+        for (const s of g.seats) {
+            if (s.out) continue;
+            const v = bjValue(s.cards).v, bj = s.cards.length === 2 && v === 21;
+            let win = 0;
+            if (v > 21) { win = -s.bet; s.result = "Bust"; }
+            else if (bj && !dbj) { win = Math.floor(s.bet * 1.5); s.result = "Blackjack!"; }
+            else if (dbj && !bj) { win = -s.bet; s.result = "Dealer blackjack"; }
+            else if (d > 21 || v > d) { win = s.bet; s.result = "Win"; }
+            else if (v === d) { win = 0; s.result = "Push"; }
+            else { win = -s.bet; s.result = "Lose"; }
+            s.stack += win; s.won = win;
+        }
+        say(g, `Dealer has ${d > 21 ? "busted" : d}`);
+        g.phase = "done"; g.nextAt = now + 5000;
+    },
+    step(g, { now, rand, present }) {
+        if (g.over) return false;
+        if (g.phase === "done" && now >= g.nextAt) {
+            for (const s of g.seats) if (!s.out && (s.stack <= 0 || (!s.bot && !present(s.id)))) s.out = true;
+            if (g.hand >= BJ_HANDS || !g.seats.some(s => !s.out && !s.bot) || g.seats.every(s => s.out)) { g.over = true; return true; }
+            g.hand++; g.phase = "bet"; g.dealer = []; g.deadline = now + BJ_TURN;
+            for (const s of g.seats) { s.bet = 0; s.cards = []; s.done = false; s.result = null; s.won = null; }
+            say(g, `Hand ${g.hand} of ${BJ_HANDS}: place your bets.`);
+            return true;
+        }
+        if (g.phase === "bet") {
+            let changed = false;
+            for (const s of g.seats) if (!s.out && !s.bet && (s.bot || now >= g.deadline)) { blackjack.act(g, s.id, { bet: s.bot ? BETS[Math.min(3, Math.floor(rand() * 3) + (s.stack > 1200 ? 1 : 0))] : 50 }, { now, rand }); changed = true; if (g.phase !== "bet") break; }
+            return changed;
+        }
+        if (g.phase === "play" && g.toAct >= 0) {
+            const s = g.seats[g.toAct];
+            if (s.bot) {
+                if (!g.botAt) { g.botAt = now + 700 + rand() * 900; return false; }
+                if (now < g.botAt) return false;
+                g.botAt = 0;
+                const { v, soft } = bjValue(s.cards), up = bjValue([g.dealer[0]]).v;
+                let move = "stand";
+                if (s.cards.length === 2 && (v === 11 || (v === 10 && up < 10)) && s.stack >= s.bet * 2) move = "double";
+                else if (soft) move = v <= 17 ? "hit" : "stand";
+                else if (v <= 11) move = "hit";
+                else if (v <= 16) move = up >= 7 ? "hit" : "stand";
+                blackjack.act(g, s.id, { type: move }, { now, rand });
+                return true;
+            }
+            if (now >= g.deadline || !present(s.id)) { blackjack.act(g, s.id, { type: "stand" }, { now, rand }); return true; }
+        }
+        return false;
+    },
+    view(g, me) {
+        const hide = g.phase === "play";
+        return { kind: "blackjack", phase: g.phase, hand: g.hand, hands: BJ_HANDS, bets: BETS, deadline: g.deadline, log: g.log.slice(-4), toAct: g.toAct,
+            dealer: { cards: hide ? [g.dealer[0], "??"] : g.dealer, value: hide ? bjValue([g.dealer[0]]).v : bjValue(g.dealer).v },
+            seats: g.seats.map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, stack: s.stack, bet: s.bet, cards: s.cards, value: s.cards.length ? bjValue(s.cards).v : 0, result: s.result, won: s.won ?? null, out: s.out, me: s.id === me })),
+            you: (() => { const s = g.seats.find(x => x.id === me); if (!s || s.out) return null; return { bet: s.bet, canBet: g.phase === "bet" && !s.bet, myTurn: g.phase === "play" && g.seats[g.toAct]?.id === me, canDouble: s.cards.length === 2 && s.stack >= s.bet * 2 }; })() };
+    },
+    ranked: g => (g.over ? [...g.seats].sort((a, b) => b.stack - a.stack).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: s.stack })) : null)
+};
+
+// ======================= Connect Four =======================
+const C4_TURN = 30_000, ROWS = 6, COLS = 7;
+function c4Drop(board, col, who) { for (let r = ROWS - 1; r >= 0; r--) if (!board[r][col]) { board[r][col] = who; return r; } return -1; }
+function c4Win(board, r, c) {
+    const who = board[r][c]; if (!who) return null;
+    for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        const cells = [[r, c]];
+        for (const s of [1, -1]) for (let k = 1; k < 4; k++) { const rr = r + dr * k * s, cc = c + dc * k * s; if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS || board[rr][cc] !== who) break; cells.push([rr, cc]); }
+        if (cells.length >= 4) return cells;
+    }
+    return null;
+}
+function c4Score(board, me) {
+    // windows of four: favor ones with more of my pieces and none of theirs
+    let s = 0; const them = 3 - me;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        const w = []; for (let k = 0; k < 4; k++) { const rr = r + dr * k, cc = c + dc * k; if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) break; w.push(board[rr][cc]); }
+        if (w.length < 4) continue;
+        const m = w.filter(x => x === me).length, t = w.filter(x => x === them).length;
+        if (t === 0) s += [0, 1, 6, 40, 10000][m]; if (m === 0) s -= [0, 1, 7, 60, 10000][t];
+    }
+    for (let r = 0; r < ROWS; r++) if (board[r][3] === me) s += 3; // the middle column is worth more
+    return s;
+}
+function c4Best(board, me, depth, rand) {
+    const order = [3, 2, 4, 1, 5, 0, 6];
+    const search = (b, who, d, alpha, beta) => {
+        let best = who === me ? -Infinity : Infinity, bestCol = -1;
+        for (const c of order) {
+            const r = c4Drop(b, c, who); if (r < 0) continue;
+            let val;
+            if (c4Win(b, r, c)) val = (who === me ? 1 : -1) * (100000 + d);
+            else if (d === 0 || b[0].every(Boolean)) val = c4Score(b, me);
+            else val = search(b, 3 - who, d - 1, alpha, beta).val;
+            b[r][c] = 0;
+            if (who === me ? val > best : val < best) { best = val; bestCol = c; }
+            if (who === me) alpha = Math.max(alpha, val); else beta = Math.min(beta, val);
+            if (beta <= alpha) break;
+        }
+        return { val: best, col: bestCol };
+    };
+    const r = search(board.map(x => x.slice()), me, depth, -Infinity, Infinity);
+    return r.col >= 0 ? r.col : order.find(c => !board[0][c]) ?? Math.floor(rand() * COLS);
+}
+const connect4 = {
+    name: "Connect Four", min: 2, max: 2,
+    create(players, { rand, now }) {
+        return { kind: "connect4", seats: players.slice(0, 2).map(seat), board: Array.from({ length: ROWS }, () => Array(COLS).fill(0)), turn: Math.floor(rand() * 2), last: null, win: null, winner: null, over: false, deadline: now + C4_TURN, log: [], doneAt: 0 };
+    },
+    act(g, id, m, { now }) {
+        if (g.winner !== null || g.over) return "The game is over.";
+        const i = g.seats.findIndex(s => s.id === id);
+        if (i !== g.turn) return "It's not your turn.";
+        const col = Number(m?.col); if (!(col >= 0 && col < COLS)) return "Pick a column.";
+        const r = c4Drop(g.board, col, i + 1); if (r < 0) return "That column is full.";
+        g.last = [r, col];
+        const w = c4Win(g.board, r, col);
+        if (w) { g.win = w; g.winner = i; g.doneAt = now + 3500; say(g, `${g.seats[i].name} connects four!`); }
+        else if (g.board[0].every(Boolean)) { g.winner = -1; g.doneAt = now + 3500; say(g, "The board is full: a draw."); }
+        else { g.turn = 1 - g.turn; g.deadline = now + C4_TURN; }
+        return null;
+    },
+    step(g, { now, rand, present }) {
+        if (g.over) return false;
+        if (g.winner !== null) { if (now >= g.doneAt) { g.over = true; return true; } return false; }
+        const s = g.seats[g.turn];
+        if (s.bot || now >= g.deadline || !present(s.id)) {
+            if (s.bot) { if (!g.botAt) { g.botAt = now + 600 + rand() * 700; return false; } if (now < g.botAt) return false; g.botAt = 0; }
+            if (!s.bot && !present(s.id)) { g.winner = 1 - g.turn; g.doneAt = now; say(g, `${s.name} left the game.`); return true; }
+            const depth = s.bot ? (s.skill > 0.65 ? 5 : s.skill > 0.45 ? 4 : 2) : 2;
+            let col = c4Best(g.board, g.turn + 1, depth, rand);
+            if (s.bot && rand() > 0.55 + s.skill * 0.5) { const open = [0, 1, 2, 3, 4, 5, 6].filter(c => !g.board[0][c]); col = open[Math.floor(rand() * open.length)]; } // the odd slip
+            connect4.act(g, s.id, { col }, { now });
+            return true;
+        }
+        return false;
+    },
+    view(g, me) {
+        const i = g.seats.findIndex(s => s.id === me);
+        return { kind: "connect4", board: g.board, turn: g.turn, last: g.last, win: g.win, winner: g.winner, deadline: g.deadline, log: g.log.slice(-3),
+            seats: g.seats.map((s, k) => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, color: k === 0 ? "red" : "yellow" })), myTurn: i === g.turn && g.winner === null, mine: i };
+    },
+    ranked: g => {
+        if (!g.over) return null;
+        const order = g.winner >= 0 ? [g.seats[g.winner], g.seats[1 - g.winner]] : g.seats;
+        return order.map((s, k) => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: g.winner === -1 ? 1000 : k === 0 ? 2000 : 400 }));
+    }
+};
+
+// ======================= Liar's Dice =======================
+const LD_TURN = 30_000;
+const liars = {
+    name: "Liar's Dice", min: 2, max: 6,
+    create(players, { rand, now }) {
+        const g = { kind: "liars", seats: players.slice(0, 6).map(p => ({ ...seat(p), dice: [], count: 5, place: null })), bid: null, bidder: -1, turn: Math.floor(rand() * Math.min(players.length, 6)), reveal: null, nextAt: 0, deadline: now + LD_TURN, log: [], over: false, out: [] };
+        liars.roll(g, rand);
+        return g;
+    },
+    roll(g, rand) { for (const s of g.seats) s.dice = Array.from({ length: s.count }, () => 1 + Math.floor(rand() * 6)); g.bid = null; g.bidder = -1; },
+    total: g => g.seats.reduce((a, s) => a + s.count, 0),
+    act(g, id, m, { now, rand }) {
+        if (g.reveal || g.over) return "Wait for the next round.";
+        const i = g.seats.findIndex(s => s.id === id);
+        if (i !== g.turn) return "It's not your turn.";
+        if (m?.type === "liar") {
+            if (!g.bid) return "There's no bid to call yet.";
+            const face = g.bid.f, actual = g.seats.reduce((a, s) => a + s.dice.filter(d => d === face || d === 1).length, 0);
+            const loser = actual >= g.bid.q ? i : g.bidder;
+            g.reveal = { bid: g.bid, actual, caller: i, bidder: g.bidder, loser, dice: g.seats.map(s => s.dice) };
+            say(g, `${g.seats[i].name} calls liar! There were ${actual} × ${face}s. ${g.seats[loser].name} loses a die.`);
+            g.seats[loser].count--;
+            if (g.seats[loser].count === 0) { g.out.push(loser); say(g, `${g.seats[loser].name} is out.`); }
+            g.nextAt = now + 6000; g.turn = loser;
+            return null;
+        }
+        const q = Math.round(Number(m?.q)), f = Math.round(Number(m?.f));
+        if (!(f >= 2 && f <= 6)) return "Bid on a face from 2 to 6 (ones are wild).";
+        if (!(q >= 1 && q <= liars.total(g))) return "That's more dice than there are.";
+        if (g.bid && !(q > g.bid.q || (q === g.bid.q && f > g.bid.f))) return `Raise it: more dice, or ${g.bid.q} of a higher face.`;
+        g.bid = { q, f }; g.bidder = i; say(g, `${g.seats[i].name} bids ${q} × ${f}s`);
+        g.turn = liars.nextSeat(g, i); g.deadline = now + LD_TURN;
+        return null;
+    },
+    nextSeat(g, i) { for (let k = 1; k <= g.seats.length; k++) { const j = (i + k) % g.seats.length; if (g.seats[j].count > 0) return j; } return i; },
+    step(g, { now, rand, present }) {
+        if (g.over) return false;
+        if (g.reveal) {
+            if (now < g.nextAt) return false;
+            g.reveal = null;
+            if (g.seats.filter(s => s.count > 0).length <= 1) { g.over = true; return true; }
+            if (g.seats[g.turn].count === 0) g.turn = liars.nextSeat(g, g.turn);
+            liars.roll(g, rand); g.deadline = now + LD_TURN; say(g, "New round: everyone rolls.");
+            return true;
+        }
+        const s = g.seats[g.turn];
+        if (!s.bot && present(s.id) && now < g.deadline) return false;
+        if (s.bot) { if (!g.botAt) { g.botAt = now + 900 + rand() * 1200; return false; } if (now < g.botAt) return false; g.botAt = 0; }
+        // a bot (or someone whose time ran out) weighs the bid against the odds
+        const others = liars.total(g) - s.count;
+        const have = f => s.dice.filter(d => d === f || d === 1).length;
+        const expect = f => have(f) + others / 3;
+        if (g.bid && g.bid.q > expect(g.bid.f) + (s.bot ? 0.6 + (1 - s.skill) * 1.2 : 0.5)) { liars.act(g, s.id, { type: "liar" }, { now, rand }); return true; }
+        let best = null;
+        for (let f = 2; f <= 6; f++) {
+            const q = g.bid ? (f > g.bid.f ? g.bid.q : g.bid.q + 1) : Math.max(1, Math.floor(expect(f)) - 1);
+            const margin = expect(f) - q;
+            if (!best || margin > best.margin) best = { q, f, margin };
+        }
+        if (g.bid && best.margin < -1.2) liars.act(g, s.id, { type: "liar" }, { now, rand });
+        else liars.act(g, s.id, { q: best.q, f: best.f }, { now, rand });
+        return true;
+    },
+    view(g, me) {
+        const showAll = Boolean(g.reveal);
+        return { kind: "liars", bid: g.bid, bidder: g.bidder, turn: g.turn, deadline: g.deadline, total: liars.total(g), reveal: g.reveal, log: g.log.slice(-4),
+            seats: g.seats.map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, count: s.count, dice: s.id === me || showAll ? s.dice : null, me: s.id === me })),
+            myTurn: g.seats[g.turn]?.id === me && !g.reveal && !g.over };
+    },
+    ranked: g => {
+        if (!g.over) return null;
+        const alive = g.seats.map((s, i) => [s, i]).filter(([s]) => s.count > 0).map(([, i]) => i);
+        const order = [...alive, ...[...g.out].reverse()];
+        return order.map((i, k) => { const s = g.seats[i]; return { id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: Math.max(200, (g.seats.length - k) * 500) }; });
+    }
+};
+
+export const TURN_GAMES = { blackjack, connect4, liars };
+export { bjValue, c4Win, c4Best };

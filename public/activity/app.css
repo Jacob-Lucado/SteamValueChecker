@@ -320,3 +320,46 @@ img { display: block; }
 .swatch { width: 14px; height: 14px; border-radius: 4px; border: 3px solid; display: inline-block; }
 .mute { min-width: 38px; }
 .pooltable.gl { aspect-ratio: 16 / 9; width: min(100%, calc((100vh - 250px) * 1.78)); box-shadow: none; border-radius: 0; }
+
+/* ---- Blackjack ---- */
+.bjfelt { margin: 14px auto 8px; width: min(100%, 980px); border-radius: 0 0 400px 400px / 0 0 220px 220px; padding: 22px 20px 40px; background: radial-gradient(ellipse at 50% 0%, #1f8a5a 0, #13603f 60%, #0c4029 100%); border: 14px solid #3b2414; border-top-width: 10px; box-shadow: inset 0 0 60px #0008, 0 20px 50px #0009; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.bjdealer { display: flex; flex-direction: column; align-items: center; gap: 6px; } .bjdealer small { color: #d1fae5; letter-spacing: 2px; text-transform: uppercase; font-size: 11px; }
+.bjcards { display: flex; gap: 4px; min-height: 64px; }
+.bjval { font: 400 22px/1 Bebas, sans-serif; background: #0008; color: #fff; padding: 3px 10px; border-radius: 99px; } .bjval.bust { background: var(--red); }
+.bjrule { font: 400 16px/1 Bebas, sans-serif; color: #fde68a99; letter-spacing: 2px; }
+.bjseats { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.bjseat { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 130px; transition: opacity .3s; }
+.bjseat.turn .splate { border-color: var(--green); box-shadow: 0 0 0 3px #3ddc9744; } .bjseat.out { opacity: .35; } .bjseat.me .splate { border-color: #3b82f6aa; }
+.bjres { font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 99px; background: #0009; } .bjres.good { background: var(--gold); color: #1c1300; } .bjres.bad { background: #7f1d1d; }
+.chipbtn { background: none; box-shadow: none; padding: 4px; }
+.chipicon { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; font: 400 22px/1 Bebas, sans-serif; color: #fff; background: radial-gradient(circle, #dc2626 0 42%, #fff 43% 50%, #dc2626 51%); border: 4px dashed #fff8; box-shadow: 0 4px 10px #0007; }
+.acts .chipbtn:nth-child(2) .chipicon { background: radial-gradient(circle, #2563eb 0 42%, #fff 43% 50%, #2563eb 51%); }
+.acts .chipbtn:nth-child(3) .chipicon { background: radial-gradient(circle, #16a34a 0 42%, #fff 43% 50%, #16a34a 51%); }
+.acts .chipbtn:nth-child(4) .chipicon { background: radial-gradient(circle, #111 0 42%, #fff 43% 50%, #111 51%); }
+
+/* ---- Connect Four ---- */
+.c4board { margin: 14px auto 10px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; padding: 14px; width: min(100%, calc((100vh - 270px) * 7 / 6), 640px); background: linear-gradient(180deg, #1d4ed8, #1e3a8a); border-radius: 18px; box-shadow: inset 0 -6px 0 #0004, 0 20px 50px #0009; }
+.c4cell { aspect-ratio: 1; border-radius: 50%; border: 0; padding: 0; background: radial-gradient(circle at 50% 40%, #0b111c, #111827); box-shadow: inset 0 4px 8px #000a; position: relative; overflow: hidden; }
+.c4board.live .c4cell:hover { background: radial-gradient(circle at 50% 40%, #16233a, #1b2a44); }
+.disc { position: absolute; inset: 6%; border-radius: 50%; box-shadow: inset 0 -5px 0 #0003, inset 0 4px 6px #fff5; }
+.disc.red { background: radial-gradient(circle at 40% 35%, #f87171, #dc2626 60%, #991b1b); } .disc.yellow { background: radial-gradient(circle at 40% 35%, #fde68a, #facc15 60%, #ca8a04); }
+.disc.drop { animation: c4drop calc(.12s * var(--r)) cubic-bezier(.4, 0, 1, 1); }
+@keyframes c4drop { from { transform: translateY(calc(-118% * var(--r))); } }
+.disc.win { animation: pulse 0.8s ease-in-out infinite; outline: 4px solid #fff; }
+.disc.mini { position: static; display: inline-block; width: 22px; height: 22px; }
+
+/* ---- Liar's Dice ---- */
+.ldtable { margin: 14px auto 8px; width: min(100%, 980px); border-radius: 26px; padding: 20px; background: radial-gradient(ellipse at 50% 30%, #7c2d12, #431407 80%); border: 12px solid #2a1206; box-shadow: inset 0 0 60px #0009, 0 20px 50px #0009; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ldbid { display: flex; align-items: center; gap: 12px; background: #0007; border-radius: 16px; padding: 10px 18px; } .ldbid small { color: #fed7aa; } .ldbid strong { font: 400 40px/1 Bebas, sans-serif; color: #fff; }
+.ldseats { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.ldseat { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 16px; transition: background .3s; }
+.ldseat.turn { background: #3ddc9722; } .ldseat.out { opacity: .35; } .ldseat.lost { background: #f43f5e33; animation: shake .4s; }
+.ldcup { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 220px; }
+.die { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(145deg, #fff, #e5e7eb); box-shadow: inset 0 -3px 0 #0002, 0 3px 6px #0006; display: grid; grid-template-columns: repeat(3, 1fr); padding: 5px; gap: 1px; }
+.die i { border-radius: 50%; } .die i.on { background: #111; }
+.die.back { background: linear-gradient(145deg, #b91c1c, #7f1d1d); }
+.die.big { width: 46px; height: 46px; padding: 7px; }
+.die.hit { outline: 3px solid var(--gold); }
+.facebtn { background: none; border: 2px solid transparent; border-radius: 10px; padding: 2px; } .facebtn.on { border-color: var(--green); }
+.bignum.small { font-size: 36px; margin: 0; min-width: 36px; text-align: center; }
+.acts.ld { align-items: center; gap: 14px; }

@@ -117,10 +117,11 @@ function draw() {
   const v = view;
   const tk = v.table ? `${v.table.hand}:${v.table.street}:${v.table.toAct}:${v.table.board.length}:${JSON.stringify(v.table.you)}:${v.table.seats.map(x => x.stack + "/" + x.bet + "/" + x.folded + "/" + x.out + "/" + x.last).join(",")}` : "";
   const pk = v.pool ? `pool:${v.pool.turn}:${v.pool.inHand}:${v.pool.over}:${v.pool.yourTurn}:${v.pool.players.map(p => p.group).join()}:${v.pool.sunk.length}` : "";
-  const key = `${tk}${pk}${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
+  const tg = v.turn ? JSON.stringify({ ...v.turn, deadline: 0 }) : "";
+  const key = `${tg}${tk}${pk}${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
   if (key !== screenKey) {
     screenKey = key;
-    app.replaceChildren(v.phase === "lobby" ? lobby(v) : v.phase === "results" ? results(v) : v.phase === "table" ? (v.pool ? poolScreen(v) : tableScreen(v)) : play(v));
+    app.replaceChildren(v.phase === "lobby" ? lobby(v) : v.phase === "results" ? results(v) : v.phase === "table" ? (v.turn ? turnScreen(v) : v.pool ? poolScreen(v) : tableScreen(v)) : play(v));
   }
   update(v);
 }
@@ -451,6 +452,10 @@ function startClock() {
   if (clockOn) return; clockOn = true;
   const frame = () => {
     const v = view, bar = document.getElementById("bar"), secs = document.getElementById("secs");
+    if (v?.phase === "table" && v.turn) {
+      const tt = document.getElementById("turnsecs2"), left = Math.max(0, (v.turn.deadline || 0) - serverNow());
+      if (tt) tt.textContent = left > 0 && left < 60_000 ? `${Math.ceil(left / 1000)}s` : "";
+    }
     if (v?.phase === "table" && v.table) {
       const left = Math.max(0, v.table.deadline - serverNow()), ring = document.getElementById("turnbar");
       if (ring) ring.style.width = (v.table.toAct >= 0 ? Math.min(100, left / 250) : 0).toFixed(2) + "%";
@@ -598,6 +603,76 @@ function muteBtn() {
   const b = h("button", { class: "btn ghost small mute", title: "Sound on or off", text: sfx.muted ? "🔇" : "🔊" });
   b.addEventListener("click", () => { b.textContent = sfx.toggle() ? "🔇" : "🔊"; });
   return b;
+}
+
+// ---------- Blackjack, Connect Four, Liar's Dice ----------
+function turnHeader(v, label) {
+  return h("header", { class: "top" }, h("div", { class: "brand" }, h("img", { src: "logo.png", alt: "", width: 28, height: 28 }), h("span", {}, "GAME NIGHT ", h("b", { text: "ARCADE" }))),
+    h("div", { class: "where" }, muteBtn(), h("span", { class: "gname", text: label }), h("span", { class: "rnd", id: "turnsecs2" }), v.isHost ? h("button", { class: "btn ghost small", text: "End game", onclick: () => act({ action: "end" }) }) : null));
+}
+let turnSeen = "";
+function turnScreen(v) {
+  const t = v.turn;
+  // little sounds as things happen
+  const sig = JSON.stringify([t.phase, t.hand, t.dealer?.cards?.length, t.seats?.map(s => s.cards?.length ?? s.count), t.last, t.bid, Boolean(t.reveal)]);
+  if (turnSeen && sig !== turnSeen) { if (t.kind === "connect4") sfx.play("chip"); else if (t.kind === "liars") sfx.play(t.reveal ? "rail" : "card"); else sfx.play("card"); }
+  turnSeen = sig;
+  if (t.kind === "blackjack") return blackjackScreen(v, t);
+  if (t.kind === "connect4") return connect4Screen(v, t);
+  return liarsScreen(v, t);
+}
+function blackjackScreen(v, t) {
+  const y = t.you;
+  const dealer = h("div", { class: "bjdealer" }, h("small", { text: "Dealer" }), h("div", { class: "bjcards" }, ...t.dealer.cards.map(c => cardEl(c, "lg"))), t.dealer.cards.length ? h("b", { class: "bjval", text: String(t.dealer.value) }) : null);
+  const seats = h("div", { class: "bjseats" }, ...t.seats.map((s, i) => h("div", { class: "bjseat" + (i === t.toAct ? " turn" : "") + (s.out ? " out" : "") + (s.me ? " me" : "") },
+    h("div", { class: "bjcards" }, ...s.cards.map(c => cardEl(c))), s.cards.length ? h("b", { class: "bjval" + (s.value > 21 ? " bust" : ""), text: String(s.value) }) : null,
+    s.result ? h("div", { class: "bjres " + (s.won > 0 ? "good" : s.won < 0 ? "bad" : ""), text: `${s.result}${s.won ? ` ${s.won > 0 ? "+" : ""}${s.won}` : ""}` }) : null,
+    h("div", { class: "splate" }, avatar(s, 30), h("div", {}, h("b", { text: s.name }), h("span", { text: s.out ? "Out" : `${s.stack.toLocaleString("en-US")}${s.bet ? ` · bet ${s.bet}` : ""}` }))))));
+  let bar;
+  if (y?.canBet) bar = h("div", { class: "actbar" }, h("div", { class: "turnline" }, h("span", { text: `Hand ${t.hand} of ${t.hands}: place your bet` })),
+    h("div", { class: "acts" }, ...t.bets.map(b => h("button", { class: "btn chipbtn", onclick: () => pmove({ bet: b }) }, h("span", { class: "chipicon", text: String(b) })))));
+  else if (y?.myTurn) bar = h("div", { class: "actbar" }, h("div", { class: "turnline" }, h("span", { text: "Your turn" })),
+    h("div", { class: "acts" }, h("button", { class: "btn call", text: "Hit", onclick: () => pmove({ type: "hit" }) }), h("button", { class: "btn fold", text: "Stand", onclick: () => pmove({ type: "stand" }) }),
+      y.canDouble ? h("button", { class: "btn raisebtn", text: "Double down", onclick: () => pmove({ type: "double" }) }) : null));
+  else bar = h("div", { class: "actbar idle" }, h("span", { text: t.phase === "bet" ? "Waiting for bets…" : t.phase === "play" ? `${t.seats[t.toAct]?.name ?? "Someone"} is playing…` : t.log.at(-1) || "" }));
+  return h("div", { class: "screen bjscreen" }, turnHeader(v, `🂡 Blackjack · hand ${t.hand}/${t.hands}`), h("div", { class: "bjfelt" }, dealer, h("div", { class: "bjrule", text: "Blackjack pays 3 to 2 · Dealer stands on all 17s" }), seats), bar, h("div", { class: "plog" }, ...t.log.map(l => h("span", { text: l }))));
+}
+function connect4Screen(v, t) {
+  const colors = ["", "red", "yellow"];
+  const winSet = new Set((t.win || []).map(([r, c]) => r + ":" + c));
+  const board = h("div", { class: "c4board" + (t.myTurn ? " live" : "") },
+    ...t.board.flatMap((row, r) => row.map((cell, c) => h("button", { class: "c4cell", "aria-label": `Column ${c + 1}`, disabled: !t.myTurn, onclick: () => pmove({ col: c }) },
+      cell ? h("span", { class: `disc ${colors[cell]}` + (t.last && t.last[0] === r && t.last[1] === c ? " drop" : "") + (winSet.has(r + ":" + c) ? " win" : ""), style: { "--r": String(r + 1) } }) : null))));
+  const players = h("div", { class: "pplayers" }, ...t.seats.map((s, i) => h("div", { class: "pp" + (i === t.turn && t.winner === null ? " turn" : "") }, h("span", { class: `disc mini ${s.color}` }), avatar(s, 32), h("div", {}, h("b", { text: s.name }), h("span", { text: i === t.mine ? "You" : s.bot ? "Bot" : "" })))));
+  const msg = t.winner === null ? (t.myTurn ? "Your turn: tap a column" : `${t.seats[t.turn].name} is thinking…`) : t.log.at(-1);
+  return h("div", { class: "screen c4screen" }, turnHeader(v, "🔴 Connect Four"), players, board, h("div", { class: "poolmsg", text: msg }));
+}
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const die = (n, cls = "") => h("span", { class: "die " + cls }, ...Array.from({ length: 9 }, (_, i) => h("i", { class: PIPS[n]?.includes(i) ? "on" : "" })));
+const ldPick = { q: 1, f: 2 };
+function liarsScreen(v, t) {
+  const r = t.reveal;
+  const seats = h("div", { class: "ldseats" }, ...t.seats.map((s, i) => h("div", { class: "ldseat" + (i === t.turn && !r ? " turn" : "") + (s.count === 0 ? " out" : "") + (s.me ? " me" : "") + (r && r.loser === i ? " lost" : "") },
+    h("div", { class: "splate" }, avatar(s, 30), h("div", {}, h("b", { text: s.name }), h("span", { text: s.count ? `${s.count} ${s.count === 1 ? "die" : "dice"}` : "Out" }))),
+    h("div", { class: "ldcup" }, ...(s.dice ? s.dice.map(d => die(d, r && (d === r.bid.f || d === 1) ? "hit" : "")) : Array.from({ length: s.count }, () => h("span", { class: "die back" })))))));
+  const bid = t.bid ? h("div", { class: "ldbid" }, h("small", { text: `${t.seats[t.bidder]?.name} bids` }), h("strong", { text: `${t.bid.q} ×` }), die(t.bid.f, "big")) : h("div", { class: "ldbid" }, h("small", { text: "No bid yet" }), h("strong", { text: "Open the bidding" }));
+  let bar;
+  if (r) bar = h("div", { class: "actbar idle" }, h("span", { text: `There were ${r.actual} × ${r.bid.f}s (ones are wild). ${t.seats[r.loser].name} loses a die.` }));
+  else if (t.myTurn) {
+    const minQ = t.bid ? t.bid.q : 1;
+    if (ldPick.q < minQ) ldPick.q = minQ;
+    if (t.bid && ldPick.q === t.bid.q && ldPick.f <= t.bid.f) { if (t.bid.f < 6) ldPick.f = t.bid.f + 1; else { ldPick.q = t.bid.q + 1; ldPick.f = 2; } }
+    const qOut = h("b", { class: "bignum small", text: String(ldPick.q) }), faces = h("div", { class: "row tight" });
+    const paintFaces = () => faces.replaceChildren(...[2, 3, 4, 5, 6].map(f => h("button", { class: "facebtn" + (ldPick.f === f ? " on" : ""), onclick: () => { ldPick.f = f; paintFaces(); } }, die(f))));
+    paintFaces();
+    bar = h("div", { class: "actbar" }, h("div", { class: "turnline" }, h("span", { text: "Your turn: raise the bid or call it" })),
+      h("div", { class: "acts ld" },
+        h("div", { class: "row tight" }, h("button", { class: "btn ghost small", text: "−", onclick: () => { ldPick.q = Math.max(1, ldPick.q - 1); qOut.textContent = ldPick.q; } }), qOut, h("button", { class: "btn ghost small", text: "+", onclick: () => { ldPick.q = Math.min(t.total, ldPick.q + 1); qOut.textContent = ldPick.q; } }), h("span", { class: "muted", text: "×" })),
+        faces,
+        h("button", { class: "btn call", text: "Bid", onclick: () => pmove({ q: ldPick.q, f: ldPick.f }) }),
+        t.bid ? h("button", { class: "btn fold", text: "Liar!", onclick: () => pmove({ type: "liar" }) }) : null));
+  } else bar = h("div", { class: "actbar idle" }, h("span", { text: `${t.seats[t.turn]?.name ?? "Someone"} is deciding…` }));
+  return h("div", { class: "screen ldscreen" }, turnHeader(v, "🎲 Liar's Dice"), h("div", { class: "ldtable" }, bid, h("p", { class: "muted small", text: `${t.total} dice on the table · ones are wild` }), seats), bar, h("div", { class: "plog" }, ...t.log.map(l => h("span", { text: l }))));
 }
 
 // ---------- Pool ----------

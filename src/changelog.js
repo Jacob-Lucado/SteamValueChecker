@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.171", date: "2026-12-07", title: "Arcade: Blackjack, Connect Four and Liar's Dice", items: [
+        "Blackjack for up to six at one table against the dealer: bet with chips, hit, stand or double down, and blackjack pays 3 to 2. Eight hands, and the biggest stack wins.",
+        "Connect Four, head to head. Discs drop into place and the winning four light up. With more people watching, the winner stays on.",
+        "Liar's Dice for two to six: everyone hides their dice, bids go up, and anyone can call liar. Ones are wild, and the last one with dice wins.",
+        "All three work with bots, so you can play any of them on your own."
+    ] },
     { version: "2026.12.170", date: "2026-12-07", title: "Pool in 3D", items: [
         "The pool table is now a real 3D scene: wooden rails with pearl diamonds, chrome-rimmed leather pockets, cushions, a woven cloth and a lamp overhead casting soft shadows.",
         "Glossy balls roll in 3D, the cue stick draws back as you add power, and the aim guide lies on the table. Switch to a straight-down view any time with the Top view button.",

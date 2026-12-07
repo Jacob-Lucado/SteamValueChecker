@@ -8,6 +8,7 @@ import { STATS } from "./hilo.js";
 import { UserError } from "./errors.js";
 import { newTable, step as tableStep, act as tableAct, tableView, MAX_SEATS } from "./arcadepoker.js";
 import { newPool, poolStep, shoot as poolShoot, poolView } from "./arcadepool.js";
+import { TURN_GAMES } from "./arcadeturns.js";
 
 export const arcadeSchema = `
 CREATE TABLE IF NOT EXISTS arcade_scores (
@@ -47,6 +48,9 @@ export const GAMES = {
     pool8: { name: "8-Ball Pool", emoji: "🎱", group: "table", table: true, pool: true, blurb: "Solids or stripes, then sink the 8. Real table physics, follow and draw. 2 players (or you vs a bot).", seconds: 45 },
     pool9: { name: "9-Ball Pool", emoji: "🟡", group: "table", table: true, pool: true, blurb: "Always hit the lowest ball first. Whoever sinks the 9 wins, combos and all.", seconds: 45 },
     pool10: { name: "10-Ball Pool", emoji: "🔟", group: "table", table: true, pool: true, blurb: "Like 9-ball with one more ball and a tougher rack. Sink the 10 to win.", seconds: 45 },
+    blackjack: { name: "Blackjack", emoji: "🂡", group: "table", table: true, turn: "blackjack", blurb: "Beat the dealer to 21 with play chips. Hit, stand or double down over 8 hands. Up to 6 players.", seconds: 20 },
+    connect4: { name: "Connect Four", emoji: "🔴", group: "table", table: true, turn: "connect4", blurb: "Drop your discs and line up four in a row before the other player does. 2 players, or you against a bot.", seconds: 30 },
+    liars: { name: "Liar's Dice", emoji: "🎲", group: "table", table: true, turn: "liars", blurb: "Everyone rolls in secret. Bid how many of a face are on the table, or call \"Liar!\" Ones are wild. 2 to 6 players.", seconds: 30 },
     poker: { name: "Texas Hold'em", emoji: "🃏", group: "table", table: true, blurb: "No-limit poker for 2 to 8 players with play chips. Blinds go up every 10 hands; last one with chips wins.", seconds: 25 }
 };
 export const GROUPS = { table: "Table games", number: "Guess the number", quick: "Quick-fire", party: "Big party" };
@@ -211,6 +215,13 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         // with no people left, the bots go home too
         if (![...r.players.values()].some(p => !p.bot)) { for (const p of [...r.players.values()]) r.players.delete(p.id); return; }
         if (!r.players.has(r.host) || r.players.get(r.host)?.bot) { const h = [...r.players.values()].find(p => !p.bot); if (h && h.id !== r.host) { r.host = h.id; bump(r); } }
+        if (r.phase === "table" && r.tg) {
+            const G = TURN_GAMES[r.tg.kind];
+            if (G.step(r.tg, { now: now(), rand, present: id => { const p = r.players.get(id); return Boolean(p && (p.bot || now() - p.seen < IDLE_MS)); } })) bump(r);
+            const ranked = G.ranked(r.tg);
+            if (ranked) finishTurn(r, ranked);
+            return;
+        }
         if (r.phase === "table" && r.pool) {
             if (poolStep(r.pool, { now: now(), rand, present: id => { const p = r.players.get(id); return Boolean(p && (p.bot || now() - p.seen < IDLE_MS)); } })) bump(r);
             if (r.pool.over && now() >= r.pool.animUntil + 2500) finishPool(r);
@@ -312,6 +323,16 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         bump(r);
     }
 
+    /** Blackjack, Connect Four or Liar's Dice is over. */
+    function finishTurn(r, ranked) {
+        r.phase = "results"; r.deadline = 0;
+        r.last = { game: r.game, ranked, note: r.tg.log?.at(-1) ?? null };
+        if (r.tg.kind === "connect4" && ranked.length === 2) { const l = ranked[1]; r.queue = [...(r.queue ?? []).filter(id => id !== l.id), l.id]; }
+        if (rewards) { try { r.last.rewards = rewards.onFinish({ guildId: r.guildId, game: r.game, ranked }); } catch { /* fine */ } }
+        if (db?.noteArcade && r.guildId) { for (const p of ranked) { if (p.bot) continue; try { db.noteArcade(r.guildId, p.id, p.name, p.score, p.id === ranked[0].id && p.score > 0); } catch { /* fine */ } } }
+        r.tg = null; bump(r);
+    }
+
     /** A pool game ends: the winner stays on, the other player goes to the back of the line. */
     function finishPool(r) {
         const g = r.pool, w = g.players.find(p => p.id === g.winner), l = g.players.find(p => p.id !== g.winner);
@@ -328,6 +349,12 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
     function move({ instance, userId, move: m }) {
         const r = room(instance); tick(r);
         const p = r.players.get(userId); if (p) p.seen = now();
+        if (r.phase === "table" && r.tg) {
+            const err = TURN_GAMES[r.tg.kind].act(r.tg, userId, m, { now: now(), rand });
+            if (err) throw new UserError(err);
+            bump(r); tick(r);
+            return view(r, userId);
+        }
         if (r.phase === "table" && r.pool) {
             const err = poolShoot(r.pool, userId, m, { now: now(), rand });
             if (err) throw new UserError(err);
@@ -362,6 +389,20 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         if (!GAMES[game]) throw new UserError("Pick a game.");
         if (game === "sketch" && present(r).length < 2) throw new UserError("Sketch It needs at least 2 players: someone has to guess!");
         if (r.loading) throw new UserError("Getting the games ready…");
+        if (GAMES[game].turn) {
+            const G = TURN_GAMES[GAMES[game].turn], here = present(r);
+            // two-player games seat the last winner and whoever has waited longest; the others fill up to the table size
+            const q = (r.queue ?? []).filter(id => here.some(p => p.id === id));
+            let order = [...here.filter(p => !q.includes(p.id)), ...q.map(id => here.find(p => p.id === id))];
+            const lastWinner = r.last?.game === game ? r.last.ranked?.[0]?.id : null;
+            if (lastWinner && order.some(p => p.id === lastWinner)) order.unshift(...order.splice(order.findIndex(p => p.id === lastWinner), 1));
+            if (order.length < G.min) throw new UserError(`${GAMES[game].name} needs ${G.min} players. Add a bot to play against.`);
+            if (G.max === 2) order = order.slice(0, 2); else if (order.length > G.max) throw new UserError(`${GAMES[game].name} seats ${G.max}. Take a bot or two out first.`);
+            Object.assign(r, { game, phase: "table", tg: G.create(order, { rand, now: now() }), pool: null, table: null, questions: [], idx: -1, last: null });
+            r.queue = here.filter(p => !order.includes(p)).map(p => p.id);
+            bump(r);
+            return view(r, userId);
+        }
         if (GAMES[game].pool) {
             // two at the table: the winner of the last game (if still here) and whoever has waited longest
             const here = present(r), q = (r.queue ?? []).filter(id => here.some(p => p.id === id));
@@ -369,7 +410,7 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             const lastWinner = r.last?.game === game ? r.last.ranked?.[0]?.id : null;
             if (lastWinner && order.some(p => p.id === lastWinner)) order.unshift(...order.splice(order.findIndex(p => p.id === lastWinner), 1));
             if (order.length < 2) throw new UserError(`${GAMES[game].name} needs 2 players. Add a bot to play against.`);
-            Object.assign(r, { game, phase: "table", pool: newPool(game, order.slice(0, 2), { rand, now: now() }), table: null, questions: [], idx: -1, last: null });
+            Object.assign(r, { game, phase: "table", tg: null, pool: newPool(game, order.slice(0, 2), { rand, now: now() }), table: null, questions: [], idx: -1, last: null });
             r.queue = order.slice(2).map(p => p.id);
             bump(r);
             return view(r, userId);
@@ -378,7 +419,7 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             const seated = present(r);
             if (seated.length < 2) throw new UserError(`${GAMES[game].name} needs at least 2 players. Add a bot to play on your own.`);
             if (seated.length > MAX_SEATS) throw new UserError(`The table seats ${MAX_SEATS}. Take a bot or two out first.`);
-            Object.assign(r, { game, phase: "table", table: newTable(seated, { rand, now: now() }), pool: null, questions: [], idx: -1, last: null });
+            Object.assign(r, { game, phase: "table", table: newTable(seated, { rand, now: now() }), pool: null, tg: null, questions: [], idx: -1, last: null });
             for (const p of r.players.values()) p.score = 0;
             bump(r);
             return view(r, userId);
@@ -524,6 +565,7 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             serverNow: now(), deadline: r.deadline, startedAt: r.startedAt, seconds: q ? q.seconds : GAMES[r.game].seconds,
             players, question, table: r.phase === "table" && r.table ? tableView(r.table, me) : null,
             pool: r.phase === "table" && r.pool ? poolView(r.pool, me, opts.seenShot) : null,
+            turn: r.phase === "table" && r.tg ? TURN_GAMES[r.tg.kind].view(r.tg, me) : null,
             results: r.phase === "results" && r.last ? { game: r.last.game, note: r.last.note ?? null, ranked: r.last.ranked, mine: r.last.rewards?.players?.[me] ?? null, prizes: r.last.rewards?.prizes ?? [] } : null,
             level: rewards && !String(me).startsWith("bot:") ? rewards.level(me) : null,
             prizes: r.phase === "lobby" || r.phase === "results" ? (rewards?.showcase(r.guildId) ?? []) : [],
@@ -547,8 +589,9 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             const id = String(game ?? "");
             if (r.players.get(id)?.bot) r.players.delete(id);
         }
-        else if (action === "lobby") { r.phase = "lobby"; r.idx = -1; r.questions = []; r.table = null; r.pool = null; for (const p of r.players.values()) { p.score = 0; p.answer = null; p.gained = 0; } }
+        else if (action === "lobby") { r.phase = "lobby"; r.idx = -1; r.questions = []; r.table = null; r.pool = null; r.tg = null; for (const p of r.players.values()) { p.score = 0; p.answer = null; p.gained = 0; } }
         else if (action === "skip" && r.phase === "question") reveal(r);
+        else if (action === "end" && r.phase === "table" && r.tg) { r.tg.over = true; if (r.tg.kind === "connect4" && (r.tg.winner === null || r.tg.winner === undefined)) r.tg.winner = -1; finishTurn(r, TURN_GAMES[r.tg.kind].ranked(r.tg)); }
         else if (action === "end" && r.phase === "table") { if (r.pool) { const g = r.pool; if (!g.over) { const lead = g.players[0]; g.winner = lead.id; g.over = true; g.msg = "The host ended the game."; } finishPool(r); } else finishTable(r); }
         else if (action === "next" && r.phase === "reveal") { if (r.idx + 1 >= r.questions.length) finish(r); else ask(r, r.idx + 1); }
         bump(r);
