@@ -253,8 +253,11 @@ function update(v) {
     const prog = Math.min(1, Math.max(0, (serverNow() - v.startedAt) / (v.seconds * 1000)));
     if (shot) { const blur = 26 * Math.pow(1 - prog, 1.4); shot.style.transition = "filter 1s linear, transform 1s linear"; shot.style.filter = `blur(${blur.toFixed(1)}px) saturate(${(0.6 + prog * 0.4).toFixed(2)})`; shot.style.transform = `scale(${(1.25 - prog * 0.25).toFixed(3)})`; }
     const hints = document.getElementById("hints"), hn = v.question.hint;
-    if (hints) hints.replaceChildren(...[hn.year && h("span", { class: "chip", text: "📅 " + hn.year }), ...(hn.genres || []).map(g => h("span", { class: "chip", text: g })), hn.dev && h("span", { class: "chip", text: "🛠 " + hn.dev })].filter(Boolean),
-      !hn.year ? h("span", { class: "chip dim", text: "Hints appear as the picture clears" }) : null);
+    if (hints) {
+      const want = [hn.year && "📅 " + hn.year, ...(hn.genres || []), hn.dev && "🛠 " + hn.dev].filter(Boolean);
+      // only redraw when a new hint arrives, so the chips don't pop every second
+      if (hints.dataset.k !== want.join("|")) { hints.dataset.k = want.join("|"); hints.replaceChildren(...(want.length ? want.map(t => h("span", { class: "chip", text: t })) : [h("span", { class: "chip dim", text: "Hints appear as the picture clears" })])); }
+    }
   }
 }
 
