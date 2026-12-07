@@ -289,7 +289,7 @@ export function createStudioRoutes(ctx) {
             // ---- pictures with a link (embeds, partner pages, anywhere that wants an image URL) ----
             "POST /api/studio/host": async (req, body) => {
                 const s = session(req);
-                cooldown(s.userId, "studiosave");
+                cooldown(s.userId, "studiohost");
                 const m = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.data ?? ""));
                 if (!m) throw new HttpError(400, "That picture didn't come through. Try again.");
                 const bytes = Buffer.from(m[2], "base64");
