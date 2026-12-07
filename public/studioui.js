@@ -357,7 +357,7 @@
 
     // tabs
     const TABS = [["templates", "🪄", "Templates"], ["sizes", "📐", "Sizes"], ["text", "𝐓", "Text"], ["shapes", "◆", "Shapes"], ["uploads", "⬆", "Uploads"],
-      ["games", "🎮", "Game art"], ["elements", "✨", "Elements"], ["draw", "✏️", "Draw"], ["bg", "🎨", "Colors"], ["layers", "☰", "Layers"]];
+      ["ai", "🤖", "AI assist"], ["games", "🎮", "Game art"], ["elements", "✨", "Elements"], ["draw", "✏️", "Draw"], ["bg", "🎨", "Colors"], ["layers", "☰", "Layers"]];
     function drawRail() {
       rail.replaceChildren(...TABS.map(([id, ic, label]) => {
         const b = el("button", { type: "button", class: "cs-tab" + (S.tab === id ? " on" : ""), "aria-pressed": String(S.tab === id) }, el("b", { "aria-hidden": "true", text: ic }), label);
@@ -763,12 +763,12 @@
     }
     return null;
   }
-  async function applyTemplate(tpl) {
+  async function applyTemplate(tpl, { ask = true, colors = null } = {}) {
     const p = PRESET[tpl.preset];
-    if (S.canvas.getObjects().length && !confirm("Replace what's on the canvas with this template? (Undo brings it back.)")) return;
+    if (ask && S.canvas.getObjects().length && !confirm("Replace what's on the canvas with this template? (Undo brings it back.)")) return;
     S.drawer.classList.add("busy");
     try {
-      const g = gameData(S.game), c = await colorsFor(S.game ? g : null);
+      const g = gameData(S.game), c = { ...(await colorsFor(S.game ? g : null)), ...(colors || {}) };
       const ctx = { w: p.w, h: p.h, g, c, server: S.server, free: S.free };
       const spec = tpl.build(ctx);
       await setSize(p, { keep: false });
@@ -1353,6 +1353,81 @@
     modal("Keyboard shortcuts", el("div", { class: "cs-keys" }, ...rows.flatMap(([k, t]) => [el("kbd", { text: k }), el("span", { text: t })])));
   }
 
+  // ---------- AI assist (the server's own AI, never the bot owner's) ----------
+  async function aiServers() {
+    if (!S.signedIn) return [];
+    if (!S.aiList) { try { S.aiList = (await S.api("/api/studio/ai/servers")).servers; } catch { S.aiList = []; } }
+    if (S.aiList.length && !S.aiList.some(x => x.id === S.aiGuild)) S.aiGuild = S.aiList[0].id;
+    return S.aiList;
+  }
+  async function askAi(task, input, extra = {}) {
+    const r = await S.api("/api/studio/ai", { guild: S.aiGuild, task, input, ...extra });
+    if (typeof r.left === "number") S.aiLeft = r.left;
+    return r;
+  }
+  function aiBusy(b, fn) { return async () => { if (b.disabled) return; const t = b.textContent; b.disabled = true; b.textContent = "Thinking…"; try { await fn(); } catch (e) { S.toast(e.message, "error"); } finally { b.disabled = false; b.textContent = t; } }; }
+  /** Builds a whole design from a sentence: the AI picks the template, the game, the words and the colors. */
+  async function aiDesign(prompt) {
+    const { plan } = await askAi("design", prompt, { templates: T.map(t => `${t.id} (${t.name}, ${PRESET[t.preset].name})`) });
+    const tpl = T.find(t => t.id === plan.template) || T.find(t => plan.template.startsWith(t.id)) || T.find(t => t.id === "deal");
+    if (S.canvas.getObjects().length && !confirm("Replace what's on the canvas with the AI's design? (Undo brings it back.)")) return;
+    if (plan.game) { try { const { games } = await S.api("/api/studio/games?q=" + encodeURIComponent(plan.game)); if (games[0]) await pickGame(games[0].appid); } catch { /* fine without the game */ } }
+    if (plan.texts.server) S.server = plan.texts.server;
+    await applyTemplate(tpl, { ask: false, colors: { ...(plan.accent ? { accent: plan.accent } : {}), ...(plan.background ? { dark: plan.background } : {}) } });
+    const set = (role, text) => { if (!text) return; S.canvas.getObjects().filter(o => o.svcRole === role && isText(o)).forEach(o => { o.set({ text: /^[A-Z0-9 !?'.-]+$/.test(o.text) ? text.toUpperCase() : text }); o.initDimensions(); }); };
+    set("label", plan.texts.label); set("date", plan.texts.date); if (!plan.game) set("title", plan.texts.title);
+    if (plan.background) S.canvas.backgroundColor = gradient({ angle: 135, stops: [[0, plan.background], [1, plan.accent || plan.background]] });
+    if (plan.name) { S.name = plan.name; S.nameIn.value = plan.name; }
+    S.canvas.requestRenderAll(); commit(); drawProps();
+  }
+  async function drawAi(d) {
+    d.replaceChildren(el("h3", { text: "AI assist" }), el("p", { class: "cs-hint", text: "Loading…" }));
+    if (!S.signedIn) { d.replaceChildren(el("h3", { text: "AI assist" }), signInBox("use AI assist")); return; }
+    const list = await aiServers();
+    if (S.tab !== "ai") return;
+    if (!list.length) {
+      d.replaceChildren(el("h3", { text: "AI assist" }),
+        el("p", { class: "cs-hint", text: "AI assist runs on the AI your server set up for itself, so it's on the server's own key and plan. None of your servers has one yet." }),
+        el("p", { class: "cs-hint", text: "A server admin can add one (Claude, ChatGPT, Gemini, Grok and more) in the dashboard: Servers → Community → AI." }),
+        el("a", { class: "btn green small", href: "#/community", text: "Set up a server's AI" }));
+      return;
+    }
+    const pick = el("select", { "aria-label": "Which server's AI" }, ...list.map(g => el("option", { value: g.id, text: `${g.name} · ${g.service}`, selected: g.id === S.aiGuild })));
+    pick.addEventListener("change", () => { S.aiGuild = pick.value; });
+    const prompt = el("textarea", { rows: "3", maxlength: "600", placeholder: "Describe it: a giveaway banner for Elden Ring, dark red, ends Friday" });
+    const make = el("button", { type: "button", class: "btn green small", text: "✨ Make it" });
+    make.addEventListener("click", aiBusy(make, async () => { if (!prompt.value.trim()) throw new Error("Describe what you want first."); await aiDesign(prompt.value.trim()); }));
+    const texts = selList().filter(isText);
+    const rewrite = (style) => { const b = btn(style, () => {}, "cs-chip"); b.onclick = aiBusy(b, async () => { const l = selList().filter(isText); if (!l.length) throw new Error("Pick some text on the canvas first."); for (const o of l) { const r = await askAi("rewrite", o.text, { style }); o.set({ text: r.text }); o.initDimensions(); } S.canvas.requestRenderAll(); commit(); drawProps(); }); return b; };
+    const custom = el("input", { type: "text", maxlength: "60", placeholder: "Or say how: more spooky, for kids…" });
+    const ideasOut = el("div", { class: "cs-chips" });
+    const ideasIn = el("input", { type: "text", maxlength: "200", placeholder: "What's it for? A Halloween sale, game night…" });
+    const ideasB = el("button", { type: "button", class: "cs-ib", text: "Get 5 ideas" });
+    ideasB.addEventListener("click", aiBusy(ideasB, async () => {
+      const r = await askAi("ideas", ideasIn.value.trim() || S.name);
+      ideasOut.replaceChildren(...r.ideas.map(t => btn(t, () => { const l = selList().filter(isText); if (l.length) { l.forEach(o => { o.set({ text: t }); o.initDimensions(); }); S.canvas.requestRenderAll(); commit(); } else addText(t, { size: Math.round(S.h / 9) }); }, "cs-chip")));
+    }));
+    const palIn = el("input", { type: "text", maxlength: "200", placeholder: "A mood: cyberpunk night, cozy autumn, toxic green…" });
+    const palOut = el("div", { class: "cs-swatches" });
+    const palB = el("button", { type: "button", class: "cs-ib", text: "Get colors" });
+    palB.addEventListener("click", aiBusy(palB, async () => {
+      const { colors } = await askAi("colors", palIn.value.trim() || S.name);
+      const sw = [colors.background, colors.accent, colors.accent2, colors.text].filter(Boolean);
+      palOut.replaceChildren(...sw.map(c => { const b = el("button", { type: "button", class: "cs-sw", style: { background: c }, title: `${c}: click to use on what's picked (or the background)` }); b.addEventListener("click", () => { const l = selList(); if (l.length) l.forEach(o => { if (o.svcIcon) iconParts(o).forEach(p => p.set({ stroke: c })); else o.set({ fill: c }); o.dirty = true; }); else S.canvas.backgroundColor = c; S.canvas.requestRenderAll(); commit(); }); return b; }),
+        btn("Use all", () => { if (colors.background) S.canvas.backgroundColor = colors.background; S.canvas.getObjects().forEach(o => { if (isText(o) && typeof o.fill === "string") o.set({ fill: o.svcRole === "label" || o.svcRole === "cut" ? (colors.accent || o.fill) : (colors.text || o.fill) }); }); S.canvas.requestRenderAll(); commit(); }, "cs-chip"));
+      saveBrand([...sw, ...brandColors()]);
+    }));
+    d.replaceChildren(el("h3", { text: "AI assist" }),
+      el("label", { class: "cs-field" }, "Uses the AI set up by", pick),
+      sec("Make a design from a sentence", prompt, make, el("p", { class: "cs-hint", text: "It picks a template, finds the game on Steam, writes the words and picks colors. Then it's all yours to change." })),
+      sec("Rewrite the picked text", texts.length ? null : el("p", { class: "cs-hint", text: "Click some text on the canvas, then pick a style." }),
+        el("div", { class: "cs-chips" }, ...["catchier", "shorter", "more hype", "funnier", "more professional", "fixed spelling"].map(rewrite)),
+        el("div", { class: "cs-row" }, custom, (() => { const b = el("button", { type: "button", class: "cs-ib", text: "Go" }); b.addEventListener("click", aiBusy(b, async () => { const l = selList().filter(isText); if (!l.length) throw new Error("Pick some text on the canvas first."); if (!custom.value.trim()) throw new Error("Say how to change it."); for (const o of l) { const r = await askAi("rewrite", o.text, { style: custom.value.trim() }); o.set({ text: r.text }); o.initDimensions(); } S.canvas.requestRenderAll(); commit(); })); return b; })())),
+      sec("Headline ideas", el("div", { class: "cs-row" }, ideasIn, ideasB), ideasOut, el("p", { class: "cs-hint", text: "Click one to put it on the canvas (or into the picked text)." })),
+      sec("Color ideas", el("div", { class: "cs-row" }, palIn, palB), palOut),
+      el("p", { class: "cs-hint", text: `Each person gets 40 AI helps a day per server${typeof S.aiLeft === "number" ? `, ${S.aiLeft} left today` : ""}.` }));
+  }
+
   // ---------- icons (Tabler Icons, MIT) ----------
   let ICONS = null;
   const iconSvg = (name, color = "currentColor", width = 2) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
@@ -1638,6 +1713,7 @@
         el("p", { class: "cs-hint", text: "Emoji are drawn by your device, so they look a little different on Windows, Mac and phones. Download once you like it and it stays that way." }));
       return;
     }
+    if (tab === "ai") return drawAi(d);
     if (tab === "draw") {
       const c = S.canvas;
       S.brush = S.brush || { kind: "pencil", color: "#ffffff", width: 12 };
@@ -2176,6 +2252,13 @@
       };
       guild.addEventListener("change", loadCh); loadCh();
       nameIn.value = S.name;
+      const aiList = await aiServers();
+      const writeIt = aiList.length ? el("button", { type: "button", class: "cs-ib", text: "✨ Write it for me" }) : null;
+      writeIt?.addEventListener("click", aiBusy(writeIt, async () => {
+        const words = S.canvas.getObjects().filter(o => isText(o) && o.visible).map(o => o.text.replace(/\s+/g, " ")).join(" | ").slice(0, 400);
+        const r = await askAi("caption", `The image is "${S.name}". Its text says: ${words || "(no text)"}. Server: ${guild.selectedOptions[0]?.text || ""}.`);
+        msg.value = r.text;
+      }));
       const animOn = el("input", { type: "checkbox" }), anim = animPicker(), still = data;
       let gifFor = null;
       const showAnim = async () => {
@@ -2185,7 +2268,7 @@
         if (animOn.checked && anim.value === want && g) { data = g; gifFor = want; outImg(g); }
       };
       animOn.addEventListener("change", showAnim); anim.addEventListener("change", showAnim);
-      form.append(el("label", { class: "cs-field" }, "Channel", chan), el("label", { class: "cs-field" }, "Message", msg),
+      form.append(el("label", { class: "cs-field" }, "Channel", chan), el("label", { class: "cs-field" }, "Message", msg), writeIt,
         el("label", { class: "cs-row" }, animOn, el("span", { text: "Post it animated (GIF)" })), anim, done,
         go("Post it", async () => { if (animOn.checked && gifFor !== anim.value) { data = await makeGif(anim.value, 640); gifFor = anim.value; outImg(data); } return send({ channel: chan.value, message: msg.value, name: S.name }); }));
       return;

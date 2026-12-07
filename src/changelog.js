@@ -5,7 +5,8 @@ export const CHANGELOG = [
         "Animate everything in one click with quick presets, then fine-tune each layer's timing and speed.",
         "Animated server emojis and stickers. The studio squeezes them to fit Discord's size limits and adds them for you.",
         "Community templates: share your design, browse what others made, like the good ones and remix any of them into your own copy. Every shared design has a link you can send.",
-        "A searchable icon library with 129 icons you can recolor, thicken or fill."
+        "A searchable icon library with 129 icons you can recolor, thicken or fill.",
+        "AI assist: describe a design and it builds it (template, game, words and colors), rewrite any text in a click, get headline and color ideas, and have it write your post message. It runs on the AI your server set up for itself."
     ] },
     { version: "2026.12.153", date: "2026-12-06", title: "Creator Studio: design it, then use it in one click", items: [
         "A full design studio under Creators: server icons, banners, emojis, stickers, stream screens, YouTube thumbnails and posts, with sizes for Discord, Twitch, YouTube and X and guides for what gets covered.",

@@ -3,6 +3,7 @@ import { HttpError } from "./http.js";
 import { DiscordApiError } from "./discord.js";
 import { STUDIO_MAX_DOC, STUDIO_MAX_THUMB, GALLERY_MAX_THUMB } from "../studio.js";
 import { summarize } from "../report.js";
+import { chat, PROVIDERS } from "../aiproviders.js";
 
 // Pictures the editor may pull in through the site, so they can be drawn on the canvas and saved again.
 const ART_HOSTS = new Set(["cdn.akamai.steamstatic.com", "shared.akamai.steamstatic.com", "cdn.cloudflare.steamstatic.com", "shared.cloudflare.steamstatic.com",
@@ -16,7 +17,7 @@ const IMG_URL = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/=]+)$/;
 export const STUDIO_USES = ["icon", "banner", "splash", "emoji", "sticker", "post"];
 
 export function createStudioRoutes(ctx) {
-    const { cooldown, db, fetchImpl = globalThis.fetch, isManager, isOwner = () => false, itad, now = Date.now, rest, session, softSession = () => null } = ctx;
+    const { cooldown, db, fetchImpl = globalThis.fetch, isManager, isOwner = () => false, itad, now = Date.now, rest, session, softSession = () => null, aiKeyFor = () => null } = ctx;
     const artCache = new Map(); // url -> { at, type, body }
     let artBytes = 0;
     const games = new Map();    // appid -> { at, data }
@@ -172,6 +173,54 @@ export function createStudioRoutes(ctx) {
                 const s = session(req);
                 if (!db.studioDelete(s.userId, body.id)) throw new HttpError(404, "That design isn't here anymore.");
                 return { ok: true };
+            },
+            // ---- AI assist: runs on the AI a server set up for itself, so it never costs the bot owner ----
+            "GET /api/studio/ai/servers": async (req) => {
+                const s = session(req);
+                const out = [];
+                for (const g of s.guilds) { const k = aiKeyFor(g.id); if (k) out.push({ id: g.id, name: g.name, service: PROVIDERS[k.provider]?.label ?? k.provider }); }
+                return { servers: out };
+            },
+            "POST /api/studio/ai": async (req, body) => {
+                const s = session(req);
+                const g = s.guilds.find(x => x.id === String(body.guild ?? ""));
+                const k = g ? aiKeyFor(g.id) : null;
+                if (!k) throw new HttpError(400, "Pick a server that has its own AI set up.");
+                const model = k.model || PROVIDERS[k.provider]?.defaultModel;
+                if (!model) throw new HttpError(400, "That server's AI needs a model picked in its settings first.");
+                const task = String(body.task ?? "");
+                const input = clean(body.input, 700);
+                if (!input) throw new HttpError(400, "Type what you want first.");
+                // a fair share per person per server per day, so one member can't use up a server's AI budget
+                const day = new Date(now()).toISOString().slice(0, 10), mk = `studioai:${g.id}:${s.userId}`;
+                const [d0, n0] = String(db.getMeta(mk) ?? "").split(":");
+                const used = d0 === day ? Number(n0) || 0 : 0;
+                if (used >= 40) throw new HttpError(429, "That's 40 AI helps today on this server. More tomorrow.");
+                const TEMPLATES = Array.isArray(body.templates) ? body.templates.slice(0, 40).map(x => clean(x, 40)).join(", ") : "";
+                const prompts = {
+                    rewrite: { sys: "You rewrite short text for gaming graphics (Discord banners, thumbnails, stream screens). Reply with only the new text: no quotes, no explanation. Keep line breaks only if the original had them. Use American English.", user: `Rewrite this to be ${clean(body.style, 60) || "catchier"}:\n${input}`, tokens: 200 },
+                    ideas: { sys: "You write punchy text for gaming graphics. Reply with exactly 5 options, one per line, no numbering, no quotes. Each under 8 words. American English.", user: input, tokens: 250 },
+                    caption: { sys: "You write the message a Discord server admin posts with an image. One or two short, friendly sentences, at most one emoji, no hashtags. Reply with only the message.", user: input, tokens: 160 },
+                    colors: { sys: 'You pick color palettes for gaming graphics. Reply with only JSON: {"background":"#hex","accent":"#hex","accent2":"#hex","text":"#hex"}. Make text readable on the background.', user: input, tokens: 120 },
+                    design: { sys: `You plan graphics for a design editor. Reply with only JSON, no other text: {"template":"one of: ${TEMPLATES}","game":"a Steam game name if one fits, else empty","name":"short design name","texts":{"label":"the big headline, under 4 words","title":"main line or game name","date":"a date/time line if it fits","server":"server or channel name if given"},"background":"#hex","accent":"#hex"}. Pick the template that fits best. Use American English.`, user: input, tokens: 400 }
+                }[task];
+                if (!prompts) throw new HttpError(400, "Pick what the AI should help with.");
+                const r = await chat({ provider: k.provider, apiKey: k.key, model, fetchFn: fetchImpl, timeoutMs: 30_000, system: prompts.sys, messages: [{ role: "user", content: prompts.user }], maxTokens: prompts.tokens });
+                if (!r.ok) throw new HttpError(502, r.status === 401 || r.status === 403 ? "That server's AI key isn't working. A server admin can fix it in the AI settings." : r.status === 429 ? "That server's AI is busy or out of credit right now." : "The AI didn't answer. Try again in a moment.");
+                db.setMeta(mk, `${day}:${used + 1}`);
+                db.bumpUsage?.(`studio_ai_${task}`);
+                const text = String(r.text ?? "").trim();
+                if (task === "colors" || task === "design") {
+                    const m = text.match(/\{[\s\S]*\}/);
+                    let plan = null; try { plan = m ? JSON.parse(m[0]) : null; } catch { plan = null; }
+                    if (!plan) throw new HttpError(502, "The AI's answer didn't make sense. Try again, or say it a little differently.");
+                    const hex = v => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : null);
+                    if (task === "colors") return { colors: { background: hex(plan.background), accent: hex(plan.accent), accent2: hex(plan.accent2), text: hex(plan.text) }, left: 39 - used };
+                    const t = plan.texts && typeof plan.texts === "object" ? plan.texts : {};
+                    return { plan: { template: clean(plan.template, 40), game: clean(plan.game, 80), name: clean(plan.name, 60), texts: { label: clean(t.label, 60), title: clean(t.title, 80), date: clean(t.date, 60), server: clean(t.server, 60) }, background: hex(plan.background), accent: hex(plan.accent) }, left: 39 - used };
+                }
+                if (task === "ideas") return { ideas: text.split(/\n+/).map(x => x.replace(/^[\s\-*\d.)"]+|["\s]+$/g, "").trim()).filter(Boolean).slice(0, 5), left: 39 - used };
+                return { text: text.replace(/^"|"$/g, "").slice(0, 2000), left: 39 - used };
             },
             // ---- the community gallery ----
             "GET /api/studio/gallery": async (req, _b, url) => {

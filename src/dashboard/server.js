@@ -1088,7 +1088,13 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
     const guideRoutes = createGuideRoutes({ authorCard, clientIp, cooldown, db, isOwner, itad, now, session, softSession });
     const partnerRoutes = createPartnerRoutes({ config, db, isOwner, now, session, softSession });
     const move = createMoveRoutes({ db, rest, session, isManager, origin, now, log });
-    const studio = createStudioRoutes({ cooldown, db, fetchImpl: canIRunFetch, isManager, isOwner, itad, now, rest, session, softSession });
+    // AI assist in the studio uses only the AI a server set up for itself (its own key), never the bot's.
+    const studioAiKey = gid => {
+        const c = gid ? db.getCommunity(gid) : null;
+        if (!c?.ai_key || !config.aiKeyVault) return null;
+        try { const key = config.aiKeyVault.decrypt(c.ai_key); return key ? { key, provider: c.ai_provider || "anthropic", model: c.ai_model || null } : null; } catch { return null; }
+    };
+    const studio = createStudioRoutes({ aiKeyFor: studioAiKey, cooldown, db, fetchImpl: canIRunFetch, isManager, isOwner, itad, now, rest, session, softSession });
     const canIRunRoutes = createCanIRunRoutes({ clientIp, db, fetchImpl: canIRunFetch, fortniteLimit, itad, now, session, softSession });
     const insightRoutes = {
         // Server insights for managers: counts only, with channel names filled in for the busiest ones.

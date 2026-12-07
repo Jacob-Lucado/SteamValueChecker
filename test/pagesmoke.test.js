@@ -2137,3 +2137,57 @@ test("Creator Studio: layer animations, animated emojis and stickers, icons, and
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("Creator Studio AI assist runs on the server's own AI key: a design from a sentence, rewrites and a post message", { timeout: 180_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const asked = [];
+    const fake = async (u, init) => {
+        const s = String(u);
+        if (s.startsWith("https://api.anthropic.com/")) {
+            const body = JSON.parse(init.body); asked.push({ key: init.headers["x-api-key"], system: body.system, user: body.messages[0].content });
+            const sys = String(body.system);
+            const text = /plan graphics/.test(sys) ? JSON.stringify({ template: "giveaway", game: "", name: "Spooky giveaway", texts: { label: "SPOOKY DROP", title: "Phasmophobia key", date: "Ends Friday", server: "" }, background: "#1a0b2e", accent: "#ff7a00" })
+                : /rewrite/.test(sys) ? "LOOT IS LIVE" : /Discord server admin posts/.test(sys) ? "Our spooky giveaway is live, good luck! 🎃" : "ok";
+            return { ok: true, status: 200, json: async () => ({ content: [{ type: "text", text }], usage: { input_tokens: 10, output_tokens: 10 }, stop_reason: "end_turn" }) };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+    };
+    const vault = { encrypt: x => "enc:" + x, decrypt: x => String(x).slice(4) };
+    const o = await setup({ config: { aiKeyVault: vault }, extra: { canIRunFetch: fake }, restExtra: { listChannels: async () => [{ id: "c1", name: "general", type: 0 }] } });
+    o.db.setCommunity("g-admin", { ai_key: vault.encrypt("sk-ant-server-own-key") });
+    await o.signIn();
+    try {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        await ctx.route(`${o.base}/api/**`, async r => { if (r.request().method() !== "POST") return r.continue(); const headers = { ...r.request().headers() }; delete headers.origin; return r.fulfill({ response: await ctx.request.fetch(r.request(), { headers }) }); });
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); } catch { /* no storage */ } new MutationObserver(() => document.querySelector("#wiz")?.remove()).observe(document, { childList: true, subtree: true }); });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept());
+        await page.goto(`${o.base}/creator-studio`, { waitUntil: "load" });
+        await page.locator(".cs-stage canvas").first().waitFor({ timeout: 15_000 });
+        await page.locator(".cs-tab", { hasText: "AI assist" }).click();
+        await page.locator(".cs-drawer select[aria-label=\"Which server's AI\"]").waitFor();
+        await page.locator(".cs-drawer textarea").fill("a spooky giveaway banner for a Phasmophobia key, ends Friday");
+        await page.getByRole("button", { name: "✨ Make it" }).click();
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().some(x => x.svcRole === "label" && /SPOOKY DROP/.test(x.text)), null, { timeout: 20_000 });
+        const d = await page.evaluate(() => ({ name: window.StudioUI._S.name, title: window.StudioUI._S.canvas.getObjects().find(x => x.svcRole === "title")?.text, date: window.StudioUI._S.canvas.getObjects().find(x => x.svcRole === "date")?.text }));
+        assert.equal(d.name, "Spooky giveaway"); assert.equal(d.title, "Phasmophobia key"); assert.equal(d.date, "Ends Friday");
+        assert.equal(asked[0].key, "sk-ant-server-own-key", "it used the server's own key");
+        assert.match(asked[0].system, /giveaway \(Giveaway/, "the AI is told which templates exist");
+        // rewrite the picked text
+        await page.evaluate(() => { const S = window.StudioUI._S, x = S.canvas.getObjects().find(y => y.svcRole === "label"); S.canvas.setActiveObject(x); S.canvas.fire("selection:created", { selected: [x] }); });
+        await page.locator(".cs-drawer .cs-chip", { hasText: /^more hype$/ }).click();
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().some(x => x.text === "LOOT IS LIVE"));
+        // a post message written by the AI
+        await page.getByRole("button", { name: "Use it ✦" }).click();
+        await page.locator(".cs-use", { hasText: "Post in a channel" }).click();
+        await page.getByRole("button", { name: "✨ Write it for me" }).click();
+        await page.waitForFunction(() => /spooky giveaway is live/.test(document.querySelector(".cs-usebox textarea")?.value || ""));
+        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/studio-ai.png` });
+        assert.equal(asked.length, 3);
+        assert.deepEqual(errors, []);
+        // someone without a server AI is told how to get one, and the bot's own key is never used
+        assert.equal((await o.request("/api/studio/ai", { method: "POST", body: { guild: "g-member", task: "rewrite", input: "hi" } })).status, 400);
+    } finally { await browser.close(); await o.close(); }
+});
