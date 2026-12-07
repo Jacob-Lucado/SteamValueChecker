@@ -2467,7 +2467,7 @@ test("Creator Studio starts a real giveaway from a giveaway design, or hands it 
         await page.locator(".cs-use.on[data-id=giveaway]").waitFor();
         await page.locator(".cs-uses .cs-use").first().filter({ hasText: "Start a giveaway" }).waitFor();
         assert.match(await page.locator("select[aria-label='How long'] option").first().textContent(), /^Until Sunday at 8 PM/);
-        assert.match(await page.locator("select[aria-label='How long'] option").first().getAttribute("value"), /^\d+m$/, "to the minute, so it really ends at 8 PM");
+        assert.equal(await page.locator("select[aria-label='How long'] option").first().getAttribute("value"), "until", "aims at the picture's day itself");
         await page.locator("select[aria-label=Channel] option", { hasText: "# giveaways" }).waitFor({ state: "attached" });
         assert.equal(await page.locator("select[aria-label=Channel]").inputValue(), "c9", "a #giveaways channel is picked by itself");
         await page.locator("select[aria-label='How long']").selectOption("3d");
@@ -2484,6 +2484,8 @@ test("Creator Studio starts a real giveaway from a giveaway design, or hands it 
         assert.ok(posts.some(x => x.ch === "c9" && JSON.stringify(x.p).includes("/i/")), "the giveaway post shows the design");
         // More options: the Giveaways page opens with the picture, title, prizes and channel filled in
         await page.locator("textarea[aria-label=Prizes]").fill("Celeste | DDDDD-EEEEE-FFFFF");
+        await page.locator("select[aria-label='How long']").selectOption("until");
+        assert.match(await page.locator(".cs-row small").first().textContent(), /Ends Sun, .* · 8 PM/, "Sunday at 8 PM on the dot");
         o.advance(5000);
         await page.getByText("More options: required roles").click();
         await page.waitForURL(/#\/giveaways/);
@@ -2491,6 +2493,9 @@ test("Creator Studio starts a real giveaway from a giveaway design, or hands it 
         await page.waitForFunction(() => /\/i\/[\w-]+\.png$/.test(document.querySelector("input[placeholder^='Your own image']")?.value || ""), null, { timeout: 15_000 });
         assert.match(await img.inputValue(), /^https:\/\/svc\.test\/i\//);
         assert.match(await page.locator("textarea[placeholder^='Hades |']").inputValue(), /Celeste \| DDDDD/);
+        const mins = Number(/^(\d+)m$/.exec(await page.locator("input[placeholder^='2h, 3d']").inputValue())?.[1]);
+        const end = new Date(Date.now() + mins * 60_000);
+        assert.ok(end.getDay() === 0 && end.getHours() === 20 && end.getMinutes() <= 1, "the length lands on Sunday at 8 PM: " + end);
         assert.equal(await page.evaluate(() => sessionStorage.getItem("svc_giveaway_prefill")), null, "the hand-off is used once");
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }

@@ -2530,7 +2530,7 @@
     end.setHours(20, 0, 0, 0);
     let add = (want - now.getDay() + 7) % 7; if (add === 0 && end <= now) add = 7;
     end.setDate(end.getDate() + add);
-    return { day: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), minutes: Math.max(5, Math.round((end - now) / 60_000)) };
+    return { day: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), end: end.getTime() };
   }
   async function useBox(u, box) {
     const out = el("div", { class: "cs-out" }), form = el("form", {});
@@ -2719,10 +2719,12 @@
       const prizes = el("textarea", { rows: "3", maxlength: "20000", autocomplete: "off", spellcheck: "false", "aria-label": "Prizes", placeholder: `${gameName || "Game name"} | AAAAA-BBBBB-CCCCC\n(one prize per line, a key on its own uses the game name)` });
       const day = hoursUntilPictureDay();
       const len = el("select", { "aria-label": "How long" },
-        ...(day ? [el("option", { value: day.minutes + "m", text: `Until ${day.day} at 8 PM (like the picture says)` })] : []),
+        ...(day ? [el("option", { value: "until", text: `Until ${day.day} at 8 PM (like the picture says)` })] : []),
         ...[["1h", "1 hour"], ["6h", "6 hours"], ["24h", "1 day"], ["3d", "3 days"], ["1w", "1 week"]].map(([v, t]) => el("option", { value: v, text: t, selected: !day && v === "24h" })));
       const ms = v => { const m = /^(\d+)([mhdw])$/.exec(v); return m ? +m[1] * { m: 60_000, h: 3600_000, d: 86400_000, w: 604800_000 }[m[2]] : 86400_000; };
-      const endText = () => { const e = new Date(Date.now() + ms(len.value)); return "Ends " + e.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) + " · " + e.toLocaleTimeString("en-US", { hour: "numeric", minute: e.getMinutes() ? "2-digit" : undefined }); };
+      // "until": minutes left until the picture's day, worked out when it's used, rounded up so it never ends early
+      const lenValue = () => (len.value === "until" ? Math.max(5, Math.ceil((day.end - Date.now()) / 60_000)) + "m" : len.value);
+      const endText = () => { const e = new Date(len.value === "until" ? day.end : Date.now() + ms(len.value)); return "Ends " + e.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) + " · " + e.toLocaleTimeString("en-US", { hour: "numeric", minute: e.getMinutes() ? "2-digit" : undefined }); };
       const dateObj = objs.find(o => o.svcRole === "date" && isText(o));
       const dateOn = el("input", { type: "checkbox", checked: Boolean(dateObj) });
       const dateRow = dateObj ? el("label", { class: "cs-row" }, dateOn, el("span", {}, "Put the real end time on the picture ", el("small", { style: { color: "var(--muted)" }, text: "(" + endText() + ")" }))) : null;
@@ -2744,7 +2746,7 @@
         e.preventDefault(); more.textContent = "Getting it ready…";
         try {
           const image = await picture();
-          try { sessionStorage.setItem("svc_giveaway_prefill", JSON.stringify({ guild: guild.value, channel: chan.value, title: title.value.trim(), game: gameName, image, length: len.value, keys: prizes.value })); } catch { /* fine */ }
+          try { sessionStorage.setItem("svc_giveaway_prefill", JSON.stringify({ guild: guild.value, channel: chan.value, title: title.value.trim(), game: gameName, image, length: lenValue(), keys: prizes.value })); } catch { /* fine */ }
           document.querySelector(".cs-modal-bg")?.remove(); location.href = "/#/giveaways";
         } catch (err) { S.toast(err.message, "error"); more.textContent = "More options: required roles, bonus entries, account age, rounds…"; }
       });
@@ -2757,7 +2759,7 @@
           if (!chan.value) throw new Error("Pick a channel for the giveaway.");
           if (!prizes.value.trim()) throw new Error("Add at least one prize, one per line.");
           const image = await picture();
-          const r = await S.api("/api/giveaways/create", { guild_id: guild.value, channel_id: chan.value, title: title.value.trim(), game: gameName, length: len.value, image, auto_image: false, keys: prizes.value });
+          const r = await S.api("/api/giveaways/create", { guild_id: guild.value, channel_id: chan.value, title: title.value.trim(), game: gameName, length: lenValue(), image, auto_image: false, keys: prizes.value });
           prizes.value = "";
           const when = r.ends_at ? new Date(r.ends_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
           done.replaceChildren(el("div", { class: "cs-done" }, `✓ Your giveaway is live in ${chan.selectedOptions[0]?.text || "the channel"} with ${r.prizes} prize${r.prizes === 1 ? "" : "s"}${when ? `, ending ${when}` : ""}. `, el("a", { href: "/#/giveaways", text: "Manage it" })));
