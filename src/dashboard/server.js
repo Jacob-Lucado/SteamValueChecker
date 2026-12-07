@@ -1096,7 +1096,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         if (!c?.ai_key || !config.aiKeyVault) return null;
         try { const key = config.aiKeyVault.decrypt(c.ai_key); return key ? { key, provider: c.ai_provider || "anthropic", model: c.ai_model || null } : null; } catch { return null; }
     };
-    const studio = createStudioRoutes({ aiKeyFor: studioAiKey, cooldown, db, fetchImpl: canIRunFetch, isManager, isOwner, itad, now, rest, session, softSession });
+    const studio = createStudioRoutes({ origin, aiKeyFor: studioAiKey, cooldown, db, fetchImpl: canIRunFetch, isManager, isOwner, itad, now, rest, session, softSession });
     const studioTimer = setInterval(() => { studio.tick().catch(() => {}); }, 30_000); studioTimer.unref?.();
     const canIRunRoutes = createCanIRunRoutes({ clientIp, db, fetchImpl: canIRunFetch, fortniteLimit, itad, now, session, softSession });
     const insightRoutes = {
@@ -2301,6 +2301,14 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
                 return send(res, 200, Buffer.from(hit.pngs[Number(wrappedPng[1]) - 1]), { "Content-Type": "image/png", "Cache-Control": "private, max-age=300", "Content-Disposition": `inline; filename="wrapped-${year}-${wrappedPng[1]}.png"` });
             }
 
+            { // hosted Creator Studio pictures: /i/<token>.png
+                const hm = req.method === "GET" && /^\/i\/([A-Za-z0-9_-]{16})\.(png|jpg|gif|webp)$/.exec(url.pathname);
+                if (hm) {
+                    const pic = studio.hosted(hm[1]);
+                    if (!pic) return send(res, 404, "Not found", { "Content-Type": "text/plain; charset=utf-8" });
+                    return send(res, 200, pic.body, { "Content-Type": pic.type, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Access-Control-Allow-Origin": "*" });
+                }
+            }
             if (key === "GET /api/studio/art") {
                 const a = await studio.art(url.searchParams.get("u"));
                 return send(res, 200, a.body, { "Content-Type": a.type, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" });
@@ -2565,7 +2573,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
                     if (uploadsOpen >= 8) throw new HttpError(503, "Busy right now. Try again in a moment.");
                 }
                 if (big) uploadsOpen++;
-                try { body = await readJson(req, key === "POST /api/value" ? MAX_UPLOAD_CHARS * 2 + 50_000 : key === "POST /api/giveaways/create" || key === "POST /api/streams/giveaway" || key === "POST /api/admin/giveaways/create" ? 14_500_000 : key === "POST /api/admin/xposter/post" ? 7_200_000 : key === "POST /api/profile/background" || key === "POST /api/social/post" ? 1_700_000 : key === "POST /api/community/emoji" ? 400_000 : key === "POST /api/studio/project" || key === "POST /api/studio/gallery/publish" ? 4_400_000 : key === "POST /api/studio/brand" ? 6_200_000 : key === "POST /api/studio/schedule" ? 11_000_000 : key === "POST /api/studio/use" ? 13_000_000 : 20_000); }
+                try { body = await readJson(req, key === "POST /api/value" ? MAX_UPLOAD_CHARS * 2 + 50_000 : key === "POST /api/giveaways/create" || key === "POST /api/streams/giveaway" || key === "POST /api/admin/giveaways/create" ? 14_500_000 : key === "POST /api/admin/xposter/post" ? 7_200_000 : key === "POST /api/profile/background" || key === "POST /api/social/post" ? 1_700_000 : key === "POST /api/community/emoji" ? 400_000 : key === "POST /api/studio/project" || key === "POST /api/studio/gallery/publish" ? 4_400_000 : key === "POST /api/studio/brand" ? 6_200_000 : key === "POST /api/studio/schedule" ? 11_000_000 : key === "POST /api/studio/host" ? 11_000_000 : key === "POST /api/studio/use" ? 13_000_000 : 20_000); }
                 finally { if (big) uploadsOpen--; }
             }
             const out = await handler(req, body, url);

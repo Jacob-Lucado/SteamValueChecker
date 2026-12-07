@@ -69,6 +69,16 @@ CREATE TABLE IF NOT EXISTS studio_schedule (
     created   INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS studio_schedule_due ON studio_schedule (at);
+CREATE TABLE IF NOT EXISTS studio_hosted (
+    token   TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    name    TEXT,
+    mime    TEXT NOT NULL,
+    data    BLOB NOT NULL,
+    size    INTEGER NOT NULL,
+    created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS studio_hosted_user ON studio_hosted (user_id, created);
 CREATE TABLE IF NOT EXISTS studio_gallery_votes (
     gallery_id INTEGER NOT NULL,
     user_id    TEXT NOT NULL,
@@ -78,6 +88,7 @@ CREATE TABLE IF NOT EXISTS studio_gallery_votes (
 export const GALLERY_MAX_PER_USER = 40;
 export const BRAND_MAX = 6_000_000;
 export const SCHEDULE_MAX = 12;
+export const HOSTED_KEEP = 60; // pictures with a link, per person (oldest go first)
 export const VERSIONS_KEPT = 25;
 export const VERSION_EVERY_MS = 4 * 60_000; // a new version at most every few minutes while you work
 export const GALLERY_MAX_THUMB = 360_000; // characters of the data URL (about 260 KB of picture)
@@ -121,6 +132,14 @@ export function studioStore({ run, get, all, now = Date.now }) {
     const schedDue = t => all("SELECT * FROM studio_schedule WHERE at <= ? ORDER BY at LIMIT 10", t);
     const schedDone = (id, next) => (next ? run("UPDATE studio_schedule SET at = ?, last_sent = ?, fails = 0 WHERE id = ?", next, now(), id) : run("DELETE FROM studio_schedule WHERE id = ?", id));
     const schedFail = (id, retryAt) => { run("UPDATE studio_schedule SET fails = fails + 1, at = ? WHERE id = ?", retryAt, id); return get("SELECT fails FROM studio_schedule WHERE id = ?", id)?.fails ?? 0; };
+    // pictures with a public link (for embeds, partner pages and anything else that needs a URL)
+    const hostAdd = (userId, { token, name, mime, data }) => {
+        run("INSERT INTO studio_hosted (token, user_id, name, mime, data, size, created) VALUES (?, ?, ?, ?, ?, ?, ?)", token, userId, name, mime, data, data.length, now());
+        run(`DELETE FROM studio_hosted WHERE user_id = ? AND token NOT IN (SELECT token FROM studio_hosted WHERE user_id = ? ORDER BY created DESC LIMIT ${HOSTED_KEEP})`, userId, userId);
+    };
+    const hostGet = token => get("SELECT mime, data FROM studio_hosted WHERE token = ?", String(token)) ?? null;
+    const hostList = userId => all("SELECT token, name, mime, size, created FROM studio_hosted WHERE user_id = ? ORDER BY created DESC", userId);
+    const hostDelete = (userId, token) => run("DELETE FROM studio_hosted WHERE token = ? AND user_id = ?", String(token), userId).changes > 0;
     const brandGet = userId => { const r = get("SELECT data FROM studio_brand WHERE user_id = ?", userId); try { return r ? JSON.parse(r.data) : null; } catch { return null; } };
     const brandSet = (userId, data) => run("INSERT INTO studio_brand (user_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated", userId, data, now());
     const forgetStudioUser = userId => {
@@ -128,6 +147,7 @@ export function studioStore({ run, get, all, now = Date.now }) {
         run("DELETE FROM studio_versions WHERE user_id = ?", userId);
         run("DELETE FROM studio_brand WHERE user_id = ?", userId);
         run("DELETE FROM studio_schedule WHERE user_id = ?", userId);
+        run("DELETE FROM studio_hosted WHERE user_id = ?", userId);
         for (const g of all("SELECT id FROM studio_gallery WHERE user_id = ?", userId)) run("DELETE FROM studio_gallery_votes WHERE gallery_id = ?", g.id);
         run("DELETE FROM studio_gallery WHERE user_id = ?", userId);
         run("DELETE FROM studio_gallery_votes WHERE user_id = ?", userId);
@@ -182,6 +202,6 @@ export function studioStore({ run, get, all, now = Date.now }) {
     const galleryHidden = () => all(`SELECT ${COLS}, reports FROM studio_gallery WHERE hidden = 1 ORDER BY created DESC LIMIT 50`);
     const galleryRestore = id => run("UPDATE studio_gallery SET hidden = 0, reports = 0 WHERE id = ?", Number(id)).changes > 0;
     const galleryMine = userId => all(`SELECT ${COLS}, hidden FROM studio_gallery WHERE user_id = ? ORDER BY created DESC`, userId);
-    return { studioSchedList: schedList, studioSchedAdd: schedAdd, studioSchedCancel: schedCancel, studioSchedDue: schedDue, studioSchedDone: schedDone, studioSchedFail: schedFail, studioVersions: versions, studioVersion: version, studioBrandGet: brandGet, studioBrandSet: brandSet, studioList: list, studioGet: one, studioSave: save, studioRename: rename, studioDelete: remove, forgetStudioUser,
+    return { studioHostAdd: hostAdd, studioHostGet: hostGet, studioHostList: hostList, studioHostDelete: hostDelete, studioSchedList: schedList, studioSchedAdd: schedAdd, studioSchedCancel: schedCancel, studioSchedDue: schedDue, studioSchedDone: schedDone, studioSchedFail: schedFail, studioVersions: versions, studioVersion: version, studioBrandGet: brandGet, studioBrandSet: brandSet, studioList: list, studioGet: one, studioSave: save, studioRename: rename, studioDelete: remove, forgetStudioUser,
         galleryList, galleryGet, galleryPublish, galleryLike, galleryRemix, galleryReport, galleryRemove, galleryHidden, galleryRestore, galleryMine };
 }

@@ -45,6 +45,8 @@
     if (!servers.length) { app.append(h("div", { class: "empty", text: "This is for server managers. Add the bot to a server you manage first." })); return; }
     const guild = serverPicker(servers);
     let d = blank(), current = null, channels = [], saved = [];
+    // a picture sent over from the Creator Studio ("Use in an embed")
+    try { const img = sessionStorage.getItem("svc_embed_image"); if (img) { sessionStorage.removeItem("svc_embed_image"); d.image = img; setTimeout(() => toast("Your Creator Studio picture is in as the big image.", "ok"), 300); } } catch { /* fine */ }
 
     // ---- the editor ----
     const inp = (key, attrs = {}) => { const el = h("input", { type: "text", value: d[key], ...attrs }); el.addEventListener("input", () => { d[key] = el.value; draw(); }); return el; };
@@ -97,6 +99,7 @@
         h("details", { class: "emb-sec", open: d.fields.length > 0 }, h("summary", { text: `Fields (${d.fields.length})` }), fieldsEditor()),
         h("details", { class: "emb-sec", open: Boolean(d.image || d.thumbnail) }, h("summary", { text: "Pictures" }),
           field("Big image link", inp("image", { type: "url", placeholder: "https://…/banner.png" })),
+          h("a", { href: "/creator-studio", class: "muted small", text: "🎨 Make one in the Creator Studio (then Use it → Use in an embed)" }),
           field("Small picture, top right", inp("thumbnail", { type: "url", placeholder: "https://…/logo.png" }))),
         h("details", { class: "emb-sec", open: Boolean(d.author || d.footer) }, h("summary", { text: "Author and footer" }),
           h("div", { class: "row" }, field("Author", inp("author", { maxlength: "256" })), field("Author picture link", inp("authorIcon", { type: "url" }))),

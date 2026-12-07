@@ -144,7 +144,7 @@ export async function renderSteamValue({ db, itad, userId, fetchImpl = fetch }) 
 }
 
 /** The picture under a welcome message: the new member's avatar, their name and which member they are. `avatar` is a data: URI or null. */
-export function welcomeSvg({ name, server, count, avatar = null, accent = "#ff9800" }) {
+export function welcomeSvg({ name, server, count, avatar = null, accent = "#ff9800", bg = null }) {
     const n = cut(String(name ?? "friend"), 22), s = cut(String(server ?? "the server"), 34);
     const size = n.length > 16 ? 64 : n.length > 11 ? 78 : 92, ax = 190, ay = 210, R = 105;
     const lines = [];
@@ -155,8 +155,10 @@ export function welcomeSvg({ name, server, count, avatar = null, accent = "#ff98
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b1f2a"/><stop offset="1" stop-color="#0b0d12"/></linearGradient>
 <radialGradient id="glow" cx="170" cy="210" r="520" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${accent}" stop-opacity="0.28"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient>
 <clipPath id="av"><circle cx="${ax}" cy="${ay}" r="${R}"/></clipPath>
+<linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.72"/><stop offset="0.7" stop-color="#000" stop-opacity="0.35"/><stop offset="1" stop-color="#000" stop-opacity="0.1"/></linearGradient>
 </defs>
-<rect width="1200" height="420" rx="0" fill="url(#bg)"/><rect width="1200" height="420" fill="url(#glow)"/>${lines.join("")}
+${bg ? `<image href="${bg}" x="0" y="0" width="1200" height="420" preserveAspectRatio="xMidYMid slice"/><rect width="1200" height="420" fill="url(#shade)"/>`
+        : `<rect width="1200" height="420" rx="0" fill="url(#bg)"/><rect width="1200" height="420" fill="url(#glow)"/>${lines.join("")}`}
 <rect x="0" y="0" width="10" height="420" fill="${accent}"/><rect x="0" y="414" width="1200" height="6" fill="${accent}" fill-opacity="0.8"/>
 <circle cx="${ax}" cy="${ay}" r="${R + 12}" fill="#0b0d12"/><circle cx="${ax}" cy="${ay}" r="${R + 7}" fill="${accent}"/>
 ${avatar ? `<image href="${avatar}" x="${ax - R}" y="${ay - R}" width="${R * 2}" height="${R * 2}" clip-path="url(#av)" preserveAspectRatio="xMidYMid slice"/>`
@@ -170,9 +172,10 @@ ${avatar ? `<image href="${avatar}" x="${ax - R}" y="${ay - R}" width="${R * 2}"
 }
 
 /** The welcome picture as PNG. Falls back to a letter when the avatar can't be fetched. */
-export async function renderWelcomeCard({ name, server, count, avatarUrl = null, fetchImpl = fetch }) {
+export async function renderWelcomeCard({ name, server, count, avatarUrl = null, bg = null, fetchImpl = fetch }) {
     const avatar = avatarUrl ? await fetchImageDataUri(avatarUrl, { fetchImpl }).catch(() => null) : null;
-    return svgToPng(welcomeSvg({ name, server, count, avatar: avatar?.uri ?? avatar ?? null }), 1000);
+    const back = typeof bg === "string" && /^data:image\/(png|jpeg);base64,/.test(bg) ? bg : null; // only pictures the renderer can read
+    return svgToPng(welcomeSvg({ name, server, count, avatar: avatar?.uri ?? avatar ?? null, bg: back }), 1000);
 }
 
 // ---------------------------------------------------------------- profile share picture

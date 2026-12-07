@@ -42,7 +42,8 @@
       holder.replaceChildren(
         pageHead(g.title, g.release ? "Released " + new Date(g.release).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : ""),
         g.appid ? steamArt(g.appid, "next-art") : "",
-        h("div", { class: "game-actions" }, g.url ? ext(g.url, "View the best deal", "btn green") : "", g.onWishlist || g.inLibrary ? h("span", { class: "chip ok", text: g.inLibrary ? "In your library" : "On your wishlist" }) : add),
+        h("div", { class: "game-actions" }, g.url ? ext(g.url, "View the best deal", "btn green") : "",
+          g.appid ? h("a", { class: "btn gray", href: `/creator-studio?game=${g.appid}&tpl=${g.steam != null && g.msrp && g.steam < g.msrp ? "deal" : "outnow"}`, text: "🎨 Make a post about it" }) : "", g.onWishlist || g.inLibrary ? h("span", { class: "chip ok", text: g.inLibrary ? "In your library" : "On your wishlist" }) : add),
         h("div", { class: "grid four" },
           tile("Best price now", g.price != null ? money(g.price, cur) : "–", g.shop || ""),
           tile("Steam", g.steam != null ? money(g.steam, cur) : "–", g.msrp ? "Regular " + money(g.msrp, cur) : ""),

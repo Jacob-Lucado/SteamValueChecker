@@ -910,7 +910,8 @@ window.SVC_SITE = envIn => {
           rows.length ? h("div", { class: "free-grid" }, rows.map(g => h("div", { class: "free-card" },
             g.art ? h("img", { src: g.art, alt: "", loading: "lazy" }) : h("div", { class: "free-noart", text: "" }),
             h("div", { class: "free-info" }, h("strong", {}, g.url && /^https:\/\//.test(g.url) ? ext(g.url, g.title, "game-link") : g.title), g.dlc ? h("span", { class: "dlc-tag", text: "DLC" }) : null, g.dlc && g.base && g.baseOwned !== null ? h("span", { class: "own-note " + (g.baseOwned ? "yes" : "no"), text: (g.baseOwned ? "You own the base game" : "You don't own the base game") + " (" + g.base + ")" }) : null, h("span", { class: "muted small", text: g.shop + (g.dlc ? " • DLC" : "") + (g.expiry ? " • ends " + new Date(g.expiry).toLocaleDateString() : "") }), soon(g) ? h("span", { class: "chip warn", text: "⏰ Ending soon" }) : null,
-              ext(g.url, "Claim", "btn green small"))))) : h("div", { class: "empty", text: "Nothing here right now." })].filter(Boolean));
+              ext(g.url, "Claim", "btn green small"),
+              h("a", { class: "btn gray small", href: `/creator-studio?q=${encodeURIComponent(g.title)}&tpl=free&shop=${encodeURIComponent(g.shop || "")}${g.expiry ? "&until=" + g.expiry : ""}`, title: "Make a post about it in the Creator Studio", text: "🎨 Post it" }))))) : h("div", { class: "empty", text: "Nothing here right now." })].filter(Boolean));
       };
       draw();
       panel.replaceChildren(h("h3", { text: "Free right now" }), all.length ? h("div", {}, h("div", { class: "row free-bar" }, tabs, field("Sort", sortSel)), body) : h("div", { class: "empty", text: "Nothing is being given away right now." }),

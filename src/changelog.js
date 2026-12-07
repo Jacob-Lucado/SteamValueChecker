@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.157", date: "2026-12-07", title: "Creator Studio, everywhere: welcome cards, Discord events, embeds and more", items: [
+        "Welcome cards: put your own design behind every new member's welcome card. The preview on the Community page shows it too.",
+        "Discord events: make a server event with your design as the cover, straight from the studio.",
+        "Embeds: send a design to the Embed publisher as its big image in one click, or get a permanent picture link for anywhere else.",
+        "Game pages have a \"Make a post about it\" button, and every free game has \"Post it\": the studio opens with that game already in the right template.",
+        "Your home page shows your latest designs and what's scheduled to post.",
+        "The bot's help explains the Creator Studio and everything Use it can do."
+    ] },
     { version: "2026.12.156", date: "2026-12-07", title: "Creator Studio: background remover, cropping, scheduled posts and new text styles", items: [
         "Remove a picture's background in one click. It works in from the edges, so the person, logo or object in the middle stays, with a Strength slider and a way to put it back.",
         "Crop any picture by dragging a frame over it. Enter applies, Esc cancels.",

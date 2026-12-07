@@ -46,7 +46,7 @@ export function createCommunityRoutes(ctx) {
             const s = session(req), g = managerGuild(s, String(body.guild_id));
             cooldown(s.userId, "cardimg");
             const live = (guildList ? guildList() : []).find(x => x.id === g.id);
-            const png = await renderWelcomeCard({ name: s.username ?? "New member", server: live?.name ?? g.name ?? "Your server", count: Math.max(1, Number(live?.members) || 100) + 1 });
+            const png = await renderWelcomeCard({ name: s.username ?? "New member", server: live?.name ?? g.name ?? "Your server", count: Math.max(1, Number(live?.members) || 100) + 1, bg: db.getCommunity(g.id)?.welcome_bg || null });
             return { image: "data:image/png;base64," + Buffer.from(png).toString("base64") };
         },
         "POST /api/community/support": async (req, body) => comm(() => cd.support(managerGuild(session(req), String(body.guild_id)).id, body)),

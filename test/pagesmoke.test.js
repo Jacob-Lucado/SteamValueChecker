@@ -2341,3 +2341,69 @@ test("Creator Studio: background remover, crop, text styles, equal spacing and s
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("Creator Studio ties into the rest: game links, welcome cards, Discord events, embeds, picture links and the home page", { timeout: 240_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { svgToPng } = await import("../src/imgrender.js");
+    const SHOT = process.env.SHOT_DIR;
+    const png = (w, hh) => Buffer.from(svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}"><rect width="${w}" height="${hh}" fill="#7a3fd1"/><circle cx="${w / 2}" cy="${hh / 2}" r="${hh / 3}" fill="#ffb000"/></svg>`, w));
+    const steam = async u => {
+        const s = String(u);
+        if (/storesearch/.test(s)) return { ok: true, json: async () => ({ items: [{ type: "app", id: 1245620, name: "ELDEN RING" }] }) };
+        if (/appdetails/.test(s)) return { ok: true, json: async () => ({ 1245620: { success: true, data: { name: "ELDEN RING", price_overview: { currency: "USD", initial: 5999, final: 2399, discount_percent: 60 } } } }) };
+        if (/GetItems/.test(s)) return { ok: false, status: 500 };
+        if (/logo\.png/.test(s)) return { ok: false, status: 404 };
+        return { ok: true, headers: new Map([["content-type", "image/png"]]), arrayBuffer: async () => png(960, 540) };
+    };
+    const events = [];
+    const o = await setup({ extra: { canIRunFetch: steam }, restExtra: { createEvent: async (g, b) => { events.push({ g, ...b }); return { id: "ev1" }; } } });
+    o.advance(Date.now() - o.now()); // events need today's date on the server
+    await o.signIn();
+    try {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        await ctx.route(`${o.base}/api/**`, async r => { if (r.request().method() !== "POST") return r.continue(); const headers = { ...r.request().headers() }; delete headers.origin; return r.fulfill({ response: await ctx.request.fetch(r.request(), { headers }) }); });
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); } catch { /* no storage */ } new MutationObserver(() => document.querySelector("#wiz")?.remove()).observe(document, { childList: true, subtree: true }); });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept());
+        // a game page's "Make a post" link opens the studio on that game in the right template
+        await page.goto(`${o.base}/creator-studio?game=1245620&tpl=deal`, { waitUntil: "load" });
+        await page.waitForFunction(() => window.StudioUI?._S?.canvas?.getObjects().some(x => x.svcRole === "price" && x.text === "$23.99"), null, { timeout: 20_000 });
+        assert.equal(await page.evaluate(() => location.search), "", "the link is tidied away");
+        // welcome cards: the design goes behind every new member's card
+        await page.getByRole("button", { name: "Use it ✦" }).click();
+        await page.locator(".cs-use", { hasText: "Welcome card" }).click();
+        await page.getByRole("button", { name: "Use for welcome cards" }).click();
+        await page.locator(".cs-done", { hasText: "welcome" }).waitFor();
+        assert.match(o.db.getCommunity("g-admin").welcome_bg, /^data:image\/jpeg;base64,/);
+        const prev = await o.request("/api/community/welcome/preview", { method: "POST", body: { guild_id: "g-admin" } });
+        assert.match(prev.data.image, /^data:image\/png;base64,/, "the welcome card still renders with the picture behind it");
+        // a Discord event with the design as its cover
+        o.advance(5000);
+        await page.locator(".cs-use", { hasText: "Discord event" }).click();
+        await page.locator(".cs-usebox input[type=text]").first().fill("Elden Ring co-op night");
+        await page.getByRole("button", { name: "Create the event" }).click();
+        await page.locator(".cs-done", { hasText: "Events" }).waitFor();
+        assert.equal(events[0].name, "Elden Ring co-op night"); assert.match(events[0].image, /^data:image\/jpeg;base64,/); assert.equal(events[0].entity_type, 3);
+        // a link anyone can load
+        o.advance(5000);
+        await page.locator(".cs-use", { hasText: "Get a link" }).click();
+        await page.getByRole("button", { name: "Make the link" }).click();
+        const link = await page.locator(".cs-usebox input[readonly]").inputValue();
+        assert.match(link, /\/i\/[A-Za-z0-9_-]{16}\.png$/);
+        const got = await fetch(o.base + new URL(link).pathname);
+        assert.equal(got.status, 200); assert.equal(got.headers.get("content-type"), "image/png");
+        // into an embed: the Embed publisher opens with it as the big image
+        o.advance(5000);
+        await page.locator(".cs-use", { hasText: "Use in an embed" }).click();
+        await page.getByRole("button", { name: "Open the Embed publisher" }).click();
+        await page.locator(".emb-image").waitFor({ state: "attached", timeout: 15_000 }); // the test server's public address isn't reachable, so only check it's in place
+        assert.match(await page.locator(".emb-image").getAttribute("src"), /\/i\/[A-Za-z0-9_-]{16}\.png$/);
+        // the home page shows the design
+        await page.goto(`${o.base}/`, { waitUntil: "load" });
+        await page.locator(".hm-design", { hasText: "Deal alert" }).waitFor({ timeout: 15_000 });
+        if (SHOT) await page.locator(".hm-design").first().scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${SHOT}/studio-home.png` }));
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); await o.close(); }
+});

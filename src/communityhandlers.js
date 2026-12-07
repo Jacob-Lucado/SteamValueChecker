@@ -94,7 +94,7 @@ export function createCommunityHandlers({ db, api, service, publicUrl = null, me
                 const sample = welcomePayload({ settings: c, userId: i.user.id, username: i.user.username, avatarUrl: i.user.displayAvatarURL?.({ extension: "png", size: 128 }), server: i.guild?.name ?? "the server", count: (i.guild ? humanCount(i.guild) : 1), inviterId: null, card: c.welcome_card !== 0 });
                 if (c.welcome_card !== 0) {
                     try {
-                        const png = await renderWelcomeCard({ name: i.user.username, server: i.guild?.name ?? "the server", count: (i.guild ? humanCount(i.guild) : 1), avatarUrl: i.user.displayAvatarURL?.({ extension: "png", size: 128 }) });
+                        const png = await renderWelcomeCard({ name: i.user.username, server: i.guild?.name ?? "the server", count: (i.guild ? humanCount(i.guild) : 1), avatarUrl: i.user.displayAvatarURL?.({ extension: "png", size: 128 }), bg: c.welcome_bg || null });
                         return i.reply({ ...sample, content: "This is what a new member sees:", files: [{ attachment: Buffer.from(png), name: "welcome.png" }], flags: EPHEMERAL });
                     } catch { /* falls back to the plain sample below */ }
                     return i.reply({ ...welcomePayload({ settings: c, userId: i.user.id, username: i.user.username, avatarUrl: i.user.displayAvatarURL?.({ extension: "png", size: 128 }), server: i.guild?.name ?? "the server", count: (i.guild ? humanCount(i.guild) : 1), inviterId: null }), content: "This is what a new member sees:", flags: EPHEMERAL });

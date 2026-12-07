@@ -50,7 +50,8 @@ export function createCommunityDash({ db, rest, community, membersIntent = () =>
         };
         if (manager) {
             const c = db.getCommunity(gid);
-            const { ai_key, ...safe } = c; // the encrypted key never leaves the server
+            const { ai_key, welcome_bg, ...safe } = c; // the encrypted key never leaves the server (and the welcome picture is big)
+            safe.welcome_bg_set = Boolean(welcome_bg);
             out.settings = { ...safe, welcome_msg: c.welcome_msg ?? "", defaultWelcome: DEFAULT_WELCOME, fields: WELCOME_FIELDS };
             out.selfRoles = db.listSelfRoles(gid);
             out.built = Boolean(c.setup_at);

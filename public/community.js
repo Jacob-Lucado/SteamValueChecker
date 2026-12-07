@@ -159,6 +159,8 @@
           h("div", { class: "row" }, toggle(st.welcome_on, "/api/community/welcome", "enabled", "Turn off", "Turn on"), toggle(st.welcome_dm, "/api/community/welcome", "dm", "Stop private welcome", "Also send a private welcome"), toggle(st.welcome_card !== 0, "/api/community/welcome", "card", "Stop the picture card", "Show a picture card"), toggle(st.leave_on, "/api/community/welcome", "leave", "Stop leave notes", "Post a note when someone leaves")),
           field("Welcome channel", wCh), field("Log channel (joins, who invited them)", logCh), field("Message", wMsg),
           h("p", { class: "muted small", text: "Use " + st.fields.join(" ") + ". Leave empty for the default message." }),
+          h("p", { class: "muted small" }, st.welcome_bg_set ? "The card uses a picture you made in the Creator Studio. " : "Want your own background behind the card? ",
+            h("a", { href: "/creator-studio", text: st.welcome_bg_set ? "Change it" : "Make one in the Creator Studio" }), st.welcome_bg_set ? "" : " (then Use it → Welcome card)."),
           (() => {
             const shot = h("img", { class: "welcome-prev", alt: "Preview of the welcome picture card", hidden: true });
             const b = h("button", { type: "button", class: "btn gray", text: "Preview the picture card" });

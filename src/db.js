@@ -317,6 +317,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     addColumn("users", "digest_day", "INTEGER NOT NULL DEFAULT 0");
     addColumn("users", "last_digest_at", "INTEGER");
     addColumn("community", "welcome_card", "INTEGER NOT NULL DEFAULT 1");
+    addColumn("community", "welcome_bg", "TEXT"); // a Creator Studio picture behind the welcome card (a data: URI)
     addColumn("users", "bundles", "INTEGER NOT NULL DEFAULT 1");
     addColumn("feed_bundles", "adult", "INTEGER NOT NULL DEFAULT 0");
     addColumn("feed_bundle_guilds", "adult", "INTEGER NOT NULL DEFAULT 0");

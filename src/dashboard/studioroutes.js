@@ -1,4 +1,5 @@
 // Creator Studio: saving designs, Steam game art for them, and the one-click uses (server icon, emoji, sticker, a post...).
+import { randomBytes } from "node:crypto";
 import { HttpError } from "./http.js";
 import { DiscordApiError } from "./discord.js";
 import { STUDIO_MAX_DOC, STUDIO_MAX_THUMB, GALLERY_MAX_THUMB, BRAND_MAX } from "../studio.js";
@@ -14,10 +15,10 @@ const ART_MAX = 8 * 1024 * 1024;
 const PNG_URL = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/;
 const IMG_URL = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/=]+)$/;
 
-export const STUDIO_USES = ["icon", "banner", "splash", "emoji", "sticker", "post"];
+export const STUDIO_USES = ["icon", "banner", "splash", "emoji", "sticker", "post", "welcome", "welcome-clear", "event"];
 
 export function createStudioRoutes(ctx) {
-    const { cooldown, db, fetchImpl = globalThis.fetch, isManager, isOwner = () => false, itad, now = Date.now, rest, session, softSession = () => null, aiKeyFor = () => null } = ctx;
+    const { cooldown, db, fetchImpl = globalThis.fetch, origin = "", isManager, isOwner = () => false, itad, now = Date.now, rest, session, softSession = () => null, aiKeyFor = () => null } = ctx;
     const artCache = new Map(); // url -> { at, type, body }
     let artBytes = 0;
     const games = new Map();    // appid -> { at, data }
@@ -171,8 +172,10 @@ export function createStudioRoutes(ctx) {
         } finally { ticking = false; }
     }
 
+    /** A hosted picture by its link, or null. */
+    const hosted = token => { const r = db.studioHostGet(token); return r ? { type: r.mime, body: Buffer.from(r.data) } : null; };
     return {
-        art, tick,
+        art, tick, hosted,
         routes: {
             "GET /api/studio/projects": async (req) => {
                 const s = session(req);
@@ -282,6 +285,23 @@ export function createStudioRoutes(ctx) {
                 }
                 if (task === "ideas") return { ideas: text.split(/\n+/).map(x => x.replace(/^[\s\-*\d.)"]+|["\s]+$/g, "").trim()).filter(Boolean).slice(0, 5), left: 39 - used };
                 return { text: text.replace(/^"|"$/g, "").slice(0, 2000), left: 39 - used };
+            },
+            // ---- pictures with a link (embeds, partner pages, anywhere that wants an image URL) ----
+            "POST /api/studio/host": async (req, body) => {
+                const s = session(req);
+                cooldown(s.userId, "studiosave");
+                const m = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.data ?? ""));
+                if (!m) throw new HttpError(400, "That picture didn't come through. Try again.");
+                const bytes = Buffer.from(m[2], "base64");
+                if (bytes.length > 8_000_000) throw new HttpError(413, "That picture is too big for a link (8 MB at most).");
+                const token = randomBytes(12).toString("base64url"), ext = m[1] === "jpeg" ? "jpg" : m[1];
+                db.studioHostAdd(s.userId, { token, name: clean(body.name, 60) || null, mime: `image/${m[1]}`, data: bytes });
+                return { url: `${origin}/i/${token}.${ext}` };
+            },
+            "GET /api/studio/hosted": async (req) => ({ items: db.studioHostList(session(req).userId).map(r => ({ ...r, url: `${origin}/i/${r.token}.${r.mime === "image/jpeg" ? "jpg" : r.mime.split("/")[1]}` })) }),
+            "POST /api/studio/hosted/delete": async (req, body) => {
+                if (!db.studioHostDelete(session(req).userId, body.token)) throw new HttpError(404, "That link is already gone.");
+                return { ok: true };
             },
             // ---- scheduled posts ----
             "GET /api/studio/schedule": async (req) => {
@@ -408,6 +428,26 @@ export function createStudioRoutes(ctx) {
                 const g = managed(s, body.guild);
                 const undo = cooldown(s.userId, use === "banner" || use === "splash" ? "studiobanner" : "studiouse");
                 try {
+                    if (use === "welcome" || use === "welcome-clear") { // the picture behind the server's welcome card
+                        if (use === "welcome-clear") { db.setCommunity(g.id, { welcome_bg: null }); return { done: `${g.name}'s welcome card is back to the standard look.` }; }
+                        const data = String(body.data ?? "");
+                        if (!/^data:image\/(png|jpeg);base64,/.test(data) || data.length > 900_000) throw new HttpError(400, "That picture didn't come through, or it's too big. Try again.");
+                        const c = db.setCommunity(g.id, { welcome_bg: data, welcome_card: 1 });
+                        db.bumpUsage?.("studio_welcome");
+                        return { done: c.welcome_on ? `New members of ${g.name} get this behind their welcome card now.` : `Saved for ${g.name}. Turn welcome messages on (Servers → Community → Welcome) and new members get it.` };
+                    }
+                    if (use === "event") { // a server event with the design as its cover
+                        const data = String(body.data ?? "");
+                        if (!IMG_URL.test(data) || data.length > 9_000_000) throw new HttpError(400, "That picture didn't come through. Try again.");
+                        const name = clean(body.name, 100), start = Number(body.start), mins = Math.min(1440, Math.max(15, Number(body.minutes) || 120));
+                        if (name.length < 2) throw new HttpError(400, "Give the event a name.");
+                        if (!(start > now() + 60_000)) throw new HttpError(400, "Pick a start time in the future.");
+                        const where = clean(body.location, 100) || "Discord";
+                        const ev = await rest.createEvent(g.id, { name, description: clean(body.description, 1000) || undefined, scheduled_start_time: new Date(start).toISOString(), scheduled_end_time: new Date(start + mins * 60_000).toISOString(),
+                            privacy_level: 2, entity_type: 3, entity_metadata: { location: where }, image: data }).catch(e => discordFail(e, "Manage Events"));
+                        db.bumpUsage?.("studio_event");
+                        return { done: `"${name}" is in ${g.name}'s Events.`, link: ev?.id ? `https://discord.com/events/${g.id}/${ev.id}` : null };
+                    }
                     if (use === "icon" || use === "banner" || use === "splash") {
                         const data = String(body.data ?? "");
                         const bytes = bytesOf(data, IMG_URL);

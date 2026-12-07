@@ -488,7 +488,22 @@
     // open what they had last, or a fresh post-sized canvas
     let draft = null; try { draft = JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch { draft = null; }
     const want = new URLSearchParams(location.search).get("design"), remixId = new URLSearchParams(location.search).get("remix");
+    const qs = new URLSearchParams(location.search), linkGame = qs.get("game"), linkQ = qs.get("q"), linkTpl = qs.get("tpl");
     if (remixId) { try { await remix(remixId); } catch (e) { toast(e.message, "error"); await fresh(); } }
+    else if (linkGame || linkQ) { // opened from a game page, a free game or a deal: that game, in the right template
+      await fresh(T.find(t => t.id === linkTpl)?.preset || "dc-post");
+      try {
+        let appid = Number(linkGame) || 0;
+        if (!appid && linkQ) { const { games } = await api("/api/studio/games?q=" + encodeURIComponent(linkQ)); appid = games[0]?.appid || 0; }
+        if (appid) {
+          if (qs.get("shop")) S.free = { shop: qs.get("shop"), expiry: Number(qs.get("until")) || null, appid };
+          await pickGame(appid);
+          const tpl = T.find(t => t.id === linkTpl) || T.find(t => t.id === (S.game?.price?.cut ? "deal" : "outnow"));
+          await applyTemplate(tpl, { ask: false });
+        } else toast("I couldn't find that game on Steam, so here's a blank canvas.");
+      } catch (e) { toast(e.message, "error"); }
+      try { history.replaceState(null, "", "/creator-studio"); } catch { /* fine */ }
+    }
     else if (want && signedIn) { try { await openProject(want); } catch { await fresh(); } }
     else if (draft?.doc) { S.id = draft.id || null; S.name = draft.name || "Untitled design"; nameIn.value = S.name; await loadDoc(draft.doc); }
     else await fresh();
@@ -2457,6 +2472,10 @@
     { id: "splash", ic: "✉️", name: "Invite background", sub: "Needs boost level 1", server: true, w: 1920, h: 1080 },
     { id: "emoji", ic: "😎", name: "Server emoji", sub: "Still or animated, 128×128", server: true, w: 128, h: 128 },
     { id: "sticker", ic: "💥", name: "Server sticker", sub: "Still or animated, 320×320", server: true, w: 320, h: 320 },
+    { id: "welcome", ic: "👋", name: "Welcome card", sub: "Behind every new member's welcome", server: true, w: 1200, h: 420 },
+    { id: "event", ic: "📅", name: "Discord event", sub: "A server event with this as its cover", server: true, w: 800, h: 320 },
+    { id: "embed", ic: "🧩", name: "Use in an embed", sub: "Opens the Embed publisher with it", account: true },
+    { id: "link", ic: "🔗", name: "Get a link", sub: "A picture link for anywhere that wants a URL", account: true },
     { id: "background", ic: "🖼️", name: "My profile background", sub: "Your page on this site", account: true, w: 1920, h: 1080 },
     { id: "feed", ic: "📣", name: "Share on the feed", sub: "Post it for your friends here", account: true },
     { id: "publish", ic: "✦", name: "Share as a template", sub: "Others can find it and remix it", account: true }
@@ -2553,6 +2572,8 @@
     // pictures for each use, at the size Discord wants
     let data;
     if (u.id === "icon") data = await renderTo(512, 512);
+    else if (u.id === "welcome") data = await renderFit(1200, 420, "fit", "image/jpeg", .86);
+    else if (u.id === "event") data = await renderFit(800, 320, "fit", "image/jpeg", .9);
     else if (u.id === "iconbanner") { data = await renderTo(512, 512); S.bannerData = await renderFit(960, 540, "fit"); }
     else if (u.id === "emoji") { data = await renderTo(128, 128); if (data.length * .75 > 250_000) data = await renderTo(96, 96); }
     else if (u.id === "sticker") data = await renderTo(320, 320);
@@ -2563,6 +2584,21 @@
     else if (u.id === "post") { data = exportURL({ format: "png" }); if (data.length * .75 > 8_000_000) data = exportURL({ format: "jpeg", quality: .9, bg: "#0f1724" }); }
     outImg(data);
 
+    if (u.id === "embed" || u.id === "link") {
+      const moving = isMoving(), animOn = el("input", { type: "checkbox", checked: moving }), still = exportURL({ format: "png" }); outImg(still);
+      const res = el("div");
+      form.append(el("p", { class: "cs-hint", text: u.id === "embed" ? "Makes a link for this picture and opens the Embed publisher with it as the big image." : "Makes a permanent link to this picture. Paste it anywhere that asks for an image link: embeds, bots, forums, partner pages." }),
+        moving ? el("label", { class: "cs-row" }, animOn, el("span", { text: "Animated (GIF)" })) : null, res,
+        go(u.id === "embed" ? "Open the Embed publisher" : "Make the link", async () => {
+          let pic = still; if (moving && animOn.checked) { pic = await makeGif("mine", 640); outImg(pic); }
+          if (sizeOf(pic) > 7_900_000) pic = exportURL({ format: "jpeg", quality: .85, bg: "#0f1724" });
+          const { url } = await S.api("/api/studio/host", { data: pic, name: S.name });
+          if (u.id === "embed") { try { sessionStorage.setItem("svc_embed_image", url); } catch { /* fine */ } document.querySelector(".cs-modal-bg")?.remove(); location.href = "/#/embeds"; return; }
+          const box = el("input", { type: "text", readonly: true, value: url });
+          res.replaceChildren(el("div", { class: "cs-done" }, "✓ Your link is ready."), el("div", { class: "cs-row" }, box, btn("Copy", async () => { try { await navigator.clipboard.writeText(url); S.toast("Copied."); } catch { box.select(); } })));
+        }));
+      return;
+    }
     if (u.id === "publish") {
       const nm = el("input", { type: "text", maxlength: "60", value: S.name.replace(/ \(remix\)$/, "").replace(/^Untitled design$/, ""), placeholder: "A name people will search for" });
       const tags = el("input", { type: "text", maxlength: "120", placeholder: "Tags, like: deal, twitch, horror, emoji" });
@@ -2693,6 +2729,24 @@
         el("label", { class: "cs-row" }, animOn, el("span", { text: "Post it animated (GIF)" })), el("label", { class: "cs-row" }, videoOn, el("span", { text: "Post it as a video (MP4), smoother and smaller" })), animWrap,
         el("label", { class: "cs-field" }, "When", when), laterBox, done, postBtn,
         (() => { const a = el("a", { href: "#", class: "cs-mini", text: "Your scheduled posts" }); a.addEventListener("click", e => { e.preventDefault(); scheduledModal(); }); return a; })());
+      return;
+    }
+    if (u.id === "welcome") {
+      form.append(el("p", { class: "cs-hint", text: "New members see this behind their welcome card, with their picture and name on top (the left side gets darker so the words stay readable)." }), done,
+        go("Use for welcome cards", () => send({})),
+        btn("Back to the standard card", async () => { const r = await S.api("/api/studio/use", { use: "welcome-clear", guild: guild.value }); done.replaceChildren(el("div", { class: "cs-done", text: "✓ " + r.done })); }));
+      return;
+    }
+    if (u.id === "event") {
+      const pad = n => String(n).padStart(2, "0"), d0 = new Date(Date.now() + 86400_000);
+      const evName = el("input", { type: "text", maxlength: "100", value: S.name.replace(/^Untitled design$/, "Game night") });
+      const evAt = el("input", { type: "datetime-local", "aria-label": "Starts", value: `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}T20:00` });
+      const evLen = el("select", { "aria-label": "Length" }, ...[[60, "1 hour"], [120, "2 hours"], [180, "3 hours"], [240, "4 hours"]].map(([v, t]) => el("option", { value: String(v), text: t, selected: v === 120 })));
+      const evWhere = el("input", { type: "text", maxlength: "100", placeholder: "Where: a voice channel name, a game lobby…", value: "Voice chat" });
+      const evDesc = el("textarea", { rows: "2", maxlength: "1000", placeholder: "What's happening (optional)" });
+      form.append(el("label", { class: "cs-field" }, "Event name", evName), el("div", { class: "cs-pair" }, el("label", { class: "cs-field" }, "Starts (your time)", evAt), el("label", { class: "cs-field" }, "Length", evLen)),
+        el("label", { class: "cs-field" }, "Where", evWhere), el("label", { class: "cs-field" }, "Details", evDesc), done,
+        go("Create the event", () => send({ name: evName.value, start: new Date(evAt.value).getTime(), minutes: +evLen.value, location: evWhere.value, description: evDesc.value })));
       return;
     }
     if (u.id === "iconbanner") {

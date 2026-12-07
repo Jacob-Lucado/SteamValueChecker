@@ -94,7 +94,7 @@ export function createCommunity({ db, api, dm = null, dashboardUrl = null, owner
         if (c.welcome_on && c.welcome_channel) {
             bump(guildId, "welcomes");
             let png = null;
-            if (c.welcome_card !== 0 && renderCard) { try { png = await renderCard({ name: member.username, server: guildName, count, avatarUrl: avatarOf(member) }); } catch { /* the plain welcome still goes out */ } }
+            if (c.welcome_card !== 0 && renderCard) { try { png = await renderCard({ name: member.username, server: guildName, count, avatarUrl: avatarOf(member), bg: c.welcome_bg || null }); } catch { /* the plain welcome still goes out */ } }
             const payload = welcomePayload({ settings: c, userId: member.id, username: member.username, avatarUrl: avatarOf(member), server: guildName, count, inviterId, card: Boolean(png) });
             if (png) payload.files = [{ name: "welcome.png", data: png, description: `Welcome ${member.username}, member number ${count}` }];
             await api.sendMessage(c.welcome_channel, payload).catch(() => api.sendMessage(c.welcome_channel, welcomePayload({ settings: c, userId: member.id, username: member.username, avatarUrl: avatarOf(member), server: guildName, count, inviterId })).catch(noteFailure(db, guildId, "welcome", "post the welcome message")));

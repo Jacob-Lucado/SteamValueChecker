@@ -136,6 +136,8 @@ export function createDiscordRest({ clientId, clientSecret, redirectUri, botToke
         addRole: (guildId, userId, roleId) => call(`/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`, { method: "PUT", headers: bot }),
         removeRole: (guildId, userId, roleId) => call(`/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`, { method: "DELETE", headers: bot }),
         listEmojis: guildId => call(`/guilds/${encodeURIComponent(guildId)}/emojis`, { headers: bot }),
+        /** A server event (shows in the server's Events list) with an optional cover picture (a data: URI). */
+        createEvent: (guildId, body) => call(`/guilds/${encodeURIComponent(guildId)}/scheduled-events`, { method: "POST", headers: { ...bot, "Content-Type": "application/json" }, body: JSON.stringify(body) }),
         /** A server sticker from a PNG (320x320, 512 KB at most). Discord only takes these as a form upload. */
         createSticker(guildId, { name, tags, description = "", data }) {
             const form = new FormData();
