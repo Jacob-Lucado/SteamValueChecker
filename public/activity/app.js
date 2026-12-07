@@ -7,6 +7,8 @@ const app = document.getElementById("app");
 const params = new URLSearchParams(location.search);
 let sdk = null, session = "", me = null, instance = "", guild = null, channel = null;
 let view = null, offset = 0, screenKey = "", polling = 0, busy = false, leaderboard = null;
+// Sketch It's canvas: strokes from the server (for guessers) or drawn here (for the artist)
+const pad = { round: 0, strokes: [], gen: -1, local: [], cur: null, out: [], dirty: false, fresh: null, color: "#111111", size: 10 };
 
 // ---------- little helpers ----------
 function h(tag, attrs = {}, ...kids) {
@@ -23,7 +25,8 @@ function h(tag, attrs = {}, ...kids) {
   return el;
 }
 const pic = u => (u ? "img?u=" + encodeURIComponent(u) : "logo.png");
-const avatar = (p, size = 40) => h("img", { class: "av", src: pic(p.avatar), alt: "", width: size, height: size, loading: "lazy" });
+const avatar = (p, size = 40) => p.bot ? h("span", { class: "av botav", style: { width: size + "px", height: size + "px", fontSize: Math.round(size * 0.55) + "px" }, text: "🤖" })
+  : h("img", { class: "av", src: pic(p.avatar), alt: "", width: size, height: size, loading: "lazy" });
 const serverNow = () => Date.now() + offset;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function toast(text, kind = "") {
@@ -47,6 +50,17 @@ async function api(path, body) {
 function take(v) {
   if (!v || !v.phase) return;
   offset = v.serverNow - Date.now();
+  const q = v.question;
+  if (q?.kind === "sketch" && v.phase === "question") {
+    const mineToDraw = q.drawer === v.me;
+    if (pad.round !== v.round) { pad.round = v.round; pad.strokes = []; pad.gen = -1; pad.local = []; }
+    if (!mineToDraw && Array.isArray(q.strokes)) {
+      if (q.gen !== pad.gen || q.from === 0) { pad.strokes = q.strokes.slice(); pad.gen = q.gen; pad.dirty = true; }
+      else if (q.from === pad.strokes.length) { pad.strokes.push(...q.strokes); pad.fresh = q.strokes; }
+      else { pad.gen = -1; } // out of step: the next check-in sends everything again
+    }
+  }
+  if (q?.kind === "sketch" && v.phase === "reveal" && Array.isArray(q.strokes) && q.from === 0 && (pad.gen !== q.gen || pad.strokes.length !== q.total)) { pad.strokes = q.strokes.slice(); pad.gen = q.gen; pad.dirty = true; }
   view = v;
   draw();
 }
@@ -68,8 +82,8 @@ async function boot() {
     instance = sdk.instanceId; guild = sdk.guildId; channel = sdk.channelId;
     take(await api("api/join", { instance, guild, channel }));
     // launched from a Quick Launch button: the host's game is already picked
-    const want = /^arcade:(price|hilo|guess)$/.exec(sdk.customId || "")?.[1];
-    if (want && view.isHost && view.phase === "lobby") take(await api("api/control", { instance, action: "settings", game: want, rounds: view.rounds }));
+    const want = /^arcade:([a-z]+)$/.exec(sdk.customId || "")?.[1];
+    if (want && view.games[want] && view.isHost && view.phase === "lobby") take(await api("api/control", { instance, action: "settings", game: want, rounds: view.rounds }));
     loop();
     if (guild) api("api/top?guild=" + encodeURIComponent(guild)).then(r => { leaderboard = r.top; if (view?.phase === "lobby") { screenKey = ""; draw(); } }).catch(() => {});
   } catch (e) {
@@ -90,16 +104,17 @@ function outside() {
 async function loop() {
   const me_ = ++polling;
   while (me_ === polling) {
-    try { take(await api("api/state?i=" + encodeURIComponent(instance))); }
+    const sk = view?.phase === "question" && view.question?.kind === "sketch";
+    try { take(await api("api/state?i=" + encodeURIComponent(instance) + (sk ? `&s=${pad.strokes.length}&g=${pad.gen}` : ""))); }
     catch (e) { if (/closed/.test(e.message)) { try { take(await api("api/join", { instance, guild, channel })); } catch { /* try again */ } } }
-    await sleep(view?.phase === "question" ? 600 : 1000);
+    await sleep(view?.phase === "question" ? (view.question?.kind === "sketch" ? 300 : 600) : 1000);
   }
 }
 
 // ---------- drawing ----------
 function draw() {
   const v = view;
-  const key = `${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${Boolean(v.you?.answer)}:${v.you?.gained > 0}`;
+  const key = `${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
   if (key !== screenKey) {
     screenKey = key;
     app.replaceChildren(v.phase === "lobby" ? lobby(v) : v.phase === "results" ? results(v) : play(v));
@@ -108,21 +123,25 @@ function draw() {
 }
 
 function topbar(v) {
-  const g = v.games[v.game];
+  const g = v.question ? { emoji: v.question.emoji, name: v.game === "mix" ? `Marathon · ${v.question.title}` : v.question.title } : v.games[v.game];
   return h("header", { class: "top" },
     h("div", { class: "brand" }, h("img", { src: "logo.png", alt: "", width: 28, height: 28 }), h("span", {}, "GAME NIGHT ", h("b", { text: "ARCADE" }))),
     v.phase === "lobby" || v.phase === "results" ? null : h("div", { class: "where" }, h("span", { class: "gname", text: `${g.emoji} ${g.name}` }), h("span", { class: "rnd", text: `Round ${v.round} of ${v.total}` }), h("span", { class: "secs", id: "secs" })));
 }
 
 function playersPanel(v) {
-  return h("aside", { class: "players" }, h("h3", { text: "Players" }), h("ul", { id: "plist" }));
+  const canBot = v.isHost && (v.phase === "lobby" || v.phase === "results");
+  return h("aside", { class: "players" }, h("h3", { text: "Players" }), h("ul", { id: "plist" }),
+    canBot ? h("button", { class: "btn ghost addbot", text: "🤖 Add a bot", title: "Bots play along so you can try a game, even on your own", onclick: () => act({ action: "addbot" }) }) : null);
 }
 function paintPlayers(v) {
   const ul = document.getElementById("plist");
   if (!ul) return;
   ul.replaceChildren(...v.players.map((p, i) => h("li", { class: (p.id === v.me ? "me " : "") + (p.answered && v.phase === "question" ? "done" : "") },
     h("span", { class: "rank", text: v.phase === "lobby" ? "" : String(i + 1) }), avatar(p, 32),
-    h("span", { class: "pname" }, p.name, p.host ? h("i", { class: "crown", title: "Host", text: "👑" }) : null),
+    h("span", { class: "pname" }, p.name, p.host ? h("i", { class: "crown", title: "Host", text: "👑" }) : null, p.bot ? h("i", { class: "bottag", text: "BOT" }) : null,
+      p.drawing ? h("i", { class: "crown", title: "Drawing", text: "🎨" }) : null,
+      p.bot && v.isHost && v.phase === "lobby" ? h("button", { class: "kick", title: "Remove this bot", text: "×", onclick: () => act({ action: "removebot", game: p.id }) }) : null),
     v.phase === "lobby" ? null : h("span", { class: "pts", text: p.score.toLocaleString("en-US") }),
     v.phase === "question" ? h("span", { class: "tick", text: p.answered ? "✓" : "…" }) : null,
     v.phase === "reveal" && p.gained ? h("span", { class: "gain", text: "+" + p.gained }) : null)));
@@ -130,9 +149,11 @@ function paintPlayers(v) {
 
 function lobby(v) {
   const host = v.isHost;
-  const cards = Object.entries(v.games).map(([id, g]) => h("button", { class: "game" + (v.game === id ? " on" : ""), "data-id": id, disabled: !host || v.loading,
+  const card = ([id, g]) => h("button", { class: "game" + (v.game === id ? " on" : ""), "data-id": id, disabled: !host || v.loading,
     onclick: () => host && act({ action: "settings", game: id, rounds: v.rounds }) },
-    h("span", { class: "gemoji", text: g.emoji }), h("b", { text: g.name }), h("small", { text: g.blurb })));
+    h("span", { class: "gemoji", text: g.emoji }), h("b", { text: g.name }), h("small", { text: g.blurb }));
+  const cards = Object.entries(v.groups).map(([gid, label]) => h("div", { class: "group" }, h("h4", { text: label }),
+    h("div", { class: "games" }, ...Object.entries(v.games).filter(([, g]) => g.group === gid).map(card))));
   const rounds = h("div", { class: "pills" }, ...[5, 8, 10].map(n => h("button", { class: "pill" + (v.rounds === n ? " on" : ""), disabled: !host || v.loading, text: `${n} rounds`,
     onclick: () => host && act({ action: "settings", game: v.game, rounds: n }) })));
   const start = host
@@ -144,7 +165,7 @@ function lobby(v) {
     h("div", { class: "cols" },
       h("section", { class: "main" },
         h("h1", { class: "title" }, "PICK A ", h("span", { text: "GAME" })),
-        h("div", { class: "games" }, ...cards), rounds, start,
+        ...cards, h("div", { class: "startbar" }, rounds, start),
         host ? h("p", { class: "hint", text: "Everyone in the voice channel can join by opening the Activity." }) : null),
       h("div", { class: "side" }, playersPanel(v), board)));
 }
@@ -156,6 +177,10 @@ function play(v) {
   let body;
   if (q.kind === "price") body = priceQ(v, q, reveal);
   else if (q.kind === "hilo") body = hiloQ(v, q, reveal);
+  else if (q.kind === "year" || q.kind === "meta") body = numberQ(v, q, reveal);
+  else if (q.kind === "quick" || q.kind === "blurb" || q.kind === "dev") body = choiceQ(v, q, reveal);
+  else if (q.kind === "timeline") body = timelineQ(v, q, reveal);
+  else if (q.kind === "sketch") body = sketchQ(v, q, reveal);
   else body = guessQ(v, q, reveal);
   return h("div", { class: "screen play " + q.kind + (reveal ? " reveal" : "") }, topbar(v),
     h("div", { class: "timer" }, h("div", { class: "bar", id: "bar" })),
@@ -191,7 +216,8 @@ function hiloQ(v, q, reveal) {
 }
 
 function guessQ(v, q, reveal) {
-  const shot = h("div", { class: "shotwrap" }, h("img", { id: "shot", class: "shot", src: pic(q.shot), alt: "A screenshot from the game", width: 600, height: 338 }));
+  const shot = h("div", { class: "shotwrap" + (q.kind === "zoom" ? " zoom" : "") }, h("img", { id: "shot", class: "shot", src: pic(q.shot), alt: "A screenshot from the game", width: 600, height: 338,
+    style: q.focus ? { transformOrigin: `${q.focus.x}% ${q.focus.y}%` } : null }));
   const hints = h("div", { class: "meta", id: "hints" });
   if (reveal) {
     const got = v.players.filter(p => p.gained > 0);
@@ -208,13 +234,147 @@ function guessQ(v, q, reveal) {
     : h("div", { class: "row" }, input, h("button", { class: "btn", text: "Guess", onclick: go })));
 }
 
+// Release Year and Critic Score: a slider with a big number, then lock it in
+function numberQ(v, q, reveal) {
+  const yr = q.kind === "year";
+  const g = q.game;
+  const box = h("div", { class: "qcard" }, art(reveal && q.reveal?.shot && yr ? { ...g, header: q.reveal.header } : g), h("h2", { text: g.name }), meta(yr ? { ...g, year: reveal ? q.reveal.year : null } : g));
+  if (reveal) return h("div", {}, box, h("div", { class: "answer" }, h("small", { text: yr ? "It came out in" : "Metacritic gave it" }), h("strong", { text: String(q.answer) })));
+  const mine = v.you?.answer;
+  if (mine) return h("div", {}, box, h("p", { class: "locked", text: `Locked in at ${mine}. Waiting for the others…` }));
+  const min = yr ? 1990 : 20, max = yr ? 2026 : 100, start = yr ? 2014 : 75;
+  const out = h("div", { class: "bignum", text: String(start) });
+  const slide = h("input", { id: "ans", type: "range", min: String(min), max: String(max), step: "1", value: String(start), "aria-label": yr ? "Release year" : "Metacritic score" });
+  slide.addEventListener("input", () => { out.textContent = slide.value; });
+  const nudge = d => h("button", { class: "btn ghost nudge", text: d > 0 ? "+" : "−", onclick: () => { slide.value = String(Math.min(max, Math.max(min, Number(slide.value) + d))); out.textContent = slide.value; } });
+  return h("div", {}, box, h("p", { class: "ask", text: yr ? "What year did it come out on Steam?" : "What did the critics score it on Metacritic?" }), out,
+    h("div", { class: "row slide" }, nudge(-1), slide, nudge(1)),
+    h("div", { class: "row center" }, h("button", { class: "btn big", text: "Lock it in", onclick: () => send(slide.value) })));
+}
+
+// Screenshot Sprint, Description Detective and Who Made It?: four big buttons
+const SHAPES = ["▲", "◆", "●", "■"];
+function choiceQ(v, q, reveal) {
+  let top;
+  if (q.kind === "quick") top = h("div", { class: "shotwrap small" }, h("img", { class: "shot", src: pic(q.shot), alt: "A screenshot from the game", width: 600, height: 338 }));
+  else if (q.kind === "blurb") top = h("blockquote", { class: "blurb" }, q.text, h("div", { class: "meta" }, ...(q.genres || []).map(x => h("span", { class: "chip", text: x }))));
+  else top = h("div", { class: "qcard" }, art(q.game), h("h2", { text: q.game.name }), meta(q.game));
+  const ask = { quick: "Which game is this?", blurb: "Which game's store page says this?", dev: "Who made it?" }[q.kind];
+  const mine = v.you?.raw;
+  const counts = reveal ? q.choices.map((_, i) => v.players.filter(p => p.pick === i).length) : null;
+  const buttons = h("div", { class: "choices" }, ...q.choices.map((c, i) => h("button", {
+    class: `choice c${i}` + (reveal ? (i === q.answer ? " right" : mine === i ? " wrong" : " dim") : mine === i ? " picked" : mine !== null && mine !== undefined ? " dim" : ""),
+    disabled: reveal || (mine !== null && mine !== undefined), onclick: () => send(i) },
+    h("span", { class: "shape", text: SHAPES[i] }), h("span", { class: "ctext", text: c }), reveal && counts[i] ? h("span", { class: "count", text: String(counts[i]) }) : null)));
+  return h("div", {}, top, h("p", { class: "ask", text: reveal ? (q.kind === "dev" ? `Made by ${q.choices[q.answer]}.` : q.reveal ? `It was ${q.reveal.name}.` : "") : mine !== null && mine !== undefined ? "Locked in. Waiting for the others…" : ask }), buttons);
+}
+
+// Timeline: tap the games oldest to newest
+function timelineQ(v, q, reveal) {
+  const mine = v.you?.raw;
+  if (reveal) {
+    return h("div", {}, h("p", { class: "ask", text: "Oldest to newest:" }), h("div", { class: "tl" }, ...q.answer.map((gi, pos) => {
+      const g = q.games[gi];
+      return h("div", { class: "tlcard " + (Array.isArray(mine) && mine[pos] === gi ? "right" : "") }, h("span", { class: "tln", text: String(pos + 1) }), art(g), h("b", { text: g.name }), h("strong", { text: g.year }));
+    })));
+  }
+  if (Array.isArray(mine)) return h("div", {}, h("p", { class: "locked", text: "Locked in. Waiting for the others…" }));
+  const order = [];
+  const cards = q.games.map((g, i) => h("button", { class: "tlcard pick", "data-i": String(i), onclick: e => {
+    const at = order.indexOf(i);
+    if (at >= 0) order.splice(at, 1); else if (order.length < 4) order.push(i);
+    paint();
+  } }, h("span", { class: "tln" }), art(g), h("b", { text: g.name })));
+  const go = h("button", { class: "btn big", text: "Lock it in", disabled: true, onclick: () => send(order.slice()) });
+  const paint = () => {
+    cards.forEach((c, i) => { const at = order.indexOf(i); c.querySelector(".tln").textContent = at >= 0 ? String(at + 1) : ""; c.classList.toggle("on", at >= 0); });
+    go.disabled = order.length !== 4;
+  };
+  return h("div", {}, h("p", { class: "ask", text: "Tap them from oldest to newest. Tap again to undo." }), h("div", { class: "tl" }, ...cards),
+    h("div", { class: "row center" }, h("button", { class: "btn ghost", text: "Start over", onclick: () => { order.length = 0; paint(); } }), go));
+}
+
+// Sketch It: one artist draws, everyone else guesses
+const COLORS = ["#111111", "#ffffff", "#ef4444", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#8b5a2b"];
+const SIZES = [4, 10, 24, 60];
+function sketchQ(v, q, reveal) {
+  const artist = q.drawer === v.me;
+  const canvas = h("canvas", { id: "pad", class: "pad", width: 1000, height: 750 });
+  const wrap = h("div", { class: "padwrap" }, canvas);
+  setTimeout(() => repaint(), 0);
+  if (reveal) return h("div", {}, wrap, h("div", { class: "answer" }, h("small", { text: `${q.drawerName} was drawing` }), h("strong", { text: q.word })));
+  const hint = h("div", { class: "wordhint", id: "hint", text: artist ? q.word : q.hint });
+  if (artist) {
+    hookPen(canvas);
+    const tools = h("div", { class: "tools" },
+      ...COLORS.map(c => h("button", { class: "sw" + (pad.color === c ? " on" : ""), title: c === "#ffffff" ? "Eraser" : c, style: { background: c }, onclick: e => { pad.color = c; e.currentTarget.parentElement.querySelectorAll(".sw").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } })),
+      ...SIZES.map(s => h("button", { class: "sz" + (pad.size === s ? " on" : ""), title: `Brush ${s}`, onclick: e => { pad.size = s; e.currentTarget.parentElement.querySelectorAll(".sz").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }, h("i", { style: { width: Math.max(4, s / 3) + "px", height: Math.max(4, s / 3) + "px" } }))),
+      h("button", { class: "btn ghost", text: "↶ Undo", onclick: () => { pad.local.pop(); repaint(); penSend("undo"); } }),
+      h("button", { class: "btn ghost", text: "Clear", onclick: () => { pad.local = []; repaint(); penSend("clear"); } }));
+    return h("div", {}, h("div", { class: "drawhead" }, h("div", {}, h("small", { text: "You're drawing" }), hint), q.ref ? h("img", { class: "ref", src: pic(q.ref), alt: "", width: 184, height: 86 }) : null), wrap, tools,
+      h("p", { class: "hint", text: "No letters or numbers! Everyone else is guessing. You score for every player who gets it." }));
+  }
+  const input = h("input", { id: "ans", type: "text", placeholder: "Type the game's name", maxlength: "80", autocomplete: "off", spellcheck: "false", "aria-label": "Your guess", disabled: v.you?.gained > 0 });
+  const go = async () => { const val = input.value.trim(); if (!val) return; const r = await send(val); if (r === "wrong") { input.value = ""; input.classList.remove("shake"); void input.offsetWidth; input.classList.add("shake"); } };
+  input.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  if (!(v.you?.gained > 0)) setTimeout(() => input.focus(), 50);
+  return h("div", {}, h("div", { class: "drawhead" }, h("div", {}, h("small", { text: `${q.drawerName} is drawing` }), hint)), wrap,
+    v.you?.gained > 0 ? h("p", { class: "locked good", text: "You got it! Waiting for the others…" }) : h("div", { class: "row" }, input, h("button", { class: "btn", text: "Guess", onclick: go })),
+    h("div", { class: "feed", id: "feed" }));
+}
+function strokeTo(ctx, s, from = 0) {
+  ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (let i = from; i < s.p.length; i += 2) { if (i === from) ctx.moveTo(s.p[i], s.p[i + 1]); else ctx.lineTo(s.p[i], s.p[i + 1]); }
+  if (s.p.length === 2) ctx.lineTo(s.p[0] + 0.1, s.p[1]);
+  ctx.stroke();
+}
+function repaint() {
+  const c = document.getElementById("pad"); if (!c) return;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
+  const list = view?.question?.drawer === view?.me && view.phase === "question" ? pad.local : pad.strokes;
+  for (const s of list) strokeTo(ctx, s);
+  if (pad.cur) strokeTo(ctx, pad.cur);
+  pad.dirty = false; pad.fresh = null;
+}
+function hookPen(canvas) {
+  const at = e => { const r = canvas.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000), Math.round((e.clientY - r.top) / r.height * 750)]; };
+  canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); pad.cur = { c: pad.color, w: pad.size, p: at(e) }; repaint(); });
+  canvas.addEventListener("pointermove", e => {
+    if (!pad.cur) return;
+    const [x, y] = at(e), n = pad.cur.p.length;
+    if (Math.abs(x - pad.cur.p[n - 2]) + Math.abs(y - pad.cur.p[n - 1]) < 3) return;
+    pad.cur.p.push(x, y);
+    const ctx = canvas.getContext("2d"); strokeTo(ctx, { ...pad.cur, p: pad.cur.p.slice(-4) });
+  });
+  const end = () => { if (!pad.cur) return; pad.local.push(pad.cur); pad.out.push(pad.cur); pad.cur = null; penSend(); };
+  canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end); canvas.addEventListener("pointerleave", end);
+}
+// Long strokes go out in pieces while they're being drawn, so guessers see the drawing appear live.
+setInterval(() => {
+  if (!pad.cur || pad.cur.p.length < 4) return;
+  const piece = pad.cur; pad.local.push(piece); pad.out.push(piece);
+  pad.cur = { c: piece.c, w: piece.w, p: piece.p.slice(-2) };
+  penSend();
+}, 250);
+let penBusy = false;
+async function penSend(action = null) {
+  if (penBusy && !action) return;
+  penBusy = true;
+  const strokes = pad.out.splice(0, 40);
+  try { await api("api/draw", { instance, strokes, ...(action ? { action } : {}) }); } catch (e) { if (!/not your turn/i.test(e.message)) toast(e.message, "bad"); }
+  finally { penBusy = false; if (pad.out.length) penSend(); }
+}
+
 function revealFoot(v) {
-  if (v.question.kind === "price") {
+  if (["price", "year", "meta"].includes(v.question.kind)) {
     const rows = v.players.filter(p => p.answer).sort((a, b) => b.gained - a.gained);
     return h("div", { class: "guesses" }, ...rows.map(p => h("div", { class: "g" }, avatar(p, 28), h("span", { text: p.name }), h("b", { text: p.answer }), h("i", { text: "+" + p.gained }))),
       nextBar(v));
   }
-  return nextBar(v);
+  const scored = v.players.filter(p => p.gained > 0).sort((a, b) => b.gained - a.gained);
+  return h("div", {}, scored.length ? h("div", { class: "guesses" }, ...scored.map(p => h("div", { class: "g" }, avatar(p, 28), h("span", { text: p.name }), h("b", { text: p.answer || "" }), h("i", { text: "+" + p.gained })))) : null, nextBar(v));
 }
 function nextBar(v) {
   const last = v.round >= v.total;
@@ -241,10 +401,29 @@ function update(v) {
   startClock();
   const nextIn = document.getElementById("nextIn");
   if (nextIn && v.phase === "reveal") nextIn.textContent = `Next in ${Math.max(0, Math.ceil((v.deadline - serverNow()) / 1000))}s`;
+  if (v.question?.kind === "sketch") {
+    const hint = document.getElementById("hint");
+    if (hint && v.phase === "question" && v.question.drawer !== v.me) hint.textContent = v.question.hint;
+    const feed = document.getElementById("feed");
+    if (feed) feed.replaceChildren(...(v.question.feed || []).slice(-6).map(f => h("span", {}, h("b", { text: f.name + ": " }), f.text)));
+    const c = document.getElementById("pad");
+    if (c && v.question.drawer !== v.me) { if (pad.dirty || v.phase !== "question") repaint(); else if (pad.fresh) { const ctx = c.getContext("2d"); for (const s of pad.fresh) strokeTo(ctx, s); pad.fresh = null; } }
+  }
+  if (v.phase === "question" && v.question?.kind === "zoom") {
+    const shot = document.getElementById("shot");
+    const prog = Math.min(1, Math.max(0, (serverNow() - v.startedAt) / (v.seconds * 1000)));
+    if (shot) { shot.style.transition = "transform 1s linear"; shot.style.transform = `scale(${(1 + 7 * Math.pow(1 - prog, 2.2)).toFixed(3)})`; }
+  }
+  if (v.phase === "question" && v.question?.kind === "zoom") paintHints(v);
   if (v.phase === "question" && v.question?.kind === "guess") {
     const shot = document.getElementById("shot");
     const prog = Math.min(1, Math.max(0, (serverNow() - v.startedAt) / (v.seconds * 1000)));
     if (shot) { const blur = 26 * Math.pow(1 - prog, 1.4); shot.style.transition = "filter 1s linear, transform 1s linear"; shot.style.filter = `blur(${blur.toFixed(1)}px) saturate(${(0.6 + prog * 0.4).toFixed(2)})`; shot.style.transform = `scale(${(1.25 - prog * 0.25).toFixed(3)})`; }
+    paintHints(v);
+  }
+}
+function paintHints(v) {
+  {
     const hints = document.getElementById("hints"), hn = v.question.hint;
     if (hints) {
       const want = [hn.year && "📅 " + hn.year, ...(hn.genres || []), hn.dev && "🛠 " + hn.dev].filter(Boolean);

@@ -4,7 +4,7 @@ import { createArcade, nameMatches, buildQuestions, normName, GAMES, REVEAL_MS }
 import { arcadeMenu } from "../src/arcadebot.js";
 import { openDb } from "../src/db.js";
 
-const fact = (appid, name, price, recs, meta) => ({ v: 2, appid, name, year: "2020", genres: ["Action"], price, recs, meta, developer: "Dev " + appid, blurb: "x".repeat(40), shot: `https://shared.akamai.steamstatic.com/s/${appid}.jpg`, header: `https://shared.akamai.steamstatic.com/h/${appid}.jpg` });
+const fact = (appid, name, price, recs, meta) => ({ v: 2, appid, name, year: String(1995 + (appid % 30)), genres: ["Action"], price, recs, meta, developer: "Dev " + appid, blurb: "x".repeat(40), shot: `https://shared.akamai.steamstatic.com/s/${appid}.jpg`, header: `https://shared.akamai.steamstatic.com/h/${appid}.jpg` });
 const FACTS = Array.from({ length: 30 }, (_, i) => fact(100 + i, `Game ${String.fromCharCode(65 + (i % 26))}${i}`, 999 + i * 500, 1000 * (i + 1) ** 2, 60 + i));
 const setup = () => {
     let t = 1_000_000;
@@ -89,7 +89,7 @@ test("Higher or Lower pays for being right and fast; Name That Game takes close 
     assert.equal(g.answer({ instance: "i3", userId: "a", value: "nope nope" }).result, "wrong");
     go(10_000);
     v = g.state({ instance: "i3", userId: "b" });
-    assert.equal(v.question.hint.year, "2020", "the year shows once the picture starts to clear");
+    assert.match(v.question.hint.year, /^\d{4}$/, "the year shows once the picture starts to clear");
     assert.equal(v.question.hint.dev, null);
     const right = g.answer({ instance: "i3", userId: "b", value: name.toLowerCase() });
     assert.equal(right.result, "right"); assert.ok(right.view.you.gained > 500, "fast and first");
@@ -106,10 +106,84 @@ test("players who close the Activity drop out, and the host role moves on", () =
     assert.throws(() => a.state({ instance: "nope", userId: "b" }), /closed/);
 });
 
-test("the /together arcade menu lists the games with a Quick Launch button for each", () => {
+test("the /together arcade menu lists every game, grouped, with a launch button for each", () => {
     const m = arcadeMenu({ publicUrl: "https://svc.test/" });
     assert.match(m.embeds[0].title, /Game Night Arcade/);
-    assert.deepEqual(m.components[0].components.map(b => b.custom_id), ["arcade:price", "arcade:hilo", "arcade:guess"]);
-    assert.ok(m.components[0].components.every(b => b.style === 3 && /^Quick Launch /.test(b.label)));
+    const all = m.components.flatMap(r => r.components);
+    assert.equal(all.length, Object.keys(GAMES).length); assert.ok(m.components.every(r => r.components.length <= 5) && m.components.length <= 5);
+    assert.ok(all.every(b => b.style === 3 && b.custom_id === "arcade:" + Object.keys(GAMES).find(k => GAMES[k].name === b.label)));
+    assert.ok(m.embeds[0].fields.every(f => f.value.length <= 1024));
     assert.equal(m.embeds[0].thumbnail.url, "https://svc.test/logo.png");
+});
+
+test("bots fill in so one person can play: they answer on their own, never draw, and never count on the leaderboard", async () => {
+    const { a, db, adv } = setup();
+    a.join({ instance: "b1", guildId: "g9", user: u("solo", "Solo") });
+    a.control({ instance: "b1", userId: "solo", action: "addbot" });
+    assert.throws(() => a.control({ instance: "b1", userId: "nope", action: "addbot" }), /Only the host/);
+    void a.control({ instance: "b1", userId: "solo", action: "addbot" });
+    const v = a.state({ instance: "b1", userId: "solo" });
+    assert.equal(v.players.filter(p => p.bot).length, 2);
+    for (let i = 0; i < 6; i++) { try { a.control({ instance: "b1", userId: "solo", action: "addbot" }); } catch (e) { assert.match(e.message, /Up to 5 bots/); } }
+    assert.equal(a.state({ instance: "b1", userId: "solo" }).players.filter(p => p.bot).length, 5);
+    await a.start({ instance: "b1", userId: "solo", game: "quick", rounds: 5 });
+    assert.throws(() => a.control({ instance: "b1", userId: "solo", action: "addbot" }), /between games/);
+    adv(9000); // long enough for every bot's moment to come
+    const mid = a.state({ instance: "b1", userId: "solo" });
+    assert.equal(mid.players.filter(p => p.bot && p.answered).length, 5, "every bot answered");
+    // play it out; the bots go quiet after, and only the person is saved
+    for (let i = 0; i < 12; i++) { adv(10_000); a.state({ instance: "b1", userId: "solo" }); }
+    assert.equal(a.state({ instance: "b1", userId: "solo" }).phase, "results");
+    assert.deepEqual(db.arcadeTop("g9").map(r => r.user_id), ["solo"]);
+    // Sketch It with one person and bots: the person draws every time, the bots guess
+    a.control({ instance: "b1", userId: "solo", action: "lobby" });
+    await a.start({ instance: "b1", userId: "solo", game: "sketch", rounds: 5 });
+    const r = a._rooms.get("b1");
+    assert.equal(r.questions[r.idx].drawer, "solo");
+    assert.ok(a.state({ instance: "b1", userId: "solo" }).question.word, "the artist sees the word");
+});
+
+test("the new games: year and score guesses, four-answer rounds, Timeline, Zoom Out and Sketch It drawing", async () => {
+    const { a, adv } = setup();
+    a.join({ instance: "n", user: u("a") }); a.join({ instance: "n", user: u("b") });
+    const room = () => a._rooms.get("n"), q = () => room().questions[room().idx];
+    const play = async game => { a.control({ instance: "n", userId: "a", action: "lobby" }); await a.start({ instance: "n", userId: "a", game, rounds: 5 }); return q(); };
+    let x = await play("year");
+    a.answer({ instance: "n", userId: "a", value: x.answer }); let r = a.answer({ instance: "n", userId: "b", value: x.answer - 2 });
+    assert.deepEqual(r.view.players.map(p => [p.id, p.gained]).sort(), [["a", 1250], ["b", 700]]);
+    x = await play("meta");
+    assert.throws(() => a.answer({ instance: "n", userId: "a", value: 140 }), /0 to 100/);
+    x = await play("blurb");
+    assert.equal(x.choices.length, 4); assert.ok(!x.text.includes(x.choices[x.answer].split(":")[0]) || x.choices[x.answer].length < 3, "the name is blanked out");
+    const v = a.state({ instance: "n", userId: "a" });
+    assert.equal(v.question.answer, undefined); assert.equal(v.question.choices.length, 4);
+    a.answer({ instance: "n", userId: "a", value: x.answer }); r = a.answer({ instance: "n", userId: "b", value: (x.answer + 1) % 4 });
+    assert.equal(r.view.question.answer, x.answer);
+    assert.ok(r.view.players.find(p => p.id === "a").gained >= 500); assert.equal(r.view.players.find(p => p.id === "b").gained, 0);
+    x = await play("timeline");
+    assert.equal(x.games.length, 4); assert.equal(a.state({ instance: "n", userId: "a" }).question.games[0].year, undefined, "years stay hidden");
+    assert.throws(() => a.answer({ instance: "n", userId: "a", value: [0, 0, 1, 2] }), /all four/);
+    a.answer({ instance: "n", userId: "a", value: x.answer }); r = a.answer({ instance: "n", userId: "b", value: [...x.answer].reverse() });
+    assert.ok(r.view.players.find(p => p.id === "a").gained >= 1000);
+    x = await play("zoom");
+    assert.ok(x.focus.x >= 20 && x.focus.x <= 80);
+    // Sketch It: only the artist draws, guessers get the strokes they're missing, and a clear sends everything again
+    x = await play("sketch");
+    const artist = x.drawer, guesser = artist === "a" ? "b" : "a";
+    assert.throws(() => a.draw({ instance: "n", userId: guesser, strokes: [] }), /not your turn/);
+    assert.equal(a.state({ instance: "n", userId: guesser }).question.word, null, "guessers don't see the word");
+    a.draw({ instance: "n", userId: artist, strokes: [{ c: "#ff0000", w: 10, p: [1, 2, 3, 4] }, { c: "javascript:x", w: 999, p: [5, 6, 7, 8, 9, 10] }] });
+    let gv = a.state({ instance: "n", userId: guesser, since: 0, gen: -1 }).question;
+    assert.equal(gv.strokes.length, 2); assert.equal(gv.strokes[1].c, "#ffffff"); assert.equal(gv.strokes[1].w, 10);
+    a.draw({ instance: "n", userId: artist, strokes: [{ c: "#00ff00", w: 4, p: [0, 0, 9, 9] }] });
+    gv = a.state({ instance: "n", userId: guesser, since: 2, gen: gv.gen }).question;
+    assert.equal(gv.from, 2); assert.equal(gv.strokes.length, 1);
+    const g0 = gv.gen; a.draw({ instance: "n", userId: artist, action: "clear" });
+    gv = a.state({ instance: "n", userId: guesser, since: 3, gen: g0 }).question;
+    assert.equal(gv.from, 0); assert.equal(gv.total, 0);
+    assert.throws(() => a.answer({ instance: "n", userId: artist, value: x.answer }), /You're the one drawing/);
+    r = a.answer({ instance: "n", userId: guesser, value: x.answer });
+    assert.equal(r.view.phase, "reveal");
+    assert.equal(r.view.players.find(p => p.id === artist).gained, 150, "the artist scores for each right guess");
+    adv(1);
 });

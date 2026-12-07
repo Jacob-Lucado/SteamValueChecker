@@ -2578,8 +2578,14 @@ test("Game Night Arcade: two players in one voice channel play Price Check insid
         const pal = await open("c-pal");
         await pal.page.getByText("Waiting for the host to start…").waitFor({ timeout: 15_000 });
         await host.page.locator("#plist li", { hasText: "Pal" }).waitFor({ timeout: 10_000 });
-        assert.equal(await pal.page.locator(".game[disabled]").count(), 3, "only the host picks");
+        assert.equal(await pal.page.locator(".game[disabled]").count(), 12, "only the host picks");
+        // bots: the host can add one to try things, and take it back out
+        await host.page.getByRole("button", { name: "🤖 Add a bot" }).click();
+        await pal.page.locator("#plist li", { hasText: "BOT" }).waitFor({ timeout: 5000 });
+        assert.equal(await pal.page.getByRole("button", { name: "🤖 Add a bot" }).count(), 0, "only the host adds bots");
         if (process.env.SHOT_DIR) await host.page.screenshot({ path: `${process.env.SHOT_DIR}/arcade-lobby.png` });
+        await host.page.locator("#plist li", { hasText: "BOT" }).locator(".kick").click();
+        await host.page.locator("#plist li", { hasText: "BOT" }).waitFor({ state: "detached", timeout: 5000 });
         await host.page.locator("#start").click();
         await host.page.locator("#ans").waitFor({ timeout: 15_000 });
         await pal.page.locator("#ans").waitFor({ timeout: 15_000 });

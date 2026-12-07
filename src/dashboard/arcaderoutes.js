@@ -91,14 +91,18 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                     const b = await body(req);
                     return out(res, 200, arcade.join({ instance: inst(b.instance), guildId: snow(b.guild), channelId: snow(b.channel), user: me })), true;
                 }
-                if (req.method === "GET" && p === "/activity/api/state") return out(res, 200, arcade.state({ instance: inst(url.searchParams.get("i")), userId: u.id })), true;
+                if (req.method === "GET" && p === "/activity/api/state") return out(res, 200, arcade.state({ instance: inst(url.searchParams.get("i")), userId: u.id, since: url.searchParams.get("s"), gen: url.searchParams.has("g") ? url.searchParams.get("g") : -1 })), true;
+                if (req.method === "POST" && p === "/activity/api/draw") {
+                    const b = await readJson(req, 200_000);
+                    return out(res, 200, arcade.draw({ instance: inst(b.instance), userId: u.id, strokes: b.strokes, action: b.action === "clear" || b.action === "undo" ? b.action : null })), true;
+                }
                 if (req.method === "POST" && p === "/activity/api/start") {
                     const b = await body(req);
                     return out(res, 200, await arcade.start({ instance: inst(b.instance), userId: u.id, game: String(b.game ?? ""), rounds: b.rounds })), true;
                 }
                 if (req.method === "POST" && p === "/activity/api/answer") {
                     const b = await body(req);
-                    return out(res, 200, arcade.answer({ instance: inst(b.instance), userId: u.id, value: typeof b.value === "string" ? b.value.slice(0, 80) : b.value })), true;
+                    return out(res, 200, arcade.answer({ instance: inst(b.instance), userId: u.id, value: typeof b.value === "string" ? b.value.slice(0, 80) : Array.isArray(b.value) ? b.value.slice(0, 4) : b.value })), true;
                 }
                 if (req.method === "POST" && p === "/activity/api/control") {
                     const b = await body(req);

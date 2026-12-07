@@ -2,8 +2,8 @@
 // Everyone in the same Activity shares one room (Discord's instance id). The room moves on by itself: each request
 // calls tick(), which ends a question when its time is up or everyone has answered, and starts the next one after the reveal.
 // Game data is the same public Steam facts the trivia and higher-or-lower games use. Nothing here is secret but the answers,
-// which never leave the server until the reveal.
-import { POOL } from "./trivia.js";
+// which never leave the server until the reveal (the person drawing in Sketch It sees theirs, nobody else does).
+import { POOL, maskTitle } from "./trivia.js";
 import { STATS } from "./hilo.js";
 import { UserError } from "./errors.js";
 
@@ -28,17 +28,44 @@ export function arcadeStore({ run, all }) {
     };
 }
 
+// Every game, in the order the lobby shows them. `group` sorts them into the lobby's three rows.
 export const GAMES = {
-    price: { name: "Price Check", emoji: "💸", blurb: "Guess what a game cost at launch. Closest guess scores the most.", seconds: 20 },
-    hilo: { name: "Higher or Lower", emoji: "📈", blurb: "Two games, one stat. Is the second one higher or lower? Faster right answers score more.", seconds: 12 },
-    guess: { name: "Name That Game", emoji: "🔍", blurb: "A blurry screenshot sharpens second by second. Type the game's name before everyone else.", seconds: 25 }
+    price: { name: "Price Check", emoji: "💸", group: "number", blurb: "Guess what a game cost at launch. Closest guess scores the most.", seconds: 20 },
+    year: { name: "Release Year", emoji: "📅", group: "number", blurb: "What year did it come out? Spot on scores big, close still counts.", seconds: 15 },
+    meta: { name: "Critic Score", emoji: "⭐", group: "number", blurb: "Guess the Metacritic score. Were the critics kind?", seconds: 15 },
+    hilo: { name: "Higher or Lower", emoji: "📈", group: "quick", blurb: "Two games, one stat. Is the second one higher or lower? Faster right answers score more.", seconds: 12 },
+    quick: { name: "Screenshot Sprint", emoji: "⚡", group: "quick", blurb: "One screenshot, four games. Tap the right one before anyone else.", seconds: 10 },
+    blurb: { name: "Description Detective", emoji: "🕵️", group: "quick", blurb: "Read the store page blurb with the name blanked out. Which game is it?", seconds: 15 },
+    dev: { name: "Who Made It?", emoji: "🛠️", group: "quick", blurb: "Here's the game. Pick the studio that made it.", seconds: 12 },
+    timeline: { name: "Timeline", emoji: "🧭", group: "quick", blurb: "Four games. Tap them from oldest to newest.", seconds: 25 },
+    guess: { name: "Name That Game", emoji: "🔍", group: "party", blurb: "A blurry screenshot sharpens second by second. Type the game's name before everyone else.", seconds: 25 },
+    zoom: { name: "Zoom Out", emoji: "🔭", group: "party", blurb: "A tiny corner of a screenshot slowly zooms out. Name the game as soon as you know it.", seconds: 25 },
+    sketch: { name: "Sketch It", emoji: "🎨", group: "party", blurb: "Take turns drawing a game while everyone else guesses. Bots can guess too.", seconds: 75 },
+    mix: { name: "Marathon", emoji: "🎲", group: "party", blurb: "A bit of everything: a shuffled mix of the number and quick-fire games.", seconds: 15 }
 };
+export const GROUPS = { number: "Guess the number", quick: "Quick-fire", party: "Big party" };
+const MIX = ["price", "year", "meta", "hilo", "quick", "blurb", "dev", "timeline", "guess"];
+const KIND = { price: "number", year: "number", meta: "number", hilo: "hilo", quick: "choice", blurb: "choice", dev: "choice", timeline: "order", guess: "text", zoom: "text", sketch: "draw" };
+const TEXTISH = new Set(["guess", "zoom", "sketch"]);
+
 export const REVEAL_MS = 7000;
 export const MAX_PLAYERS = 16;
 const IDLE_MS = 25_000; // a player who stops checking in this long has left
 const ROOM_TTL = 30 * 60_000;
+const MAX_STROKES = 1500;
+export const MAX_BOTS = 5;
+const BOTS = [["Byte", 0.55], ["Pixel", 0.7], ["Glitch", 0.4], ["Turbo", 0.8], ["Nova", 0.62], ["Sprocket", 0.48]];
+
+// A wider set of well-known games than trivia's, so a long night doesn't repeat. Any id Steam doesn't answer for is skipped.
+export const ARCADE_POOL = [...new Set([...POOL,
+    1172470, 2050650, 1888930, 990080, 1716740, 230410, 1238810, 1517290, 1222670, 949230, 394360, 281990, 1466860, 813780, 1222140, 418370, 883710,
+    952060, 1196590, 601150, 1551360, 1293830, 1259420, 2322010, 2420110, 1144200, 1145350, 1794680, 1868140, 2379780, 739630, 548430, 553850, 1203620,
+    251570, 242760, 1326470, 264710, 848450, 526870, 457140, 588650, 250900, 268910, 1057090, 387290, 1240440, 976730, 782330, 379720, 12210, 204100,
+    1446780, 582010, 570940, 335300, 1627720, 2215430, 1778820, 1364780, 1384160, 391540, 1150690, 753640, 1172620, 945360, 1097150, 1599340, 238960,
+    2344520, 1063730, 431960, 1240440, 218620, 8870, 72850, 489830, 22380, 377160, 1716740, 1245620, 2138330, 239140, 1817190, 1328670, 1903340])];
 
 const usd = cents => "$" + (cents / 100).toFixed(2);
+const shuffle = (arr, rand) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /** Lowercase letters and numbers only, with roman numerals and "&" made plain, so "Hades II" and "hades 2" match. */
 export function normName(s) {
     return String(s ?? "").toLowerCase().replace(/&/g, " and ").replace(/['’™®:]/g, "").replace(/\b(ii|iii|iv)\b/g, m => ({ ii: "2", iii: "3", iv: "4" })[m])
@@ -60,31 +87,87 @@ export function nameMatches(guess, name) {
     const full = normName(name), short = normName(String(name).split(/[:\-–—]/)[0]);
     return [full, short].filter(x => x.length >= 2).some(t => g === t || (t.length >= 6 && lev(g, t) <= (t.length >= 12 ? 2 : 1)));
 }
-
-/** One game's questions, picked from the facts. Returns [] when there aren't enough usable games. */
-export function buildQuestions(game, facts, count, rand = Math.random) {
-    const list = [...facts.filter(Boolean)].sort(() => rand() - 0.5);
-    const art = f => ({ appid: f.appid, name: f.name, header: f.header, year: f.year, genres: f.genres });
-    if (game === "price") return list.filter(f => Number.isFinite(f.price) && f.price >= 299).slice(0, count).map(f => ({ kind: "price", game: art(f), answer: f.price }));
-    if (game === "guess") return list.filter(f => f.shot).slice(0, count).map(f => ({ kind: "guess", shot: f.shot, hint: { year: f.year, genres: f.genres, dev: f.developer ?? null }, answer: f.name, game: art(f) }));
-    if (game === "hilo") {
-        const out = [];
-        for (let i = 0; out.length < count && i < count * 8; i++) {
-            const stat = ["price", "reviews", "meta"][Math.floor(rand() * 3)], S = STATS[stat];
-            const ok = list.filter(f => S.get(f) !== null && (stat !== "price" || S.get(f) > 0));
-            if (ok.length < 2) continue;
-            const a = ok[Math.floor(rand() * ok.length)];
-            const others = ok.filter(f => f.appid !== a.appid && !S.tooClose(S.get(a), S.get(f)) && !out.some(q => q.b.appid === f.appid));
-            if (!others.length) continue;
-            const b = others[Math.floor(rand() * others.length)];
-            out.push({ kind: "hilo", stat, label: S.label, a: { ...art(a), value: S.fmt(S.get(a)) }, b: art(b), bValue: S.fmt(S.get(b)), answer: S.get(b) > S.get(a) ? "h" : "l" });
-        }
-        return out;
-    }
-    throw new UserError("Pick a game.");
+/** "Hades II" -> "_ _ _ _ _   _ _", with some letters shown as the round goes on (Sketch It's hint). */
+export function wordHint(name, reveal = 0) {
+    const chars = [...String(name)];
+    const letters = chars.map((c, i) => (/[a-z0-9]/i.test(c) ? i : -1)).filter(i => i >= 0);
+    const show = new Set(letters.filter((_, k) => k % 4 === 0).slice(0, Math.floor(reveal * Math.ceil(letters.length / 4))));
+    return chars.map((c, i) => (/[a-z0-9]/i.test(c) ? (show.has(i) ? c.toUpperCase() : "_") : c === " " ? " " : c)).join(" ");
 }
 
-export function createArcade({ db = null, loadFacts, pool = POOL, now = () => Date.now(), rand = Math.random }) {
+const art = f => ({ appid: f.appid, name: f.name, header: f.header, year: f.year, genres: f.genres });
+const year = f => Number(f.year);
+
+/** One game's questions, picked from the facts. Returns fewer (or none) when there aren't enough usable games. */
+export function buildQuestions(game, facts, count, rand = Math.random) {
+    const list = shuffle(facts.filter(Boolean), rand);
+    const used = new Set();
+    const take = (pred, n = 1) => { const out = list.filter(f => !used.has(f.appid) && pred(f)).slice(0, n); out.forEach(f => used.add(f.appid)); return out; };
+    const others = (f, n, pred = () => true) => shuffle(list.filter(x => x.appid !== f.appid && pred(x)), rand).slice(0, n);
+    const choices = (right, wrong) => { const all = shuffle([right, ...wrong], rand); return { choices: all, answer: all.indexOf(right) }; };
+    const one = kind => {
+        const sec = GAMES[kind].seconds;
+        if (kind === "price") { const [f] = take(x => Number.isFinite(x.price) && x.price >= 299); return f && { kind, seconds: sec, game: art(f), answer: f.price }; }
+        if (kind === "year") { const [f] = take(x => year(x) >= 1990); return f && { kind, seconds: sec, game: art(f), answer: year(f), shot: f.shot }; }
+        if (kind === "meta") { const [f] = take(x => Number.isFinite(x.meta) && x.meta > 0); return f && { kind, seconds: sec, game: art(f), answer: x0(f.meta) }; }
+        if (kind === "guess" || kind === "zoom") {
+            const [f] = take(x => x.shot);
+            return f && { kind, seconds: sec, shot: f.shot, hint: { year: f.year, genres: f.genres, dev: f.developer ?? null }, answer: f.name, game: art(f),
+                ...(kind === "zoom" ? { focus: { x: Math.round(20 + rand() * 60), y: Math.round(25 + rand() * 50) } } : {}) };
+        }
+        if (kind === "quick") {
+            const [f] = take(x => x.shot); if (!f) return null;
+            const wrong = others(f, 3).map(x => x.name); if (wrong.length < 3) return null;
+            return { kind, seconds: sec, shot: f.shot, game: art(f), ...choices(f.name, wrong) };
+        }
+        if (kind === "blurb") {
+            const [f] = take(x => x.blurb && x.blurb.length >= 40); if (!f) return null;
+            const wrong = others(f, 3).map(x => x.name); if (wrong.length < 3) return null;
+            return { kind, seconds: sec, text: maskTitle(f.blurb, f.name), genres: f.genres, game: art(f), ...choices(f.name, wrong) };
+        }
+        if (kind === "dev") {
+            const [f] = take(x => x.developer); if (!f) return null;
+            const wrong = [...new Set(others(f, 12, x => x.developer && x.developer !== f.developer).map(x => x.developer))].slice(0, 3);
+            if (wrong.length < 3) return null;
+            return { kind, seconds: sec, game: art(f), ...choices(f.developer, wrong) };
+        }
+        if (kind === "timeline") {
+            const pick = [], years = new Set();
+            for (const f of list) { if (used.has(f.appid) || !(year(f) >= 1990) || years.has(year(f))) continue; pick.push(f); years.add(year(f)); if (pick.length === 4) break; }
+            if (pick.length < 4) return null;
+            pick.forEach(f => used.add(f.appid));
+            const games = shuffle(pick, rand).map(art);
+            const answer = games.map((g, i) => [i, Number(g.year)]).sort((a, b) => a[1] - b[1]).map(([i]) => i);
+            return { kind, seconds: sec, games, answer };
+        }
+        if (kind === "hilo") {
+            for (let i = 0; i < 8; i++) {
+                const stat = ["price", "reviews", "meta"][Math.floor(rand() * 3)], S = STATS[stat];
+                const ok = list.filter(f => S.get(f) !== null && (stat !== "price" || S.get(f) > 0));
+                if (ok.length < 2) continue;
+                const a = ok[Math.floor(rand() * ok.length)];
+                const bs = ok.filter(f => f.appid !== a.appid && !used.has(f.appid) && !S.tooClose(S.get(a), S.get(f)));
+                if (!bs.length) continue;
+                const b = bs[Math.floor(rand() * bs.length)]; used.add(b.appid);
+                return { kind, seconds: sec, stat, label: S.label, a: { ...art(a), value: S.fmt(S.get(a)) }, b: art(b), bValue: S.fmt(S.get(b)), answer: S.get(b) > S.get(a) ? "h" : "l" };
+            }
+            return null;
+        }
+        if (kind === "sketch") { const [f] = take(x => x.name && x.name.length <= 28 && x.header); return f && { kind, seconds: sec, answer: f.name, game: art(f) }; }
+        throw new UserError("Pick a game.");
+    };
+    const x0 = n => Math.round(Number(n));
+    if (!GAMES[game]) throw new UserError("Pick a game.");
+    const out = [];
+    for (let i = 0; out.length < count && i < count * 3; i++) {
+        const kind = game === "mix" ? MIX[(i + Math.floor(rand() * MIX.length)) % MIX.length] : game;
+        const q = one(kind);
+        if (q) out.push(q);
+    }
+    return out;
+}
+
+export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = () => Date.now(), rand = Math.random }) {
     const rooms = new Map();
 
     function room(id) {
@@ -95,6 +178,7 @@ export function createArcade({ db = null, loadFacts, pool = POOL, now = () => Da
     function sweep() {
         for (const [id, r] of rooms) if (now() - r.touched > ROOM_TTL) rooms.delete(id);
     }
+    const qlen = r => (r.questions[r.idx]?.seconds ?? GAMES[r.game].seconds) * 1000;
 
     /** Join (or rejoin) the room for this Activity instance. The first one in is the host. */
     function join({ instance, guildId = null, channelId = null, user }) {
@@ -102,7 +186,7 @@ export function createArcade({ db = null, loadFacts, pool = POOL, now = () => Da
         const id = String(instance ?? "").slice(0, 120);
         if (!id) throw new UserError("Open this from a voice channel's Activities.");
         let r = rooms.get(id);
-        if (!r) { r = { id, guildId, channelId, players: new Map(), host: user.id, phase: "lobby", game: "price", rounds: 5, idx: -1, questions: [], deadline: 0, startedAt: 0, version: 0, touched: now(), last: null }; rooms.set(id, r); }
+        if (!r) { r = { id, guildId, channelId, players: new Map(), host: user.id, phase: "lobby", game: "price", rounds: 5, idx: -1, questions: [], deadline: 0, startedAt: 0, version: 0, touched: now(), last: null, strokes: [], gen: 0, turn: 0 }; rooms.set(id, r); }
         r.guildId ??= guildId; r.channelId ??= channelId;
         const p = r.players.get(user.id);
         if (!p && r.players.size >= MAX_PLAYERS) throw new UserError(`This room is full (${MAX_PLAYERS} players).`);
@@ -113,15 +197,20 @@ export function createArcade({ db = null, loadFacts, pool = POOL, now = () => Da
     }
     const bump = r => { r.version++; r.touched = now(); };
     const present = r => [...r.players.values()].filter(p => now() - p.seen < IDLE_MS);
+    const answered = (q, p) => (TEXTISH.has(q.kind) ? p.gained > 0 : p.answer !== null);
 
     function tick(r) {
         // people who closed the Activity drop out; the host role moves on to someone still here
-        for (const p of [...r.players.values()]) if (now() - p.seen > IDLE_MS) { r.players.delete(p.id); bump(r); }
-        if (!r.players.has(r.host) && r.players.size) { r.host = [...r.players.keys()][0]; bump(r); }
+        for (const p of [...r.players.values()]) if (p.bot) p.seen = now(); else if (now() - p.seen > IDLE_MS) { r.players.delete(p.id); bump(r); }
+        // with no people left, the bots go home too
+        if (![...r.players.values()].some(p => !p.bot)) { for (const p of [...r.players.values()]) r.players.delete(p.id); return; }
+        if (!r.players.has(r.host) || r.players.get(r.host)?.bot) { const h = [...r.players.values()].find(p => !p.bot); if (h && h.id !== r.host) { r.host = h.id; bump(r); } }
         if (r.phase === "question") {
-            const q = r.questions[r.idx], all = present(r);
-            const done = all.length > 0 && all.every(p => (q.kind === "guess" ? p.gained > 0 : p.answer !== null));
-            if (now() >= r.deadline || done) reveal(r);
+            const q = r.questions[r.idx];
+            botMoves(r, q);
+            const all = present(r).filter(p => p.id !== q.drawer);
+            if (q.kind === "sketch" && !r.players.has(q.drawer)) return reveal(r); // the artist left
+            if (now() >= r.deadline || (all.length > 0 && all.every(p => answered(q, p)))) reveal(r);
         } else if (r.phase === "reveal" && now() >= r.deadline) {
             if (r.idx + 1 >= r.questions.length) finish(r); else ask(r, r.idx + 1);
         }
@@ -129,22 +218,68 @@ export function createArcade({ db = null, loadFacts, pool = POOL, now = () => Da
 
     function ask(r, i) {
         r.idx = i; r.phase = "question"; r.startedAt = now();
-        r.deadline = now() + GAMES[r.game].seconds * 1000;
-        for (const p of r.players.values()) { p.answer = null; p.answeredAt = 0; p.gained = 0; p.guesses = 0; }
+        const q = r.questions[i];
+        if (q.kind === "sketch") {
+            // the next artist in turn, among the people still here
+            const ids = [...r.players.values()].filter(p => !p.bot).map(p => p.id);
+            q.drawer = ids[r.turn % ids.length]; r.turn++;
+            r.strokes = []; r.gen++;
+        }
+        r.deadline = now() + qlen(r);
+        for (const p of r.players.values()) {
+            p.answer = null; p.answeredAt = 0; p.gained = 0; p.guesses = 0;
+            // a bot decides now when it'll answer and whether it knows this one; better bots answer sooner and right more often
+            if (p.bot) {
+                const text = TEXTISH.has(q.kind);
+                p.plan = { at: r.startedAt + qlen(r) * (text ? 0.3 + rand() * 0.55 : 0.15 + rand() * (0.75 - p.skill * 0.45)), knows: rand() < (text ? p.skill * (q.kind === "sketch" ? 0.55 : 0.85) : p.skill), done: false };
+            }
+        }
         bump(r);
     }
 
+    /** Bots answer when their planned moment comes, a little off when they "don't know". */
+    function botMoves(r, q) {
+        for (const p of r.players.values()) {
+            if (!p.bot || !p.plan || p.plan.done || now() < p.plan.at) continue;
+            p.plan.done = true;
+            const k = p.plan.knows, wobble = (spread) => (rand() - 0.5) * 2 * spread * (k ? 0.25 : 1);
+            let v = null;
+            if (q.kind === "price") v = Math.max(99, Math.round(q.answer * (1 + wobble(0.6)) / 100) * 100 - 1);
+            else if (q.kind === "year") v = Math.max(1990, Math.min(2026, q.answer + Math.round(wobble(6))));
+            else if (q.kind === "meta") v = Math.max(20, Math.min(100, q.answer + Math.round(wobble(15))));
+            else if (q.kind === "hilo") v = k ? q.answer : (q.answer === "h" ? "l" : "h");
+            else if (KIND[q.kind] === "choice") v = k ? q.answer : [0, 1, 2, 3].filter(i => i !== q.answer)[Math.floor(rand() * 3)];
+            else if (q.kind === "timeline") { v = q.answer.slice(); if (!k) { const i = Math.floor(rand() * 3); [v[i], v[i + 1]] = [v[i + 1], v[i]]; } }
+            if (v !== null) { p.answer = v; p.answeredAt = now(); bump(r); continue; }
+            if (TEXTISH.has(q.kind) && k) {
+                const first = ![...r.players.values()].some(x => x.id !== p.id && x.id !== q.drawer && x.gained > 0);
+                p.gained = 200 + Math.round(800 * Math.max(0, 1 - (now() - r.startedAt) / qlen(r))) + (first ? 150 : 0);
+                p.answer = q.answer; p.answeredAt = now(); bump(r);
+            }
+        }
+    }
+
+    const speed = (r, p) => Math.max(0, 1 - (p.answeredAt - r.startedAt) / qlen(r));
+    function closest(players, off, base) {
+        const tried = players.filter(p => Number.isFinite(p.answer));
+        const best = tried.length ? Math.min(...tried.map(off)) : null;
+        for (const p of tried) p.gained = Math.max(0, Math.round(base(off(p)))) + (off(p) === best ? 250 : 0);
+    }
     function reveal(r) {
-        const q = r.questions[r.idx], len = GAMES[r.game].seconds * 1000;
+        const q = r.questions[r.idx];
         const players = [...r.players.values()];
-        if (q.kind === "price") {
-            const tried = players.filter(p => Number.isFinite(p.answer));
-            const off = p => Math.abs(p.answer - q.answer);
-            const best = tried.length ? Math.min(...tried.map(off)) : null;
-            for (const p of tried) p.gained = Math.max(0, Math.round(1000 * (1 - off(p) / Math.max(q.answer, 1)))) + (off(p) === best ? 250 : 0);
-        } else if (q.kind === "hilo") {
-            for (const p of players) p.gained = p.answer === q.answer ? 500 + Math.round(500 * Math.max(0, 1 - (p.answeredAt - r.startedAt) / len)) : 0;
-        } // "guess" points are given when the right name comes in
+        if (q.kind === "price") closest(players, p => Math.abs(p.answer - q.answer), d => 1000 * (1 - d / Math.max(q.answer, 1)));
+        else if (q.kind === "year") closest(players, p => Math.abs(p.answer - q.answer), d => 1000 - d * 150);
+        else if (q.kind === "meta") closest(players, p => Math.abs(p.answer - q.answer), d => 1000 - d * 40);
+        else if (q.kind === "hilo" || KIND[q.kind] === "choice") for (const p of players) p.gained = p.answer === q.answer ? 500 + Math.round(500 * speed(r, p)) : 0;
+        else if (q.kind === "timeline") for (const p of players) {
+            if (!Array.isArray(p.answer)) continue;
+            const right = p.answer.filter((v, i) => v === q.answer[i]).length;
+            p.gained = right * 200 + (right === 4 ? 200 + Math.round(400 * speed(r, p)) : 0);
+        } else if (q.kind === "sketch") {
+            const art = r.players.get(q.drawer);
+            if (art) art.gained = Math.min(1000, 150 * players.filter(p => p.id !== q.drawer && p.gained > 0).length);
+        } // name-the-game points are given when the right name comes in
         for (const p of players) p.score += p.gained;
         r.phase = "reveal"; r.deadline = now() + REVEAL_MS;
         bump(r);
@@ -153,10 +288,10 @@ export function createArcade({ db = null, loadFacts, pool = POOL, now = () => Da
     function finish(r) {
         r.phase = "results"; r.deadline = 0;
         const ranked = [...r.players.values()].sort((a, b) => b.score - a.score);
-        r.last = { game: r.game, ranked: ranked.map(p => ({ id: p.id, name: p.name, avatar: p.avatar, score: p.score })) };
+        r.last = { game: r.game, ranked: ranked.map(p => ({ id: p.id, name: p.name, avatar: p.avatar, score: p.score, bot: Boolean(p.bot) })) };
         if (db?.noteArcade && r.guildId) {
             const top = ranked[0]?.score ?? 0;
-            for (const p of ranked) { try { db.noteArcade(r.guildId, p.id, p.name, p.score, top > 0 && p.score === top); } catch { /* the game still ends */ } }
+            for (const p of ranked) { if (p.bot) continue; try { db.noteArcade(r.guildId, p.id, p.name, p.score, top > 0 && p.score === top); } catch { /* the game still ends */ } }
         }
         bump(r);
     }
@@ -167,15 +302,18 @@ export function createArcade({ db = null, loadFacts, pool = POOL, now = () => Da
         if (r.host !== userId) throw new UserError("Only the host can start the game.");
         if (r.phase === "question" || r.phase === "reveal") throw new UserError("A game is already going.");
         if (!GAMES[game]) throw new UserError("Pick a game.");
+        if (game === "sketch" && present(r).length < 2) throw new UserError("Sketch It needs at least 2 players: someone has to guess!");
         if (r.loading) throw new UserError("Getting the games ready…");
-        const n = [5, 8, 10].includes(Number(rounds)) ? Number(rounds) : 5;
+        let n = [5, 8, 10].includes(Number(rounds)) ? Number(rounds) : 5;
+        if (game === "sketch") n = Math.min(n, Math.max(2, present(r).length * 2)); // everyone draws once or twice
         r.loading = true; bump(r);
         try {
-            const ids = [...pool].sort(() => rand() - 0.5).slice(0, Math.min(pool.length, n * 4 + 8));
+            const per = game === "timeline" ? 5 : game === "mix" ? 3 : 2;
+            const ids = shuffle(pool, rand).slice(0, Math.min(pool.length, n * per + 12));
             const facts = (await Promise.all(ids.map(id => loadFacts(id).catch(() => null)))).filter(Boolean);
             const qs = buildQuestions(game, facts, n, rand);
             if (qs.length < Math.min(3, n)) throw new UserError("I couldn't reach Steam for game info just now. Try again in a minute.");
-            Object.assign(r, { game, rounds: qs.length, questions: qs, last: null });
+            Object.assign(r, { game, rounds: qs.length, questions: qs, last: null, turn: Math.floor(rand() * 100) });
             for (const p of r.players.values()) p.score = 0;
             ask(r, 0);
         } finally { r.loading = false; bump(r); }
@@ -190,32 +328,141 @@ export function createArcade({ db = null, loadFacts, pool = POOL, now = () => Da
         if (r.phase !== "question") return { view: view(r, userId) };
         const q = r.questions[r.idx];
         let result = null;
+        const lock = v => { if (p.answer === null) { p.answer = v; p.answeredAt = now(); } };
         if (q.kind === "price") {
             const cents = Math.round(Number(String(value).replace(/[$,\s]/g, "")) * 100);
             if (!Number.isFinite(cents) || cents < 0 || cents > 100_000) throw new UserError("Type a price, like 19.99.");
-            if (p.answer === null) { p.answer = cents; p.answeredAt = now(); }
+            lock(cents);
+        } else if (q.kind === "year") {
+            const y = Math.round(Number(value));
+            if (!(y >= 1970 && y <= 2035)) throw new UserError("Pick a year.");
+            lock(y);
+        } else if (q.kind === "meta") {
+            const m = Math.round(Number(value));
+            if (!(m >= 0 && m <= 100)) throw new UserError("Pick a score from 0 to 100.");
+            lock(m);
         } else if (q.kind === "hilo") {
             if (value !== "h" && value !== "l") throw new UserError("Pick higher or lower.");
-            if (p.answer === null) { p.answer = value; p.answeredAt = now(); }
+            lock(value);
+        } else if (KIND[q.kind] === "choice") {
+            const i = Number(value);
+            if (!Number.isInteger(i) || i < 0 || i >= q.choices.length) throw new UserError("Pick one of the answers.");
+            lock(i);
+        } else if (q.kind === "timeline") {
+            const order = Array.isArray(value) ? value.map(Number) : [];
+            if (order.length !== 4 || new Set(order).size !== 4 || order.some(i => !(i >= 0 && i < 4))) throw new UserError("Put all four games in order.");
+            lock(order);
         } else {
+            if (q.kind === "sketch" && p.id === q.drawer) throw new UserError("You're the one drawing!");
             if (p.gained > 0) return { view: view(r, userId), result: "already" };
-            if (p.guesses >= 12) throw new UserError("That's enough guesses for this one.");
+            if (p.guesses >= 15) throw new UserError("That's enough guesses for this one.");
             p.guesses++;
-            const len = GAMES[r.game].seconds * 1000;
             if (nameMatches(value, q.answer)) {
-                const first = ![...r.players.values()].some(x => x.id !== p.id && x.gained > 0);
-                p.gained = 200 + Math.round(800 * Math.max(0, 1 - (now() - r.startedAt) / len)) + (first ? 150 : 0);
+                const first = ![...r.players.values()].some(x => x.id !== p.id && x.id !== q.drawer && x.gained > 0);
+                p.gained = 200 + Math.round(800 * Math.max(0, 1 - (now() - r.startedAt) / qlen(r))) + (first ? 150 : 0);
                 p.answer = q.answer; p.answeredAt = now(); result = "right";
-            } else result = "wrong";
+            } else {
+                result = "wrong";
+                // so everyone can see the guesses fly by (never a right one)
+                if (q.kind === "sketch") { q.feed = [...(q.feed ?? []), { name: p.name, text: String(value).slice(0, 40) }].slice(-12); }
+            }
         }
         bump(r); tick(r);
         return { view: view(r, userId), result };
+    }
+
+    /** Sketch It: the artist sends new strokes, clears the canvas or takes the last stroke back. */
+    function draw({ instance, userId, strokes = [], action = null }) {
+        const r = room(instance); tick(r);
+        const q = r.questions[r.idx];
+        if (r.phase !== "question" || q?.kind !== "sketch" || q.drawer !== userId) throw new UserError("It's not your turn to draw.");
+        const p = r.players.get(userId); if (p) p.seen = now();
+        if (action === "clear") { r.strokes = []; r.gen++; }
+        else if (action === "undo") { r.strokes.pop(); r.gen++; }
+        for (const s of (Array.isArray(strokes) ? strokes : []).slice(0, 40)) {
+            if (r.strokes.length >= MAX_STROKES) break;
+            const pts = (Array.isArray(s?.p) ? s.p : []).slice(0, 400).map(n => Math.max(0, Math.min(1000, Math.round(Number(n) || 0))));
+            if (pts.length < 2) continue;
+            const c = /^#[0-9a-f]{6}$/i.test(String(s.c)) ? String(s.c) : "#ffffff";
+            const w = [4, 10, 24, 60].includes(Number(s.w)) ? Number(s.w) : 10;
+            r.strokes.push({ c, w, p: pts });
+        }
+        bump(r);
+        return { gen: r.gen, count: r.strokes.length };
+    }
+
+    /** What one player sees. Answers stay hidden until the reveal; during a question you see who has answered, not what. */
+    function view(r, me, { since = 0, gen = -1 } = {}) {
+        const q = r.questions[r.idx] ?? null, open = r.phase === "question";
+        const fmtAns = (p) => {
+            if (!q || p.answer === null || p.answer === undefined) return null;
+            if (q.kind === "price") return usd(p.answer);
+            if (q.kind === "year") return String(p.answer);
+            if (q.kind === "meta") return String(p.answer);
+            if (q.kind === "hilo") return p.answer === "h" ? "Higher" : "Lower";
+            if (KIND[q.kind] === "choice") return q.choices[p.answer] ?? null;
+            if (q.kind === "timeline") return `${p.answer.filter((v, i) => v === q.answer[i]).length} of 4 in place`;
+            return null;
+        };
+        const players = [...r.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).map(p => ({
+            id: p.id, name: p.name, avatar: p.avatar, score: p.score, host: p.id === r.host, bot: Boolean(p.bot), drawing: q?.kind === "sketch" && q.drawer === p.id,
+            answered: q ? answered(q, p) : false,
+            ...(r.phase === "reveal" ? { answer: fmtAns(p), pick: KIND[q?.kind] === "choice" ? p.answer : undefined, gained: p.gained } : {})
+        }));
+        let question = null;
+        if (q) {
+            const elapsed = (now() - r.startedAt) / qlen(r);
+            const base = { kind: q.kind, title: GAMES[q.kind].name, emoji: GAMES[q.kind].emoji };
+            const g = q.game ? { name: q.game.name, header: q.game.header, year: q.game.year, genres: q.game.genres } : null;
+            if (q.kind === "price" || q.kind === "meta") question = { ...base, game: g };
+            else if (q.kind === "year") question = { ...base, game: { name: g.name, header: g.header, genres: g.genres } };
+            else if (q.kind === "hilo") question = { ...base, label: q.label, a: q.a, b: { name: q.b.name, header: q.b.header, year: q.b.year } };
+            else if (q.kind === "quick") question = { ...base, shot: q.shot, choices: q.choices };
+            else if (q.kind === "blurb") question = { ...base, text: q.text, genres: q.genres, choices: q.choices };
+            else if (q.kind === "dev") question = { ...base, game: g, choices: q.choices };
+            else if (q.kind === "timeline") question = { ...base, games: q.games.map(x => ({ name: x.name, header: x.header, ...(open ? {} : { year: x.year }) })) };
+            else if (q.kind === "guess" || q.kind === "zoom") question = { ...base, shot: q.shot, focus: q.focus ?? null, hint: { year: open && elapsed < 0.35 ? null : q.hint.year, genres: open && elapsed < 0.6 ? null : q.hint.genres, dev: open && elapsed < 0.8 ? null : q.hint.dev } };
+            else if (q.kind === "sketch") {
+                const mine = q.drawer === me;
+                const fresh = gen !== r.gen;
+                question = { ...base, drawer: q.drawer, drawerName: r.players.get(q.drawer)?.name ?? "Someone", word: mine || !open ? q.answer : null,
+                    hint: wordHint(q.answer, open ? Math.max(0, (elapsed - 0.4) / 0.6) : 1), ref: mine && open ? q.game.header : null, feed: q.feed ?? [],
+                    gen: r.gen, total: r.strokes.length, from: fresh ? 0 : Math.min(since, r.strokes.length), strokes: mine && open ? [] : r.strokes.slice(fresh ? 0 : Math.min(since, r.strokes.length)) };
+            }
+            if (!open) {
+                question.answer = q.kind === "price" ? usd(q.answer) : q.kind === "hilo" ? { dir: q.answer === "h" ? "Higher" : "Lower", value: q.bValue }
+                    : KIND[q.kind] === "choice" ? q.answer : q.kind === "timeline" ? q.answer : q.answer;
+                if (q.kind === "meta") question.answer = `${q.answer} / 100`;
+                if (q.game) question.reveal = { name: q.game.name, header: q.game.header, appid: q.game.appid, year: q.game.year };
+                if (q.kind === "year") question.reveal.shot = q.shot;
+            }
+        }
+        const mine = r.players.get(me);
+        return {
+            room: r.id, version: r.version, phase: r.phase, loading: Boolean(r.loading), game: r.game, games: GAMES, groups: GROUPS, rounds: r.rounds,
+            round: r.idx + 1, total: r.questions.length, host: r.host, me, isHost: r.host === me,
+            serverNow: now(), deadline: r.deadline, startedAt: r.startedAt, seconds: q ? q.seconds : GAMES[r.game].seconds,
+            players, question, results: r.phase === "results" ? r.last : null,
+            you: mine ? { answer: mine.answer === null ? null : fmtAns(mine) ?? mine.answer, raw: mine.answer, gained: open && !TEXTISH.has(q?.kind) ? null : mine.gained, guesses: mine.guesses } : null
+        };
     }
 
     function control({ instance, userId, action, game, rounds }) {
         const r = room(instance);
         if (r.host !== userId) throw new UserError("Only the host can do that.");
         if (action === "settings") { if (GAMES[game]) r.game = game; if ([5, 8, 10].includes(Number(rounds))) r.rounds = Number(rounds); }
+        else if (action === "addbot") {
+            if (r.phase === "question" || r.phase === "reveal") throw new UserError("Add bots between games.");
+            const bots = [...r.players.values()].filter(p => p.bot);
+            if (bots.length >= MAX_BOTS) throw new UserError(`Up to ${MAX_BOTS} bots.`);
+            if (r.players.size >= MAX_PLAYERS) throw new UserError(`This room is full (${MAX_PLAYERS} players).`);
+            const [name, skill] = BOTS.find(([n]) => !bots.some(b => b.name === n)) ?? ["Bot", 0.5];
+            const id = `bot:${name.toLowerCase()}`;
+            r.players.set(id, { id, name, avatar: null, bot: true, skill, score: 0, seen: now(), answer: null, answeredAt: 0, gained: 0, guesses: 0 });
+        } else if (action === "removebot") {
+            const id = String(game ?? "");
+            if (r.players.get(id)?.bot) r.players.delete(id);
+        }
         else if (action === "lobby") { r.phase = "lobby"; r.idx = -1; r.questions = []; for (const p of r.players.values()) { p.score = 0; p.answer = null; p.gained = 0; } }
         else if (action === "skip" && r.phase === "question") reveal(r);
         else if (action === "next" && r.phase === "reveal") { if (r.idx + 1 >= r.questions.length) finish(r); else ask(r, r.idx + 1); }
@@ -223,43 +470,16 @@ export function createArcade({ db = null, loadFacts, pool = POOL, now = () => Da
         return view(r, userId);
     }
 
-    /** What one player sees. Answers stay hidden until the reveal; during a question you see who has answered, not what. */
-    function view(r, me) {
-        const q = r.questions[r.idx] ?? null, open = r.phase === "question";
-        const players = [...r.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).map(p => ({
-            id: p.id, name: p.name, avatar: p.avatar, score: p.score, host: p.id === r.host,
-            answered: q ? (q.kind === "guess" ? p.gained > 0 : p.answer !== null) : false,
-            ...(r.phase === "reveal" ? { answer: q?.kind === "price" && Number.isFinite(p.answer) ? usd(p.answer) : q?.kind === "hilo" ? (p.answer === "h" ? "Higher" : p.answer === "l" ? "Lower" : null) : null, gained: p.gained } : {})
-        }));
-        let question = null;
-        if (q) {
-            const elapsed = (now() - r.startedAt) / (GAMES[r.game].seconds * 1000);
-            if (q.kind === "price") question = { kind: "price", game: { name: q.game.name, header: q.game.header, year: q.game.year, genres: q.game.genres } };
-            else if (q.kind === "hilo") question = { kind: "hilo", label: q.label, a: q.a, b: { name: q.b.name, header: q.b.header, year: q.b.year } };
-            else question = { kind: "guess", shot: q.shot, hint: { year: open && elapsed < 0.35 ? null : q.hint.year, genres: open && elapsed < 0.6 ? null : q.hint.genres, dev: open && elapsed < 0.8 ? null : q.hint.dev } };
-            if (!open) question.answer = q.kind === "price" ? usd(q.answer) : q.kind === "hilo" ? { dir: q.answer === "h" ? "Higher" : "Lower", value: q.bValue } : q.answer;
-            if (!open && q.game) question.reveal = { name: q.game.name, header: q.game.header, appid: q.game.appid };
-        }
-        const mine = r.players.get(me);
-        return {
-            room: r.id, version: r.version, phase: r.phase, loading: Boolean(r.loading), game: r.game, games: GAMES, rounds: r.rounds,
-            round: r.idx + 1, total: r.questions.length, host: r.host, me, isHost: r.host === me,
-            serverNow: now(), deadline: r.deadline, startedAt: r.startedAt, seconds: GAMES[r.game].seconds,
-            players, question, results: r.phase === "results" ? r.last : null,
-            you: mine ? { answer: q?.kind === "price" && Number.isFinite(mine.answer) ? usd(mine.answer) : mine.answer, gained: open && q?.kind !== "guess" ? null : mine.gained, guesses: mine.guesses } : null
-        };
-    }
-
     /** A player checking in (every second or so). Keeps them in the room and moves the game along. */
-    function state({ instance, userId }) {
+    function state({ instance, userId, since = 0, gen = -1 }) {
         const r = room(instance);
         const p = r.players.get(userId);
         if (!p) throw new UserError("Join the game first.");
         p.seen = now(); r.touched = now();
         tick(r);
-        return view(r, userId);
+        return view(r, userId, { since: Number(since) || 0, gen: Number.isFinite(Number(gen)) ? Number(gen) : -1 });
     }
 
     const leaderboard = guild => (db?.arcadeTop && guild ? db.arcadeTop(guild, 10) : []);
-    return { join, start, answer, control, state, leaderboard, rooms: () => rooms.size, _rooms: rooms };
+    return { join, start, answer, draw, control, state, leaderboard, rooms: () => rooms.size, _rooms: rooms };
 }
