@@ -2437,3 +2437,60 @@ test("the Fortnite videos admin page takes a pasted video address and hands it t
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("Creator Studio starts a real giveaway from a giveaway design, or hands it to the Giveaways page with everything filled in", { timeout: 240_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createGiveawayService } = await import("../src/giveaway.js");
+    const { createVault } = await import("../src/vault.js");
+    const posts = [];
+    const o = await setup({
+        config: { publicUrl: "https://svc.test" },
+        giveawayService: db => createGiveawayService({ db, vault: createVault("pagesmoke-secret-123456"), discord: { post: async (ch, p) => { posts.push({ ch, p }); return { id: "m" }; }, edit: async () => {}, dm: async () => {}, memberOk: async () => true, findChannelByName: async () => null } }),
+        restExtra: { listChannels: async () => [{ id: "c1", name: "general", type: 0 }, { id: "c9", name: "giveaways", type: 0 }] },
+        extra: { giveawayArt: async () => null }
+    });
+    await o.signIn();
+    try {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        await ctx.route(`${o.base}/api/**`, async r => { if (r.request().method() !== "POST") return r.continue(); const headers = { ...r.request().headers() }; delete headers.origin; return r.fulfill({ response: await ctx.request.fetch(r.request(), { headers }) }); });
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); } catch { /* no storage */ } new MutationObserver(() => document.querySelector("#wiz")?.remove()).observe(document, { childList: true, subtree: true }); });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept());
+        await page.goto(`${o.base}/creator-studio`, { waitUntil: "load" });
+        await page.locator(".cs-stage canvas").first().waitFor({ timeout: 15_000 });
+        await page.locator(".cs-tile b", { hasText: /^Giveaway$/ }).click();
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().some(x => x.svcRole === "date"));
+        // a giveaway design opens Use it on the giveaway option, and its end follows "Ends Sunday" on the picture
+        await page.getByRole("button", { name: "Use it ✦" }).click();
+        await page.locator(".cs-use.on[data-id=giveaway]").waitFor();
+        await page.locator(".cs-uses .cs-use").first().filter({ hasText: "Start a giveaway" }).waitFor();
+        assert.match(await page.locator("select[aria-label='How long'] option").first().textContent(), /^Until Sunday at 8 PM/);
+        await page.locator("select[aria-label=Channel] option", { hasText: "# giveaways" }).waitFor({ state: "attached" });
+        assert.equal(await page.locator("select[aria-label=Channel]").inputValue(), "c9", "a #giveaways channel is picked by itself");
+        await page.locator("select[aria-label='How long']").selectOption("3d");
+        await page.locator("textarea[aria-label=Prizes]").fill("Hades II | AAAAA-BBBBB-CCCCC");
+        await page.getByRole("button", { name: "Start the giveaway" }).click();
+        await page.locator(".cs-done", { hasText: "Your giveaway is live in # giveaways with 1 prize" }).waitFor({ timeout: 15_000 });
+        const gw = o.db.listGiveaways("g-admin", { limit: 5 });
+        assert.equal(gw.length, 1);
+        assert.equal(gw[0].channel_id, "c9"); assert.equal(gw[0].status, "active");
+        assert.match(gw[0].image_url, /^https:\/\/svc\.test\/i\/[\w-]+\.png$/, "the design is the giveaway's picture");
+        assert.ok(Math.abs(gw[0].ends_at - Date.now() - 3 * 86400_000) < 120_000 || Math.abs(gw[0].ends_at - o.now() - 3 * 86400_000) < 120_000, "it runs for the 3 days picked");
+        assert.equal(o.db.listKeys(gw[0].id).length, 1);
+        assert.match(await page.evaluate(() => window.StudioUI._S.canvas.getObjects().find(x => x.svcRole === "date").text), /^Ends \w{3}, \w{3} \d+ · /, "the real end time went on the picture");
+        assert.ok(posts.some(x => x.ch === "c9" && JSON.stringify(x.p).includes("/i/")), "the giveaway post shows the design");
+        // More options: the Giveaways page opens with the picture, title, prizes and channel filled in
+        await page.locator("textarea[aria-label=Prizes]").fill("Celeste | DDDDD-EEEEE-FFFFF");
+        o.advance(5000);
+        await page.getByText("More options: required roles").click();
+        await page.waitForURL(/#\/giveaways/);
+        const img = page.locator("input[placeholder^='Your own image']");
+        await page.waitForFunction(() => /\/i\/[\w-]+\.png$/.test(document.querySelector("input[placeholder^='Your own image']")?.value || ""), null, { timeout: 15_000 });
+        assert.match(await img.inputValue(), /^https:\/\/svc\.test\/i\//);
+        assert.match(await page.locator("textarea[placeholder^='Hades |']").inputValue(), /Celeste \| DDDDD/);
+        assert.equal(await page.evaluate(() => sessionStorage.getItem("svc_giveaway_prefill")), null, "the hand-off is used once");
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); await o.close(); }
+});

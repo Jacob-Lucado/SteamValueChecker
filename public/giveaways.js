@@ -6,7 +6,10 @@
     const { api, app, busy, field, giveawayPreview, h, pageHead, pendingPanel, prizeButtons, roleMulti, select, serverPicker, state, stepsEditor, toast } = ctx;
     const servers = state.me.servers.filter(g => g.manageable);
     const holder = h("div");
-    const guild = serverPicker(servers);
+    // a giveaway set up in the Creator Studio: its picture, prizes and timing, ready to finish here
+    let prefill = null;
+    try { prefill = JSON.parse(sessionStorage.getItem("svc_giveaway_prefill") || "null"); sessionStorage.removeItem("svc_giveaway_prefill"); } catch { prefill = null; }
+    const guild = serverPicker(servers, prefill && servers.some(g => g.id === prefill.guild) ? prefill.guild : undefined);
     const statusLabel = { active: "Running", scheduled: "Scheduled", ended: "Ended", cancelled: "Canceled" };
 
     // Entry counts tick up live while a giveaway runs, without touching the form.
@@ -106,7 +109,7 @@
         if (r.videoDropped) toast("It went out without your video. Give the bot Attach Files in that channel and keep the video under the server's upload limit.", "warn");
         load();
       }) });
-      return h("div", { class: "panel" }, h("h3", { text: "Start a giveaway" }),
+      const panel = h("div", { class: "panel" }, h("h3", { text: "Start a giveaway" }),
         h("div", { class: "row" }, field("Template", tplSel), field("Save these settings as", tplName), h("div", { class: "shrink" }, saveTpl, " ", delTpl)),
         field("Prizes (one per line)", keys), prizeButtons(keys, gp.paint),
         h("p", { class: "muted small", text: "Game keys, Discord Nitro links and gift card codes are kept encrypted and handed to the winner by the Claim button. Money and other prizes have no code: the bot tells you who won and you send it yourself." }),
@@ -140,6 +143,13 @@
           h("h4", { text: "Schedule" }),
           h("div", { class: "row" }, field("Start in", startIn), field("Rounds (prizes are split across them)", rounds), field("Repeat every", repeatEvery))),
         h("p"), create);
+      if (prefill) {
+        const p = prefill; prefill = null;
+        apply({ title: p.title || "", length: p.length || "24h", game: p.game || "", image: p.image || "", auto: false, ...(channels.some(c => c.id === p.channel) ? { chSel: p.channel } : {}) });
+        if (p.keys) { keys.value = p.keys; gp.paint(); }
+        setTimeout(() => { panel.scrollIntoView({ behavior: "smooth", block: "start" }); toast("Your Creator Studio picture is set as the giveaway's image. Add any rules you want, then start it.", "ok"); }, 300);
+      }
+      return panel;
     }
 
     // Change who can enter a giveaway that is already running. Blank pickers keep what is set; "Remove all rules" wipes them.

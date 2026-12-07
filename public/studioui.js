@@ -335,7 +335,7 @@
 
     const signedIn = Boolean(state.me);
     const servers = signedIn ? (state.me.servers || []).filter(g => g.manageable && g.bot !== false) : [];
-    Object.assign(S, { ctx, api, toast, signedIn, servers, allServers: signedIn ? (state.me.servers || []) : [], server: "", preset: PRESET["dc-post"], w: 1200, h: 675, z: 1, hist: [], hi: -1, loading: false,
+    Object.assign(S, { ctx, api, toast, signedIn, servers, giveawaysOn: signedIn ? state.me.giveaways !== false : null, allServers: signedIn ? (state.me.servers || []) : [], server: "", preset: PRESET["dc-post"], w: 1200, h: 675, z: 1, hist: [], hi: -1, loading: false,
       id: null, name: "Untitled design", dirty: false, game: null, free: null, colors: null, tab: "templates", guides: true, snap: true, clip: [] });
 
     // the parts of the page
@@ -872,6 +872,7 @@
       const g = gameData(S.game), c = { ...(await colorsFor(S.game ? g : null)), ...(colors || {}) };
       const ctx = { w: p.w, h: p.h, g, c, server: S.server, free: S.free };
       const spec = tpl.build(ctx);
+      S.tplId = tpl.id;
       await setSize(p, { keep: false });
       S.loading = true;
       S.canvas.clear();
@@ -2485,6 +2486,7 @@
     { id: "download", ic: "⬇", name: "Download", sub: "PNG, JPG or WebP, any size" },
     { id: "copy", ic: "📋", name: "Copy picture", sub: "Paste it straight into Discord or anywhere" },
     { id: "post", ic: "💬", name: "Post in a channel", sub: "The bot posts it with your message", server: true },
+    { id: "giveaway", ic: "🎉", name: "Start a giveaway", sub: "A real one: entries, a timer and winners", server: true },
     { id: "icon", ic: "🔵", name: "Server icon", sub: "Set it as a server's icon", server: true, w: 512, h: 512 },
     { id: "iconbanner", ic: "🪄", name: "Icon and banner", sub: "Both at once, each fitted to its shape", server: true },
     { id: "banner", ic: "🏞️", name: "Server banner", sub: "Needs boost level 2", server: true, w: 960, h: 540 },
@@ -2508,9 +2510,27 @@
       box.replaceChildren(el("div", { class: "cs-hint", text: "Getting it ready…" }));
       useBox(u, box).catch(e => box.replaceChildren(el("div", { class: "notice warn", text: e.message })));
     };
-    USES.forEach(u => { const b = el("button", { type: "button", class: "cs-use", "data-id": u.id }, el("i", { text: u.ic }), el("b", { text: u.name }), el("small", { text: u.sub })); b.addEventListener("click", () => show(u)); pick.append(b); });
-    show(USES.find(u => u.id === (preselect || want)) || USES[0]);
+    const gwFirst = !preselect && looksLikeGiveaway();
+    (gwFirst ? [USES.find(u => u.id === "giveaway"), ...USES.filter(u => u.id !== "giveaway")] : USES).forEach(u => { const b = el("button", { type: "button", class: "cs-use", "data-id": u.id }, el("i", { text: u.ic }), el("b", { text: u.name }), el("small", { text: u.sub })); b.addEventListener("click", () => show(u)); pick.append(b); });
+    show(USES.find(u => u.id === (preselect || (gwFirst ? "giveaway" : want))) || USES[0]);
     return m;
+  }
+  // a design made for a giveaway: the Giveaway template, or words on it that say so
+  function looksLikeGiveaway() {
+    if (S.tplId === "giveaway") return true;
+    return (S.canvas?.getObjects() || []).some(o => isText(o) && o.visible && /\bgiveaway\b|react with .{1,4} to enter|\bwin (a|an|this)\b/i.test(o.text || ""));
+  }
+  // "Ends Sunday" on the picture: hours from now until that day at 8 PM, so the real giveaway ends when the picture says
+  function hoursUntilPictureDay() {
+    const days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+    const d = (S.canvas?.getObjects() || []).find(o => o.svcRole === "date" && isText(o));
+    const m = d && new RegExp("\\b(" + days.join("|") + ")\\b", "i").exec(d.text || "");
+    if (!m) return null;
+    const want = days.indexOf(m[1].toLowerCase()), now = new Date(), end = new Date(now);
+    end.setHours(20, 0, 0, 0);
+    let add = (want - now.getDay() + 7) % 7; if (add === 0 && end <= now) add = 7;
+    end.setDate(end.getDate() + add);
+    return { day: m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), hours: Math.max(1, Math.round((end - now) / 3600_000)) };
   }
   async function useBox(u, box) {
     const out = el("div", { class: "cs-out" }), form = el("form", {});
@@ -2600,6 +2620,7 @@
     else if (u.id === "splash") data = await renderTo(1920, 1080, "image/jpeg", .9);
     else if (u.id === "background") { const w = Math.min(1920, S.w), hh = Math.round(w * 9 / 16); data = await renderTo(w, hh, "image/jpeg", .86); if (data.length * .75 > 1_000_000) data = await renderTo(1600, 900, "image/jpeg", .78); }
     else if (u.id === "feed") { const sc = Math.min(1, 1600 / Math.max(S.w, S.h)); data = exportURL({ format: "jpeg", quality: .88, scale: sc, bg: "#0f1724" }); if (data.length * .75 > 1_000_000) data = exportURL({ format: "jpeg", quality: .72, scale: sc * .8, bg: "#0f1724" }); }
+    else if (u.id === "giveaway") { data = exportURL({ format: "png", scale: Math.min(1, 1200 / Math.max(S.w, S.h)) }); if (data.length * .75 > 4_000_000) data = exportURL({ format: "jpeg", quality: .9, bg: "#0f1724" }); }
     else if (u.id === "post") { data = exportURL({ format: "png" }); if (data.length * .75 > 8_000_000) data = exportURL({ format: "jpeg", quality: .9, bg: "#0f1724" }); }
     outImg(data);
 
@@ -2680,6 +2701,67 @@
       const tag = el("input", { type: "text", value: "⭐", maxlength: "20", "aria-label": "Related emoji" }), desc = el("input", { type: "text", maxlength: "100", placeholder: "What it's for (optional)" });
       form.append(el("label", { class: "cs-field" }, "Sticker name", nameIn), el("label", { class: "cs-field" }, "Related emoji (helps people find it)", tag), el("label", { class: "cs-field" }, "Description", desc), ...animRow, done,
         go("Add sticker", async () => { if (animOn.checked && made !== anim.value) await build(); return send({ tags: tag.value, description: desc.value }); }));
+      return;
+    }
+    if (u.id === "giveaway") {
+      if (S.giveawaysOn === false) { form.append(el("p", { class: "cs-hint", text: "Giveaways aren't switched on for this site yet." })); return; }
+      const chan = el("select", { "aria-label": "Channel" }, el("option", { text: "Loading channels…" }));
+      const loadCh = async () => {
+        try { const { channels } = await S.api("/api/servers/channels?guild=" + encodeURIComponent(guild.value)); const txt = channels.filter(c => c.type === undefined || c.type === 0 || c.type === 5);
+          chan.replaceChildren(...(txt.length ? txt.map(c => el("option", { value: c.id, text: "# " + c.name })) : [el("option", { value: "", text: "No text channels the bot can see" })]));
+          const best = txt.find(c => /giveaway/i.test(c.name)); if (best) chan.value = best.id; }
+        catch (e) { chan.replaceChildren(el("option", { value: "", text: e.message })); }
+      };
+      guild.addEventListener("change", loadCh); loadCh();
+      const objs = S.canvas.getObjects(), textOf = role => (objs.find(o => o.svcRole === role && isText(o))?.text || "").replace(/\s+/g, " ").trim();
+      const gameName = S.game?.name || textOf("title") || "";
+      const title = el("input", { type: "text", maxlength: "100", "aria-label": "Giveaway title", value: (textOf("title") || gameName || S.name).slice(0, 100) });
+      const prizes = el("textarea", { rows: "3", maxlength: "20000", autocomplete: "off", spellcheck: "false", "aria-label": "Prizes", placeholder: `${gameName || "Game name"} | AAAAA-BBBBB-CCCCC\n(one prize per line, a key on its own uses the game name)` });
+      const day = hoursUntilPictureDay();
+      const len = el("select", { "aria-label": "How long" },
+        ...(day ? [el("option", { value: day.hours + "h", text: `Until ${day.day} at 8 PM (like the picture says)` })] : []),
+        ...[["1h", "1 hour"], ["6h", "6 hours"], ["24h", "1 day"], ["3d", "3 days"], ["1w", "1 week"]].map(([v, t]) => el("option", { value: v, text: t, selected: !day && v === "24h" })));
+      const ms = v => { const m = /^(\d+)([hdw])$/.exec(v); return m ? +m[1] * { h: 3600_000, d: 86400_000, w: 604800_000 }[m[2]] : 86400_000; };
+      const endText = () => { const e = new Date(Date.now() + ms(len.value)); return "Ends " + e.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) + " · " + e.toLocaleTimeString("en-US", { hour: "numeric", minute: e.getMinutes() ? "2-digit" : undefined }); };
+      const dateObj = objs.find(o => o.svcRole === "date" && isText(o));
+      const dateOn = el("input", { type: "checkbox", checked: Boolean(dateObj) });
+      const dateRow = dateObj ? el("label", { class: "cs-row" }, dateOn, el("span", {}, "Put the real end time on the picture ", el("small", { style: { color: "var(--muted)" }, text: "(" + endText() + ")" }))) : null;
+      len.addEventListener("change", () => { const sm = dateRow?.querySelector("small"); if (sm) sm.textContent = "(" + endText() + ")"; });
+      const moving = isMoving(), animOn = el("input", { type: "checkbox", checked: moving });
+      // the picture as it'll be used: with the end time written in, animated if asked, then given a link the giveaway can show
+      const picture = async () => {
+        if (dateObj && dateOn.checked) { dateObj.set({ text: endText() }); S.canvas.requestRenderAll(); commit(); }
+        let pic = moving && animOn.checked ? await makeGif("mine", 640) : exportURL({ format: "png", scale: Math.min(1, 1200 / Math.max(S.w, S.h)) });
+        if (sizeOf(pic) > 7_900_000) pic = exportURL({ format: "jpeg", quality: .85, bg: "#0f1724" });
+        outImg(pic);
+        if (S.lastHost?.pic === pic) return S.lastHost.url; // same picture as a moment ago: same link
+        const { url } = await S.api("/api/studio/host", { data: pic, name: S.name });
+        S.lastHost = { pic, url };
+        return url;
+      };
+      const more = el("a", { href: "#", class: "cs-mini", text: "More options: required roles, bonus entries, account age, rounds…" });
+      more.addEventListener("click", async e => {
+        e.preventDefault(); more.textContent = "Getting it ready…";
+        try {
+          const image = await picture();
+          try { sessionStorage.setItem("svc_giveaway_prefill", JSON.stringify({ guild: guild.value, channel: chan.value, title: title.value.trim(), game: gameName, image, length: len.value, keys: prizes.value })); } catch { /* fine */ }
+          document.querySelector(".cs-modal-bg")?.remove(); location.href = "/#/giveaways";
+        } catch (err) { S.toast(err.message, "error"); more.textContent = "More options: required roles, bonus entries, account age, rounds…"; }
+      });
+      form.append(el("p", { class: "cs-hint", text: "Starts a real giveaway with this picture on it. Members press the button to enter, and the bot picks the winners when time's up and hands them their prizes." }),
+        el("label", { class: "cs-field" }, "Channel", chan), el("label", { class: "cs-field" }, "Title", title),
+        el("label", { class: "cs-field" }, "Prizes", prizes), el("p", { class: "cs-hint", text: "Keys stay hidden until a winner claims one. Not a key? Write it like nitro: Discord Nitro | LINK or money: $25 PayPal." }),
+        el("label", { class: "cs-field" }, "How long", len), dateRow,
+        moving ? el("label", { class: "cs-row" }, animOn, el("span", { text: "Animated picture (GIF)" })) : null, done,
+        go("Start the giveaway", async () => {
+          if (!chan.value) throw new Error("Pick a channel for the giveaway.");
+          if (!prizes.value.trim()) throw new Error("Add at least one prize, one per line.");
+          const image = await picture();
+          const r = await S.api("/api/giveaways/create", { guild_id: guild.value, channel_id: chan.value, title: title.value.trim(), game: gameName, length: len.value, image, auto_image: false, keys: prizes.value });
+          prizes.value = "";
+          const when = r.ends_at ? new Date(r.ends_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+          done.replaceChildren(el("div", { class: "cs-done" }, `✓ Your giveaway is live in ${chan.selectedOptions[0]?.text || "the channel"} with ${r.prizes} prize${r.prizes === 1 ? "" : "s"}${when ? `, ending ${when}` : ""}. `, el("a", { href: "/#/giveaways", text: "Manage it" })));
+        }), more);
       return;
     }
     if (u.id === "post") {
