@@ -2190,3 +2190,82 @@ test("Creator Studio AI assist runs on the server's own AI key: a design from a 
         assert.equal((await o.request("/api/studio/ai", { method: "POST", body: { guild: "g-member", task: "rewrite", input: "hi" } })).status, 400);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("Creator Studio: video, the size pack, icon and banner together, a brand kit on your account, and version history", { timeout: 300_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const SHOT = process.env.SHOT_DIR;
+    const calls = [];
+    const o = await setup({ restExtra: {
+        editGuild: async (g, b) => { calls.push(Object.keys(b)[0]); return {}; },
+        getGuild: async () => ({ features: ["BANNER"] })
+    } });
+    await o.signIn();
+    try {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+        await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        await ctx.route(`${o.base}/api/**`, async r => { if (r.request().method() !== "POST") return r.continue(); const headers = { ...r.request().headers() }; delete headers.origin; return r.fulfill({ response: await ctx.request.fetch(r.request(), { headers }) }); });
+        const page = await ctx.newPage();
+        await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); } catch { /* no storage */ } new MutationObserver(() => document.querySelector("#wiz")?.remove()).observe(document, { childList: true, subtree: true }); });
+        const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept());
+        await page.goto(`${o.base}/creator-studio`, { waitUntil: "load" });
+        await page.locator(".cs-stage canvas").first().waitFor({ timeout: 15_000 });
+        // the new schedule template, animated
+        await page.locator(".cs-tile b", { hasText: /^Stream schedule$/ }).click();
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().length > 20);
+        await page.getByRole("button", { name: "Slide in" }).click();
+        await page.locator("button[title='Stop']").click();
+        // a video download
+        await page.getByRole("button", { name: "Use it ✦" }).click();
+        await page.locator(".cs-use", { hasText: "Download" }).click();
+        await page.locator("select[aria-label=Format]").selectOption("video");
+        await page.locator("select[aria-label='Video length']").selectOption("4");
+        const [vid] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), page.locator(".cs-usebox button[type=submit]").click()]);
+        assert.match(vid.suggestedFilename(), /\.(mp4|webm)$/);
+        const vsize = (await (await import("node:fs/promises")).stat(await vid.path())).size;
+        assert.ok(vsize > 20_000, `video is ${vsize} bytes`);
+        // the size pack: every size in one ZIP
+        await page.locator("select[aria-label=Format]").selectOption("pack");
+        const [zip] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), page.locator(".cs-usebox button[type=submit]").click()]);
+        assert.match(zip.suggestedFilename(), /size-pack\.zip$/);
+        const zbuf = await (await import("node:fs/promises")).readFile(await zip.path());
+        const names = []; for (let i = 0; i < zbuf.length - 4; i++) if (zbuf.readUInt32LE(i) === 0x02014b50) { const n = zbuf.readUInt16LE(i + 28); names.push(zbuf.subarray(i + 46, i + 46 + n).toString()); }
+        assert.equal(names.length, 18); assert.ok(names.includes("discord/server-icon.png") && names.includes("youtube/channel-banner.jpg"), names.join(", "));
+        if (SHOT) await page.screenshot({ path: `${SHOT}/studio-pack.png` });
+        // icon and banner in one go
+        await page.locator(".cs-use", { hasText: "Icon and banner" }).click();
+        await page.getByRole("button", { name: "Set both" }).click();
+        await page.locator(".cs-done").waitFor();
+        assert.deepEqual(calls, ["icon", "banner"]);
+        await page.keyboard.press("Escape");
+        // a brand kit that's saved to the account and comes back after a reload
+        await page.locator(".cs-tab", { hasText: "Brand kit" }).click();
+        await page.locator(".cs-drawer label", { hasText: "Highlight" }).locator("input").evaluate(i => { i.value = "#ff3b5c"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+        await page.locator(".cs-drawer select[aria-label=Headlines]").selectOption("Anton");
+        await page.getByRole("button", { name: "✨ Apply my brand to this design" }).click();
+        const label = await page.evaluate(() => { const x = window.StudioUI._S.canvas.getObjects().find(y => y.svcRole === "label"); return [x.fill, x.fontFamily]; });
+        assert.deepEqual(label, ["#ff3b5c", "Anton"]);
+        await page.waitForTimeout(1500);
+        assert.equal((await o.request("/api/studio/brand")).data.brand.primary, "#ff3b5c");
+        // version history: work, wait a few minutes, work again, then bring the first back (the test clock stands still, so move it past the save cooldown)
+        o.advance(5000);
+        await page.waitForFunction(() => /Saved to your account/.test(document.querySelector(".cs-save")?.textContent || ""), null, { timeout: 20_000 });
+        o.advance(5 * 60_000);
+        await page.evaluate(() => { const S = window.StudioUI._S, x = S.canvas.getObjects().find(y => y.svcRole === "label"); x.set({ text: "NEXT WEEK" }); S.canvas.fire("object:modified", { target: x }); });
+        const tick = setInterval(() => o.advance(2000), 500);
+        await page.waitForFunction(() => /Saved to your account/.test(document.querySelector(".cs-save")?.textContent || "") && !window.StudioUI._S.dirty, null, { timeout: 20_000 });
+        clearInterval(tick);
+        const pid = await page.evaluate(() => window.StudioUI._S.id);
+        assert.equal((await o.request("/api/studio/versions?id=" + pid)).data.versions.length, 1);
+        await page.reload({ waitUntil: "load" });
+        await page.locator(".cs-stage canvas").first().waitFor({ timeout: 15_000 });
+        await page.getByRole("button", { name: "My designs" }).click();
+        await page.locator(".cs-design").first().getByRole("button", { name: "History" }).click();
+        await page.getByRole("button", { name: "Bring it back" }).first().click();
+        await page.waitForFunction(() => window.StudioUI._S.canvas.getObjects().some(y => y.svcRole === "label" && y.text === "THIS WEEK"));
+        await page.locator(".cs-tab", { hasText: "Brand kit" }).click();
+        assert.equal(await page.locator(".cs-drawer select[aria-label=Headlines]").inputValue(), "Anton", "the brand kit came back after a reload");
+        if (SHOT) await page.screenshot({ path: `${SHOT}/studio-brand.png` });
+        assert.deepEqual(errors, []);
+    } finally { await browser.close(); await o.close(); }
+});

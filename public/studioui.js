@@ -52,8 +52,10 @@
     ["color-dodge", "Color dodge"], ["color-burn", "Color burn"], ["hard-light", "Hard light"], ["soft-light", "Soft light"], ["difference", "Difference"], ["hue", "Hue"], ["color", "Color"], ["luminosity", "Luminosity"]];
   const CUSTOM = ["svcRole", "svcName", "svcLocked", "svcFrame", "svcMask", "svcQR", "svcCurve", "svcFx", "svcGif", "svcAnim", "svcIcon"];
   const BRAND = "svc_studio_colors";
-  const brandColors = () => { try { return JSON.parse(localStorage.getItem(BRAND) || "[]").filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 16); } catch { return []; } };
-  const saveBrand = list => { try { localStorage.setItem(BRAND, JSON.stringify(list.slice(0, 16))); } catch { /* fine */ } };
+  // Your colors live in your brand kit: on your account when you're signed in (so they follow you), in this browser otherwise.
+  const brandColors = () => { if (S.brand) return (S.brand.colors || []).slice(0, 16); try { return JSON.parse(localStorage.getItem(BRAND) || "[]").filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 16); } catch { return []; } };
+  const saveBrand = list => { const uniq = [...new Set(list.map(c => String(c).toLowerCase()))].slice(0, 16); if (S.brand) { S.brand.colors = uniq; brandSaveSoon(); return; } try { localStorage.setItem(BRAND, JSON.stringify(uniq)); } catch { /* fine */ } };
+  function brandSaveSoon() { clearTimeout(S.brandT); S.brandT = setTimeout(() => { if (S.signedIn && S.brand) S.api("/api/studio/brand", { brand: S.brand }).catch(e => S.toast(e.message, "error")); }, 900); }
   const DRAFT = "svc_studio_draft";
   const art = u => (u ? "/api/studio/art?u=" + encodeURIComponent(u) : null);
 
@@ -226,6 +228,28 @@
       { t: "text", text: "Live every Tue · Thu · Sat at 8 PM ET", x: 146, y: 560, w: 1400, size: 52, font: "Oswald", weight: 700, color: "#9146ff", role: "date" },
       { t: "text", text: "Join " + (server || "the Discord") + " while you wait", x: 146, y: 650, w: 1400, size: 40, font: "Inter", weight: 700, color: "#ffffffaa", role: "server" }
     ] }) },
+    { id: "webcam", name: "Webcam frame", preset: "tw-offline", tags: "Stream", build: ({ w, h, c }) => ({ bg: "", parts: [
+      { t: "rect", x: w - 620, y: h - 420, w: 580, h: 340, fill: "#00000000", stroke: c.accent, sw: 10, rx: 26, name: "Cam frame", shadow: { color: c.accent, blur: 40 } },
+      { t: "rect", x: w - 600, y: h - 108, w: 320, h: 64, fill: c.accent, rx: 14, name: "Name tag" },
+      { t: "text", text: "YOUR NAME", x: w - 600, y: h - 98, w: 320, size: 44, font: "Bebas Neue", color: "#06121f", align: "center", role: "label", spacing: 80 },
+      { t: "text", text: "Put your camera inside the frame. Everything else stays see-through.", x: 60, y: 60, w: 900, size: 28, font: "Inter", weight: 700, color: "#ffffff66", name: "Tip (delete me)" }
+    ] }) },
+    { id: "schedule", name: "Stream schedule", preset: "tw-offline", tags: "Stream", build: ({ w, h, c }) => ({ bg: { angle: 135, stops: [[0, "#0b0f19"], [1, "#1a1040"]] }, parts: [
+      { t: "text", text: "THIS WEEK", x: 120, y: 90, w: 900, size: 150, font: "Bebas Neue", color: "#fff", role: "label" },
+      ...["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].flatMap((day, i) => { const x = 120 + i * 245, on = [0, 2, 4, 5].includes(i); return [
+        { t: "rect", x, y: 330, w: 220, h: 560, fill: on ? c.accent + "26" : "#ffffff0d", stroke: on ? c.accent : "#ffffff22", sw: 3, rx: 22, name: `${day} card` },
+        { t: "text", text: day, x, y: 360, w: 220, size: 60, font: "Bebas Neue", color: on ? c.accent : "#ffffff55", align: "center" },
+        { t: "text", text: on ? "8 PM\nET" : "OFF", x, y: 520, w: 220, size: on ? 56 : 44, font: "Oswald", weight: 700, color: on ? "#fff" : "#ffffff44", align: "center", lh: 1.1 },
+        { t: "text", text: on ? ["Ranked", "Co-op night", "New releases", "Viewer games"][[0, 2, 4, 5].indexOf(i)] : "", x: x + 10, y: 720, w: 200, size: 28, font: "Inter", weight: 700, color: "#ffffffcc", align: "center" }
+      ]; })
+    ] }) },
+    { id: "chatting", name: "Just chatting", preset: "tw-offline", tags: "Stream", build: ({ w, h, c }) => ({ bg: { angle: 160, stops: [[0, "#141e30"], [1, "#243b55"]] }, parts: [
+      { t: "rect", x: 80, y: 80, w: 1120, h: 920, fill: "#00000000", stroke: c.accent, sw: 8, rx: 30, name: "Camera spot" },
+      { t: "text", text: "JUST CHATTING", x: 1260, y: 120, w: 600, size: 110, font: "Bebas Neue", color: "#fff", role: "label", lh: .9 },
+      { t: "text", text: "Ask me anything in chat", x: 1264, y: 340, w: 580, size: 40, font: "Inter", weight: 700, color: c.accent },
+      { t: "rect", x: 1260, y: 440, w: 580, h: 560, fill: "#ffffff0f", stroke: "#ffffff22", sw: 3, rx: 24, name: "Chat box" },
+      { t: "text", text: "CHAT", x: 1290, y: 466, w: 300, size: 40, font: "Bebas Neue", color: "#ffffff88" }
+    ] }) },
     { id: "panel", name: "Stream panel", preset: "tw-panel", tags: "Stream", build: ({ w, h }) => ({ bg: { angle: 135, stops: [[0, "#9146ff"], [1, "#5c16c5"]] }, parts: [
       { t: "rect", x: 8, y: 8, w: w - 16, h: h - 16, fill: "#00000000", stroke: "#ffffff66", sw: 3, rx: 14, name: "Frame" },
       { t: "text", text: "ABOUT ME", x: 0, y: h / 2 - 36, w, size: 64, font: "Bebas Neue", color: "#fff", align: "center", role: "label" }
@@ -357,7 +381,7 @@
 
     // tabs
     const TABS = [["templates", "🪄", "Templates"], ["sizes", "📐", "Sizes"], ["text", "𝐓", "Text"], ["shapes", "◆", "Shapes"], ["uploads", "⬆", "Uploads"],
-      ["ai", "🤖", "AI assist"], ["games", "🎮", "Game art"], ["elements", "✨", "Elements"], ["draw", "✏️", "Draw"], ["bg", "🎨", "Colors"], ["layers", "☰", "Layers"]];
+      ["ai", "🤖", "AI assist"], ["games", "🎮", "Game art"], ["elements", "✨", "Elements"], ["draw", "✏️", "Draw"], ["brand", "🏷️", "Brand kit"], ["bg", "🎨", "Colors"], ["layers", "☰", "Layers"]];
     function drawRail() {
       rail.replaceChildren(...TABS.map(([id, ic, label]) => {
         const b = el("button", { type: "button", class: "cs-tab" + (S.tab === id ? " on" : ""), "aria-pressed": String(S.tab === id) }, el("b", { "aria-hidden": "true", text: ic }), label);
@@ -431,6 +455,17 @@
     stage.addEventListener("dragover", e => { e.preventDefault(); stage.classList.add("drop"); });
     stage.addEventListener("dragleave", () => stage.classList.remove("drop"));
     stage.addEventListener("drop", async e => { e.preventDefault(); stage.classList.remove("drop"); for (const f of [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith("image/"))) await addFile(f); });
+    // two fingers: pinch to zoom, drag to move around (one finger still edits)
+    let pinch = null;
+    const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), mid = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+    stage.addEventListener("touchstart", e => { if (e.touches.length === 2) { pinch = { d: dist(e.touches), z: S.z, m: mid(e.touches), sl: stage.scrollLeft, st: stage.scrollTop }; canvas.discardActiveObject(); canvas.requestRenderAll(); e.preventDefault(); } }, { passive: false, capture: true });
+    stage.addEventListener("touchmove", e => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault(); e.stopPropagation();
+      S.manualZoom = true; S.z = clamp(pinch.z * dist(e.touches) / pinch.d, .04, 4); applyZoom();
+      const m = mid(e.touches); stage.scrollLeft = pinch.sl - (m.x - pinch.m.x); stage.scrollTop = pinch.st - (m.y - pinch.m.y);
+    }, { passive: false, capture: true });
+    stage.addEventListener("touchend", e => { if (e.touches.length < 2) pinch = null; }, { capture: true });
     stage.addEventListener("wheel", e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
     stage.addEventListener("mousedown", e => { if (e.target === stage) { canvas.discardActiveObject(); canvas.requestRenderAll(); } });
 
@@ -438,6 +473,15 @@
     let fitT = 0;
     if (root.ResizeObserver) new ResizeObserver(() => { if (!rootEl.isConnected || S.manualZoom) return; clearTimeout(fitT); fitT = setTimeout(fit, 60); }).observe(stage);
     [props, drawer].forEach(x => x.addEventListener("pointerdown", e => { if (S.play && !e.target.closest("button")) stopPlay(); }));
+    if (signedIn) {
+      try {
+        const { brand } = await api("/api/studio/brand");
+        let local = []; try { local = JSON.parse(localStorage.getItem(BRAND) || "[]"); } catch { /* fine */ }
+        S.brand = brand || { colors: local, fonts: {}, logos: [] };
+        for (const [n, d] of Object.entries(S.brand.fonts || {})) await registerFont(n, d).catch(() => {});
+        if (!brand && local.length) brandSaveSoon(); // colors saved in this browser before move to the account
+      } catch { S.brand = null; }
+    }
     drawRail(); drawDrawer(); drawProps();
 
     // open what they had last, or a fresh post-sized canvas
@@ -605,6 +649,29 @@
     if (bg && (!old || format === "jpeg")) c.backgroundColor = old || bg;
     try { return c.toDataURL({ format, quality, multiplier: scale / S.z, enableRetinaScaling: false }); }
     finally { c.backgroundColor = old; }
+  }
+  /** Every size in the size pack, with a tick box each (all ticked). */
+  function packTargets() {
+    const groups = [
+      { name: "Discord", folder: "discord", items: [["Server icon", 512, 512, "server-icon"], ["Server banner", 960, 540, "server-banner"], ["Invite background", 1920, 1080, "invite-background"], ["Emoji", 128, 128, "emoji", true], ["Sticker", 320, 320, "sticker", true], ["Post image", 1200, 675, "post"], ["Event cover", 800, 320, "event-cover"], ["Profile banner", 680, 240, "profile-banner"]] },
+      { name: "Twitch", folder: "twitch", items: [["Offline screen", 1920, 1080, "offline"], ["Panel", 320, 160, "panel"], ["Profile banner", 1200, 480, "profile-banner"], ["Emote", 112, 112, "emote", true]] },
+      { name: "YouTube", folder: "youtube", items: [["Thumbnail", 1280, 720, "thumbnail"], ["Channel banner", 2560, 1440, "channel-banner"]] },
+      { name: "X and more", folder: "social", items: [["X post", 1600, 900, "x-post"], ["X header", 1500, 500, "x-header"], ["Square post", 1080, 1080, "square"], ["Story", 1080, 1920, "story"]] }
+    ].map(g => ({ name: g.name, items: g.items.map(([name, w, h, file, clear]) => ({ name, w, h, file, clear: Boolean(clear), folder: g.folder, box: el("input", { type: "checkbox", checked: true, "aria-label": `${g.name} ${name}` }) })) }));
+    return { groups, all: groups.flatMap(g => g.items) };
+  }
+  /** The design in another shape: "cover" crops the edges; "fit" keeps all of it and fills the rest with a soft, blurred copy. */
+  async function renderFit(tw, th, mode = "fit", mime = "image/png", quality = .9) {
+    if (mode === "cover" || Math.abs(tw / th - S.w / S.h) < .01) return renderTo(tw, th, mime, quality);
+    const src = new Image(); src.src = exportURL({ format: "png", scale: Math.min(2, Math.max(tw / S.w, th / S.h)) }); await src.decode();
+    const c = document.createElement("canvas"); c.width = tw; c.height = th;
+    const x = c.getContext("2d");
+    if (mime === "image/jpeg") { x.fillStyle = "#0f1724"; x.fillRect(0, 0, tw, th); }
+    const cs = Math.max(tw / src.width, th / src.height);
+    if (S.canvas.backgroundColor) { x.save(); x.filter = `blur(${Math.round(Math.max(tw, th) / 40)}px) brightness(.7)`; x.drawImage(src, (tw - src.width * cs) / 2, (th - src.height * cs) / 2, src.width * cs, src.height * cs); x.restore(); }
+    const fs = Math.min(tw / src.width, th / src.height);
+    x.imageSmoothingQuality = "high"; x.drawImage(src, (tw - src.width * fs) / 2, (th - src.height * fs) / 2, src.width * fs, src.height * fs);
+    return c.toDataURL(mime, quality);
   }
   /** The design drawn into a set size (cropped to fill, like a cover photo). */
   async function renderTo(tw, th, mime = "image/png", quality = .9) {
@@ -1234,20 +1301,20 @@
     o.set({ left: k.left + dx, top: k.top + dy, opacity: k.opacity * op, scaleX: k.scaleX * sx, scaleY: k.scaleY * sx, angle: (k.angle || 0) + rot });
   }
   /** Plays the design and hands each frame (a canvas) to onFrame. Used for GIFs, APNGs and the in-editor preview. */
-  async function record(style, { maxSide = 640, fps = 15, tw = 0, th = 0, onFrame }) {
+  async function record(style, { maxSide = 640, fps = 15, tw = 0, th = 0, onFrame, maxFrames = 140, loops = 1 }) {
     const c = S.canvas, active = c.getActiveObject();
     if (active?.isEditing) active.exitEditing();
     stopPlay(); c.discardActiveObject();
     const anims = animsFor(style), shine = style === "shine";
     const snaps = c.getObjects().filter(o => o.visible).map(snapOf);
     const L = shine ? Math.max(2400, timelineLength(anims)) : timelineLength(anims);
-    const n = Math.max(8, Math.min(140, Math.round(L / (1000 / fps))));
+    const n = Math.max(8, Math.min(maxFrames, Math.round(L / (1000 / fps))));
     const sc = tw ? Math.min(4, Math.max(tw / S.w, th / S.h)) : Math.min(1, maxSide / Math.max(S.w, S.h));
     const freeze = el("img", { src: exportURL({ format: "png", scale: S.z }), alt: "", style: { position: "absolute", inset: "0", width: "100%", height: "100%", zIndex: "5", pointerEvents: "none" } });
     S.paper.append(freeze); S.gifBusy = true;
     try {
-      for (let f = 0; f < n; f++) {
-        const ms = f * L / n;
+      for (let f = 0; f < n * loops; f++) {
+        const ms = (f % n) * L / n;
         snaps.forEach(k => { const a = anims.get(k.o); if (a) pose(k, a, ms); else restoreSnap(k); });
         for (const [o, p] of players) drawFrame(o, p, frameAt(p, ms));
         let frame = c.toCanvasElement(sc / S.z);
@@ -1261,7 +1328,7 @@
           g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)");
           x.globalCompositeOperation = "source-atop"; x.fillStyle = g; x.fillRect(0, 0, w, hh); x.globalCompositeOperation = "source-over";
         }
-        await onFrame(frame, f === n - 1 ? Math.round(L / n) + (hasAnimIn(anims) ? 1200 : 0) : Math.round(L / n), f, n);
+        await onFrame(frame, f % n === n - 1 ? Math.round(L / n) + (hasAnimIn(anims) ? 1200 : 0) : Math.round(L / n), f, n * loops);
         if (f % 3 === 2) await new Promise(r => setTimeout(r, 0));
       }
     } finally {
@@ -1298,6 +1365,51 @@
     await record(style, { fps, tw, th, onFrame: (frame, delay) => { bufs.push(frame.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, tw, th).data.buffer.slice(0)); delays.push(delay); } });
     const out = root.UPNG.encode(bufs, tw, th, cnum, delays);
     return "data:image/png;base64," + bytesB64(new Uint8Array(out));
+  }
+  /** A video of the animation (MP4 where the browser can encode it, otherwise WebM). Plays the loop until it's at least `seconds` long. */
+  async function makeVideo(style, { maxSide = 1280, fps = 30, seconds = 6, onStep } = {}) {
+    const sc = Math.min(1, maxSide / Math.max(S.w, S.h)), w = Math.max(2, Math.round(S.w * sc / 2) * 2), hh = Math.max(2, Math.round(S.h * sc / 2) * 2);
+    const anims = animsFor(style), L = (style === "shine" ? Math.max(2400, timelineLength(anims)) : timelineLength(anims)) + (hasAnimIn(anims) ? 1200 : 0);
+    const loops = Math.max(1, Math.ceil(seconds * 1000 / L));
+    const bg = typeof S.canvas.backgroundColor === "string" && S.canvas.backgroundColor ? S.canvas.backgroundColor : "#000000";
+    const flat = document.createElement("canvas"); flat.width = w; flat.height = hh; const fx = flat.getContext("2d");
+    const paint = frame => { fx.fillStyle = bg; fx.fillRect(0, 0, w, hh); fx.drawImage(frame, 0, 0, w, hh); }; // videos can't be see-through
+    if (root.VideoEncoder && root.VideoFrame) {
+      if (!root.Mp4Muxer) await addScript("/studio/mp4muxer.js");
+      let codec = null;
+      for (const c of ["avc1.640033", "avc1.640028", "avc1.4d0028", "avc1.42E01F"]) {
+        try { if ((await VideoEncoder.isConfigSupported({ codec: c, width: w, height: hh, bitrate: 8_000_000, framerate: fps })).supported) { codec = c; break; } } catch { /* try the next */ }
+      }
+      if (codec) {
+        const muxer = new root.Mp4Muxer.Muxer({ target: new root.Mp4Muxer.ArrayBufferTarget(), video: { codec: "avc", width: w, height: hh, frameRate: fps }, fastStart: "in-memory" });
+        let fail = null;
+        const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { fail = e; } });
+        enc.configure({ codec, width: w, height: hh, bitrate: Math.min(12_000_000, Math.round(w * hh * fps * .12)), framerate: fps });
+        let t = 0;
+        await record(style, { fps, tw: w, th: hh, maxFrames: 260, loops, onFrame: async (frame, delay, f, total) => {
+          if (fail) throw fail;
+          paint(frame);
+          const vf = new VideoFrame(flat, { timestamp: t, duration: delay * 1000 }); t += delay * 1000;
+          enc.encode(vf, { keyFrame: f % (fps * 2) === 0 }); vf.close();
+          while (enc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 5));
+          onStep?.(f / total);
+        } });
+        await enc.flush(); enc.close();
+        if (fail) throw fail;
+        muxer.finalize();
+        return { blob: new Blob([muxer.target.buffer], { type: "video/mp4" }), ext: "mp4", w, h: hh };
+      }
+    }
+    // older browsers: record it as it plays
+    if (!root.MediaRecorder || !flat.captureStream) throw new Error("This browser can't make videos. Try Chrome, Edge, Firefox or Safari 17.");
+    const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].find(x => MediaRecorder.isTypeSupported(x));
+    const stream = flat.captureStream(fps), rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 }), parts = [];
+    rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+    const done = new Promise(r => { rec.onstop = r; });
+    paint(document.createElement("canvas")); rec.start();
+    await record(style, { fps, tw: w, th: hh, maxFrames: 260, loops, onFrame: async (frame, delay, f, total) => { paint(frame); onStep?.(f / total); await new Promise(r => setTimeout(r, delay)); } });
+    rec.stop(); await done;
+    return { blob: new Blob(parts, { type: type.split(";")[0] }), ext: type.includes("mp4") ? "mp4" : "webm", w, h: hh };
   }
   function bytesB64(bytes) { let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
   const sizeOf = url => Math.floor((url.length - url.indexOf(",") - 1) * .75);
@@ -1351,6 +1463,65 @@
       ["Ctrl+A", "Select everything"], ["Arrows", "Nudge 1 pixel (Shift: 10)"], ["Shift while rotating", "Turn in 15° steps"], ["Alt while dragging", "Skip snapping"], ["Ctrl+scroll", "Zoom"], ["Ctrl+S", "Save now"],
       ["Double-click text", "Edit it on the canvas"], ["Right-click", "More actions"], ["Esc", "Deselect, stop drawing"], ["?", "This list"]];
     modal("Keyboard shortcuts", el("div", { class: "cs-keys" }, ...rows.flatMap(([k, t]) => [el("kbd", { text: k }), el("span", { text: t })])));
+  }
+
+  // ---------- brand kit ----------
+  const shadeOf = (hex, f) => "#" + [1, 3, 5].map(i => clamp(Math.round(parseInt(hex.slice(i, i + 2), 16) * f), 0, 255).toString(16).padStart(2, "0")).join("");
+  function drawBrand(d) {
+    if (!S.signedIn) { d.replaceChildren(el("h3", { text: "Brand kit" }), signInBox("keep your colors, fonts and logos on your account")); return; }
+    const B = S.brand || (S.brand = { colors: [], fonts: {}, logos: [] });
+    const save = () => brandSaveSoon();
+    const color = (key, label, def) => { const c = el("input", { type: "color", value: B[key] || def }); c.addEventListener("input", () => { B[key] = c.value; save(); }); return el("label", { class: "cs-field" }, label, c); };
+    const allFonts = [...Object.keys(B.fonts || {}), ...FONTS.map(f => f[0])];
+    const fontPick = (key, label, def) => { const x = el("select", { "aria-label": label }, ...allFonts.map(f => el("option", { value: f, text: f, selected: (B[key] || def) === f }))); x.addEventListener("change", () => { B[key] = x.value; save(); }); return el("label", { class: "cs-field" }, label, x); };
+    const logoIn = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", hidden: true });
+    logoIn.addEventListener("change", async () => {
+      const f = logoIn.files[0]; logoIn.value = ""; if (!f) return;
+      if ((B.logos || []).length >= 6) return S.toast("A brand kit holds 6 logos. Remove one first.", "error");
+      const url = URL.createObjectURL(f);
+      try { const im = new Image(); im.src = url; await im.decode(); B.logos = [...(B.logos || []), shrink(im, 900)]; save(); drawDrawer(); }
+      catch { S.toast("That file didn't open as a picture.", "error"); } finally { URL.revokeObjectURL(url); }
+    });
+    const fontIn = el("input", { type: "file", accept: ".ttf,.otf,.woff,.woff2", hidden: true });
+    fontIn.addEventListener("change", async () => {
+      const f = fontIn.files[0]; fontIn.value = ""; if (!f) return;
+      if (f.size > 1_500_000) return S.toast("That font is over 1.5 MB. Try the WOFF2 version.", "error");
+      const name = f.name.replace(/\.[a-z0-9]+$/i, "").replace(/[^\w -]+/g, " ").trim().slice(0, 40) || "My font";
+      const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+      try { await registerFont(name, data); } catch { return S.toast("That file didn't open as a font.", "error"); }
+      B.fonts = { ...(B.fonts || {}), [name]: data }; B.headFont = B.headFont || name; save(); drawDrawer();
+    });
+    const sw = el("div", { class: "cs-swatches" }, ...(B.colors || []).map(c => { const b = el("button", { type: "button", class: "cs-sw", style: { background: c }, title: `${c}: click to use, right-click to remove` });
+      b.addEventListener("click", () => { const l = selList(); if (l.length) l.forEach(o => { if (o.svcIcon) iconParts(o).forEach(p => p.set({ stroke: c })); else o.set({ fill: c }); o.dirty = true; }); else S.canvas.backgroundColor = c; S.canvas.requestRenderAll(); commit(); });
+      b.addEventListener("contextmenu", e => { e.preventDefault(); B.colors = B.colors.filter(x => x !== c); save(); drawDrawer(); }); return b; }));
+    const addC = el("input", { type: "color", value: "#4da3ff" });
+    d.replaceChildren(el("h3", { text: "Brand kit" }), el("p", { class: "cs-hint", text: "Your colors, fonts and logos, saved to your account so they're there on every device." }),
+      (() => { const b = el("button", { type: "button", class: "btn green small", text: "✨ Apply my brand to this design" }); b.addEventListener("click", applyBrand); return b; })(),
+      sec("Main colors", el("div", { class: "cs-quad", style: { gridTemplateColumns: "repeat(3, 1fr)" } }, color("primary", "Highlight", "#4da3ff"), color("background", "Background", "#0f1724"), color("text", "Text", "#ffffff"))),
+      sec("Your palette", sw, el("div", { class: "cs-row" }, addC, btn("Add color", () => { B.colors = [...new Set([addC.value, ...(B.colors || [])])].slice(0, 16); save(); drawDrawer(); }))),
+      sec("Fonts", el("div", { class: "cs-pair" }, fontPick("headFont", "Headlines", "Bebas Neue"), fontPick("bodyFont", "Everything else", "Inter")),
+        (() => { const b = el("button", { type: "button", class: "cs-ib", text: "Upload a font to your kit" }); b.addEventListener("click", () => fontIn.click()); return b; })(), fontIn),
+      sec("Logos", el("div", { class: "cs-grid" }, ...(B.logos || []).map((src, i) => { const t = el("div", { class: "cs-tile sq", role: "button", tabindex: "0", title: "Add to the design" }, el("img", { src, alt: "Logo " + (i + 1) }),
+          btn("Remove", e => { e.stopPropagation(); B.logos.splice(i, 1); save(); drawDrawer(); }, "cs-chip"));
+        t.addEventListener("click", async e => { if (e.target.closest("button")) return; const o = await F.FabricImage.fromURL(src); fitInside(o, S.w * .3, S.h * .3); o.svcName = "Logo"; place(o); }); return t; })),
+        (() => { const b = el("button", { type: "button", class: "cs-drop" }, el("b", { text: "⬆" }), "Add a logo"); b.addEventListener("click", () => logoIn.click()); return b; })(), logoIn));
+  }
+  /** Recolors and re-fonts the design with the brand kit: highlights, text, shapes and background. */
+  async function applyBrand() {
+    const B = S.brand || {}, prim = B.primary || "#4da3ff", bg = B.background || "#0f1724", txt = B.text || "#ffffff";
+    const head = B.headFont || "Bebas Neue", body = B.bodyFont || "Inter";
+    await Promise.all([fontReady(head, 400), fontReady(body, 700)]);
+    const big = o => ["label", "cut", "price"].includes(o.svcRole) || (o.fontSize * (o.scaleY || 1)) >= Math.min(S.w, S.h) / 9;
+    const full = o => o.getScaledWidth() >= S.w * .95 && o.getScaledHeight() >= S.h * .95;
+    S.canvas.getObjects().forEach(o => {
+      if (isText(o)) { const b2 = big(o); o.set({ fontFamily: b2 ? head : body, fill: b2 ? prim : txt }); try { F.cache.clearFontCache(o.fontFamily); } catch { /* fine */ } o.initDimensions(); }
+      else if (o.svcIcon) iconParts(o).forEach(p => p.set({ stroke: prim }));
+      else if (!isImg(o) && !o.svcFx && o.type !== "group" && !full(o) && o.fill && typeof o.fill === "string") o.set({ fill: prim });
+      else if (!isImg(o) && !o.svcFx && o.type !== "group" && !full(o) && o.fill?.colorStops) o.set({ fill: gradient({ angle: 135, stops: [[0, prim], [1, shadeOf(prim, .6)]] }) });
+    });
+    S.canvas.backgroundColor = gradient({ angle: 135, stops: [[0, bg], [1, shadeOf(bg, .55)]] });
+    S.canvas.requestRenderAll(); commit(); drawProps();
+    S.toast("Your brand is on. Undo takes it back.");
   }
 
   // ---------- AI assist (the server's own AI, never the bot owner's) ----------
@@ -1714,6 +1885,7 @@
       return;
     }
     if (tab === "ai") return drawAi(d);
+    if (tab === "brand") return drawBrand(d);
     if (tab === "draw") {
       const c = S.canvas;
       S.brush = S.brush || { kind: "pencil", color: "#ffffff", width: 12 };
@@ -2098,9 +2270,35 @@
         return el("div", { class: "cs-design" + (p.id === S.id ? " on" : "") }, th, el("b", { text: p.name }), el("small", { text: `${p.w}×${p.h} · ${new Date(p.updated).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` }),
           el("div", { class: "cs-row" },
             btn("Open", open),
+            btn("History", () => { m.close(); historyModal(p); }),
             btn("Copy", async () => { m.close(); try { await openProject(p.id); S.id = null; S.name = p.name + " (copy)"; S.nameIn.value = S.name; await saveNow(); } catch (e) { S.toast(e.message, "error"); } }),
             btn("🗑", async () => { if (!confirm(`Delete "${p.name}"? This can't be undone.`)) return; try { await S.api("/api/studio/project/delete", { id: p.id }); if (S.id === p.id) S.id = null; designsModal(); } catch (e) { S.toast(e.message, "error"); } })));
       }));
+    } catch (e) { list.replaceChildren(el("p", { class: "cs-hint", text: e.message })); }
+  }
+
+  /** Earlier saves of a design, newest first. Opening one makes it the current version (and the one it replaced becomes history too). */
+  async function historyModal(p) {
+    const list = el("div", { class: "cs-designs" }, el("p", { class: "cs-hint", text: "Loading…" }));
+    const m = modal(`Earlier versions of "${p.name}"`, el("p", { class: "cs-hint", text: "A version is kept every few minutes while you work, the last 25 of them." }), list);
+    try {
+      const { versions } = await S.api("/api/studio/versions?id=" + p.id);
+      if (!versions.length) { list.replaceChildren(el("p", { class: "cs-hint", text: "No earlier versions yet. They build up as you keep working on it." })); return; }
+      list.replaceChildren(...versions.map(v => el("div", { class: "cs-design" },
+        el("div", { class: "cs-thumb" }, v.thumb ? el("img", { src: v.thumb, alt: "" }) : el("span", { text: "✦" })),
+        el("b", { text: new Date(v.saved).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }),
+        el("div", { class: "cs-row" }, btn("Bring it back", async () => {
+          try {
+            const { version } = await S.api("/api/studio/version?id=" + v.id);
+            m.close(); if (S.dirty) await saveNow(true);
+            S.id = p.id; S.name = p.name; S.nameIn.value = p.name;
+            await loadDoc(version.doc); markDirty(); await saveNow(true);
+            S.toast("That version is back. The one before it is in History too.");
+          } catch (e) { S.toast(e.message, "error"); }
+        }), btn("Open as a copy", async () => {
+          try { const { version } = await S.api("/api/studio/version?id=" + v.id); m.close(); if (S.dirty) await saveNow(true); S.id = null; S.name = `${p.name} (older copy)`; S.nameIn.value = S.name; await loadDoc(version.doc); markDirty(); }
+          catch (e) { S.toast(e.message, "error"); }
+        })))));
     } catch (e) { list.replaceChildren(el("p", { class: "cs-hint", text: e.message })); }
   }
 
@@ -2110,6 +2308,7 @@
     { id: "copy", ic: "📋", name: "Copy picture", sub: "Paste it straight into Discord or anywhere" },
     { id: "post", ic: "💬", name: "Post in a channel", sub: "The bot posts it with your message", server: true },
     { id: "icon", ic: "🔵", name: "Server icon", sub: "Set it as a server's icon", server: true, w: 512, h: 512 },
+    { id: "iconbanner", ic: "🪄", name: "Icon and banner", sub: "Both at once, each fitted to its shape", server: true },
     { id: "banner", ic: "🏞️", name: "Server banner", sub: "Needs boost level 2", server: true, w: 960, h: 540 },
     { id: "splash", ic: "✉️", name: "Invite background", sub: "Needs boost level 1", server: true, w: 1920, h: 1080 },
     { id: "emoji", ic: "😎", name: "Server emoji", sub: "Still or animated, 128×128", server: true, w: 128, h: 128 },
@@ -2141,21 +2340,62 @@
     const go = (label, fn) => { const b = el("button", { type: "submit", class: "btn green small", text: label }); b.addEventListener("click", async () => { b.disabled = true; const t = b.textContent; b.textContent = "Working…"; try { await fn(); } catch (e) { S.toast(e.message, "error"); } finally { b.disabled = false; b.textContent = t; } }); return b; };
 
     if (u.id === "download") {
-      const fmt = el("select", { "aria-label": "Format" }, el("option", { value: "png", text: "PNG (best, keeps see-through parts)" }), el("option", { value: "jpeg", text: "JPG (smaller file)" }), el("option", { value: "webp", text: "WebP (smallest)" }), el("option", { value: "gif", text: "Animated GIF ✦" }));
+      const fmt = el("select", { "aria-label": "Format" }, el("option", { value: "png", text: "PNG (best, keeps see-through parts)" }), el("option", { value: "jpeg", text: "JPG (smaller file)" }), el("option", { value: "webp", text: "WebP (smallest)" }),
+        el("option", { value: "gif", text: "Animated GIF ✦" }), el("option", { value: "video", text: "Video (MP4) ✦" }), el("option", { value: "pack", text: "Size pack: every size at once (ZIP) ✦" }));
       const anim = animPicker(), gsize = el("select", { "aria-label": "GIF size" }, ...[[480, "Small (480 wide)"], [640, "Medium (640 wide)"], [960, "Large (960 wide)"]].map(([v, t]) => el("option", { value: String(v), text: t, selected: v === 640 })));
-      const gifBox = el("div", { class: "cs-sec", hidden: true }, el("label", { class: "cs-field" }, "Animation", anim), el("label", { class: "cs-field" }, "GIF size", gsize),
-        btn("Preview it", async () => { outImg(await makeGif(anim.value, 480)); }), el("p", { class: "cs-hint", text: "GIFs play on Discord, X, forums and most sites. Bigger sizes make bigger files." }));
+      const vsize = el("select", { "aria-label": "Video size" }, ...[[720, "720p"], [1280, "1280 (HD)"], [1920, "1920 (Full HD)"]].map(([v, t]) => el("option", { value: String(v), text: t, selected: v === 1280 })));
+      const vlen = el("select", { "aria-label": "Video length" }, ...[[4, "At least 4 seconds"], [6, "At least 6 seconds"], [10, "At least 10 seconds"], [15, "At least 15 seconds"]].map(([v, t]) => el("option", { value: String(v), text: t, selected: v === 6 })));
+      const animRow = el("label", { class: "cs-field", hidden: true }, "Animation", anim);
+      const gifBox = el("div", { class: "cs-sec", hidden: true }, el("label", { class: "cs-field" }, "GIF size", gsize), el("p", { class: "cs-hint", text: "GIFs play on Discord, X, forums and most sites. Bigger sizes make bigger files." }));
+      const vidBox = el("div", { class: "cs-sec", hidden: true }, el("div", { class: "cs-pair" }, el("label", { class: "cs-field" }, "Size", vsize), el("label", { class: "cs-field" }, "Length", vlen)),
+        el("p", { class: "cs-hint", text: "Smoother and much smaller than a GIF. Great for stream screens, X and TikTok. The animation loops to fill the length." }));
+      const packList = packTargets();
+      const fitMode = el("select", { "aria-label": "How to fit other shapes" }, el("option", { value: "fit", text: "Fit: keep everything, fill the edges with a blurred copy" }), el("option", { value: "cover", text: "Fill: crop the edges" }));
+      const packBox = el("div", { class: "cs-sec", hidden: true }, el("label", { class: "cs-field" }, "Other shapes", fitMode),
+        ...packList.groups.map(g => {
+          const head = el("button", { type: "button", class: "cs-packhead", title: "Tick or untick all of these" }, g.name);
+          head.addEventListener("click", () => { const on = !g.items.every(it => it.box.checked); g.items.forEach(it => { it.box.checked = on; }); });
+          return el("div", { class: "cs-pack" }, head, el("div", { class: "cs-packgrid" }, ...g.items.map(it => el("label", { class: "cs-row" }, it.box, el("span", {}, it.name, el("small", { text: ` ${it.w}×${it.h}` }))))));
+        }));
       const stillUrl = exportURL({ format: "png", scale: Math.min(1, 600 / Math.max(S.w, S.h)) });
-      const prevGif = async () => { out.replaceChildren(el("div", { class: "cs-hint", text: "Making the GIF…" })); outImg(await makeGif(anim.value, 480)); };
-      fmt.addEventListener("change", () => { gifBox.hidden = fmt.value !== "gif"; sc.closest("label").hidden = fmt.value === "gif"; if (fmt.value === "gif") prevGif(); else outImg(stillUrl); });
-      anim.addEventListener("change", () => { if (fmt.value === "gif") prevGif(); });
+      const showVideo = blob => { const v = el("video", { src: URL.createObjectURL(blob), autoplay: true, loop: true, muted: true, playsinline: true, style: { maxWidth: "100%", maxHeight: "260px", display: "block" } }); v.muted = true; out.replaceChildren(v); };
+      const prev = async () => {
+        const f = fmt.value;
+        if (f === "gif") { out.replaceChildren(el("div", { class: "cs-hint", text: "Making the GIF…" })); outImg(await makeGif(anim.value, 480)); }
+        else if (f === "video") { out.replaceChildren(el("div", { class: "cs-hint", text: "Making a quick preview…" })); try { showVideo((await makeVideo(anim.value, { maxSide: 640, fps: 24, seconds: 3 })).blob); } catch (e) { out.replaceChildren(el("div", { class: "cs-hint", text: e.message })); } }
+        else if (f === "pack") outImg(await renderFit(1280, 720, fitMode.value));
+        else outImg(stillUrl);
+      };
+      fmt.addEventListener("change", () => { const f = fmt.value; gifBox.hidden = f !== "gif"; vidBox.hidden = f !== "video"; packBox.hidden = f !== "pack"; animRow.hidden = f !== "gif" && f !== "video"; sc.closest("label").hidden = ["gif", "video", "pack"].includes(f); trimRow.hidden = f !== "png"; prev(); });
+      anim.addEventListener("change", prev); fitMode.addEventListener("change", prev);
       const sc = el("select", { "aria-label": "Size" }, ...[[.5, "Half size"], [1, "Full size"], [2, "Double size"]].map(([v, t]) => el("option", { value: String(v), text: `${t} · ${Math.round(S.w * v)}×${Math.round(S.h * v)}`, selected: v === 1 })));
-      outImg(exportURL({ format: "png", scale: Math.min(1, 600 / Math.max(S.w, S.h)) }));
-      const trim = el("input", { type: "checkbox" });
-      form.append(el("label", { class: "cs-field" }, "Format", fmt), el("label", { class: "cs-field" }, "Size", sc),
-        gifBox,
-        el("label", { class: "cs-row" }, trim, el("span", { text: "Trim empty see-through edges (PNG)" })),
-        go("Download", async () => { const f = fmt.value; if (f === "gif") { const g = await makeGif(anim.value, +gsize.value); outImg(g); download(g, fileName("gif")); return; } let url = exportURL({ format: f, quality: .92, scale: +sc.value, bg: f === "png" ? null : "#0f1724" }); if (trim.checked && f === "png") url = await trimmed(url); download(url, fileName(f === "jpeg" ? "jpg" : f)); }));
+      outImg(stillUrl);
+      const trim = el("input", { type: "checkbox" }), trimRow = el("label", { class: "cs-row" }, trim, el("span", { text: "Trim empty see-through edges" }));
+      const progress = el("p", { class: "cs-hint" });
+      form.append(el("label", { class: "cs-field" }, "Format", fmt), el("label", { class: "cs-field" }, "Size", sc), animRow, gifBox, vidBox, packBox, trimRow, progress,
+        go("Download", async () => {
+          const f = fmt.value;
+          if (f === "gif") { const g = await makeGif(anim.value, +gsize.value); outImg(g); download(g, fileName("gif")); return; }
+          if (f === "video") {
+            const v = await makeVideo(anim.value, { maxSide: +vsize.value, seconds: +vlen.value, onStep: x => { progress.textContent = `Making the video… ${Math.round(x * 100)}%`; } });
+            progress.textContent = `${v.w}×${v.h} ${v.ext.toUpperCase()}, ${(v.blob.size / 1048576).toFixed(1)} MB.`; showVideo(v.blob);
+            download(URL.createObjectURL(v.blob), fileName(v.ext)); return;
+          }
+          if (f === "pack") {
+            if (!root.fflate) await addScript("/studio/fflate.js");
+            const files = {}, picked = packList.all.filter(it => it.box.checked);
+            if (!picked.length) throw new Error("Tick at least one size.");
+            for (const [i, it] of picked.entries()) {
+              progress.textContent = `Making ${it.name} (${i + 1} of ${picked.length})…`;
+              const url = await renderFit(it.w, it.h, fitMode.value, it.clear ? "image/png" : it.w * it.h > 1_500_000 ? "image/jpeg" : "image/png");
+              files[`${it.folder}/${it.file}.${url.startsWith("data:image/jpeg") ? "jpg" : "png"}`] = b64bytes(url);
+            }
+            const zip = root.fflate.zipSync(files, { level: 0 });
+            progress.textContent = `${picked.length} pictures, ${(zip.length / 1048576).toFixed(1)} MB.`;
+            download(URL.createObjectURL(new Blob([zip], { type: "application/zip" })), fileName("zip").replace(/\.zip$/, "-size-pack.zip")); return;
+          }
+          let url = exportURL({ format: f, quality: .92, scale: +sc.value, bg: f === "png" ? null : "#0f1724" }); if (trim.checked && f === "png") url = await trimmed(url); download(url, fileName(f === "jpeg" ? "jpg" : f));
+        }));
       return;
     }
     if (u.id === "copy") {
@@ -2169,6 +2409,7 @@
     // pictures for each use, at the size Discord wants
     let data;
     if (u.id === "icon") data = await renderTo(512, 512);
+    else if (u.id === "iconbanner") { data = await renderTo(512, 512); S.bannerData = await renderFit(960, 540, "fit"); }
     else if (u.id === "emoji") { data = await renderTo(128, 128); if (data.length * .75 > 250_000) data = await renderTo(96, 96); }
     else if (u.id === "sticker") data = await renderTo(320, 320);
     else if (u.id === "banner") data = await renderTo(960, 540, "image/png");
@@ -2259,7 +2500,9 @@
         const r = await askAi("caption", `The image is "${S.name}". Its text says: ${words || "(no text)"}. Server: ${guild.selectedOptions[0]?.text || ""}.`);
         msg.value = r.text;
       }));
-      const animOn = el("input", { type: "checkbox" }), anim = animPicker(), still = data;
+      const animOn = el("input", { type: "checkbox" }), videoOn = el("input", { type: "checkbox" }), anim = animPicker(), still = data;
+      videoOn.addEventListener("change", () => { if (videoOn.checked && animOn.checked) { animOn.checked = false; data = still; outImg(still); } });
+      animOn.addEventListener("change", () => { if (animOn.checked) videoOn.checked = false; });
       let gifFor = null;
       const showAnim = async () => {
         if (!animOn.checked) { data = still; outImg(still); return; }
@@ -2269,8 +2512,27 @@
       };
       animOn.addEventListener("change", showAnim); anim.addEventListener("change", showAnim);
       form.append(el("label", { class: "cs-field" }, "Channel", chan), el("label", { class: "cs-field" }, "Message", msg), writeIt,
-        el("label", { class: "cs-row" }, animOn, el("span", { text: "Post it animated (GIF)" })), anim, done,
-        go("Post it", async () => { if (animOn.checked && gifFor !== anim.value) { data = await makeGif(anim.value, 640); gifFor = anim.value; outImg(data); } return send({ channel: chan.value, message: msg.value, name: S.name }); }));
+        el("label", { class: "cs-row" }, animOn, el("span", { text: "Post it animated (GIF)" })), el("label", { class: "cs-row" }, videoOn, el("span", { text: "Post it as a video (MP4), smoother and smaller" })), anim, done,
+        go("Post it", async () => {
+          if (videoOn.checked) {
+            const v = await makeVideo(anim.value, { maxSide: 1280, seconds: 6 });
+            if (v.blob.size > 9_500_000) throw new Error("That video is over Discord's 10 MB limit. Try Download with a smaller size.");
+            data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(v.blob); });
+            out.replaceChildren(el("video", { src: URL.createObjectURL(v.blob), autoplay: true, loop: true, muted: true, playsinline: true, style: { maxWidth: "100%", maxHeight: "260px" } }));
+            const r = await send({ channel: chan.value, message: msg.value, name: S.name }); data = still; return r;
+          }
+          if (animOn.checked && gifFor !== anim.value) { data = await makeGif(anim.value, 640); gifFor = anim.value; outImg(data); } return send({ channel: chan.value, message: msg.value, name: S.name }); }));
+      return;
+    }
+    if (u.id === "iconbanner") {
+      out.append(el("img", { src: S.bannerData, alt: "Banner", style: { maxWidth: "100%", maxHeight: "140px", marginTop: "8px" } }));
+      form.append(el("p", { class: "cs-hint", text: "Sets the icon, then the banner (banners need boost level 2). If the banner can't be set, the icon still is." }), done,
+        go("Set both", async () => {
+          const a = await S.api("/api/studio/use", { use: "icon", guild: guild.value, data });
+          let msg = a.done;
+          try { const b = await S.api("/api/studio/use", { use: "banner", guild: guild.value, data: S.bannerData }); msg += " " + b.done; } catch (e) { msg += " Banner: " + e.message; }
+          done.replaceChildren(el("div", { class: "cs-done", text: "✓ " + msg }));
+        }));
       return;
     }
     form.append(done, go({ icon: "Set as server icon", banner: "Set as banner", splash: "Set as invite background" }[u.id], () => send({})));

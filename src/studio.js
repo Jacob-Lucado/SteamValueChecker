@@ -39,6 +39,20 @@ CREATE TABLE IF NOT EXISTS studio_gallery (
 );
 CREATE INDEX IF NOT EXISTS studio_gallery_new ON studio_gallery (hidden, created);
 CREATE INDEX IF NOT EXISTS studio_gallery_user ON studio_gallery (user_id);
+CREATE TABLE IF NOT EXISTS studio_brand (
+    user_id TEXT PRIMARY KEY,
+    data    TEXT NOT NULL,
+    updated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS studio_versions (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL,
+    user_id    TEXT NOT NULL,
+    doc        TEXT NOT NULL,
+    thumb      TEXT,
+    saved      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS studio_versions_project ON studio_versions (project_id, saved);
 CREATE TABLE IF NOT EXISTS studio_gallery_votes (
     gallery_id INTEGER NOT NULL,
     user_id    TEXT NOT NULL,
@@ -46,6 +60,9 @@ CREATE TABLE IF NOT EXISTS studio_gallery_votes (
     PRIMARY KEY (gallery_id, user_id, kind)
 );`;
 export const GALLERY_MAX_PER_USER = 40;
+export const BRAND_MAX = 6_000_000;
+export const VERSIONS_KEPT = 25;
+export const VERSION_EVERY_MS = 4 * 60_000; // a new version at most every few minutes while you work
 export const GALLERY_MAX_THUMB = 360_000; // characters of the data URL (about 260 KB of picture)
 
 export function studioStore({ run, get, all, now = Date.now }) {
@@ -61,15 +78,28 @@ export function studioStore({ run, get, all, now = Date.now }) {
         if (!mine && u.c >= STUDIO_MAX_PROJECTS) throw new Error(`You can keep ${STUDIO_MAX_PROJECTS} designs. Delete one you don't need first.`);
         if (u.n + doc.length > STUDIO_MAX_TOTAL) throw new Error("Your saved designs are full. Delete a few, or use smaller pictures.");
         if (mine) {
+            // keep the older copy as a version, at most one every few minutes, and only the last few dozen
+            const last = get("SELECT saved FROM studio_versions WHERE project_id = ? ORDER BY saved DESC LIMIT 1", mine.id);
+            if (mine.doc !== doc && (!last || t - last.saved >= VERSION_EVERY_MS)) {
+                const old = get("SELECT thumb FROM studio_projects WHERE id = ?", mine.id);
+                run("INSERT INTO studio_versions (project_id, user_id, doc, thumb, saved) VALUES (?, ?, ?, ?, ?)", mine.id, userId, mine.doc, old?.thumb ?? null, mine.updated);
+                run(`DELETE FROM studio_versions WHERE project_id = ? AND id NOT IN (SELECT id FROM studio_versions WHERE project_id = ? ORDER BY saved DESC LIMIT ${VERSIONS_KEPT})`, mine.id, mine.id);
+            }
             run("UPDATE studio_projects SET name = ?, w = ?, h = ?, preset = ?, doc = ?, thumb = ?, updated = ? WHERE id = ? AND user_id = ?", name, w, h, preset, doc, thumb, t, mine.id, userId);
             return mine.id;
         }
         return Number(run("INSERT INTO studio_projects (user_id, name, w, h, preset, doc, thumb, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", userId, name, w, h, preset, doc, thumb, t, t).lastInsertRowid);
     }
     const rename = (userId, id, name) => run("UPDATE studio_projects SET name = ?, updated = ? WHERE id = ? AND user_id = ?", name, now(), Number(id), userId).changes > 0;
-    const remove = (userId, id) => run("DELETE FROM studio_projects WHERE id = ? AND user_id = ?", Number(id), userId).changes > 0;
+    const remove = (userId, id) => { run("DELETE FROM studio_versions WHERE project_id = ? AND user_id = ?", Number(id), userId); return run("DELETE FROM studio_projects WHERE id = ? AND user_id = ?", Number(id), userId).changes > 0; };
+    const versions = (userId, projectId) => all("SELECT id, thumb, saved, length(doc) AS size FROM studio_versions WHERE project_id = ? AND user_id = ? ORDER BY saved DESC", Number(projectId), userId);
+    const version = (userId, id) => get("SELECT id, project_id, doc, saved FROM studio_versions WHERE id = ? AND user_id = ?", Number(id), userId) ?? null;
+    const brandGet = userId => { const r = get("SELECT data FROM studio_brand WHERE user_id = ?", userId); try { return r ? JSON.parse(r.data) : null; } catch { return null; } };
+    const brandSet = (userId, data) => run("INSERT INTO studio_brand (user_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated", userId, data, now());
     const forgetStudioUser = userId => {
         run("DELETE FROM studio_projects WHERE user_id = ?", userId);
+        run("DELETE FROM studio_versions WHERE user_id = ?", userId);
+        run("DELETE FROM studio_brand WHERE user_id = ?", userId);
         for (const g of all("SELECT id FROM studio_gallery WHERE user_id = ?", userId)) run("DELETE FROM studio_gallery_votes WHERE gallery_id = ?", g.id);
         run("DELETE FROM studio_gallery WHERE user_id = ?", userId);
         run("DELETE FROM studio_gallery_votes WHERE user_id = ?", userId);
@@ -124,6 +154,6 @@ export function studioStore({ run, get, all, now = Date.now }) {
     const galleryHidden = () => all(`SELECT ${COLS}, reports FROM studio_gallery WHERE hidden = 1 ORDER BY created DESC LIMIT 50`);
     const galleryRestore = id => run("UPDATE studio_gallery SET hidden = 0, reports = 0 WHERE id = ?", Number(id)).changes > 0;
     const galleryMine = userId => all(`SELECT ${COLS}, hidden FROM studio_gallery WHERE user_id = ? ORDER BY created DESC`, userId);
-    return { studioList: list, studioGet: one, studioSave: save, studioRename: rename, studioDelete: remove, forgetStudioUser,
+    return { studioVersions: versions, studioVersion: version, studioBrandGet: brandGet, studioBrandSet: brandSet, studioList: list, studioGet: one, studioSave: save, studioRename: rename, studioDelete: remove, forgetStudioUser,
         galleryList, galleryGet, galleryPublish, galleryLike, galleryRemix, galleryReport, galleryRemove, galleryHidden, galleryRestore, galleryMine };
 }

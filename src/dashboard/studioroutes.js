@@ -1,7 +1,7 @@
 // Creator Studio: saving designs, Steam game art for them, and the one-click uses (server icon, emoji, sticker, a post...).
 import { HttpError } from "./http.js";
 import { DiscordApiError } from "./discord.js";
-import { STUDIO_MAX_DOC, STUDIO_MAX_THUMB, GALLERY_MAX_THUMB } from "../studio.js";
+import { STUDIO_MAX_DOC, STUDIO_MAX_THUMB, GALLERY_MAX_THUMB, BRAND_MAX } from "../studio.js";
 import { summarize } from "../report.js";
 import { chat, PROVIDERS } from "../aiproviders.js";
 
@@ -164,6 +164,32 @@ export function createStudioRoutes(ctx) {
                     return { id, saved: now() };
                 } catch (e) { throw new HttpError(400, e.message); }
             },
+            "GET /api/studio/versions": async (req, _b, url) => {
+                const s = session(req);
+                return { versions: db.studioVersions(s.userId, url.searchParams.get("id")) };
+            },
+            "GET /api/studio/version": async (req, _b, url) => {
+                const s = session(req);
+                const v = db.studioVersion(s.userId, url.searchParams.get("id"));
+                if (!v) throw new HttpError(404, "That version isn't here anymore.");
+                return { version: v };
+            },
+            "GET /api/studio/brand": async (req) => ({ brand: db.studioBrandGet(session(req).userId) }),
+            "POST /api/studio/brand": async (req, body) => {
+                const s = session(req);
+                const b = body.brand && typeof body.brand === "object" ? body.brand : {};
+                const hex = v => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
+                const font = v => (typeof v === "string" ? v.replace(/[^\w ,-]/g, "").slice(0, 60) : null);
+                const fonts = {};
+                for (const [n, d] of Object.entries(b.fonts && typeof b.fonts === "object" ? b.fonts : {}).slice(0, 4)) if (typeof d === "string" && /^data:(font\/|application\/|application\/octet-stream)[^;]*;base64,/.test(d) && d.length < 2_100_000) fonts[font(n)] = d;
+                const logos = (Array.isArray(b.logos) ? b.logos : []).filter(d => typeof d === "string" && /^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(d) && d.length < 900_000).slice(0, 6);
+                const clean2 = { colors: (Array.isArray(b.colors) ? b.colors : []).map(hex).filter(Boolean).slice(0, 16), primary: hex(b.primary), background: hex(b.background), text: hex(b.text),
+                    headFont: font(b.headFont), bodyFont: font(b.bodyFont), fonts, logos, name: clean(b.name, 60) };
+                const data = JSON.stringify(clean2);
+                if (data.length > BRAND_MAX) throw new HttpError(413, "Your brand kit is too big. Use smaller logos or fonts.");
+                db.studioBrandSet(s.userId, data);
+                return { ok: true };
+            },
             "POST /api/studio/project/rename": async (req, body) => {
                 const s = session(req);
                 if (!db.studioRename(s.userId, body.id, clean(body.name, 80) || "Untitled design")) throw new HttpError(404, "That design isn't here anymore.");
@@ -304,7 +330,7 @@ export function createStudioRoutes(ctx) {
                 const use = String(body.use ?? "");
                 if (!STUDIO_USES.includes(use)) throw new HttpError(400, "Pick what to do with it.");
                 const g = managed(s, body.guild);
-                const undo = cooldown(s.userId, "studiouse");
+                const undo = cooldown(s.userId, use === "banner" || use === "splash" ? "studiobanner" : "studiouse");
                 try {
                     if (use === "icon" || use === "banner" || use === "splash") {
                         const data = String(body.data ?? "");
@@ -341,8 +367,9 @@ export function createStudioRoutes(ctx) {
                         return { done: `Added the "${name}" sticker to ${g.name}.` };
                     }
                     // A post: the picture as an attachment, with your words above it.
-                    const m = IMG_URL.exec(String(body.data ?? ""));
+                    const m = IMG_URL.exec(String(body.data ?? "")) ?? /^data:video\/(mp4|webm);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.data ?? ""));
                     if (!m) throw new HttpError(400, "That picture didn't come through. Try again.");
+                    const isVideo = String(body.data).startsWith("data:video/");
                     const bytes = Buffer.from(m[2], "base64");
                     if (bytes.length > 9_500_000) throw new HttpError(413, "That picture is too big to post.");
                     const channels = await rest.listChannels(g.id).catch(e => discordFail(e, "View Channels"));
@@ -351,7 +378,7 @@ export function createStudioRoutes(ctx) {
                     const ext = m[1] === "jpeg" ? "jpg" : m[1];
                     const file = `${clean(body.name, 40).replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() || "design"}.${ext}`;
                     const content = clean(body.message, 2000);
-                    const payload = { content, files: [{ name: file, data: bytes, contentType: `image/${m[1]}` }], allowed_mentions: { parse: [] } };
+                    const payload = { content, files: [{ name: file, data: bytes, contentType: `${isVideo ? "video" : "image"}/${m[1]}` }], allowed_mentions: { parse: [] } };
                     const sent = await rest.sendMessage(ch.id, payload).catch(e => discordFail(e, "Send Messages and Attach Files"));
                     db.bumpUsage?.("studio_post");
                     return { done: `Posted in #${ch.name}.`, link: sent?.id ? `https://discord.com/channels/${g.id}/${sent.channel_id ?? ch.id}/${sent.id}` : null };

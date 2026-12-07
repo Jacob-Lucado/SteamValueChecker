@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.155", date: "2026-12-07", title: "Creator Studio: videos, a size pack, your brand kit and version history", items: [
+        "Turn any animation into a video (MP4): smoother and much smaller than a GIF, made to loop for as long as you want. The bot can post videos to a channel too.",
+        "Size pack: one design in every Discord, Twitch, YouTube and X size, downloaded together as a ZIP. Pick Fit to keep everything (with soft blurred edges) or Fill to crop.",
+        "Set a server's icon and banner together, each fitted to its own shape.",
+        "Brand kit on your account: your colors, headline and body fonts (your own uploads too) and logos, with one click to put your brand on any design.",
+        "Version history: the studio keeps earlier versions as you work, so you can bring one back or open it as a copy.",
+        "New stream templates: a webcam frame, a weekly schedule and a Just Chatting screen.",
+        "On phones and tablets, pinch to zoom and drag with two fingers to move around."
+    ] },
     { version: "2026.12.154", date: "2026-12-07", title: "Creator Studio: animation, animated emojis and stickers, and a community gallery", items: [
         "Animate any layer: entrances like pop, slide, bounce, spin and type-it-out, plus loops like pulse, heartbeat, float, wobble, glow and color cycle. Press ▶ (or Space) to watch it on the canvas.",
         "Animate everything in one click with quick presets, then fine-tune each layer's timing and speed.",

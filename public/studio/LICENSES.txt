@@ -10,3 +10,6 @@ gifenc.js: gifenc 1.0.3 by Matt DesLauriers, MIT License.
 
 apng.js: pako 1.0.11 (MIT and Zlib licenses, Andrey Tupitsin and Vitaly Puzrin) and UPNG.js 2.1.0 by Photopea (MIT License).
 icons.json: icons from Tabler Icons 3.24.0 by Paweł Kuna, MIT License.
+
+mp4muxer.js: mp4-muxer 5.1.5 by Vanilagy, MIT License.
+fflate.js: fflate 0.8.2 by 101arrowz, MIT License.
