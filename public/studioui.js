@@ -1164,6 +1164,9 @@
     const big = keep.filter(k => isText(k.o) && k.o.fontSize * k.o.scaleY >= Math.min(S.w, S.h) / 9 || ["label", "cut", "price"].includes(k.o.svcRole));
     const badges = keep.filter(k => ["cut", "label"].includes(k.o.svcRole) || /badge|burst|pill/i.test(k.o.svcName || ""));
     const sc = Math.min(1, maxSide / Math.max(S.w, S.h)), w = Math.round(S.w * sc), hh = Math.round(S.h * sc);
+    // keep what's on screen still while the frames are drawn behind the scenes
+    const freeze = el("img", { src: exportURL({ format: "png", scale: S.z }), alt: "", style: { position: "absolute", inset: "0", width: "100%", height: "100%", zIndex: "5", pointerEvents: "none" } });
+    S.paper.append(freeze);
     const fps = 15, longest = Math.max(0, ...[...players.values()].map(p => p.total));
     const n = Math.min(120, Math.max(style === "pop" || style === "slide" ? 42 : 36, Math.ceil(longest / (1000 / fps))));
     S.gifBusy = true;
@@ -1194,9 +1197,14 @@
         }
         const data = x.getImageData(0, 0, frame.width, frame.height).data;
         const format = clear ? "rgba4444" : "rgb565";
-        const palette = quantize(data, 256, { format, oneBitAlpha: clear });
+        const palette = quantize(data, clear ? 255 : 256, { format, oneBitAlpha: clear });
         const index = applyPalette(data, palette, format);
-        const ti = clear ? palette.findIndex(p => p[3] === 0) : -1;
+        let ti = -1;
+        if (clear) { // every see-through pixel points at one see-through color, even on frames that are almost empty
+          ti = palette.findIndex(p => p[3] === 0);
+          if (ti < 0) { palette.push([0, 0, 0, 0]); ti = palette.length - 1; }
+          for (let i = 0, j = 3; i < index.length; i++, j += 4) if (data[j] < 128) index[i] = ti;
+        }
         const last = f === n - 1;
         gif.writeFrame(index, frame.width, frame.height, { palette, delay: last ? 1600 : Math.round(1000 / fps), ...(ti >= 0 ? { transparent: true, transparentIndex: ti } : {}), dispose: clear ? 2 : -1 });
         onStep?.(f / n);
@@ -1204,7 +1212,7 @@
       }
     } finally {
       keep.forEach(k => k.o.set({ left: k.left, top: k.top, opacity: k.opacity, scaleX: k.scaleX, scaleY: k.scaleY }));
-      S.gifBusy = false; c.requestRenderAll();
+      S.gifBusy = false; c.requestRenderAll(); freeze.remove();
     }
     gif.finish();
     const bytes = gif.bytes();
