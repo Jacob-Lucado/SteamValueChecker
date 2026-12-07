@@ -94,6 +94,9 @@ import { renderSteamValue, renderRecap, renderProfileShare } from "../cardimg.js
 import { renderWrapped } from "../wrapped.js";
 import { createBroadcaster } from "../broadcast.js";
 import { grabberPromo, studioPromo, studioVideo } from "../promo.js";
+import { createArcade } from "../arcade.js";
+import { createFactsLoader } from "../hilo.js";
+import { createArcadeHttp } from "./arcaderoutes.js";
 import { noticePreset } from "../noticepresets.js";
 import { createNews } from "../news.js";
 import { playtestBoard } from "../playboard.js";
@@ -377,7 +380,7 @@ const isManager = g => {
     } catch { return false; }
 };
 
-export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
+export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
     const origin = new URL(config.publicUrl).origin;
     // The admin panel can live on its own subdomain. It shares the sign-in with the main site through a cookie for the whole domain.
     const adminOrigin = config.adminUrl ? new URL(config.adminUrl).origin : null;
@@ -622,7 +625,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         const ownFrame = res.req?.headers?.["sec-fetch-dest"] === "iframe" && res.req?.headers?.["sec-fetch-site"] === "same-origin" && !onAdminHost(res.req) && !onMusicHost(res.req);
         res.writeHead(status, {
             "X-Content-Type-Options": "nosniff",
-            ...(/^\/widget\/\d{1,9}(\?|$)/.test(path) ? {} : { "X-Frame-Options": "DENY" }), // the price widget is made to be embedded
+            ...(/^\/widget\/\d{1,9}(\?|$)/.test(path) || /^\/activity(\/|\?|$)/.test(path) ? {} : { "X-Frame-Options": "DENY" }), // the price widget is made to be embedded, and Discord frames the Activity
             "Referrer-Policy": "no-referrer",
             "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
             "Cross-Origin-Opener-Policy": "same-origin",
@@ -1098,7 +1101,9 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         if (!c?.ai_key || !config.aiKeyVault) return null;
         try { const key = config.aiKeyVault.decrypt(c.ai_key); return key ? { key, provider: c.ai_provider || "anthropic", model: c.ai_model || null } : null; } catch { return null; }
     };
+    const arcadeSvc = arcade ?? createArcade({ db, loadFacts: createFactsLoader({ db, fetchImpl: canIRunFetch }) });
     const studio = createStudioRoutes({ origin, aiKeyFor: studioAiKey, cooldown, db, fetchImpl: canIRunFetch, isManager, isOwner, itad, now, rest, session, softSession });
+    const arcadeHttp = createArcadeHttp({ arcade: arcadeSvc, rest, clientId: config.clientId, send, readJson, art: u => studio.art(u) });
     const studioTimer = setInterval(() => { studio.tick().catch(() => {}); }, 30_000); studioTimer.unref?.();
     const canIRunRoutes = createCanIRunRoutes({ clientIp, db, fetchImpl: canIRunFetch, fortniteLimit, itad, now, session, softSession });
     const insightRoutes = {
@@ -2103,6 +2108,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
             if (req.method === "HEAD") req.method = "GET";
             const url = new URL(req.url, origin);
             const key = `${req.method} ${url.pathname}`;
+            if (url.pathname === "/activity" || url.pathname.startsWith("/activity/")) { if (await arcadeHttp(req, res, url)) return; }
             if (url.pathname.startsWith("/api/visits/")) return visits(req, res, url);
             if (url.pathname === "/api/public/site") return siteFeed(req, res);
             // For Fly and uptime monitors. Plain /healthz says the process and database are fine. Adding ?strict=1 also needs the Discord connection up.

@@ -9,6 +9,8 @@ import { createEvent, drawEvent, endEvent, eventEmbed, joinEvent, leaveEvent, my
 import { gameNight } from "../gamenight.js";
 import { whoIsPlaying } from "../nowplaying.js";
 
+import { GAMES as ARCADE_GAMES } from "../arcade.js";
+
 export function createPlayRoutes(ctx) {
     const { guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow } = ctx;
     /** An event's sign-ups for the Calendar page: counts per role and what the viewer picked. Names stay in Discord. */
@@ -79,6 +81,11 @@ export function createPlayRoutes(ctx) {
             if (!trivia) return { enabled: false, canManage, channels, active: null, top: [], hilo: hiloInfo };
             const top = await Promise.all(trivia.top(g.id, 10).map(async r => ({ userId: r.user_id, name: (await rest.memberName(g.id, r.user_id).catch(() => null)) || "Member " + String(r.user_id).slice(-4), points: r.points, correct: r.correct, wins: r.wins })));
             return { enabled: true, canManage, channels, active: trivia.active(g.id), top, mine: db.triviaRank(g.id, s.userId), hilo: hiloInfo };
+        },
+        // Game Night Arcade (the voice channel Activity): its games and this server's leaderboard.
+        "GET /api/arcade": async (req, _b, url) => {
+            const s = session(req), g = guildFor(s, String(url.searchParams.get("guild") ?? ""));
+            return { games: ARCADE_GAMES, top: (db.arcadeTop?.(g.id, 10) ?? []).map(r => ({ name: r.name || "Player", wins: r.wins, points: r.points, games: r.games })) };
         },
         // Higher or lower. No token starts a round; a token and "h" or "l" answers it. Streaks count for the chosen server.
         "POST /api/hilo": async (req, body) => {

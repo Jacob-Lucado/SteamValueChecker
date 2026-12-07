@@ -18,7 +18,10 @@ export async function registerCommands(cfg, { onlyIfChanged = false, dbPath = cf
         try { if (readFileSync(stamp, "utf8").trim() === hash) return { skipped: true, count: commands.length }; } catch { /* first run */ }
     }
     const rest = new REST({ version: "10" }).setToken(cfg.token);
-    await rest.put(route, { body: commands });
+    // With Activities on, Discord adds a "Launch" entry point command (type 4) and refuses a bulk overwrite that drops it, so it's kept.
+    let entry = [];
+    if (global) { try { entry = ((await rest.get(route)) ?? []).filter(c => c.type === 4); } catch { entry = []; } }
+    await rest.put(route, { body: [...commands, ...entry] });
     if (global && cfg.guildId) await rest.put(Routes.applicationGuildCommands(cfg.clientId, cfg.guildId), { body: [] }).catch(() => {});
     try { mkdirSync(dirname(stamp), { recursive: true }); writeFileSync(stamp, hash); } catch { /* not fatal: it just re-registers next start */ }
     return { skipped: false, count: commands.length, guild: !global };

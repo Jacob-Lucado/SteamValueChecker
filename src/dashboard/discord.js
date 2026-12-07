@@ -67,6 +67,14 @@ export function createDiscordRest({ clientId, clientSecret, redirectUri, botToke
             return { user, guilds, ...(withConnections ? { connections } : {}), ...(withToken ? { accessToken: token.access_token } : {}) };
         },
 
+        /** A Discord Activity's sign-in: the code from the Activity (no redirect address) -> { user, accessToken }. The Activity needs the token back to finish signing in. */
+        async activityLogin(code) {
+            const form = new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: "authorization_code", code: String(code ?? "") });
+            const token = await call("/oauth2/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form });
+            const user = await call("/users/@me", { headers: bearer(token.access_token) });
+            return { user, accessToken: token.access_token };
+        },
+
         /** Text and announcement channels of a server the bot is in. Throws DiscordApiError 403/404 otherwise. */
         async listChannels(guildId) {
             const all = await call(`/guilds/${encodeURIComponent(guildId)}/channels`, { headers: bot });

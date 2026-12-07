@@ -1,0 +1,120 @@
+// Game Night Arcade's web side: the Discord Activity page and its small API, all under /activity.
+// In the Developer Portal the Activity's root URL mapping points at <site>/activity, so inside Discord the page and its
+// calls arrive here through Discord's proxy. Players sign in with the Activity's own OAuth code; after that a short-lived
+// signed token (not a cookie) identifies them, so the usual cookie and origin checks don't apply to these routes.
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { HttpError } from "./http.js";
+import { UserError } from "../errors.js";
+import { GAMES } from "../arcade.js";
+
+const PUBLIC = new URL("../../public/", import.meta.url);
+const FILES = {
+    "/activity/app.js": ["activity/app.js", "text/javascript; charset=utf-8"],
+    "/activity/app.css": ["activity/app.css", "text/css; charset=utf-8"],
+    "/activity/sdk.js": ["activity/sdk.js", "text/javascript; charset=utf-8"],
+    "/activity/logo.png": ["logo.png", "image/png"],
+    "/activity/fonts/bebas.woff2": ["studio/fonts/bebas-neue-latin-400-normal.woff2", "font/woff2"],
+    "/activity/fonts/inter-700.woff2": ["studio/fonts/inter-latin-700-normal.woff2", "font/woff2"],
+    "/activity/fonts/inter-800.woff2": ["studio/fonts/inter-latin-800-normal.woff2", "font/woff2"]
+};
+// Only Discord may frame the Activity.
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+    + "frame-ancestors https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://*.discordsays.com";
+
+export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, secret = randomBytes(32), now = () => Date.now() }) {
+    const cache = new Map();
+    const file = async name => { if (!cache.has(name)) cache.set(name, await readFile(new URL(name, PUBLIC))); return cache.get(name); };
+    const headers = (type, extra = {}) => ({ "Content-Type": type, "Content-Security-Policy": CSP, "Cache-Control": "no-cache", ...extra });
+    const out = (res, status, data) => send(res, status, JSON.stringify(data), headers("application/json; charset=utf-8", { "Cache-Control": "no-store" }));
+
+    const sign = body => createHmac("sha256", secret).update(body).digest("base64url");
+    function token(user) {
+        const body = Buffer.from(JSON.stringify({ id: user.id, name: user.name, avatar: user.avatar, exp: now() + 12 * 3600_000 })).toString("base64url");
+        return `${body}.${sign(body)}`;
+    }
+    function who(req) {
+        const t = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ""))?.[1] ?? "";
+        const [body, sig] = t.split(".");
+        if (!body || !sig) throw new HttpError(401, "Sign in again.");
+        const a = Buffer.from(sign(body)), b = Buffer.from(sig);
+        if (a.length !== b.length || !timingSafeEqual(a, b)) throw new HttpError(401, "Sign in again.");
+        let u; try { u = JSON.parse(Buffer.from(body, "base64url").toString()); } catch { throw new HttpError(401, "Sign in again."); }
+        if (!u?.id || u.exp < now()) throw new HttpError(401, "Sign in again.");
+        return u;
+    }
+    const body = async req => {
+        if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) throw new HttpError(400, "Bad request.");
+        return readJson(req, 8000);
+    };
+    const inst = v => { const s = String(v ?? ""); if (!/^[\w:.-]{1,120}$/.test(s)) throw new HttpError(400, "Open this from a voice channel's Activities."); return s; };
+    const snow = v => (/^\d{5,25}$/.test(String(v ?? "")) ? String(v) : null);
+
+    function page() {
+        return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Game Night Arcade</title><link rel="stylesheet" href="app.css"></head>
+<body data-client="${String(clientId ?? "").replace(/[^\d]/g, "")}"><main id="app"><div class="boot"><img src="logo.png" alt="" width="64" height="64"><p>Loading Game Night Arcade…</p></div></main>
+<script type="module" src="app.js"></script></body></html>`;
+    }
+
+    /** Handles anything under /activity. Returns false for everything else. */
+    return async function handle(req, res, url) {
+        const p = url.pathname;
+        if (p !== "/activity" && !p.startsWith("/activity/")) return false;
+        try {
+            if (req.method === "GET" && p === "/activity") return send(res, 302, "", { Location: "/activity/" + url.search }), true;
+            if (req.method === "GET" && p === "/activity/") return send(res, 200, page(), headers("text/html; charset=utf-8", { "Cache-Control": "no-store" })), true;
+            if (req.method === "GET" && FILES[p]) {
+                const [name, type] = FILES[p];
+                return send(res, 200, await file(name), headers(type, { "Cache-Control": type.startsWith("font/") || p.endsWith(".png") ? "public, max-age=604800" : "no-cache" })), true;
+            }
+            // Steam art and Discord avatars come through here: an Activity may only load pictures from its own address.
+            if (req.method === "GET" && p === "/activity/img") {
+                const a = await art(url.searchParams.get("u"));
+                return send(res, 200, a.body, { "Content-Type": a.type, "Cache-Control": "public, max-age=86400", "Content-Security-Policy": "default-src 'none'; sandbox" }), true;
+            }
+            if (req.method === "GET" && p === "/activity/api/games") return out(res, 200, { games: GAMES }), true;
+
+            if (req.method === "POST" && p === "/activity/api/token") {
+                const b = await body(req);
+                if (!rest?.activityLogin) throw new HttpError(503, "Signing in isn't set up here.");
+                let r;
+                try { r = await rest.activityLogin(b.code); } catch { throw new HttpError(400, "Discord didn't accept the sign-in. Close the Activity and open it again."); }
+                const u = r.user;
+                const user = { id: String(u.id), name: u.global_name || u.username || "Player", avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128` : `https://cdn.discordapp.com/embed/avatars/${/^\d+$/.test(String(u.id)) ? Number((BigInt(u.id) >> 22n) % 6n) : 0}.png` };
+                return out(res, 200, { access_token: r.accessToken, session: token(user), user }), true;
+            }
+            if (p.startsWith("/activity/api/")) {
+                const u = who(req);
+                const me = { id: u.id, name: u.name, avatar: u.avatar };
+                if (req.method === "POST" && p === "/activity/api/join") {
+                    const b = await body(req);
+                    return out(res, 200, arcade.join({ instance: inst(b.instance), guildId: snow(b.guild), channelId: snow(b.channel), user: me })), true;
+                }
+                if (req.method === "GET" && p === "/activity/api/state") return out(res, 200, arcade.state({ instance: inst(url.searchParams.get("i")), userId: u.id })), true;
+                if (req.method === "POST" && p === "/activity/api/start") {
+                    const b = await body(req);
+                    return out(res, 200, await arcade.start({ instance: inst(b.instance), userId: u.id, game: String(b.game ?? ""), rounds: b.rounds })), true;
+                }
+                if (req.method === "POST" && p === "/activity/api/answer") {
+                    const b = await body(req);
+                    return out(res, 200, arcade.answer({ instance: inst(b.instance), userId: u.id, value: typeof b.value === "string" ? b.value.slice(0, 80) : b.value })), true;
+                }
+                if (req.method === "POST" && p === "/activity/api/control") {
+                    const b = await body(req);
+                    return out(res, 200, arcade.control({ instance: inst(b.instance), userId: u.id, action: String(b.action ?? ""), game: b.game, rounds: b.rounds })), true;
+                }
+                if (req.method === "GET" && p === "/activity/api/top") {
+                    const g = snow(url.searchParams.get("guild"));
+                    return out(res, 200, { top: g ? arcade.leaderboard(g) : [] }), true;
+                }
+            }
+            throw new HttpError(404, "Not found.");
+        } catch (e) {
+            const status = e instanceof HttpError ? e.status : e instanceof UserError ? 400 : 500;
+            if (status === 500) console.error("arcade:", e);
+            out(res, status, { error: status === 500 ? "Something went wrong. Try again." : e.message });
+            return true;
+        }
+    };
+}

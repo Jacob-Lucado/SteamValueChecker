@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.162", date: "2026-12-07", title: "Game Night Arcade: party games in your voice channel", items: [
+        "New Discord Activity with three games you play together in a voice channel: Price Check, Higher or Lower and Name That Game. Up to 16 players, with real games and prices from Steam.",
+        "Use /together arcade for the menu with Quick Launch buttons, or open it from the Activities button in any call.",
+        "Every game counts toward the server's Arcade leaderboard, which also shows on the dashboard's Trivia page."
+    ] },
     { version: "2026.12.161", date: "2026-12-07", title: "A Creator Studio showcase video", items: [
         "There's now a short video showing the Creator Studio in action, from picking a game to starting a real giveaway."
     ] },

@@ -35,6 +35,16 @@
         d.mine ? h("p", { class: "muted small", text: `You: ${d.mine.points} pts from ${d.mine.played} game${d.mine.played === 1 ? "" : "s"}.` }) : null));
       parts.push(hiloPanel(d));
       out.replaceChildren(...parts);
+      arcadePanel().then(p => { if (p && document.body.contains(out)) out.prepend(p); });
+    }
+    // Game Night Arcade: the voice channel Activity. It's played inside Discord, so this is what it is, how to open it, and the board.
+    async function arcadePanel() {
+      let a; try { a = await api("/api/arcade?guild=" + encodeURIComponent(guild.value)); } catch { return null; }
+      return h("div", { class: "panel" }, h("h3", { text: "🕹️ Game Night Arcade" }),
+        h("p", { class: "muted small", text: "Party games played together inside a Discord voice channel. Join a call, then use /together arcade or the 🚀 Activities button in the call and pick Steam Value Checker." }),
+        h("div", { class: "grid three" }, Object.values(a.games).map(g => h("div", { class: "card" }, h("b", { text: `${g.emoji} ${g.name}` }), h("p", { class: "muted small", text: g.blurb })))),
+        a.top.length ? h("ul", { class: "plain" }, a.top.slice(0, 5).map((r, i) => h("li", { text: `${["🥇", "🥈", "🥉"][i] || (i + 1) + "."} ${r.name}: ${r.wins} win${r.wins === 1 ? "" : "s"}, ${r.points.toLocaleString("en-US")} points` })))
+          : h("p", { class: "muted small", text: "No Arcade games in this server yet." }));
     }
     // Higher or lower: a solo streak game. Best streaks count for the server picked above.
     function hiloPanel(d) {

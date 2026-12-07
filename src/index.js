@@ -97,6 +97,7 @@ import { createClubHandlers, runGameClubs } from "./gameclub.js";
 import { createSantaHandlers } from "./santa.js";
 import { createTrivia, createTriviaHandlers } from "./trivia.js";
 import { createHilo, createHiloHandlers } from "./hilo.js";
+import { createArcadeHandlers } from "./arcadebot.js";
 import { createStreamGiveaways } from "./streamgiveaway.js";
 import { createTwitchChat } from "./twitchchat.js";
 import { createAbgFeed } from "./abgfeed.js";
@@ -594,6 +595,7 @@ const santaUi = createSantaHandlers({ db, itad, sendDm: (id, p) => discord.sendD
 const trivia = createTrivia({ db, sendMessage: (c, p) => botRest.sendMessage(c, p), editMessage: (c, m, p) => botRest.editMessage(c, m, p), log: m => console.log(`[trivia] ${m}`) });
 const hilo = createHilo({ db });
 const hiloUi = createHiloHandlers({ hilo, db });
+const arcadeUi = createArcadeHandlers({ publicUrl: cfg.dashboard?.publicUrl ?? null, log: m => console.warn(m) });
 const triviaUi = createTriviaHandlers({ trivia, hiloUi });
 const calendarUi = createCalendarHandlers({ db, calendar, publicUrl: publicBase });
 
@@ -1246,6 +1248,7 @@ async function onInteraction(i, again = false) {
     if (i.isModalSubmit() && i.customId === FR.modal) return requestUi.handleModal(i);
     if (i.isButton() && i.customId.startsWith("trivia:")) return triviaUi.handleButton(i);
     if (i.isButton() && i.customId.startsWith("hilo:")) return hiloUi.handleButton(i);
+    if (i.isButton() && i.customId.startsWith("arcade:")) return arcadeUi.handleButton(i);
     if (i.isButton() && i.customId.startsWith("gw_")) return gw.handleButton(i);
     if (i.isModalSubmit() && i.customId.startsWith("gw_")) return gw.handleModal(i);
     if (i.isButton() && i.customId.startsWith(`${STOP_ID}:`)) {
@@ -1354,6 +1357,7 @@ async function onInteraction(i, again = false) {
             case "features": return await handleFeaturesCommand(i, db);
             case "serverstats": return await handlers.handleServerStats(i);
             case "nowplaying": return await handlers.handleNowPlaying(i);
+            case "arcade": return await arcadeUi.handleCommand(i);
             case "club": return await clubUi.handle(i);
             case "santa": return await santaUi.handle(i);
             case "tournament": return await tourneyUi.handleCommand(i);

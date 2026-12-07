@@ -25,7 +25,7 @@ const T = {
         user_birthdays: "Birthday", profile_ext: "Profile page", profile_bg: "Profile background", challenges: "Challenges", game_guides: "Guides you wrote", guide_votes: "Guide upvotes" },
     play: { lfg_posts: "Looking for group posts", lfg_members: "Groups you joined", pacts: "Game clubs you started", pact_members: "Game clubs you joined", pledges: "Pledges",
         pledge_votes: "Pledge votes", tournaments: "Tournaments", tourney_players: "Tournament entries", calendar_rsvps: "Game night RSVPs", santa_entries: "Secret Santa",
-        trivia_scores: "Trivia scores", hilo_scores: "Higher or Lower scores", giveaways: "Giveaways you ran", giveaway_entries: "Giveaway entries", giveaway_keys: "Giveaway prizes" },
+        trivia_scores: "Trivia scores", hilo_scores: "Higher or Lower scores", arcade_scores: "Game Night Arcade scores", giveaways: "Giveaways you ran", giveaway_entries: "Giveaway entries", giveaway_keys: "Giveaway prizes" },
     servers: { member_xp: "Server XP", shop_wallets: "Server shop points", shop_orders: "Shop orders", shop_grants: "Shop rewards", starboard_posts: "Starboard posts",
         suggestions: "Suggestions", suggestion_votes: "Suggestion votes", server_poll_votes: "Poll votes", invite_joins: "Invites", invite_links: "Invite links",
         server_list: "Games added to server lists", server_votes: "Server list votes", form_subs: "Form answers", tempvoice_rooms: "Voice rooms" },

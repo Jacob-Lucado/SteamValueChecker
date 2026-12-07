@@ -2540,3 +2540,74 @@ test("Admin: the Creator Studio ad shows its video and sends a preview to the ow
         assert.deepEqual(errors, []);
     } finally { await browser.close(); await o.close(); }
 });
+
+test("Game Night Arcade: two players in one voice channel play Price Check inside the Activity", { timeout: 180_000 }, async t => {
+    const browser = await launchBrowser();
+    if (!browser) return t.skip("no Chromium here");
+    const { createArcade } = await import("../src/arcade.js");
+    const { svgToPng } = await import("../src/imgrender.js");
+    const png = Buffer.from(svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="460" height="215"><rect width="460" height="215" fill="#c2793a"/><circle cx="230" cy="107" r="70" fill="#1d2b53"/></svg>`, 460));
+    const fact = (appid, name, price) => ({ v: 2, appid, name, year: "2021", genres: ["Action", "RPG"], price, recs: appid * 10, meta: 80, developer: "Studio", blurb: "x".repeat(40), shot: `https://shared.akamai.steamstatic.com/s/${appid}.jpg`, header: `https://shared.akamai.steamstatic.com/h/${appid}.jpg` });
+    const FACTS = Array.from({ length: 12 }, (_, i) => fact(500 + i, ["Hades II", "Celeste", "Hollow Knight", "Portal 2", "Stardew Valley", "Terraria", "Elden Ring", "Doom Eternal", "Inside", "Limbo", "Cuphead", "Outer Wilds"][i], 1499 + i * 1000));
+    let arcade;
+    const o = await setup({
+        extra: db => ({ arcade: (arcade = createArcade({ db, loadFacts: async id => FACTS.find(f => f.appid === id), pool: FACTS.map(f => f.appid) })),
+            canIRunFetch: async () => ({ ok: true, headers: new Map([["content-type", "image/png"]]), arrayBuffer: async () => png }) }),
+        restExtra: { activityLogin: async code => ({ user: code === "c-host" ? { id: "111111", username: "jacob", global_name: "Jacob", avatar: null } : { id: "222222", username: "pal", global_name: "Pal", avatar: null }, accessToken: "at-" + code }) }
+    });
+    try {
+        // Discord frames the Activity, so the page may be framed by Discord (and only Discord)
+        const pg = await o.request("/activity/", { raw: true });
+        assert.equal(pg.headers.get("x-frame-options"), null);
+        assert.match(pg.headers.get("content-security-policy"), /frame-ancestors https:\/\/discord\.com .*https:\/\/\*\.discordsays\.com/);
+        assert.equal((await o.request("/activity/api/state?i=x")).status, 401, "no sign-in, no game");
+        const fakeSdk = `export class DiscordSDK { constructor(id) { this.clientId = id; this.instanceId = "inst-1"; this.guildId = "333333"; this.channelId = "444444"; this.customId = window.__custom || null;
+            this.commands = { authorize: async () => ({ code: window.__code }), authenticate: async () => ({ user: {} }) }; } async ready() {} }`;
+        const open = async (code, custom = null) => {
+            const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+            await ctx.route("**/activity/sdk.js", r => r.fulfill({ status: 200, contentType: "text/javascript", body: fakeSdk }));
+            const page = await ctx.newPage();
+            await page.addInitScript(([c, cu]) => { window.__code = c; window.__custom = cu; }, [code, custom]);
+            const errors = []; page.on("pageerror", e => errors.push(e.message));
+            await page.goto(`${o.base}/activity/?frame_id=f1&instance_id=inst-1&platform=desktop`, { waitUntil: "load" });
+            return { page, errors };
+        };
+        // the host came from the Price Check Quick Launch button, so that game is already picked
+        const host = await open("c-host", "arcade:price");
+        await host.page.locator(".game.on", { hasText: "Price Check" }).waitFor({ timeout: 15_000 });
+        const pal = await open("c-pal");
+        await pal.page.getByText("Waiting for the host to start…").waitFor({ timeout: 15_000 });
+        await host.page.locator("#plist li", { hasText: "Pal" }).waitFor({ timeout: 10_000 });
+        assert.equal(await pal.page.locator(".game[disabled]").count(), 3, "only the host picks");
+        if (process.env.SHOT_DIR) await host.page.screenshot({ path: `${process.env.SHOT_DIR}/arcade-lobby.png` });
+        await host.page.locator("#start").click();
+        await host.page.locator("#ans").waitFor({ timeout: 15_000 });
+        await pal.page.locator("#ans").waitFor({ timeout: 15_000 });
+        const right = arcade._rooms.get("inst-1").questions[0].answer;
+        await host.page.locator("#ans").fill((right / 100).toFixed(2));
+        await host.page.getByRole("button", { name: "Lock it in" }).click();
+        await host.page.getByText(/Locked in at \$/).waitFor();
+        await pal.page.locator("#plist li.done", { hasText: "Jacob" }).waitFor({ timeout: 5000 });
+        if (process.env.SHOT_DIR) await pal.page.screenshot({ path: `${process.env.SHOT_DIR}/arcade-question.png` });
+        await pal.page.locator("#ans").fill("1");
+        await pal.page.getByRole("button", { name: "Lock it in" }).click();
+        await pal.page.getByText("It launched at").waitFor({ timeout: 5000 });
+        await host.page.getByText("It launched at").waitFor({ timeout: 5000 });
+        assert.match(await host.page.locator(".guesses").innerText(), /Jacob[\s\S]*\+1250/);
+        if (process.env.SHOT_DIR) await host.page.screenshot({ path: `${process.env.SHOT_DIR}/arcade-reveal.png` });
+        // the host moves things along; the rest of the game is played out on the server's clock
+        await host.page.getByRole("button", { name: "Next round →" }).click();
+        await pal.page.locator("#ans").waitFor({ timeout: 5000 });
+        const r = arcade._rooms.get("inst-1");
+        r.idx = r.questions.length - 1; r.phase = "reveal"; r.deadline = Date.now() - 1;
+        await host.page.getByText("JACOB WINS!").or(host.page.getByText("YOU WIN!")).first().waitFor({ timeout: 10_000 });
+        await pal.page.getByText("JACOB WINS!").waitFor({ timeout: 10_000 });
+        if (process.env.SHOT_DIR) await host.page.screenshot({ path: `${process.env.SHOT_DIR}/arcade-results.png` });
+        assert.equal(o.db.arcadeTop("333333")[0].user_id, "111111", "the win counts for the server");
+        assert.deepEqual([...host.errors, ...pal.errors], []);
+        // opened in a normal browser, it explains how to get to it
+        const plain = await (await browser.newContext()).newPage();
+        await plain.goto(`${o.base}/activity/`, { waitUntil: "load" });
+        await plain.getByText("This is a Discord Activity").waitFor({ timeout: 10_000 });
+    } finally { await browser.close(); await o.close(); }
+});
