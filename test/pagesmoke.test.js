@@ -2371,6 +2371,9 @@ test("Creator Studio ties into the rest: game links, welcome cards, Discord even
         await page.goto(`${o.base}/creator-studio?game=1245620&tpl=deal`, { waitUntil: "load" });
         await page.waitForFunction(() => window.StudioUI?._S?.canvas?.getObjects().some(x => x.svcRole === "price" && x.text === "$23.99"), null, { timeout: 20_000 });
         assert.equal(await page.evaluate(() => location.search), "", "the link is tidied away");
+        const tick = setInterval(() => o.advance(2000), 400); // the test clock stands still; let autosave's cooldown pass
+        await page.waitForFunction(() => /Saved to your account/.test(document.querySelector(".cs-save")?.textContent || ""), null, { timeout: 20_000 });
+        clearInterval(tick);
         // welcome cards: the design goes behind every new member's card
         await page.getByRole("button", { name: "Use it ✦" }).click();
         await page.locator(".cs-use", { hasText: "Welcome card" }).click();
