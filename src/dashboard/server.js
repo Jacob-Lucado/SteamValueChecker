@@ -64,6 +64,7 @@ import { createFormRoutes } from "./formroutes.js";
 import { createGuideRoutes } from "./guideroutes.js";
 import { createCanIRunRoutes } from "./caniroutes.js";
 import { createStudioRoutes } from "./studioroutes.js";
+import { createMoveRoutes } from "./moveroutes.js";
 import { createPartnerRoutes } from "./partnerroutes.js";
 import { createShopRoutes } from "./shoproutes.js";
 import { botInviteUrl } from "../community.js";
@@ -1084,6 +1085,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
     const formRoutes = createFormRoutes({ cooldown, db, forms, guildFor, isManager, isOwner, rest, session });
     const guideRoutes = createGuideRoutes({ authorCard, clientIp, cooldown, db, isOwner, itad, now, session, softSession });
     const partnerRoutes = createPartnerRoutes({ config, db, isOwner, now, session, softSession });
+    const move = createMoveRoutes({ db, rest, session, isManager, origin, now, log });
     const studio = createStudioRoutes({ cooldown, db, fetchImpl: canIRunFetch, isManager, itad, now, rest, session });
     const canIRunRoutes = createCanIRunRoutes({ clientIp, db, fetchImpl: canIRunFetch, fortniteLimit, itad, now, session, softSession });
     const insightRoutes = {
@@ -1144,6 +1146,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         ...guideRoutes,
         ...canIRunRoutes,
         ...studio.routes,
+        ...move.routes,
         ...partnerRoutes,
         ...shopRoutes,
         ...insightRoutes,
@@ -1590,6 +1593,19 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         send(res, 302, "", { Location: rest.authorizeUrl(state, { linkedRoles: true }) });
     }
 
+    // Server move: the same Discord sign-in, plus Discord's "Join servers for you", so the bot can add them to the new server.
+    const moveStates = new Map();
+    async function moveStart(req, res, token) {
+        const m = move.get(token);
+        if (!m) return send(res, 302, "", { Location: "/?error=move" });
+        sweep();
+        const state = randomBytes(24).toString("hex");
+        states.set(state, now() + 10 * 60_000);
+        moveStates.set(state, token);
+        setCookie(res, STATE_COOKIE, state, 600);
+        send(res, 302, "", { Location: rest.authorizeUrl(state, { join: true }) });
+    }
+
     // Twitch link: the same Discord sign-in, plus permission to read which Twitch account is in their Discord connections.
     const twitchStates = new Set();
     async function twitchStart(req, res) {
@@ -1605,6 +1621,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         const state = url.searchParams.get("state");
         const linked = linkedStates.delete(state);
         const twitch = twitchStates.delete(state);
+        const moveTok = moveStates.get(state) ?? null; moveStates.delete(state);
         const code = url.searchParams.get("code");
         const ok = state && states.has(state) && states.get(state) > now() && cookies(req)[STATE_COOKIE] === state;
         states.delete(state);
@@ -1620,7 +1637,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
         if (!ok || !code) return send(res, 302, "", { Location: "/?error=login" });
 
         let who;
-        try { who = await rest.login(code, linked ? { withToken: true } : twitch ? { withConnections: true } : undefined); }
+        try { who = await rest.login(code, linked || moveTok ? { withToken: true } : twitch ? { withConnections: true } : undefined); }
         catch (err) { log(`Discord sign-in failed (${err.status ?? err.name})`, "warn"); return send(res, 302, "", { Location: "/?error=login" }); }
 
         const name = who.user.global_name || who.user.username;
@@ -1630,6 +1647,11 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
             userId: who.user.id, username: name, avatar,
             guilds: (who.guilds ?? []).map(g => ({ id: g.id, name: g.name, icon: g.icon, owner: Boolean(g.owner), permissions: String(g.permissions ?? "0") }))
         });
+        if (moveTok) {
+            db.ensureUser(who.user.id);
+            const r = await move.finish(moveTok, who.user.id, who.accessToken);
+            return send(res, 302, "", { Location: r?.ok ? `https://discord.com/channels/${r.to}` : "/?error=move" });
+        }
         const wasNew = !db.getUser(who.user.id);
         db.ensureUser(who.user.id);
         const refCode = cookies(req)[REF_COOKIE];
@@ -2230,6 +2252,7 @@ export function createDashboard({ canIRunFetch = globalThis.fetch, forms = null,
             if (key === "GET /auth/login") return await login(req, res);
             if (key === "GET /auth/callback") return await callback(req, res, url);
             if (key === "GET /auth/twitch") return await twitchStart(req, res);
+            { const mv = req.method === "GET" && /^\/move\/([A-Za-z0-9_-]{8,20})$/.exec(url.pathname); if (mv) return await moveStart(req, res, mv[1]); }
             if (key === "GET /auth/linked") return await linkedStart(req, res);
             if (key === "GET /auth/steam") return await steamLogin(req, res);
             if (key === "GET /auth/steam/return") return await steamReturn(req, res, url);

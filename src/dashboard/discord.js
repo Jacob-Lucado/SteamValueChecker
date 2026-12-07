@@ -39,12 +39,12 @@ export function createDiscordRest({ clientId, clientSecret, redirectUri, botToke
     const audit = reason => (reason ? { "X-Audit-Log-Reason": encodeURIComponent(String(reason).slice(0, 400)) } : {});
 
     return {
-        authorizeUrl(state, { linkedRoles = false, connections = false } = {}) {
+        authorizeUrl(state, { linkedRoles = false, connections = false, join = false } = {}) {
             const u = new URL("https://discord.com/oauth2/authorize");
             u.searchParams.set("client_id", clientId);
             u.searchParams.set("response_type", "code");
             u.searchParams.set("redirect_uri", redirectUri);
-            u.searchParams.set("scope", linkedRoles ? "identify guilds role_connections.write" : connections ? "identify guilds connections" : "identify guilds");
+            u.searchParams.set("scope", join ? "identify guilds guilds.join" : linkedRoles ? "identify guilds role_connections.write" : connections ? "identify guilds connections" : "identify guilds");
             u.searchParams.set("state", state);
             u.searchParams.set("prompt", "none");
             return u.toString();
@@ -145,6 +145,8 @@ export function createDiscordRest({ clientId, clientSecret, redirectUri, botToke
             form.append("file", new Blob([data], { type: "image/png" }), "sticker.png");
             return call(`/guilds/${encodeURIComponent(guildId)}/stickers`, { method: "POST", headers: { ...bot }, body: form });
         },
+        /** Adds someone to a server with their own permission (the guilds.join sign-in). 201 = added, 204 = already there. */
+        addMember: (guildId, userId, accessToken, roles = []) => call(`/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}`, { method: "PUT", headers: { ...bot, "Content-Type": "application/json" }, body: JSON.stringify({ access_token: accessToken, ...(roles.length ? { roles } : {}) }) }),
         createEmoji: (guildId, body) => call(`/guilds/${encodeURIComponent(guildId)}/emojis`, { method: "POST", headers: { ...bot, "Content-Type": "application/json" }, body: JSON.stringify(body) }),
         createInvite: (channelId, body) => call(`/channels/${encodeURIComponent(channelId)}/invites`, { method: "POST", headers: { ...bot, "Content-Type": "application/json" }, body: JSON.stringify(body) }),
         listInvites: guildId => call(`/guilds/${encodeURIComponent(guildId)}/invites`, { headers: bot }),

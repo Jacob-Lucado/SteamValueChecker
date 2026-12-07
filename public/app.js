@@ -2207,6 +2207,7 @@ window.SVC_SITE = envIn => {
   function route() {
     if (!state.cfg) return; // still starting; boot() calls route() once the settings are in
     if (!ADMIN_MODE && !EMBED && window.LucadoOS?.wanted()) { osMount(); return; }
+    if (!route.moveSeen && new URLSearchParams(LOC.search).get("error") === "move") { route.moveSeen = true; setTimeout(() => toast("That move button didn't work. It may have been removed, or the bot needs the Create Invite permission in the new server.", "error"), 400); }
     if (state.restricted || new URLSearchParams(LOC.search).get("error") === "restricted") { state.restricted ||= "Your access to Steam Value Checker has been restricted by the bot owner. You can no longer use the bot or this dashboard. If you think this is a mistake, contact the bot owner."; return showRestricted(); }
     if (!ADMIN_MODE && !NATIVE) { const old = /^#\/(.*)$/.exec(location.hash); if (old) history.replaceState(null, "", "/" + old[1]); }
     if (!NATIVE) renderChrome(); else drawHubbar(currentView());

@@ -14,6 +14,26 @@
     const chOpts = d => [["", "Pick a channel"], ...d.channels.map(c => [c.id, "#" + c.name])];
     const chName = (d, id) => { const c = d.channels.find(x => x.id === id); return c ? "#" + c.name : "a channel"; };
 
+    // Moving everyone to another server: a button they press once, and the bot adds them (Discord asks each person first).
+    function movePanel(d) {
+      const targets = state.me.servers.filter(g => g.manageable && g.bot !== false && g.id !== guild.value);
+      const box = h("div", { class: "panel" }, h("h3", { text: "🚚 Move everyone to another server" }),
+        h("p", { class: "muted", text: "Posts a button in this server. Whoever presses it lands in the new server in one click, no invite link. Discord asks each person once to allow it, so nobody is added without saying yes." }));
+      if (!targets.length) { box.append(h("p", { class: "muted", text: "Add the bot to the new server first (you need Manage Server there too), then come back here." })); return box; }
+      const to = select(targets.map(g => [g.id, g.name]), targets[0].id), ch = select(chOpts(d), ""), role = select([["", "No role"]], "");
+      const msg = h("textarea", { rows: "3", maxlength: "1500", placeholder: "Optional: your own message. Leave it empty for a friendly default." });
+      const loadRoles = async () => { try { const r = await api("/api/move/roles?guild=" + encodeURIComponent(to.value)); role.replaceChildren(...[["", "No role"], ...r.roles.map(x => [x.id, x.name])].map(([v, t]) => h("option", { value: v, text: t }))); } catch (e) { toast(e.message, "error"); } };
+      to.addEventListener("change", loadRoles); loadRoles();
+      const list = h("div");
+      const loadList = async () => { try { const r = await api("/api/move/list?guild=" + encodeURIComponent(guild.value)); list.replaceChildren(...r.moves.map(m => h("p", { class: "muted", text: `To ${m.toName}: ${m.moved} ${m.moved === 1 ? "person has" : "people have"} moved so far.` }))); } catch { /* fine */ } };
+      loadList();
+      const go = btn("Post the move button");
+      go.addEventListener("click", () => busy(go, async () => { await api("/api/move/post", { from: guild.value, to: to.value, channel: ch.value, role: role.value, message: msg.value }); toast("Posted. People can move over now.", "ok"); loadList(); }));
+      box.append(field("New server", to), field("Post the button in", ch), field("Give them this role in the new server (optional)", role), field("Message", msg), go, list,
+        h("p", { class: "muted", text: "The bot needs Create Invite in the new server, and its role must be above the role you pick." }));
+      return box;
+    }
+
     function menusPanel(d) {
       const title = h("input", { type: "text", maxlength: "100", placeholder: "Pick your platforms" });
       const ch = select(chOpts(d), ""), mode = select([["toggle", "Pick as many as you like"], ["single", "Pick one at a time"]], "toggle");
@@ -103,7 +123,7 @@
       let d;
       try { d = await api("/api/tools?guild=" + encodeURIComponent(guild.value)); } catch (e) { out.replaceChildren(h("div", { class: "notice warn", text: e.message })); return; }
       if (!d.canManage) { out.replaceChildren(h("div", { class: "notice", text: "You need the Manage Server permission to change these. Here are this server's custom commands." }), tagPanel(d, false)); return; }
-      out.replaceChildren(voicePanel(d), menusPanel(d), starPanel(d), pollPanel(d), suggestPanel(d), tagPanel(d, true));
+      out.replaceChildren(movePanel(d), voicePanel(d), menusPanel(d), starPanel(d), pollPanel(d), suggestPanel(d), tagPanel(d, true));
     }
     guild.addEventListener("change", load); await load();
   }
