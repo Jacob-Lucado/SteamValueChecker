@@ -50,7 +50,15 @@ export function createStudioRoutes(ctx) {
     async function game(appid) {
         const hit = games.get(appid);
         if (hit && now() - hit.at < 3 * 3600_000) return hit.data;
-        const d = (await getJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=english&cc=us`))?.[appid]?.data;
+        let d = (await getJson(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=english&cc=us`))?.[appid]?.data ?? null;
+        let itadId = null;
+        if (!d) { // Steam's store doesn't always answer servers; the deal database knows the name and release, and the art is on Steam's picture servers
+            try {
+                itadId = (await itad.lookupShopIds(61, [`app/${appid}`])).get(`app/${appid}`) ?? null;
+                const info = itadId ? await itad.getTitle(itadId) : null;
+                if (info?.title) d = { name: info.title, release_date: info.release ? { date: new Date(info.release).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), coming_soon: info.release > now() } : null };
+            } catch { /* not found either way */ }
+        }
         if (!d) throw new HttpError(404, "I couldn't find that game on Steam.");
         const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}`;
         const strip = s => (typeof s === "string" ? s.split("?")[0] : null);
@@ -67,7 +75,7 @@ export function createStudioRoutes(ctx) {
         if (d.is_free) price = { free: true };
         else {
             try {
-                const id = (await itad.lookupShopIds(61, [`app/${appid}`])).get(`app/${appid}`);
+                const id = itadId ?? (await itad.lookupShopIds(61, [`app/${appid}`])).get(`app/${appid}`);
                 const entry = id ? (await itad.getPrices([id])).get(id) : null;
                 const p = entry ? summarize(entry) : null;
                 if (p?.hasPrices) price = { currency: p.currency, now: p.steam ?? p.best?.price ?? null, regular: p.msrp, cut: p.cut, best: p.best ? { price: p.best.price, shop: p.best.shop } : null, low: p.atl };
@@ -151,8 +159,15 @@ export function createStudioRoutes(ctx) {
             "GET /api/studio/games": async (_req, _b, url) => {
                 const q = clean(url.searchParams.get("q"), 80);
                 if (q.length < 2) return { games: [] };
+                const cap = id => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/capsule_231x87.jpg`;
                 const found = await getJson(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&l=english&cc=us`);
-                return { games: (found?.items ?? []).filter(i => i?.type === "app" && i.id).slice(0, 10).map(i => ({ appid: i.id, name: i.name, art: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${i.id}/capsule_231x87.jpg` })) };
+                let list = (found?.items ?? []).filter(i => i?.type === "app" && i.id).slice(0, 10).map(i => ({ appid: i.id, name: i.name, art: cap(i.id) }));
+                if (!list.length) { // the deal database as a backup, keeping only games that are on Steam
+                    const hits = await itad.searchGames?.(q, 8).catch(() => []) ?? [];
+                    const infos = await Promise.all(hits.map(g => itad.getTitle(g.id).catch(() => null)));
+                    list = infos.map((info, n) => info?.appid ? { appid: info.appid, name: info.title || hits[n].title, art: cap(info.appid) } : null).filter(Boolean);
+                }
+                return { games: list.filter((g, n, a) => a.findIndex(x => x.appid === g.appid) === n) };
             },
             "GET /api/studio/game": async (_req, _b, url) => {
                 const appid = Number(url.searchParams.get("appid"));

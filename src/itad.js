@@ -295,6 +295,17 @@ export function createItad({
         return v;
     }
 
+    /** Several games matching a name, best first: [{ id, title }]. */
+    async function searchGames(q, results = 8) {
+        const key = `search:${String(q).toLowerCase()}:${results}`;
+        const hit = getCached(key);
+        if (hit !== undefined) return hit;
+        const found = await call("GET", "/games/search/v1", { title: q, results });
+        const list = (Array.isArray(found) ? found : []).filter(g => g?.id && g.title && (!g.type || g.type === "game")).map(g => ({ id: g.id, title: String(g.title) }));
+        setCached(key, list);
+        return list;
+    }
+
     const isoOrNull = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : null; };
 
     /**
@@ -491,5 +502,5 @@ export function createItad({
         return points;
     }
 
-    return { steamAppIds, lookupTitles, getPrices, lookupShopIds, getTitle, getBundles, getSubs, getBundleDetails, getGiveaways, getGiveawayList, getHotDeals, getDealsPool, getHistory, health, _caches: caches };
+    return { steamAppIds, lookupTitles, searchGames, getPrices, lookupShopIds, getTitle, getBundles, getSubs, getBundleDetails, getGiveaways, getGiveawayList, getHotDeals, getDealsPool, getHistory, health, _caches: caches };
 }
