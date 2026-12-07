@@ -114,10 +114,11 @@ async function loop() {
 // ---------- drawing ----------
 function draw() {
   const v = view;
-  const key = `${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
+  const tk = v.table ? `${v.table.hand}:${v.table.street}:${v.table.toAct}:${v.table.board.length}:${JSON.stringify(v.table.you)}:${v.table.seats.map(x => x.stack + "/" + x.bet + "/" + x.folded + "/" + x.out + "/" + x.last).join(",")}` : "";
+  const key = `${tk}${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
   if (key !== screenKey) {
     screenKey = key;
-    app.replaceChildren(v.phase === "lobby" ? lobby(v) : v.phase === "results" ? results(v) : play(v));
+    app.replaceChildren(v.phase === "lobby" ? lobby(v) : v.phase === "results" ? results(v) : v.phase === "table" ? tableScreen(v) : play(v));
   }
   update(v);
 }
@@ -444,6 +445,11 @@ function startClock() {
   if (clockOn) return; clockOn = true;
   const frame = () => {
     const v = view, bar = document.getElementById("bar"), secs = document.getElementById("secs");
+    if (v?.phase === "table" && v.table) {
+      const left = Math.max(0, v.table.deadline - serverNow()), ring = document.getElementById("turnbar");
+      if (ring) ring.style.width = (v.table.toAct >= 0 ? Math.min(100, left / 250) : 0).toFixed(2) + "%";
+      const tt = document.getElementById("turnsecs"); if (tt) tt.textContent = v.table.toAct >= 0 ? `${Math.ceil(left / 1000)}s` : "";
+    }
     if (v && v.deadline && (v.phase === "question" || v.phase === "reveal")) {
       const len = v.phase === "question" ? v.seconds * 1000 : 7000, left = Math.max(0, v.deadline - serverNow());
       if (bar) { bar.style.width = Math.min(100, 100 * left / len).toFixed(2) + "%"; bar.classList.toggle("low", v.phase === "question" && left < 5000); }
@@ -452,6 +458,67 @@ function startClock() {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+// ---------- Texas Hold'em ----------
+const SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
+function cardEl(c, cls = "") {
+  if (!c || c === "??") return h("span", { class: "pcard back " + cls });
+  const red = c[1] === "h" || c[1] === "d";
+  return h("span", { class: "pcard " + (red ? "red " : "") + cls }, h("b", { text: c[0] === "T" ? "10" : c[0] }), h("i", { text: SUIT[c[1]] }));
+}
+function tableScreen(v) {
+  const t = v.table, n = t.seats.length;
+  const meI = t.seats.findIndex(s => s.id === v.me);
+  const winners = new Map((t.result?.winners || []).map(w => [w.id, w]));
+  // seats around an oval, with you at the bottom
+  const seats = t.seats.map((s, i) => {
+    const k = ((i - (meI >= 0 ? meI : 0)) + n) % n, ang = Math.PI / 2 + (2 * Math.PI * k) / n;
+    const x = 50 + 44 * Math.cos(ang), y = 50 + 40 * Math.sin(ang);
+    const w = winners.get(s.id);
+    return h("div", { class: "seat" + (i === t.toAct ? " turn" : "") + (s.folded && !s.out ? " folded" : "") + (s.out ? " out" : "") + (w ? " won" : "") + (s.id === v.me ? " me" : ""), style: { left: x + "%", top: y + "%" } },
+      h("div", { class: "scards" }, ...s.cards.map(c => cardEl(c, "sm"))),
+      h("div", { class: "splate" }, avatar(s, 34), h("div", {}, h("b", { text: s.name }), h("span", { text: s.out ? "Out" : `${s.stack.toLocaleString("en-US")}` })),
+        i === t.dealer ? h("span", { class: "dealer", title: "Dealer", text: "D" }) : null),
+      w ? h("div", { class: "sact win", text: `+${w.amount}${w.hand ? " · " + w.hand : ""}` }) : s.last ? h("div", { class: "sact", text: s.last }) : null,
+      s.bet ? h("div", { class: "sbet", text: String(s.bet) }) : null);
+  });
+  const felt = h("div", { class: "felt" },
+    h("div", { class: "center" },
+      h("div", { class: "board" }, ...[0, 1, 2, 3, 4].map(i => t.board[i] ? cardEl(t.board[i], "lg") : h("span", { class: "pcard slot lg" }))),
+      h("div", { class: "pot", text: t.pot ? `Pot ${t.pot.toLocaleString("en-US")}` : "" }),
+      t.mine ? h("div", { class: "mine", text: t.mine }) : null),
+    ...seats);
+  const o = t.you;
+  let bar;
+  if (o) {
+    const pot = t.pot;
+    const slide = h("input", { type: "range", min: String(o.minTo), max: String(o.maxTo), step: String(Math.max(1, Math.round(t.bb / 2))), value: String(o.minTo), "aria-label": "Raise to" });
+    const amt = h("b", { class: "amt", text: String(o.minTo) });
+    slide.addEventListener("input", () => { amt.textContent = slide.value; });
+    const preset = (label, to) => h("button", { class: "btn ghost small", text: label, onclick: () => { slide.value = String(Math.max(o.minTo, Math.min(o.maxTo, Math.round(to)))); amt.textContent = slide.value; } });
+    bar = h("div", { class: "actbar" },
+      h("div", { class: "turnline" }, h("span", { text: "Your turn" }), h("span", { id: "turnsecs" }), h("div", { class: "turnbar" }, h("i", { id: "turnbar" }))),
+      h("div", { class: "acts" },
+        h("button", { class: "btn fold", text: "Fold", onclick: () => pmove({ type: "fold" }) }),
+        h("button", { class: "btn call", text: o.check ? "Check" : `Call ${o.call}`, onclick: () => pmove({ type: o.check ? "check" : "call" }) }),
+        o.canRaise ? h("div", { class: "raise" },
+          h("div", { class: "presets" }, preset("Min", o.minTo), preset("½ pot", t.current + pot / 2), preset("Pot", t.current + pot), h("button", { class: "btn ghost small", text: "All in", onclick: () => pmove({ type: "allin" }) })),
+          h("div", { class: "rrow" }, slide, h("button", { class: "btn raisebtn", onclick: () => pmove({ type: Number(slide.value) >= o.maxTo ? "allin" : "raise", to: Number(slide.value) }) }, o.check ? "Bet " : "Raise to ", amt))) : null));
+  } else {
+    const who = t.toAct >= 0 ? t.seats[t.toAct] : null;
+    bar = h("div", { class: "actbar idle" }, h("span", { text: t.street === "showdown" ? (t.result?.winners?.length ? t.result.winners.map(w => `${t.seats.find(s => s.id === w.id)?.name} wins ${w.amount}${w.hand ? ` with ${w.hand.toLowerCase()}` : ""}`).join(" · ") : "") : who ? `${who.name} is thinking…` : "Dealing…" }),
+      who && who.id !== v.me ? h("div", { class: "turnbar" }, h("i", { id: "turnbar" })) : null);
+  }
+  return h("div", { class: "screen table" },
+    h("header", { class: "top" }, h("div", { class: "brand" }, h("img", { src: "logo.png", alt: "", width: 28, height: 28 }), h("span", {}, "GAME NIGHT ", h("b", { text: "ARCADE" }))),
+      h("div", { class: "where" }, h("span", { class: "gname", text: "🃏 Texas Hold'em" }), h("span", { class: "rnd", text: `Hand ${t.hand} · Blinds ${t.sb}/${t.bb}` }),
+        v.isHost ? h("button", { class: "btn ghost small", text: "End game", onclick: () => act({ action: "end" }) }) : null)),
+    felt, bar, h("div", { class: "plog" }, ...t.log.map(l => h("span", { text: l }))));
+}
+async function pmove(m) {
+  if (busy) return; busy = true;
+  try { take(await api("api/move", { instance, move: m })); } catch (e) { toast(e.message, "bad"); } finally { busy = false; }
 }
 
 // ---------- actions ----------

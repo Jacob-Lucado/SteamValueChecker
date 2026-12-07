@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.165", date: "2026-12-07", title: "Game Night Arcade: Texas Hold'em", items: [
+        "No-limit Texas Hold'em for 2 to 8 players with play chips, right in your voice channel. Blinds go up every 10 hands, side pots are handled, and the last player with chips wins.",
+        "Bots take a seat if you're short on players, and anyone who steps away is folded when their time runs out."
+    ] },
     { version: "2026.12.164", date: "2026-12-07", title: "Game Night Arcade: XP, levels and prizes", items: [
         "Every Arcade game earns XP: more for a good score, a win, and your first game of the day. Your Arcade level follows you to every server.",
         "In servers with levels switched on, Arcade games also give server XP.",

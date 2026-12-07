@@ -240,3 +240,17 @@ test("finishing an Arcade game hands out XP through the rewards hook", async () 
     const v = a.state({ instance: "x", userId: "me" });
     assert.equal(v.phase, "results"); assert.ok(v.results.mine.xp >= 80); assert.ok(v.level.xp >= 80);
 });
+
+test("Texas Hold'em runs as a table game in the Arcade: bots, moves, ending it, and results by chips", async () => {
+    const { a } = setup();
+    a.join({ instance: "p", guildId: "g", user: u("me", "Me") });
+    await assert.rejects(a.start({ instance: "p", userId: "me", game: "poker" }), /at least 2 players/);
+    a.control({ instance: "p", userId: "me", action: "addbot" }); a.control({ instance: "p", userId: "me", action: "addbot" });
+    let v = await a.start({ instance: "p", userId: "me", game: "poker" });
+    assert.equal(v.phase, "table"); assert.equal(v.table.seats.length, 3);
+    assert.throws(() => a.move({ instance: "p", userId: "me", move: { type: "check" } }), /not your turn|bet to call/);
+    assert.throws(() => a.control({ instance: "p", userId: "me", action: "addbot" }), /between games/);
+    v = a.control({ instance: "p", userId: "me", action: "end" });
+    assert.equal(v.phase, "results"); assert.equal(v.results.ranked.length, 3);
+    assert.ok(v.results.ranked.every(p => Number.isFinite(p.score)));
+});

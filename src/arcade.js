@@ -6,6 +6,7 @@
 import { POOL, maskTitle } from "./trivia.js";
 import { STATS } from "./hilo.js";
 import { UserError } from "./errors.js";
+import { newTable, step as tableStep, act as tableAct, tableView, MAX_SEATS } from "./arcadepoker.js";
 
 export const arcadeSchema = `
 CREATE TABLE IF NOT EXISTS arcade_scores (
@@ -41,9 +42,10 @@ export const GAMES = {
     guess: { name: "Name That Game", emoji: "🔍", group: "party", blurb: "A blurry screenshot sharpens second by second. Type the game's name before everyone else.", seconds: 25 },
     zoom: { name: "Zoom Out", emoji: "🔭", group: "party", blurb: "A tiny corner of a screenshot slowly zooms out. Name the game as soon as you know it.", seconds: 25 },
     sketch: { name: "Sketch It", emoji: "🎨", group: "party", blurb: "Take turns drawing a game while everyone else guesses. Bots can guess too.", seconds: 75 },
-    mix: { name: "Marathon", emoji: "🎲", group: "party", blurb: "A bit of everything: a shuffled mix of the number and quick-fire games.", seconds: 15 }
+    mix: { name: "Marathon", emoji: "🎲", group: "party", blurb: "A bit of everything: a shuffled mix of the number and quick-fire games.", seconds: 15 },
+    poker: { name: "Texas Hold'em", emoji: "🃏", group: "table", table: true, blurb: "No-limit poker for 2 to 8 players with play chips. Blinds go up every 10 hands; last one with chips wins.", seconds: 25 }
 };
-export const GROUPS = { number: "Guess the number", quick: "Quick-fire", party: "Big party" };
+export const GROUPS = { table: "Table games", number: "Guess the number", quick: "Quick-fire", party: "Big party" };
 const MIX = ["price", "year", "meta", "hilo", "quick", "blurb", "dev", "timeline", "guess"];
 const KIND = { price: "number", year: "number", meta: "number", hilo: "hilo", quick: "choice", blurb: "choice", dev: "choice", timeline: "order", guess: "text", zoom: "text", sketch: "draw" };
 const TEXTISH = new Set(["guess", "zoom", "sketch"]);
@@ -205,6 +207,11 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         // with no people left, the bots go home too
         if (![...r.players.values()].some(p => !p.bot)) { for (const p of [...r.players.values()]) r.players.delete(p.id); return; }
         if (!r.players.has(r.host) || r.players.get(r.host)?.bot) { const h = [...r.players.values()].find(p => !p.bot); if (h && h.id !== r.host) { r.host = h.id; bump(r); } }
+        if (r.phase === "table") {
+            if (r.table && tableStep(r.table, { now: now(), rand, present: id => { const p = r.players.get(id); return Boolean(p && (p.bot || now() - p.seen < IDLE_MS)); } })) bump(r);
+            if (r.table?.over) finishTable(r);
+            return;
+        }
         if (r.phase === "question") {
             const q = r.questions[r.idx];
             botMoves(r, q);
@@ -285,6 +292,28 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         bump(r);
     }
 
+    /** A table game ends: everyone is ranked by the chips they finished with. */
+    function finishTable(r) {
+        const seats = r.table?.seats ?? [];
+        const ranked = [...seats].sort((a, b) => b.stack - a.stack).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, score: s.stack, bot: s.bot }));
+        r.phase = "results"; r.deadline = 0;
+        r.last = { game: r.game, ranked };
+        if (rewards) { try { r.last.rewards = rewards.onFinish({ guildId: r.guildId, game: r.game, ranked }); } catch { /* the game still ends */ } }
+        if (db?.noteArcade && r.guildId) { const top = ranked[0]?.score ?? 0; for (const p of ranked) { if (p.bot) continue; try { db.noteArcade(r.guildId, p.id, p.name, Math.max(0, p.score - 1000), top > 0 && p.score === top); } catch { /* fine */ } } }
+        bump(r);
+    }
+
+    /** A move at a table game (poker). */
+    function move({ instance, userId, move: m }) {
+        const r = room(instance); tick(r);
+        const p = r.players.get(userId); if (p) p.seen = now();
+        if (r.phase !== "table" || !r.table) throw new UserError("There's no table game going.");
+        const err = tableAct(r.table, userId, m, { now: now(), rand });
+        if (err) throw new UserError(err);
+        bump(r); tick(r);
+        return view(r, userId);
+    }
+
     function finish(r) {
         r.phase = "results"; r.deadline = 0;
         const ranked = [...r.players.values()].sort((a, b) => b.score - a.score);
@@ -302,10 +331,19 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
     async function start({ instance, userId, game, rounds }) {
         const r = room(instance);
         if (r.host !== userId) throw new UserError("Only the host can start the game.");
-        if (r.phase === "question" || r.phase === "reveal") throw new UserError("A game is already going.");
+        if (r.phase === "question" || r.phase === "reveal" || r.phase === "table") throw new UserError("A game is already going.");
         if (!GAMES[game]) throw new UserError("Pick a game.");
         if (game === "sketch" && present(r).length < 2) throw new UserError("Sketch It needs at least 2 players: someone has to guess!");
         if (r.loading) throw new UserError("Getting the games ready…");
+        if (GAMES[game].table) {
+            const seated = present(r);
+            if (seated.length < 2) throw new UserError(`${GAMES[game].name} needs at least 2 players. Add a bot to play on your own.`);
+            if (seated.length > MAX_SEATS) throw new UserError(`The table seats ${MAX_SEATS}. Take a bot or two out first.`);
+            Object.assign(r, { game, phase: "table", table: newTable(seated, { rand, now: now() }), questions: [], idx: -1, last: null });
+            for (const p of r.players.values()) p.score = 0;
+            bump(r);
+            return view(r, userId);
+        }
         let n = [5, 8, 10].includes(Number(rounds)) ? Number(rounds) : 5;
         if (game === "sketch") n = Math.min(n, Math.max(2, present(r).length * 2)); // everyone draws once or twice
         r.loading = true; bump(r);
@@ -444,7 +482,7 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             room: r.id, version: r.version, phase: r.phase, loading: Boolean(r.loading), game: r.game, games: GAMES, groups: GROUPS, rounds: r.rounds,
             round: r.idx + 1, total: r.questions.length, host: r.host, me, isHost: r.host === me,
             serverNow: now(), deadline: r.deadline, startedAt: r.startedAt, seconds: q ? q.seconds : GAMES[r.game].seconds,
-            players, question,
+            players, question, table: r.phase === "table" && r.table ? tableView(r.table, me) : null,
             results: r.phase === "results" && r.last ? { game: r.last.game, ranked: r.last.ranked, mine: r.last.rewards?.players?.[me] ?? null, prizes: r.last.rewards?.prizes ?? [] } : null,
             level: rewards && !String(me).startsWith("bot:") ? rewards.level(me) : null,
             prizes: r.phase === "lobby" || r.phase === "results" ? (rewards?.showcase(r.guildId) ?? []) : [],
@@ -457,7 +495,7 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         if (r.host !== userId) throw new UserError("Only the host can do that.");
         if (action === "settings") { if (GAMES[game]) r.game = game; if ([5, 8, 10].includes(Number(rounds))) r.rounds = Number(rounds); }
         else if (action === "addbot") {
-            if (r.phase === "question" || r.phase === "reveal") throw new UserError("Add bots between games.");
+            if (r.phase === "question" || r.phase === "reveal" || r.phase === "table") throw new UserError("Add bots between games.");
             const bots = [...r.players.values()].filter(p => p.bot);
             if (bots.length >= MAX_BOTS) throw new UserError(`Up to ${MAX_BOTS} bots.`);
             if (r.players.size >= MAX_PLAYERS) throw new UserError(`This room is full (${MAX_PLAYERS} players).`);
@@ -468,8 +506,9 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             const id = String(game ?? "");
             if (r.players.get(id)?.bot) r.players.delete(id);
         }
-        else if (action === "lobby") { r.phase = "lobby"; r.idx = -1; r.questions = []; for (const p of r.players.values()) { p.score = 0; p.answer = null; p.gained = 0; } }
+        else if (action === "lobby") { r.phase = "lobby"; r.idx = -1; r.questions = []; r.table = null; for (const p of r.players.values()) { p.score = 0; p.answer = null; p.gained = 0; } }
         else if (action === "skip" && r.phase === "question") reveal(r);
+        else if (action === "end" && r.phase === "table") finishTable(r);
         else if (action === "next" && r.phase === "reveal") { if (r.idx + 1 >= r.questions.length) finish(r); else ask(r, r.idx + 1); }
         bump(r);
         return view(r, userId);
@@ -486,5 +525,5 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
     }
 
     const leaderboard = guild => (db?.arcadeTop && guild ? db.arcadeTop(guild, 10) : []);
-    return { join, start, answer, draw, control, state, leaderboard, rooms: () => rooms.size, _rooms: rooms };
+    return { join, start, answer, draw, move, control, state, leaderboard, rooms: () => rooms.size, _rooms: rooms };
 }
