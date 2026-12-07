@@ -105,6 +105,7 @@ export function createStudioRoutes(ctx) {
             } catch { /* prices are a bonus */ }
             if (!price && d.price_overview) price = { currency: d.price_overview.currency, now: d.price_overview.final / 100, regular: d.price_overview.initial / 100, cut: d.price_overview.discount_percent, best: null, low: null };
         }
+        if (price && !price.free && price.now === 0) price = { free: true }; // free games come back as $0.00 from the deal database
         const data = {
             appid, name: String(d.name ?? ""), dev: Array.isArray(d.developers) ? d.developers[0] ?? null : null,
             genres: (Array.isArray(d.genres) ? d.genres : []).map(g => g.description).slice(0, 3),
