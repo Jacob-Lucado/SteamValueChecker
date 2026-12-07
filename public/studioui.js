@@ -880,7 +880,9 @@
       for (const part of spec.parts) { const o = await partOf(part, ctx); if (o) objs.push(o); }
       if (objs.some(o => o.svcRole === "logo")) objs.filter(o => o.svcRole === "title" && (o.fontSize ?? 0) >= 60).forEach(o => o.set({ visible: false }));
       objs.forEach(o => S.canvas.add(o));
-      if (S.name === "Untitled design" || S.name.startsWith(S.lastTplName || "\u0000")) { S.name = tpl.name + (S.game ? " · " + S.game.name : ""); S.nameIn.value = S.name; S.lastTplName = tpl.name; }
+      // a name the studio gave it ("Template · Game") follows the template; a name they typed themselves stays
+      const autoName = S.name === "Untitled design" || /\(remix\)$/.test(S.name) === false && T.some(t => S.name === t.name || S.name.startsWith(t.name + " · "));
+      if (autoName) { S.name = tpl.name + (S.game ? " · " + S.game.name : ""); S.nameIn.value = S.name; }
     } finally { S.loading = false; S.drawer.classList.remove("busy"); }
     S.canvas.requestRenderAll(); fit(); commit(); drawProps();
     if (window.innerWidth < 760) S.stage.scrollIntoView({ behavior: "smooth", block: "nearest" });

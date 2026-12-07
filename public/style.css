@@ -3021,7 +3021,7 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 /* home: Creator Studio card */
 .hm-design-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 10px; }
 .hm-design { display: grid; gap: 6px; text-decoration: none; color: var(--text); min-width: 0; }
-.hm-design img, .hm-design > span { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; border-radius: 10px; background: repeating-conic-gradient(#7c8594 0 25%, #a8b0bd 0 50%) 0 0 / 12px 12px; display: grid; place-items: center; }
+.hm-design img, .hm-design > span { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; border-radius: 10px; background: var(--input-bg); display: grid; place-items: center; }
 .hm-design b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-design:hover b { color: var(--white); }
 .hm-sched-head { margin-top: 12px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }

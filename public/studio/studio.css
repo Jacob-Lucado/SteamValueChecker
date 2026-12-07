@@ -175,7 +175,7 @@ body.studio-on main > .notice, body.studio-on main > .site-notice { max-width: 1
 .cs-done { padding: 10px 12px; border-radius: 11px; background: var(--good-bg); color: var(--good); font-weight: 600; font-size: 13px; }
 .cs-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 10px; }
 .cs-design { display: grid; gap: 6px; padding: 8px; border-radius: 13px; border: 1px solid var(--st-line); background: var(--soft); min-width: 0; }
-.cs-design .cs-thumb { aspect-ratio: 16 / 10; border-radius: 9px; background: repeating-conic-gradient(#7c8594 0 25%, #a8b0bd 0 50%) 0 0 / 12px 12px; display: grid; place-items: center; overflow: hidden; cursor: pointer; }
+.cs-design .cs-thumb { aspect-ratio: 16 / 10; border-radius: 9px; background: var(--input-bg); display: grid; place-items: center; overflow: hidden; cursor: pointer; }
 .cs-design .cs-thumb img { max-width: 100%; max-height: 100%; display: block; }
 .cs-design b { color: var(--white); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs-design small { color: var(--muted); font-size: 11px; }
