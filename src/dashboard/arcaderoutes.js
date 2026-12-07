@@ -2,7 +2,7 @@
 // In the Developer Portal the Activity's root URL mapping points at <site>/activity, so inside Discord the page and its
 // calls arrive here through Discord's proxy. Players sign in with the Activity's own OAuth code; after that a short-lived
 // signed token (not a cookie) identifies them, so the usual cookie and origin checks don't apply to these routes.
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { HttpError } from "./http.js";
 import { UserError } from "../errors.js";
@@ -50,11 +50,14 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     const inst = v => { const s = String(v ?? ""); if (!/^[\w:.-]{1,120}$/.test(s)) throw new HttpError(400, "Open this from a voice channel's Activities."); return s; };
     const snow = v => (/^\d{5,25}$/.test(String(v ?? "")) ? String(v) : null);
 
-    function page() {
+    // Each file's address carries a fingerprint of its contents, so Discord (and browsers) never keep running an old copy.
+    const stamp = async name => createHash("sha1").update(await file(name)).digest("hex").slice(0, 10);
+    async function page() {
+        const [js, css] = await Promise.all([stamp("activity/app.js"), stamp("activity/app.css")]);
         return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Game Night Arcade</title><link rel="stylesheet" href="app.css"></head>
+<title>Game Night Arcade</title><link rel="stylesheet" href="app.css?v=${css}"></head>
 <body data-client="${String(clientId ?? "").replace(/[^\d]/g, "")}"><main id="app"><div class="boot"><img src="logo.png" alt="" width="64" height="64"><p>Loading Game Night Arcade…</p></div></main>
-<script type="module" src="app.js"></script></body></html>`;
+<script type="module" src="app.js?v=${js}"></script></body></html>`;
     }
 
     /** Handles anything under /activity. Returns false for everything else. */
@@ -63,10 +66,12 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
         if (p !== "/activity" && !p.startsWith("/activity/")) return false;
         try {
             if (req.method === "GET" && p === "/activity") return send(res, 302, "", { Location: "/activity/" + url.search }), true;
-            if (req.method === "GET" && p === "/activity/") return send(res, 200, page(), headers("text/html; charset=utf-8", { "Cache-Control": "no-store" })), true;
+            if (req.method === "GET" && p === "/activity/") return send(res, 200, await page(), headers("text/html; charset=utf-8", { "Cache-Control": "no-store, max-age=0" })), true;
             if (req.method === "GET" && FILES[p]) {
                 const [name, type] = FILES[p];
-                return send(res, 200, await file(name), headers(type, { "Cache-Control": type.startsWith("font/") || p.endsWith(".png") ? "public, max-age=604800" : "no-cache" })), true;
+                // fingerprinted addresses can be kept forever; plain ones must be checked every time
+                const pinned = /^v=[0-9a-f]{10}$/.test(url.search.slice(1));
+                return send(res, 200, await file(name), headers(type, { "Cache-Control": pinned || type.startsWith("font/") || p.endsWith(".png") ? "public, max-age=31536000, immutable" : "no-store, max-age=0" })), true;
             }
             // Steam art and Discord avatars come through here: an Activity may only load pictures from its own address.
             if (req.method === "GET" && p === "/activity/img") {
