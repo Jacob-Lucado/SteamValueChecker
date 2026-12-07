@@ -233,7 +233,7 @@
     { id: "icon", name: "Server icon", preset: "dc-icon", tags: "Server", build: ({ w, c, server }) => ({ bg: "", parts: [
       { t: "circle", cx: w / 2, cy: w / 2, r: w / 2, fill: { angle: 135, stops: [[0, c.accent], [1, c.dark === "#0b0f19" ? "#7c6cff" : c.dark]] }, name: "Circle" },
       { t: "circle", cx: w / 2, cy: w / 2, r: w / 2 - 34, fill: "#00000000", stroke: "#ffffff55", sw: 8, name: "Ring" },
-      { t: "text", text: (server || "Game Junkies").split(/\s+/).map(s => s[0]).join("").slice(0, 3).toUpperCase(), x: 0, y: w / 2 - 125, w, size: 230, font: "Russo One", color: "#fff", align: "center", role: "label", shadow: { color: "#0006", blur: 20, y: 8 } }
+      { t: "text", text: (server || "G G").split(/\s+/).map(s => s[0]).join("").slice(0, 3).toUpperCase(), x: 0, y: w / 2 - 125, w, size: 230, font: "Russo One", color: "#fff", align: "center", role: "label", shadow: { color: "#0006", blur: 20, y: 8 } }
     ] }) },
     { id: "banner", name: "Server banner", preset: "dc-banner", tags: "Server", build: ({ w, h, g, c, server }) => ({ bg: c.dark, parts: [
       { t: "img", srcs: wide(g), x: 0, y: 0, w, h, role: "art" },
