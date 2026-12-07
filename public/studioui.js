@@ -311,7 +311,7 @@
 
     const signedIn = Boolean(state.me);
     const servers = signedIn ? (state.me.servers || []).filter(g => g.manageable && g.bot !== false) : [];
-    Object.assign(S, { ctx, api, toast, signedIn, servers, server: servers[0]?.name || "", preset: PRESET["dc-post"], w: 1200, h: 675, z: 1, hist: [], hi: -1, loading: false,
+    Object.assign(S, { ctx, api, toast, signedIn, servers, allServers: signedIn ? (state.me.servers || []) : [], server: "", preset: PRESET["dc-post"], w: 1200, h: 675, z: 1, hist: [], hi: -1, loading: false,
       id: null, name: "Untitled design", dirty: false, game: null, free: null, colors: null, tab: "templates", guides: true, snap: true, clip: [] });
 
     // the parts of the page
@@ -1147,6 +1147,25 @@
     }
     return box;
   }
+  /** Which server name goes on templates: none until they pick one, or type their own. */
+  function serverPicker() {
+    const PH = ["Your server", "the server", "the Discord", "Game Junkies"];
+    const pick = el("select", { "aria-label": "Server name on templates" }, el("option", { value: "", text: "No server name (shows “Your server”)" }),
+      ...S.allServers.map(g => el("option", { value: g.name, text: g.name, selected: S.server === g.name })),
+      el("option", { value: "\u0000custom", text: "Type a name…", selected: Boolean(S.server) && !S.allServers.some(g => g.name === S.server) }));
+    const custom = el("input", { type: "text", maxlength: "60", placeholder: "Server or channel name", value: S.allServers.some(g => g.name === S.server) ? "" : S.server, hidden: !(S.server && !S.allServers.some(g => g.name === S.server)) });
+    const apply = name => {
+      const old = S.server; S.server = name;
+      const from = old ? [old] : PH, to = name || "Your server";
+      let changed = false;
+      S.canvas.getObjects().filter(o => o.svcRole === "server" && isText(o)).forEach(o => { for (const f of from) if (o.text.includes(f)) { o.set({ text: o.text.split(f).join(to) }); o.initDimensions(); changed = true; break; } });
+      if (changed) { S.canvas.requestRenderAll(); commit(); }
+      thumbs.clear();
+    };
+    pick.addEventListener("change", () => { if (pick.value === "\u0000custom") { custom.hidden = false; custom.focus(); return; } custom.hidden = true; custom.value = ""; apply(pick.value); drawDrawer(); });
+    let t = 0; custom.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => apply(custom.value.trim()), 400); });
+    return sec("Server name", pick, custom, el("p", { class: "cs-hint", text: "Only goes on templates that show a server name. Change it any time." }));
+  }
   async function pickGame(appid, after) {
     S.drawer.classList.add("busy");
     try { const { game } = await S.api("/api/studio/game?appid=" + appid); S.game = game; S.colors = null; if (S.free && S.free.appid !== appid) S.free = null; }
@@ -1172,6 +1191,7 @@
       d.replaceChildren(el("h3", { text: "Templates" }),
         el("p", { class: "cs-hint", text: "Pick a game first and the templates fill in its art, name, price and colors. Everything stays editable." }),
         gamePicker(),
+        serverPicker(),
         S.signedIn ? sec("Free right now", free) : null,
         ...groups.map(gr => sec(gr === "Game" ? "For a game" : gr, el("div", { class: "cs-grid" }, ...T.filter(t => t.tags === gr).map(t => {
           const p = PRESET[t.preset];
