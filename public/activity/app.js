@@ -635,7 +635,7 @@ function blackjackScreen(v, t) {
     h("div", { class: "acts" }, h("button", { class: "btn call", text: "Hit", onclick: () => pmove({ type: "hit" }) }), h("button", { class: "btn fold", text: "Stand", onclick: () => pmove({ type: "stand" }) }),
       y.canDouble ? h("button", { class: "btn raisebtn", text: "Double down", onclick: () => pmove({ type: "double" }) }) : null));
   else bar = h("div", { class: "actbar idle" }, h("span", { text: t.phase === "bet" ? "Waiting for bets…" : t.phase === "play" ? `${t.seats[t.toAct]?.name ?? "Someone"} is playing…` : t.log.at(-1) || "" }));
-  return h("div", { class: "screen bjscreen" }, turnHeader(v, `🂡 Blackjack · hand ${t.hand}/${t.hands}`), h("div", { class: "bjfelt" }, dealer, h("div", { class: "bjrule", text: "Blackjack pays 3 to 2 · Dealer stands on all 17s" }), seats), bar, h("div", { class: "plog" }, ...t.log.map(l => h("span", { text: l }))));
+  return h("div", { class: "screen bjscreen" }, turnHeader(v, `♠️ Blackjack · hand ${t.hand}/${t.hands}`), h("div", { class: "bjfelt" }, dealer, h("div", { class: "bjrule", text: "Blackjack pays 3 to 2 · Dealer stands on all 17s" }), seats), bar, h("div", { class: "plog" }, ...t.log.map(l => h("span", { text: l }))));
 }
 function connect4Screen(v, t) {
   const colors = ["", "red", "yellow"];

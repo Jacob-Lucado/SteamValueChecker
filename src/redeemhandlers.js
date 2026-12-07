@@ -10,7 +10,7 @@ export function createRedeemHandlers({ db, publicUrl }) {
     async function handle(i) {
         const reply = content => i.reply({ content, flags: MessageFlags.Ephemeral });
         db.ensureUser(i.user.id, i.guildId);
-        if (i.options.getBoolean("cancel")) return reply(db.cancelRedeemJob(i.user.id) ? "Cancelled. Those keys are erased." : "No batch is waiting.");
+        if (i.options.getBoolean("cancel")) return reply(db.cancelRedeemJob(i.user.id) ? "Canceled. Those keys are erased." : "No batch is waiting.");
         if (i.options.getBoolean("history")) {
             const rows = db.redeemHistory(i.user.id, 15);
             if (!rows.length) return reply("No redeemed keys yet. Keys are listed here once a batch has run, as a masked hint only.");

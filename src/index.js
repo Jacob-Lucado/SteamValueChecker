@@ -865,7 +865,7 @@ function queueTrapCount(guildId) {
     if (trapTimers.has(guildId)) return;
     trapTimers.set(guildId, setTimeout(() => {
         trapTimers.delete(guildId);
-        refreshHoneypotNotice({ db, api: rest, guildId }).catch(err => console.error(`[honeypot] counter: ${err.message}`));
+        refreshHoneypotNotice({ db, api: botRest, guildId }).catch(err => console.error(`[honeypot] counter: ${err.message}`));
     }, 4000).unref?.() ?? null);
 }
 
@@ -1324,6 +1324,7 @@ async function onInteraction(i, again = false) {
                 const audience = i.options.getString("audience", true);
                 if (audience !== "me" && i.options.getString("confirm") !== "SEND") return await eph("To send it to other people, type SEND in the confirm option. Use audience \"Only me\" to preview it.");
                 if (audience !== "me" && Date.now() - adLast < 120_000) return await eph("You just sent one. Wait a couple of minutes.");
+                if (!broadcaster) return await eph("Ads can only be sent while the dashboard is running.");
                 try {
                     const r = broadcaster.start({ audience, promo: true });
                     if (audience !== "me") adLast = Date.now();
@@ -1401,13 +1402,15 @@ async function onInteraction(i, again = false) {
 }
 client.on(Events.InteractionCreate, i => onInteraction(i));
 
+// Set up with the dashboard below; /bot grabberad uses it too.
+let broadcaster = null;
 if (cfg.dashboard) {
     const d = cfg.dashboard;
     const rest = brandRest(createDiscordRest({
         clientId: cfg.clientId, clientSecret: d.clientSecret, botToken: cfg.token, redirectUri: `${d.publicUrl}/auth/callback`
     }), brandOpts);
     // One broadcaster for the dashboard's Admin page and /bot grabberad, so only one announcement or promotion goes out at a time.
-const broadcaster = createBroadcaster({ publicUrl: publicBase, db, ownerId: cfg.ownerId, sendDm: (id, p) => discord.sendDm(id, p), sendChannel: (id, p) => discord.sendChannel(id, p),
+broadcaster = createBroadcaster({ publicUrl: publicBase, db, ownerId: cfg.ownerId, sendDm: (id, p) => discord.sendDm(id, p), sendChannel: (id, p) => discord.sendChannel(id, p),
     presetPayload: id => noticePreset(id, { base: publicBase, dashboardUrl: publicBase, creator: cfg.creator }),
     guildInfo: id => { const g = client.guilds.cache.get(id); return g ? { name: g.name, icon: g.iconURL({ extension: "png", size: 256 }) } : null; },
     guildBanner: async info => {

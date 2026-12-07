@@ -6,7 +6,7 @@ import { validTimezone, DEFAULT_TZ } from "./timeutil.js";
 import { UserError } from "./errors.js";
 import { PACT_JOIN, PACT_LEAVE, PACT_CANCEL } from "./pact.js";
 import { money } from "./render.js";
-import { PLEDGE_BACK, PLEDGE_DOUBT, PLEDGE_CANCEL, boardEmbed, pledgeEmbed } from "./pledge.js";
+import { PLEDGE_BACK, PLEDGE_DOUBT, PLEDGE_CANCEL, boardEmbed } from "./pledge.js";
 
 export function createLfgHandlers({ db, lfg, pact, pledge }) {
     const eph = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral });
@@ -96,13 +96,13 @@ export function createLfgHandlers({ db, lfg, pact, pledge }) {
                 const r = await pledge.vote(id, i.user.id, action === PLEDGE_BACK ? "back" : "doubt");
                 return eph(i, r.result === "same" ? "You already called that one." : `${action === PLEDGE_BACK ? "🙌 You back" : "🤨 You doubt"} <@${r.pledge.user_id}> on **${r.pledge.title}**.`);
             }
-            if (action === PLEDGE_CANCEL) { const p = await pledge.cancel(id, i.user.id, { canManage: canManage(i) }); return eph(i, `Cancelled the pledge for **${p.title}**.`); }
+            if (action === PLEDGE_CANCEL) { const p = await pledge.cancel(id, i.user.id, { canManage: canManage(i) }); return eph(i, `Canceled the pledge for **${p.title}**.`); }
             if (action === PACT_JOIN) {
                 const r = await pact.join(id, i.user.id);
                 return eph(i, r.result === "already" ? "You are already in this pact." : `You are in the pact for **${r.pact.title}**. I'll ping you when it hits ${money(r.pact.target, r.pact.currency)}.`);
             }
             if (action === PACT_LEAVE) { const p = await pact.leave(id, i.user.id); return eph(i, `You left the pact for **${p.title}**.`); }
-            if (action === PACT_CANCEL) { const p = await pact.cancel(id, i.user.id, { canManage: canManage(i) }); return eph(i, `Cancelled the pact for **${p.title}**.`); }
+            if (action === PACT_CANCEL) { const p = await pact.cancel(id, i.user.id, { canManage: canManage(i) }); return eph(i, `Canceled the pact for **${p.title}**.`); }
             if (action === LFG_JOIN) {
                 const r = await lfg.join(id, i.user.id);
                 return eph(i, r.result === "already" ? "You are already in." : `You are in for **${r.post.game}**.`);

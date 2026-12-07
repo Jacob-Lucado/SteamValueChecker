@@ -1,5 +1,4 @@
 // /games canirun: a game's Steam requirements next to your saved PC. Passing gpu/cpu/ram checks with those and saves them.
-import { MessageFlags } from "discord.js";
 import { cleanSpecs, compare, fetchRequirements, VERDICT } from "./canirun.js";
 
 const ICON = { rec: "✅", min: "👍", below: "❌", unknown: "❔" };

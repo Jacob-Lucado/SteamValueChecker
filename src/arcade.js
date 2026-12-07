@@ -48,7 +48,7 @@ export const GAMES = {
     pool8: { name: "8-Ball Pool", emoji: "🎱", group: "table", table: true, pool: true, blurb: "Solids or stripes, then sink the 8. Real table physics, follow and draw. 2 players (or you vs a bot).", seconds: 45 },
     pool9: { name: "9-Ball Pool", emoji: "🟡", group: "table", table: true, pool: true, blurb: "Always hit the lowest ball first. Whoever sinks the 9 wins, combos and all.", seconds: 45 },
     pool10: { name: "10-Ball Pool", emoji: "🔟", group: "table", table: true, pool: true, blurb: "Like 9-ball with one more ball and a tougher rack. Sink the 10 to win.", seconds: 45 },
-    blackjack: { name: "Blackjack", emoji: "🂡", group: "table", table: true, turn: "blackjack", blurb: "Beat the dealer to 21 with play chips. Hit, stand or double down over 8 hands. Up to 6 players.", seconds: 20 },
+    blackjack: { name: "Blackjack", emoji: "♠️", group: "table", table: true, turn: "blackjack", blurb: "Beat the dealer to 21 with play chips. Hit, stand or double down over 8 hands. Up to 6 players.", seconds: 20 },
     connect4: { name: "Connect Four", emoji: "🔴", group: "table", table: true, turn: "connect4", blurb: "Drop your discs and line up four in a row before the other player does. 2 players, or you against a bot.", seconds: 30 },
     liars: { name: "Liar's Dice", emoji: "🎲", group: "table", table: true, turn: "liars", blurb: "Everyone rolls in secret. Bid how many of a face are on the table, or call \"Liar!\" Ones are wild. 2 to 6 players.", seconds: 30 },
     poker: { name: "Texas Hold'em", emoji: "🃏", group: "table", table: true, blurb: "No-limit poker for 2 to 8 players with play chips. Blinds go up every 10 hands; last one with chips wins.", seconds: 25 }

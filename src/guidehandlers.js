@@ -1,5 +1,4 @@
 // /games guides: the most helpful player-written guides for a game, with links to read them.
-import { MessageFlags } from "discord.js";
 import { rankOf } from "./gameguides.js";
 
 export function createGuideHandlers({ db, itad, publicUrl }) {

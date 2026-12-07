@@ -185,7 +185,7 @@
           h("td", { class: "actions" }, details,
             g.status === "active" && !g.is_global ? (() => { const r = h("button", { class: "btn gray small", type: "button", text: "Rules" }); r.addEventListener("click", () => rulesEditor(g, roles, detail)); return r; })() : null,
             g.status === "active" ? act("End now", "blue", "/api/giveaways/end", { id: g.id }, r => `Ended. ${r.winners} winner${r.winners === 1 ? "" : "s"} drawn.`) : null,
-            g.status === "active" || g.status === "scheduled" ? act("Cancel", "red", "/api/giveaways/cancel", { id: g.id }, () => "Cancelled. Unused keys were sent to you by DM.") : null,
+            g.status === "active" || g.status === "scheduled" ? act("Cancel", "red", "/api/giveaways/cancel", { id: g.id }, () => "Canceled. Unused keys were sent to you by DM.") : null,
             g.status === "ended" ? act("Draw for open prizes", "gray", "/api/giveaways/reroll", { id: g.id }, r => `Drew ${r.winners} new winner${r.winners === 1 ? "" : "s"}.`) : null));
       });
       return h("div", { class: "panel" }, h("h3", { text: "Giveaways" }),

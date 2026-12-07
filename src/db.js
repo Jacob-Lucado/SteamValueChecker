@@ -277,7 +277,7 @@ ${partnerSchema}`;
 export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.now() } = {}) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
     const db = new DatabaseSync(path);
-    db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+    db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
     db.exec(SCHEMA);
     // Dashboard sign-ins, so a restart doesn't sign everyone out. The id is a hash of the cookie, never the cookie itself.
     // A member's own corrections for the value checker: "when I type this, I mean that game".
@@ -1109,6 +1109,38 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     if (getMeta("migrated:steam-played") === null) {
         run("UPDATE library SET status = 'played' WHERE appid IS NOT NULL AND status = 'playing' AND (last_played IS NULL OR last_played < ?)", now() - 14 * 86400_000);
         setMeta("migrated:steam-played", "1");
+    }
+
+    // Indexes for lookups that run often on tables that keep growing (button clicks, profile pages, staff chat, nightly clean-up).
+    // Each one is made once; a table that doesn't exist in this build is skipped.
+    for (const [table, columns] of [
+        ["giveaways", "message_id"],
+        ["giveaway_entries", "discord_id"],
+        ["giveaway_keys", "winner_id"],
+        ["library", "appid"],
+        ["steam_links", "steamid"],
+        ["staff_msgs", "channel, id"],
+        ["staff_media", "msg"],
+        ["shop_codes", "item_id, sold_to"],
+        ["feed_images", "discord_id, at"],
+        ["arcade_prizes", "winner_id, won_at"],
+        ["member_xp", "user_id"],
+        ["mod_cases", "user_id"],
+        ["invite_joins", "user_id"],
+        ["invite_joins", "inviter_id"],
+        ["indie_likes", "user_id"],
+        ["indie_follows", "kind, target"],
+        ["indie_keys", "req_id"],
+        ["pledges", "user_id"],
+        ["temp_bans", "lift_at"],
+        ["seen", "at"],
+        ["alert_log", "at"],
+        ["notifications", "at"],
+        ["price_points", "day"],
+        ["playtime_log", "day"],
+        ["guild_bumps", "reminded, bumped_at"],
+    ]) {
+        try { db.exec(`CREATE INDEX IF NOT EXISTS idx_${table}_${columns.replace(/\W+/g, "_")} ON ${table} (${columns})`); } catch { /* table or column not in this build */ }
     }
 
     return {

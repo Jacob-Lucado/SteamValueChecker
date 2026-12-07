@@ -9,14 +9,14 @@ const MAX_OPEN_PER_PERSON = 3, LIFETIME_MS = 45 * 86400_000, EPS = 0.005;
 
 export function pactEmbed(p, members, now = null) {
     const open = p.status === "open", need = p.min_players, ready = members.length >= need;
-    const head = open ? "Buy pact" : p.status === "done" ? "Pact reached" : p.status === "expired" ? "Pact expired" : "Pact cancelled";
+    const head = open ? "Buy pact" : p.status === "done" ? "Pact reached" : p.status === "expired" ? "Pact expired" : "Pact canceled";
     return {
         color: p.status === "done" ? 0x57f287 : open ? (ready ? 0xfee75c : 0x4da3ff) : 0x747f8d,
         title: `🤝 ${head}: ${p.title}`.slice(0, 250),
         description: open
             ? `Everyone who joins gets pinged together the moment this is **${money(p.target, p.currency)}** or less.`
             : p.status === "done" ? `It hit **${money(p.done_price, p.currency)}**${p.done_shop ? ` at ${p.done_shop}` : ""}, under the ${money(p.target, p.currency)} target.`
-            : p.status === "expired" ? "The price never reached the target in 45 days." : "The host cancelled this pact.",
+            : p.status === "expired" ? "The price never reached the target in 45 days." : "The host canceled this pact.",
         fields: [
             { name: "Target price", value: money(p.target, p.currency), inline: true },
             { name: "Host", value: `<@${p.creator_id}>`, inline: true },

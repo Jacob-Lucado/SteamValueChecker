@@ -13,13 +13,29 @@ const noteOf = text => {
     return { color: bad ? 0xed4245 : GOOD.test(t) ? 0x57f287 : BRAND_COLOR, description: m && !bad ? `${m[1]}  ${m[2]}` : t.slice(0, 4000) };
 };
 
+// Discord refuses the whole message when one embed is over its limits, so long lists are cut short here instead.
+const cut = (v, n) => { const t = String(v ?? ""); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : t; };
+const sizeOf = o => [o.title, o.description, o.footer?.text, o.author?.name, ...(o.fields ?? []).flatMap(f => [f.name, f.value])].reduce((n, t) => n + String(t ?? "").length, 0);
+export function fitEmbed(o) {
+    if (o.title != null) o.title = cut(o.title, 256);
+    if (o.description != null) o.description = cut(o.description, 4096);
+    if (o.author?.name != null) o.author = { ...o.author, name: cut(o.author.name, 256) };
+    if (o.footer?.text != null) o.footer = { ...o.footer, text: cut(o.footer.text, 2048) };
+    if (Array.isArray(o.fields)) {
+        o.fields = o.fields.slice(0, 25).map(f => ({ ...f, name: cut(f.name, 256) || "\u200b", value: cut(f.value, 1024) || "\u200b" }));
+        while (o.fields.length && sizeOf(o) > 6000) o.fields.pop();
+    }
+    if (sizeOf(o) > 6000 && o.description) o.description = cut(o.description, Math.max(1, o.description.length - (sizeOf(o) - 6000)));
+    return o;
+}
+
 /** Brands one embed (plain object or an EmbedBuilder). Returns a new object; the original is left alone. */
 export function brandEmbed(e, { logo = null } = {}) {
     const o = typeof e?.toJSON === "function" ? e.toJSON() : { ...e };
     if (o.color === undefined || o.color === null) o.color = BRAND_COLOR;
     if (!o.footer?.text) o.footer = { ...(o.footer ?? {}), text: BRAND_NAME };
     if (logo && !o.footer.icon_url) o.footer = { ...o.footer, icon_url: logo };
-    return o;
+    return fitEmbed(o);
 }
 
 /** Brands a message payload: its embeds, and a bare-text reply becomes a card (unless it pings someone, since an embed can't). */

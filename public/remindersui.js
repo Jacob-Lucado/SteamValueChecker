@@ -38,7 +38,7 @@
       }
       list.replaceChildren(...d.reminders.map(r => {
         const del = h("button", { class: "btn gray small", type: "button", text: "Cancel", "aria-label": "Cancel this reminder" });
-        del.addEventListener("click", () => busy(del, async () => { await api("/api/reminders/cancel", { id: r.id }); toast("Cancelled.", "ok"); load(); }));
+        del.addEventListener("click", () => busy(del, async () => { await api("/api/reminders/cancel", { id: r.id }); toast("Canceled.", "ok"); load(); }));
         const at = new Date(r.dueAt);
         return h("article", { class: "rem-card" },
           h("div", { class: "rem-when" }, h("b", { text: at.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) }), h("span", { text: at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) })),

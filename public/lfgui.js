@@ -31,7 +31,7 @@
           ...(d.pacts.length ? d.pacts.map(p => h("div", { class: "pact-row" },
             h("strong", { text: p.title }), h("span", { class: "muted", text: ` at ${money(p.target, p.currency)} · ${p.count} in, ${p.need} needed` }), " ",
             h("button", { class: "btn green small", type: "button", text: p.joined ? "Leave" : "I'm in", onclick: () => act(p, p.joined ? "/api/pacts/leave" : "/api/pacts/join", p.joined ? "You left." : "You are in.") }),
-            p.canCancel ? h("button", { class: "btn red small", type: "button", text: "Cancel", onclick: () => act(p, "/api/pacts/cancel", "Cancelled.") }) : null,
+            p.canCancel ? h("button", { class: "btn red small", type: "button", text: "Cancel", onclick: () => act(p, "/api/pacts/cancel", "Canceled.") }) : null,
             p.url ? ext(p.url, "Open in Discord") : null)) : [h("p", { class: "muted small", text: "No open pacts. Start one above or with /games pact in Discord." })]));
       } catch (e) { pactBox.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
     }
@@ -64,7 +64,7 @@
             h("strong", { text: p.title }), h("span", { class: "muted", text: ` ${p.done} / ${p.hours} h · due ${new Date(p.due_at).toLocaleDateString()} · ${p.backers} back, ${p.doubters} doubt` }), " ",
             p.own ? null : h("button", { class: "btn green small", type: "button", text: p.mine === "back" ? "Backing" : "Back", onclick: () => act(p, "/api/pledges/back", "You back them.") }),
             p.own ? null : h("button", { class: "btn small", type: "button", text: p.mine === "doubt" ? "Doubting" : "Doubt", onclick: () => act(p, "/api/pledges/doubt", "You doubt them.") }),
-            p.canCancel ? h("button", { class: "btn red small", type: "button", text: "Cancel", onclick: () => act(p, "/api/pledges/cancel", "Cancelled.") }) : null,
+            p.canCancel ? h("button", { class: "btn red small", type: "button", text: "Cancel", onclick: () => act(p, "/api/pledges/cancel", "Canceled.") }) : null,
             p.url ? ext(p.url, "Open in Discord") : null)) : [h("p", { class: "muted small", text: "No open pledges. Make one above or with /games pledge in Discord." })]),
           d.board.length ? h("div", { class: "pledge-board" }, h("h4", { text: "🏆 Board" }), ...d.board.map((r, i) => h("div", { class: "muted small", text: `${i + 1}. ${r.name || r.user_id} · ${r.points} pts · ${r.kept} kept, ${r.failed} missed` }))) : null);
       } catch (e) { pledgeBox.replaceChildren(h("div", { class: "notice warn", text: e.message })); }

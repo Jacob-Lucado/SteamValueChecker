@@ -1,6 +1,6 @@
 // Web push: price alerts that reach a phone or desktop through the browser, with no Discord DM needed.
 // Written on Node's own crypto (RFC 8030 push, RFC 8291 message encryption, RFC 8292 VAPID), so it needs no package.
-import { createECDH, createCipheriv, createDecipheriv, createPrivateKey, createPublicKey, generateKeyPairSync, hkdfSync, randomBytes, sign } from "node:crypto";
+import { createECDH, createCipheriv, createDecipheriv, createPrivateKey, generateKeyPairSync, hkdfSync, randomBytes, sign } from "node:crypto";
 
 const b64u = b => Buffer.from(b).toString("base64url");
 const unb64u = s => Buffer.from(String(s), "base64url");

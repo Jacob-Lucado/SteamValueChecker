@@ -29,7 +29,7 @@
     const toggle = h("button", { class: "btn " + (on ? "gray" : "green"), type: "button", text: on ? "Leave the board" : "Show me on the board" });
     toggle.addEventListener("click", () => busy(toggle, async () => {
       const r = await api("/api/settings", { nowplaying: !state.me.settings.nowplaying });
-      state.me.settings = r.settings; toast(r.settings.nowplaying ? "You are on the board. Link Steam, turn on sharing and make Game details public so it can see you." : "You are off the board.", "ok"); nowPlayingView();
+      state.me.settings = r.settings; toast(r.settings.nowplaying ? "You are on the board. Link Steam, turn on sharing and make Game details public so it can see you." : "You are off the board.", "ok"); view(ctx);
     }));
     guild.addEventListener("change", load);
     app.replaceChildren(pageHead("Now playing", "Who in your server is in a game right now. Members choose to show up here, and two or more in the same game can trigger a squad-up post."),

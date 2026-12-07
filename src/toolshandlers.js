@@ -1,7 +1,7 @@
 // Slash commands and button presses for the server tools (see servertools.js for what each one does).
 
 import { UserError } from "./errors.js";
-import { parseEmoji, emojiText, parseOptions, getStarboard, cleanStarboard, getSuggestCfg, cleanSuggest, SUGGEST_STATUS, saveTagChecked, cleanTagName, roleIsSafe } from "./servertools.js";
+import { parseEmoji, parseOptions, getStarboard, cleanStarboard, getSuggestCfg, cleanSuggest, SUGGEST_STATUS, saveTagChecked, cleanTagName, roleIsSafe } from "./servertools.js";
 
 const EPH = 64n;
 const MANAGE = 0x20n, ADMIN = 0x8n;

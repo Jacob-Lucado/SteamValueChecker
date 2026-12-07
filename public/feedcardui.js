@@ -46,10 +46,10 @@
       try {
         const r = await api("/api/social/item?id=" + it.id);
         const list = h("div", { class: "fd-replies" });
-        const add = rep => list.append(feedCard(rep, { ...ctx, onGone: () => { it.replies = Math.max(0, it.replies - 1); paintReply(); } }));
+        const add = rep => list.append(view(shared, rep, { ...ctx, onGone: () => { it.replies = Math.max(0, it.replies - 1); paintReply(); } }));
         r.replies.forEach(add);
         thread.replaceChildren(list);
-        if (ctx.signedIn) thread.append(feedComposer({ parent: it.id, placeholder: "Write a reply", button: "Reply", onPosted: async () => { loaded = false; thread.hidden = true; const r2 = await api("/api/social/item?id=" + it.id); it.replies = r2.replies.length; paintReply(); thread.hidden = false; list.replaceChildren(...r2.replies.map(x => feedCard(x, { ...ctx, onGone: () => { it.replies = Math.max(0, it.replies - 1); paintReply(); } }))); loaded = true; } }));
+        if (ctx.signedIn) thread.append(feedComposer({ parent: it.id, placeholder: "Write a reply", button: "Reply", onPosted: async () => { loaded = false; thread.hidden = true; const r2 = await api("/api/social/item?id=" + it.id); it.replies = r2.replies.length; paintReply(); thread.hidden = false; list.replaceChildren(...r2.replies.map(x => view(shared, x, { ...ctx, onGone: () => { it.replies = Math.max(0, it.replies - 1); paintReply(); } }))); loaded = true; } }));
         else thread.append(h("p", { class: "muted small", text: "Sign in with Discord to reply." }));
       } catch (err) { loaded = false; thread.replaceChildren(h("div", { class: "notice warn", text: err.message })); }
     });

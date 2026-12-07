@@ -12,7 +12,6 @@ import { UserError } from "../errors.js";
 import { enrichFree } from "../freeinfo.js";
 import { indieSpotlightText } from "../indiemeta.js";
 import { isHidden } from "../hidden.js";
-import { join } from "node:path";
 import { parseColor, parseDuration, parseImageUrl, parseKeys } from "../gwparse.js";
 import { randomBytes } from "node:crypto";
 import { readEvents } from "../adminlog.js";

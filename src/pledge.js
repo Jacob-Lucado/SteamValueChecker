@@ -14,14 +14,14 @@ export function pledgeEmbed(p, votes, minutes = null) {
     const open = p.status === "open", backers = votes.filter(v => v.side === "back"), doubters = votes.filter(v => v.side === "doubt");
     const done = progressOf(p, minutes ?? p.final_minutes ?? p.base_minutes);
     const ratio = done / (p.hours * 60);
-    const head = open ? "Backlog pledge" : p.status === "kept" ? "Pledge kept" : p.status === "failed" ? "Pledge missed" : "Pledge cancelled";
+    const head = open ? "Backlog pledge" : p.status === "kept" ? "Pledge kept" : p.status === "failed" ? "Pledge missed" : "Pledge canceled";
     const list = a => a.length ? a.map(v => `<@${v.user_id}>`).join(" ") : "Nobody yet";
     return {
         color: p.status === "kept" ? 0x57f287 : p.status === "failed" ? 0xed4245 : open ? 0x4da3ff : 0x747f8d,
         title: `🎯 ${head}: ${p.title}`.slice(0, 250),
         description: open ? `<@${p.user_id}> swears to play **${p.hours} more hours** by <t:${Math.floor(p.due_at / 1000)}:D>. I'll check their real Steam playtime when time is up.`
             : p.status === "kept" ? `<@${p.user_id}> played **${hoursOf(done)} hours** and made the **${p.hours}** they promised.`
-            : p.status === "failed" ? `<@${p.user_id}> only got **${hoursOf(done)} of ${p.hours} hours** in. The backlog wins this round.` : "The pledge was cancelled.",
+            : p.status === "failed" ? `<@${p.user_id}> only got **${hoursOf(done)} of ${p.hours} hours** in. The backlog wins this round.` : "The pledge was canceled.",
         fields: [
             { name: "Progress so far", value: `${bar(ratio)} ${hoursOf(done)} / ${p.hours} h`, inline: false },
             { name: `🙌 Backing (${backers.length})`, value: list(backers), inline: true },

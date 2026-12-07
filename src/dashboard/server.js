@@ -1,7 +1,6 @@
 // Web dashboard: everything the slash commands do, in a browser. Uses Node's http module only.
 // Login is Discord OAuth2 (identify + guilds). Sessions live in memory, so a restart logs everyone out.
 
-import { roleIds } from "../gwroles.js";
 import { pushEvent } from "../adminlog.js";
 import http from "node:http";
 import { CHANGELOG, LATEST } from "../changelog.js";
@@ -68,7 +67,6 @@ import { createMoveRoutes } from "./moveroutes.js";
 import { createPartnerRoutes } from "./partnerroutes.js";
 import { createShopRoutes } from "./shoproutes.js";
 import { botInviteUrl } from "../community.js";
-import { listModels } from "../aiproviders.js";
 import { connectionPayload } from "../linkedroles.js";
 import { HELP, ABOUT, PRIVACY } from "../text.js";
 import { valueBadgeSvg } from "../valuebadge.js";
@@ -76,7 +74,7 @@ import { valueBadgeSvg } from "../valuebadge.js";
 
 
 import { isSupporter } from "../supporters.js";
-import { buildProfile, withDefaults, PROFILE_TAGS, tagList, PROFILE_THEMES, PROFILE_STYLES, BG_STYLES, LAYOUTS, SECTIONS, LINK_KIND_NAMES } from "../profilepage.js";
+import { buildProfile, withDefaults, PROFILE_TAGS, PROFILE_THEMES, PROFILE_STYLES, BG_STYLES, LAYOUTS, SECTIONS, LINK_KIND_NAMES } from "../profilepage.js";
 import { enrichFree, withOwnership } from "../freeinfo.js";
 import { forYou } from "../foryou.js";
 import { steamLoginUrl, verifySteamLogin } from "../steamopenid.js";

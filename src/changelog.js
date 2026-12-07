@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.174", date: "2026-12-07", title: "Fixes and a faster Arcade", items: [
+        "The bot no longer restarts after the trap channel bans someone, and the ban counter in that channel updates again.",
+        "Replies on community feed posts load again, the Overlay studio's Now playing tab opens again, and the Now playing board refreshes when you join or leave it.",
+        "Long lists (party members, pacts, digests) are trimmed to fit instead of making Discord reject the message.",
+        "Faster lookups for giveaway buttons, profiles and staff chat, and the Arcade loads much less on first open."
+    ] },
     { version: "2026.12.173", date: "2026-12-07", title: "Admin: Arcade announcement", items: [
         "Admins can send a ready-made Game Night Arcade announcement, with buttons that open Pool, Poker, Blackjack or the whole Arcade in a voice channel."
     ] },

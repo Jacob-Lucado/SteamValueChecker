@@ -37,7 +37,7 @@ export function createReminderHandlers({ db, reminders, publicUrl = null }) {
                     footer: { text: `#${r.id} · /me remind list to see or cancel` } }] });
             }
             if (sub === "list") return void await eph(i, listPayload(reminders.list(i.user.id), publicUrl));
-            if (sub === "cancel") { reminders.cancel(i.user.id, i.options.getInteger("id", true)); return void await eph(i, "Cancelled."); }
+            if (sub === "cancel") { reminders.cancel(i.user.id, i.options.getInteger("id", true)); return void await eph(i, "Canceled."); }
         } catch (err) { await failed(i, err); }
     }
     async function handleComponent(i) {

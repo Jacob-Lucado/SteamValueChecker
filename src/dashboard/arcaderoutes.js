@@ -4,6 +4,7 @@
 // signed token (not a cookie) identifies them, so the usual cookie and origin checks don't apply to these routes.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { brotliCompressSync, gzipSync, constants as zlibConst } from "node:zlib";
 import { HttpError } from "./http.js";
 import { UserError } from "../errors.js";
 import { GAMES } from "../arcade.js";
@@ -28,6 +29,17 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, secret = randomBytes(32), now = () => Date.now() }) {
     const cache = new Map();
     const file = async name => { if (!cache.has(name)) cache.set(name, await readFile(new URL(name, PUBLIC))); return cache.get(name); };
+    // Scripts and styles go out compressed (the 3D library drops from about 570 KB to 120 KB), made once per file.
+    const packed = new Map();
+    function squeezed(req, name, data, type) {
+        if (!/javascript|css|html/.test(type)) return { body: data, extra: {} };
+        const accept = String(req.headers["accept-encoding"] ?? "");
+        const enc = /\bbr\b/.test(accept) ? "br" : /\bgzip\b/.test(accept) ? "gzip" : null;
+        if (!enc) return { body: data, extra: { Vary: "Accept-Encoding" } };
+        const key = `${name}:${enc}`;
+        if (!packed.has(key)) packed.set(key, enc === "br" ? brotliCompressSync(data, { params: { [zlibConst.BROTLI_PARAM_QUALITY]: 11 } }) : gzipSync(data, { level: 9 }));
+        return { body: packed.get(key), extra: { "Content-Encoding": enc, Vary: "Accept-Encoding" } };
+    }
     const headers = (type, extra = {}) => ({ "Content-Type": type, "Content-Security-Policy": CSP, "Cache-Control": "no-cache", ...extra });
     const out = (res, status, data) => send(res, status, JSON.stringify(data), headers("application/json; charset=utf-8", { "Cache-Control": "no-store" }));
 
@@ -74,7 +86,8 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 const [name, type] = FILES[p];
                 // fingerprinted addresses can be kept forever; plain ones must be checked every time
                 const pinned = /^v=[0-9a-f]{10}$/.test(url.search.slice(1)) || p === "/activity/three-0.187.js"; // the 3D library's name carries its version
-                return send(res, 200, await file(name), headers(type, { "Cache-Control": pinned || type.startsWith("font/") || p.endsWith(".png") ? "public, max-age=31536000, immutable" : "no-store, max-age=0" })), true;
+                const z = squeezed(req, name, await file(name), type);
+                return send(res, 200, z.body, headers(type, { "Cache-Control": pinned || type.startsWith("font/") || p.endsWith(".png") ? "public, max-age=31536000, immutable" : "no-store, max-age=0", ...z.extra })), true;
             }
             // The Arcade's own artwork (game emojis, launch-link covers). Anyone may load these, so the Developer Portal can too.
             const artName = /^\/activity\/art\/((?:emoji|link)-[a-z0-9]+\.(png|jpg))$/.exec(p);

@@ -187,7 +187,6 @@
       };
       app.replaceChildren(pageHead("Overlay studio", "Every overlay for OBS in one place. Pick one, style it, and paste its link in as a Browser source."), tabs, stage);
       paintList(); paintEditor(); show(tab);
-    }
 
     /** The now-playing card for OBS, with a server picker. Same panel the music page used to carry. */
     function nowPlayingOverlayPanel() {
@@ -217,5 +216,6 @@
       wrap.prepend(servers.length > 1 ? h("div", { class: "panel" }, field("Server", guild)) : null, box);
       return wrap;
     }
+  }
   root.OverlayStudio = { view };
 })(window);

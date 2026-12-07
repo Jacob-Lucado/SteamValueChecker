@@ -87,7 +87,7 @@ export function giveawayPayload(g, keys, entryCount, state = g.status) {
 
     // A video can't sit inside an embed, so its link goes in the message text where Discord plays it.
     const video = safeUrl(g.image_url) && isVideoLink(g.image_url);
-    const headline = state === "cancelled" ? "🚫 CANCELLED" : state === "ended" ? (winners.length ? "🏁 GIVEAWAY ENDED" : "🏁 GIVEAWAY ENDED · NO WINNER") : `${th.icon} ${th.name}`;
+    const headline = state === "cancelled" ? "🚫 CANCELED" : state === "ended" ? (winners.length ? "🏁 GIVEAWAY ENDED" : "🏁 GIVEAWAY ENDED · NO WINNER") : `${th.icon} ${th.name}`;
     const embed = {
         color: state === "cancelled" ? GREY : state === "ended" ? (winners.length ? GREEN : GREY) : (g.color ?? th.color),
         author: cross?.author ?? { name: headline },
@@ -103,7 +103,7 @@ export function giveawayPayload(g, keys, entryCount, state = g.status) {
     };
     const enter = {
         type: 2, style: 3, custom_id: `${ID.enter}:${g.id}`, disabled: state !== "active",
-        label: state === "active" ? (g.button_label || "Enter giveaway") : state === "cancelled" ? "Cancelled" : "Ended",
+        label: state === "active" ? (g.button_label || "Enter giveaway") : state === "cancelled" ? "Canceled" : "Ended",
         emoji: { name: state === "active" ? "🎉" : state === "cancelled" ? "🚫" : "🏁" }
     };
     // Embeds that share a url are shown by Discord as one picture gallery, so extra prize art rides in extra embeds.

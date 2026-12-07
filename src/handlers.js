@@ -1100,7 +1100,7 @@ export function createHandlers({ ownerId = null, panels, db, itad, nowPlaying = 
                 pushEvent(db, "adminlog:datareq", { kind: "delete", via: "Discord", at: Date.now() }, 100);
                 await b.update({ content: "Deleted. The bot no longer stores anything about you.", components: [] });
             } else {
-                await b.update({ content: "Cancelled. Nothing was deleted.", components: [] });
+                await b.update({ content: "Canceled. Nothing was deleted.", components: [] });
             }
         } catch {
             await i.editReply({ content: "Timed out. Nothing was deleted.", components: [] }).catch(() => {});
