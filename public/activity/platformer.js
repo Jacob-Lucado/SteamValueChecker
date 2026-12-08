@@ -3,12 +3,12 @@
 // server how far you've got a few times a second; other players show up as see-through ghosts.
 import * as T from "./three-0.187-full.js";
 
-const G = 30, JUMP_V = 13.2, RUN = 7.5, SPRINT = 10, SPRING_V = 21, PW = 0.7, PH = 1.6, HEARTS = 3;
+const G = 30, JUMP_V = 14, RUN = 7.5, SPRINT = 10, SPRING_V = 21, PW = 0.7, PH = 1.6, HEARTS = 3;
 
 // ---- the level, from a seed: identical in every browser ----
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function makeLevel(seed, len) {
-  const r = rng(seed), L = { solids: [], ground: [], floats: [], pipes: [], stairs: [], blocks: [], gems: [], springs: [], bombs: [], enemies: [], checks: [0], flagX: 0 };
+  const r = rng(seed), L = { steps: [], solids: [], ground: [], floats: [], pipes: [], stairs: [], blocks: [], gems: [], springs: [], bombs: [], enemies: [], checks: [0], flagX: 0 };
   const solid = (x0, x1, y0, y1, kind) => { const s = { x0, x1, y0, y1, kind }; L.solids.push(s); return s; };
   const ground = (x0, w) => { solid(x0, x0 + w, -4, 0, "ground"); L.ground.push([x0, w]); };
   const gemArc = (x0, w, y, n) => { for (let i = 0; i < n; i++) L.gems.push({ x: x0 + (w * (i + 0.5)) / n, y: y + Math.sin(((i + 0.5) / n) * Math.PI) * 1.6, taken: false }); };
@@ -29,7 +29,11 @@ function makeLevel(seed, len) {
       x += gap; ground(x, 8); x += 8;
     } else if (pick < 0.5) { // pipes to hop over
       const w = 14; ground(x, w); const n = 1 + (r() < 0.5 ? 1 : 0);
-      for (let i = 0; i < n; i++) { const px = x + 4 + i * 6, hgt = r() < 0.5 ? 2 : 3; L.pipes.push({ x: px, h: hgt }); solid(px - 1.2, px + 1.2, 0, hgt, "pipe"); L.gems.push({ x: px, y: hgt + 1.5, taken: false }); }
+      for (let i = 0; i < n; i++) {
+        const px = x + 4 + i * 6, hgt = r() < 0.5 ? 2 : 3; L.pipes.push({ x: px, h: hgt }); solid(px - 1.2, px + 1.2, 0, hgt, "pipe"); L.gems.push({ x: px, y: hgt + 1.5, taken: false });
+        // a tall pipe gets a step in front of it, so it's always a hop and a hop
+        if (hgt > 2) { L.steps.push({ x: px - 2.2 }); solid(px - 2.7, px - 1.7, 0, 1, "step"); }
+      }
       x += w;
     } else if (pick < 0.62) { // a staircase up and down
       const w = 18; ground(x, w); const top = 3 + Math.floor(r() * 2);
@@ -107,6 +111,7 @@ export function mountHop(host, { getRace, clock, report, sfx, h }) {
     for (const f of L.floats) at(piece(f.model), f.x + f.w / 2, f.y);
     for (const p of L.pipes) { const s = piece("pipe_straight_A"); s.scale.y = (p.h - 1) / 2; at(s, p.x, 0); at(piece("pipe_end"), p.x, p.h - 1); }
     for (const s of L.stairs) for (let i = 0; i < s.h; i++) at(piece("platform_2x2x1"), s.x + 1, i);
+    for (const s of L.steps) at(piece("platform_wood_1x1x1"), s.x, 0);
     for (const b of L.blocks) { const o = at(piece(b.q ? "platform_1x1x1_y" : "platform_wood_1x1x1"), b.x, b.y); live.blocks.push({ b, o }); }
     for (const g of L.gems) { const o = at(piece("diamond_y"), g.x, g.y); o.scale.setScalar(0.6); live.gems.push({ g, o }); }
     for (const s of L.springs) live.springs.push({ s, o: at(piece("spring_pad"), s.x, 0) });
