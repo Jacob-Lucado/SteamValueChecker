@@ -41,6 +41,7 @@ export function arcadeMenu({ publicUrl = null } = {}) {
             ...Object.entries(GROUPS).flatMap(([gid, label]) => fieldsFor(label, Object.entries(GAMES).filter(([, g]) => g.group === gid).map(([id, g]) => `${emojiText(id)} **${g.name}**: ${g.blurb}`))),
             { name: "🔗 Share a game", value: Object.entries(LAUNCH_LINKS).map(([id, link]) => `${emojiText(id)} [${GAMES[id]?.name ?? "Whole Arcade"}](${ACTIVITY_LINK}${link})`).join(" · "), inline: false },
             { name: "🤖 No crowd? No problem", value: "Add up to 5 bots from the lobby to try any game, even on your own.", inline: false },
+            { name: "❓ Trivia in a text channel", value: "Not in a call? `/together trivia` starts Arcade trivia right in this channel. It earns Arcade XP and counts toward prizes too.", inline: false },
             { name: "🏆 Bragging rights", value: "Every game counts toward this server's Arcade leaderboard. Up to 16 players, with real games and prices from Steam.", inline: false }
         ],
         ...(base ? { thumbnail: { url: `${base}/logo.png` } } : {}),

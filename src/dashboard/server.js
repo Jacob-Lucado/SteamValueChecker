@@ -2212,6 +2212,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
 
     return {
         server,
+        arcadeFinish: r => arcadeRewards.onFinish(r), // channel trivia reports finished games here
         listen: (port = config.port, host = config.host) => new Promise(resolve => server.listen(port, host, () => resolve(server.address()))),
         studioTick: () => studio.tick(), // sends scheduled studio posts that are due (runs on its own every 30 seconds)
         close: () => new Promise(resolve => { clearInterval(studioTimer); server.close(resolve); server.closeAllConnections?.(); }),

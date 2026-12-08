@@ -79,7 +79,7 @@ export function factsFrom(appid, data) {
     };
 }
 
-export function createTrivia({ db, fetchImpl = fetch, sendMessage, editMessage, rand = Math.random, schedule = setTimeout, clear = clearTimeout, stageMs = 15000, breakMs = 6000, pool = POOL, log = () => {} }) {
+export function createTrivia({ db, fetchImpl = fetch, sendMessage, editMessage, rand = Math.random, schedule = setTimeout, clear = clearTimeout, stageMs = 15000, breakMs = 6000, pool = POOL, onFinish = null, log = () => {} }) {
     const games = new Map(); // guild id -> the round in progress. Lives in memory only, so a restart ends it.
 
     async function loadFacts(appid) {
@@ -137,13 +137,18 @@ export function createTrivia({ db, fetchImpl = fetch, sendMessage, editMessage, 
             color: 0x9b59b6,
             title,
             description: rows.length ? rows.map(([id, s], i) => `${medal(i)} <@${id}>: **${s.points}** pts (${s.correct} right)`).join("\n") : "Nobody scored this time.",
-            footer: { text: stopped ? "Stopped early. Scores so far are saved." : "Scores are added to the server's trivia board  •  /together trivia top" }
+            footer: { text: stopped ? "Stopped early. Scores so far are saved." : "Scores and Arcade XP are added to the server's boards  •  /together trivia top" }
         };
     }
 
     function save(g) {
         const top = [...g.scores.entries()].sort((a, b) => b[1].points - a[1].points)[0];
         for (const [id, s] of g.scores) db.addTriviaScore(g.guildId, id, { points: s.points, correct: s.correct, won: !g.stopped && top && top[0] === id && s.points > 0 });
+        // trivia is part of Game Night Arcade: a finished game earns Arcade XP and counts toward the server's Arcade prizes
+        if (onFinish && !g.stopped && g.scores.size) {
+            const ranked = [...g.scores.entries()].sort((a, b) => b[1].points - a[1].points).map(([id, s]) => ({ id, name: g.names.get(id) || "Player", score: s.points, bot: false }));
+            try { onFinish({ guildId: g.guildId, game: "trivia", ranked }); } catch (e) { log(`arcade xp: ${e.message}`); }
+        }
     }
 
     const pause = (g, ms) => new Promise(resolve => { g.wake = resolve; g.timer = schedule(resolve, ms); });
@@ -195,7 +200,7 @@ export function createTrivia({ db, fetchImpl = fetch, sendMessage, editMessage, 
         async start({ guildId, channelId, rounds = 5, by = null }) {
             if (games.has(String(guildId))) throw new UserError("A trivia game is already going in this server.");
             const count = Math.max(3, Math.min(10, Math.floor(Number(rounds) || 5)));
-            const g = { guildId: String(guildId), channelId: String(channelId), by, rounds: [], scores: new Map(), stopped: false, index: 0, answers: new Map(), stage: 0 };
+            const g = { guildId: String(guildId), channelId: String(channelId), by, rounds: [], scores: new Map(), names: new Map(), stopped: false, index: 0, answers: new Map(), stage: 0 };
             games.set(g.guildId, g); // claimed before the Steam lookups so two starts can't race
             try {
                 g.rounds = await buildRounds(count);
@@ -214,11 +219,12 @@ export function createTrivia({ db, fetchImpl = fetch, sendMessage, editMessage, 
             return { channelId: g.channelId };
         },
         /** A player tapped an answer. Returns the private reply. */
-        answer({ guildId, round, idx, userId }) {
+        answer({ guildId, round, idx, userId, name = null }) {
             const g = games.get(String(guildId));
             if (!g || g.index + 1 !== Number(round) || g.stopped) return "That round is over.";
             if (g.answers.has(String(userId))) return "You already locked in an answer for this round.";
             g.answers.set(String(userId), { idx: Number(idx), stage: g.stage });
+            if (name) g.names.set(String(userId), String(name).slice(0, 64));
             return `Locked in: **${g.rounds[g.index].options[Number(idx)]?.name ?? "?"}**. The answer shows when the round ends.`;
         },
         active: guildId => { const g = games.get(String(guildId)); return g ? { channelId: g.channelId, round: g.index + 1, rounds: g.rounds.length, by: g.by } : null; },
@@ -261,7 +267,7 @@ export function createTriviaHandlers({ trivia, hiloUi = null }) {
     async function handleButton(i) {
         const [, round, idx] = i.customId.split(":");
         if (!i.guildId) return;
-        await eph(i, trivia.answer({ guildId: i.guildId, round, idx, userId: i.user.id })).catch(() => {});
+        await eph(i, trivia.answer({ guildId: i.guildId, round, idx, userId: i.user.id, name: i.member?.displayName || i.user.globalName || i.user.username })).catch(() => {});
     }
     return { handle, handleButton };
 }

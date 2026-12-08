@@ -593,7 +593,9 @@ client.on(Events.GuildAuditLogEntryCreate, (entry, guild) => {
 const calendar = createCalendarService({ db, discord: gwDiscord, log: m => console.log(`[calendar] ${m}`) });
 const clubUi = createClubHandlers({ db });
 const santaUi = createSantaHandlers({ db, itad, sendDm: (id, p) => discord.sendDm(id, p), nameOf: async id => { const u = await client.users.fetch(id).catch(() => null); return u ? (u.globalName || u.username) : `<@${id}>`; } });
-const trivia = createTrivia({ db, sendMessage: (c, p) => botRest.sendMessage(c, p), editMessage: (c, m, p) => botRest.editMessage(c, m, p), log: m => console.log(`[trivia] ${m}`) });
+// Channel trivia feeds Arcade XP and prizes; the Arcade side lives in the dashboard, which is set up further down.
+let arcadeFinish = null;
+const trivia = createTrivia({ db, onFinish: r => arcadeFinish?.(r), sendMessage: (c, p) => botRest.sendMessage(c, p), editMessage: (c, m, p) => botRest.editMessage(c, m, p), log: m => console.log(`[trivia] ${m}`) });
 const hilo = createHilo({ db });
 const hiloUi = createHiloHandlers({ hilo, db });
 const arcadeUi = createArcadeHandlers({ publicUrl: cfg.dashboard?.publicUrl ?? null, log: m => console.warn(m) });
@@ -1416,6 +1418,7 @@ const dashboard = createDashboard({ forms, tempVoice, reminders, bumps, tourney,
         return inv.url;
     },
     guildList: () => client.guilds.cache.map(g => ({ id: g.id, name: g.name, icon: g.icon ?? null, members: humanCount(g), boosts: g.premiumSubscriptionCount ?? 0 })), lfg, pact, pledge, calendar, community, moderation, automod, membersIntent: () => MEMBERS_INTENT, rt, ai, config: { ...d, steamApiKey: cfg.steamApiKey, backupDir: cfg.backupDir, creator: cfg.creator, clientId: cfg.clientId, ownerId: cfg.ownerId, trustProxy: cfg.trustProxy, aiAvailable: Boolean(cfg.anthropicKey), aiKey: cfg.anthropicKey, aiLite: true, aiKeyVault: keyVault, mainGuild, aiCheckKey: (k, o) => ai.checkKey(k, o), aiPhrase: CONTENT_INTENT, aiDailyCap: cfg.aiDailyCap }, log: (m, level = "activity") => (level === "error" ? console.error(`[dashboard] ${m}`) : level === "warn" ? console.warn(`[dashboard] ${m}`) : console.log(`${ACTIVITY}[dashboard] ${m}`)) });
+    arcadeFinish = dashboard.arcadeFinish;
     dashboard.listen().then(a => { console.log(`Dashboard listening on ${a.address}:${a.port} (public address ${d.publicUrl})`); setTimeout(() => pingIndexNow({ origin: new URL(d.publicUrl).origin, db }), 30_000).unref(); })
         .catch(err => console.error(`[dashboard] could not start: ${err.message}`));
 } else {

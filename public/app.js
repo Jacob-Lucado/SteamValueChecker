@@ -243,7 +243,7 @@ window.SVC_SITE = envIn => {
       ["", "Bundles & more"], ["bundles", "Bundles"], ["bundle-split", "Bundle split"], ["fortnite", "Fortnite shop"]] },
     { id: "feed", label: "Social", pages: [["feed", "Feed"], ["discover", "Discover"], ["communities", "Communities"], ["guides", "Guides"], ["people", "People"], ["friends", "Friends"], ["compare", "Compare"]] },
     { id: "social", label: "Play together", pages: [["", "Find people"], ["lfg", "Looking for group"], ["find-players", "Find players"], ["nowplaying", "Now playing"],
-      ["", "Plan and play"], ["gamenight", "Game night"], ["calendar", "Calendar"], ["tournaments", "Tournaments"], ["club", "Game club"], ["trivia", "Trivia"], ["santa", "Secret Santa"]] },
+      ["", "Plan and play"], ["gamenight", "Game night"], ["calendar", "Calendar"], ["tournaments", "Tournaments"], ["club", "Game club"], ["arcade", "Game Night Arcade"], ["santa", "Secret Santa"]] },
     { id: "servers", label: "Servers", pages: [["", "Your servers"], ["servers", "My servers"], ["setup", "Setup"], ["insights", "Insights"],
       ["", "Members"], ["community", "Community"], ["xp", "Server XP"], ["shop", "Server shop"], ["mod", "Moderation"],
       ["", "Posts and tools"], ["giveaways", "Run giveaways"], ["embeds", "Embed publisher"], ["forms", "Forms"], ["tools", "Server tools"], ["music", "Music"]] },
@@ -265,7 +265,7 @@ window.SVC_SITE = envIn => {
     if (id === "admin") return Boolean(me && me.isOwner);
     if (id === "devpanel") return Boolean(me && me.indieDev);
     if (id === "giveaways") return Boolean(me && me.giveaways && me.servers.some(g => g.manageable));
-    if (id === "gamenight" || id === "tournaments" || id === "shop" || id === "compare" || id === "santa" || id === "trivia" || id === "community" || id === "xp" || id === "mod") return Boolean(me && me.servers.some(g => g.bot !== false));
+    if (id === "gamenight" || id === "tournaments" || id === "shop" || id === "compare" || id === "santa" || id === "trivia" || id === "arcade" || id === "community" || id === "xp" || id === "mod") return Boolean(me && me.servers.some(g => g.bot !== false));
     if (id === "setup" || id === "insights") return Boolean(me && me.servers.some(g => g.manageable));
     return Boolean(me) || PUBLIC_PAGES.has(id);
   }
@@ -978,7 +978,9 @@ window.SVC_SITE = envIn => {
   // Secret Santa for a server: sign up, draw, and see who you're buying for.
   async function santaView() { return (await lazy("SantaUI")).view({ api, app, busy, field, h, pageHead, select, serverPicker, state, toast }); }
 
-  async function triviaView() { return (await lazy("TriviaUI")).view({ api, app, busy, field, h, pageHead, select, serverPicker, state, toast }); }
+  // Trivia is part of Game Night Arcade now: one page at /arcade, and old /trivia links land there.
+  async function arcadeView() { return (await lazy("TriviaUI")).view({ api, app, busy, field, h, pageHead, select, serverPicker, state, toast }); }
+  async function triviaView() { history.replaceState(history.state, "", "/arcade" + location.search); return arcadeView(); }
 
   const NOWPLAYING_POLL_MS = 60_000;
   /** Who in a server is in a game right now. Reads Steam through the bot, so it stays current without a refresh. */
@@ -2189,7 +2191,7 @@ window.SVC_SITE = envIn => {
   const indieView = () => window.IndieUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const fortniteView = () => window.FortniteUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const devPanelView = () => window.DevPanel.view({ h, api, app, state, navigate, pageHead, toast, busy });
-  const VIEWS = { "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
+  const VIEWS = { "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, arcade: arcadeView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
 
   /** Hands the whole page to the LucadoOS desktop: one icon for each section, and every page opens in its own window. */
   function osMount() {

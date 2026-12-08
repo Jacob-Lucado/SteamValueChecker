@@ -565,7 +565,7 @@ const santaCmd = new SlashCommandBuilder()
 
 const triviaCmd = new SlashCommandBuilder()
     .setName("trivia")
-    .setDescription("Game trivia: guess the game from easier clues")
+    .setDescription("Arcade trivia in this channel: guess the game from easier clues")
     .addSubcommand(s => s.setName("start").setDescription("Managers: start a round of trivia in a channel")
         .addIntegerOption(o => o.setName("rounds").setDescription("How many questions (default 5)").setMinValue(3).setMaxValue(10))
         .addChannelOption(o => o.setName("channel").setDescription("Where to play (default: here)").addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)))

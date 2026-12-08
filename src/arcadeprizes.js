@@ -86,8 +86,8 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
         if (!dm || !prize.winner_id) return;
         const where = guildName(prize.guild_id);
         dm(prize.winner_id, { embeds: [{ color: 0xfbbf24, title: "🏆 You won an Arcade prize!", description: `You won **${prize.title}**${where ? ` in **${where}**` : ""} by ${prize.rule === "weekly" ? "topping the Game Night Arcade this week" : `reaching ${prize.target} Arcade win${prize.target === 1 ? "" : "s"} first`}. Nice playing!`,
-            fields: [{ name: "Get your prize", value: base ? `Open [your Arcade prizes](${base}/trivia) on the dashboard and press Reveal. It's only shown to you.` : "Open the dashboard's Trivia page and press Reveal." }] }],
-            ...(base ? { components: [{ type: 1, components: [{ type: 2, style: 5, label: "Reveal my prize", url: `${base}/trivia` }] }] } : {}) }).catch(e => log(`arcade prize DM failed: ${e?.message ?? e}`));
+            fields: [{ name: "Get your prize", value: base ? `Open [your Arcade prizes](${base}/arcade) on the dashboard and press Decrypt. It's only shown to you.` : "Open the dashboard's Arcade page and press Decrypt." }] }],
+            ...(base ? { components: [{ type: 1, components: [{ type: 2, style: 5, label: "Open my prize vault", url: `${base}/arcade` }] }] } : {}) }).catch(e => log(`arcade prize DM failed: ${e?.message ?? e}`));
     }
     // A public "we have a winner" post in the server's giveaway channel, saying exactly how they earned it.
     function shout(prize, how) {
@@ -105,8 +105,8 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
                 { name: "Want the next one?", value: "Start **Game Night Arcade** in any voice channel: trivia, poker, pool, Blackjack and more. Every game you play earns XP and counts toward prizes.", inline: false }
             ],
             ...(base ? { thumbnail: { url: `${base}/activity/art/emoji-arcade.png` }, image: { url: `${base}/activity/art/link-arcade.jpg` } } : {}),
-            footer: { text: "Prizes are set by this server's managers on the dashboard's Trivia page." } };
-        const buttons = [playUrl && { type: 2, style: 5, label: "Play Game Night Arcade", url: playUrl }, base && { type: 2, style: 5, label: "See the prizes", url: `${base}/trivia` }].filter(Boolean);
+            footer: { text: "Prizes are set by this server's managers on the dashboard's Arcade page." } };
+        const buttons = [playUrl && { type: 2, style: 5, label: "Play Game Night Arcade", url: playUrl }, base && { type: 2, style: 5, label: "See the prizes", url: `${base}/arcade` }].filter(Boolean);
         Promise.resolve(announce(prize.guild_id, { content: `🏆 Congrats ${user}!`, embeds: [embed], components: buttons.length ? [{ type: 1, components: buttons }] : [], allowed_mentions: { users: [String(prize.winner_id)] } }))
             .catch(e => log(`arcade prize announcement failed: ${e?.message ?? e}`));
     }

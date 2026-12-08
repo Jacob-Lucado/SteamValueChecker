@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.179", date: "2026-12-07", title: "Trivia joins Game Night Arcade", items: [
+        "Trivia is part of Game Night Arcade now, with one page on the dashboard at /arcade. Old Trivia links take you there.",
+        "Channel trivia (/together trivia) earns Arcade XP and counts toward your server's Arcade prizes, just like the games in a voice call.",
+        "Prize vault: the Auto-redeem on Steam button now always shows. With FanaticalGrabber it redeems the key for you right on the page."
+    ] },
     { version: "2026.12.178", date: "2026-12-07", title: "A new Arcade page, and smoother pool aiming", items: [
         "The Trivia page is now the Game Night Arcade hub: your level ring, every game with its own icon, live countdowns on prizes up for grabs, and podium leaderboards.",
         "Prizes you win sit sealed in your prize vault. Decrypt one to watch the key appear, then redeem it on Steam in one click.",

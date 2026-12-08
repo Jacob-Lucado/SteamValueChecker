@@ -46,8 +46,8 @@
       if (a?.mine?.length) parts.push(vault(a));
       if (a) parts.push(grabs(a));
       if (a) parts.push(gamesSec(a));
-      parts.push(h("div", { class: "ah-two" }, a ? arcadeBoard(a) : null, d && !d.error ? triviaSec(d) : sec("◆", "Trivia", h("div", { class: "ah-msg bad", text: d?.error || "Trivia isn't available right now." }))));
-      if (d && !d.error) parts.push(hiloSec(d));
+      parts.push(h("div", { class: "ah-two" }, d && !d.error ? triviaSec(d) : sec("◆", "Channel trivia", h("div", { class: "ah-msg bad", text: d?.error || "Trivia isn't available right now." })), d && !d.error ? hiloSec(d) : null));
+      if (a) parts.push(arcadeBoard(a));
       if (a?.canManage) parts.push(manageSec(a));
       page.replaceChildren(...parts.filter(Boolean));
     }
@@ -68,9 +68,9 @@
       return h("section", { class: "ah-hero" }, h("div", { class: "ah-stars" }), h("div", { class: "ah-grid" }),
         h("div", { class: "ah-hero-row" },
           h("div", { class: "ah-hero-text" },
-            h("div", { class: "ah-kicker", text: "Trivia · Game Night Arcade" }),
+            h("div", { class: "ah-kicker", text: "Steam Value Checker · Arcade" }),
             h("h1", { class: "ah-title", text: "Game Night Arcade" }),
-            h("p", { class: "ah-sub", text: "Nineteen games you play together inside a Discord voice call: trivia, 3D pool, poker, Blackjack and more. Every game earns XP, and your server can put real game keys up for grabs." }),
+            h("p", { class: "ah-sub", text: "Twenty games: nineteen you play together inside a Discord voice call (3D pool, poker, Blackjack and more), plus trivia right in a text channel. Every game earns XP, and your server can put real game keys up for grabs." }),
             h("div", { class: "ah-actions" },
               h("a", { class: "ah-btn", href: ARCADE_LINK, target: "_blank", rel: "noopener noreferrer", text: "🚀 Launch in Discord" }),
               servers.length > 1 ? guild : null),
@@ -236,13 +236,13 @@
           kids.push(h("div", { class: "ah-form" }, labeled("Play in", chSel), labeled("Length", rounds),
             btn("Start trivia", "green", e => busy(e.currentTarget, async () => { await post({ action: "start", channel_id: chSel.value, rounds: Number(rounds.value) }); toast("Trivia started.", "ok"); load(); }))));
         }
-      } else if (!d.canManage) kids.push(h("p", { class: "ah-note", text: "A server manager starts trivia games in a channel. Guess the game from clues that get easier; the sooner you get it, the more points." }));
-      return sec("◆", "Trivia", ...kids);
+      } else if (!d.canManage) kids.push(h("p", { class: "ah-note", text: "A server manager starts it in a channel from this page or with /together trivia." }));
+      return sec("◆", "Channel trivia", h("p", { class: "ah-note", text: "An Arcade game played right in a text channel: guess the game from clues that get easier. The sooner you get it, the more points, and it earns Arcade XP like everything else." }), ...kids);
     }
 
     // ---- higher or lower: a solo streak ----
     function hiloSec(d) {
-      const box = sec("⇅", "Higher or lower");
+      const box = sec("⇅", "Higher or lower · play here");
       if (!d.hilo || !d.hilo.available) { box.append(h("p", { class: "ah-note", text: "Not available right now." })); return box; }
       const stage = h("div");
       const step = body => api("/api/hilo", { guild_id: guild.value, ...body });
@@ -281,7 +281,7 @@
       }));
       return sec("✦", "Add a prize (managers)",
         h("div", { class: "ah-form" }, labeled("Prize", title), labeled("Game key", key), labeled("How it's won", how), tRow, add),
-        h("p", { class: "ah-note", text: "Weekly prizes are decided every Monday at midnight UTC. The winner gets a DM, it's announced in your giveaway channel, and only they can decrypt the key here." }));
+        h("p", { class: "ah-note", text: "Weekly prizes are decided every Monday at midnight UTC. Channel trivia counts too. The winner gets a DM, it's announced in your giveaway channel, and only they can decrypt the key here." }));
     }
 
     guild.addEventListener("change", load);
