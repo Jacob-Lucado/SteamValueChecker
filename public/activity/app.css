@@ -669,3 +669,12 @@ img { display: block; }
 .bl-tb { display: grid; place-items: center; } .bl-tb .bl-ico { width: 26px; height: 26px; }
 .bl-tb.dig { right: 24px; bottom: 130px; width: 76px; height: 76px; background: #e0a04a99; } .bl-tb.put { right: 112px; bottom: 170px; } .bl-tb.jump { right: 112px; bottom: 96px; } .bl-tb.bag { right: 24px; top: 60px; width: 46px; height: 46px; }
 @media (max-width: 700px) { .bl-slot { width: 34px; height: 34px; } .bl-tile { width: 22px; height: 22px; } .bl-slot .bl-ico { width: 22px; height: 22px; } .bl-grid { grid-template-columns: repeat(9, 34px); } .bl-pack { grid-template-columns: 1fr; } .bl-hearts { margin-left: -80px; bottom: 54px; } .bl-armor { bottom: 56px; margin-left: 90px; } }
+/* ---------- full screen / big mode: the game fills the whole Activity window ---------- */
+.hdrbtns { display: inline-flex; gap: 6px; align-items: center; }
+.fullbtn { font-size: 15px; min-width: 34px; }
+body.bigmode #app { max-width: none; padding: 4px 6px 6px; }
+body.bigmode .top { margin-bottom: 4px; }
+body.bigmode .top .brand { display: none; }
+body.bigmode .rr, body.bigmode .vs { margin: 0; border-radius: 10px; }
+body.bigmode .rrscreen, body.bigmode .vsscreen { height: calc(100vh - 10px); }
+body.bigmode .vsscreen .vs { flex: 1; min-height: 0; }

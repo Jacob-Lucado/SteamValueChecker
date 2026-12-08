@@ -585,8 +585,43 @@ const sfx = (() => {
 function muteBtn() {
   const b = h("button", { class: "btn ghost small mute", title: "Sound on or off", text: sfx.muted ? "🔇" : "🔊" });
   b.addEventListener("click", () => { b.textContent = sfx.toggle() ? "🔇" : "🔊"; });
+  return h("span", { class: "hdrbtns" }, fullBtn(), b);
+}
+
+// ---------- full screen ----------
+// The real thing where the browser allows it. Discord doesn't always let an Activity take over the screen, so if it
+// says no, "big mode" still drops the margins and stretches the game to fill the whole Activity window.
+const fullDoc = () => document.fullscreenElement || document.webkitFullscreenElement;
+let bigMode = false;
+try { bigMode = localStorage.getItem("svc_arcade_big") === "1"; } catch { /* no storage */ }
+const applyBig = () => { document.body.classList.toggle("bigmode", bigMode || Boolean(fullDoc())); document.querySelectorAll(".fullbtn").forEach(b => { const on = bigMode || Boolean(fullDoc()); b.textContent = on ? "🗗" : "⛶"; b.title = on ? "Leave full screen" : "Full screen"; }); };
+let toldFull = false;
+async function toggleFull() {
+  if (fullDoc()) { await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {}); bigMode = false; }
+  else if (bigMode) bigMode = false;
+  else {
+    const el = document.documentElement, ask = el.requestFullscreen?.bind(el) ?? el.webkitRequestFullscreen?.bind(el);
+    let ok = false;
+    try { if (ask && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? true)) { await ask({ navigationUI: "hide" }); ok = true; } } catch { ok = false; }
+    if (!ok) {
+      bigMode = true;
+      if (!toldFull) { toldFull = true; toast("Discord kept the game inside its window, so it's stretched to fill it. For the whole screen, use Discord's own full-screen button on the Activity (or pop it out)."); }
+    }
+  }
+  try { localStorage.setItem("svc_arcade_big", bigMode ? "1" : "0"); } catch { /* fine */ }
+  applyBig();
+  // the 3D games resize themselves to their new size
+  setTimeout(() => dispatchEvent(new Event("resize")), 60);
+}
+document.addEventListener("fullscreenchange", applyBig); document.addEventListener("webkitfullscreenchange", applyBig);
+addEventListener("keydown", e => { if (e.key === "F11" || (e.key.toLowerCase() === "f" && e.altKey)) { e.preventDefault(); toggleFull(); } });
+function fullBtn() {
+  const on = bigMode || Boolean(fullDoc());
+  const b = h("button", { class: "btn ghost small fullbtn", title: on ? "Leave full screen" : "Full screen", text: on ? "🗗" : "⛶" });
+  b.addEventListener("click", () => toggleFull());
   return b;
 }
+applyBig();
 
 // ---------- the games in their own files ----------
 // The game files read these as they change, never a copy.

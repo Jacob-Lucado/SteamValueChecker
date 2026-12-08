@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.202", date: "2026-12-08", title: "Full screen in the Arcade", items: [
+        "Every Arcade screen now has a full-screen button (⛶) next to the sound button, in the lobby and in every game. Alt+F does the same.",
+        "Where Discord keeps the Activity in its window, the button still drops the margins and header so the game fills the whole Activity. Your choice is remembered."
+      ] },
     { version: "2026.12.201", date: "2026-12-08", title: "Arcade page catches up", items: [
         "The dashboard's Arcade page now counts the games for itself, so it's always right (25 with channel trivia), and mentions Blocklands.",
         "Blocklands, Crypt Crawl and Hop Heroes have their own icons on the Arcade page."
