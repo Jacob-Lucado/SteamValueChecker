@@ -69,7 +69,8 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     void main() { vec4 c = texture2D(map, vUv); ${cut ? "if (c.a < 0.5) discard;" : ""}
       vec3 light = max(vL.y * uSky, vL.z * vec3(1.0, 0.8, 0.55)) + 0.03;
       vec3 col = c.rgb * vL.x * light; col = mix(col, uFog, smoothstep(uNear, uFar, vFog));
-      gl_FragColor = vec4(col, ${cut ? "1.0" : "uAlpha * max(c.a, 0.55)"}); #include <colorspace_fragment>
+      gl_FragColor = vec4(col, ${cut ? "1.0" : "uAlpha * max(c.a, 0.55)"});
+      #include <colorspace_fragment>
     }`;
   const solidMat = new T.ShaderMaterial({ uniforms: uni, vertexShader: VERT, fragmentShader: FRAG(true), side: T.FrontSide });
   const crossMat = new T.ShaderMaterial({ uniforms: uni, vertexShader: VERT, fragmentShader: FRAG(true), side: T.DoubleSide });

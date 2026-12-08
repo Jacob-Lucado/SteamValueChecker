@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.207", date: "2026-12-08", title: "Blocklands: the world shows up", items: [
+        "Fixed the bug that left Blocklands as empty sky: the ground, trees and water now draw properly."
+      ] },
     { version: "2026.12.206", date: "2026-12-08", title: "Full screen that actually fills the window", items: [
         "When Discord won't hand the Activity the whole screen, the ⛶ button now makes the 3D games fill the entire Activity window edge to edge, with the game's buttons tucked into a small bar on the right edge.",
         "For the whole monitor, use Discord's own full-screen or pop-out option on the Activity first, then press ⛶."
