@@ -14,6 +14,9 @@ const PATHS = /^\/(?:client(?:\/|$)|hotel-files\/|camera\/|usercontent\/|api\/ga
 // the client's fonts come from Google, which Discord blocks too, so they come through here as well
 const FONTS = { "/hotel-gfonts/": "https://fonts.googleapis.com/", "/hotel-gstatic/": "https://fonts.gstatic.com/" };
 const TEXT = /^(?:text\/html|text\/css|application\/json|text\/plain)/;
+// files we change on the way through: a browser's copy from before the change must never be reused, so these always
+// come fresh from the hotel and carry a tag of our own
+const REWRITTEN = /(?:\.(?:css|html?|json|jsonc)|\/client\/?|\/css2?)$/;
 const WS_PATH = "/hotel-ws";
 
 export function createHotel({ clientId, publicUrl = null, now = () => Date.now(), fetchImpl = fetch, log = () => {} } = {}) {
@@ -60,7 +63,7 @@ export function createHotel({ clientId, publicUrl = null, now = () => Date.now()
     let up;
     const font = Object.keys(FONTS).find(k => url.pathname.startsWith(k));
     const target = font ? FONTS[font] + url.pathname.slice(font.length) + url.search : HOTEL_URL + url.pathname + url.search;
-    try { up = await fetchImpl(target, { headers: { Accept: String(req.headers.accept ?? "*/*"), "User-Agent": String(req.headers["user-agent"] ?? "Mozilla/5.0"), ...(req.headers["if-none-match"] ? { "If-None-Match": String(req.headers["if-none-match"]) } : {}) }, redirect: "manual", signal: AbortSignal.timeout(60_000) }); }
+    try { up = await fetchImpl(target, { headers: { Accept: String(req.headers.accept ?? "*/*"), "User-Agent": String(req.headers["user-agent"] ?? "Mozilla/5.0"), ...(req.headers["if-none-match"] && !REWRITTEN.test(url.pathname) ? { "If-None-Match": String(req.headers["if-none-match"]) } : {}) }, redirect: "manual", signal: AbortSignal.timeout(60_000) }); }
     catch { res.writeHead(502, { "Content-Type": "text/plain" }); res.end("The hotel didn't answer."); return true; }
     const type = up.headers.get("content-type") ?? "application/octet-stream";
     const head = { "Content-Type": type, "Cache-Control": up.headers.get("cache-control") ?? "no-cache", "X-Content-Type-Options": "nosniff" };
@@ -78,6 +81,8 @@ export function createHotel({ clientId, publicUrl = null, now = () => Date.now()
         body = enc === "br" ? brotliCompressSync(plain, { params: { [Z.BROTLI_PARAM_QUALITY]: 5 } }) : enc === "gzip" ? gzipSync(plain, { level: 6 }) : plain;
         if (key) { packed.set(key, body); if (packed.size > 80) packed.delete(packed.keys().next().value); }
       } else await up.body.cancel().catch(() => {});
+      if (head.etag) head.etag = `W/"r3-${String(head.etag).replace(/^W\//, "").replace(/"/g, "")}"`;
+      delete head["last-modified"];
       res.writeHead(up.status, { ...head, "Content-Length": body.length, Vary: "Accept-Encoding", ...(enc ? { "Content-Encoding": enc } : {}) });
       res.end(req.method === "HEAD" ? undefined : body); return true;
     }
