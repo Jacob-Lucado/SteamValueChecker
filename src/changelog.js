@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.194", date: "2026-12-07", title: "Voxel Strike: new weapons", items: [
+        "The Pulse Rifle and Rail Sniper have brand-new voxel models with glowing details.",
+        "New on 6: the Shadow Bow. Eight heavy, accurate arrows that hit hard at range.",
+        "New on 7: the Energy Blade, a fast melee sweep that never runs out. Blue team swings a cyan greatsword, red team an orange katana.",
+        "Bots will pull a blade on you if you get right up in their face."
+      ] },
     { version: "2026.12.193", date: "2026-12-07", title: "New in the Arcade: Hop Heroes", items: [
         "Hop Heroes is a side-scrolling platformer race through a forest. Everyone plays the same level at once, and the first to the flag wins.",
         "Run, jump (hold for a higher jump), stomp skeletons, bump ? blocks for gems, bounce on springs up to high ledges, and hop pipes, pits, staircases and stepping stones. Watch out for bombs.",

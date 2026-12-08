@@ -2,7 +2,7 @@
 // chunky guns in blocky hands. Draws everything (Three.js), moves you, fires your shots and keeps a live connection
 // to the match. The server decides every hit and every capture.
 import * as T from "./three-0.187-full.js";
-import { loadRuins, loadCity, cityMesh, topTex, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
+import { loadWeapons, loadRuins, loadCity, cityMesh, topTex, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
 import { makeWorld, MAPS, MAP_BLURB, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
 
 const NEAREST = 1003; // THREE.NearestFilter: crisp blocks
@@ -149,14 +149,29 @@ function viewModel(w, team) {
   const g = new T.Group(), dark = flat(0x23262f), metal = flat(0x3a3f4b, { metalness: 0.3, roughness: 0.5 });
   const paint = new T.MeshStandardMaterial({ map: paintTex(w === "rifle" ? "rainbow" : w === "shotgun" ? "gold" : "camo"), roughness: 0.7 });
   const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
-  if (w === "rifle") { add(boxM(0.16, 0.2, 0.8, paint), 0, 0, -0.3); add(boxM(0.08, 0.08, 0.36, metal), 0, 0.03, -0.86); add(boxM(0.11, 0.26, 0.13, dark), 0, -0.2, -0.2); add(boxM(0.13, 0.22, 0.24, paint), 0, -0.06, 0.18); add(boxM(0.08, 0.1, 0.2, dark), 0, 0.15, -0.25); }
+  // the Voxel Weapons pack: grip at the hand, barrel (or blade tip) forward; drawn when the pack has loaded
+  const PACK = { rifle: ["Rifle", 0.0105, 0.62], sniper: ["Sniper", 0.0105, 0.72], bow: ["BowArrow", 0.0095, 0.5], blade: [team === "red" ? "Sword" : "Sword2", 0.0092, 0.9] };
+  if (PACK[w]) {
+    const [model, sz, grip] = PACK[w];
+    loadWeapons().then(data => {
+      const m = data?.[model]; if (!m) return;
+      const geo = voxGeo(`weapon-${model}`, m), [, H, D] = m.d, mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }));
+      // a touch of glow for the packs' lit-up details
+      if (m.pal.some(p => p[1])) mesh.material.emissive = new T.Color(0x1a2233);
+      mesh.scale.setScalar(sz); mesh.renderOrder = 5;
+      if (w === "bow") { mesh.rotation.y = Math.PI; mesh.position.set(-0.04, -0.17 - (H * sz) / 2, -0.25); }
+      else if (w === "blade") { mesh.position.set(0.02, -0.2, 0.1 - (grip * D - D / 2) * sz); mesh.rotation.x = 0.45; }
+      else mesh.position.set(0, -0.17 - H * sz * 0.35, 0.08 - (grip * D - D / 2) * sz);
+      g.add(mesh); g.userData.flash.position.set(0, mesh.position.y + H * sz * 0.6, mesh.position.z - (D / 2) * sz - 0.05);
+      g.userData.packed = true;
+    });
+  }
   if (w === "shotgun") { add(boxM(0.18, 0.2, 0.86, paint), 0, 0, -0.34); add(boxM(0.1, 0.1, 0.46, metal), 0, 0.06, -0.92); add(boxM(0.14, 0.11, 0.3, dark), 0, -0.1, -0.62); add(boxM(0.14, 0.26, 0.18, paint), 0, -0.12, 0.14); }
   if (w === "pistol" || w === "revolver") {
     // the model's barrel points along +x; turn it to point forward (-z) and size it to fit the hand
     const size = w === "pistol" ? 0.0085 : 0.0105;
     loadVox(w).then(m => { if (!m) return; const c = m.clone(); c.rotation.y = Math.PI / 2; c.scale.setScalar(size); c.position.set(0.02, -0.11, 0.06); c.traverse(o => { if (o.isMesh) o.renderOrder = 5; }); g.add(c); g.userData.flash.position.set(0, -0.02, 0.06 - m.userData.len * size - 0.05); });
   }
-  if (w === "sniper") { add(boxM(0.13, 0.17, 1.1, paint), 0, 0, -0.44); add(boxM(0.06, 0.06, 0.55, metal), 0, 0.03, -1.2); add(boxM(0.1, 0.1, 0.44, dark), 0, 0.17, -0.34); add(boxM(0.12, 0.12, 0.05, flat(0x6fb6ff, { emissive: 0x2a5a9c })), 0, 0.17, -0.57); add(boxM(0.13, 0.24, 0.2, paint), 0, -0.1, 0.18); }
   // the arm: sleeve in team color, a skin-colored hand on the grip
   const sleeve = flat(TEAM[team] ?? TEAM.blue), hand = flat(0xf1c27d);
   const arm = add(boxM(0.2, 0.2, 0.62, sleeve), 0.07, -0.2, 0.42); arm.rotation.x = 0.25;
@@ -283,7 +298,7 @@ function makeSound() {
   const tone = (a, t, f0, f1, dur, gain, type = "sine") => { const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02); };
   return {
     unlock: ac,
-    shot(w, far = 0) { const a = ac(); if (!a) return; const t = a.currentTime, v = 1 / (1 + far / 12); if (w === "sniper") { noise(a, t, 0.5, 2600, 0.7 * v); tone(a, t, 140, 40, 0.4, 0.5 * v); } else if (w === "pistol") { noise(a, t, 0.09, 1400, 0.3 * v); tone(a, t, 320, 120, 0.06, 0.12 * v, "triangle"); } else if (w === "revolver") { noise(a, t, 0.4, 2200, 0.75 * v); tone(a, t, 110, 38, 0.35, 0.55 * v); } else if (w === "shotgun") { noise(a, t, 0.35, 1800, 0.8 * v); tone(a, t, 90, 35, 0.3, 0.6 * v); } else { noise(a, t, 0.14, 3200, 0.45 * v); tone(a, t, 220, 70, 0.1, 0.3 * v, "square"); } },
+    shot(w, far = 0) { const a = ac(); if (!a) return; const t = a.currentTime, v = 1 / (1 + far / 12); if (w === "sniper") { noise(a, t, 0.5, 2600, 0.7 * v); tone(a, t, 140, 40, 0.4, 0.5 * v); } else if (w === "bow") { noise(a, t, 0.18, 2600, 0.35 * v); tone(a, t, 520, 160, 0.12, 0.15 * v, "triangle"); } else if (w === "blade") { noise(a, t, 0.22, 3800, 0.3 * v); tone(a, t, 900, 300, 0.18, 0.08 * v, "sawtooth"); } else if (w === "pistol") { noise(a, t, 0.09, 1400, 0.3 * v); tone(a, t, 320, 120, 0.06, 0.12 * v, "triangle"); } else if (w === "revolver") { noise(a, t, 0.4, 2200, 0.75 * v); tone(a, t, 110, 38, 0.35, 0.55 * v); } else if (w === "shotgun") { noise(a, t, 0.35, 1800, 0.8 * v); tone(a, t, 90, 35, 0.3, 0.6 * v); } else { noise(a, t, 0.14, 3200, 0.45 * v); tone(a, t, 220, 70, 0.1, 0.3 * v, "square"); } },
     hit(head) { const a = ac(); if (!a) return; tone(a, a.currentTime, head ? 1800 : 1200, head ? 1500 : 900, 0.07, 0.18, "triangle"); },
     kill() { const a = ac(); if (!a) return; const t = a.currentTime; tone(a, t, 880, 880, 0.09, 0.2, "triangle"); tone(a, t + 0.09, 1320, 1320, 0.16, 0.2, "triangle"); },
     hurt() { const a = ac(); if (!a) return; tone(a, a.currentTime, 180, 90, 0.12, 0.25, "sawtooth"); },
@@ -516,7 +531,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   let killer = null;
   function event(ev) {
     if (ev.e === "spawn" && ev.id === myId) { [me.x, me.y, me.z] = ev.p; me.vx = me.vy = me.vz = 0; me.yaw = Math.atan2(me.x - 28, me.z - 28); me.pitch = 0; me.alive = true; me.ammo = Object.fromEntries(WEAPON_LIST.map(w => [w, WEAPONS[w].mag])); me.reloadUntil = 0; center.textContent = ""; killer = null; }
-    if (ev.e === "shot" && ev.id !== myId) { tracer(ev.o, ev.d, ev.len, 0xfff1b8); const far = Math.hypot(ev.o[0] - me.x, ev.o[2] - me.z); sfx.shot(ev.w, far); }
+    if (ev.e === "shot" && ev.id !== myId) { if (ev.w !== "blade") tracer(ev.o, ev.d, ev.len, 0xfff1b8); const far = Math.hypot(ev.o[0] - me.x, ev.o[2] - me.z); sfx.shot(ev.w, far); }
     if (ev.e === "hit") {
       if (ev.by === myId) { sfx.hit(ev.head); flashHit(ev.hp <= 0, ev.head); popDamage(ev.dmg, ev.head, ev.to); }
       const hp = people.get(ev.to); if (hp) { hp.flashT = 0.12; hp.hitT = 0.4; }
@@ -598,11 +613,12 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     const dirs = Array.from({ length: W.pellets }, () => dirFrom(me.yaw + (Math.random() - 0.5) * 2 * spread, me.pitch + (Math.random() - 0.5) * 2 * spread));
     send({ t: "fire", w: me.weapon, dirs: dirs.map(d => d.map(v => +v.toFixed(4))) });
     const eye = [me.x, me.y + (me.crouch ? P.eyec : P.eye), me.z];
-    // tracers start at the barrel, a little right and down
-    for (const d of dirs) { const r = world.ray(eye[0], eye[1], eye[2], d[0], d[1], d[2], 160); const o = [eye[0] + d[0] * 0.9 + Math.cos(me.yaw) * 0.22, eye[1] - 0.16 + d[1] * 0.9, eye[2] + d[2] * 0.9 - Math.sin(me.yaw) * 0.22]; tracer(o, d, Math.max(0, r.t - 0.9)); }
+    // tracers start at the barrel, a little right and down (a blade just swings)
+    if (W.melee) me.swing = 0.28;
+    else for (const d of dirs) { const r = world.ray(eye[0], eye[1], eye[2], d[0], d[1], d[2], 160); const o = [eye[0] + d[0] * 0.9 + Math.cos(me.yaw) * 0.22, eye[1] - 0.16 + d[1] * 0.9, eye[2] + d[2] * 0.9 - Math.sin(me.yaw) * 0.22]; tracer(o, d, Math.max(0, r.t - 0.9)); }
     me.bloom = Math.min(0.05, me.bloom + W.bloom); me.kick = Math.min(1, me.kick + 0.55);
     me.pitch = Math.min(1.5, me.pitch + W.recoil * (me.aiming ? 0.5 : 1)); me.yaw += (Math.random() - 0.5) * W.recoil * 0.4;
-    sfx.shot(me.weapon); muzzle.intensity = 6; const fl = guns[me.weapon].userData.flash; fl.material.opacity = 1; fl.rotation.z = Math.random() * 3;
+    sfx.shot(me.weapon); if (!W.melee) { muzzle.intensity = 6; const fl = guns[me.weapon].userData.flash; fl.material.opacity = 1; fl.rotation.z = Math.random() * 3; }
     if (me.ammo[me.weapon] === 0) setTimeout(reload, 220);
   }
 
@@ -734,12 +750,13 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     const sw = me.swapAt ? Math.max(0, 1 - (nowP - me.swapAt) / 220) : 0;
     g.position.set(0.3 * (1 - ads) + bob * 0.02, -0.26 + ads * 0.1 - Math.abs(bob) * 0.016 - rel * 0.25 - sw * 0.35 - (me.ground ? 0 : 0.02), -0.5 + me.kick * 0.09);
     g.rotation.set(me.kick * 0.16 + rel * 0.9, ads ? 0 : 0.06, rel * 0.35 + bob * 0.02);
+    if (me.swing > 0) { me.swing -= dt; const k = 1 - me.swing / 0.28, arc = Math.sin(k * Math.PI); g.rotation.y += 0.9 - k * 1.8; g.rotation.z -= arc * 0.9; g.rotation.x -= arc * 0.5; g.position.x -= arc * 0.15; }
     const fl = g.userData.flash.material; fl.opacity = Math.max(0, fl.opacity - dt * 22); muzzle.intensity = Math.max(0, muzzle.intensity - dt * 90);
     // crosshair spread and the ammo count beside it
     const spread = (me.aiming ? W.aim : W.spread) * (moving > 1 ? 1.6 : 1) * (me.ground ? 1 : 2) + me.bloom, gap = Math.max(4, Math.min(60, spread * (canvas.clientHeight / 2) / Math.tan((camera.fov * Math.PI / 180) / 2)));
     cross.style.setProperty("--gap", `${gap}px`); cross.style.setProperty("display", me.alive && !scope.className.includes("on") ? "" : "none");
     const reloading = me.reloadUntil && now < me.reloadUntil;
-    ammo.textContent = reloading ? "Reloading…" : `${me.ammo[me.weapon]}/${W.mag}`; ammo.className = "px-ammo" + (!reloading && me.ammo[me.weapon] <= Math.ceil(W.mag / 4) ? " low" : "") + (me.alive ? "" : " gone");
+    ammo.textContent = W.melee ? "∞" : reloading ? "Reloading…" : `${me.ammo[me.weapon]}/${W.mag}`; ammo.className = "px-ammo" + (!W.melee && !reloading && me.ammo[me.weapon] <= Math.ceil(W.mag / 4) ? " low" : "") + (me.alive ? "" : " gone");
     if (hitT > 0) { hitT -= dt; if (hitT <= 0) hitm.className = "vs-hit"; }
     if (dmgT > 0) { dmgT -= dt * 1.3; vign.style.setProperty("opacity", String(Math.max(0, dmgT * 0.8 + (me.hp < 35 ? 0.35 : 0)))); if (dmgT <= 0) arrow.className = "vs-dmg"; } else vign.style.setProperty("opacity", me.hp < 35 ? "0.35" : "0");
     if (elimT > 0) { elimT -= dt; if (elimT <= 0) elim.className = "px-elim"; }

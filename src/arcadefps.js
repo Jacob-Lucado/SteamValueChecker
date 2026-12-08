@@ -87,15 +87,15 @@ function fire(m, f, { w, dirs, o }, now) {
       const [x, y, z, c] = f.bot ? [t.x, t.y, t.z, t.crouch] : past(t, at), hb = hitboxes(x, y, z, c);
       const th = raySphere(eye, d, hb.head), tb = rayBox(eye, d, hb.box);
       const hit = th !== null && (tb === null || th <= tb + 0.15) ? { t: th, head: true } : tb !== null ? { t: tb, head: false } : null;
-      if (hit && hit.t < wall && (!best || hit.t < best.t)) best = { ...hit, who: t };
+      if (hit && hit.t < wall && hit.t <= (W.range ?? Infinity) && (!best || hit.t < best.t)) best = { ...hit, who: t };
     }
     const end = best ? best.t : wall; if (!firstEnd) firstEnd = end;
     // a shot that stops in a breakable wall chips away at it
-    if (!best && ray.block === B.RUIN) { const k = [0, 1, 2].map(i => Math.floor(eye[i] + d[i] * (wall + 0.02))).join(","), bw = m.wallAt.get(k); if (bw && !bw.down) { bw.hp -= W.dmg * falloff(W, wall); if (bw.hp <= 0) breakWall(m, bw, d, now); } }
+    if (!best && ray.block === B.RUIN && wall <= (W.range ?? Infinity)) { const k = [0, 1, 2].map(i => Math.floor(eye[i] + d[i] * (wall + 0.02))).join(","), bw = m.wallAt.get(k); if (bw && !bw.down) { bw.hp -= W.dmg * falloff(W, wall); if (bw.hp <= 0) breakWall(m, bw, d, now); } }
     // bots hit a little softer than people do
     if (best) { const prev = hits.get(best.who) ?? { dmg: 0, head: false }; prev.dmg += W.dmg * (best.head ? W.head : 1) * falloff(W, best.t) * (f.bot && !best.who.bot ? 0.8 : 1); prev.head ||= best.head; hits.set(best.who, prev); }
   }
-  emit(m, { e: "shot", id: f.id, w, o: eye.map(v => +v.toFixed(2)), d: (dirs?.[0] ?? look).map(v => +(+v).toFixed(3)), len: +(firstEnd ?? 60).toFixed(1) });
+  emit(m, { e: "shot", id: f.id, w, o: eye.map(v => +v.toFixed(2)), d: (dirs?.[0] ?? look).map(v => +(+v).toFixed(3)), len: +Math.min(firstEnd ?? 60, W.range ?? Infinity).toFixed(1) });
   for (const [t, h] of hits) hurt(m, f, t, Math.round(h.dmg), h.head, w, now);
 }
 function breakWall(m, w, d, now) {
@@ -233,7 +233,7 @@ function botThink(m, f, now, dt) {
   // properly stuck (bumped by someone, or the path was wrong): hop, and plan again
   if ((mx || mz) && Math.hypot(f.x - bx, f.z - bz) < speed * dt * 0.25) { if (++ai.stuck > 10 && f.ground) { f.vy = P.jump; ai.stuck = 0; ai.path = null; } } else ai.stuck = 0;
   // weapon for the range (bots only pick up the sniper when they're among the better ones)
-  if (seen) { const pick = dist < 7 ? "shotgun" : dist > 28 && f.skill > 0.6 ? "sniper" : "rifle"; if (pick !== f.weapon && now > f.reloadUntil) { f.weapon = pick; f.nextShot = now + 450; } }
+  if (seen) { const pick = dist < 2.6 ? "blade" : dist < 7 ? "shotgun" : dist > 28 && f.skill > 0.6 ? "sniper" : "rifle"; if (pick !== f.weapon && now > f.reloadUntil) { f.weapon = pick; f.nextShot = now + 450; } }
   // aim: they turn slower than a person, start off target and settle in over about two seconds of tracking
   if (seen) {
     const ty = t.y + (m.rand() < 0.07 * f.skill ? 1.55 : 1.0) - (f.y + P.eye);

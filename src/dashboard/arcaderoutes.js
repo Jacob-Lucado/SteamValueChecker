@@ -28,6 +28,7 @@ const FILES = {
     "/activity/models/ruins.json": ["activity/models/ruins.json", "application/json"],
     "/activity/models/anims.json": ["activity/models/anims.json", "application/json"],
     "/activity/models/city.json": ["activity/models/city.json", "application/json"],
+    "/activity/models/weapons.json": ["activity/models/weapons.json", "application/json"],
     "/activity/logo.png": ["logo.png", "image/png"],
     "/activity/creator.png": ["creator.png", "image/png"],
     "/activity/fonts/bebas.woff2": ["studio/fonts/bebas-neue-latin-400-normal.woff2", "font/woff2"],

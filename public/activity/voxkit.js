@@ -4,6 +4,9 @@ import * as T from "./three-0.187-full.js";
 
 const NEAREST = 1003; // crisp pixels
 let ruinsData = null;
+let weaponData = null;
+/** The Voxel Weapons pack: rifle, sniper, bow and two blades, each laid out barrel (or tip) toward -z, top up. */
+export const loadWeapons = () => (weaponData ??= fetch("./models/weapons.json").then(r => r.json()).catch(() => null));
 export const loadRuins = () => (ruinsData ??= fetch("./models/ruins.json").then(r => r.json()));
 export function imgTex(url) {
   const img = new Image(), t = new T.CanvasTexture(img);
