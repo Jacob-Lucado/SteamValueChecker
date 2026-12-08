@@ -390,3 +390,4 @@ img { display: block; }
 .rr-hint { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 13px; color: #c9d6ef; text-shadow: 0 2px 8px #000; }
 .rr-hint.turn { bottom: auto; top: 56%; font: 400 44px/1 Bebas, "Bebas Neue", sans-serif; letter-spacing: .08em; color: #4dd8ff; text-shadow: 0 0 22px #4dd8ff; animation: pulse .5s ease-in-out infinite; }
 @media (max-width: 640px) { .rr-race { width: 52%; } .rr-lane { grid-template-columns: 54px 1fr 50px; } .rr-dist { font-size: 30px; } }
+.newver { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; padding: 8px 14px; border-radius: 99px; background: #0b1630ee; border: 1px solid #4dd8ff55; color: #cfe9ff; font: 600 12.5px Inter, system-ui, sans-serif; box-shadow: 0 8px 24px #0008; pointer-events: none; }

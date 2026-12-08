@@ -5,6 +5,7 @@ import { createPool } from "./pool.js";
 import { DiscordSDK } from "./sdk.js";
 
 const CLIENT = document.body.dataset.client;
+const BUILD = document.body.dataset.build || "";
 const app = document.getElementById("app");
 const params = new URLSearchParams(location.search);
 let sdk = null, session = "", me = null, instance = "", guild = null, channel = null;
@@ -49,8 +50,16 @@ async function api(path, body) {
   if (!res.ok) throw new Error(data?.error || "Something went wrong. Try again.");
   return data;
 }
+// A page left open across an update reloads itself between games (never mid-game), so old and new code never mix.
+let reloading = false;
+function freshness(v) {
+  if (!v.build || !BUILD || v.build === BUILD || reloading) return;
+  if (v.phase === "lobby" || v.phase === "results") { reloading = true; toast("Game Night Arcade just updated. Loading the new version…"); setTimeout(() => location.reload(), 1200); }
+  else if (!document.getElementById("newver")) document.body.append(h("div", { class: "newver", id: "newver", text: "✨ A new version is ready. It loads after this game." }));
+}
 function take(v) {
   if (!v || !v.phase) return;
+  freshness(v);
   offset = v.serverNow - Date.now();
   const q = v.question;
   if (q?.kind === "sketch" && v.phase === "question") {

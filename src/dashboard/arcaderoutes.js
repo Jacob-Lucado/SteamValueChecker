@@ -44,7 +44,9 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
         return { body: packed.get(key), extra: { "Content-Encoding": enc, Vary: "Accept-Encoding" } };
     }
     const headers = (type, extra = {}) => ({ "Content-Type": type, "Content-Security-Policy": CSP, "Cache-Control": "no-cache", ...extra });
-    const out = (res, status, data) => send(res, status, JSON.stringify(data), headers("application/json; charset=utf-8", { "Cache-Control": "no-store" }));
+    // every room update carries the build, so a page left open across an update knows to reload
+    let buildId = null;
+    const out = (res, status, data) => send(res, status, JSON.stringify(data && typeof data === "object" && data.phase ? { ...data, build: buildId } : data), headers("application/json; charset=utf-8", { "Cache-Control": "no-store" }));
 
     const sign = body => createHmac("sha256", secret).update(body).digest("base64url");
     function token(user) {
@@ -70,11 +72,21 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
 
     // Each file's address carries a fingerprint of its contents, so Discord (and browsers) never keep running an old copy.
     const stamp = async name => createHash("sha1").update(await file(name)).digest("hex").slice(0, 10);
+    // One build id for the whole Activity: the page and every game file it loads. The files import each other with it,
+    // so an old copy of one file can never run next to a new copy of another.
+    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/app.css"];
+    const build = async () => (buildId ??= createHash("sha1").update(Buffer.concat(await Promise.all(PARTS.map(file)))).digest("hex").slice(0, 10));
+    build().catch(() => {}); // worked out at start-up, so even the first update a page gets carries it
+    const withBuild = async (name, data) => {
+        if (!/^activity\/(app|tables)\.js$/.test(name)) return data;
+        const b = await build();
+        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner)\.js\1/g, `$1./$2.js?v=${b}$1`));
+    };
     async function page() {
-        const [js, css, p3d] = await Promise.all([stamp("activity/app.js"), stamp("activity/app.css"), stamp("activity/pool3d.js")]);
+        const [js, css, p3d] = await Promise.all([build(), build(), stamp("activity/pool3d.js")]);
         return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Game Night Arcade</title><link rel="stylesheet" href="app.css?v=${css}"></head>
-<body data-client="${String(clientId ?? "").replace(/[^\d]/g, "")}" data-p3d="${p3d}"><main id="app"><div class="boot"><img src="logo.png" alt="" width="64" height="64"><p>Loading Game Night Arcade…</p></div></main>
+<body data-client="${String(clientId ?? "").replace(/[^\d]/g, "")}" data-p3d="${p3d}" data-build="${js}"><main id="app"><div class="boot"><img src="logo.png" alt="" width="64" height="64"><p>Loading Game Night Arcade…</p></div></main>
 <script type="module" src="app.js?v=${js}"></script></body></html>`;
     }
 
@@ -89,7 +101,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 const [name, type] = FILES[p];
                 // fingerprinted addresses can be kept forever; plain ones must be checked every time
                 const pinned = /^v=[0-9a-f]{10}$/.test(url.search.slice(1)) || p === "/activity/three-0.187.js"; // the 3D library's name carries its version
-                const z = squeezed(req, name, await file(name), type);
+                const z = squeezed(req, name, await withBuild(name, await file(name)), type);
                 return send(res, 200, z.body, headers(type, { "Cache-Control": pinned || type.startsWith("font/") || p.endsWith(".png") ? "public, max-age=31536000, immutable" : "no-store, max-age=0", ...z.extra })), true;
             }
             // The Arcade's own artwork (game emojis, launch-link covers). Anyone may load these, so the Developer Portal can too.
