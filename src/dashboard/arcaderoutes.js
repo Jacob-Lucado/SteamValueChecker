@@ -21,6 +21,8 @@ const FILES = {
     "/activity/fps.js": ["activity/fps.js", "text/javascript; charset=utf-8"],
     "/activity/fpsworld.js": ["activity/fpsworld.js", "text/javascript; charset=utf-8"],
     "/activity/three-0.187.js": ["activity/three-0.187.js", "text/javascript; charset=utf-8"],
+    "/activity/models/pistol.json": ["activity/models/pistol.json", "application/json"],
+    "/activity/models/revolver.json": ["activity/models/revolver.json", "application/json"],
     "/activity/logo.png": ["logo.png", "image/png"],
     "/activity/creator.png": ["creator.png", "image/png"],
     "/activity/fonts/bebas.woff2": ["studio/fonts/bebas-neue-latin-400-normal.woff2", "font/woff2"],
@@ -37,7 +39,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     // Scripts and styles go out compressed (the 3D library drops from about 570 KB to 120 KB), made once per file.
     const packed = new Map();
     function squeezed(req, name, data, type) {
-        if (!/javascript|css|html/.test(type)) return { body: data, extra: {} };
+        if (!/javascript|css|html|json/.test(type)) return { body: data, extra: {} };
         const accept = String(req.headers["accept-encoding"] ?? "");
         const enc = /\bbr\b/.test(accept) ? "br" : /\bgzip\b/.test(accept) ? "gzip" : null;
         if (!enc) return { body: data, extra: { Vary: "Accept-Encoding" } };

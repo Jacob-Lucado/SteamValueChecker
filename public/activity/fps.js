@@ -113,12 +113,51 @@ function paintTex(kind) {
     if (kind === "gold") { g.fillStyle = "#2a2016"; g.fillRect(0, 0, s, s); g.fillStyle = "#f5c542"; for (let i = 0; i < 10; i++) g.fillRect(Math.floor(Math.random() * 7) * 4 + 2, Math.floor(Math.random() * 7) * 4 + 2, 6, 6); }
   });
 }
+// ---- real voxel guns (the Silenced Pistol and the Hand Cannon), built voxel by voxel from their model files ----
+const voxModels = {};
+function loadVox(name) {
+  return (voxModels[name] ??= fetch(`./models/${name}.json`).then(r => r.json()).then(buildVox).catch(() => null));
+}
+// only faces that touch air are drawn; glowing voxels get their own unlit mesh so they shine
+function buildVox(d) {
+  const has = new Set(d.v.map(([x, y, z]) => `${x},${y},${z}`)), cols = d.pal.map(([hex]) => new T.Color(hex));
+  const FACES = [[[1, 0, 0], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], 0.85], [[-1, 0, 0], [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], 0.85], [[0, 1, 0], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], 1],
+    [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], 0.55], [[0, 0, 1], [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], 0.72], [[0, 0, -1], [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], 0.72]];
+  const parts = [{ pos: [], nor: [], col: [], idx: [] }, { pos: [], nor: [], col: [], idx: [] }];
+  for (const [x, y, z, c] of d.v) {
+    const part = parts[d.pal[c][1] ? 1 : 0], col = cols[c];
+    for (const [n, quad, shade] of FACES) {
+      if (has.has(`${x + n[0]},${y + n[1]},${z + n[2]}`)) continue;
+      const base = part.pos.length / 3;
+      for (const q of quad) { part.pos.push(x + q[0], y + q[1], z + q[2]); part.nor.push(...n); part.col.push(col.r * shade, col.g * shade, col.b * shade); }
+      part.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  const [W, H, D] = d.dims, g = new T.Group();
+  parts.forEach((p, i) => {
+    if (!p.idx.length) return;
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(p.pos, 3)); geo.setAttribute("normal", new T.Float32BufferAttribute(p.nor, 3)); geo.setAttribute("color", new T.Float32BufferAttribute(p.col, 3)); geo.setIndex(p.idx);
+    // the grip sits at the origin: about a fifth of the way back from the muzzle end, just under the slide
+    geo.translate(-W * 0.17, -H * 0.55, -D / 2);
+    const mat = i ? new T.MeshBasicMaterial({ vertexColors: true, color: 0xbfefff }) : new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 });
+    g.add(new T.Mesh(geo, mat));
+  });
+  g.userData.len = W * 0.83; // grip to muzzle, in voxels
+  return g;
+}
+
 function viewModel(w, team) {
   const g = new T.Group(), dark = flat(0x23262f), metal = flat(0x3a3f4b, { metalness: 0.3, roughness: 0.5 });
   const paint = new T.MeshStandardMaterial({ map: paintTex(w === "rifle" ? "rainbow" : w === "shotgun" ? "gold" : "camo"), roughness: 0.7 });
   const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
   if (w === "rifle") { add(boxM(0.16, 0.2, 0.8, paint), 0, 0, -0.3); add(boxM(0.08, 0.08, 0.36, metal), 0, 0.03, -0.86); add(boxM(0.11, 0.26, 0.13, dark), 0, -0.2, -0.2); add(boxM(0.13, 0.22, 0.24, paint), 0, -0.06, 0.18); add(boxM(0.08, 0.1, 0.2, dark), 0, 0.15, -0.25); }
   if (w === "shotgun") { add(boxM(0.18, 0.2, 0.86, paint), 0, 0, -0.34); add(boxM(0.1, 0.1, 0.46, metal), 0, 0.06, -0.92); add(boxM(0.14, 0.11, 0.3, dark), 0, -0.1, -0.62); add(boxM(0.14, 0.26, 0.18, paint), 0, -0.12, 0.14); }
+  if (w === "pistol" || w === "revolver") {
+    // the model's barrel points along +x; turn it to point forward (-z) and size it to fit the hand
+    const size = w === "pistol" ? 0.0085 : 0.0105;
+    loadVox(w).then(m => { if (!m) return; const c = m.clone(); c.rotation.y = Math.PI / 2; c.scale.setScalar(size); c.position.set(0.02, -0.11, 0.06); c.traverse(o => { if (o.isMesh) o.renderOrder = 5; }); g.add(c); g.userData.flash.position.set(0, -0.02, 0.06 - m.userData.len * size - 0.05); });
+  }
   if (w === "sniper") { add(boxM(0.13, 0.17, 1.1, paint), 0, 0, -0.44); add(boxM(0.06, 0.06, 0.55, metal), 0, 0.03, -1.2); add(boxM(0.1, 0.1, 0.44, dark), 0, 0.17, -0.34); add(boxM(0.12, 0.12, 0.05, flat(0x6fb6ff, { emissive: 0x2a5a9c })), 0, 0.17, -0.57); add(boxM(0.13, 0.24, 0.2, paint), 0, -0.1, 0.18); }
   // the arm: sleeve in team color, a skin-colored hand on the grip
   const sleeve = flat(TEAM[team] ?? TEAM.blue), hand = flat(0xf1c27d);
@@ -126,7 +165,7 @@ function viewModel(w, team) {
   add(boxM(0.17, 0.17, 0.17, hand), 0.02, -0.17, 0.08);
   const cuff = add(boxM(0.21, 0.21, 0.06, flat(0xffffff)), 0.06, -0.19, 0.12); void cuff;
   const flash = new T.Mesh(new T.PlaneGeometry(0.45, 0.45), new T.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide }));
-  flash.position.set(0, 0.03, w === "sniper" ? -1.5 : w === "shotgun" ? -1.18 : -1.06); g.add(flash); g.userData.flash = flash;
+  flash.position.set(0, 0.03, w === "sniper" ? -1.5 : w === "shotgun" ? -1.18 : w === "pistol" ? -0.9 : w === "revolver" ? -0.6 : -1.06); g.add(flash); g.userData.flash = flash;
   g.traverse(o => { if (o.isMesh) o.renderOrder = 5; });
   return g;
 }
@@ -141,7 +180,7 @@ function makeSound() {
   const tone = (a, t, f0, f1, dur, gain, type = "sine") => { const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02); };
   return {
     unlock: ac,
-    shot(w, far = 0) { const a = ac(); if (!a) return; const t = a.currentTime, v = 1 / (1 + far / 12); if (w === "sniper") { noise(a, t, 0.5, 2600, 0.7 * v); tone(a, t, 140, 40, 0.4, 0.5 * v); } else if (w === "shotgun") { noise(a, t, 0.35, 1800, 0.8 * v); tone(a, t, 90, 35, 0.3, 0.6 * v); } else { noise(a, t, 0.14, 3200, 0.45 * v); tone(a, t, 220, 70, 0.1, 0.3 * v, "square"); } },
+    shot(w, far = 0) { const a = ac(); if (!a) return; const t = a.currentTime, v = 1 / (1 + far / 12); if (w === "sniper") { noise(a, t, 0.5, 2600, 0.7 * v); tone(a, t, 140, 40, 0.4, 0.5 * v); } else if (w === "pistol") { noise(a, t, 0.09, 1400, 0.3 * v); tone(a, t, 320, 120, 0.06, 0.12 * v, "triangle"); } else if (w === "revolver") { noise(a, t, 0.4, 2200, 0.75 * v); tone(a, t, 110, 38, 0.35, 0.55 * v); } else if (w === "shotgun") { noise(a, t, 0.35, 1800, 0.8 * v); tone(a, t, 90, 35, 0.3, 0.6 * v); } else { noise(a, t, 0.14, 3200, 0.45 * v); tone(a, t, 220, 70, 0.1, 0.3 * v, "square"); } },
     hit(head) { const a = ac(); if (!a) return; tone(a, a.currentTime, head ? 1800 : 1200, head ? 1500 : 900, 0.07, 0.18, "triangle"); },
     kill() { const a = ac(); if (!a) return; const t = a.currentTime; tone(a, t, 880, 880, 0.09, 0.2, "triangle"); tone(a, t + 0.09, 1320, 1320, 0.16, 0.2, "triangle"); },
     hurt() { const a = ac(); if (!a) return; tone(a, a.currentTime, 180, 90, 0.12, 0.25, "sawtooth"); },
@@ -346,14 +385,14 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     const k = e.key.toLowerCase();
     if (k === "enter") { e.preventDefault(); openChat(); return; }
     keys.add(k);
-    if (["1", "2", "3"].includes(k)) swap(WEAPON_LIST[Number(k) - 1]);
-    if (k === "q") swap(WEAPON_LIST[(WEAPON_LIST.indexOf(me.weapon) + 1) % 3]);
+    if (/^[1-9]$/.test(k)) swap(WEAPON_LIST[Number(k) - 1]);
+    if (k === "q") swap(WEAPON_LIST[(WEAPON_LIST.indexOf(me.weapon) + 1) % WEAPON_LIST.length]);
     if (k === "r") reload();
     if (k === "tab") { e.preventDefault(); showBoard(true); }
     if (k === " ") e.preventDefault();
   };
   const ku = e => { const k = e.key.toLowerCase(); keys.delete(k); if (k === "tab" && !ended) showBoard(false); };
-  const wheel = e => { if (!locked) return; swap(WEAPON_LIST[(WEAPON_LIST.indexOf(me.weapon) + (e.deltaY > 0 ? 1 : 2)) % 3]); };
+  const wheel = e => { if (!locked) return; swap(WEAPON_LIST[(WEAPON_LIST.indexOf(me.weapon) + (e.deltaY > 0 ? 1 : WEAPON_LIST.length - 1)) % WEAPON_LIST.length]); };
   document.addEventListener("mousemove", onMove); canvas.addEventListener("mousedown", onDown); window.addEventListener("mouseup", onUp);
   canvas.addEventListener("contextmenu", e => e.preventDefault()); window.addEventListener("keydown", kd); window.addEventListener("keyup", ku); canvas.addEventListener("wheel", wheel, { passive: true });
 
@@ -363,7 +402,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     const btn = (cls, text, down, up) => { const b = h("button", { class: "vs-tb " + cls, text }); b.addEventListener("touchstart", e => { e.preventDefault(); e.stopPropagation(); sfx.unlock(); down(); }, { passive: false }); if (up) b.addEventListener("touchend", e => { e.preventDefault(); up(); }); return b; };
     touch.append(h("div", { class: "vs-stick" }, h("i", {})),
       btn("fire", "🔫", () => { firing = true; shoot(true); }, () => { firing = false; }), btn("jump", "⤒", () => jump()), btn("aim", "◎", () => { me.aiming = !me.aiming; }),
-      btn("swap", "⇄", () => swap(WEAPON_LIST[(WEAPON_LIST.indexOf(me.weapon) + 1) % 3])), btn("reload", "↻", () => reload()), btn("talk", "💬", () => openChat()));
+      btn("swap", "⇄", () => swap(WEAPON_LIST[(WEAPON_LIST.indexOf(me.weapon) + 1) % WEAPON_LIST.length])), btn("reload", "↻", () => reload()), btn("talk", "💬", () => openChat()));
     canvas.addEventListener("touchstart", e => { sfx.unlock(); for (const t of e.changedTouches) { if (t.clientX < innerWidth / 2 && stick.id === null) Object.assign(stick, { id: t.identifier, x: t.clientX, y: t.clientY, dx: 0, dy: 0 }); else if (look.id === null) Object.assign(look, { id: t.identifier, x: t.clientX, y: t.clientY }); } }, { passive: true });
     canvas.addEventListener("touchmove", e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) { stick.dx = Math.max(-1, Math.min(1, (t.clientX - stick.x) / 50)); stick.dy = Math.max(-1, Math.min(1, (t.clientY - stick.y) / 50)); } if (t.identifier === look.id) { const s = me.aiming ? 0.005 / WEAPONS[me.weapon].zoom : 0.005; me.yaw -= (t.clientX - look.x) * s; me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - (t.clientY - look.y) * s)); look.x = t.clientX; look.y = t.clientY; } } }, { passive: true });
     canvas.addEventListener("touchend", e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) Object.assign(stick, { id: null, dx: 0, dy: 0 }); if (t.identifier === look.id) look.id = null; } });

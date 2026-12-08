@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.183", date: "2026-12-07", title: "Voxel Strike: two new guns", items: [
+        "Two new sidearms join the loadout: the Silenced Pistol (quiet, quick, 12 rounds) on 4, and the Hand Cannon (6 heavy rounds that hit hard) on 5.",
+        "Both are real voxel models with glowing details, and you hold them in your team's colors.",
+        "Number keys 1 to 5 pick a gun. Q and the mouse wheel cycle through all five."
+      ] },
     { version: "2026.12.182", date: "2026-12-07", title: "Voxel Strike: Team Domination in a blocky town", items: [
         "Voxel Strike got a full makeover. It's now a bright daytime town with grass, brick, wooden decks, pine trees, little houses and clouds drifting by.",
         "Matches are red vs blue Team Domination. Stand on A, B or C to capture it, and every point your team holds scores each second. Kills are worth 5. First team to 400, or the most after 5 minutes, wins.",

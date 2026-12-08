@@ -16,9 +16,11 @@ export const P = { r: 0.3, h: 1.7, hc: 1.2, eye: 1.55, eyec: 1.05, walk: 7.2, ru
 export const WEAPONS = {
   rifle: { name: "Pulse Rifle", slot: 1, dmg: 22, head: 1.6, rpm: 600, auto: true, mag: 30, reload: 1700, spread: 0.014, aim: 0.004, bloom: 0.005, far: [35, 80, 0.65], pellets: 1, zoom: 1.35, recoil: 0.012 },
   shotgun: { name: "Scatter Cannon", slot: 2, dmg: 12, head: 1.4, rpm: 70, auto: false, mag: 6, reload: 2100, spread: 0.075, aim: 0.055, bloom: 0, far: [8, 22, 0.25], pellets: 9, zoom: 1.15, recoil: 0.06 },
-  sniper: { name: "Rail Sniper", slot: 3, dmg: 95, head: 2.2, rpm: 45, auto: false, mag: 5, reload: 2300, spread: 0.09, aim: 0.0008, bloom: 0, far: [80, 140, 0.9], pellets: 1, zoom: 4.2, recoil: 0.09 }
+  sniper: { name: "Rail Sniper", slot: 3, dmg: 95, head: 2.2, rpm: 45, auto: false, mag: 5, reload: 2300, spread: 0.09, aim: 0.0008, bloom: 0, far: [80, 140, 0.9], pellets: 1, zoom: 4.2, recoil: 0.09 },
+  pistol: { name: "Silenced Pistol", slot: 4, dmg: 27, head: 2, rpm: 380, auto: false, mag: 12, reload: 1300, spread: 0.012, aim: 0.0035, bloom: 0.003, far: [25, 60, 0.6], pellets: 1, zoom: 1.25, recoil: 0.018 },
+  revolver: { name: "Hand Cannon", slot: 5, dmg: 52, head: 2, rpm: 110, auto: false, mag: 6, reload: 2000, spread: 0.016, aim: 0.003, bloom: 0, far: [30, 75, 0.7], pellets: 1, zoom: 1.3, recoil: 0.075 }
 };
-export const WEAPON_LIST = ["rifle", "shotgun", "sniper"];
+export const WEAPON_LIST = ["rifle", "shotgun", "sniper", "pistol", "revolver"];
 
 // ---- the map: built in code, mirrored into four quarters so every spawn is fair ----
 export function buildMap() {
