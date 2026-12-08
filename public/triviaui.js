@@ -6,6 +6,16 @@
   const GROUPS = { table: "Table games", number: "Guess the number", quick: "Quick-fire", party: "Big party" };
   const STEAM_KEY = /^[A-Z0-9]{5}(-[A-Z0-9]{5}){2,4}$/i;
   const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  // Talking to the FanaticalGrabber extension, which redeems keys on Steam from right here. Keys go page -> extension -> Steam.
+  const framed = window.parent !== window;
+  const toExt = msg => { const m = { svc: "page", ...msg }; if (framed) window.parent.postMessage({ svcRelay: "page", msg: m }, location.origin); else window.postMessage(m, location.origin); };
+  const fromExt = (test, ms) => new Promise(res => {
+    const on = e => { if (e.origin !== location.origin || e.data?.svc !== "ext" || !test(e.data)) return; done(e.data); };
+    const done = v => { window.removeEventListener("message", on); clearTimeout(t); res(v); };
+    const t = setTimeout(() => done(null), ms); window.addEventListener("message", on);
+  });
+  let extInfo = null;
+  const findExt = () => (extInfo ??= (async () => { const p = fromExt(d => d.type === "pong", 700); toExt({ type: "ping" }); return await p; })());
   let cssReady = null;
   const loadCss = () => (cssReady ??= new Promise(res => {
     if (document.querySelector('link[href="/arcadehub.css"]')) return res();
@@ -96,12 +106,46 @@
         await decode(code, r.key);
         burst(card);
         const copy = btn("Copy", "ghost small", async () => { try { await navigator.clipboard.writeText(r.key); copy.textContent = "Copied ✓"; setTimeout(() => { copy.textContent = "Copy"; }, 1600); } catch { toast("Couldn't copy. Select the key and copy it.", "bad"); } });
-        acts.replaceChildren(
-          STEAM_KEY.test(r.key) ? h("a", { class: "ah-btn green", href: "https://store.steampowered.com/account/registerkey?key=" + encodeURIComponent(r.key), target: "_blank", rel: "noopener noreferrer", text: "🎮 Redeem on Steam" }) : null,
-          copy);
+        acts.replaceChildren(redeemBtn(r.key, card), copy);
         if (!card.querySelector(".ah-claimed")) card.prepend(h("span", { class: "ah-claimed", text: "✓ Revealed" }));
       }
       return card;
+    }
+    // One click: with FanaticalGrabber installed the key goes straight to Steam and the result shows here;
+    // without it, Steam's activation page opens with the key already filled in.
+    function redeemBtn(key, card) {
+      const status = h("div", { class: "ah-msg", hidden: true });
+      const show = (text, ok) => { status.hidden = false; status.className = "ah-msg " + (ok ? "ok" : "bad"); status.textContent = text; };
+      const b = btn("⚡ Auto-redeem on Steam", "green", async () => {
+        const k = key.trim().toUpperCase();
+        if (!STEAM_KEY.test(k)) return show("This doesn't look like a Steam key (Steam keys look like AAAAA-BBBBB-CCCCC), so Steam can't redeem it. Copy it and use it where the prize says.", false);
+        const ext = await findExt();
+        if (!ext || !/^[A-Z0-9]{5}(-[A-Z0-9]{5}){2}$/.test(k)) { // the extension takes the usual three-part keys; anything else goes to Steam's page
+          if (ext) { window.open("https://store.steampowered.com/account/registerkey?key=" + encodeURIComponent(k), "_blank", "noopener,noreferrer"); return show("Steam's activation page is open with your key filled in.", true); }
+          window.open("https://store.steampowered.com/account/registerkey?key=" + encodeURIComponent(k), "_blank", "noopener,noreferrer");
+          return show("Steam's activation page is open with your key filled in. Tip: with the FanaticalGrabber extension, this button redeems it for you without leaving this page.", true);
+        }
+        b.disabled = true; b.textContent = "Redeeming on Steam…"; card.classList.add("decrypting");
+        const id = "arcade-" + Date.now().toString(36);
+        const result = fromExt(d => (d.type === "result" || d.type === "done" || d.type === "busy") && d.id === id, 30_000);
+        toExt({ type: "redeem", id, items: [k] });
+        const r = await result; card.classList.remove("decrypting"); b.disabled = false; b.textContent = "⚡ Auto-redeem on Steam";
+        const msg = {
+          redeemed: () => [`✓ Redeemed! ${r.game ? r.game + " is" : "It's"} in your Steam library now.`, true],
+          owned: () => [`You already own ${r.game || "this game"} on Steam, so the key wasn't used. You could gift it instead.`, false],
+          used: () => ["Steam says this key was already used.", false],
+          invalid: () => ["Steam says this key isn't valid. Message the server's managers.", false],
+          not_logged_in: () => ["Log into Steam in this browser first (store.steampowered.com), then press the button again.", false],
+          rate_limited: () => ["Steam is limiting redeems right now. Try again in about an hour.", false]
+        }[r?.status];
+        if (msg) { const [text, ok] = msg(); show(text, ok); if (ok) { burst(card); b.remove(); } return; }
+        if (r?.type === "busy") return show("The extension is busy redeeming other keys. Try again in a moment.", false);
+        if (r?.type === "done" && r.aborted) return show(r.aborted, false);
+        show(r?.message || "Steam didn't answer. Try again, or open Steam's activation page and paste the key.", false);
+      });
+      findExt().then(ext => { if (!ext) b.textContent = "🎮 Redeem on Steam"; });
+      card.append(status);
+      return b;
     }
     // the key "decodes" left to right out of random characters
     function decode(el, key) {
