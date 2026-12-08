@@ -22,6 +22,9 @@ const FILES = {
     "/activity/fpsworld.js": ["activity/fpsworld.js", "text/javascript; charset=utf-8"],
     "/activity/voxkit.js": ["activity/voxkit.js", "text/javascript; charset=utf-8"],
     "/activity/platformer.js": ["activity/platformer.js", "text/javascript; charset=utf-8"],
+    "/activity/crypt.js": ["activity/crypt.js", "text/javascript; charset=utf-8"],
+    "/activity/cryptworld.js": ["activity/cryptworld.js", "text/javascript; charset=utf-8"],
+    "/activity/models/crypt.json": ["activity/models/crypt.json", "application/json"],
     "/activity/three-0.187-full.js": ["activity/three-0.187-full.js", "text/javascript; charset=utf-8"], // Three.js 0.187 with the glTF loader and skinned-model cloning
     "/activity/models/pistol.json": ["activity/models/pistol.json", "application/json"],
     "/activity/models/revolver.json": ["activity/models/revolver.json", "application/json"],
@@ -85,13 +88,13 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     const stamp = async name => createHash("sha1").update(await file(name)).digest("hex").slice(0, 10);
     // One build id for the whole Activity: the page and every game file it loads. The files import each other with it,
     // so an old copy of one file can never run next to a new copy of another.
-    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/fps.js", "activity/fpsworld.js", "activity/voxkit.js", "activity/platformer.js", "activity/app.css"];
+    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/fps.js", "activity/fpsworld.js", "activity/voxkit.js", "activity/platformer.js", "activity/crypt.js", "activity/cryptworld.js", "activity/app.css"];
     const build = async () => (buildId ??= createHash("sha1").update(Buffer.concat(await Promise.all(PARTS.map(file)))).digest("hex").slice(0, 10));
     build().catch(() => {}); // worked out at start-up, so even the first update a page gets carries it
     const withBuild = async (name, data) => {
-        if (!/^activity\/(app|tables|fps|runner)\.js$/.test(name)) return data;
+        if (!/^activity\/(app|tables|fps|runner|crypt)\.js$/.test(name)) return data;
         const b = await build();
-        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|fps|fpsworld|voxkit|platformer)\.js\1/g, `$1./$2.js?v=${b}$1`));
+        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|fps|fpsworld|voxkit|platformer|crypt|cryptworld)\.js\1/g, `$1./$2.js?v=${b}$1`));
     };
     async function page() {
         const [js, css, p3d] = await Promise.all([build(), build(), stamp("activity/pool3d.js")]);
@@ -125,7 +128,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 return send(res, 200, data, headers("model/gltf-binary", { "Cache-Control": "public, max-age=86400" })), true;
             }
             // The Arcade's own artwork (game emojis, launch-link covers). Anyone may load these, so the Developer Portal can too.
-            const artName = /^\/activity\/art\/((?:emoji|link)-[a-z0-9]+\.(png|jpg))$/.exec(p);
+            const artName = /^\/activity\/art\/((?:emoji|link|crypt)-[a-z0-9]+\.(png|jpg))$/.exec(p);
             if (req.method === "GET" && artName) {
                 const data = await file("activity/art/" + artName[1]).catch(() => null);
                 if (!data) throw new HttpError(404, "Not found.");

@@ -546,3 +546,49 @@ img { display: block; }
 .px-looks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 680px; margin: 0 auto; }
 .px-look { padding: 6px 11px; border-radius: 999px; border: 2px solid #ffffff44; background: #13233f; color: #fff; font: 700 12px Inter, system-ui, sans-serif; cursor: pointer; }
 .px-look:hover { border-color: #fff; } .px-look.on { background: #ffd23f; border-color: #ffd23f; color: #2a1c00; }
+
+/* ---- Crypt Crawl: a grim, chunky HUD made from the gore UI kit ---- */
+.vs-hud.cc { font-family: Inter, system-ui, sans-serif; color: #f3e6d8; text-shadow: 0 2px 0 #000a; }
+.cc-canvas { cursor: crosshair; }
+.cc-party { position: absolute; top: 10px; left: 10px; display: grid; gap: 6px; width: 230px; }
+.cc-hero { padding: 4px 8px 6px; border-radius: 8px; background: #0d080acc; border: 1px solid #ffffff14; }
+.cc-hero.me { border-color: #e0606e88; } .cc-hero.down { opacity: .7; }
+.cc-hero b { display: block; font-size: 12px; font-weight: 800; margin-bottom: 3px; }
+.cc-hero span { font-size: 11px; color: #ff9aa5; font-weight: 800; }
+.cc-bar { position: relative; height: 14px; background: url(art/crypt-hpempty.png) center / 100% 100% no-repeat; image-rendering: pixelated; }
+.cc-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: url(art/crypt-hp.png) left center / 230px 100% no-repeat; image-rendering: pixelated; transition: width .2s; }
+.cc-top { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); text-align: center; }
+.cc-info { font-size: 12.5px; font-weight: 800; color: #d9c7b5; }
+.cc-title { margin-top: 6px; opacity: 0; transition: opacity .3s; } .cc-title.on { opacity: 1; }
+.cc-title b { display: block; font: 900 30px Inter, system-ui, sans-serif; color: #ffe3c2; letter-spacing: .02em; } .cc-title span { font-size: 13px; font-weight: 700; color: #e8b8b0; }
+.cc-purse { position: absolute; top: 10px; right: 12px; display: flex; align-items: center; gap: 6px; }
+.cc-purse i { width: 44px; height: 40px; background: url(art/crypt-stomach.png) center / contain no-repeat; image-rendering: pixelated; }
+.cc-purse b { font: 900 24px Inter, system-ui, sans-serif; color: #ffd36b; }
+.cc-boss { --hp: 1; display: none; position: absolute; top: 92px; left: 50%; transform: translateX(-50%); width: min(520px, 70%); height: 26px; background: url(art/crypt-hpempty.png) center / 100% 100% no-repeat; image-rendering: pixelated; }
+.cc-boss.on { display: block; } .cc-boss::before { content: ""; position: absolute; inset: 0; width: calc(var(--hp) * 100%); background: url(art/crypt-boss.png) left center / min(520px, 70vw) 100% no-repeat; image-rendering: pixelated; transition: width .2s; }
+.cc-boss::after { content: "The Draugr"; position: absolute; top: -18px; left: 0; right: 0; text-align: center; font: 900 13px Inter, sans-serif; color: #b9d98a; }
+.cc-cds { position: absolute; right: 14px; bottom: 16px; display: flex; gap: 8px; }
+.cc-cd { --cd: 0; position: relative; min-width: 84px; padding: 9px 12px; border-radius: 10px; background: #120b0dd9; border: 1px solid #ffffff22; font: 800 12px Inter, sans-serif; text-align: center; overflow: hidden; }
+.cc-cd::after { content: ""; position: absolute; inset: 0; background: #000b; transform-origin: bottom; transform: scaleY(var(--cd)); }
+.cc-cd.spec { border-color: #9fe4ff66; }
+.cc-center { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font: 800 18px Inter, system-ui, sans-serif; color: #ffe3c2; }
+.cc-center.end { top: 22%; pointer-events: auto; } .cc-center.end > b { display: block; font: 900 34px Inter, sans-serif; color: #ff8a8a; } .cc-center.end > span { display: block; margin: 4px 0 12px; color: #e0cfc0; font-size: 14px; }
+.cc-rank { display: grid; gap: 4px; width: min(420px, 90%); margin: 0 auto; } .cc-rank div { display: grid; grid-template-columns: 24px 1fr auto auto; gap: 10px; padding: 6px 10px; background: #120b0dd9; border-radius: 8px; font-size: 13px; } .cc-rank div.me { outline: 2px solid #e0606e; } .cc-rank em { font-style: normal; font-weight: 900; color: #ffd36b; }
+.cc-center.end p { font-size: 12.5px; color: #bfae9f; }
+.cc-cards, .cc-pick { display: none; position: absolute; inset: 0; pointer-events: auto; background: #07040699; place-content: center; text-align: center; padding: 16px; }
+.cc-cards.on, .cc-pick.on { display: grid; }
+.cc-cards h3, .cc-pick h3 { margin: 0 0 12px; font: 900 26px Inter, sans-serif; color: #ffe3c2; }
+.cc-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; max-width: 900px; }
+.cc-card { width: 190px; padding: 52px 14px 16px; border: 0; border-radius: 12px; background: #1a0f12 url(art/crypt-btn.png) top center / 100% 44px no-repeat; image-rendering: pixelated; color: #f3e6d8; font: inherit; cursor: pointer; display: grid; gap: 6px; text-align: center; box-shadow: 0 0 0 2px #ffffff18; transition: transform .12s, box-shadow .12s; }
+.cc-card:hover { transform: translateY(-4px); box-shadow: 0 0 0 2px #e0606e; }
+.cc-card em { font-style: normal; font-size: 11px; color: #9a8577; } .cc-card b { font: 900 18px Inter, sans-serif; color: #ffd36b; } .cc-card span { font-size: 13px; color: #e0cfc0; }
+.cc-class { width: 200px; padding: 14px; border: 2px solid #ffffff22; border-radius: 12px; background: #150c0f; color: #f3e6d8; font: inherit; cursor: pointer; display: grid; gap: 6px; text-align: left; }
+.cc-class:hover:not([disabled]) { border-color: #fff; } .cc-class.on { border-color: #ffd36b; box-shadow: 0 0 0 3px #ffd36b44; } .cc-class.taken { opacity: .5; cursor: default; }
+.cc-class b { font: 900 17px Inter, sans-serif; } .cc-class span { font-size: 12.5px; color: #e0cfc0; } .cc-class em { font-style: normal; font-size: 11.5px; color: #9fe4ff; }
+.cc-pop { position: absolute; transform: translate(-50%, -50%); font: 900 18px Inter, sans-serif; color: #fff; -webkit-text-stroke: 1.5px #300; pointer-events: none; }
+.cc-pop.mine { color: #ffd36b; } .cc-pop.crit { color: #ff7a2f; font-size: 24px; } .cc-pop.ouch { color: #ff5a6a; }
+.cc-tip { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); padding: 8px 14px; border-radius: 8px; background: #0d080ae6; font: 700 13px Georgia, serif; font-style: italic; color: #d9c7b5; opacity: 0; transition: opacity .4s; } .cc-tip.on { opacity: 1; }
+.cc-pad { display: none; } .cc-pad.on { display: block; position: absolute; inset: 0; pointer-events: none; }
+.cc-b { position: absolute; pointer-events: auto; width: 64px; height: 64px; border-radius: 50%; border: 2px solid #ffffff55; background: #1a0f12cc; color: #fff; font-size: 24px; touch-action: none; }
+.cc-b.atk { right: 22px; bottom: 90px; width: 82px; height: 82px; background: #7a1d24cc; } .cc-b.spec { right: 116px; bottom: 74px; background: #1d4a6acc; } .cc-b.roll { right: 110px; bottom: 150px; }
+.cc-stick { position: absolute; left: 28px; bottom: 90px; width: 110px; height: 110px; border-radius: 50%; border: 2px dashed #ffffff44; }

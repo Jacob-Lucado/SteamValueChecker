@@ -48,6 +48,7 @@ export const MAX_PRIZES = 10;
 // The weekly game prizes: which game, how its stat adds up over the week (best single game, or the total), and how to say it.
 export const GAME_RULES = {
     runner: { game: "runner", agg: "max", label: "Farthest Relic Rush run this week", short: "farthest run this week", unit: n => `${Number(n).toLocaleString("en-US")} m`, story: n => `ran the **farthest in Relic Rush** this week: **${Number(n).toLocaleString("en-US")} m** in a single run` },
+    crypt: { game: "crypt", agg: "max", label: "Deepest Crypt Crawl run this week", short: "deepest Crypt Crawl run", unit: n => `${Number(n).toLocaleString("en-US")} room${Number(n) === 1 ? "" : "s"}`, story: n => `went the **deepest in Crypt Crawl** this week: **${Number(n).toLocaleString("en-US")} rooms** cleared in a single run` },
     strike: { game: "fps", agg: "sum", label: "Most Voxel Strike eliminations this week", short: "most Voxel Strike eliminations", unit: n => `${Number(n).toLocaleString("en-US")} elimination${Number(n) === 1 ? "" : "s"}`, story: n => `took out the **most players in Voxel Strike** this week: **${Number(n).toLocaleString("en-US")} eliminations** across every match` }
 };
 const timed = rule => rule === "weekly" || Boolean(GAME_RULES[rule]);
@@ -104,7 +105,7 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
         if (!announce || !prize.winner_id) return;
         const user = `<@${prize.winner_id}>`;
         const story = GAME_RULES[prize.rule]
-            ? `${user} ${GAME_RULES[prize.rule].story(how?.value ?? 0)}. Every ${prize.rule === "runner" ? "Relic Rush race" : "Voxel Strike match"} played in this server during the week counted.`
+            ? `${user} ${GAME_RULES[prize.rule].story(how?.value ?? 0)}. Every ${({ runner: "Relic Rush race", strike: "Voxel Strike match", crypt: "Crypt Crawl run" })[prize.rule]} played in this server during the week counted.`
             : prize.rule === "weekly"
             ? `${user} finished the week as the **top scorer in Game Night Arcade**${how?.points ? ` with **${Number(how.points).toLocaleString("en-US")} points**` : ""}. Every game played in this server since the prize went up counted toward it.`
             : `${user} was the **first to win ${prize.target} Arcade game${prize.target === 1 ? "" : "s"}** in this server since this prize went up.`;
@@ -142,7 +143,7 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
             try {
                 db.addArcadeXp(p.id, p.name, xp, won, today);
                 // the game's own stat rides along: metres for Relic Rush, eliminations for Voxel Strike
-                const stat = game === "runner" ? p.dist : game === "fps" ? p.kills : null;
+                const stat = game === "runner" ? p.dist : game === "fps" ? p.kills : game === "crypt" ? p.rooms : null;
                 if (guildId) db.logArcade(guildId, p.id, game, p.score, won, t, Number.isFinite(stat) ? stat : null);
             } catch (e) { log(`arcade xp: ${e.message}`); continue; }
             const after = level(p.id);

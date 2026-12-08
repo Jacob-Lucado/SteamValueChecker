@@ -129,7 +129,7 @@ function draw() {
   const tk = v.table ? `${v.table.hand}:${v.table.street}:${v.table.toAct}:${v.table.board.length}:${JSON.stringify(v.table.you)}:${v.table.seats.map(x => x.stack + "/" + x.bet + "/" + x.folded + "/" + x.out + "/" + x.last).join(",")}` : "";
   const pk = v.pool ? `pool:${v.pool.turn}:${v.pool.inHand}:${v.pool.over}:${v.pool.yourTurn}:${v.pool.players.map(p => p.group).join()}:${v.pool.sunk.length}` : "";
   // the runner redraws itself every frame, so only a new race (or its end) redraws the screen around it
-  const tg = v.turn ? (v.turn.kind === "runner" ? `run:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "fps" ? `fps:${v.turn.match}:${v.turn.over}` : v.turn.kind === "hop" ? `hop:${v.turn.seed}:${v.turn.over}` : JSON.stringify({ ...v.turn, deadline: 0 })) : "";
+  const tg = v.turn ? (v.turn.kind === "runner" ? `run:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "fps" ? `fps:${v.turn.match}:${v.turn.over}` : v.turn.kind === "hop" ? `hop:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "crypt" ? `crypt:${v.turn.match}:${v.turn.over}` : JSON.stringify({ ...v.turn, deadline: 0 })) : "";
   const key = `${tg}${tk}${pk}${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
   if (key !== screenKey) {
     screenKey = key;
@@ -181,7 +181,7 @@ function lobby(v) {
     h("div", { class: "cols" },
       h("section", { class: "main" },
         h("h1", { class: "title" }, "PICK A ", h("span", { text: "GAME" })),
-        v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${({ weekly: "this week's top scorer", runner: "farthest Relic Rush run this week", strike: "most Voxel Strike eliminations this week" })[p.rule] ?? `first to ${p.target} win${p.target === 1 ? "" : "s"}`}${p.leader ? ` · 👑 ${p.leader.name}, ${p.leader.text}` : ""}` }))) : null,
+        v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${({ weekly: "this week's top scorer", runner: "farthest Relic Rush run this week", strike: "most Voxel Strike eliminations this week", crypt: "deepest Crypt Crawl run this week" })[p.rule] ?? `first to ${p.target} win${p.target === 1 ? "" : "s"}`}${p.leader ? ` · 👑 ${p.leader.name}, ${p.leader.text}` : ""}` }))) : null,
         ...cards, h("div", { class: "startbar" }, rounds, start),
         host ? h("p", { class: "hint", text: "Everyone in the voice channel can join by opening the Activity." }) : null),
       h("div", { class: "side" }, playersPanel(v), board)));

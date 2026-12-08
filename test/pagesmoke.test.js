@@ -2578,7 +2578,7 @@ test("Game Night Arcade: two players in one voice channel play Price Check insid
         const pal = await open("c-pal");
         await pal.page.getByText("Waiting for the host to start…").waitFor({ timeout: 15_000 });
         await host.page.locator("#plist li", { hasText: "Pal" }).waitFor({ timeout: 10_000 });
-        assert.equal(await pal.page.locator(".game[disabled]").count(), 22, "only the host picks");
+        assert.equal(await pal.page.locator(".game[disabled]").count(), 23, "only the host picks");
         // bots: the host can add one to try things, and take it back out
         await host.page.getByRole("button", { name: "🤖 Add a bot" }).click();
         await pal.page.locator("#plist li", { hasText: "BOT" }).waitFor({ timeout: 5000 });

@@ -121,11 +121,25 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     }
     return h("div", { class: "screen vsscreen" }, turnHeader(v, "🔫 Voxel Strike"), fpsRun.el);
   }
+  // ---------- Crypt Crawl: the co-op dungeon crawler, in its own file ----------
+  let cryptRun = null;
+  function cryptScreen(v, t) {
+    if (!cryptRun || cryptRun.match !== t.match) {
+      cryptRun?.ctl?.destroy?.();
+      const el = h("div", { class: "vs" }, h("div", { class: "rr-loading", text: "Lighting the torches…" }));
+      cryptRun = { match: t.match, el, ctl: null }; const mine = cryptRun;
+      if (!t.inMatch) el.replaceChildren(h("div", { class: "rr-loading", text: "A party's already down in the crypt. You'll be in the next run." }));
+      else import("./crypt.js").then(m => { if (cryptRun === mine) mine.ctl = m.mountCrypt(el, { h, sfx, match: t.match, token: () => S.session, clock: serverNow }); })
+        .catch(() => { el.replaceChildren(h("div", { class: "rr-loading", text: "Crypt Crawl needs 3D graphics, which this device can't do right now." })); });
+    }
+    return h("div", { class: "screen vsscreen" }, turnHeader(v, "💀 Crypt Crawl"), cryptRun.el);
+  }
   function turnScreen(v) {
     const t = v.turn;
     if (t.kind === "runner") return runnerScreen(v, t);
     if (t.kind === "fps") return fpsScreen(v, t);
     if (t.kind === "hop") return hopScreen(v, t);
+    if (t.kind === "crypt") return cryptScreen(v, t);
     // little sounds as things happen
     const sig = JSON.stringify([t.phase, t.hand, t.dealer?.cards?.length, t.seats?.map(s => s.cards?.length ?? s.count), t.last, t.bid, Boolean(t.reveal)]);
     if (turnSeen && sig !== turnSeen) { if (t.kind === "connect4") sfx.play("chip"); else if (t.kind === "liars") sfx.play(t.reveal ? "rail" : "card"); else sfx.play("card"); }

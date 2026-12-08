@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.196", date: "2026-12-07", title: "New in the Arcade: Crypt Crawl", items: [
+        "Crypt Crawl is a co-op dungeon crawler for up to 4, with bots filling out the party. Fight your way down through the crypt room by room: waves of the dead rise from the floor, and when a room's clear, everyone heads for the glowing way down.",
+        "Six heroes to pick from: the Knight (Shield Bash), Barbarian (Whirlwind), Ranger (Volley), Mage (Frost Nova), Rogue (Shadow Dash) and Assassin (Smoke Bomb). Each carries their own weapons.",
+        "The dead: shambling zombies, skeletons with blades, axe-and-shield warriors, crossbow archers, spell-slinging mages, and the Draugr waiting in the Boss Room. Watch for wind-ups, roll through swings, and stand next to a fallen friend to pick them up.",
+        "Rooms: the Graveyard, the Thirsty Corridor, the Overgrown Garden, the Trapped Room, the Princess's Chamber, a rest in the Treasure Vault, the Dragon Room, the King's Throne and the Boss Room. Beat the Draugr and it goes deeper and harder.",
+        "After every room each hero picks one of three perks: Vigor, Might, Swiftness, Focus, Frenzy, Bloodthirst, Mending, Keen Edge, Reach or Greed.",
+        "Move with WASD, aim with the mouse, click to attack, right-click or E for your special, Space to roll. Phones get a stick and buttons with auto-aim.",
+        "Server managers can put up a weekly prize for the deepest Crypt Crawl run.",
+        "Gravestones, torches and graveyard props by StickyBizcuit. Somewhere in the graveyard, one of the graves has a name on it."
+      ] },
     { version: "2026.12.195", date: "2026-12-07", title: "Voxel Strike: 12 new player looks", items: [
         "Pick how you look on the map vote screen: Classic, or one of twelve dungeon-crawler skins: Ranger, Rogue, three Knights, Crimson Mage, Shade, Plague Doctor, Barbarian, Hunter, Woodsman and Shadow.",
         "Every skin runs, aims, flinches and falls with the same animations as everyone else, and wears your team's color on both arms so you can still tell who's who.",
