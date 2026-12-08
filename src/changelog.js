@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.201", date: "2026-12-08", title: "Arcade page catches up", items: [
+        "The dashboard's Arcade page now counts the games for itself, so it's always right (25 with channel trivia), and mentions Blocklands.",
+        "Blocklands, Crypt Crawl and Hop Heroes have their own icons on the Arcade page."
+      ] },
     { version: "2026.12.200", date: "2026-12-08", title: "New in the Arcade: Blocklands", items: [
         "Blocklands is a new Arcade game: a blocky survival world that belongs to your server. Everything you dig up and build is saved, so it's all still there next time anyone opens it.",
         "Mine stone, ore and wood. Build with 24 kinds of block. Craft tools, torches, glass, bricks, iron armor and swords in your pack (no crafting table needed).",

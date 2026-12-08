@@ -55,6 +55,7 @@
     // ---- the hero: what this is, your level and a launch button ----
     function hero(a, d) {
       const lv = a?.level;
+      const n = a?.games ? Object.keys(a.games).length : 0; // the Activity's games; channel trivia makes one more
       const pct = lv ? Math.round((lv.into / Math.max(1, lv.need)) * 100) : 0;
       const ring = h("div", { class: "ah-ring", title: lv ? `${lv.into.toLocaleString("en-US")} of ${lv.need.toLocaleString("en-US")} XP to the next level` : "" },
         h("div", {}, h("small", { text: "Level" }), h("b", { text: String(lv?.level ?? 1) }), h("small", { text: lv ? `${pct}% to ${lv.level + 1}` : "Play to level up" })));
@@ -70,7 +71,7 @@
           h("div", { class: "ah-hero-text" },
             h("div", { class: "ah-kicker", text: "Steam Value Checker · Arcade" }),
             h("h1", { class: "ah-title", text: "Game Night Arcade" }),
-            h("p", { class: "ah-sub", text: "Twenty games: nineteen you play together inside a Discord voice call (3D pool, poker, Blackjack and more), plus trivia right in a text channel. Every game earns XP, and your server can put real game keys up for grabs." }),
+            h("p", { class: "ah-sub", text: `${n ? `${n + 1} games: ${n} you play together inside a Discord voice call` : "Games you play together inside a Discord voice call"} (3D pool, poker, Voxel Strike, Crypt Crawl and the new Blocklands survival world), plus trivia right in a text channel. Every game earns XP, and your server can put real game keys up for grabs.` }),
             h("div", { class: "ah-actions" },
               h("a", { class: "ah-btn", href: ARCADE_LINK, target: "_blank", rel: "noopener noreferrer", text: "🚀 Launch in Discord" }),
               servers.length > 1 ? guild : null),
