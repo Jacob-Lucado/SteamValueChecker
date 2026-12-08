@@ -176,7 +176,7 @@
 
     // ---- what's up for grabs, with a live countdown on weekly prizes ----
     function grabs(a) {
-      const rule = p => ({ weekly: "Top Arcade scorer this week", runner: "Farthest Relic Rush run this week", strike: "Most Voxel Strike eliminations this week", crypt: "Deepest Crypt Crawl run this week" }[p.rule] ?? `First to ${p.target} Arcade win${p.target === 1 ? "" : "s"}`);
+      const rule = p => ({ weekly: "Top Arcade scorer this week", runner: "Farthest Relic Rush run this week", strike: "Most Voxel Strike eliminations this week", crypt: "Deepest Crypt Crawl run this week", realm: "Most monsters slain in Blocklands this week" }[p.rule] ?? `First to ${p.target} Arcade win${p.target === 1 ? "" : "s"}`);
       const shelf = a.prizes.filter(p => !p.status || p.status === "open");
       const left = t => { const s = Math.max(0, Math.floor((t - Date.now()) / 1000)), dd = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return `${dd}d ${String(hh).padStart(2, "0")}h ${String(mm).padStart(2, "0")}m ${String(ss).padStart(2, "0")}s`; };
       const counters = [];
@@ -273,7 +273,7 @@
       const title = h("input", { type: "text", maxlength: "80", placeholder: "Hades II (Steam key)" });
       const key = h("input", { type: "text", maxlength: "500", placeholder: "Optional. Kept encrypted.", autocomplete: "off", spellcheck: "false" });
       const how = h("select", {}, h("option", { value: "weekly", text: "This week's top Arcade scorer" }), h("option", { value: "runner", text: "Farthest Relic Rush run this week" }),
-        h("option", { value: "strike", text: "Most Voxel Strike eliminations this week" }), h("option", { value: "crypt", text: "Deepest Crypt Crawl run this week" }), h("option", { value: "wins", text: "First to a number of wins" }));
+        h("option", { value: "strike", text: "Most Voxel Strike eliminations this week" }), h("option", { value: "crypt", text: "Deepest Crypt Crawl run this week" }), h("option", { value: "realm", text: "Most monsters slain in Blocklands this week" }), h("option", { value: "wins", text: "First to a number of wins" }));
       const target = h("input", { type: "number", min: "1", max: "100", value: "3", "aria-label": "Wins needed" });
       const tRow = labeled("Wins needed", target); tRow.hidden = true;
       how.addEventListener("change", () => { tRow.hidden = how.value !== "wins"; });

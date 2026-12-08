@@ -14,6 +14,9 @@ const CLASS_BLURB = { Knight: "Sword and shield. Shield Bash stuns and shoves.",
 
 export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   void clock;
+  // a recording if the browser has it, otherwise the synth sound
+  const rec = (name, fallback, o) => { if (sfx?.sample) sfx.sample(name, o); else if (fallback) sfx?.play(fallback); };
+  sfx?.preload?.(["sword_slice", "punch_2", "crunch_quick", "bone_snap", "splat_quick", "ghost_long", "coin_collect", "gem_collect", "whoosh_1", "creaky_door_short", "book_open", "weapon_pick_up", "chest_open"]);
   // ---- page ----
   const canvas = document.createElement("canvas"); canvas.className = "vs-canvas cc-canvas"; canvas.tabIndex = 0;
   const el = (cls, text = "") => h("div", { class: cls, text });
@@ -236,17 +239,17 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   const name = id => roster.get(id)?.name ?? "Hero";
   function event(ev) {
     const b = bodies.get(ev.id);
-    if (ev.e === "room") { banner(ev.name, ev.depth ? `Depth ${ev.depth + 1}` : ""); }
+    if (ev.e === "room") { banner(ev.name, ev.depth ? `Depth ${ev.depth + 1}` : ""); rec("creaky_door_short", null, { vol: 0.6 }); }
     if (ev.e === "wave") banner(`Wave ${ev.n} of ${ev.of}`, "", 1600);
     if (ev.e === "clear") { banner("Room cleared", "Everyone to the glowing way down", 2200); sfx?.play("win"); }
     if (ev.e === "rest") banner("A moment's rest", "Half your health back, and the vault's gold", 2600);
-    if (ev.e === "hit" && b) { b.hit = 0.15; const p = b.g.position; popText(p.x, p.z, String(ev.dmg), ev.crit ? "crit" : ev.by === myId ? "mine" : ""); if (ev.by === myId) sfx?.play("chip"); }
-    if (ev.e === "ouch" && b) { b.hit = 0.2; const p = b.g.position; popText(p.x, p.z, `-${ev.dmg}`, "ouch"); if (ev.id === myId) { shake = 0.25; sfx?.play("foul"); } }
-    if (ev.e === "die" && b) { b.dead = performance.now(); sfx?.play("pocket"); }
+    if (ev.e === "hit" && b) { b.hit = 0.15; const p = b.g.position; popText(p.x, p.z, String(ev.dmg), ev.crit ? "crit" : ev.by === myId ? "mine" : ""); if (ev.by === myId) rec(Math.random() < 0.5 ? "sword_slice" : "punch_2", "chip", { vol: 0.6, rate: 0.9 + Math.random() * 0.2 }); }
+    if (ev.e === "ouch" && b) { b.hit = 0.2; const p = b.g.position; popText(p.x, p.z, `-${ev.dmg}`, "ouch"); if (ev.id === myId) { shake = 0.25; rec("crunch_quick", "foul"); } }
+    if (ev.e === "die" && b) { b.dead = performance.now(); rec(b.kind === "zombie" ? "splat_quick" : b.kind === "ghost" ? "ghost_long" : "bone_snap", "pocket", { vol: b.kind === "ghost" ? 0.35 : 0.8 }); }
     if (ev.e === "down") { banner(ev.id === myId ? "You're down!" : `${name(ev.id)} is down`, ev.id === myId ? "Hang on: stand-by allies can pick you up" : "Stand next to them to pick them up", 2200); sfx?.play("lose"); }
     if (ev.e === "revive") popText(b?.g.position.x ?? 0, b?.g.position.z ?? 0, "Back up!", "mine");
-    if (ev.e === "coin" && ev.by === myId) sfx?.play("chip");
-    if (ev.e === "drop" && (ev.r === "epic" || ev.r === "legendary")) sfx?.play("rack");
+    if (ev.e === "coin" && ev.by === myId) rec("coin_collect", "chip", { vol: 0.5 });
+    if (ev.e === "drop" && (ev.r === "epic" || ev.r === "legendary")) rec("gem_collect", "rack");
     if (ev.e === "loot") lootToast(ev);
     if (ev.e === "buy") { const n = h("div", { class: "cc-loot rare" }, h("b", { text: `${ev.id === myId ? "You" : name(ev.id)} bought ${SHOP[ev.item]?.name ?? "something"}` }), h("span", { text: SHOP[ev.item]?.text ?? "" })); toasts.append(n); setTimeout(() => n.remove(), 3500); if (ev.id === myId) sfx?.play("chip"); }
     if (ev.e === "wind2") { banner(ev.id === myId ? "Second Wind!" : `${name(ev.id)} gets a Second Wind`, "", 1800); sfx?.play("win"); }
@@ -305,7 +308,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   const canAct = () => me && !me.downed && last && now() >= last.start && !ended && last.phase !== "perk";
   function attack() { if (!canAct() || now() < (my?.atkAt ?? 0) - 30) return; me.face = aimFace(); send({ t: "atk", f: +me.face.toFixed(3) }); mine("atk"); }
   function special() { if (!canAct() || now() < (my?.specAt ?? 0)) return; me.face = aimFace(); send({ t: "spec", f: +me.face.toFixed(3) }); mine("spec"); const S = CLASSES[me.cls]?.spec; if (S?.kind === "dash") { me.dash = 0.22; } }
-  function dodge() { if (!canAct() || now() < (my?.dodgeAt ?? 0)) return; send({ t: "dodge" }); me.roll = DODGE.time; me.rollDir = moveDir() ?? dirOf(me.face); mine("dodge"); sfx?.play("card"); }
+  function dodge() { if (!canAct() || now() < (my?.dodgeAt ?? 0)) return; send({ t: "dodge" }); me.roll = DODGE.time; me.rollDir = moveDir() ?? dirOf(me.face); mine("dodge"); rec("whoosh_1", "card", { vol: 0.6 }); }
   function mine(kind) { const b = bodies.get(myId); if (b) { b.myAct = kind; b.myActAt = performance.now(); } }
   function choosePerk(p) { if (!p) return; send({ t: "perk", p }); if (my) my.choices = null; }
   // the camera looks into the room's corner, so "up" on screen is back and to the right

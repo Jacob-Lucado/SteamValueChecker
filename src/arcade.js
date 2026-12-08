@@ -52,6 +52,7 @@ export const GAMES = {
     connect4: { name: "Connect Four", emoji: "🔴", group: "table", table: true, turn: "connect4", blurb: "Drop your discs and line up four in a row before the other player does. 2 players, or you against a bot.", seconds: 30 },
     fps: { name: "Voxel Strike", emoji: "🔫", group: "party", table: true, turn: "fps", blurb: "Red vs blue Team Domination on three maps you vote on: Voxel Town, Ancient Ruins and Downtown. Hold A, B and C and take out the other side. First team to 400 wins, and bots fill in if you're short.", seconds: 30 },
     crypt: { name: "Crypt Crawl", emoji: "💀", group: "party", table: true, turn: "crypt", blurb: "A co-op dungeon crawl for up to 4. Pick a hero, fight off waves of the dead room by room down through the crypt, pick up perks, and face the Draugr. Bots fill out the party." },
+    realm: { name: "Blocklands", emoji: "⛏️", group: "party", table: true, turn: "realm", blurb: "A blocky survival world that belongs to your server and stays saved. Dig, build and craft by day, then hold out against zombies and skeletons at night. Everyone in the Activity plays together." },
     hop: { name: "Hop Heroes", emoji: "⭐", group: "quick", table: true, turn: "hop", blurb: "A side-scrolling platformer race through a forest. Stomp skeletons, bump ? blocks for gems, bounce on springs and dodge bombs. Everyone gets the same level, and the first to the flag wins." },
     runner: { name: "Relic Rush", emoji: "🏃", group: "quick", table: true, turn: "runner", blurb: "An endless race along a crumbling temple causeway with skeletons on your heels. Pick your hero, then dodge, jump, slide and turn at the forks, grabbing ancient coins as you go. Everyone runs the same course, and the last runner standing ends the race.", seconds: 30 },
     liars: { name: "Liar's Dice", emoji: "🎲", group: "table", table: true, turn: "liars", blurb: "Everyone rolls in secret. Bid how many of a face are on the table, or call \"Liar!\" Ones are wild. 2 to 6 players.", seconds: 30 },
@@ -402,7 +403,7 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             if (lastWinner && order.some(p => p.id === lastWinner)) order.unshift(...order.splice(order.findIndex(p => p.id === lastWinner), 1));
             if (order.length < G.min) throw new UserError(`${GAMES[game].name} needs ${G.min} players. Add a bot to play against.`);
             if (G.max === 2) order = order.slice(0, 2); else if (order.length > G.max) throw new UserError(`${GAMES[game].name} seats ${G.max}. Take a bot or two out first.`);
-            Object.assign(r, { game, phase: "table", tg: G.create(order, { rand, now: now() }), pool: null, table: null, questions: [], idx: -1, last: null });
+            Object.assign(r, { game, phase: "table", tg: G.create(order, { rand, now: now(), guildId: r.guildId, instance: r.id }), pool: null, table: null, questions: [], idx: -1, last: null });
             r.queue = here.filter(p => !order.includes(p)).map(p => p.id);
             bump(r);
             return view(r, userId);

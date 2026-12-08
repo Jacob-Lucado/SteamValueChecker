@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.200", date: "2026-12-08", title: "New in the Arcade: Blocklands", items: [
+        "Blocklands is a new Arcade game: a blocky survival world that belongs to your server. Everything you dig up and build is saved, so it's all still there next time anyone opens it.",
+        "Mine stone, ore and wood. Build with 24 kinds of block. Craft tools, torches, glass, bricks, iron armor and swords in your pack (no crafting table needed).",
+        "The world has plains, forests, deserts, snowy peaks, beaches and oceans, with caves and lava underground.",
+        "Days last about 13 minutes. At night zombies, skeletons, skeleton archers and skeleton warriors come out, and they burn up when the sun rises. They can drop iron, gold, healing draughts and the odd Crypt Crawl weapon.",
+        "Everyone in the Activity plays in the same world together. Your pack, armor and home spot are remembered between visits.",
+        "New weekly key prize rule: most monsters slain in Blocklands.",
+        "Every game sounds better: real card, chip and win/lose sounds at the tables, and recorded hits, footsteps and ambience in the 3D games."
+      ] },
     { version: "2026.12.199", date: "2026-12-08", title: "Crypt Crawl: the way down, and a few more touches", items: [
         "Between rooms you now see the party's descent: a moment on the crypt's great staircase before the next room fades in.",
         "The Graveyard has a crackling bonfire that lights up the night, plus barricades and barbed wire along its edges.",

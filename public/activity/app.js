@@ -129,7 +129,7 @@ function draw() {
   const tk = v.table ? `${v.table.hand}:${v.table.street}:${v.table.toAct}:${v.table.board.length}:${JSON.stringify(v.table.you)}:${v.table.seats.map(x => x.stack + "/" + x.bet + "/" + x.folded + "/" + x.out + "/" + x.last).join(",")}` : "";
   const pk = v.pool ? `pool:${v.pool.turn}:${v.pool.inHand}:${v.pool.over}:${v.pool.yourTurn}:${v.pool.players.map(p => p.group).join()}:${v.pool.sunk.length}` : "";
   // the runner redraws itself every frame, so only a new race (or its end) redraws the screen around it
-  const tg = v.turn ? (v.turn.kind === "runner" ? `run:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "fps" ? `fps:${v.turn.match}:${v.turn.over}` : v.turn.kind === "hop" ? `hop:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "crypt" ? `crypt:${v.turn.match}:${v.turn.over}` : JSON.stringify({ ...v.turn, deadline: 0 })) : "";
+  const tg = v.turn ? (v.turn.kind === "runner" ? `run:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "fps" ? `fps:${v.turn.match}:${v.turn.over}` : v.turn.kind === "hop" ? `hop:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "crypt" ? `crypt:${v.turn.match}:${v.turn.over}` : v.turn.kind === "realm" ? `realm:${v.turn.match}:${v.turn.over}` : JSON.stringify({ ...v.turn, deadline: 0 })) : "";
   const key = `${tg}${tk}${pk}${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
   if (key !== screenKey) {
     screenKey = key;
@@ -181,7 +181,7 @@ function lobby(v) {
     h("div", { class: "cols" },
       h("section", { class: "main" },
         h("h1", { class: "title" }, "PICK A ", h("span", { text: "GAME" })),
-        v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${({ weekly: "this week's top scorer", runner: "farthest Relic Rush run this week", strike: "most Voxel Strike eliminations this week", crypt: "deepest Crypt Crawl run this week" })[p.rule] ?? `first to ${p.target} win${p.target === 1 ? "" : "s"}`}${p.leader ? ` · 👑 ${p.leader.name}, ${p.leader.text}` : ""}` }))) : null,
+        v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${({ weekly: "this week's top scorer", runner: "farthest Relic Rush run this week", strike: "most Voxel Strike eliminations this week", crypt: "deepest Crypt Crawl run this week", realm: "most monsters slain in Blocklands this week" })[p.rule] ?? `first to ${p.target} win${p.target === 1 ? "" : "s"}`}${p.leader ? ` · 👑 ${p.leader.name}, ${p.leader.text}` : ""}` }))) : null,
         ...cards, h("div", { class: "startbar" }, rounds, start),
         host ? h("p", { class: "hint", text: "Everyone in the voice channel can join by opening the Activity." }) : null),
       h("div", { class: "side" }, playersPanel(v), board)));
@@ -496,7 +496,7 @@ const sfx = (() => {
   let ac = null, master = null, muted = false;
   try { muted = localStorage.getItem("svc_arcade_mute") === "1"; } catch { /* no storage */ }
   const ctx = () => {
-    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination); } catch { return null; } }
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.6; master.connect(ac.destination); } catch { return null; } }
     if (ac.state === "suspended") ac.resume().catch(() => {});
     return ac;
   };
@@ -508,6 +508,23 @@ const sfx = (() => {
   const tone = (a, t, freq, peak, decay, type = "sine", attack = 0.002, slideTo = null) => { const o = a.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + decay); env(a, o, t, peak, attack, decay); o.start(t); o.stop(t + attack + decay + 0.05); };
   const burst = (a, t, freq, q, peak, decay, type = "bandpass") => { const n = a.createBufferSource(); n.buffer = noise(a); const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; n.connect(f); env(a, f, t, peak, 0.001, decay); n.start(t, Math.random() * 0.3); n.stop(t + decay + 0.05); };
   const at = (a, delay) => a.currentTime + Math.max(0, delay);
+  // recorded sounds, fetched once and kept: the table games' cards and chips, wins and losses, and everything in the 3D games
+  const bufs = new Map(), ready = new Map();
+  const load = name => {
+    let p = bufs.get(name);
+    if (!p) {
+      p = fetch(`./sounds/${name}.mp3`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then(b => new Promise((ok, no) => { const a = ctx(); if (!a) return no(new Error("no audio")); a.decodeAudioData(b, ok, no); }))
+        .then(buf => { ready.set(name, buf); return buf; }).catch(() => null);
+      bufs.set(name, p);
+    }
+    return p;
+  };
+  const playBuf = (a, buf, t, vol = 1, rate = 1) => { const s = a.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; const g = a.createGain(); g.gain.value = vol; s.connect(g); g.connect(master); s.start(t); return { s, g }; };
+  // where a recording does a better job than the synth, it takes over once it's loaded
+  const RECORDED = { card: [["card_draw_1", "card_draw_2", "card_draw_3"], 0.9], chip: [["chips_place_1", "chips_place_2", "chips_place_3"], 0.8], win: [["vibraphone_level_complete"], 0.7], lose: [["vibraphone_defeated"], 0.7], turn: [["select_2"], 0.6], foul: [["synth_error"], 0.6] };
+  let warmed = false;
+  const warm = () => { if (warmed) return; warmed = true; for (const [names] of Object.values(RECORDED)) names.forEach(load); };
   const vol = (v, full) => Math.min(1, Math.max(0.04, v / full));
   const play = {
     // the tip of the cue on the cue ball
@@ -527,9 +544,30 @@ const sfx = (() => {
   };
   return {
     get muted() { return muted; },
-    toggle() { muted = !muted; try { localStorage.setItem("svc_arcade_mute", muted ? "1" : "0"); } catch { /* fine */ } return muted; },
+    toggle() { muted = !muted; try { localStorage.setItem("svc_arcade_mute", muted ? "1" : "0"); } catch { /* fine */ } if (master) master.gain.value = muted ? 0 : 0.6; return muted; },
+    /** a recorded sound by name (see /activity/sounds) */
+    sample(name, { vol = 1, rate = 1, delay = 0 } = {}) {
+      if (muted) return; const a = ctx(); if (!a) return;
+      const buf = ready.get(name);
+      if (buf) { if (a.state === "running") try { playBuf(a, buf, at(a, delay), vol, rate); } catch { /* fine */ } return; }
+      load(name); // first time: it'll be ready for the next one
+    },
+    preload(names) { if (ctx()) names.forEach(load); },
+    /** a looping recording (music, ambience) with a volume you can fade */
+    loop(name, vol = 0.3) {
+      const a = ctx(); if (!a) return null; let node = null, gone = false, want = vol;
+      load(name).then(buf => { if (!buf || gone) return; node = playBuf(a, buf, a.currentTime, want); node.s.loop = true; });
+      return {
+        set(v, secs = 1) { want = v; if (node) { const g = node.g.gain; g.cancelScheduledValues(a.currentTime); g.setValueAtTime(g.value, a.currentTime); g.linearRampToValueAtTime(v, a.currentTime + secs); } },
+        stop() { gone = true; try { node?.s.stop(); } catch { /* fine */ } }
+      };
+    },
     /** play a named sound, `delay` seconds from now */
-    play(name, v = 1000, delay = 0) { if (muted) return; const a = ctx(); if (!a || a.state !== "running" || !play[name]) return; try { play[name](a, at(a, delay), v); } catch { /* never let sound break the game */ } },
+    play(name, v = 1000, delay = 0) {
+      if (muted) return; const a = ctx(); if (!a || a.state !== "running" || !play[name]) return; warm();
+      const rec = RECORDED[name], buf = rec && ready.get(rec[0][Math.floor(Math.random() * rec[0].length)]);
+      try { if (buf) playBuf(a, buf, at(a, delay), rec[1], 0.96 + Math.random() * 0.08); else play[name](a, at(a, delay), v); } catch { /* never let sound break the game */ }
+    },
     /** a shot's sounds, lined up with its replay */
     shot(list, startedAt) {
       if (muted || !Array.isArray(list)) return;

@@ -134,12 +134,26 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     }
     return h("div", { class: "screen vsscreen" }, turnHeader(v, "💀 Crypt Crawl"), cryptRun.el);
   }
+  // ---------- Blocklands: the server's survival world, in its own file ----------
+  let realmRun = null;
+  function realmScreen(v, t) {
+    if (!t.match) return h("div", { class: "screen vsscreen" }, turnHeader(v, "⛏️ Blocklands"), h("div", { class: "vs" }, h("div", { class: "rr-loading", text: "Opening your server's world…" })));
+    if (!realmRun || realmRun.match !== t.match) {
+      realmRun?.ctl?.destroy?.();
+      const el = h("div", { class: "vs" }, h("div", { class: "rr-loading", text: "Opening your server's world…" }));
+      realmRun = { match: t.match, el, ctl: null }; const mine = realmRun;
+      import("./realm.js").then(m => { if (realmRun === mine) mine.ctl = m.mountRealm(el, { h, sfx, match: t.match, token: () => S.session }); })
+        .catch(() => { el.replaceChildren(h("div", { class: "rr-loading", text: "Blocklands needs 3D graphics, which this device can't do right now." })); });
+    }
+    return h("div", { class: "screen vsscreen" }, turnHeader(v, "⛏️ Blocklands"), realmRun.el);
+  }
   function turnScreen(v) {
     const t = v.turn;
     if (t.kind === "runner") return runnerScreen(v, t);
     if (t.kind === "fps") return fpsScreen(v, t);
     if (t.kind === "hop") return hopScreen(v, t);
     if (t.kind === "crypt") return cryptScreen(v, t);
+    if (t.kind === "realm") return realmScreen(v, t);
     // little sounds as things happen
     const sig = JSON.stringify([t.phase, t.hand, t.dealer?.cards?.length, t.seats?.map(s => s.cards?.length ?? s.count), t.last, t.bid, Boolean(t.reveal)]);
     if (turnSeen && sig !== turnSeen) { if (t.kind === "connect4") sfx.play("chip"); else if (t.kind === "liars") sfx.play(t.reveal ? "rail" : "card"); else sfx.play("card"); }
