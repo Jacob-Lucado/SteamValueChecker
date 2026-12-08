@@ -82,7 +82,10 @@ export function createHotel({ clientId, publicUrl = null, now = () => Date.now()
         if (key) { packed.set(key, body); if (packed.size > 80) packed.delete(packed.keys().next().value); }
       } else await up.body.cancel().catch(() => {});
       if (head.etag) head.etag = `W/"r3-${String(head.etag).replace(/^W\//, "").replace(/"/g, "")}"`;
-      delete head["last-modified"];
+      delete head["last-modified"]; delete head.expires;
+      // always checked with us before use, so the next change to how we rewrite reaches everyone at once
+      head["Cache-Control"] = "no-cache";
+      if (head.etag && String(req.headers["if-none-match"] ?? "") === head.etag) { await up.body?.cancel().catch(() => {}); res.writeHead(304, head); res.end(); return true; }
       res.writeHead(up.status, { ...head, "Content-Length": body.length, Vary: "Accept-Encoding", ...(enc ? { "Content-Encoding": enc } : {}) });
       res.end(req.method === "HEAD" ? undefined : body); return true;
     }
