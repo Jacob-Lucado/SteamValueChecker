@@ -286,5 +286,52 @@ const liars = {
     }
 };
 
-export const TURN_GAMES = { blackjack, connect4, liars };
+// ---------- Relic Rush: an endless runner race ----------
+// Everyone runs the same course (built in each browser from one shared seed) at the same moment. The server only keeps
+// the race: how far each runner got, their relics, and when they fell. Score = metres run + 5 per relic.
+const RUN_LEAD = 4000, RUN_LIMIT = 6 * 60_000, RUN_SILENT = 12_000;
+/** The farthest anyone can have run after t seconds: 9 m/s, speeding up 0.12 m/s every second, up to 22 m/s. */
+export function runMax(t) { if (t <= 0) return 0; const tc = (22 - 9) / 0.12; return t <= tc ? 9 * t + 0.06 * t * t : 9 * tc + 0.06 * tc * tc + 22 * (t - tc); }
+export const runScore = s => Math.floor(s.dist) + s.coins * 5;
+const runner = {
+    name: "Relic Rush", min: 1, max: 8,
+    create(players, { rand, now }) {
+        return { kind: "runner", seed: Math.floor(rand() * 2 ** 31), startAt: now + RUN_LEAD, limit: now + RUN_LEAD + RUN_LIMIT, over: false, log: [],
+            seats: players.slice(0, 8).map(p => ({ ...seat(p), dist: 0, coins: 0, dead: false, why: null, at: now + RUN_LEAD, fallAt: p.bot ? 200 + rand() * 1500 * (0.5 + (p.skill ?? 0.55)) : null })) };
+    },
+    act(g, id, m, { now }) {
+        const s = g.seats.find(x => x.id === id);
+        if (!s) return "You're not in this race.";
+        if (s.dead || g.over) return null;
+        const t = (now - g.startAt) / 1000; if (t < 0) return null;
+        const d = Number(m.dist);
+        if (Number.isFinite(d)) s.dist = Math.max(s.dist, Math.min(d, runMax(t) + 25)); // no running faster than the course allows
+        const c = Math.floor(Number(m.coins));
+        if (Number.isFinite(c)) s.coins = Math.max(s.coins, Math.min(c, Math.ceil(s.dist / 1.4)));
+        s.at = now;
+        if (m.type === "dead") { s.dead = true; s.why = String(m.why ?? "").slice(0, 40) || "fell"; g.log.push(`${s.name} ${s.why} at ${Math.floor(s.dist).toLocaleString("en-US")} m.`); }
+        return null;
+    },
+    step(g, { now, present }) {
+        if (g.over) return false;
+        const t = (now - g.startAt) / 1000; let changed = false;
+        if (t < 0) return false;
+        for (const s of g.seats) {
+            if (s.dead) continue;
+            if (s.bot) {
+                s.dist = Math.min(runMax(t) * (0.9 + 0.1 * s.skill), s.fallAt); s.coins = Math.floor(s.dist / 11 * (0.6 + s.skill)); changed = true;
+                if (s.dist >= s.fallAt) { s.dead = true; s.why = ["hit an obelisk", "missed a turn", "tripped a laser", "fell into the void"][Math.floor(s.fallAt) % 4]; g.log.push(`${s.name} ${s.why} at ${Math.floor(s.dist).toLocaleString("en-US")} m.`); }
+            } else if (!present(s.id) || now - s.at > RUN_SILENT) { s.dead = true; s.why = "left the race"; g.log.push(`${s.name} left the race.`); changed = true; }
+        }
+        if (g.seats.every(s => s.dead) || now >= g.limit) { g.over = true; changed = true; }
+        return changed;
+    },
+    view(g, me) {
+        return { kind: "runner", seed: g.seed, startAt: g.startAt, limit: g.limit, over: g.over, log: g.log.slice(-4),
+            players: g.seats.map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, dist: Math.floor(s.dist), coins: s.coins, dead: s.dead, why: s.why, score: runScore(s), me: s.id === me })) };
+    },
+    ranked: g => (g.over ? [...g.seats].sort((a, b) => runScore(b) - runScore(a)).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: runScore(s) })) : null)
+};
+
+export const TURN_GAMES = { blackjack, connect4, liars, runner };
 export { bjValue, c4Win, c4Best };

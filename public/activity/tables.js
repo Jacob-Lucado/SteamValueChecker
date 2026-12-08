@@ -1,6 +1,6 @@
 // Game Night Arcade's card and dice tables: Texas Hold'em, Blackjack, Connect Four and Liar's Dice.
 // app.js hands over the helpers they share and gets back the two screens it draws.
-export function createTables({ h, avatar, act, muteBtn, sfx, pmove }) {
+export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverNow, S }) {
   // ---------- Texas Hold'em ----------
   const SUIT = { s: "♠", h: "♥", d: "♦", c: "♣" };
   function cardEl(c, cls = "") {
@@ -75,8 +75,26 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove }) {
       h("div", { class: "where" }, muteBtn(), h("span", { class: "gname", text: label }), h("span", { class: "rnd", id: "turnsecs2" }), v.isHost ? h("button", { class: "btn ghost small", text: "End game", onclick: () => act({ action: "end" }) }) : null));
   }
   let turnSeen = "";
+  // ---------- Relic Rush: the 3D runner lives in its own file, loaded when a race starts ----------
+  let run = null;
+  function runnerScreen(v, t) {
+    if (!run || run.seed !== t.seed) {
+      run?.ctl?.destroy?.();
+      const el = h("div", { class: "rr" }, h("div", { class: "rr-loading", text: "Building the course…" }));
+      run = { seed: t.seed, el, ctl: null };
+      const mine = run;
+      import("./runner.js").then(m => {
+        if (run !== mine) return;
+        mine.ctl = m.mountRunner(el, { h, sfx, clock: serverNow, getRace: () => (S.view?.turn?.kind === "runner" ? S.view.turn : null),
+          // progress goes up a few times a second, outside the usual one-move-at-a-time guard
+          report: move => api("api/move", { instance: S.instance, move }).catch(() => {}) });
+      }).catch(() => { el.replaceChildren(h("div", { class: "rr-loading", text: "Relic Rush needs 3D graphics, which this device can't do right now." })); });
+    }
+    return h("div", { class: "screen rrscreen" }, turnHeader(v, "🏃 Relic Rush"), run.el);
+  }
   function turnScreen(v) {
     const t = v.turn;
+    if (t.kind === "runner") return runnerScreen(v, t);
     // little sounds as things happen
     const sig = JSON.stringify([t.phase, t.hand, t.dealer?.cards?.length, t.seats?.map(s => s.cards?.length ?? s.count), t.last, t.bid, Boolean(t.reveal)]);
     if (turnSeen && sig !== turnSeen) { if (t.kind === "connect4") sfx.play("chip"); else if (t.kind === "liars") sfx.play(t.reveal ? "rail" : "card"); else sfx.play("card"); }

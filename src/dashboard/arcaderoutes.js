@@ -17,6 +17,7 @@ const FILES = {
     "/activity/pool3d.js": ["activity/pool3d.js", "text/javascript; charset=utf-8"],
     "/activity/tables.js": ["activity/tables.js", "text/javascript; charset=utf-8"],
     "/activity/pool.js": ["activity/pool.js", "text/javascript; charset=utf-8"],
+    "/activity/runner.js": ["activity/runner.js", "text/javascript; charset=utf-8"],
     "/activity/three-0.187.js": ["activity/three-0.187.js", "text/javascript; charset=utf-8"],
     "/activity/logo.png": ["logo.png", "image/png"],
     "/activity/creator.png": ["creator.png", "image/png"],
@@ -124,7 +125,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 if (req.method === "GET" && p === "/activity/api/state") return out(res, 200, arcade.state({ instance: inst(url.searchParams.get("i")), userId: u.id, since: url.searchParams.get("s"), gen: url.searchParams.has("g") ? url.searchParams.get("g") : -1, seenShot: url.searchParams.has("ps") ? url.searchParams.get("ps") : -1 })), true;
                 if (req.method === "POST" && p === "/activity/api/move") {
                     const b = await body(req);
-                    const m = b.move && typeof b.move === "object" ? { type: String(b.move.type ?? ""), to: Number(b.move.to), bet: Number(b.move.bet), col: Number(b.move.col), q: Number(b.move.q), f: Number(b.move.f), ...(b.move.angle !== undefined ? { angle: Number(b.move.angle), power: Number(b.move.power), spin: b.move.spin, x: Number(b.move.x), y: Number(b.move.y), call: b.move.call } : {}) } : null;
+                    const m = b.move && typeof b.move === "object" ? { type: String(b.move.type ?? ""), to: Number(b.move.to), bet: Number(b.move.bet), col: Number(b.move.col), q: Number(b.move.q), f: Number(b.move.f), dist: Number(b.move.dist), coins: Number(b.move.coins), why: typeof b.move.why === "string" ? b.move.why.slice(0, 40) : undefined, ...(b.move.angle !== undefined ? { angle: Number(b.move.angle), power: Number(b.move.power), spin: b.move.spin, x: Number(b.move.x), y: Number(b.move.y), call: b.move.call } : {}) } : null;
                     return out(res, 200, arcade.move({ instance: inst(b.instance), userId: u.id, move: m })), true;
                 }
                 if (req.method === "POST" && p === "/activity/api/draw") {

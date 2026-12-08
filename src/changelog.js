@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.180", date: "2026-12-07", title: "New in the Arcade: Relic Rush", items: [
+        "Relic Rush is a 3D runner race down a floating temple path in space. Change lanes, jump energy barriers and gaps, slide under lasers and turn at every fork, grabbing relics as you go.",
+        "Everyone in the call runs the same course at the same time, with a live race bar showing where each runner is. Score is metres run plus 5 per relic. Bots race too.",
+        "Arrow keys or WASD to play (Space jumps). On a phone, swipe."
+    ] },
     { version: "2026.12.179", date: "2026-12-07", title: "Trivia joins Game Night Arcade", items: [
         "Trivia is part of Game Night Arcade now, with one page on the dashboard at /arcade. Old Trivia links take you there.",
         "Channel trivia (/together trivia) earns Arcade XP and counts toward your server's Arcade prizes, just like the games in a voice call.",
