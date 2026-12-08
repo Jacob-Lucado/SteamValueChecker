@@ -5,6 +5,7 @@
 // (made for them, linked to their Discord, the first time).
 import { randomBytes } from "node:crypto";
 import { Readable } from "node:stream";
+import { gzipSync, brotliCompressSync, createGzip, constants as Z } from "node:zlib";
 import { WebSocketServer, WebSocket } from "ws";
 
 export const HOTEL_URL = (process.env.HOTEL_URL || "https://retro.steamvaluechecker.com").replace(/\/+$/, "");
@@ -18,7 +19,7 @@ const WS_PATH = "/hotel-ws";
 export function createHotel({ clientId, publicUrl = null, now = () => Date.now(), fetchImpl = fetch, log = () => {} } = {}) {
   const allowedOrigins = publicUrl ? [new URL(publicUrl).origin] : [];
   const activityHost = clientId ? `${clientId}.discordsays.com` : null;
-  const codes = new Map();
+  const codes = new Map(), packed = new Map();
 
   /** A ticket into the hotel for a player the Arcade has signed in. */
   async function ticket(user) {
@@ -67,12 +68,25 @@ export function createHotel({ clientId, publicUrl = null, now = () => Date.now()
     // a redirect inside the hotel stays inside the hotel
     const loc = up.headers.get("location"); if (loc) head.Location = loc.startsWith(HOTEL_URL) ? loc.slice(HOTEL_URL.length) || "/" : loc;
     if (TEXT.test(type) && up.body) {
-      const body = Buffer.from(rewrite(await up.text()));
-      res.writeHead(up.status, { ...head, "Content-Length": body.length }); res.end(req.method === "HEAD" ? undefined : body); return true;
+      // rewritten once per version of the file, and sent compressed (the client's stylesheet alone is 2.6 MB)
+      const accept = String(req.headers["accept-encoding"] ?? ""), enc = /\bbr\b/.test(accept) ? "br" : /\bgzip\b/.test(accept) ? "gzip" : null;
+      const tag = up.headers.get("etag") || up.headers.get("last-modified");
+      const key = tag && up.status === 200 ? `${target}|${tag}|${enc}` : null;
+      let body = key ? packed.get(key) : null;
+      if (!body) {
+        const plain = Buffer.from(rewrite(await up.text()));
+        body = enc === "br" ? brotliCompressSync(plain, { params: { [Z.BROTLI_PARAM_QUALITY]: 5 } }) : enc === "gzip" ? gzipSync(plain, { level: 6 }) : plain;
+        if (key) { packed.set(key, body); if (packed.size > 80) packed.delete(packed.keys().next().value); }
+      } else await up.body.cancel().catch(() => {});
+      res.writeHead(up.status, { ...head, "Content-Length": body.length, Vary: "Accept-Encoding", ...(enc ? { "Content-Encoding": enc } : {}) });
+      res.end(req.method === "HEAD" ? undefined : body); return true;
     }
-    res.writeHead(up.status, head);
+    // scripts and other text-like files go out gzipped on the fly; pictures and furni bundles as they are
+    const zip = /javascript|wasm|svg|xml/.test(type) && /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""));
+    res.writeHead(up.status, zip ? { ...head, "Content-Encoding": "gzip", Vary: "Accept-Encoding" } : head);
     if (!up.body || req.method === "HEAD") { res.end(); return true; }
-    Readable.fromWeb(up.body).on("error", () => res.destroy()).pipe(res);
+    const stream = Readable.fromWeb(up.body).on("error", () => res.destroy());
+    (zip ? stream.pipe(createGzip({ level: 5 })) : stream).pipe(res);
     return true;
   }
 
