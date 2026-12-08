@@ -9,8 +9,10 @@ import { WebSocketServer, WebSocket } from "ws";
 
 export const HOTEL_URL = (process.env.HOTEL_URL || "https://retro.steamvaluechecker.com").replace(/\/+$/, "");
 // The hotel's own paths the client asks for: the client itself, its files, photos, voice notes and a few data feeds.
-const PATHS = /^\/(?:client(?:\/|$)|hotel-files\/|camera\/|usercontent\/|api\/gamedata\/|api\/badges\/leaderboard$|api\/public\/rooms\/)/;
-const TEXT = /^(?:text\/html|application\/json|text\/plain)/;
+const PATHS = /^\/(?:client(?:\/|$)|hotel-files\/|camera\/|usercontent\/|api\/gamedata\/|api\/badges\/leaderboard$|api\/public\/rooms\/|hotel-gfonts\/|hotel-gstatic\/)/;
+// the client's fonts come from Google, which Discord blocks too, so they come through here as well
+const FONTS = { "/hotel-gfonts/": "https://fonts.googleapis.com/", "/hotel-gstatic/": "https://fonts.gstatic.com/" };
+const TEXT = /^(?:text\/html|text\/css|application\/json|text\/plain)/;
 const WS_PATH = "/hotel-ws";
 
 export function createHotel({ clientId, publicUrl = null, now = () => Date.now(), fetchImpl = fetch, log = () => {} } = {}) {
@@ -44,6 +46,7 @@ export function createHotel({ clientId, publicUrl = null, now = () => Date.now()
 
   // the client's settings name the hotel's address; inside Discord everything has to come from ours
   const rewrite = text => {
+    text = text.split("https://fonts.googleapis.com/").join("/hotel-gfonts/").split("https://fonts.gstatic.com/").join("/hotel-gstatic/");
     if (!text.includes("retro.steamvaluechecker.com") && !text.includes(HOTEL_URL)) return text;
     const wsTo = activityHost ? `wss://${activityHost}${WS_PATH}` : WS_PATH;
     const host = HOTEL_URL.replace(/^https?:\/\//, "");
@@ -54,7 +57,9 @@ export function createHotel({ clientId, publicUrl = null, now = () => Date.now()
   async function proxy(req, res, url) {
     if (!wanted(url.pathname) || !["GET", "HEAD"].includes(req.method)) return false;
     let up;
-    try { up = await fetchImpl(HOTEL_URL + url.pathname + url.search, { headers: { Accept: String(req.headers.accept ?? "*/*"), ...(req.headers["if-none-match"] ? { "If-None-Match": String(req.headers["if-none-match"]) } : {}) }, redirect: "manual", signal: AbortSignal.timeout(60_000) }); }
+    const font = Object.keys(FONTS).find(k => url.pathname.startsWith(k));
+    const target = font ? FONTS[font] + url.pathname.slice(font.length) + url.search : HOTEL_URL + url.pathname + url.search;
+    try { up = await fetchImpl(target, { headers: { Accept: String(req.headers.accept ?? "*/*"), "User-Agent": String(req.headers["user-agent"] ?? "Mozilla/5.0"), ...(req.headers["if-none-match"] ? { "If-None-Match": String(req.headers["if-none-match"]) } : {}) }, redirect: "manual", signal: AbortSignal.timeout(60_000) }); }
     catch { res.writeHead(502, { "Content-Type": "text/plain" }); res.end("The hotel didn't answer."); return true; }
     const type = up.headers.get("content-type") ?? "application/octet-stream";
     const head = { "Content-Type": type, "Cache-Control": up.headers.get("cache-control") ?? "no-cache", "X-Content-Type-Options": "nosniff" };
