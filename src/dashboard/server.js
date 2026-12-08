@@ -1095,6 +1095,9 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     };
     // Arcade rewards: XP (and server XP where levels are on) and the prize shelf
     const arcadeRewards = createArcadeRewards({ db, vault: config.aiKeyVault ?? null, dm, publicUrl: config.publicUrl, now,
+        // winners are announced in the server's giveaway channel (from the giveaway setup); no channel set, no post
+        announce: async (guildId, payload) => { const ch = db.getGiveawaySettings?.(guildId)?.giveaway_channel_id; if (ch && rest?.sendMessage) await rest.sendMessage(ch, payload); },
+        playUrl: "https://discord.com/activities/1564149488426164324?link_id=0-1579592436198547598",
         guildName: id => (guildList ? guildList() : []).find(g => g.id === id)?.name ?? null,
         serverXp: async (guildId, userId, amount) => {
             const c = db.getCommunity?.(guildId);

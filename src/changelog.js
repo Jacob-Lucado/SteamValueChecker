@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.177", date: "2026-12-07", title: "Arcade prize winners get announced", items: [
+        "When someone wins a prize put up for grabs on the Trivia page, the bot announces it in your server's giveaway channel: who won, what they won and exactly how (top scorer of the week, or first to a number of Arcade wins), with a button to start the Arcade."
+    ] },
     { version: "2026.12.176", date: "2026-12-07", title: "Arcade pool: real pockets", items: [
         "The pockets on the pool table are real openings now, cut through the felt and rails with a leather-lined pocket you can see into.",
         "Pocketed balls roll over the lip and drop into the pocket instead of shrinking into a black dot."

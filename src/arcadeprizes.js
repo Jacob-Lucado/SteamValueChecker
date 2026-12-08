@@ -77,7 +77,7 @@ export function arcadeRewardStore({ run, get, all }) {
     };
 }
 
-export function createArcadeRewards({ db, vault = null, dm = null, publicUrl = null, guildName = () => null, serverXp = null, now = () => Date.now(), log = () => {} }) {
+export function createArcadeRewards({ db, vault = null, dm = null, announce = null, playUrl = null, publicUrl = null, guildName = () => null, serverXp = null, now = () => Date.now(), log = () => {} }) {
     const base = publicUrl ? String(publicUrl).replace(/\/$/, "") : null;
     const day = t => new Date(t).toISOString().slice(0, 10);
     const level = user => { const row = db.arcadeXp(user); const L = levelFromXp(row?.xp ?? 0); return { xp: row?.xp ?? 0, level: L.level, into: L.into, need: L.need, games: row?.games ?? 0, wins: row?.wins ?? 0 }; };
@@ -89,9 +89,30 @@ export function createArcadeRewards({ db, vault = null, dm = null, publicUrl = n
             fields: [{ name: "Get your prize", value: base ? `Open [your Arcade prizes](${base}/trivia) on the dashboard and press Reveal. It's only shown to you.` : "Open the dashboard's Trivia page and press Reveal." }] }],
             ...(base ? { components: [{ type: 1, components: [{ type: 2, style: 5, label: "Reveal my prize", url: `${base}/trivia` }] }] } : {}) }).catch(e => log(`arcade prize DM failed: ${e?.message ?? e}`));
     }
-    function award(prize, user, name) {
+    // A public "we have a winner" post in the server's giveaway channel, saying exactly how they earned it.
+    function shout(prize, how) {
+        if (!announce || !prize.winner_id) return;
+        const user = `<@${prize.winner_id}>`;
+        const story = prize.rule === "weekly"
+            ? `${user} finished the week as the **top scorer in Game Night Arcade**${how?.points ? ` with **${Number(how.points).toLocaleString("en-US")} points**` : ""}. Every game played in this server since the prize went up counted toward it.`
+            : `${user} was the **first to win ${prize.target} Arcade game${prize.target === 1 ? "" : "s"}** in this server since this prize went up.`;
+        const embed = { color: 0xfbbf24, author: { name: "Game Night Arcade · Prize won" }, title: "🏆 We have a winner!",
+            description: `${user} just won **${prize.title}**! 🎉`,
+            fields: [
+                { name: "🎮 How they won it", value: story, inline: false },
+                { name: "🎁 The prize", value: `**${prize.title}**${prize.enc ? "\nThe key went to the winner privately. Only they can reveal it." : ""}`, inline: true },
+                { name: "📅 Won", value: `<t:${Math.floor((prize.won_at ?? now()) / 1000)}:R>`, inline: true },
+                { name: "Want the next one?", value: "Start **Game Night Arcade** in any voice channel: trivia, poker, pool, Blackjack and more. Every game you play earns XP and counts toward prizes.", inline: false }
+            ],
+            ...(base ? { thumbnail: { url: `${base}/activity/art/emoji-arcade.png` }, image: { url: `${base}/activity/art/link-arcade.jpg` } } : {}),
+            footer: { text: "Prizes are set by this server's managers on the dashboard's Trivia page." } };
+        const buttons = [playUrl && { type: 2, style: 5, label: "Play Game Night Arcade", url: playUrl }, base && { type: 2, style: 5, label: "See the prizes", url: `${base}/trivia` }].filter(Boolean);
+        Promise.resolve(announce(prize.guild_id, { content: `🏆 Congrats ${user}!`, embeds: [embed], components: buttons.length ? [{ type: 1, components: buttons }] : [], allowed_mentions: { users: [String(prize.winner_id)] } }))
+            .catch(e => log(`arcade prize announcement failed: ${e?.message ?? e}`));
+    }
+    function award(prize, user, name, how = null) {
         if (!db.awardArcadePrize(prize.id, user, name, now())) return null;
-        const p = db.arcadePrize(prize.id); tell(p);
+        const p = db.arcadePrize(prize.id); tell(p); shout(p, how);
         return { id: p.id, title: p.title, winner: name };
     }
 
@@ -133,7 +154,7 @@ export function createArcadeRewards({ db, vault = null, dm = null, publicUrl = n
             const [best] = db.arcadeTopSince(prize.guild_id, Math.max(prize.created_at, prize.ends_at - WEEK), prize.ends_at);
             if (!best || !(Number(best.points) > 0)) { db.moveArcadePrize(prize.id, prize.ends_at + WEEK); continue; }
             const name = db.arcadeXp(best.user_id)?.name || "a player";
-            award(prize, best.user_id, name);
+            award(prize, best.user_id, name, { points: best.points });
         }
     }
 
