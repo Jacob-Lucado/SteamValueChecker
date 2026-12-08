@@ -2,7 +2,7 @@
 // Players move on their own screens and tell us where they are (we check it's possible); every shot is decided here,
 // against where everyone was at the moment the shooter saw them (we keep a second of history for that).
 import { WebSocketServer } from "ws";
-import { makeWorld, hitboxes, rayBox, raySphere, falloff, dirFrom, WEAPONS, WEAPON_LIST, MAPS, MAP_LIST, CAP_R, CAP_MS, KILL_PTS, P, TICK, MATCH_MS, TEAM_GOAL, RESPAWN_MS, SHIELD_MS, MAX_HP } from "../public/activity/fpsworld.js";
+import { makeWorld, hitboxes, rayBox, raySphere, falloff, dirFrom, WEAPONS, WEAPON_LIST, MAPS, MAP_LIST, SX, SY, SZ, CAP_R, CAP_MS, KILL_PTS, P, TICK, MATCH_MS, TEAM_GOAL, RESPAWN_MS, SHIELD_MS, MAX_HP } from "../public/activity/fpsworld.js";
 
 // one collision world per map, built once; matches take turns between the maps, newest first
 const worlds = {}, worldFor = id => (worlds[id] ??= makeWorld(id));
@@ -31,7 +31,7 @@ function fighter(m, p, i, team) {
   return { id: p.id, name: p.name, avatar: p.avatar ?? null, bot: Boolean(p.bot), skill: p.skill ?? 0.55, color: COLORS[i % COLORS.length], team, coins: 0, skin: Math.floor(m.rand() * 1e6), chatAt: 0,
     x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, crouch: false, ground: true, hp: MAX_HP, alive: false, respawnAt: 0, shieldUntil: 0, lastHurt: 0,
     weapon: "rifle", ammo: Object.fromEntries(WEAPON_LIST.map(w => [w, WEAPONS[w].mag])), reloadUntil: 0, nextShot: 0, kills: 0, deaths: 0, streak: 0, best: 0, headshots: 0,
-    hist: [], sock: null, rtt: 80, seen: 0, ai: { target: null, goal: null, react: 0, strafe: 1, strafeAt: 0, stuck: 0 } };
+    hist: [], sock: null, rtt: 80, seen: 0, ai: { target: null, goal: null, react: 0, strafe: 1, strafeAt: 0, stuck: 0, path: null, pathTo: null, repath: 0, burst: 0 } };
 }
 // spawn somewhere far from everyone else
 function spawn(m, f, at) {
@@ -74,7 +74,8 @@ function fire(m, f, { w, dirs, o }, now) {
       if (hit && hit.t < wall && (!best || hit.t < best.t)) best = { ...hit, who: t };
     }
     const end = best ? best.t : wall; if (!firstEnd) firstEnd = end;
-    if (best) { const prev = hits.get(best.who) ?? { dmg: 0, head: false }; prev.dmg += W.dmg * (best.head ? W.head : 1) * falloff(W, best.t); prev.head ||= best.head; hits.set(best.who, prev); }
+    // bots hit a little softer than people do
+    if (best) { const prev = hits.get(best.who) ?? { dmg: 0, head: false }; prev.dmg += W.dmg * (best.head ? W.head : 1) * falloff(W, best.t) * (f.bot && !best.who.bot ? 0.8 : 1); prev.head ||= best.head; hits.set(best.who, prev); }
   }
   emit(m, { e: "shot", id: f.id, w, o: eye.map(v => +v.toFixed(2)), d: (dirs?.[0] ?? look).map(v => +(+v).toFixed(3)), len: +(firstEnd ?? 60).toFixed(1) });
   for (const [t, h] of hits) hurt(m, f, t, Math.round(h.dmg), h.head, w, now);
@@ -95,53 +96,132 @@ function hurt(m, f, t, dmg, head, w, now) {
 
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)); // the short way round
 // ---- bots: pick a target they can see, strafe, close in, shoot with human-ish aim ----
+// ---- bot pathing: a walk map per level, searched with A* ----
+// A spot is somewhere a player can stand: solid below, two clear blocks for the body. From a spot you can walk to the
+// eight around it if it's no more than one block up (players step up ledges) or up to four down; diagonals need both
+// sides clear so nobody clips a corner. Spots hugging a wall cost a little more, so paths keep off the walls.
+const navs = {};
+function navFor(m) {
+  if (navs[m.map]) return navs[m.map];
+  const w = m.world, id = (x, y, z) => (y * SZ + z) * SX + x;
+  const open = (x, y, z) => !w.at(x, y, z) && !w.at(x, y + 1, z);
+  const stand = (x, y, z) => x > 0 && z > 0 && x < SX - 1 && z < SZ - 1 && y > 0 && y < SY - 2 && w.at(x, y - 1, z) && open(x, y, z);
+  const tops = new Map(); // column -> heights you can stand at
+  for (let z = 1; z < SZ - 1; z++) for (let x = 1; x < SX - 1; x++) { const hs = []; for (let y = 1; y < SY - 2; y++) if (stand(x, y, z)) hs.push(y); if (hs.length) tops.set(x + z * SX, hs); }
+  const links = new Map(), cost = new Map();
+  for (const [col, hs] of tops) {
+    const x = col % SX, z = Math.floor(col / SX);
+    for (const y of hs) {
+      const out = [], near = [];
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const nh = tops.get(x + dx + (z + dz) * SX); if (!nh) { if (!dx || !dz) near.push(1); continue; }
+        for (const ny of nh) {
+          if (ny - y > 1 || y - ny > 4) continue;
+          if (ny > y && w.at(x, y + 2, z)) continue; // no headroom to step up
+          if (dx && dz && !(open(x + dx, Math.max(y, ny), z) && open(x, Math.max(y, ny), z + dz))) continue;
+          out.push([id(x + dx, ny, z + dz), dx && dz ? 1.414 : 1]);
+        }
+      }
+      links.set(id(x, y, z), out); cost.set(id(x, y, z), near.length ? 0.6 : 0);
+    }
+  }
+  // the nearest spot to a position: same column at or below the feet first, then the closest one around it
+  function spot(px, py, pz) {
+    const cx = Math.floor(px), cz = Math.floor(pz); let best = null, bd = Infinity;
+    for (let r = 0; r <= 3 && best === null; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      for (const y of tops.get(cx + dx + (cz + dz) * SX) ?? []) { const d = Math.hypot(dx, dz) + Math.abs(y - py) * 1.5; if (d < bd) { bd = d; best = id(cx + dx, y, cz + dz); } }
+    }
+    return best;
+  }
+  const where = n => [n % SX + 0.5, Math.floor(n / (SX * SZ)), Math.floor(n / SX) % SZ + 0.5];
+  function path(from, to) {
+    if (from === null || to === null) return null;
+    if (from === to) return [to];
+    const [tx, , tz] = where(to), g = new Map([[from, 0]]), came = new Map(), heap = [[0, from]];
+    const push = e => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let s = i; if (l < heap.length && heap[l][0] < heap[s][0]) s = l; if (r < heap.length && heap[r][0] < heap[s][0]) s = r; if (s === i) break; [heap[s], heap[i]] = [heap[i], heap[s]]; i = s; } } return top; };
+    let steps = 0;
+    while (heap.length && steps++ < 6000) {
+      const [, n] = pop(); if (n === to) break;
+      for (const [nb, c] of links.get(n) ?? []) {
+        const ng = g.get(n) + c + cost.get(nb);
+        if (ng < (g.get(nb) ?? Infinity)) { g.set(nb, ng); came.set(nb, n); const [x, , z] = where(nb); push([ng + Math.hypot(x - tx, z - tz), nb]); }
+      }
+    }
+    if (!came.has(to)) return null;
+    const out = [to]; let n = to; while (came.has(n) && came.get(n) !== from) { n = came.get(n); out.push(n); } return out.reverse();
+  }
+  return (navs[m.map] = { spot, path, where });
+}
+
 function botThink(m, f, now, dt) {
-  const ai = f.ai, eye = [f.x, f.y + P.eye, f.z];
+  const ai = f.ai, eye = [f.x, f.y + P.eye, f.z], nav = navFor(m);
   const visible = t => { const dx = t.x - f.x, dy = t.y + 1.3 - eye[1], dz = t.z - f.z, d = Math.hypot(dx, dy, dz); return m.world.ray(eye[0], eye[1], eye[2], dx / d, dy / d, dz / d, d).t >= d - 0.4 ? d : null; };
   if (!ai.target || !ai.target.alive || now > ai.retarget) {
     let best = null, bd = Infinity;
     for (const t of m.players.values()) if (t !== f && t.alive && t.team !== f.team && now >= t.shieldUntil - 500) { const d = visible(t); if (d !== null && d < bd) { bd = d; best = t; } }
-    if (best !== ai.target) ai.react = now + 350 + (1 - f.skill) * 500;
-    ai.target = best; ai.retarget = now + 600;
+    // a new face takes a moment to react to: slower than before, so you get the first shots in
+    if (best !== ai.target) { ai.react = now + 650 + (1 - f.skill) * 700; ai.trackFrom = now; }
+    ai.target = best; ai.retarget = now + 700;
   }
-  const t = ai.target && ai.target.alive ? ai.target : null, dist = t ? visible(t) : null;
-  // where to go: toward the target, or a wander goal
-  // mostly go and take a point the team doesn't hold; sometimes roam
+  const t = ai.target && ai.target.alive ? ai.target : null, dist = t ? visible(t) : null, seen = t && dist !== null;
+  // where to go: mostly a point the team doesn't hold (nearest first), sometimes a roam spot
   const want = m.points.filter(p => p.owner !== f.team);
-  if (!ai.goal || (Math.hypot(ai.goal[0] - f.x, ai.goal[2] - f.z) < 2 && !ai.holding) || now > ai.goalUntil) {
-    if (want.length && m.rand() < 0.8) { const p = want.sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[m.rand() < 0.7 ? 0 : want.length - 1]; ai.goal = [p.x + (m.rand() - 0.5) * 3, p.y, p.z + (m.rand() - 0.5) * 3]; ai.goalUntil = now + 14000; }
-    else { const s = m.def.spawns[Math.floor(m.rand() * m.def.spawns.length)]; ai.goal = [s[0] + (m.rand() - 0.5) * 6, s[1], s[2] + (m.rand() - 0.5) * 6]; ai.goalUntil = now + 9000; }
+  if (!ai.goal || (Math.hypot(ai.goal[0] - f.x, ai.goal[2] - f.z) < 1.5 && !ai.holding) || now > ai.goalUntil) {
+    if (want.length && m.rand() < 0.8) { const p = want.sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[m.rand() < 0.7 ? 0 : want.length - 1]; ai.goal = [p.x + (m.rand() - 0.5) * 3, p.y, p.z + (m.rand() - 0.5) * 3]; ai.goalUntil = now + 16000; }
+    else { const s = m.def.spawns[Math.floor(m.rand() * m.def.spawns.length)]; ai.goal = [s[0] + (m.rand() - 0.5) * 4, s[1], s[2] + (m.rand() - 0.5) * 4]; ai.goalUntil = now + 10000; }
+    ai.path = null;
   }
   ai.holding = m.points.some(p => p.owner !== f.team && Math.hypot(p.x - f.x, p.z - f.z) < 3); // stay on a point until it's ours
-  const gx = t && dist !== null ? t.x : ai.goal[0], gz = t && dist !== null ? t.z : ai.goal[2];
-  let ang = Math.atan2(-(gx - f.x), -(gz - f.z));
-  if (now > ai.strafeAt) { ai.strafe = m.rand() < 0.5 ? -1 : 1; ai.strafeAt = now + 600 + m.rand() * 900; }
-  const wantDist = f.weapon === "shotgun" ? 4 : f.weapon === "sniper" ? 22 : 11;
-  let fwd = t && dist !== null ? (dist > wantDist + 2 ? 1 : dist < wantDist - 3 ? -0.6 : 0) : ai.holding ? 0 : 1, side = t && dist !== null ? ai.strafe * 0.9 : ai.holding ? ai.strafe * 0.4 : 0;
-  const speed = P.walk * (t ? 0.9 : 1);
-  f.vx = (-Math.sin(ang) * fwd + Math.cos(ang) * side) * speed; f.vz = (-Math.cos(ang) * fwd - Math.sin(ang) * side) * speed;
+  // chase a target it can see only when too far for its gun; otherwise head for the goal
+  const wantDist = f.weapon === "shotgun" ? 5 : f.weapon === "sniper" ? 22 : 12;
+  const dest = seen && dist > wantDist + 3 ? [t.x, t.y, t.z] : ai.goal;
+  const destSpot = nav.spot(dest[0], dest[1], dest[2]);
+  if (!ai.path || ai.pathTo !== destSpot || now > ai.repath) { ai.path = nav.path(nav.spot(f.x, f.y, f.z), destSpot) ?? []; ai.pathTo = destSpot; ai.repath = now + 1500 + m.rand() * 500; }
+  // follow the path: drop waypoints once reached, and skip ahead when the next-but-one is straight ahead and close
+  while (ai.path.length) { const [wx, wy, wz] = nav.where(ai.path[0]); if (Math.hypot(wx - f.x, wz - f.z) < 0.55 && Math.abs(wy - f.y) < 1.2) ai.path.shift(); else break; }
+  let tx = dest[0], tz = dest[2];
+  if (ai.path.length) { const [wx, , wz] = nav.where(ai.path[0]); tx = wx; tz = wz; }
+  const ang = Math.atan2(-(tx - f.x), -(tz - f.z));
+  if (now > ai.strafeAt) { ai.strafe = m.rand() < 0.5 ? -1 : 1; ai.strafeAt = now + 700 + m.rand() * 1000; }
+  const arrived = !ai.path.length && Math.hypot(tx - f.x, tz - f.z) < 0.8;
+  let mx = 0, mz = 0;
+  if (seen && dist <= wantDist + 3) {
+    // in a fight at a good range: sidestep, and back off a little if they're right on top of it
+    const away = Math.atan2(-(t.x - f.x), -(t.z - f.z)), back = dist < wantDist - 3 ? -0.5 : 0;
+    mx = -Math.sin(away) * back + Math.cos(away) * ai.strafe * 0.7; mz = -Math.cos(away) * back - Math.sin(away) * ai.strafe * 0.7;
+  } else if (!arrived) { mx = -Math.sin(ang); mz = -Math.cos(ang); }
+  else if (ai.holding) { mx = Math.cos(ang + now / 900) * 0.35; mz = Math.sin(ang + now / 900) * 0.35; } // shuffle about on the point
+  const speed = seen ? P.walk * 0.85 : P.walk;
+  f.vx += (mx * speed - f.vx) * Math.min(1, dt * 10); f.vz += (mz * speed - f.vz) * Math.min(1, dt * 10);
   const bx = f.x, bz = f.z;
   m.world.move(f, dt);
-  if (Math.hypot(f.x - bx, f.z - bz) < speed * dt * 0.3) { if (++ai.stuck > 8 && f.ground) { f.vy = P.jump; ai.stuck = 0; ai.goal = null; } } else ai.stuck = 0;
-  // weapon for the range
-  if (t && dist !== null) { const want = dist < 7 ? "shotgun" : dist > 26 && f.skill > 0.5 ? "sniper" : "rifle"; if (want !== f.weapon && now > f.reloadUntil) { f.weapon = want; f.nextShot = now + 350; } }
-  // aim (with an error that shrinks the longer it tracks) and fire
-  if (t && dist !== null) {
-    const ty = t.y + (m.rand() < 0.18 * f.skill ? 1.55 : 1.0) - (f.y + P.eye);
+  // properly stuck (bumped by someone, or the path was wrong): hop, and plan again
+  if ((mx || mz) && Math.hypot(f.x - bx, f.z - bz) < speed * dt * 0.25) { if (++ai.stuck > 10 && f.ground) { f.vy = P.jump; ai.stuck = 0; ai.path = null; } } else ai.stuck = 0;
+  // weapon for the range (bots only pick up the sniper when they're among the better ones)
+  if (seen) { const pick = dist < 7 ? "shotgun" : dist > 28 && f.skill > 0.6 ? "sniper" : "rifle"; if (pick !== f.weapon && now > f.reloadUntil) { f.weapon = pick; f.nextShot = now + 450; } }
+  // aim: they turn slower than a person, start off target and settle in over about two seconds of tracking
+  if (seen) {
+    const ty = t.y + (m.rand() < 0.07 * f.skill ? 1.55 : 1.0) - (f.y + P.eye);
     const yaw = Math.atan2(-(t.x - f.x), -(t.z - f.z)), pitch = Math.atan2(ty, Math.hypot(t.x - f.x, t.z - f.z));
-    const err = (0.11 - f.skill * 0.08) * (1 + dist / 25);
-    f.yaw += Math.max(-dt * 6, Math.min(dt * 6, turnTo(f.yaw, yaw))); // turns at most about 340 degrees a second
+    const settle = Math.min(1, (now - (ai.trackFrom ?? now)) / 2200), moving = Math.hypot(f.vx, f.vz) > 2 ? 1.35 : 1;
+    const err = (0.2 - f.skill * 0.08) * (1.25 - settle * 0.55) * (1 + dist / 18) * moving;
+    f.yaw += Math.max(-dt * 3.6, Math.min(dt * 3.6, turnTo(f.yaw, yaw))); // about 200 degrees a second
     f.pitch = pitch;
-    if (now > ai.react) {
+    const onTarget = Math.abs(turnTo(f.yaw, yaw)) < 0.25;
+    if (now > ai.react && onTarget) {
       const W = WEAPONS[f.weapon];
-      if (f.ammo[f.weapon] <= 0 && now >= f.reloadUntil) { f.reloadUntil = now + W.reload; f.ammo[f.weapon] = W.mag; }
-      else if (now >= f.nextShot && now >= f.reloadUntil) {
+      if (f.ammo[f.weapon] <= 0 && now >= f.reloadUntil) { f.reloadUntil = now + W.reload * 1.2; f.ammo[f.weapon] = W.mag; }
+      else if (now >= f.nextShot && now >= f.reloadUntil && now >= (ai.pauseUntil ?? 0)) {
         const dirs = Array.from({ length: W.pellets }, () => dirFrom(f.yaw + (m.rand() - 0.5) * (err + W.spread), f.pitch + (m.rand() - 0.5) * (err + W.spread)));
         fire(m, f, { w: f.weapon, dirs }, now);
-        if (!W.auto) f.nextShot += 200 + m.rand() * 300;
+        if (!W.auto) f.nextShot += 380 + m.rand() * 450;
+        // automatic guns go in short bursts with a breather between
+        else if (++ai.burst >= 3 + Math.floor(m.rand() * 4)) { ai.burst = 0; ai.pauseUntil = now + 450 + m.rand() * 500; }
       }
     }
-  } else { f.yaw += turnTo(f.yaw, ang) * Math.min(1, dt * 4); f.pitch *= 0.9; }
+  } else { ai.burst = 0; f.yaw += turnTo(f.yaw, ang) * Math.min(1, dt * 4); f.pitch *= 0.9; }
 }
 
 function tick(m, now) {
@@ -245,7 +325,7 @@ export const fpsGame = {
     // fill quiet matches with bots so there's always something to shoot at
     const crew = players.slice(0, 8).map(p => ({ ...p })); let b = 0;
     // at least 4 fighters, and even teams
-    while (crew.length < 4 || (crew.length % 2 && crew.length < 8)) { const n = BOT_NAMES[b++ % BOT_NAMES.length]; crew.push({ id: "bot-fps-" + n.toLowerCase() + "-" + b, name: n + " 🤖", bot: true, skill: 0.35 + rand() * 0.4 }); }
+    while (crew.length < 4 || (crew.length % 2 && crew.length < 8)) { const n = BOT_NAMES[b++ % BOT_NAMES.length]; crew.push({ id: "bot-fps-" + n.toLowerCase() + "-" + b, name: n + " 🤖", bot: true, skill: 0.25 + rand() * 0.45 }); }
     const m = newMatch({ players: crew, rand, now, onEnd: ranked => { g.ranked = ranked; g.over = true; } });
     g.match = m.id;
     return g;

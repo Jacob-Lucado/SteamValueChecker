@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.185", date: "2026-12-07", title: "Voxel Strike: smarter bots that are easier to beat", items: [
+        "Bots now plan real routes around walls, up steps and ledges, and through doorways, so they stop walking into walls and actually reach the points.",
+        "They keep away from walls as they move, give up on a bad route and plan a new one, and wander about on a point while they capture it.",
+        "In a fight they're easier: they take longer to react when they first see you, turn slower, start off target and only settle in after a couple of seconds, and fire in short bursts with pauses.",
+        "Bots deal 20% less damage to players, land far fewer headshots, and only the better ones pick up the sniper."
+      ] },
     { version: "2026.12.184", date: "2026-12-07", title: "Voxel Strike: new map, Ancient Ruins", items: [
         "A second map is here: Ancient Ruins, a crumbling temple courtyard in a pine wood at golden hour.",
         "B sits on the temple floor beside the altar, ringed by carved pillars. A and C are roofless shrines on either side, and each team has a raised ledge with a gold chest along its back wall.",
