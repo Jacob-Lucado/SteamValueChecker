@@ -672,12 +672,19 @@ img { display: block; }
 /* ---------- full screen / big mode: the game fills the whole Activity window ---------- */
 .hdrbtns { display: inline-flex; gap: 6px; align-items: center; }
 .fullbtn { font-size: 15px; min-width: 34px; }
-body.bigmode #app { max-width: none; padding: 4px 6px 6px; }
+body.bigmode #app { max-width: none; padding: 0; min-height: 100vh; }
+/* the 3D games take the whole window, edge to edge; the header shrinks to a little bar floating over the top */
+body.bigmode .rrscreen, body.bigmode .vsscreen { position: fixed; inset: 0; height: auto; z-index: 40; }
+body.bigmode .rr, body.bigmode .vs { position: absolute; inset: 0; margin: 0; border: 0; border-radius: 0; min-height: 0; box-shadow: none; }
+/* (down the right edge, where none of the games keep anything) */
+body.bigmode .rrscreen > .top, body.bigmode .vsscreen > .top { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); z-index: 45; margin: 0; padding: 6px 4px; border-radius: 12px;
+  background: #05081acc; opacity: .45; transition: opacity .2s; }
+body.bigmode .rrscreen > .top .where, body.bigmode .vsscreen > .top .where, body.bigmode .rrscreen > .top .hdrbtns, body.bigmode .vsscreen > .top .hdrbtns { flex-direction: column; }
+body.bigmode .rrscreen > .top:hover, body.bigmode .vsscreen > .top:hover { opacity: 1; }
+body.bigmode .top .brand, body.bigmode .rrscreen > .top .gname, body.bigmode .vsscreen > .top .gname, body.bigmode .rrscreen > .top .rnd, body.bigmode .vsscreen > .top .rnd { display: none; }
+/* everywhere else (lobby, tables) the page just drops its margins and uses the full width */
+body.bigmode .screen:not(.rrscreen):not(.vsscreen) { padding: 6px 10px; }
 body.bigmode .top { margin-bottom: 4px; }
-body.bigmode .top .brand { display: none; }
-body.bigmode .rr, body.bigmode .vs { margin: 0; border-radius: 10px; }
-body.bigmode .rrscreen, body.bigmode .vsscreen { height: calc(100vh - 10px); }
-body.bigmode .vsscreen .vs { flex: 1; min-height: 0; }
 /* ---------- the game menu (Esc / ⚙): frames from the interface kit, key caps from the keyboard set ---------- */
 .gm { position: fixed; inset: 0; z-index: 90; display: none; place-items: center; background: #04060dcc; backdrop-filter: blur(6px); font-family: Inter, system-ui, sans-serif; color: #e9edf6; }
 .gm.open { display: grid; }
