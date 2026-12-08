@@ -1,119 +1,247 @@
-// A page of the dashboard, split out of app.js.
-// app.js hands over its helpers (ctx) and calls TriviaUI.view(ctx).
+// The Trivia & Game Night Arcade page of the dashboard, split out of app.js.
+// app.js hands over its helpers (ctx) and calls TriviaUI.view(ctx). The look lives in /arcadehub.css.
 (function (root) {
   "use strict";
+  const ARCADE_LINK = "https://discord.com/activities/1564149488426164324?link_id=0-1579592436198547598";
+  const GROUPS = { table: "Table games", number: "Guess the number", quick: "Quick-fire", party: "Big party" };
+  const STEAM_KEY = /^[A-Z0-9]{5}(-[A-Z0-9]{5}){2,4}$/i;
+  const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  let cssReady = null;
+  const loadCss = () => (cssReady ??= new Promise(res => {
+    if (document.querySelector('link[href="/arcadehub.css"]')) return res();
+    const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/arcadehub.css"; l.onload = l.onerror = () => res(); document.head.append(l);
+  }));
+
   async function view(ctx) {
-    const { api, app, busy, field, h, pageHead, select, serverPicker, state, toast } = ctx;
+    const { api, app, busy, h, select, serverPicker, state, toast } = ctx;
+    await loadCss();
     const servers = state.me.servers.filter(g => g.bot !== false);
-    const guild = serverPicker(servers), out = h("div");
-    app.replaceChildren(pageHead("Trivia", "Guess the game from clues that get easier. Tap the right title; the sooner you get it, the more points. Scores add up per server. In Discord: /together trivia.",),
-      h("div", { class: "panel" }, servers.length > 1 ? field("Server", guild) : null), out);
+    const guild = serverPicker(servers);
+    const page = h("div", { class: "ah" });
+    app.replaceChildren(page);
+    const timers = new Set();
+    const every = (ms, fn) => { const t = setInterval(() => { if (!document.body.contains(page)) { clearInterval(t); timers.delete(t); return; } fn(); }, ms); timers.add(t); return t; };
+    const sec = (icon, title, ...kids) => h("section", { class: "ah-sec" }, h("h3", { class: "ah-h" }, h("i", { text: icon }), title), ...kids);
+    const btn = (text, cls, onclick, attrs = {}) => h("button", { class: "ah-btn " + (cls || ""), type: "button", text, onclick, ...attrs });
+    const labeled = (text, el) => h("label", { class: "f" }, text, el);
+
     async function load() {
-      if (!servers.length) { out.replaceChildren(h("p", { class: "muted", text: "Invite the bot to a server first." })); return; }
-      let d;
-      try { d = await api("/api/trivia?guild=" + encodeURIComponent(guild.value)); } catch (e) { out.replaceChildren(h("div", { class: "notice warn", text: e.message })); return; }
+      for (const t of timers) clearInterval(t); timers.clear();
+      if (!servers.length) { page.replaceChildren(hero(null, null)); page.append(sec("◇", "Get started", h("p", { class: "ah-note", text: "Invite the bot to a server first, then come back here." }))); return; }
+      const [a, d] = await Promise.all([
+        api("/api/arcade?guild=" + encodeURIComponent(guild.value)).catch(() => null),
+        api("/api/trivia?guild=" + encodeURIComponent(guild.value)).catch(e => ({ error: e.message }))
+      ]);
+      const parts = [hero(a, d)];
+      if (a?.mine?.length) parts.push(vault(a));
+      if (a) parts.push(grabs(a));
+      if (a) parts.push(gamesSec(a));
+      parts.push(h("div", { class: "ah-two" }, a ? arcadeBoard(a) : null, d && !d.error ? triviaSec(d) : sec("◆", "Trivia", h("div", { class: "ah-msg bad", text: d?.error || "Trivia isn't available right now." }))));
+      if (d && !d.error) parts.push(hiloSec(d));
+      if (a?.canManage) parts.push(manageSec(a));
+      page.replaceChildren(...parts.filter(Boolean));
+    }
+
+    // ---- the hero: what this is, your level and a launch button ----
+    function hero(a, d) {
+      const lv = a?.level;
+      const pct = lv ? Math.round((lv.into / Math.max(1, lv.need)) * 100) : 0;
+      const ring = h("div", { class: "ah-ring", title: lv ? `${lv.into.toLocaleString("en-US")} of ${lv.need.toLocaleString("en-US")} XP to the next level` : "" },
+        h("div", {}, h("small", { text: "Level" }), h("b", { text: String(lv?.level ?? 1) }), h("small", { text: lv ? `${pct}% to ${lv.level + 1}` : "Play to level up" })));
+      ring.style.setProperty("--p", "0");
+      requestAnimationFrame(() => requestAnimationFrame(() => ring.style.setProperty("--p", String(pct)))); // grows in
+      const stats = lv ? h("div", { class: "ah-stats" },
+        h("span", { class: "ah-stat" }, h("b", { text: lv.xp.toLocaleString("en-US") }), "XP"),
+        h("span", { class: "ah-stat" }, h("b", { text: String(lv.games) }), lv.games === 1 ? "game" : "games"),
+        h("span", { class: "ah-stat" }, h("b", { text: String(lv.wins) }), lv.wins === 1 ? "win" : "wins"),
+        d?.mine ? h("span", { class: "ah-stat" }, h("b", { text: String(d.mine.points) }), "trivia pts") : null) : null;
+      return h("section", { class: "ah-hero" }, h("div", { class: "ah-stars" }), h("div", { class: "ah-grid" }),
+        h("div", { class: "ah-hero-row" },
+          h("div", { class: "ah-hero-text" },
+            h("div", { class: "ah-kicker", text: "Trivia · Game Night Arcade" }),
+            h("h1", { class: "ah-title", text: "Game Night Arcade" }),
+            h("p", { class: "ah-sub", text: "Nineteen games you play together inside a Discord voice call: trivia, 3D pool, poker, Blackjack and more. Every game earns XP, and your server can put real game keys up for grabs." }),
+            h("div", { class: "ah-actions" },
+              h("a", { class: "ah-btn", href: ARCADE_LINK, target: "_blank", rel: "noopener noreferrer", text: "🚀 Launch in Discord" }),
+              servers.length > 1 ? guild : null),
+            stats),
+          ring));
+    }
+
+    // ---- prizes you won: sealed until you decrypt them ----
+    function vault(a) {
+      const cards = a.mine.map(p => keyCard(p));
+      return h("section", { class: "ah-sec ah-vault" }, h("h3", { class: "ah-h" }, h("i", { text: "⬢" }), "Your prize vault"),
+        h("div", { class: "ah-keys" }, cards),
+        h("p", { class: "ah-note", text: "Only you can see these. Decrypt a key, then redeem it on Steam in one click." }));
+    }
+    function keyCard(p) {
+      const card = h("div", { class: "ah-key" + (p.claimed ? " open" : "") });
+      const body = h("div", { class: "ah-seal", text: p.hasKey ? "🔒 Sealed key · ready to decrypt" : "🎁 Prize · reveal for details" });
+      const acts = h("div", { class: "ah-keyacts" });
+      const go = btn(p.claimed ? "Show my key" : "⚡ Decrypt", p.claimed ? "ghost small" : "", () => reveal());
+      acts.append(go);
+      card.append(p.claimed ? h("span", { class: "ah-claimed", text: "✓ Revealed" }) : null, h("div", { class: "t", text: p.title }),
+        h("div", { class: "s", text: `Won in ${p.server || "a server"}${p.wonAt ? " · " + new Date(p.wonAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}` }), body, acts);
+      async function reveal() {
+        go.disabled = true;
+        card.classList.add("decrypting"); body.textContent = "Decrypting…";
+        const scan = h("div", { class: "ah-scan" }); card.append(scan);
+        let r;
+        try { [r] = await Promise.all([api("/api/arcade/reveal", { id: p.id }), new Promise(res => setTimeout(res, calm() ? 0 : 900))]); }
+        catch (e) { card.classList.remove("decrypting"); scan.remove(); body.textContent = "🔒 Sealed key · ready to decrypt"; go.disabled = false; toast(e.message, "bad"); return; }
+        scan.remove(); card.classList.remove("decrypting"); card.classList.add("open");
+        if (!r.key) { body.replaceWith(h("div", { class: "ah-msg ok", text: r.note || "This prize has no key. The server will be in touch." })); acts.replaceChildren(); return; }
+        const code = h("div", { class: "ah-code" }); body.replaceWith(code);
+        await decode(code, r.key);
+        burst(card);
+        const copy = btn("Copy", "ghost small", async () => { try { await navigator.clipboard.writeText(r.key); copy.textContent = "Copied ✓"; setTimeout(() => { copy.textContent = "Copy"; }, 1600); } catch { toast("Couldn't copy. Select the key and copy it.", "bad"); } });
+        acts.replaceChildren(
+          STEAM_KEY.test(r.key) ? h("a", { class: "ah-btn green", href: "https://store.steampowered.com/account/registerkey?key=" + encodeURIComponent(r.key), target: "_blank", rel: "noopener noreferrer", text: "🎮 Redeem on Steam" }) : null,
+          copy);
+        if (!card.querySelector(".ah-claimed")) card.prepend(h("span", { class: "ah-claimed", text: "✓ Revealed" }));
+      }
+      return card;
+    }
+    // the key "decodes" left to right out of random characters
+    function decode(el, key) {
+      if (calm()) { el.textContent = key; return Promise.resolve(); }
+      const pool = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789";
+      return new Promise(res => {
+        let shown = 0; const start = performance.now(), dur = 1100;
+        const tick = () => {
+          shown = Math.min(key.length, Math.floor(((performance.now() - start) / dur) * key.length));
+          el.replaceChildren(document.createTextNode(key.slice(0, shown)), h("span", { class: "pend", text: [...key.slice(shown)].map(c => (c === "-" ? "-" : pool[Math.floor(Math.random() * pool.length)])).join("") }));
+          if (shown < key.length) requestAnimationFrame(tick); else { el.textContent = key; res(); }
+        };
+        tick();
+      });
+    }
+    function burst(card) {
+      if (calm()) return;
+      card.append(h("div", { class: "ah-flash" }));
+      const colors = ["#4dd8ff", "#8b6cff", "#ff5fd2", "#fbbf24", "#3ddc97"];
+      for (let i = 0; i < 28; i++) {
+        const b = h("span", { class: "ah-bit" }), ang = Math.random() * Math.PI * 2, dist = 70 + Math.random() * 140;
+        b.style.setProperty("--dx", `${Math.cos(ang) * dist}px`); b.style.setProperty("--dy", `${Math.sin(ang) * dist}px`);
+        b.style.setProperty("--r", `${Math.random() * 540 - 270}deg`); b.style.setProperty("--c", colors[i % colors.length]);
+        card.append(b);
+      }
+      setTimeout(() => card.querySelectorAll(".ah-bit, .ah-flash").forEach(n => n.remove()), 1000);
+    }
+
+    // ---- what's up for grabs, with a live countdown on weekly prizes ----
+    function grabs(a) {
+      const rule = p => (p.rule === "weekly" ? "Top Arcade scorer this week" : `First to ${p.target} Arcade win${p.target === 1 ? "" : "s"}`);
+      const shelf = a.prizes.filter(p => !p.status || p.status === "open");
+      const left = t => { const s = Math.max(0, Math.floor((t - Date.now()) / 1000)), dd = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return `${dd}d ${String(hh).padStart(2, "0")}h ${String(mm).padStart(2, "0")}m ${String(ss).padStart(2, "0")}s`; };
+      const counters = [];
+      const cards = shelf.map(p => {
+        const cd = p.endsAt ? h("div", { class: "ah-count", text: "Ends in " + left(p.endsAt) }) : null;
+        if (cd) counters.push([cd, p.endsAt]);
+        return h("div", { class: "ah-prize" }, h("span", { class: p.rule === "weekly" ? "ah-tag" : "ah-tag v", text: rule(p) }), h("b", { text: p.title }), cd,
+          p.hasKey ? h("div", { class: "ah-note", text: "🔐 Key stored, encrypted" }) : null,
+          a.canManage ? h("div", { class: "ah-keyacts" }, btn("Take down", "red small", e => busy(e.currentTarget, async () => { a.prizes = (await api("/api/arcade/prizes", { guild_id: guild.value, remove: p.id })).prizes; load(); }))) : null);
+      });
+      if (counters.length) every(1000, () => { for (const [el, t] of counters) el.textContent = "Ends in " + left(t); });
+      const won = a.canManage ? a.prizes.filter(p => p.status === "won" || p.status === "claimed") : [];
+      return sec("◈", "Up for grabs",
+        cards.length ? h("div", { class: "ah-prizes" }, cards) : h("p", { class: "ah-note", text: a.canManage ? "Nothing yet. Add a game key below and your players will compete for it." : "No prizes right now. Check back soon." }),
+        won.length ? h("p", { class: "ah-note", text: "Already won: " + won.map(p => `${p.title} → ${p.winner}${p.status === "claimed" ? " (revealed)" : ""}`).join(" · ") }) : null);
+    }
+
+    // ---- the games, grouped, with their own icons ----
+    function gamesSec(a) {
+      const kids = [];
+      for (const [gid, label] of Object.entries(GROUPS)) {
+        const list = Object.entries(a.games).filter(([, g]) => g.group === gid);
+        if (!list.length) continue;
+        kids.push(h("div", { class: "ah-group", text: label }), h("div", { class: "ah-games" }, list.map(([id, g]) => {
+          const tile = h("div", { class: "ah-game" }, h("img", { src: `/activity/art/emoji-${id}.png`, alt: "", width: "44", height: "44", loading: "lazy" }), h("div", {}, h("b", { text: g.name }), h("span", { text: g.blurb })));
+          tile.addEventListener("pointermove", e => { const r = tile.getBoundingClientRect(); tile.style.setProperty("--mx", `${e.clientX - r.left}px`); tile.style.setProperty("--my", `${e.clientY - r.top}px`); });
+          return tile;
+        })));
+      }
+      return sec("▣", "The games", ...kids, h("p", { class: "ah-note", text: "Join a voice call, press the 🚀 Activities button and pick Steam Value Checker, or use /together arcade. No crowd? Add bots and play solo." }));
+    }
+
+    // ---- leaderboards ----
+    const medal = i => ["🥇", "🥈", "🥉"][i];
+    function podium(rows, line) {
+      if (!rows.length) return null;
+      const order = [1, 0, 2].filter(i => rows[i]);
+      return h("div", { class: "ah-podium" }, order.map(i => h("div", { class: `ah-step p${i + 1}` }, h("span", { class: "m", text: medal(i) }), h("b", { text: rows[i].name }), h("small", { text: line(rows[i]) }))));
+    }
+    const rest = (rows, line) => rows.length > 3 ? h("div", { class: "ah-rows" }, rows.slice(3).map((r, i) => h("div", { class: "ah-rowi" }, h("span", {}, h("em", { text: `${i + 4}` }), r.name), h("span", { text: line(r) })))) : null;
+    function arcadeBoard(a) {
+      const line = r => `${r.wins} win${r.wins === 1 ? "" : "s"} · ${Number(r.points).toLocaleString("en-US")} pts`;
+      return sec("▲", "Arcade leaders", a.top.length ? podium(a.top, line) : h("p", { class: "ah-note", text: "No Arcade games in this server yet. Be the first." }), rest(a.top.slice(0, 10), line));
+    }
+    function triviaSec(d) {
+      const line = r => `${r.points} pts · ${r.correct} right`;
+      const kids = [];
+      if (d.active) kids.push(h("div", { class: "ah-live", text: `Live now: round ${d.active.round} of ${d.active.rounds}` }));
+      kids.push(d.top.length ? podium(d.top, line) : h("p", { class: "ah-note", text: "No trivia played yet." }), rest(d.top, line));
+      if (d.mine) kids.push(h("p", { class: "ah-note", text: `You: ${d.mine.points} pts from ${d.mine.played} game${d.mine.played === 1 ? "" : "s"}.` }));
       const post = body => api("/api/trivia", { guild_id: guild.value, ...body });
-      const parts = [];
-      if (d.active) parts.push(h("div", { class: "notice ok", text: `A game is going: round ${d.active.round} of ${d.active.rounds}.` }));
       if (d.canManage && d.enabled) {
-        if (d.active) {
-          const stop = h("button", { class: "btn red", type: "button", text: "Stop the game" });
-          stop.addEventListener("click", () => busy(stop, async () => { await post({ action: "stop" }); toast("Stopped. Scores so far are saved.", "ok"); load(); }));
-          parts.push(h("div", { class: "panel" }, h("h3", { text: "Manage (Manage Server)" }), h("div", { class: "row" }, stop)));
-        } else {
+        if (d.active) kids.push(h("div", { class: "ah-keyacts" }, btn("Stop the game", "red small", e => busy(e.currentTarget, async () => { await post({ action: "stop" }); toast("Stopped. Scores so far are saved.", "ok"); load(); }))));
+        else {
           const chSel = select(d.channels.map(c => [c.id, "#" + c.name]), d.channels[0] ? d.channels[0].id : "");
           const rounds = select([["3", "3 questions"], ["5", "5 questions"], ["8", "8 questions"], ["10", "10 questions"]], "5");
-          const go = h("button", { class: "btn green", type: "button", text: "Start trivia" });
-          go.addEventListener("click", () => busy(go, async () => { await post({ action: "start", channel_id: chSel.value, rounds: Number(rounds.value) }); toast("Trivia started.", "ok"); load(); }));
-          parts.push(h("div", { class: "panel" }, h("h3", { text: "Start a game" }), field("Play in", chSel), field("Length", rounds), h("div", { class: "row" }, go)));
+          kids.push(h("div", { class: "ah-form" }, labeled("Play in", chSel), labeled("Length", rounds),
+            btn("Start trivia", "green", e => busy(e.currentTarget, async () => { await post({ action: "start", channel_id: chSel.value, rounds: Number(rounds.value) }); toast("Trivia started.", "ok"); load(); }))));
         }
-      } else if (!d.canManage) parts.push(h("p", { class: "muted", text: "A server manager starts the games. Watch for the clues in the channel they pick." }));
-      const medal = i => ["🥇", "🥈", "🥉"][i] || String(i + 1) + ".";
-      parts.push(h("div", { class: "panel" }, h("h3", { text: "Leaderboard" }),
-        d.top.length ? h("ul", { class: "plain" }, d.top.map((r, i) => h("li", { text: `${medal(i)} ${r.name}: ${r.points} pts, ${r.correct} right, ${r.wins} win${r.wins === 1 ? "" : "s"}` })))
-          : h("p", { class: "muted", text: "No games played yet." }),
-        d.mine ? h("p", { class: "muted small", text: `You: ${d.mine.points} pts from ${d.mine.played} game${d.mine.played === 1 ? "" : "s"}.` }) : null));
-      parts.push(hiloPanel(d));
-      out.replaceChildren(...parts);
-      arcadePanel().then(p => { if (p && document.body.contains(out)) out.prepend(p); });
+      } else if (!d.canManage) kids.push(h("p", { class: "ah-note", text: "A server manager starts trivia games in a channel. Guess the game from clues that get easier; the sooner you get it, the more points." }));
+      return sec("◆", "Trivia", ...kids);
     }
-    // Game Night Arcade: the voice channel Activity. It's played inside Discord, so this is what it is, how to open it, and the board.
-    async function arcadePanel() {
-      let a; try { a = await api("/api/arcade?guild=" + encodeURIComponent(guild.value)); } catch { return null; }
-      const box = h("div", { class: "panel" }, h("h3", { text: "🕹️ Game Night Arcade" }));
-      const paint = () => {
-        const kids = [h("p", { class: "muted small", text: "Party games played together inside a Discord voice channel. Join a call, then use /together arcade or the 🚀 Activities button in the call and pick Steam Value Checker. Bots can fill in if you're on your own." })];
-        if (a.level) kids.push(h("p", {}, h("b", { text: `Your Arcade level: ${a.level.level}` }), h("span", { class: "muted small", text: ` · ${a.level.xp.toLocaleString("en-US")} XP, ${a.level.need - a.level.into} to the next level · ${a.level.games} games, ${a.level.wins} wins` })));
-        kids.push(h("div", { class: "grid three" }, Object.values(a.games).map(g => h("div", { class: "card" }, h("b", { text: `${g.emoji} ${g.name}` }), h("p", { class: "muted small", text: g.blurb })))));
-        kids.push(h("h4", { text: "This server's best" }), a.top.length ? h("ul", { class: "plain" }, a.top.slice(0, 5).map((r, i) => h("li", { text: `${["🥇", "🥈", "🥉"][i] || (i + 1) + "."} ${r.name}: ${r.wins} win${r.wins === 1 ? "" : "s"}, ${r.points.toLocaleString("en-US")} points` })))
-          : h("p", { class: "muted small", text: "No Arcade games in this server yet." }));
-        // prizes I won, with the key behind a Reveal button
-        if (a.mine.length) kids.push(h("h4", { text: "🏆 Your prizes" }), h("ul", { class: "plain" }, a.mine.map(p => {
-          const out = h("span");
-          const btn = h("button", { class: "btn green small", type: "button", text: p.claimed ? "Show again" : "Reveal", onclick: () => busy(btn, async () => {
-            const r = await api("/api/arcade/reveal", { id: p.id });
-            out.replaceChildren(r.key ? h("code", { class: "keybox", text: r.key }) : h("span", { class: "muted small", text: r.note }));
-          }) });
-          return h("li", {}, h("b", { text: p.title }), h("span", { class: "muted small", text: ` from ${p.server || "a server"} ` }), btn, " ", out);
-        })));
-        // what's up for grabs; managers can add and take down prizes
-        const rule = p => (p.rule === "weekly" ? "this week's top Arcade scorer" : `first to ${p.target} Arcade win${p.target === 1 ? "" : "s"}`);
-        const shelf = a.prizes.filter(p => !p.status || p.status === "open");
-        kids.push(h("h4", { text: "Prizes up for grabs" }), shelf.length ? h("ul", { class: "plain" }, shelf.map(p => h("li", {}, h("b", { text: p.title }), h("span", { class: "muted small", text: ` · ${rule(p)}${p.hasKey ? " · key stored" : ""}` }),
-          a.canManage ? h("button", { class: "btn red small", type: "button", text: "Take down", onclick: e => busy(e.currentTarget, async () => { a.prizes = (await api("/api/arcade/prizes", { guild_id: guild.value, remove: p.id })).prizes; paint(); }) }) : null)))
-          : h("p", { class: "muted small", text: a.canManage ? "None yet. Add a game key below and players will compete for it." : "No prizes right now." }));
-        if (a.canManage) {
-          const won = a.prizes.filter(p => p.status === "won" || p.status === "claimed");
-          if (won.length) kids.push(h("p", { class: "muted small", text: "Won: " + won.map(p => `${p.title} → ${p.winner}${p.status === "claimed" ? " (claimed)" : ""}`).join(" · ") }));
-          const title = h("input", { type: "text", maxlength: "80", placeholder: "Prize, like Hades II (Steam key)" });
-          const key = h("input", { type: "text", maxlength: "500", placeholder: "The key (optional, kept encrypted)", autocomplete: "off", spellcheck: "false" });
-          const how = h("select", {}, h("option", { value: "weekly", text: "This week's top Arcade scorer" }), h("option", { value: "wins", text: "First player to reach a number of wins" }));
-          const target = h("input", { type: "number", min: "1", max: "100", value: "3", "aria-label": "Wins needed" });
-          const tRow = h("label", { class: "field" }, "Wins needed", target); tRow.hidden = true;
-          how.addEventListener("change", () => { tRow.hidden = how.value !== "wins"; });
-          const add = h("button", { class: "btn green", type: "button", text: "Add prize", onclick: () => busy(add, async () => {
-            a.prizes = (await api("/api/arcade/prizes", { guild_id: guild.value, title: title.value, key: key.value, rule: how.value, target: Number(target.value) })).prizes; paint();
-          }) });
-          kids.push(h("div", { class: "row" }, field("Prize", title), field("Key", key)), h("div", { class: "row" }, field("How it's won", how), tRow, h("div", { class: "shrink" }, add)),
-            h("p", { class: "muted small", text: "Weekly prizes are decided every Monday (midnight UTC). The winner gets a DM and reveals the key on this page; only they can see it." }));
-        }
-        box.replaceChildren(box.firstChild, ...kids);
+
+    // ---- higher or lower: a solo streak ----
+    function hiloSec(d) {
+      const box = sec("⇅", "Higher or lower");
+      if (!d.hilo || !d.hilo.available) { box.append(h("p", { class: "ah-note", text: "Not available right now." })); return box; }
+      const stage = h("div");
+      const step = body => api("/api/hilo", { guild_id: guild.value, ...body });
+      const start = btn(d.hilo.mine ? "Play again" : "Start a streak", "", () => busy(start, async () => { const res = await step({}); stage.replaceChildren(round(res.round, 0, res.token, null)); }));
+      const round = (r, streak, token, note) => {
+        const guess = dir => busy(dir === "h" ? hi : lo, async () => {
+          const res = await step({ token, dir });
+          if (!res.correct) { stage.replaceChildren(h("div", { class: "ah-msg bad", text: `✕ ${res.reveal.name} has ${res.reveal.value}. Final streak: ${res.streak}. Your best here: ${res.best}.` }), h("div", { class: "ah-keyacts" }, start)); start.textContent = "Play again"; return; }
+          stage.replaceChildren(round(res.round, res.streak, res.token, `✓ ${res.reveal.name} has ${res.reveal.value}.`));
+        });
+        const hi = btn("Higher ▲", "green", () => guess("h")), lo = btn("Lower ▼", "red", () => guess("l"));
+        return h("div", {}, note ? h("div", { class: "ah-msg ok", text: note }) : null,
+          h("div", { class: "ah-streak", text: streak ? `Streak ${streak}` : "First guess" }),
+          h("div", { class: "ah-hl" },
+            h("div", { class: "c" }, h("b", { text: r.a.name }), h("span", { class: "ah-note", text: r.label }), h("div", {}, h("strong", { text: String(r.a.value) }))),
+            h("div", { class: "vs", text: "VS" }),
+            h("div", { class: "c" }, h("b", { text: r.b.name }), h("span", { class: "ah-note", text: `Higher or lower ${r.label}?` }), h("div", { class: "ah-keyacts" }, hi, lo))));
       };
-      paint();
+      box.append(h("p", { class: "ah-note", text: "Is the next game's launch price, Steam review count or Metacritic score higher or lower? Every right guess keeps the streak alive. In Discord: /together trivia hilo." }), stage, h("div", { class: "ah-keyacts" }, start));
+      if (d.hilo.top.length) box.append(h("div", { class: "ah-rows" }, d.hilo.top.map((r, i) => h("div", { class: "ah-rowi" }, h("span", {}, h("em", { text: medal(i) || String(i + 1) }), r.name), h("span", { text: `${r.best} in a row` })))));
+      if (d.hilo.mine) box.append(h("p", { class: "ah-note", text: `Your best here: ${d.hilo.mine.best}.` }));
       return box;
     }
 
-    // Higher or lower: a solo streak game. Best streaks count for the server picked above.
-    function hiloPanel(d) {
-      const box = h("div", { class: "panel" }, h("h3", { text: "🔼🔽 Higher or lower" }));
-      if (!d.hilo || !d.hilo.available) { box.append(h("p", { class: "muted", text: "Not available right now." })); return box; }
-      const stage = h("div"), start = h("button", { class: "btn green", type: "button", text: d.hilo.mine ? "Play again" : "Start a streak" });
-      const step = body => api("/api/hilo", { guild_id: guild.value, ...body });
-      const gameCard = (r, streak, token, note) => {
-        const guess = dir => busy(hi, async () => {
-          const res = await step({ token, dir });
-          if (!res.correct) {
-            stage.replaceChildren(h("div", { class: "notice warn", text: `❌ ${res.reveal.name} has ${res.reveal.value}. Final streak: ${res.streak}. Your best here: ${res.best}.` }), start);
-            start.textContent = "Play again"; return;
-          }
-          stage.replaceChildren(gameCard(res.round, res.streak, res.token, `✅ ${res.reveal.name} has ${res.reveal.value}.`));
-        });
-        const hi = h("button", { class: "btn green", type: "button", text: "Higher ⬆️", onclick: () => guess("h") });
-        const lo = h("button", { class: "btn red", type: "button", text: "Lower ⬇️", onclick: () => guess("l") });
-        return h("div", {}, note ? h("div", { class: "notice ok", text: note }) : null,
-          h("p", { class: "muted small", text: streak ? `Streak: ${streak}` : "First guess" }),
-          h("p", {}, h("strong", { text: r.a.name }), ` has a ${r.label} of `, h("strong", { text: r.a.value }), "."),
-          h("p", {}, "Does ", h("strong", { text: r.b.name }), ` have a higher or lower ${r.label}?`),
-          h("div", { class: "row" }, hi, lo));
-      };
-      start.addEventListener("click", () => busy(start, async () => { const res = await step({}); stage.replaceChildren(gameCard(res.round, 0, res.token, null)); }));
-      box.append(h("p", { class: "muted small", text: "Guess whether the next game's launch price, Steam review count or Metacritic score is higher or lower. Every right guess keeps the streak going. In Discord: /together trivia hilo." }), stage, h("div", { class: "row" }, start));
-      stage.replaceChildren();
-      if (d.hilo.top.length) box.append(h("ul", { class: "plain" }, d.hilo.top.map((r, i) => h("li", { text: `${["🥇", "🥈", "🥉"][i] || (i + 1) + "."} ${r.name}: ${r.best} in a row` }))));
-      if (d.hilo.mine) box.append(h("p", { class: "muted small", text: `Your best here: ${d.hilo.mine.best}.` }));
-      return box;
+    // ---- managers: put a prize up for grabs ----
+    function manageSec(a) {
+      const title = h("input", { type: "text", maxlength: "80", placeholder: "Hades II (Steam key)" });
+      const key = h("input", { type: "text", maxlength: "500", placeholder: "Optional. Kept encrypted.", autocomplete: "off", spellcheck: "false" });
+      const how = h("select", {}, h("option", { value: "weekly", text: "This week's top Arcade scorer" }), h("option", { value: "wins", text: "First to a number of wins" }));
+      const target = h("input", { type: "number", min: "1", max: "100", value: "3", "aria-label": "Wins needed" });
+      const tRow = labeled("Wins needed", target); tRow.hidden = true;
+      how.addEventListener("change", () => { tRow.hidden = how.value !== "wins"; });
+      const add = btn("Put it up for grabs", "gold", () => busy(add, async () => {
+        a.prizes = (await api("/api/arcade/prizes", { guild_id: guild.value, title: title.value, key: key.value, rule: how.value, target: Number(target.value) })).prizes;
+        toast("Prize added. Players will see it on the Arcade.", "ok"); load();
+      }));
+      return sec("✦", "Add a prize (managers)",
+        h("div", { class: "ah-form" }, labeled("Prize", title), labeled("Game key", key), labeled("How it's won", how), tRow, add),
+        h("p", { class: "ah-note", text: "Weekly prizes are decided every Monday at midnight UTC. The winner gets a DM, it's announced in your giveaway channel, and only they can decrypt the key here." }));
     }
-    guild.addEventListener("change", load); await load();
+
+    guild.addEventListener("change", load);
+    await load();
   }
   root.TriviaUI = { view };
 })(window);

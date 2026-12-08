@@ -49,10 +49,14 @@ export function createPool({ h, avatar, act, api, take, toast, muteBtn, serverNo
     const powerOut = h("b", { id: "powerOut", text: `${Math.round(cue.power * 100)}%` });
     powerIn.addEventListener("input", () => { cue.power = Number(powerIn.value) / 100; powerOut.textContent = powerIn.value + "%"; });
     const spinB = (label, val) => h("button", { class: "btn ghost small" + (cue.spin === val ? " on" : ""), text: label, onclick: e => { cue.spin = val; e.currentTarget.parentElement.querySelectorAll(".btn").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } });
-    const nudge = d => h("button", { class: "btn ghost small", text: d < 0 ? "◀" : "▶", title: "Fine-tune the aim", onclick: () => { cue.aim += d; cue.aimSet = true; } });
+    // fine-tune buttons: a tap turns 0.1 degrees; hold to keep turning, faster the longer you hold
+    const nudge = d => { const b = h("button", { class: "btn ghost small", text: d < 0 ? "◀" : "▶", title: "Fine-tune the aim (hold to keep turning; arrow keys work too)" }); let t = null, n = 0;
+      const go = () => { cue.aim += d * Math.min(8, 1 + n / 6); cue.aimSet = true; cue.locked = true; paintLock(); n++; t = setTimeout(go, n === 1 ? 300 : 40); };
+      const stop = () => { clearTimeout(t); t = null; n = 0; };
+      b.addEventListener("pointerdown", e => { e.preventDefault(); go(); }); for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, stop); return b; };
     const controls = mine ? h("div", { class: "poolctl" },
       h("div", { class: "pcol" }, h("small", { text: g.inHand ? "Ball in hand: drag the white ball first" : "Press on the table, pull back, let go to shoot" }),
-        h("div", { class: "row tight" }, nudge(-0.004), nudge(0.004), h("button", { class: "btn ghost small lockbtn", id: "aimlock", onclick: () => { cue.locked = !cue.locked; paintLock(); } }))),
+        h("div", { class: "row tight" }, nudge(-Math.PI / 1800), nudge(Math.PI / 1800), h("button", { class: "btn ghost small lockbtn", id: "aimlock", onclick: () => { cue.locked = !cue.locked; paintLock(); } }))),
       h("div", { class: "pcol grow" }, h("small", {}, "Power ", powerOut), powerIn),
       h("div", { class: "pcol" }, h("small", { text: "Spin" }), h("div", { class: "row tight" }, spinB("Draw", -1), spinB("Center", 0), spinB("Follow", 1))),
       h("button", { class: "btn big shootbtn", text: "Shoot", onclick: poolShoot }))
@@ -100,6 +104,12 @@ export function createPool({ h, avatar, act, api, take, toast, muteBtn, serverNo
     const s = document.getElementById("powerIn"), o = document.getElementById("powerOut");
     if (s) s.value = String(Math.round(cue.power * 100)); if (o) o.textContent = Math.round(cue.power * 100) + "%";
   }
+  // Aiming. The aim follows the pointer (smoothed on screen only; the shot uses the exact angle).
+  // Press and drag back to set power; sliding sideways while you drag fine-tunes the aim at 1/8 speed. Let go to shoot.
+  // A quick click locks or unlocks the aim, so you can reach for the buttons without it moving.
+  // Keys: Left/Right fine-tune (Shift for bigger steps), Up/Down change power, Space shoots, L locks.
+  const FINE = 1 / 8;
+  function aimAt(x, y) { const c = cuePos(); if (!c || Math.hypot(x - c[0], y - c[1]) < 3) return; cue.aim = Math.atan2(y - c[1], x - c[0]); cue.aimSet = true; }
   function hookPool(canvas) {
     canvas.addEventListener("pointerdown", e => {
       const g = S.view?.pool; if (!g?.yourTurn || cue.frames) return;
@@ -107,26 +117,51 @@ export function createPool({ h, avatar, act, api, take, toast, muteBtn, serverNo
       canvas.setPointerCapture(e.pointerId);
       if (g.inHand && c && Math.hypot(x - c[0], y - c[1]) < 30) { cue.dragging = true; return; }
       if (!c) return;
-      cue.aim = Math.atan2(y - c[1], x - c[0]); cue.aimSet = true; cue.locked = true;
-      cue.pull = { x, y, before: cue.power, pulled: 0 };
-      paintLock();
+      // touch has no hover, so a touch with no aim yet aims where you put your finger
+      if (e.pointerType !== "mouse" && !cue.aimSet) aimAt(x, y);
+      cue.pull = { x, y, before: cue.power, aim: cue.aim, pulled: 0, moved: 0, touch: e.pointerType !== "mouse" };
     });
     canvas.addEventListener("pointermove", e => {
       const g = S.view?.pool; if (!g?.yourTurn) return;
       const [x, y] = tableXY(canvas, e), T = g.table;
       if (cue.dragging) { cue.place = [Math.max(T.R, Math.min((g.inHand === "kitchen" ? T.L * 0.25 : T.L - T.R), x)), Math.max(T.R, Math.min(T.W - T.R, y))]; return; }
-      if (cue.pull) { cue.pull.pulled = Math.hypot(x - cue.pull.x, y - cue.pull.y); if (cue.pull.pulled > 8) setPower(cue.pull.pulled / PULL); return; }
-      if (e.pointerType === "mouse" && !cue.locked) { const c = cuePos(); if (c) { cue.aim = Math.atan2(y - c[1], x - c[0]); cue.aimSet = true; } }
+      const p = cue.pull;
+      if (p) {
+        const dx = x - p.x, dy = y - p.y, ax = Math.cos(p.aim), ay = Math.sin(p.aim);
+        const back = -(dx * ax + dy * ay), side = dx * -ay + dy * ax; // along the aim (backwards) and across it
+        p.moved = Math.max(p.moved, Math.hypot(dx, dy));
+        if (back > 6) { p.pulled = back; setPower(back / PULL); }
+        else if (p.pulled) { p.pulled = Math.max(0, back); setPower(Math.max(0.05, back / PULL)); }
+        // sideways while pulling: fine aim, measured as an angle around the cue ball
+        const c = cuePos(); if (c && p.pulled > 6) { const r = Math.max(60, Math.hypot(p.x - c[0], p.y - c[1])); cue.aim = p.aim - Math.atan2(side, r) * FINE; cue.locked = true; }
+        else if (p.touch && !p.pulled && p.moved > 10) aimAt(x, y); // on touch, dragging without pulling back re-aims
+        return;
+      }
+      if (!cue.locked && e.pointerType === "mouse") aimAt(x, y);
     });
     const up = () => {
       if (cue.dragging) { cue.dragging = false; return; }
       const p = cue.pull; cue.pull = null;
       if (!p) return;
-      if (p.pulled > 8) poolShoot(); // pulled back and let go: shoot
-      else setPower(p.before); // just a click: the aim stays locked
+      if (p.pulled > 8) return void poolShoot(); // pulled back and let go: shoot
+      setPower(p.before);
+      if (p.moved < 6) { // a click: lock or unlock right here
+        if (!cue.locked && p.touch) aimAt(p.x, p.y);
+        cue.locked = !cue.locked; paintLock();
+      }
     };
     canvas.addEventListener("pointerup", up);
-    canvas.addEventListener("pointercancel", () => { cue.dragging = false; if (cue.pull) { setPower(cue.pull.before); cue.pull = null; } });
+    canvas.addEventListener("pointercancel", () => { cue.dragging = false; if (cue.pull) { setPower(cue.pull.before); cue.aim = cue.pull.aim; cue.pull = null; } });
+    window.addEventListener("keydown", e => {
+      const g = S.view?.pool; if (!g?.yourTurn || cue.frames || !document.getElementById("pooltable") || /input|textarea|select/i.test(e.target?.tagName ?? "")) return;
+      const step = (e.shiftKey ? 1 : 0.1) * Math.PI / 180;
+      if (e.key === "ArrowLeft") cue.aim -= step; else if (e.key === "ArrowRight") cue.aim += step;
+      else if (e.key === "ArrowUp") setPower(cue.power + 0.02); else if (e.key === "ArrowDown") setPower(cue.power - 0.02);
+      else if (e.key === " ") poolShoot();
+      else if (e.key === "l" || e.key === "L") { cue.locked = !cue.locked; paintLock(); return; }
+      else return;
+      e.preventDefault(); if (e.key.startsWith("Arrow") && e.key !== "ArrowUp" && e.key !== "ArrowDown") { cue.aimSet = true; cue.locked = true; paintLock(); }
+    });
   }
   function paintLock() {
     const b = document.getElementById("aimlock"); if (!b) return;
@@ -143,6 +178,10 @@ export function createPool({ h, avatar, act, api, take, toast, muteBtn, serverNo
     const c = document.getElementById("pooltable"); if (!c) return;
     if (cue.mode === "loading") return; // waiting to hear whether 3D works here
     const g = S.view.pool, T = g.table;
+    // what's drawn eases toward the real aim (about 35 ms), so it glides instead of jumping between pointer samples
+    const tNow = performance.now(), dt = Math.min(100, tNow - (cue.shownAt ?? tNow)); cue.shownAt = tNow;
+    if (cue.shown === undefined || cue.pull || Math.abs(Math.atan2(Math.sin(cue.aim - cue.shown), Math.cos(cue.aim - cue.shown))) < 1e-4) cue.shown = cue.aim;
+    else cue.shown += Math.atan2(Math.sin(cue.aim - cue.shown), Math.cos(cue.aim - cue.shown)) * (1 - Math.exp(-dt / 35));
     // balls: mid-replay or at rest
     let balls = cue.balls, moving = false;
     if (cue.frames) {
@@ -173,7 +212,7 @@ export function createPool({ h, avatar, act, api, take, toast, muteBtn, serverNo
     if (cue.mode === "3d") {
       const cb = show.find(b => b[0] === 0);
       cue.r3d.render({ balls: show, sinking: sinkNow, cloth: clothFor(S.view.level?.level),
-        guide: aiming ? guideData(g, show) : null, stick: aiming && cb ? { x: cb[1], y: cb[2], angle: cue.aim, pull: cue.power } : null });
+        guide: aiming ? guideData(g, show) : null, stick: aiming && cb ? { x: cb[1], y: cb[2], angle: cue.shown, pull: cue.power } : null });
     } else paint2D(c, g, T, show, sinkNow, aiming);
     const secs = document.getElementById("poolsecs"); if (secs) secs.textContent = !g.over && !moving ? `${Math.max(0, Math.ceil((g.deadline - serverNow()) / 1000))}s` : "";
   }
@@ -285,7 +324,7 @@ export function createPool({ h, avatar, act, api, take, toast, muteBtn, serverNo
   /** Where the aimed cue ball first touches a ball (the ghost ball), and where that ball heads. */
   function guideData(g, balls) {
     const c = balls.find(b => b[0] === 0); if (!c) return null;
-    const T = g.table, dx = Math.cos(cue.aim), dy = Math.sin(cue.aim);
+    const T = g.table, dx = Math.cos(cue.shown ?? cue.aim), dy = Math.sin(cue.shown ?? cue.aim);
     let best = null;
     for (const [n, x, y] of balls) {
       if (n === 0) continue;
@@ -311,7 +350,7 @@ export function createPool({ h, avatar, act, api, take, toast, muteBtn, serverNo
   }
   function drawCueStick(ctx, balls, r) {
     const c = balls.find(b => b[0] === 0); if (!c) return;
-    const back = 14 + cue.power * 70, dx = Math.cos(cue.aim), dy = Math.sin(cue.aim);
+    const back = 14 + cue.power * 70, dx = Math.cos(cue.shown ?? cue.aim), dy = Math.sin(cue.shown ?? cue.aim);
     const sx = RAIL + c[1] - dx * (r + back), sy = RAIL + c[2] - dy * (r + back);
     ctx.save(); ctx.lineCap = "round";
     ctx.strokeStyle = "#00000055"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(sx + 3, sy + 4); ctx.lineTo(sx - dx * 420 + 3, sy - dy * 420 + 4); ctx.stroke();

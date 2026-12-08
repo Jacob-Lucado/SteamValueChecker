@@ -239,6 +239,7 @@ const FILES = {
     "/communitiesui.js": ["communitiesui.js", "text/javascript; charset=utf-8"],
     "/xpui.js": ["xpui.js", "text/javascript; charset=utf-8"],
     "/triviaui.js": ["triviaui.js", "text/javascript; charset=utf-8"],
+    "/arcadehub.css": ["arcadehub.css", "text/css; charset=utf-8"],
     "/peopleui.js": ["peopleui.js", "text/javascript; charset=utf-8"],
     "/feedui.js": ["feedui.js", "text/javascript; charset=utf-8"],
     "/lfgui.js": ["lfgui.js", "text/javascript; charset=utf-8"],

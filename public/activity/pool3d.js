@@ -163,7 +163,9 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
     const floor = new T.Mesh(new T.CircleGeometry(c.r * 0.58, 40), netMat); floor.rotation.x = -Math.PI / 2; floor.position.set(c.x, -49.5, c.z); floor.receiveShadow = true; scene.add(floor);
     // the leather facing and the chrome only run around the outside of the opening, never over the felt
     const arc = c.side ? Math.PI : Math.PI * 1.5;
-    const turn = c.side ? (c.py < W / 2 ? 0 : Math.PI) : Math.atan2(-c.z, -c.x) + Math.PI * 0.25 + Math.PI;
+    // center the arc on the side facing away from the table. A torus arc runs from local angle 0 to arc; laid flat
+    // (rotation.x = -90 degrees, z turned first) local angle t lands at world angle -(t + turn), so this centers it outward.
+    const turn = -Math.atan2(c.z, c.x) - arc / 2;
     const rim = new T.Mesh(new T.TorusGeometry(c.r + 1.5, 3.2, 12, 48, arc), leather); rim.rotation.x = -Math.PI / 2; rim.rotation.z = turn; rim.position.set(c.x, RAIL_H + 0.2, c.z); rim.castShadow = true; scene.add(rim);
     const cap = new T.Mesh(new T.TorusGeometry(c.r * 1.18 + 1.5, 2.2, 10, 48, arc), chrome);
     cap.rotation.x = -Math.PI / 2; cap.rotation.z = turn; cap.position.set(c.x, RAIL_H + 1.2, c.z); scene.add(cap);

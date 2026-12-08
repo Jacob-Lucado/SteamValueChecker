@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.178", date: "2026-12-07", title: "A new Arcade page, and smoother pool aiming", items: [
+        "The Trivia page is now the Game Night Arcade hub: your level ring, every game with its own icon, live countdowns on prizes up for grabs, and podium leaderboards.",
+        "Prizes you win sit sealed in your prize vault. Decrypt one to watch the key appear, then redeem it on Steam in one click.",
+        "Pool aiming follows your pointer smoothly and stays exactly where you left it. Pull back to set power; slide sideways while pulling to fine-tune. Arrow keys fine-tune too, and Space shoots.",
+        "The chrome on the corner pockets now wraps around the outside, so the pockets look open."
+    ] },
     { version: "2026.12.177", date: "2026-12-07", title: "Arcade prize winners get announced", items: [
         "When someone wins a prize put up for grabs on the Trivia page, the bot announces it in your server's giveaway channel: who won, what they won and exactly how (top scorer of the week, or first to a number of Arcade wins), with a button to start the Arcade."
     ] },
