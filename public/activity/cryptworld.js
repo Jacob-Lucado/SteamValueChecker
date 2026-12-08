@@ -92,3 +92,22 @@ export function downhill(dist, x, z) {
 export const faceTo = (dx, dz) => Math.atan2(-dx, -dz);
 export const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 export const dirOf = f => [-Math.sin(f), -Math.cos(f)];
+
+// ---- loot: the Voxel RPG Weapons pack. Weapons add damage by rarity and only go to heroes who can use them;
+// potions, tomes and relics are for anyone. Keys are the pack's model numbers. ----
+export const RARITY = { common: { name: "Common", power: 0.12, color: "#c9c9c9" }, rare: { name: "Rare", power: 0.25, color: "#4da3ff" }, epic: { name: "Epic", power: 0.4, color: "#b05cff" }, legendary: { name: "Legendary", power: 0.6, color: "#ffb020", haste: 0.9 } };
+export const RARITY_LIST = ["common", "rare", "epic", "legendary"];
+export const LOOT = {
+  "12": { name: "Iron Shortsword", kind: "blade", tier: 0 }, "21": { name: "Knight's Blade", kind: "blade", tier: 0 }, "18": { name: "Broadsword", kind: "blade", tier: 1 },
+  "24": { name: "Steel Longsword", kind: "blade", tier: 1 }, "17": { name: "Butcher's Cleaver", kind: "blade", tier: 1 }, "22": { name: "Serrated Fang", kind: "blade", tier: 2 },
+  "23": { name: "Reaper's Hook", kind: "blade", tier: 2 }, "20": { name: "Woodsman's Axe", kind: "blade", tier: 0 }, "19": { name: "Twin-Moon Axe", kind: "blade", tier: 3 },
+  "27": { name: "Iron-Banded Club", kind: "blade", tier: 0 }, "15": { name: "Spiked Mace", kind: "blade", tier: 1 }, "16": { name: "Warhammer", kind: "blade", tier: 2 },
+  "10": { name: "Oak Staff", kind: "staff", tier: 0 }, "11": { name: "Shepherd's Crook", kind: "staff", tier: 1 }, "09": { name: "Ruby Scepter", kind: "staff", tier: 2 }, "14": { name: "Skull Totem", kind: "staff", tier: 3 },
+  "13": { name: "Hunter's Longbow", kind: "bow", tier: 1 }, "25": { name: "Tower Shield", kind: "shield", tier: 1 },
+  "02": { name: "Healing Draught", kind: "heal" }, "00": { name: "Mana Draught", kind: "mana" }, "06": { name: "Tome of Lore", kind: "tome" }, "08": { name: "Golden Relic", kind: "relic" }
+};
+export const LOOT_LIST = Object.keys(LOOT);
+/** Which kinds of weapon a class can carry. */
+export const KINDS = { Knight: ["blade", "shield"], Barbarian: ["blade"], Rogue: ["blade"], Mage: ["staff"], Ranger: ["bow"], Rogue_Hooded: ["bow"] };
+export const fits = (cls, key) => { const L = LOOT[key]; return Boolean(L) && (!["blade", "staff", "bow", "shield"].includes(L.kind) || KINDS[cls]?.includes(L.kind)); };
+export const isWeapon = key => ["blade", "staff", "bow"].includes(LOOT[key]?.kind);

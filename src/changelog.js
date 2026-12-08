@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.197", date: "2026-12-07", title: "Crypt Crawl: loot, and fixes", items: [
+        "Loot! The dead now drop weapons from a set of 18: swords, axes, a cleaver, maces, a warhammer, staves, a longbow and a tower shield. Each is Common, Rare, Epic or Legendary, for +12% up to +60% damage, and Legendaries also swing faster.",
+        "Weapons drop to suit whoever made the kill, show up in your hero's hand, and only replace what you're holding if they're better. Epic and Legendary drops light up with a beam you can spot across the room.",
+        "Healing Draughts, Mana Draughts (your special, ready now), Tomes of Lore (a free perk) and Golden Relics (+25 coins) are for anyone. The Draugr always drops two Epic-or-better pieces, and the Treasure Vault has a weapon waiting for every hero.",
+        "Fixed heroes starting with empty hands: every class now carries its weapons.",
+        "Fixed getting stuck among the pillars in the Trapped Room: the pits and the lava are now off-limits, and the Dragon Room's stream can be waded.",
+        "Health bars are now clear red bars with the numbers on them.",
+        "Bot allies take a little less damage and roll out of swings more often.",
+        "Hop Heroes: the finish sign and the arrow sign now show up."
+      ] },
     { version: "2026.12.196", date: "2026-12-07", title: "New in the Arcade: Crypt Crawl", items: [
         "Crypt Crawl is a co-op dungeon crawler for up to 4, with bots filling out the party. Fight your way down through the crypt room by room: waves of the dead rise from the floor, and when a room's clear, everyone heads for the glowing way down.",
         "Six heroes to pick from: the Knight (Shield Bash), Barbarian (Whirlwind), Ranger (Volley), Mage (Frost Nova), Rogue (Shadow Dash) and Assassin (Smoke Bomb). Each carries their own weapons.",

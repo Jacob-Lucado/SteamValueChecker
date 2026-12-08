@@ -84,7 +84,7 @@ export function mountHop(host, { getRace, clock, report, sfx, h }) {
   let destroyed = false, kit = null, clips = null, hero = null, chosen = (() => { try { return localStorage.getItem("rr-hero") || "Knight"; } catch { return "Knight"; } })();
   const HEROES = ["Knight", "Barbarian", "Mage", "Ranger", "Rogue", "Rogue_Hooded"];
   // a static piece from the pack, by name (names may carry a ".001" from the export)
-  const piece = name => { const src = kit[name] ?? kit[`${name}.001`]; if (!src) return new T.Group(); const o = src.clone(); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
+  const piece = name => { const src = kit[name] ?? kit[`${name}001`] ?? kit[`${name}.001`]; if (!src) return new T.Group(); const o = src.clone(); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
   function character(gltf, ghost = false) {
     const obj = T.cloneSkinned(gltf.scene), box = new T.Box3().setFromObject(obj), hgt = Math.max(0.1, box.max.y - box.min.y);
     obj.scale.setScalar(1.7 / hgt); obj.rotation.y = Math.PI / 2;

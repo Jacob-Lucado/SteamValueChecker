@@ -4,7 +4,7 @@
 // own hero and says where it is and when it swings.
 import { readFileSync } from "node:fs";
 import { WebSocketServer } from "ws";
-import { makeRoom, downhill, faceTo, angDiff, dirOf, CLASSES, CLASS_LIST, FOES, PERK_LIST, DODGE, BLEED_S, REVIVE_S, REVIVE_R, TICK, SIZE, R } from "../public/activity/cryptworld.js";
+import { makeRoom, downhill, faceTo, angDiff, dirOf, CLASSES, CLASS_LIST, FOES, PERK_LIST, LOOT, LOOT_LIST, RARITY, RARITY_LIST, KINDS, fits, isWeapon, DODGE, BLEED_S, REVIVE_S, REVIVE_R, TICK, SIZE, R } from "../public/activity/cryptworld.js";
 
 const DATA = JSON.parse(readFileSync(new URL("../public/activity/models/crypt.json", import.meta.url), "utf8"));
 const ROOMS = Object.fromEntries(Object.entries(DATA.rooms).map(([k, r]) => [k, { ...r, grid: makeRoom(r) }]));
@@ -16,7 +16,7 @@ const cellXZ = p => [(p[0] + 0.5) * 0.25, (p[1] + 0.5) * 0.25];
 
 function newMatch({ players, rand, now, onEnd }) {
   const id = Math.floor(rand() * 2 ** 40).toString(36);
-  const m = { id, rand, onEnd, over: false, startAt: now + LEAD_MS, heroes: new Map(), foes: new Map(), shots: [], drops: [], events: [], seq: 1,
+  const m = { id, rand, onEnd, over: false, startAt: now + LEAD_MS, heroes: new Map(), foes: new Map(), shots: [], drops: [], loot: [], events: [], seq: 1,
     roomIdx: 0, depth: 0, cleared: 0, phase: "intro", phaseUntil: now + LEAD_MS + INTRO_MS, wave: 0, waves: 0, queue: [], coins: 0, kills: 0, exitHold: 0, flowAt: 0, flow: null };
   const used = new Set();
   players.forEach((p, i) => {
@@ -32,16 +32,17 @@ function newMatch({ players, rand, now, onEnd }) {
 function hero(p, cls) {
   const C = CLASSES[cls];
   return { id: p.id, name: p.name, avatar: p.avatar ?? null, bot: Boolean(p.bot), cls, x: SIZE / 2, z: SIZE - 1.5, face: 0, hp: C.hp, max: C.hp, downed: false, bleedAt: 0, revive: 0,
-    atkAt: 0, specAt: 0, dodgeAt: 0, dodgeUntil: 0, dashUntil: 0, invisUntil: 0, act: null, actAt: 0, kills: 0, dmg: 0, perks: {}, choices: null, sock: null, seen: 0, lastIn: 0, ai: {} };
+    atkAt: 0, specAt: 0, dodgeAt: 0, dodgeUntil: 0, dashUntil: 0, invisUntil: 0, act: null, actAt: 0, kills: 0, dmg: 0, perks: {}, weapon: null, shield: null, choices: null, sock: null, seen: 0, lastIn: 0, ai: {} };
 }
 const room = m => ROOMS[ORDER[m.roomIdx]];
 const emit = (m, ev) => m.events.push(ev);
 const living = m => [...m.heroes.values()].filter(h => !h.downed);
-const mult = (h, k) => ({ dmg: 1 + 0.2 * (h.perks.might ?? 0), speed: 1 + 0.12 * (h.perks.swift ?? 0), cd: Math.pow(0.75, h.perks.focus ?? 0), haste: Math.pow(0.85, h.perks.frenzy ?? 0), reach: 1 + 0.2 * (h.perks.reach ?? 0) })[k];
+// what a hero's perks (and the weapon in their hand) do to their numbers
+const mult = (h, k) => ({ dmg: (1 + 0.2 * (h.perks.might ?? 0)) * (1 + (h.weapon ? RARITY[h.weapon.r].power : 0)), speed: 1 + 0.12 * (h.perks.swift ?? 0), cd: Math.pow(0.75, h.perks.focus ?? 0), haste: Math.pow(0.85, h.perks.frenzy ?? 0) * (RARITY[h.weapon?.r]?.haste ?? 1), reach: 1 + 0.2 * (h.perks.reach ?? 0) })[k];
 
 // ---- rooms and waves ----
 function enterRoom(m, now) {
-  const r = room(m); m.foes.clear(); m.shots = []; m.drops = []; m.queue = []; m.exitHold = 0;
+  const r = room(m); m.foes.clear(); m.shots = []; m.drops = []; m.loot = []; m.queue = []; m.exitHold = 0;
   [...m.heroes.values()].forEach((h, i) => { const [x, z] = cellXZ(r.spawns[i % r.spawns.length]); h.x = x + (i >= r.spawns.length ? 0.4 : 0); h.z = z; h.face = 0; if (h.downed) { h.downed = false; h.hp = Math.round(h.max * 0.4); } });
   const key = ORDER[m.roomIdx];
   m.wave = 0; m.waves = key === REST ? 0 : key === BOSS ? 1 : (m.depth > 0 || m.roomIdx > 3 ? 3 : 2);
@@ -90,7 +91,7 @@ function tick(m, now) {
   if (now >= m.startAt && !living(m).length) return end(m, now);
   // the room's flow
   if (m.phase === "intro" && now >= m.phaseUntil) {
-    if (key === REST) { m.phase = "clear"; m.phaseUntil = now + 6000; for (let i = 0; i < 24; i++) dropCoin(m, SIZE / 2 + (m.rand() - 0.5) * 6, SIZE / 2 + (m.rand() - 0.5) * 6, 2); for (const h of m.heroes.values()) h.hp = Math.min(h.max, h.hp + h.max * 0.5); emit(m, { e: "rest" }); }
+    if (key === REST) { m.phase = "clear"; m.phaseUntil = now + 6000; for (let i = 0; i < 24; i++) dropCoin(m, SIZE / 2 + (m.rand() - 0.5) * 6, SIZE / 2 + (m.rand() - 0.5) * 6, 2); for (const h of m.heroes.values()) { h.hp = Math.min(h.max, h.hp + h.max * 0.5); dropLoot(m, SIZE / 2 + (m.rand() - 0.5) * 5, SIZE / 2 + (m.rand() - 0.5) * 4, h, 1, true); } emit(m, { e: "rest" }); }
     else { m.phase = "fight"; startWave(m, now); }
   }
   if (m.phase === "fight") {
@@ -128,6 +129,8 @@ function tick(m, now) {
     if (!gone && s.from === "foe") for (const h of living(m)) if (Math.hypot(h.x - s.x, h.z - s.z) < 0.5) { hurtHero(m, h, s.dmg, now); gone = true; break; }
     if (gone) { if (s.splash) emit(m, { e: "boom", x: +s.x.toFixed(2), z: +s.z.toFixed(2), r: s.splash }); m.shots.splice(i, 1); }
   }
+  // loot: walk over it
+  for (let i = m.loot.length - 1; i >= 0; i--) { const it = m.loot[i]; for (const h of living(m)) if (Math.hypot(h.x - it.x, h.z - it.z) < 0.9 && pickUp(m, h, it, now)) { m.loot.splice(i, 1); break; } }
   // coins: walk over them
   for (let i = m.drops.length - 1; i >= 0; i--) { const d = m.drops[i]; for (const h of living(m)) if (Math.hypot(h.x - d.x, h.z - d.z) < 0.9) { const v = d.v * (h.perks.coin ? 2 : 1); m.coins += v; emit(m, { e: "coin", id: d.id, by: h.id, v }); m.drops.splice(i, 1); break; } }
   broadcast(m, now);
@@ -183,11 +186,45 @@ function hurtFoe(m, f, h, base, now, { stun = 0, push = 0, slow = 0 } = {}) {
     f.state = "dead"; f.until = now + 1600; m.kills++; if (h) h.kills++;
     emit(m, { e: "die", id: f.id, by: h?.id });
     const F = FOES[f.type]; for (let i = 0; i < F.coin; i++) dropCoin(m, f.x + (m.rand() - 0.5), f.z + (m.rand() - 0.5), F.boss ? 3 : 1);
+    // loot: the Draugr always drops two good pieces; tougher dead drop more often
+    const chance = { zombie: 0.05, minion: 0.06, warrior: 0.16, archer: 0.12, mage: 0.14 }[f.type] ?? 0;
+    if (F.boss) for (let i = 0; i < 2; i++) dropLoot(m, f.x + (i - 0.5) * 1.2, f.z, h, 2, true);
+    else if (m.rand() < chance + m.depth * 0.03) dropLoot(m, f.x, f.z, h, f.type === "warrior" || f.type === "mage" ? 1 : 0);
   }
+}
+// a piece of loot: usually a weapon that suits whoever got the kill (so it's worth having), sometimes a potion, tome or relic
+function dropLoot(m, x, z, h, minRarity = 0, weaponOnly = false) {
+  let key;
+  if (!weaponOnly && m.rand() < 0.4) key = ["02", "02", "00", "08", "06"][Math.floor(m.rand() * 5)];
+  else {
+    const kinds = KINDS[h?.cls] ?? ["blade"], pool = LOOT_LIST.filter(k => kinds.includes(LOOT[k].kind) && (LOOT[k].kind !== "shield" || m.rand() < 0.3));
+    key = pool[Math.floor(m.rand() * pool.length)] ?? "12";
+  }
+  // rarity: better the deeper you are, never below what was asked for
+  const roll = m.rand() + m.depth * 0.12 + m.roomIdx * 0.025;
+  let ri = roll > 1.02 ? 3 : roll > 0.86 ? 2 : roll > 0.55 ? 1 : 0; ri = Math.max(ri, minRarity, Math.min(3, LOOT[key].tier ?? 0));
+  const it = { id: m.seq++, key, r: RARITY_LIST[ri], x: Math.max(0.5, Math.min(SIZE - 0.5, x)), z: Math.max(0.5, Math.min(SIZE - 0.5, z)) };
+  if (!room(m).grid.walk(it.x, it.z)) { it.x = h?.x ?? SIZE / 2; it.z = h?.z ?? SIZE / 2; }
+  m.loot.push(it); emit(m, { e: "drop", id: it.id, key, r: it.r });
+}
+const power = it => (it ? RARITY_LIST.indexOf(it.r) * 10 + (LOOT[it.key]?.tier ?? 0) : -1);
+/** A hero walks over loot: consumables always work; gear is taken only if they can use it and it beats what they have. */
+function pickUp(m, h, it, now) {
+  const L = LOOT[it.key];
+  if (L.kind === "heal") h.hp = Math.min(h.max, h.hp + 60);
+  else if (L.kind === "mana") h.specAt = now;
+  else if (L.kind === "relic") m.coins += 25;
+  else if (L.kind === "tome") { const p = PERK_LIST[Math.floor(m.rand() * PERK_LIST.length)]; h.perks[p] = (h.perks[p] ?? 0) + 1; if (p === "vigor") { h.max += 30; h.hp = h.max; } emit(m, { e: "perk", id: h.id, p }); }
+  else if (L.kind === "shield") { if (!fits(h.cls, it.key) || power(h.shield) >= power(it)) return false; h.shield = { key: it.key, r: it.r }; }
+  else { if (!fits(h.cls, it.key) || power(h.weapon) >= power(it)) return false; h.weapon = { key: it.key, r: it.r }; }
+  emit(m, { e: "loot", id: h.id, key: it.key, r: it.r });
+  return true;
 }
 function dropCoin(m, x, z, v) { const d = { id: m.seq++, x, z, v }; m.drops.push(d); }
 function hurtHero(m, h, dmg, now) {
   if (h.downed || now < h.dodgeUntil || now < h.dashUntil) return;
+  if (h.shield) dmg = Math.round(dmg * (1 - 0.1 - 0.05 * RARITY_LIST.indexOf(h.shield.r)));
+  if (h.bot) dmg = Math.round(dmg * 0.75); // bot allies are a bit sturdier, so the party holds together
   h.hp -= dmg; h.act = "hit"; h.actAt = now; emit(m, { e: "ouch", id: h.id, dmg });
   if (h.hp <= 0) { h.hp = 0; h.downed = true; h.bleedAt = now + BLEED_S * 1000; h.revive = 0; emit(m, { e: "down", id: h.id }); }
 }
@@ -242,7 +279,9 @@ function botThink(m, h, now, dt) {
   const down = [...m.heroes.values()].find(o => o.downed && now < o.bleedAt + 60_000);
   const foes = [...m.foes.values()].filter(f => f.state !== "dead" && f.state !== "rise").sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z));
   const t = foes[0], td = t ? Math.hypot(t.x - h.x, t.z - h.z) : 99;
+  const want = m.loot.find(it => (!isWeapon(it.key) && LOOT[it.key].kind !== "shield") || (fits(h.cls, it.key) && power(LOOT[it.key].kind === "shield" ? h.shield : h.weapon) < power(it)));
   if (down && (!t || td > 3)) goal = [down.x, down.z];
+  else if (want && (!t || td > 5)) goal = [want.x, want.z];
   else if (m.phase === "clear") goal = cellXZ(r.exit);
   else if (t) {
     face = faceTo(t.x - h.x, t.z - h.z);
@@ -252,7 +291,7 @@ function botThink(m, h, now, dt) {
     const crowd = foes.filter(f => Math.hypot(f.x - h.x, f.z - h.z) < 3.5).length;
     if (now > h.specAt && (crowd >= 3 || (FOES[t.type].boss && td < 6))) attack(m, h, face, now, true);
     // see a swing coming? roll out of it now and then
-    if (foes.some(f => f.state === "wind" && Math.hypot(f.x - h.x, f.z - h.z) < FOES[f.type].reach + 0.5) && now > h.dodgeAt && m.rand() < 0.04) { h.dodgeAt = now + DODGE.cd * 1000; h.dodgeUntil = now + DODGE.time * 1000; ai.roll = face + Math.PI; }
+    if (foes.some(f => f.state === "wind" && Math.hypot(f.x - h.x, f.z - h.z) < FOES[f.type].reach + 0.5) && now > h.dodgeAt && m.rand() < 0.15) { h.dodgeAt = now + DODGE.cd * 1000; h.dodgeUntil = now + DODGE.time * 1000; ai.roll = face + Math.PI; }
   }
   const speed = C.speed * mult(h, "speed") * 0.92;
   if (now < h.dodgeUntil) { const [vx, vz] = dirOf(ai.roll ?? face); r.grid.move(h, vx * DODGE.speed * dt, vz * DODGE.speed * dt); return; }
@@ -272,10 +311,10 @@ function snapshot(m, now) {
   const r = room(m);
   return { t: "s", now, start: m.startAt, room: ORDER[m.roomIdx], depth: m.depth, phase: m.phase, until: m.phaseUntil, wave: m.wave, waves: m.waves, coins: m.coins, kills: m.kills, cleared: m.cleared,
     exit: m.phase === "clear" ? cellXZ(r.exit) : null, hold: +m.exitHold.toFixed(2),
-    hs: [...m.heroes.values()].map(h => [h.id, +h.x.toFixed(2), +h.z.toFixed(2), +h.face.toFixed(2), Math.ceil(h.hp), h.max, h.downed ? 1 : 0, h.act, h.actAt, now < h.invisUntil ? 1 : 0, +h.revive.toFixed(2), h.cls, now < h.dodgeUntil || now < h.dashUntil ? 1 : 0]),
+    hs: [...m.heroes.values()].map(h => [h.id, +h.x.toFixed(2), +h.z.toFixed(2), +h.face.toFixed(2), Math.ceil(h.hp), h.max, h.downed ? 1 : 0, h.act, h.actAt, now < h.invisUntil ? 1 : 0, +h.revive.toFixed(2), h.cls, now < h.dodgeUntil || now < h.dashUntil ? 1 : 0, h.weapon?.key ?? null, h.weapon?.r ?? null, h.shield?.key ?? null]),
     fs: [...m.foes.values()].map(f => [f.id, f.type, +f.x.toFixed(2), +f.z.toFixed(2), +f.face.toFixed(2), Math.max(0, Math.ceil(f.hp)), f.max, f.state, f.look]),
     sh: m.shots.map(s => [s.id, s.kind, +s.x.toFixed(2), +s.z.toFixed(2), +Math.atan2(-s.vx, -s.vz).toFixed(2)]),
-    dr: m.drops.map(d => [d.id, +d.x.toFixed(2), +d.z.toFixed(2)]) };
+    dr: m.drops.map(d => [d.id, +d.x.toFixed(2), +d.z.toFixed(2)]), lt: m.loot.map(it => [it.id, it.key, it.r, +it.x.toFixed(2), +it.z.toFixed(2)]) };
 }
 function broadcast(m, now) {
   const snap = snapshot(m, now), ev = m.events; m.events = [];

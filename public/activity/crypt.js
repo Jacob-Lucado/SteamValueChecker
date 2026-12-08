@@ -3,7 +3,7 @@
 // decides every hit, every death and every room.
 import * as T from "./three-0.187-full.js";
 import { voxGeo } from "./voxkit.js";
-import { makeRoom, CLASSES, CLASS_LIST, FOES, PERKS, DODGE, REVIVE_S, SIZE, dirOf, faceTo } from "./cryptworld.js";
+import { makeRoom, CLASSES, CLASS_LIST, FOES, PERKS, DODGE, REVIVE_S, SIZE, dirOf, faceTo, LOOT, RARITY } from "./cryptworld.js";
 
 const touchy = () => window.matchMedia?.("(pointer: coarse)").matches;
 const loader = new T.GLTFLoader(), glbs = {};
@@ -17,9 +17,9 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   // ---- page ----
   const canvas = document.createElement("canvas"); canvas.className = "vs-canvas cc-canvas"; canvas.tabIndex = 0;
   const el = (cls, text = "") => h("div", { class: cls, text });
-  const party = el("cc-party"), title = el("cc-title"), info = el("cc-info"), coinsEl = h("b", { text: "0" }), boss = el("cc-boss"), center = el("cc-center"), cards = el("cc-cards"), picker = el("cc-pick"), tip = el("cc-tip");
+  const toasts = el("cc-toasts"), party = el("cc-party"), title = el("cc-title"), info = el("cc-info"), coinsEl = h("b", { text: "0" }), boss = el("cc-boss"), center = el("cc-center"), cards = el("cc-cards"), picker = el("cc-pick"), tip = el("cc-tip");
   const cdSpec = el("cc-cd spec"), cdDodge = el("cc-cd dodge"), pad = el("cc-pad" + (touchy() ? " on" : ""));
-  const hud = h("div", { class: "vs-hud cc" }, party, h("div", { class: "cc-top" }, title, info), h("div", { class: "cc-purse" }, h("i", {}), coinsEl), boss, h("div", { class: "cc-cds" }, cdSpec, cdDodge), center, cards, picker, tip, pad);
+  const hud = h("div", { class: "vs-hud cc" }, party, h("div", { class: "cc-top" }, title, info), h("div", { class: "cc-purse" }, h("i", {}), coinsEl), boss, h("div", { class: "cc-cds" }, cdSpec, cdDodge), center, cards, picker, tip, toasts, pad);
   host.replaceChildren(canvas, hud);
 
   // ---- scene ----
@@ -34,15 +34,38 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   let data = null, gear = null, clips = null, roomKey = null, grid = null, stickyAt = null;
 
   // ---- characters ----
-  const findBone = (o, name) => { let b = null; o.traverse(c => { if (!b && c.name === name) b = c; }); return b; };
-  const gearPiece = name => { const src = gear?.[name] ?? gear?.[`${name}.001`]; if (!src) return null; const o = src.clone(); o.traverse(c => { if (c.isMesh) c.castShadow = true; }); return o; };
+  // the loader strips dots from names ("handslot.r" arrives as "handslotr", "sword.001" as "sword001"), so look for both
+  const bare = n => n.replace(/[.:/[\]]/g, "");
+  const findBone = (o, name) => { let b = null; o.traverse(c => { if (!b && (c.name === name || c.name === bare(name))) b = c; }); return b; };
+  const gearPiece = name => { const src = gear?.[name] ?? gear?.[`${name}001`] ?? gear?.[`${name}.001`]; if (!src) return null; const o = src.clone(); o.traverse(c => { if (c.isMesh) c.castShadow = true; }); return o; };
   function kayChar(gltf, height, loadout) {
     const obj = T.cloneSkinned(gltf.scene), box = new T.Box3().setFromObject(obj), hh = Math.max(0.1, box.max.y - box.min.y);
     // each character gets its own materials, so a hit flash (or a smoke bomb's fade) only touches that one
     obj.scale.setScalar(height / hh); obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = o.material.clone(); } });
-    for (const [side, name] of Object.entries(loadout ?? {})) { const b = findBone(obj, side === "r" ? "handslot.r" : "handslot.l"), g = gearPiece(name); if (b && g) b.add(g); }
+    const held = {};
+    for (const [side, name] of Object.entries(loadout ?? {})) { const b = findBone(obj, side === "r" ? "handslot.r" : "handslot.l"), g = gearPiece(name); if (b && g) { b.add(g); held[side] = g; } }
     const mixer = new T.AnimationMixer(obj), acts = {}; for (const c of clips ?? gltf.animations) acts[c.name] = mixer.clipAction(c);
-    return { obj, mixer, acts, now: null };
+    return { obj, mixer, acts, now: null, held, hands: { r: findBone(obj, "handslot.r"), l: findBone(obj, "handslot.l") } };
+  }
+  // a piece of loot as a mesh (voxels of 0.1 m, standing up, grip at the bottom), lit up a little by its rarity
+  const lootMats = {};
+  function lootMesh(key, r) {
+    const m = data?.loot?.[key]; if (!m) return new T.Group();
+    const mat = (lootMats[r] ??= new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: new T.Color(RARITY[r]?.color ?? "#ffffff"), emissiveIntensity: r === "legendary" ? 0.35 : r === "epic" ? 0.22 : 0.08 }));
+    const o = new T.Mesh(voxGeo(`loot-${key}`, m), mat); o.scale.setScalar(0.1); o.castShadow = true; return o;
+  }
+  // put a looted weapon (or shield) in a hero's hand in place of their starting gear
+  function equip(c, slot, key, r) {
+    const side = slot === "shield" || LOOT[key]?.kind === "bow" ? "l" : "r", hand = c.hands?.[side]; if (!hand) return;
+    if (c.loot?.[side]) hand.remove(c.loot[side]);
+    if (c.held?.[side]) c.held[side].visible = !key;
+    if (!key) return;
+    const o = lootMesh(key, r ?? "common"), kind = LOOT[key]?.kind;
+    if (kind === "bow") { o.rotation.x = Math.PI / 2; o.position.set(0, 0, -0.65); }
+    else if (kind === "staff") o.position.y = -0.8;
+    else if (kind === "shield") { o.rotation.y = Math.PI / 2; o.position.set(0, -0.6, 0); }
+    else o.position.y = -0.32;
+    hand.add(o); (c.loot ??= {})[side] = o;
   }
   function play(c, name, { fade = 0.12, once = false, speed = 1 } = {}) {
     const a = c.acts?.[name]; if (!a) return; a.timeScale = speed;
@@ -111,7 +134,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     for (const f of d.fs) { seen.add(f[0]); const b = body(f[0], f[1], f[8]); b.buf.push([d.now, f[2], f[3], f[4]]); b.row = f; if (b.buf.length > 20) b.buf.shift(); }
     for (const [id, b] of bodies) if (b.kind !== "hero" && !seen.has(id)) { scene.remove(b.g, b.hpBar, b.hpBack); bodies.delete(id); }
     for (const ev of d.ev ?? []) event(ev);
-    syncShots(d.sh); syncDrops(d.dr);
+    syncShots(d.sh); syncDrops(d.dr); syncLoot(d.lt);
   }
   function body(id, kind, look) {
     let b = bodies.get(id);
@@ -147,6 +170,24 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     }
     for (const [id, m] of shotMeshes) if (!seen.has(id)) { scene.remove(m); m.geometry.dispose(); shotMeshes.delete(id); }
   }
+  const lootOnFloor = new Map();
+  function syncLoot(list) {
+    const seen = new Set();
+    for (const [id, key, r, x, z] of list ?? []) {
+      seen.add(id); let g = lootOnFloor.get(id);
+      if (!g) {
+        g = new T.Group(); const item = lootMesh(key, r), col = new T.Color(RARITY[r]?.color ?? "#ffffff");
+        item.position.y = 0.35; g.add(item); g.userData.item = item;
+        const glow = new T.Mesh(new T.RingGeometry(0.35, 0.55, 24), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: T.DoubleSide, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.04; g.add(glow);
+        // better loot gets a beam you can spot across the room
+        if (r === "epic" || r === "legendary") { const beam = new T.Mesh(new T.CylinderGeometry(0.12, 0.3, 4, 12, 1, true), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, side: T.DoubleSide, depthWrite: false })); beam.position.y = 2; g.add(beam); }
+        if (r === "legendary") { const l = new T.PointLight(col, 4, 4); l.position.y = 1; g.add(l); }
+        scene.add(g); lootOnFloor.set(id, g);
+      }
+      g.position.set(x, 0, z);
+    }
+    for (const [id, g] of lootOnFloor) if (!seen.has(id)) { scene.remove(g); lootOnFloor.delete(id); }
+  }
   const coinGeo = new T.CylinderGeometry(0.16, 0.16, 0.05, 12), coinMat = new T.MeshStandardMaterial({ color: 0xffc94a, emissive: 0xb07a10, emissiveIntensity: 0.6, metalness: 0.6, roughness: 0.3 });
   function syncDrops(list) {
     const seen = new Set();
@@ -171,6 +212,8 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     if (ev.e === "down") { banner(ev.id === myId ? "You're down!" : `${name(ev.id)} is down`, ev.id === myId ? "Hang on: stand-by allies can pick you up" : "Stand next to them to pick them up", 2200); sfx?.play("lose"); }
     if (ev.e === "revive") popText(b?.g.position.x ?? 0, b?.g.position.z ?? 0, "Back up!", "mine");
     if (ev.e === "coin" && ev.by === myId) sfx?.play("chip");
+    if (ev.e === "drop" && (ev.r === "epic" || ev.r === "legendary")) sfx?.play("rack");
+    if (ev.e === "loot") lootToast(ev);
     if (ev.e === "wind" && b) b.wind = performance.now() + ev.ms;
     if (ev.e === "tele") ring(ev.x, ev.z, ev.r, 0xff3030, ev.ms / 1000, true);
     if (ev.e === "slam") { ring(ev.x, ev.z, ev.r, 0xffa040, 0.4); shake = 0.4; sfx?.play("rack"); }
@@ -179,6 +222,14 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     if (ev.e === "smoke") ring(ev.x, ev.z, 2.2, 0x9a9aa8, 1.2);
     if (ev.e === "scream") banner("The Draugr calls the dead!", "", 1800);
     if (ev.e === "rise" && b) b.rise = performance.now();
+  }
+  // "You found a Rare Broadsword": what it is and what it does
+  function lootToast(ev) {
+    const L = LOOT[ev.key], R = RARITY[ev.r], mine = ev.id === myId;
+    const what = ["blade", "staff", "bow"].includes(L.kind) ? `+${Math.round(R.power * 100)}% damage${ev.r === "legendary" ? ", faster attacks" : ""}` : L.kind === "shield" ? "less damage taken" : L.kind === "heal" ? "+60 health" : L.kind === "mana" ? "special ready" : L.kind === "tome" ? "a free perk" : "+25 coins";
+    const n = h("div", { class: "cc-loot " + ev.r }, h("b", { text: `${mine ? "You" : name(ev.id)} found ${["blade", "staff", "bow", "shield"].includes(L.kind) ? `a ${R.name} ` : ""}${L.name}` }), h("span", { text: what }));
+    toasts.append(n); while (toasts.children.length > 4) toasts.firstChild.remove(); setTimeout(() => n.remove(), 4000);
+    if (mine) sfx?.play(ev.r === "legendary" || ev.r === "epic" ? "win" : "chip");
   }
   let bannerT = 0;
   function banner(a, b = "", ms = 2600) { title.replaceChildren(h("b", { text: a }), b ? h("span", { text: b }) : ""); title.className = "cc-title on"; bannerT = ms / 1000; }
@@ -234,12 +285,13 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   let partyKey = "";
   function drawParty() {
     if (!last) return;
-    const k = JSON.stringify(last.hs.map(r => [r[0], r[4], r[5], r[6], r[10], r[11]]));
+    const k = JSON.stringify(last.hs.map(r => [r[0], r[4], r[5], r[6], r[10], r[11], r[13], r[14], r[15]]));
     if (k === partyKey) return; partyKey = k;
     party.replaceChildren(...last.hs.map(r => {
       const pct = Math.max(0, Math.min(100, (r[4] / r[5]) * 100));
-      const fill = h("i", {}); fill.style.setProperty("width", `${pct}%`);
-      return h("div", { class: "cc-hero" + (r[0] === myId ? " me" : "") + (r[6] ? " down" : "") }, h("b", { text: `${name(r[0])} · ${CLASSES[r[11]]?.title ?? ""}` }), h("div", { class: "cc-bar" }, fill), r[6] ? h("span", { text: r[10] > 0 ? `Reviving ${Math.round((r[10] / REVIVE_S) * 100)}%` : "Down" }) : null);
+      const fill = h("i", { class: pct < 30 ? "low" : "" }); fill.style.setProperty("width", `${pct}%`);
+      const gearLine = r[13] ? h("em", { class: r[14], text: `${LOOT[r[13]]?.name ?? ""}${r[15] ? " · Tower Shield" : ""}` }) : r[15] ? h("em", { class: "rare", text: "Tower Shield" }) : null;
+      return h("div", { class: "cc-hero" + (r[0] === myId ? " me" : "") + (r[6] ? " down" : "") }, h("b", { text: `${name(r[0])} · ${CLASSES[r[11]]?.title ?? ""}` }), h("div", { class: "cc-bar" }, fill, h("u", { text: `${Math.max(0, r[4])} / ${r[5]}` })), gearLine, r[6] ? h("span", { text: r[10] > 0 ? `Reviving ${Math.round((r[10] / REVIVE_S) * 100)}%` : "Down" }) : null);
     }));
   }
   let cardKey = "";
@@ -307,7 +359,12 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
       const hideBar = (b.kind !== "hero" && (row?.[7] === "dead" || row?.[7] === "rise")) || (b.kind === "hero" && row?.[6]);
       b.hpBar.visible = b.hpBack.visible = !hideBar;
       if (!c) continue;
-      // which animation
+      // which animation (and what's in their hands)
+      if (b.kind === "hero" && row) {
+        const wk = `${row[13]}:${row[14]}`, sk = String(row[15]);
+        if (b.wk !== wk) { b.wk = wk; equip(c, "weapon", row[13], row[14]); }
+        if (b.sk !== sk) { b.sk = sk; equip(c, "shield", row[15], "rare"); }
+      }
       if (b.kind === "hero") {
         const C = CLASSES[b.cls], act = isMe && b.myActAt && nowP - b.myActAt < 500 ? b.myAct : row && t - row[8] < 500 ? row[7] : null;
         c.obj.visible = !(row?.[9] && !isMe); c.obj.traverse(o => { if (o.isMesh && o.material) { o.material.transparent = Boolean(row?.[9]); o.material.opacity = row?.[9] ? 0.35 : 1; } });
@@ -344,6 +401,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     if (last?.exit) { exitMark.position.set(last.exit[0], 0.04, last.exit[1]); exitMark.rotation.z += dt; exitMark.material.opacity = 0.55 + Math.sin(nowP / 200) * 0.25; exitBeam.position.set(last.exit[0], 1.5, last.exit[1]); }
     exitBeam.visible = exitMark.visible;
     for (const m of dropMeshes.values()) m.rotation.z += dt * 4;
+    for (const g of lootOnFloor.values()) { g.userData.item.rotation.y += dt * 1.8; g.userData.item.position.y = 0.35 + Math.sin(nowP / 400 + g.position.x) * 0.08; }
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i]; f.life -= dt;
       if (f.o) { if (f.grow) { const k = 1 - f.life / f.max; f.o.scale.setScalar(Math.max(0.01, k)); f.o.material.opacity = 0.35 + k * 0.5; } else f.o.material.opacity = Math.max(0, f.life / f.max); if (f.life <= 0) { scene.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); } }
