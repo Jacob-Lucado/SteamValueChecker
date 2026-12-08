@@ -2,9 +2,11 @@
 // Players move on their own screens and tell us where they are (we check it's possible); every shot is decided here,
 // against where everyone was at the moment the shooter saw them (we keep a second of history for that).
 import { WebSocketServer } from "ws";
-import { makeWorld, hitboxes, rayBox, raySphere, falloff, dirFrom, WEAPONS, WEAPON_LIST, SPAWNS, TEAM_SPAWNS, POINTS, CAP_R, CAP_MS, KILL_PTS, P, TICK, MATCH_MS, TEAM_GOAL, RESPAWN_MS, SHIELD_MS, MAX_HP } from "../public/activity/fpsworld.js";
+import { makeWorld, hitboxes, rayBox, raySphere, falloff, dirFrom, WEAPONS, WEAPON_LIST, MAPS, MAP_LIST, CAP_R, CAP_MS, KILL_PTS, P, TICK, MATCH_MS, TEAM_GOAL, RESPAWN_MS, SHIELD_MS, MAX_HP } from "../public/activity/fpsworld.js";
 
-const world = makeWorld();
+// one collision world per map, built once; matches take turns between the maps, newest first
+const worlds = {}, worldFor = id => (worlds[id] ??= makeWorld(id));
+let mapTurn = 0;
 const matches = new Map(); // match id -> match
 const HISTORY_MS = 1000, INTERP_MS = 100, REGEN_DELAY = 5000, REGEN = 18, LEAD_MS = 3500;
 const BOT_NAMES = ["Byte", "Pixel", "Glitch", "Nova", "Vector", "Rook", "Echo", "Blitz"];
@@ -12,9 +14,10 @@ const COLORS = ["#4dd8ff", "#ff5fd2", "#fbbf24", "#3ddc97", "#8b6cff", "#fb7185"
 
 function newMatch({ players, rand, now, onEnd }) {
   const id = Math.floor(rand() * 2 ** 40).toString(36);
-  const m = { id, startAt: now + LEAD_MS, endAt: now + LEAD_MS + MATCH_MS, over: false, players: new Map(), feed: [], events: [], rand, onEnd, timer: null, seq: 0, score: { blue: 0, red: 0 },
-    // capture points: who owns each, and how far the team standing on it has got (-1 all blue ... 1 all red)
-    points: POINTS.map(p => ({ ...p, owner: null, cap: 0 })), pointAcc: 0 };
+  const m = { id, startAt: now + LEAD_MS, endAt: now + LEAD_MS + MATCH_MS, over: false, players: new Map(), feed: [], events: [], rand, onEnd, timer: null, seq: 0, score: { blue: 0, red: 0 }, map: MAP_LIST[(mapTurn = (mapTurn + 1) % MAP_LIST.length)],
+    pointAcc: 0 };
+  // the map, and its capture points: who owns each, and how far the team standing on it has got (-1 all blue ... 1 all red)
+  m.def = MAPS[m.map]; m.world = worldFor(m.map); m.points = m.def.points.map(p => ({ ...p, owner: null, cap: 0 }));
   // red vs blue: people are split first, then bots even the teams out
   const people = players.filter(p => !p.bot), bots = players.filter(p => p.bot);
   people.forEach((p, i) => m.players.set(p.id, fighter(m, p, i, i % 2 ? "red" : "blue")));
@@ -33,8 +36,8 @@ function fighter(m, p, i, team) {
 // spawn somewhere far from everyone else
 function spawn(m, f, at) {
   const others = [...m.players.values()].filter(o => o !== f && o.alive && o.team !== f.team);
-  let best = SPAWNS[0], bestD = -1;
-  for (const s of TEAM_SPAWNS[f.team] ?? SPAWNS) { const d = others.length ? Math.min(...others.map(o => Math.hypot(o.x - s[0], o.z - s[2]))) : m.rand() * 100; if (d + m.rand() * 6 > bestD) { bestD = d; best = s; } }
+  let best = m.def.spawns[0], bestD = -1;
+  for (const s of m.def.teams[f.team] ?? m.def.spawns) { const d = others.length ? Math.min(...others.map(o => Math.hypot(o.x - s[0], o.z - s[2]))) : m.rand() * 100; if (d + m.rand() * 6 > bestD) { bestD = d; best = s; } }
   Object.assign(f, { x: best[0], y: best[1], z: best[2], vx: 0, vy: 0, vz: 0, yaw: Math.atan2(best[0] - 28, best[2] - 28), pitch: 0, hp: MAX_HP, alive: true, shieldUntil: at + SHIELD_MS, crouch: false, ground: true,
     ammo: Object.fromEntries(WEAPON_LIST.map(w => [w, WEAPONS[w].mag])), reloadUntil: 0, hist: [] });
   emit(m, { e: "spawn", id: f.id, p: [f.x, f.y, f.z] });
@@ -61,7 +64,7 @@ function fire(m, f, { w, dirs, o }, now) {
   for (const d0 of (dirs || []).slice(0, W.pellets)) {
     const len = Math.hypot(d0[0], d0[1], d0[2]) || 1, d = [d0[0] / len, d0[1] / len, d0[2] / len];
     if (d[0] * look[0] + d[1] * look[1] + d[2] * look[2] < Math.cos(Math.max(W.spread * 2.5, 0.25))) continue; // not where they're looking
-    const wall = world.ray(eye[0], eye[1], eye[2], d[0], d[1], d[2], 160).t;
+    const wall = m.world.ray(eye[0], eye[1], eye[2], d[0], d[1], d[2], 160).t;
     let best = null;
     for (const t of m.players.values()) {
       if (t === f || !t.alive || t.team === f.team) continue; // no friendly fire: bullets pass through teammates
@@ -94,7 +97,7 @@ const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)
 // ---- bots: pick a target they can see, strafe, close in, shoot with human-ish aim ----
 function botThink(m, f, now, dt) {
   const ai = f.ai, eye = [f.x, f.y + P.eye, f.z];
-  const visible = t => { const dx = t.x - f.x, dy = t.y + 1.3 - eye[1], dz = t.z - f.z, d = Math.hypot(dx, dy, dz); return world.ray(eye[0], eye[1], eye[2], dx / d, dy / d, dz / d, d).t >= d - 0.4 ? d : null; };
+  const visible = t => { const dx = t.x - f.x, dy = t.y + 1.3 - eye[1], dz = t.z - f.z, d = Math.hypot(dx, dy, dz); return m.world.ray(eye[0], eye[1], eye[2], dx / d, dy / d, dz / d, d).t >= d - 0.4 ? d : null; };
   if (!ai.target || !ai.target.alive || now > ai.retarget) {
     let best = null, bd = Infinity;
     for (const t of m.players.values()) if (t !== f && t.alive && t.team !== f.team && now >= t.shieldUntil - 500) { const d = visible(t); if (d !== null && d < bd) { bd = d; best = t; } }
@@ -107,7 +110,7 @@ function botThink(m, f, now, dt) {
   const want = m.points.filter(p => p.owner !== f.team);
   if (!ai.goal || (Math.hypot(ai.goal[0] - f.x, ai.goal[2] - f.z) < 2 && !ai.holding) || now > ai.goalUntil) {
     if (want.length && m.rand() < 0.8) { const p = want.sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[m.rand() < 0.7 ? 0 : want.length - 1]; ai.goal = [p.x + (m.rand() - 0.5) * 3, p.y, p.z + (m.rand() - 0.5) * 3]; ai.goalUntil = now + 14000; }
-    else { const s = SPAWNS[Math.floor(m.rand() * SPAWNS.length)]; ai.goal = [s[0] + (m.rand() - 0.5) * 6, s[1], s[2] + (m.rand() - 0.5) * 6]; ai.goalUntil = now + 9000; }
+    else { const s = m.def.spawns[Math.floor(m.rand() * m.def.spawns.length)]; ai.goal = [s[0] + (m.rand() - 0.5) * 6, s[1], s[2] + (m.rand() - 0.5) * 6]; ai.goalUntil = now + 9000; }
   }
   ai.holding = m.points.some(p => p.owner !== f.team && Math.hypot(p.x - f.x, p.z - f.z) < 3); // stay on a point until it's ours
   const gx = t && dist !== null ? t.x : ai.goal[0], gz = t && dist !== null ? t.z : ai.goal[2];
@@ -118,7 +121,7 @@ function botThink(m, f, now, dt) {
   const speed = P.walk * (t ? 0.9 : 1);
   f.vx = (-Math.sin(ang) * fwd + Math.cos(ang) * side) * speed; f.vz = (-Math.cos(ang) * fwd - Math.sin(ang) * side) * speed;
   const bx = f.x, bz = f.z;
-  world.move(f, dt);
+  m.world.move(f, dt);
   if (Math.hypot(f.x - bx, f.z - bz) < speed * dt * 0.3) { if (++ai.stuck > 8 && f.ground) { f.vy = P.jump; ai.stuck = 0; ai.goal = null; } } else ai.stuck = 0;
   // weapon for the range
   if (t && dist !== null) { const want = dist < 7 ? "shotgun" : dist > 26 && f.skill > 0.5 ? "sniper" : "rifle"; if (want !== f.weapon && now > f.reloadUntil) { f.weapon = want; f.nextShot = now + 350; } }
@@ -166,7 +169,7 @@ function tick(m, now) {
   broadcast(m, now);
 }
 function snapshot(m, now) {
-  return { t: "s", now, start: m.startAt, endAt: m.endAt, feed: m.feed, score: m.score, goal: TEAM_GOAL, pts: m.points.map(p => [p.id, p.owner === "red" ? 1 : p.owner === "blue" ? -1 : 0, +p.cap.toFixed(2)]),
+  return { t: "s", map: m.map, now, start: m.startAt, endAt: m.endAt, feed: m.feed, score: m.score, goal: TEAM_GOAL, pts: m.points.map(p => [p.id, p.owner === "red" ? 1 : p.owner === "blue" ? -1 : 0, +p.cap.toFixed(2)]),
     pl: [...m.players.values()].map(f => [f.id, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), +f.yaw.toFixed(3), +f.pitch.toFixed(3), f.alive ? 1 : 0, Math.ceil(f.hp), f.weapon, f.crouch ? 1 : 0, f.kills, f.deaths, now < f.shieldUntil ? 1 : 0, f.team === "red" ? 1 : 0, f.coins]) };
 }
 function broadcast(m, now) {
@@ -214,7 +217,7 @@ export function attachFps(server, { verify, path = "/activity/ws", log = () => {
           // where they say they are: accept it if it's reachable from where we last had them and not inside a wall
           const x = Number(d.p?.[0]), y = Number(d.p?.[1]), z = Number(d.p?.[2]); if (![x, y, z].every(Number.isFinite)) return;
           const crouch = Boolean(d.c), dist = Math.hypot(x - f.x, z - f.z), lim = (P.run * 1.6) * Math.max(0.05, (now - (f.lastIn ?? now - 50)) / 1000) + 0.6;
-          if (now < m.startAt || dist > lim || y - f.y > 2.2 || world.blocked(x, y, z, crouch ? P.hc : P.h)) { if (now >= m.startAt) ws.send(JSON.stringify({ t: "fix", p: [f.x, f.y, f.z] })); }
+          if (now < m.startAt || dist > lim || y - f.y > 2.2 || m.world.blocked(x, y, z, crouch ? P.hc : P.h)) { if (now >= m.startAt) ws.send(JSON.stringify({ t: "fix", p: [f.x, f.y, f.z] })); }
           else { f.x = x; f.y = y; f.z = z; f.crouch = crouch; }
           f.lastIn = now; f.yaw = Number(d.yaw) || 0; f.pitch = Math.max(-1.55, Math.min(1.55, Number(d.pitch) || 0));
           if (WEAPONS[d.w] && d.w !== f.weapon) { f.weapon = d.w; f.nextShot = Math.max(f.nextShot, now + 250); }

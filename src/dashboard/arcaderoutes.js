@@ -23,6 +23,7 @@ const FILES = {
     "/activity/three-0.187.js": ["activity/three-0.187.js", "text/javascript; charset=utf-8"],
     "/activity/models/pistol.json": ["activity/models/pistol.json", "application/json"],
     "/activity/models/revolver.json": ["activity/models/revolver.json", "application/json"],
+    "/activity/models/ruins.json": ["activity/models/ruins.json", "application/json"],
     "/activity/logo.png": ["logo.png", "image/png"],
     "/activity/creator.png": ["creator.png", "image/png"],
     "/activity/fonts/bebas.woff2": ["studio/fonts/bebas-neue-latin-400-normal.woff2", "font/woff2"],

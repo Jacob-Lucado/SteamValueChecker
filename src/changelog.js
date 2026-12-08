@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.184", date: "2026-12-07", title: "Voxel Strike: new map, Ancient Ruins", items: [
+        "A second map is here: Ancient Ruins, a crumbling temple courtyard in a pine wood at golden hour.",
+        "B sits on the temple floor beside the altar, ringed by carved pillars. A and C are roofless shrines on either side, and each team has a raised ledge with a gold chest along its back wall.",
+        "The ruins are built from real voxel stone: mossy flagstones, brick walls, broken columns, hanging moss, wall lamps, vases and old skulls. Sealed gates and fallen walls stand outside.",
+        "Matches now take turns between Voxel Town and Ancient Ruins. The map name shows at the top right."
+      ] },
     { version: "2026.12.183", date: "2026-12-07", title: "Voxel Strike: two new guns", items: [
         "Two new sidearms join the loadout: the Silenced Pistol (quiet, quick, 12 rounds) on 4, and the Hand Cannon (6 heavy rounds that hit hard) on 5.",
         "Both are real voxel models with glowing details, and you hold them in your team's colors.",

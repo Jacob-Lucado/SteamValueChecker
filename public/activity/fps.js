@@ -2,10 +2,10 @@
 // chunky guns in blocky hands. Draws everything (Three.js), moves you, fires your shots and keeps a live connection
 // to the match. The server decides every hit and every capture.
 import * as T from "./three-0.187.js";
-import { makeWorld, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
+import { makeWorld, MAPS, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
 
 const NEAREST = 1003; // THREE.NearestFilter: crisp blocks
-const world = makeWorld();
+let world = makeWorld(); // swapped for the match's own map as soon as the server says which one
 const touchy = () => window.matchMedia?.("(pointer: coarse)").matches;
 const TEAM = { blue: "#2f8cff", red: "#ff3b4e" };
 
@@ -32,23 +32,25 @@ const LOOK = {
 };
 
 // ---- the arena as a few big meshes: only faces that touch air are drawn, each face shaded a little by its direction ----
-function arenaMeshes() {
+function arenaMeshes(look = LOOK, opts = {}) {
   const by = new Map(), cache = {};
   const FACES = [[[1, 0, 0], [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], 0.86], [[-1, 0, 0], [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], 0.86], [[0, 1, 0], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], 1],
     [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], 0.6], [[0, 0, 1], [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], 0.76], [[0, 0, -1], [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], 0.76]];
   const UVS = { top: [0, 0, 0, 1, 1, 1, 1, 0], side: [0, 0, 0, 1, 1, 1, 1, 0] };
   for (let y = 0; y < SY; y++) for (let z = 0; z < SZ; z++) for (let x = 0; x < SX; x++) {
-    const b = world.at(x, y, z); if (!b) continue;
+    const b = world.at(x, y, z); if (!b || (opts.skipTrim && b === B.TRIM)) continue;
     for (const [n, quad, shade] of FACES) {
       const nb = world.at(x + n[0], y + n[1], z + n[2]);
-      if (nb && !(nb === B.GLASS && b !== B.GLASS)) continue;
+      if (nb && !(nb === B.GLASS && b !== B.GLASS) && !(opts.skipTrim && nb === B.TRIM)) continue;
       if (x + n[0] < 0 || x + n[0] >= SX || z + n[2] < 0 || z + n[2] >= SZ) continue;
-      const kind = n[1] === 1 ? 0 : n[1] === -1 ? 2 : 1, skin = LOOK[b][kind];
+      const kind = n[1] === 1 ? 0 : n[1] === -1 ? 2 : 1, skin = (look[b] ?? look.rest)[kind];
       let d = by.get(skin); if (!d) by.set(skin, d = { pos: [], nor: [], uv: [], col: [], idx: [], glass: b === B.GLASS });
       const base = d.pos.length / 3;
       for (const q of quad) { d.pos.push(x + q[0], y + q[1], z + q[2]); d.nor.push(...n); const s = shade * (0.94 + 0.06 * (((x * 7 + z * 13 + y * 5) % 5) / 4)); d.col.push(s, s, s); }
       // side faces put their texture upright
-      d.uv.push(...(n[1] ? UVS.top : n[0] ? [1, 0, 1, 1, 0, 1, 0, 0] : [1, 0, 1, 1, 0, 1, 0, 0]));
+      // world-aligned textures (one picture spans 6.6 m, like the stone they came from); otherwise one picture per block face
+      if (opts.worldUV) for (const q of quad) { const X = x + q[0], Y = y + q[1], Z = z + q[2]; d.uv.push(...(n[1] ? [X / 6.6, Z / 6.6] : n[0] ? [Z / 6.6, Y / 6.5] : [X / 6.6, Y / 6.5])); }
+      else d.uv.push(...(n[1] ? UVS.top : n[0] ? [1, 0, 1, 1, 0, 1, 0, 0] : [1, 0, 1, 1, 0, 1, 0, 0]));
       d.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
@@ -57,7 +59,7 @@ function arenaMeshes() {
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(d.pos, 3)); geo.setAttribute("normal", new T.Float32BufferAttribute(d.nor, 3));
     geo.setAttribute("uv", new T.Float32BufferAttribute(d.uv, 2)); geo.setAttribute("color", new T.Float32BufferAttribute(d.col, 3)); geo.setIndex(d.idx);
-    const mat = new T.MeshStandardMaterial({ map: (cache[skin] ??= SKINS[skin]()), vertexColors: true, roughness: 0.92, ...(d.glass ? { transparent: true, alphaTest: 0.5, side: T.DoubleSide } : {}) });
+    const mat = new T.MeshStandardMaterial({ map: (cache[skin] ??= (opts.skins ?? SKINS)[skin]()), vertexColors: true, roughness: 0.92, ...(d.glass ? { transparent: true, alphaTest: 0.5, side: T.DoubleSide } : {}) });
     const mesh = new T.Mesh(geo, mat); mesh.receiveShadow = true; mesh.castShadow = true; out.push(mesh);
   }
   return out;
@@ -170,6 +172,122 @@ function viewModel(w, team) {
   return g;
 }
 
+// ---- Ancient Ruins: models and stone textures from the ruins pack, as voxels ----
+let ruinsData = null;
+const loadRuins = () => (ruinsData ??= fetch("./models/ruins.json").then(r => r.json()));
+function imgTex(url) {
+  const img = new Image(), t = new T.CanvasTexture(img);
+  img.onload = () => { t.needsUpdate = true; }; img.src = url;
+  t.magFilter = NEAREST; t.minFilter = NEAREST; t.generateMipmaps = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace;
+  return t;
+}
+// one geometry per model: faces between neighbors are dropped, and flat runs of one color are merged into big quads
+const voxGeos = {};
+function voxGeo(name, m) {
+  if (voxGeos[name]) return voxGeos[name];
+  const [W, H, D] = m.d, bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0)), occ = bytes(m.occ), col = bytes(m.col);
+  const dims = [W, H, D], idx = (x, y, z) => x + W * (y + H * z);
+  const full = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D && (occ[idx(x, y, z) >> 3] >> (idx(x, y, z) & 7) & 1) === 1;
+  const color = new Int16Array(W * H * D).fill(-1); let k = 0;
+  for (let z = 0; z < D; z++) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!full(x, y, z)) continue;
+    if (full(x + 1, y, z) && full(x - 1, y, z) && full(x, y + 1, z) && full(x, y - 1, z) && full(x, y, z + 1) && full(x, y, z - 1)) continue;
+    color[idx(x, y, z)] = col[k++];
+  }
+  const pal = m.pal.map(([hex]) => new T.Color(hex)), pos = [], nor = [], cols = [], ind = [];
+  const p = [0, 0, 0], q = [0, 0, 0];
+  for (let ax = 0; ax < 3; ax++) {
+    const u = (ax + 1) % 3, v = (ax + 2) % 3, U = dims[u], V = dims[v], shade = ax === 1 ? null : ax === 0 ? 0.85 : 0.72;
+    for (const dir of [1, -1]) for (let sl = 0; sl < dims[ax]; sl++) {
+      const mask = new Int16Array(U * V).fill(-1);
+      for (let b = 0; b < V; b++) for (let a = 0; a < U; a++) {
+        p[ax] = sl; p[u] = a; p[v] = b; if (!full(p[0], p[1], p[2])) continue;
+        q[0] = p[0]; q[1] = p[1]; q[2] = p[2]; q[ax] += dir; if (full(q[0], q[1], q[2])) continue;
+        mask[a + b * U] = color[idx(p[0], p[1], p[2])];
+      }
+      for (let b = 0; b < V; b++) for (let a = 0; a < U;) {
+        const c = mask[a + b * U]; if (c < 0) { a++; continue; }
+        let w = 1; while (a + w < U && mask[a + w + b * U] === c) w++;
+        let h = 1; grow: while (b + h < V) { for (let i = 0; i < w; i++) if (mask[a + i + (b + h) * U] !== c) break grow; h++; }
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) mask[a + i + (b + j) * U] = -1;
+        const plane = sl + (dir > 0 ? 1 : 0), base = pos.length / 3, corners = [[a, b], [a + w, b], [a + w, b + h], [a, b + h]];
+        if (dir < 0) corners.reverse();
+        const sh = shade ?? (dir > 0 ? 1 : 0.55), cc = pal[c] ?? pal[0];
+        for (const [ca, cb] of corners) { const r = [0, 0, 0]; r[ax] = plane; r[u] = ca; r[v] = cb; pos.push(r[0] - W / 2, r[1], r[2] - D / 2); const nn = [0, 0, 0]; nn[ax] = dir; nor.push(...nn); cols.push(cc.r * sh, cc.g * sh, cc.b * sh); }
+        ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        a += w;
+      }
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); geo.setAttribute("normal", new T.Float32BufferAttribute(nor, 3)); geo.setAttribute("color", new T.Float32BufferAttribute(cols, 3)); geo.setIndex(ind);
+  geo.userData = { W, H, D };
+  return (voxGeos[name] = geo);
+}
+const RUINS_LOOK = { [B.FLOOR]: ["mossTop", "wallSide", "stoneTop"], [B.CRATE]: ["crackTop", "wallSide", "crackTop"], rest: ["stoneTop", "wallSide", "stoneTop"] };
+function ruinsScene(grp, data) {
+  const skins = Object.fromEntries(Object.entries(data.tex).map(([k, url]) => [k, () => imgTex(url)]));
+  for (const m of arenaMeshes(RUINS_LOOK, { worldUV: true, skipTrim: true, skins })) grp.add(m);
+  const stone = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), glow = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xffb050, emissiveIntensity: 0.5 });
+  const spin = [];
+  // put a model down: (x, z) is its middle, y its bottom; s is metres per voxel (the pack's own scale is 0.1)
+  const put = (name, x, y, z, { s = 0.1, sy, rot = 0, mat = stone, shadow = true } = {}) => {
+    const geo = voxGeo(name, data.models[name]), mesh = new T.Mesh(geo, mat);
+    mesh.scale.set(s, sy ?? s, s); mesh.rotation.y = rot; mesh.position.set(x, y, z); mesh.castShadow = shadow; mesh.receiveShadow = true; grp.add(mesh); return mesh;
+  };
+  const four = (x, z, fn) => { for (const [a, b] of [[x, z], [SX - x, z], [x, SZ - z], [SX - x, SZ - z]]) fn(a, b); };
+  const rnd = (() => { let a = 11; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; })();
+  // a carved pillar over every pillar column the map has
+  for (let z = 0; z < SZ; z++) for (let x = 0; x < SX; x++) for (let y = 1; y < SY; y++) {
+    if (world.at(x, y, z) !== B.TRIM || world.at(x, y - 1, z) === B.TRIM || world.at(x - 1, y, z) === B.TRIM || world.at(x, y, z - 1) === B.TRIM) continue;
+    let w = 1, d = 1, h = 1; while (world.at(x + w, y, z) === B.TRIM) w++; while (world.at(x, y, z + d) === B.TRIM) d++; while (world.at(x, y + h, z) === B.TRIM) h++;
+    const tall = h >= 5, name = tall ? "PillarSquare" : "PillarRoundCut", g = voxGeo(name, data.models[name]);
+    put(name, x + w / 2, y, z + d / 2, { s: Math.min(w, d) / g.userData.W, sy: h / g.userData.H });
+  }
+  // the altar at B with a ruby coin turning over it
+  put("Altar", 27.5, 2, 27.5, { s: 0.09 });
+  spin.push(put("CoinRuby", 27.5, 2 + 15 * 0.09 + 0.25, 27.5, { s: 0.07, mat: glow }));
+  // each side's loot: a gold chest on the ledge, vases by the walls, old skulls in the corners
+  four(7.6, 3.7, (x, z) => { const r = Math.PI / 2; put("ChestBaseGold", x, 3, z, { s: 0.055, rot: r }); put("ChestCover", x, 3 + 15 * 0.055, z, { s: 0.055, rot: r }); });
+  four(1.8, 6.9, (x, z) => put("Vase", x, 1, z, { s: 0.07, rot: rnd() * 6 }));
+  four(1.9, 8.3, (x, z) => put("Vase", x, 1, z, { s: 0.06, rot: rnd() * 6 }));
+  four(13.7, 25.4, (x, z) => put("Vase", x, 1, z, { s: 0.065, rot: rnd() * 6 }));
+  four(2.2, 19.5, (x, z) => put(rnd() < 0.5 ? "Skull" : "SkullCracked", x, 1, z, { s: 0.06, rot: rnd() * 6 }));
+  // lamps on the walls (only where there's wall behind them), moss hanging off the tops
+  for (const [x, y, z, dx, dz] of TORCHES) if (world.at(Math.floor(x - dx * 0.7), Math.floor(y), Math.floor(z - dz * 0.7))) put("WallLight", x, y - 0.3, z, { s: 0.06, rot: Math.atan2(dx, dz), mat: glow, shadow: false });
+  for (let i = 3; i < SX - 3; i += 5) {
+    const hang = (x, z, rot, top) => { if (top >= 4) put(rnd() < 0.6 ? "MossXL" : "MossMD", x, top - (rnd() < 0.5 ? 2.4 : 1.6), z, { s: 0.08, rot }); };
+    const top = (x, z) => { let y = 1; while (world.at(x, y, z)) y++; return y; };
+    if (rnd() < 0.7) hang(1.3, i + 0.5, 0, top(0, i)); if (rnd() < 0.7) hang(SX - 1.3, i + 0.5, Math.PI, top(SX - 1, i));
+    if (rnd() < 0.7) hang(i + 0.5, 1.3, Math.PI / 2, top(i, 0)); if (rnd() < 0.7) hang(i + 0.5, SZ - 1.3, -Math.PI / 2, top(i, SZ - 1));
+  }
+  // tufts of moss on open floor
+  for (let i = 0; i < 60; i++) { const x = Math.floor(rnd() * SX), z = Math.floor(rnd() * SZ); if (world.at(x, 1, z) || !world.at(x, 0, z)) continue; put(rnd() < 0.6 ? "GroundMossXS" : "GroundMossMD", x + rnd(), 1, z + rnd(), { s: 0.07, rot: rnd() * 6, shadow: false }); }
+  // outside the walls: sealed gates, fallen blocks, broken walls and lone pillars, then a dark pine wood
+  put("Gate", SX / 2, 0, -0.5, { rot: Math.PI / 2 }); put("Gate", SX / 2, 0, SZ + 0.5, { rot: Math.PI / 2 });
+  const outside = ["WallBrokenXL", "WallBrokenMD", "WallNormalMD", "PillarRound", "PillarRoundCut", "BlockMossMD", "BlockCrackMD", "WallEnd", "StairsXL", "WallEnd2", "PillarSquareCut"];
+  for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * Math.PI * 2 + rnd() * 0.15, r = 44 + rnd() * 22, name = outside[i % outside.length];
+    put(name, SX / 2 + Math.cos(a) * r, name.startsWith("Block") ? -0.6 - rnd() * 0.6 : 0, SZ / 2 + Math.sin(a) * r, { rot: -a + (rnd() - 0.5) * 0.6 });
+  }
+  const ground = new T.Mesh(new T.PlaneGeometry(400, 400), flat(0x4f7a34)); ground.rotation.x = -Math.PI / 2; ground.position.set(SX / 2, -0.01, SZ / 2); ground.receiveShadow = true; grp.add(ground);
+  const dark = flat(0x23512b), light = flat(0x2f6a35), trunk = flat(0x4b3020);
+  for (let i = 0; i < 90; i++) {
+    const a = rnd() * Math.PI * 2, r = 70 + rnd() * 70, s = 1.2 + rnd() * 0.9, g = new T.Group(), t = boxM(0.6 * s, 2 * s, 0.6 * s, trunk); t.position.y = s; g.add(t);
+    [[2.8, 1.6], [2.2, 3.0], [1.5, 4.2], [0.8, 5.2]].forEach(([w, y], k) => { const c = boxM(w * s, 1.4 * s, w * s, k % 2 ? light : dark); c.position.y = y * s + 0.6; g.add(c); });
+    g.position.set(SX / 2 + Math.cos(a) * r, 0, SZ / 2 + Math.sin(a) * r); grp.add(g);
+  }
+  const cloudM = flat(0xfff3e4, { emissive: 0xffe2c0, emissiveIntensity: 0.25 }), clouds = [];
+  for (let i = 0; i < 12; i++) { const g = new T.Group(); for (let k = 0; k < 5; k++) { const b = boxM(4 + rnd() * 6, 1.6 + rnd() * 1.4, 3 + rnd() * 4, cloudM); b.position.set((rnd() - 0.5) * 8, rnd() * 1.2, (rnd() - 0.5) * 5); g.add(b); } g.position.set(rnd() * 260 - 100, 38 + rnd() * 14, rnd() * 260 - 100); grp.add(g); clouds.push(g); }
+  return { clouds, spin };
+}
+const skyTex = stops => { const c = document.createElement("canvas"); c.width = 16; c.height = 256; const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 0, 256); for (const [at, col] of stops) gr.addColorStop(at, col); g.fillStyle = gr; g.fillRect(0, 0, 16, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+// how each map is lit: sky colors top to horizon, fog, the light from above and below, and the sun
+const LIGHT = {
+  town: { sky: [[0, "#3f9cf0"], [0.42, "#8fd3ff"], [0.52, "#d6f0ff"], [1, "#d6f0ff"]], bg: 0x8fd3ff, fog: [0xbfe6ff, 70, 190], hemi: [0xdff2ff, 0x5a8a3a, 1.5], sun: [0xfff4e0, 2.4, SX * 0.85, 46, SZ * 0.15] },
+  ruins: { sky: [[0, "#4f7fc9"], [0.4, "#a9bfe0"], [0.5, "#ffd6a3"], [1, "#ffd6a3"]], bg: 0xf0c99a, fog: [0xe6c9a3, 55, 170], hemi: [0xffe7c9, 0x46532e, 1.25], sun: [0xffcf9a, 2.6, SX * 1.1, 26, SZ * -0.2] }
+};
+
 // ---- capture point markers: a ring on the ground, a beam of light and a floating letter ----
 function letterTex(id, color) { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"); g.fillStyle = color; g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fill(); g.lineWidth = 8; g.strokeStyle = "#fff"; g.stroke(); g.fillStyle = "#fff"; g.font = "900 72px Inter, Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(id, 64, 70); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
 // ---- sound, synthesized ----
@@ -232,19 +350,17 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene(); scene.background = new T.Color(0x8fd3ff); scene.fog = new T.Fog(0xbfe6ff, 70, 190);
   const camera = new T.PerspectiveCamera(80, 16 / 9, 0.05, 400); camera.rotation.order = "YXZ"; scene.add(camera);
-  scene.add(new T.HemisphereLight(0xdff2ff, 0x5a8a3a, 1.5));
+  const hemi = new T.HemisphereLight(0xdff2ff, 0x5a8a3a, 1.5); scene.add(hemi);
   const sun = new T.DirectionalLight(0xfff4e0, 2.4); sun.position.set(SX * 0.85, 46, SZ * 0.15); sun.target.position.set(SX / 2, 0, SZ / 2);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 140 }); sun.shadow.bias = -0.0006;
   scene.add(sun, sun.target);
-  for (const m of arenaMeshes()) scene.add(m);
-  const clouds = scenery(scene);
-  // a sky dome: deep blue up top fading to haze at the horizon
-  const sky = new T.Mesh(new T.SphereGeometry(320, 32, 16), new T.MeshBasicMaterial({ side: T.DoubleSide, fog: false, map: (() => { const c = document.createElement("canvas"); c.width = 16; c.height = 256; const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#3f9cf0"); gr.addColorStop(0.42, "#8fd3ff"); gr.addColorStop(0.52, "#d6f0ff"); gr.addColorStop(1, "#d6f0ff"); g.fillStyle = gr; g.fillRect(0, 0, 16, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })() }));
+  // a sky dome, colored per map
+  const sky = new T.Mesh(new T.SphereGeometry(320, 32, 16), new T.MeshBasicMaterial({ side: T.DoubleSide, fog: false, map: skyTex(LIGHT.town.sky) }));
   sky.position.set(SX / 2, 0, SZ / 2); scene.add(sky);
 
   // ---- the three points ----
   const OWN = { 0: 0xffffff, 1: 0xff3b4e, "-1": 0x2f8cff };
-  const marks = POINTS.map(p => {
+  const makeMarks = (pts, grp) => pts.map(p => {
     const ring = new T.Mesh(new T.RingGeometry(CAP_R - 0.35, CAP_R, 48), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, p.y + 0.03, p.z);
     const fill = new T.Mesh(new T.CircleGeometry(CAP_R - 0.35, 48), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, side: T.DoubleSide, depthWrite: false }));
@@ -254,9 +370,28 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     const icons = Object.fromEntries(Object.entries({ 0: "#8a93a6", 1: TEAM.red, "-1": TEAM.blue }).map(([k, c]) => [k, letterTex(p.id, c)]));
     const icon = new T.Mesh(new T.PlaneGeometry(1.1, 1.1), new T.MeshBasicMaterial({ map: icons[0], transparent: true, depthTest: false, fog: false }));
     icon.renderOrder = 9; icon.position.set(p.x, p.y + 3.4, p.z);
-    scene.add(ring, fill, beam, icon);
+    grp.add(ring, fill, beam, icon);
     return { ...p, ring, fill, beam, icon, icons, own: 0, cap: 0 };
   });
+
+  // ---- the map: built when the server says which one this match is on ----
+  let mapId = null, mapName = MAPS.town.name, mapGroup = null, marks = [], clouds = [], spin = [];
+  async function setMap(id) {
+    const def = MAPS[id] ?? MAPS.town; if (def.id === mapId) return; mapId = def.id;
+    world = makeWorld(def.id); mapName = def.name;
+    const grp = new T.Group(); let built = { clouds: [], spin: [] };
+    if (def.id === "ruins") { let data = null; try { data = await loadRuins(); } catch { /* falls back below */ } if (destroyed || mapId !== def.id) return; if (data) built = ruinsScene(grp, data); else for (const m of arenaMeshes()) grp.add(m); }
+    else { for (const m of arenaMeshes()) grp.add(m); built.clouds = scenery(grp); }
+    if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse(o => { if (o.isMesh && !Object.values(voxGeos).includes(o.geometry)) o.geometry.dispose(); }); }
+    mapGroup = grp; scene.add(grp); clouds = built.clouds; spin = built.spin;
+    const own = new Map(marks.map(k => [k.id, [k.own, k.cap]])); marks = makeMarks(def.points, grp);
+    for (const k of marks) { const [o, c] = own.get(k.id) ?? [0, 0]; paintMark(k, o); k.cap = c; }
+    const L = LIGHT[def.id] ?? LIGHT.town;
+    sky.material.map = skyTex(L.sky); sky.material.needsUpdate = true; scene.background = new T.Color(L.bg); scene.fog = new T.Fog(...L.fog);
+    hemi.color.setHex(L.hemi[0]); hemi.groundColor.setHex(L.hemi[1]); hemi.intensity = L.hemi[2];
+    sun.color.setHex(L.sun[0]); sun.intensity = L.sun[1]; sun.position.set(L.sun[2], L.sun[3], L.sun[4]);
+  }
+  function paintMark(k, own) { k.own = own; const c = OWN[own]; k.ring.material.color.setHex(c); k.fill.material.color.setHex(c); k.beam.material.color.setHex(c); k.icon.material.map = k.icons[own]; k.icon.material.needsUpdate = true; }
 
   // ---- me ----
   const me = { x: 28, y: 1, z: 28, vx: 0, vy: 0, vz: 0, ground: true, crouch: false, yaw: 0, pitch: 0, alive: false, hp: MAX_HP, weapon: "rifle", ammo: Object.fromEntries(WEAPON_LIST.map(w => [w, WEAPONS[w].mag])), reloadUntil: 0, nextShot: 0, aiming: false, bloom: 0, kick: 0, team: "blue", coins: 0 };
@@ -324,6 +459,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     if (d.t === "fix") { [me.x, me.y, me.z] = d.p; me.vx = me.vy = me.vz = 0; return; }
     if (d.t === "end") { ended = d; if (document.pointerLockElement === canvas) document.exitPointerLock?.(); showBoard(true); return; }
     if (d.t !== "s" && d.t !== "hello") return;
+    if (d.map && d.map !== mapId) setMap(d.map);
     offset = d.now - Date.now(); lastSnap = d;
     for (const r of d.pl) {
       if (r[0] === myId) continue;
@@ -339,7 +475,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     }
     myRow = d.pl.find(r => r[0] === myId);
     if (myRow) { const t = myRow[13] ? "red" : "blue"; if (t !== me.team) { me.team = t; arm(t); youTag.className = "px-you " + t; hud.dataset.team = t; } me.coins = myRow[14] ?? me.coins; }
-    if (d.pts) for (const [id, own, cap] of d.pts) { const k = marks.find(x => x.id === id); if (!k) continue; if (k.own !== own) { k.own = own; const c = OWN[own]; k.ring.material.color.setHex(c); k.fill.material.color.setHex(c); k.beam.material.color.setHex(c); k.icon.material.map = k.icons[own]; k.icon.material.needsUpdate = true; } k.cap = cap; }
+    if (d.pts) for (const [id, own, cap] of d.pts) { const k = marks.find(x => x.id === id); if (!k) continue; if (k.own !== own) paintMark(k, own); k.cap = cap; }
   }
   let killer = null;
   function event(ev) {
@@ -491,7 +627,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     if (lastSnap) {
       timer.textContent = clockText(Math.max(0, lastSnap.endAt - now));
       const sc = lastSnap.score ?? { blue: 0, red: 0 }; blueN.textContent = String(sc.blue); redN.textContent = String(sc.red);
-      modeL.textContent = `Team Domination on Voxel Town (${lastSnap.pl.length}/8)`;
+      modeL.textContent = `Team Domination on ${mapName} (${lastSnap.pl.length}/8)`;
       if (nowP > listAt) { listAt = nowP + 300; drawList(); }
     }
     coinN.textContent = String(me.coins);
@@ -566,6 +702,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     // the points: letters face you, beams breathe
     for (const k of marks) { k.icon.quaternion.copy(camera.quaternion); k.icon.position.y = k.y + 3.4 + Math.sin(nowP / 500 + k.x) * 0.12; k.beam.material.opacity = 0.16 + Math.sin(nowP / 400 + k.x) * 0.06; k.fill.material.opacity = 0.1 + Math.abs(k.cap) * 0.18; }
     for (const c of clouds) { c.position.x += dt * 0.8; if (c.position.x > 180) c.position.x = -120; }
+    for (const c of spin) { c.rotation.y += dt * 1.6; c.position.y += Math.sin(nowP / 400) * dt * 0.15; }
     // effects
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.life -= dt; if (f.spark) { const v = f.o.userData.v; v[1] -= 12 * dt; f.o.position.x += v[0] * dt; f.o.position.y += v[1] * dt; f.o.position.z += v[2] * dt; } f.o.material.opacity = Math.max(0, f.life / f.max); if (f.life <= 0) { scene.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); fx.splice(i, 1); } }
     renderer.render(scene, camera);

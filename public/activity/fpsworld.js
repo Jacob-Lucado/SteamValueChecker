@@ -86,8 +86,48 @@ export const TORCHES = (() => {
   return t;
 })();
 
-export function makeWorld() {
-  const g = buildMap();
+// ---- Ancient Ruins: a crumbling temple courtyard. B sits on the temple floor, A and C in roofless shrines either side ----
+// TRIM columns are where the pillars stand (the browser draws a carved pillar over each one).
+export function buildRuins() {
+  const g = new Uint8Array(SX * SY * SZ);
+  const set = (x, y, z, b) => { if (x >= 0 && y >= 0 && z >= 0 && x < SX && y < SY && z < SZ) g[(y * SZ + z) * SX + x] = b; };
+  const box = (x0, y0, z0, x1, y1, z1, b) => { for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) set(x, y, z, b); };
+  const quad = (x0, y0, z0, x1, y1, z1, b) => {
+    for (const [fx, fz] of [[false, false], [true, false], [false, true], [true, true]]) {
+      const ax = fx ? SX - 1 - x1 : x0, bx = fx ? SX - 1 - x0 : x1, az = fz ? SZ - 1 - z1 : z0, bz = fz ? SZ - 1 - z0 : z1;
+      box(ax, y0, az, bx, y1, bz, b);
+    }
+  };
+  box(0, 0, 0, SX - 1, 0, SZ - 1, B.FLOOR);
+  // the old outer wall: never lower than 3, crumbling higher in places
+  const tall = i => 3 + ((i * 7 + 3) % 5 === 0 ? 0 : (i * 13) % 3);
+  for (let i = 0; i < SX; i++) { box(i, 1, 0, i, tall(i), 0, B.WALL); box(i, 1, SZ - 1, i, tall(i), SZ - 1, B.WALL); box(0, 1, i, 0, tall(i + 5), i, B.WALL); box(SX - 1, 1, i, SX - 1, tall(i + 5), i, B.WALL); }
+  // the temple: a raised floor with a pillar at each corner
+  box(21, 1, 21, 34, 1, 34, B.STONE);
+  quad(21, 2, 21, 22, 6, 22, B.TRIM);
+  // the shrines at A and C: two low side walls and a back wall with a doorway, open toward the temple
+  quad(14, 1, 23, 21, 2, 23, B.WALL); quad(12, 1, 23, 12, 3, 26, B.WALL);
+  // each side's colonnade and the ledges along the back wall
+  quad(16, 1, 12, 17, 4, 13, B.TRIM); quad(22, 1, 12, 23, 4, 13, B.TRIM); quad(4, 1, 15, 5, 4, 16, B.TRIM);
+  quad(3, 1, 2, 12, 2, 5, B.STONE); quad(13, 1, 4, 13, 1, 5, B.STONE); quad(3, 3, 2, 12, 3, 2, B.WALL);
+  // rubble and broken walls to fight around
+  quad(9, 1, 17, 10, 1, 18, B.CRATE); quad(19, 1, 7, 20, 2, 8, B.CRATE); quad(26, 1, 15, 27, 1, 16, B.CRATE); quad(14, 1, 18, 14, 2, 20, B.WALL);
+  quad(6, 1, 22, 6, 2, 25, B.WALL); quad(2, 1, 9, 3, 1, 10, B.CRATE); quad(24, 1, 5, 25, 1, 5, B.CRATE); quad(17, 1, 25, 17, 1, 25, B.CRATE);
+  return g;
+}
+
+// Every map: how it's built, where each team spawns, the three points and the lamp spots.
+const mirrorZ = list => list.map(([x, y, z]) => [x, y, SZ - z]);
+const ruinsBlue = [[4.5, 3, 3.5], [10.5, 3, 4.5], [45.5, 3, 4.5], [51.5, 3, 3.5], [27.5, 1, 3.5], [20.5, 1, 10.5], [35.5, 1, 10.5], [7.5, 1, 12.5], [48.5, 1, 12.5]];
+export const MAPS = {
+  town: { id: "town", name: "Voxel Town", build: buildMap, spawns: SPAWNS, teams: TEAM_SPAWNS, points: POINTS, lamps: TORCHES },
+  ruins: { id: "ruins", name: "Ancient Ruins", build: buildRuins, spawns: [...ruinsBlue, ...mirrorZ(ruinsBlue)], teams: { blue: ruinsBlue, red: mirrorZ(ruinsBlue) },
+    points: [{ id: "A", x: 18.5, y: 1, z: 27.5 }, { id: "B", x: 27.5, y: 2, z: 27.5 }, { id: "C", x: 37.5, y: 1, z: 27.5 }], lamps: TORCHES }
+};
+export const MAP_LIST = Object.keys(MAPS);
+
+export function makeWorld(mapId = "town") {
+  const g = (MAPS[mapId] ?? MAPS.town).build();
   const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= SX || y >= SY || z >= SZ ? (y < 0 ? B.FLOOR : y >= SY ? B.AIR : B.WALL) : g[(y * SZ + z) * SX + x]);
   const solid = (x, y, z) => at(Math.floor(x), Math.floor(y), Math.floor(z)) !== B.AIR;
   // does a player-sized box at feet (x, y, z) overlap anything?
