@@ -2,10 +2,11 @@
 // Players move on their own screens and tell us where they are (we check it's possible); every shot is decided here,
 // against where everyone was at the moment the shooter saw them (we keep a second of history for that).
 import { WebSocketServer } from "ws";
-import { makeWorld, hitboxes, rayBox, raySphere, falloff, dirFrom, WEAPONS, WEAPON_LIST, MAPS, MAP_LIST, SX, SY, SZ, CAP_R, CAP_MS, KILL_PTS, P, TICK, MATCH_MS, TEAM_GOAL, RESPAWN_MS, SHIELD_MS, MAX_HP } from "../public/activity/fpsworld.js";
+import { makeWorld, hitboxes, rayBox, raySphere, falloff, dirFrom, WEAPONS, WEAPON_LIST, MAPS, MAP_LIST, SX, SY, SZ, B, breakCells, REGROW_MS, CAP_R, CAP_MS, KILL_PTS, P, TICK, MATCH_MS, TEAM_GOAL, RESPAWN_MS, SHIELD_MS, MAX_HP } from "../public/activity/fpsworld.js";
 
 // one collision world per map, built once; matches take turns between the maps, newest first
-const worlds = {}, worldFor = id => (worlds[id] ??= makeWorld(id));
+// (each match gets its own copy of the map, since walls can be shot down)
+const worldFor = id => makeWorld(id);
 let mapTurn = 0;
 const matches = new Map(); // match id -> match
 const HISTORY_MS = 1000, INTERP_MS = 100, REGEN_DELAY = 5000, REGEN = 18, LEAD_MS = 3500;
@@ -18,6 +19,9 @@ function newMatch({ players, rand, now, onEnd }) {
     pointAcc: 0 };
   // the map, and its capture points: who owns each, and how far the team standing on it has got (-1 all blue ... 1 all red)
   m.def = MAPS[m.map]; m.world = worldFor(m.map); m.points = m.def.points.map(p => ({ ...p, owner: null, cap: 0 }));
+  // breakable walls: their health, and which wall each of their blocks belongs to
+  m.walls = (m.def.breakables ?? []).map(w => ({ ...w, max: w.hp, down: false, upAt: 0 })); m.wallAt = new Map();
+  for (const w of m.walls) for (const [x, y, z] of breakCells(w)) m.wallAt.set(`${x},${y},${z}`, w);
   // red vs blue: people are split first, then bots even the teams out
   const people = players.filter(p => !p.bot), bots = players.filter(p => p.bot);
   people.forEach((p, i) => m.players.set(p.id, fighter(m, p, i, i % 2 ? "red" : "blue")));
@@ -64,7 +68,7 @@ function fire(m, f, { w, dirs, o }, now) {
   for (const d0 of (dirs || []).slice(0, W.pellets)) {
     const len = Math.hypot(d0[0], d0[1], d0[2]) || 1, d = [d0[0] / len, d0[1] / len, d0[2] / len];
     if (d[0] * look[0] + d[1] * look[1] + d[2] * look[2] < Math.cos(Math.max(W.spread * 2.5, 0.25))) continue; // not where they're looking
-    const wall = m.world.ray(eye[0], eye[1], eye[2], d[0], d[1], d[2], 160).t;
+    const ray = m.world.ray(eye[0], eye[1], eye[2], d[0], d[1], d[2], 160), wall = ray.t;
     let best = null;
     for (const t of m.players.values()) {
       if (t === f || !t.alive || t.team === f.team) continue; // no friendly fire: bullets pass through teammates
@@ -74,11 +78,28 @@ function fire(m, f, { w, dirs, o }, now) {
       if (hit && hit.t < wall && (!best || hit.t < best.t)) best = { ...hit, who: t };
     }
     const end = best ? best.t : wall; if (!firstEnd) firstEnd = end;
+    // a shot that stops in a breakable wall chips away at it
+    if (!best && ray.block === B.RUIN) { const k = [0, 1, 2].map(i => Math.floor(eye[i] + d[i] * (wall + 0.02))).join(","), bw = m.wallAt.get(k); if (bw && !bw.down) { bw.hp -= W.dmg * falloff(W, wall); if (bw.hp <= 0) breakWall(m, bw, d, now); } }
     // bots hit a little softer than people do
     if (best) { const prev = hits.get(best.who) ?? { dmg: 0, head: false }; prev.dmg += W.dmg * (best.head ? W.head : 1) * falloff(W, best.t) * (f.bot && !best.who.bot ? 0.8 : 1); prev.head ||= best.head; hits.set(best.who, prev); }
   }
   emit(m, { e: "shot", id: f.id, w, o: eye.map(v => +v.toFixed(2)), d: (dirs?.[0] ?? look).map(v => +(+v).toFixed(3)), len: +(firstEnd ?? 60).toFixed(1) });
   for (const [t, h] of hits) hurt(m, f, t, Math.round(h.dmg), h.head, w, now);
+}
+function breakWall(m, w, d, now) {
+  w.down = true; w.hp = 0; w.upAt = now + REGROW_MS;
+  for (const [x, y, z] of breakCells(w)) m.world.grid[(y * SZ + z) * SX + x] = B.AIR;
+  emit(m, { e: "wall", id: w.id, d: [+d[0].toFixed(2), +d[2].toFixed(2)] });
+}
+// fallen walls rise again, but never on top of someone
+function regrow(m, now) {
+  for (const w of m.walls) {
+    if (!w.down || now < w.upAt) continue;
+    const cells = breakCells(w), inside = [...m.players.values()].some(f => f.alive && cells.some(([x, y, z]) => f.x + P.r > x && f.x - P.r < x + 1 && f.z + P.r > z && f.z - P.r < z + 1 && f.y < y + 1 && f.y + P.h > y));
+    if (inside) { w.upAt = now + 1500; continue; }
+    for (const [x, y, z] of cells) m.world.grid[(y * SZ + z) * SX + x] = B.RUIN;
+    w.down = false; w.hp = w.max; emit(m, { e: "wallup", id: w.id });
+  }
 }
 function hurt(m, f, t, dmg, head, w, now) {
   if (!t.alive || now < t.shieldUntil || t.team === f.team) return;
@@ -245,11 +266,12 @@ function tick(m, now) {
     if (pt.owner !== before && pt.owner) { emit(m, { e: "cap", pt: pt.id, team: pt.owner }); for (const f of m.players.values()) if (f.alive && f.team === pt.owner && Math.hypot(f.x - pt.x, f.z - pt.z) < CAP_R) f.coins += 5; }
   }
   if (now >= m.startAt) { m.pointAcc += dt; while (m.pointAcc >= 1) { m.pointAcc -= 1; for (const pt of m.points) if (pt.owner) m.score[pt.owner]++; } }
+  regrow(m, now);
   if (m.score.blue >= TEAM_GOAL || m.score.red >= TEAM_GOAL || now >= m.endAt) return end(m, now);
   broadcast(m, now);
 }
 function snapshot(m, now) {
-  return { t: "s", map: m.map, now, start: m.startAt, endAt: m.endAt, feed: m.feed, score: m.score, goal: TEAM_GOAL, pts: m.points.map(p => [p.id, p.owner === "red" ? 1 : p.owner === "blue" ? -1 : 0, +p.cap.toFixed(2)]),
+  return { t: "s", map: m.map, wl: m.walls.filter(w => w.down || w.hp < w.max).map(w => [w.id, w.down ? 0 : +(w.hp / w.max).toFixed(2)]), now, start: m.startAt, endAt: m.endAt, feed: m.feed, score: m.score, goal: TEAM_GOAL, pts: m.points.map(p => [p.id, p.owner === "red" ? 1 : p.owner === "blue" ? -1 : 0, +p.cap.toFixed(2)]),
     pl: [...m.players.values()].map(f => [f.id, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), +f.yaw.toFixed(3), +f.pitch.toFixed(3), f.alive ? 1 : 0, Math.ceil(f.hp), f.weapon, f.crouch ? 1 : 0, f.kills, f.deaths, now < f.shieldUntil ? 1 : 0, f.team === "red" ? 1 : 0, f.coins]) };
 }
 function broadcast(m, now) {

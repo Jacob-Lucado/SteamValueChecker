@@ -3,7 +3,7 @@
 
 export const SX = 56, SY = 14, SZ = 56; // the arena in 1 m blocks (x, y up, z)
 // block kinds: cobblestone floor, stone bricks, wooden crate, dark planks, mossy bricks, plain stone, iron bars, oak log
-export const B = { AIR: 0, FLOOR: 1, WALL: 2, CRATE: 3, NEON: 4, PINK: 5, STONE: 6, GLASS: 7, TRIM: 8 };
+export const B = { AIR: 0, FLOOR: 1, WALL: 2, CRATE: 3, NEON: 4, PINK: 5, STONE: 6, GLASS: 7, TRIM: 8, RUIN: 9 }; // RUIN: a wall that can be shot down
 export const TICK = 30;                  // server updates a second
 // Team Domination: holding a point scores 1 a second for your team, a kill scores 5; first to 400 (or the most after 5 minutes) wins
 // all three sit on the middle line, so neither team starts closer to any of them
@@ -113,8 +113,25 @@ export function buildRuins() {
   // rubble and broken walls to fight around
   quad(9, 1, 17, 10, 1, 18, B.CRATE); quad(19, 1, 7, 20, 2, 8, B.CRATE); quad(26, 1, 15, 27, 1, 16, B.CRATE); quad(14, 1, 18, 14, 2, 20, B.WALL);
   quad(6, 1, 22, 6, 2, 25, B.WALL); quad(2, 1, 9, 3, 1, 10, B.CRATE); quad(24, 1, 5, 25, 1, 5, B.CRATE); quad(17, 1, 25, 17, 1, 25, B.CRATE);
+  for (const w of ruinsBreak) for (const [x, y, z] of breakCells(w)) set(x, y, z, B.RUIN);
   return g;
 }
+
+// Breakable walls in the ruins, each one cut from the pack's pre-split walls. Laid along x or z, one block thick,
+// mirrored into every quarter like the rest of the map. hp is how much shooting it takes; they rebuild after REGROW_MS.
+export const REGROW_MS = 45_000;
+const BREAK_KINDS = { tall: { model: "WallNormalMDdes", h: 3, hp: 420 }, low: { model: "WallNormalXSdes", h: 2, hp: 240 }, cracked: { model: "WallBrokenMDdes", h: 3, hp: 300 } };
+const ruinsBreak = (() => {
+  const base = [{ kind: "tall", x: 7, z: 20, axis: "x" }, { kind: "low", x: 24, z: 7, axis: "z" }, { kind: "cracked", x: 18, z: 15, axis: "z" }, { kind: "low", x: 4, z: 9, axis: "x" }];
+  const out = [];
+  for (const [fx, fz] of [[false, false], [true, false], [false, true], [true, true]]) for (const w of base) {
+    const len = 6, x0 = w.axis === "x" ? (fx ? SX - w.x - len : w.x) : (fx ? SX - 1 - w.x : w.x), z0 = w.axis === "z" ? (fz ? SZ - w.z - len : w.z) : (fz ? SZ - 1 - w.z : w.z);
+    out.push({ id: out.length, ...BREAK_KINDS[w.kind], axis: w.axis, x: x0, z: z0, len, flip: (w.axis === "x" ? fz : fx) ? 1 : 0 });
+  }
+  return out;
+})();
+/** The blocks a breakable wall fills. */
+export const breakCells = w => { const c = []; for (let i = 0; i < w.len; i++) for (let y = 1; y <= w.h; y++) c.push(w.axis === "x" ? [w.x + i, y, w.z] : [w.x, y, w.z + i]); return c; };
 
 // Every map: how it's built, where each team spawns, the three points and the lamp spots.
 const mirrorZ = list => list.map(([x, y, z]) => [x, y, SZ - z]);
@@ -122,7 +139,7 @@ const ruinsBlue = [[4.5, 3, 3.5], [10.5, 3, 4.5], [45.5, 3, 4.5], [51.5, 3, 3.5]
 export const MAPS = {
   town: { id: "town", name: "Voxel Town", build: buildMap, spawns: SPAWNS, teams: TEAM_SPAWNS, points: POINTS, lamps: TORCHES },
   ruins: { id: "ruins", name: "Ancient Ruins", build: buildRuins, spawns: [...ruinsBlue, ...mirrorZ(ruinsBlue)], teams: { blue: ruinsBlue, red: mirrorZ(ruinsBlue) },
-    points: [{ id: "A", x: 18.5, y: 1, z: 27.5 }, { id: "B", x: 27.5, y: 2, z: 27.5 }, { id: "C", x: 37.5, y: 1, z: 27.5 }], lamps: TORCHES }
+    points: [{ id: "A", x: 18.5, y: 1, z: 27.5 }, { id: "B", x: 27.5, y: 2, z: 27.5 }, { id: "C", x: 37.5, y: 1, z: 27.5 }], lamps: TORCHES, breakables: ruinsBreak }
 };
 export const MAP_LIST = Object.keys(MAPS);
 

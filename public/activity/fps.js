@@ -3,7 +3,7 @@
 // to the match. The server decides every hit and every capture.
 import * as T from "./three-0.187.js";
 import { loadRuins, imgTex, voxGeo, voxGeos } from "./voxkit.js";
-import { makeWorld, MAPS, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
+import { makeWorld, MAPS, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
 
 const NEAREST = 1003; // THREE.NearestFilter: crisp blocks
 let world = makeWorld(); // swapped for the match's own map as soon as the server says which one
@@ -39,10 +39,10 @@ function arenaMeshes(look = LOOK, opts = {}) {
     [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], 0.6], [[0, 0, 1], [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], 0.76], [[0, 0, -1], [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], 0.76]];
   const UVS = { top: [0, 0, 0, 1, 1, 1, 1, 0], side: [0, 0, 0, 1, 1, 1, 1, 0] };
   for (let y = 0; y < SY; y++) for (let z = 0; z < SZ; z++) for (let x = 0; x < SX; x++) {
-    const b = world.at(x, y, z); if (!b || (opts.skipTrim && b === B.TRIM)) continue;
+    const b = world.at(x, y, z); if (!b || (opts.skipTrim && (b === B.TRIM || b === B.RUIN))) continue;
     for (const [n, quad, shade] of FACES) {
       const nb = world.at(x + n[0], y + n[1], z + n[2]);
-      if (nb && !(nb === B.GLASS && b !== B.GLASS) && !(opts.skipTrim && nb === B.TRIM)) continue;
+      if (nb && !(nb === B.GLASS && b !== B.GLASS) && !(opts.skipTrim && (nb === B.TRIM || nb === B.RUIN))) continue;
       if (x + n[0] < 0 || x + n[0] >= SX || z + n[2] < 0 || z + n[2] >= SZ) continue;
       const kind = n[1] === 1 ? 0 : n[1] === -1 ? 2 : 1, skin = (look[b] ?? look.rest)[kind];
       let d = by.get(skin); if (!d) by.set(skin, d = { pos: [], nor: [], uv: [], col: [], idx: [], glass: b === B.GLASS });
@@ -229,7 +229,18 @@ function ruinsScene(grp, data) {
   }
   const cloudM = flat(0xfff3e4, { emissive: 0xffe2c0, emissiveIntensity: 0.25 }), clouds = [];
   for (let i = 0; i < 12; i++) { const g = new T.Group(); for (let k = 0; k < 5; k++) { const b = boxM(4 + rnd() * 6, 1.6 + rnd() * 1.4, 3 + rnd() * 4, cloudM); b.position.set((rnd() - 0.5) * 8, rnd() * 1.2, (rnd() - 0.5) * 5); g.add(b); } g.position.set(rnd() * 260 - 100, 38 + rnd() * 14, rnd() * 260 - 100); grp.add(g); clouds.push(g); }
-  return { clouds, spin };
+  // breakable walls: each is the pack's pre-cut pieces, fitted to its blocks
+  const walls = (MAPS.ruins.breakables ?? []).map(w => {
+    const model = data.breakable?.[w.model]; if (!model) return null;
+    // the model is 10 voxels thick, its height up y and its length along z: squeeze it onto the wall's blocks
+    const [, MH, MD] = model.d, wg = new T.Group();
+    wg.scale.set(1 / 10, w.h / MH, w.len / MD);
+    if (w.axis === "x") { wg.rotation.y = Math.PI / 2; wg.position.set(w.x, 1, w.z + 1); } else wg.position.set(w.x, 1, w.z);
+    const parts = model.parts.map((pt, i) => { const g = voxGeo(`${w.model}#${i}`, pt), mesh = new T.Mesh(g, stone); mesh.position.set(pt.off[0] + pt.d[0] / 2, pt.off[1], pt.off[2] + pt.d[2] / 2); mesh.castShadow = mesh.receiveShadow = true; mesh.userData.home = mesh.position.clone(); wg.add(mesh); return mesh; });
+    wg.userData.base = wg.position.clone(); grp.add(wg);
+    return { ...w, grp: wg, parts, down: false, frac: 1, shake: 0, rise: 0 };
+  }).filter(Boolean);
+  return { clouds, spin, walls };
 }
 const skyTex = stops => { const c = document.createElement("canvas"); c.width = 16; c.height = 256; const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 0, 256); for (const [at, col] of stops) gr.addColorStop(at, col); g.fillStyle = gr; g.fillRect(0, 0, 16, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
 // how each map is lit: sky colors top to horizon, fog, the light from above and below, and the sun
@@ -254,7 +265,8 @@ function makeSound() {
     hurt() { const a = ac(); if (!a) return; tone(a, a.currentTime, 180, 90, 0.12, 0.25, "sawtooth"); },
     reload() { const a = ac(); if (!a) return; const t = a.currentTime; noise(a, t, 0.05, 4000, 0.25); noise(a, t + 0.35, 0.05, 3000, 0.3); },
     empty() { const a = ac(); if (!a) return; noise(a, a.currentTime, 0.03, 5000, 0.2); },
-    step() { const a = ac(); if (!a) return; noise(a, a.currentTime, 0.06, 600, 0.06); }
+    step() { const a = ac(); if (!a) return; noise(a, a.currentTime, 0.06, 600, 0.06); },
+    crumble(far = 0) { const a = ac(); if (!a) return; const t = a.currentTime, v = 1 / (1 + far / 10); noise(a, t, 1.1, 500, 0.8 * v); noise(a, t + 0.05, 0.6, 1400, 0.4 * v); tone(a, t, 70, 30, 0.6, 0.5 * v); for (let i = 1; i < 5; i++) noise(a, t + 0.15 * i + Math.random() * 0.1, 0.12, 900, 0.25 * v); }
   };
 }
 
@@ -325,15 +337,60 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   });
 
   // ---- the map: built when the server says which one this match is on ----
-  let mapId = null, mapName = MAPS.town.name, mapGroup = null, marks = [], clouds = [], spin = [];
+  let mapId = null, mapName = MAPS.town.name, mapGroup = null, marks = [], clouds = [], spin = [], walls = [];
+
+  // ---- breaking things: walls crumble into their pieces, players burst into blocks, everything tumbles and fades ----
+  const debris = [];
+  const setCells = (w, b) => { for (const [x, y, z] of breakCells(w)) world.grid[(y * SZ + z) * SX + x] = b; };
+  function fling(mesh, v, life, spinRate = 6) { debris.push({ o: mesh, v, w: [(Math.random() - 0.5) * spinRate, (Math.random() - 0.5) * spinRate, (Math.random() - 0.5) * spinRate], life, max: life, s0: mesh.scale.clone(), bounced: 0 }); }
+  const dustMat = new T.MeshStandardMaterial({ color: 0x9a8f80, roughness: 1, transparent: true });
+  function puff(x, y, z, n, color, spread = 3) {
+    for (let i = 0; i < n; i++) { const c = boxM(0.12 + Math.random() * 0.16, 0.12 + Math.random() * 0.16, 0.12 + Math.random() * 0.16, color ? flat(color, { transparent: true }) : dustMat.clone()); c.position.set(x + (Math.random() - 0.5) * 0.6, y + Math.random() * 0.6, z + (Math.random() - 0.5) * 0.6); scene.add(c); fling(c, [(Math.random() - 0.5) * spread, 1 + Math.random() * spread, (Math.random() - 0.5) * spread], 0.7 + Math.random() * 0.8, 10); }
+  }
+  let shakeT = 0;
+  function breakWall(w, dir, animate) {
+    if (w.down) return; w.down = true; setCells(w, B.AIR);
+    if (!animate) { w.grp.visible = false; return; }
+    w.grp.updateMatrixWorld(true);
+    const mid = new T.Vector3(); w.grp.getWorldPosition(mid);
+    const cx = w.axis === "x" ? w.x + w.len / 2 : w.x + 0.5, cz = w.axis === "x" ? w.z + 0.5 : w.z + w.len / 2;
+    for (const part of w.parts) {
+      // each piece leaves the wall where it was, then flies off along the shot that broke it
+      const m = new T.Mesh(part.geometry, part.material), wp = new T.Vector3(), wq = new T.Quaternion(), ws = new T.Vector3();
+      part.matrixWorld.decompose(wp, wq, ws); m.position.copy(wp); m.quaternion.copy(wq); m.scale.copy(ws); m.castShadow = true; m.userData.shared = true; scene.add(m);
+      const out = [wp.x - cx, wp.z - cz], d = Math.hypot(...out) || 1, push = 3 + Math.random() * 3;
+      fling(m, [(dir?.[0] ?? 0) * push + out[0] / d * 1.5, 2.5 + Math.random() * 3, (dir?.[1] ?? 0) * push + out[1] / d * 1.5], 3.8 + Math.random(), 3);
+    }
+    w.grp.visible = false;
+    for (const [x, y, z] of breakCells(w)) if (Math.random() < 0.5) puff(x + 0.5, y, z + 0.5, 2);
+    const near = Math.hypot(cx - me.x, cz - me.z); if (near < 14) shakeT = Math.max(shakeT, 0.35 * (1 - near / 14));
+    sfx.crumble?.(near);
+  }
+  function raiseWall(w) {
+    if (!w.down) return; w.down = false; w.frac = 1; setCells(w, B.RUIN);
+    for (const p of w.parts) { p.position.copy(p.userData.home); p.rotation.set(0, 0, 0); }
+    w.grp.visible = true; w.rise = 1;
+  }
+  // the server's list of damaged and fallen walls: catch up with anything missed (a late join, a dropped event)
+  function syncWalls(wl, animate) {
+    const st = new Map(wl);
+    for (const w of walls) {
+      const f = st.has(w.id) ? st.get(w.id) : 1;
+      if (f === 0 && !w.down) breakWall(w, null, animate);
+      else if (f > 0 && w.down) raiseWall(w);
+      if (f > 0 && f < w.frac - 0.001) w.shake = 0.15; // it was just hit
+      w.frac = f > 0 ? f : 0;
+    }
+  }
   async function setMap(id) {
     const def = MAPS[id] ?? MAPS.town; if (def.id === mapId) return; mapId = def.id;
     world = makeWorld(def.id); mapName = def.name;
-    const grp = new T.Group(); let built = { clouds: [], spin: [] };
+    const grp = new T.Group(); let built = { clouds: [], spin: [], walls: [] };
     if (def.id === "ruins") { let data = null; try { data = await loadRuins(); } catch { /* falls back below */ } if (destroyed || mapId !== def.id) return; if (data) built = ruinsScene(grp, data); else for (const m of arenaMeshes()) grp.add(m); }
     else { for (const m of arenaMeshes()) grp.add(m); built.clouds = scenery(grp); }
     if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse(o => { if (o.isMesh && !Object.values(voxGeos).includes(o.geometry)) o.geometry.dispose(); }); }
-    mapGroup = grp; scene.add(grp); clouds = built.clouds; spin = built.spin;
+    mapGroup = grp; scene.add(grp); clouds = built.clouds; spin = built.spin; walls = built.walls ?? [];
+    if (lastSnap?.wl) syncWalls(lastSnap.wl, false);
     const own = new Map(marks.map(k => [k.id, [k.own, k.cap]])); marks = makeMarks(def.points, grp);
     for (const k of marks) { const [o, c] = own.get(k.id) ?? [0, 0]; paintMark(k, o); k.cap = c; }
     const L = LIGHT[def.id] ?? LIGHT.town;
@@ -412,6 +469,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     if (d.t === "end") { ended = d; if (document.pointerLockElement === canvas) document.exitPointerLock?.(); showBoard(true); return; }
     if (d.t !== "s" && d.t !== "hello") return;
     if (d.map && d.map !== mapId) setMap(d.map);
+    if (d.wl && walls.length) queueMicrotask(() => syncWalls(d.wl, false)); // after this update's events, which animate
     offset = d.now - Date.now(); lastSnap = d;
     for (const r of d.pl) {
       if (r[0] === myId) continue;
@@ -435,15 +493,19 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     if (ev.e === "shot" && ev.id !== myId) { tracer(ev.o, ev.d, ev.len, 0xfff1b8); const far = Math.hypot(ev.o[0] - me.x, ev.o[2] - me.z); sfx.shot(ev.w, far); }
     if (ev.e === "hit") {
       if (ev.by === myId) { sfx.hit(ev.head); flashHit(ev.hp <= 0, ev.head); popDamage(ev.dmg, ev.head, ev.to); }
+      const hp = people.get(ev.to); if (hp) hp.flashT = 0.12;
       if (ev.to === myId) { sfx.hurt(); hurtFrom(ev.from); }
     }
     if (ev.e === "kill") {
       addFeed(ev);
+      burst(ev.to);
       if (ev.by === myId) { sfx.kill(); elimSay(name(ev.to), ev.head); if (ev.streak >= 3) streakSay(ev.streak); }
       if (ev.to === myId) killer = ev.by;
     }
     if (ev.e === "cap") { const ours = ev.team === me.team; toastSay(`${ours ? "Your team" : "Enemy team"} captured ${ev.pt}`, ours ? "good" : "bad"); sfx.kill(); }
     if (ev.e === "chat") addChat(ev.id, ev.text);
+    if (ev.e === "wall") { const w = walls.find(x => x.id === ev.id); if (w) breakWall(w, ev.d, true); }
+    if (ev.e === "wallup") { const w = walls.find(x => x.id === ev.id); if (w) raiseWall(w); }
   }
 
   // ---- input ----
@@ -542,6 +604,13 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   function addChat(id, text) {
     const row = h("div", { class: "px-line" }, h("b", { class: teamOf(id), text: `${id === myId ? "You" : name(id)}: ` }), h("span", { text }));
     chatLog.append(row); while (chatLog.children.length > 6) chatLog.firstChild.remove(); setTimeout(() => row.classList.add("old"), 9000);
+  }
+  // someone eliminated breaks into blocks of their skin, shirt and trousers
+  function burst(id) {
+    const p = people.get(id), at = p ? p.g.position : id === myId ? new T.Vector3(me.x, me.y, me.z) : null; if (!at) return;
+    const team = p ? p.team : me.team, cols = [0xf1c27d, TEAM[team] === TEAM.red ? 0xff3b4e : 0x2f8cff, 0x2b3550];
+    for (let i = 0; i < 18; i++) { const sz = 0.14 + Math.random() * 0.14, c = boxM(sz, sz, sz, flat(cols[i % 3], { transparent: true })); c.position.set(at.x + (Math.random() - 0.5) * 0.5, at.y + 0.3 + Math.random() * 1.5, at.z + (Math.random() - 0.5) * 0.5); scene.add(c); fling(c, [(Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6], 1.4 + Math.random() * 0.6, 12); }
+    if (p) p.g.visible = false;
   }
   function died() { center.replaceChildren(h("b", { text: killer ? `Eliminated by ${name(killer)}` : "Eliminated" }), h("span", { id: "vs-resp", text: "" })); firing = false; me.aiming = false; }
   function drawList() {
@@ -655,6 +724,30 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     for (const k of marks) { k.icon.quaternion.copy(camera.quaternion); k.icon.position.y = k.y + 3.4 + Math.sin(nowP / 500 + k.x) * 0.12; k.beam.material.opacity = 0.16 + Math.sin(nowP / 400 + k.x) * 0.06; k.fill.material.opacity = 0.1 + Math.abs(k.cap) * 0.18; }
     for (const c of clouds) { c.position.x += dt * 0.8; if (c.position.x > 180) c.position.x = -120; }
     for (const c of spin) { c.rotation.y += dt * 1.6; c.position.y += Math.sin(nowP / 400) * dt * 0.15; }
+    // tumbling debris: gravity, one bounce off the floor, then shrink away
+    for (let i = debris.length - 1; i >= 0; i--) {
+      const d = debris[i], o = d.o; d.life -= dt; d.v[1] -= 20 * dt;
+      o.position.x += d.v[0] * dt; o.position.y += d.v[1] * dt; o.position.z += d.v[2] * dt;
+      o.rotation.x += d.w[0] * dt; o.rotation.y += d.w[1] * dt; o.rotation.z += d.w[2] * dt;
+      const floor = world.at(Math.floor(o.position.x), Math.floor(o.position.y - 0.05), Math.floor(o.position.z)) ? Math.floor(o.position.y - 0.05) + 1 : -50;
+      if (o.position.y < floor && d.v[1] < 0) { o.position.y = floor; d.v[1] *= d.bounced++ ? 0 : -0.3; d.v[0] *= 0.5; d.v[2] *= 0.5; d.w = d.w.map(x => x * 0.4); }
+      const k = d.life / d.max; if (k < 0.3) o.scale.copy(d.s0).multiplyScalar(Math.max(0.001, k / 0.3));
+      if (o.material?.transparent && !o.userData.shared) o.material.opacity = Math.min(1, k * 2);
+      if (d.life <= 0) { scene.remove(o); if (!o.userData.shared) { o.geometry.dispose(); o.material.dispose(); } debris.splice(i, 1); }
+    }
+    // walls: rattle when hit, open up along their cracks as they weaken, and rise back out of the floor
+    for (const w of walls) {
+      if (w.down) continue;
+      const open = (1 - w.frac) ** 1.5;
+      w.parts.forEach((p, i) => { const h = p.userData.home, side = i % 2 ? 1 : -1; p.position.set(h.x + side * open * 1.2, h.y - open * (i % 3) * 0.8, h.z + (i - (w.parts.length - 1) / 2) * open * 2.2); p.rotation.set(0, 0, side * open * 0.04); });
+      if (w.shake > 0) w.shake -= dt;
+      if (w.rise > 0) w.rise = Math.max(0, w.rise - dt / 0.8);
+      const b = w.grp.userData.base;
+      w.grp.position.set(b.x + (w.shake > 0 ? (Math.random() - 0.5) * 0.06 : 0), b.y - w.h * w.rise ** 2, b.z + (w.shake > 0 ? (Math.random() - 0.5) * 0.06 : 0));
+    }
+    // a hit makes the player flash white for a moment
+    for (const p of people.values()) { if (!p.flashT && !p.flashOn) continue; p.flashT = Math.max(0, (p.flashT ?? 0) - dt); const on = p.flashT > 0; if (on !== p.flashOn) { p.flashOn = on; p.g.traverse(o => { if (o.isMesh && !Array.isArray(o.material)) { o.material.emissive?.setHex(on ? 0xffffff : 0); o.material.emissiveIntensity = on ? 0.6 : 1; } }); } }
+    if (shakeT > 0) { shakeT -= dt; camera.position.x += (Math.random() - 0.5) * shakeT * 0.5; camera.position.y += (Math.random() - 0.5) * shakeT * 0.5; }
     // effects
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.life -= dt; if (f.spark) { const v = f.o.userData.v; v[1] -= 12 * dt; f.o.position.x += v[0] * dt; f.o.position.y += v[1] * dt; f.o.position.z += v[2] * dt; } f.o.material.opacity = Math.max(0, f.life / f.max); if (f.life <= 0) { scene.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); fx.splice(i, 1); } }
     renderer.render(scene, camera);

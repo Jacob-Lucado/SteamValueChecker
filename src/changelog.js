@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.188", date: "2026-12-07", title: "Voxel Strike: walls you can shoot down", items: [
+        "Ancient Ruins has 16 breakable stone walls, four kinds, set the same way on both sides.",
+        "Shoot one and it rattles. As it weakens it splits open along its cracks, then it crumbles: the pieces tumble away in the direction of the shot, dust kicks up, and you'll feel the shake and hear the rumble if you're close.",
+        "A fallen wall rises back out of the ground after 45 seconds, but never on top of anyone.",
+        "Players now burst into blocks when they're eliminated, and flash white when they're hit."
+      ] },
     { version: "2026.12.187", date: "2026-12-07", title: "Relic Rush: ancient ruins, real animation, truly endless", items: [
         "Relic Rush now runs along a crumbling temple causeway at golden hour, built from the same ruins as Voxel Strike: mossy flagstones, carved pillars with lamps, hanging moss, and broken walls sinking into the abyss.",
         "New obstacles: jump fallen columns, slide under stone lintels, and dodge giant skulls, gold chests and broken pillars. The relics are now spinning ancient coins.",
