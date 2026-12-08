@@ -1,7 +1,7 @@
 // Voxel Strike: the shooter, in the player's browser. A bright blocky town, Team Domination over A, B and C,
 // chunky guns in blocky hands. Draws everything (Three.js), moves you, fires your shots and keeps a live connection
 // to the match. The server decides every hit and every capture.
-import * as T from "./three-0.187.js";
+import * as T from "./three-0.187-full.js";
 import { loadRuins, loadCity, cityMesh, topTex, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
 import { makeWorld, MAPS, MAP_BLURB, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
 

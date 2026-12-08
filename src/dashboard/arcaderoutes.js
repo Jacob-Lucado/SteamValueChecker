@@ -21,7 +21,7 @@ const FILES = {
     "/activity/fps.js": ["activity/fps.js", "text/javascript; charset=utf-8"],
     "/activity/fpsworld.js": ["activity/fpsworld.js", "text/javascript; charset=utf-8"],
     "/activity/voxkit.js": ["activity/voxkit.js", "text/javascript; charset=utf-8"],
-    "/activity/three-0.187.js": ["activity/three-0.187.js", "text/javascript; charset=utf-8"],
+    "/activity/three-0.187-full.js": ["activity/three-0.187-full.js", "text/javascript; charset=utf-8"], // Three.js 0.187 with the glTF loader and skinned-model cloning
     "/activity/models/pistol.json": ["activity/models/pistol.json", "application/json"],
     "/activity/models/revolver.json": ["activity/models/revolver.json", "application/json"],
     "/activity/models/ruins.json": ["activity/models/ruins.json", "application/json"],
@@ -110,9 +110,16 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
             if (req.method === "GET" && FILES[p]) {
                 const [name, type] = FILES[p];
                 // fingerprinted addresses can be kept forever; plain ones must be checked every time
-                const pinned = /^v=[0-9a-f]{10}$/.test(url.search.slice(1)) || p === "/activity/three-0.187.js"; // the 3D library's name carries its version
+                const pinned = /^v=[0-9a-f]{10}$/.test(url.search.slice(1)) || p === "/activity/three-0.187-full.js"; // the 3D library's name carries its version
                 const z = squeezed(req, name, await withBuild(name, await file(name)), type);
                 return send(res, 200, z.body, headers(type, { "Cache-Control": pinned || type.startsWith("font/") || p.endsWith(".png") ? "public, max-age=31536000, immutable" : "no-store, max-age=0", ...z.extra })), true;
+            }
+            // KayKit characters and their animations (Relic Rush): binary glTF, the same for everyone, so cached for a day
+            const kk = /^\/activity\/models\/kaykit\/([A-Za-z_]{3,24})\.glb$/.exec(p);
+            if (req.method === "GET" && kk) {
+                const data = await file("activity/models/kaykit/" + kk[1] + ".glb").catch(() => null);
+                if (!data) return send(res, 404, "Not found.", headers("text/plain; charset=utf-8")), true;
+                return send(res, 200, data, headers("model/gltf-binary", { "Cache-Control": "public, max-age=86400" })), true;
             }
             // The Arcade's own artwork (game emojis, launch-link covers). Anyone may load these, so the Developer Portal can too.
             const artName = /^\/activity\/art\/((?:emoji|link)-[a-z0-9]+\.(png|jpg))$/.exec(p);

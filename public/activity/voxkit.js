@@ -1,6 +1,6 @@
 // Voxel models and stone textures from the ruins pack, shared by Voxel Strike and Relic Rush.
 // Each model is a bitset of filled voxels plus the colors of the ones on the surface; we mesh it here.
-import * as T from "./three-0.187.js";
+import * as T from "./three-0.187-full.js";
 
 const NEAREST = 1003; // crisp pixels
 let ruinsData = null;

@@ -1,7 +1,7 @@
 // Relic Rush: the endless runner, drawn in 3D (Three.js) in each player's own browser.
 // Everyone gets the same course from the race's seed, so a race is fair without sending the course around.
 // The server only hears how far you got (a few times a second) and when you fall.
-import * as T from "./three-0.187.js";
+import * as T from "./three-0.187-full.js";
 import { loadRuins, imgTex, voxGeo, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
 
 const LANE = 1.7, TILE = 6, RUN_W = LANE * 3 + 0.9;
@@ -52,7 +52,8 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   const hud = h("div", { class: "rr-hud" });
   const dist = h("b", { class: "rr-dist", text: "0 m" }), relics = h("b", { class: "rr-relics", text: "◆ 0" }), spd = h("span", { class: "rr-speed" });
   const race = h("div", { class: "rr-race" }), big = h("div", { class: "rr-big" }), hint = h("div", { class: "rr-hint" });
-  hud.append(h("div", { class: "rr-top" }, h("div", { class: "rr-stats" }, dist, relics, spd), race), big, hint);
+  const pick = h("div", { class: "rr-pick" });
+  hud.append(h("div", { class: "rr-top" }, h("div", { class: "rr-stats" }, dist, relics, spd), race), big, hint, pick);
   host.replaceChildren(canvas, hud);
 
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -170,6 +171,82 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     }
   }
 
+  // ---- KayKit heroes (your pick) with skeletons on your heels; the blocky explorer stands in until they've loaded ----
+  const HEROES = ["Knight", "Barbarian", "Mage", "Ranger", "Rogue", "Rogue_Hooded"];
+  const heroName = (() => { try { const v = localStorage.getItem("rr-hero"); return HEROES.includes(v) ? v : "Knight"; } catch { return "Knight"; } })();
+  let destroyed = false, chosen = heroName, hero = null, clips = null, chasers = [], chaseGap = 2.6;
+  const loader = new T.GLTFLoader(), glbs = {};
+  const glb = name => (glbs[name] ??= new Promise((ok, no) => loader.load(`./models/kaykit/${name}.glb`, ok, undefined, no)));
+  // one character: a fresh copy of the model (its own skeleton), 1.75 m tall, facing down the path, with its own animation player
+  function character(gltf) {
+    const obj = T.cloneSkinned(gltf.scene), box = new T.Box3().setFromObject(obj), hgt = Math.max(0.1, box.max.y - box.min.y);
+    obj.scale.setScalar(1.75 / hgt); obj.rotation.y = Math.PI; obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    const mixer = new T.AnimationMixer(obj), acts = {};
+    for (const c of clips) acts[c.name] = mixer.clipAction(c);
+    return { obj, mixer, acts, now: null };
+  }
+  // switch animation with a short blend; one-shot moves hold their last frame
+  function play(c, name, fade = 0.15, once = false, speed = 1) {
+    const a = c.acts[name]; if (!a) return;
+    a.timeScale = speed;
+    if (c.now === name) return;
+    const prev = c.acts[c.now]; c.now = name;
+    a.reset(); a.setLoop(once ? T.LoopOnce : T.LoopRepeat, Infinity); a.clampWhenFinished = once; a.fadeIn(fade).play();
+    if (prev) prev.fadeOut(fade);
+  }
+  async function loadHero(name) {
+    try {
+      const [gl, an] = await Promise.all([glb(name), glb("anims")]); if (destroyed || chosen !== name) return;
+      clips ??= an.animations;
+      if (hero) me.remove(hero.obj);
+      hero = character(gl); me.add(hero.obj); body.visible = false;
+    } catch { body.visible = true; }
+  }
+  async function loadChasers() {
+    try {
+      const [a, b, an] = await Promise.all([glb("Skeleton_Minion"), glb("Skeleton_Warrior"), glb("anims")]); if (destroyed) return;
+      clips ??= an.animations;
+      chasers = [character(a), character(b), character(a)];
+      chasers.forEach(c => scene.add(c.obj));
+    } catch { /* no skeletons, still a race */ }
+  }
+  loadHero(chosen); loadChasers();
+  // the hero picker shows during the countdown
+  function drawPick(show) {
+    if (!show) { if (pick.childElementCount) pick.replaceChildren(); return; }
+    if (pick.dataset.on === chosen && pick.childElementCount) return; pick.dataset.on = chosen;
+    pick.replaceChildren(h("b", { text: "Pick your runner" }), ...HEROES.map(n => {
+      const b = h("button", { class: "rr-hero" + (n === chosen ? " on" : ""), type: "button", text: n.replace("_", " ") });
+      b.addEventListener("click", e => { e.stopPropagation(); chosen = n; try { localStorage.setItem("rr-hero", n); } catch { /* fine */ } loadHero(n); drawPick(true); });
+      return b;
+    }));
+  }
+  function heroFrame(dt, t, running, air, sliding) {
+    drawPick(t < 0 && !st.started);
+    if (hero) {
+      if (st.dead) play(hero, st.fallY ? "Jump_Idle" : "Death_A", 0.1, !st.fallY);
+      else if (!st.started) play(hero, "Idle_A");
+      else if (sliding) play(hero, "Dodge_Forward", 0.08, true, 1.6);
+      else if (air) play(hero, "Jump_Idle", 0.1);
+      else if (st.land > 0.05) play(hero, "Jump_Land", 0.05, true, 1.5);
+      else if (running) play(hero, "Running_A", 0.15, false, Math.max(0.9, speedAt(t) / 9));
+      hero.mixer.update(dt);
+    }
+    // the skeletons: right behind you at the start, dropping back out of sight, then closing in when you go down
+    if (!chasers.length) return;
+    const want = st.dead ? (st.fallY ? 3 : 1.1) : !st.started ? 2.6 : t < 4 ? 2.4 + t * 0.3 : 10;
+    chaseGap += (want - chaseGap) * Math.min(1, dt * (st.dead ? 2.5 : 0.8));
+    chasers.forEach((c, i) => {
+      const side = (i - 1) * 1.0, back = chaseGap + (i === 1 ? 0 : 0.9);
+      c.obj.position.set(me.position.x + side, 0, me.position.z + back);
+      c.obj.visible = chaseGap < 7;
+      if (st.dead) play(c, chaseGap < 1.6 && !st.fallY ? (i === 1 ? "Melee_1H_Attack_Chop" : "Skeletons_Taunt") : st.fallY ? "Skeletons_Taunt" : "Running_A", 0.2, false);
+      else if (!st.started) play(c, "Skeletons_Taunt");
+      else play(c, "Running_A", 0.2, false, Math.max(0.9, speedAt(t) / 9));
+      c.mixer.update(dt);
+    });
+  }
+
   // ---- the run ----
   const st = { s: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, coins: 0, dead: false, why: null, fallY: 0, taken: new Set(), turning: null, lastReport: 0, started: false, ix: 0, gone: 0, phase: 0, deadT: 0, land: 0 };
   frameS = 0; buildWorld();
@@ -266,6 +343,7 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     if (st.dead && st.fallY) { over = { armL: aimQ(-0.7, 0.7, 0), armR: aimQ(0.7, 0.7, 0), legL: aimQ(-0.3, -0.9, 0.3), legR: aimQ(0.3, -0.9, -0.3) }; } // arms up as you drop
     body.rotation.x = ease(body.rotation.x, -bx); body.position.y = ease(body.position.y, by, 20); body.position.z = ease(body.position.z, bz);
     poseRig(rig, pose, k, over);
+    heroFrame(dt, t, running, air, sliding);
     // lean toward the lane you're moving into
     const drift = (st.lane - 1) * LANE - st.x;
     me.rotation.z = ease(me.rotation.z, alive() ? -drift * 0.22 : 0, 10); me.rotation.y = ease(me.rotation.y, alive() ? -drift * 0.12 : 0, 10);
@@ -289,7 +367,7 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   }
 
   const api = {
-    destroy() { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", keys); renderer.dispose(); host.replaceChildren(); api.destroyed = true; }
+    destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", keys); renderer.dispose(); host.replaceChildren(); api.destroyed = true; }
   };
   return api;
 }

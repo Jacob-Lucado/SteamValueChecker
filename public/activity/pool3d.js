@@ -1,7 +1,7 @@
 // The pool table in 3D (Three.js). Everything is built in code: the felt, rails, pockets, balls and cue,
 // with procedurally drawn textures, so there are no models to download or license.
 // The game itself still works in table units (1000 x 500, ball radius 11.5); this file only draws it.
-import * as T from "./three-0.187.js";
+import * as T from "./three-0.187-full.js";
 
 const L = 1000, W = 500, R = 11.5;
 const CUSH = 15, RAIL = 52, RAIL_H = 19;

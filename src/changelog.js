@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.192", date: "2026-12-07", title: "Relic Rush: pick your hero, and skeletons give chase", items: [
+        "Run as a Knight, Barbarian, Mage, Ranger, Rogue or Hooded Rogue. Pick during the countdown, and your choice is remembered for next time.",
+        "Your hero runs, jumps, lands, dodge-rolls under lintels and falls with proper animations, and runs faster as you speed up.",
+        "Skeletons are on your heels at the start. They drop back as you pull away, and they're right there when you go down."
+      ] },
     { version: "2026.12.191", date: "2026-12-07", title: "Voxel Strike: new map Downtown, and a map vote", items: [
         "A third map: Downtown. City streets lined with shopfronts, inner blocks to fight around, news stands for cover, a plaza at B, rooftop satellite dishes and a skyline of towers all around.",
         "Every match now opens with a 12-second map vote: Voxel Town, Ancient Ruins or Downtown. The most votes wins, ties are drawn at random, and it starts early once everyone has voted.",
