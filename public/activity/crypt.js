@@ -2,7 +2,7 @@
 // at an angle, your hero moved right here, everyone else and the dead drawn from the server's updates. The server
 // decides every hit, every death and every room.
 import * as T from "./three-0.187-full.js";
-import { voxGeo } from "./voxkit.js";
+import { voxGeo, cityMesh } from "./voxkit.js";
 import { makeRoom, CLASSES, CLASS_LIST, FOES, PERKS, DODGE, REVIVE_S, SIZE, dirOf, faceTo, LOOT, RARITY, SHOP, SHOP_R } from "./cryptworld.js";
 
 const touchy = () => window.matchMedia?.("(pointer: coarse)").matches;
@@ -80,16 +80,36 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   }
 
   // ---- the room ----
-  async function setRoom(k) {
-    if (k === roomKey || !data) return; roomKey = k;
-    const r = data.rooms[k]; grid = makeRoom(r);
-    roomGroup.clear();
+  // between rooms: a moment on the stairs going down, then the next room
+  let descendUntil = 0, descendTimer = 0;
+  function setRoom(k) {
+    if (k === roomKey || !data) return;
+    const first = !roomKey; roomKey = k; grid = makeRoom(data.rooms[k]);
+    clearTimeout(descendTimer);
+    if (!first && data.rooms.Stairs) {
+      buildRoom("Stairs"); descendUntil = performance.now() + 2200;
+      center.className = "cc-center descend"; center.textContent = "Descending…";
+      descendTimer = setTimeout(() => { if (!destroyed && roomKey === k) { buildRoom(k); if (center.textContent === "Descending…") center.textContent = ""; } }, 2200);
+    } else buildRoom(k);
+  }
+  const flickers = [];
+  function buildRoom(k) {
+    const r = data.rooms[k];
+    roomGroup.clear(); flickers.length = 0;
     const mesh = new T.Mesh(voxGeo(`room-${k}`, r.mesh), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
     mesh.scale.setScalar(0.25); mesh.position.set(SIZE / 2, -r.floor * 0.25, SIZE / 2); mesh.receiveShadow = true; mesh.castShadow = true; roomGroup.add(mesh);
     // torchlight from the room's own glowing voxels
     for (const [x, y, z, col] of r.lights ?? []) { const l = new T.PointLight(new T.Color(col), 5, 7, 1.6); l.position.set(x * 0.25, (y - r.floor) * 0.25 + 0.2, z * 0.25); roomGroup.add(l); }
     stickyAt = null;
     for (const p of r.props ?? []) {
+      // pieces from the dungeon kit and the apocalypse set are textured meshes, not voxels
+      if (p.kit) {
+        const km = data.kit?.[p.m]; if (!km) continue;
+        const o = cityMesh(`kit-${p.m}`, km); o.position.set((p.x + 0.5) * 0.25, p.y ?? 0, (p.z + 0.5) * 0.25); o.rotation.y = p.rot ?? 0; roomGroup.add(o);
+        if (p.lid && data.kit[p.lid]) { const lid = cityMesh(`kit-${p.lid}`, data.kit[p.lid]); lid.position.set(o.position.x, km.size[1] - 0.02, o.position.z); lid.rotation.y = o.rotation.y; roomGroup.add(lid); }
+        if (p.light) { const l = new T.PointLight(new T.Color(p.light), 7, 7); l.position.set(o.position.x, 1, o.position.z); roomGroup.add(l); flickers.push(l); }
+        continue;
+      }
       const m = data.models[p.m]; if (!m) continue;
       const o = new T.Mesh(voxGeo(`prop-${p.m}`, m), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
       o.scale.setScalar(0.25 * p.s); o.position.set((p.x + 0.5) * 0.25, 0, (p.z + 0.5) * 0.25); o.castShadow = o.receiveShadow = true; roomGroup.add(o);
@@ -98,7 +118,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     }
     // Igor minds the shop in the Treasure Vault
     igorAt = null;
-    if (r.shop) {
+    if (r.shop && k !== "Stairs") {
       const m = data.models.Igor, o = new T.Mesh(voxGeo("igor", m), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
       o.scale.setScalar(1.7 / m.d[1]); igorAt = [(r.shop[0] + 0.5) * 0.25, (r.shop[1] + 0.5) * 0.25]; o.position.set(igorAt[0], 0, igorAt[1]); o.rotation.y = Math.PI * 0.75; o.castShadow = true; roomGroup.add(o);
       const lamp = new T.PointLight(0xffc070, 6, 5); lamp.position.set(igorAt[0], 2.2, igorAt[1]); roomGroup.add(lamp);
@@ -373,7 +393,9 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     }
     // everyone, drawn a moment in the past so they move smoothly (you're drawn where you are)
     const rt = t - 100;
+    const descending = nowP < descendUntil;
     for (const b of bodies.values()) {
+      b.g.visible = !descending; if (descending) { b.hpBar.visible = b.hpBack.visible = false; continue; }
       let s = b.buf[b.buf.length - 1]; if (!s) continue;
       for (let i = b.buf.length - 1; i > 0; i--) if (b.buf[i - 1][0] <= rt) { const A = b.buf[i - 1], Bq = b.buf[i], k = Math.min(1, (rt - A[0]) / Math.max(1, Bq[0] - A[0])); s = [rt, A[1] + (Bq[1] - A[1]) * k, A[2] + (Bq[2] - A[2]) * k, lerpAng(A[3], Bq[3], k)]; break; }
       const isMe = b.id === myId && me, x = isMe ? me.x : s[1], z = isMe ? me.z : s[2], face = isMe ? me.face : s[3];
@@ -434,6 +456,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     if (last?.exit) { exitMark.position.set(last.exit[0], 0.04, last.exit[1]); exitMark.rotation.z += dt; exitMark.material.opacity = 0.55 + Math.sin(nowP / 200) * 0.25; exitBeam.position.set(last.exit[0], 1.5, last.exit[1]); }
     exitBeam.visible = exitMark.visible;
     for (const m of dropMeshes.values()) m.rotation.z += dt * 4;
+    for (const l of flickers) l.intensity = 6 + Math.sin(nowP / 70) * 1.2 + Math.sin(nowP / 23) * 0.8;
     for (const g of lootOnFloor.values()) { g.userData.item.rotation.y += dt * 1.8; g.userData.item.position.y = 0.35 + Math.sin(nowP / 400 + g.position.x) * 0.08; }
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i]; f.life -= dt;
@@ -444,7 +467,8 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     // the camera follows the party (you most), from above and in front of the room's corner
     const focus = me ? [me.x, me.z] : [SIZE / 2, SIZE / 2];
     camAt.x += (focus[0] * 0.7 + SIZE / 2 * 0.3 - camAt.x) * Math.min(1, dt * 3); camAt.z += (focus[1] * 0.7 + SIZE / 2 * 0.3 - camAt.z) * Math.min(1, dt * 3);
-    camera.position.set(camAt.x - 5.5, 13.5, camAt.z + 10); camera.lookAt(camAt.x + 0.6, 0, camAt.z - 0.8);
+    if (descending) { const k = 1 - (descendUntil - nowP) / 2200; camera.position.set(SIZE / 2 - 5.5 + k * 3, 13.5 - k * 4, SIZE / 2 + 10 - k * 6); camera.lookAt(SIZE / 2 + 0.6, -k * 2, SIZE / 2 - 0.8 - k * 3); }
+    else { camera.position.set(camAt.x - 5.5, 13.5, camAt.z + 10); camera.lookAt(camAt.x + 0.6, 0, camAt.z - 0.8); }
     if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
     // HUD
     drawParty(); drawCards(); drawPicker();
@@ -452,7 +476,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
       coinsEl.textContent = String(last.coins);
       const left = Math.max(0, Math.ceil((last.start - t) / 1000));
       info.textContent = `${data?.rooms[last.room]?.name ?? ""}${last.depth ? ` · Depth ${last.depth + 1}` : ""}${last.waves ? ` · Wave ${Math.max(1, last.wave)}/${last.waves}` : ""} · ${last.kills} slain`;
-      if (!ended) {
+      if (!ended && !descending) {
         if (t < last.start) { center.className = "cc-center"; center.textContent = left ? `The crawl begins in ${left}` : ""; }
         else if (me?.downed) { center.className = "cc-center"; center.textContent = me.revive > 0 ? `Being revived… ${Math.round((me.revive / REVIVE_S) * 100)}%` : "You're down. An ally can pick you up."; }
         else if (last.phase === "clear") { center.className = "cc-center"; center.textContent = last.hold > 0 ? "Heading down…" : "Room cleared: everyone to the glowing light"; }
@@ -467,6 +491,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
       cdDodge.textContent = "Roll"; cdDodge.style.setProperty("--cd", String(Math.max(0, Math.min(1, ((my.dodgeAt ?? 0) - t) / (DODGE.cd * 1000)))));
     }
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) title.className = "cc-title"; }
+    if (!descending && center.className === "cc-center descend") center.className = "cc-center";
     // ravens wheel overhead, flapping
     for (const rv of ravens) { rv.a += dt * rv.s; rv.o.position.set(SIZE / 2 + Math.cos(rv.a) * rv.r, rv.y + Math.sin(rv.a * 3) * 0.3, SIZE / 2 + Math.sin(rv.a) * rv.r); rv.o.rotation.y = -rv.a; rv.o.scale.y = 0.07 * (0.7 + Math.abs(Math.sin(nowP / 90)) * 0.5); }
     // Igor's shop, when you're stood by him

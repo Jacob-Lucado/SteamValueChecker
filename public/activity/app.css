@@ -612,3 +612,4 @@ img { display: block; }
 .cc-buy { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid #ffffff1a; background: #22161a; color: #f3e6d8; font: inherit; text-align: left; cursor: pointer; }
 .cc-buy:hover:not([disabled]) { border-color: #ffc070; } .cc-buy[disabled] { opacity: .45; cursor: default; }
 .cc-buy span { font: 800 13px Inter, sans-serif; } .cc-buy em { font-style: normal; font-weight: 900; color: #ffd36b; } .cc-buy i { grid-column: 1 / -1; font-style: normal; font-size: 11.5px; color: #bfae9f; }
+.cc-center.descend { top: 44%; font: italic 900 26px Georgia, serif; letter-spacing: .06em; color: #d9c7b5; animation: cc-in .4s ease-out; }

@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.199", date: "2026-12-08", title: "Crypt Crawl: the way down, and a few more touches", items: [
+        "Between rooms you now see the party's descent: a moment on the crypt's great staircase before the next room fades in.",
+        "The Graveyard has a crackling bonfire that lights up the night, plus barricades and barbed wire along its edges.",
+        "Igor's corner of the Treasure Vault has an armor stand, a treasure chest and a long stone plinth with a red banner."
+      ] },
     { version: "2026.12.198", date: "2026-12-08", title: "Crypt Crawl: Igor's shop, ghosts and ravens", items: [
         "Igor the gravedigger has set up shop in the Treasure Vault. Walk up to him and spend the party's coins on Healing Draughts, Tomes of Lore, a Rare-or-better weapon for your class, or a Second Wind that gets you straight back up the next time you fall.",
         "The vault now lets you linger longer, so there's time to shop before heading down.",
