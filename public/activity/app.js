@@ -3,6 +3,7 @@
 import { createTables } from "./tables.js";
 import { createPool } from "./pool.js";
 import { DiscordSDK } from "./sdk.js";
+import { settings, onSettings, mountMenu, openSettings } from "./gamemenu.js";
 
 const CLIENT = document.body.dataset.client;
 const BUILD = document.body.dataset.build || "";
@@ -493,10 +494,12 @@ async function pmove(m) {
 // Everything is made on the fly with Web Audio, so there are no sound files to load. Browsers only allow sound after
 // the first click or tap, so the audio starts then. The 🔊 button mutes it (remembered on this device).
 const sfx = (() => {
-  let ac = null, master = null, muted = false;
+  // master -> speakers; effects and music each have their own level from the game menu
+  let ac = null, master = null, fxBus = null, musicBus = null, muted = false;
+  const levels = () => { if (!master) return; master.gain.value = muted ? 0 : 0.75 * settings.master; fxBus.gain.value = settings.effects; musicBus.gain.value = settings.music; };
   try { muted = localStorage.getItem("svc_arcade_mute") === "1"; } catch { /* no storage */ }
   const ctx = () => {
-    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.6; master.connect(ac.destination); } catch { return null; } }
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination); fxBus = ac.createGain(); fxBus.connect(master); musicBus = ac.createGain(); musicBus.connect(master); levels(); } catch { return null; } }
     if (ac.state === "suspended") ac.resume().catch(() => {});
     return ac;
   };
@@ -504,7 +507,7 @@ const sfx = (() => {
   addEventListener("keydown", () => ctx(), { capture: true });
   let noiseBuf = null;
   const noise = a => { if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 0.5, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return noiseBuf; };
-  const env = (a, node, t, peak, attack, decay) => { const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay); node.connect(g); g.connect(master); return g; };
+  const env = (a, node, t, peak, attack, decay) => { const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay); node.connect(g); g.connect(fxBus); return g; };
   const tone = (a, t, freq, peak, decay, type = "sine", attack = 0.002, slideTo = null) => { const o = a.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + decay); env(a, o, t, peak, attack, decay); o.start(t); o.stop(t + attack + decay + 0.05); };
   const burst = (a, t, freq, q, peak, decay, type = "bandpass") => { const n = a.createBufferSource(); n.buffer = noise(a); const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; n.connect(f); env(a, f, t, peak, 0.001, decay); n.start(t, Math.random() * 0.3); n.stop(t + decay + 0.05); };
   const at = (a, delay) => a.currentTime + Math.max(0, delay);
@@ -520,7 +523,7 @@ const sfx = (() => {
     }
     return p;
   };
-  const playBuf = (a, buf, t, vol = 1, rate = 1) => { const s = a.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; const g = a.createGain(); g.gain.value = vol; s.connect(g); g.connect(master); s.start(t); return { s, g }; };
+  const playBuf = (a, buf, t, vol = 1, rate = 1, bus = fxBus) => { const s = a.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; const g = a.createGain(); g.gain.value = vol; s.connect(g); g.connect(bus); s.start(t); return { s, g }; };
   // where a recording does a better job than the synth, it takes over once it's loaded
   const RECORDED = { card: [["card_draw_1", "card_draw_2", "card_draw_3"], 0.9], chip: [["chips_place_1", "chips_place_2", "chips_place_3"], 0.8], win: [["vibraphone_level_complete"], 0.7], lose: [["vibraphone_defeated"], 0.7], turn: [["select_2"], 0.6], foul: [["synth_error"], 0.6] };
   let warmed = false;
@@ -542,9 +545,10 @@ const sfx = (() => {
     chip: (a, t) => { for (let i = 0; i < 4; i++) tone(a, t + i * 0.04, 3200 + Math.random() * 1200, 0.12, 0.03, "sine"); },
     card: (a, t) => burst(a, t, 3000, 0.7, 0.18, 0.06, "highpass")
   };
+  onSettings(levels);
   return {
     get muted() { return muted; },
-    toggle() { muted = !muted; try { localStorage.setItem("svc_arcade_mute", muted ? "1" : "0"); } catch { /* fine */ } if (master) master.gain.value = muted ? 0 : 0.6; return muted; },
+    toggle() { muted = !muted; try { localStorage.setItem("svc_arcade_mute", muted ? "1" : "0"); } catch { /* fine */ } levels(); return muted; },
     /** a recorded sound by name (see /activity/sounds) */
     sample(name, { vol = 1, rate = 1, delay = 0 } = {}) {
       if (muted) return; const a = ctx(); if (!a) return;
@@ -556,7 +560,7 @@ const sfx = (() => {
     /** a looping recording (music, ambience) with a volume you can fade */
     loop(name, vol = 0.3) {
       const a = ctx(); if (!a) return null; let node = null, gone = false, want = vol;
-      load(name).then(buf => { if (!buf || gone) return; node = playBuf(a, buf, a.currentTime, want); node.s.loop = true; });
+      load(name).then(buf => { if (!buf || gone) return; node = playBuf(a, buf, a.currentTime, want, 1, musicBus); node.s.loop = true; });
       return {
         set(v, secs = 1) { want = v; if (node) { const g = node.g.gain; g.cancelScheduledValues(a.currentTime); g.setValueAtTime(g.value, a.currentTime); g.linearRampToValueAtTime(v, a.currentTime + secs); } },
         stop() { gone = true; try { node?.s.stop(); } catch { /* fine */ } }
@@ -585,7 +589,9 @@ const sfx = (() => {
 function muteBtn() {
   const b = h("button", { class: "btn ghost small mute", title: "Sound on or off", text: sfx.muted ? "🔇" : "🔊" });
   b.addEventListener("click", () => { b.textContent = sfx.toggle() ? "🔇" : "🔊"; });
-  return h("span", { class: "hdrbtns" }, fullBtn(), b);
+  const gear = h("button", { class: "btn ghost small gearbtn", title: "Settings (Esc in a game)", text: "⚙" });
+  gear.addEventListener("click", () => openSettings());
+  return h("span", { class: "hdrbtns" }, gear, fullBtn(), b);
 }
 
 // ---------- full screen ----------
@@ -622,6 +628,7 @@ function fullBtn() {
   return b;
 }
 applyBig();
+mountMenu(h);
 
 // ---------- the games in their own files ----------
 // The game files read these as they change, never a copy.

@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.203", date: "2026-12-08", title: "A game menu with settings", items: [
+        "Press Esc in any 3D game (or the ⚙ button on any Arcade screen) for the new game menu.",
+        "Sound: separate sliders for master volume, sound effects, and music and ambience.",
+        "Controls: mouse sensitivity and invert-look in Voxel Strike and Blocklands. Rebind any key in Voxel Strike, Blocklands, Crypt Crawl, Relic Rush and Hop Heroes; each key shows as a proper key cap, and arrow keys always work too.",
+        "Graphics: Low, Medium or High quality (or Custom resolution and shadows), field of view for the first-person games, view distance in Blocklands, and an optional frames-per-second counter.",
+        "Settings are saved in your browser and apply to every game. Everyone's in the same live match, so the game keeps going while the menu is open; your controls are paused until you go back in."
+      ] },
     { version: "2026.12.202", date: "2026-12-08", title: "Full screen in the Arcade", items: [
         "Every Arcade screen now has a full-screen button (⛶) next to the sound button, in the lobby and in every game. Alt+F does the same.",
         "Where Discord keeps the Activity in its window, the button still drops the margins and header so the game fills the whole Activity. Your choice is remembered."

@@ -3,6 +3,7 @@
 // yourself; everyone else, the monsters and their arrows come from the server ten times a second.
 import * as T from "./three-0.187-full.js";
 import { voxGeo } from "./voxkit.js";
+import { useMenu, onSettings } from "./gamemenu.js";
 import { makeWorld, moveBody, boxHits, raycast, solid, opaque, placeable, needsFloor, digTime, damageOf, itemName, stackOf, daylight, isNight,
   BLOCKS, ITEMS, RECIPES, MOBS, ARMOR_SLOTS, B, CH, H, REACH, MAX_HP, PLAYER, LOOT, RARITY, ckey } from "./realmworld.js";
 
@@ -58,7 +59,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   const camera = new T.PerspectiveCamera(72, 16 / 9, 0.05, 400); scene.add(camera);
   const hemi = new T.HemisphereLight(0xffffff, 0x4a4030, 1.4); scene.add(hemi);
   const sun = new T.DirectionalLight(0xfff1d8, 1.4); scene.add(sun, sun.target);
-  const RD = touchy() ? 4 : 6, FAR = RD * CH;
+  let RD = touchy() ? 4 : 6, FAR = RD * CH;
   const uni = { map: { value: null }, uSky: { value: new T.Color(1, 1, 1) }, uFog: { value: skyCol.clone() }, uNear: { value: FAR * 0.55 }, uFar: { value: FAR - 6 }, uAlpha: { value: 1 } };
   const VERT = `attribute vec3 aL; varying vec2 vUv; varying vec3 vL; varying float vFog;
     void main() { vUv = uv; vL = aL; vec4 mv = modelViewMatrix * vec4(position, 1.0); vFog = length(mv.xyz); gl_Position = projectionMatrix * mv; }`;
@@ -79,6 +80,17 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   [sunMesh, moonMesh, stars].forEach(o => { o.renderOrder = -1; o.frustumCulled = false; });
   // what you're pointing at
   const outline = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.004, 1.004, 1.004)), new T.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 })); outline.visible = false; scene.add(outline);
+
+  // ---- the game menu (Esc): sound, look speed, field of view, view distance, keys ----
+  const menu = useMenu({ id: "realm", name: "Blocklands", look: true, fov: 72, view: true, renderer, scene, camera, noShadows: true,
+    actions: [{ id: "fwd", label: "Move forward", key: "w" }, { id: "back", label: "Move back", key: "s" }, { id: "left", label: "Move left", key: "a" }, { id: "right", label: "Move right", key: "d" },
+      { id: "jump", label: "Jump / swim up", key: " " }, { id: "run", label: "Sprint", key: "shift" }, { id: "pack", label: "Pack and crafting", key: "e" }, { id: "chat", label: "Chat", key: "enter" }],
+    mouse: [["mouse_left", "Dig and fight (hold)"], ["mouse_right", "Place, eat or wear"], ["mouse_scroll", "Pick a hotbar slot"], ["mouse_xy", "Look around"]],
+    escape: () => { if (pack.classList.contains("open")) { togglePack(false); return true; } return false; },
+    onOpen: () => { keys.clear(); mouseL = mouseR = false; help.classList.remove("show"); },
+    resume: () => lockSoon() });
+  const viewDist = () => { RD = menu.viewDist(touchy() ? 4 : 6); FAR = RD * CH; };
+  viewDist(); const offSettings = onSettings(viewDist);
 
   // ---- world and chunks ----
   let world = null, data = null, clips = null, gear = null, atlas = null, tileColors = null;
@@ -400,10 +412,10 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
 
   // ---- controls ----
   const keys = new Set(); let locked = false, mouseL = false, mouseR = false, chatting = false;
-  const canPlay = () => hello && !ended && !me.dead && !pack.classList.contains("open") && !chatting;
+  const canPlay = () => hello && !ended && !me.dead && !pack.classList.contains("open") && !chatting && !menu.isOpen;
   function lockSoon() { if (!touchy() && !ended) canvas.requestPointerLock?.()?.catch?.(() => {}); }
-  const onLock = () => { locked = document.pointerLockElement === canvas; help.classList.toggle("show", !locked && !touchy() && !pack.classList.contains("open") && hello); if (!locked) { mouseL = mouseR = false; } };
-  const onMove = e => { if (!locked) return; me.yaw -= e.movementX * 0.0024; me.pitch = Math.max(-1.55, Math.min(1.55, me.pitch - e.movementY * 0.0024)); };
+  const onLock = () => { locked = document.pointerLockElement === canvas; help.classList.toggle("show", !locked && !touchy() && !pack.classList.contains("open") && hello); if (!locked) { mouseL = mouseR = false; keys.clear(); if (hello && !ended && !me.dead && !pack.classList.contains("open") && !chatting && !touchy() && !menu.isOpen) menu.open(); } };
+  const onMove = e => { if (!locked) return; const s = menu.sens(0.0024); me.yaw -= e.movementX * s; me.pitch = Math.max(-1.55, Math.min(1.55, me.pitch - e.movementY * s * menu.invY())); };
   canvas.addEventListener("click", () => { if (!locked && !pack.classList.contains("open")) lockSoon(); });
   canvas.addEventListener("mousedown", e => { if (!locked) return; if (e.button === 0) { mouseL = true; primary(true); } if (e.button === 2) { mouseR = true; secondary(); } });
   const mouseUp = e => { if (e.button === 0) mouseL = false; if (e.button === 2) mouseR = false; };
@@ -416,7 +428,6 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     if (/^[1-9]$/.test(k)) selectSlot(Number(k) - 1);
     if (k === "e" || k === "i" || k === "tab") { e.preventDefault(); togglePack(); return; }
     if ((k === "enter" || k === "t") && hello) { e.preventDefault(); openChat(); return; }
-    if (k === "escape" && pack.classList.contains("open")) { togglePack(false); return; }
     keys.add(k);
   };
   const ku = e => keys.delete(e.key.toLowerCase());
@@ -435,7 +446,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
       tb("jump", h("span", { text: "⤒" }), () => { touchJump = true; }, () => { touchJump = false; }),
       tb("bag", ico("backpack"), () => togglePack()));
     canvas.addEventListener("touchstart", e => { for (const t of e.changedTouches) { if (t.clientX < innerWidth / 2 && stick.id === null) Object.assign(stick, { id: t.identifier, x: t.clientX, y: t.clientY, dx: 0, dy: 0 }); else if (lookT.id === null) Object.assign(lookT, { id: t.identifier, x: t.clientX, y: t.clientY }); } }, { passive: true });
-    canvas.addEventListener("touchmove", e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) { stick.dx = Math.max(-1, Math.min(1, (t.clientX - stick.x) / 50)); stick.dy = Math.max(-1, Math.min(1, (t.clientY - stick.y) / 50)); } if (t.identifier === lookT.id) { me.yaw -= (t.clientX - lookT.x) * 0.006; me.pitch = Math.max(-1.55, Math.min(1.55, me.pitch - (t.clientY - lookT.y) * 0.006)); lookT.x = t.clientX; lookT.y = t.clientY; } } }, { passive: true });
+    canvas.addEventListener("touchmove", e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) { stick.dx = Math.max(-1, Math.min(1, (t.clientX - stick.x) / 50)); stick.dy = Math.max(-1, Math.min(1, (t.clientY - stick.y) / 50)); } if (t.identifier === lookT.id) { const ts = menu.sens(0.006); me.yaw -= (t.clientX - lookT.x) * ts; me.pitch = Math.max(-1.55, Math.min(1.55, me.pitch - (t.clientY - lookT.y) * ts * menu.invY())); lookT.x = t.clientX; lookT.y = t.clientY; } } }, { passive: true });
     canvas.addEventListener("touchend", e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) Object.assign(stick, { id: null, dx: 0, dy: 0 }); if (t.identifier === lookT.id) lookT.id = null; } });
   }
 
@@ -642,7 +653,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
 
   const api = {
     destroy() {
-      if (destroyed) return; destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(invSendT);
+      if (destroyed) return; destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(invSendT); menu.done(); offSettings();
       if (hello) send({ t: "inv", inv, armor, held });
       window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); window.removeEventListener("mouseup", mouseUp);
       document.removeEventListener("pointerlockchange", onLock); document.removeEventListener("mousemove", onMove);

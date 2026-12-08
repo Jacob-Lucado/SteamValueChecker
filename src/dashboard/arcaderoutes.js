@@ -26,6 +26,7 @@ const FILES = {
     "/activity/cryptworld.js": ["activity/cryptworld.js", "text/javascript; charset=utf-8"],
     "/activity/models/crypt.json": ["activity/models/crypt.json", "application/json"],
     "/activity/realm.js": ["activity/realm.js", "text/javascript; charset=utf-8"],
+    "/activity/gamemenu.js": ["activity/gamemenu.js", "text/javascript; charset=utf-8"],
     "/activity/realmworld.js": ["activity/realmworld.js", "text/javascript; charset=utf-8"],
     "/activity/models/realm.json": ["activity/models/realm.json", "application/json"],
     "/activity/three-0.187-full.js": ["activity/three-0.187-full.js", "text/javascript; charset=utf-8"], // Three.js 0.187 with the glTF loader and skinned-model cloning
@@ -91,13 +92,13 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     const stamp = async name => createHash("sha1").update(await file(name)).digest("hex").slice(0, 10);
     // One build id for the whole Activity: the page and every game file it loads. The files import each other with it,
     // so an old copy of one file can never run next to a new copy of another.
-    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/fps.js", "activity/fpsworld.js", "activity/voxkit.js", "activity/platformer.js", "activity/crypt.js", "activity/cryptworld.js", "activity/realm.js", "activity/realmworld.js", "activity/app.css"];
+    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/fps.js", "activity/fpsworld.js", "activity/voxkit.js", "activity/platformer.js", "activity/crypt.js", "activity/cryptworld.js", "activity/realm.js", "activity/realmworld.js", "activity/gamemenu.js", "activity/app.css"];
     const build = async () => (buildId ??= createHash("sha1").update(Buffer.concat(await Promise.all(PARTS.map(file)))).digest("hex").slice(0, 10));
     build().catch(() => {}); // worked out at start-up, so even the first update a page gets carries it
     const withBuild = async (name, data) => {
-        if (!/^activity\/(app|tables|fps|runner|crypt|realm|realmworld)\.js$/.test(name)) return data;
+        if (!/^activity\/(app|tables|fps|runner|crypt|realm|realmworld|platformer|gamemenu)\.js$/.test(name)) return data;
         const b = await build();
-        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|fps|fpsworld|voxkit|platformer|crypt|cryptworld|realm|realmworld)\.js\1/g, `$1./$2.js?v=${b}$1`));
+        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|fps|fpsworld|voxkit|platformer|crypt|cryptworld|realm|realmworld|gamemenu)\.js\1/g, `$1./$2.js?v=${b}$1`));
     };
     async function page() {
         const [js, css, p3d] = await Promise.all([build(), build(), stamp("activity/pool3d.js")]);
@@ -138,9 +139,9 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 return send(res, 200, data, { "Content-Type": artName[2] === "png" ? "image/png" : "image/jpeg", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*", "Content-Security-Policy": "default-src 'none'; sandbox" }), true;
             }
             // Sound effects and music (shared by every game) and the white icon set the game screens tint
-            const sound = /^\/activity\/sounds\/([a-z0-9_]{2,48})\.mp3$/.exec(p), icon = /^\/activity\/icons\/([a-z0-9-]{2,40})\.png$/.exec(p);
+            const sound = /^\/activity\/sounds\/([a-z0-9_]{2,48})\.mp3$/.exec(p), icon = /^\/activity\/(icons|keys|ui)\/([a-z0-9_-]{1,40})\.png$/.exec(p);
             if (req.method === "GET" && (sound || icon)) {
-                const data = await file(sound ? `activity/sounds/${sound[1]}.mp3` : `activity/icons/${icon[1]}.png`).catch(() => null);
+                const data = await file(sound ? `activity/sounds/${sound[1]}.mp3` : `activity/${icon[1]}/${icon[2]}.png`).catch(() => null);
                 if (!data) throw new HttpError(404, "Not found.");
                 return send(res, 200, data, { "Content-Type": sound ? "audio/mpeg" : "image/png", "Cache-Control": "public, max-age=604800" }), true;
             }

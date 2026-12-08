@@ -3,6 +3,7 @@
 // to the match. The server decides every hit and every capture.
 import * as T from "./three-0.187-full.js";
 import { loadSkins, makeSkinRig, SKIN_NAMES, loadWeapons, loadRuins, loadCity, cityMesh, topTex, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
+import { useMenu } from "./gamemenu.js";
 import { makeWorld, MAPS, MAP_BLURB, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
 
 const NEAREST = 1003; // THREE.NearestFilter: crisp blocks
@@ -562,15 +563,22 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
 
   // ---- input ----
   const keys = new Set(); let firing = false, locked = false, typing = false;
-  const lookSens = () => (me.aiming ? 0.0022 / WEAPONS[me.weapon].zoom : 0.0022);
+  const menu = useMenu({ id: "fps", name: "Voxel Strike", look: true, fov: 80, fovLive: true, renderer, scene, camera, noShadows: touchy(),
+    actions: [{ id: "fwd", label: "Move forward", key: "w" }, { id: "back", label: "Move back", key: "s" }, { id: "left", label: "Move left", key: "a" }, { id: "right", label: "Move right", key: "d" },
+      { id: "jump", label: "Jump", key: " " }, { id: "run", label: "Sprint", key: "shift" }, { id: "crouch", label: "Crouch", key: "c" }, { id: "reload", label: "Reload", key: "r" },
+      { id: "swap", label: "Next weapon", key: "q" }, { id: "board", label: "Scoreboard", key: "tab" }, { id: "chat", label: "Chat", key: "enter" }],
+    mouse: [["mouse_left", "Shoot"], ["mouse_right", "Aim down sights"], ["mouse_scroll", "Change weapon"], ["mouse_xy", "Look around"]],
+    onOpen: () => { firing = false; me.aiming = false; keys.clear(); },
+    resume: () => { if (!touchy() && !ended) canvas.requestPointerLock?.()?.catch?.(() => {}); } });
+  const lookSens = () => menu.sens(me.aiming ? 0.0022 / WEAPONS[me.weapon].zoom : 0.0022);
   canvas.addEventListener("click", () => { sfx.unlock(); if (!touchy() && !locked && !ended && !lastSnap?.vote) canvas.requestPointerLock?.()?.catch?.(() => {}); });
   document.addEventListener("pointerlockchange", onLock);
   function onLock() {
     locked = document.pointerLockElement === canvas;
-    if (!locked) { firing = false; me.aiming = false; keys.clear(); if (me.alive && !ended && !touchy() && !typing) center.textContent = "Click to play"; }
+    if (!locked) { firing = false; me.aiming = false; keys.clear(); if (me.alive && !ended && !touchy() && !typing) { center.textContent = "Click to play"; if (!menu.isOpen && !lastSnap?.vote) menu.open(); } }
     else if (center.textContent === "Click to play") center.textContent = "";
   }
-  const onMove = e => { if (!locked || !me.alive) return; me.yaw -= e.movementX * lookSens(); me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - e.movementY * lookSens())); };
+  const onMove = e => { if (!locked || !me.alive) return; me.yaw -= e.movementX * lookSens(); me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - e.movementY * lookSens() * menu.invY())); };
   const onDown = e => { if (!locked) return; if (e.button === 0) { firing = true; shoot(true); } if (e.button === 2) me.aiming = true; };
   const onUp = e => { if (e.button === 0) firing = false; if (e.button === 2) me.aiming = false; };
   // chat: Enter opens the box, Enter again sends, Escape drops it
@@ -606,7 +614,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
       btn("fire", "🔫", () => { firing = true; shoot(true); }, () => { firing = false; }), btn("jump", "⤒", () => jump()), btn("aim", "◎", () => { me.aiming = !me.aiming; }),
       btn("swap", "⇄", () => swap(WEAPON_LIST[(WEAPON_LIST.indexOf(me.weapon) + 1) % WEAPON_LIST.length])), btn("reload", "↻", () => reload()), btn("talk", "💬", () => openChat()));
     canvas.addEventListener("touchstart", e => { sfx.unlock(); for (const t of e.changedTouches) { if (t.clientX < innerWidth / 2 && stick.id === null) Object.assign(stick, { id: t.identifier, x: t.clientX, y: t.clientY, dx: 0, dy: 0 }); else if (look.id === null) Object.assign(look, { id: t.identifier, x: t.clientX, y: t.clientY }); } }, { passive: true });
-    canvas.addEventListener("touchmove", e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) { stick.dx = Math.max(-1, Math.min(1, (t.clientX - stick.x) / 50)); stick.dy = Math.max(-1, Math.min(1, (t.clientY - stick.y) / 50)); } if (t.identifier === look.id) { const s = me.aiming ? 0.005 / WEAPONS[me.weapon].zoom : 0.005; me.yaw -= (t.clientX - look.x) * s; me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - (t.clientY - look.y) * s)); look.x = t.clientX; look.y = t.clientY; } } }, { passive: true });
+    canvas.addEventListener("touchmove", e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) { stick.dx = Math.max(-1, Math.min(1, (t.clientX - stick.x) / 50)); stick.dy = Math.max(-1, Math.min(1, (t.clientY - stick.y) / 50)); } if (t.identifier === look.id) { const s = menu.sens(me.aiming ? 0.005 / WEAPONS[me.weapon].zoom : 0.005); me.yaw -= (t.clientX - look.x) * s; me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - (t.clientY - look.y) * s * menu.invY())); look.x = t.clientX; look.y = t.clientY; } } }, { passive: true });
     canvas.addEventListener("touchend", e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) Object.assign(stick, { id: null, dx: 0, dy: 0 }); if (t.identifier === look.id) look.id = null; } });
   }
 
@@ -758,7 +766,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     camera.position.set(me.x, me.y + (me.alive ? eyeH : 2.6), me.z);
     camera.rotation.set(me.pitch, me.yaw, 0);
     const W = WEAPONS[me.weapon], zoom = me.aiming && me.alive ? W.zoom : 1;
-    const fov = 80 / zoom; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
+    const fov = menu.fov(80) / zoom; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
     scope.className = "vs-scope" + (me.aiming && me.weapon === "sniper" && camera.fov < 30 ? " on" : "");
     // the gun in your hands: bob, sway, kick, reload dip
     const moving = Math.hypot(me.vx, me.vz), bob = me.ground ? Math.sin(nowP / 105) * Math.min(1, moving / 5) : 0;
@@ -848,7 +856,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   const api = {
     destroy() {
       if (destroyed) return; destroyed = true;
-      cancelAnimationFrame(raf); clearInterval(pinger); ro.disconnect();
+      cancelAnimationFrame(raf); clearInterval(pinger); ro.disconnect(); menu.done();
       document.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); document.removeEventListener("pointerlockchange", onLock);
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
       try { ws?.close(1000, "left"); } catch { /* fine */ }

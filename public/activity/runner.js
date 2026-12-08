@@ -3,6 +3,7 @@
 // The server only hears how far you got (a few times a second) and when you fall.
 import * as T from "./three-0.187-full.js";
 import { loadRuins, imgTex, voxGeo, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
+import { useMenu } from "./gamemenu.js";
 
 const LANE = 1.7, TILE = 6, RUN_W = LANE * 3 + 0.9;
 const speedAt = t => Math.min(22, 9 + 0.12 * Math.max(0, t));
@@ -268,6 +269,8 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     if (k) { e.preventDefault(); input(k); }
   };
   window.addEventListener("keydown", keys);
+  const menu = useMenu({ id: "runner", name: "Relic Rush", renderer, scene, noShadows: true,
+    actions: [{ id: "left", label: "Move left / turn left", key: "a" }, { id: "right", label: "Move right / turn right", key: "d" }, { id: "jump", label: "Jump", key: "w" }, { id: "slide", label: "Slide", key: "s" }] });
   let touch = null;
   canvas.addEventListener("pointerdown", e => { touch = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture?.(e.pointerId); });
   canvas.addEventListener("pointerup", e => {
@@ -367,7 +370,7 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   }
 
   const api = {
-    destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", keys); renderer.dispose(); host.replaceChildren(); api.destroyed = true; }
+    destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", keys); menu.done(); renderer.dispose(); host.replaceChildren(); api.destroyed = true; }
   };
   return api;
 }

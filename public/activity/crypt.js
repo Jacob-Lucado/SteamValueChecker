@@ -3,6 +3,7 @@
 // decides every hit, every death and every room.
 import * as T from "./three-0.187-full.js";
 import { voxGeo, cityMesh } from "./voxkit.js";
+import { useMenu } from "./gamemenu.js";
 import { makeRoom, CLASSES, CLASS_LIST, FOES, PERKS, DODGE, REVIVE_S, SIZE, dirOf, faceTo, LOOT, RARITY, SHOP, SHOP_R } from "./cryptworld.js";
 
 const touchy = () => window.matchMedia?.("(pointer: coarse)").matches;
@@ -285,6 +286,10 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   };
   const ku = e => keys.delete(e.key.toLowerCase());
   window.addEventListener("keydown", kd); window.addEventListener("keyup", ku);
+  const menu = useMenu({ id: "crypt", name: "Crypt Crawl", renderer, scene, noShadows: touchy(),
+    actions: [{ id: "fwd", label: "Move up", key: "w" }, { id: "back", label: "Move down", key: "s" }, { id: "left", label: "Move left", key: "a" }, { id: "right", label: "Move right", key: "d" }, { id: "dodge", label: "Dodge roll", key: " " }, { id: "spec", label: "Special move", key: "e" }],
+    mouse: [["mouse_left", "Attack (hold)"], ["mouse_right", "Special move"], ["cursor", "Aim"]],
+    onOpen: () => { keys.clear(); mouseDown = false; } });
   const ray = new T.Raycaster(), floor = new T.Plane(new T.Vector3(0, 1, 0), 0), hitP = new T.Vector3(), ndc = new T.Vector2();
   const onMove = e => { const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); if (ray.ray.intersectPlane(floor, hitP)) { aim.x = hitP.x; aim.z = hitP.z; } };
   canvas.addEventListener("pointermove", onMove);
@@ -517,7 +522,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   const api = {
     destroy() {
       if (destroyed) return; destroyed = true; cancelAnimationFrame(raf); ro.disconnect();
-      window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku);
+      window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); menu.done();
       try { ws?.close(1000, "left"); } catch { /* fine */ }
       renderer.dispose(); host.replaceChildren(); onLeave?.();
     }

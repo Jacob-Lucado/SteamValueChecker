@@ -2,6 +2,7 @@
 // packs. The level comes from the race's seed, so everyone plays the same one. The browser runs the jumping and tells the
 // server how far you've got a few times a second; other players show up as see-through ghosts.
 import * as T from "./three-0.187-full.js";
+import { useMenu } from "./gamemenu.js";
 
 const G = 30, JUMP_V = 14, RUN = 7.5, SPRINT = 10, SPRING_V = 21, PW = 0.7, PH = 1.6, HEARTS = 3;
 
@@ -150,6 +151,9 @@ export function mountHop(host, { getRace, clock, report, sfx, h }) {
   };
   const ku = e => keys.delete(e.key.toLowerCase());
   window.addEventListener("keydown", kd); window.addEventListener("keyup", ku);
+  const menu = useMenu({ id: "hop", name: "Hop Heroes", renderer, scene,
+    actions: [{ id: "left", label: "Run left", key: "a" }, { id: "right", label: "Run right", key: "d" }, { id: "jump", label: "Jump (hold for higher)", key: " " }],
+    onOpen: () => keys.clear() });
   const btn = (cls, text, prop) => { const b = h("button", { class: "hh-b " + cls, type: "button", text }); const on = v => e => { e.preventDefault(); if (v && prop === "jump" && !padState.jump) me.buffer = 0.13; padState[prop] = v; }; b.addEventListener("pointerdown", on(true)); b.addEventListener("pointerup", on(false)); b.addEventListener("pointerleave", on(false)); return b; };
   pad.append(btn("l", "◀", "left"), btn("r", "▶", "right"), btn("j", "⤒", "jump"));
   const held = k => keys.has(k);
@@ -286,6 +290,6 @@ export function mountHop(host, { getRace, clock, report, sfx, h }) {
     race.replaceChildren(...r.players.map(p => { const d = p.me ? me.x : p.best, row = h("div", { class: "rr-lane" + (p.me ? " me" : "") + (p.out && !p.me ? " out" : "") }, h("span", { class: "rr-name", text: (p.done ? "🏁 " : "") + p.name }), h("div", { class: "rr-track" }, h("i", {})), h("span", { class: "rr-m", text: p.done ? `${p.time.toFixed(1)}s` : `${Math.floor(Math.max(0, d))} m` })); row.querySelector("i").style.setProperty("width", `${Math.max(2, Math.min(100, (d / L.flagX) * 100))}%`); return row; }));
   }
 
-  const api = { destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); renderer.dispose(); host.replaceChildren(); api.destroyed = true; } };
+  const api = { destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); menu.done(); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); renderer.dispose(); host.replaceChildren(); api.destroyed = true; } };
   return api;
 }
