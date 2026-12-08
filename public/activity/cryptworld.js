@@ -25,6 +25,8 @@ export const FOES = {
   warrior: { name: "Skeleton Warrior", hp: 115, speed: 2.0, dmg: 22, reach: 1.45, wind: 0.75, every: 1.6, coin: 3, model: "Skeleton_Warrior", gear: { r: "Skeleton_Axe", l: "Skeleton_Shield_Small_A" } },
   archer: { name: "Skeleton Archer", hp: 46, speed: 2.2, dmg: 12, reach: 9, wind: 0.7, every: 2.0, keep: 6, shot: 11, coin: 2, model: "Skeleton_Rogue", gear: { r: "Skeleton_Crossbow" } },
   mage: { name: "Skeleton Mage", hp: 58, speed: 2.0, dmg: 16, reach: 9, wind: 0.9, every: 2.4, keep: 7, shot: 8, coin: 3, model: "Skeleton_Mage", gear: { r: "Skeleton_Staff" } },
+  // ghosts drift straight through walls and are hard to pin down
+  ghost: { name: "Ghost", hp: 34, speed: 2.9, dmg: 10, reach: 1.1, wind: 0.45, every: 1.2, coin: 2, phase: true },
   draugr: { name: "The Draugr", hp: 1500, speed: 2.1, dmg: 34, reach: 3.2, wind: 1.1, every: 2.6, coin: 40, boss: true }
 };
 
@@ -42,6 +44,15 @@ export const PERKS = {
   coin: { name: "Greed", text: "Coins are worth double" }
 };
 export const PERK_LIST = Object.keys(PERKS);
+
+// Igor's shop in the Treasure Vault, paid from the party's coins
+export const SHOP = {
+  heal: { name: "Healing Draught", cost: 20, text: "+60 health, right now" },
+  tome: { name: "Tome of Lore", cost: 60, text: "A free perk" },
+  arms: { name: "Igor's Pick", cost: 90, text: "A Rare-or-better weapon for your class" },
+  wind: { name: "Second Wind", cost: 120, text: "Get straight back up the next time you fall" }
+};
+export const SHOP_R = 2.2; // how close to Igor you need to be
 
 /** A room's walk grid: walk(x, z) in metres says whether that spot is open floor. */
 export function makeRoom(room) {

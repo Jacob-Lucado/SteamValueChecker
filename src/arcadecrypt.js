@@ -4,7 +4,7 @@
 // own hero and says where it is and when it swings.
 import { readFileSync } from "node:fs";
 import { WebSocketServer } from "ws";
-import { makeRoom, downhill, faceTo, angDiff, dirOf, CLASSES, CLASS_LIST, FOES, PERK_LIST, LOOT, LOOT_LIST, RARITY, RARITY_LIST, KINDS, fits, isWeapon, DODGE, BLEED_S, REVIVE_S, REVIVE_R, TICK, SIZE, R } from "../public/activity/cryptworld.js";
+import { makeRoom, downhill, faceTo, angDiff, dirOf, CLASSES, CLASS_LIST, FOES, PERK_LIST, SHOP, SHOP_R, LOOT, LOOT_LIST, RARITY, RARITY_LIST, KINDS, fits, isWeapon, DODGE, BLEED_S, REVIVE_S, REVIVE_R, TICK, SIZE, R } from "../public/activity/cryptworld.js";
 
 const DATA = JSON.parse(readFileSync(new URL("../public/activity/models/crypt.json", import.meta.url), "utf8"));
 const ROOMS = Object.fromEntries(Object.entries(DATA.rooms).map(([k, r]) => [k, { ...r, grid: makeRoom(r) }]));
@@ -53,7 +53,7 @@ function waveList(m, key) {
   const n = m.heroes.size, d = m.roomIdx + m.depth * 8 + m.wave;
   const count = Math.round(3 + n * 1.6 + d * 0.9);
   if (key === BOSS) return ["draugr", ...Array(2 + n).fill("minion")];
-  const pool = key === "Graveyard" ? ["zombie", "zombie", "zombie", "minion"] : d < 4 ? ["minion", "minion", "zombie", "archer", "warrior"] : ["minion", "warrior", "archer", "mage", "zombie", "warrior"];
+  const pool = key === "Graveyard" ? ["zombie", "zombie", "zombie", "minion", "ghost"] : key === "Princess_Chamber" ? ["ghost", "ghost", "minion", "mage"] : d < 4 ? ["minion", "minion", "zombie", "archer", "warrior", "ghost"] : ["minion", "warrior", "archer", "mage", "zombie", "warrior", "ghost"];
   return Array.from({ length: count }, () => pool[Math.floor(m.rand() * pool.length)]);
 }
 function startWave(m, now) {
@@ -91,7 +91,7 @@ function tick(m, now) {
   if (now >= m.startAt && !living(m).length) return end(m, now);
   // the room's flow
   if (m.phase === "intro" && now >= m.phaseUntil) {
-    if (key === REST) { m.phase = "clear"; m.phaseUntil = now + 6000; for (let i = 0; i < 24; i++) dropCoin(m, SIZE / 2 + (m.rand() - 0.5) * 6, SIZE / 2 + (m.rand() - 0.5) * 6, 2); for (const h of m.heroes.values()) { h.hp = Math.min(h.max, h.hp + h.max * 0.5); dropLoot(m, SIZE / 2 + (m.rand() - 0.5) * 5, SIZE / 2 + (m.rand() - 0.5) * 4, h, 1, true); } emit(m, { e: "rest" }); }
+    if (key === REST) { m.phase = "clear"; m.phaseUntil = now + 30_000; for (let i = 0; i < 24; i++) dropCoin(m, SIZE / 2 + (m.rand() - 0.5) * 6, SIZE / 2 + (m.rand() - 0.5) * 6, 2); for (const h of m.heroes.values()) { h.hp = Math.min(h.max, h.hp + h.max * 0.5); dropLoot(m, SIZE / 2 + (m.rand() - 0.5) * 5, SIZE / 2 + (m.rand() - 0.5) * 4, h, 1, true); } emit(m, { e: "rest" }); }
     else { m.phase = "fight"; startWave(m, now); }
   }
   if (m.phase === "fight") {
@@ -170,7 +170,9 @@ function foeThink(m, f, now, dt, r) {
   else if (!(F.keep && d < F.keep + 1 && r.grid.sight(f.x, f.z, t.x, t.z))) { const step = m.flow ? downhill(m.flow, f.x, f.z) : null; if (step) [mx, mz] = step; else if (d > 0.01) { mx = dx / d; mz = dz / d; } }
   // keep a little apart from each other
   for (const g of m.foes.values()) { if (g === f || g.state === "dead") continue; const ax = f.x - g.x, az = f.z - g.z, ad = Math.hypot(ax, az); if (ad < 0.7 && ad > 0.001) { mx += (ax / ad) * 0.6; mz += (az / ad) * 0.6; } }
+  if (F.phase && d > 0.01) { mx = dx / d; mz = dz / d; } // straight at you, walls or not
   const ml = Math.hypot(mx, mz);
+  if (F.phase && ml > 0.01) { f.x = Math.max(0.3, Math.min(SIZE - 0.3, f.x + (mx / ml) * speed * dt)); f.z = Math.max(0.3, Math.min(SIZE - 0.3, f.z + (mz / ml) * speed * dt)); f.face = faceTo(dx, dz); return; }
   if (ml > 0.01) { r.grid.move(f, (mx / ml) * speed * dt, (mz / ml) * speed * dt, FOES[f.type].boss ? 0.6 : R); f.face = faceTo(d < 6 ? dx : mx, d < 6 ? dz : mz); }
 }
 const dmgScale = (m, d) => Math.round(d * (1 + m.depth * 0.25));
@@ -220,12 +222,26 @@ function pickUp(m, h, it, now) {
   emit(m, { e: "loot", id: h.id, key: it.key, r: it.r });
   return true;
 }
+// Igor's shop: only in the Treasure Vault, only standing by him, paid from the shared purse
+function buy(m, h, item) {
+  const S = SHOP[item], spot = room(m).shop;
+  if (!S || !spot || h.downed || m.coins < S.cost) return;
+  const [ix, iz] = cellXZ(spot); if (Math.hypot(h.x - ix, h.z - iz) > SHOP_R + 0.5) return;
+  if (item === "wind" && h.secondWind) return;
+  m.coins -= S.cost;
+  if (item === "heal") h.hp = Math.min(h.max, h.hp + 60);
+  if (item === "tome") { const p = PERK_LIST[Math.floor(m.rand() * PERK_LIST.length)]; h.perks[p] = (h.perks[p] ?? 0) + 1; if (p === "vigor") { h.max += 30; h.hp = h.max; } emit(m, { e: "perk", id: h.id, p }); }
+  if (item === "arms") dropLoot(m, h.x, h.z - 0.6, h, 1, true);
+  if (item === "wind") h.secondWind = true;
+  emit(m, { e: "buy", id: h.id, item });
+}
 function dropCoin(m, x, z, v) { const d = { id: m.seq++, x, z, v }; m.drops.push(d); }
 function hurtHero(m, h, dmg, now) {
   if (h.downed || now < h.dodgeUntil || now < h.dashUntil) return;
   if (h.shield) dmg = Math.round(dmg * (1 - 0.1 - 0.05 * RARITY_LIST.indexOf(h.shield.r)));
   if (h.bot) dmg = Math.round(dmg * 0.75); // bot allies are a bit sturdier, so the party holds together
   h.hp -= dmg; h.act = "hit"; h.actAt = now; emit(m, { e: "ouch", id: h.id, dmg });
+  if (h.hp <= 0 && h.secondWind) { h.secondWind = false; h.hp = Math.round(h.max * 0.5); emit(m, { e: "wind2", id: h.id }); return; }
   if (h.hp <= 0) { h.hp = 0; h.downed = true; h.bleedAt = now + BLEED_S * 1000; h.revive = 0; emit(m, { e: "down", id: h.id }); }
 }
 
@@ -310,8 +326,8 @@ function botThink(m, h, now, dt) {
 function snapshot(m, now) {
   const r = room(m);
   return { t: "s", now, start: m.startAt, room: ORDER[m.roomIdx], depth: m.depth, phase: m.phase, until: m.phaseUntil, wave: m.wave, waves: m.waves, coins: m.coins, kills: m.kills, cleared: m.cleared,
-    exit: m.phase === "clear" ? cellXZ(r.exit) : null, hold: +m.exitHold.toFixed(2),
-    hs: [...m.heroes.values()].map(h => [h.id, +h.x.toFixed(2), +h.z.toFixed(2), +h.face.toFixed(2), Math.ceil(h.hp), h.max, h.downed ? 1 : 0, h.act, h.actAt, now < h.invisUntil ? 1 : 0, +h.revive.toFixed(2), h.cls, now < h.dodgeUntil || now < h.dashUntil ? 1 : 0, h.weapon?.key ?? null, h.weapon?.r ?? null, h.shield?.key ?? null]),
+    exit: m.phase === "clear" ? cellXZ(r.exit) : null, shop: r.shop ? cellXZ(r.shop) : null, hold: +m.exitHold.toFixed(2),
+    hs: [...m.heroes.values()].map(h => [h.id, +h.x.toFixed(2), +h.z.toFixed(2), +h.face.toFixed(2), Math.ceil(h.hp), h.max, h.downed ? 1 : 0, h.act, h.actAt, now < h.invisUntil ? 1 : 0, +h.revive.toFixed(2), h.cls, now < h.dodgeUntil || now < h.dashUntil ? 1 : 0, h.weapon?.key ?? null, h.weapon?.r ?? null, h.shield?.key ?? null, h.secondWind ? 1 : 0]),
     fs: [...m.foes.values()].map(f => [f.id, f.type, +f.x.toFixed(2), +f.z.toFixed(2), +f.face.toFixed(2), Math.max(0, Math.ceil(f.hp)), f.max, f.state, f.look]),
     sh: m.shots.map(s => [s.id, s.kind, +s.x.toFixed(2), +s.z.toFixed(2), +Math.atan2(-s.vx, -s.vz).toFixed(2)]),
     dr: m.drops.map(d => [d.id, +d.x.toFixed(2), +d.z.toFixed(2)]), lt: m.loot.map(it => [it.id, it.key, it.r, +it.x.toFixed(2), +it.z.toFixed(2)]) };
@@ -363,6 +379,7 @@ export function attachCrypt(server, { verify, path = "/activity/crypt", log = ()
         if (d.t === "atk" || d.t === "spec") return attack(m, h, Number(d.f) || 0, now, d.t === "spec");
         if (d.t === "dodge" && !h.downed && now > h.dodgeAt) { h.dodgeAt = now + DODGE.cd * 1000; h.dodgeUntil = now + DODGE.time * 1000 + 60; h.act = "dodge"; h.actAt = now; return; }
         if (d.t === "perk") return takePerk(m, h, String(d.p));
+        if (d.t === "buy") return buy(m, h, String(d.item));
         if (d.t === "cls" && now < m.startAt && CLASSES[d.c]) return pickClass(m, h, String(d.c));
       });
       ws.on("close", () => { if (h.sock === ws) h.sock = null; });

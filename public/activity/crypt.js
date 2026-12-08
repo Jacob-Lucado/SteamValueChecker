@@ -3,7 +3,7 @@
 // decides every hit, every death and every room.
 import * as T from "./three-0.187-full.js";
 import { voxGeo } from "./voxkit.js";
-import { makeRoom, CLASSES, CLASS_LIST, FOES, PERKS, DODGE, REVIVE_S, SIZE, dirOf, faceTo, LOOT, RARITY } from "./cryptworld.js";
+import { makeRoom, CLASSES, CLASS_LIST, FOES, PERKS, DODGE, REVIVE_S, SIZE, dirOf, faceTo, LOOT, RARITY, SHOP, SHOP_R } from "./cryptworld.js";
 
 const touchy = () => window.matchMedia?.("(pointer: coarse)").matches;
 const loader = new T.GLTFLoader(), glbs = {};
@@ -17,9 +17,9 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   // ---- page ----
   const canvas = document.createElement("canvas"); canvas.className = "vs-canvas cc-canvas"; canvas.tabIndex = 0;
   const el = (cls, text = "") => h("div", { class: cls, text });
-  const toasts = el("cc-toasts"), party = el("cc-party"), title = el("cc-title"), info = el("cc-info"), coinsEl = h("b", { text: "0" }), boss = el("cc-boss"), center = el("cc-center"), cards = el("cc-cards"), picker = el("cc-pick"), tip = el("cc-tip");
+  const shop = el("cc-shop"), toasts = el("cc-toasts"), party = el("cc-party"), title = el("cc-title"), info = el("cc-info"), coinsEl = h("b", { text: "0" }), boss = el("cc-boss"), center = el("cc-center"), cards = el("cc-cards"), picker = el("cc-pick"), tip = el("cc-tip");
   const cdSpec = el("cc-cd spec"), cdDodge = el("cc-cd dodge"), pad = el("cc-pad" + (touchy() ? " on" : ""));
-  const hud = h("div", { class: "vs-hud cc" }, party, h("div", { class: "cc-top" }, title, info), h("div", { class: "cc-purse" }, h("i", {}), coinsEl), boss, h("div", { class: "cc-cds" }, cdSpec, cdDodge), center, cards, picker, tip, toasts, pad);
+  const hud = h("div", { class: "vs-hud cc" }, party, h("div", { class: "cc-top" }, title, info), h("div", { class: "cc-purse" }, h("i", {}), coinsEl), boss, h("div", { class: "cc-cds" }, cdSpec, cdDodge), center, cards, picker, tip, toasts, shop, pad);
   host.replaceChildren(canvas, hud);
 
   // ---- scene ----
@@ -31,7 +31,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   const hemi = new T.HemisphereLight(0xc9b89a, 0x1b1520, 1.1); scene.add(hemi);
   const key = new T.DirectionalLight(0xffe2b8, 1.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 50 }); key.position.set(SIZE / 2 - 6, 18, SIZE / 2 + 8); key.target.position.set(SIZE / 2, 0, SIZE / 2); scene.add(key, key.target);
   const roomGroup = new T.Group(); scene.add(roomGroup);
-  let data = null, gear = null, clips = null, roomKey = null, grid = null, stickyAt = null;
+  let data = null, gear = null, clips = null, roomKey = null, grid = null, stickyAt = null, igorAt = null, ravens = [];
 
   // ---- characters ----
   // the loader strips dots from names ("handslot.r" arrives as "handslotr", "sword.001" as "sword001"), so look for both
@@ -96,6 +96,16 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
       if (p.tag === "sticky") stickyAt = [o.position.x, o.position.z];
       if (p.m === "Torch_Long") { const l = new T.PointLight(0xffa040, 6, 6); l.position.set(o.position.x, 1.8, o.position.z); roomGroup.add(l); }
     }
+    // Igor minds the shop in the Treasure Vault
+    igorAt = null;
+    if (r.shop) {
+      const m = data.models.Igor, o = new T.Mesh(voxGeo("igor", m), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+      o.scale.setScalar(1.7 / m.d[1]); igorAt = [(r.shop[0] + 0.5) * 0.25, (r.shop[1] + 0.5) * 0.25]; o.position.set(igorAt[0], 0, igorAt[1]); o.rotation.y = Math.PI * 0.75; o.castShadow = true; roomGroup.add(o);
+      const lamp = new T.PointLight(0xffc070, 6, 5); lamp.position.set(igorAt[0], 2.2, igorAt[1]); roomGroup.add(lamp);
+    }
+    // ravens circling over the graveyard
+    ravens = [];
+    if (k === "Graveyard") for (let i = 0; i < 5; i++) { const m = data.models.Raven, o = new T.Mesh(voxGeo("raven", m), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })); o.scale.setScalar(0.07); roomGroup.add(o); ravens.push({ o, a: i * 1.3, r: 3 + i * 0.9, y: 4 + i * 0.5, s: 0.35 + i * 0.06 }); }
     hemi.intensity = k === "Graveyard" ? 0.8 : 1.1; scene.background.setHex(k === "Graveyard" ? 0x141a22 : 0x0b0a10);
   }
 
@@ -150,6 +160,10 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
       if (!clips || !data) return;
       if (kind === "hero") { const C = CLASSES[look]; b.c = kayChar(await glb(look), 1.75, C.gear); }
       else if (kind === "zombie") { b.c = zombie(look ?? 0); }
+      else if (kind === "ghost") { // see-through and faintly glowing, bobbing in the air
+        const m = data.models.Ghost, g = new T.Group(), mesh = new T.Mesh(voxGeo("ghost", m), new T.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.62, emissive: 0x8fb8ff, emissiveIntensity: 0.35, depthWrite: false }));
+        mesh.scale.setScalar(1.6 / m.d[1]); mesh.rotation.y = Math.PI; g.add(mesh); b.c = { obj: g, ghost: mesh };
+      }
       else if (kind === "draugr") { const gl = await glb("Draugr"), c = kayChar(gl, 3.4, null); c.acts = {}; for (const a of gl.animations) c.acts[a.name.replace(/^.*\|/, "")] = c.mixer.clipAction(a); b.c = c; }
       else { const F = FOES[kind]; b.c = kayChar(await glb(F.model), 1.7, F.gear); }
       if (!bodies.has(id)) return; b.g.add(b.c.obj);
@@ -214,6 +228,8 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     if (ev.e === "coin" && ev.by === myId) sfx?.play("chip");
     if (ev.e === "drop" && (ev.r === "epic" || ev.r === "legendary")) sfx?.play("rack");
     if (ev.e === "loot") lootToast(ev);
+    if (ev.e === "buy") { const n = h("div", { class: "cc-loot rare" }, h("b", { text: `${ev.id === myId ? "You" : name(ev.id)} bought ${SHOP[ev.item]?.name ?? "something"}` }), h("span", { text: SHOP[ev.item]?.text ?? "" })); toasts.append(n); setTimeout(() => n.remove(), 3500); if (ev.id === myId) sfx?.play("chip"); }
+    if (ev.e === "wind2") { banner(ev.id === myId ? "Second Wind!" : `${name(ev.id)} gets a Second Wind`, "", 1800); sfx?.play("win"); }
     if (ev.e === "wind" && b) b.wind = performance.now() + ev.ms;
     if (ev.e === "tele") ring(ev.x, ev.z, ev.r, 0xff3030, ev.ms / 1000, true);
     if (ev.e === "slam") { ring(ev.x, ev.z, ev.r, 0xffa040, 0.4); shake = 0.4; sfx?.play("rack"); }
@@ -285,13 +301,13 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   let partyKey = "";
   function drawParty() {
     if (!last) return;
-    const k = JSON.stringify(last.hs.map(r => [r[0], r[4], r[5], r[6], r[10], r[11], r[13], r[14], r[15]]));
+    const k = JSON.stringify(last.hs.map(r => [r[0], r[4], r[5], r[6], r[10], r[11], r[13], r[14], r[15], r[16]]));
     if (k === partyKey) return; partyKey = k;
     party.replaceChildren(...last.hs.map(r => {
       const pct = Math.max(0, Math.min(100, (r[4] / r[5]) * 100));
       const fill = h("i", { class: pct < 30 ? "low" : "" }); fill.style.setProperty("width", `${pct}%`);
       const gearLine = r[13] ? h("em", { class: r[14], text: `${LOOT[r[13]]?.name ?? ""}${r[15] ? " · Tower Shield" : ""}` }) : r[15] ? h("em", { class: "rare", text: "Tower Shield" }) : null;
-      return h("div", { class: "cc-hero" + (r[0] === myId ? " me" : "") + (r[6] ? " down" : "") }, h("b", { text: `${name(r[0])} · ${CLASSES[r[11]]?.title ?? ""}` }), h("div", { class: "cc-bar" }, fill, h("u", { text: `${Math.max(0, r[4])} / ${r[5]}` })), gearLine, r[6] ? h("span", { text: r[10] > 0 ? `Reviving ${Math.round((r[10] / REVIVE_S) * 100)}%` : "Down" }) : null);
+      return h("div", { class: "cc-hero" + (r[0] === myId ? " me" : "") + (r[6] ? " down" : "") }, h("b", { text: `${name(r[0])} · ${CLASSES[r[11]]?.title ?? ""}${r[16] ? " · 🕊" : ""}` }), h("div", { class: "cc-bar" }, fill, h("u", { text: `${Math.max(0, r[4])} / ${r[5]}` })), gearLine, r[6] ? h("span", { text: r[10] > 0 ? `Reviving ${Math.round((r[10] / REVIVE_S) * 100)}%` : "Down" }) : null);
     }));
   }
   let cardKey = "";
@@ -301,6 +317,18 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     if (!ch) { cards.className = "cc-cards"; cards.replaceChildren(); return; }
     cards.className = "cc-cards on";
     cards.replaceChildren(h("h3", { text: "Pick a perk" }), h("div", { class: "cc-row" }, ch.map((p, i) => { const b = h("button", { class: "cc-card", type: "button" }, h("em", { text: String(i + 1) }), h("b", { text: PERKS[p].name }), h("span", { text: PERKS[p].text })); b.addEventListener("click", e => { e.stopPropagation(); choosePerk(p); }); return b; })));
+  }
+  let shopKey = "";
+  function drawShop(on) {
+    const coins = last?.coins ?? 0, mineRow = last?.hs.find(r => r[0] === myId), k = on ? `${coins}:${mineRow?.[16]}` : "";
+    if (k === shopKey) return; shopKey = k;
+    if (!on) { shop.className = "cc-shop"; shop.replaceChildren(); return; }
+    shop.className = "cc-shop on";
+    shop.replaceChildren(h("b", { text: "Igor's Shop" }), h("small", { text: "\"Coin first. Then we talk.\"" }), ...Object.entries(SHOP).map(([id, S]) => {
+      const have = id === "wind" && mineRow?.[16], btn = h("button", { type: "button", class: "cc-buy", disabled: coins < S.cost || have || undefined }, h("span", { text: S.name }), h("em", { text: have ? "Got it" : `${S.cost} ◉` }), h("i", { text: S.text }));
+      btn.addEventListener("click", e => { e.stopPropagation(); send({ t: "buy", item: id }); });
+      return btn;
+    }));
   }
   let pickKey = "";
   function drawPicker() {
@@ -381,6 +409,11 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
         if (st === "dead") { const k = Math.min(1, (nowP - (b.dead ?? nowP)) / 500); c.zed.rotation.x = -k * 1.4; c.zed.position.y = -k * 0.2; }
         else if (st === "rise") { const k = Math.min(1, (nowP - (b.rise ?? nowP)) / 1100); c.zed.position.y = -1.8 * (1 - k); }
         else { c.zed.position.y = Math.abs(Math.sin(nowP / 220)) * 0.05; c.zed.rotation.z = Math.sin(nowP / 220) * 0.12; c.zed.rotation.x = b.wind > nowP ? -0.35 : 0.12; }
+      } else if (b.kind === "ghost") {
+        const st = row?.[7], gm = c.ghost;
+        if (st === "dead") { const k = Math.min(1, (nowP - (b.dead ?? nowP)) / 600); gm.material.opacity = 0.62 * (1 - k); gm.position.y = 0.4 + k * 1.2; }
+        else if (st === "rise") { const k = Math.min(1, (nowP - (b.rise ?? nowP)) / 1100); gm.material.opacity = 0.62 * k; gm.position.y = 0.4; }
+        else { gm.material.opacity = 0.45 + Math.sin(nowP / 160) * 0.15; gm.position.y = 0.4 + Math.sin(nowP / 300 + b.id) * 0.15; gm.rotation.x = b.wind > nowP ? -0.4 : 0; }
       } else if (b.kind === "draugr") {
         const st = row?.[7];
         play(c, st === "dead" ? "Death" : st === "wind" ? "Attack" : st === "rise" ? "Scream" : b.spd > 0.4 ? "Run" : "Idle", { once: st === "dead" || st === "wind", speed: st === "wind" ? 1.2 : 1 });
@@ -434,6 +467,10 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
       cdDodge.textContent = "Roll"; cdDodge.style.setProperty("--cd", String(Math.max(0, Math.min(1, ((my.dodgeAt ?? 0) - t) / (DODGE.cd * 1000)))));
     }
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) title.className = "cc-title"; }
+    // ravens wheel overhead, flapping
+    for (const rv of ravens) { rv.a += dt * rv.s; rv.o.position.set(SIZE / 2 + Math.cos(rv.a) * rv.r, rv.y + Math.sin(rv.a * 3) * 0.3, SIZE / 2 + Math.sin(rv.a) * rv.r); rv.o.rotation.y = -rv.a; rv.o.scale.y = 0.07 * (0.7 + Math.abs(Math.sin(nowP / 90)) * 0.5); }
+    // Igor's shop, when you're stood by him
+    drawShop(Boolean(igorAt && me && !me.downed && Math.hypot(me.x - igorAt[0], me.z - igorAt[1]) < SHOP_R));
     // a name on a grave in the graveyard
     if (stickyAt && me && Math.hypot(me.x - stickyAt[0], me.z - stickyAt[1]) < 1.6) { tip.className = "cc-tip on"; tip.textContent = "Here lies StickyBizcuit. They carved these stones. Rest easy."; } else tip.className = "cc-tip";
     renderer.render(scene, camera);

@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.198", date: "2026-12-08", title: "Crypt Crawl: Igor's shop, ghosts and ravens", items: [
+        "Igor the gravedigger has set up shop in the Treasure Vault. Walk up to him and spend the party's coins on Healing Draughts, Tomes of Lore, a Rare-or-better weapon for your class, or a Second Wind that gets you straight back up the next time you fall.",
+        "The vault now lets you linger longer, so there's time to shop before heading down.",
+        "New enemy: ghosts. They drift straight through walls, flicker in and out, and turn up in the Graveyard, the Princess's Chamber and deeper down.",
+        "The Graveyard has ravens wheeling overhead, a few big new tombs, and stone pillars either side of the crypt door."
+      ] },
     { version: "2026.12.197", date: "2026-12-07", title: "Crypt Crawl: loot, and fixes", items: [
         "Loot! The dead now drop weapons from a set of 18: swords, axes, a cleaver, maces, a warhammer, staves, a longbow and a tower shield. Each is Common, Rare, Epic or Legendary, for +12% up to +60% damage, and Legendaries also swing faster.",
         "Weapons drop to suit whoever made the kill, show up in your hero's hand, and only replace what you're holding if they're better. Epic and Legendary drops light up with a beam you can spot across the room.",
