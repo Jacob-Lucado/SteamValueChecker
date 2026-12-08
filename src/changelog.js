@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.175", date: "2026-12-07", title: "FanaticalGrabber 2.13: buy or wait on Steam pages", items: [
+        "With FanaticalGrabber 2.13 linked, the card on a Steam store page also says whether to buy now or wait, when the next big Steam sale starts, and whether your PC can run the game (save your PC once on the Can I run it? page)."
+    ] },
     { version: "2026.12.174", date: "2026-12-07", title: "Fixes and a faster Arcade", items: [
         "The bot no longer restarts after the trap channel bans someone, and the ban counter in that channel updates again.",
         "Replies on community feed posts load again, the Overlay studio's Now playing tab opens again, and the Now playing board refreshes when you join or leave it.",

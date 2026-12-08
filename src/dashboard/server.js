@@ -115,7 +115,9 @@ import { loadGameData } from "../gamedata.js";
 import { grabberRegion } from "../spend.js";
 import { monthKey } from "../challenge.js";
 import { accountOldEnough } from "../giftstore.js";
-import { SALES } from "../salescal.js";
+import { SALES, upcomingSales, salesBefore } from "../salescal.js";
+import { buyOrWait } from "../advice.js";
+import { cleanSpecs, compare as compareSpecs, fetchRequirements, VERDICT } from "../canirun.js";
 import { fetchProfileCard } from "../steamlib.js";
 import { isDlc } from "../freemenu.js";
 import { freeArt } from "../render.js";
@@ -1106,6 +1108,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const arcadeHttp = createArcadeHttp({ arcade: arcadeSvc, rest, clientId: config.clientId, send, readJson, art: u => studio.art(u) });
     const studioTimer = setInterval(() => { studio.tick().catch(() => {}); }, 30_000); studioTimer.unref?.();
     const canIRunRoutes = createCanIRunRoutes({ clientIp, db, fetchImpl: canIRunFetch, fortniteLimit, itad, now, session, softSession });
+    const reqCache = new Map(); // Steam system requirements by app id, for the extension's "can I run it" line
     const insightRoutes = createInsightRoutes({ insights, managerGuild, rest, session });
     const tourneyRoutes = createTourneyRoutes({ clientIp, cooldown, db, directory, guildFor, isManager, rest, session, socialRead, softSession, tourney });
     const giveawayPublicRoutes = createGiveawayPublicRoutes({ clientIp, cooldown, db, directory, giveaways, giveawayArt, guildList, itad, now, rest, session, socialRead, softSession });
@@ -2141,8 +2144,21 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
                 const map = await itad.lookupShopIds(STEAM_SHOP_ID, [`app/${appid}`]);
                 const id = map.get(`app/${appid}`);
                 if (!id) return json(res, 200, { found: false });
-                const prices = await itad.getPrices([id], grabberRegion(user, url.searchParams.get("cc")));
+                const region = grabberRegion(user, url.searchParams.get("cc"));
+                const [prices, history] = await Promise.all([itad.getPrices([id], region), itad.getHistory(id, region).catch(() => [])]);
                 const sum = summarize(prices.get(id), { majorOnly: user?.stores === "major" });
+                const fmt = n => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: sum.currency || "USD" }).format(n); } catch { return String(n); } };
+                const nowPrice = sum.best?.price ?? sum.steam ?? null;
+                const advice = nowPrice !== null ? buyOrWait(history, nowPrice, { sales: upcomingSales(now()), past: salesBefore(now()), now: now(), money: fmt }) : null;
+                const next = upcomingSales(now(), { salesOnly: true, limit: 1 })[0] ?? null;
+                // Can I run it? Only when the member has saved their PC (with /canirun or on the dashboard).
+                let canRun = null, specs = null;
+                try { specs = JSON.parse(user?.pc_specs || "null"); } catch { /* none saved */ }
+                if (specs) {
+                    let r = reqCache.get(appid);
+                    if (!r || now() - r.at > 12 * 3600_000) { r = { at: now(), data: await fetchRequirements(appid, canIRunFetch).catch(() => null) }; reqCache.set(appid, r); if (reqCache.size > 2000) reqCache.delete(reqCache.keys().next().value); }
+                    if (r.data?.reqs) { const c = compareSpecs(r.data.reqs, cleanSpecs(specs)); const v = VERDICT[c.verdict]; canRun = { verdict: c.verdict, icon: v[0], label: v[1], text: v[2] }; }
+                }
                 return json(res, 200, {
                     found: true, currency: sum.currency, msrp: sum.msrp, steam: sum.steam, cut: sum.cut,
                     best: sum.best ? { price: sum.best.price, shop: sum.best.shop } : null, atl: sum.atl, low1y: sum.low1y,
@@ -2150,7 +2166,10 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
                     wishlisted: db.listItems(uid).some(g => g.itad_id === id),
                     playtest: await playtestFor({ abg, appid, name: String(url.searchParams.get("name") ?? "").slice(0, 100), now: now() }),
                     social: await socialFor({ db, nowPlaying, userId: uid, appid }),
-                    overlay: Boolean(db.getStreamCard(uid))
+                    overlay: Boolean(db.getStreamCard(uid)),
+                    advice: advice ? { verdict: advice.verdict, label: advice.label, reasons: advice.reasons.slice(0, 3) } : null,
+                    nextSale: next ? { name: next.name, live: next.live, days: Math.max(0, Math.ceil(((next.live ? next.end : next.start) - now()) / 86400_000)), url: next.url } : null,
+                    canRun, pcSaved: Boolean(specs)
                 });
             }
 
