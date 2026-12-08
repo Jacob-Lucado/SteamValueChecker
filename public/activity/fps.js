@@ -2,7 +2,7 @@
 // chunky guns in blocky hands. Draws everything (Three.js), moves you, fires your shots and keeps a live connection
 // to the match. The server decides every hit and every capture.
 import * as T from "./three-0.187.js";
-import { loadRuins, imgTex, voxGeo, voxGeos } from "./voxkit.js";
+import { loadRuins, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
 import { makeWorld, MAPS, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
 
 const NEAREST = 1003; // THREE.NearestFilter: crisp blocks
@@ -95,17 +95,12 @@ function faceTex(seed, hair, skin) {
 function avatar(team, seed) {
   const hairs = ["#3b2414", "#1b1b1b", "#c99a4a", "#7a3b1e", "#e8d8a8"], skins = ["#f1c27d", "#d8a26b", "#a26b40", "#ffdbac", "#7a4a2a"];
   const hair = hairs[seed % hairs.length], skinC = skins[Math.floor(seed / 7) % skins.length];
-  const g = new T.Group(), skin = flat(skinC), shirt = flat(TEAM[team] ?? TEAM.blue), pants = flat(0x2b3550), hairM = flat(hair);
-  const head = new T.Mesh(new T.BoxGeometry(0.5, 0.5, 0.5), [skin, skin, hairM, skin, skin, new T.MeshStandardMaterial({ map: faceTex(seed, hair, skinC), roughness: 0.9 })]);
-  head.position.y = 1.6; // the face is on the front (-z), the way they look
-  const body = boxM(0.5, 0.66, 0.28, shirt); body.position.y = 1.02;
-  const legL = boxM(0.24, 0.7, 0.26, pants), legR = legL.clone(); legL.position.set(-0.13, 0.35, 0); legR.position.set(0.13, 0.35, 0);
-  const armL = boxM(0.2, 0.62, 0.22, shirt), armR = armL.clone(); armL.position.set(-0.36, 1.05, -0.1); armR.position.set(0.36, 1.05, -0.1);
-  const gun = boxM(0.12, 0.14, 0.75, flat(0x2b2f3a)); gun.position.set(0.22, 1.12, -0.45);
-  g.add(legL, legR, body, head, armL, armR, gun);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData = { legL, legR, armL, armR, head, body };
-  return g;
+  // a jointed figure (it plays the animation pack's run, idle, hit and death), gun in the right hand
+  const rig = makeRig({ hip: 0.7, torso: [0.5, 0.66, 0.28], head: 0.5, arm: [0.2, 0.62], leg: [0.24, 0.7],
+    mats: { skin: flat(skinC), shirt: flat(TEAM[team] ?? TEAM.blue), pants: flat(0x2b3550), hair: flat(hair), face: new T.MeshStandardMaterial({ map: faceTex(seed, hair, skinC), roughness: 0.9 }), boots: flat(0x1e1e24) } });
+  const gun = boxM(0.12, 0.75, 0.14, flat(0x2b2f3a)); gun.position.set(0, -0.78, -0.04); gun.castShadow = true; rig.armR.add(gun);
+  rig.root.userData = { rig };
+  return rig.root;
 }
 
 // ---- chunky guns, each with its own paint job, held by a blocky arm in your team's color ----
@@ -276,6 +271,7 @@ const clockText = ms => `${String(Math.floor(ms / 60000)).padStart(2, "0")}:${St
 export function mountFps(host, { h, match, token, clock, onLeave }) {
   void clock;
   const sfx = makeSound();
+  let anims = null; loadAnims().then(a => { anims = a; });
   // ---- page bits ----
   const canvas = document.createElement("canvas"); canvas.className = "vs-canvas"; canvas.tabIndex = 0;
   const el = (cls, text = "") => h("div", { class: cls, text });
@@ -493,12 +489,12 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     if (ev.e === "shot" && ev.id !== myId) { tracer(ev.o, ev.d, ev.len, 0xfff1b8); const far = Math.hypot(ev.o[0] - me.x, ev.o[2] - me.z); sfx.shot(ev.w, far); }
     if (ev.e === "hit") {
       if (ev.by === myId) { sfx.hit(ev.head); flashHit(ev.hp <= 0, ev.head); popDamage(ev.dmg, ev.head, ev.to); }
-      const hp = people.get(ev.to); if (hp) hp.flashT = 0.12;
+      const hp = people.get(ev.to); if (hp) { hp.flashT = 0.12; hp.hitT = 0.4; }
       if (ev.to === myId) { sfx.hurt(); hurtFrom(ev.from); }
     }
     if (ev.e === "kill") {
       addFeed(ev);
-      burst(ev.to);
+      { const v = people.get(ev.to); if (v && ev.to !== myId) { v.dieAt = performance.now(); v.burst = false; } else burst(ev.to); }
       if (ev.by === myId) { sfx.kill(); elimSay(name(ev.to), ev.head); if (ev.streak >= 3) streakSay(ev.streak); }
       if (ev.to === myId) killer = ev.by;
     }
@@ -712,11 +708,24 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
       const b = p.buf; let s = b[b.length - 1];
       for (let i = b.length - 1; i > 0; i--) if (b[i - 1][0] <= rt) { const A = b[i - 1], Bq = b[i], k = Math.min(1, (rt - A[0]) / Math.max(1, Bq[0] - A[0])); s = [rt, A[1] + (Bq[1] - A[1]) * k, A[2] + (Bq[2] - A[2]) * k, A[3] + (Bq[3] - A[3]) * k, lerpAng(A[4], Bq[4], k), A[5] + (Bq[5] - A[5]) * k, Bq[6], Bq[7], Bq[8], Bq[9]]; break; }
       if (!s) continue;
-      const alive = Boolean(s[6]); p.g.visible = alive; p.tag.visible = alive;
+      const alive = Boolean(s[6]);
+      if (alive) { p.dieAt = 0; p.burst = false; }
+      // the fall plays out before they break apart into blocks
+      const dying = !alive && p.dieAt && nowP - p.dieAt < 1100 && !p.burst;
+      if (!alive && p.dieAt && !dying && !p.burst) { p.burst = true; p.g.visible = true; burst(p.id); }
+      p.g.visible = alive || dying; p.tag.visible = alive;
       const moved = Math.hypot(s[1] - (p.lx ?? s[1]), s[3] - (p.lz ?? s[3])) / Math.max(dt, 0.001); p.lx = s[1]; p.lz = s[3];
       p.g.position.set(s[1], s[2] - (s[7] ? 0.35 : 0), s[3]); p.g.rotation.y = s[4];
-      const u = p.g.userData, swing = Math.sin(nowP / 110) * Math.min(1, moved / 5) * 0.9;
-      u.legL.rotation.x = swing; u.legR.rotation.x = -swing; u.armL.rotation.x = -1.3 + s[5] * 0.6; u.armR.rotation.x = -1.3 + s[5] * 0.6; u.head.rotation.x = s[5] * 0.6;
+      // animation: the death clip while they fall, else run or idle by speed, a flinch when hit, arms always holding the gun up
+      p.spd = (p.spd ?? 0) + (moved - (p.spd ?? 0)) * Math.min(1, dt * 8);
+      const rig = p.g.userData.rig, pitch = s[5];
+      if (dying) poseRig(rig, sampleClip(anims, "Death", (nowP - p.dieAt) / 1000 * 1.7, false), Math.min(1, dt * 20));
+      else {
+        const run = p.spd > 1.5; p.animT = (p.animT ?? 0) + dt * (run ? p.spd / 6.5 : 1);
+        const over = { armR: aimQ(0.05, Math.sin(pitch), -Math.cos(pitch)), armL: aimQ(0.45, Math.sin(pitch) + 0.05, -Math.cos(pitch)) };
+        if (p.hitT > 0) { p.hitT -= dt; const hp = sampleClip(anims, "Hit", 0.4 - p.hitT, false); if (hp) { over.torso = hp[0].q; over.head = hp[1].q; } }
+        poseRig(rig, sampleClip(anims, run ? "Run" : "Idle", p.animT), Math.min(1, dt * 12), over);
+      }
       p.tag.position.set(s[1], s[2] + 2.25 - (s[7] ? 0.35 : 0), s[3]); p.tag.quaternion.copy(camera.quaternion);
       if (Math.abs((s[9] ?? MAX_HP) - p.tagHp) > 0.5) drawTag(p, s[9] ?? MAX_HP);
     }

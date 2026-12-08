@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.189", date: "2026-12-07", title: "Real animations in Voxel Strike and Relic Rush", items: [
+        "Players in Voxel Strike now run, stand, flinch and fall with real motion-captured style animations. Their arms stay up holding the gun while their legs and body move.",
+        "An eliminated player plays out a proper fall before breaking apart into blocks.",
+        "Relic Rush's explorer now uses the same running, idle and death animations, with the jump and slide poses on top."
+      ] },
     { version: "2026.12.188", date: "2026-12-07", title: "Voxel Strike: walls you can shoot down", items: [
         "Ancient Ruins has 16 breakable stone walls, four kinds, set the same way on both sides.",
         "Shoot one and it rattles. As it weakens it splits open along its cracks, then it crumbles: the pieces tumble away in the direction of the shot, dust kicks up, and you'll feel the shake and hear the rumble if you're close.",

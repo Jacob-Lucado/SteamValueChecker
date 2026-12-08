@@ -2,7 +2,7 @@
 // Everyone gets the same course from the race's seed, so a race is fair without sending the course around.
 // The server only hears how far you got (a few times a second) and when you fall.
 import * as T from "./three-0.187.js";
-import { loadRuins, imgTex, voxGeo } from "./voxkit.js";
+import { loadRuins, imgTex, voxGeo, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
 
 const LANE = 1.7, TILE = 6, RUN_W = LANE * 3 + 0.9;
 const speedAt = t => Math.min(22, 9 + 0.12 * Math.max(0, t));
@@ -94,14 +94,12 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   const me = new T.Group(); scene.add(me);
   const part = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); return m; };
   const body = new T.Group(); me.add(body);
-  const head = new T.Mesh(new T.BoxGeometry(0.46, 0.46, 0.46), [skin, skin, hat, skin, skin, new T.MeshStandardMaterial({ map: faceTex(), roughness: 0.9 })]); head.position.set(0, 1.66, 0);
-  const brim = part(new T.BoxGeometry(0.62, 0.06, 0.62), hat, 0, 1.9, 0), crown = part(new T.BoxGeometry(0.42, 0.16, 0.42), hat, 0, 1.98, 0);
-  const torso = part(new T.BoxGeometry(0.5, 0.62, 0.28), shirt, 0, 1.12, 0), belt = part(new T.BoxGeometry(0.52, 0.07, 0.3), boots, 0, 0.84, 0);
-  const pack = part(new T.BoxGeometry(0.38, 0.44, 0.16), hat, 0, 1.16, 0.22);
-  body.add(head, brim, crown, torso, belt, pack);
-  // limbs hang from a pivot at the shoulder or hip, so they swing like real ones
-  const limb = (x, y, len, w, mat, end) => { const g = new T.Group(); g.position.set(x, y, 0); g.add(part(new T.BoxGeometry(w, len, w), mat, 0, -len / 2, 0)); g.add(part(new T.BoxGeometry(w + 0.02, 0.14, w + 0.04), end, 0, -len + 0.07, -0.01)); body.add(g); return g; };
-  const armL = limb(-0.34, 1.4, 0.58, 0.18, shirt, skin), armR = limb(0.34, 1.4, 0.58, 0.18, shirt, skin), legL = limb(-0.13, 0.82, 0.82, 0.22, pants, boots), legR = limb(0.13, 0.82, 0.82, 0.22, pants, boots);
+  // a jointed figure that plays the animation pack's clips, with a hat and a backpack on
+  const rig = makeRig({ hip: 0.82, torso: [0.5, 0.62, 0.28], head: 0.46, arm: [0.18, 0.58], leg: [0.22, 0.82], mats: { skin, shirt, pants, hair: hat, face: new T.MeshStandardMaterial({ map: faceTex(), roughness: 0.9 }), boots } });
+  body.add(rig.root);
+  rig.head.add(part(new T.BoxGeometry(0.62, 0.06, 0.62), hat, 0, 0.47, 0), part(new T.BoxGeometry(0.42, 0.16, 0.42), hat, 0, 0.56, 0));
+  rig.torso.add(part(new T.BoxGeometry(0.38, 0.44, 0.16), hat, 0, 0.34, 0.22), part(new T.BoxGeometry(0.52, 0.07, 0.3), boots, 0, 0.02, 0));
+  let anims = null; loadAnims().then(x => { anims = x; });
   me.traverse(o => { if (o.isMesh) o.castShadow = true; });
 
   // ---- the world: one straight stretch at a time, rebuilt at each fork ----
@@ -257,16 +255,17 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     const sliding = st.slide > 0 && alive(), air = st.y > 0.02 && alive(), running = st.started && alive();
     if (st.dead) st.deadT = Math.min(1, st.deadT + dt * 3);
     if (st.land > 0) st.land -= dt;
-    const sw = Math.sin(st.phase), lift = Math.abs(Math.cos(st.phase));
     const ease = (o, v, k = 14) => o + (v - o) * Math.min(1, dt * k);
-    let bx = 0.12, by = 0, bz = 0, aL = -sw * 0.85, aR = sw * 0.85, lL = sw * 0.95, lR = -sw * 0.95;
-    if (!running && !st.dead) { bx = 0; aL = aR = lL = lR = 0; by = Math.sin(now / 500) * 0.01; }
-    if (running) by = lift * 0.07 - (st.land > 0 ? 0.12 * (st.land / 0.18) : 0);
-    if (air) { bx = 0.05; aL = -2.4; aR = -2.2; lL = -1.1; lR = 0.35; by = 0; }
-    if (sliding) { bx = -1.2; by = 0.28; bz = -0.35; aL = -0.4; aR = -0.4; lL = -0.15; lR = 0.15; }
-    if (st.dead && !st.fallY) { bx = -1.45 * st.deadT; by = 0.2 * st.deadT; aL = aR = -2.6 * st.deadT; lL = lR = 0; }
+    // the clips do the running, standing and falling; the jump and the slide are posed by hand on top
+    let bx = 0, by = 0, bz = 0, pose = null, over = {}, k = Math.min(1, dt * 14);
+    if (!st.started) pose = sampleClip(anims, "Idle", now / 1000);
+    else if (running) { pose = sampleClip(anims, "Run", (st.phase / (Math.PI * 2)) * 0.733); bx = 0.06; by = st.land > 0 ? -0.12 * (st.land / 0.18) : 0; }
+    if (air) { over = { armL: aimQ(-0.5, 0.75, 0.25), armR: aimQ(0.5, 0.8, 0.2), legL: aimQ(0, -0.45, -0.9), legR: aimQ(0, -0.95, 0.3) }; k = Math.min(1, dt * 18); }
+    if (sliding) { bx = -1.2; by = 0.28; bz = -0.35; pose = null; over = { armL: aimQ(-0.4, -0.4, -0.8), armR: aimQ(0.4, -0.4, -0.8), legL: aimQ(-0.05, -1, -0.15), legR: aimQ(0.05, -1, 0.1) }; }
+    if (st.dead && !st.fallY) { st.deadClock = (st.deadClock ?? 0) + dt; pose = sampleClip(anims, "Death", st.deadClock * 1.4, false); k = Math.min(1, dt * 20); }
+    if (st.dead && st.fallY) { over = { armL: aimQ(-0.7, 0.7, 0), armR: aimQ(0.7, 0.7, 0), legL: aimQ(-0.3, -0.9, 0.3), legR: aimQ(0.3, -0.9, -0.3) }; } // arms up as you drop
     body.rotation.x = ease(body.rotation.x, -bx); body.position.y = ease(body.position.y, by, 20); body.position.z = ease(body.position.z, bz);
-    armL.rotation.x = ease(armL.rotation.x, aL, 18); armR.rotation.x = ease(armR.rotation.x, aR, 18); legL.rotation.x = ease(legL.rotation.x, lL, 18); legR.rotation.x = ease(legR.rotation.x, lR, 18);
+    poseRig(rig, pose, k, over);
     // lean toward the lane you're moving into
     const drift = (st.lane - 1) * LANE - st.x;
     me.rotation.z = ease(me.rotation.z, alive() ? -drift * 0.22 : 0, 10); me.rotation.y = ease(me.rotation.y, alive() ? -drift * 0.12 : 0, 10);

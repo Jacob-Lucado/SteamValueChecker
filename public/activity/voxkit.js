@@ -54,3 +54,58 @@ export function voxGeo(name, m) {
   geo.userData = { W, H, D };
   return (voxGeos[name] = geo);
 }
+
+// ---- blocky characters that play the animation pack's clips (Run, Idle, Hit, Attack, Death) ----
+// The clips were recorded off a full humanoid rig as, for each frame: the hips' height and drift, and which way the
+// torso, head, arms and legs point. Our figures keep their own proportions and just copy those directions.
+let animData = null;
+export const loadAnims = () => (animData ??= fetch("./models/anims.json").then(r => r.json()).catch(() => null));
+const PARTS = ["torso", "head", "armL", "armR", "legL", "legR"];
+/** One frame of a clip at time t (seconds): [{ p: [x, y, z], q: Quaternion }] per part, blended between frames. */
+export function sampleClip(anims, name, t, loop = true) {
+  const c = anims?.[name]; if (!c) return null;
+  const n = c.frames.length, f = t * c.fps, i = loop ? ((Math.floor(f) % n) + n) % n : Math.min(n - 1, Math.max(0, Math.floor(f))), j = loop ? (i + 1) % n : Math.min(n - 1, i + 1), k = Math.min(1, Math.max(0, f - Math.floor(f)));
+  const A = c.frames[i], Bf = c.frames[j];
+  return PARTS.map((_, p) => {
+    const o = p * 7, qa = new T.Quaternion(A[o + 4], A[o + 5], A[o + 6], A[o + 3]), qb = new T.Quaternion(Bf[o + 4], Bf[o + 5], Bf[o + 6], Bf[o + 3]);
+    return { p: [0, 1, 2].map(m => A[o + m] + (Bf[o + m] - A[o + m]) * k), q: qa.slerp(qb, k) };
+  });
+}
+/**
+ * A figure built from six pivots (hips, neck, shoulders, hip joints), each holding its box, so a part turns about its joint.
+ * o: { hip, torso: [w, h, d], head, arm: [w, len], leg: [w, len], mats: { skin, shirt, pants, hair, face, boots? } }
+ */
+export function makeRig(o) {
+  const root = new T.Group(), box = (w, h, d, m) => new T.Mesh(new T.BoxGeometry(w, h, d), m);
+  const pivot = (mesh, y) => { const g = new T.Group(); mesh.position.y = y; g.add(mesh); root.add(g); return g; };
+  const [tw, th, td] = o.torso, M = o.mats;
+  const torso = pivot(box(tw, th, td, M.shirt), th / 2);
+  const headMesh = new T.Mesh(new T.BoxGeometry(o.head, o.head, o.head), [M.skin, M.skin, M.hair ?? M.skin, M.skin, M.skin, M.face ?? M.skin]);
+  const head = pivot(headMesh, o.head / 2);
+  const limb = (w, len, m, end) => { const g = new T.Group(), mesh = box(w, len, w, m); mesh.position.y = -len / 2; g.add(mesh); if (end) { const e = box(w + 0.02, 0.14, w + 0.04, end); e.position.set(0, -len + 0.07, -0.01); g.add(e); } root.add(g); return g; };
+  const armL = limb(o.arm[0], o.arm[1], M.shirt, M.skin), armR = limb(o.arm[0], o.arm[1], M.shirt, M.skin);
+  const legL = limb(o.leg[0], o.leg[1], M.pants, M.boots), legR = limb(o.leg[0], o.leg[1], M.pants, M.boots);
+  root.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  const rig = { root, torso, head, armL, armR, legL, legR, o, q: PARTS.map(() => new T.Quaternion()), hipY: o.hip, drift: [0, 0] };
+  poseRig(rig, null, 1);
+  return rig;
+}
+const _v = new T.Vector3(), _down = new T.Vector3(0, -1, 0);
+/** Aim an arm along a direction (in the figure's own frame), e.g. holding a gun out in front. */
+export const aimQ = (dx, dy, dz) => new T.Quaternion().setFromUnitVectors(_down, _v.set(dx, dy, dz).normalize());
+/**
+ * Pose the figure. pose: a sampleClip result (or null for standing straight); k: how far to move toward it this frame (1 = snap).
+ * over: { torso?, head?, armL?, armR?, legL?, legR? } quaternions that replace the clip's for those parts.
+ */
+export function poseRig(rig, pose, k = 1, over = {}) {
+  const o = rig.o;
+  PARTS.forEach((name, i) => { const want = over[name] ?? pose?.[i].q ?? new T.Quaternion(); rig.q[i].slerp(want, k); rig[name].quaternion.copy(rig.q[i]); });
+  const hy = pose ? pose[0].p[1] * o.hip : o.hip, dx = pose ? pose[0].p[0] * o.hip : 0, dz = pose ? pose[0].p[2] * o.hip : 0;
+  rig.hipY += (hy - rig.hipY) * k; rig.drift[0] += (dx - rig.drift[0]) * k; rig.drift[1] += (dz - rig.drift[1]) * k;
+  const hips = new T.Vector3(rig.drift[0], rig.hipY, rig.drift[1]);
+  rig.torso.position.copy(hips);
+  const at = (x, y) => _v.set(x, y, 0).applyQuaternion(rig.q[0]).add(hips);
+  rig.head.position.copy(at(0, o.torso[1]));
+  rig.armL.position.copy(at(-(o.torso[0] / 2 + o.arm[0] / 2), o.torso[1] - 0.06)); rig.armR.position.copy(at(o.torso[0] / 2 + o.arm[0] / 2, o.torso[1] - 0.06));
+  rig.legL.position.set(hips.x - o.leg[0] / 2 - 0.01, hips.y, hips.z); rig.legR.position.set(hips.x + o.leg[0] / 2 + 0.01, hips.y, hips.z);
+}
