@@ -519,3 +519,16 @@ img { display: block; }
 .vs-tb.talk { right: 24px; top: 120px; width: 46px; height: 46px; }
 .vs-hud.px .vs-center.count { color: #fff; text-shadow: 0 4px 0 #0006; -webkit-text-stroke: 3px #2f8cff; }
 .vs-hud.px .vs-center b { color: #ff5a68; }
+/* the map vote */
+.px-vote { display: none; position: absolute; inset: 0; pointer-events: auto; background: #0d1b33b8; place-content: center; text-align: center; padding: 20px; }
+.px-vote.on { display: grid; }
+.px-vote h3 { margin: 0; font: 900 30px Inter, system-ui, sans-serif; } .px-vote p { margin: 4px 0 16px; color: #e2ecf7; font-weight: 700; }
+.px-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: 14px; justify-content: center; }
+.px-card { display: grid; gap: 6px; padding: 0 0 12px; border: 3px solid #fff6; border-radius: 12px; background: #13233f; color: #fff; font: inherit; cursor: pointer; overflow: hidden; text-align: center; transition: transform .12s, border-color .12s; }
+.px-card:hover { transform: translateY(-3px); border-color: #fff; } .px-card.on { border-color: #ffd23f; box-shadow: 0 0 0 3px #ffd23f66; }
+.px-card i { display: block; height: 96px; }
+.px-card.town i { background: linear-gradient(#8fd3ff 0 55%, #5cbf3f 55% 70%, #b5523f 70%); }
+.px-card.ruins i { background: linear-gradient(#a9bfe0, #ffd6a3 50%, #6a6a6a 50% 75%, #3f6b2f 75%); }
+.px-card.city i { background: linear-gradient(#a8c8ee 0 40%, #4a4e5c 40% 80%, #2b2d35 80%); }
+.px-card b { font: 900 17px Inter, system-ui, sans-serif; } .px-card span { font-size: 12px; color: #c9d6ef; padding: 0 10px; } .px-card em { font-style: normal; font-weight: 900; color: #ffd23f; }
+@media (max-width: 640px) { .px-cards { grid-template-columns: 1fr; } .px-card i { height: 40px; } }

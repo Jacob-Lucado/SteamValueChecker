@@ -109,3 +109,25 @@ export function poseRig(rig, pose, k = 1, over = {}) {
   rig.armL.position.copy(at(-(o.torso[0] / 2 + o.arm[0] / 2), o.torso[1] - 0.06)); rig.armR.position.copy(at(o.torso[0] / 2 + o.arm[0] / 2, o.torso[1] - 0.06));
   rig.legL.position.set(hips.x - o.leg[0] / 2 - 0.01, hips.y, hips.z); rig.legR.position.set(hips.x + o.leg[0] / 2 + 0.01, hips.y, hips.z);
 }
+
+// ---- Voxel City pieces (Downtown): low-poly shapes wearing small pixel-art atlases ----
+let cityData = null;
+export const loadCity = () => (cityData ??= fetch("./models/city.json").then(r => r.json()));
+const cityGeos = {}, cityMats = {};
+/** A city model as a mesh: its origin is the middle of its base, its front faces +z. */
+export function cityMesh(name, m) {
+  const geo = (cityGeos[name] ??= (() => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(m.pos, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(m.nor, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(m.uv, 2)); return g; })());
+  const mat = (cityMats[name] ??= (() => { const t = imgTex(m.tex); t.flipY = false; t.wrapS = t.wrapT = 1001; return new T.MeshStandardMaterial({ map: t, roughness: 0.85 }); })()); // 1001: clamp at the edges
+  const mesh = new T.Mesh(geo, mat); mesh.castShadow = mesh.receiveShadow = true; return mesh;
+}
+/** Just the top face of a city model (a road chunk, a pavement slab) as its own repeating picture. */
+export function topTex(m) {
+  const c = document.createElement("canvas"), t = new T.CanvasTexture(c);
+  t.magFilter = NEAREST; t.minFilter = NEAREST; t.generateMipmaps = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace;
+  let u0 = 1, v0 = 1, u1 = 0, v1 = 0;
+  for (let i = 0; i < m.nor.length; i += 3) if (m.nor[i + 1] > 0.9) { const u = m.uv[(i / 3) * 2], v = m.uv[(i / 3) * 2 + 1]; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const img = new Image();
+  img.onload = () => { const x = Math.round(u0 * img.width), y = Math.round(v0 * img.height), w = Math.max(1, Math.round((u1 - u0) * img.width)), h = Math.max(1, Math.round((v1 - v0) * img.height)); c.width = w; c.height = h; c.getContext("2d").drawImage(img, x, y, w, h, 0, 0, w, h); t.needsUpdate = true; };
+  img.src = m.tex;
+  return t;
+}

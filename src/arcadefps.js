@@ -9,27 +9,39 @@ import { makeWorld, hitboxes, rayBox, raySphere, falloff, dirFrom, WEAPONS, WEAP
 const worldFor = id => makeWorld(id);
 let mapTurn = 0;
 const matches = new Map(); // match id -> match
-const HISTORY_MS = 1000, INTERP_MS = 100, REGEN_DELAY = 5000, REGEN = 18, LEAD_MS = 3500;
+const HISTORY_MS = 1000, INTERP_MS = 100, REGEN_DELAY = 5000, REGEN = 18, LEAD_MS = 3500, VOTE_MS = 12_000;
 const BOT_NAMES = ["Byte", "Pixel", "Glitch", "Nova", "Vector", "Rook", "Echo", "Blitz"];
 const COLORS = ["#4dd8ff", "#ff5fd2", "#fbbf24", "#3ddc97", "#8b6cff", "#fb7185", "#f97316", "#a3e635"];
 
 function newMatch({ players, rand, now, onEnd }) {
   const id = Math.floor(rand() * 2 ** 40).toString(36);
-  const m = { id, startAt: now + LEAD_MS, endAt: now + LEAD_MS + MATCH_MS, over: false, players: new Map(), feed: [], events: [], rand, onEnd, timer: null, seq: 0, score: { blue: 0, red: 0 }, map: MAP_LIST[(mapTurn = (mapTurn + 1) % MAP_LIST.length)],
+  // a match opens with a short map vote; the clock starts once the map is picked
+  const m = { id, voteEnd: now + VOTE_MS, votes: new Map(), startAt: now + VOTE_MS + LEAD_MS, endAt: now + VOTE_MS + LEAD_MS + MATCH_MS, over: false, players: new Map(), feed: [], events: [], rand, onEnd, timer: null, seq: 0, score: { blue: 0, red: 0 }, map: null, def: null, points: [], walls: [], wallAt: new Map(),
     pointAcc: 0 };
+
+  // red vs blue: people are split first, then bots even the teams out
+  const people = players.filter(p => !p.bot), bots = players.filter(p => p.bot);
+  people.forEach((p, i) => m.players.set(p.id, fighter(m, p, i, i % 2 ? "red" : "blue")));
+  bots.forEach((p, i) => { const blue = [...m.players.values()].filter(f => f.team === "blue").length, red = m.players.size - blue; m.players.set(p.id, fighter(m, p, people.length + i, blue <= red ? "blue" : "red")); });
+  // a match with nobody to vote (all bots) skips straight to a map
+  if (![...m.players.values()].some(f => !f.bot)) pickMap(m, now);
+  matches.set(id, m);
+  m.timer = setInterval(() => { try { tick(m, Date.now()); } catch (e) { console.error("[fps]", e); } }, 1000 / TICK); m.timer.unref?.();
+  return m;
+}
+/** The vote is over: the most-voted map wins (ties drawn at random, no votes: the maps take turns), then everyone spawns. */
+function pickMap(m, now) {
+  const count = new Map(); for (const v of m.votes.values()) count.set(v, (count.get(v) ?? 0) + 1);
+  const best = Math.max(0, ...count.values()), top = [...count].filter(([, n]) => n === best && n > 0).map(([k]) => k);
+  m.map = top.length ? top[Math.floor(m.rand() * top.length)] : MAP_LIST[(mapTurn = (mapTurn + 1) % MAP_LIST.length)];
   // the map, and its capture points: who owns each, and how far the team standing on it has got (-1 all blue ... 1 all red)
   m.def = MAPS[m.map]; m.world = worldFor(m.map); m.points = m.def.points.map(p => ({ ...p, owner: null, cap: 0 }));
   // breakable walls: their health, and which wall each of their blocks belongs to
   m.walls = (m.def.breakables ?? []).map(w => ({ ...w, max: w.hp, down: false, upAt: 0 })); m.wallAt = new Map();
   for (const w of m.walls) for (const [x, y, z] of breakCells(w)) m.wallAt.set(`${x},${y},${z}`, w);
-  // red vs blue: people are split first, then bots even the teams out
-  const people = players.filter(p => !p.bot), bots = players.filter(p => p.bot);
-  people.forEach((p, i) => m.players.set(p.id, fighter(m, p, i, i % 2 ? "red" : "blue")));
-  bots.forEach((p, i) => { const blue = [...m.players.values()].filter(f => f.team === "blue").length, red = m.players.size - blue; m.players.set(p.id, fighter(m, p, people.length + i, blue <= red ? "blue" : "red")); });
-  for (const f of m.players.values()) spawn(m, f, now + LEAD_MS - 1000);
-  matches.set(id, m);
-  m.timer = setInterval(() => { try { tick(m, Date.now()); } catch (e) { console.error("[fps]", e); } }, 1000 / TICK); m.timer.unref?.();
-  return m;
+  m.startAt = now + LEAD_MS; m.endAt = m.startAt + MATCH_MS;
+  for (const f of m.players.values()) spawn(m, f, m.startAt - 1000);
+  emit(m, { e: "map", map: m.map });
 }
 function fighter(m, p, i, team) {
   return { id: p.id, name: p.name, avatar: p.avatar ?? null, bot: Boolean(p.bot), skill: p.skill ?? 0.55, color: COLORS[i % COLORS.length], team, coins: 0, skin: Math.floor(m.rand() * 1e6), chatAt: 0,
@@ -247,6 +259,11 @@ function botThink(m, f, now, dt) {
 
 function tick(m, now) {
   if (m.over) return;
+  if (!m.map) { // still voting: done when time's up or every person has voted
+    const people = [...m.players.values()].filter(f => !f.bot);
+    if (now >= m.voteEnd || (people.length && people.every(f => m.votes.has(f.id)))) pickMap(m, now);
+    else return broadcast(m, now);
+  }
   const dt = 1 / TICK;
   for (const f of m.players.values()) {
     if (!f.alive) { if (now >= f.respawnAt && now >= m.startAt) spawn(m, f, now); continue; }
@@ -271,7 +288,7 @@ function tick(m, now) {
   broadcast(m, now);
 }
 function snapshot(m, now) {
-  return { t: "s", map: m.map, wl: m.walls.filter(w => w.down || w.hp < w.max).map(w => [w.id, w.down ? 0 : +(w.hp / w.max).toFixed(2)]), now, start: m.startAt, endAt: m.endAt, feed: m.feed, score: m.score, goal: TEAM_GOAL, pts: m.points.map(p => [p.id, p.owner === "red" ? 1 : p.owner === "blue" ? -1 : 0, +p.cap.toFixed(2)]),
+  return { t: "s", map: m.map, vote: m.map ? null : { end: m.voteEnd, maps: MAP_LIST.map(id => [id, [...m.votes.values()].filter(v => v === id).length]), mine: null }, wl: m.walls.filter(w => w.down || w.hp < w.max).map(w => [w.id, w.down ? 0 : +(w.hp / w.max).toFixed(2)]), now, start: m.startAt, endAt: m.endAt, feed: m.feed, score: m.score, goal: TEAM_GOAL, pts: m.points.map(p => [p.id, p.owner === "red" ? 1 : p.owner === "blue" ? -1 : 0, +p.cap.toFixed(2)]),
     pl: [...m.players.values()].map(f => [f.id, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), +f.yaw.toFixed(3), +f.pitch.toFixed(3), f.alive ? 1 : 0, Math.ceil(f.hp), f.weapon, f.crouch ? 1 : 0, f.kills, f.deaths, now < f.shieldUntil ? 1 : 0, f.team === "red" ? 1 : 0, f.coins]) };
 }
 function broadcast(m, now) {
@@ -325,6 +342,7 @@ export function attachFps(server, { verify, path = "/activity/ws", log = () => {
           if (WEAPONS[d.w] && d.w !== f.weapon) { f.weapon = d.w; f.nextShot = Math.max(f.nextShot, now + 250); }
           return;
         }
+        if (d.t === "vote" && !m.map && MAPS[d.map]) { m.votes.set(f.id, String(d.map)); return; }
         if (d.t === "chat") { // the match chat: plain text, short, one line a second
           const text = String(d.text ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 90);
           if (!text || now - f.chatAt < 1000) return; f.chatAt = now; emit(m, { e: "chat", id: f.id, text }); return;

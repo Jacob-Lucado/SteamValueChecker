@@ -133,6 +133,46 @@ const ruinsBreak = (() => {
 /** The blocks a breakable wall fills. */
 export const breakCells = w => { const c = []; for (let i = 0; i < w.len; i++) for (let y = 1; y <= w.h; y++) c.push(w.axis === "x" ? [w.x + i, y, w.z] : [w.x, y, w.z + i]); return c; };
 
+// ---- Downtown: city streets from the Voxel City pack. Buildings are listed here so the browser can draw each one over its blocks ----
+// A building: footprint x0..x0+w-1 by z0..z0+d-1, `storeys` floors of 3 m, the side its front faces, and which model it wears.
+const CITY_STOREY = 3;
+const cityBuildings = (() => {
+  const out = [], seq = [6, 4, 6, 4, 6, 4, 6, 4, 6, 6], h = n => 1 + ((n * 7 + 3) % 3);
+  const model = (len, n) => (len === 6 ? (n % 2 ? "BuildingBlock_1" : "BuildingBlock_2") : (n % 2 ? "BuildingBlock_18" : "BuildingBlock_19"));
+  // the ring of shopfronts around the edge, every one facing in
+  let a = 2; seq.forEach((len, i) => {
+    out.push({ x: a, z: 0, w: len, d: 2, axis: "x", face: 1, storeys: h(i), model: model(len, i) }, { x: a, z: SZ - 2, w: len, d: 2, axis: "x", face: -1, storeys: h(i + 4), model: model(len, i + 1) });
+    out.push({ x: 0, z: a, w: 2, d: len, axis: "z", face: 1, storeys: h(i + 2), model: model(len, i + 2) }, { x: SX - 2, z: a, w: 2, d: len, axis: "z", face: -1, storeys: h(i + 6), model: model(len, i + 3) });
+    a += len;
+  });
+  // city blocks inside, mirrored into each quarter: shops facing the middle street
+  const base = [{ x: 8, z: 10, w: 6, d: 2, axis: "x", face: 1, storeys: 2, model: "BuildingBlock_1" }, { x: 17, z: 10, w: 4, d: 2, axis: "x", face: 1, storeys: 1, model: "BuildingBlock_18" },
+    { x: 8, z: 15, w: 2, d: 6, axis: "z", face: 1, storeys: 1, model: "BuildingBlock_2" }, { x: 23, z: 14, w: 4, d: 2, axis: "x", face: 1, storeys: 1, model: "BuildingBlock_19" }];
+  for (const [fx, fz] of [[false, false], [true, false], [false, true], [true, true]]) for (const b of base) {
+    const x = fx ? SX - b.x - b.w : b.x, z = fz ? SZ - b.z - b.d : b.z;
+    const face = b.axis === "x" ? (fz ? -b.face : b.face) : (fx ? -b.face : b.face);
+    out.push({ ...b, x, z, face });
+  }
+  return out;
+})();
+export function buildCity() {
+  const g = new Uint8Array(SX * SY * SZ);
+  const set = (x, y, z, b) => { if (x >= 0 && y >= 0 && z >= 0 && x < SX && y < SY && z < SZ) g[(y * SZ + z) * SX + x] = b; };
+  const box = (x0, y0, z0, x1, y1, z1, b) => { for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) set(x, y, z, b); };
+  const quad = (x0, y0, z0, x1, y1, z1, b) => { for (const [fx, fz] of [[false, false], [true, false], [false, true], [true, true]]) box(fx ? SX - 1 - x1 : x0, y0, fz ? SZ - 1 - z1 : z0, fx ? SX - 1 - x0 : x1, y1, fz ? SZ - 1 - z0 : z1, b); };
+  box(0, 0, 0, SX - 1, 0, SZ - 1, B.FLOOR); // the road
+  // pavements: a strip in front of the shops round the edge, and round each inner block
+  box(2, 0, 2, SX - 3, 0, 3, B.PINK); box(2, 0, SZ - 4, SX - 3, 0, SZ - 3, B.PINK); box(2, 0, 2, 3, 0, SZ - 3, B.PINK); box(SX - 4, 0, 2, SX - 3, 0, SZ - 3, B.PINK);
+  for (const b of cityBuildings) box(b.x - 1, 0, b.z - 1, b.x + b.w, 0, b.z + b.d, B.PINK);
+  box(22, 0, 22, 33, 0, 33, B.PINK); // the plaza round B
+  for (const b of cityBuildings) box(b.x, 1, b.z, b.x + b.w - 1, b.storeys * CITY_STOREY, b.z + b.d - 1, B.NEON);
+  for (const [x, z] of [[0, 0], [SX - 2, 0], [0, SZ - 2], [SX - 2, SZ - 2]]) box(x, 1, z, x + 1, 9, z + 1, B.NEON); // corner towers
+  // cover: news stands (2 x 1) round the plaza and along the side streets
+  quad(24, 1, 23, 25, 1, 23, B.CRATE); quad(14, 1, 25, 14, 1, 26, B.CRATE); quad(19, 1, 18, 20, 1, 18, B.CRATE); quad(4, 1, 21, 5, 1, 21, B.CRATE);
+  return g;
+}
+const cityBlue = [[4.5, 1, 4.5], [12.5, 1, 5.5], [20.5, 1, 5.5], [27.5, 1, 6.5], [35.5, 1, 5.5], [43.5, 1, 5.5], [51.5, 1, 4.5], [5.5, 1, 13.5], [50.5, 1, 13.5]];
+
 // Every map: how it's built, where each team spawns, the three points and the lamp spots.
 const mirrorZ = list => list.map(([x, y, z]) => [x, y, SZ - z]);
 const ruinsBlue = [[4.5, 3, 3.5], [10.5, 3, 4.5], [45.5, 3, 4.5], [51.5, 3, 3.5], [27.5, 1, 3.5], [20.5, 1, 10.5], [35.5, 1, 10.5], [7.5, 1, 12.5], [48.5, 1, 12.5]];
@@ -141,6 +181,10 @@ export const MAPS = {
   ruins: { id: "ruins", name: "Ancient Ruins", build: buildRuins, spawns: [...ruinsBlue, ...mirrorZ(ruinsBlue)], teams: { blue: ruinsBlue, red: mirrorZ(ruinsBlue) },
     points: [{ id: "A", x: 18.5, y: 1, z: 27.5 }, { id: "B", x: 27.5, y: 2, z: 27.5 }, { id: "C", x: 37.5, y: 1, z: 27.5 }], lamps: TORCHES, breakables: ruinsBreak }
 };
+MAPS.city = { id: "city", name: "Downtown", build: buildCity, spawns: [...cityBlue, ...mirrorZ(cityBlue)], teams: { blue: cityBlue, red: mirrorZ(cityBlue) },
+  points: [{ id: "A", x: 18.5, y: 1, z: 27.5 }, { id: "B", x: 27.5, y: 1, z: 27.5 }, { id: "C", x: 37.5, y: 1, z: 27.5 }], lamps: [], buildings: cityBuildings, storey: CITY_STOREY };
+// what the map vote shows
+export const MAP_BLURB = { town: "Sunny blocky streets, a two-floor tower and sniper decks.", ruins: "A crumbling temple at golden hour. Walls you can shoot down.", city: "Downtown streets and shopfronts round a plaza." };
 export const MAP_LIST = Object.keys(MAPS);
 
 export function makeWorld(mapId = "town") {

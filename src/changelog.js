@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.191", date: "2026-12-07", title: "Voxel Strike: new map Downtown, and a map vote", items: [
+        "A third map: Downtown. City streets lined with shopfronts, inner blocks to fight around, news stands for cover, a plaza at B, rooftop satellite dishes and a skyline of towers all around.",
+        "Every match now opens with a 12-second map vote: Voxel Town, Ancient Ruins or Downtown. The most votes wins, ties are drawn at random, and it starts early once everyone has voted.",
+        "Nobody votes? The maps take turns like before."
+      ] },
     { version: "2026.12.190", date: "2026-12-07", title: "Arcade prizes for Relic Rush and Voxel Strike", items: [
         "Server managers can now put a prize up for two new weekly contests on the dashboard's Arcade page: the farthest single Relic Rush run of the week, and the most Voxel Strike eliminations over the week.",
         "Like the weekly top-scorer prize, they're decided Monday at midnight UTC. The winner gets the key privately, and the server's giveaway channel gets a winner post saying exactly how they earned it.",

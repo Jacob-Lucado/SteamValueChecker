@@ -2,8 +2,8 @@
 // chunky guns in blocky hands. Draws everything (Three.js), moves you, fires your shots and keeps a live connection
 // to the match. The server decides every hit and every capture.
 import * as T from "./three-0.187.js";
-import { loadRuins, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
-import { makeWorld, MAPS, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
+import { loadRuins, loadCity, cityMesh, topTex, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
+import { makeWorld, MAPS, MAP_BLURB, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
 
 const NEAREST = 1003; // THREE.NearestFilter: crisp blocks
 let world = makeWorld(); // swapped for the match's own map as soon as the server says which one
@@ -39,10 +39,10 @@ function arenaMeshes(look = LOOK, opts = {}) {
     [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], 0.6], [[0, 0, 1], [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], 0.76], [[0, 0, -1], [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], 0.76]];
   const UVS = { top: [0, 0, 0, 1, 1, 1, 1, 0], side: [0, 0, 0, 1, 1, 1, 1, 0] };
   for (let y = 0; y < SY; y++) for (let z = 0; z < SZ; z++) for (let x = 0; x < SX; x++) {
-    const b = world.at(x, y, z); if (!b || (opts.skipTrim && (b === B.TRIM || b === B.RUIN))) continue;
+    const b = world.at(x, y, z); if (!b || opts.skip?.has(b)) continue;
     for (const [n, quad, shade] of FACES) {
       const nb = world.at(x + n[0], y + n[1], z + n[2]);
-      if (nb && !(nb === B.GLASS && b !== B.GLASS) && !(opts.skipTrim && (nb === B.TRIM || nb === B.RUIN))) continue;
+      if (nb && !(nb === B.GLASS && b !== B.GLASS) && !opts.skip?.has(nb)) continue;
       if (x + n[0] < 0 || x + n[0] >= SX || z + n[2] < 0 || z + n[2] >= SZ) continue;
       const kind = n[1] === 1 ? 0 : n[1] === -1 ? 2 : 1, skin = (look[b] ?? look.rest)[kind];
       let d = by.get(skin); if (!d) by.set(skin, d = { pos: [], nor: [], uv: [], col: [], idx: [], glass: b === B.GLASS });
@@ -50,7 +50,7 @@ function arenaMeshes(look = LOOK, opts = {}) {
       for (const q of quad) { d.pos.push(x + q[0], y + q[1], z + q[2]); d.nor.push(...n); const s = shade * (0.94 + 0.06 * (((x * 7 + z * 13 + y * 5) % 5) / 4)); d.col.push(s, s, s); }
       // side faces put their texture upright
       // world-aligned textures (one picture spans 6.6 m, like the stone they came from); otherwise one picture per block face
-      if (opts.worldUV) for (const q of quad) { const X = x + q[0], Y = y + q[1], Z = z + q[2]; d.uv.push(...(n[1] ? [X / 6.6, Z / 6.6] : n[0] ? [Z / 6.6, Y / 6.5] : [X / 6.6, Y / 6.5])); }
+      if (opts.worldUV) { const tl = opts.tile?.[skin] ?? 6.6; for (const q of quad) { const X = x + q[0], Y = y + q[1], Z = z + q[2]; d.uv.push(...(n[1] ? [X / tl, Z / tl] : n[0] ? [Z / tl, Y / 6.5] : [X / tl, Y / 6.5])); } }
       else d.uv.push(...(n[1] ? UVS.top : n[0] ? [1, 0, 1, 1, 0, 1, 0, 0] : [1, 0, 1, 1, 0, 1, 0, 0]));
       d.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -172,7 +172,7 @@ function viewModel(w, team) {
 const RUINS_LOOK = { [B.FLOOR]: ["mossTop", "wallSide", "stoneTop"], [B.CRATE]: ["crackTop", "wallSide", "crackTop"], rest: ["stoneTop", "wallSide", "stoneTop"] };
 function ruinsScene(grp, data) {
   const skins = Object.fromEntries(Object.entries(data.tex).map(([k, url]) => [k, () => imgTex(url)]));
-  for (const m of arenaMeshes(RUINS_LOOK, { worldUV: true, skipTrim: true, skins })) grp.add(m);
+  for (const m of arenaMeshes(RUINS_LOOK, { worldUV: true, skip: new Set([B.TRIM, B.RUIN]), skins })) grp.add(m);
   const stone = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), glow = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xffb050, emissiveIntensity: 0.5 });
   const spin = [];
   // put a model down: (x, z) is its middle, y its bottom; s is metres per voxel (the pack's own scale is 0.1)
@@ -237,10 +237,39 @@ function ruinsScene(grp, data) {
   }).filter(Boolean);
   return { clouds, spin, walls };
 }
+// ---- Downtown ----
+function cityScene(grp, data, def) {
+  const skins = { road: () => topTex(data.Road_Chunk_5), walk: () => topTex(data.Sidewalk_Tile_1), wall: () => topTex(data.Sidewalk_Chunk_2) };
+  const look = { [B.FLOOR]: ["road", "wall", "wall"], [B.PINK]: ["walk", "wall", "wall"], rest: ["walk", "wall", "wall"] };
+  for (const m of arenaMeshes(look, { worldUV: true, skip: new Set([B.NEON, B.CRATE]), skins, tile: { road: 2, walk: 4, wall: 2 } })) grp.add(m);
+  const put = (name, x, y, z, rot, sx, sy, sz) => { const m = cityMesh(name, data[name]); m.position.set(x, y, z); m.rotation.y = rot; m.scale.set(sx, sy, sz); grp.add(m); return m; };
+  const rnd = (() => { let a = 5; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; })();
+  // every building: its storeys stacked, stretched to its blocks, front facing the street; a roof cap and maybe a dish on top
+  for (const b of def.buildings) {
+    const m = data[b.model], [mw, mh, md] = m.size, along = b.axis === "x" ? b.w : b.d, deep = b.axis === "x" ? b.d : b.w;
+    const rot = b.axis === "x" ? (b.face > 0 ? 0 : Math.PI) : (b.face > 0 ? Math.PI / 2 : -Math.PI / 2), cx = b.x + b.w / 2, cz = b.z + b.d / 2;
+    for (let i = 0; i < b.storeys; i++) put(b.model, cx, 1 + i * def.storey, cz, rot, along / mw, def.storey / mh, deep / md);
+    const top = 1 + b.storeys * def.storey;
+    const cap = data.BuildingBlock_24; put("BuildingBlock_24", cx, top, cz, rot, along / cap.size[0], 0.5, deep / cap.size[2]);
+    if (rnd() < 0.45) put("SateliteDish", cx + (rnd() - 0.5) * (b.w - 1), top + 0.8, cz + (rnd() - 0.5) * (b.d - 1), rnd() * 6, 1, 1, 1);
+  }
+  // news stands where the cover blocks are, billboards on the pavements
+  for (let z = 0; z < SZ; z++) for (let x = 0; x < SX; x++) {
+    if (world.at(x, 1, z) !== B.CRATE || world.at(x - 1, 1, z) === B.CRATE || world.at(x, 1, z - 1) === B.CRATE) continue;
+    const alongX = world.at(x + 1, 1, z) === B.CRATE, s = data.Advertising_7.size;
+    put("Advertising_7", alongX ? x + 1 : x + 0.5, 1, alongX ? z + 0.5 : z + 1, alongX ? 0 : Math.PI / 2, 2 / s[0], 1 / s[1], 1 / s[2]);
+  }
+  for (let i = 0; i < 26; i++) { const x = Math.floor(rnd() * SX), z = Math.floor(rnd() * SZ); if (world.at(x, 0, z) !== B.PINK || world.at(x, 1, z) || world.at(x, 2, z)) continue; put(rnd() < 0.5 ? "Advertising_6" : "Advertising_5", x + 0.5, 1, z + 0.5, Math.floor(rnd() * 4) * Math.PI / 2, 0.8, 0.8, 0.8); }
+  // the skyline: towers all round the outside
+  for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, r = 40 + (i % 3) * 7 + rnd() * 4, s = 1 + rnd() * 0.8; put("Building_3", SX / 2 + Math.cos(a) * r, 0, SZ / 2 + Math.sin(a) * r, -a - Math.PI / 2, 1.6 * s, 1 + rnd() * 0.9, 1.6 * s); }
+  const ground = new T.Mesh(new T.PlaneGeometry(400, 400), flat(0x3a3d48)); ground.rotation.x = -Math.PI / 2; ground.position.set(SX / 2, -0.01, SZ / 2); grp.add(ground);
+  return { clouds: [], spin: [], walls: [] };
+}
 const skyTex = stops => { const c = document.createElement("canvas"); c.width = 16; c.height = 256; const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 0, 256); for (const [at, col] of stops) gr.addColorStop(at, col); g.fillStyle = gr; g.fillRect(0, 0, 16, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
 // how each map is lit: sky colors top to horizon, fog, the light from above and below, and the sun
 const LIGHT = {
   town: { sky: [[0, "#3f9cf0"], [0.42, "#8fd3ff"], [0.52, "#d6f0ff"], [1, "#d6f0ff"]], bg: 0x8fd3ff, fog: [0xbfe6ff, 70, 190], hemi: [0xdff2ff, 0x5a8a3a, 1.5], sun: [0xfff4e0, 2.4, SX * 0.85, 46, SZ * 0.15] },
+  city: { sky: [[0, "#5a8fd8"], [0.42, "#a8c8ee"], [0.52, "#e2ecf7"], [1, "#e2ecf7"]], bg: 0xb9d3ee, fog: [0xc9d8ea, 60, 180], hemi: [0xe6f0ff, 0x4a4a52, 1.4], sun: [0xfff1dc, 2.3, SX * 0.2, 48, SZ * 1.1] },
   ruins: { sky: [[0, "#4f7fc9"], [0.4, "#a9bfe0"], [0.5, "#ffd6a3"], [1, "#ffd6a3"]], bg: 0xf0c99a, fog: [0xe6c9a3, 55, 170], hemi: [0xffe7c9, 0x46532e, 1.25], sun: [0xffcf9a, 2.6, SX * 1.1, 26, SZ * -0.2] }
 };
 
@@ -294,11 +323,11 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   const hpBox = h("div", { class: "px-hp" }, wname, slots, h("div", { class: "px-hprow" }, h("i", {}), h("div", { class: "px-hpbar" }, hpFill), hpNum));
   const chatLog = el("px-chatlog"), chatIn = h("input", { class: "px-chatin", placeholder: "Enter message…", maxlength: "90", spellcheck: "false" });
   const chat = h("div", { class: "px-chat" }, chatLog, chatIn);
-  const center = el("vs-center"), board = el("vs-board"), streak = el("px-streak");
+  const center = el("vs-center"), board = el("vs-board"), streak = el("px-streak"), voteBox = el("px-vote");
   const touch = h("div", { class: "vs-touch" + (touchy() ? " on" : "") });
   const hud = h("div", { class: "vs-hud px" }, vign, scope, cross, hitm, arrow, ammo,
     h("div", { class: "px-tl" }, h("small", { text: "Time Left:" }), timer, list), top,
-    h("div", { class: "px-tr" }, modeL, pingL, coins, feed), capBox, streak, toast, elim, center, chat, hpBox, board, touch);
+    h("div", { class: "px-tr" }, modeL, pingL, coins, feed), capBox, streak, toast, elim, center, chat, hpBox, board, voteBox, touch);
   host.replaceChildren(canvas, hud);
 
   // ---- scene: a bright day over a blocky town ----
@@ -382,7 +411,8 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     const def = MAPS[id] ?? MAPS.town; if (def.id === mapId) return; mapId = def.id;
     world = makeWorld(def.id); mapName = def.name;
     const grp = new T.Group(); let built = { clouds: [], spin: [], walls: [] };
-    if (def.id === "ruins") { let data = null; try { data = await loadRuins(); } catch { /* falls back below */ } if (destroyed || mapId !== def.id) return; if (data) built = ruinsScene(grp, data); else for (const m of arenaMeshes()) grp.add(m); }
+    if (def.id === "city") { let data = null; try { data = await loadCity(); } catch { /* falls back below */ } if (destroyed || mapId !== def.id) return; if (data) built = cityScene(grp, data, def); else for (const m of arenaMeshes()) grp.add(m); }
+    else if (def.id === "ruins") { let data = null; try { data = await loadRuins(); } catch { /* falls back below */ } if (destroyed || mapId !== def.id) return; if (data) built = ruinsScene(grp, data); else for (const m of arenaMeshes()) grp.add(m); }
     else { for (const m of arenaMeshes()) grp.add(m); built.clouds = scenery(grp); }
     if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse(o => { if (o.isMesh && !Object.values(voxGeos).includes(o.geometry)) o.geometry.dispose(); }); }
     mapGroup = grp; scene.add(grp); clouds = built.clouds; spin = built.spin; walls = built.walls ?? [];
@@ -507,7 +537,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   // ---- input ----
   const keys = new Set(); let firing = false, locked = false, typing = false;
   const lookSens = () => (me.aiming ? 0.0022 / WEAPONS[me.weapon].zoom : 0.0022);
-  canvas.addEventListener("click", () => { sfx.unlock(); if (!touchy() && !locked && !ended) canvas.requestPointerLock?.()?.catch?.(() => {}); });
+  canvas.addEventListener("click", () => { sfx.unlock(); if (!touchy() && !locked && !ended && !lastSnap?.vote) canvas.requestPointerLock?.()?.catch?.(() => {}); });
   document.addEventListener("pointerlockchange", onLock);
   function onLock() {
     locked = document.pointerLockElement === canvas;
@@ -628,6 +658,20 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
       ended ? h("p", { text: "Back to the Arcade in a moment…" }) : h("p", { text: `Hold A, B and C to score. Kills are worth 5. First to ${lastSnap.goal ?? 400} wins.` }));
   }
 
+  // ---- the map vote at the start of a match ----
+  let myVote = null, voteKey = "";
+  function drawVote(v, now) {
+    if (!v) { if (voteBox.className.includes("on")) voteBox.className = "px-vote"; return; }
+    const counts = Object.fromEntries(v.maps), left = Math.max(0, Math.ceil((v.end - now) / 1000)), key = JSON.stringify([v.maps, myVote, left]);
+    voteBox.className = "px-vote on"; if (key === voteKey) return; voteKey = key;
+    voteBox.replaceChildren(h("h3", { text: "Vote for the map" }), h("p", { text: `Starting in ${left}s · the most votes wins` }),
+      h("div", { class: "px-cards" }, v.maps.map(([id]) => {
+        const card = h("button", { class: `px-card ${id}${myVote === id ? " on" : ""}`, type: "button" }, h("i", {}), h("b", { text: MAPS[id].name }), h("span", { text: MAP_BLURB[id] ?? "" }), h("em", { text: `${counts[id]} vote${counts[id] === 1 ? "" : "s"}` }));
+        card.addEventListener("click", e => { e.stopPropagation(); myVote = id; send({ t: "vote", map: id }); voteKey = ""; drawVote(lastSnap?.vote, Date.now() + offset); });
+        return card;
+      })));
+  }
+
   // ---- the loop ----
   function size() { const w = canvas.clientWidth || 800, hh = canvas.clientHeight || 450; renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
   const ro = new ResizeObserver(size); ro.observe(canvas); size();
@@ -639,7 +683,9 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     const dt = Math.min(0.05, (nowP - last) / 1000); last = nowP;
     const now = Date.now() + offset, started = lastSnap && now >= lastSnap.start;
     // countdown, clock and scores
-    if (lastSnap && !started && !ended) { center.className = "vs-center count"; center.textContent = String(Math.ceil((lastSnap.start - now) / 1000)); }
+    drawVote(lastSnap?.vote, now);
+    if (lastSnap?.vote) { center.className = "vs-center"; center.textContent = ""; }
+    else if (lastSnap && !started && !ended) { center.className = "vs-center count"; center.textContent = String(Math.ceil((lastSnap.start - now) / 1000)); }
     else if (center.classList.contains("count")) { center.className = "vs-center"; center.textContent = locked || touchy() ? "" : "Click to play"; }
     if (lastSnap) {
       timer.textContent = clockText(Math.max(0, lastSnap.endAt - now));
