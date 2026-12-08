@@ -142,12 +142,25 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
   const leather = new T.MeshStandardMaterial({ color: 0x1b120c, roughness: 0.55 });
   const chrome = new T.MeshStandardMaterial({ color: 0xd8dde3, roughness: 0.18, metalness: 0.95 });
   // a leather liner you can see down into: a tapered open shaft, darker toward the bottom, with a floor
-  const linerTex = canvasTex(64, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#3a2617"); gr.addColorStop(0.35, "#1c120b"); gr.addColorStop(1, "#050302"); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.035})`; g.fillRect(Math.random() * w, Math.random() * h, 1, 1 + Math.random() * 3); } });
-  const linerMat = new T.MeshStandardMaterial({ map: linerTex, roughness: 0.8, side: T.DoubleSide });
+  // The liner is lit brown leather at the lip, shading into the dark, so you read it as a hole and not a black lid.
+  const linerTex = canvasTex(256, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#8a5f3b"); gr.addColorStop(0.18, "#5a3b23"); gr.addColorStop(0.55, "#24160d"); gr.addColorStop(1, "#0b0705"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#00000055"; g.lineWidth = 2; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } // leather panels
+    g.setLineDash([5, 5]); g.strokeStyle = "#d9b48455"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, 10); g.lineTo(w, 10); g.stroke(); g.setLineDash([]); // the stitching under the lip
+  });
+  const linerMat = new T.MeshStandardMaterial({ map: linerTex, roughness: 0.75, side: T.DoubleSide });
+  // the bottom of the pocket: a woven net you can see through to the dark
+  const netTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = "#0a0705"; g.fillRect(0, 0, w, h); g.strokeStyle = "#7a5636"; g.lineWidth = 3;
+    for (let i = -h; i < w + h; i += 22) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); }
+    const v = g.createRadialGradient(w / 2, h / 2, w * 0.1, w / 2, h / 2, w * 0.5); v.addColorStop(0, "#00000000"); v.addColorStop(1, "#000000b0"); g.fillStyle = v; g.fillRect(0, 0, w, h);
+  });
+  const netMat = new T.MeshStandardMaterial({ map: netTex, roughness: 0.9 });
   for (const c of HOLES) {
-    const liner = new T.Mesh(new T.CylinderGeometry(c.r, c.r * 0.82, 66, 48, 1, true), linerMat);
-    liner.position.set(c.x, -33, c.z); liner.receiveShadow = true; scene.add(liner);
-    const floor = new T.Mesh(new T.CircleGeometry(c.r * 0.82, 40), hole); floor.rotation.x = -Math.PI / 2; floor.position.set(c.x, -65.5, c.z); scene.add(floor);
+    // the shaft narrows as it goes down, so from above you see its walls as a lit funnel, then the net at the bottom
+    const liner = new T.Mesh(new T.CylinderGeometry(c.r, c.r * 0.58, 50, 48, 1, true), linerMat);
+    liner.position.set(c.x, -25, c.z); liner.receiveShadow = true; scene.add(liner);
+    const floor = new T.Mesh(new T.CircleGeometry(c.r * 0.58, 40), netMat); floor.rotation.x = -Math.PI / 2; floor.position.set(c.x, -49.5, c.z); floor.receiveShadow = true; scene.add(floor);
     // the leather facing and the chrome only run around the outside of the opening, never over the felt
     const arc = c.side ? Math.PI : Math.PI * 1.5;
     const turn = c.side ? (c.py < W / 2 ? 0 : Math.PI) : Math.atan2(-c.z, -c.x) + Math.PI * 0.25 + Math.PI;
@@ -233,7 +246,11 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
     const seen = new Set();
     for (const [n, x, y] of state.balls) { placeBall(n, x, y); seen.add(n); }
     // a pocketed ball rolls over the lip, then falls down the shaft; the edge of the hole hides it as it goes
-    for (const s of state.sinking ?? []) { placeBall(s.n, s.x, s.y, { drop: (s.d ?? s.k) * R * 4.4 }); seen.add(s.n); }
+    for (const s of state.sinking ?? []) {
+      const d = s.d ?? s.k, h = HOLES.reduce((b, c) => (Math.hypot(wx(s.x) - c.x, wz(s.y) - c.z) < Math.hypot(wx(s.x) - b.x, wz(s.y) - b.z) ? c : b));
+      // while it falls it also drifts to the middle of the shaft, so it never clips the liner
+      placeBall(s.n, s.x + (h.x + L / 2 - s.x) * d, s.y + (h.z + W / 2 - s.y) * d, { drop: d * (50 - R * 2) }); seen.add(s.n);
+    }
     for (const [n, b] of balls) if (!seen.has(n)) { b.mesh.visible = false; b.x = null; }
     // cue stick and guide
     const s = state.stick;
