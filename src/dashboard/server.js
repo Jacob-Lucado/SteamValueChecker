@@ -1710,7 +1710,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             const url = new URL(req.url, origin);
             const key = `${req.method} ${url.pathname}`;
             // the hotel's paths, as the Activity asks for them (Discord puts its root at /activity) or directly
-            if (url.pathname.startsWith("/activity/") && hotel.wanted(url.pathname.slice(9))) { const inner = new URL(url.pathname.slice(9) + url.search, origin); if (await hotel.proxy(req, res, inner)) return; }
+            if (url.pathname.startsWith("/activity/") && hotel.wanted(url.pathname.slice(9), true)) { const inner = new URL(url.pathname.slice(9) + url.search, origin); if (await hotel.proxy(req, res, inner, true)) return; }
             if (url.pathname === "/activity" || url.pathname.startsWith("/activity/")) { if (await arcadeHttp(req, res, url)) return; }
             if (hotel.wanted(url.pathname) && await hotel.proxy(req, res, url)) return;
             if (url.pathname.startsWith("/api/visits/")) return visits(req, res, url);

@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.209", date: "2026-12-08", title: "Lucado Hotel works in the Arcade", items: [
+        "The hotel now loads all the way into your room inside the Activity, with its fonts, pictures and the online count working there too."
+      ] },
     { version: "2026.12.208", date: "2026-12-08", title: "Arcade sign-in and hotel fixes", items: [
         "Updates to the bot no longer sign everyone out of the Arcade, and a sign-in that Discord turns down no longer retries every second.",
         "The Lucado Hotel button now finds the hotel inside the Activity."

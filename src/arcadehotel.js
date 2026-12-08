@@ -11,6 +11,8 @@ import { WebSocketServer, WebSocket } from "ws";
 export const HOTEL_URL = (process.env.HOTEL_URL || "https://retro.steamvaluechecker.com").replace(/\/+$/, "");
 // The hotel's own paths the client asks for: the client itself, its files, photos, voice notes and a few data feeds.
 const PATHS = /^\/(?:client(?:\/|$)|hotel-files\/|camera\/|usercontent\/|api\/gamedata\/|api\/badges\/leaderboard$|api\/public\/rooms\/|hotel-gfonts\/|hotel-gstatic\/|hotel-arcade\.js$)/;
+// more of the hotel's own paths, only answered inside the Activity (the bot's site may use the same names)
+const ACTIVITY_ONLY = /^\/(?:images\/|api\/(?:online-count|online-users|user\/|users\/search))/;
 // the client's fonts come from Google, which Discord blocks too, so they come through here as well
 const FONTS = { "/hotel-gfonts/": "https://fonts.googleapis.com/", "/hotel-gstatic/": "https://fonts.gstatic.com/" };
 const TEXT = /^(?:text\/html|text\/css|application\/json|text\/plain)/;
@@ -20,7 +22,17 @@ const REWRITTEN = /(?:\.(?:css|html?|json|jsonc)|\/client\/?|\/css2?)$/;
 const WS_PATH = "/hotel-ws";
 // A small script the client's page gets in the Arcade. A stylesheet the client can't fully load (a browser may still
 // hold one from before we rewrote it) would otherwise stop the whole client from starting; this lets it carry on.
-const ARCADE_JS = `addEventListener("vite:preloadError", e => { e.preventDefault(); console.warn("[Arcade] a stylesheet didn't load; carrying on without it", e.payload); });`;
+const ARCADE_JS = `addEventListener("vite:preloadError", e => { e.preventDefault(); console.warn("[Arcade] a stylesheet didn't load; carrying on without it", e.payload); });
+// a few addresses reach the client from the game server itself, still pointing at the hotel's own site: send them here
+(() => {
+  const from = ${JSON.stringify(HOTEL_URL)}, fix = u => (typeof u === "string" && u.startsWith(from) ? u.slice(from.length) || "/" : u);
+  const f = window.fetch; window.fetch = (input, init) => f.call(window, typeof input === "string" ? fix(input) : input instanceof URL ? fix(input.href) : input, init);
+  const open = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u, ...rest) { return open.call(this, m, fix(String(u)), ...rest); };
+  for (const El of [HTMLImageElement, HTMLAudioElement, HTMLSourceElement]) {
+    const d = Object.getOwnPropertyDescriptor(El.prototype, "src"); if (!d?.set) continue;
+    Object.defineProperty(El.prototype, "src", { ...d, set(v) { d.set.call(this, fix(String(v))); } });
+  }
+})();`;
 
 export function createHotel({ clientId, publicUrl = null, now = () => Date.now(), fetchImpl = fetch, log = () => {} } = {}) {
   const allowedOrigins = publicUrl ? [new URL(publicUrl).origin] : [];
@@ -59,10 +71,10 @@ export function createHotel({ clientId, publicUrl = null, now = () => Date.now()
     const host = HOTEL_URL.replace(/^https?:\/\//, "");
     return text.split(`wss://${host}/ws`).join(wsTo).split(`ws://${host}/ws`).join(wsTo).split(HOTEL_URL).join("").split(`http://${host}`).join("");
   };
-  const wanted = pathname => PATHS.test(pathname);
+  const wanted = (pathname, inActivity = false) => PATHS.test(pathname) || (inActivity && ACTIVITY_ONLY.test(pathname));
   /** Pass one of the hotel's pages or files through. Returns false for paths that aren't the hotel's. */
-  async function proxy(req, res, url) {
-    if (!wanted(url.pathname) || !["GET", "HEAD"].includes(req.method)) return false;
+  async function proxy(req, res, url, inActivity = false) {
+    if (!wanted(url.pathname, inActivity) || !["GET", "HEAD"].includes(req.method)) return false;
     if (url.pathname === "/hotel-arcade.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" }); res.end(ARCADE_JS); return true; }
     let up;
     const font = Object.keys(FONTS).find(k => url.pathname.startsWith(k));
