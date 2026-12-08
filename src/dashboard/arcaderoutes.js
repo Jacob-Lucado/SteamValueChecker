@@ -47,7 +47,7 @@ const FILES = {
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' wss:; base-uri 'none'; form-action 'none'; "
     + "frame-ancestors https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://*.discordsays.com";
 
-export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, secret = randomBytes(32), now = () => Date.now() }) {
+export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, hotel = null, secret = randomBytes(32), now = () => Date.now() }) {
     const cache = new Map();
     const file = async name => { if (!cache.has(name)) cache.set(name, await readFile(new URL(name, PUBLIC))); return cache.get(name); };
     // Scripts and styles go out compressed (the 3D library drops from about 570 KB to 120 KB), made once per file.
@@ -161,8 +161,18 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 const user = { id: String(u.id), name: u.global_name || u.username || "Player", avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128` : `https://cdn.discordapp.com/embed/avatars/${/^\d+$/.test(String(u.id)) ? Number((BigInt(u.id) >> 22n) % 6n) : 0}.png` };
                 return out(res, 200, { access_token: r.accessToken, session: token(user), user }), true;
             }
+            // the hotel checking a sign-in code the Arcade gave out (it asks us, at our own address)
+            if (req.method === "GET" && p === "/activity/api/hotel-who") {
+                const w = hotel?.whose(url.searchParams.get("code"));
+                return send(res, w ? 200 : 404, JSON.stringify(w ?? { error: "unknown" }), { "Content-Type": "application/json", "Cache-Control": "no-store" }), true;
+            }
             if (p.startsWith("/activity/api/")) {
                 const u = who(req);
+                if (req.method === "POST" && p === "/activity/api/hotel") {
+                    if (!hotel) throw new HttpError(404, "The hotel isn't connected here.");
+                    try { return out(res, 200, await hotel.ticket({ id: u.id, name: u.name, avatar: u.avatar })), true; }
+                    catch (e) { throw new HttpError(e.status === 403 ? 403 : 503, e.message); }
+                }
                 const me = { id: u.id, name: u.name, avatar: u.avatar };
                 if (req.method === "POST" && p === "/activity/api/join") {
                     const b = await body(req);

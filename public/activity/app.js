@@ -185,7 +185,31 @@ function lobby(v) {
         v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${({ weekly: "this week's top scorer", runner: "farthest Relic Rush run this week", strike: "most Voxel Strike eliminations this week", crypt: "deepest Crypt Crawl run this week", realm: "most monsters slain in Blocklands this week" })[p.rule] ?? `first to ${p.target} win${p.target === 1 ? "" : "s"}`}${p.leader ? ` · 👑 ${p.leader.name}, ${p.leader.text}` : ""}` }))) : null,
         ...cards, h("div", { class: "startbar" }, rounds, start),
         host ? h("p", { class: "hint", text: "Everyone in the voice channel can join by opening the Activity." }) : null),
-      h("div", { class: "side" }, playersPanel(v), board)));
+      h("div", { class: "side" }, hotelCard(), playersPanel(v), board)));
+}
+
+// ---------- Lucado Hotel: the server's hangout, opened over the Arcade ----------
+// Your Discord signs you in (the first visit makes your hotel account and links it). The hotel runs in a frame over
+// everything else, so the Arcade keeps going underneath and you're back in the lobby the moment you close it.
+let hotelEl = null;
+function hotelCard() {
+  const b = h("button", { class: "btn", text: "🏨 Open the hotel" });
+  b.addEventListener("click", () => openHotel(b));
+  return h("section", { class: "hotelcard" }, h("h3", { text: "Lucado Hotel" }), h("p", { text: "Hang out in the hotel with everyone here: build rooms, trade furni, play the hotel's games. Your Discord signs you in." }), b);
+}
+async function openHotel(btn) {
+  if (hotelEl) return;
+  if (btn) { btn.disabled = true; btn.textContent = "Checking you in…"; }
+  try {
+    const t = await api("/activity/api/hotel", {});
+    if (t.created) toast(`Welcome to the hotel, ${t.username}! Your account is linked to your Discord, so you can also sign in on the hotel's website with it.`);
+    const frame = h("iframe", { class: "hotel-frame", src: `/client/index.html?sso=${encodeURIComponent(t.sso)}`, allow: "autoplay; fullscreen; clipboard-write", title: "Lucado Hotel" });
+    const close = h("button", { class: "btn small", text: "← Back to the Arcade" });
+    close.addEventListener("click", () => { hotelEl?.remove(); hotelEl = null; });
+    hotelEl = h("div", { class: "hotel" }, h("div", { class: "hotel-bar" }, close, h("b", { text: `Lucado Hotel · ${t.username}` })), frame);
+    document.body.append(hotelEl);
+  } catch (e) { toast(e.message || "The hotel didn't open. Try again."); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = "🏨 Open the hotel"; } }
 }
 
 function play(v) {

@@ -4,13 +4,19 @@
 limit_req_zone $hotel_client_ip zone=hotel_login:10m rate=10r/m;
 limit_req_zone $hotel_client_ip zone=hotel_housekeeping:10m rate=60r/m;
 limit_conn_zone $hotel_client_ip zone=hotel_conn:10m;
-limit_conn_zone $hotel_client_ip zone=hotel_ws:10m;
 
 # Fly puts the visitor's real address in Fly-Client-IP.
 map $http_fly_client_ip $hotel_client_ip {
     "" $remote_addr;
     default $http_fly_client_ip;
 }
+# Game Night Arcade relays every player's game connection from the bot's one address, tagging each one, so each
+# relayed player gets their own connection limit instead of all of them sharing the bot's.
+map $http_x_arcade_player $hotel_ws_key {
+    "" $hotel_client_ip;
+    default "arcade-$http_x_arcade_player";
+}
+limit_conn_zone $hotel_ws_key zone=hotel_ws:10m;
 
 types { application/json jsonc; }
 

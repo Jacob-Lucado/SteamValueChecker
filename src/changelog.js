@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.204", date: "2026-12-08", title: "Lucado Hotel in the Arcade", items: [
+        "The Arcade lobby has a new Lucado Hotel card: open the hotel right inside the Activity and hang out there with everyone in the call.",
+        "No password needed: your Discord signs you in. The first time, a hotel account is made for you and linked to your Discord, so you can sign in on the hotel's website with Discord too.",
+        "\"Back to the Arcade\" closes the hotel, and the Arcade carries on underneath while you're in it."
+      ] },
     { version: "2026.12.203", date: "2026-12-08", title: "A game menu with settings", items: [
         "Press Esc in any 3D game (or the ⚙ button on any Arcade screen) for the new game menu.",
         "Sound: separate sliders for master volume, sound effects, and music and ambience.",

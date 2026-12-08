@@ -36,6 +36,7 @@ import { createCoreRoutes, createInsightRoutes } from "./coreroutes.js";
 import { attachFps } from "../arcadefps.js";
 import { attachCrypt } from "../arcadecrypt.js";
 import { attachRealm } from "../arcaderealm.js";
+import { createHotel } from "../arcadehotel.js";
 import { createMiscRoutes } from "./miscroutes.js";
 import { createModRoutes } from "./modroutes.js";
 import { createRedeemRoutes } from "./redeemroutes.js";
@@ -1112,7 +1113,9 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const arcadeTimer = setInterval(() => { try { arcadeRewards.tick(); } catch { /* next time */ } }, 5 * 60_000); arcadeTimer.unref?.();
     const arcadeSvc = arcade ?? createArcade({ db, loadFacts: createFactsLoader({ db, fetchImpl: canIRunFetch }), rewards: arcadeRewards });
     const studio = createStudioRoutes({ origin, aiKeyFor: studioAiKey, cooldown, db, fetchImpl: canIRunFetch, isManager, isOwner, itad, now, rest, session, softSession });
-    const arcadeHttp = createArcadeHttp({ arcade: arcadeSvc, rest, clientId: config.clientId, send, readJson, art: u => studio.art(u) });
+    // Lucado Hotel inside the Arcade: its client and files come through this server (see arcadehotel.js)
+    const hotel = createHotel({ clientId: config.clientId, log: m => console.log(`[hotel] ${m}`) });
+    const arcadeHttp = createArcadeHttp({ arcade: arcadeSvc, rest, clientId: config.clientId, send, readJson, art: u => studio.art(u), hotel });
     const studioTimer = setInterval(() => { studio.tick().catch(() => {}); }, 30_000); studioTimer.unref?.();
     const canIRunRoutes = createCanIRunRoutes({ clientIp, db, fetchImpl: canIRunFetch, fortniteLimit, itad, now, session, softSession });
     const reqCache = new Map(); // Steam system requirements by app id, for the extension's "can I run it" line
@@ -1704,6 +1707,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             const url = new URL(req.url, origin);
             const key = `${req.method} ${url.pathname}`;
             if (url.pathname === "/activity" || url.pathname.startsWith("/activity/")) { if (await arcadeHttp(req, res, url)) return; }
+            if (hotel.wanted(url.pathname) && await hotel.proxy(req, res, url)) return;
             if (url.pathname.startsWith("/api/visits/")) return visits(req, res, url);
             if (url.pathname === "/api/public/site") return siteFeed(req, res);
             // For Fly and uptime monitors. Plain /healthz says the process and database are fine. Adding ?strict=1 also needs the Discord connection up.
@@ -2216,6 +2220,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     attachFps(server, { verify: arcadeHttp.verify, log });
     attachCrypt(server, { verify: arcadeHttp.verify, log });
     attachRealm(server, { verify: arcadeHttp.verify, log });
+    hotel.attach(server);
 
     return {
         server,
