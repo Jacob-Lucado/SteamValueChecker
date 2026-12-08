@@ -537,3 +537,8 @@ img { display: block; }
 .rr-pick b { width: 100%; text-align: center; font: 800 13px Inter, system-ui, sans-serif; color: #fff; text-shadow: 0 2px 4px #000a; }
 .rr-hero { padding: 7px 12px; border-radius: 999px; border: 2px solid #ffffff55; background: #0a0f1fcc; color: #fff; font: 700 12.5px Inter, system-ui, sans-serif; cursor: pointer; }
 .rr-hero:hover { border-color: #fff; } .rr-hero.on { border-color: #ffd23f; background: #ffd23f; color: #2a1c00; }
+/* Hop Heroes */
+.hh-hearts { color: #ff4d6d; letter-spacing: .08em; }
+.hh-pad { display: none; } .hh-pad.on { display: block; position: absolute; inset: 0; pointer-events: none; }
+.hh-b { position: absolute; bottom: 24px; width: 68px; height: 68px; border-radius: 50%; border: 2px solid #ffffff66; background: #0a0f1f99; color: #fff; font-size: 26px; pointer-events: auto; touch-action: none; }
+.hh-b.l { left: 20px; } .hh-b.r { left: 100px; } .hh-b.j { right: 24px; width: 84px; height: 84px; background: #ffd23f99; }

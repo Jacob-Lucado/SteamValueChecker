@@ -336,5 +336,57 @@ const runner = {
     ranked: g => (g.over ? [...g.seats].sort((a, b) => runScore(b) - runScore(a)).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: runScore(s), dist: Math.floor(s.dist) })) : null)
 };
 
-export const TURN_GAMES = { blackjack, connect4, liars, runner, fps: fpsGame };
+// ---------- Hop Heroes: a side-scrolling platformer race ----------
+// Everyone gets the same level from one seed and races to the flag. The browser runs the jumping; the server keeps how far
+// each hero got, their gems and stomps, hearts left, and when they reached the flag. Finishing first is worth the most.
+const HOP_LEAD = 5000, HOP_LIMIT = 4 * 60_000, HOP_SILENT = 15_000;
+export const HOP_LEN = 360;
+export const hopScore = s => (s.done ? 2000 + Math.max(0, Math.round((HOP_LIMIT / 1000 - s.time) * 8)) : Math.floor(s.best) * 3) + s.gems * 10 + s.stomps * 25;
+const hop = {
+    name: "Hop Heroes", min: 1, max: 8,
+    create(players, { rand, now }) {
+        return { kind: "hop", seed: Math.floor(rand() * 2 ** 31), startAt: now + HOP_LEAD, limit: now + HOP_LEAD + HOP_LIMIT, over: false, log: [], len: HOP_LEN,
+            seats: players.slice(0, 8).map(p => ({ ...seat(p), x: 0, y: 0, best: 0, gems: 0, stomps: 0, hearts: 3, done: false, out: false, time: 0, at: now + HOP_LEAD,
+                // bots: when they'd reach the flag (seconds) if they make it, and where they'd run out of hearts if not
+                botFinish: p.bot ? 55 + rand() * 60 * (1.3 - (p.skill ?? 0.55)) : null, botFall: p.bot && rand() < 0.35 ? 60 + rand() * (HOP_LEN - 100) : null })) };
+    },
+    act(g, id, m, { now }) {
+        const s = g.seats.find(x => x.id === id);
+        if (!s) return "You're not in this race.";
+        if (s.done || s.out || g.over) return null;
+        const t = (now - g.startAt) / 1000; if (t < 0) return null;
+        const x = Number(m.x), y = Number(m.y);
+        if (Number.isFinite(x)) { s.x = Math.max(0, Math.min(x, 11 * t + 20, HOP_LEN + 6)); s.best = Math.max(s.best, s.x); } // no outrunning the level
+        if (Number.isFinite(y)) s.y = Math.max(-20, Math.min(40, y));
+        const gems = Math.floor(Number(m.gems)); if (Number.isFinite(gems)) s.gems = Math.max(s.gems, Math.min(gems, Math.ceil(s.best / 2.5) + 5));
+        const st = Math.floor(Number(m.stomps)); if (Number.isFinite(st)) s.stomps = Math.max(s.stomps, Math.min(st, 40));
+        const hp = Math.floor(Number(m.hearts)); if (Number.isFinite(hp)) s.hearts = Math.max(0, Math.min(5, hp));
+        s.at = now;
+        if (m.type === "finish" && s.best >= HOP_LEN - 10 && t >= 15) { s.done = true; s.time = Math.round(t * 10) / 10; say(g, `🏁 ${s.name} reached the flag in ${s.time.toFixed(1)}s!`); }
+        if (m.type === "out") { s.out = true; say(g, `💀 ${s.name} ran out of hearts at ${Math.floor(s.best)} m.`); }
+        return null;
+    },
+    step(g, { now, present }) {
+        if (g.over) return false;
+        const t = (now - g.startAt) / 1000; let changed = false;
+        if (t < 0) return false;
+        for (const s of g.seats) {
+            if (s.done || s.out) continue;
+            if (s.bot) {
+                s.x = s.best = Math.min(HOP_LEN, (t / s.botFinish) * HOP_LEN); s.gems = Math.floor(s.best / 9 * (0.5 + s.skill)); s.stomps = Math.floor(s.best / 60 * s.skill * 3); changed = true;
+                if (s.botFall && s.best >= s.botFall) { s.out = true; s.hearts = 0; say(g, `💀 ${s.name} ran out of hearts at ${Math.floor(s.best)} m.`); }
+                else if (t >= s.botFinish) { s.done = true; s.time = Math.round(t * 10) / 10; say(g, `🏁 ${s.name} reached the flag in ${s.time.toFixed(1)}s!`); }
+            } else if (!present(s.id) || now - s.at > HOP_SILENT) { s.out = true; say(g, `${s.name} left the race.`); changed = true; }
+        }
+        if (g.seats.every(s => s.done || s.out) || now >= g.limit) { g.over = true; changed = true; }
+        return changed;
+    },
+    view(g, me) {
+        return { kind: "hop", seed: g.seed, startAt: g.startAt, limit: g.limit, over: g.over, len: g.len, log: g.log.slice(-4),
+            players: g.seats.map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, x: Math.round(s.x * 10) / 10, y: Math.round(s.y * 10) / 10, best: Math.floor(s.best), gems: s.gems, stomps: s.stomps, hearts: s.hearts, done: s.done, out: s.out, time: s.time, score: hopScore(s), me: s.id === me })) };
+    },
+    ranked: g => (g.over ? [...g.seats].sort((a, b) => hopScore(b) - hopScore(a)).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: hopScore(s), done: s.done, time: s.time })) : null)
+};
+
+export const TURN_GAMES = { blackjack, connect4, liars, runner, fps: fpsGame, hop };
 export { bjValue, c4Win, c4Best };

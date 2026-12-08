@@ -94,6 +94,22 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
   }
   // ---------- Voxel Strike: the shooter runs full screen from its own files ----------
   let fpsRun = null;
+  // ---------- Hop Heroes: the platformer, also in its own file ----------
+  let hopRun = null;
+  function hopScreen(v, t) {
+    if (!hopRun || hopRun.seed !== t.seed) {
+      hopRun?.ctl?.destroy?.();
+      const el = h("div", { class: "rr" }, h("div", { class: "rr-loading", text: "Building the level…" }));
+      hopRun = { seed: t.seed, el, ctl: null };
+      const mine = hopRun;
+      import("./platformer.js").then(m => {
+        if (hopRun !== mine) return;
+        mine.ctl = m.mountHop(el, { h, sfx, clock: serverNow, getRace: () => (S.view?.turn?.kind === "hop" ? S.view.turn : null),
+          report: move => api("api/move", { instance: S.instance, move }).catch(() => {}) });
+      }).catch(() => { el.replaceChildren(h("div", { class: "rr-loading", text: "Hop Heroes needs 3D graphics, which this device can't do right now." })); });
+    }
+    return h("div", { class: "screen rrscreen" }, turnHeader(v, "⭐ Hop Heroes"), hopRun.el);
+  }
   function fpsScreen(v, t) {
     if (!fpsRun || fpsRun.match !== t.match) {
       fpsRun?.ctl?.destroy?.();
@@ -109,6 +125,7 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     const t = v.turn;
     if (t.kind === "runner") return runnerScreen(v, t);
     if (t.kind === "fps") return fpsScreen(v, t);
+    if (t.kind === "hop") return hopScreen(v, t);
     // little sounds as things happen
     const sig = JSON.stringify([t.phase, t.hand, t.dealer?.cards?.length, t.seats?.map(s => s.cards?.length ?? s.count), t.last, t.bid, Boolean(t.reveal)]);
     if (turnSeen && sig !== turnSeen) { if (t.kind === "connect4") sfx.play("chip"); else if (t.kind === "liars") sfx.play(t.reveal ? "rail" : "card"); else sfx.play("card"); }

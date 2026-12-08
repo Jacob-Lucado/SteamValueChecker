@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.193", date: "2026-12-07", title: "New in the Arcade: Hop Heroes", items: [
+        "Hop Heroes is a side-scrolling platformer race through a forest. Everyone plays the same level at once, and the first to the flag wins.",
+        "Run, jump (hold for a higher jump), stomp skeletons, bump ? blocks for gems, bounce on springs up to high ledges, and hop pipes, pits, staircases and stepping stones. Watch out for bombs.",
+        "You've got three hearts. Fall in a pit and you're back at the last checkpoint with one less.",
+        "Pick your hero during the countdown. Other players run alongside you as see-through ghosts, and a race strip at the top shows how far along everyone is.",
+        "Phones get on-screen move and jump buttons."
+      ] },
     { version: "2026.12.192", date: "2026-12-07", title: "Relic Rush: pick your hero, and skeletons give chase", items: [
         "Run as a Knight, Barbarian, Mage, Ranger, Rogue or Hooded Rogue. Pick during the countdown, and your choice is remembered for next time.",
         "Your hero runs, jumps, lands, dodge-rolls under lintels and falls with proper animations, and runs faster as you speed up.",
