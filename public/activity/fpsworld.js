@@ -2,10 +2,15 @@
 // where the walls are, how a player moves and where a bullet stops. No DOM, no Three.js: plain math.
 
 export const SX = 56, SY = 14, SZ = 56; // the arena in 1 m blocks (x, y up, z)
+// block kinds: cobblestone floor, stone bricks, wooden crate, dark planks, mossy bricks, plain stone, iron bars, oak log
 export const B = { AIR: 0, FLOOR: 1, WALL: 2, CRATE: 3, NEON: 4, PINK: 5, STONE: 6, GLASS: 7, TRIM: 8 };
 export const TICK = 30;                  // server updates a second
-export const MATCH_MS = 5 * 60_000, KILL_GOAL = 30, RESPAWN_MS = 3000, SHIELD_MS = 1500, MAX_HP = 100;
-export const P = { r: 0.3, h: 1.7, hc: 1.2, eye: 1.55, eyec: 1.05, walk: 5.2, run: 7.4, crouch: 2.6, jump: 7.4, grav: 22, step: 1.05 };
+// Team Domination: holding a point scores 1 a second for your team, a kill scores 5; first to 400 (or the most after 5 minutes) wins
+// all three sit on the middle line, so neither team starts closer to any of them
+export const POINTS = [{ id: "A", x: 18.5, y: 1, z: 27.5 }, { id: "B", x: 27.5, y: 1, z: 27.5 }, { id: "C", x: 37.5, y: 1, z: 27.5 }];
+export const CAP_R = 3.6, CAP_MS = 4000, KILL_PTS = 5;
+export const MATCH_MS = 5 * 60_000, KILL_GOAL = 30, TEAM_GOAL = 400, RESPAWN_MS = 2000, SHIELD_MS = 1500, MAX_HP = 100;
+export const P = { r: 0.3, h: 1.7, hc: 1.2, eye: 1.55, eyec: 1.05, walk: 7.2, run: 9.6, crouch: 3.4, jump: 8.8, grav: 24, step: 1.05 };
 
 // Weapons. dmg per bullet; head = headshot multiplier; rpm; spread in radians (hip / aimed); far = falloff start/end metres.
 export const WEAPONS = {
@@ -28,10 +33,10 @@ export function buildMap() {
     }
   };
   box(0, 0, 0, SX - 1, 0, SZ - 1, B.FLOOR);                                    // the floor
-  for (const [a, b] of [[0, 0], [SX - 1, SX - 1]]) box(a, 1, 0, b, 7, SZ - 1, B.WALL); // outer walls
-  for (const [a, b] of [[0, 0], [SZ - 1, SZ - 1]]) box(0, 1, a, SX - 1, 7, b, B.WALL);
-  box(0, 8, 0, SX - 1, 8, 0, B.NEON); box(0, 8, SZ - 1, SX - 1, 8, SZ - 1, B.NEON); box(0, 8, 0, 0, 8, SZ - 1, B.NEON); box(SX - 1, 8, 0, SX - 1, 8, SZ - 1, B.NEON);
-  for (let i = 4; i < SX - 4; i += 6) { box(i, 3, 0, i, 3, 0, B.PINK); box(i, 3, SZ - 1, i, 3, SZ - 1, B.PINK); box(0, 3, i, 0, 3, i, B.PINK); box(SX - 1, 3, i, SX - 1, 3, i, B.PINK); }
+  for (const [a, b] of [[0, 0], [SX - 1, SX - 1]]) box(a, 1, 0, b, 4, SZ - 1, B.WALL); // outer walls, low enough to see the town over them
+  for (const [a, b] of [[0, 0], [SZ - 1, SZ - 1]]) box(0, 1, a, SX - 1, 4, b, B.WALL);
+  box(0, 5, 0, SX - 1, 5, 0, B.TRIM); box(0, 5, SZ - 1, SX - 1, 5, SZ - 1, B.TRIM); box(0, 5, 0, 0, 5, SZ - 1, B.TRIM); box(SX - 1, 5, 0, SX - 1, 5, SZ - 1, B.TRIM); // a log cap along the top
+  for (let i = 4; i < SX - 4; i += 6) { box(i, 2, 0, i, 2, 0, B.PINK); box(i, 2, SZ - 1, i, 2, SZ - 1, B.PINK); box(0, 2, i, 0, 2, i, B.PINK); box(SX - 1, 2, i, SX - 1, 2, i, B.PINK); }
 
   // the central tower: two floors, open doorways on every side, a ring walk on top
   const c0 = 23, c1 = 32;
@@ -69,6 +74,15 @@ export function buildMap() {
 
 export const SPAWNS = [[2.5, 1, 2.5], [53.5, 1, 2.5], [2.5, 1, 53.5], [53.5, 1, 53.5], [27.5, 1, 6.5], [27.5, 1, 49.5], [6.5, 1, 27.5], [49.5, 1, 27.5],
   [7.5, 4, 7.5], [48.5, 4, 7.5], [7.5, 4, 48.5], [48.5, 4, 48.5], [18.5, 1, 9.5], [37.5, 1, 46.5], [9.5, 1, 37.5], [46.5, 1, 18.5]];
+
+// Blue spawns on the south half (low z), red on the north. Torches hang on these wall spots (x, y, z, which way they face).
+export const TEAM_SPAWNS = { blue: SPAWNS.filter(s => s[2] < SZ / 2 - 1), red: SPAWNS.filter(s => s[2] > SZ / 2 + 1) };
+export const TORCHES = (() => {
+  const t = [];
+  for (let i = 6; i < SX - 4; i += 8) { t.push([i + 0.5, 3.4, 1.12, 0, 1]); t.push([i + 0.5, 3.4, SZ - 1.12, 0, -1]); t.push([1.12, 3.4, i + 0.5, 1, 0]); t.push([SX - 1.12, 3.4, i + 0.5, -1, 0]); }
+  for (const [x, z, dx, dz] of [[27.5, 22.88, 0, -1], [27.5, 33.12, 0, 1], [22.88, 27.5, -1, 0], [33.12, 27.5, 1, 0]]) t.push([x, 3.2, z, dx, dz]);
+  return t;
+})();
 
 export function makeWorld() {
   const g = buildMap();

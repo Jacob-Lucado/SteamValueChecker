@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.182", date: "2026-12-07", title: "Voxel Strike: Team Domination in a blocky town", items: [
+        "Voxel Strike got a full makeover. It's now a bright daytime town with grass, brick, wooden decks, pine trees, little houses and clouds drifting by.",
+        "Matches are red vs blue Team Domination. Stand on A, B or C to capture it, and every point your team holds scores each second. Kills are worth 5. First team to 400, or the most after 5 minutes, wins.",
+        "New look in your hands: chunky painted guns held by blocky arms in your team's color. Players are blocky characters with name tags and health bars, red for enemies and blue for teammates.",
+        "A new HUD: time left and a player list at the top left, both team scores and the A/B/C status up top, coins and the killfeed at the top right, big yellow damage numbers, and your ammo right next to the crosshair.",
+        "Match chat is in. Press Enter, type your message, and press Enter again to send it.",
+        "You earn coins for every elimination (more for headshots) and for capturing points. Movement is faster too."
+      ] },
     { version: "2026.12.181", date: "2026-12-07", title: "New in the Arcade: Voxel Strike", items: [
         "Voxel Strike is a blocky arena shooter, live in your voice channel: a Pulse Rifle, a Scatter Cannon and a scoped Rail Sniper, in a neon arena with a two-floor tower, bridges and sniper decks.",
         "First to 30 eliminations or the most after 5 minutes wins. Headshots, kill streaks, a killfeed, a scoreboard (hold Tab) and red arrows that show where you're being hit from.",

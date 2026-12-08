@@ -2,7 +2,7 @@
 // Players move on their own screens and tell us where they are (we check it's possible); every shot is decided here,
 // against where everyone was at the moment the shooter saw them (we keep a second of history for that).
 import { WebSocketServer } from "ws";
-import { makeWorld, hitboxes, rayBox, raySphere, falloff, dirFrom, WEAPONS, WEAPON_LIST, SPAWNS, P, TICK, MATCH_MS, KILL_GOAL, RESPAWN_MS, SHIELD_MS, MAX_HP } from "../public/activity/fpsworld.js";
+import { makeWorld, hitboxes, rayBox, raySphere, falloff, dirFrom, WEAPONS, WEAPON_LIST, SPAWNS, TEAM_SPAWNS, POINTS, CAP_R, CAP_MS, KILL_PTS, P, TICK, MATCH_MS, TEAM_GOAL, RESPAWN_MS, SHIELD_MS, MAX_HP } from "../public/activity/fpsworld.js";
 
 const world = makeWorld();
 const matches = new Map(); // match id -> match
@@ -12,24 +12,29 @@ const COLORS = ["#4dd8ff", "#ff5fd2", "#fbbf24", "#3ddc97", "#8b6cff", "#fb7185"
 
 function newMatch({ players, rand, now, onEnd }) {
   const id = Math.floor(rand() * 2 ** 40).toString(36);
-  const m = { id, startAt: now + LEAD_MS, endAt: now + LEAD_MS + MATCH_MS, over: false, players: new Map(), feed: [], events: [], rand, onEnd, timer: null, seq: 0 };
-  players.forEach((p, i) => m.players.set(p.id, fighter(m, p, i)));
+  const m = { id, startAt: now + LEAD_MS, endAt: now + LEAD_MS + MATCH_MS, over: false, players: new Map(), feed: [], events: [], rand, onEnd, timer: null, seq: 0, score: { blue: 0, red: 0 },
+    // capture points: who owns each, and how far the team standing on it has got (-1 all blue ... 1 all red)
+    points: POINTS.map(p => ({ ...p, owner: null, cap: 0 })), pointAcc: 0 };
+  // red vs blue: people are split first, then bots even the teams out
+  const people = players.filter(p => !p.bot), bots = players.filter(p => p.bot);
+  people.forEach((p, i) => m.players.set(p.id, fighter(m, p, i, i % 2 ? "red" : "blue")));
+  bots.forEach((p, i) => { const blue = [...m.players.values()].filter(f => f.team === "blue").length, red = m.players.size - blue; m.players.set(p.id, fighter(m, p, people.length + i, blue <= red ? "blue" : "red")); });
   for (const f of m.players.values()) spawn(m, f, now + LEAD_MS - 1000);
   matches.set(id, m);
   m.timer = setInterval(() => { try { tick(m, Date.now()); } catch (e) { console.error("[fps]", e); } }, 1000 / TICK); m.timer.unref?.();
   return m;
 }
-function fighter(m, p, i) {
-  return { id: p.id, name: p.name, avatar: p.avatar ?? null, bot: Boolean(p.bot), skill: p.skill ?? 0.55, color: COLORS[i % COLORS.length],
+function fighter(m, p, i, team) {
+  return { id: p.id, name: p.name, avatar: p.avatar ?? null, bot: Boolean(p.bot), skill: p.skill ?? 0.55, color: COLORS[i % COLORS.length], team, coins: 0, skin: Math.floor(m.rand() * 1e6), chatAt: 0,
     x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, crouch: false, ground: true, hp: MAX_HP, alive: false, respawnAt: 0, shieldUntil: 0, lastHurt: 0,
     weapon: "rifle", ammo: Object.fromEntries(WEAPON_LIST.map(w => [w, WEAPONS[w].mag])), reloadUntil: 0, nextShot: 0, kills: 0, deaths: 0, streak: 0, best: 0, headshots: 0,
     hist: [], sock: null, rtt: 80, seen: 0, ai: { target: null, goal: null, react: 0, strafe: 1, strafeAt: 0, stuck: 0 } };
 }
 // spawn somewhere far from everyone else
 function spawn(m, f, at) {
-  const others = [...m.players.values()].filter(o => o !== f && o.alive);
+  const others = [...m.players.values()].filter(o => o !== f && o.alive && o.team !== f.team);
   let best = SPAWNS[0], bestD = -1;
-  for (const s of SPAWNS) { const d = others.length ? Math.min(...others.map(o => Math.hypot(o.x - s[0], o.z - s[2]))) : m.rand() * 100; if (d + m.rand() * 6 > bestD) { bestD = d; best = s; } }
+  for (const s of TEAM_SPAWNS[f.team] ?? SPAWNS) { const d = others.length ? Math.min(...others.map(o => Math.hypot(o.x - s[0], o.z - s[2]))) : m.rand() * 100; if (d + m.rand() * 6 > bestD) { bestD = d; best = s; } }
   Object.assign(f, { x: best[0], y: best[1], z: best[2], vx: 0, vy: 0, vz: 0, yaw: Math.atan2(best[0] - 28, best[2] - 28), pitch: 0, hp: MAX_HP, alive: true, shieldUntil: at + SHIELD_MS, crouch: false, ground: true,
     ammo: Object.fromEntries(WEAPON_LIST.map(w => [w, WEAPONS[w].mag])), reloadUntil: 0, hist: [] });
   emit(m, { e: "spawn", id: f.id, p: [f.x, f.y, f.z] });
@@ -59,7 +64,7 @@ function fire(m, f, { w, dirs, o }, now) {
     const wall = world.ray(eye[0], eye[1], eye[2], d[0], d[1], d[2], 160).t;
     let best = null;
     for (const t of m.players.values()) {
-      if (t === f || !t.alive) continue;
+      if (t === f || !t.alive || t.team === f.team) continue; // no friendly fire: bullets pass through teammates
       const [x, y, z, c] = f.bot ? [t.x, t.y, t.z, t.crouch] : past(t, at), hb = hitboxes(x, y, z, c);
       const th = raySphere(eye, d, hb.head), tb = rayBox(eye, d, hb.box);
       const hit = th !== null && (tb === null || th <= tb + 0.15) ? { t: th, head: true } : tb !== null ? { t: tb, head: false } : null;
@@ -72,16 +77,17 @@ function fire(m, f, { w, dirs, o }, now) {
   for (const [t, h] of hits) hurt(m, f, t, Math.round(h.dmg), h.head, w, now);
 }
 function hurt(m, f, t, dmg, head, w, now) {
-  if (!t.alive || now < t.shieldUntil) return;
+  if (!t.alive || now < t.shieldUntil || t.team === f.team) return;
   t.hp -= dmg; t.lastHurt = now;
   emit(m, { e: "hit", by: f.id, to: t.id, dmg, head, hp: Math.max(0, t.hp), from: [+f.x.toFixed(1), +f.z.toFixed(1)] });
   if (t.hp > 0) return;
   t.alive = false; t.respawnAt = now + RESPAWN_MS; t.deaths++; t.streak = 0;
   f.kills++; f.streak++; f.best = Math.max(f.best, f.streak); if (head) f.headshots++;
+  f.coins += head ? 15 : 10; m.score[f.team] += KILL_PTS;
   const line = { by: f.id, to: t.id, w, head, at: now };
   m.feed.push(line); if (m.feed.length > 6) m.feed.shift();
   emit(m, { e: "kill", ...line, streak: f.streak });
-  if (f.kills >= KILL_GOAL) end(m, now);
+  if (m.score[f.team] >= TEAM_GOAL) end(m, now);
 }
 
 const turnTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from)); // the short way round
@@ -91,18 +97,24 @@ function botThink(m, f, now, dt) {
   const visible = t => { const dx = t.x - f.x, dy = t.y + 1.3 - eye[1], dz = t.z - f.z, d = Math.hypot(dx, dy, dz); return world.ray(eye[0], eye[1], eye[2], dx / d, dy / d, dz / d, d).t >= d - 0.4 ? d : null; };
   if (!ai.target || !ai.target.alive || now > ai.retarget) {
     let best = null, bd = Infinity;
-    for (const t of m.players.values()) if (t !== f && t.alive && now >= t.shieldUntil - 500) { const d = visible(t); if (d !== null && d < bd) { bd = d; best = t; } }
+    for (const t of m.players.values()) if (t !== f && t.alive && t.team !== f.team && now >= t.shieldUntil - 500) { const d = visible(t); if (d !== null && d < bd) { bd = d; best = t; } }
     if (best !== ai.target) ai.react = now + 350 + (1 - f.skill) * 500;
     ai.target = best; ai.retarget = now + 600;
   }
   const t = ai.target && ai.target.alive ? ai.target : null, dist = t ? visible(t) : null;
   // where to go: toward the target, or a wander goal
-  if (!ai.goal || Math.hypot(ai.goal[0] - f.x, ai.goal[2] - f.z) < 2 || now > ai.goalUntil) { const s = SPAWNS[Math.floor(m.rand() * SPAWNS.length)]; ai.goal = [s[0] + (m.rand() - 0.5) * 6, s[1], s[2] + (m.rand() - 0.5) * 6]; ai.goalUntil = now + 9000; }
+  // mostly go and take a point the team doesn't hold; sometimes roam
+  const want = m.points.filter(p => p.owner !== f.team);
+  if (!ai.goal || (Math.hypot(ai.goal[0] - f.x, ai.goal[2] - f.z) < 2 && !ai.holding) || now > ai.goalUntil) {
+    if (want.length && m.rand() < 0.8) { const p = want.sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[m.rand() < 0.7 ? 0 : want.length - 1]; ai.goal = [p.x + (m.rand() - 0.5) * 3, p.y, p.z + (m.rand() - 0.5) * 3]; ai.goalUntil = now + 14000; }
+    else { const s = SPAWNS[Math.floor(m.rand() * SPAWNS.length)]; ai.goal = [s[0] + (m.rand() - 0.5) * 6, s[1], s[2] + (m.rand() - 0.5) * 6]; ai.goalUntil = now + 9000; }
+  }
+  ai.holding = m.points.some(p => p.owner !== f.team && Math.hypot(p.x - f.x, p.z - f.z) < 3); // stay on a point until it's ours
   const gx = t && dist !== null ? t.x : ai.goal[0], gz = t && dist !== null ? t.z : ai.goal[2];
   let ang = Math.atan2(-(gx - f.x), -(gz - f.z));
   if (now > ai.strafeAt) { ai.strafe = m.rand() < 0.5 ? -1 : 1; ai.strafeAt = now + 600 + m.rand() * 900; }
   const wantDist = f.weapon === "shotgun" ? 4 : f.weapon === "sniper" ? 22 : 11;
-  let fwd = t && dist !== null ? (dist > wantDist + 2 ? 1 : dist < wantDist - 3 ? -0.6 : 0) : 1, side = t && dist !== null ? ai.strafe * 0.9 : 0;
+  let fwd = t && dist !== null ? (dist > wantDist + 2 ? 1 : dist < wantDist - 3 ? -0.6 : 0) : ai.holding ? 0 : 1, side = t && dist !== null ? ai.strafe * 0.9 : ai.holding ? ai.strafe * 0.4 : 0;
   const speed = P.walk * (t ? 0.9 : 1);
   f.vx = (-Math.sin(ang) * fwd + Math.cos(ang) * side) * speed; f.vz = (-Math.cos(ang) * fwd - Math.sin(ang) * side) * speed;
   const bx = f.x, bz = f.z;
@@ -139,12 +151,23 @@ function tick(m, now) {
     if (f.reloadUntil && now >= f.reloadUntil) f.reloadUntil = 0;
     remember(f, now);
   }
-  if (now >= m.endAt) return end(m, now);
+  // capture points: a point slides toward the only team standing on it; owned points score every second
+  for (const pt of m.points) {
+    let blue = 0, red = 0;
+    for (const f of m.players.values()) if (f.alive && Math.hypot(f.x - pt.x, f.z - pt.z) < CAP_R && Math.abs(f.y - pt.y) < 3) { if (f.team === "blue") blue++; else red++; }
+    if (now < m.startAt || (blue && red) || (!blue && !red)) continue; // contested or empty: it holds where it is
+    const dir = red ? 1 : -1, before = pt.owner;
+    pt.cap = Math.max(-1, Math.min(1, pt.cap + dir * dt * 1000 / CAP_MS * Math.min(2, blue + red) ** 0.5));
+    if (pt.cap >= 1) pt.owner = "red"; else if (pt.cap <= -1) pt.owner = "blue"; else if (pt.owner && Math.sign(pt.cap) !== (pt.owner === "red" ? 1 : -1)) pt.owner = null;
+    if (pt.owner !== before && pt.owner) { emit(m, { e: "cap", pt: pt.id, team: pt.owner }); for (const f of m.players.values()) if (f.alive && f.team === pt.owner && Math.hypot(f.x - pt.x, f.z - pt.z) < CAP_R) f.coins += 5; }
+  }
+  if (now >= m.startAt) { m.pointAcc += dt; while (m.pointAcc >= 1) { m.pointAcc -= 1; for (const pt of m.points) if (pt.owner) m.score[pt.owner]++; } }
+  if (m.score.blue >= TEAM_GOAL || m.score.red >= TEAM_GOAL || now >= m.endAt) return end(m, now);
   broadcast(m, now);
 }
 function snapshot(m, now) {
-  return { t: "s", now, start: m.startAt, endAt: m.endAt, feed: m.feed,
-    pl: [...m.players.values()].map(f => [f.id, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), +f.yaw.toFixed(3), +f.pitch.toFixed(3), f.alive ? 1 : 0, Math.ceil(f.hp), f.weapon, f.crouch ? 1 : 0, f.kills, f.deaths, now < f.shieldUntil ? 1 : 0]) };
+  return { t: "s", now, start: m.startAt, endAt: m.endAt, feed: m.feed, score: m.score, goal: TEAM_GOAL, pts: m.points.map(p => [p.id, p.owner === "red" ? 1 : p.owner === "blue" ? -1 : 0, +p.cap.toFixed(2)]),
+    pl: [...m.players.values()].map(f => [f.id, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), +f.yaw.toFixed(3), +f.pitch.toFixed(3), f.alive ? 1 : 0, Math.ceil(f.hp), f.weapon, f.crouch ? 1 : 0, f.kills, f.deaths, now < f.shieldUntil ? 1 : 0, f.team === "red" ? 1 : 0, f.coins]) };
 }
 function broadcast(m, now) {
   const snap = snapshot(m, now), ev = m.events; m.events = [];
@@ -156,9 +179,13 @@ function broadcast(m, now) {
 }
 function end(m, now) {
   if (m.over) return; m.over = true; clearInterval(m.timer);
-  const ranked = [...m.players.values()].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths).map(f => ({ id: f.id, name: f.name, avatar: f.avatar, bot: f.bot, score: f.kills * 100 + f.headshots * 25, kills: f.kills, deaths: f.deaths }));
+  const winner = m.score.blue === m.score.red ? null : m.score.blue > m.score.red ? "blue" : "red";
+  // the winning team gets a bonus, so playing for the team pays
+  const ranked = [...m.players.values()].map(f => ({ id: f.id, name: f.name, avatar: f.avatar, bot: f.bot, team: f.team, score: f.kills * 100 + f.headshots * 25 + (f.team === winner ? 300 : 0), kills: f.kills, deaths: f.deaths, coins: f.coins }))
+    .sort((a, b) => b.score - a.score || a.deaths - b.deaths);
+  m.winner = winner;
   m.ranked = ranked;
-  const msg = JSON.stringify({ t: "end", ranked });
+  const msg = JSON.stringify({ t: "end", ranked, winner, score: m.score });
   for (const f of m.players.values()) { try { f.sock?.send(msg); f.sock?.close(1000, "match over"); } catch { /* gone */ } }
   setTimeout(() => matches.delete(m.id), 60_000).unref?.();
   m.onEnd?.(ranked);
@@ -177,7 +204,7 @@ export function attachFps(server, { verify, path = "/activity/ws", log = () => {
     wss.handleUpgrade(req, socket, head, ws => {
       try { f.sock?.close(4000, "joined again"); } catch { /* fine */ }
       f.sock = ws; f.seen = Date.now();
-      ws.send(JSON.stringify({ t: "hello", you: f.id, color: f.color, roster: [...m.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, bot: p.bot })), ...snapshot(m, Date.now()) }));
+      ws.send(JSON.stringify({ t: "hello", you: f.id, color: f.color, roster: [...m.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, bot: p.bot, team: p.team, skin: p.skin })), team: f.team, ...snapshot(m, Date.now()) }));
       ws.on("message", raw => {
         let d; try { d = JSON.parse(raw); } catch { return; }
         const now = Date.now(); f.seen = now;
@@ -192,6 +219,10 @@ export function attachFps(server, { verify, path = "/activity/ws", log = () => {
           f.lastIn = now; f.yaw = Number(d.yaw) || 0; f.pitch = Math.max(-1.55, Math.min(1.55, Number(d.pitch) || 0));
           if (WEAPONS[d.w] && d.w !== f.weapon) { f.weapon = d.w; f.nextShot = Math.max(f.nextShot, now + 250); }
           return;
+        }
+        if (d.t === "chat") { // the match chat: plain text, short, one line a second
+          const text = String(d.text ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 90);
+          if (!text || now - f.chatAt < 1000) return; f.chatAt = now; emit(m, { e: "chat", id: f.id, text }); return;
         }
         if (d.t === "fire") return fire(m, f, { w: String(d.w), dirs: Array.isArray(d.dirs) ? d.dirs.filter(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) : [] }, now);
         if (d.t === "reload" && WEAPONS[d.w] && f.alive && !f.reloadUntil && f.ammo[d.w] < WEAPONS[d.w].mag) { f.reloadUntil = now + WEAPONS[d.w].reload; f.ammo[d.w] = WEAPONS[d.w].mag; f.weapon = d.w; }
@@ -210,7 +241,8 @@ export const fpsGame = {
     const g = { kind: "fps", match: null, over: false, ranked: null, log: [] };
     // fill quiet matches with bots so there's always something to shoot at
     const crew = players.slice(0, 8).map(p => ({ ...p })); let b = 0;
-    while (crew.length < 4) { const n = BOT_NAMES[b++ % BOT_NAMES.length]; crew.push({ id: "bot-fps-" + n.toLowerCase() + "-" + b, name: n + " 🤖", bot: true, skill: 0.35 + rand() * 0.4 }); }
+    // at least 4 fighters, and even teams
+    while (crew.length < 4 || (crew.length % 2 && crew.length < 8)) { const n = BOT_NAMES[b++ % BOT_NAMES.length]; crew.push({ id: "bot-fps-" + n.toLowerCase() + "-" + b, name: n + " 🤖", bot: true, skill: 0.35 + rand() * 0.4 }); }
     const m = newMatch({ players: crew, rand, now, onEnd: ranked => { g.ranked = ranked; g.over = true; } });
     g.match = m.id;
     return g;
