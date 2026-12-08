@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.187", date: "2026-12-07", title: "Relic Rush: ancient ruins, real animation, truly endless", items: [
+        "Relic Rush now runs along a crumbling temple causeway at golden hour, built from the same ruins as Voxel Strike: mossy flagstones, carved pillars with lamps, hanging moss, and broken walls sinking into the abyss.",
+        "New obstacles: jump fallen columns, slide under stone lintels, and dodge giant skulls, gold chests and broken pillars. The relics are now spinning ancient coins.",
+        "You're a blocky explorer with a hat and backpack. The run cycle keeps time with your speed instead of flailing faster and faster, and there's a proper jump tuck, a slide, a lean into lane changes, a dip when you land, and a fall when you crash.",
+        "The course is endless now. Before, the path could stop being built after the first stretch, and every race ended after 6 minutes. Now it keeps going until the last runner falls."
+      ] },
     { version: "2026.12.186", date: "2026-12-07", title: "Voxel Strike fixes", items: [
         "Fixed your own character being drawn in front of you and following you around.",
         "Fixed everyone showing up as \"Player\": names, the player list, the killfeed and chat show real names again.",

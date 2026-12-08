@@ -291,7 +291,8 @@ const liars = {
 // ---------- Relic Rush: an endless runner race ----------
 // Everyone runs the same course (built in each browser from one shared seed) at the same moment. The server only keeps
 // the race: how far each runner got, their relics, and when they fell. Score = metres run + 5 per relic.
-const RUN_LEAD = 4000, RUN_LIMIT = 6 * 60_000, RUN_SILENT = 12_000;
+// the race lasts until the last runner falls; the hour is only a safety net for a race nobody ends
+const RUN_LEAD = 4000, RUN_LIMIT = 60 * 60_000, RUN_SILENT = 12_000;
 /** The farthest anyone can have run after t seconds: 9 m/s, speeding up 0.12 m/s every second, up to 22 m/s. */
 export function runMax(t) { if (t <= 0) return 0; const tc = (22 - 9) / 0.12; return t <= tc ? 9 * t + 0.06 * t * t : 9 * tc + 0.06 * tc * tc + 22 * (t - tc); }
 export const runScore = s => Math.floor(s.dist) + s.coins * 5;
@@ -322,7 +323,7 @@ const runner = {
             if (s.dead) continue;
             if (s.bot) {
                 s.dist = Math.min(runMax(t) * (0.9 + 0.1 * s.skill), s.fallAt); s.coins = Math.floor(s.dist / 11 * (0.6 + s.skill)); changed = true;
-                if (s.dist >= s.fallAt) { s.dead = true; s.why = ["hit an obelisk", "missed a turn", "tripped a laser", "fell into the void"][Math.floor(s.fallAt) % 4]; g.log.push(`${s.name} ${s.why} at ${Math.floor(s.dist).toLocaleString("en-US")} m.`); }
+                if (s.dist >= s.fallAt) { s.dead = true; s.why = ["ran into the ruins", "missed a turn", "tripped over a fallen column", "fell into the abyss"][Math.floor(s.fallAt) % 4]; g.log.push(`${s.name} ${s.why} at ${Math.floor(s.dist).toLocaleString("en-US")} m.`); }
             } else if (!present(s.id) || now - s.at > RUN_SILENT) { s.dead = true; s.why = "left the race"; g.log.push(`${s.name} left the race.`); changed = true; }
         }
         if (g.seats.every(s => s.dead) || now >= g.limit) { g.over = true; changed = true; }

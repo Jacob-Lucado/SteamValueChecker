@@ -2,6 +2,7 @@
 // Everyone gets the same course from the race's seed, so a race is fair without sending the course around.
 // The server only hears how far you got (a few times a second) and when you fall.
 import * as T from "./three-0.187.js";
+import { loadRuins, imgTex, voxGeo } from "./voxkit.js";
 
 const LANE = 1.7, TILE = 6, RUN_W = LANE * 3 + 0.9;
 const speedAt = t => Math.min(22, 9 + 0.12 * Math.max(0, t));
@@ -38,18 +39,13 @@ function makeCourse(seed) {
 
 // ---- textures, drawn in code ----
 function tex(w, h, draw, rep) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep); } return t; }
-const stoneTex = () => tex(512, 512, (g, w, h) => {
-  g.fillStyle = "#3b3f55"; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 9000; i++) { const v = 40 + Math.random() * 40; g.fillStyle = `rgba(${v},${v + 4},${v + 18},.35)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-  g.strokeStyle = "#1c1f2e"; g.lineWidth = 6; for (let y = 0; y <= h; y += 128) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-  for (let y = 0; y < h; y += 128) for (let x = (y / 128) % 2 ? 64 : 0; x <= w; x += 170) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 128); g.stroke(); }
-  g.strokeStyle = "rgba(77,216,255,.5)"; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2 - 70, h / 2); g.lineTo(w / 2 + 70, h / 2); g.moveTo(w / 2, h / 2 - 40); g.lineTo(w / 2, h / 2 + 40); g.stroke(); // a rune
-}, [1, 1]);
-const skyTex = () => tex(2048, 1024, (g, w, h) => {
-  const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#05030f"); bg.addColorStop(0.5, "#120a2e"); bg.addColorStop(1, "#04020a"); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  for (const [x, y, r, c] of [[0.2, 0.42, 380, "rgba(139,108,255,.35)"], [0.65, 0.5, 460, "rgba(77,216,255,.22)"], [0.85, 0.38, 300, "rgba(255,95,210,.25)"]]) { const n = g.createRadialGradient(w * x, h * y, 0, w * x, h * y, r); n.addColorStop(0, c); n.addColorStop(1, "transparent"); g.fillStyle = n; g.fillRect(0, 0, w, h); }
-  for (let i = 0; i < 2600; i++) { const a = Math.random(); g.fillStyle = `rgba(255,255,255,${a * a})`; const s = Math.random() < 0.03 ? 2.4 : 1.1; g.fillRect(Math.random() * w, Math.random() * h, s, s); }
+// golden hour up top, the abyss below the causeway
+const skyTex = () => tex(16, 512, (g, w, h) => {
+  const bg = g.createLinearGradient(0, 0, 0, h);
+  for (const [at, c] of [[0, "#3f6fb8"], [0.32, "#9db6dd"], [0.46, "#ffcf98"], [0.5, "#f0a46a"], [0.56, "#5a3a3a"], [0.75, "#1a1218"], [1, "#07060a"]]) bg.addColorStop(at, c);
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
 });
+const faceTex = () => tex(32, 32, g => { g.fillStyle = "#f1c27d"; g.fillRect(0, 0, 32, 32); g.fillStyle = "#4a2c16"; g.fillRect(0, 0, 32, 8); g.fillStyle = "#fff"; g.fillRect(6, 14, 6, 5); g.fillRect(20, 14, 6, 5); g.fillStyle = "#2a3b8f"; g.fillRect(9, 14, 3, 5); g.fillRect(23, 14, 3, 5); g.fillStyle = "#7a3b2e"; g.fillRect(11, 24, 10, 2); });
 
 export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   const canvas = document.createElement("canvas"); canvas.className = "rr-canvas";
@@ -62,38 +58,51 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.outputColorSpace = T.SRGBColorSpace;
-  const scene = new T.Scene(); scene.fog = new T.Fog(0x0b0620, 30, 150);
+  const scene = new T.Scene(); scene.fog = new T.Fog(0xe9b98a, 40, 170);
   const camera = new T.PerspectiveCamera(62, 16 / 9, 0.1, 900);
-  scene.add(new T.HemisphereLight(0x9ab8ff, 0x1a0b2e, 1.1));
-  const sun = new T.DirectionalLight(0xffe8d0, 1.6); sun.position.set(-6, 12, 8); scene.add(sun);
+  scene.add(new T.HemisphereLight(0xffe7c9, 0x3a3326, 1.35));
+  const sun = new T.DirectionalLight(0xffcf9a, 2.4); sun.position.set(-8, 10, -14); scene.add(sun);
   const sky = new T.Mesh(new T.SphereGeometry(600, 48, 24), new T.MeshBasicMaterial({ map: skyTex(), side: T.DoubleSide, fog: false })); scene.add(sky);
 
-  // ---- materials ----
-  const stone = new T.MeshStandardMaterial({ map: stoneTex(), roughness: 0.85, color: 0xb9c0e0 });
-  const edgeGlow = new T.MeshStandardMaterial({ color: 0x0a3550, emissive: 0x4dd8ff, emissiveIntensity: 2.2 });
-  const laser = new T.MeshStandardMaterial({ color: 0x400018, emissive: 0xff2d7a, emissiveIntensity: 3, transparent: true, opacity: 0.92 });
-  const barrier = new T.MeshStandardMaterial({ color: 0x3a1400, emissive: 0xff7a1a, emissiveIntensity: 2.4 });
-  const pylon = new T.MeshStandardMaterial({ color: 0x2a2d40, roughness: 0.5, metalness: 0.6 });
-  const obelisk = new T.MeshStandardMaterial({ color: 0x24203a, roughness: 0.35, metalness: 0.4 });
-  const glyph = new T.MeshStandardMaterial({ color: 0x1a0b40, emissive: 0x8b6cff, emissiveIntensity: 2.5 });
-  const gem = new T.MeshStandardMaterial({ color: 0xffd54a, emissive: 0xffa500, emissiveIntensity: 1.4, roughness: 0.2, metalness: 0.6, flatShading: true });
-  const voidEdge = new T.MeshStandardMaterial({ color: 0x220a33, emissive: 0xff5fd2, emissiveIntensity: 2 });
+  // ---- materials: stone from the ruins pack (filled in once it has loaded) ----
+  let R = null;
+  const flat = (color, extra = {}) => new T.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...extra });
+  const stoneTop = flat(0x8a8a8a), stoneSide = flat(0x6a6a6a), crack = flat(0x7a7a7a);
+  const slabMat = [stoneSide, stoneSide, stoneTop, stoneSide, stoneSide, stoneSide];
+  const voxMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), glowMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: 0xffb050, emissiveIntensity: 0.6 });
+  const arrowMat = flat(0xffd23f, { emissive: 0xffa500, emissiveIntensity: 1.2 }), voidEdge = flat(0x2a1a14);
   const G = {
-    floor: new T.BoxGeometry(RUN_W, 0.6, TILE), edge: new T.BoxGeometry(0.12, 0.12, 1), column: new T.CylinderGeometry(0.42, 0.5, 4.4, 10), ring: new T.TorusGeometry(0.5, 0.06, 8, 24),
-    log: new T.BoxGeometry(RUN_W - 0.4, 0.18, 0.18), post: new T.BoxGeometry(0.22, 0.9, 0.22), beam: new T.BoxGeometry(RUN_W - 0.4, 0.14, 0.14), tallpost: new T.BoxGeometry(0.22, 2.6, 0.22),
-    obelisk: new T.CylinderGeometry(0.42, 0.62, 2.6, 4), glyph: new T.BoxGeometry(0.06, 0.9, 0.5), gem: new T.SphereGeometry(0.24, 6, 2)
+    floor: new T.BoxGeometry(RUN_W, 2.4, TILE), edge: new T.BoxGeometry(0.3, 0.22, 1), lintel: new T.BoxGeometry(RUN_W + 0.6, 0.9, 0.7)
   };
+  // a model from the pack, standing on its base; s is metres per voxel (sy stretches height)
+  function vox(name, { s = 0.1, sy, mat = voxMat } = {}) {
+    if (!R) return new T.Group();
+    const m = new T.Mesh(voxGeo(name, R.models[name]), mat); m.scale.set(s, sy ?? s, s); return m;
+  }
+  loadRuins().then(d => {
+    R = d;
+    const t = k => imgTex(d.tex[k]);
+    // the causeway slab: mossy flagstones on top, brick down the sides (6 m of slab ≈ one 6.6 m picture)
+    const top = t("mossTop"), side = t("wallSide"); side.repeat.set(1, 2.4 / 6.5);
+    stoneTop.map = top; stoneTop.color.set(0xffffff); stoneSide.map = side; stoneSide.color.set(0xffffff); crack.map = t("crackTop"); crack.color.set(0xffffff);
+    for (const m of [stoneTop, stoneSide, crack]) m.needsUpdate = true;
+    if (!st.turning) buildWorld();
+  }).catch(() => { /* plain stone it is */ });
 
-  // ---- the runner: a little figure in a glowing suit ----
-  const suit = new T.MeshStandardMaterial({ color: 0x1b2a4a, roughness: 0.45, metalness: 0.3 }), trim = new T.MeshStandardMaterial({ color: 0x0a2030, emissive: 0x4dd8ff, emissiveIntensity: 2 });
+  // ---- the runner: a blocky explorer ----
+  const skin = flat(0xf1c27d), shirt = flat(0xd9a05b), pants = flat(0x4a3a2a), boots = flat(0x2b1d12), hat = flat(0x7a5530);
   const me = new T.Group(); scene.add(me);
   const part = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); return m; };
   const body = new T.Group(); me.add(body);
-  const torso = part(new T.BoxGeometry(0.55, 0.7, 0.32), suit, 0, 1.15, 0), head = part(new T.SphereGeometry(0.2, 20, 14), suit, 0, 1.68, 0), visor = part(new T.BoxGeometry(0.3, 0.09, 0.05), trim, 0, 1.7, -0.18), belt = part(new T.BoxGeometry(0.57, 0.06, 0.34), trim, 0, 0.84, 0);
-  body.add(torso, head, visor, belt);
-  const limb = (x, y, len, w) => { const g = new T.Group(); g.position.set(x, y, 0); const m = part(new T.BoxGeometry(w, len, w), suit, 0, -len / 2, 0); const glow = part(new T.BoxGeometry(w + 0.02, 0.05, w + 0.02), trim, 0, -len + 0.05, 0); g.add(m, glow); body.add(g); return g; };
-  const armL = limb(-0.36, 1.45, 0.6, 0.15), armR = limb(0.36, 1.45, 0.6, 0.15), legL = limb(-0.15, 0.82, 0.8, 0.18), legR = limb(0.15, 0.82, 0.8, 0.18);
-  const halo = new T.PointLight(0x4dd8ff, 6, 6); halo.position.set(0, 1.2, 0.4); me.add(halo);
+  const head = new T.Mesh(new T.BoxGeometry(0.46, 0.46, 0.46), [skin, skin, hat, skin, skin, new T.MeshStandardMaterial({ map: faceTex(), roughness: 0.9 })]); head.position.set(0, 1.66, 0);
+  const brim = part(new T.BoxGeometry(0.62, 0.06, 0.62), hat, 0, 1.9, 0), crown = part(new T.BoxGeometry(0.42, 0.16, 0.42), hat, 0, 1.98, 0);
+  const torso = part(new T.BoxGeometry(0.5, 0.62, 0.28), shirt, 0, 1.12, 0), belt = part(new T.BoxGeometry(0.52, 0.07, 0.3), boots, 0, 0.84, 0);
+  const pack = part(new T.BoxGeometry(0.38, 0.44, 0.16), hat, 0, 1.16, 0.22);
+  body.add(head, brim, crown, torso, belt, pack);
+  // limbs hang from a pivot at the shoulder or hip, so they swing like real ones
+  const limb = (x, y, len, w, mat, end) => { const g = new T.Group(); g.position.set(x, y, 0); g.add(part(new T.BoxGeometry(w, len, w), mat, 0, -len / 2, 0)); g.add(part(new T.BoxGeometry(w + 0.02, 0.14, w + 0.04), end, 0, -len + 0.07, -0.01)); body.add(g); return g; };
+  const armL = limb(-0.34, 1.4, 0.58, 0.18, shirt, skin), armR = limb(0.34, 1.4, 0.58, 0.18, shirt, skin), legL = limb(-0.13, 0.82, 0.82, 0.22, pants, boots), legR = limb(0.13, 0.82, 0.82, 0.22, pants, boots);
+  me.traverse(o => { if (o.isMesh) o.castShadow = true; });
 
   // ---- the world: one straight stretch at a time, rebuilt at each fork ----
   const course = makeCourse(getRace().seed);
@@ -102,45 +111,69 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     if (!heading) group.position.set((lane - 1) * LANE, y, -(s - frameS));
     else { const jz = -(j.s - frameS), along = s - j.s; group.position.set(heading * along, y, jz + heading * (lane - 1) * LANE); group.rotation.y = -heading * Math.PI / 2; }
   }
+  const hash = n => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
   function buildWorld() {
-    if (world) { scene.remove(world); world.traverse(o => { if (o.isMesh && o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose(); }); }
+    if (world) { scene.remove(world); world.traverse(o => { if (o.isMesh && o.geometry && !Object.values(G).includes(o.geometry) && !o.userData.shared) o.geometry.dispose(); }); }
     world = new T.Group(); scene.add(world);
+    // make sure the course exists well past the next fork before looking for it (this is what keeps it endless)
+    course.ensure(frameS + 600);
     const j = course.junctions.find(x => x.s > frameS + 1); nextJ = j;
     const end = j ? j.s + 1.8 : frameS + 400; course.ensure(end + 80);
     const gaps = course.items.filter(it => it.type === "gap" && it.s1 > frameS - 10 && it.s < end);
-    const solid = (a, b, heading) => { // a run of floor from a to b (course metres), with glowing edges and columns
+    const solid = (a, b, heading) => { // a run of causeway from a to b (course metres), with curbs and ruins either side
       const len = b - a; if (len <= 0.05) return;
       const grp = new T.Group(); world.add(grp);
-      for (let o = 0; o < len; o += TILE) { const l = Math.min(TILE, len - o), f = new T.Mesh(G.floor, stone); f.scale.z = l / TILE; f.position.set(0, -0.3, -(o + l / 2)); grp.add(f); } // 6 m slabs, so the stone keeps its size
-      for (const sx of [-1, 1]) { const e = new T.Mesh(G.edge, edgeGlow); e.scale.z = len; e.position.set(sx * RUN_W / 2, 0.02, -len / 2); grp.add(e); }
+      for (let o = 0; o < len; o += TILE) { const l = Math.min(TILE, len - o), f = new T.Mesh(G.floor, slabMat); f.scale.z = l / TILE; f.position.set(0, -1.2, -(o + l / 2)); f.receiveShadow = true; grp.add(f); }
+      for (const sx of [-1, 1]) { const e = new T.Mesh(G.edge, crack); e.scale.z = len; e.position.set(sx * (RUN_W / 2 - 0.15), 0.11, -len / 2); grp.add(e); }
       for (let c = Math.ceil(a / 12) * 12; c < b; c += 12) for (const sx of [-1, 1]) {
-        const col = new T.Mesh(G.column, stone); col.position.set(sx * (RUN_W / 2 + 0.9), 1.6, -(c - a)); grp.add(col);
-        const ring = new T.Mesh(G.ring, edgeGlow); ring.rotation.x = Math.PI / 2; ring.position.set(sx * (RUN_W / 2 + 0.9), 2.3 + Math.sin(c) * 0.6, -(c - a)); grp.add(ring);
+        const r = hash(c * 3 + sx), x = sx * (RUN_W / 2 + 1.1), z = -(c - a);
+        // carved pillars, some broken off, with a lamp on every other one and moss now and then
+        const p = r < 0.65 ? vox("PillarSquare", { s: 0.07 }) : vox("PillarRoundCut", { s: 0.1 }); p.position.set(x, -0.2, z); grp.add(p);
+        if (r < 0.65 && (c / 12) % 2 === 0) { const l = vox("WallLight", { s: 0.06, mat: glowMat }); l.position.set(x - sx * 0.95, 2.2, z); l.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2; grp.add(l); }
+        if (r > 0.8) { const m = vox(r > 0.9 ? "MossXL" : "MossMD", { s: 0.07 }); m.position.set(x - sx * 0.9, r < 0.65 ? 1.6 : 0.8, z); m.rotation.y = sx > 0 ? Math.PI : 0; grp.add(m); }
+        // further out: broken walls and fallen blocks, half sunk into the abyss
+        if (hash(c + 7 * sx) < 0.35) { const w = vox(hash(c) < 0.5 ? "WallBrokenMD" : "WallBrokenXL", { s: 0.1 }); w.position.set(sx * (RUN_W / 2 + 5 + hash(c * 5) * 4), -2.5 - hash(c * 9) * 2, z); w.rotation.y = (hash(c * 11) - 0.5) * 0.6; grp.add(w); }
+        if (hash(c * 2 + sx) < 0.18) { const bl = vox(hash(c * 13) < 0.5 ? "BlockMossMD" : "BlockCrackMD", { s: 0.08 }); bl.position.set(sx * (RUN_W / 2 + 9 + hash(c) * 6), -4 - hash(c * 3) * 3, z); bl.rotation.y = hash(c * 17) * 3; grp.add(bl); }
       }
       if (!heading) grp.position.set(0, 0, -(a - frameS));
       else { const jz = -(j.s - frameS); grp.position.set(heading * (a - j.s), 0, jz); grp.rotation.y = -heading * Math.PI / 2; }
     };
-    // straight floor up to the fork (or far ahead), skipping the gaps
+    // straight causeway up to the fork (or far ahead), broken where the gaps are
     let a = frameS - 12;
-    for (const gp of gaps) { solid(a, gp.s, 0); const glowL = new T.Mesh(G.log, voidEdge); glowL.position.set(0, 0.01, -(gp.s - frameS)); const glowR = glowL.clone(); glowR.position.z = -(gp.s1 - frameS); world.add(glowL, glowR); a = gp.s1; }
+    for (const gp of gaps) { solid(a, gp.s, 0); for (const z of [gp.s, gp.s1]) { const e = new T.Mesh(G.lintel, voidEdge); e.scale.set(1, 0.3, 0.3); e.position.set(0, -0.1, -(z - frameS)); world.add(e); } a = gp.s1; }
     solid(a, end, 0);
-    if (j) { // the branch you turn onto, and a wall of void ahead
+    if (j) { // the branch you turn onto, an arrow on the floor, and a ruined wall where the path ends
       solid(j.s - RUN_W / 2, j.s + 70, j.dir);
-      const arrow = new T.Mesh(new T.BoxGeometry(1.6, 0.08, 0.4), edgeGlow); arrow.position.set(j.dir * 1.2, 0.05, -(j.s - frameS) + 0.0); world.add(arrow);
+      const arrow = new T.Mesh(new T.BoxGeometry(1.6, 0.08, 0.4), arrowMat); arrow.position.set(j.dir * 1.2, 0.05, -(j.s - frameS)); world.add(arrow);
+      const wall = vox("WallNormalMD", { s: 0.1 }); wall.rotation.y = Math.PI / 2; wall.position.set(0, -0.2, -(j.s - frameS) - RUN_W / 2 - 0.6); world.add(wall);
     }
     for (const it of course.items) {
       if (it.type === "gap" || it.s < frameS - 5 || it.s > end) continue;
       const g = new T.Group(); g.userData.it = it;
-      if (it.type === "coin") { const m = new T.Mesh(G.gem, gem); g.add(m); placeAlong(g, it.s, it.lane, it.y, j, 0); g.userData.spin = m; }
-      else if (it.type === "log") { const bar = new T.Mesh(G.log, barrier); bar.position.y = 0.55; g.add(bar); for (const sx of [-1, 1]) { const p = new T.Mesh(G.post, pylon); p.position.set(sx * (RUN_W / 2 - 0.2), 0.45, 0); g.add(p); } placeAlong(g, it.s, 1, 0, j, 0); }
-      else if (it.type === "beam") { const bar = new T.Mesh(G.beam, laser); bar.position.y = 1.25; g.add(bar); const bar2 = bar.clone(); bar2.position.y = 1.85; g.add(bar2); for (const sx of [-1, 1]) { const p = new T.Mesh(G.tallpost, pylon); p.position.set(sx * (RUN_W / 2 - 0.2), 1.3, 0); g.add(p); } placeAlong(g, it.s, 1, 0, j, 0); }
-      else if (it.type === "block") for (const ln of it.lanes) { const b = new T.Group(); const o = new T.Mesh(G.obelisk, obelisk); o.rotation.y = Math.PI / 4; o.position.y = 1.3; b.add(o); const gl = new T.Mesh(G.glyph, glyph); gl.position.set(0, 1.4, 0.36); b.add(gl); placeAlong(b, it.s, ln, 0, j, 0); world.add(b); }
+      if (it.type === "coin") { // an ancient coin, turning
+        const m = vox(["CoinRuby", "CoinEmerald", "CoinAmethyst"][Math.floor(hash(it.s) * 3)], { s: 0.045, mat: glowMat }); m.rotation.x = Math.PI / 2; m.position.set(0, -0.1, 0.12);
+        const spin = new T.Group(); spin.add(m); g.add(spin); placeAlong(g, it.s, it.lane, it.y, j, 0); g.userData.spin = spin;
+      } else if (it.type === "log") { // a fallen column across the path: jump it
+        const col = vox("PillarRoundCut", { s: 0.05, sy: (RUN_W - 0.3) / 37 }); col.rotation.z = Math.PI / 2; col.position.set((RUN_W - 0.3) / 2, 0.42, -0.3); g.add(col);
+        placeAlong(g, it.s, 1, 0, j, 0);
+      } else if (it.type === "beam") { // a stone lintel on two broken posts: slide under it
+        const top = new T.Mesh(G.lintel, [crack, crack, stoneTop, crack, crack, crack]); top.position.y = 1.25 + 0.45 + 0.05; g.add(top);
+        for (const sx of [-1, 1]) { const p = vox("PillarSquareCut", { s: 0.03, sy: 2.2 / 37 }); p.position.set(sx * (RUN_W / 2 + 0.05), 0, 0); g.add(p); }
+        const moss = vox("MossMD", { s: 0.06 }); moss.position.set(-1.2, 0.3, 0.2); g.add(moss);
+        placeAlong(g, it.s, 1, 0, j, 0);
+      } else if (it.type === "block") for (const ln of it.lanes) { // something in the lane: a giant skull, a toppled chest, or a broken pillar
+        const b = new T.Group(), r = hash(it.s * 7 + ln);
+        if (r < 0.34) { const k = vox(r < 0.17 ? "Skull" : "SkullCracked", { s: 0.1 }); k.rotation.y = Math.PI; b.add(k); }
+        else if (r < 0.6) { const c = vox("ChestBaseGold", { s: 0.07 }); c.rotation.y = Math.PI / 2; const lid = vox("ChestCover", { s: 0.07 }); lid.rotation.y = Math.PI / 2; lid.position.y = 15 * 0.07; b.add(c, lid); }
+        else { const p = vox("PillarSquareCut", { s: 0.06 }); b.add(p); }
+        placeAlong(b, it.s, ln, 0, j, 0); world.add(b);
+      }
       if (g.children.length) world.add(g);
     }
   }
 
   // ---- the run ----
-  const st = { s: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, coins: 0, dead: false, why: null, fallY: 0, taken: new Set(), turning: null, lastReport: 0, started: false, ix: 0, gone: 0 };
+  const st = { s: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, coins: 0, dead: false, why: null, fallY: 0, taken: new Set(), turning: null, lastReport: 0, started: false, ix: 0, gone: 0, phase: 0, deadT: 0, land: 0 };
   frameS = 0; buildWorld();
   const alive = () => !st.dead;
   function die(why) { if (st.dead) return; st.dead = true; st.why = why; sfx?.play("lose"); report({ type: "dead", dist: st.s, coins: st.coins, why }); }
@@ -176,10 +209,10 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
       if (it.s > s + 1.5) break;
       if (it.type === "coin") { if (!st.taken.has(it) && Math.abs(it.s - s) < 0.7 && it.lane === st.lane && Math.abs(it.y - (st.y + 0.8)) < 1.0) { st.taken.add(it); st.coins++; sfx?.play("chip"); } continue; }
       const s1 = it.s1 ?? it.s; if (s + half < it.s || s - half > s1) continue;
-      if (it.type === "log" && st.y < 0.72) return die("tripped an energy barrier");
-      if (it.type === "beam" && st.y + height > 1.15) return die("ran into a laser");
-      if (it.type === "block" && it.lanes.some(ln => Math.abs(st.x - (ln - 1) * LANE) < 0.75)) return die("hit an obelisk");
-      if (it.type === "gap" && st.y <= 0.001) { st.fallY = 0.001; return die("fell into the void"); }
+      if (it.type === "log" && st.y < 0.72) return die("tripped over a fallen column");
+      if (it.type === "beam" && st.y + height > 1.15) return die("smacked into a stone lintel");
+      if (it.type === "block" && it.lanes.some(ln => Math.abs(st.x - (ln - 1) * LANE) < 0.75)) return die("ran into the ruins");
+      if (it.type === "gap" && st.y <= 0.001) { st.fallY = 0.001; return die("fell into the abyss"); }
     }
     if (nextJ && s > nextJ.s + 1.8 && !st.turning) { st.fallY = 0.001; die("missed a turn"); }
   }
@@ -200,7 +233,8 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     if (st.started && alive()) {
       const v = speedAt(t);
       st.s += v * dt;
-      if (st.vy || st.y > 0) { st.vy -= GRAV * dt; st.y = Math.max(0, st.y + st.vy * dt); if (st.y === 0) st.vy = 0; }
+      if (st.vy || st.y > 0) { st.vy -= GRAV * dt; st.y = Math.max(0, st.y + st.vy * dt); if (st.y === 0) { st.vy = 0; st.land = 0.18; } }
+      st.phase += dt * v * 1.05; // the stride keeps time with the ground going by
       if (st.slide > 0) st.slide -= dt;
       st.x += ((st.lane - 1) * LANE - st.x) * Math.min(1, dt * 14);
       if (st.turning) {
@@ -219,10 +253,23 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     // the runner and the camera
     const pz = -(st.s - frameS);
     me.position.set(st.x, st.y, pz);
-    const run = st.started && alive() ? now / 1000 * speedAt(t) * 0.9 : 0, sliding = st.slide > 0;
-    body.rotation.x = sliding ? -1.1 : (st.y > 0 ? -0.15 : -0.08); body.position.y = sliding ? -0.55 : 0;
-    const sw = Math.sin(run) * (st.y > 0 ? 0.3 : 0.9);
-    armL.rotation.x = sw; armR.rotation.x = -sw; legL.rotation.x = -sw; legR.rotation.x = sw;
+    // the body: run cycle, jump tuck, slide, lean into lane changes, squash on landing, fall over when it's over
+    const sliding = st.slide > 0 && alive(), air = st.y > 0.02 && alive(), running = st.started && alive();
+    if (st.dead) st.deadT = Math.min(1, st.deadT + dt * 3);
+    if (st.land > 0) st.land -= dt;
+    const sw = Math.sin(st.phase), lift = Math.abs(Math.cos(st.phase));
+    const ease = (o, v, k = 14) => o + (v - o) * Math.min(1, dt * k);
+    let bx = 0.12, by = 0, bz = 0, aL = -sw * 0.85, aR = sw * 0.85, lL = sw * 0.95, lR = -sw * 0.95;
+    if (!running && !st.dead) { bx = 0; aL = aR = lL = lR = 0; by = Math.sin(now / 500) * 0.01; }
+    if (running) by = lift * 0.07 - (st.land > 0 ? 0.12 * (st.land / 0.18) : 0);
+    if (air) { bx = 0.05; aL = -2.4; aR = -2.2; lL = -1.1; lR = 0.35; by = 0; }
+    if (sliding) { bx = -1.2; by = 0.28; bz = -0.35; aL = -0.4; aR = -0.4; lL = -0.15; lR = 0.15; }
+    if (st.dead && !st.fallY) { bx = -1.45 * st.deadT; by = 0.2 * st.deadT; aL = aR = -2.6 * st.deadT; lL = lR = 0; }
+    body.rotation.x = ease(body.rotation.x, -bx); body.position.y = ease(body.position.y, by, 20); body.position.z = ease(body.position.z, bz);
+    armL.rotation.x = ease(armL.rotation.x, aL, 18); armR.rotation.x = ease(armR.rotation.x, aR, 18); legL.rotation.x = ease(legL.rotation.x, lL, 18); legR.rotation.x = ease(legR.rotation.x, lR, 18);
+    // lean toward the lane you're moving into
+    const drift = (st.lane - 1) * LANE - st.x;
+    me.rotation.z = ease(me.rotation.z, alive() ? -drift * 0.22 : 0, 10); me.rotation.y = ease(me.rotation.y, alive() ? -drift * 0.12 : 0, 10);
     camX += (st.x * 0.6 - camX) * Math.min(1, dt * 6);
     camera.position.set(camX, 3.1 + st.y * 0.4, pz + 6.2); camera.lookAt(st.x * 0.4, 1.2 + st.y * 0.3, pz - 7);
     sky.position.copy(camera.position);
