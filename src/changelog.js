@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.205", date: "2026-12-08", title: "Blocklands textures fixed", items: [
+        "Blocklands' block textures and hotbar icons now come built into the game, so they always show up instead of going missing inside Discord."
+      ] },
     { version: "2026.12.204", date: "2026-12-08", title: "Lucado Hotel in the Arcade", items: [
         "The Arcade lobby has a new Lucado Hotel card: open the hotel right inside the Activity and hang out there with everyone in the call.",
         "No password needed: your Discord signs you in. The first time, a hotel account is made for you and linked to your Discord, so you can sign in on the hotel's website with Discord too.",

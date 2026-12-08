@@ -617,7 +617,7 @@ img { display: block; }
 .bl-canvas { cursor: default; image-rendering: pixelated; }
 .bl { font-family: Inter, system-ui, sans-serif; }
 .bl-ico { display: inline-block; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; vertical-align: middle; }
-.bl-tile { display: inline-block; width: 30px; height: 30px; background-image: url(./art/realm-atlas.png); background-size: 1600% 1600%; image-rendering: pixelated; }
+.bl-tile { display: inline-block; width: 30px; height: 30px; background-image: var(--atlas, url(./art/realm-atlas.png)); background-size: 1600% 1600%; image-rendering: pixelated; }
 .bl-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; }
 .bl-cross::before, .bl-cross::after { content: ""; position: absolute; background: #fffd; box-shadow: 0 0 2px #000; }
 .bl-cross::before { left: 10px; top: 2px; width: 2px; height: 18px; } .bl-cross::after { left: 2px; top: 10px; width: 18px; height: 2px; }
@@ -634,7 +634,7 @@ img { display: block; }
 .bl-slot > u { position: absolute; left: 4px; top: 1px; font: 700 9px Inter, sans-serif; text-decoration: none; opacity: .55; }
 .bl-slot .bl-ico { width: 28px; height: 28px; filter: drop-shadow(0 1px 1px #000a); }
 .bl-hearts { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); display: flex; gap: 1px; margin-left: -110px; }
-.bl-heart { width: 18px; height: 18px; background: url(./art/realm-atlas.png) 0 calc(200% / 15) / 1600% 1600%; image-rendering: pixelated; }
+.bl-heart { width: 18px; height: 18px; background: var(--atlas, url(./art/realm-atlas.png)) 0 calc(200% / 15) / 1600% 1600%; image-rendering: pixelated; }
 .bl-heart.empty { background-position: calc(100% / 15) calc(200% / 15); }
 .bl-heart.half { -webkit-mask: linear-gradient(90deg, #000 50%, #0007 50%); mask: linear-gradient(90deg, #000 50%, #0007 50%); }
 .bl-armor { position: absolute; left: 50%; bottom: 68px; margin-left: 120px; display: flex; gap: 4px; align-items: center; font: 800 12px Inter, sans-serif; }
