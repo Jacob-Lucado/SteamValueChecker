@@ -79,7 +79,13 @@ function take(v) {
 }
 
 // ---------- starting up ----------
-async function signIn() {
+let signingIn = null, signFailedAt = 0;
+function signIn() {
+  // if Discord just said no, don't ask again on every check-in: wait a little, then try once more
+  if (Date.now() - signFailedAt < 15_000) return Promise.reject(new Error("Signing you back in… if this keeps up, close the Activity and open it again."));
+  return (signingIn ??= doSignIn().catch(e => { signFailedAt = Date.now(); throw e; }).finally(() => { signingIn = null; }));
+}
+async function doSignIn() {
   const { code } = await sdk.commands.authorize({ client_id: CLIENT, response_type: "code", state: "", prompt: "none", scope: ["identify"] });
   const t = await api("api/token", { code });
   session = t.session; me = t.user;
@@ -201,9 +207,9 @@ async function openHotel(btn) {
   if (hotelEl) return;
   if (btn) { btn.disabled = true; btn.textContent = "Checking you in…"; }
   try {
-    const t = await api("/activity/api/hotel", {});
+    const t = await api("api/hotel", {});
     if (t.created) toast(`Welcome to the hotel, ${t.username}! Your account is linked to your Discord, so you can also sign in on the hotel's website with it.`);
-    const frame = h("iframe", { class: "hotel-frame", src: `/client/index.html?sso=${encodeURIComponent(t.sso)}`, allow: "autoplay; fullscreen; clipboard-write", title: "Lucado Hotel" });
+    const frame = h("iframe", { class: "hotel-frame", src: `client/index.html?sso=${encodeURIComponent(t.sso)}`, allow: "autoplay; fullscreen; clipboard-write", title: "Lucado Hotel" });
     const close = h("button", { class: "btn small", text: "← Back to the Arcade" });
     close.addEventListener("click", () => { hotelEl?.remove(); hotelEl = null; });
     hotelEl = h("div", { class: "hotel" }, h("div", { class: "hotel-bar" }, close, h("b", { text: `Lucado Hotel · ${t.username}` })), frame);

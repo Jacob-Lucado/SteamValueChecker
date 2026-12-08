@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.208", date: "2026-12-08", title: "Arcade sign-in and hotel fixes", items: [
+        "Updates to the bot no longer sign everyone out of the Arcade, and a sign-in that Discord turns down no longer retries every second.",
+        "The Lucado Hotel button now finds the hotel inside the Activity."
+      ] },
     { version: "2026.12.207", date: "2026-12-08", title: "Blocklands: the world shows up", items: [
         "Fixed the bug that left Blocklands as empty sky: the ground, trees and water now draw properly."
       ] },

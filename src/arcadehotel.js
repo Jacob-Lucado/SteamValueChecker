@@ -75,7 +75,7 @@ export function createHotel({ clientId, now = () => Date.now(), fetchImpl = fetc
     const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 4 * 1024 * 1024 });
     server.on("upgrade", (req, socket, head) => {
       let url; try { url = new URL(req.url, "http://x"); } catch { return; }
-      if (url.pathname !== WS_PATH) return;
+      if (url.pathname !== WS_PATH && url.pathname !== "/activity" + WS_PATH) return;
       // only the Activity's own pages may open it, the same rule the hotel has for its own site
       const origin = String(req.headers.origin ?? "");
       if (activityHost && origin !== `https://${activityHost}`) { socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); socket.destroy(); return; }

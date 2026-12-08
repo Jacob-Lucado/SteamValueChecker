@@ -1115,7 +1115,10 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const studio = createStudioRoutes({ origin, aiKeyFor: studioAiKey, cooldown, db, fetchImpl: canIRunFetch, isManager, isOwner, itad, now, rest, session, softSession });
     // Lucado Hotel inside the Arcade: its client and files come through this server (see arcadehotel.js)
     const hotel = createHotel({ clientId: config.clientId, log: m => console.log(`[hotel] ${m}`) });
-    const arcadeHttp = createArcadeHttp({ arcade: arcadeSvc, rest, clientId: config.clientId, send, readJson, art: u => studio.art(u), hotel });
+    // The Arcade's sign-in tokens are signed with a key kept in the database, so a deploy doesn't sign everyone out
+    let arcadeSecret = null;
+    try { arcadeSecret = db.getMeta("arcade:secret"); if (!arcadeSecret) { arcadeSecret = randomBytes(32).toString("hex"); db.setMeta("arcade:secret", arcadeSecret); } } catch { arcadeSecret = null; }
+    const arcadeHttp = createArcadeHttp({ arcade: arcadeSvc, rest, clientId: config.clientId, send, readJson, art: u => studio.art(u), hotel, ...(arcadeSecret ? { secret: Buffer.from(arcadeSecret, "hex") } : {}) });
     const studioTimer = setInterval(() => { studio.tick().catch(() => {}); }, 30_000); studioTimer.unref?.();
     const canIRunRoutes = createCanIRunRoutes({ clientIp, db, fetchImpl: canIRunFetch, fortniteLimit, itad, now, session, softSession });
     const reqCache = new Map(); // Steam system requirements by app id, for the extension's "can I run it" line
@@ -1706,6 +1709,8 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             if (req.method === "HEAD") req.method = "GET";
             const url = new URL(req.url, origin);
             const key = `${req.method} ${url.pathname}`;
+            // the hotel's paths, as the Activity asks for them (Discord puts its root at /activity) or directly
+            if (url.pathname.startsWith("/activity/") && hotel.wanted(url.pathname.slice(9))) { const inner = new URL(url.pathname.slice(9) + url.search, origin); if (await hotel.proxy(req, res, inner)) return; }
             if (url.pathname === "/activity" || url.pathname.startsWith("/activity/")) { if (await arcadeHttp(req, res, url)) return; }
             if (hotel.wanted(url.pathname) && await hotel.proxy(req, res, url)) return;
             if (url.pathname.startsWith("/api/visits/")) return visits(req, res, url);
