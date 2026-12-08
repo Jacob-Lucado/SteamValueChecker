@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.195", date: "2026-12-07", title: "Voxel Strike: 12 new player looks", items: [
+        "Pick how you look on the map vote screen: Classic, or one of twelve dungeon-crawler skins: Ranger, Rogue, three Knights, Crimson Mage, Shade, Plague Doctor, Barbarian, Hunter, Woodsman and Shadow.",
+        "Every skin runs, aims, flinches and falls with the same animations as everyone else, and wears your team's color on both arms so you can still tell who's who.",
+        "Your look is remembered for next time."
+      ] },
     { version: "2026.12.194", date: "2026-12-07", title: "Voxel Strike: new weapons", items: [
         "The Pulse Rifle and Rail Sniper have brand-new voxel models with glowing details.",
         "New on 6: the Shadow Bow. Eight heavy, accurate arrows that hit hard at range.",

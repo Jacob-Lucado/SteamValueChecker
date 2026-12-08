@@ -542,3 +542,7 @@ img { display: block; }
 .hh-pad { display: none; } .hh-pad.on { display: block; position: absolute; inset: 0; pointer-events: none; }
 .hh-b { position: absolute; bottom: 24px; width: 68px; height: 68px; border-radius: 50%; border: 2px solid #ffffff66; background: #0a0f1f99; color: #fff; font-size: 26px; pointer-events: auto; touch-action: none; }
 .hh-b.l { left: 20px; } .hh-b.r { left: 100px; } .hh-b.j { right: 24px; width: 84px; height: 84px; background: #ffd23f99; }
+.px-vote h4 { margin: 18px 0 8px; font: 900 15px Inter, system-ui, sans-serif; }
+.px-looks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 680px; margin: 0 auto; }
+.px-look { padding: 6px 11px; border-radius: 999px; border: 2px solid #ffffff44; background: #13233f; color: #fff; font: 700 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.px-look:hover { border-color: #fff; } .px-look.on { background: #ffd23f; border-color: #ffd23f; color: #2a1c00; }

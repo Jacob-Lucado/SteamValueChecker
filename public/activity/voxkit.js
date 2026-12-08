@@ -134,3 +134,28 @@ export function topTex(m) {
   img.src = m.tex;
   return t;
 }
+
+// ---- dungeon-crawler skins: twelve characters cut at the joints so they ride the same rig and play the same clips ----
+let skinData = null;
+export const loadSkins = () => (skinData ??= fetch("./models/skins.json").then(r => r.json()).catch(() => null));
+export const SKIN_NAMES = ["Ranger", "Rogue", "Knight", "Knight Captain", "Knight Errant", "Crimson Mage", "Shade", "Plague Doctor", "Barbarian", "Hunter", "Woodsman", "Shadow"];
+const skinGeos = new Map();
+function partGeo(key, tris) {
+  if (skinGeos.has(key)) return skinGeos.get(key);
+  const pos = [], col = [];
+  for (const t of tris) { pos.push(...t.slice(0, 9)); for (let k = 0; k < 3; k++) col.push(t[9], t[10], t[11]); }
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  skinGeos.set(key, g); return g;
+}
+/** A skin on the standard rig (poseRig works on it), with a band of the team's color round each upper arm. */
+export function makeSkinRig(skins, i, teamColor) {
+  const s = skins[i], root = new T.Group(), mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
+  const band = new T.MeshStandardMaterial({ color: teamColor, emissive: teamColor, emissiveIntensity: 0.35, roughness: 0.6 });
+  const pivot = name => { const g = new T.Group(); const m = new T.Mesh(partGeo(`${i}:${name}`, s.parts[name]), mat); m.castShadow = true; g.add(m); root.add(g); return g; };
+  const rig = { root, torso: pivot("torso"), head: pivot("head"), armL: pivot("armL"), armR: pivot("armR"), legL: pivot("legL"), legR: pivot("legR") };
+  for (const a of [rig.armL, rig.armR]) { const b = new T.Mesh(new T.BoxGeometry(0.24, 0.1, 0.24), band); b.position.y = -0.12; a.add(b); }
+  rig.o = { hip: s.hip, torso: [Math.max(0.1, s.shoulder * 2 - 0.2), s.neck, 0.28], head: 0.45, arm: [0.2, s.armLen], leg: [Math.max(0.1, s.legX * 2 - 0.02), s.hip] };
+  rig.q = Array.from({ length: 6 }, () => new T.Quaternion()); rig.hipY = s.hip; rig.drift = [0, 0];
+  poseRig(rig, null, 1);
+  return rig;
+}

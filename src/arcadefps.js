@@ -289,7 +289,7 @@ function tick(m, now) {
 }
 function snapshot(m, now) {
   return { t: "s", map: m.map, vote: m.map ? null : { end: m.voteEnd, maps: MAP_LIST.map(id => [id, [...m.votes.values()].filter(v => v === id).length]), mine: null }, wl: m.walls.filter(w => w.down || w.hp < w.max).map(w => [w.id, w.down ? 0 : +(w.hp / w.max).toFixed(2)]), now, start: m.startAt, endAt: m.endAt, feed: m.feed, score: m.score, goal: TEAM_GOAL, pts: m.points.map(p => [p.id, p.owner === "red" ? 1 : p.owner === "blue" ? -1 : 0, +p.cap.toFixed(2)]),
-    pl: [...m.players.values()].map(f => [f.id, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), +f.yaw.toFixed(3), +f.pitch.toFixed(3), f.alive ? 1 : 0, Math.ceil(f.hp), f.weapon, f.crouch ? 1 : 0, f.kills, f.deaths, now < f.shieldUntil ? 1 : 0, f.team === "red" ? 1 : 0, f.coins]) };
+    pl: [...m.players.values()].map(f => [f.id, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), +f.yaw.toFixed(3), +f.pitch.toFixed(3), f.alive ? 1 : 0, Math.ceil(f.hp), f.weapon, f.crouch ? 1 : 0, f.kills, f.deaths, now < f.shieldUntil ? 1 : 0, f.team === "red" ? 1 : 0, f.coins, f.look ?? 0]) };
 }
 function broadcast(m, now) {
   const snap = snapshot(m, now), ev = m.events; m.events = [];
@@ -342,6 +342,7 @@ export function attachFps(server, { verify, path = "/activity/ws", log = () => {
           if (WEAPONS[d.w] && d.w !== f.weapon) { f.weapon = d.w; f.nextShot = Math.max(f.nextShot, now + 250); }
           return;
         }
+        if (d.t === "look") { const v = Math.floor(Number(d.v)); if (v >= 0 && v <= 12) f.look = v; return; } // which skin they wear (0 = classic)
         if (d.t === "vote" && !m.map && MAPS[d.map]) { m.votes.set(f.id, String(d.map)); return; }
         if (d.t === "chat") { // the match chat: plain text, short, one line a second
           const text = String(d.text ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 90);

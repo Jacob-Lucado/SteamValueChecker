@@ -2,7 +2,7 @@
 // chunky guns in blocky hands. Draws everything (Three.js), moves you, fires your shots and keeps a live connection
 // to the match. The server decides every hit and every capture.
 import * as T from "./three-0.187-full.js";
-import { loadWeapons, loadRuins, loadCity, cityMesh, topTex, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
+import { loadSkins, makeSkinRig, SKIN_NAMES, loadWeapons, loadRuins, loadCity, cityMesh, topTex, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
 import { makeWorld, MAPS, MAP_BLURB, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
 
 const NEAREST = 1003; // THREE.NearestFilter: crisp blocks
@@ -92,7 +92,14 @@ function scenery(scene) {
 function faceTex(seed, hair, skin) {
   return tex((g, s) => { g.fillStyle = skin; g.fillRect(0, 0, s, s); g.fillStyle = hair; g.fillRect(0, 0, s, 8); g.fillRect(0, 8, 4, 4); g.fillRect(s - 4, 8, 4, 4); g.fillStyle = "#ffffff"; g.fillRect(6, 14, 6, 5); g.fillRect(20, 14, 6, 5); g.fillStyle = seed % 3 ? "#2a3b8f" : "#3c6b2a"; g.fillRect(9, 14, 3, 5); g.fillRect(23, 14, 3, 5); g.fillStyle = "#7a3b2e"; g.fillRect(11, 24, 10, 2); });
 }
-function avatar(team, seed) {
+let skinList = null;
+function avatar(team, seed, look = 0) {
+  // a chosen skin (1-12) rides the same rig, with the gun in the right hand and team bands on the arms
+  if (look > 0 && skinList?.[look - 1]) {
+    const rig = makeSkinRig(skinList, look - 1, new T.Color(TEAM[team] ?? TEAM.blue));
+    const gun = boxM(0.12, 0.75, 0.14, flat(0x2b2f3a)); gun.position.set(0, -rig.o.arm[1] - 0.15, -0.04); gun.castShadow = true; rig.armR.add(gun);
+    rig.root.userData = { rig }; return rig.root;
+  }
   const hairs = ["#3b2414", "#1b1b1b", "#c99a4a", "#7a3b1e", "#e8d8a8"], skins = ["#f1c27d", "#d8a26b", "#a26b40", "#ffdbac", "#7a4a2a"];
   const hair = hairs[seed % hairs.length], skinC = skins[Math.floor(seed / 7) % skins.length];
   // a jointed figure (it plays the animation pack's run, idle, hit and death), gun in the right hand
@@ -316,6 +323,9 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   void clock;
   const sfx = makeSound();
   let anims = null; loadAnims().then(a => { anims = a; });
+  // your look: classic or one of the twelve skins, remembered between matches
+  let myLook = (() => { try { return Math.max(0, Math.min(12, Number(localStorage.getItem("vs-skin")) || 0)); } catch { return 0; } })();
+  loadSkins().then(d => { skinList = d; });
   // ---- page bits ----
   const canvas = document.createElement("canvas"); canvas.className = "vs-canvas"; canvas.tabIndex = 0;
   const el = (cls, text = "") => h("div", { class: cls, text });
@@ -464,16 +474,17 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     x.fillStyle = "#000b"; x.fillRect(48, 46, 160, 14); x.fillStyle = foe ? "#ff4d5e" : "#3ddc57"; x.fillRect(50, 48, 156 * Math.max(0, hpv) / MAX_HP, 10);
     p.tagT.needsUpdate = true; p.tagHp = hpv;
   }
-  function person(id, team) {
+  function person(id, team, look = 0) {
     let p = people.get(id);
-    if (p && p.team !== team) { scene.remove(p.g, p.tag); people.delete(id); p = null; } // switched sides: redress them
+    if (look && !skinList) look = 0; // the skins are still loading: classic for now, the real look once they're in
+    if (p && (p.team !== team || p.look !== look)) { scene.remove(p.g, p.tag); people.delete(id); p = null; } // switched sides or looks: redress them
     if (p) return p;
-    const g = avatar(team, seedOf(id)); scene.add(g);
+    const g = avatar(team, seedOf(id), look); scene.add(g);
     const tagC = document.createElement("canvas"); tagC.width = 256; tagC.height = 64;
     const tagT = new T.CanvasTexture(tagC); tagT.colorSpace = T.SRGBColorSpace;
     const tag = new T.Mesh(new T.PlaneGeometry(1.5, 0.375), new T.MeshBasicMaterial({ map: tagT, transparent: true, depthTest: team === me.team ? false : true, fog: false }));
     tag.renderOrder = 10; scene.add(tag);
-    p = { id, g, tag, tagC, tagT, team, buf: [], tagHp: -1 }; people.set(id, p); drawTag(p, MAX_HP); return p;
+    p = { id, g, tag, tagC, tagT, team, look, buf: [], tagHp: -1 }; people.set(id, p); drawTag(p, MAX_HP); return p;
   }
 
   // ---- effects: tracers, sparks, block chips ----
@@ -491,7 +502,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   let tries = 0, rtt = 80;
   function connect() {
     try { ws = new WebSocket(wsUrl()); } catch { return; }
-    ws.onopen = () => { tries = 0; };
+    ws.onopen = () => { tries = 0; if (myLook) ws.send(JSON.stringify({ t: "look", v: myLook })); };
     ws.onmessage = e => { let d; try { d = JSON.parse(e.data); } catch { return; } onMsg(d); };
     ws.onclose = () => { if (!ended && !destroyed && tries++ < 8) setTimeout(connect, 600 * tries); };
   }
@@ -515,7 +526,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     for (const r of d.pl) {
       if (r[0] === myId) continue;
       if (!roster.has(r[0])) roster.set(r[0], { id: r[0], name: "Player", team: r[13] ? "red" : "blue" });
-      const p = person(r[0], r[13] ? "red" : "blue"); p.buf.push([d.now, r[1], r[2], r[3], r[4], r[5], r[6], r[9], r[8], r[7]]); if (p.buf.length > 30) p.buf.shift();
+      const p = person(r[0], r[13] ? "red" : "blue", r[15] ?? 0); p.buf.push([d.now, r[1], r[2], r[3], r[4], r[5], r[6], r[9], r[8], r[7]]); if (p.buf.length > 30) p.buf.shift();
     }
     for (const ev of d.ev ?? []) event(ev); // first, so a death screen already knows who did it
     if (d.me) {
@@ -685,6 +696,12 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
         const card = h("button", { class: `px-card ${id}${myVote === id ? " on" : ""}`, type: "button" }, h("i", {}), h("b", { text: MAPS[id].name }), h("span", { text: MAP_BLURB[id] ?? "" }), h("em", { text: `${counts[id]} vote${counts[id] === 1 ? "" : "s"}` }));
         card.addEventListener("click", e => { e.stopPropagation(); myVote = id; send({ t: "vote", map: id }); voteKey = ""; drawVote(lastSnap?.vote, Date.now() + offset); });
         return card;
+      })),
+      h("h4", { text: "Your look" }),
+      h("div", { class: "px-looks" }, ["Classic", ...SKIN_NAMES].map((n, i) => {
+        const b = h("button", { class: "px-look" + (myLook === i ? " on" : ""), type: "button", text: n });
+        b.addEventListener("click", e => { e.stopPropagation(); myLook = i; try { localStorage.setItem("vs-skin", String(i)); } catch { /* fine */ } send({ t: "look", v: i }); voteKey = ""; drawVote(lastSnap?.vote, Date.now() + offset); });
+        return b;
       })));
   }
 
