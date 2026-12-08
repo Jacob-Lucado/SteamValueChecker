@@ -450,8 +450,10 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   const send = d => { if (ws?.readyState === 1) ws.send(JSON.stringify(d)); };
   const pinger = setInterval(() => send({ t: "ping", c: performance.now() }), 2000);
   function onMsg(d) {
-    if (d.t === "hello") {
-      myId = d.you; roster = new Map(d.roster.map(r => [r.id, r]));
+    if (d.t === "hello" || d.you) {
+      myId = d.you; roster = new Map((d.roster ?? []).map(r => [r.id, r]));
+      for (const [id, p] of people) if (id === myId) { scene.remove(p.g, p.tag); people.delete(id); } // never draw yourself
+      for (const p of people.values()) drawTag(p, p.tagHp);
       if (d.team && d.team !== me.team) { me.team = d.team; arm(me.team); }
       youTag.className = "px-you " + me.team; hud.dataset.team = me.team;
     }

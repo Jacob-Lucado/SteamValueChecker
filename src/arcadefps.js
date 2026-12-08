@@ -287,7 +287,7 @@ export function attachFps(server, { verify, path = "/activity/ws", log = () => {
     wss.handleUpgrade(req, socket, head, ws => {
       try { f.sock?.close(4000, "joined again"); } catch { /* fine */ }
       f.sock = ws; f.seen = Date.now();
-      ws.send(JSON.stringify({ t: "hello", you: f.id, color: f.color, roster: [...m.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, bot: p.bot, team: p.team, skin: p.skin })), team: f.team, ...snapshot(m, Date.now()) }));
+      ws.send(JSON.stringify({ you: f.id, color: f.color, roster: [...m.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, bot: p.bot, team: p.team, skin: p.skin })), team: f.team, ...snapshot(m, Date.now()), t: "hello" })); // "t" last: the snapshot carries its own
       ws.on("message", raw => {
         let d; try { d = JSON.parse(raw); } catch { return; }
         const now = Date.now(); f.seen = now;

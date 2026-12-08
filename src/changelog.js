@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.186", date: "2026-12-07", title: "Voxel Strike fixes", items: [
+        "Fixed your own character being drawn in front of you and following you around.",
+        "Fixed everyone showing up as \"Player\": names, the player list, the killfeed and chat show real names again.",
+        "Fixed your coins staying at 0."
+      ] },
     { version: "2026.12.185", date: "2026-12-07", title: "Voxel Strike: smarter bots that are easier to beat", items: [
         "Bots now plan real routes around walls, up steps and ledges, and through doorways, so they stop walking into walls and actually reach the points.",
         "They keep away from walls as they move, give up on a bad route and plan a new one, and wander about on a point while they capture it.",
