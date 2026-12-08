@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.176", date: "2026-12-07", title: "Arcade pool: real pockets", items: [
+        "The pockets on the pool table are real openings now, cut through the felt and rails with a leather-lined pocket you can see into.",
+        "Pocketed balls roll over the lip and drop into the pocket instead of shrinking into a black dot."
+    ] },
     { version: "2026.12.175", date: "2026-12-07", title: "FanaticalGrabber 2.13: buy or wait on Steam pages", items: [
         "With FanaticalGrabber 2.13 linked, the card on a Steam store page also says whether to buy now or wait, when the next big Steam sale starts, and whether your PC can run the game (save your PC once on the Can I run it? page)."
     ] },

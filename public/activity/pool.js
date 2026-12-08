@@ -161,10 +161,12 @@ export function createPool({ h, avatar, act, api, take, toast, muteBtn, serverNo
     for (const b of balls) if (b[3] && !sinking.has(b[0])) sinking.set(b[0], { x: b[1], y: b[2], t: performance.now(), pocket: nearestPocket(g, b[1], b[2]) });
     const sinkNow = [];
     for (const [n, s] of sinking) {
-      const k = Math.min(1, (performance.now() - s.t) / 300);
+      // about 0.7 s: it rolls over the lip (easing out), then falls into the pocket with gravity
+      const k = Math.min(1, (performance.now() - s.t) / 700);
       if (k >= 1 && !moving) { sinking.delete(n); continue; }
       if (k >= 1) continue;
-      sinkNow.push({ n, x: s.x + (s.pocket[0] - s.x) * k, y: s.y + (s.pocket[1] - s.y) * k, k });
+      const roll = 1 - (1 - Math.min(1, k / 0.45)) ** 2, fall = Math.max(0, (k - 0.25) / 0.75), d = fall * fall;
+      sinkNow.push({ n, x: s.x + (s.pocket[0] - s.x) * roll, y: s.y + (s.pocket[1] - s.y) * roll, k, d });
     }
     if (!moving) for (const n of [...sinking.keys()]) if (!balls.some(b => b[0] === n && b[3])) sinking.delete(n);
     const aiming = !moving && g.yourTurn;
@@ -197,9 +199,23 @@ export function createPool({ h, avatar, act, api, take, toast, muteBtn, serverNo
     }
     ctx.strokeStyle = "#ffffff22"; ctx.beginPath(); ctx.moveTo(RAIL + T.L * 0.25, RAIL); ctx.lineTo(RAIL + T.L * 0.25, RAIL + T.W); ctx.stroke();
     ctx.fillStyle = "#e8d8b0"; for (let i = 1; i < 8; i++) { if (i === 4) continue; dot(ctx, RAIL + T.L * i / 8, RAIL / 2 - 2, 3); dot(ctx, RAIL + T.L * i / 8, RAIL + T.W + RAIL / 2 + 2, 3); } for (let i = 1; i < 4; i++) { dot(ctx, RAIL / 2 - 2, RAIL + T.W * i / 4, 3); dot(ctx, RAIL + T.L + RAIL / 2 + 2, RAIL + T.W * i / 4, 3); }
-    for (const [px, py, pr] of g.pockets) { ctx.fillStyle = "#050505"; dot(ctx, RAIL + px, RAIL + py, pr * 0.85); }
+    // open pockets: a leather lip, then a shaft that darkens as it goes down
+    for (const [px, py, pr] of g.pockets) {
+      const x = RAIL + px, y = RAIL + py, r = pr * 0.85;
+      ctx.fillStyle = "#2a1a10"; dot(ctx, x, y, r + 3);
+      const gr = ctx.createRadialGradient(x - r * 0.15, y - r * 0.15, r * 0.1, x, y, r); gr.addColorStop(0, "#000"); gr.addColorStop(0.65, "#0b0705"); gr.addColorStop(1, "#3a2617");
+      ctx.fillStyle = gr; dot(ctx, x, y, r);
+    }
     if (aiming) aimGuide(ctx, g, show);
-    for (const s of sinkNow) { ctx.save(); ctx.globalAlpha = 1 - s.k * 0.6; drawBall(ctx, s.n, RAIL + s.x, RAIL + s.y, T.R * (1 - 0.45 * s.k), true); ctx.restore(); }
+    // a sinking ball is cut off by the edge of the hole and darkens as it falls
+    for (const s of sinkNow) {
+      const p = nearestPocket(g, s.x, s.y), pr = (g.pockets.find(q => q[0] === p[0] && q[1] === p[1])?.[2] ?? 28) * 0.85, d = s.d ?? s.k;
+      ctx.save();
+      if (d > 0) { ctx.beginPath(); ctx.arc(RAIL + p[0], RAIL + p[1], pr, 0, Math.PI * 2); ctx.clip(); }
+      drawBall(ctx, s.n, RAIL + s.x, RAIL + s.y, T.R * (1 - 0.3 * d), true);
+      if (d > 0) { ctx.globalAlpha = Math.min(0.92, d * 1.1); ctx.fillStyle = "#000"; dot(ctx, RAIL + s.x, RAIL + s.y, T.R); }
+      ctx.restore();
+    }
     for (const [n, x, y] of show) { roll(n, x, y, T.R); drawBall(ctx, n, RAIL + x, RAIL + y, T.R); }
     if (aiming) drawCueStick(ctx, show, T.R);
   }

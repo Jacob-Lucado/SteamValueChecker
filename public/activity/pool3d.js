@@ -10,6 +10,25 @@ const BALL = { 1: "#f5c400", 2: "#1f4fd1", 3: "#d8261c", 4: "#5b2a86", 5: "#f07b
 const ballColor = n => BALL[n > 8 ? n - 8 : n] ?? "#ddd";
 const wx = x => x - L / 2, wz = y => y - W / 2; // table units -> world
 
+// Where each pocket's opening sits in world units, and how wide it is.
+const HOLES = POCKETS.map(([px, py, pr]) => ({ x: wx(px) + Math.sign(wx(px)) * (Math.abs(wx(px)) > 1 ? 6 : 0), z: wz(py) + Math.sign(wz(py)) * 6, r: pr * 0.95, side: px === L / 2, py }));
+// Outlines traced from the table's middle outward (every shape here is star-shaped seen from there):
+// the felt bed is the playing area with the pockets bitten out; the rails' inner edge is the playing area plus the pockets.
+function rayRect(dx, dz, hx, hz) { return Math.min(dx ? hx / Math.abs(dx) : Infinity, dz ? hz / Math.abs(dz) : Infinity); }
+function rayCircle(dx, dz, c) { const b = dx * c.x + dz * c.z, q = b * b - (c.x * c.x + c.z * c.z - c.r * c.r); if (q < 0) return null; const s = Math.sqrt(q); return [b - s, b + s]; }
+function outline(hx, hz, mode, steps = 1440) {
+  const pts = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+    let d = rayRect(dx, dz, hx, hz);
+    for (const c of HOLES) { const hit = rayCircle(dx, dz, c); if (!hit || hit[1] <= 0) continue; if (mode === "bite" && hit[0] < d) d = Math.max(0, hit[0]); if (mode === "grow" && hit[0] <= d + 0.5) d = Math.max(d, hit[1]); }
+    pts.push(new T.Vector2(dx * d, -dz * d)); // shape y = -world z (the meshes are laid flat with rotation.x = -90 degrees)
+  }
+  return pts;
+}
+const rectPts = (hx, hz) => [new T.Vector2(-hx, -hz), new T.Vector2(hx, -hz), new T.Vector2(hx, hz), new T.Vector2(-hx, hz)];
+function scaleUv(geo, sx, sy, ox = 0, oy = 0) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + ox) * sx, (uv.getY(i) + oy) * sy); uv.needsUpdate = true; return geo; }
+
 function canvasTex(w, h, draw, repeat = null) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   draw(c.getContext("2d"), w, h);
@@ -81,7 +100,8 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
   }
   logo = new Image(); logo.onload = () => feltColor && paintFelt(feltColor); logo.src = "creator.png";
   const feltMat = new T.MeshStandardMaterial({ map: felt, roughness: 0.95, metalness: 0 });
-  const bed = new T.Mesh(new T.PlaneGeometry(L + CUSH * 2, W + CUSH * 2), feltMat);
+  const bedGeo = scaleUv(new T.ExtrudeGeometry(new T.Shape(outline(L / 2 + CUSH, W / 2 + CUSH, "bite")), { depth: 0.01, bevelEnabled: false }), 1 / (L + CUSH * 2), 1 / (W + CUSH * 2), L / 2 + CUSH, W / 2 + CUSH);
+  const bed = new T.Mesh(bedGeo, feltMat);
   bed.rotation.x = -Math.PI / 2; bed.receiveShadow = true; scene.add(bed);
 
   // ---- cushions (felt-covered rubber with a sloped nose) ----
@@ -105,11 +125,15 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
   let woodMat = new T.MeshStandardMaterial({ map: woodTex(), roughness: 0.45, metalness: 0.05 });
   const railGroup = new T.Group(); scene.add(railGroup);
   const OUT = CUSH + RAIL;
-  const rail = (w, d, x, z) => { const m = new T.Mesh(new T.BoxGeometry(w, RAIL_H, d), woodMat); m.position.set(x, RAIL_H / 2, z); m.castShadow = true; m.receiveShadow = true; railGroup.add(m); };
-  rail(L + OUT * 2, RAIL, 0, -(W / 2 + CUSH + RAIL / 2)); rail(L + OUT * 2, RAIL, 0, W / 2 + CUSH + RAIL / 2);
-  rail(RAIL, W + CUSH * 2, -(L / 2 + CUSH + RAIL / 2), 0); rail(RAIL, W + CUSH * 2, L / 2 + CUSH + RAIL / 2, 0);
-  const apron = new T.Mesh(new T.BoxGeometry(L + OUT * 2 - 6, 70, W + OUT * 2 - 6), new T.MeshStandardMaterial({ color: 0x24130a, roughness: 0.6 }));
-  apron.position.y = -36.5; // just under the felt, never at the same height apron.receiveShadow = true; scene.add(apron);
+  // the rails are one wooden frame whose inner edge opens out into each pocket
+  const frameShape = new T.Shape(rectPts(L / 2 + OUT, W / 2 + OUT)); frameShape.holes.push(new T.Shape(outline(L / 2 + CUSH, W / 2 + CUSH, "grow")));
+  const frameGeo = scaleUv(new T.ExtrudeGeometry(frameShape, { depth: RAIL_H, bevelEnabled: true, bevelThickness: 1.2, bevelSize: 1.2, bevelSegments: 2, curveSegments: 48 }), 1 / 360, 1 / 60);
+  const railFrame = new T.Mesh(frameGeo, woodMat); railFrame.rotation.x = -Math.PI / 2; railFrame.position.y = -1.2; railFrame.castShadow = true; railFrame.receiveShadow = true; railGroup.add(railFrame);
+  // the body under the felt, with a shaft under every pocket
+  const apronShape = new T.Shape(rectPts(L / 2 + OUT - 3, W / 2 + OUT - 3));
+  for (const c of HOLES) apronShape.holes.push(new T.Shape().absarc(c.x, -c.z, c.r + 0.5, 0, Math.PI * 2, true));
+  const apron = new T.Mesh(new T.ExtrudeGeometry(apronShape, { depth: 70, bevelEnabled: false, curveSegments: 40 }), new T.MeshStandardMaterial({ color: 0x24130a, roughness: 0.6 }));
+  apron.rotation.x = -Math.PI / 2; apron.position.y = -71.5; apron.receiveShadow = true; scene.add(apron); // top sits just under the felt
   const pearl = new T.MeshStandardMaterial({ color: 0xf3ead2, roughness: 0.25, metalness: 0.2 });
   const diamond = (x, z) => { const m = new T.Mesh(new T.CylinderGeometry(3.4, 3.4, 1, 20), pearl); m.position.set(x, RAIL_H + 0.3, z); railGroup.add(m); };
   for (let i = 1; i < 8; i++) if (i !== 4) { diamond(wx(L * i / 8), -(W / 2 + CUSH + RAIL / 2)); diamond(wx(L * i / 8), W / 2 + CUSH + RAIL / 2); }
@@ -117,15 +141,19 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
   const hole = new T.MeshBasicMaterial({ color: 0x030303 });
   const leather = new T.MeshStandardMaterial({ color: 0x1b120c, roughness: 0.55 });
   const chrome = new T.MeshStandardMaterial({ color: 0xd8dde3, roughness: 0.18, metalness: 0.95 });
-  for (const [px, py, pr] of POCKETS) {
-    const cx = wx(px) + Math.sign(wx(px)) * (Math.abs(wx(px)) > 1 ? 6 : 0), cz = wz(py) + Math.sign(wz(py)) * 6;
-    const disc = new T.Mesh(new T.CircleGeometry(pr * 0.95, 40), hole); disc.rotation.x = -Math.PI / 2; disc.position.set(cx, 0.25, cz); scene.add(disc);
-    const top = new T.Mesh(new T.CircleGeometry(pr * 0.95, 40), hole); top.rotation.x = -Math.PI / 2; top.position.set(cx, RAIL_H + 0.35, cz); scene.add(top);
-    const rim = new T.Mesh(new T.TorusGeometry(pr * 0.98, 3.6, 12, 40), leather); rim.rotation.x = -Math.PI / 2; rim.position.set(cx, RAIL_H + 0.4, cz); rim.castShadow = true; scene.add(rim);
-    // corner caps are chrome, side pockets get a chrome lip
-    const cap = new T.Mesh(new T.TorusGeometry(pr * 1.12, 2.2, 10, 40, Math.PI * (px === L / 2 ? 1 : 1.5)), chrome);
-    cap.rotation.x = -Math.PI / 2; cap.rotation.z = px === L / 2 ? (py < W / 2 ? 0 : Math.PI) : Math.atan2(-(cz), -(cx)) + Math.PI * 0.25 + Math.PI;
-    cap.position.set(cx, RAIL_H + 1.2, cz); scene.add(cap);
+  // a leather liner you can see down into: a tapered open shaft, darker toward the bottom, with a floor
+  const linerTex = canvasTex(64, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#3a2617"); gr.addColorStop(0.35, "#1c120b"); gr.addColorStop(1, "#050302"); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.035})`; g.fillRect(Math.random() * w, Math.random() * h, 1, 1 + Math.random() * 3); } });
+  const linerMat = new T.MeshStandardMaterial({ map: linerTex, roughness: 0.8, side: T.DoubleSide });
+  for (const c of HOLES) {
+    const liner = new T.Mesh(new T.CylinderGeometry(c.r, c.r * 0.82, 66, 48, 1, true), linerMat);
+    liner.position.set(c.x, -33, c.z); liner.receiveShadow = true; scene.add(liner);
+    const floor = new T.Mesh(new T.CircleGeometry(c.r * 0.82, 40), hole); floor.rotation.x = -Math.PI / 2; floor.position.set(c.x, -65.5, c.z); scene.add(floor);
+    // the leather facing and the chrome only run around the outside of the opening, never over the felt
+    const arc = c.side ? Math.PI : Math.PI * 1.5;
+    const turn = c.side ? (c.py < W / 2 ? 0 : Math.PI) : Math.atan2(-c.z, -c.x) + Math.PI * 0.25 + Math.PI;
+    const rim = new T.Mesh(new T.TorusGeometry(c.r + 1.5, 3.2, 12, 48, arc), leather); rim.rotation.x = -Math.PI / 2; rim.rotation.z = turn; rim.position.set(c.x, RAIL_H + 0.2, c.z); rim.castShadow = true; scene.add(rim);
+    const cap = new T.Mesh(new T.TorusGeometry(c.r * 1.18 + 1.5, 2.2, 10, 48, arc), chrome);
+    cap.rotation.x = -Math.PI / 2; cap.rotation.z = turn; cap.position.set(c.x, RAIL_H + 1.2, c.z); scene.add(cap);
   }
 
   // ---- balls ----
@@ -204,7 +232,8 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
     }
     const seen = new Set();
     for (const [n, x, y] of state.balls) { placeBall(n, x, y); seen.add(n); }
-    for (const s of state.sinking ?? []) { placeBall(s.n, s.x, s.y, { scale: 1 - 0.25 * s.k, drop: s.k * R * 2.2 }); seen.add(s.n); }
+    // a pocketed ball rolls over the lip, then falls down the shaft; the edge of the hole hides it as it goes
+    for (const s of state.sinking ?? []) { placeBall(s.n, s.x, s.y, { drop: (s.d ?? s.k) * R * 4.4 }); seen.add(s.n); }
     for (const [n, b] of balls) if (!seen.has(n)) { b.mesh.visible = false; b.x = null; }
     // cue stick and guide
     const s = state.stick;
