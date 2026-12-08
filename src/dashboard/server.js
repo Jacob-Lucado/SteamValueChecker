@@ -1114,7 +1114,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const arcadeSvc = arcade ?? createArcade({ db, loadFacts: createFactsLoader({ db, fetchImpl: canIRunFetch }), rewards: arcadeRewards });
     const studio = createStudioRoutes({ origin, aiKeyFor: studioAiKey, cooldown, db, fetchImpl: canIRunFetch, isManager, isOwner, itad, now, rest, session, softSession });
     // Lucado Hotel inside the Arcade: its client and files come through this server (see arcadehotel.js)
-    const hotel = createHotel({ clientId: config.clientId, log: m => console.log(`[hotel] ${m}`) });
+    const hotel = createHotel({ clientId: config.clientId, publicUrl: config.publicUrl, log: m => console.log(`[hotel] ${m}`) });
     // The Arcade's sign-in tokens are signed with a key kept in the database, so a deploy doesn't sign everyone out
     let arcadeSecret = null;
     try { arcadeSecret = db.getMeta("arcade:secret"); if (!arcadeSecret) { arcadeSecret = randomBytes(32).toString("hex"); db.setMeta("arcade:secret", arcadeSecret); } } catch { arcadeSecret = null; }

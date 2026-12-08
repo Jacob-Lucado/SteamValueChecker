@@ -13,7 +13,8 @@ const PATHS = /^\/(?:client(?:\/|$)|hotel-files\/|camera\/|usercontent\/|api\/ga
 const TEXT = /^(?:text\/html|application\/json|text\/plain)/;
 const WS_PATH = "/hotel-ws";
 
-export function createHotel({ clientId, now = () => Date.now(), fetchImpl = fetch, log = () => {} } = {}) {
+export function createHotel({ clientId, publicUrl = null, now = () => Date.now(), fetchImpl = fetch, log = () => {} } = {}) {
+  const allowedOrigins = publicUrl ? [new URL(publicUrl).origin] : [];
   const activityHost = clientId ? `${clientId}.discordsays.com` : null;
   const codes = new Map();
 
@@ -78,7 +79,7 @@ export function createHotel({ clientId, now = () => Date.now(), fetchImpl = fetc
       if (url.pathname !== WS_PATH && url.pathname !== "/activity" + WS_PATH) return;
       // only the Activity's own pages may open it, the same rule the hotel has for its own site
       const origin = String(req.headers.origin ?? "");
-      if (activityHost && origin !== `https://${activityHost}`) { socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); socket.destroy(); return; }
+      if (activityHost && origin !== `https://${activityHost}` && !allowedOrigins.includes(origin)) { socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); socket.destroy(); return; }
       wss.handleUpgrade(req, socket, head, client => {
         const player = randomBytes(8).toString("hex"); // each relayed player counts on its own against the hotel's per-address limit
         const upstream = new WebSocket(HOTEL_URL.replace(/^http/, "ws") + "/ws", { headers: { Origin: HOTEL_URL, "X-Arcade-Player": player }, perMessageDeflate: false });
@@ -87,8 +88,9 @@ export function createHotel({ clientId, now = () => Date.now(), fetchImpl = fetc
         upstream.on("message", (d, bin) => { if (client.readyState === 1) client.send(d, { binary: bin }); });
         client.on("message", (d, bin) => { if (upstream.readyState === 1) upstream.send(d, { binary: bin }); else if (waiting.length < 200) waiting.push([d, bin]); });
         const end = (code, why) => { for (const s of [client, upstream]) { try { s.readyState === 1 ? s.close(code >= 1000 && code < 5000 && code !== 1005 && code !== 1006 ? code : 1000, String(why ?? "").slice(0, 100)) : s.terminate(); } catch { /* gone */ } } };
+        upstream.on("unexpected-response", (_q, r) => { log(`relay: hotel answered ${r.statusCode}`); end(1011, "hotel"); });
         upstream.on("close", (c, r) => end(c, r)); client.on("close", (c, r) => end(c, r));
-        upstream.on("error", () => end(1011, "hotel")); client.on("error", () => end(1000, ""));
+        upstream.on("error", e => { log(`relay: ${e?.message ?? e}`); end(1011, "hotel"); }); client.on("error", () => end(1000, ""));
       });
     });
     log("hotel: Arcade relay ready");
