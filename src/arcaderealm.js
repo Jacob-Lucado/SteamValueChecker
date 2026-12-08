@@ -7,7 +7,7 @@ import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 import { WebSocketServer } from "ws";
-import { makeWorld, moveBody, raycast, solid, breakable, dropOf, placeable, damageOf, needsFloor, dayFrac, isNight, BLOCKS, ITEMS, MOBS, LOOKS, ARMOR_SLOTS, B, H, TICK, REACH, MAX_HP, DAY_MS, PLAYER, LOOT, RARITY } from "../public/activity/realmworld.js";
+import { makeWorld, moveBody, raycast, solid, isCrop, ANIMALS, breakable, dropOf, placeable, damageOf, needsFloor, dayFrac, isNight, BLOCKS, ITEMS, MOBS, LOOKS, ARMOR_SLOTS, B, H, TICK, REACH, MAX_HP, DAY_MS, PLAYER, LOOT, RARITY } from "../public/activity/realmworld.js";
 
 const DIR = join(dirname(process.env.DATABASE_PATH || "data/steamvaluechecker.db"), "realms");
 const MAX_EDITS = 250_000, SAVE_MS = 45_000, SLOTS = 36;
@@ -44,7 +44,9 @@ async function openWorld(key, persist) {
     if (saved?.edits) world.loadEdits(saved.edits);
     const spawn = saved?.spawn ?? world.spawnNear(0, 0);
     const now = Date.now(), f = saved?.f ?? 0.06;
-    W = { key, id: randomBytes(6).toString("hex"), persist, world, spawn, t0: now - f * DAY_MS, people: saved?.people ?? {}, players: new Map(), mobs: new Map(), arrows: [], seq: 1, events: [], tgs: new Set(), dirty: !saved, saving: false, spawnAt: 0, idleSince: now };
+    // the wheat that's growing, so it can keep growing
+    const crops = new Set(); const e = saved?.edits ?? []; for (let i = 0; i + 3 < e.length; i += 4) if (e[i + 3] === B.SPROUT || e[i + 3] === B.CROP) crops.add(`${e[i]},${e[i + 1]},${e[i + 2]}`);
+    W = { key, id: randomBytes(6).toString("hex"), persist, world, spawn, crops, growAt: 0, herdAt: 0, t0: now - f * DAY_MS, people: saved?.people ?? {}, players: new Map(), mobs: new Map(), arrows: [], seq: 1, events: [], tgs: new Set(), dirty: !saved, saving: false, spawnAt: 0, idleSince: now };
     worlds.set(key, W); byMatch.set(W.id, key);
     W.timer = setInterval(() => { try { tick(W, Date.now()); } catch (e) { console.error("[realm]", e); } }, 1000 / TICK); W.timer.unref?.();
     W.saver = setInterval(() => { save(W); }, SAVE_MS); W.saver.unref?.();
@@ -96,9 +98,10 @@ const send = (p, d) => { try { if (p.sock?.readyState === 1) p.sock.send(JSON.st
 // ---- monsters ----
 function spawnMobs(W, now) {
   const f = dayFrac(W.t0, now), here = live(W);
+  spawnAnimals(W, now, f, here);
   if (!isNight(f) || !here.length || now < W.spawnAt) return;
   W.spawnAt = now + 1400;
-  if (W.mobs.size >= Math.min(22, 3 + here.length * 4)) return;
+  if ([...W.mobs.values()].filter(m => !MOBS[m.type].passive).length >= Math.min(22, 3 + here.length * 4)) return;
   const p = here[Math.floor(Math.random() * here.length)];
   for (let tries = 0; tries < 6; tries++) {
     const a = Math.random() * Math.PI * 2, d = 18 + Math.random() * 14, x = Math.floor(p.x + Math.cos(a) * d), z = Math.floor(p.z + Math.sin(a) * d);
@@ -115,6 +118,50 @@ function spawnMobs(W, now) {
     return;
   }
 }
+// cows, pigs, sheep and chickens wander in on grass during the day, a few at a time, in little groups
+function spawnAnimals(W, now, f, here) {
+  if (isNight(f) || !here.length || now < W.herdAt) return;
+  W.herdAt = now + 4000;
+  if ([...W.mobs.values()].filter(m => MOBS[m.type].passive).length >= Math.min(24, 6 + here.length * 3)) return;
+  const p = here[Math.floor(Math.random() * here.length)];
+  for (let tries = 0; tries < 5; tries++) {
+    const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 20, x = Math.floor(p.x + Math.cos(a) * d), z = Math.floor(p.z + Math.sin(a) * d);
+    const g = W.world.ground(x, z); if (g <= 0 || W.world.get(x, g, z) !== B.GRASS || solid(W.world.get(x, g + 1, z)) || solid(W.world.get(x, g + 2, z))) continue;
+    if (here.some(o => Math.hypot(o.x - x, o.z - z) < 14)) continue;
+    const types = Object.keys(ANIMALS), type = types[Math.floor(Math.random() * types.length)], A = ANIMALS[type], n = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const ax = x + (Math.random() - 0.5) * 4, az = z + (Math.random() - 0.5) * 4, ag = W.world.ground(Math.floor(ax), Math.floor(az));
+      if (ag <= 0 || solid(W.world.get(Math.floor(ax), ag + 1, Math.floor(az)))) continue;
+      const m = { id: W.seq++, type, x: ax, y: ag + 1, z: az, vx: 0, vy: 0, vz: 0, yaw: Math.random() * 6.28, hp: A.hp, max: A.hp, state: "walk", look: Math.floor(Math.random() * 6), ground: false, burn: 0, hitAt: 0, wanderAt: 0, wx: 0, wz: 0, fleeUntil: 0 };
+      W.mobs.set(m.id, m);
+    }
+    return;
+  }
+}
+function animalTick(W, m, now, dt) {
+  const A = ANIMALS[m.type];
+  if (!m.state || m.state === "dead") { if (now > m.until) W.mobs.delete(m.id); return; }
+  if (![...W.players.values()].some(p => p.sock && Math.hypot(p.x - m.x, p.z - m.z) < 80)) { W.mobs.delete(m.id); return; }
+  let speed = A.speed;
+  if (now < m.fleeUntil) { speed = A.speed * 2.6; }
+  else if (now > m.wanderAt) {
+    // stand about for a bit, then amble somewhere nearby
+    m.wanderAt = now + 2500 + Math.random() * 4500;
+    if (Math.random() < 0.45) { m.wx = 0; m.wz = 0; } else { const a = Math.random() * Math.PI * 2; m.wx = Math.cos(a); m.wz = Math.sin(a); }
+  }
+  const wantX = m.wx * speed, wantZ = m.wz * speed;
+  if (Math.hypot(wantX, wantZ) > 0.05) m.yaw = Math.atan2(-wantX, -wantZ);
+  const inWater = BLOCKS[W.world.get(Math.floor(m.x), Math.floor(m.y + 0.3), Math.floor(m.z))]?.liquid;
+  m.vx += (wantX - m.vx) * Math.min(1, dt * 6); m.vz += (wantZ - m.vz) * Math.min(1, dt * 6);
+  m.vy = inWater ? Math.min(2, m.vy + 12 * dt) : Math.max(-30, m.vy - PLAYER.gravity * dt);
+  const r = moveBody(W.world, m, m.vx * dt, m.vy * dt, m.vz * dt, A.w, A.h);
+  if (r.ground) m.ground = true; else if (m.vy < -1) m.ground = false;
+  if (r.wall && (m.ground || inWater)) { if (Math.random() < 0.6) m.vy = 7.6; else { m.wx = -m.wx; m.wz = -m.wz; } m.ground = false; }
+  // don't walk off a cliff
+  const ahead = W.world.ground(Math.floor(m.x + m.wx * 0.8), Math.floor(m.z + m.wz * 0.8), Math.floor(m.y) + 1);
+  if (now >= m.fleeUntil && ahead >= 0 && ahead < m.y - 3) { m.wx = -m.wx; m.wz = -m.wz; }
+  if (m.y < -10) W.mobs.delete(m.id);
+}
 function lineClear(W, ax, ay, az, bx, by, bz) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz); if (L < 0.01) return true;
   let clear = true;
@@ -122,6 +169,7 @@ function lineClear(W, ax, ay, az, bx, by, bz) {
   return clear;
 }
 function mobTick(W, m, now, dt) {
+  if (MOBS[m.type]?.passive) return animalTick(W, m, now, dt);
   const M = MOBS[m.type], f = dayFrac(W.t0, now);
   if (m.state === "dead") { if (now > m.until) W.mobs.delete(m.id); return; }
   if (m.state === "rise") { if (now > m.until) m.state = "walk"; return; }
@@ -175,6 +223,7 @@ function arrowTick(W, now, dt) {
 // what a monster leaves for whoever finished it off
 function mobLoot(type) {
   const got = [], r = () => Math.random();
+  if (ANIMALS[type]) { for (const [id, lo, hi, p] of ANIMALS[type].drops) { const n = lo + Math.floor(r() * (hi - lo + 1)); if (n > 0 && r() < p) got.push({ id, n }); } return got; }
   const T = { zombie: [[101, 0.3], [102, 0.1], [107, 0.25]], skeleton: [[101, 0.3], [102, 0.18]], archer: [[101, 0.25], [102, 0.25]], brute: [[102, 0.65], [103, 0.3], [101, 0.4]] }[type] ?? [];
   for (const [id, p] of T) if (r() < p) got.push({ id, n: id === 101 ? 1 + Math.floor(r() * 2) : 1 });
   if (r() < (type === "brute" ? 0.07 : 0.04)) got.push({ id: 110, n: 1 });
@@ -182,6 +231,17 @@ function mobLoot(type) {
   return got;
 }
 
+// every so often each growing plant may move on a stage: sprout, young, ripe (about 3 to 5 minutes all told)
+function growCrops(W, now) {
+  if (now < W.growAt || !W.crops.size) return;
+  W.growAt = now + 15_000;
+  for (const k of [...W.crops]) {
+    const [x, y, z] = k.split(",").map(Number), id = W.world.get(x, y, z);
+    if (!isCrop(id) || id === B.WHEAT) { W.crops.delete(k); continue; }
+    if (W.world.get(x, y - 1, z) !== B.FARMLAND) continue;
+    if (Math.random() < 0.3) { const next = id + 1; W.world.set(x, y, z, next); emit(W, { e: "set", x, y, z, b: next }); W.dirty = true; if (next === B.WHEAT) W.crops.delete(k); }
+  }
+}
 function tick(W, now) {
   const dt = 1 / TICK;
   for (const p of W.players.values()) {
@@ -190,6 +250,7 @@ function tick(W, now) {
     if (!p.dead && p.hp < MAX_HP && now - p.hurtAt > 6000 && now - (p.healAt ?? 0) > 3500) { p.hp++; p.healAt = now; }
   }
   spawnMobs(W, now);
+  growCrops(W, now);
   for (const m of W.mobs.values()) mobTick(W, m, now, dt);
   arrowTick(W, now, dt);
   broadcast(W, now);
@@ -227,11 +288,14 @@ function breakBlock(W, p, x, y, z, now) {
   W.world.set(x, y, z, 0); emit(W, { e: "set", x, y, z, b: 0, by: p.id });
   const d = dropOf(id);
   if (id === B.LEAVES || id === B.NEEDLES || id === B.FRONDS) { if (Math.random() < 0.06) give(100); }
-  else if (id === B.TALL_GRASS) { if (Math.random() < 0.15) give(107); }
+  else if (id === B.TALL_GRASS) { if (Math.random() < 0.2) give(118); }
+  else if (id === B.WHEAT) { give(107, 1 + Math.floor(Math.random() * 2)); give(118, 1 + Math.floor(Math.random() * 2)); }
+  else if (isCrop(id)) give(118);
   else give(d);
   // a plant or torch standing on it falls too
   const up = W.world.get(x, y + 1, z);
-  if (needsFloor(up)) { W.world.set(x, y + 1, z, 0); emit(W, { e: "set", x, y: y + 1, z, b: 0 }); if (up !== B.TALL_GRASS) give(dropOf(up)); }
+  if (needsFloor(up)) { W.world.set(x, y + 1, z, 0); emit(W, { e: "set", x, y: y + 1, z, b: 0 }); if (up === B.WHEAT) { give(107); give(118); } else if (isCrop(up)) give(118); else if (up !== B.TALL_GRASS) give(dropOf(up)); W.crops.delete(`${x},${y + 1},${z}`); }
+  W.crops.delete(`${x},${y},${z}`);
   p.stats.mined++; W.dirty = true;
   if (got.length) send(p, { t: "got", items: got });
 }
@@ -239,12 +303,13 @@ function placeBlock(W, p, x, y, z, id) {
   const here = W.world.get(x, y, z);
   const fits = placeable(id) && !p.dead && y >= 1 && y < H - 1 && eyeDist(p, x, y, z) <= REACH + 1.5 && (here === 0 || BLOCKS[here]?.liquid || here === B.TALL_GRASS);
   const touching = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([a, b, c]) => { const n = W.world.get(x + a, y + b, z + c); return n !== 0 && !BLOCKS[n]?.liquid; });
-  const floorOk = !needsFloor(id) || solid(W.world.get(x, y - 1, z));
+  const floorOk = isCrop(id) ? id === B.SPROUT && W.world.get(x, y - 1, z) === B.FARMLAND : !needsFloor(id) || solid(W.world.get(x, y - 1, z));
   // not inside anyone (or anything)
   const inside = BLOCKS[id]?.solid && ([...W.players.values()].some(o => o.sock && !o.dead && Math.abs(o.x - x - 0.5) < 0.8 && Math.abs(o.z - z - 0.5) < 0.8 && o.y < y + 1 && o.y + PLAYER.h > y)
     || [...W.mobs.values()].some(m => Math.abs(m.x - x - 0.5) < 0.8 && Math.abs(m.z - z - 0.5) < 0.8 && m.y < y + 1 && m.y + 1.8 > y));
   if (!fits || !touching || !floorOk || inside || W.world.editCount() >= MAX_EDITS) return send(p, { t: "set", x, y, z, b: here, no: true, id });
   W.world.set(x, y, z, id); emit(W, { e: "set", x, y, z, b: id, by: p.id }); p.stats.placed++; W.dirty = true;
+  if (id === B.SPROUT) W.crops.add(`${x},${y},${z}`);
 }
 function hitMob(W, p, id, now) {
   const m = W.mobs.get(id); if (!m || p.dead || m.state === "dead" || now < p.atkAt) return;
@@ -254,9 +319,10 @@ function hitMob(W, p, id, now) {
   const dmg = Math.round(damageOf(s) * (crit ? 1.5 : 1));
   m.hp -= dmg; m.hitAt = now;
   const dx = m.x - p.x, dz = m.z - p.z, L = Math.hypot(dx, dz) || 1; m.vx = dx / L * 7; m.vz = dz / L * 7; m.vy = 5;
+  if (MOBS[m.type]?.passive) { m.fleeUntil = now + 4000; m.wx = dx / L; m.wz = dz / L; }
   emit(W, { e: "hit", id, dmg, by: p.id, crit });
   if (m.hp <= 0) {
-    m.state = "dead"; m.until = now + 1500; p.stats.kills++; emit(W, { e: "kill", id, by: p.id, type: m.type });
+    m.state = "dead"; m.until = now + 1500; if (!MOBS[m.type]?.passive) p.stats.kills++; // animals don't count toward the monster prize emit(W, { e: "kill", id, by: p.id, type: m.type });
     const got = mobLoot(m.type); if (got.length) send(p, { t: "got", items: got, from: m.type });
   }
 }
@@ -313,6 +379,19 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
         if (d.t === "inv") { const inv = cleanInv(d.inv); if (inv) { p.inv = inv; while (p.inv.length < SLOTS) p.inv.push(null); } if (d.armor && typeof d.armor === "object") p.armor = Object.fromEntries(ARMOR_SLOTS.map(k => [k, ITEMS[d.armor[k]]?.armor === k ? Number(d.armor[k]) : null])); if (Number.isInteger(d.held)) p.held = Math.max(0, Math.min(8, d.held)); W.dirty = true; return; }
         if (d.t === "eat") { const it = ITEMS[Number(d.id)]; if (it?.food && now > p.eatAt && !p.dead) { p.eatAt = now + 900; p.hp = Math.min(MAX_HP, p.hp + it.food); emit(W, { e: "eat", id: p.id }); } return; }
         if (d.t === "hurt") { const n = Math.min(20, Math.max(0, Math.round(Number(d.dmg) || 0))); if (["fall", "lava", "drown", "cactus"].includes(d.why)) hurt(W, p, n, d.why, now); return; }
+        if (d.t === "till") {
+          const x = Math.floor(d.x), y = Math.floor(d.y), z = Math.floor(d.z), id = W.world.get(x, y, z);
+          if (!p.dead && (id === B.GRASS || id === B.DIRT) && !solid(W.world.get(x, y + 1, z)) && eyeDist(p, x, y, z) <= REACH + 1.5 && ITEMS[p.inv?.[p.held]?.id]?.tool === "hoe") {
+            const up = W.world.get(x, y + 1, z); if (up) { W.world.set(x, y + 1, z, 0); emit(W, { e: "set", x, y: y + 1, z, b: 0 }); }
+            W.world.set(x, y, z, B.FARMLAND); emit(W, { e: "set", x, y, z, b: B.FARMLAND, by: p.id }); W.dirty = true;
+          } else send(p, { t: "set", x, y, z, b: id });
+          return;
+        }
+        if (d.t === "sleep") {
+          const x = Math.floor(d.x), y = Math.floor(d.y), z = Math.floor(d.z);
+          if (!p.dead && W.world.get(x, y, z) === B.BED && eyeDist(p, x, y, z) <= REACH + 1.5) { p.spawn = [x + 0.5, y + 1, z + 0.5]; send(p, { t: "note", text: "You'll wake up at this bed from now on." }); W.dirty = true; }
+          return;
+        }
         if (d.t === "home") { if (!p.dead) { p.spawn = [p.x, p.y, p.z]; send(p, { t: "note", text: "Home set. You'll wake up here from now on." }); W.dirty = true; } return; }
         if (d.t === "chat") { const text = String(d.text ?? "").replace(/\s+/g, " ").trim().slice(0, 140); if (text && now > (p.chatAt ?? 0)) { p.chatAt = now + 700; emit(W, { e: "chat", id: p.id, name: p.name, text }); } return; }
       });

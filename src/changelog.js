@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.210", date: "2026-12-08", title: "Blocklands: animals and farming", items: [
+        "Cows, pigs, sheep and chickens now wander the grasslands by day in little herds. They run when you hit them, and drop raw meat, wool and seeds.",
+        "Cook raw meat over coal for a much better meal (no furnace needed, just craft it).",
+        "Farming: craft a Stone Hoe, turn grass or dirt into farmland, and plant seeds (from tall grass or chickens). The wheat grows by itself in three stages over a few minutes; break it when it's ripe for wheat and more seeds, then bake bread.",
+        "Beds: craft one from wool and planks, place it, and right-click it to make it the spot you wake up at.",
+        "Animals don't count toward the weekly monster prize; only the things that come out at night do."
+      ] },
     { version: "2026.12.209", date: "2026-12-08", title: "Lucado Hotel works in the Arcade", items: [
         "The hotel now loads all the way into your room inside the Activity, with its fonts, pictures and the online count working there too."
       ] },

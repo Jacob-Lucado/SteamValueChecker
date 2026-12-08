@@ -25,7 +25,8 @@ export const isNight = f => f > 0.64 && f < 0.985;
 // ---- blocks. tex: [col, row] on the 16 x 16 texture sheet (sides, top, bottom where they differ) ----
 // solid: you bump into it. see: you can see through parts of it. cross: drawn as two crossed panels (plants, torches).
 // tool: which tool digs it fast. hard: seconds to dig by hand. drop: what you get (an item id, or nothing).
-export const B = { AIR: 0, STONE: 1, DIRT: 2, GRASS: 3, OAK: 4, LEAVES: 5, WATER: 6, SAND: 7, SNOW: 8, PLANKS: 9, GLASS: 10, TORCH: 11, CACTUS: 12, SPRUCE: 13, NEEDLES: 14, PALM: 15, FRONDS: 16, COAL_ORE: 17, IRON_ORE: 18, GOLD_ORE: 19, ROSE: 20, DANDELION: 21, TALL_GRASS: 22, LAVA: 23, BEDROCK: 24, COBBLE: 25, BRICK: 26, CRATE: 27 };
+const B_DIRT = 2;
+export const B = { AIR: 0, STONE: 1, DIRT: 2, GRASS: 3, OAK: 4, LEAVES: 5, WATER: 6, SAND: 7, SNOW: 8, PLANKS: 9, GLASS: 10, TORCH: 11, CACTUS: 12, SPRUCE: 13, NEEDLES: 14, PALM: 15, FRONDS: 16, COAL_ORE: 17, IRON_ORE: 18, GOLD_ORE: 19, ROSE: 20, DANDELION: 21, TALL_GRASS: 22, LAVA: 23, BEDROCK: 24, COBBLE: 25, BRICK: 26, CRATE: 27, FARMLAND: 28, SPROUT: 29, CROP: 30, WHEAT: 31, BED: 32 };
 export const BLOCKS = {
   1: { name: "Stone", tex: [0, 0], hard: 1.6, tool: "pick", drop: B.COBBLE, sound: "stone" },
   2: { name: "Dirt", tex: [1, 0], hard: 0.55, tool: "shovel", sound: "dirt" },
@@ -53,7 +54,14 @@ export const BLOCKS = {
   24: { name: "Bedrock", tex: [6, 13], hard: Infinity, tint: 0.45 },
   25: { name: "Cobblestone", tex: [6, 13], hard: 1.6, tool: "pick", sound: "stone" },
   26: { name: "Red Brick", tex: [1, 10], hard: 1.8, tool: "pick", sound: "stone" },
-  27: { name: "Wooden Crate", tex: [4, 12], top: [2, 12], front: [3, 12], hard: 1.2, tool: "axe", sound: "wood" }
+  27: { name: "Wooden Crate", tex: [4, 12], top: [2, 12], front: [3, 12], hard: 1.2, tool: "axe", sound: "wood" },
+  // farming: hoe grass or dirt into farmland, plant seeds on it, and the wheat grows by itself in three stages
+  28: { name: "Farmland", tex: [1, 0], top: [1, 11], bottom: [1, 0], hard: 0.5, tool: "shovel", drop: B_DIRT, sound: "dirt" },
+  29: { name: "Wheat Sprout", tex: [3, 11], cross: true, solid: false, hard: 0, crop: 1, sound: "grass" },
+  30: { name: "Young Wheat", tex: [4, 11], cross: true, solid: false, hard: 0, crop: 2, sound: "grass" },
+  31: { name: "Ripe Wheat", tex: [5, 11], cross: true, solid: false, hard: 0, crop: 3, sound: "grass" },
+  // sleep in it: the bed you last used is where you wake up
+  32: { name: "Bed", tex: [2, 15], top: [1, 15], bottom: [2, 15], hard: 0.5, tool: "axe", sound: "wood" }
 };
 for (const [id, b] of Object.entries(BLOCKS)) { b.id = Number(id); b.solid ??= true; b.top ??= b.tex; b.bottom ??= b.top === b.tex ? b.tex : b.top; }
 export const solid = id => id !== 0 && BLOCKS[id]?.solid === true;
@@ -77,7 +85,12 @@ export const ITEMS = {
   111: { name: "Iron Helmet", tex: [2, 9], armor: "head", def: 0.12, stack: 1 },
   112: { name: "Iron Chestplate", tex: [3, 9], armor: "chest", def: 0.22, stack: 1 },
   113: { name: "Iron Leggings", tex: [4, 9], armor: "legs", def: 0.16, stack: 1 },
-  114: { name: "Iron Boots", tex: [5, 9], armor: "feet", def: 0.1, stack: 1 }
+  114: { name: "Iron Boots", tex: [5, 9], armor: "feet", def: 0.1, stack: 1 },
+  116: { name: "Raw Meat", tex: [0, 15], food: 3 },
+  117: { name: "Cooked Meat", icon: "meat-cooked", iconColor: "#c8743c", food: 8 },
+  118: { name: "Seeds", tex: [6, 11] },
+  119: { name: "Stone Hoe", tex: [0, 11], tool: "hoe", speed: 1, dmg: 2, stack: 1 },
+  120: { name: "Wool", tex: [1, 3] }
 };
 export const ARMOR_SLOTS = ["head", "chest", "legs", "feet"];
 export const STACK = 64;
@@ -111,6 +124,9 @@ export const RECIPES = [
   { out: [B.STONE, 1], need: [[B.COBBLE, 1], [101, 1]], note: "Fired with coal" },
   { out: [B.BRICK, 2], need: [[B.DIRT, 2], [B.SAND, 1], [101, 1]] },
   { out: [B.CRATE, 1], need: [[B.PLANKS, 8]] },
+  { out: [119, 1], need: [[B.COBBLE, 2], [100, 2]] },
+  { out: [117, 1], need: [[116, 1], [101, 1]], note: "Cooked over coal" },
+  { out: [B.BED, 1], need: [[120, 3], [B.PLANKS, 3]] },
   { out: [108, 1], need: [[107, 3]] },
   { out: ["w", 1, "12", "common"], need: [[102, 2], [100, 1]] },
   { out: ["w", 1, "20", "common"], need: [[102, 3], [100, 2]] },
@@ -128,6 +144,16 @@ export const MOBS = {
   brute: { name: "Skeleton Warrior", hp: 40, speed: 2.0, dmg: 5, reach: 1.7, every: 1.5, w: 0.7, h: 1.9, model: "Skeleton_Warrior", gear: { r: "Skeleton_Axe", l: "Skeleton_Shield_Small_A" } },
   archer: { name: "Skeleton Archer", hp: 16, speed: 2.3, dmg: 3, reach: 14, keep: 7, every: 2.2, w: 0.6, h: 1.8, shot: 18, model: "Skeleton_Rogue", gear: { r: "Skeleton_Crossbow" } }
 };
+
+// ---- animals: they wander about by day, and run when they're hit ----
+export const ANIMALS = {
+  cow: { name: "Cow", hp: 10, speed: 1.1, w: 0.9, h: 1.4, drops: [[116, 1, 3, 1], [120, 0, 1, 0.2]] },
+  pig: { name: "Pig", hp: 10, speed: 1.2, w: 0.9, h: 0.9, drops: [[116, 1, 3, 1]] },
+  sheep: { name: "Sheep", hp: 8, speed: 1.1, w: 0.9, h: 1.3, drops: [[120, 1, 3, 1], [116, 1, 2, 0.8]] },
+  chicken: { name: "Chicken", hp: 4, speed: 1.3, w: 0.5, h: 0.7, drops: [[116, 1, 1, 1], [118, 1, 2, 0.5]] }
+};
+for (const [k, a] of Object.entries(ANIMALS)) { a.passive = true; MOBS[k] = a; }
+export const isCrop = id => Boolean(BLOCKS[id]?.crop);
 
 // ---- seeded noise ----
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

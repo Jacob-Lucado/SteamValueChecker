@@ -4,7 +4,7 @@
 import * as T from "./three-0.187-full.js";
 import { voxGeo } from "./voxkit.js";
 import { useMenu, onSettings } from "./gamemenu.js";
-import { makeWorld, moveBody, boxHits, raycast, solid, opaque, placeable, needsFloor, digTime, damageOf, itemName, stackOf, daylight, isNight,
+import { makeWorld, moveBody, boxHits, raycast, solid, opaque, placeable, ANIMALS, needsFloor, digTime, damageOf, itemName, stackOf, daylight, isNight,
   BLOCKS, ITEMS, RECIPES, MOBS, ARMOR_SLOTS, B, CH, H, REACH, MAX_HP, PLAYER, LOOT, RARITY, ckey } from "./realmworld.js";
 
 const touchy = () => window.matchMedia?.("(pointer: coarse)").matches;
@@ -27,7 +27,7 @@ const FACES = [
 const CORNER_UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const AO = [0.5, 0.66, 0.83, 1];
 const tileUV = (c, r, du, dv) => [(c + 0.002 + du * 0.996) / 16, 1 - (r + 1 - 0.002 - dv * 0.996) / 16];
-const iconOf = s => { if (!s) return null; if (s.id === "w") return { icon: LOOT[s.key]?.kind === "blade" ? "broadsword" : "sword", color: RARITY[s.r]?.color }; const b = BLOCKS[s.id]; if (b) return { tex: b.id === B.GRASS ? b.top : b.cross ? b.tex : b.tex }; const it = ITEMS[s.id]; return it?.icon ? { icon: it.icon, color: "#ff6b8a" } : { tex: it?.tex }; };
+const iconOf = s => { if (!s) return null; if (s.id === "w") return { icon: LOOT[s.key]?.kind === "blade" ? "broadsword" : "sword", color: RARITY[s.r]?.color }; const b = BLOCKS[s.id]; if (b) return { tex: b.id === B.GRASS ? b.top : b.cross ? b.tex : b.tex }; const it = ITEMS[s.id]; return it?.icon ? { icon: it.icon, color: it.iconColor ?? "#ff6b8a" } : { tex: it?.tex }; };
 // the sounds a block makes
 const MAT = { stone: { brk: ["stone_on_stone", "brick_on_brick"], put: "bricks_place", step: "foley_footstep_concrete_" }, dirt: { brk: ["shovel_dig", "land_in_dirt"], put: "land_in_dirt", step: "foley_footstep_gravel_" },
   grass: { brk: ["grass_shuffle", "land_in_grass"], put: "land_in_grass", step: "foley_footstep_gravel_" }, sand: { brk: ["land_in_sand"], put: "land_in_sand", step: "foley_footstep_gravel_" },
@@ -88,7 +88,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   const menu = useMenu({ id: "realm", name: "Blocklands", look: true, fov: 72, view: true, renderer, scene, camera, noShadows: true,
     actions: [{ id: "fwd", label: "Move forward", key: "w" }, { id: "back", label: "Move back", key: "s" }, { id: "left", label: "Move left", key: "a" }, { id: "right", label: "Move right", key: "d" },
       { id: "jump", label: "Jump / swim up", key: " " }, { id: "run", label: "Sprint", key: "shift" }, { id: "pack", label: "Pack and crafting", key: "e" }, { id: "chat", label: "Chat", key: "enter" }],
-    mouse: [["mouse_left", "Dig and fight (hold)"], ["mouse_right", "Place, eat or wear"], ["mouse_scroll", "Pick a hotbar slot"], ["mouse_xy", "Look around"]],
+    mouse: [["mouse_left", "Dig and fight (hold)"], ["mouse_right", "Place, eat, wear, hoe, plant, sleep"], ["mouse_scroll", "Pick a hotbar slot"], ["mouse_xy", "Look around"]],
     escape: () => { if (pack.classList.contains("open")) { togglePack(false); return true; } return false; },
     onOpen: () => { keys.clear(); mouseL = mouseR = false; help.classList.remove("show"); },
     resume: () => lockSoon() });
@@ -329,12 +329,38 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     const ready = async () => {
       if (kind === "player") { b.c = kayChar(await glb(extra.look), 1.8, null); const t = nameTag(extra.name); t.position.y = 2.15; b.g.add(t); }
       else if (kind === "zombie") { const m = data.models[`Zed_${(extra.look % 6) + 1}`], mesh = new T.Mesh(voxGeo(`zed${extra.look % 6}`, m), new T.MeshLambertMaterial({ vertexColors: true })); mesh.scale.setScalar(1.8 / m.d[1]); mesh.rotation.y = Math.PI; const g = new T.Group(); g.add(mesh); b.c = { obj: g, zed: mesh }; }
+      else if (ANIMALS[kind]) b.c = blockyAnimal(kind);
       else { const M = MOBS[kind]; b.c = kayChar(await glb(M.model), kind === "brute" ? 2.0 : 1.8, M.gear); }
-      if (kind !== "player") { const back = new T.Mesh(new T.PlaneGeometry(0.84, 0.11), new T.MeshBasicMaterial({ color: 0x120a0a, depthTest: false })), bar = new T.Mesh(new T.PlaneGeometry(0.8, 0.07), new T.MeshBasicMaterial({ color: 0x9ac25a, depthTest: false })); back.renderOrder = 8; bar.renderOrder = 9; bar.position.z = 0.001; const hp = new T.Group(); hp.add(back, bar); hp.position.y = kind === "brute" ? 2.35 : 2.15; b.g.add(hp); b.hp = hp; b.bar = bar; }
+      if (kind !== "player") { const back = new T.Mesh(new T.PlaneGeometry(0.84, 0.11), new T.MeshBasicMaterial({ color: 0x120a0a, depthTest: false })), bar = new T.Mesh(new T.PlaneGeometry(0.8, 0.07), new T.MeshBasicMaterial({ color: 0x9ac25a, depthTest: false })); back.renderOrder = 8; bar.renderOrder = 9; bar.position.z = 0.001; const hp = new T.Group(); hp.add(back, bar); hp.position.y = ANIMALS[kind] ? ANIMALS[kind].h + 0.35 : kind === "brute" ? 2.35 : 2.15; b.g.add(hp); b.hp = hp; b.bar = bar; }
       if (bodies.get(key) !== b) return; b.g.add(b.c.obj);
     };
     ready().catch(() => {});
     return b;
+  }
+  // the farm animals, built out of blocks like everything else (they face +z, legs swing from the hip)
+  function blockyAnimal(kind) {
+    // each animal has its own materials, so a hit flash only lights up the one that was hit
+    const g = new T.Group(), legs = [], mats = {}, amat = c => (mats[c] ??= new T.MeshLambertMaterial({ color: c }));
+    const box = (w, h, d, c, x, y, z, parent = g) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), amat(c)); m.position.set(x, y, z); parent.add(m); return m; };
+    const leg = (w, h, c, x, z, top) => { const pivot = new T.Group(); pivot.position.set(x, top, z); box(w, h, w, c, 0, -h / 2, 0, pivot); g.add(pivot); legs.push(pivot); };
+    if (kind === "cow") {
+      box(0.9, 0.75, 1.35, 0xf2ede4, 0, 0.95, 0); box(0.92, 0.4, 0.5, 0x2b2622, 0, 1.08, -0.2); box(0.6, 0.35, 0.4, 0x2b2622, 0.18, 0.85, 0.35);
+      const head = box(0.55, 0.55, 0.45, 0xf2ede4, 0, 1.2, 0.85); box(0.4, 0.22, 0.1, 0xe7a7a0, 0, -0.14, 0.26, head); box(0.08, 0.14, 0.08, 0xe8e0c8, 0.22, 0.32, 0, head); box(0.08, 0.14, 0.08, 0xe8e0c8, -0.22, 0.32, 0, head);
+      for (const [x, z] of [[-0.3, 0.5], [0.3, 0.5], [-0.3, -0.5], [0.3, -0.5]]) leg(0.24, 0.6, 0x2b2622, x, z, 0.6);
+    } else if (kind === "pig") {
+      box(0.75, 0.55, 1.0, 0xf0a5a8, 0, 0.6, 0);
+      const head = box(0.5, 0.5, 0.45, 0xf0a5a8, 0, 0.72, 0.65); box(0.26, 0.18, 0.08, 0xd9787e, 0, -0.06, 0.26, head);
+      for (const [x, z] of [[-0.24, 0.32], [0.24, 0.32], [-0.24, -0.32], [0.24, -0.32]]) leg(0.2, 0.35, 0xe8949a, x, z, 0.35);
+    } else if (kind === "sheep") {
+      box(0.9, 0.75, 1.2, 0xeeeae2, 0, 0.95, 0);
+      const head = box(0.42, 0.45, 0.45, 0xc9b7a0, 0, 1.2, 0.75); box(0.46, 0.2, 0.3, 0xeeeae2, 0, 0.25, -0.05, head);
+      for (const [x, z] of [[-0.28, 0.42], [0.28, 0.42], [-0.28, -0.42], [0.28, -0.42]]) leg(0.18, 0.6, 0x7a6a5a, x, z, 0.6);
+    } else {
+      box(0.36, 0.36, 0.5, 0xf6f4ee, 0, 0.42, 0);
+      const head = box(0.24, 0.34, 0.22, 0xf6f4ee, 0, 0.72, 0.24); box(0.16, 0.08, 0.14, 0xf0a020, 0, 0.0, 0.17, head); box(0.08, 0.12, 0.06, 0xd8302c, 0, -0.12, 0.12, head);
+      for (const x of [-0.1, 0.1]) leg(0.06, 0.24, 0xf0a020, x, 0, 0.24);
+    }
+    return { obj: g, legs };
   }
   function dropBody(key) { const b = bodies.get(key); if (!b) return; scene.remove(b.g); bodies.delete(key); }
   const arrows = new Map(); const arrowGeo = new T.BoxGeometry(0.05, 0.05, 0.7), arrowMat = new T.MeshLambertMaterial({ color: 0xcfb98a });
@@ -363,7 +389,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     if (d.t === "fix") { me.x = d.x; me.y = d.y; me.z = d.z; me.vx = me.vy = me.vz = 0; return; }
     if (d.t === "tp") { Object.assign(me, { x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, hp: d.hp, dead: false, fallFrom: null }); drawHearts(); banner("You wake up", "", 1500); return; }
     if (d.t === "note") return toast(d.text, "good");
-    if (d.t === "set") { setBlock(d.x, d.y, d.z, d.b); if (d.no && placeable(d.id)) { addItem({ id: d.id, n: 1 }); } return; }
+    if (d.t === "set") { setBlock(d.x, d.y, d.z, d.b); if (d.no && d.id === B.SPROUT) addItem({ id: 118, n: 1 }); else if (d.no && placeable(d.id)) addItem({ id: d.id, n: 1 }); return; }
     if (d.t === "got") { for (const s of d.items ?? []) { addItem(s); toast(`+ ${s.n > 1 ? `${s.n} ` : ""}${itemName(s)}`, s.id === "w" ? `loot ${s.r}` : "got"); if (s.id === "w") snd(s.r === "legendary" || s.r === "epic" ? "gem_collect" : "coin_collect"); } if (d.from) snd("pop_2", { vol: 0.6 }); return; }
     if (d.t === "hello") {
       myId = d.you; roster = new Map(d.roster.map(r => [r.id, r]));
@@ -404,7 +430,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     if (ev.e === "left") { if (ev.id !== myId) toast(`${nameOf(ev.id)} left`, ""); dropBody("p:" + ev.id); return; }
     if (ev.e === "chat") { chatLine(ev.name, ev.text); return; }
     if (ev.e === "hit") { const b = bodies.get("m:" + ev.id); if (b) b.hit = 0.2; if (ev.by === myId) snd(damageOf(heldItem()) >= 5 ? "sword_slice" : "punch", { vol: 0.7, rate: 0.9 + Math.random() * 0.2 }); return; }
-    if (ev.e === "kill") { const b = bodies.get("m:" + ev.id); if (b) b.deadAt = performance.now(); snd(ev.type === "zombie" ? "splat_quick" : "bone_snap"); if (ev.by === myId) toast(`You slew a ${MOBS[ev.type]?.name ?? "monster"}`, "good"); return; }
+    if (ev.e === "kill") { const b = bodies.get("m:" + ev.id); if (b) b.deadAt = performance.now(); const tame = Boolean(ANIMALS[ev.type]); snd(tame ? "pop_2" : ev.type === "zombie" ? "splat_quick" : "bone_snap"); if (ev.by === myId && !tame) toast(`You slew a ${MOBS[ev.type]?.name ?? "monster"}`, "good"); return; }
     if (ev.e === "burn") { const b = bodies.get("m:" + ev.id); if (b) b.deadAt = performance.now(); return; }
     if (ev.e === "ouch") { if (ev.id === myId) snd("crunch_quick", { vol: 0.8 }); return; }
     if (ev.e === "dead") { if (ev.id !== myId) toast(`${nameOf(ev.id)} ${ev.why === "fall" ? "fell too far" : ev.why === "lava" ? "tried to swim in lava" : ev.why === "drown" ? "drowned" : "was taken by the night"}`, "bad"); return; }
@@ -483,6 +509,22 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     const s = heldItem(); const now = performance.now(); if (now < nextPlace) return; nextPlace = now + 220;
     if (s && s.id !== "w" && ITEMS[s.id]?.food) return eat(held);
     if (s && s.id !== "w" && ITEMS[s.id]?.armor) { const slot = ITEMS[s.id].armor, was = armor[slot]; armor[slot] = s.id; inv[held] = was ? { id: was, n: 1 } : null; snd("weapon_equip"); toast(`Wearing the ${itemName(s)}`); invChanged(); drawHearts(); buildHand(); return; }
+    if (target && !target.mob) {
+      // a bed: this is where you'll wake up now
+      if (target.id === B.BED) { send({ t: "sleep", x: target.x, y: target.y, z: target.z }); snd("wood_small_drop", { vol: 0.5 }); return; }
+      const up = target.face[1] === 1, above = world.get(target.x, target.y + 1, target.z);
+      // a hoe turns grass or dirt into farmland
+      if (s && s.id !== "w" && ITEMS[s.id]?.tool === "hoe" && up && (target.id === B.GRASS || target.id === B.DIRT) && (!above || above === B.TALL_GRASS || ANIMALS[above])) {
+        if (above) setBlock(target.x, target.y + 1, target.z, 0);
+        setBlock(target.x, target.y, target.z, B.FARMLAND); send({ t: "till", x: target.x, y: target.y, z: target.z }); swingT = 0.8; snd("shovel_dig", { vol: 0.7 }); return;
+      }
+      // seeds go in farmland
+      if (s && s.id === 118) {
+        if (target.id !== B.FARMLAND || !up || above) return;
+        setBlock(target.x, target.y + 1, target.z, B.SPROUT); send({ t: "place", x: target.x, y: target.y + 1, z: target.z, b: B.SPROUT });
+        s.n--; if (!s.n) inv[held] = null; invChanged(); buildHand(); swingT = 0.6; snd("grass_shuffle", { vol: 0.6 }); return;
+      }
+    }
     if (!s || !placeable(s.id) || !target || target.mob) return;
     const [fx, fy, fz] = target.face, x = target.x + fx, y = target.y + fy, z = target.z + fz;
     const here = world.get(x, y, z); if (here && !BLOCKS[here]?.liquid && here !== B.TALL_GRASS) return;
@@ -615,6 +657,9 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
         else if ((b.act === "dig" || b.act === "place") && rtFresh(b)) play(c2, "Melee_1H_Attack_Stab", { once: true, speed: 1.5 });
         else if (b.spd > 0.8) { if (c2.now !== "Running_A" && !(c2.acts[c2.now]?.isRunning() && c2.now?.startsWith("Melee"))) play(c2, "Running_A", { speed: Math.max(0.8, b.spd / 4.5) }); }
         else if (!c2.acts[c2.now]?.isRunning() || c2.now === "Running_A") play(c2, "Idle_A");
+      } else if (ANIMALS[b.kind]) {
+        if (dead) { const kk = Math.min(1, (nowP - b.deadAt) / 450); c2.obj.rotation.z = kk * 1.5; c2.obj.position.y = kk * 0.1; }
+        else { const sw = Math.sin(nowP / (b.spd > 2 ? 70 : 140)) * Math.min(0.7, b.spd * 0.35); c2.legs.forEach((l, i) => { l.rotation.x = (i % 2 === (i < 2 ? 0 : 1) ? sw : -sw); }); c2.obj.position.y = b.kind === "chicken" ? Math.abs(sw) * 0.04 : 0; }
       } else if (b.kind === "zombie") {
         if (dead) { const kk = Math.min(1, (nowP - b.deadAt) / 500); c2.zed.rotation.x = -kk * 1.4; c2.zed.position.y = -kk * 0.3; }
         else if (b.st === "rise") { const kk = Math.min(1, (nowP - (b.rise ?? nowP)) / 1000); c2.zed.position.y = -1.8 * (1 - kk); }
@@ -643,7 +688,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   const rtFresh = b => sNow() - b.actAt < 500;
 
   // ---- start ----
-  help.replaceChildren(h("b", { text: "Click to play" }), h("span", { text: "WASD move · Space jump · Shift sprint · Left click dig and fight · Right click place, eat or wear · 1–9 or wheel pick · E pack and crafting · Enter chat" }));
+  help.replaceChildren(h("b", { text: "Click to play" }), h("span", { text: "WASD move · Space jump · Shift sprint · Left click dig and fight · Right click place, eat, wear, hoe, plant or sleep in a bed · 1–9 or wheel pick · E pack and crafting · Enter chat" }));
   center.className = "bl-center show"; center.textContent = "Building the world…"; centerUntil = performance.now() + 60_000;
   const atlasReady = new Promise((ok, no) => new T.TextureLoader().load(ATLAS, t => { t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.colorSpace = T.SRGBColorSpace; ok(t); }, undefined, no));
   Promise.all([atlasReady, loadRealm(), glb("cryptanims"), glb("gear")]).then(([tex, d, an, ge]) => {
