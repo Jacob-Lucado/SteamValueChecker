@@ -18,6 +18,8 @@ const FILES = {
     "/activity/tables.js": ["activity/tables.js", "text/javascript; charset=utf-8"],
     "/activity/pool.js": ["activity/pool.js", "text/javascript; charset=utf-8"],
     "/activity/runner.js": ["activity/runner.js", "text/javascript; charset=utf-8"],
+    "/activity/fps.js": ["activity/fps.js", "text/javascript; charset=utf-8"],
+    "/activity/fpsworld.js": ["activity/fpsworld.js", "text/javascript; charset=utf-8"],
     "/activity/three-0.187.js": ["activity/three-0.187.js", "text/javascript; charset=utf-8"],
     "/activity/logo.png": ["logo.png", "image/png"],
     "/activity/creator.png": ["creator.png", "image/png"],
@@ -26,7 +28,7 @@ const FILES = {
     "/activity/fonts/inter-800.woff2": ["studio/fonts/inter-latin-800-normal.woff2", "font/woff2"]
 };
 // Only Discord may frame the Activity.
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' wss:; base-uri 'none'; form-action 'none'; "
     + "frame-ancestors https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://*.discordsays.com";
 
 export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, secret = randomBytes(32), now = () => Date.now() }) {
@@ -53,9 +55,9 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
         const body = Buffer.from(JSON.stringify({ id: user.id, name: user.name, avatar: user.avatar, exp: now() + 12 * 3600_000 })).toString("base64url");
         return `${body}.${sign(body)}`;
     }
-    function who(req) {
-        const t = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ""))?.[1] ?? "";
-        const [body, sig] = t.split(".");
+    function who(req) { return verifyToken(/^Bearer (.+)$/.exec(String(req.headers.authorization ?? ""))?.[1] ?? ""); }
+    function verifyToken(t) {
+        const [body, sig] = String(t ?? "").split(".");
         if (!body || !sig) throw new HttpError(401, "Sign in again.");
         const a = Buffer.from(sign(body)), b = Buffer.from(sig);
         if (a.length !== b.length || !timingSafeEqual(a, b)) throw new HttpError(401, "Sign in again.");
@@ -74,13 +76,13 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     const stamp = async name => createHash("sha1").update(await file(name)).digest("hex").slice(0, 10);
     // One build id for the whole Activity: the page and every game file it loads. The files import each other with it,
     // so an old copy of one file can never run next to a new copy of another.
-    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/app.css"];
+    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/fps.js", "activity/fpsworld.js", "activity/app.css"];
     const build = async () => (buildId ??= createHash("sha1").update(Buffer.concat(await Promise.all(PARTS.map(file)))).digest("hex").slice(0, 10));
     build().catch(() => {}); // worked out at start-up, so even the first update a page gets carries it
     const withBuild = async (name, data) => {
-        if (!/^activity\/(app|tables)\.js$/.test(name)) return data;
+        if (!/^activity\/(app|tables|fps)\.js$/.test(name)) return data;
         const b = await build();
-        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner)\.js\1/g, `$1./$2.js?v=${b}$1`));
+        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|fps|fpsworld)\.js\1/g, `$1./$2.js?v=${b}$1`));
     };
     async function page() {
         const [js, css, p3d] = await Promise.all([build(), build(), stamp("activity/pool3d.js")]);
@@ -91,7 +93,9 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     }
 
     /** Handles anything under /activity. Returns false for everything else. */
-    return async function handle(req, res, url) {
+    handle.verify = verifyToken; // the shooter's live connection signs in with the same token
+    return handle;
+    async function handle(req, res, url) {
         const p = url.pathname;
         if (p !== "/activity" && !p.startsWith("/activity/")) return false;
         try {

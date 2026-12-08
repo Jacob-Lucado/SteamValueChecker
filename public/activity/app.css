@@ -391,3 +391,56 @@ img { display: block; }
 .rr-hint.turn { bottom: auto; top: 56%; font: 400 44px/1 Bebas, "Bebas Neue", sans-serif; letter-spacing: .08em; color: #4dd8ff; text-shadow: 0 0 22px #4dd8ff; animation: pulse .5s ease-in-out infinite; }
 @media (max-width: 640px) { .rr-race { width: 52%; } .rr-lane { grid-template-columns: 54px 1fr 50px; } .rr-dist { font-size: 30px; } }
 .newver { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; padding: 8px 14px; border-radius: 99px; background: #0b1630ee; border: 1px solid #4dd8ff55; color: #cfe9ff; font: 600 12.5px Inter, system-ui, sans-serif; box-shadow: 0 8px 24px #0008; pointer-events: none; }
+
+/* ---- Voxel Strike ---- */
+.vsscreen { display: flex; flex-direction: column; height: 100vh; }
+.vs { position: relative; flex: 1; min-height: 320px; margin: 6px 10px 10px; border-radius: 16px; overflow: hidden; background: #070a18; border: 1px solid #4dd8ff33; user-select: none; -webkit-user-select: none; }
+.vs-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: crosshair; }
+.vs-hud { position: absolute; inset: 0; pointer-events: none; font-family: Inter, system-ui, sans-serif; color: #fff; text-shadow: 0 1px 4px #000c; }
+.vs-cross { --gap: 6px; position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.vs-cross::before, .vs-cross::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 3px #000, calc(var(--gap) * -2 - 12px) 0 0 #fff, 0 0 0 #fff; }
+.vs-cross::before { width: 12px; height: 2px; left: var(--gap); top: -1px; box-shadow: 0 0 3px #000, calc(var(--gap) * -2 - 12px) 0 0 #fff; }
+.vs-cross::after { width: 2px; height: 12px; top: var(--gap); left: -1px; box-shadow: 0 0 3px #000, 0 calc(var(--gap) * -2 - 12px) 0 #fff; }
+.vs-hit { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%) rotate(45deg); opacity: 0; }
+.vs-hit::before, .vs-hit::after { content: ""; position: absolute; left: 50%; top: 50%; background: #fff; transform: translate(-50%, -50%); }
+.vs-hit::before { width: 30px; height: 3px; background: linear-gradient(90deg, #fff 0 35%, transparent 35% 65%, #fff 65%); }
+.vs-hit::after { width: 3px; height: 30px; background: linear-gradient(180deg, #fff 0 35%, transparent 35% 65%, #fff 65%); }
+.vs-hit.on { opacity: 1; } .vs-hit.head::before, .vs-hit.head::after { filter: drop-shadow(0 0 4px #fbbf24) sepia(1) saturate(8) hue-rotate(5deg); } .vs-hit.kill { width: 40px; height: 40px; } .vs-hit.kill::before, .vs-hit.kill::after { filter: sepia(1) saturate(9) hue-rotate(-50deg); }
+.vs-pop { position: absolute; top: 44%; transform: translateX(-50%); font: 800 18px Inter, system-ui, sans-serif; color: #fff; animation: vs-pop .7s ease-out forwards; }
+.vs-pop.head { color: #fbbf24; font-size: 22px; }
+@keyframes vs-pop { to { transform: translate(-50%, -40px); opacity: 0; } }
+.vs-vign { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, #ff1e3cb0 100%); transition: opacity .15s; }
+.vs-dmg { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; transition: opacity .3s; }
+.vs-dmg::before { content: ""; position: absolute; left: -16px; top: -150px; border: 16px solid transparent; border-bottom: 26px solid #ff2d55; filter: drop-shadow(0 0 8px #ff2d55); }
+.vs-dmg.on { opacity: 1; }
+.vs-scope { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at center, transparent 0 34vh, #000 34.2vh), linear-gradient(#0f0 0 0) center / 2px 100% no-repeat, linear-gradient(#0f0 0 0) center / 100% 2px no-repeat; mix-blend-mode: normal; }
+.vs-scope.on { opacity: 1; background: radial-gradient(circle at center, transparent 0 34vh, #000 34.2vh), linear-gradient(#3ddc97cc 0 0) center / 1px 68vh no-repeat, linear-gradient(#3ddc97cc 0 0) center / 68vh 1px no-repeat; }
+.vs-topbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 6px 16px; border-radius: 12px; background: #05081acc; border: 1px solid #4dd8ff33; backdrop-filter: blur(4px); }
+.vs-timer { font: 400 30px/1 Bebas, "Bebas Neue", sans-serif; letter-spacing: .06em; }
+.vs-score { font-size: 13px; color: #c9d6ef; } .vs-score span:first-child { color: #4dd8ff; font-weight: 800; } .vs-score i { font-style: normal; color: #7f93b8; }
+.vs-feed { position: absolute; top: 12px; right: 12px; display: grid; gap: 4px; justify-items: end; }
+.vs-feedrow { padding: 4px 10px; border-radius: 8px; background: #05081ab0; font-size: 12.5px; } .vs-feedrow.me { background: #4dd8ff33; border: 1px solid #4dd8ff66; } .vs-feedrow span { color: #9fb2d6; }
+.vs-banner { position: absolute; top: 30%; left: 50%; transform: translate(-50%, -10px); text-align: center; opacity: 0; transition: opacity .15s, transform .15s; }
+.vs-banner.on { opacity: 1; transform: translate(-50%, 0); } .vs-banner b { display: block; font: 400 30px Bebas, "Bebas Neue", sans-serif; letter-spacing: .08em; color: #fff; } .vs-banner span { color: #fbbf24; font-weight: 800; }
+.vs-streak { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); font: 400 26px Bebas, "Bebas Neue", sans-serif; letter-spacing: .14em; color: #ff5fd2; opacity: 0; text-shadow: 0 0 18px #ff5fd2; }
+.vs-streak.on { opacity: 1; animation: pulse .5s ease-in-out 3; }
+.vs-center { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: 700 18px Inter, system-ui, sans-serif; }
+.vs-center.count { font: 400 110px/1 Bebas, "Bebas Neue", sans-serif; color: #4dd8ff; text-shadow: 0 0 30px #4dd8ff; }
+.vs-center b { display: block; font: 400 38px Bebas, "Bebas Neue", sans-serif; letter-spacing: .06em; color: #ff8aa8; } .vs-center span { color: #c9d6ef; }
+.vs-bottom { position: absolute; left: 14px; right: 14px; bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end; }
+.vs-hp { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: #05081acc; border: 1px solid #ffffff1a; }
+.vs-hp > span { font-size: 11px; font-weight: 800; color: #9fb2d6; } .vs-hp > b { font: 400 28px/1 Bebas, "Bebas Neue", sans-serif; min-width: 40px; }
+.vs-hpbar { width: 160px; height: 10px; border-radius: 99px; background: #ffffff1a; overflow: hidden; }
+.vs-hpfill { height: 100%; width: 100%; background: linear-gradient(90deg, #3ddc97, #4dd8ff); transition: width .15s; } .vs-hpfill.low { background: linear-gradient(90deg, #ff2d55, #fb7185); }
+.vs-gun { text-align: right; padding: 8px 12px; border-radius: 12px; background: #05081acc; border: 1px solid #ffffff1a; }
+.vs-wname { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #9fd8ff; }
+.vs-ammo { font: 400 40px/1 Bebas, "Bebas Neue", sans-serif; } .vs-gun span { color: #9fb2d6; font-size: 14px; }
+.vs-slots { display: flex; gap: 6px; justify-content: flex-end; margin-top: 4px; } .vs-slots span { font-size: 10.5px; padding: 2px 7px; border-radius: 6px; background: #ffffff12; color: #9fb2d6; } .vs-slots span.on { background: #4dd8ff; color: #04111d; font-weight: 800; text-shadow: none; }
+.vs-board { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: min(92%, 460px); padding: 18px; border-radius: 16px; background: #05081af0; border: 1px solid #4dd8ff44; display: none; }
+.vs-board.on { display: block; } .vs-board h3 { margin: 0 0 10px; font: 400 28px Bebas, "Bebas Neue", sans-serif; letter-spacing: .1em; }
+.vs-rows { display: grid; gap: 4px; } .vs-row { display: grid; grid-template-columns: 24px 1fr 50px 50px 50px; gap: 8px; padding: 6px 8px; border-radius: 8px; background: #ffffff0a; font-size: 13.5px; } .vs-row.me { background: #4dd8ff2a; }
+.vs-board p { margin: 10px 0 0; color: #9fb2d6; font-size: 12.5px; }
+.vs-touch { display: none; } .vs-touch.on { display: block; position: absolute; inset: 0; pointer-events: none; }
+.vs-tb { position: absolute; pointer-events: auto; width: 58px; height: 58px; border-radius: 50%; border: 2px solid #ffffff55; background: #05081a99; color: #fff; font-size: 22px; touch-action: none; }
+.vs-tb.fire { right: 24px; bottom: 120px; width: 76px; height: 76px; background: #ff2d5599; } .vs-tb.jump { right: 112px; bottom: 96px; } .vs-tb.aim { right: 30px; bottom: 210px; } .vs-tb.swap { right: 112px; bottom: 170px; } .vs-tb.reload { right: 180px; bottom: 120px; }
+.vs-stick { position: absolute; left: 30px; bottom: 100px; width: 110px; height: 110px; border-radius: 50%; border: 2px dashed #ffffff44; } .vs-stick i { position: absolute; left: 35px; top: 35px; width: 40px; height: 40px; border-radius: 50%; background: #ffffff44; }

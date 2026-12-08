@@ -1,0 +1,139 @@
+// Voxel Strike: the shared world. The browser and the server both run this file, so they always agree on
+// where the walls are, how a player moves and where a bullet stops. No DOM, no Three.js: plain math.
+
+export const SX = 56, SY = 14, SZ = 56; // the arena in 1 m blocks (x, y up, z)
+export const B = { AIR: 0, FLOOR: 1, WALL: 2, CRATE: 3, NEON: 4, PINK: 5, STONE: 6, GLASS: 7, TRIM: 8 };
+export const TICK = 30;                  // server updates a second
+export const MATCH_MS = 5 * 60_000, KILL_GOAL = 30, RESPAWN_MS = 3000, SHIELD_MS = 1500, MAX_HP = 100;
+export const P = { r: 0.3, h: 1.7, hc: 1.2, eye: 1.55, eyec: 1.05, walk: 5.2, run: 7.4, crouch: 2.6, jump: 7.4, grav: 22, step: 1.05 };
+
+// Weapons. dmg per bullet; head = headshot multiplier; rpm; spread in radians (hip / aimed); far = falloff start/end metres.
+export const WEAPONS = {
+  rifle: { name: "Pulse Rifle", slot: 1, dmg: 22, head: 1.6, rpm: 600, auto: true, mag: 30, reload: 1700, spread: 0.014, aim: 0.004, bloom: 0.005, far: [35, 80, 0.65], pellets: 1, zoom: 1.35, recoil: 0.012 },
+  shotgun: { name: "Scatter Cannon", slot: 2, dmg: 12, head: 1.4, rpm: 70, auto: false, mag: 6, reload: 2100, spread: 0.075, aim: 0.055, bloom: 0, far: [8, 22, 0.25], pellets: 9, zoom: 1.15, recoil: 0.06 },
+  sniper: { name: "Rail Sniper", slot: 3, dmg: 95, head: 2.2, rpm: 45, auto: false, mag: 5, reload: 2300, spread: 0.09, aim: 0.0008, bloom: 0, far: [80, 140, 0.9], pellets: 1, zoom: 4.2, recoil: 0.09 }
+};
+export const WEAPON_LIST = ["rifle", "shotgun", "sniper"];
+
+// ---- the map: built in code, mirrored into four quarters so every spawn is fair ----
+export function buildMap() {
+  const g = new Uint8Array(SX * SY * SZ);
+  const set = (x, y, z, b) => { if (x >= 0 && y >= 0 && z >= 0 && x < SX && y < SY && z < SZ) g[(y * SZ + z) * SX + x] = b; };
+  const box = (x0, y0, z0, x1, y1, z1, b) => { for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) set(x, y, z, b); };
+  // four-way mirror around the middle of the arena
+  const quad = (x0, y0, z0, x1, y1, z1, b) => {
+    for (const [fx, fz] of [[false, false], [true, false], [false, true], [true, true]]) {
+      const ax = fx ? SX - 1 - x1 : x0, bx = fx ? SX - 1 - x0 : x1, az = fz ? SZ - 1 - z1 : z0, bz = fz ? SZ - 1 - z0 : z1;
+      box(ax, y0, az, bx, y1, bz, b);
+    }
+  };
+  box(0, 0, 0, SX - 1, 0, SZ - 1, B.FLOOR);                                    // the floor
+  for (const [a, b] of [[0, 0], [SX - 1, SX - 1]]) box(a, 1, 0, b, 7, SZ - 1, B.WALL); // outer walls
+  for (const [a, b] of [[0, 0], [SZ - 1, SZ - 1]]) box(0, 1, a, SX - 1, 7, b, B.WALL);
+  box(0, 8, 0, SX - 1, 8, 0, B.NEON); box(0, 8, SZ - 1, SX - 1, 8, SZ - 1, B.NEON); box(0, 8, 0, 0, 8, SZ - 1, B.NEON); box(SX - 1, 8, 0, SX - 1, 8, SZ - 1, B.NEON);
+  for (let i = 4; i < SX - 4; i += 6) { box(i, 3, 0, i, 3, 0, B.PINK); box(i, 3, SZ - 1, i, 3, SZ - 1, B.PINK); box(0, 3, i, 0, 3, i, B.PINK); box(SX - 1, 3, i, SX - 1, 3, i, B.PINK); }
+
+  // the central tower: two floors, open doorways on every side, a ring walk on top
+  const c0 = 23, c1 = 32;
+  box(c0, 1, c0, c1, 4, c1, B.STONE); box(c0 + 1, 1, c0 + 1, c1 - 1, 3, c1 - 1, B.AIR);           // hollow ground floor
+  for (const m of [c0, c1]) { box(26, 1, m, 29, 2, m, B.AIR); box(m, 1, 26, m, 2, 29, B.AIR); }  // doorways
+  box(c0 + 1, 4, c0 + 1, c1 - 1, 4, c1 - 1, B.FLOOR);                                               // the upper floor
+  box(c0, 5, c0, c1, 5, c0, B.GLASS); box(c0, 5, c1, c1, 5, c1, B.GLASS); box(c0, 5, c0, c0, 5, c1, B.GLASS); box(c1, 5, c0, c1, 5, c1, B.GLASS); // waist-high rail
+  for (const m of [c0, c1]) { box(27, 5, m, 28, 5, m, B.AIR); box(m, 5, 27, m, 5, 28, B.AIR); }    // gaps in the rail onto the bridges
+  box(26, 8, 26, 29, 8, 29, B.NEON); for (const [x, z] of [[c0, c0], [c1, c0], [c0, c1], [c1, c1]]) box(x, 5, z, x, 8, z, B.TRIM); // pillars and a glowing crown
+  box(c0, 9, c0, c1, 9, c1, B.STONE); box(c0 + 1, 9, c0 + 1, c1 - 1, 9, c1 - 1, B.AIR);           // roof frame
+  // stairs up to the tower, one per side
+  for (let s = 0; s < 4; s++) { box(27, 1, c0 - 4 + s, 28, s + 1, c0 - 4 + s, B.STONE); box(27, 1, c1 + 4 - s, 28, s + 1, c1 + 4 - s, B.STONE); box(c0 - 4 + s, 1, 27, c0 - 4 + s, s + 1, 28, B.STONE); box(c1 + 4 - s, 1, 27, c1 + 4 - s, s + 1, 28, B.STONE); }
+
+  // corner bases: a raised sniper deck with stairs and a low wall
+  quad(4, 1, 4, 11, 3, 11, B.STONE); quad(5, 1, 5, 10, 2, 10, B.AIR); quad(4, 1, 7, 4, 2, 8, B.AIR); quad(7, 1, 4, 8, 2, 4, B.AIR);
+  quad(4, 4, 4, 11, 4, 4, B.GLASS); quad(4, 4, 4, 4, 4, 11, B.GLASS); quad(11, 4, 11, 11, 4, 11, B.TRIM);
+  for (let s = 0; s < 3; s++) quad(12 + s, 1, 9, 12 + s, 3 - s, 10, B.STONE);
+  quad(4, 3, 4, 11, 3, 4, B.NEON);
+
+  // bridges from the tower's upper floor out to mid platforms
+  box(27, 4, 13, 28, 4, c0 - 1, B.FLOOR); box(27, 4, c1 + 1, 28, 4, 42, B.FLOOR); box(13, 4, 27, c0 - 1, 4, 28, B.FLOOR); box(c1 + 1, 4, 27, 42, 4, 28, B.FLOOR);
+  for (const [x0, z0, x1, z1] of [[25, 11, 30, 13], [25, 42, 30, 44], [11, 25, 13, 30], [42, 25, 44, 30]]) { box(x0, 1, z0, x1, 4, z1, B.STONE); box(x0, 5, z0, x1, 5, z0, B.GLASS); }
+  for (let s = 0; s < 4; s++) { box(24 - s, 1, 11, 24 - s, 4 - s, 12, B.STONE); box(31 + s, 1, 43, 31 + s, 4 - s, 44, B.STONE); box(11, 1, 31 + s, 12, 4 - s, 31 + s, B.STONE); box(43, 1, 24 - s, 44, 4 - s, 24 - s, B.STONE); }
+
+  // cover: crate stacks and low walls through the lanes
+  quad(16, 1, 16, 17, 2, 17, B.CRATE); quad(18, 1, 16, 18, 1, 16, B.CRATE); quad(16, 1, 18, 16, 1, 18, B.CRATE);
+  quad(20, 1, 6, 21, 1, 7, B.CRATE); quad(6, 1, 20, 7, 1, 21, B.CRATE);
+  quad(14, 1, 22, 14, 2, 24, B.WALL); quad(22, 1, 14, 24, 2, 14, B.WALL); quad(14, 3, 22, 14, 3, 24, B.NEON); quad(22, 3, 14, 24, 3, 14, B.NEON);
+  quad(2, 1, 15, 3, 1, 15, B.CRATE); quad(15, 1, 2, 15, 1, 3, B.CRATE);
+  quad(19, 1, 21, 19, 1, 21, B.CRATE); quad(21, 1, 19, 21, 1, 19, B.CRATE);
+  // floor glow lines
+  for (let i = 2; i < SX - 2; i++) { if (i < c0 - 1 || i > c1 + 1) { set(i, 0, 27, B.NEON); set(27, 0, i, B.NEON); } }
+  return g;
+}
+
+export const SPAWNS = [[2.5, 1, 2.5], [53.5, 1, 2.5], [2.5, 1, 53.5], [53.5, 1, 53.5], [27.5, 1, 6.5], [27.5, 1, 49.5], [6.5, 1, 27.5], [49.5, 1, 27.5],
+  [7.5, 4, 7.5], [48.5, 4, 7.5], [7.5, 4, 48.5], [48.5, 4, 48.5], [18.5, 1, 9.5], [37.5, 1, 46.5], [9.5, 1, 37.5], [46.5, 1, 18.5]];
+
+export function makeWorld() {
+  const g = buildMap();
+  const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= SX || y >= SY || z >= SZ ? (y < 0 ? B.FLOOR : y >= SY ? B.AIR : B.WALL) : g[(y * SZ + z) * SX + x]);
+  const solid = (x, y, z) => at(Math.floor(x), Math.floor(y), Math.floor(z)) !== B.AIR;
+  // does a player-sized box at feet (x, y, z) overlap anything?
+  function blocked(x, y, z, h) {
+    const r = P.r - 0.001;
+    for (let by = Math.floor(y); by <= Math.floor(y + h - 0.001); by++)
+      for (let bz = Math.floor(z - r); bz <= Math.floor(z + r); bz++)
+        for (let bx = Math.floor(x - r); bx <= Math.floor(x + r); bx++) if (at(bx, by, bz) !== B.AIR) return true;
+    return false;
+  }
+  /** Moves a player one step: axis by axis, sliding along walls, stepping up ledges up to 1 block on the ground. */
+  function move(s, dt) {
+    const h = s.crouch ? P.hc : P.h;
+    s.vy -= P.grav * dt;
+    for (const ax of ["x", "z"]) {
+      const d = (ax === "x" ? s.vx : s.vz) * dt; if (!d) continue;
+      const nx = ax === "x" ? s.x + d : s.x, nz = ax === "z" ? s.z + d : s.z;
+      if (!blocked(nx, s.y, nz, h)) { s.x = nx; s.z = nz; continue; }
+      // a ledge we can walk up?
+      if (s.ground) { const up = Math.ceil(s.y + 0.001) - s.y; if (up > 0 && up <= P.step && !blocked(nx, s.y + up, nz, h)) { s.y += up; s.x = nx; s.z = nz; continue; } }
+      if (ax === "x") s.vx = 0; else s.vz = 0;
+    }
+    const ny = s.y + s.vy * dt;
+    if (!blocked(s.x, ny, s.z, h)) { s.y = ny; s.ground = false; }
+    else { if (s.vy < 0) { s.y = Math.floor(ny) + 1; s.ground = true; } else s.y = Math.floor(ny + h) - h - 0.001; s.vy = 0; }
+    if (s.y < -10) s.y = 1; // never fall out of the world
+  }
+  /** A ray through the blocks (DDA). Returns the distance to the first solid block, or max. */
+  function ray(ox, oy, oz, dx, dy, dz, max = 200) {
+    let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz);
+    const sx = Math.sign(dx), sy = Math.sign(dy), sz = Math.sign(dz);
+    const tdx = dx ? Math.abs(1 / dx) : Infinity, tdy = dy ? Math.abs(1 / dy) : Infinity, tdz = dz ? Math.abs(1 / dz) : Infinity;
+    let tx = dx ? ((sx > 0 ? x + 1 - ox : ox - x) * tdx) : Infinity, ty = dy ? ((sy > 0 ? y + 1 - oy : oy - y) * tdy) : Infinity, tz = dz ? ((sz > 0 ? z + 1 - oz : oz - z) * tdz) : Infinity;
+    let t = 0, n = [0, 0, 0];
+    for (let i = 0; i < 600 && t <= max; i++) {
+      if (at(x, y, z) !== B.AIR && i > 0) return { t, n, block: at(x, y, z) };
+      if (tx < ty && tx < tz) { x += sx; t = tx; tx += tdx; n = [-sx, 0, 0]; } else if (ty < tz) { y += sy; t = ty; ty += tdy; n = [0, -sy, 0]; } else { z += sz; t = tz; tz += tdz; n = [0, 0, -sz]; }
+    }
+    return { t: max, n: null, block: 0 };
+  }
+  return { grid: g, at, solid, blocked, move, ray };
+}
+
+/** The body and head a bullet can hit, for a player standing (or crouching) with feet at (x, y, z). */
+export function hitboxes(x, y, z, crouch) {
+  const top = crouch ? 0.95 : 1.38, head = crouch ? 1.12 : 1.58;
+  return { box: [x - 0.32, y, z - 0.32, x + 0.32, y + top, z + 0.32], head: [x, y + head, z, 0.24] };
+}
+export function rayBox(o, d, b) {
+  let t0 = 0, t1 = Infinity;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(d[i]) < 1e-9) { if (o[i] < b[i] || o[i] > b[i + 3]) return null; continue; }
+    let a = (b[i] - o[i]) / d[i], c = (b[i + 3] - o[i]) / d[i]; if (a > c) [a, c] = [c, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return null;
+  }
+  return t0;
+}
+export function raySphere(o, d, s) {
+  const ox = o[0] - s[0], oy = o[1] - s[1], oz = o[2] - s[2];
+  const b = ox * d[0] + oy * d[1] + oz * d[2], c = ox * ox + oy * oy + oz * oz - s[3] * s[3], q = b * b - c;
+  if (q < 0) return null; const t = -b - Math.sqrt(q); return t >= 0 ? t : null;
+}
+/** Damage at a distance: full up to far[0], easing down to far[2] of full by far[1]. */
+export function falloff(w, dist) { const [a, b, min] = w.far; if (dist <= a) return 1; if (dist >= b) return min; return 1 - (1 - min) * ((dist - a) / (b - a)); }
+export const dirFrom = (yaw, pitch) => [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];

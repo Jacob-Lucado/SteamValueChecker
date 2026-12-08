@@ -129,7 +129,7 @@ function draw() {
   const tk = v.table ? `${v.table.hand}:${v.table.street}:${v.table.toAct}:${v.table.board.length}:${JSON.stringify(v.table.you)}:${v.table.seats.map(x => x.stack + "/" + x.bet + "/" + x.folded + "/" + x.out + "/" + x.last).join(",")}` : "";
   const pk = v.pool ? `pool:${v.pool.turn}:${v.pool.inHand}:${v.pool.over}:${v.pool.yourTurn}:${v.pool.players.map(p => p.group).join()}:${v.pool.sunk.length}` : "";
   // the runner redraws itself every frame, so only a new race (or its end) redraws the screen around it
-  const tg = v.turn ? (v.turn.kind === "runner" ? `run:${v.turn.seed}:${v.turn.over}` : JSON.stringify({ ...v.turn, deadline: 0 })) : "";
+  const tg = v.turn ? (v.turn.kind === "runner" ? `run:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "fps" ? `fps:${v.turn.match}:${v.turn.over}` : JSON.stringify({ ...v.turn, deadline: 0 })) : "";
   const key = `${tg}${tk}${pk}${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
   if (key !== screenKey) {
     screenKey = key;
@@ -552,7 +552,7 @@ function muteBtn() {
 
 // ---------- the games in their own files ----------
 // The game files read these as they change, never a copy.
-const S = { get view() { return view; }, get busy() { return busy; }, set busy(v) { busy = v; }, get instance() { return instance; } };
+const S = { get view() { return view; }, get busy() { return busy; }, set busy(v) { busy = v; }, get instance() { return instance; }, get session() { return session; } };
 const { tableScreen, turnScreen } = createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverNow, S });
 const { cue, takePool, poolScreen } = createPool({ h, avatar, act, api, take, toast, muteBtn, serverNow, sfx, S });
 

@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.181", date: "2026-12-07", title: "New in the Arcade: Voxel Strike", items: [
+        "Voxel Strike is a blocky arena shooter, live in your voice channel: a Pulse Rifle, a Scatter Cannon and a scoped Rail Sniper, in a neon arena with a two-floor tower, bridges and sniper decks.",
+        "First to 30 eliminations or the most after 5 minutes wins. Headshots, kill streaks, a killfeed, a scoreboard (hold Tab) and red arrows that show where you're being hit from.",
+        "Hits are decided fairly: the game checks where everyone was at the moment you fired, not where they are now. Bots fill the arena when you're short on players.",
+        "Click to play, WASD to move, Shift to sprint, Space to jump, C to crouch, right mouse to aim, 1 2 3 or Q to switch guns, R to reload. Phones get touch controls."
+    ] },
     { version: "2026.12.180", date: "2026-12-07", title: "New in the Arcade: Relic Rush", items: [
         "Relic Rush is a 3D runner race down a floating temple path in space. Change lanes, jump energy barriers and gaps, slide under lasers and turn at every fork, grabbing relics as you go.",
         "Everyone in the call runs the same course at the same time, with a live race bar showing where each runner is. Score is metres run plus 5 per relic. Bots race too.",

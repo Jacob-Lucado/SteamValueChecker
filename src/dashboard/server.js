@@ -33,6 +33,7 @@ import { HttpError } from "./http.js";
 import { createOverlayRoutes } from "./overlayroutes.js";
 import { createAdminRoutes } from "./adminroutes.js";
 import { createCoreRoutes, createInsightRoutes } from "./coreroutes.js";
+import { attachFps } from "../arcadefps.js";
 import { createMiscRoutes } from "./miscroutes.js";
 import { createModRoutes } from "./modroutes.js";
 import { createRedeemRoutes } from "./redeemroutes.js";
@@ -2209,6 +2210,8 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             json(res, e.status, e.restricted ? { error: e.message, restricted: true } : { error: e.message });
         }
     });
+    // Voxel Strike (the Arcade shooter) talks over a WebSocket on the same server, signed in with the Arcade's token
+    attachFps(server, { verify: arcadeHttp.verify, log });
 
     return {
         server,

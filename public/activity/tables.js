@@ -92,9 +92,23 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     }
     return h("div", { class: "screen rrscreen" }, turnHeader(v, "🏃 Relic Rush"), run.el);
   }
+  // ---------- Voxel Strike: the shooter runs full screen from its own files ----------
+  let fpsRun = null;
+  function fpsScreen(v, t) {
+    if (!fpsRun || fpsRun.match !== t.match) {
+      fpsRun?.ctl?.destroy?.();
+      const el = h("div", { class: "vs" }, h("div", { class: "rr-loading", text: "Dropping into the arena…" }));
+      fpsRun = { match: t.match, el, ctl: null }; const mine = fpsRun;
+      if (!t.inMatch) el.replaceChildren(h("div", { class: "rr-loading", text: "A match is on. You'll be in the next one." }));
+      else import("./fps.js").then(m => { if (fpsRun === mine) mine.ctl = m.mountFps(el, { h, match: t.match, token: () => S.session, clock: serverNow }); })
+        .catch(() => { el.replaceChildren(h("div", { class: "rr-loading", text: "Voxel Strike needs 3D graphics, which this device can't do right now." })); });
+    }
+    return h("div", { class: "screen vsscreen" }, turnHeader(v, "🔫 Voxel Strike"), fpsRun.el);
+  }
   function turnScreen(v) {
     const t = v.turn;
     if (t.kind === "runner") return runnerScreen(v, t);
+    if (t.kind === "fps") return fpsScreen(v, t);
     // little sounds as things happen
     const sig = JSON.stringify([t.phase, t.hand, t.dealer?.cards?.length, t.seats?.map(s => s.cards?.length ?? s.count), t.last, t.bid, Boolean(t.reveal)]);
     if (turnSeen && sig !== turnSeen) { if (t.kind === "connect4") sfx.play("chip"); else if (t.kind === "liars") sfx.play(t.reveal ? "rail" : "card"); else sfx.play("card"); }
