@@ -181,7 +181,7 @@ function lobby(v) {
     h("div", { class: "cols" },
       h("section", { class: "main" },
         h("h1", { class: "title" }, "PICK A ", h("span", { text: "GAME" })),
-        v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${p.rule === "weekly" ? "this week's top scorer" : `first to ${p.target} win${p.target === 1 ? "" : "s"}`}` }))) : null,
+        v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${({ weekly: "this week's top scorer", runner: "farthest Relic Rush run this week", strike: "most Voxel Strike eliminations this week" })[p.rule] ?? `first to ${p.target} win${p.target === 1 ? "" : "s"}`}${p.leader ? ` · 👑 ${p.leader.name}, ${p.leader.text}` : ""}` }))) : null,
         ...cards, h("div", { class: "startbar" }, rounds, start),
         host ? h("p", { class: "hint", text: "Everyone in the voice channel can join by opening the Activity." }) : null),
       h("div", { class: "side" }, playersPanel(v), board)));

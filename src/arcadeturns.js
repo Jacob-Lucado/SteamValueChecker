@@ -333,7 +333,7 @@ const runner = {
         return { kind: "runner", seed: g.seed, startAt: g.startAt, limit: g.limit, over: g.over, log: g.log.slice(-4),
             players: g.seats.map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, dist: Math.floor(s.dist), coins: s.coins, dead: s.dead, why: s.why, score: runScore(s), me: s.id === me })) };
     },
-    ranked: g => (g.over ? [...g.seats].sort((a, b) => runScore(b) - runScore(a)).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: runScore(s) })) : null)
+    ranked: g => (g.over ? [...g.seats].sort((a, b) => runScore(b) - runScore(a)).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: runScore(s), dist: Math.floor(s.dist) })) : null)
 };
 
 export const TURN_GAMES = { blackjack, connect4, liars, runner, fps: fpsGame };

@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.190", date: "2026-12-07", title: "Arcade prizes for Relic Rush and Voxel Strike", items: [
+        "Server managers can now put a prize up for two new weekly contests on the dashboard's Arcade page: the farthest single Relic Rush run of the week, and the most Voxel Strike eliminations over the week.",
+        "Like the weekly top-scorer prize, they're decided Monday at midnight UTC. The winner gets the key privately, and the server's giveaway channel gets a winner post saying exactly how they earned it.",
+        "Every weekly prize now shows who's leading right now, and by how much, on the Arcade page and in the Activity."
+      ] },
     { version: "2026.12.189", date: "2026-12-07", title: "Real animations in Voxel Strike and Relic Rush", items: [
         "Players in Voxel Strike now run, stand, flinch and fall with real motion-captured style animations. Their arms stay up holding the gun while their legs and body move.",
         "An eliminated player plays out a proper fall before breaking apart into blocks.",
