@@ -4,7 +4,7 @@
 import * as T from "./three-0.187-full.js";
 import { voxGeo } from "./voxkit.js";
 import { useMenu, onSettings } from "./gamemenu.js";
-import { makeWorld, moveBody, boxHits, raycast, solid, opaque, placeable, ANIMALS, needsFloor, digTime, damageOf, itemName, stackOf, daylight, isNight,
+import { makeWorld, moveBody, boxHits, raycast, solid, opaque, placeable, ANIMALS, CHEST_SLOTS, ARROW, needsFloor, digTime, damageOf, itemName, stackOf, daylight, isNight,
   BLOCKS, ITEMS, RECIPES, MOBS, ARMOR_SLOTS, B, CH, H, REACH, MAX_HP, PLAYER, LOOT, RARITY, ckey } from "./realmworld.js";
 
 const touchy = () => window.matchMedia?.("(pointer: coarse)").matches;
@@ -40,7 +40,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   const snd = (name, o) => sfx?.sample?.(name, o);
   sfx?.preload?.(["stone_on_stone", "brick_on_brick", "bricks_place", "shovel_dig", "land_in_dirt", "grass_shuffle", "land_in_grass", "land_in_sand", "wood", "wood_2", "wood_on_wood", "wood_small_drop",
     "leaf_scrunch_1", "leaf_scrunch_2", "leaf_scrunch_3", "glass_ping_small", "punch", "punch_2", "sword_slice", "swipe", "crunch_quick", "bone_snap", "splat_quick", "whoosh_1", "cork_stabbed", "munching_food",
-    "item_equip", "weapon_equip", "wood_small_gather", "pop_2", "coin_collect", "gem_collect", "splash_quick", "human_breathe_out", "horror_sting", "harpsichord_chime_positive",
+    "item_equip", "weapon_equip", "wood_small_gather", "pop_2", "chest_open", "creaky_door_short", "coin_collect", "gem_collect", "splash_quick", "human_breathe_out", "horror_sting", "harpsichord_chime_positive",
     ...[1, 2, 3, 4].flatMap(i => [`foley_footstep_gravel_${i}`, `foley_footstep_concrete_${i}`]), "foley_footstep_vinyl_1", "foley_footstep_vinyl_2"]);
 
   // ---- page ----
@@ -51,7 +51,8 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   const slotIcon = s => { const k = iconOf(s); if (!k) return null; return k.tex ? tile(...k.tex) : ico(k.icon, k.color); };
   const hot = el("bl-hot"), hearts = el("bl-hearts"), armorEl = el("bl-armor"), clock = el("bl-clock"), killsEl = el("bl-kills"), toasts = el("bl-toasts"), center = el("bl-center"), ring = el("bl-ring"), cross = el("bl-cross"), label = el("bl-label");
   const pack = el("bl-pack"), chatLog = el("bl-chatlog"), chatIn = h("input", { class: "bl-chatin", maxlength: "140", placeholder: "Say something…" }), help = el("bl-help"), water = el("bl-water"), dmgFlash = el("bl-flash"), pad = el("bl-pad" + (touchy() ? " on" : ""));
-  const hud = h("div", { class: "vs-hud bl" }, water, dmgFlash, cross, ring, h("div", { class: "bl-top" }, clock, killsEl), label, hearts, armorEl, hot, toasts, center, chatLog, chatIn, help, pack, pad);
+  const compass = el("bl-compass");
+  const hud = h("div", { class: "vs-hud bl" }, water, dmgFlash, cross, ring, h("div", { class: "bl-top" }, clock, killsEl, compass), label, hearts, armorEl, hot, toasts, center, chatLog, chatIn, help, pack, pad);
   host.replaceChildren(canvas, hud); host.style.setProperty("--atlas", `url("${ATLAS}")`);
 
   // ---- scene ----
@@ -134,12 +135,18 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
         quad(X, [[wx + 1 - s, y, wz + s], [wx + s, y, wz + 1 - s], [wx + s, y + 1, wz + 1 - s], [wx + 1 - s, y + 1, wz + s]], uv, lit);
         continue;
       }
+      if (b.panel) {
+        const sk = skyAt(x, y, z), L = [0.9, sk, blockLight(wx + 0.5, y + 0.5, wz + 0.5)], [c, r] = b.tex, lit = [L, L, L, L];
+        const uv = CORNER_UV.map(([du, dv]) => tileUV(c, r, du, dv)), px = wx + 0.08;
+        quad(X, [[px, y, wz], [px, y, wz + 1], [px, y + 1, wz + 1], [px, y + 1, wz]], uv, lit);
+        continue;
+      }
       const liquid = b.liquid, G = liquid && !b.glow ? Wt : S;
       for (let f = 0; f < 6; f++) {
         const F = FACES[f], [nx, ny, nz] = F.n, n = at(x + nx, y + ny, z + nz);
         if (liquid) { if (n === id || (opaque(n) && f !== 2)) continue; if (f !== 2 && BLOCKS[n]?.liquid) continue; }
         else { if (opaque(n)) continue; if (n === id && b.see) continue; }
-        const [c, r] = f === 2 ? b.top : f === 3 ? b.bottom : b.tex;
+        const [c, r] = f === 2 ? b.top : f === 3 ? b.bottom : f === 4 && b.front ? b.front : b.tex;
         const sk = skyAt(x + nx, y + ny, z + nz), bl = b.glow ? 1.3 : blockLight(wx + 0.5 + nx * 0.6, y + 0.5 + ny * 0.6, wz + 0.5 + nz * 0.6), shade = SHADE[f] * (b.tint ?? 1);
         const na = nx ? 0 : ny ? 1 : 2, ta = [0, 1, 2].filter(a => a !== na);
         const fx = x + nx, fy = y + ny, fz = z + nz, aos = [];
@@ -234,6 +241,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   }
   function selectSlot(i) { held = i; drawHot(); send({ t: "inv", inv, armor, held }); swingT = 0; buildHand(); }
   let picked = null; // the slot you tapped in the pack
+  let chest = null;   // the chest you have open: { x, y, z, items }
   function drawPack() {
     const slot = i => {
       const s = inv[i], d = h("div", { class: "bl-slot" + (picked === i ? " picked" : "") + (i < 9 ? " hb" : "") }, slotIcon(s), s && s.n > 1 ? h("b", { text: String(s.n) }) : null);
@@ -251,13 +259,17 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
         h("div", {}, h("b", { text: itemName(out) }), h("span", { text: R.need.map(([id, n]) => `${n} ${itemName({ id })}`).join(" + ") + (R.alt ? " (any wood)" : "") })));
       b.disabled = !list; b.addEventListener("click", () => craft(R)); return b;
     }).sort((x, y) => Number(x.disabled) - Number(y.disabled));
+    const chestPart = chest ? [h("h3", {}, ico("chest"), h("span", { text: "Storage chest" }), h("small", { class: "bl-note", text: "Shared with everyone. Tap to take; tap your pack to put in." })),
+      h("div", { class: "bl-grid chest" }, ...Array.from({ length: CHEST_SLOTS }, (_, i) => { const it = chest.items?.[i], d = h("div", { class: "bl-slot" }, slotIcon(it), it && it.n > 1 ? h("b", { text: String(it.n) }) : null); d.title = it ? itemName(it) : ""; d.addEventListener("click", () => { if (it) { send({ t: "take", x: chest.x, y: chest.y, z: chest.z, slot: i }); snd("pop_2", { vol: 0.4 }); } }); return d; }))] : [];
     pack.replaceChildren(
-      h("div", { class: "bl-pack-l" }, h("h3", {}, ico("backpack"), h("span", { text: "Your pack" })), worn, h("div", { class: "bl-grid" }, ...Array.from({ length: 27 }, (_, k) => slot(k + 9))), h("div", { class: "bl-grid hb" }, ...Array.from({ length: 9 }, (_, k) => slot(k))), actions,
+      h("div", { class: "bl-pack-l" }, ...chestPart, h("h3", {}, ico("backpack"), h("span", { text: "Your pack" })), worn, h("div", { class: "bl-grid" }, ...Array.from({ length: 27 }, (_, k) => slot(k + 9))), h("div", { class: "bl-grid hb" }, ...Array.from({ length: 9 }, (_, k) => slot(k))), actions,
         h("div", { class: "bl-row" }, btn("Make this my home", () => send({ t: "home" })), btn("Back to the game", () => togglePack(false)))),
       h("div", { class: "bl-pack-r" }, h("h3", {}, ico("anvil"), h("span", { text: "Crafting" })), h("div", { class: "bl-recipes" }, ...recipes)));
   }
   const btn = (text, fn) => { const b = h("button", { class: "btn small", text }); b.addEventListener("click", e => { e.stopPropagation(); fn(); }); return b; };
   function tapSlot(i) {
+    // with a chest open, tapping something in your pack puts the whole stack in the chest
+    if (chest && inv[i]) { const it = inv[i]; inv[i] = null; invChanged(); buildHand(); send({ t: "put", x: chest.x, y: chest.y, z: chest.z, item: it }); snd("pop_2", { vol: 0.4 }); return; }
     if (picked === null) { if (inv[i]) picked = i; }
     else if (picked === i) picked = null;
     else {
@@ -269,7 +281,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     drawPack();
   }
   function togglePack(open = !pack.classList.contains("open")) {
-    pack.classList.toggle("open", open); picked = null;
+    pack.classList.toggle("open", open); picked = null; if (!open) chest = null;
     if (open) { drawPack(); document.exitPointerLock?.(); snd("item_equip", { vol: 0.5 }); } else lockSoon();
   }
   function eat(slot) {
@@ -373,6 +385,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   }
 
   // ---- connection ----
+  let worldDay = 1, blood = false, home = null;
   let ws = null, myId = null, roster = new Map(), last = null, ended = false, destroyed = false, tries = 0, fAt = 0, fVal = 0.1, nightWas = null, hello = false;
   const wsUrl = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${location.pathname.replace(/[^/]*$/, "")}realm?m=${encodeURIComponent(match)}&t=${encodeURIComponent(token())}`;
   function connect() {
@@ -390,6 +403,8 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     if (d.t === "tp") { Object.assign(me, { x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, hp: d.hp, dead: false, fallFrom: null }); drawHearts(); banner("You wake up", "", 1500); return; }
     if (d.t === "note") return toast(d.text, "good");
     if (d.t === "set") { setBlock(d.x, d.y, d.z, d.b); if (d.no && d.id === B.SPROUT) addItem({ id: 118, n: 1 }); else if (d.no && placeable(d.id)) addItem({ id: d.id, n: 1 }); return; }
+    if (d.t === "crate") { if (d.gone) { if (chest) { chest = null; togglePack(false); } return; } chest = { x: d.x, y: d.y, z: d.z, items: d.items }; if (!pack.classList.contains("open")) togglePack(true); else drawPack(); return; }
+    if (d.t === "got" && d.quiet) { for (const s of d.items ?? []) addItem(s); return; }
     if (d.t === "got") { for (const s of d.items ?? []) { addItem(s); toast(`+ ${s.n > 1 ? `${s.n} ` : ""}${itemName(s)}`, s.id === "w" ? `loot ${s.r}` : "got"); if (s.id === "w") snd(s.r === "legendary" || s.r === "epic" ? "gem_collect" : "coin_collect"); } if (d.from) snd("pop_2", { vol: 0.6 }); return; }
     if (d.t === "hello") {
       myId = d.you; roster = new Map(d.roster.map(r => [r.id, r]));
@@ -397,13 +412,14 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
       world.loadEdits(d.edits ?? []); for (const k of meshes.keys()) dirty.add(k);
       Object.assign(me, { x: d.me.x, y: d.me.y, z: d.me.z, yaw: d.me.yaw ?? 0, hp: d.me.hp, kills: d.me.stats?.kills ?? 0 });
       inv = (d.me.inv ?? []).slice(0, 36); while (inv.length < 36) inv.push(null); armor = d.me.armor ?? {}; held = d.me.held ?? 0; look = d.me.look ?? look;
+      home = d.me.home ?? d.spawn ?? null;
       drawHot(); drawHearts(); buildHand(); hello = true;
       if (!d.me.stats?.mined && !d.me.stats?.placed) banner("Welcome to Blocklands", "This world belongs to your server, and it's saved as you go. Build something before nightfall.", 6000);
       else banner("Welcome back", "", 2200);
       help.classList.toggle("show", !touchy());
     }
     if (d.t !== "s" && d.t !== "hello") return;
-    last = d; fVal = d.f; fAt = performance.now();
+    last = d; fVal = d.f; fAt = performance.now(); if (d.day) worldDay = d.day; blood = Boolean(d.blood);
     if (d.t === "s" && d.me) { if (d.me.hp < me.hp && !d.me.dead) { dmgFlash.classList.remove("on"); void dmgFlash.offsetWidth; dmgFlash.classList.add("on"); } me.hp = d.me.hp; if (d.me.dead && !me.dead) { me.dead = true; banner("You died", "You'll wake up at home in a moment. You keep everything you're carrying.", 3800); } me.kills = d.me.kills; drawHearts(); }
     const seen = new Set();
     for (const r of d.ps) {
@@ -437,6 +453,11 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     if (ev.e === "rise") { const b = bodies.get("m:" + ev.id); const p = b?.buf.at(-1); if (p && Math.hypot(p[1] - me.x, p[3] - me.z) < 24 && Math.random() < 0.5) snd("human_breathe_out", { vol: 0.5, rate: 0.55 }); return; }
     if (ev.e === "thunk") { if (Math.hypot(ev.x - me.x, ev.y - me.y, ev.z - me.z) < 14) snd("cork_stabbed", { vol: 0.5 }); return; }
     if (ev.e === "eat" && ev.id === myId) toast("That hit the spot", "good");
+    if (ev.e === "crate") { if (chest && chest.x === ev.x && chest.y === ev.y && chest.z === ev.z) { chest.items = ev.items; drawPack(); } return; }
+    if (ev.e === "door") { if (Math.hypot(ev.x - me.x, ev.y - me.y, ev.z - me.z) < 16) snd(ev.open ? "creaky_door_short" : "wood_on_wood", { vol: 0.6 }); return; }
+    if (ev.e === "bow") { if (ev.id !== myId) snd("whoosh_1", { vol: 0.4 }); return; }
+    if (ev.e === "dawn") { banner(`Day ${ev.day}`, "The sun is up. Anything still out there is burning.", 3000); snd("harpsichord_chime_positive", { vol: 0.6 }); return; }
+    if (ev.e === "dusk") { if (ev.blood) { banner("Blood Moon", "More of them tonight, and meaner. Everything they drop is doubled.", 4200); snd("horror_sting", { vol: 0.8, rate: 0.8 }); } else { banner("Night falls", "The dead are rising. Stay near a light, or dig in.", 3200); snd("horror_sting", { vol: 0.6 }); } return; }
   }
 
   // ---- controls ----
@@ -498,9 +519,15 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     if (mob && (!blk || mob.t < blk.t)) return { mob: mob.id };
     return blk;
   }
+  let bowAt = 0;
   function primary(fresh) {
     if (!canPlay()) return;
     const now = performance.now();
+    if (heldItem()?.id === 123) {
+      if (now < bowAt) return;
+      if (count(124) < 1) { if (fresh) toast("You're out of arrows. Make some: 2 sticks and a cobblestone.", "bad"); bowAt = now + 600; return; }
+      bowAt = now + ARROW.every; take(124, 1); invChanged(); const [dx, dy, dz] = lookDir(); send({ t: "shoot", dx, dy, dz }); swingT = 1; snd("whoosh_1", { vol: 0.7 }); return;
+    }
     if (target?.mob) { if (now < nextHit) return; nextHit = now + 340; swingT = 1; send({ t: "hit", id: target.mob }); return; }
     if (fresh) { swingT = 1; if (!target) { send({ t: "swing" }); snd("swipe", { vol: 0.3 }); } }
   }
@@ -511,7 +538,9 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     if (s && s.id !== "w" && ITEMS[s.id]?.armor) { const slot = ITEMS[s.id].armor, was = armor[slot]; armor[slot] = s.id; inv[held] = was ? { id: was, n: 1 } : null; snd("weapon_equip"); toast(`Wearing the ${itemName(s)}`); invChanged(); drawHearts(); buildHand(); return; }
     if (target && !target.mob) {
       // a bed: this is where you'll wake up now
-      if (target.id === B.BED) { send({ t: "sleep", x: target.x, y: target.y, z: target.z }); snd("wood_small_drop", { vol: 0.5 }); return; }
+      if (target.id === B.BED) { send({ t: "sleep", x: target.x, y: target.y, z: target.z }); home = [target.x + 0.5, target.y + 1, target.z + 0.5]; snd("wood_small_drop", { vol: 0.5 }); return; }
+      if (BLOCKS[target.id]?.door) { send({ t: "door", x: target.x, y: target.y, z: target.z }); swingT = 0.5; return; }
+      if (BLOCKS[target.id]?.chest) { send({ t: "open", x: target.x, y: target.y, z: target.z }); snd("chest_open", { vol: 0.6 }); return; }
       const up = target.face[1] === 1, above = world.get(target.x, target.y + 1, target.z);
       // a hoe turns grass or dirt into farmland
       if (s && s.id !== "w" && ITEMS[s.id]?.tool === "hoe" && up && (target.id === B.GRASS || target.id === B.DIRT) && (!above || above === B.TALL_GRASS || ANIMALS[above])) {
@@ -535,7 +564,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   }
   function digTick(dt) {
     const holding = mouseL || touchDig;
-    if (!holding || !target || target.mob || !canPlay()) { dig = null; ring.style.opacity = "0"; return; }
+    if (!holding || !target || target.mob || !canPlay() || heldItem()?.id === 123) { dig = null; ring.style.opacity = "0"; return; }
     if (target.mob) return;
     if (!dig || dig.x !== target.x || dig.y !== target.y || dig.z !== target.z) dig = { x: target.x, y: target.y, z: target.z, id: target.id, t: 0, sent: 0, snd: 0 };
     const need = digTime(dig.id, heldItem()); if (!Number.isFinite(need)) { ring.style.opacity = "0"; return; }
@@ -591,7 +620,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   // ---- each frame ----
   const ro = new ResizeObserver(() => { const w = host.clientWidth, hh = host.clientHeight; if (!w || !hh) return; renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }); ro.observe(host);
   let raf = 0, prev = performance.now(), gone = 0, music = null, night = null;
-  const qTmp = new T.Quaternion(), eTmp = new T.Euler(); const dayCol = new T.Color(0x8ec8ff), duskCol = new T.Color(0xf2925e), nightCol = new T.Color(0x070b1c), tmp = new T.Color(), waterFog = new T.Color(0x1d4f8a);
+  const qTmp = new T.Quaternion(), eTmp = new T.Euler(); const bloodCol = new T.Color(0x4a0606); const dayCol = new T.Color(0x8ec8ff), duskCol = new T.Color(0xf2925e), nightCol = new T.Color(0x070b1c), tmp = new T.Color(), waterFog = new T.Color(0x1d4f8a);
   function frame() {
     raf = requestAnimationFrame(frame);
     if (!canvas.isConnected) { if (++gone > 30) api.destroy(); return; } gone = 0;
@@ -603,6 +632,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     // the time of day
     const f = (fVal + (nowP - fAt) / (20 * 60 * 1000)) % 1, dl = daylight(f), dusk = Math.max(0, 1 - Math.abs(f - 0.635) / 0.05) + Math.max(0, 1 - Math.abs(f - 0.99) / 0.03);
     tmp.copy(nightCol).lerp(dayCol, (dl - 0.18) / 0.82).lerp(duskCol, Math.min(0.6, dusk * 0.6));
+    if (blood && nightNow) tmp.lerp(bloodCol, 0.55);
     const under = BLOCKS[world.get(Math.floor(me.x), Math.floor(me.y + PLAYER.eye), Math.floor(me.z))]?.liquid;
     scene.background.copy(under ? waterFog : tmp); uni.uFog.value.copy(under ? waterFog : tmp);
     uni.uNear.value = under ? 2 : FAR * 0.55; uni.uFar.value = under ? 18 : FAR - 6; water.classList.toggle("on", Boolean(under));
@@ -612,10 +642,14 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     sunMesh.position.set(Math.cos(ang) * 250, Math.sin(ang) * 250, 40); sunMesh.lookAt(camera.position); moonMesh.position.set(-Math.cos(ang) * 250, -Math.sin(ang) * 250, -40); moonMesh.lookAt(camera.position);
     sun.position.set(me.x + Math.cos(ang) * 50, Math.max(10, Math.sin(ang) * 50), me.z + 10); sun.target.position.set(me.x, me.y, me.z);
     stars.material.opacity = Math.max(0, 1 - dl * 1.6);
+    moonMesh.material.color.set(blood && nightNow ? 0xff3a2a : 0xdfe6ff);
     const nightNow = isNight(f);
-    const when = nightNow ? "Night" : f > 0.55 ? "Evening" : f < 0.12 ? "Morning" : "Day";
-    if (clock.dataset.when !== when) { clock.dataset.when = when; clock.replaceChildren(ico(nightNow ? "night" : "sun", nightNow ? "#b9c6ff" : "#ffd46b"), h("span", { text: when })); }
-    if (nightWas !== null && nightWas !== nightNow) { if (nightNow) { banner("Night falls", "The dead are rising. Stay near a light, or dig in.", 3200); snd("horror_sting", { vol: 0.6 }); } else { banner("The sun is up", "Anything still out there is burning.", 2600); snd("harpsichord_chime_positive", { vol: 0.6 }); } }
+    const when = `Day ${worldDay} · ${nightNow ? (blood ? "Blood Moon" : "Night") : f > 0.55 ? "Evening" : f < 0.12 ? "Morning" : "Daytime"}`;
+    if (clock.dataset.when !== when) { clock.dataset.when = when; clock.classList.toggle("blood", nightNow && blood); clock.replaceChildren(ico(nightNow ? "night" : "sun", nightNow ? (blood ? "#ff6060" : "#b9c6ff") : "#ffd46b"), h("span", { text: when })); }
+    // where you are, and which way home is
+    const homeDist = home ? Math.hypot(home[0] - me.x, home[2] - me.z) : 0, homeAng = home ? Math.atan2(-(home[0] - me.x), -(home[2] - me.z)) - me.yaw : 0;
+    const where = `${Math.floor(me.x)} ${Math.floor(me.y)} ${Math.floor(me.z)}|${home ? Math.round(homeDist) : ""}|${Math.round(homeAng * 20)}`;
+    if (compass.dataset.w !== where) { compass.dataset.w = where; const arrow = h("i", { class: "bl-arrow" }); arrow.style.transform = `rotate(${-homeAng}rad)`; compass.replaceChildren(h("span", { text: `X ${Math.floor(me.x)} · Y ${Math.floor(me.y)} · Z ${Math.floor(me.z)}` }), home && homeDist > 3 ? h("span", { class: "bl-home" }, ico("house"), arrow, h("b", { text: `${Math.round(homeDist)} m` })) : null); }
     nightWas = nightNow;
     // music by day, crows and wind at night
     if (sfx?.loop && !music) { music = sfx.loop("bgm_day", 0); night = sfx.loop("ambient_night", 0); }
@@ -628,7 +662,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     else outline.visible = false;
     cross.classList.toggle("mob", Boolean(target?.mob));
     digTick(dt);
-    if ((mouseL || touchDig) && target?.mob) primary(false);
+    if ((mouseL || touchDig) && (target?.mob || heldItem()?.id === 123)) primary(false);
     if (mouseR && nowP > nextPlace) secondary();
 
     // hand
@@ -654,6 +688,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
       if (b.kind === "player") {
         c2.obj.visible = !b.dead;
         if (b.act === "hit" && rtFresh(b)) play(c2, "Melee_1H_Attack_Chop", { once: true, speed: 1.6 });
+        else if (b.act === "shoot" && rtFresh(b)) play(c2, "Ranged_1H_Shoot", { once: true, speed: 1.3 });
         else if ((b.act === "dig" || b.act === "place") && rtFresh(b)) play(c2, "Melee_1H_Attack_Stab", { once: true, speed: 1.5 });
         else if (b.spd > 0.8) { if (c2.now !== "Running_A" && !(c2.acts[c2.now]?.isRunning() && c2.now?.startsWith("Melee"))) play(c2, "Running_A", { speed: Math.max(0.8, b.spd / 4.5) }); }
         else if (!c2.acts[c2.now]?.isRunning() || c2.now === "Running_A") play(c2, "Idle_A");

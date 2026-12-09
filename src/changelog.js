@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.211", date: "2026-12-08", title: "Blocklands: chests, bows, doors and the Blood Moon", items: [
+        "Storage chests: right-click a chest to open it next to your pack. Everyone in the world shares what's inside, and it's saved with the world. Empty a chest before you break it.",
+        "Bows and arrows: craft a bow (3 sticks, 2 wool) and arrows (2 sticks and a cobblestone make 6). Click to shoot; hold to keep firing. Arrows hit monsters and animals, never other players.",
+        "Doors: 6 planks make a two-block door. Right-click to swing it open or shut.",
+        "Days are counted now. Every fifth night is a Blood Moon: a red sky, more monsters and nastier ones, but everything they drop is doubled.",
+        "A compass in the corner shows where you are and points the way home to your bed (or home spot), with the distance.",
+        "Fixed monster kills not making a sound or showing a message."
+      ] },
     { version: "2026.12.210", date: "2026-12-08", title: "Blocklands: animals and farming", items: [
         "Cows, pigs, sheep and chickens now wander the grasslands by day in little herds. They run when you hit them, and drop raw meat, wool and seeds.",
         "Cook raw meat over coal for a much better meal (no furnace needed, just craft it).",
