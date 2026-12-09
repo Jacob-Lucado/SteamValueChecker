@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.212", date: "2026-12-08", title: "Blocklands monster prize counts every kill", items: [
+        "The weekly \"most monsters slain in Blocklands\" prize now counts each kill as it happens. Before, kills only counted once the whole session ended, so a bot update in the middle of a session lost them, and a session running past the end of the week counted toward the wrong week.",
+        "Only monsters count: zombies, skeletons, skeleton archers and skeleton warriors, whether by sword, fist or arrow. Animals and monsters burned up by the sun don't."
+      ] },
     { version: "2026.12.211", date: "2026-12-08", title: "Blocklands: chests, bows, doors and the Blood Moon", items: [
         "Storage chests: right-click a chest to open it next to your pack. Everyone in the world shares what's inside, and it's saved with the world. Empty a chest before you break it.",
         "Bows and arrows: craft a bow (3 sticks, 2 wool) and arrows (2 sticks and a cobblestone make 6). Click to shoot; hold to keep firing. Arrows hit monsters and animals, never other players.",

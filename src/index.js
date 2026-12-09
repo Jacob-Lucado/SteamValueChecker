@@ -98,6 +98,7 @@ import { createSantaHandlers } from "./santa.js";
 import { createTrivia, createTriviaHandlers } from "./trivia.js";
 import { createHilo, createHiloHandlers } from "./hilo.js";
 import { createArcadeHandlers } from "./arcadebot.js";
+import { flushRealms } from "./arcaderealm.js";
 import { createGrabberAdHandler } from "./grabberadhandler.js";
 import { createStreamGiveaways } from "./streamgiveaway.js";
 import { createTwitchChat } from "./twitchchat.js";
@@ -1428,7 +1429,7 @@ const dashboard = createDashboard({ forms, tempVoice, reminders, bumps, tourney,
 // Breadcrumbs for the Admin log, so a restart is never silent: why it stopped, and how much memory it was using.
 const memNote = () => { const m = process.memoryUsage(); return `rss ${Math.round(m.rss / 1048576)} MB, heap ${Math.round(m.heapUsed / 1048576)} MB`; };
 console.log(`${ACTIVITY}[boot] Bot started, ${memNote()}, heap limit ${Math.round(v8.getHeapStatistics().heap_size_limit / 1048576)} MB`);
-for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { try { music?.shutdown(); } catch { /* */ } console.log(`${ACTIVITY}[restart] Bot stopping: the host sent ${sig} (a deploy or restart). Memory: ${memNote()}`); setTimeout(() => { try { db.close?.(); } catch { /* already closed */ } process.exit(0); }, 300); });
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { try { music?.shutdown(); } catch { /* */ } try { flushRealms(); } catch { /* */ } console.log(`${ACTIVITY}[restart] Bot stopping: the host sent ${sig} (a deploy or restart). Memory: ${memNote()}`); setTimeout(() => { try { db.close?.(); } catch { /* already closed */ } process.exit(0); }, 300); });
 process.on("exit", code => { try { if (code !== 0) console.error(`[exit] bot exited unexpectedly with code ${code}, ${memNote()}`); } catch { /* nothing left to do */ } });
 const memCheck = memoryWatch({ warnMb: Number(process.env.MEMORY_WARN_MB) || undefined });
 setInterval(() => { if (memCheck(process.memoryUsage().rss) !== null) console.error(`[memory] high usage: ${memNote()}`); }, 60_000).unref();

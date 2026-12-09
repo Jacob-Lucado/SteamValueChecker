@@ -2224,7 +2224,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     // Voxel Strike (the Arcade shooter) talks over a WebSocket on the same server, signed in with the Arcade's token
     attachFps(server, { verify: arcadeHttp.verify, log });
     attachCrypt(server, { verify: arcadeHttp.verify, log });
-    attachRealm(server, { verify: arcadeHttp.verify, log });
+    attachRealm(server, { verify: arcadeHttp.verify, log, kills: (guildId, userId, n) => db.logArcade(guildId, userId, "realm", 0, false, Date.now(), n) });
     hotel.attach(server);
 
     return {

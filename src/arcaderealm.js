@@ -12,6 +12,17 @@ import { makeWorld, moveBody, raycast, solid, isCrop, isDoor, ANIMALS, CHEST_SLO
 const DIR = join(dirname(process.env.DATABASE_PATH || "data/steamvaluechecker.db"), "realms");
 const MAX_EDITS = 250_000, SAVE_MS = 45_000, SLOTS = 36;
 const worlds = new Map();   // world key -> live world
+// Monster kills are written down as they happen (a minute's worth at a time), not when the session ends, so a restart
+// or a session that runs past the end of the week never loses or misplaces one. The weekly prize adds these up.
+let onKills = null;
+/** Write down everyone's unrecorded kills and save every open world now (the bot is about to stop). */
+export function flushRealms() { for (const W of worlds.values()) { if (!W?.key) continue; try { flushKills(W); W.dirty = true; save(W); } catch { /* best effort */ } } }
+function flushKills(W) {
+  if (!W.killLog?.size) return;
+  const guildId = W.key.startsWith("g") ? W.key.slice(1) : null, batch = [...W.killLog]; W.killLog.clear();
+  if (!guildId || !onKills) return;
+  for (const [userId, n] of batch) { try { onKills(guildId, userId, n); } catch (e) { console.error("[realm] kills", e?.message ?? e); } }
+}
 const byMatch = new Map();  // match id -> world key
 const BLADES = Object.keys(LOOT).filter(k => LOOT[k].kind === "blade");
 
@@ -47,7 +58,7 @@ async function openWorld(key, persist) {
     // the wheat that's growing, so it can keep growing
     const crops = new Set(); const e = saved?.edits ?? []; for (let i = 0; i + 3 < e.length; i += 4) if (e[i + 3] === B.SPROUT || e[i + 3] === B.CROP) crops.add(`${e[i]},${e[i + 1]},${e[i + 2]}`);
     const crates = new Map(Object.entries(saved?.crates ?? {}).filter(([, v]) => Array.isArray(v)));
-    W = { key, id: randomBytes(6).toString("hex"), persist, world, spawn, crops, crates, day: Number(saved?.day) || 1, wasNight: null, blood: false, growAt: 0, herdAt: 0, t0: now - f * DAY_MS, people: saved?.people ?? {}, players: new Map(), mobs: new Map(), arrows: [], seq: 1, events: [], tgs: new Set(), dirty: !saved, saving: false, spawnAt: 0, idleSince: now };
+    W = { key, id: randomBytes(6).toString("hex"), persist, world, spawn, crops, crates, killLog: new Map(), killsAt: 0, day: Number(saved?.day) || 1, wasNight: null, blood: false, growAt: 0, herdAt: 0, t0: now - f * DAY_MS, people: saved?.people ?? {}, players: new Map(), mobs: new Map(), arrows: [], seq: 1, events: [], tgs: new Set(), dirty: !saved, saving: false, spawnAt: 0, idleSince: now };
     worlds.set(key, W); byMatch.set(W.id, key);
     W.timer = setInterval(() => { try { tick(W, Date.now()); } catch (e) { console.error("[realm]", e); } }, 1000 / TICK); W.timer.unref?.();
     W.saver = setInterval(() => { save(W); }, SAVE_MS); W.saver.unref?.();
@@ -57,7 +68,7 @@ async function openWorld(key, persist) {
   try { return await opening; } finally { worlds.delete(key + ":opening"); }
 }
 async function closeWorld(W) {
-  if (W.closed) return; W.closed = true;
+  if (W.closed) return; W.closed = true; flushKills(W);
   clearInterval(W.timer); clearInterval(W.saver);
   for (const p of W.players.values()) { try { p.sock?.send(JSON.stringify({ t: "bye" })); p.sock?.close(1000, "session over"); } catch { /* gone */ } }
   W.dirty = true; await save(W);
@@ -261,6 +272,7 @@ function dayTick(W, now) {
 }
 function tick(W, now) {
   const dt = 1 / TICK;
+  if (now > W.killsAt) { W.killsAt = now + 60_000; flushKills(W); }
   dayTick(W, now);
   for (const p of W.players.values()) {
     if (p.dead && now > p.deadUntil && p.sock) respawn(W, p);
@@ -349,7 +361,7 @@ function damageMob(W, m, p, dmg, now, crit = false, from = p) {
   emit(W, { e: "hit", id: m.id, dmg, by: p.id, crit });
   if (m.hp <= 0) {
     m.state = "dead"; m.until = now + 1500;
-    if (!MOBS[m.type]?.passive) p.stats.kills++; // animals don't count toward the monster prize
+    if (!MOBS[m.type]?.passive) { p.stats.kills++; W.killLog.set(p.id, (W.killLog.get(p.id) ?? 0) + 1); } // animals don't count toward the monster prize
     emit(W, { e: "kill", id: m.id, by: p.id, type: m.type });
     const got = mobLoot(m.type, W.blood); if (got.length) send(p, { t: "got", items: got, from: m.type });
   }
@@ -366,7 +378,8 @@ function cleanInv(list) {
 }
 
 /** Hooks Blocklands into the dashboard's HTTP server: /activity/realm?m=<match>&t=<sign-in token>. */
-export function attachRealm(server, { verify, path = "/activity/realm", log = () => {} }) {
+export function attachRealm(server, { verify, path = "/activity/realm", log = () => {}, kills = null }) {
+  onKills = kills;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 });
   server.on("upgrade", (req, socket, head) => {
     let url; try { url = new URL(req.url, "http://x"); } catch { return; }
@@ -511,5 +524,5 @@ function finish(g) {
     const kills = Math.max(0, (st.kills ?? 0) - (b.kills ?? 0)), mined = Math.max(0, (st.mined ?? 0) - (b.mined ?? 0)), placed = Math.max(0, (st.placed ?? 0) - (b.placed ?? 0));
     return { id, name: g.names[id]?.name ?? p?.name ?? "Player", avatar: g.names[id]?.avatar ?? null, bot: false, kills, mined, placed, score: kills * 25 + mined * 2 + placed };
   }).sort((a, b) => b.score - a.score);
-  if (W) { W.tgs.delete(g); W.dirty = true; save(W); if (!W.tgs.size) setTimeout(() => { if (!W.tgs.size) closeWorld(W); }, 1500).unref?.(); }
+  if (W) { flushKills(W); W.tgs.delete(g); W.dirty = true; save(W); if (!W.tgs.size) setTimeout(() => { if (!W.tgs.size) closeWorld(W); }, 1500).unref?.(); }
 }

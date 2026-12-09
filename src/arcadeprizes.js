@@ -145,7 +145,7 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
             try {
                 db.addArcadeXp(p.id, p.name, xp, won, today);
                 // the game's own stat rides along: metres for Relic Rush, eliminations for Voxel Strike
-                const stat = game === "runner" ? p.dist : game === "fps" ? p.kills : game === "crypt" ? p.rooms : game === "realm" ? p.kills : null;
+                const stat = game === "runner" ? p.dist : game === "fps" ? p.kills : game === "crypt" ? p.rooms : null; // Blocklands writes its monster kills down live, as they happen
                 if (guildId) db.logArcade(guildId, p.id, game, p.score, won, t, Number.isFinite(stat) ? stat : null);
             } catch (e) { log(`arcade xp: ${e.message}`); continue; }
             const after = level(p.id);
