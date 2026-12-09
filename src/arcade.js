@@ -614,5 +614,6 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
     }
 
     const leaderboard = guild => (db?.arcadeTop && guild ? db.arcadeTop(guild, 10) : []);
-    return { join, start, answer, draw, move, control, state, leaderboard, rooms: () => rooms.size, _rooms: rooms };
+    const standings = (guild, me) => (rewards?.standings && guild ? rewards.standings(guild, me) : []);
+    return { join, start, answer, draw, move, control, state, leaderboard, standings, rooms: () => rooms.size, _rooms: rooms };
 }

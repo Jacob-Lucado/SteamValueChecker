@@ -36,7 +36,7 @@ const MAT = { stone: { brk: ["stone_on_stone", "brick_on_brick"], put: "bricks_p
 const matOf = id => MAT[BLOCKS[id]?.sound] ?? MAT.stone;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
-export function mountRealm(host, { h, match, token, sfx, onLeave }) {
+export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }) {
   const snd = (name, o) => sfx?.sample?.(name, o);
   sfx?.preload?.(["stone_on_stone", "brick_on_brick", "bricks_place", "shovel_dig", "land_in_dirt", "grass_shuffle", "land_in_grass", "land_in_sand", "wood", "wood_2", "wood_on_wood", "wood_small_drop",
     "leaf_scrunch_1", "leaf_scrunch_2", "leaf_scrunch_3", "glass_ping_small", "punch", "punch_2", "sword_slice", "swipe", "crunch_quick", "bone_snap", "splat_quick", "whoosh_1", "cork_stabbed", "munching_food",
@@ -51,8 +51,8 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   const slotIcon = s => { const k = iconOf(s); if (!k) return null; return k.tex ? tile(...k.tex) : ico(k.icon, k.color); };
   const hot = el("bl-hot"), hearts = el("bl-hearts"), armorEl = el("bl-armor"), clock = el("bl-clock"), killsEl = el("bl-kills"), toasts = el("bl-toasts"), center = el("bl-center"), ring = el("bl-ring"), cross = el("bl-cross"), label = el("bl-label");
   const pack = el("bl-pack"), chatLog = el("bl-chatlog"), chatIn = h("input", { class: "bl-chatin", maxlength: "140", placeholder: "Say something…" }), help = el("bl-help"), water = el("bl-water"), dmgFlash = el("bl-flash"), pad = el("bl-pad" + (touchy() ? " on" : ""));
-  const compass = el("bl-compass");
-  const hud = h("div", { class: "vs-hud bl" }, water, dmgFlash, cross, ring, h("div", { class: "bl-top" }, clock, killsEl, compass), label, hearts, armorEl, hot, toasts, center, chatLog, chatIn, help, pack, pad);
+  const compass = el("bl-compass"), raceEl = el("bl-race");
+  const hud = h("div", { class: "vs-hud bl" }, water, dmgFlash, cross, ring, h("div", { class: "bl-top" }, clock, killsEl, compass, raceEl), label, hearts, armorEl, hot, toasts, center, chatLog, chatIn, help, pack, pad);
   host.replaceChildren(canvas, hud); host.style.setProperty("--atlas", `url("${ATLAS}")`);
 
   // ---- scene ----
@@ -446,7 +446,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
     if (ev.e === "left") { if (ev.id !== myId) toast(`${nameOf(ev.id)} left`, ""); dropBody("p:" + ev.id); return; }
     if (ev.e === "chat") { chatLine(ev.name, ev.text); return; }
     if (ev.e === "hit") { const b = bodies.get("m:" + ev.id); if (b) b.hit = 0.2; if (ev.by === myId) snd(damageOf(heldItem()) >= 5 ? "sword_slice" : "punch", { vol: 0.7, rate: 0.9 + Math.random() * 0.2 }); return; }
-    if (ev.e === "kill") { const b = bodies.get("m:" + ev.id); if (b) b.deadAt = performance.now(); const tame = Boolean(ANIMALS[ev.type]); snd(tame ? "pop_2" : ev.type === "zombie" ? "splat_quick" : "bone_snap"); if (ev.by === myId && !tame) toast(`You slew a ${MOBS[ev.type]?.name ?? "monster"}`, "good"); return; }
+    if (ev.e === "kill") { const b = bodies.get("m:" + ev.id); if (b) b.deadAt = performance.now(); const tame = Boolean(ANIMALS[ev.type]); snd(tame ? "pop_2" : ev.type === "zombie" ? "splat_quick" : "bone_snap"); if (ev.by === myId && !tame) { toast(`You slew a ${MOBS[ev.type]?.name ?? "monster"}`, "good"); clearTimeout(raceSoon); raceSoon = setTimeout(showRace, 18_000); } return; }
     if (ev.e === "burn") { const b = bodies.get("m:" + ev.id); if (b) b.deadAt = performance.now(); return; }
     if (ev.e === "ouch") { if (ev.id === myId) snd("crunch_quick", { vol: 0.8 }); return; }
     if (ev.e === "dead") { if (ev.id !== myId) toast(`${nameOf(ev.id)} ${ev.why === "fall" ? "fell too far" : ev.why === "lava" ? "tried to swim in lava" : ev.why === "drown" ? "drowned" : "was taken by the night"}`, "bad"); return; }
@@ -722,6 +722,19 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
   const sNow = () => (last?.now ?? Date.now()) + (performance.now() - fAt);
   const rtFresh = b => sNow() - b.actAt < 500;
 
+  // ---- the weekly monster prize: where you stand, refreshed every half minute (and soon after you get a kill) ----
+  let raceTimer = 0, raceSoon = 0;
+  function showRace() {
+    if (!races || destroyed) return;
+    Promise.resolve(races()).then(list => {
+      const p = (list ?? []).find(x => x.rule === "realm"); if (!p || destroyed) { raceEl.replaceChildren(); raceEl.classList.remove("on"); return; }
+      const mine = p.top.find(r => r.me) ?? p.mine, lead = p.top[0];
+      raceEl.classList.add("on"); raceEl.title = `${p.title}: ${p.label}`;
+      raceEl.replaceChildren(ico("trophy", "#ffd46b"), h("span", { text: mine ? `#${mine.rank} · ${mine.text}` : "Not on the board yet" }), lead && !lead.me ? h("small", { text: `1st: ${lead.name}, ${lead.text}` }) : null);
+    }).catch(() => {});
+  }
+  if (races) { showRace(); raceTimer = setInterval(showRace, 30_000); }
+
   // ---- start ----
   help.replaceChildren(h("b", { text: "Click to play" }), h("span", { text: "WASD move · Space jump · Shift sprint · Left click dig and fight · Right click place, eat, wear, hoe, plant or sleep in a bed · 1–9 or wheel pick · E pack and crafting · Enter chat" }));
   center.className = "bl-center show"; center.textContent = "Building the world…"; centerUntil = performance.now() + 60_000;
@@ -736,7 +749,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave }) {
 
   const api = {
     destroy() {
-      if (destroyed) return; destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(invSendT); menu.done(); offSettings();
+      if (destroyed) return; destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(invSendT); clearInterval(raceTimer); clearTimeout(raceSoon); menu.done(); offSettings();
       if (hello) send({ t: "inv", inv, armor, held });
       window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); window.removeEventListener("mouseup", mouseUp);
       document.removeEventListener("pointerlockchange", onLock); document.removeEventListener("mousemove", onMove);

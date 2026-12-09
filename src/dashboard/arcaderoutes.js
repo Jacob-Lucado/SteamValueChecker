@@ -200,6 +200,10 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                     const b = await body(req);
                     return out(res, 200, arcade.control({ instance: inst(b.instance), userId: u.id, action: String(b.action ?? ""), game: b.game, rounds: b.rounds })), true;
                 }
+                if (req.method === "GET" && p === "/activity/api/standings") {
+                    const g = snow(url.searchParams.get("guild"));
+                    return out(res, 200, { prizes: g ? arcade.standings(g, u.id) : [], now: Date.now() }), true;
+                }
                 if (req.method === "GET" && p === "/activity/api/top") {
                     const g = snow(url.searchParams.get("guild"));
                     return out(res, 200, { top: g ? arcade.leaderboard(g) : [] }), true;

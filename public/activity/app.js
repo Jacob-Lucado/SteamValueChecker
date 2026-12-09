@@ -10,7 +10,7 @@ const BUILD = document.body.dataset.build || "";
 const app = document.getElementById("app");
 const params = new URLSearchParams(location.search);
 let sdk = null, session = "", me = null, instance = "", guild = null, channel = null;
-let view = null, offset = 0, screenKey = "", polling = 0, busy = false, leaderboard = null;
+let view = null, offset = 0, screenKey = "", polling = 0, busy = false, leaderboard = null, races = [], racesKey = "";
 // Sketch It's canvas: strokes from the server (for guessers) or drawn here (for the artist)
 const pad = { round: 0, strokes: [], gen: -1, local: [], cur: null, out: [], dirty: false, fresh: null, color: "#111111", size: 10 };
 
@@ -105,6 +105,8 @@ async function boot() {
     if (want && view.games[want] && view.isHost && view.phase === "lobby") take(await api("api/control", { instance, action: "settings", game: want, rounds: view.rounds }));
     loop();
     if (guild) api("api/top?guild=" + encodeURIComponent(guild)).then(r => { leaderboard = r.top; if (view?.phase === "lobby") { screenKey = ""; draw(); } }).catch(() => {});
+    // the prize races: checked now, then every half minute while you're in the lobby or looking at results
+    loadRaces(); setInterval(() => { if (view?.phase === "lobby" || view?.phase === "results") loadRaces(); }, 30_000);
   } catch (e) {
     app.replaceChildren(h("div", { class: "boot" }, h("img", { src: "logo.png", alt: "", width: 64, height: 64 }), h("p", { text: e.message || "Couldn't start the Arcade." }),
       h("button", { class: "btn", text: "Try again", onclick: () => location.reload() })));
@@ -191,7 +193,33 @@ function lobby(v) {
         v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${({ weekly: "this week's top scorer", runner: "farthest Relic Rush run this week", strike: "most Voxel Strike eliminations this week", crypt: "deepest Crypt Crawl run this week", realm: "most monsters slain in Blocklands this week" })[p.rule] ?? `first to ${p.target} win${p.target === 1 ? "" : "s"}`}${p.leader ? ` · 👑 ${p.leader.name}, ${p.leader.text}` : ""}` }))) : null,
         ...cards, h("div", { class: "startbar" }, rounds, start),
         host ? h("p", { class: "hint", text: "Everyone in the voice channel can join by opening the Activity." }) : null),
-      h("div", { class: "side" }, hotelCard(), playersPanel(v), board)));
+      h("div", { class: "side" }, racesPanel(), hotelCard(), playersPanel(v), board)));
+}
+
+// ---------- prize races: who's ahead for each prize this server has up, live ----------
+function loadRaces() {
+  if (!guild) return Promise.resolve(races);
+  return api("api/standings?guild=" + encodeURIComponent(guild)).then(r => {
+    races = r.prizes ?? [];
+    const k = JSON.stringify(races.map(p => [p.id, p.top.map(t => t.name + t.value), p.mine?.value]));
+    if (k !== racesKey) { racesKey = k; if (view?.phase === "lobby" || view?.phase === "results") { screenKey = ""; draw(); } }
+    return races;
+  }).catch(() => races);
+}
+const timeLeft = at => { const ms = at - Date.now(); if (ms <= 0) return "Ending now"; const d = Math.floor(ms / 86_400_000), hr = Math.floor(ms / 3_600_000) % 24, m = Math.floor(ms / 60_000) % 60; return d ? `${d}d ${hr}h left` : hr ? `${hr}h ${m}m left` : `${m}m left`; };
+const MEDAL = ["🥇", "🥈", "🥉"];
+function raceCard(p, rows = 5) {
+  const line = r => h("li", { class: r.me ? "me" : "" }, h("i", { text: MEDAL[r.rank - 1] ?? `#${r.rank}` }), h("span", { text: r.me ? `${r.name} (you)` : r.name }), h("b", { text: r.text }));
+  return h("div", { class: "race" },
+    h("div", { class: "race-head" }, h("b", { text: p.title }), p.endsAt ? h("span", { class: "chip", text: timeLeft(p.endsAt) }) : null),
+    h("small", { text: p.label }),
+    p.top.length ? h("ol", {}, ...p.top.slice(0, rows).map(line), ...(p.mine ? [line(p.mine)] : [])) : h("p", { class: "race-empty", text: "Nobody's on the board yet. It's anyone's prize." }),
+    p.players > rows ? h("small", { class: "race-more", text: `${p.players} players in the race` }) : null);
+}
+function racesPanel(only = null) {
+  const list = only ? races.filter(p => p.game === only || (!p.game && only !== "realm")) : races;
+  if (!list.length) return null;
+  return h("section", { class: "races" }, h("h3", { text: "🏆 Prize races" }), ...list.map(p => raceCard(p)));
 }
 
 // ---------- Lucado Hotel: the server's hangout, opened over the Arcade ----------
@@ -430,6 +458,7 @@ function nextBar(v) {
 }
 
 let resultSound = null;
+let racesFor = "";
 function results(v) {
   const r = v.results?.ranked || v.players;
   const tag = `${v.results?.game}:${r.map(p => p.id + p.score).join()}`;
@@ -441,6 +470,7 @@ function results(v) {
     v.results?.note ? h("p", { class: "wait", text: v.results.note }) : null,
     h("div", { class: "podium" }, pod(b, 2), pod(a, 1), pod(c, 3)),
     ...(v.results?.prizes || []).map(p => h("div", { class: "prizewin" }, `🏆 ${p.winner} won `, h("b", { text: p.title }), "! The key is waiting on their dashboard.")),
+    (() => { if (racesFor !== tag) { racesFor = tag; setTimeout(loadRaces, 1500); } const game = { runner: "runner", fps: "fps", crypt: "crypt", realm: "realm" }[v.results?.game] ?? null; const panel = racesPanel(game); return panel ? h("div", { class: "results-races" }, panel) : null; })(),
     v.results?.mine ? h("div", { class: "xpgain" }, h("strong", { text: `+${v.results.mine.xp} XP` }), v.results.mine.firstToday ? h("span", { class: "chip", text: "First game today +50" }) : null,
       h("span", { class: "lvl big" }, h("b", { text: `LV ${v.results.mine.level}` }), h("span", { class: "lvlbar" }, h("i", { style: { width: Math.round(100 * v.results.mine.into / v.results.mine.need) + "%" } }))),
       v.results.mine.leveled ? h("span", { class: "levelup", text: "LEVEL UP!" }) : null) : null,
@@ -662,7 +692,7 @@ mountMenu(h);
 
 // ---------- the games in their own files ----------
 // The game files read these as they change, never a copy.
-const S = { get view() { return view; }, get busy() { return busy; }, set busy(v) { busy = v; }, get instance() { return instance; }, get session() { return session; } };
+const S = { get guild() { return guild; }, races: () => loadRaces(), get view() { return view; }, get busy() { return busy; }, set busy(v) { busy = v; }, get instance() { return instance; }, get session() { return session; } };
 const { tableScreen, turnScreen } = createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverNow, S });
 const { cue, takePool, poolScreen } = createPool({ h, avatar, act, api, take, toast, muteBtn, serverNow, sfx, S });
 

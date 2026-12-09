@@ -142,7 +142,7 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
       realmRun?.ctl?.destroy?.();
       const el = h("div", { class: "vs" }, h("div", { class: "rr-loading", text: "Opening your server's world…" }));
       realmRun = { match: t.match, el, ctl: null }; const mine = realmRun;
-      import("./realm.js").then(m => { if (realmRun === mine) mine.ctl = m.mountRealm(el, { h, sfx, match: t.match, token: () => S.session }); })
+      import("./realm.js").then(m => { if (realmRun === mine) mine.ctl = m.mountRealm(el, { h, sfx, match: t.match, token: () => S.session, races: () => S.races() }); })
         .catch(() => { el.replaceChildren(h("div", { class: "rr-loading", text: "Blocklands needs 3D graphics, which this device can't do right now." })); });
     }
     return h("div", { class: "screen vsscreen" }, turnHeader(v, "⛏️ Blocklands"), realmRun.el);

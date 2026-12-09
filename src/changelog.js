@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.213", date: "2026-12-08", title: "Prize races in the Arcade", items: [
+        "The Arcade lobby has a new Prize races board: every prize your server has up, the top five so far, how long is left, and where you stand (even if you're further down).",
+        "After a game, the race that game counts toward appears under the results, updated with your new score.",
+        "In Blocklands, a trophy in the top corner shows your place in the weekly monster race and who's leading. It updates a few seconds after each kill.",
+        "Blocklands kills now reach the board within about 15 seconds, and players who've only played Blocklands show up by name."
+      ] },
     { version: "2026.12.212", date: "2026-12-08", title: "Blocklands monster prize counts every kill", items: [
         "The weekly \"most monsters slain in Blocklands\" prize now counts each kill as it happens. Before, kills only counted once the whole session ended, so a bot update in the middle of a session lost them, and a session running past the end of the week counted toward the wrong week.",
         "Only monsters count: zombies, skeletons, skeleton archers and skeleton warriors, whether by sword, fist or arrow. Animals and monsters burned up by the sun don't."

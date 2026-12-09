@@ -21,7 +21,7 @@ function flushKills(W) {
   if (!W.killLog?.size) return;
   const guildId = W.key.startsWith("g") ? W.key.slice(1) : null, batch = [...W.killLog]; W.killLog.clear();
   if (!guildId || !onKills) return;
-  for (const [userId, n] of batch) { try { onKills(guildId, userId, n); } catch (e) { console.error("[realm] kills", e?.message ?? e); } }
+  for (const [userId, n] of batch) { try { onKills(guildId, userId, n, W.players.get(userId)?.name ?? W.people[userId]?.name ?? null); } catch (e) { console.error("[realm] kills", e?.message ?? e); } }
 }
 const byMatch = new Map();  // match id -> world key
 const BLADES = Object.keys(LOOT).filter(k => LOOT[k].kind === "blade");
@@ -272,7 +272,7 @@ function dayTick(W, now) {
 }
 function tick(W, now) {
   const dt = 1 / TICK;
-  if (now > W.killsAt) { W.killsAt = now + 60_000; flushKills(W); }
+  if (now > W.killsAt) { W.killsAt = now + 15_000; flushKills(W); }
   dayTick(W, now);
   for (const p of W.players.values()) {
     if (p.dead && now > p.deadUntil && p.sock) respawn(W, p);

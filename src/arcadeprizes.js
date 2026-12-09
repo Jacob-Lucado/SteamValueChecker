@@ -74,9 +74,9 @@ export function arcadeRewardStore({ run, get, all }) {
             String(user), String(name ?? "").slice(0, 40), Math.max(0, Math.round(xp)), won ? 1 : 0, day),
         logArcade: (guild, user, game, points, won, at, stat = null) => run("INSERT INTO arcade_log (guild_id, user_id, game, points, won, at, stat) VALUES (?,?,?,?,?,?,?)", String(guild), String(user), game, Math.round(points), won ? 1 : 0, at, stat === null || stat === undefined ? null : Math.round(stat)),
         // the week's best at one game's stat: the single best game ("max") or everything added up ("sum")
-        arcadeStatTop: (guild, game, agg, since, until) => all(`SELECT user_id, ${agg === "sum" ? "SUM" : "MAX"}(stat) AS value FROM arcade_log WHERE guild_id = ? AND game = ? AND stat IS NOT NULL AND at >= ? AND at < ? GROUP BY user_id ORDER BY value DESC LIMIT 10`, String(guild), game, since, until),
+        arcadeStatTop: (guild, game, agg, since, until, limit = 10) => all(`SELECT user_id, ${agg === "sum" ? "SUM" : "MAX"}(stat) AS value FROM arcade_log WHERE guild_id = ? AND game = ? AND stat IS NOT NULL AND at >= ? AND at < ? GROUP BY user_id ORDER BY value DESC LIMIT ${Math.max(1, Math.min(500, Math.floor(limit)))}`, String(guild), game, since, until),
         arcadeWinsSince: (guild, since) => all("SELECT user_id, SUM(won) AS wins FROM arcade_log WHERE guild_id = ? AND at >= ? GROUP BY user_id ORDER BY wins DESC", String(guild), since),
-        arcadeTopSince: (guild, since, until) => all("SELECT user_id, SUM(points) AS points, SUM(won) AS wins FROM arcade_log WHERE guild_id = ? AND at >= ? AND at < ? GROUP BY user_id ORDER BY points DESC, wins DESC LIMIT 10", String(guild), since, until),
+        arcadeTopSince: (guild, since, until, limit = 10) => all(`SELECT user_id, SUM(points) AS points, SUM(won) AS wins FROM arcade_log WHERE guild_id = ? AND at >= ? AND at < ? GROUP BY user_id ORDER BY points DESC, wins DESC LIMIT ${Math.max(1, Math.min(500, Math.floor(limit)))}`, String(guild), since, until),
         addArcadePrize: p => Number(run("INSERT INTO arcade_prizes (guild_id, title, enc, rule, target, created_by, created_at, ends_at) VALUES (?,?,?,?,?,?,?,?)", p.guild, p.title, p.enc, p.rule, p.target, p.by, p.at, p.ends ?? null).lastInsertRowid),
         arcadePrizes: (guild, statuses = ["open", "won", "claimed"]) => all(`SELECT * FROM arcade_prizes WHERE guild_id = ? AND status IN (${statuses.map(() => "?").join(",")}) ORDER BY id DESC LIMIT 50`, String(guild), ...statuses),
         arcadePrize: id => get("SELECT * FROM arcade_prizes WHERE id = ?", Number(id)) ?? null,
@@ -201,7 +201,28 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
         const since = Math.max(p.created_at, p.ends_at - WEEK), gr = GAME_RULES[p.rule];
         const [top] = gr ? db.arcadeStatTop(p.guild_id, gr.game, gr.agg, since, p.ends_at) : db.arcadeTopSince(p.guild_id, since, p.ends_at);
         const v = Number(gr ? top?.value : top?.points); if (!top || !(v > 0)) return null;
-        return { name: db.arcadeXp(top.user_id)?.name || "a player", value: v, text: gr ? gr.unit(v) : `${v.toLocaleString("en-US")} points` };
+        return { name: nameOf(top.user_id), value: v, text: gr ? gr.unit(v) : `${v.toLocaleString("en-US")} points` };
+    }
+    // a name for anyone on a board, including people who've only ever played Blocklands (it notes theirs as they play)
+    const nameOf = id => db.arcadeXp(id)?.name || (db.getMeta ? db.getMeta(`arcade:name:${id}`) : null) || "a player";
+    /** The live race for every prize this server has up: the top ten, and where you stand if you're further down. */
+    function standings(guildId, me = null) {
+        if (!guildId) return [];
+        return db.arcadePrizes(guildId, ["open"]).map(p => {
+            const gr = GAME_RULES[p.rule], timedRule = timed(p.rule) && p.ends_at;
+            let rows;
+            if (timedRule) {
+                const since = Math.max(p.created_at, p.ends_at - WEEK);
+                rows = gr ? db.arcadeStatTop(p.guild_id, gr.game, gr.agg, since, p.ends_at, 100).map(r => ({ id: r.user_id, value: Number(r.value) }))
+                    : db.arcadeTopSince(p.guild_id, since, p.ends_at, 100).map(r => ({ id: r.user_id, value: Number(r.points) }));
+            } else rows = db.arcadeWinsSince(p.guild_id, p.created_at).map(r => ({ id: r.user_id, value: Number(r.wins) }));
+            rows = rows.filter(r => r.value > 0);
+            const fmt = v => (gr ? gr.unit(v) : p.rule === "wins" ? `${v} of ${p.target} win${p.target === 1 ? "" : "s"}` : `${v.toLocaleString("en-US")} points`);
+            const top = rows.slice(0, 10).map((r, i) => ({ rank: i + 1, name: nameOf(r.id), text: fmt(r.value), value: r.value, me: r.id === me }));
+            const at = me ? rows.findIndex(r => r.id === me) : -1;
+            const mine = at >= 10 ? { rank: at + 1, name: nameOf(me), text: fmt(rows[at].value), value: rows[at].value, me: true } : null;
+            return { id: p.id, title: p.title, rule: p.rule, label: gr?.label ?? (p.rule === "wins" ? `First to ${p.target} win${p.target === 1 ? "" : "s"}` : "Top scorer this week"), game: gr?.game ?? null, endsAt: p.ends_at, top, mine, players: rows.length };
+        });
     }
     const shelf = guildId => db.arcadePrizes(guildId).map(p => ({ id: p.id, title: p.title, rule: p.rule, target: p.target, status: p.status, hasKey: Boolean(p.enc), endsAt: p.ends_at, winner: p.winner_name, wonAt: p.won_at, claimedAt: p.claimed_at, leader: leader(p) }));
     const remove = (guildId, id) => { if (!db.removeArcadePrize(guildId, id)) throw new UserError("Only a prize nobody has won yet can be taken down."); };
@@ -220,5 +241,5 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
     /** What the Activity shows: this server's open prizes (no keys). */
     const showcase = guildId => (guildId ? db.arcadePrizes(guildId, ["open"]).map(p => ({ title: p.title, rule: p.rule, target: p.target, endsAt: p.ends_at, leader: leader(p) })) : []);
 
-    return { onFinish, tick, add, shelf, remove, mine, reveal, showcase, level };
+    return { onFinish, tick, add, shelf, remove, mine, reveal, showcase, level, standings };
 }
