@@ -27,8 +27,7 @@
           h("p", { class: "muted", text: "Your music on stream. Shows what's playing from Spotify, SoundCloud, YouTube Music and more, takes Twitch song requests from chat and channel points, and feeds your overlays here." }),
           h("div", { class: "row" },
             r && r.download ? h("a", { class: "btn", href: r.download, text: "Download for Windows" }) : h("span", { class: "chip dim", text: "First release coming soon" }),
-            r ? h("span", { class: "muted small", text: (r.name || r.tag) + (r.published ? " · " + new Date(r.published).toLocaleDateString() : "") }) : null,
-            ext("https://github.com/Jacob-Lucado/Streamify", "Source code", "btn gray small"))));
+            r ? h("span", { class: "muted small", text: (r.name || r.tag) + (r.published ? " · " + new Date(r.published).toLocaleDateString() : "") }) : null)));
     }
 
     function steps() {
@@ -118,9 +117,7 @@
     }
 
     function drawAbout() {
-      aboutBox.replaceChildren(h("h3", { text: "About Streamify" }),
-        h("p", { class: "muted small" }, "Streamify is free and open source under the GNU GPL v3. It's built on ", ext("https://github.com/songify-rocks/Songify", "Songify"), " and keeps every original author's credit. The code is on ",
-          ext("https://github.com/Jacob-Lucado/Streamify", "GitHub"), "."),
+      aboutBox.replaceChildren(h("h3", { text: "Your data" }),
         h("p", { class: "muted small", text: "Your song history is kept for about a year so stats and the recap work. Delete it any time above; unlinking keeps it, deleting your account removes it." }));
     }
 
