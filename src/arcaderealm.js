@@ -505,9 +505,13 @@ function placeBlock(W, p, x, y, z, id) {
   const inside = BLOCKS[id]?.solid && ([...W.players.values()].some(o => o.sock && !o.dead && Math.abs(o.x - x - 0.5) < 0.8 && Math.abs(o.z - z - 0.5) < 0.8 && o.y < y + 1 && o.y + PLAYER.h > y)
     || [...W.mobs.values()].some(m => Math.abs(m.x - x - 0.5) < 0.8 && Math.abs(m.z - z - 0.5) < 0.8 && m.y < y + 1 && m.y + 1.8 > y));
   const roomAbove = id !== B.DOOR || (() => { const a = W.world.get(x, y + 1, z); return y + 1 < H && (a === 0 || a === B.TALL_GRASS); })();
+  // you have to actually have it (seeds become a sprout); prefer the slot in your hand
+  const need = id === B.SPROUT ? 118 : id, slot = p.inv?.[p.held]?.id === need ? p.held : (p.inv ?? []).findIndex(o => o && o.id === need);
+  if (slot < 0) return send(p, { t: "set", x, y, z, b: here, no: true, id });
   if (!fits || !touching || !floorOk || inside || !roomAbove || W.world.editCount() >= MAX_EDITS) { if (id === B.DOOR) send(p, { t: "set", x, y: y + 1, z, b: W.world.get(x, y + 1, z) }); return send(p, { t: "set", x, y, z, b: here, no: true, id }); }
   if (id === B.DOOR) { W.world.set(x, y + 1, z, B.DOOR_TOP); emit(W, { e: "set", x, y: y + 1, z, b: B.DOOR_TOP }); }
   W.world.set(x, y, z, id); emit(W, { e: "set", x, y, z, b: id, by: p.id }); p.stats.placed++; W.dirty = true;
+  const o = p.inv[slot]; o.n--; if (o.n <= 0) p.inv[slot] = null;
   if (id === B.SPROUT) W.crops.add(`${x},${y},${z}`);
 }
 function hitMob(W, p, id, now) {

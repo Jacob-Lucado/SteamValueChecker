@@ -207,7 +207,9 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   // ---- you ----
   const me = { x: 0, y: 40, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, ground: false, hp: MAX_HP, dead: false, fallFrom: null, airTime: 0, stepAcc: 0, inWater: false, headWet: 0, lavaAt: 0, kills: 0 };
   let inv = Array(36).fill(null), armor = {}, held = 0, look = "Knight";
-  let invSendT = 0; const invChanged = () => { clearTimeout(invSendT); invSendT = setTimeout(() => send({ t: "inv", inv, armor, held }), 350); drawHot(); if (pack.classList.contains("open")) drawPack(); };
+  let invSendT = 0, invDirty = false; const invChanged = () => { clearTimeout(invSendT); invDirty = true; invSendT = setTimeout(flushInv, 350); drawHot(); if (pack.classList.contains("open")) drawPack(); };
+  // the server checks you really have a block before it lets you place it, so it needs to see the latest pack first
+  function flushInv() { clearTimeout(invSendT); if (invDirty) { invDirty = false; send({ t: "inv", inv, armor, held }); } }
   const heldItem = () => inv[held];
   function addItem(s) {
     if (s.id !== "w") {
@@ -646,7 +648,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
       // seeds go in farmland
       if (s && s.id === 118) {
         if (target.id !== B.FARMLAND || !up || above) return;
-        setBlock(target.x, target.y + 1, target.z, B.SPROUT); send({ t: "place", x: target.x, y: target.y + 1, z: target.z, b: B.SPROUT });
+        setBlock(target.x, target.y + 1, target.z, B.SPROUT); flushInv(); send({ t: "place", x: target.x, y: target.y + 1, z: target.z, b: B.SPROUT });
         s.n--; if (!s.n) inv[held] = null; invChanged(); buildHand(); swingT = 0.6; snd("grass_shuffle", { vol: 0.6 }); return;
       }
     }
@@ -655,7 +657,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     const here = world.get(x, y, z); if (here && !BLOCKS[here]?.liquid && here !== B.TALL_GRASS) return;
     if (needsFloor(s.id) && !solid(world.get(x, y - 1, z))) return;
     if (BLOCKS[s.id].solid && me.x + 0.3 > x && me.x - 0.3 < x + 1 && me.z + 0.3 > z && me.z - 0.3 < z + 1 && me.y < y + 1 && me.y + PLAYER.h > y) return;
-    setBlock(x, y, z, s.id); send({ t: "place", x, y, z, b: s.id }); s.n--; if (!s.n) inv[held] = null; invChanged(); buildHand(); swingT = 0.7;
+    setBlock(x, y, z, s.id); flushInv(); send({ t: "place", x, y, z, b: s.id }); s.n--; if (!s.n) inv[held] = null; invChanged(); buildHand(); swingT = 0.7;
     snd(matOf(s.id).put, { vol: 0.7 });
   }
   function digTick(dt) {

@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.222", date: "2026-12-13", title: "Blocklands multiplayer check", items: [
+        "Checked Blocklands multiplayer from end to end with two players in one world. Joining, seeing each other move, digging, building, chests, TNT, fighting, chat and rejoining all show up for everyone.",
+        "The server now makes sure you actually have a block before it lets you place it. Your game sends its latest pack right before you place something, so this never gets in the way of normal play."
+    ] },
     { version: "2026.12.221", date: "2026-12-13", title: "Blocklands gets a lot bigger", items: [
         "Five new biomes: swamps, badlands with striped cliffs, jungles, mushroom fields and cherry groves. Cold water freezes over in the tundra.",
         "About 40 new blocks, including stone and mossy bricks, sandstone, terracotta, mud, bamboo, melons, pumpkins, lanterns, basalt, magma, obsidian, amethyst, wool and bookshelves.",
