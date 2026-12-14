@@ -1317,6 +1317,8 @@ body.wiz-open { overflow: hidden; }
 .pf-act-g { background: rgba(0,0,0,.22); border-radius: 6px; padding: 10px; display: grid; gap: 10px; }
 .pf-act-top { display: flex; gap: 12px; align-items: center; }
 .pf-act-top .pf-art, .pf-act-top img { width: 120px; flex: none; border-radius: 3px; }
+/* the letter placeholder for a game with no picture: same size as the picture it stands in for, not full width */
+.pf-act-top .pf-letter { width: 120px; height: auto; aspect-ratio: 460 / 215; flex: none; border-radius: 3px; font-size: 22px; }
 .pf-act-info { display: grid; gap: 2px; min-width: 0; }
 .pf-act-ach { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: rgba(0,0,0,.25); border-radius: 4px; padding: 8px 10px; }
 .pf-act-bar { flex: 1 1 160px; display: grid; gap: 4px; font-size: .82rem; }
