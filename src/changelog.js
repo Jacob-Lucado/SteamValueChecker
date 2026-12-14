@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.242", date: "2026-12-14", title: "Used codes grey out", items: [
+        "On the Codes page, a code you copy or open with the Redeem button now greys out with a ✓ Used tag, so you can see at a glance which ones you've already grabbed. It's saved to your account, so it shows the same on your phone.",
+        "Clicked one by mistake? Hit \"Not used yet?\" on the card to bring it back."
+    ] },
     { version: "2026.12.241", date: "2026-12-14", title: "Codes for nine more games", items: [
         "More game codes: Wuthering Waves, Infinity Nikki, Delta Force, Arknights: Endfield, AFK Journey, Duet Night Abyss, Once Human, Blue Archive and Honkai Impact 3rd now show up on the Codes page, in `/games codes` and in server code channels, alongside Borderlands, the HoYoverse games, Destiny 2 and Warframe.",
         "Each one comes with its reward, where to type it in the game, and a link to the game (Delta Force codes go straight to its redemption page). On the dashboard, open How to redeem on any code card.",

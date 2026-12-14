@@ -1032,6 +1032,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
             run("DELETE FROM push_subs WHERE user_id = ?", discordId);
             run("DELETE FROM web_sessions WHERE user_id = ?", discordId);
             run("DELETE FROM title_fixes WHERE discord_id = ?", discordId);
+            promoCodes.forgetCodeUser(discordId);
             family.forgetFamily(discordId);
             run("DELETE FROM gift_marks WHERE claimer_id = ?", discordId);
             run("DELETE FROM server_votes WHERE discord_id = ?", discordId);

@@ -19,14 +19,21 @@ export function createRedeemRoutes(ctx) {
         "GET /api/extension/latest": async () => ({ latest: process.env.EXTENSION_LATEST || EXTENSION_LATEST, url: process.env.EXTENSION_STORE_URL || EXTENSION_STORE_URL }),
         // ----- game codes (SHiFT and the like) -----
         "GET /api/codes": async (req, _b, url) => {
-            session(req);
+            const s = session(req);
             const game = url.searchParams.get("game") || null;
             const wanted = game ? expandGames([game]) : null; // the Borderlands entry stands for all six
             if (wanted && !wanted.every(k => codeGames().some(g => g.key === k))) throw new HttpError(400, "Unknown game.");
             const status = url.searchParams.get("status") === "expired" ? "expired" : "active";
             const at = now();
             db.expireDue(at); // anything that ended since the last poll should not show as working
-            return { games: codeGames(), families: codeFamilies(), status, codes: db.listCodes({ status, game: wanted, limit: 100 }).map(c => codeView(c, at)), counts: db.codeCounts() };
+            return { games: codeGames(), families: codeFamilies(), status, codes: db.listCodes({ status, game: wanted, limit: 100 }).map(c => codeView(c, at)), counts: db.codeCounts(), used: [...db.usedCodeIds(s.userId)] };
+        },
+        "POST /api/codes/used": async (req, b) => {
+            const s = session(req);
+            const id = Number(b?.id);
+            if (!Number.isInteger(id) || !db.getCode(id)) throw new HttpError(404, "That code is gone.");
+            db.setCodeUsed(s.userId, id, b?.used !== false);
+            return { ok: true };
         },
         "GET /api/bundlefeed": async (req, _b, url) => {
             const s = session(req), store = url.searchParams.get("store") || null;

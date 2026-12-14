@@ -3059,3 +3059,10 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .inv-alert-form input { width: 84px; }
 .inv-alert-list { display: grid; gap: 8px; }
 .inv-alert { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+/* codes you already copied or redeemed */
+.free-card .used-row { display: none; align-items: center; gap: 8px; }
+.free-card.used .used-row { display: flex; }
+.free-card.used { filter: grayscale(1); opacity: .5; transition: opacity .2s, filter .2s; }
+.free-card.used:hover, .free-card.used:focus-within { opacity: .8; }
+.used-chip { background: color-mix(in srgb, #4fd1a5 18%, transparent); color: #4fd1a5; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--muted, #9aa4b2); text-decoration: underline; cursor: pointer; font: inherit; }

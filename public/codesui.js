@@ -16,19 +16,34 @@
         ...d.families.map(x => h("button", { class: "tab small" + (st.game === x.key ? " active" : ""), text: x.title, onclick: () => { st.game = x.key; load().catch(fail); } })),
         h("button", { class: "tab small" + (st.status === "expired" ? " active" : ""), text: st.status === "expired" ? "Showing ended" : "Show ended", onclick: () => { st.status = st.status === "expired" ? "active" : "expired"; load().catch(fail); } }));
       list.className = "";
+      const used = new Set(d.used || []);
       list.replaceChildren(d.codes.length ? h("div", { class: "free-grid" }, d.codes.map(c => {
+        // Copying or opening the redeem link marks the code as used for you (greyed out). "Not used yet" puts it back.
+        const tag = h("span", { class: "chip used-chip", text: "✓ Used" });
+        const undo = h("button", { class: "link-btn small", type: "button", text: "Not used yet?" });
+        const mark = on => {
+          if (on === used.has(c.id)) return;
+          if (on) used.add(c.id); else used.delete(c.id);
+          card.classList.toggle("used", on);
+          api("/api/codes/used", { id: c.id, used: on }).catch(() => {});
+        };
+        undo.addEventListener("click", () => mark(false));
         const copy = h("button", { class: "btn blue small", text: "Copy code" });
-        copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(c.code); toast("Copied.", "ok"); } catch { toast("Select the code and copy it by hand.", "warn"); } });
+        copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(c.code); toast("Copied. Marked as used.", "ok"); } catch { toast("Select the code and copy it by hand.", "warn"); } mark(true); });
+        const redeem = c.status === "active" ? ext(c.redeemUrl, c.redeemLabel || (c.provider === "shift" ? "Redeem on SHiFT" : "Redeem"), "btn gray small") : null;
+        if (redeem) { redeem.addEventListener("click", () => mark(true)); redeem.addEventListener("auxclick", () => mark(true)); }
         const retire = owner && c.status === "active" ? h("button", { class: "btn red small", text: "Mark ended" }) : null;
         if (retire) retire.addEventListener("click", () => busy(retire, async () => { await api("/api/codes/retire", { id: c.id }); toast("Marked as ended. Server posts are being updated.", "ok"); await load(); }));
-        return h("div", { class: "free-card" + (c.status === "expired" ? " ended" : "") },
+        const card = h("div", { class: "free-card" + (c.status === "expired" ? " ended" : "") + (used.has(c.id) ? " used" : "") },
           c.art ? h("img", { src: c.art, alt: "", loading: "lazy" }) : h("div", { class: "free-noart code-tile code-" + c.game, text: c.gameTitle }),
           h("div", { class: "free-info" }, h("strong", { text: c.gameTitle }), h("div", { text: c.reward || "Unknown reward" }),
             h("code", { class: "code-text", text: c.code }),
             h("span", { class: "muted small", text: `${c.platform || "All platforms"} · ${c.expiresAt ? when(c.expiresAt) : "no end date listed"}` }),
             c.note ? h("span", { class: "muted small", text: c.note + ". May only work on that region's account." }) : null,
             c.how && c.status === "active" && c.provider === "community" ? h("details", { class: "small" }, h("summary", { text: "How to redeem" }), h("p", { class: "muted", text: c.how })) : null,
-            h("div", { class: "row" }, c.status === "active" ? copy : null, c.status === "active" ? ext(c.redeemUrl, c.redeemLabel || (c.provider === "shift" ? "Redeem on SHiFT" : "Redeem"), "btn gray small") : h("span", { class: "chip dim", text: "Ended" }), retire)));
+            h("div", { class: "row" }, c.status === "active" ? copy : null, redeem ?? h("span", { class: "chip dim", text: "Ended" }), retire),
+            c.status === "active" ? h("div", { class: "used-row" }, tag, undo) : null));
+        return card;
       })) : h("p", { class: "muted", text: st.status === "expired" ? "No ended codes in the last two weeks." : "No working codes right now. New ones show up here as soon as they are listed." }));
     }
     const fail = e => list.replaceChildren(h("div", { class: "notice warn", text: e.message }));

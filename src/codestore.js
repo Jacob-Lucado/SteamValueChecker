@@ -33,6 +33,12 @@ CREATE TABLE IF NOT EXISTS code_guilds (
     games      TEXT,
     role_id    TEXT
 );
+CREATE TABLE IF NOT EXISTS promo_code_used (
+    discord_id TEXT NOT NULL,
+    code_id    INTEGER NOT NULL,
+    at         INTEGER NOT NULL,
+    PRIMARY KEY (discord_id, code_id)
+);
 `;
 
 /** How long an expired code stays on the dashboard list before it is dropped. */
@@ -81,7 +87,17 @@ export function codeStore({ run, get, all, clean, now }) {
     /** An admin or a manager can retire a code by hand (it was reported dead). */
     const setCodeStatus = (id, status) => run("UPDATE promo_codes SET status = ? WHERE id = ?", status, id).changes > 0;
 
-    const pruneCodes = (at = now()) => run("DELETE FROM promo_codes WHERE status = 'expired' AND COALESCE(expires_at, last_seen) < ?", at - KEEP_EXPIRED_MS).changes;
+    const pruneCodes = (at = now()) => {
+        const n = run("DELETE FROM promo_codes WHERE status = 'expired' AND COALESCE(expires_at, last_seen) < ?", at - KEEP_EXPIRED_MS).changes;
+        run("DELETE FROM promo_code_used WHERE code_id NOT IN (SELECT id FROM promo_codes)");
+        return n;
+    };
+    // ----- codes someone copied or opened, so the dashboard can grey them out for them -----
+    const usedCodeIds = discordId => new Set(all("SELECT code_id FROM promo_code_used WHERE discord_id = ?", String(discordId)).map(r => Number(r.code_id)));
+    const setCodeUsed = (discordId, codeId, used = true) => (used
+        ? run("INSERT OR IGNORE INTO promo_code_used (discord_id, code_id, at) VALUES (?, ?, ?)", String(discordId), codeId, now())
+        : run("DELETE FROM promo_code_used WHERE discord_id = ? AND code_id = ?", String(discordId), codeId));
+    const forgetCodeUser = discordId => run("DELETE FROM promo_code_used WHERE discord_id = ?", String(discordId));
 
     // ----- posts: one per code per server, which is what stops repeats -----
     const codePost = (codeId, guildId) => clean(get("SELECT * FROM promo_posts WHERE code_id = ? AND guild_id = ?", codeId, guildId));
@@ -115,5 +131,5 @@ export function codeStore({ run, get, all, clean, now }) {
     const codeGuilds = () => all("SELECT guild_id FROM code_guilds WHERE channel_id IS NOT NULL").map(r => getCodeSettings(r.guild_id));
     const codeCounts = () => ({ active: Number(get("SELECT COUNT(*) AS n FROM promo_codes WHERE status = 'active'").n), total: Number(get("SELECT COUNT(*) AS n FROM promo_codes").n), servers: Number(get("SELECT COUNT(*) AS n FROM code_guilds WHERE channel_id IS NOT NULL").n) });
 
-    return { upsertCode, getCode, codeByKey, listCodes, expireDue, expireMissing, setCodeStatus, pruneCodes, codePost, codePosts, hasAnyCodePost, addCodePost, markPostExpired, dropCodePost, stalePosts, getCodeSettings, setCodeSettings, codeGuilds, codeCounts };
+    return { usedCodeIds, setCodeUsed, forgetCodeUser, upsertCode, getCode, codeByKey, listCodes, expireDue, expireMissing, setCodeStatus, pruneCodes, codePost, codePosts, hasAnyCodePost, addCodePost, markPostExpired, dropCodePost, stalePosts, getCodeSettings, setCodeSettings, codeGuilds, codeCounts };
 }
