@@ -121,6 +121,21 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     }
     return h("div", { class: "screen vsscreen" }, turnHeader(v, "🔫 Voxel Strike"), fpsRun.el);
   }
+  // ---------- Wildbound: the critter-catching adventure, in its own file ----------
+  let wildRun = null;
+  function wildScreen(v, t) {
+    if (!wildRun || wildRun.seed !== t.seed) {
+      wildRun?.ctl?.destroy?.();
+      const el = h("div", { class: "vs" }, h("div", { class: "rr-loading", text: "Drawing the world…" }));
+      wildRun = { seed: t.seed, el, ctl: null }; const mine = wildRun;
+      import("./wildbound.js").then(m => {
+        if (wildRun !== mine) return;
+        mine.ctl = m.mountWild(el, { h, sfx, clock: serverNow, getGame: () => (S.view?.turn?.kind === "wild" ? S.view.turn : null),
+          report: move => api("api/move", { instance: S.instance, move }).catch(() => {}) });
+      }).catch(() => { el.replaceChildren(h("div", { class: "rr-loading", text: "Wildbound didn't load. Try again in a moment." })); });
+    }
+    return h("div", { class: "screen vsscreen" }, turnHeader(v, "🌿 Wildbound"), wildRun.el);
+  }
   // ---------- Crypt Crawl: the co-op dungeon crawler, in its own file ----------
   let cryptRun = null;
   function cryptScreen(v, t) {
@@ -154,6 +169,7 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     if (t.kind === "hop") return hopScreen(v, t);
     if (t.kind === "crypt") return cryptScreen(v, t);
     if (t.kind === "realm") return realmScreen(v, t);
+    if (t.kind === "wild") return wildScreen(v, t);
     // little sounds as things happen
     const sig = JSON.stringify([t.phase, t.hand, t.dealer?.cards?.length, t.seats?.map(s => s.cards?.length ?? s.count), t.last, t.bid, Boolean(t.reveal)]);
     if (turnSeen && sig !== turnSeen) { if (t.kind === "connect4") sfx.play("chip"); else if (t.kind === "liars") sfx.play(t.reveal ? "rail" : "card"); else sfx.play("card"); }

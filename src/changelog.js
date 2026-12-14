@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.215", date: "2026-12-13", title: "New in the Arcade: Wildbound", items: [
+        "Wildbound is a retro critter-catching adventure. Pick a partner (Cindle, Purl or Sproutle), then roam a little pixel world with everyone else in the Activity.",
+        "Five places to explore: Sunny Meadow, Stillwater Lake, the Hollow Woods, Frostpeak Fields and the Glimmer Caves, with 15 critters across five types: Ember, Tide, Bloom, Spark and Frost.",
+        "Walk through tall grass, reeds, snow drifts or glowing moss to find wild critters. Battle them, weaken them, then toss a charm to add them to your team of three.",
+        "Your critters level up and learn new moves. Rest by the campfire in Brambleton, grab free charms at the stall, and open treasure chests out in the wild.",
+        "After five minutes (or once everyone's ready) comes the Showdown: everyone's team battles everyone else's, round by round. Wins, your critter book and your team's levels make your score."
+    ] },
     { version: "2026.12.214", date: "2026-12-13", title: "Arcade: easier to play with a keyboard and screen reader", items: [
         "The settings menu now works fully from the keyboard: Tab moves through it, Enter and Space press buttons, arrow keys move the sliders, and Esc closes it (including in the lobby).",
         "Everything you can click shows a clear outline when you reach it with the keyboard.",

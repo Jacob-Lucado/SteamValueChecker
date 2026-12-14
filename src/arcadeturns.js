@@ -4,6 +4,7 @@
 
 import { fpsGame } from "./arcadefps.js";
 import { cryptGame } from "./arcadecrypt.js";
+import { wildGame } from "./arcadewild.js";
 import { realmGame } from "./arcaderealm.js";
 
 const shuffle = (a, rand) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -390,5 +391,5 @@ const hop = {
     ranked: g => (g.over ? [...g.seats].sort((a, b) => hopScore(b) - hopScore(a)).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: hopScore(s), done: s.done, time: s.time })) : null)
 };
 
-export const TURN_GAMES = { blackjack, connect4, liars, runner, fps: fpsGame, hop, crypt: cryptGame, realm: realmGame };
+export const TURN_GAMES = { blackjack, connect4, liars, runner, fps: fpsGame, hop, crypt: cryptGame, realm: realmGame, wild: wildGame };
 export { bjValue, c4Win, c4Best };

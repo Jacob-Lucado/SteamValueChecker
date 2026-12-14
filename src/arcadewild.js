@@ -1,0 +1,187 @@
+// Wildbound: a retro critter-catching adventure for the Arcade. Everyone picks a starter, then has five minutes to roam
+// the same little world (meadow, lake, woods, snowfields, caves), battling and charming wild critters. Then comes the
+// Showdown: everyone's team of three battles everyone else's, a round at a time, and the server referees every turn.
+// The browser runs the walking and the wild battles; it tells the server where you are and what's on your team.
+import { SPECIES, SPECIES_LIST, STARTERS, MAX_TEAM, MAX_LEVEL, critter, stats, movesAt, useMove, first, bestMove } from "../public/activity/wildworld.js";
+
+const PICK_MS = 20_000, EXPLORE_MS = 5 * 60_000, TURN_MS = 20_000, BREAK_MS = 7000, ROUND_CAP_MS = 4 * 60_000, MAX_TURNS = 16;
+const RIVALS = ["Wren", "Juniper", "Ash", "Marlow", "Pip", "Rowan"];
+const name = c => c.nick || SPECIES[c.s].name;
+export const wildScore = s => s.wins * 500 + s.dex * 40 + s.catches * 20 + s.team.reduce((n, c) => n + c.lv * 10, 0);
+
+function seat(p) { return { id: p.id, name: p.name, avatar: p.avatar ?? null, bot: Boolean(p.bot), skill: p.skill ?? 0.55, starter: null, team: [], dex: 0, catches: 0, x: 48, y: 41, ready: false, wins: 0, losses: 0, at: 0, gone: false }; }
+const say = (g, line) => { g.log.push(line); if (g.log.length > 30) g.log.shift(); };
+
+// a bot's team, near the level everyone else reached
+function botTeam(g, rand) {
+  const humans = g.seats.filter(s => !s.bot && s.team.length);
+  const avg = humans.length ? humans.reduce((n, s) => n + s.team.reduce((a, c) => a + c.lv, 0) / s.team.length, 0) / humans.length : 9;
+  const out = [], pool = [...SPECIES_LIST];
+  while (out.length < MAX_TEAM) { const sp = pool.splice(Math.floor(rand() * pool.length), 1)[0]; out.push({ s: sp, lv: Math.max(3, Math.min(MAX_LEVEL, Math.round(avg + (rand() - 0.6) * 4))) }); }
+  return out;
+}
+
+// ---- the Showdown ----
+function pairings(ids, round) {
+  // the circle method: everyone meets someone new each round
+  const list = [...ids]; if (list.length % 2) list.push(null);
+  const n = list.length, fixed = list[0], rest = list.slice(1);
+  for (let i = 0; i < round; i++) rest.unshift(rest.pop());
+  const order = [fixed, ...rest], pairs = [];
+  for (let i = 0; i < n / 2; i++) { const a = order[i], b = order[n - 1 - i]; if (a && b) pairs.push([a, b]); }
+  return pairs;
+}
+function side(s) { return { team: s.team.map(c => ({ ...critter(c.s, c.lv), nick: c.nick ?? null })), act: 0, st: { atk: 0, def: 0 }, pick: null }; }
+function startRound(g, now, rand) {
+  const ids = g.seats.filter(s => s.team.length).map(s => s.id);
+  g.battles = pairings(ids, g.round).map(([a, b], i) => ({ id: `${g.round}-${i}`, a, b, sides: { [a]: side(g.seats.find(s => s.id === a)), [b]: side(g.seats.find(s => s.id === b)) }, turn: 0, deadline: now + TURN_MS + 3000, lines: [`${seatOf(g, a).name} and ${seatOf(g, b).name} face off!`], over: false, winner: null }));
+  g.roundEnds = now + ROUND_CAP_MS;
+  const bye = ids.find(id => !g.battles.some(b => b.a === id || b.b === id));
+  g.bye = bye ?? null;
+  if (bye) say(g, `${seatOf(g, bye).name} sits this round out.`);
+  for (const b of g.battles) botPicks(g, b, rand);
+}
+const seatOf = (g, id) => g.seats.find(s => s.id === id);
+const fighter = sd => ({ c: sd.team[sd.act], st: sd.st });
+const alive = sd => sd.team.filter(c => c.hp > 0).length;
+function botPicks(g, b, rand) {
+  for (const id of [b.a, b.b]) {
+    if (!seatOf(g, id).bot) continue;
+    const me = b.sides[id], foe = b.sides[id === b.a ? b.b : b.a];
+    me.pick = { mv: bestMove(fighter(me), fighter(foe), rand) };
+  }
+}
+function nextAlive(sd) { const i = sd.team.findIndex(c => c.hp > 0); if (i >= 0 && i !== sd.act) { sd.act = i; sd.st = { atk: 0, def: 0 }; return true; } return false; }
+function resolve(g, b, now, rand) {
+  const A = b.sides[b.a], B = b.sides[b.b], lines = [];
+  for (const [sd, other] of [[A, B], [B, A]]) if (!sd.pick) sd.pick = { mv: bestMove(fighter(sd), fighter(other), rand), auto: true };
+  // swaps happen before anyone moves
+  for (const [id, sd] of [[b.a, A], [b.b, B]]) {
+    const p = sd.pick;
+    if (p.swap !== undefined && sd.team[p.swap]?.hp > 0 && p.swap !== sd.act) { lines.push(`${seatOf(g, id).name} called back ${name(sd.team[sd.act])} and sent out ${name(sd.team[p.swap])}!`); sd.act = p.swap; sd.st = { atk: 0, def: 0 }; }
+  }
+  const order = first(fighter(A), fighter(B), rand) ? [[b.a, A, B], [b.b, B, A]] : [[b.b, B, A], [b.a, A, B]];
+  for (const [, sd, other] of order) {
+    if (sd.pick.mv === undefined || sd.team[sd.act].hp <= 0 || other.team[other.act].hp <= 0) continue;
+    const mv = movesAt(sd.team[sd.act].s, sd.team[sd.act].lv).includes(sd.pick.mv) ? sd.pick.mv : bestMove(fighter(sd), fighter(other), rand);
+    const r = useMove(fighter(sd), fighter(other), mv, rand);
+    lines.push(...r.lines);
+  }
+  // whoever fainted sends out the next one
+  for (const [id, sd] of [[b.a, A], [b.b, B]]) if (sd.team[sd.act].hp <= 0 && alive(sd)) { nextAlive(sd); lines.push(`${seatOf(g, id).name} sent out ${name(sd.team[sd.act])}!`); }
+  A.pick = B.pick = null; b.turn++;
+  const la = alive(A), lb = alive(B);
+  if (!la || !lb || b.turn >= MAX_TURNS) {
+    const share = sd => sd.team.reduce((n, c) => n + c.hp / stats(c.s, c.lv).hp, 0);
+    const winner = !la && !lb ? null : !lb ? b.a : !la ? b.b : share(A) === share(B) ? null : share(A) > share(B) ? b.a : b.b;
+    b.over = true; b.winner = winner;
+    if (winner) { const w = seatOf(g, winner), l = seatOf(g, winner === b.a ? b.b : b.a); w.wins++; l.losses++; lines.push(`${w.name} wins the battle!`); say(g, `🏆 ${w.name} beat ${l.name}.`); }
+    else { lines.push("It's a draw!"); say(g, `${seatOf(g, b.a).name} and ${seatOf(g, b.b).name} battled to a draw.`); }
+  } else b.deadline = now + TURN_MS;
+  b.lines = lines;
+  if (!b.over) botPicks(g, b, rand);
+}
+
+export const wildGame = {
+  name: "Wildbound", min: 1, max: 8,
+  create(players, { rand, now }) {
+    const g = { kind: "wild", seed: Math.floor(rand() * 2 ** 31), phase: "pick", pickUntil: now + PICK_MS, startAt: 0, exploreUntil: 0, seats: players.slice(0, 8).map(seat), log: [],
+      round: 0, rounds: 0, battles: [], bye: null, breakUntil: 0, roundEnds: 0, over: false };
+    for (const s of g.seats) if (s.bot) s.starter = STARTERS[Math.floor(rand() * 3)];
+    return g;
+  },
+  act(g, id, m, { now }) {
+    const s = g.seats.find(x => x.id === id);
+    if (!s) return "You're not in this game. You'll be in the next one.";
+    if (g.over || !m) return null;
+    s.at = now; s.gone = false;
+    if (m.type === "wb-pick" && g.phase === "pick") {
+      const sp = STARTERS[Math.floor(Number(m.q))]; if (!sp) return null;
+      s.starter = sp; s.team = [{ s: sp, lv: 5 }]; s.dex = 1;
+      if (g.seats.every(x => x.bot || x.starter)) g.pickUntil = Math.min(g.pickUntil, now + 1500);
+      return null;
+    }
+    if (m.type === "wb-pos" && g.phase === "explore") {
+      const x = Number(m.x), y = Number(m.y);
+      if (Number.isFinite(x) && Number.isFinite(y)) { s.x = Math.max(0, Math.min(95, Math.round(x))); s.y = Math.max(0, Math.min(71, Math.round(y))); }
+      return null;
+    }
+    if (m.type === "wb-team" && (g.phase === "explore" || g.phase === "pick")) {
+      // levels can't run ahead of the clock, and nobody catches faster than the battles allow
+      const secs = Math.max(0, (now - (g.startAt || now)) / 1000), cap = Math.min(MAX_LEVEL, 6 + Math.floor(secs / 8));
+      const team = Array.isArray(m.team) ? m.team.slice(0, MAX_TEAM).filter(c => SPECIES[c?.s]).map(c => ({ s: c.s, lv: Math.max(1, Math.min(cap, Math.floor(Number(c.lv)) || 1)), nick: null })) : [];
+      if (team.length) s.team = team;
+      const catches = Math.floor(Number(m.catches)); if (Number.isFinite(catches)) s.catches = Math.max(s.catches, Math.min(catches, Math.floor(secs / 6) + 1));
+      const dex = Math.floor(Number(m.dex)); if (Number.isFinite(dex)) s.dex = Math.max(s.dex, Math.min(dex, s.catches + 1, SPECIES_LIST.length));
+      return null;
+    }
+    if (m.type === "wb-ready" && g.phase === "explore") {
+      s.ready = true; say(g, `${s.name} is ready for the Showdown.`);
+      if (g.seats.every(x => x.bot || x.ready || x.gone)) g.exploreUntil = Math.min(g.exploreUntil, now + 3000);
+      return null;
+    }
+    if ((m.type === "wb-move" || m.type === "wb-swap") && g.phase === "showdown") {
+      const b = g.battles.find(x => !x.over && (x.a === id || x.b === id)); if (!b) return null;
+      const sd = b.sides[id]; if (sd.pick) return null;
+      if (m.type === "wb-move") { const mv = String(m.mv ?? ""); if (!movesAt(sd.team[sd.act].s, sd.team[sd.act].lv).includes(mv)) return "Your critter doesn't know that move."; sd.pick = { mv }; }
+      else { const q = Math.floor(Number(m.q)); if (!(sd.team[q]?.hp > 0) || q === sd.act) return "That critter can't battle right now."; sd.pick = { swap: q }; }
+      return null;
+    }
+    return null;
+  },
+  step(g, { now, present, rand }) {
+    if (g.over) return false;
+    let changed = false;
+    for (const s of g.seats) if (!s.bot && !s.gone && !present(s.id) && now - s.at > 20_000) { s.gone = true; changed = true; }
+    if (g.phase === "pick" && now >= g.pickUntil) {
+      for (const s of g.seats) if (!s.starter) { s.starter = STARTERS[Math.floor(rand() * 3)]; }
+      for (const s of g.seats) if (!s.team.length) { s.team = [{ s: s.starter, lv: 5 }]; s.dex = 1; }
+      g.phase = "explore"; g.startAt = now; g.exploreUntil = now + EXPLORE_MS; say(g, "The world is open. Go explore!");
+      return true;
+    }
+    if (g.phase === "explore") {
+      if (now >= g.exploreUntil || g.seats.filter(s => !s.bot).every(s => s.gone)) {
+        if (g.seats.filter(s => !s.bot).every(s => s.gone)) { g.over = true; return true; }
+        // bots get their teams now, and there's always someone to battle
+        if (g.seats.length < 2) g.seats.push({ ...seat({ id: `bot-wild-${RIVALS[0].toLowerCase()}`, name: `${RIVALS[Math.floor(rand() * RIVALS.length)]} 🤖`, bot: true }), starter: "cindle" });
+        for (const s of g.seats) if (s.bot) { s.team = botTeam(g, rand); s.dex = 3 + Math.floor(rand() * 4); s.catches = s.dex + Math.floor(rand() * 3); }
+        const n = g.seats.length; g.rounds = Math.min(3, n - 1 + (n % 2)); g.round = 0; g.phase = "showdown";
+        say(g, "⚔️ The Showdown begins!"); startRound(g, now, rand);
+        return true;
+      }
+      return false;
+    }
+    if (g.phase === "showdown") {
+      if (g.breakUntil) {
+        if (now < g.breakUntil) return false;
+        g.breakUntil = 0; g.round++;
+        if (g.round >= g.rounds) { g.over = true; g.phase = "over"; return true; }
+        startRound(g, now, rand); return true;
+      }
+      for (const b of g.battles) {
+        if (b.over) continue;
+        const A = b.sides[b.a], B = b.sides[b.b];
+        if ((A.pick && B.pick) || now >= b.deadline || now >= g.roundEnds) { resolve(g, b, now, rand); changed = true; }
+      }
+      if (g.battles.every(b => b.over)) { g.breakUntil = now + BREAK_MS; changed = true; }
+    }
+    return changed;
+  },
+  view(g, me) {
+    const mine = g.battles.find(b => b.a === me || b.b === me);
+    let battle = null;
+    if (mine) {
+      const sd = mine.sides[me], foeId = mine.a === me ? mine.b : mine.a, fd = mine.sides[foeId], fc = fd.team[fd.act];
+      battle = { id: mine.id, turn: mine.turn, deadline: mine.deadline, over: mine.over, won: mine.over ? (mine.winner === me ? true : mine.winner ? false : null) : null, waiting: Boolean(sd.pick),
+        foeName: seatOf(g, foeId).name, foeBot: seatOf(g, foeId).bot, act: sd.act, lines: mine.lines,
+        mine: sd.team.map(c => ({ s: c.s, lv: c.lv, hp: c.hp, max: stats(c.s, c.lv).hp, nick: c.nick })),
+        foe: { s: fc.s, lv: fc.lv, hp: fc.hp, max: stats(fc.s, fc.lv).hp }, foeLeft: alive(fd), foeTotal: fd.team.length };
+    }
+    return { kind: "wild", seed: g.seed, phase: g.phase, pickUntil: g.pickUntil, startAt: g.startAt, exploreUntil: g.exploreUntil, over: g.over, log: g.log.slice(-5),
+      round: g.round, rounds: g.rounds, breakUntil: g.breakUntil, bye: g.bye === me, battle,
+      fights: g.battles.map(b => ({ a: seatOf(g, b.a).name, b: seatOf(g, b.b).name, over: b.over, winner: b.winner ? seatOf(g, b.winner).name : null })),
+      players: g.seats.map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, x: s.x, y: s.y, starter: s.starter, lead: s.team[0]?.s ?? s.starter, lv: s.team[0]?.lv ?? 5,
+        team: s.team.map(c => ({ s: c.s, lv: c.lv })), dex: s.dex, catches: s.catches, wins: s.wins, losses: s.losses, ready: s.ready, gone: s.gone, score: wildScore(s), me: s.id === me })) };
+  },
+  ranked: g => (g.over ? [...g.seats].sort((a, b) => wildScore(b) - wildScore(a)).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: wildScore(s), wins: s.wins, dex: s.dex })) : null)
+};

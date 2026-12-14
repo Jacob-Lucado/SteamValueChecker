@@ -22,6 +22,8 @@ const FILES = {
     "/activity/fpsworld.js": ["activity/fpsworld.js", "text/javascript; charset=utf-8"],
     "/activity/voxkit.js": ["activity/voxkit.js", "text/javascript; charset=utf-8"],
     "/activity/platformer.js": ["activity/platformer.js", "text/javascript; charset=utf-8"],
+    "/activity/wildbound.js": ["activity/wildbound.js", "text/javascript; charset=utf-8"],
+    "/activity/wildworld.js": ["activity/wildworld.js", "text/javascript; charset=utf-8"],
     "/activity/crypt.js": ["activity/crypt.js", "text/javascript; charset=utf-8"],
     "/activity/cryptworld.js": ["activity/cryptworld.js", "text/javascript; charset=utf-8"],
     "/activity/models/crypt.json": ["activity/models/crypt.json", "application/json"],
@@ -92,13 +94,13 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     const stamp = async name => createHash("sha1").update(await file(name)).digest("hex").slice(0, 10);
     // One build id for the whole Activity: the page and every game file it loads. The files import each other with it,
     // so an old copy of one file can never run next to a new copy of another.
-    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/fps.js", "activity/fpsworld.js", "activity/voxkit.js", "activity/platformer.js", "activity/crypt.js", "activity/cryptworld.js", "activity/realm.js", "activity/realmworld.js", "activity/gamemenu.js", "activity/app.css"];
+    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/fps.js", "activity/fpsworld.js", "activity/voxkit.js", "activity/platformer.js", "activity/crypt.js", "activity/cryptworld.js", "activity/realm.js", "activity/realmworld.js", "activity/wildbound.js", "activity/wildworld.js", "activity/gamemenu.js", "activity/app.css"];
     const build = async () => (buildId ??= createHash("sha1").update(Buffer.concat(await Promise.all(PARTS.map(file)))).digest("hex").slice(0, 10));
     build().catch(() => {}); // worked out at start-up, so even the first update a page gets carries it
     const withBuild = async (name, data) => {
-        if (!/^activity\/(app|tables|fps|runner|crypt|realm|realmworld|platformer|gamemenu)\.js$/.test(name)) return data;
+        if (!/^activity\/(app|tables|fps|runner|crypt|realm|realmworld|platformer|wildbound|gamemenu)\.js$/.test(name)) return data;
         const b = await build();
-        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|fps|fpsworld|voxkit|platformer|crypt|cryptworld|realm|realmworld|gamemenu)\.js\1/g, `$1./$2.js?v=${b}$1`));
+        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|fps|fpsworld|voxkit|platformer|crypt|cryptworld|realm|realmworld|wildbound|wildworld|gamemenu)\.js\1/g, `$1./$2.js?v=${b}$1`));
     };
     async function page() {
         const [js, css, p3d] = await Promise.all([build(), build(), stamp("activity/pool3d.js")]);
@@ -181,6 +183,12 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 if (req.method === "GET" && p === "/activity/api/state") return out(res, 200, arcade.state({ instance: inst(url.searchParams.get("i")), userId: u.id, since: url.searchParams.get("s"), gen: url.searchParams.has("g") ? url.searchParams.get("g") : -1, seenShot: url.searchParams.has("ps") ? url.searchParams.get("ps") : -1 })), true;
                 if (req.method === "POST" && p === "/activity/api/move") {
                     const b = await body(req);
+                    const wb = b.move && typeof b.move === "object" && /^wb-[a-z]+$/.test(String(b.move.type ?? "")) ? b.move : null;
+                    if (wb) {
+                        const team = Array.isArray(wb.team) ? wb.team.slice(0, 3).map(c => ({ s: String(c?.s ?? "").slice(0, 12), lv: Number(c?.lv) })) : undefined;
+                        const m = { type: wb.type, x: Number(wb.x), y: Number(wb.y), q: Number(wb.q), mv: typeof wb.mv === "string" ? wb.mv.slice(0, 12) : undefined, team, dex: Number(wb.dex), catches: Number(wb.catches) };
+                        return out(res, 200, arcade.move({ instance: inst(b.instance), userId: u.id, move: m })), true;
+                    }
                     const m = b.move && typeof b.move === "object" ? { type: String(b.move.type ?? ""), to: Number(b.move.to), bet: Number(b.move.bet), col: Number(b.move.col), q: Number(b.move.q), f: Number(b.move.f), dist: Number(b.move.dist), coins: Number(b.move.coins), why: typeof b.move.why === "string" ? b.move.why.slice(0, 40) : undefined, ...(b.move.angle !== undefined ? { angle: Number(b.move.angle), power: Number(b.move.power), spin: b.move.spin, x: Number(b.move.x), y: Number(b.move.y), call: b.move.call } : {}) } : null;
                     return out(res, 200, arcade.move({ instance: inst(b.instance), userId: u.id, move: m })), true;
                 }
