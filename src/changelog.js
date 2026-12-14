@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.229", date: "2026-12-14", title: "Blocklands: better sound", items: [
+        "Blocklands sounds a lot better. TNT and Boomers go off with real explosions, thunder rumbles after the lightning, and the Bone Colossus' slam shakes the ground.",
+        "Footsteps match what you're walking on: grass, gravel, snow and wood each sound different.",
+        "You can hear the rain now, plus wind in storms and up on the peaks, and water dripping down in the deep caves.",
+        "Doors open and close properly, bows twang, fishing lines whip out, torches crackle when you light them, and a hard fall lands with a thud.",
+        "Drinking a Healing Draught sounds like it, and leaves rustle when you break them.",
+        "Villagers have different voices now, and sometimes thank you for a trade."
+    ] },
     { version: "2026.12.228", date: "2026-12-14", title: "Blocklands: third person", items: [
         "Blocklands has a third-person camera. Press V to switch between first person, behind you, and out front looking back at you. The camera won't go through walls.",
         "Press / to jump straight into typing a command."

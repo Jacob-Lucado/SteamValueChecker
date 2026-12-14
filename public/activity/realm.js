@@ -32,17 +32,19 @@ const AO = [0.5, 0.66, 0.83, 1];
 const tileUV = (c, r, du, dv) => [(c + 0.002 + du * 0.996) / 16, 1 - (r + 1 - 0.002 - dv * 0.996) / 16];
 const iconOf = s => { if (!s) return null; if (s.id === "w") return { icon: LOOT[s.key]?.kind === "blade" ? "broadsword" : "sword", color: RARITY[s.r]?.color }; const b = BLOCKS[s.id]; if (b) return { tex: b.id === B.GRASS ? b.top : b.cross ? b.tex : b.tex }; const it = ITEMS[s.id]; return it?.icon ? { icon: it.icon, color: it.iconColor ?? "#ff6b8a" } : { tex: it?.tex }; };
 // the sounds a block makes
-const MAT = { stone: { brk: ["stone_on_stone", "brick_on_brick"], put: "bricks_place", step: "foley_footstep_concrete_" }, dirt: { brk: ["shovel_dig", "land_in_dirt"], put: "land_in_dirt", step: "foley_footstep_gravel_" },
-  grass: { brk: ["grass_shuffle", "land_in_grass"], put: "land_in_grass", step: "foley_footstep_gravel_" }, sand: { brk: ["land_in_sand"], put: "land_in_sand", step: "foley_footstep_gravel_" },
-  wood: { brk: ["wood", "wood_2", "wood_on_wood"], put: "wood_small_drop", step: "foley_footstep_vinyl_" }, leaves: { brk: ["leaf_scrunch_1", "leaf_scrunch_2", "leaf_scrunch_3"], put: "leaf_scrunch_2", step: "foley_footstep_gravel_" },
-  glass: { brk: ["glass_ping_small"], put: "glass_ping_small", step: "foley_footstep_concrete_" } };
-const matOf = id => MAT[BLOCKS[id]?.sound] ?? MAT.stone;
+const MAT = { stone: { brk: ["stone_on_stone", "brick_on_brick", "bricks_crunchy"], put: "bricks_place", step: "foley_footstep_concrete_" }, dirt: { brk: ["shovel_dig", "land_in_dirt"], put: "land_in_dirt", step: "digital_footstep_gravel_" },
+  grass: { brk: ["grass_shuffle", "land_in_grass"], put: "land_in_grass", step: "digital_footstep_grass_" }, sand: { brk: ["land_in_sand"], put: "land_in_sand", step: "digital_footstep_gravel_" },
+  snow: { brk: ["land_in_sand"], put: "land_in_sand", step: "digital_footstep_snow_" },
+  wood: { brk: ["wood", "wood_2", "wood_on_wood"], put: "wood_small_drop", step: "digital_footstep_wood_" }, leaves: { brk: ["leaves_chop", "leaf_scrunch_1", "leaf_scrunch_3"], put: "leaves_rustle", step: "digital_footstep_grass_" },
+  glass: { brk: ["glass_ping_big", "glass_ping_small"], put: "glass_ping_small", step: "foley_footstep_concrete_" } };
+const matOf = id => (id === B.SNOW ? MAT.snow : MAT[BLOCKS[id]?.sound] ?? MAT.stone);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }) {
   const snd = (name, o) => sfx?.sample?.(name, o);
   sfx?.preload?.(["stone_on_stone", "brick_on_brick", "bricks_place", "shovel_dig", "land_in_dirt", "grass_shuffle", "land_in_grass", "land_in_sand", "wood", "wood_2", "wood_on_wood", "wood_small_drop",
-    "leaf_scrunch_1", "leaf_scrunch_2", "leaf_scrunch_3", "glass_ping_small", "punch", "punch_2", "sword_slice", "swipe", "crunch_quick", "bone_snap", "splat_quick", "whoosh_1", "cork_stabbed", "munching_food",
+    "leaf_scrunch_1", "leaf_scrunch_2", "leaf_scrunch_3", "glass_ping_small", "punch", "punch_2", "sword_slice", "swipe", "crunch_quick", "bone_snap", "splat_quick", "whoosh_1", "cork_stabbed", "munching_food", "explosion_large", "explosion_medium", "fire_lighting", "door_open", "door_close", "elastic_twang", "throw", "harsh_thud", "impact_heavy_dull", "impact_wet", "stone_rumble", "drink_slurp", "heart_collect", "human_gulp", "water_splashing", "leaves_chop", "leaves_rustle", "bricks_crunchy", "glass_ping_big",
+    ...["grass", "gravel", "snow", "wood"].flatMap(m => [1, 2, 3, 4].map(i => `digital_footstep_${m}_${i}`)),
     "item_equip", "weapon_equip", "wood_small_gather", "pop_2", "chest_open", "creaky_door_short", "coin_collect", "gem_collect", "splash_quick", "human_breathe_out", "horror_sting", "harpsichord_chime_positive",
     ...[1, 2, 3, 4].flatMap(i => [`foley_footstep_gravel_${i}`, `foley_footstep_concrete_${i}`]), "foley_footstep_vinyl_1", "foley_footstep_vinyl_2"]);
 
@@ -334,7 +336,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
       const ok = T2.give.every(([id, n]) => count(id) >= n), [gid, gn] = T2.get;
       const b = h("button", { class: "bl-recipe" + (ok ? "" : " off") }, h("div", { class: "bl-slot" }, slotIcon({ id: gid }), gn > 1 ? h("b", { text: String(gn) }) : null),
         h("div", {}, h("b", { text: itemName({ id: gid }) }), h("span", { text: "for " + T2.give.map(([id, n]) => `${n} ${itemName({ id })}`).join(" + ") })));
-      b.disabled = !ok; b.addEventListener("click", () => { if (!T2.give.every(([id, n]) => count(id) >= n)) return; flushInv(); send({ t: "trade", i: TRADES.indexOf(T2) }); for (const [id, n] of T2.give) take(id, n); addItem({ id: gid, n: gn }); snd("coin_collect", { vol: 0.6 }); toast(`Traded for ${gn > 1 ? gn + " × " : ""}${itemName({ id: gid })}`, "good"); drawPack(); });
+      b.disabled = !ok; b.addEventListener("click", () => { if (!T2.give.every(([id, n]) => count(id) >= n)) return; flushInv(); send({ t: "trade", i: TRADES.indexOf(T2) }); for (const [id, n] of T2.give) take(id, n); addItem({ id: gid, n: gn }); snd("coin_collect", { vol: 0.6 }); if (Math.random() < 0.6) snd(`vo_${tradeVoice}_${Math.random() < 0.5 ? "completion" : "confirmation"}${Math.random() < 0.5 ? (Math.random() < 0.5 ? 1 : 4) : 6}`, { vol: 0.7, delay: 0.2 }); toast(`Traded for ${gn > 1 ? gn + " × " : ""}${itemName({ id: gid })}`, "good"); drawPack(); });
       return b;
     }).sort((x, y) => Number(x.disabled) - Number(y.disabled));
   }
@@ -359,14 +361,14 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   function eat(slot) {
     const s = inv[slot]; const it = s && ITEMS[s.id]; if (!it?.food) return;
     if (me.hp >= MAX_HP) return toast("You're not hungry", "");
-    flushInv(); s.n--; if (!s.n) inv[slot] = null; picked = null; send({ t: "eat", id: s.id }); snd("munching_food"); invChanged();
+    flushInv(); s.n--; if (!s.n) inv[slot] = null; picked = null; send({ t: "eat", id: s.id }); if (s.id === 110) { snd("drink_slurp"); snd("heart_collect", { vol: 0.5, delay: 0.45 }); } else { snd("munching_food"); snd("human_gulp", { vol: 0.45, delay: 0.55 }); } invChanged();
   }
   function toast(text, kind = "") { const n = h("div", { class: "bl-toast " + kind, text }); toasts.append(n); while (toasts.children.length > 5) toasts.firstChild.remove(); setTimeout(() => n.remove(), 3200); }
   let centerUntil = 0; function banner(big, small = "", ms = 2600) { fill(center, h("b", { text: big }), small ? h("span", { text: small }) : null); center.className = "bl-center show"; centerUntil = performance.now() + ms; }
   function chatLine(name, text) { const n = h("div", {}, h("b", { text: `${name}: ` }), h("span", { text })); chatLog.append(n); while (chatLog.children.length > 7) chatLog.firstChild.remove(); setTimeout(() => n.classList.add("old"), 9000); }
 
   // ---- fishing: a bobber on the water until something bites ----
-  let fishing = null, bobber = null, trading = false;
+  let fishing = null, bobber = null, trading = false, tradeVoice = "karen";
   function showBobber([x, y, z]) { dropBobber(); bobber = new T.Group(); const r = new T.Mesh(new T.BoxGeometry(0.16, 0.12, 0.16), new T.MeshLambertMaterial({ color: 0xd8302c })), w = new T.Mesh(new T.BoxGeometry(0.16, 0.06, 0.16), new T.MeshLambertMaterial({ color: 0xffffff })); w.position.y = 0.09; bobber.add(r, w); bobber.position.set(x + 0.5, y + 0.86, z + 0.5); scene.add(bobber); }
   function dropBobber() { if (bobber) { scene.remove(bobber); bobber = null; } }
 
@@ -511,12 +513,13 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     const d = Math.hypot(x - me.x, z - me.z); flashUntil = performance.now() + 140;
     if (!boltMesh) { boltMesh = new T.Mesh(new T.BoxGeometry(0.25, 80, 0.25), new T.MeshBasicMaterial({ color: 0xeaf2ff, fog: false })); scene.add(boltMesh); }
     boltMesh.position.set(x + 0.5, y + 40, z + 0.5); boltMesh.visible = true; boltUntil = performance.now() + 160;
-    setTimeout(() => { snd("brick_on_brick", { vol: Math.max(0.3, 1 - d / 120), rate: 0.3 }); snd("punch_2", { vol: Math.max(0.2, 0.8 - d / 120), rate: 0.35 }); }, Math.min(1500, d * 12));
+    setTimeout(() => { snd("explosion_medium", { vol: Math.max(0.3, 1 - d / 120), rate: 0.5 }); snd("stone_rumble", { vol: Math.max(0.25, 0.8 - d / 120), rate: 0.6, delay: 0.1 }); }, Math.min(1500, d * 12));
   }
+  let rainLoop = null, windLoop = null, dripLoop = null; const wx = { wet: false, cold: false, roofed: false };
   function weatherFrame(dt, nowP) {
     const covered = world.ground(Math.floor(me.x), Math.floor(me.z)) > me.y + PLAYER.eye + 1;
     const col = world.column(Math.floor(me.x), Math.floor(me.z)), cold = col.biome === "tundra" || col.peak || me.y > 46, dry = col.biome === "desert" || col.biome === "badlands";
-    const wet = weather !== "clear" && !covered && !dry;
+    const wet = weather !== "clear" && !covered && !dry; wx.wet = wet; wx.cold = cold; wx.roofed = covered;
     rain.visible = wet && !cold; snow.visible = wet && cold;
     if (rain.visible) { const sp = weather === "storm" ? 34 : 24; for (let i = 0; i < RAIN_N; i++) { let y = rainPos[i * 6 + 1] - sp * dt; if (y < -6) { y = 24 + Math.random() * 6; rainPos[i * 6] = rainPos[i * 6 + 3] = (Math.random() - 0.5) * 40; rainPos[i * 6 + 2] = rainPos[i * 6 + 5] = (Math.random() - 0.5) * 40; } rainPos[i * 6 + 1] = y; rainPos[i * 6 + 4] = y - 0.8; } rainGeo.attributes.position.needsUpdate = true; rain.position.set(me.x, me.y - 4, me.z); }
     if (snow.visible) { for (let i = 0; i < SNOW_N; i++) { let y = snowPos[i * 3 + 1] - 2.2 * dt; if (y < -6) y = 26; snowPos[i * 3 + 1] = y; snowPos[i * 3] += Math.sin(nowP / 900 + i) * dt * 0.4; } snowGeo.attributes.position.needsUpdate = true; snow.position.set(me.x, me.y - 4, me.z); }
@@ -600,15 +603,15 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     if (ev.e === "left") { if (ev.id !== myId) toast(`${nameOf(ev.id)} left`, ""); dropBody("p:" + ev.id); return; }
     if (ev.e === "chat") { chatLine(ev.name, ev.text); return; }
     if (ev.e === "hit") { const b = bodies.get("m:" + ev.id); if (b) b.hit = 0.2; if (ev.by === myId) snd(damageOf(heldItem()) >= 5 ? "sword_slice" : "punch", { vol: 0.7, rate: 0.9 + Math.random() * 0.2 }); return; }
-    if (ev.e === "kill") { const b = bodies.get("m:" + ev.id); if (b) b.deadAt = performance.now(); const tame = Boolean(MOBS[ev.type]?.passive); snd(tame ? "pop_2" : ["zombie", "mummy", "drowned", "slime", "slimelet"].includes(ev.type) ? "splat_quick" : ev.type === "spider" || ev.type === "boomer" ? "pop_2" : "bone_snap"); if (ev.type === "colossus") snd("stone_on_stone", { vol: 1, rate: 0.35 }); if (ev.by === myId && !tame) { toast(`You slew a ${MOBS[ev.type]?.name ?? "monster"}`, "good"); clearTimeout(raceSoon); raceSoon = setTimeout(showRace, 18_000); } return; }
+    if (ev.e === "kill") { const b = bodies.get("m:" + ev.id); if (b) b.deadAt = performance.now(); const tame = Boolean(MOBS[ev.type]?.passive); snd(tame ? "pop_2" : ev.type === "slime" || ev.type === "slimelet" ? "impact_wet" : ["zombie", "mummy", "drowned"].includes(ev.type) ? "splat_quick" : ev.type === "spider" || ev.type === "boomer" ? "pop_2" : "bone_snap"); if (ev.type === "colossus") snd("stone_on_stone", { vol: 1, rate: 0.35 }); if (ev.by === myId && !tame) { toast(`You slew a ${MOBS[ev.type]?.name ?? "monster"}`, "good"); clearTimeout(raceSoon); raceSoon = setTimeout(showRace, 18_000); } return; }
     if (ev.e === "burn") { const b = bodies.get("m:" + ev.id); if (b) b.deadAt = performance.now(); return; }
     if (ev.e === "ouch") { if (ev.id === myId) snd("crunch_quick", { vol: 0.8 }); return; }
     if (ev.e === "dead") { if (ev.id !== myId) toast(`${nameOf(ev.id)} ${ev.why === "fall" ? "fell too far" : ev.why === "lava" ? "tried to swim in lava" : ev.why === "drown" ? "drowned" : ev.why === "boom" ? "blew up" : ev.why === "lightning" ? "was struck by lightning" : "was taken by the night"}`, "bad"); return; }
     if (ev.e === "rise") { const b = bodies.get("m:" + ev.id); const p = b?.buf.at(-1); if (p && Math.hypot(p[1] - me.x, p[3] - me.z) < 24 && Math.random() < 0.5) snd("human_breathe_out", { vol: 0.5, rate: 0.55 }); return; }
     if (ev.e === "thunk") { if (Math.hypot(ev.x - me.x, ev.y - me.y, ev.z - me.z) < 14) snd("cork_stabbed", { vol: 0.5 }); return; }
     if (ev.e === "eat" && ev.id === myId) toast("That hit the spot", "good");
-    if (ev.e === "boom") { const d = Math.hypot(ev.x - me.x, ev.y - me.y, ev.z - me.z); if (d < 60) { shakeUntil = performance.now() + 450; shakeAmt = Math.max(0.05, 0.6 * (1 - d / 60)); snd("punch_2", { vol: Math.max(0.2, 1 - d / 60), rate: 0.45 }); snd("stone_on_stone", { vol: Math.max(0.2, 1 - d / 60), rate: 0.4 }); burst(Math.floor(ev.x), Math.floor(ev.y), Math.floor(ev.z), B.COBBLE, 26); flashUntil = performance.now() + 120; } return; }
-    if (ev.e === "fuse") { if (Math.hypot(ev.x - me.x, ev.y - me.y, ev.z - me.z) < 30) { snd("cork_stabbed", { vol: 0.7, rate: 0.5 }); toast("TNT lit! Get clear!", "bad"); } return; }
+    if (ev.e === "boom") { const d = Math.hypot(ev.x - me.x, ev.y - me.y, ev.z - me.z); if (d < 60) { shakeUntil = performance.now() + 450; shakeAmt = Math.max(0.05, 0.6 * (1 - d / 60)); snd(d < 24 ? "explosion_large" : "explosion_medium", { vol: Math.max(0.25, 1 - d / 60), rate: 0.9 + Math.random() * 0.2 }); if (d < 30) snd("stone_rumble", { vol: 0.5, rate: 0.8, delay: 0.15 }); burst(Math.floor(ev.x), Math.floor(ev.y), Math.floor(ev.z), B.COBBLE, 26); flashUntil = performance.now() + 120; } return; }
+    if (ev.e === "fuse") { if (Math.hypot(ev.x - me.x, ev.y - me.y, ev.z - me.z) < 30) { snd("fire_lighting", { vol: 0.8 }); toast("TNT lit! Get clear!", "bad"); } return; }
     if (ev.e === "hiss") { const b = bodies.get("m:" + ev.id), p2 = b?.buf.at(-1); if (p2 && Math.hypot(p2[1] - me.x, p2[3] - me.z) < 20) snd("whoosh_1", { vol: 0.9, rate: 0.35 }); return; }
     if (ev.e === "bolt") { bolt(ev.x, ev.y, ev.z); return; }
     if (ev.e === "weather") { weather = ev.kind; toast(ev.kind === "storm" ? "A storm is rolling in. The dead walk in storms, even by day." : ev.kind === "rain" ? "It's starting to rain." : "The skies are clearing.", ev.kind === "storm" ? "bad" : ""); return; }
@@ -617,11 +620,11 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     if (ev.e === "boss") { banner("The Bone Colossus has risen", "Something huge is walking under the Blood Moon. Bring friends.", 5000); snd("horror_sting", { vol: 1, rate: 0.6 }); return; }
     if (ev.e === "enrage") { const b = bodies.get("m:" + ev.id); if (b) b.mad = true; banner("The Colossus is enraged!", "It's faster now, and calling for help. Don't stop now.", 3500); snd("horror_sting", { vol: 0.9, rate: 0.45 }); shakeUntil = performance.now() + 600; shakeAmt = 0.3; return; }
     if (ev.e === "bossdown") { banner("The Colossus has fallen!", `${ev.name} landed the final blow.`, 5000); snd("vibraphone_level_complete", { vol: 0.8 }); return; }
-    if (ev.e === "slam") { const d = Math.hypot(ev.x - me.x, ev.z - me.z); if (d < 16) { shakeUntil = performance.now() + 350; shakeAmt = 0.35 * (1 - d / 16); snd("punch_2", { vol: 0.8, rate: 0.4 }); } return; }
+    if (ev.e === "slam") { const d = Math.hypot(ev.x - me.x, ev.z - me.z); if (d < 16) { shakeUntil = performance.now() + 350; shakeAmt = 0.35 * (1 - d / 16); snd("impact_heavy_dull", { vol: 0.9 }); snd("stone_rumble", { vol: 0.6, rate: 0.7 }); } return; }
     if (ev.e === "splash") { if (Math.hypot(ev.x - me.x, ev.z - me.z) < 20) snd("splash_quick", { vol: 0.5 }); return; }
     if (ev.e === "crate") { if (chest && chest.x === ev.x && chest.y === ev.y && chest.z === ev.z) { chest.items = ev.items; drawPack(); } return; }
-    if (ev.e === "door") { if (Math.hypot(ev.x - me.x, ev.y - me.y, ev.z - me.z) < 16) snd(ev.open ? "creaky_door_short" : "wood_on_wood", { vol: 0.6 }); return; }
-    if (ev.e === "bow") { if (ev.id !== myId) snd("whoosh_1", { vol: 0.4 }); return; }
+    if (ev.e === "door") { if (Math.hypot(ev.x - me.x, ev.y - me.y, ev.z - me.z) < 16) snd(ev.open ? "door_open" : "door_close", { vol: 0.6 }); return; }
+    if (ev.e === "bow") { if (ev.id !== myId) snd("elastic_twang", { vol: 0.35 }); return; }
     if (ev.e === "dawn") { banner(`Day ${ev.day}`, "The sun is up. Anything still out there is burning.", 3000); snd("harpsichord_chime_positive", { vol: 0.6 }); return; }
     if (ev.e === "dusk") { if (ev.blood) { banner("Blood Moon", "More of them tonight, and meaner. Everything they drop is doubled.", 4200); snd("horror_sting", { vol: 0.8, rate: 0.8 }); } else { banner("Night falls", "The dead are rising. Stay near a light, or dig in.", 3200); snd("horror_sting", { vol: 0.6 }); } return; }
   }
@@ -694,7 +697,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     if (heldItem()?.id === 123) {
       if (now < bowAt) return;
       if (count(124) < 1) { if (fresh) toast("You're out of arrows. Make some: 2 sticks and a cobblestone.", "bad"); bowAt = now + 600; return; }
-      bowAt = now + ARROW.every; flushInv(); take(124, 1); invChanged(); const [dx, dy, dz] = lookDir(); send({ t: "shoot", dx, dy, dz }); swingT = 1; snd("whoosh_1", { vol: 0.7 }); return;
+      bowAt = now + ARROW.every; flushInv(); take(124, 1); invChanged(); const [dx, dy, dz] = lookDir(); send({ t: "shoot", dx, dy, dz }); swingT = 1; snd("elastic_twang", { vol: 0.7, rate: 0.9 + Math.random() * 0.2 }); return;
     }
     if (target?.mob) { if (now < nextHit) return; nextHit = now + 340; swingT = 1; send({ t: "hit", id: target.mob }); return; }
     if (fresh) { swingT = 1; if (!target) { send({ t: "swing" }); snd("swipe", { vol: 0.3 }); } }
@@ -705,7 +708,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     // people and animals: trade with a villager, tame a wolf with some meat
     if (target?.mob) {
       const kind = bodies.get("m:" + target.mob)?.kind;
-      if (kind === "villager") { trading = true; togglePack(true); snd("vo_karen_greeting1", { vol: 0.8 }); return; }
+      if (kind === "villager") { tradeVoice = ["ian", "sean", "karen", "meghan"][target.mob % 4]; trading = true; togglePack(true); snd(`vo_${tradeVoice}_greeting${[1, 3, 6][Math.floor(Math.random() * 3)]}`, { vol: 0.8 }); return; }
       if (kind === "wolf" && s && (s.id === 116 || s.id === 117)) { flushInv(); s.n--; if (!s.n) inv[held] = null; invChanged(); buildHand(); send({ t: "tame", id: target.mob }); snd("munching_food", { vol: 0.6 }); swingT = 0.5; return; }
     }
     // fishing: cast into the water you're looking at
@@ -714,7 +717,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
       const [dx, dy, dz] = lookDir(); let spot = null;
       raycast(me.x, me.y + PLAYER.eye, me.z, dx, dy, dz, 16, (x, y, z) => { const id = world.get(x, y, z); if (id === B.WATER) { spot = [x, y, z]; return true; } return Boolean(id && !BLOCKS[id]?.cross); });
       if (!spot) { toast("Cast into some water", ""); return; }
-      fishing = { x: spot[0], y: spot[1], z: spot[2], at: now }; send({ t: "fish", x: spot[0], y: spot[1], z: spot[2] }); showBobber(spot); swingT = 1; snd("whoosh_1", { vol: 0.5 }); return;
+      fishing = { x: spot[0], y: spot[1], z: spot[2], at: now }; send({ t: "fish", x: spot[0], y: spot[1], z: spot[2] }); showBobber(spot); swingT = 1; snd("throw", { vol: 0.6 }); return;
     }
     // TNT: light it and get clear
     if (target && !target.mob && BLOCKS[target.id]?.tnt && !(s && placeable(s.id))) { send({ t: "light", x: target.x, y: target.y, z: target.z }); swingT = 0.5; return; }
@@ -744,7 +747,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     if (needsFloor(s.id) && !solid(world.get(x, y - 1, z))) return;
     if (BLOCKS[s.id].solid && me.x + 0.3 > x && me.x - 0.3 < x + 1 && me.z + 0.3 > z && me.z - 0.3 < z + 1 && me.y < y + 1 && me.y + PLAYER.h > y) return;
     setBlock(x, y, z, s.id); flushInv(); send({ t: "place", x, y, z, b: s.id }); s.n--; if (!s.n) inv[held] = null; invChanged(); buildHand(); swingT = 0.7;
-    snd(matOf(s.id).put, { vol: 0.7 });
+    snd(s.id === B.TORCH || s.id === B.LANTERN ? "fire_lighting" : matOf(s.id).put, { vol: s.id === B.TORCH ? 0.45 : 0.7 });
   }
   function digTick(dt) {
     const holding = mouseL || touchDig;
@@ -794,11 +797,11 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     me.ground = ground;
     // falling: count from the highest point; land hard and it hurts
     if (!ground && !me.inWater && !flying) { if (me.fallFrom === null || me.y > me.fallFrom) me.fallFrom = me.y; }
-    if (ground && !wasGround) { const drop = (me.fallFrom ?? me.y) - me.y; me.fallFrom = null; if (drop > 3.6) { send({ t: "hurt", dmg: Math.ceil(drop - 3), why: "fall" }); snd("crunch_quick"); } else if (drop > 1.2) snd(matOf(world.get(Math.floor(me.x), Math.floor(me.y - 0.5), Math.floor(me.z))).step + "1", { vol: 0.5 }); }
+    if (ground && !wasGround) { const drop = (me.fallFrom ?? me.y) - me.y; me.fallFrom = null; if (drop > 3.6) { send({ t: "hurt", dmg: Math.ceil(drop - 3), why: "fall" }); snd("harsh_thud"); } else if (drop > 1.2) snd(matOf(world.get(Math.floor(me.x), Math.floor(me.y - 0.5), Math.floor(me.z))).step + "1", { vol: 0.5 }); }
     if (ground) me.fallFrom = null;
     if (lava && performance.now() > me.lavaAt) { me.lavaAt = performance.now() + 500; send({ t: "hurt", dmg: 3, why: "lava" }); }
     if (BLOCKS[head]?.liquid && head === B.WATER) { me.headWet += dt; if (me.headWet > 12 && performance.now() > me.lavaAt) { me.lavaAt = performance.now() + 1000; send({ t: "hurt", dmg: 2, why: "drown" }); } } else me.headWet = 0;
-    if (me.inWater && !me.wasWater && me.vy < -4) snd("splash_quick", { vol: 0.6 }); me.wasWater = me.inWater;
+    if (me.inWater && !me.wasWater && me.vy < -4) snd(me.vy < -10 ? "water_splashing" : "splash_quick", { vol: 0.6 }); me.wasWater = me.inWater;
     if (me.y < -20 && !flying) { me.y = H; me.vy = 0; send({ t: "hurt", dmg: 20, why: "fall" }); }
     // footsteps
     const moved = Math.hypot(me.vx, me.vz) * dt; if (ground && moved > 0) { me.stepAcc += moved; if (me.stepAcc > (sprint ? 2.4 : 1.9)) { me.stepAcc = 0; const under = world.get(Math.floor(me.x), Math.floor(me.y - 0.5), Math.floor(me.z)); if (under) snd(matOf(under).step + (1 + Math.floor(Math.random() * (matOf(under).step.includes("vinyl") ? 2 : 4))), { vol: 0.35 }); } }
@@ -860,6 +863,11 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     // music by day, crows and wind at night
     if (sfx?.loop && !music) { music = sfx.loop("bgm_day", 0); night = sfx.loop("ambient_night", 0); }
     music?.set(nightNow || under ? 0 : 0.22, 2); night?.set(nightNow ? 0.35 : 0, 2);
+    if (sfx?.loop && !rainLoop) { rainLoop = sfx.loop("rain_loop", 0); windLoop = sfx.loop("ambient_wind", 0); dripLoop = sfx.loop("cave_drips", 0); }
+    const deep = world.ground(Math.floor(me.x), Math.floor(me.z)) > me.y + 8 && me.y < 30; // well below sea level
+    rainLoop?.set(wx.wet && !wx.cold && !under ? (weather === "storm" ? 0.5 : 0.32) : wx.roofed && weather !== "clear" && !deep ? 0.1 : 0, 2.5);
+    windLoop?.set(deep || under ? 0 : weather === "storm" ? 0.32 : wx.cold && weather !== "clear" ? 0.25 : me.y > 50 ? 0.16 : 0, 3);
+    dripLoop?.set(deep ? 0.3 : 0, 3);
     if (Math.random() < dt / 20) snd(nightNow ? (Math.random() < 0.5 ? "crow_1" : "crows_multiple") : "bird_tweet", { vol: 0.25 });
 
     // pointing at something
