@@ -43,11 +43,13 @@
       body.replaceChildren(
         h("div", { class: "panel inv-hero" },
           h("div", {}, h("div", { class: "muted small", text: v.game.name }), h("div", { class: "inv-total", text: money(v.cents) + (v.waiting ? "+" : "") }),
+            trendEl(v.trend),
             h("div", { class: "muted", text: `${v.count.toLocaleString("en-US")} marketable item${v.count === 1 ? "" : "s"} in ${v.kinds} kind${v.kinds === 1 ? "" : "s"} · Steam Market lowest listings, in USD` })),
           h("div", { class: "inv-side" },
             v.waiting ? h("div", {}, h("div", { class: "inv-bar" }, h("i", { style: `width:${pct}%` })), h("div", { class: "muted small", text: `${v.priced} of ${v.kinds} priced. The rest are being looked up now (a few a minute, rarest first), and this page fills in by itself.` }))
               : h("div", { class: "muted small", text: "Every item is priced." }),
             refresh)),
+        historyPanel(v.trend),
         alertsPanel(),
         v.kinds ? h("div", { class: "row" }, search) : null,
         v.kinds ? grid : h("p", { class: "muted", text: "No marketable items in this inventory." }),
@@ -55,6 +57,46 @@
       if (v.kinds) fill();
       clearTimeout(poll);
       if (v.waiting) poll = setTimeout(() => { if (document.body.contains(body) && last === v) load(true); }, 45_000);
+    }
+    // ----- value over time -----
+    function trendEl(t) {
+      if (!t || (t.week == null && t.month == null)) return null;
+      const bit = (d, span) => d == null ? null : h("span", { class: "inv-delta " + (d > 0 ? "up" : d < 0 ? "down" : "flat") }, (d > 0 ? "▲ " : d < 0 ? "▼ " : "") + money(Math.abs(d)) + " " + span);
+      return h("div", { class: "inv-trend" }, bit(t.week, "this week"), bit(t.month, "this month"));
+    }
+    function historyPanel(t) {
+      const pts = (t && t.history) || [];
+      if (pts.length < 2) return h("div", { class: "panel" }, h("h3", { text: "Value over time" }), h("p", { class: "muted small", text: "Your inventory's value is saved once a day. The chart shows up here after a couple of days." }));
+      const W = 720, H = 180, P = { l: 56, r: 12, t: 12, b: 24 };
+      const vals = pts.map(p => p.cents), lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo);
+      const min = Math.max(0, lo - span * 0.1), max = hi + span * 0.1;
+      const x = i => P.l + (i / (pts.length - 1)) * (W - P.l - P.r), y = c => P.t + (1 - (c - min) / (max - min)) * (H - P.t - P.b);
+      const NS = "http://www.w3.org/2000/svg", el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "inv-chart", role: "img", "aria-label": `Inventory value from ${pts[0].day} to ${pts[pts.length - 1].day}: ${money(pts[0].cents)} to ${money(pts[pts.length - 1].cents)}` });
+      for (let k = 0; k <= 3; k++) {
+        const c = min + (max - min) * (k / 3), yy = y(c);
+        svg.append(el("line", { x1: P.l, x2: W - P.r, y1: yy, y2: yy, class: "inv-grid-line" }));
+        const lab = el("text", { x: P.l - 8, y: yy + 4, "text-anchor": "end", class: "inv-axis" }); lab.textContent = money(Math.round(c)).replace(/\.\d\d$/, ""); svg.append(lab);
+      }
+      [0, pts.length - 1].forEach(i => { const lab = el("text", { x: x(i), y: H - 6, "text-anchor": i ? "end" : "start", class: "inv-axis" }); lab.textContent = new Date(pts[i].day + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" }); svg.append(lab); });
+      const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.cents).toFixed(1)}`).join("");
+      svg.append(el("path", { d: `${line}L${x(pts.length - 1)},${H - P.b}L${x(0)},${H - P.b}Z`, class: "inv-area" }), el("path", { d: line, class: "inv-line" }));
+      const cross = el("line", { y1: P.t, y2: H - P.b, class: "inv-cross", visibility: "hidden" }), dot = el("circle", { r: 5, class: "inv-dot", visibility: "hidden" });
+      svg.append(cross, dot);
+      const tip = h("div", { class: "inv-tip", hidden: true });
+      const wrap = h("div", { class: "inv-chart-wrap" }, svg, tip);
+      const show = ev => {
+        const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (W / r.width);
+        const i = Math.max(0, Math.min(pts.length - 1, Math.round((px - P.l) / (W - P.l - P.r) * (pts.length - 1)))), p = pts[i];
+        cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(p.cents));
+        cross.setAttribute("visibility", "visible"); dot.setAttribute("visibility", "visible");
+        tip.hidden = false; tip.textContent = `${new Date(p.day + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · ${money(p.cents)}`;
+        tip.style.left = Math.min(r.width - 150, Math.max(0, x(i) * r.width / W - 70)) + "px";
+      };
+      svg.addEventListener("pointermove", show); svg.addEventListener("pointerdown", show);
+      svg.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
+      return h("div", { class: "panel" }, h("h3", { text: "Value over time" }), wrap,
+        h("p", { class: "muted small", text: "One point a day, at that day's Market prices. Hover for the exact number." }));
     }
     // ----- price alerts -----
     let alerts = [];

@@ -1,6 +1,6 @@
 // Discord side of Workshop follows: /games workshop follow, unfollow and list.
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
-import { followItem, followView, workshopId, WorkshopError } from "./workshop.js";
+import { followItem, followView, workshopGamesFor, workshopId, WorkshopError } from "./workshop.js";
 
 const eph = { flags: MessageFlags.Ephemeral };
 
@@ -25,6 +25,18 @@ export function createWorkshopHandlers({ db, fetchImpl = globalThis.fetch, publi
                 if (server && !canManage(i)) return await i.reply({ content: "Removing a server's follow needs Manage Server.", ...eph });
                 const ok = db.unfollowWorkshop({ itemId: id, discordId: server ? null : i.user.id, guildId: server ? i.guildId : null });
                 return await i.reply({ content: ok ? "Unfollowed. No more updates for that one." : `You weren't following that one${server ? " in this server" : ""}.`, ...eph });
+            }
+            if (sub === "games") {
+                await i.deferReply(eph);
+                const d = await workshopGamesFor({ db, userId: i.user.id, fetchImpl });
+                if (!d.synced) return await i.editReply({ content: "Link your Steam account with `/me steam link` and sync your library first. Then every game you own with a Workshop shows up here." });
+                const top = d.games.slice(0, 15).map(g => `**[${g.title}](${g.workshop})** · ${g.hours ? `${g.hours.toLocaleString("en-US")} h` : "not played yet"}${g.follows ? ` · following ${g.follows}` : ""} · [trending](${g.trending})${g.subscribed ? ` · [my subs](${g.subscribed})` : ""}`);
+                return await i.editReply({ embeds: [{ color: 0x66c0f4, title: "🔧 Your games with a Workshop",
+                    description: (top.length ? top.join("\n") : "None of the games in your library have a Workshop.")
+                        + (d.games.length > 15 ? `\n\n…and ${d.games.length - 15} more.` : "")
+                        + (d.pending ? `\nStill checking ${d.pending} of your games. Run this again in a bit for the rest.` : "")
+                        + (publicUrl ? `\n\nSee them all on the [dashboard](${publicUrl}/#/workshop). Follow a mod with \`/games workshop follow\`.` : "\n\nFollow a mod with `/games workshop follow`."),
+                    footer: { text: `${d.games.length} games · most played first · Steam Value Checker` } }] });
             }
             if (sub === "list") {
                 const mine = db.userWorkshopFollows(i.user.id), theirs = i.inGuild() ? db.guildWorkshopFollows(i.guildId) : [];

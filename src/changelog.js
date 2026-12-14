@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.243", date: "2026-12-14", title: "Your Workshop games and inventory history", items: [
+        "New on the Workshop page: **Your games with a Workshop**. Every game in your synced Steam library that has a Workshop shows up, most played first, with buttons for its Workshop, what's trending there this week, and the mods you're subscribed to. In Discord: `/games workshop games`.",
+        "Inventory value over time: your inventory's value is saved once a day, and the Inventory value page has a chart of it (hover for the exact number of any day).",
+        "`/me steam inventory` and the dashboard now show how much your inventory went up or down this week and this month."
+    ] },
     { version: "2026.12.242", date: "2026-12-14", title: "Used codes grey out", items: [
         "On the Codes page, a code you copy or open with the Redeem button now greys out with a ✓ Used tag, so you can see at a glance which ones you've already grabbed. It's saved to your account, so it shows the same on your phone.",
         "Clicked one by mistake? Hit \"Not used yet?\" on the card to bring it back."

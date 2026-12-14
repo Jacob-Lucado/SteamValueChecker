@@ -3,7 +3,7 @@
 import { HttpError } from "./http.js";
 import { INVENTORY_GAMES, gameByKey, InventoryError, loadInventory } from "../market.js";
 import { MAX_MARKET_WATCHES } from "../marketstore.js";
-import { followItem, followView, workshopId, WorkshopError } from "../workshop.js";
+import { followItem, followView, workshopGamesFor, workshopId, WorkshopError } from "../workshop.js";
 
 export function createSteamExtraRoutes(ctx) {
     const { db, session, managedGuild, cooldown, now } = ctx;
@@ -52,6 +52,10 @@ export function createSteamExtraRoutes(ctx) {
             return { alerts: alertList(s.userId) };
         },
         // ----- Workshop follows -----
+        "GET /api/workshop/games": async req => {
+            const s = session(req);
+            return workshopGamesFor({ db, userId: s.userId });
+        },
         "GET /api/workshop": async (req, _b, url) => {
             const s = session(req);
             const gid = url.searchParams.get("guild");

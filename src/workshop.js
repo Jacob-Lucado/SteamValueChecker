@@ -1,6 +1,7 @@
 // Steam Workshop: follow a mod (or a whole collection, like a server's modpack) and hear about it when it updates.
 // Steam's public Workshop API needs no key. Details come back a hundred items at a time.
 import { MAX_GUILD_FOLLOWS, MAX_USER_FOLLOWS } from "./workshopstore.js";
+import { steamArt } from "./art.js";
 
 const API = "https://api.steampowered.com/ISteamRemoteStorage";
 export class WorkshopError extends Error {}
@@ -105,3 +106,56 @@ export async function pollWorkshop({ db, discord, fetchImpl = globalThis.fetch, 
 
 export const followView = f => ({ id: f.item_id, title: f.title ?? "Workshop item", preview: f.preview ?? null, updated: f.updated ?? 0, collection: Boolean(f.is_collection),
     channelId: f.channel_id ?? null, url: pageUrl(f.item_id), changes: changesUrl(f.item_id) });
+
+// ----- the member's own games that have a Workshop -----
+const WORKSHOP_CATEGORY = 30; // Steam's "Steam Workshop" store feature
+const FLAG_TTL_MS = 30 * 86400_000;
+
+/** Asks Steam's store which of these apps have a Workshop, 100 at a time. Returns appid -> true/false for the ones it answered. */
+export async function fetchWorkshopFlags(appids, { fetchImpl = globalThis.fetch } = {}) {
+    const out = new Map();
+    for (let i = 0; i < appids.length; i += 100) {
+        const ids = appids.slice(i, i + 100);
+        const input = { ids: ids.map(appid => ({ appid })), context: { language: "english", country_code: "US" }, data_request: { include_basic_info: true } };
+        const res = await fetchImpl(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`, { signal: AbortSignal.timeout(15_000) });
+        if (res.status === 429) break; // keep what we have; the rest gets asked next time
+        if (!res.ok) throw new WorkshopError(`Steam's store answered with HTTP ${res.status}.`);
+        const items = (await res.json())?.response?.store_items ?? [];
+        for (const it of items) {
+            const id = Number(it?.appid ?? it?.id);
+            if (!Number.isInteger(id)) continue;
+            // An app Steam doesn't sell any more comes back without data; it gets "no" so it isn't asked about every time.
+            out.set(id, (it?.categories?.feature_categoryids ?? []).includes(WORKSHOP_CATEGORY));
+        }
+    }
+    return out;
+}
+
+export const workshopUrls = (appid, steamid = null) => ({
+    workshop: `https://steamcommunity.com/app/${appid}/workshop/`,
+    trending: `https://steamcommunity.com/workshop/browse/?appid=${appid}&browsesort=trend&section=readytouseitems&actualsort=trend&days=7`,
+    subscribed: steamid ? `https://steamcommunity.com/profiles/${steamid}/myworkshopfiles/?appid=${appid}&browsefilter=mysubscriptions` : null
+});
+
+/**
+ * The member's Steam games that have a Workshop, most played first, with links and how many of their follows are for each.
+ * Looks up at most `maxLookups` unknown games per call (cached for everyone for 30 days), so a huge library fills in over a few visits.
+ */
+export async function workshopGamesFor({ db, userId, fetchImpl = globalThis.fetch, maxLookups = 1000 }) {
+    const lib = db.libraryApps(userId);
+    if (!lib.length) return { synced: false, games: [], pending: 0 };
+    const flags = db.workshopFlags(lib.map(g => g.appid), FLAG_TTL_MS);
+    const unknown = lib.map(g => g.appid).filter(id => !flags.has(id));
+    if (unknown.length) {
+        try {
+            const got = await fetchWorkshopFlags(unknown.slice(0, maxLookups), { fetchImpl });
+            for (const [id, has] of got) { db.saveWorkshopFlag(id, has); flags.set(id, has); }
+        } catch { /* show what's known; the rest is asked about next time */ }
+    }
+    const steamid = db.getSteamLink(userId)?.steamid ?? null;
+    const follows = new Map();
+    for (const f of db.userWorkshopFollows(userId)) if (f.app_id) follows.set(f.app_id, (follows.get(f.app_id) ?? 0) + 1);
+    const games = lib.filter(g => flags.get(g.appid)).map(g => ({ appid: g.appid, title: g.title, hours: Math.round((g.minutes ?? 0) / 6) / 10, lastPlayed: g.last_played ?? null,
+        art: steamArt(g.appid), follows: follows.get(g.appid) ?? 0, ...workshopUrls(g.appid, steamid) }));
+    return { synced: true, games, pending: lib.filter(g => !flags.has(g.appid)).length };
+}

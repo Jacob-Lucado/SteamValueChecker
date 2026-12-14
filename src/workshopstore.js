@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS workshop_follows (
 CREATE UNIQUE INDEX IF NOT EXISTS workshop_follow_one ON workshop_follows(item_id, IFNULL(discord_id, ''), IFNULL(guild_id, ''));
 CREATE INDEX IF NOT EXISTS workshop_follows_user ON workshop_follows(discord_id);
 CREATE INDEX IF NOT EXISTS workshop_follows_guild ON workshop_follows(guild_id);
+CREATE TABLE IF NOT EXISTS workshop_apps (
+    appid    INTEGER PRIMARY KEY,
+    workshop INTEGER NOT NULL,
+    checked  INTEGER NOT NULL
+);
 `;
 
 export const MAX_USER_FOLLOWS = 50, MAX_GUILD_FOLLOWS = 100, MAX_COLLECTION_ITEMS = 400;
@@ -79,6 +84,20 @@ export function workshopStore({ run, get, all, clean, now }) {
         workshopAudience(itemId) {
             return all(`SELECT f.*, NULL AS via FROM workshop_follows f WHERE f.item_id = ?
                         UNION ALL SELECT f.*, c.collection_id AS via FROM workshop_follows f JOIN workshop_children c ON c.collection_id = f.item_id WHERE c.item_id = ?`, String(itemId), String(itemId)).map(clean);
+        },
+        // ----- which games have a Steam Workshop at all (shared, from Steam's store data) -----
+        workshopFlags(appids, maxAgeMs) {
+            const out = new Map(), ids = [...new Set(appids.map(Number))];
+            for (let i = 0; i < ids.length; i += 400) {
+                const part = ids.slice(i, i + 400);
+                for (const r of all(`SELECT appid, workshop FROM workshop_apps WHERE checked > ? AND appid IN (${part.map(() => "?").join(",")})`, now() - maxAgeMs, ...part)) out.set(Number(r.appid), Boolean(r.workshop));
+            }
+            return out;
+        },
+        saveWorkshopFlag(appid, has) { run("INSERT INTO workshop_apps (appid, workshop, checked) VALUES (?, ?, ?) ON CONFLICT(appid) DO UPDATE SET workshop = excluded.workshop, checked = excluded.checked", appid, has ? 1 : 0, now()); },
+        /** A member's Steam games, most played first (from their synced library). */
+        libraryApps(discordId) {
+            return all("SELECT appid, MIN(title) AS title, MAX(minutes) AS minutes, MAX(last_played) AS last_played FROM library WHERE discord_id = ? AND appid IS NOT NULL GROUP BY appid ORDER BY MAX(minutes) DESC, MIN(title)", String(discordId)).map(clean);
         },
         forgetWorkshopUser(discordId) { run("DELETE FROM workshop_follows WHERE discord_id = ? AND guild_id IS NULL", String(discordId)); }
     };

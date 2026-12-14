@@ -3066,3 +3066,23 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .free-card.used:hover, .free-card.used:focus-within { opacity: .8; }
 .used-chip { background: color-mix(in srgb, #4fd1a5 18%, transparent); color: #4fd1a5; }
 .link-btn { background: none; border: 0; padding: 0; color: var(--muted, #9aa4b2); text-decoration: underline; cursor: pointer; font: inherit; }
+/* inventory value over time */
+.inv-trend { display: flex; gap: 12px; flex-wrap: wrap; margin: 2px 0 6px; font-weight: 700; font-size: 14px; }
+.inv-delta.up { color: #4fd1a5; } .inv-delta.down { color: #ff7a7a; } .inv-delta.flat { color: var(--muted, #9aa4b2); }
+.inv-chart-wrap { position: relative; }
+.inv-chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.inv-line { fill: none; stroke: #66c0f4; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.inv-area { fill: color-mix(in srgb, #66c0f4 14%, transparent); stroke: none; }
+.inv-grid-line { stroke: var(--line); stroke-width: 1; }
+.inv-axis { fill: var(--muted, #9aa4b2); font-size: 11px; }
+.inv-cross { stroke: var(--muted, #9aa4b2); stroke-width: 1; stroke-dasharray: 3 3; }
+.inv-dot { fill: #66c0f4; stroke: var(--panel); stroke-width: 2; }
+.inv-tip { position: absolute; top: 0; width: 140px; padding: 6px 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; font-weight: 700; pointer-events: none; text-align: center; }
+/* workshop: your games */
+.ws-games-head { justify-content: space-between; align-items: center; }
+.ws-games-head h3 { margin: 0; }
+.ws-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; margin-top: 10px; }
+.ws-game { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel-2); }
+.ws-game-art img { width: 100%; aspect-ratio: 460 / 215; object-fit: cover; display: block; background: var(--panel); }
+.ws-game-info { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+.ws-game-info .row { gap: 6px; flex-wrap: wrap; }

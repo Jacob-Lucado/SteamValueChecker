@@ -3,12 +3,21 @@ import { MessageFlags } from "discord.js";
 import { gameByKey, INVENTORY_GAMES, InventoryError, loadInventory, money } from "./market.js";
 import { MAX_MARKET_WATCHES } from "./marketstore.js";
 
+/** "📈 Up $12.40 (+8%) this week · down $3.10 this month", or nothing until there's a week of history. */
+export function trendLine(t) {
+    if (!t || (t.week == null && t.month == null)) return null;
+    const part = (d, span) => { if (d == null) return null; if (d === 0) return `flat ${span}`; return `${d > 0 ? "up" : "down"} ${money(Math.abs(d))} ${span}`; };
+    const lead = (t.week ?? t.month) > 0 ? "📈" : (t.week ?? t.month) < 0 ? "📉" : "➖";
+    const text = [part(t.week, "this week"), part(t.month, "this month")].filter(Boolean).join(" · ");
+    return `${lead} ${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
 export function inventoryEmbed(v, { name = null, publicUrl = null } = {}) {
     const top = v.items.filter(it => it.worth).slice(0, 10).map(it => `${it.count > 1 ? `${it.count}× ` : ""}**${it.label}**: ${money(it.worth)}${it.count > 1 ? ` (${money(it.each)} each)` : ""}`);
     const status = v.waiting ? `Priced ${v.priced} of ${v.kinds} kinds of item so far. The rest are being looked up on the Steam Market now, so check back in a few minutes for the full total.` : `All ${v.kinds} kinds of item are priced.`;
     return {
         color: 0x66c0f4, title: `${name ? `${name}'s` : "Your"} ${v.game.short} inventory`,
-        description: [`## ${money(v.cents)}${v.waiting ? "+" : ""}`, `${v.count.toLocaleString("en-US")} marketable item${v.count === 1 ? "" : "s"} · Steam Market prices in USD (lowest listing)`, "",
+        description: [`## ${money(v.cents)}${v.waiting ? "+" : ""}`, trendLine(v.trend), `${v.count.toLocaleString("en-US")} marketable item${v.count === 1 ? "" : "s"} · Steam Market prices in USD (lowest listing)`, "",
             top.length ? top.join("\n") : "Nothing priced yet.", "", status, publicUrl ? `See every item on the [dashboard](${publicUrl}/#/inventory).` : null].filter(x => x !== null).join("\n").slice(0, 4000),
         footer: { text: `Steam Value Checker · read ${new Date(v.at).toLocaleString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit", month: "short", day: "numeric" })} UTC` }
     };

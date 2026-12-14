@@ -960,7 +960,8 @@ const workshopCmd = new SlashCommandBuilder()
     .addSubcommand(s => s.setName("unfollow").setDescription("Stop following a Workshop item")
         .addStringOption(o => o.setName("link").setDescription("The Workshop link or the item's number").setRequired(true).setMaxLength(300))
         .addBooleanOption(o => o.setName("server").setDescription("Managers: remove this server's follow instead of yours")))
-    .addSubcommand(s => s.setName("list").setDescription("What you (and this server) follow"));
+    .addSubcommand(s => s.setName("list").setDescription("What you (and this server) follow"))
+    .addSubcommand(s => s.setName("games").setDescription("Your Steam games that have a Workshop, with links"));
 
 const codes = new SlashCommandBuilder()
     .setName("codes")

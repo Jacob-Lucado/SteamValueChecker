@@ -39,6 +39,36 @@
       link.value = ""; await load();
     }));
 
+    // ----- the member's own games that have a Workshop -----
+    const gamesBody = h("div", { class: "muted", text: "Looking through your library…" });
+    const gamesFilter = h("input", { type: "search", placeholder: "Find a game", "aria-label": "Find a game", style: "max-width:16rem" });
+    const gamesPanel = h("div", { class: "panel" }, h("div", { class: "row ws-games-head" }, h("h3", { text: "Your games with a Workshop" }), gamesFilter), gamesBody);
+    let gamesData = null;
+    function drawGames() {
+      const d = gamesData;
+      if (!d.synced) { gamesBody.className = ""; gamesBody.replaceChildren(h("p", { class: "muted", text: "Link your Steam account on the Steam page and sync your library, and every game you own with a Workshop shows up here." }), h("a", { href: "#/steam", class: "btn small", text: "Go to Steam" })); return; }
+      const q = gamesFilter.value.trim().toLowerCase();
+      const list = d.games.filter(g => !q || g.title.toLowerCase().includes(q));
+      gamesBody.className = "";
+      gamesBody.replaceChildren(
+        h("p", { class: "muted small", text: `${d.games.length} of your games have a Workshop, most played first.${d.pending ? ` Still checking ${d.pending} more; they'll show up next time you open this page.` : ""}` }),
+        list.length ? h("div", { class: "ws-games" }, ...list.map(g => h("div", { class: "ws-game" },
+          h("a", { href: g.workshop, target: "_blank", rel: "noopener noreferrer", class: "ws-game-art", "aria-label": `${g.title} Workshop` }, h("img", { src: g.art, alt: "", loading: "lazy" })),
+          h("div", { class: "ws-game-info" },
+            h("strong", { text: g.title }),
+            h("span", { class: "muted small", text: (g.hours ? `${g.hours.toLocaleString()} h played` : "Not played yet") + (g.follows ? ` · following ${g.follows}` : "") }),
+            h("div", { class: "row" },
+              h("a", { href: g.workshop, target: "_blank", rel: "noopener noreferrer", class: "btn small", text: "Open Workshop" }),
+              h("a", { href: g.trending, target: "_blank", rel: "noopener noreferrer", class: "btn gray small", text: "Trending" }),
+              g.subscribed ? h("a", { href: g.subscribed, target: "_blank", rel: "noopener noreferrer", class: "btn gray small", text: "My subscriptions" }) : null))))) :
+          h("p", { class: "muted", text: q ? "None of your Workshop games match that." : "None of the games in your library have a Workshop." }));
+    }
+    gamesFilter.addEventListener("input", () => { if (gamesData) drawGames(); });
+    async function loadGames() {
+      try { gamesData = await api("/api/workshop/games"); drawGames(); }
+      catch (e) { gamesBody.className = ""; gamesBody.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
+    }
+
     async function load() {
       try {
         const d = await api("/api/workshop" + (where.value ? "?guild=" + encodeURIComponent(where.value) : ""));
@@ -53,8 +83,9 @@
       h("div", { class: "panel" }, h("div", { class: "row" }, link, where, chan, add),
         h("p", { class: "muted small", text: "Following a collection covers every mod in it, and picks up mods added to it later. Updates come by DM, or in the channel you pick for a server you manage. Checked every 15 minutes. In Discord: /games workshop." })),
       h("div", { class: "panel" }, h("h3", { text: "Yours" }), h("div", { class: "ws-list" }, mine)),
-      h("div", { class: "panel" }, srvBox));
-    load();
+      h("div", { class: "panel" }, srvBox),
+      gamesPanel);
+    load(); loadGames();
   }
   root.WorkshopUI = { view };
 })(window);

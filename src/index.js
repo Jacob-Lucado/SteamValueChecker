@@ -156,7 +156,7 @@ import { runCodes } from "./codes.js";
 import { createFeedHealth, unblockGuild } from "./feedhealth.js";
 import { createInventoryHandlers, priceAlertMessage } from "./inventoryhandlers.js";
 import { createWorkshopHandlers } from "./workshophandlers.js";
-import { createMarketPricer } from "./market.js";
+import { createMarketPricer, recordInventoryValues } from "./market.js";
 import { pollWorkshop } from "./workshop.js";
 import { clientInspector, runChannelAudit } from "./channelcheck.js";
 import { runBundleFeed } from "./bundlefeed.js";
@@ -652,6 +652,8 @@ client.once(Events.ClientReady, c => {
     sched(async () => { await marketPricer.tick(); }, 60_000, { onError: err => { console.error(`[market] ${err.name}: ${err.message}`); } });
     // Workshop follows: anything updated since the last look gets its followers a message
     sched(async () => { const r = await pollWorkshop({ db, discord, log: m => console.log(`[workshop] ${m}`) }); if (r.updated) console.log(`[workshop] ${r.updated} updated, ${r.sent} messages sent`); }, 15 * 60_000, { onError: err => { console.error(`[workshop] ${err.name}: ${err.message}`); } });
+    // Values every saved inventory once a day (it's an upsert per day, so running every 6 hours just keeps today's number current)
+    sched(async () => { recordInventoryValues({ db }); }, 6 * 3600_000, { onError: err => { console.error(`[market] ${err.name}: ${err.message}`); ops.error("market", err); } });
     sched(async () => { await pact.tick(); }, 20 * 60_000, { onError: err => { console.error(`[pact] ${err.name}: ${err.message}`); ops.error("pact", err); } });
     sched(async () => { await lfg.tick(); }, 5 * 60_000, { onError: err => { console.error(`[lfg] ${err.name}: ${err.message}`); ops.error("lfg", err); } });
     sched(async () => { await pollBundles(); }, 30 * 60_000, { onError: err => { console.error(`[bundles] ${err.name}: ${err.message}`); ops.error("bundle feed", err); } });

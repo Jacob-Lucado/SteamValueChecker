@@ -157,6 +157,31 @@ export function inventoryView(db, game, snap) {
     return { game: { key: game.key, name: game.name, short: game.short }, cents, priced, waiting, kinds: snap.items.length, count, total: snap.total, at: snap.at, items };
 }
 
+const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
+/** A value is only worth saving once most of the inventory has a price, or a half-priced day would look like a crash. */
+const pricedEnough = v => v && v.kinds > 0 && v.priced / v.kinds >= 0.8 && v.cents > 0;
+
+/** Saves today's value of one inventory (if it is priced well enough) and returns its history with the change over 7 and 30 days. */
+export function trackInventory(db, userId, game, view, now = Date.now()) {
+    if (pricedEnough(view)) db.recordInventoryValue(userId, game.appId, dayOf(now), view.cents);
+    const history = db.inventoryHistory(userId, game.appId, 180);
+    const back = days => { const cut = dayOf(now - days * 86400_000); const old = [...history].reverse().find(h => h.day <= cut); return old && view?.cents ? view.cents - old.cents : null; };
+    return { history, week: back(7), month: back(30) };
+}
+
+/** Daily: values every saved inventory at today's prices, so the chart keeps going on days nobody looks. Keeps a year. */
+export function recordInventoryValues({ db, now = Date.now() }) {
+    let saved = 0;
+    for (const k of db.inventoryKeys()) {
+        const game = INVENTORY_GAMES.find(g => g.appId === k.app_id);
+        const snap = game && db.getInventory(k.discord_id, game.appId);
+        const v = snap && inventoryView(db, game, snap);
+        if (pricedEnough(v)) { db.recordInventoryValue(k.discord_id, game.appId, dayOf(now), v.cents); saved++; }
+    }
+    db.pruneInventoryHistory(dayOf(now - 366 * 86400_000));
+    return saved;
+}
+
 export const money = cents => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
@@ -174,5 +199,6 @@ export async function loadInventory({ db, userId, game, refresh = false, fetchIm
         snap = db.getInventory(userId, game.appId);
     }
     queueMissing(db, game, snap.items, now);
-    return inventoryView(db, game, snap);
+    const view = inventoryView(db, game, snap);
+    return { ...view, trend: trackInventory(db, userId, game, view, now) };
 }

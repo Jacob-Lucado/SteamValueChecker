@@ -40,6 +40,13 @@ CREATE TABLE IF NOT EXISTS market_watches (
     PRIMARY KEY (discord_id, app_id, name)
 );
 CREATE INDEX IF NOT EXISTS market_watches_item ON market_watches(app_id, name);
+CREATE TABLE IF NOT EXISTS inventory_history (
+    discord_id TEXT NOT NULL,
+    app_id     INTEGER NOT NULL,
+    day        TEXT NOT NULL,
+    cents      INTEGER NOT NULL,
+    PRIMARY KEY (discord_id, app_id, day)
+);
 `;
 export const MAX_MARKET_WATCHES = 25;
 
@@ -118,6 +125,15 @@ export function marketStore({ run, get, all, clean, now }) {
             if (firedAt === undefined) run("UPDATE market_watches SET last_cents = ? WHERE discord_id = ? AND app_id = ? AND name = ?", cents, String(discordId), appId, String(name));
             else run("UPDATE market_watches SET last_cents = ?, fired_at = ? WHERE discord_id = ? AND app_id = ? AND name = ?", cents, firedAt, String(discordId), appId, String(name));
         },
-        forgetInventoryUser(discordId) { run("DELETE FROM inventory_snaps WHERE discord_id = ?", String(discordId)); run("DELETE FROM market_watches WHERE discord_id = ?", String(discordId)); }
+        // ----- one value per inventory per day, for the chart and "up $4 this week" -----
+        recordInventoryValue(discordId, appId, day, cents) {
+            run("INSERT INTO inventory_history (discord_id, app_id, day, cents) VALUES (?, ?, ?, ?) ON CONFLICT(discord_id, app_id, day) DO UPDATE SET cents = excluded.cents", String(discordId), appId, day, cents);
+        },
+        inventoryHistory(discordId, appId, days = 180) {
+            return all("SELECT day, cents FROM inventory_history WHERE discord_id = ? AND app_id = ? ORDER BY day DESC LIMIT ?", String(discordId), appId, days).map(clean).reverse();
+        },
+        inventoryKeys() { return all("SELECT discord_id, app_id FROM inventory_snaps").map(clean); },
+        pruneInventoryHistory(beforeDay) { return run("DELETE FROM inventory_history WHERE day < ?", beforeDay).changes; },
+        forgetInventoryUser(discordId) { run("DELETE FROM inventory_history WHERE discord_id = ?", String(discordId)); run("DELETE FROM inventory_snaps WHERE discord_id = ?", String(discordId)); run("DELETE FROM market_watches WHERE discord_id = ?", String(discordId)); }
     };
 }
