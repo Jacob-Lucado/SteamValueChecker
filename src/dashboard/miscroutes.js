@@ -62,6 +62,7 @@ export function createMiscRoutes(ctx) {
             try { await dm(s.userId, { embeds: [{ color: 0x57f287, title: "✅ I can reach you", description: "This is a test message from the dashboard. Your alerts will arrive here again." }] }); }
             catch (e) { undo(); throw new HttpError(400, "Discord still refuses my messages to you. Allow direct messages from server members (Settings, Content & Social), then try again."); }
             db.updateUser(s.userId, { dm_failures: 0 });
+            db.setMeta?.(`unreach:${s.userId}`, "0"); // alerts that were set aside go out on the next run instead of tomorrow
             return { ok: true, settings: publicSettings(userRow(s)) };
         },
         "POST /api/settings": async (req, body) => {

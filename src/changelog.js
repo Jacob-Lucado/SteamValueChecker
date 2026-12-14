@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.238", date: "2026-12-14", title: "Dashboard catch-up", items: [
+        "The dashboard's Game Night Arcade page has a Blocklands guide: the controls (including V for third person), every chat command, and what's out there to find.",
+        "The Blocklands description is up to date everywhere: villages, villagers, wolves, the new monsters, shipwrecks and the Bone Colossus.",
+        "Promo news settings on the dashboard list all the new sources (ASUS, Lenovo, Logitech, Xbox, PlayStation, IndieDB and more games), in every language.",
+        "If the bot can't reach you, your Alerts page now says when your held-back alerts will be tried again. Sending yourself a test message sends them on the next check."
+    ] },
     { version: "2026.12.237", date: "2026-12-14", title: "Many more promo sources", items: [
         "Promo news now watches a lot more places for giveaways and codes: ASUS, Lenovo, Logitech, Xbox Wire, the PlayStation Blog and IndieDB's giveaways, alongside NVIDIA and SteelSeries.",
         "It also watches the Steam news of free-to-play games that often hand out redeem codes: Black Desert, Lost Ark, The First Descendant, Once Human, Throne and Liberty, NARAKA, Tower of Fantasy, Neverwinter, Brawlhalla, Paladins, Overwatch 2, THE FINALS, Delta Force, Albion Online, Snowbreak, War Thunder, World of Warships, Crossout and Star Trek Online.",

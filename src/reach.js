@@ -7,9 +7,10 @@ export const DM_FAIL_LIMIT = 3;
 export const dmBlocked = u => u?.delivery !== "channel" && (u?.dm_failures ?? 0) >= DM_FAIL_LIMIT;
 
 /** Plain words for the member (or null when there is nothing wrong). `guild` is the server row with the alert channel, if any. */
-export function reachNotice(u, guild = null) {
+export function reachNotice(u, guild = null, retryAt = 0) {
     if (!dmBlocked(u)) return null;
     return {
+        retryAt: retryAt > Date.now() ? retryAt : null, // when alerts that couldn't be delivered get their next try (the page shows it in local time)
         title: "Your alerts aren't reaching you",
         what: `Discord refused my last ${u.dm_failures} direct messages to you, so your DMs look closed.`,
         meanwhile: guild?.channel_id ? `Until that's fixed, your alerts are posted in <#${guild.channel_id}> instead, where everyone who can see the channel sees them.` : "Until that's fixed, your alerts can't be delivered at all, because no server alert channel is set to fall back on.",

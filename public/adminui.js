@@ -266,6 +266,16 @@
             h("img", { src: "/activity/art/link-arcade.jpg", alt: "", loading: "lazy", width: "537", height: "300", class: "ad-thumb" }),
             h("div", { class: "row" }, field("Send to", aWho), field("Type SEND to confirm", aConfirm)), h("div", { class: "row" }, aBtn));
         };
+        // Only the owner sees this page, so the owner's Blocklands commands are written down here (the game checks it's really you).
+        const realmCmdPanel = () => {
+          const rows = [["/fly", "Fly: Space up, Shift down, Ctrl faster"], ["/noclip", "Fly through blocks"], ["/xray", "See ores, caves and chests through the ground"], ["/god", "Take no damage"],
+            ["/speed 1-5", "How fast you move"], ["/tp x y z  or  /tp name", "Teleport to a spot or a player"], ["/bring name", "Pull a player to you"], ["/give item count", "e.g. /give diamond 10, /give tnt"],
+            ["/heal  /clear", "Fill your hearts, or empty your pack"], ["/time day|noon|dusk|night|midnight", "Set the time of day"], ["/weather clear|rain|storm", "Set the weather"],
+            ["/summon mob count", "e.g. /summon boomer 3, /summon colossus"], ["/killall", "Clear out the monsters"], ["/kick name", "Send someone out of the world"], ["/admin", "This list, in the game's chat"]];
+          return h("div", { class: "panel" }, h("h3", { text: "Your Blocklands commands" }),
+            h("p", { class: "muted small", text: "Type these in Blocklands' chat (press / in the game). Only your Discord account can use them, and the server checks that, so nobody else can, whatever they type. Players get their own list with /help, and your list is in the game's settings menu too." }),
+            h("div", { class: "scroll-y" }, h("table", {}, h("tbody", {}, rows.map(([c, w]) => h("tr", {}, h("td", {}, h("code", { text: c })), h("td", { text: w })))))));
+        };
         const quickPanel = () => {
           const kinds = { restart: ["Restarting for an update", "Tells people the bot is restarting, that nothing is lost and that missed alerts catch up."], dev: ["Still in active development", "A heads-up that updates and random downtime are normal while the bot is being built, and where to report bugs."], thanks: ["Thank you", "A thank-you note from you for using the bot."] };
           const pick = select(Object.entries(kinds).map(([k, v]) => [k, v[0]]), "restart");
@@ -328,7 +338,7 @@
               h("div", { class: "row" }, field("Send to", who), mentionRow, field("Type SEND to confirm", confirm)),
               h("p", { class: "muted small", text: "The ping only goes on the server-channel copy (never DMs). Each server needs to let the bot mention everyone, otherwise Discord just shows the text." }),
               h("div", { class: "row" }, test, send)),
-            quickPanel(), arcadePanel(), studioPanel(), promoPanel(),
+            quickPanel(), arcadePanel(), realmCmdPanel(), studioPanel(), promoPanel(),
             h("div", { class: "panel" }, h("h3", { text: "Progress" }), progress, h("h4", { text: "Recent announcements" }), history));
         }).catch(e => box.replaceChildren(h("div", { class: "notice warn", text: e.message })));
         return [box];
@@ -1357,13 +1367,13 @@
           const b1 = h("button", { class: "btn small", type: "button", text: "Save" }), b2 = h("button", { class: "btn gray small", type: "button", text: "Save and send a test" });
           b1.addEventListener("click", () => busy(b1, save(false))); b2.addEventListener("click", () => busy(b2, save(true)));
           return h("div", { class: "panel" }, h("h3", { text: "Logs in Discord" }),
-            h("p", { class: "muted", text: "Sends the bot's problems to a Discord channel, or to your DMs if you leave the channel blank. Repeats are folded into one line with a count, and at most five messages go out a minute. \"Problems only\" is errors, warnings and anything that failed; \"Everything\" is the whole log." }),
+            h("p", { class: "muted", text: "Sends the bot's problems to a Discord channel, or to your DMs if you leave the channel blank. Repeats are folded into one line with a count, and at most five messages go out a minute. \"Problems only\" is errors, warnings and anything that failed, minus the expected noise: members the bot has no way to reach (their alerts wait a day), one-off source timeouts (the degraded and back-to-normal notices cover real outages) and rate-limit retries. \"Everything\" is the whole log, and the Fly logs always have it all." }),
             h("div", { class: "row" }, modeSel, chan, b1, b2),
             h("p", { class: "muted small", text: lf.lastError ? `Last send failed: ${lf.lastError}` : lf.sent ? `${lf.sent} messages sent so far.` : "Nothing sent yet." }));
         })();
         // Servers where a feed post is failing right now, with the reason and whether the owner was told.
         const fhPanel = fh && h("div", { class: "panel" }, h("h3", { text: "Servers where posts are failing" }),
-          h("p", { class: "muted", text: "A permanent problem (deleted channel, missing permission) is retried once a day. The server owner gets a DM after the second failure, at most once a week." }),
+          h("p", { class: "muted", text: "A permanent problem (deleted channel, missing permission) is retried after 1, 2 and 4 days, then once a week. The server owner gets a DM after the second failure, at most once a week. Servers the bot was removed from are paused for a month and start again by themselves if the bot is added back." }),
           fh.list.length ? h("div", { class: "scroll-y" }, h("table", {}, h("thead", {}, h("tr", {}, ["Server", "What", "Why", "Tries", "Owner", ""].map(c => h("th", { text: c })))),
             h("tbody", {}, fh.list.map(r => h("tr", {},
               h("td", {}, h("b", { text: r.name || "Unknown server" }), h("div", { class: "muted small", text: r.guildId + (r.channelId ? " / " + r.channelId : "") })),

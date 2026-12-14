@@ -1045,7 +1045,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     };
 
     function publicSettings(u) {
-        return { region: u.region, stores: u.stores, delivery: u.delivery, paused: Boolean(u.paused), guild_id: u.guild_id, steam_id: u.steam_id, reach: reachNotice(u, db.getGuild(u.guild_id)), ...prefsView(u) };
+        return { region: u.region, stores: u.stores, delivery: u.delivery, paused: Boolean(u.paused), guild_id: u.guild_id, steam_id: u.steam_id, reach: reachNotice(u, db.getGuild(u.guild_id), Number(db.getMeta(`unreach:${u.discord_id}`) ?? 0)), ...prefsView(u) };
     }
 
     function serversFor(s, u) {

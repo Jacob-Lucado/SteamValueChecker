@@ -193,9 +193,9 @@
           holder.className = "";
           holder.replaceChildren(
             h("div", { class: "panel" }, h("h3", { text: "Promo drops" }),
-              h("p", { class: "muted", text: "Key giveaways from SteelSeries, NVIDIA and others. Add a code or a link and it is posted once in your promo channel, then grayed out when it ends." }),
+              h("p", { class: "muted", text: "Key giveaways from SteelSeries, NVIDIA, ASUS, Lenovo, Logitech, Xbox, PlayStation, IndieDB and others. Add a code or a link and it is posted once in your promo channel, then grayed out when it ends." }),
               field("Channel", chan), field("Ping this role", role),
-              h("label", { class: "check" }, news, " Also post news that mentions a giveaway or a code: NVIDIA, SteelSeries and games like Dead by Daylight (new ones only)"),
+              h("label", { class: "check" }, news, " Also post news that mentions a giveaway or a code: NVIDIA, ASUS, Lenovo, Logitech, Xbox, PlayStation, SteelSeries, IndieDB giveaways and 28 games like Dead by Daylight and Black Desert (new ones only)"),
               h("div", { class: "row" }, save)),
             h("div", { class: "panel" }, h("h3", { text: "Add a drop" }), field("Title", f.title), field("Code", f.code), field("Link", f.url), field("From", f.source), field("Days until it ends", f.days), field("Note", f.note), h("div", { class: "row" }, add)),
             h("div", { class: "panel" }, h("h3", { text: "Your drops" }), rows.length ? h("div", {}, rows) : h("p", { class: "muted", text: "Nothing added yet." })),

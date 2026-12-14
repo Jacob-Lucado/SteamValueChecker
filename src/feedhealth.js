@@ -84,7 +84,7 @@ export function createFeedHealth({ db, guildInfo = async () => null, sendDm = as
         // (If the bot is added back, unblockGuild lifts this straight away.)
         if (info.permanent && !gi) {
             db.setMeta(blockKey(feature, guildId), String(t + 30 * 24 * 3_600_000));
-            const first = !prev?.gone; rec.gone = true; write(feature, guildId, rec);
+            const first = !prev?.gone; rec.gone = true; rec.why = "The bot isn't in that server anymore. Paused for a month, or until it's added back."; write(feature, guildId, rec);
             const line = `${FEATURES[feature]?.label ?? feature} for server ${guildId} paused for a month: the bot isn't in that server anymore. It picks back up if the bot is added again.`;
             if (first) log(line);
             return { ...rec, line };

@@ -46,6 +46,7 @@
       if (a?.mine?.length) parts.push(vault(a));
       if (a) parts.push(grabs(a));
       if (a) parts.push(gamesSec(a));
+      if (a?.games?.realm) parts.push(blocklandsSec());
       parts.push(h("div", { class: "ah-two" }, d && !d.error ? triviaSec(d) : sec("◆", "Channel trivia", h("div", { class: "ah-msg bad", text: d?.error || "Trivia isn't available right now." })), d && !d.error ? hiloSec(d) : null));
       if (a) parts.push(arcadeBoard(a));
       if (a?.canManage) parts.push(manageSec(a));
@@ -71,7 +72,7 @@
           h("div", { class: "ah-hero-text" },
             h("div", { class: "ah-kicker", text: "Steam Value Checker · Arcade" }),
             h("h1", { class: "ah-title", text: "Game Night Arcade" }),
-            h("p", { class: "ah-sub", text: `${n ? `${n + 1} games: ${n} you play together inside a Discord voice call` : "Games you play together inside a Discord voice call"} (3D pool, poker, Voxel Strike, Crypt Crawl and the new Blocklands survival world), plus trivia right in a text channel. Every game earns XP, and your server can put real game keys up for grabs.` }),
+            h("p", { class: "ah-sub", text: `${n ? `${n + 1} games: ${n} you play together inside a Discord voice call` : "Games you play together inside a Discord voice call"} (3D pool, poker, Voxel Strike, Crypt Crawl, Wildbound and the Blocklands survival world), plus trivia right in a text channel. Every game earns XP, and your server can put real game keys up for grabs.` }),
             h("div", { class: "ah-actions" },
               h("a", { class: "ah-btn", href: ARCADE_LINK, target: "_blank", rel: "noopener noreferrer", text: "🚀 Launch in Discord" }),
               servers.length > 1 ? guild : null),
@@ -194,6 +195,24 @@
       return sec("◈", "Up for grabs",
         cards.length ? h("div", { class: "ah-prizes" }, cards) : h("p", { class: "ah-note", text: a.canManage ? "Nothing yet. Add a game key below and your players will compete for it." : "No prizes right now. Check back soon." }),
         won.length ? h("p", { class: "ah-note", text: "Already won: " + won.map(p => `${p.title} → ${p.winner}${p.status === "claimed" ? " (revealed)" : ""}`).join(" · ") }) : null);
+    }
+
+    // ---- Blocklands: the keys, the chat commands, and what's out there ----
+    function blocklandsSec() {
+      const list = rows => h("ul", { class: "ah-bl-list" }, rows.map(([k, v]) => h("li", {}, h("code", { text: k }), h("span", { text: v }))));
+      const col = (title, body) => h("div", { class: "ah-bl-col" }, h("h4", { text: title }), body);
+      return sec("⛏", "Blocklands guide",
+        h("div", { class: "ah-bl" },
+          col("Controls", list([["WASD", "Move (Shift to sprint)"], ["Space", "Jump, swim up"], ["Left click", "Dig and fight"], ["Right click", "Place, eat, open, trade, fish, light TNT"],
+            ["E", "Pack and crafting"], ["1–9", "Pick what's in your hand"], ["V", "Third person (behind, then out front)"], ["Enter or /", "Chat and commands"], ["Esc", "Settings, keys and the camera"]])),
+          col("Chat commands", list([["/help", "The list, in the game"], ["/who", "Who's in the world"], ["/msg name text", "Whisper (/r to answer)"], ["/me text", "Say what you're doing"],
+            ["/coords", "Share where you are"], ["/home, /spawn", "Head back (every 2 minutes, not mid-fight)"], ["/stuck", "Pops you up to the surface"], ["/day", "How long until night"], ["/roll", "Roll a die"], ["/afk", "Step away"]])),
+          col("Out in the world", list([["Biomes", "Plains, forests, deserts, snow, swamps, badlands, jungles, mushroom fields, cherry groves"],
+            ["Places", "Villages, pyramids, towers, igloos, swamp huts, dungeons, shipwrecks and ruined portals, each with loot"],
+            ["Villagers", "Trade them your spare stuff for rubies, and rubies for gear"], ["Wolves", "Feed one meat and it fights for you"],
+            ["Nights", "Zombies, skeletons, spiders, Boomers, mummies, the Drowned and Frost Archers"], ["Blood Moon", "The Bone Colossus rises. Bring friends"],
+            ["Weather", "Rain, snow and thunderstorms (the dead don't burn in a storm)"], ["Old TVs", "Dotted around the world. Right-click one"]]))),
+        h("p", { class: "ah-note", text: "The world belongs to your server and saves as you go, so whatever you build is there next time." }));
     }
 
     // ---- the games, grouped, with their own icons ----

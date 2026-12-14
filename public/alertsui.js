@@ -73,7 +73,7 @@
         };
         box.replaceChildren(
           h("label", { class: "check" }, codes, "Tell me when a new game code drops, for these games (only new ones from now on):"), h("div", { class: "checks" }, boxes),
-          h("label", { class: "check" }, promos, "Tell me about giveaway and code news from NVIDIA, SteelSeries and game studios (can be a false alarm now and then)"));
+          h("label", { class: "check" }, promos, "Tell me about giveaway and code news from NVIDIA, ASUS, Lenovo, Logitech, Xbox, PlayStation, SteelSeries and game studios (can be a false alarm now and then)"));
       }).catch(e => box.replaceChildren(h("div", { class: "notice warn", text: e.message })));
       return { box, save: () => collect() };
     }
@@ -98,7 +98,8 @@
     let reachBox = h("div", { hidden: true });
     if (s.reach) {
       const testBtn = h("button", { class: "btn blue", type: "button", text: "Send me a test message" });
-      reachBox = h("div", { class: "panel notice warn", role: "alert" }, h("h3", { text: "⚠️ " + s.reach.title }), h("p", { text: s.reach.what }), h("p", { text: s.reach.meanwhile }), h("p", { class: "muted", text: s.reach.fix }), testBtn);
+      const retry = s.reach.retryAt ? h("p", { text: `Alerts that couldn't be delivered are on hold until ${new Date(s.reach.retryAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}. Send yourself a test message below and they go out on the next check instead.` }) : null;
+      reachBox = h("div", { class: "panel notice warn", role: "alert" }, h("h3", { text: "⚠️ " + s.reach.title }), h("p", { text: s.reach.what }), h("p", { text: s.reach.meanwhile }), retry, h("p", { class: "muted", text: s.reach.fix }), testBtn);
       testBtn.addEventListener("click", () => busy(testBtn, async () => {
         try { const r = await api("/api/settings/dm-test", { method: "POST", body: {} }); state.me.settings = r.settings; reachBox.replaceChildren(h("h3", { text: "✅ I can reach you" }), h("p", { text: "Check your Discord DMs for the test message. Alerts will arrive there again." })); reachBox.className = "panel notice ok"; }
         catch (e) { toast(e.message, "warn"); }
