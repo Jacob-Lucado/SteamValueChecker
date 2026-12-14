@@ -43,7 +43,15 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
         let data = overlayData(o, g ? { members: g.members ?? null, boosts: g.boosts ?? null } : null, now());
         const nameOf = id => remember("mname:" + o.guild_id + ":" + id, 10 * 60_000, () => rest.memberName(o.guild_id, id)).then(n => n || "a member").catch(() => "a member");
         try {
-            if (o.kind === "board" && o.guild_id) {
+            if (o.kind === "song") {
+                const np = db.streamifyNow?.(o.user_id);
+                // "playing" = the Streamify app reported a song in the last 10 minutes; after that the card treats music as stopped
+                data = np && np.title && now() - np.at < 10 * 60_000
+                    ? { on: true, title: np.title, artist: np.artist, cover: np.cover ?? null, requester: np.requester ?? null, next: np.next ?? null }
+                    : { on: false, linked: Boolean(db.streamifyLink?.(o.user_id)) };
+            } else if (o.kind === "requests") {
+                data = { rows: (db.streamifyQueue?.(o.user_id, o.config.limit) ?? []).map(r => ({ title: r.title, artist: r.artist, requester: r.requester ?? null })), linked: Boolean(db.streamifyLink?.(o.user_id)) };
+            } else if (o.kind === "board" && o.guild_id) {
                 const top = db.xpTop(o.guild_id, o.config.limit);
                 data = { rows: await Promise.all(top.map(async r => ({ name: await nameOf(r.user_id), level: r.level, xp: r.xp }))) };
             } else if (o.kind === "poll") {

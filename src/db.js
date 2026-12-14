@@ -13,6 +13,7 @@ import { requestSchema, requestStore } from "./requeststore.js";
 import { codeSchema, codeStore } from "./codestore.js";
 import { marketSchema, marketStore } from "./marketstore.js";
 import { workshopSchema, workshopStore } from "./workshopstore.js";
+import { streamifySchema, streamifyStore } from "./streamifystore.js";
 import { bundleFeedSchema, bundleFeedStore } from "./bundlefeedstore.js";
 import { dealSchema, dealStore } from "./dealstore.js";
 import { indieSchema, indieStore } from "./indiestore.js";
@@ -222,6 +223,7 @@ ${requestSchema}
 ${codeSchema}
 ${marketSchema}
 ${workshopSchema}
+${streamifySchema}
 ${bundleFeedSchema}
 ${dealSchema}
 ${indieSchema}
@@ -475,6 +477,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     const promoCodes = codeStore({ run, get, all, clean, now });
     const market = marketStore({ run, get, all, clean, now });
     const workshop = workshopStore({ run, get, all, clean, now });
+    const streamify = streamifyStore({ run, get, all, clean, now });
     const bundleFeed = bundleFeedStore({ run, get, all, clean, now });
     const deals = dealStore({ run, get, all, now });
     const indie = indieStore({ run, get, all, now });
@@ -1056,6 +1059,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
             indie.forgetIndieUser(discordId);
             market.forgetInventoryUser(discordId);
             workshop.forgetWorkshopUser(discordId);
+            streamify.forgetStreamifyUser(discordId);
             tickets.deleteUserTickets(discordId);
             social.forgetSocialUser(discordId);
             requests.forgetRequestUser(discordId);
@@ -1162,6 +1166,6 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
         countLibrary, listLibrary, upsertLibrary, setLibraryPaid, removeLibrary, setLibraryStatus, setProfile, publicProfileIds, getProfileBySlug, upsertSnapshot, listSnapshots, hasSnapshotToday, usersWithLibrary, sharedLeaderboard, sharedFinished, sharedUsers, sharedHours, sharedHoursBetween, sharedGameHours,
         purgeHiddenGuilds, prunePolls, ownersOf, sharingMembers, setGameNight, gameNightOn, guildsWithGameNight, setGroupMin, setWeeklyDigest, guildsWithDigest, markGuildDigest, sharedWatchedItems, setFreeFeed, guildsWithFreeFeed, setHotMin, guildsWithHot, setSaleFeed, guildsWithSaleFeed, guildHasSeen, guildMarkSeen, pruneGuildSeen, guildStats, guildsWithGroupPings, getGuildDeal, setGuildDeal,
         addServerGame, listServerGames, getServerGame, toggleVote, removeServerGame,
-        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, userFootprint, userRecords, clearUserTables, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...arcadeDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...market, ...workshop, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, ...embedsDb, ...formsDb, ...guidesDb, ...studioDb, ...partnersDb, addXp: addXpAndPoints
+        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, userFootprint, userRecords, clearUserTables, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...arcadeDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...market, ...workshop, ...streamify, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, ...embedsDb, ...formsDb, ...guidesDb, ...studioDb, ...partnersDb, addXp: addXpAndPoints
     };
 }

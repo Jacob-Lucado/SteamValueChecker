@@ -1,0 +1,165 @@
+// Streamify: the streamer's desktop music app (now playing, Twitch song requests) and its online side on Steam Value Checker.
+// Here: the link between someone's account and their copy of the app, what's playing right now, the open request queue,
+// a play history for stats and the stream recap, and saved copies of their app settings (cloud sync).
+import { createHash, randomBytes } from "node:crypto";
+
+export const streamifySchema = `
+CREATE TABLE IF NOT EXISTS streamify_links (
+    user_id    TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    token_hint TEXT NOT NULL,
+    uuid       TEXT NOT NULL UNIQUE,
+    twitch_id  TEXT,
+    created    INTEGER NOT NULL,
+    last_seen  INTEGER
+);
+CREATE TABLE IF NOT EXISTS streamify_now (
+    user_id   TEXT PRIMARY KEY,
+    title     TEXT NOT NULL DEFAULT '',
+    artist    TEXT NOT NULL DEFAULT '',
+    cover     TEXT,
+    song_id   TEXT,
+    player    TEXT,
+    requester TEXT,
+    next      TEXT,
+    at        INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS streamify_queue (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    TEXT NOT NULL,
+    trackid    TEXT,
+    artist     TEXT NOT NULL DEFAULT '',
+    title      TEXT NOT NULL DEFAULT '',
+    length     TEXT,
+    requester  TEXT,
+    albumcover TEXT,
+    player     TEXT,
+    stream_id  TEXT,
+    played     INTEGER NOT NULL DEFAULT 0,
+    added      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS streamify_queue_open ON streamify_queue(user_id, played, id);
+CREATE TABLE IF NOT EXISTS streamify_plays (
+    user_id   TEXT NOT NULL,
+    at        INTEGER NOT NULL,
+    title     TEXT NOT NULL,
+    artist    TEXT NOT NULL DEFAULT '',
+    requester TEXT,
+    cover     TEXT,
+    player    TEXT
+);
+CREATE INDEX IF NOT EXISTS streamify_plays_user ON streamify_plays(user_id, at);
+CREATE TABLE IF NOT EXISTS streamify_settings (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id  TEXT NOT NULL,
+    schema   INTEGER NOT NULL DEFAULT 0,
+    settings TEXT NOT NULL,
+    created  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS streamify_settings_user ON streamify_settings(user_id, id);
+`;
+
+export const STREAMIFY_MAX_QUEUE = 200;      // open requests kept per streamer
+export const STREAMIFY_KEEP_PLAYS_DAYS = 400; // a bit over a year of history, for "this time last year"
+export const STREAMIFY_KEEP_SETTINGS = 10;    // cloud-sync copies kept per streamer
+
+const hashToken = t => createHash("sha256").update(String(t)).digest("hex");
+const clip = (v, n) => (v == null ? null : String(v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n) || null);
+const httpsOrNull = v => (typeof v === "string" && /^https:\/\/[^\s"<>]{4,500}$/.test(v) ? v : null);
+
+export function streamifyStore({ run, get, all, clean, now }) {
+    const link = userId => clean(get("SELECT * FROM streamify_links WHERE user_id = ?", String(userId))) ?? null;
+    return {
+        // ----- linking the app -----
+        streamifyLink: link,
+        /** Makes (or replaces) the account's Streamify token. The token itself is only ever returned here, once. */
+        createStreamifyToken(userId) {
+            const token = "sfy_" + randomBytes(24).toString("base64url");
+            const old = link(userId);
+            const uuid = old?.uuid ?? randomBytes(16).toString("hex");
+            run(`INSERT INTO streamify_links (user_id, token_hash, token_hint, uuid, created) VALUES (?, ?, ?, ?, ?)
+                 ON CONFLICT(user_id) DO UPDATE SET token_hash = excluded.token_hash, token_hint = excluded.token_hint, created = excluded.created`,
+            String(userId), hashToken(token), token.slice(-4), uuid, now());
+            return { token, uuid };
+        },
+        revokeStreamifyToken(userId) { run("DELETE FROM streamify_links WHERE user_id = ?", String(userId)); },
+        /** The account behind a token the app sent, or null. */
+        streamifyByToken(token) {
+            if (typeof token !== "string" || token.length < 10 || token.length > 200) return null;
+            return clean(get("SELECT * FROM streamify_links WHERE token_hash = ?", hashToken(token))) ?? null;
+        },
+        streamifyByUuid(uuid) {
+            if (typeof uuid !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(uuid)) return null;
+            return clean(get("SELECT * FROM streamify_links WHERE uuid = ?", uuid)) ?? null;
+        },
+        noteStreamifySeen(userId, twitchId = null) {
+            run("UPDATE streamify_links SET last_seen = ?, twitch_id = COALESCE(?, twitch_id) WHERE user_id = ?", now(), clip(twitchId, 30), String(userId));
+        },
+
+        // ----- now playing -----
+        /** Saves what's on right now. A new song (not the same one again) also goes into the play history. Returns true when it changed. */
+        setStreamifyNow(userId, s) {
+            const title = clip(s.title, 200) ?? "", artist = clip(s.artist, 200) ?? "";
+            const was = clean(get("SELECT title, artist FROM streamify_now WHERE user_id = ?", String(userId)));
+            run(`INSERT INTO streamify_now (user_id, title, artist, cover, song_id, player, requester, next, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT(user_id) DO UPDATE SET title = excluded.title, artist = excluded.artist, cover = excluded.cover, song_id = excluded.song_id,
+                 player = excluded.player, requester = excluded.requester, next = excluded.next, at = excluded.at`,
+            String(userId), title, artist, httpsOrNull(s.cover), clip(s.songId, 200), clip(s.player, 20), clip(s.requester, 60),
+            s.next ? JSON.stringify({ title: clip(s.next.title, 200) ?? "", artist: clip(s.next.artist, 200) ?? "", requester: clip(s.next.requester, 60), cover: httpsOrNull(s.next.cover) }) : null, now());
+            const changed = Boolean(title) && (!was || was.title !== title || was.artist !== artist);
+            if (changed) run("INSERT INTO streamify_plays (user_id, at, title, artist, requester, cover, player) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                String(userId), now(), title, artist, clip(s.requester, 60), httpsOrNull(s.cover), clip(s.player, 20));
+            return changed;
+        },
+        streamifyNow(userId) {
+            const r = clean(get("SELECT * FROM streamify_now WHERE user_id = ?", String(userId)));
+            if (!r) return null;
+            let next = null; try { next = r.next ? JSON.parse(r.next) : null; } catch { next = null; }
+            return { ...r, next };
+        },
+
+        // ----- the request queue -----
+        addStreamifyRequest(userId, q) {
+            const open = Number(get("SELECT COUNT(*) AS n FROM streamify_queue WHERE user_id = ? AND played = 0", String(userId))?.n ?? 0);
+            if (open >= STREAMIFY_MAX_QUEUE) run("UPDATE streamify_queue SET played = 1 WHERE id = (SELECT MIN(id) FROM streamify_queue WHERE user_id = ? AND played = 0)", String(userId));
+            const r = run(`INSERT INTO streamify_queue (user_id, trackid, artist, title, length, requester, albumcover, player, stream_id, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                String(userId), clip(q.trackid, 200), clip(q.artist, 200) ?? "", clip(q.title, 200) ?? "", clip(q.length, 20), clip(q.requester, 60), httpsOrNull(q.albumcover), clip(q.player, 20), clip(q.streamId, 60), now());
+            return Number(r.lastInsertRowid);
+        },
+        streamifyQueue(userId, limit = STREAMIFY_MAX_QUEUE) {
+            return all("SELECT * FROM streamify_queue WHERE user_id = ? AND played = 0 ORDER BY id LIMIT ?", String(userId), limit).map(clean);
+        },
+        markStreamifyPlayed(userId, id) { return Number(run("UPDATE streamify_queue SET played = 1 WHERE user_id = ? AND id = ?", String(userId), Number(id)).changes) > 0; },
+        clearStreamifyQueue(userId) { run("UPDATE streamify_queue SET played = 1 WHERE user_id = ? AND played = 0", String(userId)); },
+
+        // ----- history, stats and the recap -----
+        streamifyTop(userId, field, sinceMs, limit = 10) {
+            const col = field === "requester" ? "requester" : "title || char(31) || artist";
+            return all(`SELECT ${col} AS k, COUNT(*) AS n, MAX(cover) AS cover FROM streamify_plays WHERE user_id = ? AND at >= ? ${field === "requester" ? "AND requester IS NOT NULL AND requester != ''" : ""}
+                        GROUP BY k ORDER BY n DESC, MAX(at) DESC LIMIT ?`, String(userId), sinceMs, limit).map(clean);
+        },
+        streamifyDays(userId, sinceMs) {
+            return all("SELECT CAST(at / 86400000 AS INTEGER) AS day, COUNT(*) AS plays, COUNT(requester) AS requests FROM streamify_plays WHERE user_id = ? AND at >= ? GROUP BY day ORDER BY day DESC", String(userId), sinceMs).map(clean);
+        },
+        streamifyPlaysBetween(userId, from, to, limit = 300) {
+            return all("SELECT at, title, artist, requester, cover, player FROM streamify_plays WHERE user_id = ? AND at >= ? AND at < ? ORDER BY at LIMIT ?", String(userId), from, to, limit).map(clean);
+        },
+        streamifyPlayCount(userId, sinceMs = 0) { return Number(get("SELECT COUNT(*) AS n FROM streamify_plays WHERE user_id = ? AND at >= ?", String(userId), sinceMs)?.n ?? 0); },
+        clearStreamifyHistory(userId) { run("DELETE FROM streamify_plays WHERE user_id = ?", String(userId)); },
+        pruneStreamify(at = now()) {
+            run("DELETE FROM streamify_plays WHERE at < ?", at - STREAMIFY_KEEP_PLAYS_DAYS * 86400_000);
+            run("DELETE FROM streamify_queue WHERE played = 1 AND added < ?", at - 7 * 86400_000);
+        },
+
+        // ----- cloud sync of the app's settings -----
+        saveStreamifySettings(userId, settings, schema = 0) {
+            run("INSERT INTO streamify_settings (user_id, schema, settings, created) VALUES (?, ?, ?, ?)", String(userId), Number(schema) || 0, String(settings), now());
+            run(`DELETE FROM streamify_settings WHERE user_id = ? AND id NOT IN (SELECT id FROM streamify_settings WHERE user_id = ? ORDER BY id DESC LIMIT ${STREAMIFY_KEEP_SETTINGS})`, String(userId), String(userId));
+        },
+        streamifySettings(userId) { return all("SELECT id, schema, settings, created FROM streamify_settings WHERE user_id = ? ORDER BY id DESC", String(userId)).map(clean); },
+
+        forgetStreamifyUser(userId) {
+            for (const t of ["streamify_links", "streamify_now", "streamify_queue", "streamify_plays", "streamify_settings"]) run(`DELETE FROM ${t} WHERE user_id = ?`, String(userId));
+        }
+    };
+}

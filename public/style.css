@@ -3091,3 +3091,37 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .free-grid.hide-used .free-card.used { display: none; }
 .code-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .new-chip { background: color-mix(in srgb, #f5c542 20%, transparent); color: #f5c542; font-size: 11px; padding: 2px 8px; text-transform: uppercase; letter-spacing: .04em; }
+/* Streamify page */
+.sfy-hero { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; background: linear-gradient(120deg, color-mix(in srgb, #66c0f4 14%, var(--panel)), color-mix(in srgb, #7c6cff 14%, var(--panel))); }
+.sfy-logo { width: 72px; height: 72px; border-radius: 18px; box-shadow: 0 10px 30px #0005; flex: none; }
+.sfy-hero-text { flex: 1; min-width: 240px; display: grid; gap: 8px; }
+.sfy-hero-text h2 { margin: 0; font-size: 28px; }
+.sfy-hero-text p { margin: 0; max-width: 70ch; }
+.sfy-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .sfy-grid { grid-template-columns: 1fr; } }
+.sfy-head { justify-content: space-between; align-items: center; }
+.sfy-head h3 { margin: 0; }
+.sfy-steps { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6px; color: var(--muted, #9aa4b2); }
+.sfy-token { flex: 1; min-width: 0; font-family: ui-monospace, Consolas, monospace; }
+.sfy-np { display: flex; gap: 16px; align-items: center; }
+.sfy-np-art { width: 96px; height: 96px; border-radius: 12px; object-fit: cover; flex: none; }
+.sfy-noart { display: grid; place-items: center; background: linear-gradient(135deg, #66c0f4, #7c6cff); color: #fff; font-size: 28px; font-weight: 800; }
+.sfy-np-text { display: grid; gap: 3px; min-width: 0; }
+.sfy-np-title { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfy-req { color: #66c0f4; font-weight: 700; font-size: 14px; }
+.sfy-live { background: color-mix(in srgb, #4fd1a5 20%, transparent); color: #4fd1a5; margin-left: 6px; vertical-align: middle; }
+.sfy-queue, .sfy-top, .sfy-recap { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.sfy-queue li { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); counter-increment: q; }
+.sfy-q-art { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; font-size: 16px; }
+.sfy-q-text, .sfy-top li, .sfy-recap li { display: grid; gap: 1px; min-width: 0; }
+.sfy-q-text strong, .sfy-top strong, .sfy-recap strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfy-tiles { display: flex; gap: 10px; margin: 8px 0 14px; }
+.sfy-tile { flex: 1; display: grid; gap: 2px; padding: 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); }
+.sfy-tile b { font-size: 24px; }
+.sfy-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 560px) { .sfy-cols { grid-template-columns: 1fr; } }
+.sfy-cols h4 { margin: 0 0 4px; }
+.sfy-days { margin: 10px 0; flex-wrap: wrap; }
+.sfy-recap li { grid-template-columns: 64px 1fr; grid-template-areas: "t s" "t a"; column-gap: 10px; }
+.sfy-recap .sfy-time { grid-area: t; align-self: center; }
+.sfy-about p { margin: 6px 0; }

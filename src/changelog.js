@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.246", date: "2026-12-14", title: "Streamify", items: [
+        "New: **Streamify**, a free desktop app for streamers (Windows). It shows what you're playing from Spotify, SoundCloud, YouTube Music and other players, takes Twitch song requests from chat and channel points, and links to your account here.",
+        "Its page is under Creators → Streamify: link the app with a token, see the current song and the request queue live, your top songs and requesters for the last 30 days, and a day-by-day recap of what played on stream.",
+        "Overlay studio has two new overlays: **Now playing (Streamify)**, with the cover, the song and who requested it, and **Song requests (Streamify)**, your queue in order. They use the same themes, colors and fonts as your other overlays and work in scenes.",
+        "Streamify is open source (GPL v3) and built on Songify, with every original author credited."
+    ] },
     { version: "2026.12.245", date: "2026-12-14", title: "Your currency everywhere", items: [
         "Steam items now show in your own currency. Inventory value, the value chart, price alerts, the Richest CS2 inventory board and the weekly digest all use the currency of the price region you picked, converted from Steam's US Market prices at today's rate (each one says so).",
         "Market price alerts are set in your currency too: type 20 in `/me steam pricealert` and it means 20 of your currency, and the DM you get is written in it.",

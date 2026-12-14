@@ -1,0 +1,145 @@
+// The Streamify page: the streamer's desktop music app (now playing, Twitch song requests) linked to their account here.
+// Link the app with a token, see what's playing and the queue, top songs and requesters, a day-by-day recap, and its overlays.
+// app.js hands over its helpers (ctx) and calls StreamifyUI.view(ctx).
+(function (root) {
+  "use strict";
+  async function view(ctx) {
+    const { api, app, busy, ext, h, pageHead, toast } = ctx;
+    const ago = ms => { const s = Math.round((Date.now() - ms) / 1000); if (s < 60) return "just now"; const m = Math.round(s / 60); if (m < 60) return m + " min ago"; const hr = Math.round(m / 60); if (hr < 48) return hr + " h ago"; return Math.round(hr / 24) + " days ago"; };
+    const when = ms => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const art = (src, cls) => src ? h("img", { src, alt: "", class: cls, loading: "lazy", referrerpolicy: "no-referrer" }) : h("div", { class: cls + " sfy-noart", text: "♪" });
+    let d = null, poll = 0, recapDay = null;
+
+    const hero = h("div", { class: "panel sfy-hero" });
+    const linkBox = h("div", { class: "panel" });
+    const nowBox = h("div", { class: "panel sfy-now" });
+    const queueBox = h("div", { class: "panel" });
+    const statsBox = h("div", { class: "panel" });
+    const recapBox = h("div", { class: "panel" });
+    const aboutBox = h("div", { class: "panel sfy-about" });
+
+    function drawHero() {
+      const r = d.release;
+      hero.replaceChildren(
+        h("img", { src: "/streamify/logo.png", alt: "", class: "sfy-logo", width: "72", height: "72" }),
+        h("div", { class: "sfy-hero-text" },
+          h("h2", { text: "Streamify" }),
+          h("p", { class: "muted", text: "Your music on stream. Shows what's playing from Spotify, SoundCloud, YouTube Music and more, takes Twitch song requests from chat and channel points, and feeds your overlays here." }),
+          h("div", { class: "row" },
+            r && r.download ? h("a", { class: "btn", href: r.download, text: "Download for Windows" }) : h("span", { class: "chip dim", text: "First release coming soon" }),
+            r ? h("span", { class: "muted small", text: (r.name || r.tag) + (r.published ? " · " + new Date(r.published).toLocaleDateString() : "") }) : null,
+            ext("https://github.com/Jacob-Lucado/Streamify", "Source code", "btn gray small"))));
+    }
+
+    function steps() {
+      return h("ol", { class: "sfy-steps" },
+        h("li", {}, "Download Streamify and open it. It walks you through Spotify and Twitch."),
+        h("li", {}, "Copy your token below and paste it in Streamify under Settings → Config → Streamify token."),
+        h("li", {}, "Turn on \"Upload song info\" under Settings → Output. Your song and queue show up here and in your overlays."));
+    }
+
+    function drawLink(fresh) {
+      if (fresh) {
+        const box = h("input", { type: "text", readonly: true, value: fresh, class: "sfy-token", "aria-label": "Your Streamify token" });
+        const copy = h("button", { class: "btn small", type: "button", text: "Copy" });
+        copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(fresh); toast("Copied. Paste it into Streamify.", "ok"); } catch { box.select(); toast("Select it and copy it by hand.", "warn"); } });
+        linkBox.replaceChildren(h("h3", { text: "Your Streamify token" }),
+          h("div", { class: "notice warn", text: "This is the only time you'll see it. Treat it like a password: anyone with it can post to your overlays." }),
+          h("div", { class: "row" }, box, copy), steps());
+        box.addEventListener("focus", () => box.select());
+        return;
+      }
+      const make = h("button", { class: "btn", type: "button", text: d.linked ? "Make a new token" : "Create my token" });
+      make.addEventListener("click", () => busy(make, async () => {
+        if (d.linked && !confirm("Make a new token? The one in Streamify stops working until you paste the new one.")) return;
+        const r = await api("/api/streamify/token", {}); d = { ...d, ...r }; drawAll(); drawLink(r.token);
+      }));
+      if (!d.linked) { linkBox.replaceChildren(h("h3", { text: "Link the app" }), h("p", { class: "muted", text: "Streamify talks to your account with a token. Make one, then paste it into the app." }), h("div", { class: "row" }, make), steps()); return; }
+      const off = h("button", { class: "btn gray small", type: "button", text: "Unlink" });
+      off.addEventListener("click", () => busy(off, async () => {
+        if (!confirm("Unlink Streamify? Your overlays stop updating until you link it again. Your history stays.")) return;
+        d = { ...d, ...(await api("/api/streamify/unlink", {})) }; drawAll(); toast("Unlinked.", "ok");
+      }));
+      const l = d.link;
+      linkBox.replaceChildren(h("h3", { text: "Linked" }),
+        h("p", { class: "muted", text: `Token ending in …${l.hint}, made ${new Date(l.created).toLocaleDateString()}. ` + (l.lastSeen ? `Streamify last checked in ${ago(l.lastSeen)}.` : "Streamify hasn't checked in yet. Paste the token into the app.") }),
+        h("div", { class: "row" }, make, off));
+    }
+
+    function drawNow() {
+      const n = d.now;
+      if (!n) { nowBox.replaceChildren(h("h3", { text: "Now playing" }), h("p", { class: "muted", text: d.linked ? "Nothing yet. Play something with Streamify open and \"Upload song info\" on." : "Link Streamify to see what's playing." })); return; }
+      nowBox.replaceChildren(h("h3", {}, "Now playing ", n.live ? h("span", { class: "chip sfy-live", text: "● Live" }) : h("span", { class: "chip dim", text: "Last played " + ago(n.at) })),
+        h("div", { class: "sfy-np" }, art(n.cover, "sfy-np-art"),
+          h("div", { class: "sfy-np-text" }, h("strong", { class: "sfy-np-title", text: n.title }), h("span", { class: "muted", text: n.artist || "" }),
+            n.requester ? h("span", { class: "sfy-req", text: "Requested by " + n.requester }) : null,
+            n.next && n.next.title ? h("span", { class: "muted small", text: "Up next: " + n.next.title + (n.next.artist ? " · " + n.next.artist : "") }) : null)));
+    }
+
+    function drawQueue() {
+      const clear = h("button", { class: "btn gray small", type: "button", text: "Clear the list" });
+      clear.addEventListener("click", () => busy(clear, async () => { d = { ...d, ...(await api("/api/streamify/queue/clear", {})) }; drawQueue(); toast("Cleared from your overlays.", "ok"); }));
+      queueBox.replaceChildren(h("div", { class: "row sfy-head" }, h("h3", { text: `Song requests (${d.queue.length})` }), d.queue.length ? clear : null),
+        d.queue.length ? h("ol", { class: "sfy-queue" }, ...d.queue.map(q => h("li", {}, art(q.cover, "sfy-q-art"),
+          h("div", { class: "sfy-q-text" }, h("strong", { text: q.title }), h("span", { class: "muted small", text: [q.artist, q.requester ? "requested by " + q.requester : null].filter(Boolean).join(" · ") }))))) :
+          h("p", { class: "muted", text: "No open requests. Viewers can ask with !sr in your Twitch chat or with a channel point reward." }),
+        h("p", { class: "muted small" }, "Put your requests and the current song on stream with ", h("a", { href: "/overlays", text: "Overlay studio" }), ": add \"Now playing (Streamify)\" or \"Song requests (Streamify)\"."));
+    }
+
+    function drawStats() {
+      const s = d.stats;
+      const list = (rows, fmt) => rows.length ? h("ol", { class: "sfy-top" }, ...rows.map(fmt)) : h("p", { class: "muted small", text: "Nothing yet." });
+      statsBox.replaceChildren(h("h3", { text: "Last 30 days" }),
+        h("div", { class: "sfy-tiles" }, h("div", { class: "sfy-tile" }, h("b", { text: s.plays30.toLocaleString() }), h("span", { class: "muted small", text: "songs played" })),
+          h("div", { class: "sfy-tile" }, h("b", { text: s.playsAll.toLocaleString() }), h("span", { class: "muted small", text: "all time" }))),
+        h("div", { class: "sfy-cols" },
+          h("div", {}, h("h4", { text: "Top songs" }), list(s.songs, r => h("li", {}, h("strong", { text: r.title }), h("span", { class: "muted small", text: (r.artist ? r.artist + " · " : "") + r.plays + "×" })))),
+          h("div", {}, h("h4", { text: "Top requesters" }), list(s.requesters, r => h("li", {}, h("strong", { text: r.name }), h("span", { class: "muted small", text: r.plays + " song" + (r.plays === 1 ? "" : "s") }))))));
+    }
+
+    async function drawRecap() {
+      const days = d.days || [];
+      if (!days.length) { recapBox.replaceChildren(h("h3", { text: "Stream recap" }), h("p", { class: "muted", text: "Each day you play music with Streamify shows up here, with every song and who asked for it." })); return; }
+      recapDay = recapDay && days.some(x => x.day === recapDay) ? recapDay : days[0].day;
+      const chips = h("div", { class: "chips sfy-days" }, ...days.slice(0, 30).map(x => h("button", { type: "button", class: "tab small" + (x.day === recapDay ? " active" : ""),
+        text: new Date(x.day + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " · " + x.plays, onclick: () => { recapDay = x.day; drawRecap(); } })));
+      const body = h("div", { class: "muted", text: "Loading…" });
+      const wipe = h("button", { class: "btn gray small", type: "button", text: "Delete my history" });
+      wipe.addEventListener("click", () => busy(wipe, async () => { if (!confirm("Delete every song in your Streamify history? Stats and the recap start over.")) return; d = { ...d, ...(await api("/api/streamify/history/clear", {})) }; drawStats(); drawRecap(); toast("History deleted.", "ok"); }));
+      recapBox.replaceChildren(h("div", { class: "row sfy-head" }, h("h3", { text: "Stream recap" }), wipe), chips, body);
+      try {
+        const r = await api("/api/streamify/recap?day=" + encodeURIComponent(recapDay));
+        body.className = "";
+        body.replaceChildren(
+          r.requesters.length ? h("p", { class: "muted small", text: "Most requests: " + r.requesters.slice(0, 5).map(p => `${p.name} (${p.plays})`).join(", ") }) : null,
+          h("ol", { class: "sfy-recap" }, ...r.plays.map(p => h("li", {}, h("span", { class: "muted small sfy-time", text: new Date(p.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) }),
+            h("strong", { text: p.title }), h("span", { class: "muted small", text: [p.artist, p.requester ? "requested by " + p.requester : null].filter(Boolean).join(" · ") })))));
+      } catch (e) { body.className = ""; body.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
+    }
+
+    function drawAbout() {
+      aboutBox.replaceChildren(h("h3", { text: "About Streamify" }),
+        h("p", { class: "muted small" }, "Streamify is free and open source under the GNU GPL v3. It's built on ", ext("https://github.com/songify-rocks/Songify", "Songify"), " and keeps every original author's credit. The code is on ",
+          ext("https://github.com/Jacob-Lucado/Streamify", "GitHub"), "."),
+        h("p", { class: "muted small", text: "Your song history is kept for about a year so stats and the recap work. Delete it any time above; unlinking keeps it, deleting your account removes it." }));
+    }
+
+    function drawAll() { drawHero(); drawLink(); drawNow(); drawQueue(); drawStats(); drawAbout(); }
+
+    async function load(first) {
+      try {
+        d = await api("/api/streamify");
+        if (first) { drawAll(); drawRecap(); }
+        else { drawNow(); drawQueue(); }
+      } catch (e) { if (first) app.replaceChildren(pageHead("Streamify", ""), h("div", { class: "notice warn", text: e.message })); }
+      clearTimeout(poll);
+      poll = setTimeout(() => { if (document.body.contains(nowBox)) load(false); }, 15_000); // keeps the song and queue fresh while the page is open
+    }
+
+    app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."), h("div", { class: "muted", text: "Loading…" }));
+    await load(true);
+    if (d) app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."),
+      hero, h("div", { class: "sfy-grid" }, h("div", {}, linkBox, nowBox, queueBox), h("div", {}, statsBox, recapBox, aboutBox)));
+  }
+  root.StreamifyUI = { view };
+})(window);

@@ -90,3 +90,11 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 @keyframes ovpulse { 50% { transform: scale(1.04); } }
 .confetti { position: fixed; z-index: 9; width: 9px; height: 14px; border-radius: 2px; background: var(--c); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .ov .fill::after, .ov .card.reached .label { animation: none; } }
+/* Streamify now playing */
+.ov .song { display: flex; gap: calc(var(--pad) * .8); align-items: center; }
+.ov .song-art { width: 84px; height: 84px; border-radius: calc(var(--radius) * .6); object-fit: cover; flex: none; box-shadow: 0 6px 18px #0006; }
+.ov .song-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ov .song-title { font-size: 22px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov .song-artist { font-size: 16px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov .song-req, .ov .song-next { font-size: 13px; color: var(--accent); font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov .song-next { color: var(--muted); font-weight: 600; }

@@ -3,9 +3,9 @@
 import { randomBytes } from "node:crypto";
 import { upcomingSales } from "./salescal.js";
 
-export const OVERLAY_KINDS = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price"];
+export const OVERLAY_KINDS = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "song", "requests"];
 export const SCENE_MAX_ITEMS = 8;
-export const SCENE_KINDS = ["goal", "stats", "timer", "sale", "board", "playing", "free", "deals"]; // what a scene may rotate through (alerts need their own live feed)
+export const SCENE_KINDS = ["goal", "stats", "timer", "sale", "board", "playing", "free", "deals", "song", "requests"]; // what a scene may rotate through (alerts need their own live feed)
 export const OVERLAY_THEMES = ["classic", "glass", "neon", "gradient", "retro", "minimal", "steam", "cyber", "sunset"];
 export const OVERLAY_FONTS = ["Inter", "System", "Georgia", "Mono"];
 export const MAX_OVERLAYS = 12;
@@ -46,6 +46,9 @@ export function cleanConfig(kind, input = {}) {
     if (kind === "timer") return { ...look, label: text(c.label, "Starting soon", 40), mode: pick(c.mode, ["countdown", "countup"], "countdown"), at: Math.round(num(c.at, 0, 0, 4_102_444_800_000)), endText: text(c.endText, "We're live!", 40) };
     if (kind === "alerts") return { ...look, refresh: num(c.refresh, 5, 5, 60), showJoins: flag(c.showJoins, true), showBoosts: flag(c.showBoosts, true), showLevels: flag(c.showLevels, false), sound: pick(c.sound, ["off", "chime", "pop", "coin", "fanfare"], "off"), volume: Math.round(num(c.volume, 60, 0, 100)), levelText: text(c.levelText, "{name} reached level {count}!", 60), showNames: flag(c.showNames, true), hold: num(c.hold, 6, 3, 20), joinText: text(c.joinText, "Welcome {name}! We're at {count}", 60), boostText: text(c.boostText, "{name} boosted the server! {count} boosts", 60), position: pick(c.position, ["top", "bottom"], "top") };
     if (kind === "sale") return { ...look, label: text(c.label, "", 40), includeFests: flag(c.includeFests, false), showDate: flag(c.showDate, true), endText: text(c.endText, "The sale is on!", 40) };
+    // Streamify: the streamer's own music app reports what's playing and the request queue
+    if (kind === "song") return { ...look, label: text(c.label, "Now playing", 40), showArt: flag(c.showArt, true), showRequester: flag(c.showRequester, true), showNext: flag(c.showNext, false), hideIdle: flag(c.hideIdle, true) };
+    if (kind === "requests") return { ...look, label: text(c.label, "Song requests", 40), limit: Math.round(num(c.limit, 5, 3, 10)), showRequester: flag(c.showRequester, true) };
     if (kind === "board") return { ...look, label: text(c.label, "Top members", 40), limit: Math.round(num(c.limit, 5, 3, 10)), showLevel: flag(c.showLevel, true) };
     if (kind === "poll") return { ...look, refresh: num(c.refresh, 5, 5, 60), pollId: /^\d{5,25}$/.test(String(c.pollId ?? "")) ? String(c.pollId) : "", showPercent: flag(c.showPercent, true) };
     if (kind === "price") return { ...look, appid: /^\d{1,9}$/.test(String(c.appid ?? "")) ? String(c.appid) : "", gameName: text(c.gameName, "", 80), showVerdict: flag(c.showVerdict, true) };

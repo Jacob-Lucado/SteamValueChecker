@@ -133,6 +133,8 @@ import { dmChannel, isDm, dmParts } from "../staffchat.js";
 import { mayChange } from "../paneluser.js";
 import { checkPassword, burnTime, matchTotp } from "../adminlogin.js";
 import { ORDER as I18N_ORDER, buildPack } from "../dashi18n.js";
+import { createStreamifyApi } from "./streamifyapi.js";
+import { createStreamifyRoutes } from "./streamifyroutes.js";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../../public/", import.meta.url));
 const SEO_SRC = fileURLToPath(new URL("../seopages.js", import.meta.url));
@@ -214,6 +216,7 @@ const FILES = {
     "/mypageui.js": ["mypageui.js", "text/javascript; charset=utf-8"],
     "/codesui.js": ["codesui.js", "text/javascript; charset=utf-8"],
     "/inventoryui.js": ["inventoryui.js", "text/javascript; charset=utf-8"],
+    "/streamifyui.js": ["streamifyui.js", "text/javascript; charset=utf-8"],
     "/workshopui.js": ["workshopui.js", "text/javascript; charset=utf-8"],
     "/playtestsui.js": ["playtestsui.js", "text/javascript; charset=utf-8"],
     "/discoverui.js": ["discoverui.js", "text/javascript; charset=utf-8"],
@@ -357,7 +360,7 @@ const ADMIN_SESSION_MS = 12 * 3600_000; // a password sign-in is shorter lived t
 const STATE_COOKIE = "svc_state";
 const REF_COOKIE = "svc_ref", STEAM_STATE_COOKIE = "svc_steamstate", STEAM_PENDING_COOKIE = "svc_steampending", STEAM_KNOWN_COOKIE = "svc_steamknown", NEXT_COOKIE = "svc_next";
 const MUTE_DAYS = 3650;
-const COOLDOWNS = { invrefresh: 60_000, workshop: 5_000, arcadeprize: 2_000, studiohost: 1_500, studiobanner: 1_500, studiopub: 20_000, studiosave: 800, studiouse: 1_500, guidesave: 3_000, guidelookup: 1_000, embedpost: 3_000, remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
+const COOLDOWNS = { streamifytoken: 10_000, invrefresh: 60_000, workshop: 5_000, arcadeprize: 2_000, studiohost: 1_500, studiobanner: 1_500, studiopub: 20_000, studiosave: 800, studiouse: 1_500, guidesave: 3_000, guidelookup: 1_000, embedpost: 3_000, remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
 const MAX_HISTORY_POINTS = 180;
 const MANAGE_GUILD = 0x20n;
 const ADMINISTRATOR = 0x8n;
@@ -524,6 +527,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const lastRun = new Map();
     const cache = new Map();
     const overlayLimit = createLimiter({ windowMs: 60_000, max: 120, now });
+    const streamifyLimit = createLimiter({ windowMs: 60_000, max: 240, now }); // the desktop app checks in every few seconds while music plays
     const idFinderLimit = createLimiter({ windowMs: 60_000, max: 15, now });
     const indieApi = indieSvc ?? createIndie();
     const fortniteCall = async fn => { try { return await fn(); } catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message); throw e; } };
@@ -813,6 +817,8 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         // Behind a trusted proxy the last entry is the one the proxy added; otherwise ignore the header.
         return (config.trustProxy && fwd.length ? fwd[fwd.length - 1] : req.socket.remoteAddress) ?? "unknown";
     };
+    // Streamify's online side (the desktop music app's API and its public pages)
+    const streamifyApi = createStreamifyApi({ db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin });
 
     const managedGuild = (req, guildId) => {
         const g = session(req).guilds.find(x => x.id === guildId);
@@ -1157,6 +1163,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const profileRoutes = createProfileRoutes({ authorCard, bgLimit, config, cooldown, db, guildFor, isManager, isOwner, itad, mayPost, notifySocial, now, nowPlaying, profileEditorPayload, rest, session, slugOwner, socialRoutes, socialWrite, steamFetch, userRow });
     const playRoutes = createPlayRoutes({ arcadeRewards, guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow });
     const steamExtraRoutes = createSteamExtraRoutes({ db, session, managedGuild, cooldown, now });
+    const streamifyRoutes = createStreamifyRoutes({ db, session, cooldown, now, latestRelease: () => streamifyApi.latestRelease() });
     const redeemRoutes = createRedeemRoutes({ adminExtraRoutes, botGuilds, codes, cooldown, db, dm, fortniteRoutes, indieRoutes, isOwner, itad, musicRoutes, now, overlayRoutes, serverRoutes, session, userRow, wishlistRoutes });
     const modRoutes = createModRoutes({ MOD_ACTION_PERM, MOD_PERMS, appealLimit, botIn, clientIp, config, cooldown, db, dm, hasGuildPerm, isManager, isOwner, md, modGuild, mod: moderation, modr, now, session, shield, guildFor });
     const miscRoutes = createMiscRoutes({ dm, PAGES, checkoutLimit, config, cooldown, db, isOwner, log, now, origin, publicSettings, referrals, remember, rest, session, square, supporters, topgg, userRow });
@@ -1191,6 +1198,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         ...adminExtraRoutes,
         ...redeemRoutes,
         ...steamExtraRoutes,
+        ...streamifyRoutes,
         ...createCoreRoutes({ COOKIE, MAX_HISTORY_POINTS, adminOrigin, authorCard, botInfo, clientIp, config, cookies, cooldown, db, djsVersion, fx, getAbg, getNews, giftLimit, giveaways, isIndieDev: id => isIndieDev(id), isOwner, isStaff, itad, lastRun, log, miscRoutes, modRoutes, musicOrigin, now, nowPlaying, num, origin, playRoutes, profileRoutes, publicSettings, rt, serversFor, session, sessions, setupSteps, sidKey, slugOwner, socialRead, softSession, status, steamFetch, supporters, toolsRoutes, userRow })
     };
 
@@ -2197,6 +2205,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             if (key === "POST /api/admin/login") { checkWrite(req); return json(res, 200, adminPasswordLogin(req, res, await readJson(req, 5_000))); }
             if (key === "GET /api/music/viz") return vizStream(req, res, url);
             if (key === "GET /api/overlay/stream") return overlayStream(req, res, url);
+            if (await streamifyApi.handle(req, res, url)) return;
             if (key === "POST /api/square/webhook") return await squareWebhook(req, res);
             if (key === "GET /api/streamcard/text") return await streamCardText(req, res, url);
             const handler = routes[key];

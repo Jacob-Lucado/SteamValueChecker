@@ -124,6 +124,26 @@
       (d.games || []).forEach(g => { const row = el("div", "row"); const left = g.expiry ? Math.max(0, Date.parse(g.expiry) - Date.now()) : 0; const days = Math.floor(left / 86400000), hrs = Math.floor(left % 86400000 / 3600000); row.append(el("span", "who", g.title), el("span", "val", g.shop + (g.expiry && left ? " · " + (days ? days + "d " : "") + hrs + "h left" : ""))); rows.append(row); });
       if (!(d.games || []).length) rows.append(el("div", "nums", "No free games right now"));
       card.append(rows);
+    } else if (kind === "song") {
+      // Streamify now playing: cover, title, artist, who asked for it, and what's next
+      if (!d.on) {
+        if (c.hideIdle !== false) { card.classList.add("idle"); card.style.display = "none"; }
+        const head = el("div", "head"); head.append(el("div", "label", c.label || "Now playing")); card.append(head, el("div", "nums", d.linked === false ? "Link Streamify on your Streamify page" : "No music right now"));
+      } else {
+        const wrap = el("div", "song");
+        if (c.showArt !== false && d.cover && /^https:\/\//.test(d.cover)) { const im = el("img", "song-art"); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = d.cover; wrap.append(im); }
+        const txt = el("div", "song-text");
+        txt.append(el("div", "label", c.label || "Now playing"), el("div", "song-title", d.title), el("div", "song-artist", d.artist || ""));
+        if (c.showRequester !== false && d.requester) txt.append(el("div", "song-req", "Requested by " + d.requester));
+        if (c.showNext && d.next && d.next.title) txt.append(el("div", "song-next", "Up next: " + d.next.title + (d.next.artist ? " · " + d.next.artist : "")));
+        wrap.append(txt); card.append(wrap);
+      }
+    } else if (kind === "requests") {
+      const head = el("div", "head"); head.append(el("div", "label", c.label || "Song requests")); card.append(head);
+      const rows = el("div", "rows");
+      (d.rows || []).forEach((r, i) => { const row = el("div", "row"); row.append(el("span", "who", (i + 1) + ". " + r.title + (r.artist ? " · " + r.artist : "")), el("span", "val", c.showRequester !== false && r.requester ? r.requester : "")); rows.append(row); });
+      if (!(d.rows || []).length) rows.append(el("div", "nums", d.linked === false ? "Link Streamify on your Streamify page" : "No requests yet. Type !sr in chat"));
+      card.append(rows);
     } else if (kind === "playing") {
       const head = el("div", "head"); head.append(el("div", "label", c.label || "Playing now")); card.append(head);
       const rows = el("div", "rows");
@@ -245,7 +265,7 @@
     } else {
       const sale = v.sale || { name: "Steam Winter Sale", start: Date.now() + 6 * 86400_000 + 4 * 3600_000, end: Date.now() + 24 * 86400_000, live: false };
       const data = kind === "goal" ? { current, target, pct: Math.max(0, Math.min(100, Math.round(current / target * 100))) }
-        : kind === "stats" ? { members: v.members ?? null, boosts: v.boosts ?? null } : kind === "sale" ? sale : kind === "poll" ? { on: true, question: "What should we play next?", open: true, until: Date.now() + 240000, total: 24, options: [{ title: "Deep Rock Galactic", count: 11 }, { title: "Hades II", count: 8 }, { title: "Balatro", count: 5 }] } : kind === "board" ? { rows: [["Alex", 12, 4210], ["Sam", 9, 2890], ["Riley", 7, 1760], ["Jo", 5, 940], ["Kai", 3, 410]].slice(0, Math.max(3, Number(c.limit) || 5)).map(([name, level, xp]) => ({ name, level, xp })) } : kind === "price" ? { game: { title: "Hades II", price: 17.99, currency: "USD", shop: "Steam", msrp: 29.99, atl: 14.99, verdict: "lean_buy" } } : kind === "deals" ? { deals: [{ title: "Hades II", cut: 40, price: 17.99, currency: "USD" }, { title: "Balatro", cut: 25, price: 10.49, currency: "USD" }, { title: "Elden Ring", cut: 35, price: 38.99, currency: "USD" }, { title: "Hollow Knight", cut: 50, price: 7.49, currency: "USD" }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "free" ? { games: [{ title: "Hades", shop: "Epic", expiry: new Date(Date.now() + 2 * 86400000).toISOString() }, { title: "Balatro", shop: "GOG", expiry: null }, { title: "Dead Cells", shop: "Steam", expiry: new Date(Date.now() + 5 * 3600000).toISOString() }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "playing" ? { games: [{ game: "Deep Rock Galactic", count: 4, names: ["Alex", "Sam", "Riley"] }, { game: "Hades II", count: 1, names: ["Jo"] }] } : kind === "scene" ? { children: Array.isArray(v.children) ? v.children : [] } : { at: c.at, mode: c.mode };
+        : kind === "stats" ? { members: v.members ?? null, boosts: v.boosts ?? null } : kind === "sale" ? sale : kind === "poll" ? { on: true, question: "What should we play next?", open: true, until: Date.now() + 240000, total: 24, options: [{ title: "Deep Rock Galactic", count: 11 }, { title: "Hades II", count: 8 }, { title: "Balatro", count: 5 }] } : kind === "song" ? { on: true, title: "Midnight City", artist: "M83", cover: null, requester: "Alex", next: { title: "Starboy", artist: "The Weeknd" } } : kind === "requests" ? { rows: [{ title: "Midnight City", artist: "M83", requester: "Alex" }, { title: "Starboy", artist: "The Weeknd", requester: "Sam" }, { title: "Dreams", artist: "Fleetwood Mac", requester: "Riley" }, { title: "Blinding Lights", artist: "The Weeknd", requester: "Jo" }, { title: "Feel Good Inc.", artist: "Gorillaz", requester: "Kai" }].slice(0, c.limit || 5) } : kind === "board" ? { rows: [["Alex", 12, 4210], ["Sam", 9, 2890], ["Riley", 7, 1760], ["Jo", 5, 940], ["Kai", 3, 410]].slice(0, Math.max(3, Number(c.limit) || 5)).map(([name, level, xp]) => ({ name, level, xp })) } : kind === "price" ? { game: { title: "Hades II", price: 17.99, currency: "USD", shop: "Steam", msrp: 29.99, atl: 14.99, verdict: "lean_buy" } } : kind === "deals" ? { deals: [{ title: "Hades II", cut: 40, price: 17.99, currency: "USD" }, { title: "Balatro", cut: 25, price: 10.49, currency: "USD" }, { title: "Elden Ring", cut: 35, price: 38.99, currency: "USD" }, { title: "Hollow Knight", cut: 50, price: 7.49, currency: "USD" }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "free" ? { games: [{ title: "Hades", shop: "Epic", expiry: new Date(Date.now() + 2 * 86400000).toISOString() }, { title: "Balatro", shop: "GOG", expiry: null }, { title: "Dead Cells", shop: "Steam", expiry: new Date(Date.now() + 5 * 3600000).toISOString() }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "playing" ? { games: [{ game: "Deep Rock Galactic", count: 4, names: ["Alex", "Sam", "Riley"] }, { game: "Hades II", count: 1, names: ["Jo"] }] } : kind === "scene" ? { children: Array.isArray(v.children) ? v.children : [] } : { at: c.at, mode: c.mode };
       state = { kind, config: c, data };
       draw();
     }
