@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.219", date: "2026-12-13", title: "Wildbound: a more lifelike world", items: [
+        "Mountains: a ridge of cliffs runs along the snow line with passes where the roads cut through, a high massif rises around the Glimmer Caves, and flat-topped mesas stand out in the dunes.",
+        "Rivers: snowmelt runs down from the mountains into Stillwater Lake, and another river winds from the crags past Brambleton to the oasis in the dunes. Roads cross them on bridges.",
+        "Farms: fenced fields of crops with scarecrows and hay bales around the towns, and Reedport has a proper dock with rowboats tied up.",
+        "The woods get thicker the deeper you go, the meadows have patches of wildflowers, and the Blightmarsh has its own sickly ground and dark water.",
+        "New art throughout: leafy trees, rocks, signposts, flower boxes and fences from the Serene Village pack, and docks, boats, hay and market stalls from the Pixeloles pack."
+    ] },
     { version: "2026.12.218", date: "2026-12-13", title: "Wildbound: steadier wild encounters", items: [
         "Wild critters now show up at an even pace: a fight comes after roughly 11 to 16 steps through tall grass, reeds, snow drifts or moss, instead of being a coin flip on every step.",
         "No more back-to-back ambushes right after a battle, and no long dry spells when you're out looking for a fight.",

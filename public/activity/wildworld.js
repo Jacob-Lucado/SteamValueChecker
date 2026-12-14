@@ -144,8 +144,8 @@ export function catchChance(c) {
 // other areas: house interiors and dungeons. Every area has the same shape: a tile grid, props, and warps.
 export const TILE = 16, MW = 192, MH = 144;
 export const T = { GRASS: 0, TALL: 1, PATH: 2, WATER: 3, TREE: 4, SNOW: 5, DRIFT: 6, CAVE: 7, MOSS: 8, CRYSTAL: 9, ROCK: 10, REEDS: 11, PLAZA: 12, HOUSE: 13, FLOWER: 14, ICE: 15, PINE: 16, SAND: 17, FENCE: 18, BRIDGE: 19,
-  FLOOR: 20, WALL: 21, STAIRS: 22, DOOR: 23, EXIT: 24, DRY: 25, DEADTREE: 26 };
-export const SOLID = new Set([T.WATER, T.TREE, T.CRYSTAL, T.ROCK, T.HOUSE, T.PINE, T.FENCE, T.WALL, T.DEADTREE]);
+  FLOOR: 20, WALL: 21, STAIRS: 22, DOOR: 23, EXIT: 24, DRY: 25, DEADTREE: 26, CLIFF: 27, FIELD: 28 };
+export const SOLID = new Set([T.WATER, T.TREE, T.CRYSTAL, T.ROCK, T.HOUSE, T.PINE, T.FENCE, T.WALL, T.DEADTREE, T.CLIFF]);
 export const WILD_TILE = new Set([T.TALL, T.DRIFT, T.MOSS, T.REEDS, T.DRY]);
 export function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function noise2(seed) {
@@ -191,13 +191,38 @@ function makeOverworld(seed) {
     if (b === "snow") t = v > 0.64 ? T.PINE : w > 0.56 ? T.DRIFT : T.SNOW;
     else if (b === "crag") t = v > 0.7 ? T.ROCK : v < 0.16 ? T.DEADTREE : w > 0.6 ? T.TALL : T.GRASS;
     else if (b === "dunes") t = v > 0.74 ? T.ROCK : v < 0.14 ? T.DEADTREE : w > 0.58 ? T.DRY : T.SAND;
-    else if (b === "forest") t = v > 0.5 ? T.TREE : w > 0.5 ? T.TALL : T.GRASS;
+    else if (b === "forest") { const deep = Math.min(1, (y - 110) / 22); t = v > 0.56 - deep * 0.16 ? T.TREE : w > 0.5 ? T.TALL : T.GRASS; }
     else if (b === "blight") t = v > 0.7 ? T.ROCK : v < 0.18 ? T.DEADTREE : w > 0.55 ? T.TALL : T.GRASS;
     else if (b === "lake") t = v > 0.8 ? T.TREE : w > 0.6 ? T.TALL : T.GRASS;
-    else if (b === "meadow") t = v > 0.79 ? T.TREE : w > 0.57 ? T.TALL : r() < 0.04 ? T.FLOWER : T.GRASS;
+    else if (b === "meadow") t = v > 0.8 ? T.TREE : w > 0.58 ? T.TALL : n3(x / 9, y / 9) > 0.7 && r() < 0.5 ? T.FLOWER : r() < 0.02 ? T.FLOWER : T.GRASS;
     if (isTown(b)) t = b === "frost" ? T.SNOW : b === "camp" ? T.GRASS : r() < 0.05 ? T.FLOWER : T.GRASS;
     set(x, y, t);
   }
+  // Mountains: a ridge of cliffs along the snow line (the roads cut passes through it), a high massif in the northeast
+  // around the Glimmer Caves, cliffs along the top of the map, and a few flat-topped mesas out in the dunes
+  const nr = noise2(seed + 4);
+  for (let x = 0; x < MW; x++) { const yc = 46 + Math.round((nr(x / 11, 3) - 0.5) * 6), th = 1 + Math.round(nr(x / 7, 9) * 2.6); for (let y = yc - th; y <= yc; y++) set(x, y, T.CLIFF); }
+  for (let x = 0; x < MW; x++) for (let y = 1; y <= 2 + Math.round(nr(x / 5, 20) * 3); y++) set(x, y, T.CLIFF);
+  for (let y = 22; y < 56; y++) for (let x = 150; x < MW - 1; x++) { const d = ((x - 176) / 22) ** 2 + ((y - 34) / 13) ** 2 + (nr(x / 4, y / 4) - 0.5) * 0.5; if (d < 1) set(x, y, T.CLIFF); }
+  for (const [mx, my, mr] of [[150, 108, 4], [176, 118, 5], [162, 132, 3], [184, 100, 3]]) for (let y = my - mr; y <= my + mr; y++) for (let x = mx - mr - 2; x <= mx + mr + 2; x++) if (((x - mx) / (mr + 2)) ** 2 + ((y - my) / mr) ** 2 + (nr(x / 3, y / 3) - 0.5) * 0.4 < 1) set(x, y, T.CLIFF);
+  // Rivers: snowmelt runs down from the mountains into Stillwater Lake, and a second river winds from the crags
+  // past Brambleton down to the oasis in the dunes. Roads cross them on bridges.
+  const river = (pts, wide) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 2);
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, wob = (nr(ax + t * (bx - ax), ay / 7 + t * 4) - 0.5) * 7, x = Math.round(ax + (bx - ax) * t + wob * Math.abs(by - ay) / (Math.hypot(bx - ax, by - ay) || 1)), y = Math.round(ay + (by - ay) * t - wob * Math.abs(bx - ax) / (Math.hypot(bx - ax, by - ay) || 1) * 0.6);
+        for (let dy = -1; dy <= wide; dy++) for (let dx = -1; dx <= wide; dx++) {
+          const inside = dx >= 0 && dy >= 0 && dx < wide && dy < wide, t0 = get(x + dx, y + dy);
+          if (inside) set(x + dx, y + dy, biomeAt(x, y) === "snow" && y < 40 ? T.ICE : T.WATER);
+          else if (t0 !== T.WATER && t0 !== T.ICE && t0 !== T.CLIFF && r() < 0.5) set(x + dx, y + dy, biomeAt(x, y) === "snow" ? T.SNOW : r() < 0.5 ? T.REEDS : T.SAND);
+        }
+      }
+    }
+  };
+  river([[74, 8], [70, 26], [66, 44], [58, 56], [48, 62]], 2);
+  river([[148, 56], [132, 70], [118, 96], [126, 110], [150, 118], [162, 122]], 2);
+  river([[20, 100], [14, 112], [22, 126], [30, 140]], 2);
   // Stillwater Lake: a big wobbly lake with islands, ringed with reeds and sand; a frozen pond up north; an oasis in the dunes
   const pond = (cx, cy, rx, ry, water, edge, ring, ns = 3) => {
     for (let y = cy - ry - 4; y <= cy + ry + 4; y++) for (let x = cx - rx - 4; x <= cx + rx + 4; x++) {
@@ -210,6 +235,16 @@ function makeOverworld(seed) {
   pond(130, 14, 9, 5, T.ICE, null, T.SNOW); pond(60, 16, 6, 4, T.ICE, null, T.SNOW);
   pond(168, 122, 6, 4, T.WATER, T.REEDS, T.GRASS);
   pond(120, 130, 4, 3, T.WATER, T.REEDS, T.GRASS);
+  // farms near the towns: fenced fields of crops with a scarecrow and hay
+  const farms = [];
+  const farm = (x0, y0, w, hgt, crop) => {
+    for (let y = y0; y < y0 + hgt; y++) for (let x = x0; x < x0 + w; x++) {
+      const edge = x === x0 || y === y0 || x === x0 + w - 1 || y === y0 + hgt - 1;
+      set(x, y, edge ? (y === y0 + hgt - 1 && x === x0 + (w >> 1) ? T.PATH : T.FENCE) : T.FIELD);
+    }
+    farms.push({ x0, y0, w, h: hgt, crop });
+  };
+  farm(110, 74, 11, 8, 0); farm(110, 86, 9, 7, 2); farm(72, 70, 10, 7, 4); farm(76, 108, 8, 6, 3); farm(148, 72, 7, 6, 5);
   // roads between the towns and out to every corner, wiggling a little
   const path = (x0, y0, x1, y1, wide = 1) => {
     let x = x0, y = y0, guard = 0;
@@ -235,6 +270,7 @@ function makeOverworld(seed) {
       set(hx + 2, hy + 1, T.DOOR); set(hx + 2, hy + 2, T.PATH); set(hx + 2, hy + 3, T.PATH);
       props.houses.push({ x: hx, y: hy, kind: look, inside, snowy: tw.id === "frost" });
       doors.push({ x: hx + 2, y: hy + 1, inside });
+      if (tw.id !== "frost") props.decor.push({ x: hx, y: hy + 2, s: "sv_flowerbox0" }, { x: hx + 3, y: hy + 2, s: "sv_flowerbox0" });
     });
     for (const [dx, dy] of [[-4, -2], [4, -2], [-4, 3], [4, 3]]) props.lamps.push({ x: tw.x + dx, y: tw.y + dy });
   }
@@ -244,16 +280,22 @@ function makeOverworld(seed) {
     { x: 92, y: 24, look: "peasant", name: "Meghan", voice: "meghan", role: "healer" }, { x: 69, y: 106, look: "rogue", name: "Fisher Sean", voice: "sean", role: "guide" },
     { x: 157, y: 68, look: "knight", name: "Miner Ian", voice: "ian", role: "healer" }, { x: 63, y: 103, look: "peasant", name: "Karen", voice: "karen", role: "shop", flip: true });
   props.decor.push(
+    { x: 88, y: 84, s: "px_stall" }, { x: 87, y: 85, s: "px_crate" }, { x: 89, y: 85, s: "px_hay" },
     { x: 90, y: 79, s: "well" }, { x: 102, y: 83, s: "statue" }, { x: 93, y: 86, s: "bench", w: 3 }, { x: 99, y: 86, s: "bench", w: 3 },
     { x: 101, y: 21, s: "statue" }, { x: 60, y: 106, s: "barrel" }, { x: 73, y: 106, s: "crates" }, { x: 163, y: 64, s: "crates" }, { x: 156, y: 63, s: "barrel" },
     // old ruins out in the meadow and the dunes, and lonely markers in the far corners
     { x: 118, y: 62, s: "pillar" }, { x: 122, y: 63, s: "pillar_broken" }, { x: 120, y: 66, s: "runestone" }, { x: 116, y: 66, s: "pillar_broken" },
     { x: 150, y: 112, s: "pillar_broken" }, { x: 156, y: 110, s: "statue" }, { x: 176, y: 128, s: "runestone" }, { x: 30, y: 130, s: "statue" }, { x: 12, y: 12, s: "pillar" }, { x: 182, y: 12, s: "runestone" });
-  for (const d of props.decor) for (let i = 0; i < (d.w ?? 1); i++) { const b = biomeAt(d.x, d.y); set(d.x + i, d.y, b === "snow" || b === "frost" ? T.SNOW : b === "dunes" ? T.SAND : isTown(b) ? T.PLAZA : T.GRASS); }
+  // Reedport's dock reaches out into the lake, with rowboats tied up beside it
+  for (let x = 46; x <= 58; x++) if (get(x, 101) === T.WATER || get(x, 101) === T.REEDS || get(x, 101) === T.SAND) set(x, 101, T.BRIDGE);
+  props.decor.push({ x: 50, y: 99, s: "px_boat", keep: true, walk: true }, { x: 53, y: 103, s: "px_boat", keep: true, walk: true }, { x: 26, y: 70, s: "px_boat", keep: true, walk: true });
+  for (const f of farms) { props.decor.push({ x: f.x0 + 2, y: f.y0 + 2, s: "scarecrow" }, { x: f.x0 + f.w, y: f.y0 + f.h - 1, s: "px_hay" }); }
+  props.farms = farms;
+  for (const d of props.decor) for (let i = 0; i < (d.w ?? 1); i++) { if (d.keep) continue; const b = biomeAt(d.x, d.y); set(d.x + i, d.y, b === "snow" || b === "frost" ? T.SNOW : b === "dunes" ? T.SAND : isTown(b) ? T.PLAZA : T.GRASS); }
   for (const n of props.npcs) set(n.x, n.y, T.PLAZA);
   // dungeon mouths: an arch in a wall of rock
   const mouth = (x, y, to, tx, ty, label) => {
-    for (let yy = y - 3; yy <= y; yy++) for (let xx = x - 3; xx <= x + 3; xx++) set(xx, yy, T.ROCK);
+    for (let yy = y - 3; yy <= y; yy++) for (let xx = x - 3; xx <= x + 3; xx++) set(xx, yy, T.CLIFF);
     for (let yy = y + 1; yy <= y + 3; yy++) for (let xx = x - 2; xx <= x + 2; xx++) set(xx, yy, T.PATH);
     set(x, y, T.DOOR); props.decor.push({ x, y, s: "arch", walk: true }); doors.push({ x, y, to, tx, ty });
     props.signs.push({ x: x + 2, y: y + 2, dir: "e", text: label }); set(x + 2, y + 2, T.PATH);
