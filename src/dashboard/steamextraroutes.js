@@ -2,21 +2,25 @@
 // server.js passes in the helpers it already has (ctx) and merges these routes into its table.
 import { HttpError } from "./http.js";
 import { INVENTORY_GAMES, gameByKey, InventoryError, loadInventory } from "../market.js";
+import { MAX_MARKET_WATCHES } from "../marketstore.js";
 import { followItem, followView, workshopId, WorkshopError } from "../workshop.js";
 
 export function createSteamExtraRoutes(ctx) {
     const { db, session, managedGuild, cooldown, now } = ctx;
     const asHttp = e => (e instanceof InventoryError || e instanceof WorkshopError ? new HttpError(400, e.message) : e);
+    const alertList = userId => db.userMarketWatches(userId).map(w => ({ appId: w.app_id, name: w.name, label: w.label ?? w.name, below: w.below, above: w.above, cents: w.cents ?? null,
+        game: INVENTORY_GAMES.find(g => g.appId === w.app_id)?.short ?? "Steam", url: `https://steamcommunity.com/market/listings/${w.app_id}/${encodeURIComponent(w.name)}` }));
     return {
         // ----- inventory value -----
         "GET /api/inventory": async (req, _b, url) => {
             const s = session(req);
             const game = gameByKey(url.searchParams.get("game") || "cs2");
             const linked = Boolean(db.getSteamLink(s.userId)?.steamid);
-            if (!linked) return { linked: false, games: INVENTORY_GAMES.map(g => ({ key: g.key, name: g.name, short: g.short })) };
+            const alerts = alertList(s.userId);
+            if (!linked) return { linked: false, alerts, games: INVENTORY_GAMES.map(g => ({ key: g.key, name: g.name, short: g.short })) };
             try {
                 const v = await loadInventory({ db, userId: s.userId, game, now: now() });
-                return { linked: true, games: INVENTORY_GAMES.map(g => ({ key: g.key, name: g.name, short: g.short })), inventory: { ...v, items: v.items.slice(0, 600) } };
+                return { linked: true, alerts, appId: game.appId, games: INVENTORY_GAMES.map(g => ({ key: g.key, name: g.name, short: g.short })), inventory: { ...v, items: v.items.slice(0, 600) } };
             } catch (e) { throw asHttp(e); }
         },
         "POST /api/inventory/refresh": async (req, b) => {
@@ -24,6 +28,28 @@ export function createSteamExtraRoutes(ctx) {
             const undo = cooldown?.(s.userId, "invrefresh");
             try { return { inventory: await loadInventory({ db, userId: s.userId, game: gameByKey(String(b?.game ?? "cs2")), refresh: true, now: now() }) }; }
             catch (e) { undo?.(); throw asHttp(e); }
+        },
+        // ----- Market price alerts -----
+        "POST /api/pricealerts": async (req, b) => {
+            const s = session(req);
+            const appId = Number(b?.appId), name = String(b?.name ?? "").trim().slice(0, 300);
+            if (!INVENTORY_GAMES.some(g => g.appId === appId) || !name) throw new HttpError(400, "That item isn't one I can price.");
+            const cents = v => (v === "" || v == null ? null : Math.round(Number(v) * 100));
+            const below = cents(b?.below), above = cents(b?.above);
+            for (const c of [below, above]) if (c != null && (!Number.isFinite(c) || c < 3 || c > 10_000_000)) throw new HttpError(400, "Prices go from $0.03 to $100,000.");
+            if (below == null && above == null) throw new HttpError(400, "Set a below price, an above price, or both.");
+            if (below != null && above != null && below >= above) throw new HttpError(400, "The below price has to be lower than the above price.");
+            const mine = db.userMarketWatches(s.userId);
+            if (mine.length >= MAX_MARKET_WATCHES && !mine.some(w => w.app_id === appId && w.name === name)) throw new HttpError(400, `You're at the limit of ${MAX_MARKET_WATCHES} price alerts. Remove one first.`);
+            const label = b?.label ? String(b.label).slice(0, 120) : null;
+            db.setMarketWatch({ discordId: s.userId, appId, name, label, below, above });
+            db.queueMarketPrice(appId, name, 1_000_000);
+            return { alerts: alertList(s.userId) };
+        },
+        "POST /api/pricealerts/remove": async (req, b) => {
+            const s = session(req);
+            db.removeMarketWatch(s.userId, Number(b?.appId), String(b?.name ?? ""));
+            return { alerts: alertList(s.userId) };
         },
         // ----- Workshop follows -----
         "GET /api/workshop": async (req, _b, url) => {

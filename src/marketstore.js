@@ -27,7 +27,21 @@ CREATE TABLE IF NOT EXISTS inventory_snaps (
     at         INTEGER NOT NULL,
     PRIMARY KEY (discord_id, app_id)
 );
+CREATE TABLE IF NOT EXISTS market_watches (
+    discord_id TEXT NOT NULL,
+    app_id     INTEGER NOT NULL,
+    name       TEXT NOT NULL,
+    label      TEXT,
+    below      INTEGER,
+    above      INTEGER,
+    last_cents INTEGER,
+    fired_at   INTEGER,
+    created    INTEGER NOT NULL,
+    PRIMARY KEY (discord_id, app_id, name)
+);
+CREATE INDEX IF NOT EXISTS market_watches_item ON market_watches(app_id, name);
 `;
+export const MAX_MARKET_WATCHES = 25;
 
 export function marketStore({ run, get, all, clean, now }) {
     /** Prices for these names, as a Map name -> { cents, volume, at }. */
@@ -81,6 +95,29 @@ export function marketStore({ run, get, all, clean, now }) {
             }
             return out;
         },
-        forgetInventoryUser(discordId) { run("DELETE FROM inventory_snaps WHERE discord_id = ?", String(discordId)); }
+        // ----- price alerts on Market items -----
+        setMarketWatch({ discordId, appId, name, label = null, below = null, above = null }) {
+            run(`INSERT INTO market_watches (discord_id, app_id, name, label, below, above, created) VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT(discord_id, app_id, name) DO UPDATE SET label = excluded.label, below = excluded.below, above = excluded.above, fired_at = NULL`,
+            String(discordId), appId, String(name), label, below, above, now());
+        },
+        removeMarketWatch(discordId, appId, name) { return Number(run("DELETE FROM market_watches WHERE discord_id = ? AND app_id = ? AND name = ?", String(discordId), appId, String(name)).changes) > 0; },
+        userMarketWatches(discordId) {
+            return all(`SELECT w.*, p.cents AS cents, p.at AS priced_at FROM market_watches w LEFT JOIN market_prices p ON p.app_id = w.app_id AND p.name = w.name
+                        WHERE w.discord_id = ? ORDER BY w.created DESC`, String(discordId)).map(clean);
+        },
+        countMarketWatches(discordId) { return Number(get("SELECT COUNT(*) AS n FROM market_watches WHERE discord_id = ?", String(discordId))?.n ?? 0); },
+        watchesForItem(appId, name) { return all("SELECT * FROM market_watches WHERE app_id = ? AND name = ?", appId, String(name)).map(clean); },
+        /** Watched items whose price is missing or older than maxAgeMs: the pricer checks these first. */
+        staleWatchedItems(maxAgeMs) {
+            return all(`SELECT DISTINCT w.app_id, w.name FROM market_watches w LEFT JOIN market_prices p ON p.app_id = w.app_id AND p.name = w.name
+                        WHERE p.at IS NULL OR p.at < ?`, now() - maxAgeMs).map(clean);
+        },
+        /** firedAt: a time when an alert just went out, null once the price is back outside the line, undefined to leave it. */
+        noteWatchPrice(discordId, appId, name, cents, firedAt) {
+            if (firedAt === undefined) run("UPDATE market_watches SET last_cents = ? WHERE discord_id = ? AND app_id = ? AND name = ?", cents, String(discordId), appId, String(name));
+            else run("UPDATE market_watches SET last_cents = ?, fired_at = ? WHERE discord_id = ? AND app_id = ? AND name = ?", cents, firedAt, String(discordId), appId, String(name));
+        },
+        forgetInventoryUser(discordId) { run("DELETE FROM inventory_snaps WHERE discord_id = ?", String(discordId)); run("DELETE FROM market_watches WHERE discord_id = ?", String(discordId)); }
     };
 }

@@ -90,16 +90,37 @@ export async function fetchMarketPrice(appId, name, { fetchImpl = globalThis.fet
  * The background job: price the next few queued items, about one every three and a half seconds.
  * Stops for a few minutes when the Market says to slow down.
  */
-export function createMarketPricer({ db, fetchImpl = globalThis.fetch, sleep = ms => new Promise(r => setTimeout(r, ms)), now = () => Date.now(), log = () => {} }) {
+/** Watched items get looked at again every few hours, not once a day. */
+export const WATCH_TTL_MS = 3 * 3600_000;
+const WATCH_PRIO = 1_000_000;
+
+/**
+ * Checks price alerts on one item after its price comes in. Each alert fires once when the price crosses its line,
+ * and is ready again after the price goes back. Returns the alerts that just fired.
+ */
+export function checkWatches(db, appId, name, cents, at = Date.now()) {
+    const fired = [];
+    if (!cents) return fired; // no listings right now: say nothing
+    for (const w of db.watchesForItem(appId, name)) {
+        const hit = (w.below != null && cents <= w.below) ? "below" : (w.above != null && cents >= w.above) ? "above" : null;
+        if (hit && !w.fired_at) { db.noteWatchPrice(w.discord_id, appId, name, cents, at); fired.push({ ...w, cents, hit }); }
+        else db.noteWatchPrice(w.discord_id, appId, name, cents, hit ? undefined : null);
+    }
+    return fired;
+}
+
+export function createMarketPricer({ db, fetchImpl = globalThis.fetch, sleep = ms => new Promise(r => setTimeout(r, ms)), now = () => Date.now(), log = () => {}, onAlert = () => {} }) {
     let pausedUntil = 0, priced = 0;
     async function tick({ max = 15, gapMs = 3500 } = {}) {
         if (now() < pausedUntil) return { skipped: "paused" };
+        for (const w of db.staleWatchedItems(WATCH_TTL_MS)) db.queueMarketPrice(w.app_id, w.name, WATCH_PRIO);
         const next = db.nextMarketPrices(max);
         let done = 0;
         for (const q of next) {
             try {
                 const p = await fetchMarketPrice(q.app_id, q.name, { fetchImpl });
                 db.setMarketPrice(q.app_id, q.name, p.cents, p.volume); done++; priced++;
+                for (const a of checkWatches(db, q.app_id, q.name, p.cents, now())) { try { await onAlert(a); } catch (err) { log(`market alert for ${a.discord_id} failed: ${err.message}`); } }
             } catch (e) {
                 if (e.rateLimited) { pausedUntil = now() + 5 * 60_000; log(`market prices: Steam asked to slow down, resting 5 minutes (${db.marketQueueSize()} waiting)`); break; }
                 db.dropMarketQueued(q.app_id, q.name); // a bad name shouldn't block the queue; it comes back next time someone looks

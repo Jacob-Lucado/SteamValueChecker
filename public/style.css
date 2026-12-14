@@ -3053,3 +3053,9 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .ws-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ws-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) { .inv-side { align-items: flex-start; } .inv-total { font-size: 34px; } }
+.inv-bell { margin-top: 6px; align-self: flex-start; }
+.inv-bell.on { border-color: #f5c542; color: #f5c542; }
+.inv-alert-form { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.inv-alert-form input { width: 84px; }
+.inv-alert-list { display: grid; gap: 8px; }
+.inv-alert { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }

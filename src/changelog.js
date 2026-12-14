@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.240", date: "2026-12-14", title: "Market price alerts", items: [
+        "New: Market price alerts. `/me steam pricealert` picks any item from your inventory (or paste its Market link), and you get a DM when it drops under or climbs over your price. Up to 25 at a time, each checked every few hours.",
+        "Each alert goes off once when the price crosses your line, and is ready again after the price moves back. No spam if it hovers there.",
+        "On the dashboard's Inventory value page, every item now has a bell button to set an alert right there, and your alerts are listed at the top.",
+        "Shortened a few `/me` command descriptions to make room."
+    ] },
     { version: "2026.12.239", date: "2026-12-14", title: "Inventory value and Workshop updates", items: [
         "New: inventory value. `/me steam inventory` shows what your CS2, TF2, Dota 2 or Rust items, or your Steam trading cards, backgrounds and emoticons, are worth on the Steam Community Market, with your most valuable items listed. Add `public:True` to show it off.",
         "Prices are looked up a few a minute, rarest items first (knives and gloves before cases), and shared by everyone, so the bigger the community, the faster everything gets priced.",

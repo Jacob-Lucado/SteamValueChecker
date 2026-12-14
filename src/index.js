@@ -154,7 +154,7 @@ import { createTicketHandlers } from "./tickethandlers.js";
 import { createCodeHandlers } from "./codeshandlers.js";
 import { runCodes } from "./codes.js";
 import { createFeedHealth, unblockGuild } from "./feedhealth.js";
-import { createInventoryHandlers } from "./inventoryhandlers.js";
+import { createInventoryHandlers, priceAlertMessage } from "./inventoryhandlers.js";
 import { createWorkshopHandlers } from "./workshophandlers.js";
 import { createMarketPricer } from "./market.js";
 import { pollWorkshop } from "./workshop.js";
@@ -280,7 +280,7 @@ const redeemUi = createRedeemHandlers({ db, publicUrl: cfg.dashboard?.publicUrl 
 const steamUi = createSteamHandlers({ db, itad, apiKey: cfg.steamApiKey, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const inventoryUi = createInventoryHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const workshopUi = createWorkshopHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
-const marketPricer = createMarketPricer({ db, log: m => console.log(`[market] ${m}`) });
+const marketPricer = createMarketPricer({ db, log: m => console.log(`[market] ${m}`), onAlert: a => discord.sendDm(a.discord_id, priceAlertMessage(a)) });
 const profileUi = createProfileHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const cardUi = createCardHandlers({ db, itad, nowPlaying, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const fx = createFx();
@@ -1223,7 +1223,7 @@ async function onInteraction(i, again = false) {
     }
     if (i.isStringSelectMenu?.() && i.customId === FEATURE_PICK) return handleFeaturesPick(i, db);
     if (i.isAutocomplete()) {
-        try { await (i.commandName === "tag" ? toolsUi.tagAutocomplete(i) : i.commandName === "giveaway" ? gw.handleAutocomplete(i) : i.commandName === "music" ? (musicUi?.handleAutocomplete(i) ?? i.respond([])) : handlers.handleAutocomplete(i)); } catch (err) { console.error(`[autocomplete] ${err.name}: ${err.message}`); }
+        try { await (i.commandName === "steam" && i.options.getSubcommand(false) === "pricealert" ? inventoryUi.autocomplete(i) : i.commandName === "tag" ? toolsUi.tagAutocomplete(i) : i.commandName === "giveaway" ? gw.handleAutocomplete(i) : i.commandName === "music" ? (musicUi?.handleAutocomplete(i) ?? i.respond([])) : handlers.handleAutocomplete(i)); } catch (err) { console.error(`[autocomplete] ${err.name}: ${err.message}`); }
         return;
     }
     if ((i.isButton() || i.isAnySelectMenu?.() || i.isModalSubmit()) && i.customId.startsWith(PANEL_PREFIX)) return panels.handle(i);
@@ -1319,7 +1319,7 @@ async function onInteraction(i, again = false) {
             }
             case "redeem": return await redeemUi.handle(i);
             case "compare": return await handlers.handleCompare(i);
-            case "steam": { const sub = i.options.getSubcommand(); return sub === "verify" ? await communityUi.verify(i) : sub === "inventory" ? await inventoryUi.handle(i) : await steamUi.handle(i); }
+            case "steam": { const sub = i.options.getSubcommand(); return sub === "verify" ? await communityUi.verify(i) : sub === "inventory" ? await inventoryUi.handle(i) : sub === "pricealert" ? await inventoryUi.alert(i) : await steamUi.handle(i); }
             case "workshop": return await workshopUi.handle(i);
             case "profilecard": return await cardUi.handle(i);
             case "profile": return await profileUi.handle(i);
