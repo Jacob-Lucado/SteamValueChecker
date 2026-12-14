@@ -234,7 +234,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   let me = { x: S.x, y: S.y, fx: S.x, fy: S.y, dir: "down", moving: null, t0: 0, step: 0, ms: STEP_MS }, pal = { x: S.x, y: S.y + 1, fx: S.x, fy: S.y + 1 };
   const ghosts = new Map(); // other players, smoothed
   let mode = "walk", battle = null, dialog = null, place = null, banner = null;
-  let sinceFight = 0, lastPos = "", teamSig = "", alive = true, raf = 0, music = null, offAt = 0, warping = false;
+  let lastPos = "", teamSig = "", alive = true, raf = 0, music = null, offAt = 0, warping = false;
   const myHash = hash(meSeat()?.id ?? "me"), myLook = LOOKS[myHash % 4], myVoice = VOICE_OF[myLook][(myHash >> 3) % 2];
   let faceLeft = false;
   const voice = (who, line) => sfx?.sample?.(`vo_${who}_${line}`, { vol: 0.95 });
@@ -390,13 +390,18 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     if (w) { goTo(w.to, w.x, w.y, w.dir); return; }
     const t = A.tiles[me.y * A.w + me.x], pn = placeName();
     if (pn !== place) { place = pn; banner = { text: pn, until: performance.now() + 2500 }; }
-    const wildHere = WILD_TILE.has(t) || (A.kind !== "world" && A.kind !== "room" && Math.random() < 0.25);
-    if (wildHere && A.kind !== "room") {
-      if (WILD_TILE.has(t) && Math.random() < 0.35) sfx?.sample?.("grass_shuffle", { vol: 0.25, rate: 0.9 + Math.random() * 0.3 });
-      sinceFight++;
-      if (sinceFight >= 4 && leadIdx() >= 0 && Math.random() < 0.13 && getGame()?.phase === "explore") { sinceFight = 0; startWild(encounter(A, me.x, me.y, Math.random)); }
-    }
+    // Encounters come at an even pace: each fight is a set amount of walking through wild ground after the last one
+    // (with a little give either way), never back to back, and never a long dry spell while you're in the grass.
+    if (A.kind === "room" || getGame()?.phase !== "explore") return;
+    const wild = WILD_TILE.has(t), floor = A.kind !== "world" && !wild;
+    if (!wild && !floor) return;
+    if (wild && Math.random() < 0.35) sfx?.sample?.("grass_shuffle", { vol: 0.25, rate: 0.9 + Math.random() * 0.3 });
+    fightSteps -= wild ? 1 : 0.4; // bare cave floor counts for less than the moss
+    if (fightSteps > 0 || leadIdx() < 0 || performance.now() - lastFight < 6000) return;
+    fightSteps = nextGap(); startWild(encounter(A, me.x, me.y, Math.random));
   }
+  const nextGap = () => 11 + Math.floor(Math.random() * 6); // 11 to 16 steps of wild ground between fights
+  let fightSteps = nextGap(), lastFight = 0;
   function goTo(to, x, y, dir) {
     const B2 = AREAS[to]; if (!B2) return;
     warping = true; keys.clear(); fade.classList.add("on");
@@ -645,7 +650,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     await line(B, `Go, ${nm(B.mine)}!`, 800);
     wildMenu(B);
   }
-  function endWild(text) { mode = "walk"; battle = null; over.replaceChildren(); persist(); sendTeam(); if (text) say(text); drawHud(); canvas.focus({ preventScroll: true }); }
+  function endWild(text) { lastFight = performance.now(); mode = "walk"; battle = null; over.replaceChildren(); persist(); sendTeam(); if (text) say(text); drawHud(); canvas.focus({ preventScroll: true }); }
   function wildMenu(B) {
     B.msg.textContent = `What will ${nm(B.mine)} do?`;
     B.menuEl.replaceChildren(

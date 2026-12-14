@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.218", date: "2026-12-13", title: "Wildbound: steadier wild encounters", items: [
+        "Wild critters now show up at an even pace: a fight comes after roughly 11 to 16 steps through tall grass, reeds, snow drifts or moss, instead of being a coin flip on every step.",
+        "No more back-to-back ambushes right after a battle, and no long dry spells when you're out looking for a fight.",
+        "In caves and ruins, plain floor counts a little toward the next encounter and glowing moss counts fully."
+    ] },
     { version: "2026.12.217", date: "2026-12-13", title: "Wildbound: a whole world to explore", items: [
         "The map is four times bigger, with four towns: Brambleton, Frosthollow up in the snow, Reedport on the big lake, and Crag Camp out east.",
         "New places: the Ashen Crags, the Dustbowl Dunes, and the creepy Blightmarsh in the southwest, plus islands and bridges across Stillwater Lake.",
