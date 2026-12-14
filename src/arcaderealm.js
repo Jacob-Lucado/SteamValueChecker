@@ -90,7 +90,8 @@ function player(W, u) {
   else {
     // new faces show up in a little circle around spawn, not all on the same block
     const a = W.players.size * 2.4, x = Math.floor(W.spawn[0] + Math.cos(a) * 2.5), z = Math.floor(W.spawn[2] + Math.sin(a) * 2.5), gy = W.world.ground(x, z);
-    if (W.players.size && gy > SEA && Math.abs(gy + 1 - W.spawn[1]) < 4) [p.x, p.y, p.z] = [x + 0.5, gy + 1, z + 0.5]; else [p.x, p.y, p.z] = W.spawn;
+    const top = W.world.get(x, gy, z);
+    if (W.players.size && gy > SEA && Math.abs(gy + 1 - W.spawn[1]) < 4 && solid(top) && ![B.LEAVES, B.NEEDLES, B.FRONDS, B.JUNGLE_LEAVES, B.CHERRY_LEAVES, B.CACTUS].includes(top)) [p.x, p.y, p.z] = [x + 0.5, gy + 1, z + 0.5]; else [p.x, p.y, p.z] = W.spawn;
   }
   // the starting kit for someone new
   if (!p.inv) { p.inv = Array(SLOTS).fill(null); p.inv[0] = { id: 104, n: 1 }; p.inv[1] = { id: 105, n: 1 }; p.inv[2] = { id: B.TORCH, n: 8 }; p.inv[3] = { id: 108, n: 3 }; }

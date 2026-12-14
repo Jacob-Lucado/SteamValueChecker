@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.227", date: "2026-12-14", title: "Blocklands: new block textures", items: [
+        "Blocklands has brand new block textures, four times sharper than before: grass, dirt, stone, ores, wood, leaves, sand, bricks, wool and plenty more. Most of them come from Wolf's texture pack. Thanks, Wolf!",
+        "Far-off blocks look smoother now instead of shimmering as you move.",
+        "New players no longer spawn on top of a tree."
+    ] },
     { version: "2026.12.226", date: "2026-12-14", title: "Blocklands looks better", items: [
         "Blocklands has a real sky now: deep blue overhead fading into haze at the horizon, with a warm glow around the sun at dawn and dusk, and a glowing sun and moon.",
         "Soft clouds drift across the sky, and they thicken and darken when rain or a storm rolls in.",
