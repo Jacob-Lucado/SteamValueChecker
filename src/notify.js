@@ -4,7 +4,21 @@
 
 export const MAX_DM_FAILURES_BEFORE_NOTE = 3;
 /** A notification may open our own pages or a store page; the service worker only follows same-site paths, so others fall back to the alerts page. */
-const safeUrl = u => { try { const x = new URL(u); return /(^|\.)steamvaluechecker\.com$/.test(x.hostname) ? x.pathname + x.search : "/alerts"; } catch { return String(u).startsWith("/") ? u : "/alerts"; } };
+// Where a browser notification opens: the alert's own link (a store page, a code, a giveaway), else the dashboard page for that kind of alert.
+const PAGE_FOR = { alert: "/deals", bundle: "/bundles", free: "/free", codes: "/codes", promo: "/promos", playtest: "/playtests", digest: "/notifications", friend: "/friends",
+    release: "/calendar", news: "/notifications", dlc: "/wishlist", smart: "/foryou", nudge: "/library", yearly: "/wrapped", refund: "/library", milestones: "/library", reminder: "/reminders" };
+const pageFor = type => PAGE_FOR[type] ?? PAGE_FOR[String(type).replace(/s$/, "")] ?? "/notifications";
+const safeUrl = (u, type) => {
+    try { const x = new URL(u); if (/(^|\.)steamvaluechecker\.com$/.test(x.hostname)) return x.pathname + x.search + x.hash; return x.protocol === "https:" || x.protocol === "http:" ? x.href : pageFor(type); }
+    catch { return String(u ?? "").startsWith("/") ? String(u) : pageFor(type); }
+};
+/** The link a notification should open: the embed's link, else the first link button, else the page for its type. */
+const linkFor = (payload, type) => {
+    const e = payload.embeds?.[0];
+    const btn = (payload.components ?? []).flatMap(r => r?.components ?? r?.toJSON?.().components ?? []).find(c => c?.url || c?.data?.url);
+    const u = e?.url ?? e?.data?.url ?? btn?.url ?? btn?.data?.url;
+    return u ? safeUrl(u, type) : pageFor(type);
+};
 
 /**
  * `discord` needs: sendDm(userId, payload) and sendChannel(channelId, payload), both throwing on failure.
@@ -52,7 +66,7 @@ export function createNotifier({ db, discord, push = null }) {
         if (push && db.countPushSubs?.(user.discord_id)) {
             try {
                 const e = payload.embeds?.[0];
-                const n = await push.send(user.discord_id, { title: e?.title ?? "Steam Value Checker", body: e?.description ?? payload.content ?? "", url: e?.url ? safeUrl(e.url) : "/alerts", tag: `${type}:${String(e?.url ?? e?.title ?? Date.now()).slice(0, 80)}` }); // one per deal, so alerts stack instead of replacing each other
+                const n = await push.send(user.discord_id, { title: e?.title ?? "Steam Value Checker", body: e?.description ?? payload.content ?? "", url: linkFor(payload, type), tag: `${type}:${String(e?.url ?? e?.title ?? Date.now()).slice(0, 80)}` }); // one per deal, so alerts stack instead of replacing each other
                 if (n > 0) { record(user, type, payload, meta); return { ok: true, via: "push" }; }
             } catch { /* fall back to the DM */ }
         }
