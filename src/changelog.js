@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.230", date: "2026-12-14", title: "Bigger games, better footsteps", items: [
+        "Blocklands and the other 3D games now fill the whole Activity window, edge to edge. The game menu buttons tuck into a small bar on the right edge and light up when you hover over them.",
+        "Fixed big mode stopping partway across the screen and leaving an empty space on the right.",
+        "New footsteps in Blocklands: real recorded steps, softer and quieter, with a different sound for grass, gravel, stone, wood and snow."
+    ] },
     { version: "2026.12.229", date: "2026-12-14", title: "Blocklands: better sound", items: [
         "Blocklands sounds a lot better. TNT and Boomers go off with real explosions, thunder rumbles after the lightning, and the Bone Colossus' slam shakes the ground.",
         "Footsteps match what you're walking on: grass, gravel, snow and wood each sound different.",

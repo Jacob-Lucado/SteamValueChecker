@@ -32,11 +32,11 @@ const AO = [0.5, 0.66, 0.83, 1];
 const tileUV = (c, r, du, dv) => [(c + 0.002 + du * 0.996) / 16, 1 - (r + 1 - 0.002 - dv * 0.996) / 16];
 const iconOf = s => { if (!s) return null; if (s.id === "w") return { icon: LOOT[s.key]?.kind === "blade" ? "broadsword" : "sword", color: RARITY[s.r]?.color }; const b = BLOCKS[s.id]; if (b) return { tex: b.id === B.GRASS ? b.top : b.cross ? b.tex : b.tex }; const it = ITEMS[s.id]; return it?.icon ? { icon: it.icon, color: it.iconColor ?? "#ff6b8a" } : { tex: it?.tex }; };
 // the sounds a block makes
-const MAT = { stone: { brk: ["stone_on_stone", "brick_on_brick", "bricks_crunchy"], put: "bricks_place", step: "foley_footstep_concrete_" }, dirt: { brk: ["shovel_dig", "land_in_dirt"], put: "land_in_dirt", step: "digital_footstep_gravel_" },
-  grass: { brk: ["grass_shuffle", "land_in_grass"], put: "land_in_grass", step: "digital_footstep_grass_" }, sand: { brk: ["land_in_sand"], put: "land_in_sand", step: "digital_footstep_gravel_" },
-  snow: { brk: ["land_in_sand"], put: "land_in_sand", step: "digital_footstep_snow_" },
-  wood: { brk: ["wood", "wood_2", "wood_on_wood"], put: "wood_small_drop", step: "digital_footstep_wood_" }, leaves: { brk: ["leaves_chop", "leaf_scrunch_1", "leaf_scrunch_3"], put: "leaves_rustle", step: "digital_footstep_grass_" },
-  glass: { brk: ["glass_ping_big", "glass_ping_small"], put: "glass_ping_small", step: "foley_footstep_concrete_" } };
+const MAT = { stone: { brk: ["stone_on_stone", "brick_on_brick", "bricks_crunchy"], put: "bricks_place", step: "step_stone_" }, dirt: { brk: ["shovel_dig", "land_in_dirt"], put: "land_in_dirt", step: "step_gravel_" },
+  grass: { brk: ["grass_shuffle", "land_in_grass"], put: "land_in_grass", step: "step_grass_" }, sand: { brk: ["land_in_sand"], put: "land_in_sand", step: "step_gravel_" },
+  snow: { brk: ["land_in_sand"], put: "land_in_sand", step: "step_soft_" },
+  wood: { brk: ["wood", "wood_2", "wood_on_wood"], put: "wood_small_drop", step: "step_wood_" }, leaves: { brk: ["leaves_chop", "leaf_scrunch_1", "leaf_scrunch_3"], put: "leaves_rustle", step: "step_soft_" },
+  glass: { brk: ["glass_ping_big", "glass_ping_small"], put: "glass_ping_small", step: "step_stone_" } };
 const matOf = id => (id === B.SNOW ? MAT.snow : MAT[BLOCKS[id]?.sound] ?? MAT.stone);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -44,9 +44,9 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   const snd = (name, o) => sfx?.sample?.(name, o);
   sfx?.preload?.(["stone_on_stone", "brick_on_brick", "bricks_place", "shovel_dig", "land_in_dirt", "grass_shuffle", "land_in_grass", "land_in_sand", "wood", "wood_2", "wood_on_wood", "wood_small_drop",
     "leaf_scrunch_1", "leaf_scrunch_2", "leaf_scrunch_3", "glass_ping_small", "punch", "punch_2", "sword_slice", "swipe", "crunch_quick", "bone_snap", "splat_quick", "whoosh_1", "cork_stabbed", "munching_food", "explosion_large", "explosion_medium", "fire_lighting", "door_open", "door_close", "elastic_twang", "throw", "harsh_thud", "impact_heavy_dull", "impact_wet", "stone_rumble", "drink_slurp", "heart_collect", "human_gulp", "water_splashing", "leaves_chop", "leaves_rustle", "bricks_crunchy", "glass_ping_big",
-    ...["grass", "gravel", "snow", "wood"].flatMap(m => [1, 2, 3, 4].map(i => `digital_footstep_${m}_${i}`)),
+    ...["grass", "gravel", "stone", "wood", "soft"].flatMap(m => [1, 2, 3, 4].map(i => `step_${m}_${i}`)),
     "item_equip", "weapon_equip", "wood_small_gather", "pop_2", "chest_open", "creaky_door_short", "coin_collect", "gem_collect", "splash_quick", "human_breathe_out", "horror_sting", "harpsichord_chime_positive",
-    ...[1, 2, 3, 4].flatMap(i => [`foley_footstep_gravel_${i}`, `foley_footstep_concrete_${i}`]), "foley_footstep_vinyl_1", "foley_footstep_vinyl_2"]);
+    "land_in_dirt"]);
 
   // ---- page ----
   const canvas = document.createElement("canvas"); canvas.className = "vs-canvas bl-canvas"; canvas.tabIndex = 0;
@@ -804,7 +804,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     if (me.inWater && !me.wasWater && me.vy < -4) snd(me.vy < -10 ? "water_splashing" : "splash_quick", { vol: 0.6 }); me.wasWater = me.inWater;
     if (me.y < -20 && !flying) { me.y = H; me.vy = 0; send({ t: "hurt", dmg: 20, why: "fall" }); }
     // footsteps
-    const moved = Math.hypot(me.vx, me.vz) * dt; if (ground && moved > 0) { me.stepAcc += moved; if (me.stepAcc > (sprint ? 2.4 : 1.9)) { me.stepAcc = 0; const under = world.get(Math.floor(me.x), Math.floor(me.y - 0.5), Math.floor(me.z)); if (under) snd(matOf(under).step + (1 + Math.floor(Math.random() * (matOf(under).step.includes("vinyl") ? 2 : 4))), { vol: 0.35 }); } }
+    const moved = Math.hypot(me.vx, me.vz) * dt; if (ground && moved > 0) { me.stepAcc += moved; if (me.stepAcc > (sprint ? 2.4 : 1.9)) { me.stepAcc = 0; const under = world.get(Math.floor(me.x), Math.floor(me.y - 0.5), Math.floor(me.z)); if (under) snd(matOf(under).step + (1 + Math.floor(Math.random() * 4)), { vol: sprint ? 0.32 : 0.24, rate: 0.92 + Math.random() * 0.16 }); } }
     if (performance.now() > sendAt) { sendAt = performance.now() + 100; send({ t: "in", x: +me.x.toFixed(2), y: +me.y.toFixed(2), z: +me.z.toFixed(2), yaw: +me.yaw.toFixed(2), pitch: +me.pitch.toFixed(2), held }); }
   }
 
