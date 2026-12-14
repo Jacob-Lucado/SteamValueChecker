@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.236", date: "2026-12-14", title: "Quieter behind the scenes", items: [
+        "When the bot has no way to reach someone (DMs closed and no shared server or alert channel), it now holds their price alerts and tries again once a day instead of every hour."
+    ] },
     { version: "2026.12.235", date: "2026-12-14", title: "Sharper TVs", items: [
         "The TVs in Blocklands show a much sharper picture now: higher-quality clips and a lighter old-TV effect."
     ] },

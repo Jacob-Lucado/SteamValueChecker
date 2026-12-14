@@ -66,16 +66,19 @@ test("a member who opts for channel delivery gets no DM at all", async () => {
     assert.deepEqual(t.sent.map(x => x.via), ["channel"]);
 });
 
-test("failed delivery is not marked as alerted, so it retries next run", async () => {
+test("failed delivery is not marked as alerted; a member who can't be reached is set aside for a day, then tried again", async () => {
     const t = setup({ dmFails: true, prices: { a: { deals: [deal(10, 20)] } } });
     on(t.db, "u1", ["a"]); // no alert channel set
     const s1 = await runCycle(t);
-    assert.deepEqual([s1.delivered, s1.failed], [0, 1]);
+    assert.deepEqual([s1.delivered, s1.failed, s1.unreachable], [0, 1, 1]);
     assert.equal(t.db.listItems("u1")[0].last_alert_price, null);
-    // DMs open up later
+    // DMs open up later, but within the day the alert waits (no hourly retries at someone who can't be reached)
     const t2 = { ...t, notifier: createNotifier({ db: t.db, discord: { sendDm: async (id, p) => t.sent.push({ via: "dm", id, p }), sendChannel: async () => {} } }) };
     const s2 = await runCycle(t2);
-    assert.equal(s2.delivered, 1);
+    assert.deepEqual([s2.delivered, s2.paused], [0, 1]);
+    // a day later it goes out
+    const s3 = await runCycle({ ...t2, now: () => Date.now() + 25 * 3_600_000 });
+    assert.equal(s3.delivered, 1);
 });
 
 test("channel delivery with a broken channel fails cleanly", async () => {

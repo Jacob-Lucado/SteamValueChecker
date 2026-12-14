@@ -618,7 +618,9 @@ client.once(Events.ClientReady, c => {
     sched(
         async () => {
             const s = await runCycle({ db, itad, notifier, voiceMap, log: m => console.log(`[alerts] ${m}`) });
-            console.log(`[alerts] checked ${s.checked} items, ${s.alerts} alerts, ${s.delivered} delivered, ${s.failed - (s.unreachable ?? 0)} failed, ${s.unreachable ?? 0} to members who can't be reached, ${s.deferred} held for quiet hours${describeFailures(s) ? `. Why: ${describeFailures(s)}` : ""}`);
+            { const real = s.failed - (s.unreachable ?? 0), why = real ? describeFailures(s) : "";
+              // worded so a normal hour (nothing actually broken) isn't flagged as a problem in the log channel
+              console.log(`[alerts] checked ${s.checked} items, ${s.alerts} alerts, ${s.delivered} delivered${real ? `, ${real} failed` : ""}${s.unreachable ? `, ${s.unreachable} set aside for members with no way to reach them (tried again tomorrow)` : ""}${s.paused ? `, ${s.paused} paused for unreachable members` : ""}${s.deferred ? `, ${s.deferred} held for quiet hours` : ""}${why ? `. Why: ${why}` : ""}`); }
             beat.alerts = Date.now();
             await ops.cycleDone(s);
         },

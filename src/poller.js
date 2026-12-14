@@ -104,6 +104,9 @@ export async function runCycle({ db, itad, notifier, voiceMap = null, now = () =
         stats.alerts += list.length;
         const user = db.getUser(userId);
         if (!user) continue;
+        // Someone the bot had no way to reach (DMs closed, no alert channel, usually no shared server any more) is tried again once a day, not every run.
+        const pausedUntil = Number(db.getMeta?.(`unreach:${userId}`) ?? 0);
+        if (pausedUntil > now()) { stats.paused = (stats.paused ?? 0) + list.length; continue; }
         // Quiet hours hold back alerts, except for games the member starred as a priority.
         const quiet = isQuiet(user, now());
         const sendable = quiet ? list.filter(h => h.item.priority) : list;
@@ -142,6 +145,7 @@ export async function runCycle({ db, itad, notifier, voiceMap = null, now = () =
             const res = await notifier.deliver(user, payload, "alert");
             if (res.ok) {
                 stats.delivered += part.length;
+                if (Number(db.getMeta?.(`unreach:${userId}`) ?? 0)) db.setMeta?.(`unreach:${userId}`, "0");
                 for (const a of part) {
                     db.markAlerted(a.item.id, a.now.price);
                     if (a.item.source === "watch") db.removeWatch(userId, a.item.itad_id); // a /games watch is one-shot
@@ -150,8 +154,13 @@ export async function runCycle({ db, itad, notifier, voiceMap = null, now = () =
             } else {
                 stats.failed += part.length;
                 // A member with DMs closed and no alert channel is on them, not a bot fault, so it isn't counted toward an outage alert.
-                if (res.reason === "dm_failed_no_channel" || res.reason === "restricted" || res.permanent) stats.unreachable += part.length;
-                if (res.detail && !(res.reason === "dm_failed_no_channel" || res.reason === "restricted" || res.permanent)) stats.lastFailure = `${res.reason}, ${res.detail}`;
+                const unreachable = res.reason === "dm_failed_no_channel" || res.reason === "restricted" || res.permanent;
+                if (unreachable) {
+                    // expected and nobody's fault: set it aside for a day and keep it out of the logs
+                    stats.unreachable += part.length; db.setMeta?.(`unreach:${userId}`, String(now() + 24 * 3_600_000));
+                    continue;
+                }
+                if (res.detail) stats.lastFailure = `${res.reason}, ${res.detail}`;
                 noteFailure(stats, user, res, part.length);
                 log(`delivery failed (${res.reason}${res.detail ? `: ${res.detail}` : ""}) in server ${user.guild_id ?? "none"}`);
             }

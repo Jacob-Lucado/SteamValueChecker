@@ -6,6 +6,9 @@ export const MODES = { off: "Off", problems: "Problems only", all: "Everything" 
 const META_MODE = "logfeed_mode", META_CHANNEL = "logfeed_channel";
 const PROBLEM = /\b(failed|failure|could not|couldn't|can't|cannot|degraded|timed out|timeout|crash|unhandled|refused)\b/i;
 const ICON = { error: "🔴", warn: "🟠", info: "⚪", activity: "🔵" };
+// Expected, already-handled noise that "Problems only" leaves out (it still goes to the Fly logs):
+// members the bot can't DM because they share no server with it, one-off source timeouts (the degraded/back-to-normal notices cover real outages), and rate-limit retries.
+const QUIET = /dm_failed_no_channel|\b50278\b|no mutual guilds|\(partial\)|aborted due to timeout|\brate_limited\b/i;
 
 export function createLogFeed({ db, send, guildName = () => null, now = () => Date.now(), windowMs = 20_000, perMinute = 5, timer = setTimeout }) {
     const queue = new Map();
@@ -19,6 +22,7 @@ export function createLogFeed({ db, send, guildName = () => null, now = () => Da
     function wanted(entry) {
         const m = mode();
         if (m === "off") return false;
+        if (m === "problems" && entry.level !== "error" && QUIET.test(entry.text)) return false;
         if (entry.level === "error" || entry.level === "warn") return true;
         if (m === "all") return true;
         return entry.level === "info" && PROBLEM.test(entry.text);
