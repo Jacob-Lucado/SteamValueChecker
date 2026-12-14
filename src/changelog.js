@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.226", date: "2026-12-14", title: "Blocklands looks better", items: [
+        "Blocklands has a real sky now: deep blue overhead fading into haze at the horizon, with a warm glow around the sun at dawn and dusk, and a glowing sun and moon.",
+        "Soft clouds drift across the sky, and they thicken and darken when rain or a storm rolls in.",
+        "Water moves now. It ripples, reflects the sky, and catches the sun.",
+        "Grass, flowers and crops sway in the breeze, and torchlight flickers a little.",
+        "Fixed a Blood Moon bug: the sky code read a value before it was set, which would have broken the game during a Blood Moon."
+    ] },
     { version: "2026.12.225", date: "2026-12-14", title: "Blocklands: shipwrecks, portals and new monsters", items: [
         "Shipwrecks now wash up along the coasts, with a chest or two still aboard. Look for the snapped mast.",
         "Ruined portals: broken obsidian gateways on scorched ground, with a chest of gold, rubies and sometimes a good blade nearby.",

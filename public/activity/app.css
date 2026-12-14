@@ -866,3 +866,6 @@ body.bigmode .top { margin-bottom: 4px; }
 .bl-boss-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #b5302a, #e8644a); transition: width .25s ease-out; }
 .bl-boss.mad .bl-boss-bar i { background: linear-gradient(90deg, #d11a1a, #ff4d2e); }
 @media (prefers-reduced-motion: reduce) { .bl-chill, .bl-boss-bar i { transition: none; } }
+
+/* a soft vignette over Blocklands, for a bit of depth */
+.vs-hud.bl::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, .28) 100%); z-index: 0; }
