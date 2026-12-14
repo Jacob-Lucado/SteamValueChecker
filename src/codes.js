@@ -24,7 +24,7 @@ export function describeGames(keys) {
 export function codeView(c, at = Date.now()) {
     const game = gameByKey(c.game);
     return { id: c.id, code: c.code, game: c.game, gameTitle: game?.title ?? c.game, art: gameArt(game, ""), accent: hex(game?.color), provider: game?.provider ?? "shift", platform: c.platform, reward: c.reward, note: c.note,
-        expiresAt: c.expires_at ?? null, status: c.status === "active" && c.expires_at && c.expires_at < at ? "expired" : c.status, firstSeen: c.first_seen, sourceUrl: c.source_url, redeemUrl: redeemUrlFor(game, c.code) };
+        expiresAt: c.expires_at ?? null, status: c.status === "active" && c.expires_at && c.expires_at < at ? "expired" : c.status, firstSeen: c.first_seen, sourceUrl: c.source_url, redeemUrl: redeemUrlFor(game, c.code), redeemLabel: game?.provider === "community" ? game.redeemLabel : null, how: game?.how ?? null };
 }
 
 /** The post for one code. `expired` grays it out, strikes the code through and drops the buttons. */

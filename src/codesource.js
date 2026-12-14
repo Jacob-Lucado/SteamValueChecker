@@ -37,8 +37,29 @@ export const COMMUNITY_GAMES = [
       note: "A code can only be used once per account, and some only work on certain platforms" },
     { key: "warframe", title: "Warframe", appid: 230410, color: 0x2fbf9b, emoji: "🗡️", redeemLabel: "Redeem on Warframe.com", redeemUrl: "https://www.warframe.com/promocode",
       how: "Open Warframe.com with the button below and sign in, or redeem in game at the Orbiter's Market console, Redeem Code, bottom right.",
-      note: "Some codes are limited to new accounts or one use per account" }
-].map(g => ({ ...g, provider: "community" }));
+      note: "Some codes are limited to new accounts or one use per account" },
+    // Codes you type in the game itself. The button opens the game's Steam page; "how" says where the box is.
+    { key: "deltaforce", title: "Delta Force", appid: 2507950, color: 0x7cb342, emoji: "🪖", redeemLabel: "Redeem on Delta Force site", redeemUrl: "https://www.playdeltaforce.com/en/cdkgarena.html",
+      source: "https://www.pcgamesn.com/delta-force/codes",
+      how: "Open the Delta Force redemption page with the button below, sign in with the account you play on, and paste the code. Restart the game and the rewards show up." },
+    { key: "oncehuman", title: "Once Human", appid: 2139460, color: 0xd4a017, emoji: "🧪", source: "https://www.pcgamesn.com/once-human/codes",
+      how: "In game, press F3 (or open Shop Events from the main menu), click Redeem Code at the bottom right and paste it. You need to finish the Eve of Evolution quest first." },
+    { key: "wuwa", title: "Wuthering Waves", appid: 3513350, color: 0x5ec8d8, emoji: "🌊", source: "https://www.pockettactics.com/wuthering-waves/codes",
+      how: "In game, open the menu, then Settings (bottom right), Other Settings, Redemption Box. Paste one code at a time. You need Union Level 2." },
+    { key: "infinitynikki", title: "Infinity Nikki", appid: 3164330, color: 0xf48fb1, emoji: "👗", source: "https://www.pockettactics.com/infinity-nikki/codes",
+      how: "After the tutorial, open your Pear-Pal, tap the settings cog, then Other, Redeem Rewards. Paste the code and hit Apply. Codes are case sensitive." },
+    { key: "endfield", title: "Arknights: Endfield", appid: 4732690, color: 0xf2d230, emoji: "🛠️", source: "https://www.pockettactics.com/arknights-endfield/codes",
+      how: "In game, click the watch icon at the top right, then the settings cog, the Platform & Account tab, and Exchange Code. Rewards go to your in-game mail (it expires after 30 days)." },
+    { key: "dna", title: "Duet Night Abyss", appid: 3950020, color: 0xb04a5a, emoji: "🗝️", source: "https://www.pockettactics.com/duet-night-abyss/codes",
+      how: "In game, open Settings, go to the Miscellaneous tab and press Consume next to Redemption Code. Paste one code at a time." },
+    { key: "afkjourney", title: "AFK Journey", appid: 4195600, color: 0x8bc34a, emoji: "🧭", source: "https://www.pcgamesn.com/afk-journey/codes",
+      how: "In game, tap your profile picture, then the gear icon, the Others tab, and Promo Code under Account Services. Codes are case sensitive." },
+    { key: "bluearchive", title: "Blue Archive", appid: 3557620, color: 0x4aa3ff, emoji: "📘", source: "https://www.pockettactics.com/blue-archive/codes",
+      how: "From the lobby, open the menu at the top right, tap Account, then Coupon, and enter the code." },
+    { key: "hi3", title: "Honkai Impact 3rd", appid: 1671200, color: 0xe85d75, emoji: "⚔️", source: "https://hoyo-codes.seria.moe/codes?game=honkai3rd", json: true,
+      how: "From the Bridge, open the menu and tap Exchange, then paste the code.",
+      note: "Some codes only work on certain servers or regions" }
+].map(g => ({ redeemLabel: "Open on Steam", redeemUrl: `https://store.steampowered.com/app/${g.appid}/`, note: "Each code works once per account", ...g, provider: "community" }));
 export const ALL_GAMES = [...SHIFT_GAMES, ...HOYO_GAMES, ...COMMUNITY_GAMES];
 
 /** What people pick from: all the Borderlands games are one entry. Keys of the individual games still work everywhere. */
@@ -234,6 +255,47 @@ export function parseWarframeCodes(html) {
     return out;
 }
 
+const GUIDE_CODE = /^[A-Za-z0-9][A-Za-z0-9-]{3,29}$/;
+/** Guide pages older than this are skipped: their "working" codes are mostly dead by then. */
+export const GUIDE_MAX_AGE_MS = 120 * 86400_000;
+/** At most this many codes per game, newest first as the page lists them. Some pages keep hundreds. */
+export const GUIDE_MAX_CODES = 25;
+
+/**
+ * PCGamesN and Pocket Tactics guides. Working codes are a list ("<li><strong>CODE</strong> - reward") or a table
+ * (code cell, reward cell), and everything after the "Expired" heading is ignored. Codes keep their case: some games care.
+ */
+export function parseGuideCodes(html, { now = Date.now(), maxAgeMs = GUIDE_MAX_AGE_MS, max = GUIDE_MAX_CODES } = {}) {
+    const text = String(html ?? "");
+    const modified = Date.parse(/"dateModified"\s*:\s*"([^"]+)"/.exec(text)?.[1] ?? "");
+    if (Number.isFinite(modified) && now - modified > maxAgeMs) throw new CodeFeedError(`the list hasn't been updated since ${new Date(modified).toISOString().slice(0, 10)}`);
+    const starts = [text.search(/<li>\s*<strong>/i), text.search(/<tr>\s*<td>\s*<strong>(?!\s*Code\s*<)/i)].filter(i => i >= 0);
+    if (!starts.length) return new Map();
+    const rest = text.slice(Math.min(...starts));
+    const end = rest.search(/<(?:h[2-4]|p|strong)[^>]*>\s*(?:<strong>)?[^<]{0,40}\b(?:Expired|Inactive)\b/i);
+    const block = end < 0 ? rest : rest.slice(0, end);
+    const out = new Map();
+    const add = (rawCode, rawReward) => {
+        const code = decodeText(rawCode).replace(/\s+/g, "");
+        if (!GUIDE_CODE.test(code) || out.has(code) || out.size >= max) return;
+        out.set(code, tidyReward(decodeText(rawReward).replace(/\s*\((?:new|NEW)!?\)\s*$/, "").replace(/^[-:\u2013\u2014\s]+/, "")));
+    };
+    for (const m of block.matchAll(/<li>\s*<strong>([^<]{3,40})<\/strong>([\s\S]*?)<\/li>/gi)) add(m[1], m[2]);
+    for (const m of block.matchAll(/<tr>\s*<td>\s*<strong>([^<]{3,40})<\/strong>[\s\S]*?<\/td>\s*<td>([\s\S]*?)<\/td>/gi)) add(m[1], m[2]);
+    return out;
+}
+
+/** The HoYoverse code list (JSON), for games the main feeds don't carry, like Honkai Impact 3rd. */
+export function parseSeriaCodes(text) {
+    const out = new Map();
+    let data; try { data = JSON.parse(text); } catch { throw new CodeFeedError("the list wasn't readable"); }
+    for (const c of Array.isArray(data?.codes) ? data.codes : []) {
+        const code = c?.status === "OK" || c?.status === undefined ? hoyoCode(c?.code) : null;
+        if (code && !out.has(code) && out.size < GUIDE_MAX_CODES) out.set(code, c.rewards ? tidyReward(joinRewards(c.rewards)) : "Free in-game items");
+    }
+    return out;
+}
+
 async function getText(fetchImpl, url, timeoutMs) {
     const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs), headers: { "User-Agent": "Mozilla/5.0 (compatible; SteamValueChecker Discord bot)", Accept: "text/html" } });
     if (!res.ok) throw new CodeFeedError(`${new URL(url).host} answered ${res.status}`);
@@ -244,14 +306,17 @@ async function getText(fetchImpl, url, timeoutMs) {
 export async function fetchCommunityCodes({ fetchImpl = globalThis.fetch, now = Date.now(), timeoutMs = 20_000 } = {}) {
     const codes = [], complete = [], errors = [];
     const parsers = { destiny2: parseDestinyCodes, warframe: parseWarframeCodes };
-    for (const game of COMMUNITY_GAMES) {
+    const one = async game => {
+        const url = game.source ?? COMMUNITY_SOURCES[game.key];
         try {
-            const found = parsers[game.key](await getText(fetchImpl, COMMUNITY_SOURCES[game.key], timeoutMs));
+            const text = await getText(fetchImpl, url, timeoutMs);
+            const found = game.json ? parseSeriaCodes(text) : (parsers[game.key] ?? (t => parseGuideCodes(t, { now })))(text);
             if (!found.size) throw new CodeFeedError("the page had no codes I could read");
-            for (const [code, reward] of found) codes.push({ provider: "community", key: `community:${game.key}:${code}`, code, game: game.key, platform: "All platforms", reward, note: null, expiresAt: null, sourceUrl: COMMUNITY_SOURCES[game.key], seenAt: now });
+            for (const [code, reward] of found) codes.push({ provider: "community", key: `community:${game.key}:${code}`, code, game: game.key, platform: "All platforms", reward, note: null, expiresAt: null, sourceUrl: game.json ? null : url, seenAt: now });
             complete.push(game.key);
         } catch (err) { errors.push(`${game.title}: ${err.message ?? err}`); }
-    }
+    };
+    for (let i = 0; i < COMMUNITY_GAMES.length; i += 4) await Promise.all(COMMUNITY_GAMES.slice(i, i + 4).map(one)); // 4 pages at a time
     return { codes, complete, errors };
 }
 

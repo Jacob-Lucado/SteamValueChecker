@@ -122,7 +122,7 @@
           holder.className = "";
           holder.replaceChildren(
             h("div", { class: "panel" }, h("h3", { text: "Game codes" }),
-              h("p", { class: "muted", text: "Limited-time codes for Borderlands, Genshin Impact, Star Rail, Zenless Zone Zero, Destiny 2 and Warframe, posted once each in the channel you pick. When a code ends, its post is grayed out. The same list is on the Game codes page for everyone." }),
+              h("p", { class: "muted", text: "Limited-time codes for Borderlands, Genshin Impact, Star Rail, Zenless Zone Zero, Destiny 2, Warframe, Wuthering Waves, Infinity Nikki, Delta Force and more, posted once each in the channel you pick. When a code ends, its post is grayed out. The same list is on the Game codes page for everyone." }),
               field("Channel", chan), field("Ping this role for new codes", role),
               h("div", {}, h("label", { text: "Games" }), h("div", { class: "checks" }, boxes)),
               h("div", { class: "row" }, save)));

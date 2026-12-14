@@ -5,6 +5,7 @@ import { CATEGORIES } from "./stations.js";
 import { MENU } from "./hubpanel.js";
 import { LANGS } from "./i18n.js";
 import { FACT_OPTIONS } from "./prefs.js";
+import { GAME_FAMILIES } from "./codesource.js";
 const LANG_CHOICES = Object.entries(LANGS).map(([value, name]) => ({ name, value }));
 export { REGIONS };
 
@@ -423,7 +424,7 @@ const fixmatch = new SlashCommandBuilder()
     .addStringOption(o => o.setName("title").setDescription("The title the way you typed it").setRequired(true).setMaxLength(120))
     .addStringOption(o => o.setName("game").setDescription("The right game: its exact name or its Steam store link").setMaxLength(300));
 
-const CODE_GAME_CHOICES = [{ name: "Borderlands (all of them)", value: "borderlands" }, { name: "Genshin Impact", value: "genshin" }, { name: "Honkai: Star Rail", value: "hsr" }, { name: "Zenless Zone Zero", value: "zzz" }, { name: "Destiny 2", value: "destiny2" }, { name: "Warframe", value: "warframe" }];
+const CODE_GAME_CHOICES = GAME_FAMILIES.map(f => ({ name: f.key === "borderlands" ? "Borderlands (all of them)" : f.title, value: f.key }));
 const alerts = new SlashCommandBuilder()
     .setName("alerts")
     .setDescription("How and where you get sale alerts")
@@ -963,7 +964,7 @@ const workshopCmd = new SlashCommandBuilder()
 
 const codes = new SlashCommandBuilder()
     .setName("codes")
-    .setDescription("Limited-time game codes: Borderlands, Genshin, Star Rail, Zenless, Destiny 2, Warframe")
+    .setDescription("Limited-time game codes for Borderlands, HoYoverse games, Warframe and more")
     .addSubcommand(s => s.setName("latest").setDescription("The newest codes that still work")
         .addStringOption(o => o.setName("game").setDescription("Only one game").addChoices(...CODE_GAME_CHOICES)))
     .addSubcommand(s => s.setName("channel").setDescription("Server managers: where new codes are posted")

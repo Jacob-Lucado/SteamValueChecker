@@ -27,14 +27,15 @@
             h("code", { class: "code-text", text: c.code }),
             h("span", { class: "muted small", text: `${c.platform || "All platforms"} · ${c.expiresAt ? when(c.expiresAt) : "no end date listed"}` }),
             c.note ? h("span", { class: "muted small", text: c.note + ". May only work on that region's account." }) : null,
-            h("div", { class: "row" }, c.status === "active" ? copy : null, c.status === "active" ? ext(c.redeemUrl, c.provider === "hoyo" ? "Redeem" : c.provider === "community" ? "Redeem" : "Redeem on SHiFT", "btn gray small") : h("span", { class: "chip dim", text: "Ended" }), retire)));
+            c.how && c.status === "active" && c.provider === "community" ? h("details", { class: "small" }, h("summary", { text: "How to redeem" }), h("p", { class: "muted", text: c.how })) : null,
+            h("div", { class: "row" }, c.status === "active" ? copy : null, c.status === "active" ? ext(c.redeemUrl, c.redeemLabel || (c.provider === "shift" ? "Redeem on SHiFT" : "Redeem"), "btn gray small") : h("span", { class: "chip dim", text: "Ended" }), retire)));
       })) : h("p", { class: "muted", text: st.status === "expired" ? "No ended codes in the last two weeks." : "No working codes right now. New ones show up here as soon as they are listed." }));
     }
     const fail = e => list.replaceChildren(h("div", { class: "notice warn", text: e.message }));
     const poll = owner ? h("button", { class: "btn gray small", text: "Check for new codes now" }) : null;
     if (poll) poll.addEventListener("click", () => busy(poll, async () => { const r = await api("/api/admin/codes/poll", {}); toast(r.result.skipped ? "A check is already running." : `Checked: ${r.result.added} new, ${r.result.posted} posted.`, "ok"); await load(); }));
     const news = h("div");
-    app.replaceChildren(pageHead("Codes & promos", "Limited-time codes for Borderlands (SHiFT), Genshin Impact, Honkai: Star Rail, Zenless Zone Zero, Destiny 2 and Warframe. Each one is listed once, under the right game, with an end date when one is known. Servers can have them posted in a channel. SHiFT codes come from mentalmars.com through a community mirror, the HoYoverse ones from two community code lists."), poll && h("div", { class: "panel" }, poll), head, list, news,
+    app.replaceChildren(pageHead("Codes & promos", "Limited-time codes for Borderlands (SHiFT), Genshin Impact, Honkai: Star Rail, Zenless Zone Zero, Destiny 2, Warframe, Wuthering Waves, Infinity Nikki, Delta Force and more. Each one is listed once, under the right game, with an end date when one is known. Servers can have them posted in a channel. SHiFT codes come from mentalmars.com through a community mirror, the HoYoverse ones from two community code lists."), poll && h("div", { class: "panel" }, poll), head, list, news,
       h("p", { class: "muted small" }, "Want a message when something new drops? Turn on game code and giveaway alerts in ", h("a", { href: "#/alerts", text: "Alert settings" }), "."));
     load().catch(fail);
     promoBlock(news);

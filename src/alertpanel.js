@@ -31,7 +31,7 @@ export const TOGGLES = [
     { key: "smart", label: "Smart alerts", hint: "Review drops, win-back patches and a time capsule", ...col("smart") },
     { key: "nudge", label: "Monthly backlog pick", hint: "One unplayed game to try on the 1st", ...col("nudge") },
     { key: "yearly", label: "Year in games", hint: "Your recap card after December 26", ...col("yearly") },
-    { key: "codes", label: "Game codes", hint: "New codes for Borderlands, Genshin, Star Rail, Zenless, Destiny 2, Warframe", read: (u, s) => !!s.codes, write: (db, u, on) => db.setAlertSubs(u.discord_id, { codes: on }) },
+    { key: "codes", label: "Game codes", hint: "New codes for Borderlands, Genshin, Star Rail, Zenless, Destiny 2, Warframe and more", read: (u, s) => !!s.codes, write: (db, u, on) => db.setAlertSubs(u.discord_id, { codes: on }) },
     { key: "promos", label: "Giveaway and promo news", hint: "NVIDIA, ASUS, Lenovo, Logitech, Xbox, PlayStation, SteelSeries, IndieDB and game news mentioning a giveaway", read: (u, s) => !!s.promos, write: (db, u, on) => db.setAlertSubs(u.discord_id, { promos: on }) },
     { key: "share", label: "Share with my server", hint: "Show my name in group alerts and on the leaderboard", ...col("share") }
 ];

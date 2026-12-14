@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.241", date: "2026-12-14", title: "Codes for nine more games", items: [
+        "More game codes: Wuthering Waves, Infinity Nikki, Delta Force, Arknights: Endfield, AFK Journey, Duet Night Abyss, Once Human, Blue Archive and Honkai Impact 3rd now show up on the Codes page, in `/games codes` and in server code channels, alongside Borderlands, the HoYoverse games, Destiny 2 and Warframe.",
+        "Each one comes with its reward, where to type it in the game, and a link to the game (Delta Force codes go straight to its redemption page). On the dashboard, open How to redeem on any code card.",
+        "Pick which games you get with `/alerts codes`, `/games codes games` (server managers) or on the dashboard. Code lists that haven't been updated in a few months are skipped, so dead codes don't get posted."
+    ] },
     { version: "2026.12.240", date: "2026-12-14", title: "Market price alerts", items: [
         "New: Market price alerts. `/me steam pricealert` picks any item from your inventory (or paste its Market link), and you get a DM when it drops under or climbs over your price. Up to 25 at a time, each checked every few hours.",
         "Each alert goes off once when the price crosses your line, and is ready again after the price moves back. No spam if it hovers there.",
