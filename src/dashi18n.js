@@ -1404,6 +1404,7 @@ export const ROWS = [
   ["✓ meets your rule", "✓ cumple tu regla", "✓ remplit ta règle", "✓ erfüllt deine Regel", "✓ cumpre a tua regra", "✓ soddisfa la tua regola", "✓ соответствует вашему правилу", "✓ spełnia Twoją regułę", "✓ kuralını karşılıyor", "✓ ルールを満たしています", "✓ 규칙 충족", "✓ 已满足你的规则"],
   ["Inventory value", "Valor del inventario", "Valeur de l'inventaire", "Inventarwert", "Valor do inventário", "Valore dell'inventario", "Стоимость инвентаря", "Wartość ekwipunku", "Envanter değeri", "インベントリの価値", "인벤토리 가치", "库存价值"],
   ["Workshop mods", "Mods del Workshop", "Mods du Workshop", "Workshop-Mods", "Mods da Oficina", "Mod del Workshop", "Моды из Мастерской", "Mody z Warsztatu", "Atölye modları", "ワークショップMOD", "창작마당 모드", "创意工坊模组"],
+  ["Richest CS2 inventory", "Inventario de CS2 más valioso", "Inventaire CS2 le plus riche", "Wertvollstes CS2-Inventar", "Inventário de CS2 mais valioso", "Inventario CS2 più ricco", "Самый дорогой инвентарь CS2", "Najcenniejszy ekwipunek CS2", "En değerli CS2 envanteri", "最も高価なCS2インベントリ", "가장 비싼 CS2 인벤토리", "最值钱的 CS2 库存"],
 ];
 
 // Strings with a number or a name in them. The first item is a pattern for the English text; $1, $2... carry what it matched.

@@ -209,7 +209,7 @@ export function finishedLeague(db, guildId, nowMs = Date.now(), { limit = 10 } =
  * "games" is how many games are in their library. Both are plain counts, so they are fair across currencies.
  * Returns [{ discord_id, score, label }], biggest first.
  */
-export const EXTRA_BOARDS = { hours: "Hours played this year", games: "Biggest library", completed: "Most games finished (all time)", wins: "Alert wins: games caught on sale" };
+export const EXTRA_BOARDS = { inventory: "Richest CS2 inventories", hours: "Hours played this year", games: "Biggest library", completed: "Most games finished (all time)", wins: "Alert wins: games caught on sale" };
 export function extraBoard(db, guildId, board, nowMs = Date.now(), { limit = 10 } = {}) {
     if (board === "hours") {
         const from = new Date(Date.UTC(new Date(nowMs).getUTCFullYear(), 0, 1)).toISOString().slice(0, 10);
@@ -223,6 +223,15 @@ export function extraBoard(db, guildId, board, nowMs = Date.now(), { limit = 10 
         return db.sharedUsers(guildId).map(u => ({ id: u.discord_id, region: u.region, sum: winsSummary(winsFor(db, u.discord_id)) })).filter(r => r.sum.count > 0)
             .sort((a, b) => b.sum.count - a.sum.count || b.sum.saved - a.sum.saved).slice(0, limit)
             .map(r => { const cur = currencyOfRegion(r.region); let money; try { money = new Intl.NumberFormat("en-US", { style: "currency", currency: cur }).format(r.sum.saved); } catch { money = r.sum.saved.toFixed(2); } return { discord_id: r.id, score: r.sum.count, label: `${r.sum.count} win${r.sum.count === 1 ? "" : "s"}, ${money} saved` }; });
+    }
+    if (board === "inventory") {
+        // CS2 inventories people already looked up with /me steam inventory, valued at today's shared Market prices
+        const snaps = db.inventoriesFor(730, db.sharedUsers(guildId).map(u => u.discord_id));
+        const names = [...new Set(snaps.flatMap(s => s.items.map(it => it.name)))];
+        const prices = names.length ? db.marketPricesFor(730, names) : new Map();
+        return snaps.map(s => ({ discord_id: s.discord_id, score: s.items.reduce((t, it) => t + (prices.get(it.name)?.cents ?? 0) * it.count, 0) }))
+            .filter(r => r.score > 0).sort((a, b) => b.score - a.score).slice(0, limit)
+            .map(r => ({ ...r, label: "$" + (r.score / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }));
     }
     if (board === "games") {
         return db.sharedLeaderboard(guildId).filter(r => r.games > 0).sort((a, b) => b.games - a.games).slice(0, limit).map(r => ({ discord_id: r.discord_id, score: r.games, label: `${r.games.toLocaleString("en-US")} games` }));

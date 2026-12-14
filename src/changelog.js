@@ -4,6 +4,7 @@ export const CHANGELOG = [
         "New: Market price alerts. `/me steam pricealert` picks any item from your inventory (or paste its Market link), and you get a DM when it drops under or climbs over your price. Up to 25 at a time, each checked every few hours.",
         "Each alert goes off once when the price crosses your line, and is ready again after the price moves back. No spam if it hovers there.",
         "On the dashboard's Inventory value page, every item now has a bell button to set an alert right there, and your alerts are listed at the top.",
+        "New leaderboard: Richest CS2 inventory, in `/server leaderboard` and on the dashboard. It counts members who opted in with `/alerts share` and have checked their CS2 inventory.",
         "Shortened a few `/me` command descriptions to make room."
     ] },
     { version: "2026.12.239", date: "2026-12-14", title: "Inventory value and Workshop updates", items: [

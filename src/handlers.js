@@ -891,7 +891,7 @@ export function createHandlers({ ownerId = null, panels, db, itad, nowPlaying = 
             }
             const finished = board === "finished", extra = EXTRA_BOARDS[board];
             const entries = finished ? finishedLeague(db, guild) : extra ? extraBoard(db, guild, board) : leaderboard(db, guild);
-            const footer = board === "hours" ? "Only members who opted in. Counts hours tracked since they linked Steam." : "Only members who opted in.";
+            const footer = board === "hours" ? "Only members who opted in. Counts hours tracked since they linked Steam." : board === "inventory" ? "Only members who opted in and checked /me steam inventory for CS2. Steam Market prices in USD." : "Only members who opted in.";
             const embed = finished ? leagueEmbed(entries) : extra ? boardEmbed(extra, entries, footer) : leaderboardEmbed(entries);
             // Names and pictures for the card. If anything goes wrong the plain embed answers instead.
             try {
