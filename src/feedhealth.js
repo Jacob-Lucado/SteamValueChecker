@@ -80,7 +80,17 @@ export function createFeedHealth({ db, guildInfo = async () => null, sendDm = as
         let gi = null;
         try { gi = await guildInfo(guildId, channelId); } catch { /* names are a nicety */ }
         if (gi?.name) rec.name = gi.name;
-        if (info.permanent) db.setMeta(blockKey(feature, guildId), String(t + RETRY_AFTER_HOURS * 3_600_000));
+        // The bot can't see the server at all: it was removed. Nothing will ever post there, so rest for a month and say so once.
+        // (If the bot is added back, unblockGuild lifts this straight away.)
+        if (info.permanent && !gi) {
+            db.setMeta(blockKey(feature, guildId), String(t + 30 * 24 * 3_600_000));
+            const first = !prev?.gone; rec.gone = true; write(feature, guildId, rec);
+            const line = `${FEATURES[feature]?.label ?? feature} for server ${guildId} paused for a month: the bot isn't in that server anymore. It picks back up if the bot is added again.`;
+            if (first) log(line);
+            return { ...rec, line };
+        }
+        // a deleted channel or missing permission doesn't fix itself overnight: wait longer each time (1, 2, 4, then 7 days)
+        if (info.permanent) db.setMeta(blockKey(feature, guildId), String(t + Math.min(7 * 24, RETRY_AFTER_HOURS * 2 ** Math.min(3, rec.count - 1)) * 3_600_000));
 
         let ownerLine = "";
         const due = !rec.notifiedAt || t - rec.notifiedAt > NOTIFY_EVERY_DAYS * DAY;
@@ -104,7 +114,8 @@ export function createFeedHealth({ db, guildInfo = async () => null, sendDm = as
         write(feature, guildId, rec);
         reportProblem(db, guildId, `feed:${feature}`, `${(FEATURES[feature]?.label ?? "Posts").toLowerCase()} in ${gi?.channelName ? `#${gi.channelName}` : "the channel"}`, { ...(err?.raw ?? err), detail: info.short }, t);
         const where = `${gi?.name ? `"${gi.name}" (${guildId})` : `server ${guildId}`}${channelId ? `, ${gi?.channelName ? `#${gi.channelName}` : "channel"} ${channelId}` : ""}`;
-        const line = `${FEATURES[feature]?.label ?? feature} failed in ${where}: ${info.short}. ${info.why}${info.permanent ? ` Skipping it for ${RETRY_AFTER_HOURS} hours.` : ""}${ownerLine}`;
+        const waitDays = Math.min(7, 2 ** Math.min(3, rec.count - 1));
+        const line = `${FEATURES[feature]?.label ?? feature} failed in ${where}: ${info.short}. ${info.why}${info.permanent ? ` Trying again in ${waitDays} day${waitDays === 1 ? "" : "s"}.` : ""}${ownerLine}`;
         log(line);
         return { ...rec, line };
     }
@@ -129,4 +140,9 @@ export function createFeedHealth({ db, guildInfo = async () => null, sendDm = as
     }
 
     return { report, ok, blocked, list, retry };
+}
+
+/** The bot was added (back) to a server: any "not in that server" pauses on its feeds end now. */
+export function unblockGuild(db, guildId) {
+    for (const f of Object.keys(FEATURES)) { try { if (Number(db.getMeta(`feedblock:${f}:${guildId}`) ?? 0)) db.setMeta(`feedblock:${f}:${guildId}`, "0"); } catch { /* fine */ } }
 }

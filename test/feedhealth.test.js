@@ -34,7 +34,7 @@ test("the log names the server and channel and the owner is told on the second p
     const err = new ApiErr(403, "Missing Access (code 50001)");
     const r1 = await health.report({ feature: "codes", guildId: "g1", channelId: "c1", err });
     assert.match(r1.line, /Game code posts failed in "Akatsuki" \(g1\), #free-codes c1: 403 50001 Missing Access\./);
-    assert.match(r1.line, /Skipping it for 24 hours/);
+    assert.match(r1.line, /Trying again in 1 day\./);
     assert.match(r1.line, /Will message the owner if it keeps failing \(1\/2\)/);
     assert.equal(dms.length, 0);
     assert.equal(health.blocked("codes", "g1"), true, "backs off right away");
@@ -102,4 +102,18 @@ test("runCodes skips a backed-off server and reports through health with the rea
     const before = attempts.length;
     await run();
     assert.equal(attempts.length, before, "blocked for a day, so no second attempt");
+});
+
+test("a server the bot was removed from is paused for a month, logged once, and freed when the bot comes back", async () => {
+    const { unblockGuild } = await import("../src/feedhealth.js");
+    const db = openDb(":memory:"); const clock = { t: Date.now() }; const logs = [];
+    const health = createFeedHealth({ db, now: () => clock.t, log: m => logs.push(m), guildInfo: async () => null });
+    const err = { code: 10003, message: "Unknown Channel" };
+    await health.report({ feature: "deals", guildId: "gone1", channelId: "c", err });
+    assert.equal(logs.length, 1); assert.match(logs[0], /isn't in that server anymore/);
+    clock.t += 20 * DAY; assert.equal(health.blocked("deals", "gone1"), true, "still resting after 20 days");
+    await health.report({ feature: "deals", guildId: "gone1", channelId: "c", err });
+    assert.equal(logs.length, 1, "said once, not every time");
+    unblockGuild(db, "gone1");
+    assert.equal(health.blocked("deals", "gone1"), false, "added back: posts again right away");
 });

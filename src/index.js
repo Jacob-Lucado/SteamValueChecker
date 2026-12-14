@@ -153,7 +153,7 @@ import { createSetupHandlers } from "./setup.js";
 import { createTicketHandlers } from "./tickethandlers.js";
 import { createCodeHandlers } from "./codeshandlers.js";
 import { runCodes } from "./codes.js";
-import { createFeedHealth } from "./feedhealth.js";
+import { createFeedHealth, unblockGuild } from "./feedhealth.js";
 import { clientInspector, runChannelAudit } from "./channelcheck.js";
 import { runBundleFeed } from "./bundlefeed.js";
 import { runBundleMatch } from "./bundlematch.js";
@@ -735,6 +735,7 @@ client.on(Events.GuildCreate, async guild => {
     try {
         if (!guild.joinedTimestamp || Date.now() - guild.joinedTimestamp > 5 * 60_000) return; // GuildCreate also fires for every server at startup
         if (MEMBERS_INTENT) guild.members.fetch({ time: 30_000 }).catch(() => {}); // so its bots can be left out of the member count
+        unblockGuild(db, guild.id); // feeds paused while the bot was gone start again
         if (db.getMeta(`welcomed:${guild.id}`)) return;
         db.setMeta(`welcomed:${guild.id}`, "1");
         db.funnelMark(guild.id, "join");
@@ -746,7 +747,7 @@ client.on(Events.GuildCreate, async guild => {
                 auto = await communitySetup({ api: botRest, db, guildId: guild.id, botId: client.user.id, userId: guild.ownerId, fresh: true, baseUrl: publicBase });
             }
         } catch (e) { autoNote = e.userFacing ? e.message : "I tried to set the server up but hit a problem. Run /manage community setup to try again."; }
-        if (!auto) createStartChannel({ api: botRest, discord, db, guild, botId: client.user.id, url: publicBase || null }).then(r => { if (r.skipped) console.warn(`[start-channel] ${r.skipped}`); }).catch(() => {});
+        if (!auto) createStartChannel({ api: botRest, discord, db, guild, botId: client.user.id, url: publicBase || null }).then(r => { if (r.skipped && r.skipped !== "already made") console.log(`[start-channel] no setup channel in "${guild.name}" (${r.skipped}). Usually it means Manage Channels wasn't granted; the owner gets the setup steps by DM either way.`); }).catch(() => {});
         const link = publicBase ? `${publicBase}/#/setup/${guild.id}` : null;
         let embed = { color: 0xff9800, title: `Steam Value Checker is now in ${guild.name}`,
             description: ["It takes about a minute to set up:", "1. In your server, run **`/manage setup`** and press **Create the channels for me** (or pick existing channels from the menus).", link ? "2. Or do the same on the web: press the button below." : "", "", "Members can then use `/me wishlist import`, `/games value` and `/bot support open`. `/help` lists everything."].filter(x => x !== "" || true).join("\n") };
