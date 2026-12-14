@@ -152,6 +152,10 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
 
   // ---- world and chunks ----
   let world = null, data = null, clips = null, gear = null, atlas = null, tileColors = null;
+  // the bot owner's powers (the server decides who has them)
+  let isAdmin = false, cheat = {}, view = 0; const selfAct = { act: null, at: 0 }; // view: 0 first person, 1 behind, 2 in front
+  const XRAY_HIDE = new Set([B.STONE, B.DIRT, B.GRASS, B.SAND, B.SNOW, B.COBBLE, B.BEDROCK, B.WATER, B.LAVA, B.SANDSTONE, B.MUD, B.MYCELIUM, B.BASALT, B.ICE, B.PACKED_ICE, B.TERRA_RED, B.TERRA_ORANGE, B.TERRA_YELLOW, B.TERRA_BROWN, B.FARMLAND, B.LEAVES, B.NEEDLES, B.FRONDS].filter(v => v != null));
+  function rebuildAll() { for (const e of meshes.values()) placeChunk(e.cx, e.cz); }
   const meshes = new Map();   // chunk key -> { s, w } (solid mesh, water mesh)
   const dirty = new Set();    // chunks to rebuild because a block changed
   const lightCache = new Map(); // chunk key -> list of light blocks in it
@@ -163,7 +167,8 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   }
   function buildChunk(cx, cz) {
     const nb = []; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) nb.push(world.chunk(cx + dx, cz + dz));
-    const at = (x, y, z) => { if (y < 0) return B.BEDROCK; if (y >= H) return 0; const ix = x < 0 ? 0 : x >= CH ? 2 : 1, iz = z < 0 ? 0 : z >= CH ? 2 : 1; return nb[ix + iz * 3][(x - (ix - 1) * CH) + (z - (iz - 1) * CH) * CH + y * CH * CH]; };
+    const at0 = (x, y, z) => { if (y < 0) return B.BEDROCK; if (y >= H) return 0; const ix = x < 0 ? 0 : x >= CH ? 2 : 1, iz = z < 0 ? 0 : z >= CH ? 2 : 1; return nb[ix + iz * 3][(x - (ix - 1) * CH) + (z - (iz - 1) * CH) * CH + y * CH * CH]; };
+    const at = cheat.xray ? (x, y, z) => { const id = at0(x, y, z); return XRAY_HIDE.has(id) ? 0 : id; } : at0;
     // how far down daylight reaches in each column (leaves count as shade)
     const tops = new Int16Array(18 * 18);
     for (let z = -1; z <= CH; z++) for (let x = -1; x <= CH; x++) { let y = H - 1; while (y > 0) { const b = at(x, y, z); if (b && (opaque(b) || BLOCKS[b]?.see) && !BLOCKS[b].cross) break; y--; } tops[(x + 1) + (z + 1) * 18] = y; }
@@ -411,7 +416,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     let b = bodies.get(key); if (b) return b;
     b = { key, kind, g: new T.Group(), c: null, buf: [], spd: 0, hit: 0, extra }; scene.add(b.g); bodies.set(key, b);
     const ready = async () => {
-      if (kind === "player") { b.c = kayChar(await glb(extra.look), 1.8, null); const t = nameTag(extra.name); t.position.y = 2.15; b.g.add(t); }
+      if (kind === "player") { b.c = kayChar(await glb(extra.look), 1.8, null); if (extra.name) { const t = nameTag(extra.name); t.position.y = 2.15; b.g.add(t); } }
       else if (kind === "zombie") { const m = data.models[`Zed_${(extra.look % 6) + 1}`], mesh = new T.Mesh(voxGeo(`zed${extra.look % 6}`, m), new T.MeshLambertMaterial({ vertexColors: true })); mesh.scale.setScalar(1.8 / m.d[1]); mesh.rotation.y = Math.PI; const g = new T.Group(); g.add(mesh); b.c = { obj: g, zed: mesh }; }
       else if (MOBS[kind]?.zed) { const m = data.models[`Zed_${(extra.look % 6) + 1}`], mesh = new T.Mesh(voxGeo(`zed${extra.look % 6}`, m), new T.MeshLambertMaterial({ vertexColors: true, color: MOBS[kind].tint ?? 0xf3e6c4 })); mesh.scale.setScalar(1.8 / m.d[1]); mesh.rotation.y = Math.PI; const g = new T.Group(); g.add(mesh); b.c = { obj: g, zed: mesh }; }
       else if (ANIMALS[kind] || MOBS[kind]?.blocky) b.c = blockyAnimal(kind);
@@ -538,6 +543,8 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     if (d.t === "fix") { me.x = d.x; me.y = d.y; me.z = d.z; me.vx = me.vy = me.vz = 0; return; }
     if (d.t === "tp") { Object.assign(me, { x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, hp: d.hp, dead: false, fallFrom: null }); drawHearts(); banner("You wake up", "", 1500); return; }
     if (d.t === "note") return toast(d.text, "good");
+    if (d.t === "sys") { chatLine("★", d.text); return; }
+    if (d.t === "admin") { const was = Boolean(cheat.xray); cheat = d.cheat ?? {}; if (Boolean(cheat.xray) !== was && world) rebuildAll(); me.vy = 0; return; }
     if (d.t === "chill") { chillUntil = performance.now() + Math.min(6000, Number(d.ms) || 0); toast("You're chilled to the bone. Slow going for a moment.", "bad"); snd("glass_ping_small", { vol: 0.5, rate: 0.7 }); return; }
     if (d.t === "fish") { if (d.done) { if (d.caught) snd("splash_quick", { vol: 0.8 }); fishing = null; dropBobber(); } return; }
     if (d.t === "set") { setBlock(d.x, d.y, d.z, d.b); if (d.no && d.id === B.SPROUT) addItem({ id: 118, n: 1 }); else if (d.no && placeable(d.id)) addItem({ id: d.id, n: 1 }); return; }
@@ -556,11 +563,12 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
       if (!world || world.seed !== d.seed) { world = makeWorld(d.seed, { keep: 4000, classic: d.classic ?? null }); for (const k of [...meshes.keys()]) dropMesh(k); }
       world.loadEdits(d.edits ?? []); for (const k of meshes.keys()) dirty.add(k);
       Object.assign(me, { x: d.me.x, y: d.me.y, z: d.me.z, yaw: d.me.yaw ?? 0, hp: d.me.hp, kills: d.me.stats?.kills ?? 0 });
-      inv = (d.me.inv ?? []).slice(0, 36); while (inv.length < 36) inv.push(null); invV = d.me.v ?? 0; invDirty = false; armor = d.me.armor ?? {}; held = d.me.held ?? 0; look = d.me.look ?? look;
+      inv = (d.me.inv ?? []).slice(0, 36); while (inv.length < 36) inv.push(null); invV = d.me.v ?? 0; invDirty = false; armor = d.me.armor ?? {}; held = d.me.held ?? 0; look = d.me.look ?? look; isAdmin = Boolean(d.me.admin); cheat = d.me.cheat ?? {};
       home = d.me.home ?? d.spawn ?? null;
       drawHot(); drawHearts(); buildHand(); hello = true;
       if (!d.me.stats?.mined && !d.me.stats?.placed) banner("Welcome to Blocklands", "This world belongs to your server, and it's saved as you go. Build something before nightfall.", 6000);
       else banner("Welcome back", "", 2200);
+      if (isAdmin) setTimeout(() => chatLine("★", "Owner commands are on. Press / and type help for the list."), 2500);
       help.classList.toggle("show", !touchy());
     }
     if (d.t !== "s" && d.t !== "hello") return;
@@ -568,7 +576,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     if (d.t === "s" && d.me) { if (d.me.hp < me.hp && !d.me.dead) { dmgFlash.classList.remove("on"); void dmgFlash.offsetWidth; dmgFlash.classList.add("on"); } me.hp = d.me.hp; if (d.me.dead && !me.dead) { me.dead = true; banner("You died", "You'll wake up at home in a moment. You keep everything you're carrying.", 3800); } me.kills = d.me.kills; drawHearts(); }
     const seen = new Set();
     for (const r of d.ps) {
-      const [id, x, y, z, yaw, , , hd, act, actAt, dead, lk] = r; if (id === myId) continue;
+      const [id, x, y, z, yaw, , , hd, act, actAt, dead, lk] = r; if (id === myId) { selfAct.act = act; selfAct.at = actAt; continue; }
       if (!roster.has(id)) roster.set(id, { id, name: "Player", look: lk });
       const k = "p:" + id; seen.add(k); const b = body(k, "player", { look: lk, name: nameOf(id) });
       b.buf.push([d.now, x, y, z, yaw]); if (b.buf.length > 30) b.buf.shift(); b.act = act; b.actAt = actAt; b.dead = dead; b.held = hd;
@@ -578,6 +586,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
       const b = body(k, type, { look: lk }); b.buf.push([d.now, x, y, z, yaw]); if (b.buf.length > 30) b.buf.shift(); b.hpv = hp; b.max = max; b.st = st; b.act = act; b.actAt = actAt; b.burn = burn;
       if (st === "rise" && !b.rise) b.rise = performance.now(); if (st === "dead" && !b.deadAt) b.deadAt = performance.now();
     }
+    seen.add("self"); // your own body stays
     for (const k of [...bodies.keys()]) if (!seen.has(k)) dropBody(k);
     const aSeen = new Set();
     for (const [id, x, y, z, vx, vy, vz] of d.ar ?? []) { aSeen.add(id); let a = arrows.get(id); if (!a) { a = { m: new T.Mesh(arrowGeo, arrowMat) }; scene.add(a.m); arrows.set(id, a); snd("whoosh_1", { vol: 0.5 }); } Object.assign(a, { x, y, z, vx, vy, vz, at: performance.now() }); }
@@ -635,6 +644,8 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     if (/^[1-9]$/.test(k)) selectSlot(Number(k) - 1);
     if (k === "e" || k === "i" || k === "tab") { e.preventDefault(); togglePack(); return; }
     if ((k === "enter" || k === "t") && hello) { e.preventDefault(); openChat(); return; }
+    if (k === "v" || k === "f5") { e.preventDefault(); view = (view + 1) % 3; toast(["First person", "Third person", "Third person (front)"][view], ""); return; }
+    if (k === "/" && hello) { e.preventDefault(); openChat(); chatIn.value = "/"; return; }
     keys.add(k);
   };
   const ku = e => keys.delete(e.key.toLowerCase());
@@ -764,28 +775,31 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     me.inWater = BLOCKS[feet]?.liquid || BLOCKS[world.get(Math.floor(me.x), Math.floor(me.y + 0.9), Math.floor(me.z))]?.liquid;
     const lava = feet === B.LAVA || head === B.LAVA;
     const chilled = performance.now() < chillUntil; chillEl.classList.toggle("on", chilled);
-    const sp = (sprint ? PLAYER.sprint : PLAYER.walk) * (me.inWater ? 0.55 : 1) * (chilled ? 0.55 : 1);
+    const flying = Boolean(cheat.fly || cheat.noclip), boost = cheat.speed ?? 1;
+    const sp = (flying ? (keys.has("control") ? PLAYER.sprint * 2.2 : PLAYER.sprint * 1.3) : (sprint ? PLAYER.sprint : PLAYER.walk) * (me.inWater ? 0.55 : 1) * (chilled ? 0.55 : 1)) * boost;
     let mx = 0, mz = 0;
     if (playing) { const l = Math.hypot(fwd, side) || 1, f = fwd / Math.max(1, l), s = side / Math.max(1, l); mx = -Math.sin(me.yaw) * f + Math.cos(me.yaw) * s; mz = -Math.cos(me.yaw) * f - Math.sin(me.yaw) * s; }
-    const acc = me.ground ? 14 : 4;
+    const acc = flying ? 10 : me.ground ? 14 : 4;
     me.vx += (mx * sp - me.vx) * Math.min(1, dt * acc); me.vz += (mz * sp - me.vz) * Math.min(1, dt * acc);
     const jump = playing && (keys.has(" ") || touchJump);
-    if (me.inWater) { me.vy = jump ? Math.min(3.6, me.vy + 22 * dt) : Math.max(-2.4, me.vy - 10 * dt); me.fallFrom = null; }
+    if (flying) { const up = (jump ? 1 : 0) - (playing && keys.has("shift") ? 1 : 0); me.vy += (up * sp * 0.8 - me.vy) * Math.min(1, dt * 10); me.fallFrom = null; }
+    else if (me.inWater) { me.vy = jump ? Math.min(3.6, me.vy + 22 * dt) : Math.max(-2.4, me.vy - 10 * dt); me.fallFrom = null; }
     else { me.vy = Math.max(-50, me.vy - PLAYER.gravity * dt); if (jump && me.ground) { me.vy = PLAYER.jump; me.ground = false; } }
     const wasGround = me.ground;
     // small steps, so a fast fall never skips through a floor
     const n = Math.ceil(Math.max(Math.abs(me.vx), Math.abs(me.vy), Math.abs(me.vz)) * dt / 0.3) || 1; let ground = false;
-    for (let i = 0; i < n; i++) { const r = moveBody(world, me, me.vx * dt / n, me.vy * dt / n, me.vz * dt / n, PLAYER.w, PLAYER.h); if (r.ground) ground = true; }
+    if (cheat.noclip) { me.x += me.vx * dt; me.y += me.vy * dt; me.z += me.vz * dt; }
+    else for (let i = 0; i < n; i++) { const r = moveBody(world, me, me.vx * dt / n, me.vy * dt / n, me.vz * dt / n, PLAYER.w, PLAYER.h); if (r.ground) ground = true; }
     if (!ground && me.vy <= 0 && boxHits(world, me.x, me.y - 0.05, me.z, PLAYER.w, 0.05)) ground = true;
     me.ground = ground;
     // falling: count from the highest point; land hard and it hurts
-    if (!ground && !me.inWater) { if (me.fallFrom === null || me.y > me.fallFrom) me.fallFrom = me.y; }
+    if (!ground && !me.inWater && !flying) { if (me.fallFrom === null || me.y > me.fallFrom) me.fallFrom = me.y; }
     if (ground && !wasGround) { const drop = (me.fallFrom ?? me.y) - me.y; me.fallFrom = null; if (drop > 3.6) { send({ t: "hurt", dmg: Math.ceil(drop - 3), why: "fall" }); snd("crunch_quick"); } else if (drop > 1.2) snd(matOf(world.get(Math.floor(me.x), Math.floor(me.y - 0.5), Math.floor(me.z))).step + "1", { vol: 0.5 }); }
     if (ground) me.fallFrom = null;
     if (lava && performance.now() > me.lavaAt) { me.lavaAt = performance.now() + 500; send({ t: "hurt", dmg: 3, why: "lava" }); }
     if (BLOCKS[head]?.liquid && head === B.WATER) { me.headWet += dt; if (me.headWet > 12 && performance.now() > me.lavaAt) { me.lavaAt = performance.now() + 1000; send({ t: "hurt", dmg: 2, why: "drown" }); } } else me.headWet = 0;
     if (me.inWater && !me.wasWater && me.vy < -4) snd("splash_quick", { vol: 0.6 }); me.wasWater = me.inWater;
-    if (me.y < -20) { me.y = H; me.vy = 0; send({ t: "hurt", dmg: 20, why: "fall" }); }
+    if (me.y < -20 && !flying) { me.y = H; me.vy = 0; send({ t: "hurt", dmg: 20, why: "fall" }); }
     // footsteps
     const moved = Math.hypot(me.vx, me.vz) * dt; if (ground && moved > 0) { me.stepAcc += moved; if (me.stepAcc > (sprint ? 2.4 : 1.9)) { me.stepAcc = 0; const under = world.get(Math.floor(me.x), Math.floor(me.y - 0.5), Math.floor(me.z)); if (under) snd(matOf(under).step + (1 + Math.floor(Math.random() * (matOf(under).step.includes("vinyl") ? 2 : 4))), { vol: 0.35 }); } }
     if (performance.now() > sendAt) { sendAt = performance.now() + 100; send({ t: "in", x: +me.x.toFixed(2), y: +me.y.toFixed(2), z: +me.z.toFixed(2), yaw: +me.yaw.toFixed(2), pitch: +me.pitch.toFixed(2), held }); }
@@ -802,6 +816,16 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     if (!world || !hello) { renderer.render(scene, camera); return; }
     physics(dt);
     camera.position.set(me.x, me.y + PLAYER.eye, me.z); camera.rotation.set(me.pitch, me.yaw, 0, "YXZ");
+    if (view) {
+      // pull the camera back (or out front), stopping short of any wall in the way
+      const [lx, ly, lz] = lookDir(), sgn = view === 1 ? -1 : 1; let dist = 4.2;
+      for (let t = 0.3; t <= 4.2; t += 0.1) { const x = me.x + lx * t * sgn, y = me.y + PLAYER.eye + ly * t * sgn, z = me.z + lz * t * sgn; if (opaque(world.get(Math.floor(x), Math.floor(y), Math.floor(z)))) { dist = Math.max(0.3, t - 0.3); break; } }
+      camera.position.set(me.x + lx * dist * sgn, me.y + PLAYER.eye + ly * dist * sgn, me.z + lz * dist * sgn);
+      if (view === 2) camera.rotation.set(-me.pitch, me.yaw + Math.PI, 0, "YXZ");
+    }
+    { // your own body, only drawn when the camera is outside it
+      const sb = body("self", "player", { look, name: null }); sb.buf = [[0, me.x, me.y, me.z, me.yaw]]; sb.g.visible = view !== 0 && !me.dead; sb.act = selfAct.act; sb.actAt = selfAct.at; sb.dead = me.dead;
+    }
     if (nowP < shakeUntil) { const k = shakeAmt * ((shakeUntil - nowP) / 450); camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
     streamChunks(touchy() ? 6 : 9);
     // the time of day
@@ -853,7 +877,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     swingT = Math.max(0, swingT - dt * 3.2); const sw = Math.sin(swingT * Math.PI);
     const bob = me.ground ? Math.sin(nowP / 130) * Math.min(1, Math.hypot(me.vx, me.vz) / 4) * 0.02 : 0;
     hand.position.set(0.42 - sw * 0.12, -0.36 + bob - sw * 0.05, -0.62 - sw * 0.1); hand.rotation.set(-sw * 0.9, sw * 0.3, 0);
-    hand.visible = !me.dead;
+    hand.visible = !me.dead && view === 0;
 
     // everyone else, drawn a tenth of a second behind so they move smoothly
     const rt = (last?.now ?? 0) + (nowP - fAt) - 120;
@@ -922,7 +946,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   if (races) { showRace(); raceTimer = setInterval(showRace, 30_000); }
 
   // ---- start ----
-  fill(help, h("b", { text: "Click to play" }), h("span", { text: "WASD move · Space jump · Shift sprint · Left click dig and fight · Right click place, eat, wear, hoe, plant, sleep, open, light TNT, fish, trade with villagers or tame wolves with meat · 1–9 or wheel pick · E pack and crafting · Enter chat" }));
+  fill(help, h("b", { text: "Click to play" }), h("span", { text: "WASD move · Space jump · Shift sprint · Left click dig and fight · Right click place, eat, wear, hoe, plant, sleep, open, light TNT, fish, trade with villagers or tame wolves with meat · 1–9 or wheel pick · E pack and crafting · V third person · Enter chat" }));
   center.className = "bl-center show"; center.textContent = "Building the world…"; centerUntil = performance.now() + 60_000;
   const atlasReady = new Promise((ok, no) => new T.TextureLoader().load(ATLAS, t => { t.magFilter = T.NearestFilter; t.minFilter = T.NearestMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = T.SRGBColorSpace; ok(t); }, undefined, no));
   Promise.all([atlasReady, loadRealm(), glb("cryptanims"), glb("gear")]).then(([tex, d, an, ge]) => {

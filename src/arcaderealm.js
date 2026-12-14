@@ -101,6 +101,7 @@ function player(W, u) {
 }
 const armorDef = p => ARMOR_SLOTS.reduce((s, k) => s + (ITEMS[p.armor?.[k]]?.def ?? 0), 0);
 function hurt(W, p, dmg, why, now) {
+  if (p.cheat?.god) return;
   if (p.dead || dmg <= 0) return;
   const d = Math.max(1, Math.round(dmg * (why === "mob" || why === "arrow" ? 1 - armorDef(p) : 1)));
   p.hp -= d; p.hurtAt = now; emit(W, { e: "ouch", id: p.id, dmg: d, why });
@@ -549,6 +550,68 @@ function damageMob(W, m, p, dmg, now, crit = false, from = p) {
   }
 }
 // keep someone's pack the way their browser has it, as long as it looks like a pack
+// ---- the bot owner's commands (typed in chat with a slash). Only the owner can use them; the server checks. ----
+let OWNER = null;
+const TIMES = { dawn: 0.995, morning: 0.1, day: 0.3, noon: 0.42, dusk: 0.63, evening: 0.63, night: 0.8, midnight: 0.85 };
+const findItem = q => {
+  const n = String(q ?? "").toLowerCase().replace(/[_-]+/g, " ").trim(); if (!n) return null;
+  if (/^\d+$/.test(n)) { const id = Number(n); return BLOCKS[id] || ITEMS[id] ? id : null; }
+  for (const T of [BLOCKS, ITEMS]) for (const [id, b] of Object.entries(T)) if (b?.name?.toLowerCase() === n) return Number(id);
+  for (const T of [BLOCKS, ITEMS]) for (const [id, b] of Object.entries(T)) if (b?.name?.toLowerCase().includes(n)) return Number(id);
+  return null;
+};
+const findPlayer = (W, q) => { const n = String(q ?? "").toLowerCase(); return [...W.players.values()].find(o => o.sock && o.name.toLowerCase() === n) ?? [...W.players.values()].find(o => o.sock && o.name.toLowerCase().startsWith(n)) ?? null; };
+function spawnMob(W, type, x, y, z, now) {
+  const M = MOBS[type]; if (!M) return null;
+  const m = { id: W.seq++, type, x, y, z, vx: 0, vy: 0, vz: 0, yaw: 0, hp: M.hp, max: M.hp, atkAt: now + 800, state: "rise", until: now + 900, look: Math.floor(Math.random() * 6), ground: false, burn: 0, hitAt: 0, callAt: now + 12000 };
+  if (M.boss) { m.hp = m.max = M.hp + live(W).length * 80; emit(W, { e: "boss", id: m.id, name: M.name }); }
+  W.mobs.set(m.id, m); emit(W, { e: "rise", id: m.id }); return m;
+}
+const HELP = [
+  "/fly, /noclip, /xray, /god: switch each one on or off",
+  "/speed 1-5: how fast you move (1 is normal)",
+  "/tp x y z, /tp name: go somewhere or to someone. /bring name: pull them to you",
+  "/give item [count]: e.g. /give diamond 10 or /give tnt",
+  "/heal, /clear: fill your hearts, or empty your pack",
+  "/time day|noon|dusk|night|midnight, /weather clear|rain|storm",
+  "/summon mob [count]: e.g. /summon boomer 3 or /summon colossus. /killall clears out the monsters",
+  "/kick name: send someone out of this world",
+];
+function command(W, p, text, now) {
+  const [cmd, ...args] = text.slice(1).trim().split(/\s+/), c = cmd.toLowerCase(), say = t => send(p, { t: "sys", text: t });
+  if (!p.admin) return say("Commands are only for the bot owner.");
+  p.cheat ??= {};
+  const flip = k => { p.cheat[k] = !p.cheat[k]; send(p, { t: "admin", cheat: p.cheat }); say(`${k[0].toUpperCase() + k.slice(1)} is ${p.cheat[k] ? "on" : "off"}.`); };
+  if (c === "help" || c === "?") { for (const l of HELP) say(l); return; }
+  if (["fly", "noclip", "xray", "god"].includes(c)) return flip(c);
+  if (c === "speed") { const v = Math.max(1, Math.min(5, Number(args[0]) || 1)); p.cheat.speed = v; send(p, { t: "admin", cheat: p.cheat }); return say(`Speed set to ${v}.`); }
+  const moveTo = (o, x, y, z) => { o.x = x; o.y = y; o.z = z; o.vx = o.vy = o.vz = 0; o.lastIn = 0; send(o, { t: "fix", x, y, z }); };
+  if (c === "tp") {
+    if (args.length >= 3) { const [x, y, z] = args.slice(0, 3).map(Number); if (![x, y, z].every(Number.isFinite)) return say("Usage: /tp x y z, or /tp name"); return moveTo(p, x, Math.max(1, Math.min(H + 20, y)), z), say(`Off you go to ${Math.round(x)}, ${Math.round(y)}, ${Math.round(z)}.`); }
+    const o = findPlayer(W, args.join(" ")); if (!o) return say("Nobody here by that name."); moveTo(p, o.x, o.y, o.z); return say(`Teleported to ${o.name}.`);
+  }
+  if (c === "bring") { const o = findPlayer(W, args.join(" ")); if (!o || o === p) return say("Nobody here by that name."); moveTo(o, p.x, p.y, p.z); send(o, { t: "sys", text: `${p.name} pulled you over to them.` }); return say(`Brought ${o.name} to you.`); }
+  if (c === "give") {
+    const last = args[args.length - 1], hasN = args.length > 1 && /^\d+$/.test(last), n = hasN ? Math.max(1, Math.min(999, Number(last))) : 1, id = findItem((hasN ? args.slice(0, -1) : args).join(" "));
+    if (id == null) return say("I don't know that item. Try a name like diamond, tnt, iron pickaxe or cooked meat.");
+    const items = []; let left = n; const max = stackOf(id); while (left > 0) { const k = Math.min(left, max); items.push({ id, n: k }); left -= k; }
+    give(p, items); return say(`Gave you ${n} ${(BLOCKS[id] ?? ITEMS[id]).name}.`);
+  }
+  if (c === "heal") { p.hp = MAX_HP; return say("Back to full health."); }
+  if (c === "clear") { p.inv = Array(SLOTS).fill(null); invResync(p); W.dirty = true; return say("Your pack is empty."); }
+  if (c === "time") { const f = TIMES[(args[0] ?? "").toLowerCase()]; if (f == null) return say("Usage: /time day, noon, dusk, night or midnight"); W.t0 = now - f * DAY_MS; return say(`It's ${args[0].toLowerCase()} now.`); }
+  if (c === "weather") { const k = (args[0] ?? "").toLowerCase(); if (!["clear", "rain", "storm"].includes(k)) return say("Usage: /weather clear, rain or storm"); W.weather = { kind: k, until: now + 6 * 60_000 }; emit(W, { e: "weather", kind: k }); return say(`Weather set to ${k}.`); }
+  if (c === "summon") {
+    const type = (args[0] ?? "").toLowerCase(), n = Math.max(1, Math.min(10, Number(args[1]) || 1)), M = MOBS[type];
+    if (!M) return say(`Mobs: ${Object.keys(MOBS).join(", ")}`);
+    for (let i = 0; i < (M.boss ? 1 : n); i++) { const a = Math.random() * 6.28, d = M.boss ? 10 : 4 + Math.random() * 3, x = Math.floor(p.x + Math.cos(a) * d), z = Math.floor(p.z + Math.sin(a) * d), g = W.world.ground(x, z); spawnMob(W, type, x + 0.5, Math.max(g + 1, 1), z + 0.5, now); }
+    return say(`Summoned ${M.boss ? 1 : n} ${M.name}${!M.boss && n > 1 ? "s" : ""}.`);
+  }
+  if (c === "killall") { let n = 0; for (const m of W.mobs.values()) if (!MOBS[m.type]?.passive && m.state !== "dead") { m.state = "dead"; m.until = now + 1200; emit(W, { e: "kill", id: m.id, type: m.type }); n++; } return say(`Cleared ${n} monsters.`); }
+  if (c === "kick") { const o = findPlayer(W, args.join(" ")); if (!o || o === p) return say("Nobody here by that name."); try { send(o, { t: "sys", text: "The bot owner sent you out of this world." }); o.sock?.close(4001, "kicked"); } catch { /* gone */ } return say(`Kicked ${o.name}.`); }
+  return say(`No command called /${c}. Type /help for the list.`);
+}
+
 // ---- the server's copy of everyone's pack ----
 // Your browser moves things around in your pack and shows changes right away, but only the server hands out new
 // items. Every drop, craft and trade happens here too, and a pack your browser sends back can only ever hold what
@@ -592,8 +655,8 @@ function cleanInv(list) {
 }
 
 /** Hooks Blocklands into the dashboard's HTTP server: /activity/realm?m=<match>&t=<sign-in token>. */
-export function attachRealm(server, { verify, path = "/activity/realm", log = () => {}, kills = null }) {
-  onKills = kills;
+export function attachRealm(server, { verify, path = "/activity/realm", log = () => {}, kills = null, ownerId = null }) {
+  onKills = kills; OWNER = ownerId ? String(ownerId) : null;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 });
   server.on("upgrade", (req, socket, head) => {
     let url; try { url = new URL(req.url, "http://x"); } catch { return; }
@@ -605,11 +668,11 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
       let p = W.players.get(user.id);
       if (!p) { p = player(W, user); W.players.set(user.id, p); }
       try { p.sock?.close(4000, "joined again"); } catch { /* fine */ }
-      p.sock = ws; p.seen = Date.now(); p.pend = []; p.lastIn = 0;
+      p.sock = ws; p.seen = Date.now(); p.pend = []; p.lastIn = 0; p.admin = Boolean(OWNER && String(user.id) === OWNER);
       // everyone in a session counts toward that session's results
       for (const g of W.tgs) if (!g.ids.includes(user.id)) { g.ids.push(user.id); g.names[user.id] = { name: p.name, avatar: p.avatar }; }
       for (const g of W.tgs) g.base[user.id] ??= { ...p.stats };
-      ws.send(JSON.stringify({ ...snapshot(W, Date.now()), t: "hello", you: p.id, seed: W.world.seed, classic: W.classic, spawn: W.spawn, edits: W.world.packEdits(), me: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, inv: p.inv, armor: p.armor, held: p.held, v: p.iv ?? 0, look: p.look, stats: p.stats, home: p.spawn ?? W.spawn },
+      ws.send(JSON.stringify({ ...snapshot(W, Date.now()), t: "hello", you: p.id, seed: W.world.seed, classic: W.classic, spawn: W.spawn, edits: W.world.packEdits(), me: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, inv: p.inv, armor: p.armor, held: p.held, v: p.iv ?? 0, look: p.look, stats: p.stats, admin: p.admin, cheat: p.admin ? (p.cheat ?? {}) : {}, home: p.spawn ?? W.spawn },
         roster: [...W.players.values()].map(o => ({ id: o.id, name: o.name, look: o.look })) }));
       emit(W, { e: "join", id: p.id, name: p.name, look: p.look });
       ws.on("message", raw => {
@@ -620,7 +683,8 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
           const x = Number(d.x), y = Number(d.y), z = Number(d.z); if (![x, y, z].every(Number.isFinite) || p.dead) return;
           const span = Math.max(0.05, (now - (p.lastIn || now - 100)) / 1000);
           // fast enough to sprint and fall, not fast enough to teleport
-          if (p.lastIn && (Math.hypot(x - p.x, z - p.z) > PLAYER.sprint * 1.8 * span + 1.2 || Math.abs(y - p.y) > 45 * span + 1.5)) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });
+          const free = p.admin && (p.cheat?.fly || p.cheat?.noclip || (p.cheat?.speed ?? 1) > 1);
+          if (p.lastIn && !free && (Math.hypot(x - p.x, z - p.z) > PLAYER.sprint * 1.8 * span + 1.2 || Math.abs(y - p.y) > 45 * span + 1.5)) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });
           p.vx = (x - p.x) / span; p.vz = (z - p.z) / span; p.vy = (y - p.y) / span;
           p.x = x; p.y = y; p.z = z; p.yaw = Number(d.yaw) || 0; p.pitch = Number(d.pitch) || 0; p.lastIn = now;
           if (Number.isInteger(d.held) && d.held >= 0 && d.held < 9) p.held = d.held;
@@ -729,6 +793,7 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
           return;
         }
         if (d.t === "home") { if (!p.dead) { p.spawn = [p.x, p.y, p.z]; send(p, { t: "note", text: "Home set. You'll wake up here from now on." }); W.dirty = true; } return; }
+        if (d.t === "chat" && String(d.text ?? "").trim().startsWith("/")) return command(W, p, String(d.text).replace(/\s+/g, " ").trim().slice(0, 140), now);
         if (d.t === "chat") { const text = String(d.text ?? "").replace(/\s+/g, " ").trim().slice(0, 140); if (text && now > (p.chatAt ?? 0)) { p.chatAt = now + 700; emit(W, { e: "chat", id: p.id, name: p.name, text }); } return; }
       });
       ws.on("close", () => {
