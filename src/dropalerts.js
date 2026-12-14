@@ -1,6 +1,7 @@
 // Sends new game codes and promo news to members who asked for them, as DMs (or their alert channel), and keeps a copy in
 // their notification center. Each one goes to each member once, and only what showed up after they turned it on.
 import { codeEmbed } from "./codes.js";
+import { gameByKey } from "./codesource.js";
 import { newsEmbed } from "./drops.js";
 import { isQuiet } from "./timeutil.js";
 
@@ -14,7 +15,14 @@ export async function sendCodeAlerts({ db, notifier, base = null, now = Date.now
     for (const sub of db.alertSubscribers("codes")) {
         const user = db.getUser(sub.id);
         if (!user) continue;
-        const mine = active.filter(c => (c.added_at ?? c.first_seen) >= (sub.codes_since ?? 0) && (!sub.games.length || sub.games.includes(c.game)) && !db.hasSeen(sub.id, `code:${c.id}`));
+        // "Only games I own": a Steam game must be in their synced library. Games not sold on Steam (the HoYoverse ones) can't be
+        // checked, so the game picker alone decides those. With no synced library at all, nothing is filtered out.
+        let owns = () => true;
+        if (sub.ownedOnly && db.libraryApps) {
+            const lib = new Set(db.libraryApps(sub.id).map(g => Number(g.appid)));
+            if (lib.size) owns = c => { const appid = gameByKey(c.game)?.appid; return !appid || lib.has(appid); };
+        }
+        const mine = active.filter(c => (c.added_at ?? c.first_seen) >= (sub.codes_since ?? 0) && (!sub.games.length || sub.games.includes(c.game)) && owns(c) && !db.hasSeen(sub.id, `code:${c.id}`));
         if (!mine.length) continue;
         if (isQuiet(user, now())) { stats.deferred += mine.length; continue; }
         for (const c of mine.slice(0, MAX_PER_RUN).reverse()) {

@@ -113,7 +113,7 @@ export function dropStore({ run, get, all, clean, now }) {
         const r = clean(get("SELECT * FROM alert_subs WHERE discord_id = ?", id));
         let games = [];
         try { games = JSON.parse(r?.games ?? "[]") ?? []; } catch { games = []; }
-        return { codes: Boolean(r?.codes), promos: Boolean(r?.promos), games: Array.isArray(games) ? games : [], codes_since: r?.codes_since ?? null, promos_since: r?.promos_since ?? null };
+        return { codes: Boolean(r?.codes), promos: Boolean(r?.promos), games: Array.isArray(games) ? games : [], ownedOnly: Boolean(r?.owned_only), codes_since: r?.codes_since ?? null, promos_since: r?.promos_since ?? null };
     }
     /** Turning something on starts from now, so nobody gets a pile of old codes the moment they opt in. */
     function setAlertSubs(id, patch) {
@@ -122,6 +122,7 @@ export function dropStore({ run, get, all, clean, now }) {
         if (patch.codes !== undefined) run("UPDATE alert_subs SET codes = ?, codes_since = ? WHERE discord_id = ?", patch.codes ? 1 : 0, patch.codes && !cur.codes ? now() : cur.codes_since, id);
         if (patch.promos !== undefined) run("UPDATE alert_subs SET promos = ?, promos_since = ? WHERE discord_id = ?", patch.promos ? 1 : 0, patch.promos && !cur.promos ? now() : cur.promos_since, id);
         if (patch.games !== undefined) run("UPDATE alert_subs SET games = ? WHERE discord_id = ?", JSON.stringify([...new Set(patch.games)]), id);
+        if (patch.ownedOnly !== undefined) run("UPDATE alert_subs SET owned_only = ? WHERE discord_id = ?", patch.ownedOnly ? 1 : 0, id);
         return getAlertSubs(id);
     }
     const alertSubscribers = kind => all(`SELECT s.discord_id FROM alert_subs s JOIN users u ON u.discord_id = s.discord_id WHERE s.${kind === "promos" ? "promos" : "codes"} = 1 AND u.paused = 0`).map(r => ({ id: r.discord_id, ...getAlertSubs(r.discord_id) }));

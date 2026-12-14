@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.244", date: "2026-12-14", title: "Mod change notes, items in your digest, codes for games you own", items: [
+        "Workshop update messages now include the author's own change notes when they wrote some, so you can see what changed without opening Steam.",
+        "The weekly digest now has a **Your Steam items** section with each inventory's value and how much it moved this week. On a week with no wishlist sales, you still get it if you track an inventory.",
+        "New option for game code alerts: **Only for games I own on Steam**. Turn it on in `/alerts` (More page) or on the dashboard's Alerts page. Games that aren't on Steam, like Genshin, still follow your picked list."
+    ] },
     { version: "2026.12.243", date: "2026-12-14", title: "Your Workshop games and inventory history", items: [
         "New on the Workshop page: **Your games with a Workshop**. Every game in your synced Steam library that has a Workshop shows up, most played first, with buttons for its Workshop, what's trending there this week, and the mods you're subscribed to. In Discord: `/games workshop games`.",
         "Inventory value over time: your inventory's value is saved once a day, and the Inventory value page has a chart of it (hover for the exact number of any day).",

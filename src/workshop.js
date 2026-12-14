@@ -61,11 +61,40 @@ export async function followItem({ db, input, discordId = null, guildId = null, 
     return { id, title: info.title, isCollection: children.length > 0, mods: children.length, added, updated: info.updated, preview: info.preview };
 }
 
-export function updateEmbed(it, via = null) {
+const decode = t => t.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ");
+
+/**
+ * The newest entry of an item's change notes page: { at (ms), text }. The entry's id is the update's time in seconds.
+ * Returns null when the author left no notes (or Steam's page didn't load).
+ */
+export function parseChangeNotes(html) {
+    const m = /class="[^"]*changeLogCtn[^"]*"[\s\S]*?<p id="(\d+)"[^>]*>([\s\S]*?)<\/p>/.exec(String(html ?? ""));
+    if (!m) return null;
+    const text = decode(m[2].replace(/<br\s*\/?>/gi, "\n").replace(/<li[^>]*>/gi, "\n• ").replace(/<[^>]+>/g, ""))
+        .split("\n").map(l => l.trim()).filter(Boolean).join("\n").trim();
+    return text ? { at: Number(m[1]) * 1000, text } : null;
+}
+
+export async function fetchChangeNotes(id, { fetchImpl = globalThis.fetch } = {}) {
+    try {
+        const res = await fetchImpl(changesUrl(id), { headers: { "Accept-Language": "en" }, signal: AbortSignal.timeout(10_000) });
+        return res.ok ? parseChangeNotes(await res.text()) : null;
+    } catch { return null; }
+}
+
+/** Short enough for an embed, cut at a line break when it can be. */
+function clip(text, max = 900) {
+    if (text.length <= max) return text;
+    const cut = text.slice(0, max), nl = cut.lastIndexOf("\n");
+    return (nl > max * 0.5 ? cut.slice(0, nl) : cut.replace(/\s+\S*$/, "")) + "\n…";
+}
+
+export function updateEmbed(it, via = null, notes = null) {
     const when = it.updated ? `<t:${Math.floor(it.updated / 1000)}:R>` : "just now";
     return {
         embeds: [{ color: 0x1b9aaa, author: { name: "Steam Workshop update" }, title: `🔧 ${it.title} was updated`, url: changesUrl(it.id),
             description: [`Updated ${when}.`, via ? `It's part of **${via.title}**, which you follow.` : null, it.size ? `Size: ${(it.size / 1048576).toFixed(it.size > 104857600 ? 0 : 1)} MB.` : null].filter(Boolean).join("\n"),
+            ...(notes ? { fields: [{ name: "What the author says changed", value: clip(notes.text) }] } : {}),
             ...(it.preview ? { thumbnail: { url: it.preview } } : {}), footer: { text: "Steam Value Checker · /games workshop" } }],
         components: [{ type: 1, components: [{ type: 2, style: 5, label: "What changed", url: changesUrl(it.id) }, { type: 2, style: 5, label: "Workshop page", url: pageUrl(it.id) }] }],
         allowed_mentions: { parse: [] }
@@ -90,10 +119,13 @@ export async function pollWorkshop({ db, discord, fetchImpl = globalThis.fetch, 
         // a collection's own page changing (a mod added or removed) refreshes its list instead of pinging anyone
         if (was.is_collection) { db.setWorkshopChildren(f.id, await fetchChildren(f.id, { fetchImpl }).catch(() => db.workshopChildren(f.id))); continue; }
         const told = new Set();
+        // The author's note for this update, if they wrote one (an entry from within an hour of the update time).
+        let notes = await fetchChangeNotes(f.id, { fetchImpl });
+        if (notes && Math.abs(notes.at - f.updated) > 3600_000) notes = null;
         for (const a of db.workshopAudience(f.id)) {
             const key = a.guild_id ? `g${a.guild_id}` : `u${a.discord_id}`;
             if (told.has(key)) continue; told.add(key);
-            const payload = updateEmbed(f, a.via ? db.workshopItem(a.via) : null);
+            const payload = updateEmbed(f, a.via ? db.workshopItem(a.via) : null, notes);
             try {
                 if (a.guild_id && a.channel_id) await discord.sendChannel(a.channel_id, payload);
                 else if (a.discord_id) await discord.sendDm(a.discord_id, payload);

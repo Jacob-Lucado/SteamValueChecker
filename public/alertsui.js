@@ -64,15 +64,16 @@
       const box = h("div", {}, h("p", { class: "muted small", text: "Loading game code options…" }));
       let collect = async () => {};
       api("/api/alerts/codes").then(d => {
-        const codes = h("input", { type: "checkbox", checked: d.codes }), promos = h("input", { type: "checkbox", checked: d.promos });
+        const codes = h("input", { type: "checkbox", checked: d.codes }), promos = h("input", { type: "checkbox", checked: d.promos }), owned = h("input", { type: "checkbox", checked: Boolean(d.ownedOnly) });
         const picked = new Set(d.families.filter(f => !d.games.length || f.games.some(k => d.games.includes(k))).map(f => f.key));
         const boxes = d.families.map(x => { const c = h("input", { type: "checkbox", checked: picked.has(x.key) }); c.addEventListener("change", () => { c.checked ? picked.add(x.key) : picked.delete(x.key); }); return h("label", { class: "check" }, c, " ", x.title); });
         collect = async () => {
           if (codes.checked && !picked.size) throw new Error("Keep at least one game ticked, or turn game code alerts off.");
-          await api("/api/alerts/codes", { codes: codes.checked, promos: promos.checked, games: picked.size ? [...picked] : d.families.map(x => x.key) });
+          await api("/api/alerts/codes", { codes: codes.checked, promos: promos.checked, ownedOnly: owned.checked, games: picked.size ? [...picked] : d.families.map(x => x.key) });
         };
         box.replaceChildren(
           h("label", { class: "check" }, codes, "Tell me when a new game code drops, for these games (only new ones from now on):"), h("div", { class: "checks" }, boxes),
+          h("label", { class: "check" }, owned, "Only for games I own on Steam (uses your synced library; games that aren't on Steam, like Genshin, go by the list above)"),
           h("label", { class: "check" }, promos, "Tell me about giveaway and code news from NVIDIA, ASUS, Lenovo, Logitech, Xbox, PlayStation, SteelSeries and game studios (can be a false alarm now and then)"));
       }).catch(e => box.replaceChildren(h("div", { class: "notice warn", text: e.message })));
       return { box, save: () => collect() };

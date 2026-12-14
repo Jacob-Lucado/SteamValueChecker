@@ -22,6 +22,7 @@ import { releaseEmbed, releaseDateEmbed, alertPayload, digestEmbed, digestItems,
 import { upcomingSales } from "./salescal.js";
 import { isQuiet, digestDue } from "./timeutil.js";
 import { viewRows } from "./wishlist.js";
+import { inventoryDigestLines } from "./market.js";
 import { libraryView } from "./library.js";
 
 const MAX_EMBEDS = 10; // Discord's limit per message
@@ -360,7 +361,13 @@ export async function runDigests({ db, itad, notifier, now = () => Date.now(), l
         stats.due++;
         try {
             const { rows, currency } = await viewRows(db, itad, user);
-            const embed = digestEmbed(rows, currency);
+            let embed = digestEmbed(rows, currency);
+            // Their Steam item inventories ride along with the digest (or make one on their own on a week with no sales).
+            const inv = db.inventoryHistory ? inventoryDigestLines(db, user.discord_id, now()) : [];
+            if (inv.length) {
+                embed ??= { color: 0x66c0f4, title: "Your weekly digest", description: "Nothing on your wishlist is on sale this week.", footer: { text: "Turn off with /alerts digest" } };
+                embed.fields = [...(embed.fields ?? []), { name: "🎒 Your Steam items", value: inv.join("\n").slice(0, 1000) }];
+            }
             if (!embed) { db.updateUser(user.discord_id, { last_digest_at: now() }); stats.skipped++; continue; }
             const res = await notifier.deliver(user, { embeds: [embed] }, "digest", { items: digestItems(rows, currency) });
             if (res.ok) {

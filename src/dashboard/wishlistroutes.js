@@ -202,6 +202,7 @@ export function createWishlistRoutes(ctx) {
             const patch = {};
             if (body.codes !== undefined) patch.codes = Boolean(body.codes);
             if (body.promos !== undefined) patch.promos = Boolean(body.promos);
+            if (body.ownedOnly !== undefined) patch.ownedOnly = Boolean(body.ownedOnly);
             if (body.games !== undefined) {
                 const keys = codeGames().map(g => g.key);
                 const games = expandGames(Array.isArray(body.games) ? body.games.map(String) : []);

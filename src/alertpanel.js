@@ -63,7 +63,7 @@ export function alertPanel({ db }) {
             const m = mutedSet(u), fam = pickedFamilies(s);
             return { ...base, title: "Your alerts · More", description: [head, "", `🔕 **Muted:** ${m.size ? MUTES.filter(([k]) => m.has(k)).map(([, l]) => l).join(", ") : "nothing"}`,
                 "Muted alerts are not sent as DMs, but you can still read them on the dashboard's Notifications page.", "",
-                `🎟️ **Game codes for:** ${fam.length === GAME_FAMILIES.length ? "every game" : fam.length ? fam.map(f => f.title).join(", ") : "none picked"}`].join("\n") };
+                `🎟️ **Game codes for:** ${fam.length === GAME_FAMILIES.length ? "every game" : fam.length ? fam.map(f => f.title).join(", ") : "none picked"}${s.ownedOnly ? " (only games I own on Steam)" : ""}`].join("\n") };
         }
         return { ...base, title: "Your alerts · When", description: [head, "", `🌙 **Quiet hours:** ${describeQuiet(u)}`, `🗓️ **Weekly digest:** ${describeDigest(u)}`,
             `🏷️ **Minimum discount:** ${u.min_discount ? `${u.min_discount}% (starred games always come through)` : "any"}`, `💲 **Price ceiling:** ${u.max_price ? `${u.max_price} or less (starred games always come through)` : "no limit"}`, `📉 **Record lows only:** ${u.lows_only ? "on" : "off"}`, `🌐 **Time zone:** ${u.tz ?? DEFAULT_TZ}`].filter(x => x !== null).join("\n") };
@@ -95,7 +95,7 @@ export function alertPanel({ db }) {
             return [
                 rowOf(select(ID, "mute", "", "Mute kinds of alerts", MUTES.map(([k, l]) => ({ label: l, value: k, default: m.has(k) })), { min: 0, max: MUTES.length })),
                 rowOf(select(ID, "codegames", "", "Which games' codes to get", GAME_FAMILIES.map(f => ({ label: f.title, value: f.key, default: fam.has(f.key) })), { min: 1, max: GAME_FAMILIES.length })),
-                rowOf(button(ID, "Show recent alerts", "history", "more", { emoji: "📜" })),
+                rowOf(button(ID, "Show recent alerts", "history", "more", { emoji: "📜" }), button(ID, s.ownedOnly ? "Codes: only games I own" : "Codes: every picked game", "ownedonly", "more", { emoji: s.ownedOnly ? "✅" : "🎮" })),
                 nav
             ];
         }
@@ -155,6 +155,11 @@ export function alertPanel({ db }) {
                     const games = expandGames(values), all = GAME_FAMILIES.flatMap(f => f.games);
                     ctx.db.setAlertSubs(u.discord_id, { games: games.length === all.length ? [] : games });
                     return { page: "more", notice: "Game codes updated." };
+                }
+                case "ownedonly": {
+                    const on = !ctx.db.getAlertSubs(u.discord_id).ownedOnly;
+                    ctx.db.setAlertSubs(u.discord_id, { ownedOnly: on });
+                    return { page: "more", notice: on ? "Game codes now only for games in your Steam library (games not on Steam still follow your picks)." : "Game codes for every game you picked." };
                 }
                 case "history": await i.reply({ embeds: [alertHistoryEmbed(ctx.db.listAlerts(u.discord_id, 15))], flags: 64 }); return { done: true };
                 case "quiet": return { modal: modal(u) };

@@ -182,6 +182,24 @@ export function recordInventoryValues({ db, now = Date.now() }) {
     return saved;
 }
 
+/**
+ * For the weekly digest: one line per inventory with saved history, like "CS2: $412.30 (▲ $18.20 this week)".
+ * Uses the saved daily values, so it never waits on Steam. Empty when nothing is tracked.
+ */
+export function inventoryDigestLines(db, userId, now = Date.now()) {
+    const lines = [];
+    for (const g of INVENTORY_GAMES) {
+        const h = db.inventoryHistory(userId, g.appId, 40);
+        if (!h.length) continue;
+        const last = h[h.length - 1];
+        if (now - Date.parse(last.day + "T00:00:00Z") > 8 * 86400_000) continue; // nobody's looked in ages; don't report a stale number
+        const cut = dayOf(now - 7 * 86400_000), old = [...h].reverse().find(p => p.day <= cut);
+        const d = old ? last.cents - old.cents : null;
+        lines.push(`**${g.short}**: ${money(last.cents)}${d == null ? "" : d === 0 ? " (no change this week)" : ` (${d > 0 ? "▲" : "▼"} ${money(Math.abs(d))} this week)`}`);
+    }
+    return lines;
+}
+
 export const money = cents => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
