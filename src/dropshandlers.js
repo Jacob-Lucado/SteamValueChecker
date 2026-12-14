@@ -19,7 +19,7 @@ export function createDropHandlers({ db, runNow = null }) {
     };
     const summary = (gid, s = db.getDropSettings(gid)) => [
         s.channel_id ? `Promo drops are posted in <#${s.channel_id}>.` : "No promo channel yet. Pick one with `/server promos channel`.",
-        s.news ? "I also watch NVIDIA, SteelSeries and the Steam news of games like Dead by Daylight and post anything that sounds like a giveaway or a code." : "News watching is off (`/server promos news`).",
+        s.news ? "I also watch NVIDIA, SteelSeries, ASUS, Lenovo, Logitech, Xbox, PlayStation, IndieDB giveaways and the Steam news of games like Dead by Daylight and Black Desert, and post anything that sounds like a giveaway or a code." : "News watching is off (`/server promos news`).",
         s.role_id ? `Pings <@&${s.role_id}>.` : "No role is pinged."
     ].join("\n");
 

@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.237", date: "2026-12-14", title: "Many more promo sources", items: [
+        "Promo news now watches a lot more places for giveaways and codes: ASUS, Lenovo, Logitech, Xbox Wire, the PlayStation Blog and IndieDB's giveaways, alongside NVIDIA and SteelSeries.",
+        "It also watches the Steam news of free-to-play games that often hand out redeem codes: Black Desert, Lost Ark, The First Descendant, Once Human, Throne and Liberty, NARAKA, Tower of Fantasy, Neverwinter, Brawlhalla, Paladins, Overwatch 2, THE FINALS, Delta Force, Albion Online, Snowbreak, War Thunder, World of Warships, Crossout and Star Trek Online.",
+        "Server managers can turn it on with /server promos. To get the DMs yourself, use /alerts promos."
+    ] },
     { version: "2026.12.236", date: "2026-12-14", title: "Quieter behind the scenes", items: [
         "When the bot has no way to reach someone (DMs closed and no shared server or alert channel), it now holds their price alerts and tries again once a day instead of every hour."
     ] },

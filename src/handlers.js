@@ -637,7 +637,7 @@ export function createHandlers({ ownerId = null, panels, db, itad, nowPlaying = 
             case "promos": {
                 const on = i.options.getBoolean("enabled", true);
                 db.setAlertSubs(user.discord_id, { promos: on });
-                return eph(i, on ? "I'll message you when NVIDIA, SteelSeries or a game's news mentions a giveaway or a code. Only new posts, and it can be a false alarm now and then." : "Promo news alerts are off.");
+                return eph(i, on ? "I'll message you when NVIDIA, SteelSeries, ASUS, Lenovo, Logitech, Xbox, PlayStation, IndieDB or a game's news mentions a giveaway or a code. Only new posts, and it can be a false alarm now and then." : "Promo news alerts are off.");
             }
             case "mute": {
                 const type = i.options.getString("type", true), on = i.options.getBoolean("muted", true);

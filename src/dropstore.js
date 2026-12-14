@@ -1,5 +1,5 @@
 // Promo drops: codes or links a server's managers add by hand (a SteelSeries giveaway, an NVIDIA reward), plus
-// the news posts the bot spots on the NVIDIA and SteelSeries blogs. Each one is posted once per server.
+// the news posts the bot spots on hardware makers' blogs, Xbox and PlayStation, IndieDB giveaways and games' Steam news. Each one is posted once per server.
 
 export const dropSchema = `
 CREATE TABLE IF NOT EXISTS drops (

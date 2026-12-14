@@ -473,7 +473,7 @@ alerts
         .addBooleanOption(o => o.setName("enabled").setDescription("On or off").setRequired(true))
         .addStringOption(o => o.setName("game").setDescription("Only some games: pick one to add or drop it").addChoices(...CODE_GAME_CHOICES))
         .addBooleanOption(o => o.setName("on").setDescription("With game: include it (default) or leave it out")))
-    .addSubcommand(s => s.setName("promos").setDescription("Get a DM about giveaways and codes in NVIDIA, SteelSeries and game news")
+    .addSubcommand(s => s.setName("promos").setDescription("Get a DM about giveaways and codes from gaming brands, Xbox, PlayStation and game news")
         .addBooleanOption(o => o.setName("enabled").setDescription("On or off").setRequired(true)))
     .addSubcommand(s => s.setName("mute").setDescription("Stop DMs for one kind of alert (you can still read them on the dashboard's Notifications page)")
         .addStringOption(o => o.setName("type").setDescription("Which alerts").setRequired(true).addChoices(

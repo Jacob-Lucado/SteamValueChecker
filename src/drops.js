@@ -15,7 +15,23 @@ export const NEWS_FEEDS = [
     { key: "steelseries", name: "SteelSeries", url: "https://steelseries.com/blog/feed", kind: "blog" },
     steam("dbd", "Dead by Daylight", 381210), steam("warframe", "Warframe", 230410), steam("destiny2", "Destiny 2", 1085660),
     steam("apex", "Apex Legends", 1172470), steam("r6", "Rainbow Six Siege", 359550), steam("rivals", "Marvel Rivals", 2767030),
-    steam("wuwa", "Wuthering Waves", 3513350), steam("poe", "Path of Exile", 238960), steam("pubg", "PUBG", 578080)
+    steam("wuwa", "Wuthering Waves", 3513350), steam("poe", "Path of Exile", 238960), steam("pubg", "PUBG", 578080),
+    // more hardware makers and the platforms themselves (only giveaway-looking posts get through, so the corporate news stays out)
+    { key: "lenovo", name: "Lenovo", url: "https://news.lenovo.com/feed/", kind: "news" },
+    { key: "asus", name: "ASUS", url: "https://press.asus.com/rss.xml", kind: "news" },
+    { key: "logitech", name: "Logitech", url: "https://www.logitech.com/blog/feed/", kind: "blog" },
+    { key: "xbox", name: "Xbox Wire", url: "https://news.xbox.com/en-us/feed/", kind: "news" },
+    { key: "playstation", name: "PlayStation Blog", url: "https://blog.playstation.com/feed/", kind: "blog" },
+    // a feed that is nothing but giveaways, so every post counts
+    { key: "indiedb", name: "IndieDB", url: "https://www.indiedb.com/giveaways/feed/rss.xml", kind: "giveaway", all: true },
+    // free-to-play games that hand out redeem codes and coupons in their Steam announcements
+    steam("bdo", "Black Desert", 582660), steam("lostark", "Lost Ark", 1599340), steam("tfd", "The First Descendant", 2074920),
+    steam("oncehuman", "Once Human", 2139460), steam("tnl", "Throne and Liberty", 2429640), steam("naraka", "NARAKA: BLADEPOINT", 1203220),
+    steam("tof", "Tower of Fantasy", 2064650), steam("neverwinter", "Neverwinter", 109600), steam("brawlhalla", "Brawlhalla", 291550),
+    steam("paladins", "Paladins", 444090), steam("ow2", "Overwatch 2", 2357570), steam("finals", "THE FINALS", 2073850),
+    steam("deltaforce", "Delta Force", 2507950), steam("albion", "Albion Online", 761890), steam("snowbreak", "Snowbreak", 2668080),
+    steam("warthunder", "War Thunder", 236390), steam("wows", "World of Warships", 552990), steam("crossout", "Crossout", 386180),
+    steam("sto", "Star Trek Online", 9900)
 ];
 // Only posts that talk about giving something away are worth an alert. The weekly GeForce NOW roundup is not.
 const GIVEAWAY = /\b(giveaway|giving away|give away|sweepstakes|promo codes?|redeem(able)? codes?|gift codes?|code drop|redeem|claim (your|a|the|free)|free (key|keys|game|games|month|membership|trial|bundle|bloodpoints))\b/i;
@@ -31,22 +47,28 @@ export function parseNewsFeed(xml, source) {
         const title = tag(m[1], "title"), url = tag(m[1], "link"), full = tag(m[1], "description"), summary = full.length > 300 ? full.slice(0, 300).replace(/\s+\S*$/, "") + "…" : full;
         const video = findVideo(rawDesc.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"') + " " + m[1]);
         if (!title || !/^https:\/\//.test(url)) continue;
-        if (!GIVEAWAY.test(`${title} ${summary}`)) continue;
+        if (!source.all && !GIVEAWAY.test(`${title} ${summary}`)) continue;
         out.push({ key: `${source.key}:${url}`, source: source.name, kind: source.kind ?? "blog", title: title.slice(0, 200), url, summary, video: video?.url ?? null, thumb: video?.thumb ?? null });
     }
     return out;
 }
 
-/** Reads every blog feed. One being down never hides the other. */
-export async function fetchNews({ fetchImpl = globalThis.fetch, feeds = NEWS_FEEDS } = {}) {
-    const items = [], errors = [];
-    for (const f of feeds) {
-        try {
-            const res = await fetchImpl(f.url, { headers: { "user-agent": "SteamValueChecker/1.0 (+promo news)", accept: "application/rss+xml, text/xml" }, signal: AbortSignal.timeout?.(15_000) });
-            if (!res.ok) throw new CodeFeedError(`${f.name} feed answered ${res.status}`);
-            items.push(...parseNewsFeed(await res.text(), f));
-        } catch (err) { errors.push(`${f.name}: ${err.message}`); }
-    }
+/** Reads every feed, six at a time. One being down never hides the others; results keep the list's order. */
+export async function fetchNews({ fetchImpl = globalThis.fetch, feeds = NEWS_FEEDS, parallel = 6 } = {}) {
+    const results = new Array(feeds.length);
+    let next = 0;
+    const worker = async () => {
+        while (next < feeds.length) {
+            const i = next++, f = feeds[i];
+            try {
+                const res = await fetchImpl(f.url, { headers: { "user-agent": "SteamValueChecker/1.0 (+promo news)", accept: "application/rss+xml, text/xml" }, signal: AbortSignal.timeout?.(15_000) });
+                if (!res.ok) throw new CodeFeedError(`${f.name} feed answered ${res.status}`);
+                results[i] = { items: parseNewsFeed(await res.text(), f) };
+            } catch (err) { results[i] = { error: `${f.name}: ${err.message}` }; }
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(parallel, feeds.length) }, worker));
+    const items = results.flatMap(r => r?.items ?? []), errors = results.filter(r => r?.error).map(r => r.error);
     if (errors.length === feeds.length) throw new CodeFeedError(errors.join("; "));
     return { items, errors };
 }
@@ -94,7 +116,7 @@ export function newsEmbed(n) {
     const video = /^https:\/\//.test(n.video ?? "") ? n.video : null;
     const thumb = findVideo(video ?? "")?.thumb ?? null;
     const watch = video ? [{ type: 2, style: 5, label: "▶ Watch the video", url: video }] : [];
-    return { ...(video ? { content: video } : {}), embeds: [{ color: GREEN, author: { name: `${n.source} ${n.kind === "game" ? "news" : "blog"}` }, title: n.title, url: n.url,
+    return { ...(video ? { content: video } : {}), embeds: [{ color: GREEN, author: { name: `${n.source} ${n.kind === "game" || n.kind === "news" ? "news" : n.kind === "giveaway" ? "giveaways" : "blog"}` }, title: n.title, url: n.url,
         description: `${n.summary ? n.summary + "\n\n" : ""}This post mentions a giveaway or a code. Open it to see how to claim it.`,
         footer: { text: "Steam Value Checker · spotted automatically, so it can be a false alarm" }, ...(thumb ? { image: { url: thumb } } : {}) }],
         components: [{ type: 1, components: [{ type: 2, style: 5, label: "Read the post", url: n.url }, ...watch] }], allowed_mentions: { parse: [] } };
