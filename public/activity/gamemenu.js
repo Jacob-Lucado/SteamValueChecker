@@ -173,6 +173,10 @@ function drawPanel() {
     })),
     g.mouse?.length ? h("div", { class: "gm-keys mouse" }, ...g.mouse.map(([icon, label]) => h("div", { class: "gm-krow" }, h("span", { text: label }), h("span", { class: "gm-key fixed" }, h("img", { class: "gm-cap", src: `./keys/${icon}.png`, alt: "(mouse)" }))))) : null,
     h("button", { class: "btn ghost small", "data-f": "resetkeys", text: "Reset keys", onclick: () => { delete settings.binds[g.id]; save(); drawPanel(); } })));
+  // chat commands the game offers (a list per group; clicking one puts it in the chat box)
+  for (const grp of g?.commands?.() ?? []) sections.push(h("section", {}, h("h4", { text: grp.title }), grp.note ? h("p", { class: "gm-note", text: grp.note }) : null,
+    h("div", { class: "gm-cmds" }, ...grp.list.map(([cmd, what]) => h("button", { class: "gm-cmd", "data-f": "cmd-" + cmd, title: "Put this in the chat box",
+      onclick: () => { resume(); g.onCommand?.(cmd.split(" ")[0] + " "); } }, h("code", { text: cmd }), h("span", { text: what }))))));
   const live = g?.live !== false && g;
   panel.replaceChildren(h("div", { class: "gm-box" },
     h("div", { class: "gm-head" }, h("h3", { id: "gm-title", text: g ? `${g.name} settings` : "Settings" }), live ? h("span", { class: "gm-live", text: "● Live: the game keeps going while this is open" }) : null),

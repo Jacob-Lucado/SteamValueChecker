@@ -143,6 +143,18 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
 
   // ---- the game menu (Esc): sound, look speed, field of view, view distance, keys ----
   const menu = useMenu({ id: "realm", name: "Blocklands", look: true, fov: 72, view: true, renderer, scene, camera, noShadows: true,
+    commands: () => [
+      { title: "Chat commands", note: "Press / or Enter in the game and type one. Click a command here to start typing it.", list: [
+        ["/help", "This list, in the chat"], ["/who", "Who's in the world right now"], ["/msg name text", "Whisper to someone"], ["/r text", "Answer the last whisper"],
+        ["/me text", "Say what you're doing (/me waves)"], ["/coords", "Share where you are with everyone"], ["/home", "Back to your bed (every 2 minutes, not mid-fight)"],
+        ["/spawn", "Back to spawn (same rules)"], ["/stuck", "Pops you up to the surface if you're trapped"], ["/day", "The day, and how long until night"],
+        ["/roll max", "Roll a die (6 sides unless you say)"], ["/afk", "Let everyone know you've stepped away"]] },
+      ...(isAdmin ? [{ title: "Owner commands", note: "Only you can see these, and only you can use them.", list: [
+        ["/fly", "Fly: Space up, Shift down, Ctrl faster"], ["/noclip", "Fly through blocks"], ["/xray", "See ores, caves and chests through the ground"], ["/god", "Take no damage"],
+        ["/speed 1-5", "How fast you move"], ["/tp x y z", "Teleport to a spot (or /tp name)"], ["/bring name", "Pull someone to you"], ["/give item count", "e.g. /give diamond 10"],
+        ["/heal", "Fill your hearts"], ["/clear", "Empty your pack"], ["/time day", "day, noon, dusk, night or midnight"], ["/weather storm", "clear, rain or storm"],
+        ["/summon mob count", "e.g. /summon boomer 3, /summon colossus"], ["/killall", "Clear out the monsters"], ["/kick name", "Send someone out of the world"], ["/admin", "This list, in the chat"]] }] : [])],
+    onCommand: text => { if (!hello) return; setTimeout(() => { openChat(); chatIn.value = text; }, 60); },
     actions: [{ id: "fwd", label: "Move forward", key: "w" }, { id: "back", label: "Move back", key: "s" }, { id: "left", label: "Move left", key: "a" }, { id: "right", label: "Move right", key: "d" },
       { id: "jump", label: "Jump / swim up", key: " " }, { id: "run", label: "Sprint", key: "shift" }, { id: "pack", label: "Pack and crafting", key: "e" }, { id: "chat", label: "Chat", key: "enter" }],
     mouse: [["mouse_left", "Dig and fight (hold)"], ["mouse_right", "Place, eat, wear, hoe, plant, sleep"], ["mouse_scroll", "Pick a hotbar slot"], ["mouse_xy", "Look around"]],

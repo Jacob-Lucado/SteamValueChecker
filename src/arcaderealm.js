@@ -577,15 +577,61 @@ const HELP = [
   "/summon mob [count]: e.g. /summon boomer 3 or /summon colossus. /killall clears out the monsters",
   "/kick name: send someone out of this world",
 ];
+const PLAYER_HELP = [
+  "/who: who's in the world right now",
+  "/msg name text: whisper to someone (/r text answers the last whisper)",
+  "/me text: say what you're doing, e.g. /me waves",
+  "/coords: share where you are with everyone",
+  "/home, /spawn: head back to your bed or to spawn (every 2 minutes, and not while you're fighting)",
+  "/stuck: pops you up to the surface if you're trapped",
+  "/day: what day it is and how long until night",
+  "/roll [max]: roll a die (6 sides unless you say otherwise)",
+  "/afk: let everyone know you've stepped away",
+];
+const moveTo = (o, x, y, z) => { o.x = x; o.y = y; o.z = z; o.vx = o.vy = o.vz = 0; o.lastIn = 0; send(o, { t: "fix", x, y, z }); };
 function command(W, p, text, now) {
-  const [cmd, ...args] = text.slice(1).trim().split(/\s+/), c = cmd.toLowerCase(), say = t => send(p, { t: "sys", text: t });
-  if (!p.admin) return say("Commands are only for the bot owner.");
+  const [cmd, ...args] = text.slice(1).trim().split(/\s+/), c = (cmd ?? "").toLowerCase(), say = t => send(p, { t: "sys", text: t });
+  const all = t => emit(W, { e: "chat", id: p.id, name: "★", text: t });
+  // ---- for everyone ----
+  if (c === "help" || c === "?" || c === "commands") { for (const l of PLAYER_HELP) say(l); if (p.admin) say("You're the bot owner, so you also have the owner commands. Type /admin to see them."); return; }
+  if (c === "who" || c === "online" || c === "list") { const here = [...W.players.values()].filter(o => o.sock); return say(`${here.length} here: ${here.map(o => o.name + (o.afk ? " (away)" : "")).join(", ")}`); }
+  if (c === "msg" || c === "w" || c === "tell" || c === "whisper" || c === "r") {
+    const to = c === "r" ? W.players.get(p.lastWhisper) : findPlayer(W, args[0]), body = (c === "r" ? args : args.slice(1)).join(" ").slice(0, 120);
+    if (!to?.sock) return say(c === "r" ? "Nobody to answer yet." : "Nobody here by that name.");
+    if (to === p) return say("Talking to yourself?");
+    if (!body) return say(c === "r" ? "Usage: /r text" : "Usage: /msg name text");
+    if (now < (p.chatAt ?? 0)) return; p.chatAt = now + 700;
+    send(to, { t: "sys", text: `${p.name} whispers: ${body}` }); to.lastWhisper = p.id; p.lastWhisper = to.id;
+    return say(`You whisper to ${to.name}: ${body}`);
+  }
+  if (c === "me") { const body = args.join(" ").slice(0, 120); if (!body || now < (p.chatAt ?? 0)) return; p.chatAt = now + 700; return all(`${p.name} ${body}`); }
+  if (c === "coords" || c === "where") { if (now < (p.chatAt ?? 0)) return; p.chatAt = now + 2000; return all(`${p.name} is at X ${Math.floor(p.x)}, Y ${Math.floor(p.y)}, Z ${Math.floor(p.z)}`); }
+  if (c === "home" || c === "spawn") {
+    if (p.dead) return;
+    if (now - (p.hurtAt ?? 0) < 10_000) return say("You can't leave in the middle of a fight. Give it a few seconds.");
+    if (now < (p.tpAt ?? 0)) return say(`Not yet. Try again in ${Math.ceil((p.tpAt - now) / 1000)} seconds.`);
+    const [x, y, z] = c === "home" && p.spawn ? p.spawn : W.spawn;
+    p.tpAt = now + 120_000; moveTo(p, x, y, z); return say(c === "home" && p.spawn ? "Home, sweet home." : c === "home" ? "You haven't slept in a bed yet, so it's back to spawn." : "Back at spawn.");
+  }
+  if (c === "stuck") {
+    if (now < (p.stuckAt ?? 0)) return say("Give it a moment before trying that again.");
+    const inside = solid(W.world.get(Math.floor(p.x), Math.floor(p.y + 0.5), Math.floor(p.z))) || solid(W.world.get(Math.floor(p.x), Math.floor(p.y + 1.5), Math.floor(p.z)));
+    if (!inside) return say("You don't look stuck to me. If you're lost, try /home.");
+    p.stuckAt = now + 30_000; const g = W.world.ground(Math.floor(p.x), Math.floor(p.z)); moveTo(p, Math.floor(p.x) + 0.5, g + 1, Math.floor(p.z) + 0.5); return say("Popped you up to the surface.");
+  }
+  if (c === "day" || c === "time" && !p.admin) {
+    const f = dayFrac(W.t0, now), night = isNight(f), mins = night ? ((f < 0.985 ? 0.985 - f : 1 - f + 0.985) * DAY_MS) / 60_000 : ((f < 0.64 ? 0.64 - f : 1 - f + 0.64) * DAY_MS) / 60_000;
+    return say(`Day ${W.day}. ${night ? `Night, with about ${Math.max(1, Math.round(mins))} minutes until dawn.` : `About ${Math.max(1, Math.round(mins))} minutes until night.`}${W.blood ? " It's a Blood Moon!" : ""}`);
+  }
+  if (c === "roll") { const max = Math.max(2, Math.min(1000, Math.floor(Number(args[0]) || 6))); if (now < (p.chatAt ?? 0)) return; p.chatAt = now + 1500; return all(`${p.name} rolled ${1 + Math.floor(Math.random() * max)} (out of ${max})`); }
+  if (c === "afk") { p.afk = !p.afk; return all(p.afk ? `${p.name} stepped away.` : `${p.name} is back.`); }
+  // ---- the owner's ----
+  if (!p.admin) return say(`No command called /${c}. Type /help for the list.`);
+  if (c === "admin") { for (const l of HELP) say(l); return; }
   p.cheat ??= {};
   const flip = k => { p.cheat[k] = !p.cheat[k]; send(p, { t: "admin", cheat: p.cheat }); say(`${k[0].toUpperCase() + k.slice(1)} is ${p.cheat[k] ? "on" : "off"}.`); };
-  if (c === "help" || c === "?") { for (const l of HELP) say(l); return; }
   if (["fly", "noclip", "xray", "god"].includes(c)) return flip(c);
   if (c === "speed") { const v = Math.max(1, Math.min(5, Number(args[0]) || 1)); p.cheat.speed = v; send(p, { t: "admin", cheat: p.cheat }); return say(`Speed set to ${v}.`); }
-  const moveTo = (o, x, y, z) => { o.x = x; o.y = y; o.z = z; o.vx = o.vy = o.vz = 0; o.lastIn = 0; send(o, { t: "fix", x, y, z }); };
   if (c === "tp") {
     if (args.length >= 3) { const [x, y, z] = args.slice(0, 3).map(Number); if (![x, y, z].every(Number.isFinite)) return say("Usage: /tp x y z, or /tp name"); return moveTo(p, x, Math.max(1, Math.min(H + 20, y)), z), say(`Off you go to ${Math.round(x)}, ${Math.round(y)}, ${Math.round(z)}.`); }
     const o = findPlayer(W, args.join(" ")); if (!o) return say("Nobody here by that name."); moveTo(p, o.x, o.y, o.z); return say(`Teleported to ${o.name}.`);

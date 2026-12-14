@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.232", date: "2026-12-14", title: "Blocklands chat commands", items: [
+        "Blocklands has chat commands for everyone: /who, /msg and /r to whisper, /me, /coords, /home and /spawn (every couple of minutes, never mid-fight), /stuck, /day, /roll and /afk. Type /help in the game to see them.",
+        "The Blocklands settings menu lists every command. Click one to start typing it in chat."
+    ] },
     { version: "2026.12.231", date: "2026-12-14", title: "Cactus fix", items: [
         "Fixed cactus in Blocklands having see-through strips down its edges that let you look into the blocks behind it."
     ] },
