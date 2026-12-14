@@ -851,3 +851,7 @@ body.bigmode .top { margin-bottom: 4px; }
 .wb-bigmap canvas { max-width: 100%; max-height: calc(100% - 30px); image-rendering: pixelated; border: 3px solid #3d3460; border-radius: 8px; }
 .wb-bigmap small { color: #c9bfe6; }
 @media (max-width: 640px) { .wb-mm.world { width: 120px; height: 90px; display: block; } }
+
+.bl-boltflash { position: absolute; inset: 0; background: #eef4ff; opacity: 0; pointer-events: none; transition: opacity .12s ease-out; z-index: 3; }
+.bl-boltflash.on { opacity: .55; transition: none; }
+@media (prefers-reduced-motion: reduce) { .bl-boltflash.on { opacity: .2; } }

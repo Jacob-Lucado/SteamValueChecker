@@ -1,5 +1,19 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.221", date: "2026-12-13", title: "Blocklands gets a lot bigger", items: [
+        "Five new biomes: swamps, badlands with striped cliffs, jungles, mushroom fields and cherry groves. Cold water freezes over in the tundra.",
+        "About 40 new blocks, including stone and mossy bricks, sandstone, terracotta, mud, bamboo, melons, pumpkins, lanterns, basalt, magma, obsidian, amethyst, wool and bookshelves.",
+        "Villages, desert pyramids, ruined towers, igloos, swamp huts and dungeons now show up out in the world, each with a loot chest worth finding. Watch your step in pyramids.",
+        "Villagers live in the villages. Right-click one to trade your spare stuff for rubies, then spend rubies on gear, torches, a fishing rod, diamond tools and more.",
+        "New monsters: spiders, Boomers (get away when they start flashing), mummies in the desert, and swamp slimes that split when you hit them.",
+        "Wolves roam the wild. Feed one some meat and it's yours. It follows you around and bites anything that comes after you.",
+        "Blood Moons can now wake the Bone Colossus, a huge skeleton that slams the ground and calls up help. Bring friends.",
+        "Weather: rain, snow up high, and thunderstorms with real lightning. The dead don't burn in a storm, so they keep coming during the day.",
+        "Fishing: get a rod, right-click some water, and wait for a bite.",
+        "Diamond and ruby ore deep down, plus iron and diamond tools and diamond armor.",
+        "TNT. Right-click it to light it, then run.",
+        "Everything you've already built is safe. The new terrain only shows up in parts of the world nobody has been to yet."
+    ] },
     { version: "2026.12.220", date: "2026-12-13", title: "Wildbound fix", items: [
         "Fixed the battle panels (and a few other spots) showing the word \"null\" under a critter's name."
     ] },

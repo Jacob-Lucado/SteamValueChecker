@@ -7,7 +7,7 @@ import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 import { WebSocketServer } from "ws";
-import { makeWorld, moveBody, raycast, solid, isCrop, isDoor, ANIMALS, CHEST_SLOTS, ARROW, stackOf, breakable, dropOf, placeable, damageOf, needsFloor, dayFrac, isNight, BLOCKS, ITEMS, MOBS, LOOKS, ARMOR_SLOTS, B, H, TICK, REACH, MAX_HP, DAY_MS, PLAYER, LOOT, RARITY } from "../public/activity/realmworld.js";
+import { makeWorld, moveBody, raycast, solid, isCrop, isDoor, ANIMALS, PEOPLE, SEA, CHEST_SLOTS, ARROW, stackOf, breakable, dropOf, placeable, damageOf, needsFloor, dayFrac, isNight, BLOCKS, ITEMS, MOBS, LOOKS, ARMOR_SLOTS, B, H, TICK, REACH, MAX_HP, DAY_MS, PLAYER, LOOT, RARITY } from "../public/activity/realmworld.js";
 
 const DIR = join(dirname(process.env.DATABASE_PATH || "data/steamvaluechecker.db"), "realms");
 const MAX_EDITS = 250_000, SAVE_MS = 45_000, SLOTS = 36;
@@ -35,7 +35,7 @@ async function save(W) {
   if (!W.dirty || W.saving || !W.persist) return;
   W.saving = true; W.dirty = false;
   for (const p of W.players.values()) keepPlayer(W, p);
-  const body = JSON.stringify({ v: 1, seed: W.world.seed, f: dayFrac(W.t0, Date.now()), day: W.day, spawn: W.spawn, edits: W.world.packEdits(), people: W.people, crates: Object.fromEntries(W.crates), savedAt: Date.now() });
+  const body = JSON.stringify({ v: 1, gen: 2, classic: W.classic, seed: W.world.seed, f: dayFrac(W.t0, Date.now()), day: W.day, spawn: W.spawn, edits: W.world.packEdits(), people: W.people, crates: Object.fromEntries(W.crates), savedAt: Date.now() });
   try { await mkdir(DIR, { recursive: true }); const f = fileOf(W.key); await writeFile(f + ".tmp", body); await rename(f + ".tmp", f); }
   catch (e) { W.dirty = true; console.error("[realm] save", e?.message ?? e); }
   finally { W.saving = false; }
@@ -51,14 +51,16 @@ async function openWorld(key, persist) {
   const opening = (async () => {
     const saved = persist ? await load(key) : null;
     const seed = saved?.seed ?? (randomBytes(4).readUInt32BE(0) & 0x7fffffff);
-    const world = makeWorld(seed, { keep: 900 });
+    // a world from before the big update keeps its old land around spawn; the new stuff starts past that ring
+    const classic = saved ? saved.classic ?? (saved.gen ? null : { x: Math.round(saved.spawn?.[0] ?? 0), z: Math.round(saved.spawn?.[2] ?? 0), r: 384 }) : null;
+    const world = makeWorld(seed, { keep: 900, classic });
     if (saved?.edits) world.loadEdits(saved.edits);
     const spawn = saved?.spawn ?? world.spawnNear(0, 0);
     const now = Date.now(), f = saved?.f ?? 0.06;
     // the wheat that's growing, so it can keep growing
     const crops = new Set(); const e = saved?.edits ?? []; for (let i = 0; i + 3 < e.length; i += 4) if (e[i + 3] === B.SPROUT || e[i + 3] === B.CROP) crops.add(`${e[i]},${e[i + 1]},${e[i + 2]}`);
     const crates = new Map(Object.entries(saved?.crates ?? {}).filter(([, v]) => Array.isArray(v)));
-    W = { key, id: randomBytes(6).toString("hex"), persist, world, spawn, crops, crates, killLog: new Map(), killsAt: 0, day: Number(saved?.day) || 1, wasNight: null, blood: false, growAt: 0, herdAt: 0, t0: now - f * DAY_MS, people: saved?.people ?? {}, players: new Map(), mobs: new Map(), arrows: [], seq: 1, events: [], tgs: new Set(), dirty: !saved, saving: false, spawnAt: 0, idleSince: now };
+    W = { key, classic, weather: { kind: "clear", until: now + 4 * 60_000 }, fuses: [], boltAt: 0, bossDay: 0, guardAt: 0, id: randomBytes(6).toString("hex"), persist, world, spawn, crops, crates, killLog: new Map(), killsAt: 0, day: Number(saved?.day) || 1, wasNight: null, blood: false, growAt: 0, herdAt: 0, t0: now - f * DAY_MS, people: saved?.people ?? {}, players: new Map(), mobs: new Map(), arrows: [], seq: 1, events: [], tgs: new Set(), dirty: !saved, saving: false, spawnAt: 0, idleSince: now };
     worlds.set(key, W); byMatch.set(W.id, key);
     W.timer = setInterval(() => { try { tick(W, Date.now()); } catch (e) { console.error("[realm]", e); } }, 1000 / TICK); W.timer.unref?.();
     W.saver = setInterval(() => { save(W); }, SAVE_MS); W.saver.unref?.();
@@ -107,11 +109,134 @@ function respawn(W, p) {
 }
 const send = (p, d) => { try { if (p.sock?.readyState === 1) p.sock.send(JSON.stringify(d)); } catch { /* gone */ } };
 
+
+// ---- the big update: loot, explosions, weather, fishing, and the new creatures' habits ----
+const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const nearestStruct = (W, x, z) => { let best = null, bd = 1e9; for (const S of W.world.structuresNear(x, z, 30)) { const d = Math.hypot(S.x - x, S.z - z); if (d < bd) { bd = d; best = S; } } return best; };
+/** What's in an old chest the first time someone opens it, by where it was found. */
+function lootFor(W, x, y, z) {
+  const S = nearestStruct(W, x, z), type = S?.type ?? (y < 20 ? "dungeon" : "village"), got = [];
+  const add = (id, lo, hi, p = 1) => { if (Math.random() < p) { const n = rint(lo, hi); if (n > 0) got.push({ id, n }); } };
+  const blade = (rar) => got.push({ id: "w", key: BLADES[Math.floor(Math.random() * BLADES.length)], r: rar });
+  if (type === "village") { add(108, 2, 5); add(107, 2, 8, 0.7); add(118, 2, 6, 0.6); add(125, 1, 4, 0.8); add(102, 1, 3, 0.5); add(137, 2, 5, 0.6); add(B.TORCH, 4, 10, 0.5); add(146, 1, 4, 0.4); }
+  else if (type === "pyramid") { add(103, 2, 6); add(125, 3, 8); add(126, 1, 2, 0.35); add(144, 2, 6, 0.8); add(147, 2, 5, 0.6); add(110, 1, 2, 0.5); if (Math.random() < 0.35) blade(Math.random() < 0.3 ? "epic" : "rare"); }
+  else if (type === "tower") { add(102, 2, 5); add(125, 2, 5); add(124, 6, 16, 0.7); add(110, 1, 1, 0.5); add(126, 1, 1, 0.15); if (Math.random() < 0.5) blade(Math.random() < 0.2 ? "epic" : "rare"); if (Math.random() < 0.25) got.push({ id: [111, 112, 113, 114][rint(0, 3)], n: 1 }); }
+  else if (type === "igloo") { add(117, 2, 5); add(125, 1, 3); add(B.PACKED_ICE, 4, 8, 0.6); add(110, 1, 2, 0.5); add(141, 2, 5, 0.6); }
+  else if (type === "hut") { add(110, 1, 3); add(145, 2, 6, 0.8); add(140, 1, 1, 0.6); add(125, 1, 4, 0.7); add(B.RED_MUSHROOM, 1, 3, 0.6); }
+  else { add(144, 3, 8); add(101, 3, 8); add(102, 2, 5); add(103, 1, 3, 0.6); add(125, 2, 6, 0.8); add(126, 1, 2, 0.3); add(147, 1, 4, 0.5); add(110, 1, 2, 0.6); if (Math.random() < 0.6) blade(["rare", "rare", "epic", "legendary"][rint(0, 3)]); }
+  const box = Array(CHEST_SLOTS).fill(null); got.slice(0, CHEST_SLOTS).forEach((it, i) => { box[Math.floor(Math.random() * CHEST_SLOTS)] ??= it; if (!box.includes(it)) box[box.indexOf(null)] = it; });
+  return box;
+}
+/** Blow a hole in the world: blocks gone, people and creatures hurt, any TNT caught in it goes off too. */
+function explode(W, x, y, z, r, now, by = null) {
+  const R = Math.ceil(r);
+  for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+    const d = Math.hypot(dx, dy, dz); if (d > r - Math.random() * 0.8) continue;
+    const bx = Math.floor(x) + dx, by2 = Math.floor(y) + dy, bz = Math.floor(z) + dz, id = W.world.get(bx, by2, bz);
+    if (!id || id === B.BEDROCK || id === B.OBSIDIAN || BLOCKS[id]?.liquid || BLOCKS[id]?.chest || by2 < 1) continue;
+    if (BLOCKS[id]?.tnt) { if (!W.fuses.some(f => f.x === bx && f.y === by2 && f.z === bz)) W.fuses.push({ x: bx, y: by2, z: bz, at: now + 350 + Math.random() * 400 }); continue; }
+    if (W.world.editCount() >= MAX_EDITS) break;
+    if (isDoor(id)) continue;
+    W.world.set(bx, by2, bz, 0); emit(W, { e: "set", x: bx, y: by2, z: bz, b: 0, boom: 1 });
+    W.crops.delete(`${bx},${by2},${bz}`);
+  }
+  for (const p of W.players.values()) { if (!p.sock || p.dead) continue; const d = Math.hypot(p.x - x, p.y + 0.9 - y, p.z - z); if (d < r * 2.2) hurt(W, p, Math.round((1 - d / (r * 2.2)) * 17), "boom", now); }
+  for (const m of W.mobs.values()) {
+    if (m.state === "dead") continue; const d = Math.hypot(m.x - x, m.y + 0.5 - y, m.z - z); if (d >= r * 2.2) continue;
+    const dmg = Math.round((1 - d / (r * 2.2)) * 22), owner = by ? W.players.get(by) : null;
+    if (owner) damageMob(W, m, owner, dmg, now, false, { x, z }); else { m.hp -= dmg; m.hitAt = now; if (m.hp <= 0) { m.state = "dead"; m.until = now + 1500; emit(W, { e: "kill", id: m.id, type: m.type }); } }
+  }
+  emit(W, { e: "boom", x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), r }); W.dirty = true;
+}
+function fuseTick(W, now) {
+  if (!W.fuses.length) return;
+  const due = W.fuses.filter(f => now >= f.at); W.fuses = W.fuses.filter(f => now < f.at);
+  for (const f of due) { if (!BLOCKS[W.world.get(f.x, f.y, f.z)]?.tnt) continue; W.world.set(f.x, f.y, f.z, 0); emit(W, { e: "set", x: f.x, y: f.y, z: f.z, b: 0 }); explode(W, f.x + 0.5, f.y + 0.5, f.z + 0.5, 3.6, now, f.by); }
+}
+// weather: clear skies most of the time, rain now and then, and the odd thunderstorm (the dead walk in a storm, even by day)
+function weatherTick(W, now) {
+  if (now > W.weather.until) {
+    const r = Math.random(), kind = W.weather.kind !== "clear" ? "clear" : r < 0.62 ? "rain" : "storm";
+    W.weather = { kind, until: now + (kind === "clear" ? rint(5, 10) : rint(2, 5)) * 60_000 };
+    emit(W, { e: "weather", kind });
+  }
+  if (W.weather.kind === "storm" && now > W.boltAt) {
+    W.boltAt = now + rint(5000, 14000);
+    const here = live(W); if (!here.length) return;
+    const p = here[Math.floor(Math.random() * here.length)], a = Math.random() * Math.PI * 2, d = Math.random() < 0.15 ? 1 : 6 + Math.random() * 30, x = Math.floor(p.x + Math.cos(a) * d), z = Math.floor(p.z + Math.sin(a) * d), g = W.world.ground(x, z);
+    if (g < 0 || W.world.ground(Math.floor(p.x), Math.floor(p.z)) > p.y + 3) return; // not underground
+    emit(W, { e: "bolt", x, y: g + 1, z });
+    for (const o of here) if (Math.hypot(o.x - x - 0.5, o.z - z - 0.5) < 2.6 && Math.abs(o.y - g - 1) < 4) hurt(W, o, 7, "lightning", now);
+  }
+}
+const stormy = W => W.weather.kind === "storm";
+// fishing: cast into water, wait for a bite
+function fishTick(W, now) {
+  for (const p of W.players.values()) {
+    const F = p.fishing; if (!F) continue;
+    if (!p.sock || p.dead || p.inv?.[p.held]?.id !== 143 || Math.hypot(p.x - F.px, p.z - F.pz) > 2.5) { p.fishing = null; send(p, { t: "fish", done: true }); continue; }
+    if (now < F.until) continue;
+    p.fishing = null;
+    const r = Math.random(), got = r < 0.62 ? { id: 141, n: 1 } : r < 0.72 ? { id: 141, n: 2 } : r < 0.8 ? { id: 100, n: rint(1, 3) } : r < 0.88 ? { id: 125, n: rint(1, 2) } : r < 0.93 ? { id: 137, n: 2 } : r < 0.97 ? { id: 110, n: 1 } : r < 0.995 ? { id: 126, n: 1 } : { id: "w", key: BLADES[Math.floor(Math.random() * BLADES.length)], r: "epic" };
+    send(p, { t: "fish", done: true, caught: true }); send(p, { t: "got", items: [got], from: "fish" }); emit(W, { e: "splash", x: F.x, y: F.y, z: F.z });
+  }
+}
+// villagers live in villages: keep a few about whenever someone's nearby, and dungeons keep a guard or two
+function townsfolk(W, now) {
+  if (now < W.guardAt) return; W.guardAt = now + 3000;
+  for (const p of live(W)) {
+    for (const S of W.world.structuresNear(p.x, p.z, 56)) {
+      if (S.type === "village") {
+        const have = [...W.mobs.values()].filter(m => m.home === S.x + "," + S.z && m.state !== "dead").length;
+        if (have >= 4) continue;
+        let ox = rint(-7, 7), oz = rint(-7, 7); if (Math.abs(ox) <= 3 && Math.abs(oz) <= 3) ox = ox < 0 ? -5 : 5; // not in the well
+        const x = S.x + ox + 0.5, z = S.z + oz + 0.5, g = W.world.ground(Math.floor(x), Math.floor(z));
+        if (g <= SEA || solid(W.world.get(Math.floor(x), g + 1, Math.floor(z))) || BLOCKS[W.world.get(Math.floor(x), g + 1, Math.floor(z))]?.liquid) continue;
+        const M = PEOPLE.villager, m = { id: W.seq++, type: "villager", x, y: g + 1, z, vx: 0, vy: 0, vz: 0, yaw: Math.random() * 6.28, hp: M.hp, max: M.hp, state: "walk", look: rint(0, 5), ground: false, burn: 0, hitAt: 0, wanderAt: 0, wx: 0, wz: 0, fleeUntil: 0, home: S.x + "," + S.z, hx: S.x, hz: S.z };
+        W.mobs.set(m.id, m);
+      } else if (S.type === "dungeon" && Math.hypot(p.x - S.x, p.z - S.z) < 14 && Math.abs(p.y - S.y) < 7) {
+        const have = [...W.mobs.values()].filter(m => m.guard === S.x + "," + S.z && m.state !== "dead").length;
+        if (have >= 3 || Math.random() < 0.5) continue;
+        const type = ["skeleton", "zombie", "archer", "spider"][rint(0, 3)], M = MOBS[type], x = S.x + rint(-3, 3) + 0.5, z = S.z + rint(-2, 2) + 0.5;
+        if (solid(W.world.get(Math.floor(x), S.y, Math.floor(z)))) continue;
+        const m = { id: W.seq++, type, x, y: S.y, z, vx: 0, vy: 0, vz: 0, yaw: 0, hp: M.hp, max: M.hp, atkAt: now + 800, state: "rise", until: now + 1000, look: rint(0, 5), ground: false, burn: 0, hitAt: 0, guard: S.x + "," + S.z };
+        W.mobs.set(m.id, m); emit(W, { e: "rise", id: m.id });
+      }
+    }
+  }
+}
+// slimes live in the swamps and come out any time
+function swampSlimes(W, now) {
+  if (now < (W.slimeAt ?? 0)) return; W.slimeAt = now + 5000;
+  if ([...W.mobs.values()].filter(m => m.type === "slime" || m.type === "slimelet").length >= 8) return;
+  for (const p of live(W)) {
+    if (W.world.column(Math.floor(p.x), Math.floor(p.z)).biome !== "swamp" || Math.random() < 0.5) continue;
+    const a = Math.random() * 6.28, d = 14 + Math.random() * 12, x = Math.floor(p.x + Math.cos(a) * d), z = Math.floor(p.z + Math.sin(a) * d), g = W.world.ground(x, z);
+    if (g < 1 || solid(W.world.get(x, g + 1, z)) || solid(W.world.get(x, g + 2, z))) continue;
+    const M = MOBS.slime, m = { id: W.seq++, type: "slime", x: x + 0.5, y: g + 1, z: z + 0.5, vx: 0, vy: 0, vz: 0, yaw: 0, hp: M.hp, max: M.hp, atkAt: now + 800, state: "walk", look: 0, ground: false, burn: 0, hitAt: 0, hopAt: 0 };
+    W.mobs.set(m.id, m); return;
+  }
+}
+// the Blood Moon's boss: once per Blood Moon, near whoever's out
+function bossTick(W, now) {
+  if (!W.blood || W.bossDay === W.day || !live(W).length) return;
+  const here = live(W), p = here[Math.floor(Math.random() * here.length)];
+  for (let t = 0; t < 10; t++) {
+    const a = Math.random() * 6.28, x = Math.floor(p.x + Math.cos(a) * 26), z = Math.floor(p.z + Math.sin(a) * 26), g = W.world.ground(x, z);
+    if (g < 1 || BLOCKS[W.world.get(x, g + 1, z)]?.liquid) continue;
+    let room = true; for (let k = 1; k <= 5; k++) if (solid(W.world.get(x, g + k, z))) room = false; if (!room) continue;
+    W.bossDay = W.day;
+    const M = MOBS.colossus, m = { id: W.seq++, type: "colossus", x: x + 0.5, y: g + 1, z: z + 0.5, vx: 0, vy: 0, vz: 0, yaw: 0, hp: M.hp + here.length * 80, max: M.hp + here.length * 80, atkAt: now + 2000, state: "rise", until: now + 2200, look: 0, ground: false, burn: 0, hitAt: 0, callAt: now + 12000 };
+    W.mobs.set(m.id, m); emit(W, { e: "rise", id: m.id }); emit(W, { e: "boss", id: m.id, name: M.name });
+    return;
+  }
+}
+
 // ---- monsters ----
 function spawnMobs(W, now) {
   const f = dayFrac(W.t0, now), here = live(W);
   spawnAnimals(W, now, f, here);
-  if (!isNight(f) || !here.length || now < W.spawnAt) return;
+  if ((!isNight(f) && !stormy(W)) || !here.length || now < W.spawnAt) return;
   W.spawnAt = now + (W.blood ? 800 : 1400);
   if ([...W.mobs.values()].filter(m => !MOBS[m.type].passive).length >= Math.min(W.blood ? 34 : 22, (3 + here.length * 4) * (W.blood ? 1.8 : 1))) return;
   const p = here[Math.floor(Math.random() * here.length)];
@@ -124,7 +249,11 @@ function spawnMobs(W, now) {
     else { const g = W.world.ground(x, z); const top = W.world.get(x, g, z); if (g > 0 && !BLOCKS[W.world.get(x, g + 1, z)]?.liquid && ![B.LEAVES, B.NEEDLES, B.FRONDS, B.CACTUS].includes(top) && !solid(W.world.get(x, g + 2, z))) y = g + 1; }
     if (y < 1 || here.some(o => Math.hypot(o.x - x, o.z - z) < 12)) continue;
     const late = f > 0.8, r = Math.random();
-    const type = W.blood ? (r < 0.3 ? "zombie" : r < 0.5 ? "skeleton" : r < 0.7 ? "archer" : "brute") : r < 0.42 ? "zombie" : r < 0.66 ? "skeleton" : r < (late ? 0.82 : 0.9) ? "archer" : "brute", M = MOBS[type];
+    let type = W.blood ? (r < 0.24 ? "zombie" : r < 0.4 ? "skeleton" : r < 0.55 ? "archer" : r < 0.7 ? "spider" : r < 0.82 ? "boomer" : "brute")
+      : r < 0.32 ? "zombie" : r < 0.5 ? "skeleton" : r < 0.62 ? "spider" : r < 0.72 ? "boomer" : r < (late ? 0.86 : 0.92) ? "archer" : "brute";
+    const bi = W.world.column(x, z).biome;
+    if (type === "zombie" && (bi === "desert" || bi === "badlands")) type = "mummy";
+    const M = MOBS[type];
     const m = { id: W.seq++, type, x: x + 0.5, y, z: z + 0.5, vx: 0, vy: 0, vz: 0, yaw: 0, hp: M.hp, max: M.hp, atkAt: now + 800, state: "rise", until: now + 1000, look: Math.floor(Math.random() * 6), ground: false, burn: 0, hitAt: 0 };
     W.mobs.set(m.id, m); emit(W, { e: "rise", id: m.id });
     return;
@@ -134,13 +263,13 @@ function spawnMobs(W, now) {
 function spawnAnimals(W, now, f, here) {
   if (isNight(f) || !here.length || now < W.herdAt) return;
   W.herdAt = now + 4000;
-  if ([...W.mobs.values()].filter(m => MOBS[m.type].passive).length >= Math.min(24, 6 + here.length * 3)) return;
+  if ([...W.mobs.values()].filter(m => MOBS[m.type].passive && m.type !== "villager" && !m.tame).length >= Math.min(24, 6 + here.length * 3)) return;
   const p = here[Math.floor(Math.random() * here.length)];
   for (let tries = 0; tries < 5; tries++) {
     const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 20, x = Math.floor(p.x + Math.cos(a) * d), z = Math.floor(p.z + Math.sin(a) * d);
     const g = W.world.ground(x, z); if (g <= 0 || W.world.get(x, g, z) !== B.GRASS || solid(W.world.get(x, g + 1, z)) || solid(W.world.get(x, g + 2, z))) continue;
     if (here.some(o => Math.hypot(o.x - x, o.z - z) < 14)) continue;
-    const types = Object.keys(ANIMALS), type = types[Math.floor(Math.random() * types.length)], A = ANIMALS[type], n = 2 + Math.floor(Math.random() * 3);
+    const bi = W.world.column(x, z).biome, types = Object.keys(ANIMALS).filter(k => !ANIMALS[k].wild || ANIMALS[k].wild.includes(bi)), type = types[Math.floor(Math.random() * types.length)], A = ANIMALS[type], n = type === "wolf" ? 2 + Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) {
       const ax = x + (Math.random() - 0.5) * 4, az = z + (Math.random() - 0.5) * 4, ag = W.world.ground(Math.floor(ax), Math.floor(az));
       if (ag <= 0 || solid(W.world.get(Math.floor(ax), ag + 1, Math.floor(az)))) continue;
@@ -151,11 +280,23 @@ function spawnAnimals(W, now, f, here) {
   }
 }
 function animalTick(W, m, now, dt) {
-  const A = ANIMALS[m.type];
+  const A = MOBS[m.type];
   if (!m.state || m.state === "dead") { if (now > m.until) W.mobs.delete(m.id); return; }
-  if (![...W.players.values()].some(p => p.sock && Math.hypot(p.x - m.x, p.z - m.z) < 80)) { W.mobs.delete(m.id); return; }
+  const owner = m.tame ? W.players.get(m.owner) : null;
+  if (m.tame && !owner?.sock) { W.mobs.delete(m.id); return; }
+  if (!m.tame && ![...W.players.values()].some(p => p.sock && Math.hypot(p.x - m.x, p.z - m.z) < 80)) { W.mobs.delete(m.id); return; }
   let speed = A.speed;
-  if (now < m.fleeUntil) { speed = A.speed * 2.6; }
+  if (owner) {
+    // a good dog: stay close, and go after anything nasty near you
+    let prey = null, pd = 9;
+    for (const o of W.mobs.values()) { if (o === m || o.state === "dead" || o.state === "rise" || MOBS[o.type]?.passive) continue; const d = Math.hypot(o.x - owner.x, o.z - owner.z); if (d < pd) { pd = d; prey = o; } }
+    const goal = prey ?? owner, gx = goal.x - m.x, gz = goal.z - m.z, gd = Math.hypot(gx, gz) || 1;
+    if (!prey && gd > 26) { m.x = owner.x + 1; m.y = owner.y + 0.5; m.z = owner.z + 1; m.vx = m.vz = 0; }
+    if (prey ? gd > 1.2 : gd > 3) { m.wx = gx / gd; m.wz = gz / gd; speed = A.speed * (prey ? 3 : gd > 6 ? 3 : 1.8); } else { m.wx = m.wz = 0; }
+    if (prey && gd < 1.6 && now > (m.biteAt ?? 0)) { m.biteAt = now + 800; m.act = "swing"; m.actAt = now; damageMob(W, prey, owner, 4, now, false, m); }
+  } else if (m.type === "villager" && Math.hypot(m.x - m.hx, m.z - m.hz) > 12 && now > m.wanderAt) {
+    const gx = m.hx - m.x, gz = m.hz - m.z, gd = Math.hypot(gx, gz) || 1; m.wx = gx / gd; m.wz = gz / gd; m.wanderAt = now + 2500;
+  } else if (now < m.fleeUntil) { speed = A.speed * 2.6; }
   else if (now > m.wanderAt) {
     // stand about for a bit, then amble somewhere nearby
     m.wanderAt = now + 2500 + Math.random() * 4500;
@@ -185,8 +326,9 @@ function mobTick(W, m, now, dt) {
   const M = MOBS[m.type], f = dayFrac(W.t0, now);
   if (m.state === "dead") { if (now > m.until) W.mobs.delete(m.id); return; }
   if (m.state === "rise") { if (now > m.until) m.state = "walk"; return; }
-  // the sun burns them up
-  if (!isNight(f)) { m.burn += dt; m.hp -= 6 * dt; if (m.hp <= 0) { m.state = "dead"; m.until = now + 1500; emit(W, { e: "burn", id: m.id }); return; } }
+  // the sun burns them up, unless they're under cover, it's storming, or they don't mind daylight
+  const covered = W.world.ground(Math.floor(m.x), Math.floor(m.z)) > m.y + 2;
+  if (!isNight(f) && !covered && !stormy(W) && !M.day) { m.burn += dt; m.hp -= 6 * dt; if (m.hp <= 0) { m.state = "dead"; m.until = now + 1500; emit(W, { e: "burn", id: m.id }); return; } }
   let target = null, best = 40;
   for (const p of W.players.values()) { if (!p.sock || p.dead) continue; const d = Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z); if (d < best) { best = d; target = p; } }
   if (!target && ![...W.players.values()].some(p => p.sock && Math.hypot(p.x - m.x, p.z - m.z) < 80)) { W.mobs.delete(m.id); return; }
@@ -205,13 +347,27 @@ function mobTick(W, m, now, dt) {
         W.arrows.push({ id: W.seq++, x: m.x, y: m.y + 1.5, z: m.z, vx: ax / L * M.shot, vy: ay / L * M.shot, vz: az / L * M.shot, until: now + 3000, dmg: M.dmg });
         emit(W, { e: "shoot", id: m.id });
       }
+    } else if (M.fuse) {
+      // a boomer: get close, hiss, and go off
+      if (!m.fuseAt && dh < M.reach && Math.abs(dy) < 2.5) { m.fuseAt = now; m.act = "fuse"; m.actAt = now; emit(W, { e: "hiss", id: m.id }); }
+      if (m.fuseAt && dh > M.reach * 2.4) { m.fuseAt = 0; m.act = null; }
+      if (m.fuseAt && now - m.fuseAt > M.fuse * 1000) { m.state = "dead"; m.until = now + 200; m.fuseAt = 0; explode(W, m.x, m.y + 0.8, m.z, M.blast, now); return; }
+      if (!m.fuseAt && dh > 1.2) { wantX = dx / dh; wantZ = dz / dh; }
     } else {
       if (dh > M.reach * 0.8) { wantX = dx / dh; wantZ = dz / dh; }
-      if (dh < M.reach && Math.abs(dy) < 1.8 && now > m.atkAt) { m.atkAt = now + M.every * 1000; m.act = "swing"; m.actAt = now; emit(W, { e: "swing", id: m.id }); hurt(W, target, M.dmg, "mob", now); }
+      if (dh < M.reach && Math.abs(dy) < (M.boss ? 3.5 : 1.8) && now > m.atkAt) {
+        m.atkAt = now + M.every * 1000; m.act = "swing"; m.actAt = now; emit(W, { e: "swing", id: m.id });
+        if (M.boss) { emit(W, { e: "slam", x: +m.x.toFixed(1), y: +m.y.toFixed(1), z: +m.z.toFixed(1) }); for (const p of live(W)) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < 4.5 && Math.abs(p.y - m.y) < 3) hurt(W, p, Math.round(M.dmg * (1 - d / 6)), "mob", now); } }
+        else hurt(W, target, M.dmg, "mob", now);
+      }
+      // the colossus calls up help now and then
+      if (M.boss && now > m.callAt) { m.callAt = now + 14000; for (let k = 0; k < 2; k++) { const t2 = Math.random() < 0.5 ? "skeleton" : "brute", M2 = MOBS[t2], a = Math.random() * 6.28; const ax = m.x + Math.cos(a) * 3, az = m.z + Math.sin(a) * 3, g2 = W.world.ground(Math.floor(ax), Math.floor(az)); if (g2 < 1) continue; const add = { id: W.seq++, type: t2, x: ax, y: g2 + 1, z: az, vx: 0, vy: 0, vz: 0, yaw: 0, hp: M2.hp, max: M2.hp, atkAt: now + 1200, state: "rise", until: now + 1000, look: rint(0, 5), ground: false, burn: 0, hitAt: 0 }; W.mobs.set(add.id, add); emit(W, { e: "rise", id: add.id }); } }
     }
   }
   const inWater = BLOCKS[W.world.get(Math.floor(m.x), Math.floor(m.y + 0.5), Math.floor(m.z))]?.liquid;
-  const sp = M.speed * (inWater ? 0.5 : 1) * (now < m.hitAt + 300 ? 0.3 : 1);
+  // slimes get about in hops
+  if (M.hops) { if (m.ground && now > (m.hopAt ?? 0) && Math.hypot(wantX, wantZ) > 0.1) { m.hopAt = now + 700 + Math.random() * 500; m.vy = 6.8; m.ground = false; } if (m.ground) { wantX = 0; wantZ = 0; } }
+  const sp = M.speed * (inWater ? 0.5 : 1) * (now < m.hitAt + 300 ? 0.3 : 1) * (m.fuseAt ? 0.2 : 1);
   m.vx += (wantX * sp - m.vx) * Math.min(1, dt * 8); m.vz += (wantZ * sp - m.vz) * Math.min(1, dt * 8);
   m.vy = inWater ? Math.min(2.5, m.vy + 14 * dt) : Math.max(-30, m.vy - PLAYER.gravity * dt);
   const r = moveBody(W.world, m, m.vx * dt, m.vy * dt, m.vz * dt, M.w, M.h);
@@ -245,7 +401,10 @@ function mobLoot(type, blood = false) {
   const got = [], r = () => Math.random();
   if (blood && !ANIMALS[type]) { const a = mobLoot(type), b = mobLoot(type); return [...a, ...b]; }
   if (ANIMALS[type]) { for (const [id, lo, hi, p] of ANIMALS[type].drops) { const n = lo + Math.floor(r() * (hi - lo + 1)); if (n > 0 && r() < p) got.push({ id, n }); } return got; }
-  const T = { zombie: [[101, 0.3], [102, 0.1], [107, 0.25]], skeleton: [[101, 0.3], [102, 0.18]], archer: [[101, 0.25], [102, 0.25]], brute: [[102, 0.65], [103, 0.3], [101, 0.4]] }[type] ?? [];
+  if (PEOPLE[type]) return got;
+  if (type === "colossus") { got.push({ id: 126, n: 3 }, { id: 125, n: 8 + Math.floor(r() * 8) }, { id: 110, n: 2 }, { id: "w", key: BLADES[Math.floor(r() * BLADES.length)], r: "legendary" }); return got; }
+  const T = { zombie: [[101, 0.3], [102, 0.1], [107, 0.25]], skeleton: [[101, 0.3], [102, 0.18], [144, 0.6]], archer: [[101, 0.25], [102, 0.25], [144, 0.5], [124, 0.4]], brute: [[102, 0.65], [103, 0.3], [101, 0.4], [144, 0.6]],
+    spider: [[146, 0.8], [146, 0.4]], boomer: [[147, 0.85], [147, 0.3]], mummy: [[146, 0.5], [144, 0.5], [103, 0.08], [125, 0.06]], slime: [[145, 0.7]], slimelet: [[145, 0.3]] }[type] ?? [];
   for (const [id, p] of T) if (r() < p) got.push({ id, n: id === 101 ? 1 + Math.floor(r() * 2) : 1 });
   if (r() < (type === "brute" ? 0.07 : 0.04)) got.push({ id: 110, n: 1 });
   if (r() < (type === "brute" ? 0.12 : 0.035)) { const x = r(), rar = x < 0.55 ? "common" : x < 0.85 ? "rare" : x < 0.97 ? "epic" : "legendary"; got.push({ id: "w", key: BLADES[Math.floor(r() * BLADES.length)], r: rar }); }
@@ -280,6 +439,7 @@ function tick(W, now) {
     if (!p.dead && p.hp < MAX_HP && now - p.hurtAt > 6000 && now - (p.healAt ?? 0) > 3500) { p.hp++; p.healAt = now; }
   }
   spawnMobs(W, now);
+  weatherTick(W, now); fuseTick(W, now); fishTick(W, now); townsfolk(W, now); swampSlimes(W, now); bossTick(W, now);
   growCrops(W, now);
   for (const m of W.mobs.values()) mobTick(W, m, now, dt);
   arrowTick(W, now, dt);
@@ -289,9 +449,9 @@ function tick(W, now) {
   else if (!W.tgs.size && now - W.idleSince > 60_000) closeWorld(W);
 }
 function snapshot(W, now) {
-  return { t: "s", now, f: +dayFrac(W.t0, now).toFixed(5), day: W.day, blood: W.blood ? 1 : 0,
+  return { t: "s", now, f: +dayFrac(W.t0, now).toFixed(5), day: W.day, blood: W.blood ? 1 : 0, wx: W.weather.kind,
     ps: [...W.players.values()].filter(p => p.sock).map(p => [p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.yaw.toFixed(2), +p.pitch.toFixed(2), p.hp, heldOf(p), p.act, p.actAt, p.dead ? 1 : 0, p.look]),
-    ms: [...W.mobs.values()].map(m => [m.id, m.type, +m.x.toFixed(2), +m.y.toFixed(2), +m.z.toFixed(2), +m.yaw.toFixed(2), Math.max(0, Math.ceil(m.hp)), m.max, m.state, m.look, m.act, m.actAt, m.burn > 0 ? 1 : 0]),
+    ms: [...W.mobs.values()].map(m => [m.id, m.type, +m.x.toFixed(2), +m.y.toFixed(2), +m.z.toFixed(2), +m.yaw.toFixed(2), Math.max(0, Math.ceil(m.hp)), m.max, m.tame && m.state !== "dead" ? "tame" : m.state, m.look, m.act, m.actAt, m.burn > 0 ? 1 : 0]),
     ar: W.arrows.map(a => [a.id, +a.x.toFixed(2), +a.y.toFixed(2), +a.z.toFixed(2), +a.vx.toFixed(1), +a.vy.toFixed(1), +a.vz.toFixed(1)]) };
 }
 // what other people see in your hand
@@ -315,12 +475,16 @@ function breakBlock(W, p, x, y, z, now) {
   const id = W.world.get(x, y, z);
   if (p.dead || !breakable(id) || eyeDist(p, x, y, z) > REACH + 1.5 || y < 1) return send(p, { t: "set", x, y, z, b: id });
   if (BLOCKS[id]?.chest && (W.crates.get(`${x},${y},${z}`) ?? []).some(Boolean)) { send(p, { t: "set", x, y, z, b: id }); return send(p, { t: "note", text: "Empty the chest before you break it." }); }
+  if (BLOCKS[id]?.loot && !W.crates.has(`${x},${y},${z}`)) { const spill = lootFor(W, x, y, z).filter(Boolean); if (spill.length) send(p, { t: "got", items: spill }); }
   if (BLOCKS[id]?.chest) W.crates.delete(`${x},${y},${z}`);
   if (isDoor(id)) { const oy = BLOCKS[id].door === "bottom" ? y + 1 : y - 1; if (isDoor(W.world.get(x, oy, z))) { W.world.set(x, oy, z, 0); emit(W, { e: "set", x, y: oy, z, b: 0 }); } }
   const got = []; const give = (gid, n = 1) => { if (gid !== null && gid !== undefined) got.push({ id: gid, n }); };
   W.world.set(x, y, z, 0); emit(W, { e: "set", x, y, z, b: 0, by: p.id });
   const d = dropOf(id);
-  if (id === B.LEAVES || id === B.NEEDLES || id === B.FRONDS) { if (Math.random() < 0.06) give(100); }
+  if (id === B.LEAVES || id === B.NEEDLES || id === B.FRONDS || id === B.JUNGLE_LEAVES || id === B.CHERRY_LEAVES) { if (Math.random() < 0.06) give(100); if (id !== B.NEEDLES && Math.random() < 0.045) give(137); }
+  else if (id === B.MELON) give(138, 3 + Math.floor(Math.random() * 3));
+  else if (id === B.RED_CAP || id === B.BROWN_CAP) { if (Math.random() < 0.4) give(d); }
+  else if (id === B.BAMBOO) { give(B.BAMBOO); for (let yy = y + 1; yy < H && W.world.get(x, yy, z) === B.BAMBOO; yy++) { W.world.set(x, yy, z, 0); emit(W, { e: "set", x, y: yy, z, b: 0 }); give(B.BAMBOO); } }
   else if (id === B.TALL_GRASS) { if (Math.random() < 0.2) give(118); }
   else if (id === B.WHEAT) { give(107, 1 + Math.floor(Math.random() * 2)); give(118, 1 + Math.floor(Math.random() * 2)); }
   else if (isCrop(id)) give(118);
@@ -363,6 +527,8 @@ function damageMob(W, m, p, dmg, now, crit = false, from = p) {
     m.state = "dead"; m.until = now + 1500;
     if (!MOBS[m.type]?.passive) { p.stats.kills++; W.killLog.set(p.id, (W.killLog.get(p.id) ?? 0) + 1); } // animals don't count toward the monster prize
     emit(W, { e: "kill", id: m.id, by: p.id, type: m.type });
+    if (m.type === "slime") for (let k = 0; k < 2; k++) { const S = MOBS.slimelet, add = { id: W.seq++, type: "slimelet", x: m.x + (k ? 0.4 : -0.4), y: m.y + 0.3, z: m.z, vx: 0, vy: 4, vz: 0, yaw: 0, hp: S.hp, max: S.hp, atkAt: now + 900, state: "walk", look: 0, ground: false, burn: 0, hitAt: 0, hopAt: now + 400 }; W.mobs.set(add.id, add); }
+    if (m.type === "colossus") emit(W, { e: "bossdown", by: p.id, name: p.name });
     const got = mobLoot(m.type, W.blood); if (got.length) send(p, { t: "got", items: got, from: m.type });
   }
 }
@@ -395,7 +561,7 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
       // everyone in a session counts toward that session's results
       for (const g of W.tgs) if (!g.ids.includes(user.id)) { g.ids.push(user.id); g.names[user.id] = { name: p.name, avatar: p.avatar }; }
       for (const g of W.tgs) g.base[user.id] ??= { ...p.stats };
-      ws.send(JSON.stringify({ ...snapshot(W, Date.now()), t: "hello", you: p.id, seed: W.world.seed, spawn: W.spawn, edits: W.world.packEdits(), me: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, inv: p.inv, armor: p.armor, held: p.held, look: p.look, stats: p.stats, home: p.spawn ?? W.spawn },
+      ws.send(JSON.stringify({ ...snapshot(W, Date.now()), t: "hello", you: p.id, seed: W.world.seed, classic: W.classic, spawn: W.spawn, edits: W.world.packEdits(), me: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, inv: p.inv, armor: p.armor, held: p.held, look: p.look, stats: p.stats, home: p.spawn ?? W.spawn },
         roster: [...W.players.values()].map(o => ({ id: o.id, name: o.name, look: o.look })) }));
       emit(W, { e: "join", id: p.id, name: p.name, look: p.look });
       ws.on("message", raw => {
@@ -440,6 +606,7 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
         if (d.t === "open" || d.t === "put" || d.t === "take") {
           const x = Math.floor(d.x), y = Math.floor(d.y), z = Math.floor(d.z), key = `${x},${y},${z}`;
           if (p.dead || !BLOCKS[W.world.get(x, y, z)]?.chest || eyeDist(p, x, y, z) > REACH + 2.5) return send(p, { t: "crate", x, y, z, gone: true });
+          if (BLOCKS[W.world.get(x, y, z)]?.loot && !W.crates.has(key)) { W.crates.set(key, lootFor(W, x, y, z)); W.dirty = true; }
           const box = W.crates.get(key) ?? Array(CHEST_SLOTS).fill(null);
           if (d.t === "put") {
             const it = cleanInv([d.item])[0]; if (!it) return;
@@ -469,6 +636,23 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
         if (d.t === "sleep") {
           const x = Math.floor(d.x), y = Math.floor(d.y), z = Math.floor(d.z);
           if (!p.dead && W.world.get(x, y, z) === B.BED && eyeDist(p, x, y, z) <= REACH + 1.5) { p.spawn = [x + 0.5, y + 1, z + 0.5]; send(p, { t: "note", text: "You'll wake up at this bed from now on." }); W.dirty = true; }
+          return;
+        }
+        if (d.t === "light") {
+          const x = Math.floor(d.x), y = Math.floor(d.y), z = Math.floor(d.z);
+          if (p.dead || !BLOCKS[W.world.get(x, y, z)]?.tnt || eyeDist(p, x, y, z) > REACH + 1.5 || W.fuses.some(f => f.x === x && f.y === y && f.z === z)) return;
+          W.fuses.push({ x, y, z, at: now + 3000, by: p.id }); emit(W, { e: "fuse", x, y, z }); return;
+        }
+        if (d.t === "fish") {
+          const x = Math.floor(d.x), y = Math.floor(d.y), z = Math.floor(d.z);
+          if (p.dead || p.fishing || p.inv?.[p.held]?.id !== 143 || W.world.get(x, y, z) !== B.WATER || Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > 16) return send(p, { t: "fish", done: true });
+          p.fishing = { x, y, z, px: p.x, pz: p.z, until: now + 2500 + Math.random() * 5500 }; return;
+        }
+        if (d.t === "tame") {
+          const m = W.mobs.get(Number(d.id)); const held = p.inv?.[p.held];
+          if (!m || p.dead || m.tame || !ANIMALS[m.type]?.tamable || m.state === "dead" || Math.hypot(m.x - p.x, m.z - p.z) > 5 || (held?.id !== 116 && held?.id !== 117)) return;
+          if (Math.random() < 0.65) { m.tame = true; m.owner = p.id; m.fleeUntil = 0; m.hp = m.max; emit(W, { e: "tame", id: m.id, by: p.id, name: p.name }); }
+          else emit(W, { e: "untamed", id: m.id, by: p.id });
           return;
         }
         if (d.t === "home") { if (!p.dead) { p.spawn = [p.x, p.y, p.z]; send(p, { t: "note", text: "Home set. You'll wake up here from now on." }); W.dirty = true; } return; }
