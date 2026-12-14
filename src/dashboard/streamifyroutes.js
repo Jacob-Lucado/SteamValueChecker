@@ -31,7 +31,7 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
         "GET /api/streamify": async req => {
             const s = session(req);
             const release = await latestRelease().catch(() => null);
-            return { ...overview(s.userId), release: release ? { tag: release.tag, name: release.name, url: release.url, published: release.published, download: release.zip ? "/streamify/download" : null } : null };
+            return { ...overview(s.userId), release: release ? { tag: release.tag, name: release.name, url: release.url, published: release.published, download: release.exe || release.zip ? "/streamify/download" : null, size: release.size ?? null, exe: Boolean(release.exe) } : null };
         },
         /** A new token for the app. The old one stops working at once. Shown only in this answer. */
         "POST /api/streamify/token": async req => {

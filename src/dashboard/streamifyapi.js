@@ -46,8 +46,10 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         try {
             const r = await fetchImpl(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "SteamValueChecker" }, signal: AbortSignal.timeout(10_000) });
             const d = r.ok ? await r.json() : null;
-            const asset = name => d?.assets?.find(a => a.name === name)?.browser_download_url ?? null;
-            rel = { at: now(), data: d ? { tag: d.tag_name, name: d.name, url: d.html_url, zip: asset("Streamify.zip"), updateXml: asset("update.xml"), published: d.published_at } : null };
+            const find = name => d?.assets?.find(a => a.name === name) ?? null;
+            const exe = find("Streamify.exe"), zip = find("Streamify.zip");
+            rel = { at: now(), data: d ? { tag: d.tag_name, name: d.name, url: d.html_url, exe: exe?.browser_download_url ?? null, zip: zip?.browser_download_url ?? null,
+                size: (exe ?? zip)?.size ?? null, updateXml: find("update.xml")?.browser_download_url ?? null, published: d.published_at } : null };
         } catch { rel = { at: now() - 25 * 60_000, data: rel.data }; } // try again in 5 minutes, keep what we had
         return rel.data;
     }
@@ -109,7 +111,8 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         if (req.method === "GET" && /^\/streamify\/update(-beta|-dev)?\.xml$/.test(path)) { send(res, 200, await updateXml(), { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=600" }); return true; }
         if (req.method === "GET" && path === "/streamify/download") {
             const r = await latestRelease();
-            res.writeHead(302, { Location: r?.zip ?? `https://github.com/${REPO}/releases`, "Cache-Control": "no-store" }); res.end(); return true;
+            // The single Streamify.exe when the release has one; older releases only had the zip
+            res.writeHead(302, { Location: r?.exe ?? r?.zip ?? `https://github.com/${REPO}/releases`, "Cache-Control": "no-store" }); res.end(); return true;
         }
         if (path.startsWith("/streamify/")) return false; // anything else under /streamify is the dashboard page itself
 

@@ -3125,3 +3125,19 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .sfy-recap li { grid-template-columns: 64px 1fr; grid-template-areas: "t s" "t a"; column-gap: 10px; }
 .sfy-recap .sfy-time { grid-area: t; align-self: center; }
 .sfy-about p { margin: 6px 0; }
+/* Streamify download button */
+.sfy-dl-wrap { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.sfy-dl { position: relative; display: inline-flex; align-items: center; gap: 14px; padding: 14px 26px 14px 20px; border-radius: 16px; text-decoration: none; color: #fff;
+  background: linear-gradient(135deg, #4da3ff 0%, #7c6cff 100%); box-shadow: 0 10px 30px rgba(77, 163, 255, .35), inset 0 1px 0 rgba(255, 255, 255, .25);
+  overflow: hidden; transition: transform .15s ease, box-shadow .15s ease; isolation: isolate; }
+.sfy-dl::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .28) 50%, transparent 70%);
+  transform: translateX(-120%); transition: transform .6s ease; }
+.sfy-dl:hover { transform: translateY(-2px); box-shadow: 0 16px 40px rgba(124, 108, 255, .45), inset 0 1px 0 rgba(255, 255, 255, .3); color: #fff; text-decoration: none; }
+.sfy-dl:hover::after { transform: translateX(120%); }
+.sfy-dl:active { transform: translateY(0); }
+.sfy-dl:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.sfy-dl-icon { width: 30px; height: 30px; fill: #fff; flex: none; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .25)); }
+.sfy-dl-text { display: grid; line-height: 1.2; }
+.sfy-dl-text b { font-size: 18px; font-weight: 800; letter-spacing: .01em; }
+.sfy-dl-text small { font-size: 12.5px; opacity: .85; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .sfy-dl, .sfy-dl::after { transition: none; } }

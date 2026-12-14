@@ -18,6 +18,18 @@
     const recapBox = h("div", { class: "panel" });
     const aboutBox = h("div", { class: "panel sfy-about" });
 
+    // The big download button: Windows logo, "Download for Windows", and the version and size underneath
+    function downloadButton(r) {
+      const NS = "http://www.w3.org/2000/svg";
+      const logo = document.createElementNS(NS, "svg"); logo.setAttribute("viewBox", "0 0 24 24"); logo.setAttribute("class", "sfy-dl-icon"); logo.setAttribute("aria-hidden", "true");
+      for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) { const q = document.createElementNS(NS, "rect"); q.setAttribute("x", x); q.setAttribute("y", y); q.setAttribute("width", "9"); q.setAttribute("height", "9"); q.setAttribute("rx", "1.2"); logo.append(q); }
+      const mb = r.size ? (r.size / 1048576).toFixed(0) + " MB" : null;
+      const sub = [r.tag || r.name, "64-bit", mb, r.published ? new Date(r.published).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : null].filter(Boolean).join(" · ");
+      const a = h("a", { class: "sfy-dl", href: r.download, download: "", "aria-label": "Download Streamify for Windows" }, logo,
+        h("span", { class: "sfy-dl-text" }, h("b", { text: "Download for Windows" }), h("small", { text: sub })));
+      return h("div", { class: "sfy-dl-wrap" }, a, h("span", { class: "muted small", text: r.exe ? "One file, nothing to install. Just run it." : "Unzip it anywhere and run Streamify.exe." }));
+    }
+
     function drawHero() {
       const r = d.release;
       hero.replaceChildren(
@@ -26,8 +38,7 @@
           h("h2", { text: "Streamify" }),
           h("p", { class: "muted", text: "Your music on stream. Shows what's playing from Spotify, SoundCloud, YouTube Music and more, takes Twitch song requests from chat and channel points, and feeds your overlays here." }),
           h("div", { class: "row" },
-            r && r.download ? h("a", { class: "btn", href: r.download, text: "Download for Windows" }) : h("span", { class: "chip dim", text: "First release coming soon" }),
-            r ? h("span", { class: "muted small", text: (r.name || r.tag) + (r.published ? " · " + new Date(r.published).toLocaleDateString() : "") }) : null)));
+            r && r.download ? downloadButton(r) : h("span", { class: "chip dim", text: "First release coming soon" }))));
     }
 
     function steps() {
