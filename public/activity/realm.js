@@ -156,7 +156,8 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
         ["/summon mob count", "e.g. /summon boomer 3, /summon colossus"], ["/killall", "Clear out the monsters"], ["/kick name", "Send someone out of the world"], ["/admin", "This list, in the chat"]] }] : [])],
     onCommand: text => { if (!hello) return; setTimeout(() => { openChat(); chatIn.value = text; }, 60); },
     actions: [{ id: "fwd", label: "Move forward", key: "w" }, { id: "back", label: "Move back", key: "s" }, { id: "left", label: "Move left", key: "a" }, { id: "right", label: "Move right", key: "d" },
-      { id: "jump", label: "Jump / swim up", key: " " }, { id: "run", label: "Sprint", key: "shift" }, { id: "pack", label: "Pack and crafting", key: "e" }, { id: "chat", label: "Chat", key: "enter" }],
+      { id: "jump", label: "Jump / swim up", key: " " }, { id: "run", label: "Sprint", key: "shift" }, { id: "pack", label: "Pack and crafting", key: "e" }, { id: "chat", label: "Chat", key: "enter" }, { id: "view", label: "Third person view", key: "v" }],
+    options: () => [{ label: "Camera", hint: "Or press V in the game to switch", value: view, choices: [[0, "First person"], [1, "Third person (behind)"], [2, "Third person (front)"]], set: v => { view = Number(v) || 0; } }],
     mouse: [["mouse_left", "Dig and fight (hold)"], ["mouse_right", "Place, eat, wear, hoe, plant, sleep"], ["mouse_scroll", "Pick a hotbar slot"], ["mouse_xy", "Look around"]],
     escape: () => { if (pack.classList.contains("open")) { togglePack(false); return true; } return false; },
     onOpen: () => { keys.clear(); mouseL = mouseR = false; help.classList.remove("show"); },
@@ -169,7 +170,8 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   // the bot owner's powers (the server decides who has them)
   let isAdmin = false, cheat = {}, view = 0; const selfAct = { act: null, at: 0 }; // view: 0 first person, 1 behind, 2 in front
   const XRAY_HIDE = new Set([B.STONE, B.DIRT, B.GRASS, B.SAND, B.SNOW, B.COBBLE, B.BEDROCK, B.WATER, B.LAVA, B.SANDSTONE, B.MUD, B.MYCELIUM, B.BASALT, B.ICE, B.PACKED_ICE, B.TERRA_RED, B.TERRA_ORANGE, B.TERRA_YELLOW, B.TERRA_BROWN, B.FARMLAND, B.LEAVES, B.NEEDLES, B.FRONDS].filter(v => v != null));
-  function rebuildAll() { for (const e of meshes.values()) placeChunk(e.cx, e.cz); }
+  // queue every chunk for a rebuild, nearest first; streamChunks works through them a few per frame (all at once froze the tab)
+  function rebuildAll() { const pcx = Math.floor(me.x / CH), pcz = Math.floor(me.z / CH); for (const [k] of [...meshes].sort((a, b) => Math.hypot(a[1].cx - pcx, a[1].cz - pcz) - Math.hypot(b[1].cx - pcx, b[1].cz - pcz))) dirty.add(k); }
   const meshes = new Map();   // chunk key -> { s, w } (solid mesh, water mesh)
   const dirty = new Set();    // chunks to rebuild because a block changed
   const lightCache = new Map(); // chunk key -> list of light blocks in it

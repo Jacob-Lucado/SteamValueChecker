@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.233", date: "2026-12-14", title: "Camera option and a freeze fix", items: [
+        "The Blocklands settings menu has a Camera option: first person, third person from behind, or out front. Third person view is also in the Keys list, so you can put it on any key (it's V to start).",
+        "Fixed a freeze when the world redraws a lot at once. It now redraws a few chunks at a time, nearest first."
+    ] },
     { version: "2026.12.232", date: "2026-12-14", title: "Blocklands chat commands", items: [
         "Blocklands has chat commands for everyone: /who, /msg and /r to whisper, /me, /coords, /home and /spawn (every couple of minutes, never mid-fight), /stuck, /day, /roll and /afk. Type /help in the game to see them.",
         "The Blocklands settings menu lists every command. Click one to start typing it in chat."

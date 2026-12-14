@@ -163,7 +163,9 @@ function drawPanel() {
     settings.quality === "custom" && !g.noShadows ? row("Shadows", check("shadows")) : null,
     g.fov ? row("Field of view", slider("fov", 0, 110, 1, v => (v > 0 ? `${Math.max(50, v)}°` : `Game default (${g.fov}°)`)), "Slide all the way left for the game's own") : null,
     g.view ? row("View distance", choose("viewDist", [[0, "Game default"], [3, "Short"], [5, "Medium"], [7, "Far"], [9, "Very far (slower)"]])) : null,
-    row("Show frames per second", check("fps", () => setTimeout(fpsShow)))));
+    row("Show frames per second", check("fps", () => setTimeout(fpsShow))),
+    // game-specific picks (e.g. Blocklands' camera), kept by the game itself
+    ...(g.options?.() ?? []).map(o => { const sel = h("select", { "data-f": "opt-" + o.label }, ...o.choices.map(([v, t]) => { const op = h("option", { value: String(v), text: t }); if (String(o.value) === String(v)) op.selected = true; return op; })); sel.addEventListener("change", () => o.set(sel.value)); return row(o.label, sel, o.hint); })));
   if (g?.actions?.length && !touchy()) sections.push(h("section", {}, h("h4", { text: "Keys" }), h("p", { class: "gm-note", text: "Click a key, then press the one you want. Arrow keys always work too." }),
     h("div", { class: "gm-keys" }, ...g.actions.map(a => {
       const b = h("button", { class: "gm-key" + (listening === a ? " wait" : ""), "data-f": "key-" + a.id,
