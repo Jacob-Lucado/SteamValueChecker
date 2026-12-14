@@ -52,7 +52,7 @@ export function createNotifier({ db, discord, push = null }) {
         if (push && db.countPushSubs?.(user.discord_id)) {
             try {
                 const e = payload.embeds?.[0];
-                const n = await push.send(user.discord_id, { title: e?.title ?? "Steam Value Checker", body: e?.description ?? payload.content ?? "", url: e?.url ? safeUrl(e.url) : "/alerts", tag: type });
+                const n = await push.send(user.discord_id, { title: e?.title ?? "Steam Value Checker", body: e?.description ?? payload.content ?? "", url: e?.url ? safeUrl(e.url) : "/alerts", tag: `${type}:${String(e?.url ?? e?.title ?? Date.now()).slice(0, 80)}` }); // one per deal, so alerts stack instead of replacing each other
                 if (n > 0) { record(user, type, payload, meta); return { ok: true, via: "push" }; }
             } catch { /* fall back to the DM */ }
         }

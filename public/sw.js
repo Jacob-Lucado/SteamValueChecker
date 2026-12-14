@@ -7,7 +7,8 @@ self.addEventListener("push", e => {
   e.waitUntil(self.registration.showNotification(String(d.title || "Steam Value Checker").slice(0, 120), {
     body: String(d.body || "").slice(0, 240),
     icon: "/icon-192.png", badge: "/icon-192.png",
-    tag: d.tag || undefined, data: { url: typeof d.url === "string" ? d.url : "/" }
+    // A tag only groups repeats of the same thing; renotify makes the replacement pop up instead of swapping in silently.
+    tag: d.tag || undefined, renotify: Boolean(d.tag), data: { url: typeof d.url === "string" ? d.url : "/" }
   }));
 });
 self.addEventListener("notificationclick", e => {
