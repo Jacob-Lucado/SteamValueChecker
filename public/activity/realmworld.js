@@ -260,7 +260,11 @@ export const RECIPES = [
 export const TRADES = [
   { give: [[107, 10]], get: [125, 1] }, { give: [[101, 8]], get: [125, 1] }, { give: [[102, 3]], get: [125, 2] }, { give: [[120, 6]], get: [125, 1] }, { give: [[144, 6]], get: [125, 1] }, { give: [[141, 4]], get: [125, 1] },
   { give: [[125, 1]], get: [108, 3] }, { give: [[125, 1]], get: [B.TORCH, 8] }, { give: [[125, 2]], get: [137, 6] }, { give: [[125, 3]], get: [110, 1] }, { give: [[125, 4]], get: [124, 16] },
-  { give: [[125, 5]], get: [143, 1] }, { give: [[125, 6]], get: [127, 1] }, { give: [[125, 8]], get: [B.LANTERN, 6] }, { give: [[125, 10]], get: [B.TNT, 2] }, { give: [[125, 14]], get: [126, 1] }
+  { give: [[125, 5]], get: [143, 1] }, { give: [[125, 6]], get: [127, 1] }, { give: [[125, 8]], get: [B.LANTERN, 6] }, { give: [[125, 10]], get: [B.TNT, 2] }, { give: [[125, 14]], get: [126, 1] },
+  // the farmers and fishers buy what you've got lying around, and sell the odd useful thing
+  { give: [[141, 8]], get: [125, 1] }, { give: [[B.PUMPKIN, 4]], get: [125, 1] }, { give: [[138, 12]], get: [125, 1] }, { give: [[146, 8]], get: [125, 1] }, { give: [[147, 6]], get: [125, 2] }, { give: [[103, 4]], get: [125, 3] },
+  { give: [[125, 1]], get: [142, 4] }, { give: [[125, 2]], get: [139, 3] }, { give: [[125, 2]], get: [B.GLASS, 8] }, { give: [[125, 3]], get: [B.BOOKSHELF, 2] },
+  { give: [[125, 4]], get: [B.WOOL_RED, 8] }, { give: [[125, 4]], get: [B.WOOL_BLUE, 8] }, { give: [[125, 7]], get: [111, 1] }, { give: [[125, 9]], get: [112, 1] }, { give: [[125, 20]], get: [134, 1] }
 ];
 
 // ---- monsters (they only come out at night, and burn up at sunrise) ----
@@ -275,6 +279,10 @@ export const MOBS = {
   mummy: { name: "Mummy", hp: 24, speed: 2.0, dmg: 4, reach: 1.4, every: 1.1, w: 0.6, h: 1.8, zed: true },
   slime: { name: "Slime", hp: 16, speed: 2.2, dmg: 3, reach: 1.4, every: 1.0, w: 1.0, h: 1.0, blocky: true, hops: true, day: true },
   slimelet: { name: "Little Slime", hp: 5, speed: 2.6, dmg: 1, reach: 1.0, every: 1.0, w: 0.5, h: 0.5, blocky: true, hops: true, day: true },
+  // up in the snow the skeletons are frozen through; their arrows leave you chilled and slow for a few seconds
+  frost: { name: "Frost Archer", hp: 18, speed: 2.3, dmg: 3, reach: 15, keep: 7, every: 2.0, w: 0.6, h: 1.8, shot: 20, model: "Skeleton_Rogue", gear: { r: "Skeleton_Crossbow" }, tint: 0x9fd8ff, chill: 3500 },
+  // the dead that come up out of the water by the shore and in the swamps
+  drowned: { name: "Drowned", hp: 22, speed: 2.1, dmg: 4, reach: 1.4, every: 1.1, w: 0.6, h: 1.8, zed: true, tint: 0x86c2b0, swims: true },
   // the Blood Moon's worst: a giant of bone that shakes the ground when it lands a blow
   colossus: { name: "Bone Colossus", hp: 320, speed: 1.9, dmg: 9, reach: 3.2, every: 2.4, w: 1.6, h: 4.6, model: "Skeleton_Warrior", gear: { r: "Skeleton_Axe", l: "Skeleton_Shield_Large_A" }, size: 4.6, boss: true, day: true }
 };
@@ -471,6 +479,8 @@ export function makeWorld(seed, { keep = 600, classic = null } = {}) {
       else if (dry && ["plains", "forest", "cherry", "jungle", "badlands"].includes(bi) && h1 < 0.55) out.push({ type: "tower", x, z, y: c.h, bi, r: 5, k: h1 });
       else if (dry && bi === "tundra" && h1 < 0.7) out.push({ type: "igloo", x, z, y: c.h, bi, r: 5, k: h1 });
       else if (bi === "swamp" && h1 < 0.7) out.push({ type: "hut", x, z, y: Math.max(SEA, c.h), bi, r: 4, k: h1 });
+      else if ((bi === "beach" || bi === "sea") && h1 < 0.6) out.push({ type: "wreck", x, z, y: SEA - 1, bi, r: 9, k: h1 });
+      else if (dry && !c.peak && h1 > 0.88) out.push({ type: "portal", x, z, y: c.h, bi, r: 6, k: h1 });
     }
     const h2 = hash(seed, rx, 8765, rz);
     if (h2 < 0.75) { const dx = rx * REGION + 30 + Math.floor(hash(seed, rx, 17, rz) * (REGION - 60)), dz = rz * REGION + 30 + Math.floor(hash(seed, rx, 19, rz) * (REGION - 60)), dc = column(dx, dz);
@@ -555,6 +565,39 @@ export function makeWorld(seed, { keep = 600, classic = null } = {}) {
       box(S.x - 4, y0, S.z - 4, S.x + 4, y0, S.z + 4, B.SNOW);
       P(S.x, y0 + 1, S.z + 4, 0); P(S.x, y0 + 2, S.z + 4, 0); P(S.x, y0 + 1, S.z + 3, 0); P(S.x, y0 + 2, S.z + 3, 0);
       P(S.x - 2, y0 + 1, S.z - 1, B.BED); P(S.x + 2, y0 + 1, S.z - 1, B.LOOT_CHEST); P(S.x, y0 + 1, S.z - 2, B.LANTERN);
+    } else if (S.type === "wreck") {
+      // an old ship run aground: a hull of planks lying on its side, half in the water, with the mast snapped off
+      const y0 = S.y, along = S.k * 1000 % 2 < 1, L = 7;
+      const at = (u, v) => (along ? [S.x + u, S.z + v] : [S.x + v, S.z + u]);
+      for (let u = -L; u <= L; u++) {
+        const half = u === -L || u === L ? 0 : Math.abs(u) > L - 2 ? 1 : 2, tilt = u > 0 ? 1 : 0;
+        for (let v = -half; v <= half; v++) {
+          const [x, z] = at(u, v);
+          box(x, y0 - 1, z, x, y0 + 3 + tilt, z, 0);
+          // sand piled up under the hull, so it sits on the bottom instead of floating
+          for (let y = column(x, z).h + 1; y < y0 - 1; y++) P(x, y, z, B.SAND);
+          P(x, y0 - 1, z, B.SPRUCE);
+          const side = Math.abs(v) === half;
+          if (side) { for (let y = y0; y <= y0 + 1 + tilt; y++) if (rnd(u * 13 + v * 7 + y) > 0.22) P(x, y, z, rnd(u + v + y) < 0.3 ? B.SPRUCE : B.PLANKS); }
+          else if (Math.abs(u) === L - 1) P(x, y0, z, B.PLANKS);
+        }
+      }
+      // the deck at the back, with the captain's chest under it
+      for (let u = L - 3; u <= L - 1; u++) for (let v = -1; v <= 1; v++) { const [x, z] = at(u, v); P(x, y0 + 2, z, B.PLANKS); }
+      { const [x, z] = at(L - 2, 0); P(x, y0, z, B.LOOT_CHEST); }
+      { const [x, z] = at(-L + 3, 0); P(x, y0, z, B.LOOT_CHEST); }
+      { const [x, z] = at(0, 0); for (let y = y0; y <= y0 + 5; y++) P(x, y, z, B.SPRUCE); P(x, y0 + 6, z, B.LANTERN); }
+    } else if (S.type === "portal") {
+      // a ruined gateway of obsidian on a scorched patch, some of it fallen in; something valuable left beside it
+      const y0 = S.y;
+      for (let dz = -5; dz <= 5; dz++) for (let dx = -5; dx <= 5; dx++) { const r = Math.hypot(dx, dz) + rnd(dx * 3 + dz) * 2; if (r < 5.5) P(S.x + dx, y0, S.z + dz, r < 2.5 ? B.MAGMA : rnd(dx + dz * 5) < 0.5 ? B.BASALT : B.MOSSY_COBBLE); }
+      for (let dz = -5; dz <= 5; dz++) for (let dx = -5; dx <= 5; dx++) box(S.x + dx, y0 + 1, S.z + dz, S.x + dx, y0 + 7, S.z + dz, 0);
+      for (let u = -2; u <= 2; u++) for (let y = 0; y <= 5; y++) {
+        const edge = Math.abs(u) === 2 || y === 0 || y === 5; if (!edge) continue;
+        if (y > 2 && rnd(u * 11 + y * 3) < 0.35) continue; // tumbled down
+        P(S.x + u, y0 + 1 + y, S.z, rnd(u + y * 7) < 0.8 ? B.OBSIDIAN : B.AMETHYST);
+      }
+      P(S.x + 3, y0, S.z + 2, B.LAVA); P(S.x - 3, y0 + 1, S.z + 1, B.LOOT_CHEST); P(S.x + 3, y0 + 1, S.z - 2, B.OBSIDIAN); P(S.x - 2, y0 + 1, S.z - 3, B.OBSIDIAN);
     } else if (S.type === "hut") {
       const y0 = S.y + 3;
       for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) box(S.x + dx, S.y - 3, S.z + dz, S.x + dx, y0, S.z + dz, B.SPRUCE);

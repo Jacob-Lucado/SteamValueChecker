@@ -127,6 +127,8 @@ function lootFor(W, x, y, z) {
   else if (type === "pyramid") { add(103, 2, 6); add(125, 3, 8); add(126, 1, 2, 0.35); add(144, 2, 6, 0.8); add(147, 2, 5, 0.6); add(110, 1, 2, 0.5); if (Math.random() < 0.35) blade(Math.random() < 0.3 ? "epic" : "rare"); }
   else if (type === "tower") { add(102, 2, 5); add(125, 2, 5); add(124, 6, 16, 0.7); add(110, 1, 1, 0.5); add(126, 1, 1, 0.15); if (Math.random() < 0.5) blade(Math.random() < 0.2 ? "epic" : "rare"); if (Math.random() < 0.25) got.push({ id: [111, 112, 113, 114][rint(0, 3)], n: 1 }); }
   else if (type === "igloo") { add(117, 2, 5); add(125, 1, 3); add(B.PACKED_ICE, 4, 8, 0.6); add(110, 1, 2, 0.5); add(141, 2, 5, 0.6); }
+  else if (type === "wreck") { add(141, 3, 8); add(103, 2, 6, 0.8); add(125, 2, 6); add(126, 1, 1, 0.25); add(143, 1, 1, 0.3); add(110, 1, 2, 0.5); if (Math.random() < 0.3) blade(Math.random() < 0.25 ? "epic" : "rare"); }
+  else if (type === "portal") { add(103, 4, 10); add(B.OBSIDIAN, 2, 4); add(125, 3, 7); add(126, 1, 2, 0.5); add(110, 1, 2, 0.6); if (Math.random() < 0.55) blade(Math.random() < 0.35 ? "epic" : Math.random() < 0.15 ? "legendary" : "rare"); }
   else if (type === "hut") { add(110, 1, 3); add(145, 2, 6, 0.8); add(140, 1, 1, 0.6); add(125, 1, 4, 0.7); add(B.RED_MUSHROOM, 1, 3, 0.6); }
   else { add(144, 3, 8); add(101, 3, 8); add(102, 2, 5); add(103, 1, 3, 0.6); add(125, 2, 6, 0.8); add(126, 1, 2, 0.3); add(147, 1, 4, 0.5); add(110, 1, 2, 0.6); if (Math.random() < 0.6) blade(["rare", "rare", "epic", "legendary"][rint(0, 3)]); }
   const box = Array(CHEST_SLOTS).fill(null); got.slice(0, CHEST_SLOTS).forEach((it, i) => { box[Math.floor(Math.random() * CHEST_SLOTS)] ??= it; if (!box.includes(it)) box[box.indexOf(null)] = it; });
@@ -258,6 +260,8 @@ function spawnMobs(W, now) {
       : r < 0.32 ? "zombie" : r < 0.5 ? "skeleton" : r < 0.62 ? "spider" : r < 0.72 ? "boomer" : r < (late ? 0.86 : 0.92) ? "archer" : "brute";
     const bi = W.world.column(x, z).biome;
     if (type === "zombie" && (bi === "desert" || bi === "badlands")) type = "mummy";
+    if (type === "zombie" && (bi === "beach" || bi === "swamp" || bi === "sea")) type = "drowned";
+    if ((type === "skeleton" || type === "archer") && (bi === "tundra" || W.world.column(x, z).peak)) type = "frost";
     const M = MOBS[type];
     const m = { id: W.seq++, type, x: x + 0.5, y, z: z + 0.5, vx: 0, vy: 0, vz: 0, yaw: 0, hp: M.hp, max: M.hp, atkAt: now + 800, state: "rise", until: now + 1000, look: Math.floor(Math.random() * 6), ground: false, burn: 0, hitAt: 0 };
     W.mobs.set(m.id, m); emit(W, { e: "rise", id: m.id });
@@ -349,7 +353,7 @@ function mobTick(W, m, now, dt) {
         // aim a little ahead and up, for the drop
         const T = best / M.shot, tx = target.x + (target.vx ?? 0) * T * 0.5, tz = target.z + (target.vz ?? 0) * T * 0.5, ty = target.y + 1.2 + best * 0.035;
         const ax = tx - m.x, ay = ty - (m.y + 1.5), az = tz - m.z, L = Math.hypot(ax, ay, az) || 1;
-        W.arrows.push({ id: W.seq++, x: m.x, y: m.y + 1.5, z: m.z, vx: ax / L * M.shot, vy: ay / L * M.shot, vz: az / L * M.shot, until: now + 3000, dmg: M.dmg });
+        W.arrows.push({ id: W.seq++, x: m.x, y: m.y + 1.5, z: m.z, vx: ax / L * M.shot, vy: ay / L * M.shot, vz: az / L * M.shot, until: now + 3000, dmg: M.dmg, chill: M.chill ?? 0 });
         emit(W, { e: "shoot", id: m.id });
       }
     } else if (M.fuse) {
@@ -361,18 +365,19 @@ function mobTick(W, m, now, dt) {
     } else {
       if (dh > M.reach * 0.8) { wantX = dx / dh; wantZ = dz / dh; }
       if (dh < M.reach && Math.abs(dy) < (M.boss ? 3.5 : 1.8) && now > m.atkAt) {
-        m.atkAt = now + M.every * 1000; m.act = "swing"; m.actAt = now; emit(W, { e: "swing", id: m.id });
+        m.atkAt = now + M.every * (m.mad ? 700 : 1000); m.act = "swing"; m.actAt = now; emit(W, { e: "swing", id: m.id });
         if (M.boss) { emit(W, { e: "slam", x: +m.x.toFixed(1), y: +m.y.toFixed(1), z: +m.z.toFixed(1) }); for (const p of live(W)) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < 4.5 && Math.abs(p.y - m.y) < 3) hurt(W, p, Math.round(M.dmg * (1 - d / 6)), "mob", now); } }
         else hurt(W, target, M.dmg, "mob", now);
       }
-      // the colossus calls up help now and then
-      if (M.boss && now > m.callAt) { m.callAt = now + 14000; for (let k = 0; k < 2; k++) { const t2 = Math.random() < 0.5 ? "skeleton" : "brute", M2 = MOBS[t2], a = Math.random() * 6.28; const ax = m.x + Math.cos(a) * 3, az = m.z + Math.sin(a) * 3, g2 = W.world.ground(Math.floor(ax), Math.floor(az)); if (g2 < 1) continue; const add = { id: W.seq++, type: t2, x: ax, y: g2 + 1, z: az, vx: 0, vy: 0, vz: 0, yaw: 0, hp: M2.hp, max: M2.hp, atkAt: now + 1200, state: "rise", until: now + 1000, look: rint(0, 5), ground: false, burn: 0, hitAt: 0 }; W.mobs.set(add.id, add); emit(W, { e: "rise", id: add.id }); } }
+      // past half its health the colossus gets angry: faster, swings sooner, and calls for help more often
+      if (M.boss && !m.mad && m.hp < m.max / 2) { m.mad = true; m.callAt = now; emit(W, { e: "enrage", id: m.id }); }
+      if (M.boss && now > m.callAt) { m.callAt = now + (m.mad ? 9000 : 14000); for (let k = 0; k < 2; k++) { const t2 = Math.random() < 0.5 ? "skeleton" : "brute", M2 = MOBS[t2], a = Math.random() * 6.28; const ax = m.x + Math.cos(a) * 3, az = m.z + Math.sin(a) * 3, g2 = W.world.ground(Math.floor(ax), Math.floor(az)); if (g2 < 1) continue; const add = { id: W.seq++, type: t2, x: ax, y: g2 + 1, z: az, vx: 0, vy: 0, vz: 0, yaw: 0, hp: M2.hp, max: M2.hp, atkAt: now + 1200, state: "rise", until: now + 1000, look: rint(0, 5), ground: false, burn: 0, hitAt: 0 }; W.mobs.set(add.id, add); emit(W, { e: "rise", id: add.id }); } }
     }
   }
   const inWater = BLOCKS[W.world.get(Math.floor(m.x), Math.floor(m.y + 0.5), Math.floor(m.z))]?.liquid;
   // slimes get about in hops
   if (M.hops) { if (m.ground && now > (m.hopAt ?? 0) && Math.hypot(wantX, wantZ) > 0.1) { m.hopAt = now + 700 + Math.random() * 500; m.vy = 6.8; m.ground = false; } if (m.ground) { wantX = 0; wantZ = 0; } }
-  const sp = M.speed * (inWater ? 0.5 : 1) * (now < m.hitAt + 300 ? 0.3 : 1) * (m.fuseAt ? 0.2 : 1);
+  const sp = M.speed * (m.mad ? 1.35 : 1) * (inWater && !M.swims ? 0.5 : 1) * (now < m.hitAt + 300 ? 0.3 : 1) * (m.fuseAt ? 0.2 : 1);
   m.vx += (wantX * sp - m.vx) * Math.min(1, dt * 8); m.vz += (wantZ * sp - m.vz) * Math.min(1, dt * 8);
   m.vy = inWater ? Math.min(2.5, m.vy + 14 * dt) : Math.max(-30, m.vy - PLAYER.gravity * dt);
   const r = moveBody(W.world, m, m.vx * dt, m.vy * dt, m.vz * dt, M.w, M.h);
@@ -396,7 +401,7 @@ function arrowTick(W, now, dt) {
         }
         continue;
       }
-      for (const p of W.players.values()) if (p.sock && !p.dead && Math.abs(a.x - p.x) < 0.45 && Math.abs(a.z - p.z) < 0.45 && a.y > p.y && a.y < p.y + PLAYER.h) { hurt(W, p, a.dmg, "arrow", now); return false; }
+      for (const p of W.players.values()) if (p.sock && !p.dead && Math.abs(a.x - p.x) < 0.45 && Math.abs(a.z - p.z) < 0.45 && a.y > p.y && a.y < p.y + PLAYER.h) { hurt(W, p, a.dmg, "arrow", now); if (a.chill && !p.dead) send(p, { t: "chill", ms: a.chill }); return false; }
     }
     return true;
   });
@@ -409,7 +414,8 @@ function mobLoot(type, blood = false) {
   if (PEOPLE[type]) return got;
   if (type === "colossus") { got.push({ id: 126, n: 3 }, { id: 125, n: 8 + Math.floor(r() * 8) }, { id: 110, n: 2 }, { id: "w", key: BLADES[Math.floor(r() * BLADES.length)], r: "legendary" }); return got; }
   const T = { zombie: [[101, 0.3], [102, 0.1], [107, 0.25]], skeleton: [[101, 0.3], [102, 0.18], [144, 0.6]], archer: [[101, 0.25], [102, 0.25], [144, 0.5], [124, 0.4]], brute: [[102, 0.65], [103, 0.3], [101, 0.4], [144, 0.6]],
-    spider: [[146, 0.8], [146, 0.4]], boomer: [[147, 0.85], [147, 0.3]], mummy: [[146, 0.5], [144, 0.5], [103, 0.08], [125, 0.06]], slime: [[145, 0.7]], slimelet: [[145, 0.3]] }[type] ?? [];
+    spider: [[146, 0.8], [146, 0.4]], boomer: [[147, 0.85], [147, 0.3]], mummy: [[146, 0.5], [144, 0.5], [103, 0.08], [125, 0.06]], slime: [[145, 0.7]], slimelet: [[145, 0.3]],
+    frost: [[144, 0.6], [124, 0.5], [B.PACKED_ICE, 0.3], [125, 0.06]], drowned: [[141, 0.5], [103, 0.12], [107, 0.2], [125, 0.07]] }[type] ?? [];
   for (const [id, p] of T) if (r() < p) got.push({ id, n: id === 101 ? 1 + Math.floor(r() * 2) : 1 });
   if (r() < (type === "brute" ? 0.07 : 0.04)) got.push({ id: 110, n: 1 });
   if (r() < (type === "brute" ? 0.12 : 0.035)) { const x = r(), rar = x < 0.55 ? "common" : x < 0.85 ? "rare" : x < 0.97 ? "epic" : "legendary"; got.push({ id: "w", key: BLADES[Math.floor(r() * BLADES.length)], r: rar }); }

@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.225", date: "2026-12-14", title: "Blocklands: shipwrecks, portals and new monsters", items: [
+        "Shipwrecks now wash up along the coasts, with a chest or two still aboard. Look for the snapped mast.",
+        "Ruined portals: broken obsidian gateways on scorched ground, with a chest of gold, rubies and sometimes a good blade nearby.",
+        "Frost Archers haunt the snow and the mountaintops at night. Get hit by one of their arrows and you're chilled and slow for a few seconds.",
+        "The Drowned come up out of the water along beaches and in swamps, and they swim as fast as they walk.",
+        "The Bone Colossus now has a health bar across the top of your screen, and once it's down to half health it gets angry: faster, quicker to swing, and calling for help more often.",
+        "Villagers have 15 new trades. They'll buy your fish, pumpkins, melons, string, blast powder and gold, and they sell cooked fish, pie, glass, bookshelves, colored wool, and iron and diamond armor."
+    ] },
     { version: "2026.12.224", date: "2026-12-14", title: "Blocklands: no more cheating packs", items: [
         "Blocklands packs are now kept by the server. Crafting, villager trades, eating, arrows, taming and chests all go through it, and it won't accept a pack holding things it never handed out. Trading and crafting feel the same as before; they just can't be cheated anymore.",
         "New players now show up in a little circle around spawn instead of all on the same block.",
