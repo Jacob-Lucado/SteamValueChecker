@@ -26,7 +26,7 @@ Settings are organized in tabs. Names may differ slightly when the UI is transla
 
 ## Output
 
-- **Output directory** — Where `Streamify.txt`, `Artist.txt`, `Title.txt`, cover image, etc. are written.
+- **Output directory** — Where `Streamify.txt`, `Artist.txt`, `Title.txt`, cover image, etc. are written. Leave it empty to use `Documents\Streamify`.
 - **Output format (text file & widget)** — Placeholders such as `{artist}`, `{title}`, `{extra}`, `{url}`, `{{requested by {req}}}` (block only shown for requests).
 - **Output format (Twitch chat)** — Format when posting current song to chat via command.
 - **Append spaces** — Pads text files for smoother scrolling in some setups.

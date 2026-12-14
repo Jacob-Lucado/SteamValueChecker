@@ -18,7 +18,7 @@ Both overlays can also go into a **Scene**, which rotates through several overla
 
 Output files are written to your **Output directory** (Settings → Output). Getting started can pick this folder for you.
 
-- **Text:** Add a **Text (GDI+)** or similar source → enable **Read from file** → point to `Streamify.txt`, or `Artist.txt` / `Title.txt` if you use split output.
+- **Text:** Add a **Text (GDI+)** or similar source → enable **Read from file** → point to `Streamify.txt` (in `Documents\Streamify` unless you picked another output folder), or `Artist.txt` / `Title.txt` if you use split output.
 - **Cover:** Add an **Image** source → `cover.png` (when cover download is enabled and the source provides art).
 
 ---

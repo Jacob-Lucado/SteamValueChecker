@@ -76,3 +76,10 @@ Logs: `%LocalAppData%\Streamify.Rocks\Logs` — attach the newest log when you a
 ## Still stuck?
 
 Ask in the [Steam Value Checker Discord](https://discord.gg/uCqSXgwSCQ). Say which music player you use, what you tried, and attach your newest log file from `%LocalAppData%\Streamify.Rocks\Logs`.
+
+---
+
+### Where Streamify keeps its files
+
+Settings, history and the OBS text files are in **`Documents\Streamify`**, so `Streamify.exe` can sit anywhere (Downloads, Desktop, wherever). Open it from **Help → Streamify Folder**. If you'd rather keep everything next to the exe (for example on a USB stick), put an empty file named `portable.txt` beside `Streamify.exe`.
+
