@@ -53,7 +53,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   const pack = el("bl-pack"), chatLog = el("bl-chatlog"), chatIn = h("input", { class: "bl-chatin", maxlength: "140", placeholder: "Say something…" }), help = el("bl-help"), water = el("bl-water"), dmgFlash = el("bl-flash"), pad = el("bl-pad" + (touchy() ? " on" : ""));
   const compass = el("bl-compass"), raceEl = el("bl-race");
   const hud = h("div", { class: "vs-hud bl" }, water, dmgFlash, cross, ring, h("div", { class: "bl-top" }, clock, killsEl, compass, raceEl), label, hearts, armorEl, hot, toasts, center, chatLog, chatIn, help, pack, pad);
-  host.replaceChildren(canvas, hud); hud.append(flashEl); host.style.setProperty("--atlas", `url("${ATLAS}")`);
+  host.replaceChildren(canvas, hud); host.style.setProperty("--atlas", `url("${ATLAS}")`);
 
   // ---- scene ----
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
@@ -435,7 +435,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   const snow = new T.Points(snowGeo, new T.PointsMaterial({ color: 0xffffff, size: 2.4, sizeAttenuation: false, transparent: true, opacity: 0.85, fog: false })); snow.frustumCulled = false; snow.visible = false; scene.add(snow);
   for (let i = 0; i < RAIN_N; i++) { rainPos[i * 6] = rainPos[i * 6 + 3] = (Math.random() - 0.5) * 40; rainPos[i * 6 + 1] = Math.random() * 30; rainPos[i * 6 + 4] = rainPos[i * 6 + 1] - 0.7; rainPos[i * 6 + 2] = rainPos[i * 6 + 5] = (Math.random() - 0.5) * 40; }
   for (let i = 0; i < SNOW_N; i++) { snowPos[i * 3] = (Math.random() - 0.5) * 44; snowPos[i * 3 + 1] = Math.random() * 30; snowPos[i * 3 + 2] = (Math.random() - 0.5) * 44; }
-  const flashEl = h("div", { class: "bl-boltflash" });
+  const flashEl = h("div", { class: "bl-boltflash" }); hud.append(flashEl);
   function bolt(x, y, z) {
     const d = Math.hypot(x - me.x, z - me.z); flashUntil = performance.now() + 140;
     if (!boltMesh) { boltMesh = new T.Mesh(new T.BoxGeometry(0.25, 80, 0.25), new T.MeshBasicMaterial({ color: 0xeaf2ff, fog: false })); scene.add(boltMesh); }

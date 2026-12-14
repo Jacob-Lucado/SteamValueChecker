@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.223", date: "2026-12-13", title: "Blocklands fix", items: [
+        "Fixed Blocklands not opening after the big update. It showed a \"needs 3D graphics\" message on every device."
+    ] },
     { version: "2026.12.222", date: "2026-12-13", title: "Blocklands multiplayer check", items: [
         "Checked Blocklands multiplayer from end to end with two players in one world. Joining, seeing each other move, digging, building, chests, TNT, fighting, chat and rejoining all show up for everyone.",
         "The server now makes sure you actually have a block before it lets you place it. Your game sends its latest pack right before you place something, so this never gets in the way of normal play."
