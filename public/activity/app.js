@@ -33,11 +33,15 @@ const avatar = (p, size = 40) => p.bot ? h("span", { class: "av botav", style: {
   : h("img", { class: "av", src: pic(p.avatar), alt: "", width: size, height: size, loading: "lazy" });
 const serverNow = () => Date.now() + offset;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Toasts go in one polite live region so screen readers read them out, and long ones stay up long enough to read.
+let toastBox = null;
 function toast(text, kind = "") {
+  if (!toastBox?.isConnected) { toastBox = h("div", { class: "toasts", role: "status", "aria-live": "polite" }); document.body.append(toastBox); }
   const t = h("div", { class: "toast " + kind, text });
-  document.body.append(t);
-  setTimeout(() => t.classList.add("out"), 2600);
-  setTimeout(() => t.remove(), 3100);
+  toastBox.replaceChildren(t);
+  const stay = Math.min(9000, Math.max(2600, String(text).length * 60));
+  setTimeout(() => t.classList.add("out"), stay);
+  setTimeout(() => t.remove(), stay + 500);
 }
 
 async function api(path, body) {
@@ -166,7 +170,7 @@ function paintPlayers(v) {
     h("span", { class: "rank", text: v.phase === "lobby" ? "" : String(i + 1) }), avatar(p, 32),
     h("span", { class: "pname" }, p.name, p.host ? h("i", { class: "crown", title: "Host", text: "👑" }) : null, p.bot ? h("i", { class: "bottag", text: "BOT" }) : null,
       p.drawing ? h("i", { class: "crown", title: "Drawing", text: "🎨" }) : null,
-      p.bot && v.isHost && v.phase === "lobby" ? h("button", { class: "kick", title: "Remove this bot", text: "×", onclick: () => act({ action: "removebot", game: p.id }) }) : null),
+      p.bot && v.isHost && v.phase === "lobby" ? h("button", { class: "kick", title: "Remove this bot", "aria-label": `Remove ${p.name}`, text: "×", onclick: () => act({ action: "removebot", game: p.id }) }) : null),
     v.phase === "lobby" ? null : h("span", { class: "pts", text: p.score.toLocaleString("en-US") }),
     v.phase === "question" ? h("span", { class: "tick", text: p.answered ? "✓" : "…" }) : null,
     v.phase === "reveal" && p.gained ? h("span", { class: "gain", text: "+" + p.gained }) : null)));
@@ -174,12 +178,12 @@ function paintPlayers(v) {
 
 function lobby(v) {
   const host = v.isHost;
-  const card = ([id, g]) => h("button", { class: "game" + (v.game === id ? " on" : ""), "data-id": id, disabled: !host || v.loading,
+  const card = ([id, g]) => h("button", { class: "game" + (v.game === id ? " on" : ""), "data-id": id, "aria-pressed": String(v.game === id), disabled: !host || v.loading,
     onclick: () => host && act({ action: "settings", game: id, rounds: v.rounds }) },
     h("span", { class: "gemoji", text: g.emoji }), h("b", { text: g.name }), h("small", { text: g.blurb }));
   const cards = Object.entries(v.groups).map(([gid, label]) => h("div", { class: "group" }, h("h4", { text: label }),
     h("div", { class: "games" }, ...Object.entries(v.games).filter(([, g]) => g.group === gid).map(card))));
-  const rounds = h("div", { class: "pills" }, ...[5, 8, 10].map(n => h("button", { class: "pill" + (v.rounds === n ? " on" : ""), disabled: !host || v.loading, text: `${n} rounds`,
+  const rounds = h("div", { class: "pills" }, ...[5, 8, 10].map(n => h("button", { class: "pill" + (v.rounds === n ? " on" : ""), "aria-pressed": String(v.rounds === n), disabled: !host || v.loading, text: `${n} rounds`,
     onclick: () => host && act({ action: "settings", game: v.game, rounds: n }) })));
   const start = host
     ? h("button", { class: "btn big", id: "start", disabled: v.loading, text: v.loading ? "Getting the games ready…" : `Start ${v.games[v.game].name}`, onclick: () => startGame(v.game, v.rounds) })
@@ -239,9 +243,12 @@ async function openHotel(btn) {
     if (t.created) toast(`Welcome to the hotel, ${t.username}! Your account is linked to your Discord, so you can also sign in on the hotel's website with it.`);
     const frame = h("iframe", { class: "hotel-frame", src: `client/index.html?sso=${encodeURIComponent(t.sso)}`, allow: "autoplay; fullscreen; clipboard-write", title: "Lucado Hotel" });
     const close = h("button", { class: "btn small", text: "← Back to the Arcade" });
-    close.addEventListener("click", () => { hotelEl?.remove(); hotelEl = null; });
-    hotelEl = h("div", { class: "hotel" }, h("div", { class: "hotel-bar" }, close, h("b", { text: `Lucado Hotel · ${t.username}` })), frame);
-    document.body.append(hotelEl);
+    const leave = () => { hotelEl?.remove(); hotelEl = null; removeEventListener("keydown", onEsc); if (btn?.isConnected) btn.focus(); };
+    // Esc only reaches us while focus is on the bar; inside the hotel it belongs to the hotel
+    const onEsc = e => { if (e.key === "Escape" && !frame.contains(document.activeElement) && document.activeElement !== frame) leave(); };
+    close.addEventListener("click", leave); addEventListener("keydown", onEsc);
+    hotelEl = h("div", { class: "hotel", role: "dialog", "aria-modal": "true", "aria-label": "Lucado Hotel" }, h("div", { class: "hotel-bar" }, close, h("b", { text: `Lucado Hotel · ${t.username}` })), frame);
+    document.body.append(hotelEl); frame.focus();
   } catch (e) { toast(e.message || "The hotel didn't open. Try again."); }
   finally { if (btn) { btn.disabled = false; btn.textContent = "🏨 Open the hotel"; } }
 }
@@ -340,7 +347,8 @@ function choiceQ(v, q, reveal) {
   const counts = reveal ? q.choices.map((_, i) => v.players.filter(p => p.pick === i).length) : null;
   const buttons = h("div", { class: "choices" }, ...q.choices.map((c, i) => h("button", {
     class: `choice c${i}` + (reveal ? (i === q.answer ? " right" : mine === i ? " wrong" : " dim") : mine === i ? " picked" : mine !== null && mine !== undefined ? " dim" : ""),
-    disabled: reveal || (mine !== null && mine !== undefined), onclick: () => send(i) },
+    disabled: reveal || (mine !== null && mine !== undefined), onclick: () => send(i),
+    "aria-label": c + (reveal ? (i === q.answer ? " (right answer)" : mine === i ? " (your pick, wrong)" : "") : mine === i ? " (your pick)" : "") + (reveal && counts[i] ? `, ${counts[i]} picked it` : "") },
     h("span", { class: "shape", text: SHAPES[i] }), h("span", { class: "ctext", text: c }), reveal && counts[i] ? h("span", { class: "count", text: String(counts[i]) }) : null)));
   return h("div", {}, top, h("p", { class: "ask", text: reveal ? (q.kind === "dev" ? `Made by ${q.choices[q.answer]}.` : q.reveal ? `It was ${q.reveal.name}.` : "") : mine !== null && mine !== undefined ? "Locked in. Waiting for the others…" : ask }), buttons);
 }
@@ -647,9 +655,9 @@ const sfx = (() => {
   };
 })();
 function muteBtn() {
-  const b = h("button", { class: "btn ghost small mute", title: "Sound on or off", text: sfx.muted ? "🔇" : "🔊" });
-  b.addEventListener("click", () => { b.textContent = sfx.toggle() ? "🔇" : "🔊"; });
-  const gear = h("button", { class: "btn ghost small gearbtn", title: "Settings (Esc in a game)", text: "⚙" });
+  const b = h("button", { class: "btn ghost small mute", title: "Sound on or off", "aria-label": "Mute sound", "aria-pressed": String(Boolean(sfx.muted)), text: sfx.muted ? "🔇" : "🔊" });
+  b.addEventListener("click", () => { const m = sfx.toggle(); b.textContent = m ? "🔇" : "🔊"; b.setAttribute("aria-pressed", String(Boolean(m))); });
+  const gear = h("button", { class: "btn ghost small gearbtn", title: "Settings (Esc in a game)", "aria-label": "Settings", text: "⚙" });
   gear.addEventListener("click", () => openSettings());
   return h("span", { class: "hdrbtns" }, gear, fullBtn(), b);
 }
@@ -660,7 +668,7 @@ function muteBtn() {
 const fullDoc = () => document.fullscreenElement || document.webkitFullscreenElement;
 let bigMode = false;
 try { bigMode = localStorage.getItem("svc_arcade_big") === "1"; } catch { /* no storage */ }
-const applyBig = () => { document.body.classList.toggle("bigmode", bigMode || Boolean(fullDoc())); document.querySelectorAll(".fullbtn").forEach(b => { const on = bigMode || Boolean(fullDoc()); b.textContent = on ? "🗗" : "⛶"; b.title = on ? "Leave full screen" : "Full screen"; }); };
+const applyBig = () => { document.body.classList.toggle("bigmode", bigMode || Boolean(fullDoc())); document.querySelectorAll(".fullbtn").forEach(b => { const on = bigMode || Boolean(fullDoc()); b.textContent = on ? "🗗" : "⛶"; b.title = on ? "Leave full screen" : "Full screen"; b.setAttribute("aria-label", b.title); }); };
 let toldFull = false;
 async function toggleFull() {
   if (fullDoc()) { await (document.exitFullscreen?.() ?? document.webkitExitFullscreen?.())?.catch?.(() => {}); bigMode = false; }
@@ -683,7 +691,7 @@ document.addEventListener("fullscreenchange", applyBig); document.addEventListen
 addEventListener("keydown", e => { if (e.key === "F11" || (e.key.toLowerCase() === "f" && e.altKey)) { e.preventDefault(); toggleFull(); } });
 function fullBtn() {
   const on = bigMode || Boolean(fullDoc());
-  const b = h("button", { class: "btn ghost small fullbtn", title: on ? "Leave full screen" : "Full screen", text: on ? "🗗" : "⛶" });
+  const b = h("button", { class: "btn ghost small fullbtn", title: on ? "Leave full screen" : "Full screen", "aria-label": on ? "Leave full screen" : "Full screen", text: on ? "🗗" : "⛶" });
   b.addEventListener("click", () => toggleFull());
   return b;
 }

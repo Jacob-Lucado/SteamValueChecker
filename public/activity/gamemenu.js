@@ -65,10 +65,19 @@ function translate(k) {
 }
 let listening = null; // the binding row waiting for a key
 function onKey(e) {
-  if (e.__menu || isField(e.target)) return;
+  if (e.__menu) return;
   const k = (e.key ?? "").toLowerCase();
+  // Inside the open menu the keyboard works the menu (Tab, Enter, Space, arrows on sliders) and never reaches the game.
+  if (opened && panel?.contains(e.target) && !listening) {
+    e.stopImmediatePropagation();
+    if (e.type !== "keydown") return;
+    if (k === "escape") { e.preventDefault(); if (game) resume(); else close(); }
+    else if (k === "tab") trapTab(e);
+    return;
+  }
+  if (isField(e.target)) return;
   if (listening && e.type === "keydown") { e.preventDefault(); e.stopImmediatePropagation(); const a = listening; listening = null; if (k !== "escape") rebind(a, k); else drawPanel(); return; }
-  if (!game) return;
+  if (!game) { if (opened && e.type === "keydown" && k === "escape") { e.preventDefault(); close(); } return; }
   if (e.type === "keydown" && k === "escape" && !document.pointerLockElement) { e.preventDefault(); e.stopImmediatePropagation(); if (opened) resume(); else if (!game.escape?.()) open(); return; }
   if (opened) { e.stopImmediatePropagation(); if (e.type === "keydown" && !e.metaKey) e.preventDefault(); return; }
   const to = translate(k);
@@ -86,21 +95,39 @@ function rebind(a, k) {
 }
 
 // ---- the panel ----
+// Tab stays inside the menu while it's open, and focus goes back where it was when it closes.
+const focusables = () => [...panel.querySelectorAll("button, input, select, [tabindex]:not([tabindex='-1'])")].filter(el => !el.disabled && el.offsetParent !== null);
+function trapTab(e) {
+  const f = focusables(); if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+let backTo = null;
+function show() {
+  if (!panel.classList.contains("open")) backTo = document.activeElement;
+  panel.classList.add("open");
+  if (!panel.contains(document.activeElement)) (panel.querySelector(".gm-foot .btn:not(.ghost)") ?? focusables()[0])?.focus({ preventScroll: true });
+}
 function open() {
   if (!game || !h) return; opened = true;
   // let go of everything you were holding, so nobody keeps running while you're in the menu
   for (const k of down) if (k) window.dispatchEvent(Object.assign(new KeyboardEvent("keyup", { key: k, bubbles: true }), { __menu: true }));
   down.clear(); game.onOpen?.();
   if (document.pointerLockElement) document.exitPointerLock?.();
-  drawPanel(); panel.classList.add("open");
+  drawPanel(); show();
 }
-function close(silent) { if (!opened) return; opened = false; listening = null; panel?.classList.remove("open"); if (!silent) game?.onClose?.(); }
+function close(silent) {
+  if (!opened) return; opened = false; listening = null; panel?.classList.remove("open");
+  if (backTo?.isConnected && !document.pointerLockElement) backTo.focus?.({ preventScroll: true }); backTo = null;
+  if (!silent) game?.onClose?.();
+}
 function resume() { close(); game?.resume?.(); }
 /** For screens without a 3D game (the tables, the lobby): just the sound settings. */
-export function openSettings() { if (!h) return; if (!game) { opened = true; drawPanel(); panel.classList.add("open"); } else open(); }
+export function openSettings() { if (!h) return; if (!game) { opened = true; drawPanel(); show(); } else open(); }
 
 export function mountMenu(hh) {
-  h = hh; panel = h("div", { class: "gm" }); document.body.append(panel);
+  h = hh; panel = h("div", { class: "gm", role: "dialog", "aria-modal": "true", "aria-labelledby": "gm-title" }); document.body.append(panel);
   panel.addEventListener("pointerdown", e => { if (e.target === panel) resume(); });
   fpsEl = h("div", { class: "gm-fps" }); document.body.append(fpsEl); fpsShow();
 }
@@ -110,14 +137,15 @@ function fpsShow() { if (fpsEl) fpsEl.classList.toggle("on", Boolean(settings.fp
 
 function drawPanel() {
   if (!panel) return;
+  const had = panel.contains(document.activeElement) ? document.activeElement.dataset.f : null;
   const row = (label, ctl, note) => h("label", { class: "gm-row" }, h("span", {}, label, note ? h("small", { text: note }) : null), ctl);
   const slider = (key, min, max, step, fmt) => {
-    const out = h("b", { text: fmt(settings[key]) }), i = h("input", { type: "range", min: String(min), max: String(max), step: String(step), value: String(settings[key]) });
-    i.addEventListener("input", () => { settings[key] = Number(i.value); out.textContent = fmt(settings[key]); save(); });
+    const out = h("b", { text: fmt(settings[key]), "aria-hidden": "true" }), i = h("input", { type: "range", min: String(min), max: String(max), step: String(step), value: String(settings[key]), "aria-valuetext": fmt(settings[key]), "data-f": key });
+    i.addEventListener("input", () => { settings[key] = Number(i.value); out.textContent = fmt(settings[key]); i.setAttribute("aria-valuetext", out.textContent); save(); });
     return h("div", { class: "gm-slide" }, i, out);
   };
-  const check = (key, onFlip) => { const i = h("input", { type: "checkbox" }); i.checked = Boolean(settings[key]); i.addEventListener("change", () => { settings[key] = i.checked; onFlip?.(); save(); }); return i; };
-  const choose = (key, opts, then) => { const s = h("select", {}, ...opts.map(([v, t]) => { const o = h("option", { value: v, text: t }); if (String(settings[key]) === String(v)) o.selected = true; return o; })); s.addEventListener("change", () => { settings[key] = typeof DEFAULTS[key] === "number" ? Number(s.value) : s.value; then?.(); save(); drawPanel(); }); return s; };
+  const check = (key, onFlip) => { const i = h("input", { type: "checkbox", "data-f": key }); i.checked = Boolean(settings[key]); i.addEventListener("change", () => { settings[key] = i.checked; onFlip?.(); save(); }); return i; };
+  const choose = (key, opts, then) => { const s = h("select", { "data-f": key }, ...opts.map(([v, t]) => { const o = h("option", { value: v, text: t }); if (String(settings[key]) === String(v)) o.selected = true; return o; })); s.addEventListener("change", () => { settings[key] = typeof DEFAULTS[key] === "number" ? Number(s.value) : s.value; then?.(); save(); drawPanel(); }); return s; };
   const pct = v => `${Math.round(v * 100)}%`;
   const g = game;
   const sections = [
@@ -138,17 +166,20 @@ function drawPanel() {
     row("Show frames per second", check("fps", () => setTimeout(fpsShow)))));
   if (g?.actions?.length && !touchy()) sections.push(h("section", {}, h("h4", { text: "Keys" }), h("p", { class: "gm-note", text: "Click a key, then press the one you want. Arrow keys always work too." }),
     h("div", { class: "gm-keys" }, ...g.actions.map(a => {
-      const b = h("button", { class: "gm-key" + (listening === a ? " wait" : "") }, listening === a ? "Press a key…" : keyCap(bindOf(a)));
+      const b = h("button", { class: "gm-key" + (listening === a ? " wait" : ""), "data-f": "key-" + a.id,
+        "aria-label": listening === a ? `${a.label}: press the new key, or Esc to cancel` : `${a.label}: ${keyName(bindOf(a))}. Change key` }, listening === a ? "Press a key…" : keyCap(bindOf(a)));
       b.addEventListener("click", e => { e.preventDefault(); listening = a; drawPanel(); });
       return h("div", { class: "gm-krow" }, h("span", { text: a.label }), b);
     })),
-    g.mouse?.length ? h("div", { class: "gm-keys mouse" }, ...g.mouse.map(([icon, label]) => h("div", { class: "gm-krow" }, h("span", { text: label }), h("span", { class: "gm-key fixed" }, h("img", { class: "gm-cap", src: `./keys/${icon}.png`, alt: "" }))))) : null,
-    h("button", { class: "btn ghost small", text: "Reset keys", onclick: () => { delete settings.binds[g.id]; save(); drawPanel(); } })));
+    g.mouse?.length ? h("div", { class: "gm-keys mouse" }, ...g.mouse.map(([icon, label]) => h("div", { class: "gm-krow" }, h("span", { text: label }), h("span", { class: "gm-key fixed" }, h("img", { class: "gm-cap", src: `./keys/${icon}.png`, alt: "(mouse)" }))))) : null,
+    h("button", { class: "btn ghost small", "data-f": "resetkeys", text: "Reset keys", onclick: () => { delete settings.binds[g.id]; save(); drawPanel(); } })));
   const live = g?.live !== false && g;
   panel.replaceChildren(h("div", { class: "gm-box" },
-    h("div", { class: "gm-head" }, h("h3", { text: g ? g.name : "Settings" }), live ? h("span", { class: "gm-live", text: "● Live: the game keeps going while this is open" }) : null),
+    h("div", { class: "gm-head" }, h("h3", { id: "gm-title", text: g ? `${g.name} settings` : "Settings" }), live ? h("span", { class: "gm-live", text: "● Live: the game keeps going while this is open" }) : null),
     h("div", { class: "gm-body" }, ...sections),
     h("div", { class: "gm-foot" },
-      h("button", { class: "btn ghost small", text: "Reset everything", onclick: () => { const keep = settings.binds; Object.assign(settings, DEFAULTS, { binds: keep }); save(); drawPanel(); } }),
+      h("button", { class: "btn ghost small", "data-f": "resetall", text: "Reset everything", onclick: () => { const keep = settings.binds; Object.assign(settings, DEFAULTS, { binds: keep }); save(); drawPanel(); } }),
       h("button", { class: "btn", text: g ? "Back to the game" : "Done", onclick: () => (g ? resume() : close()) }))));
+  if (had) panel.querySelector(`[data-f="${had}"]`)?.focus({ preventScroll: true });
+  else if (opened) panel.querySelector(".gm-foot .btn:not(.ghost)")?.focus({ preventScroll: true });
 }

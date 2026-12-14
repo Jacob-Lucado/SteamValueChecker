@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.214", date: "2026-12-13", title: "Arcade: easier to play with a keyboard and screen reader", items: [
+        "The settings menu now works fully from the keyboard: Tab moves through it, Enter and Space press buttons, arrow keys move the sliders, and Esc closes it (including in the lobby).",
+        "Everything you can click shows a clear outline when you reach it with the keyboard.",
+        "Screen readers now announce the icon buttons (sound, settings, full screen), which game and how many rounds are picked, your answer and the right answer, and pop-up messages.",
+        "Long pop-up messages stay up long enough to read.",
+        "Blue buttons are a little darker so their text is easier to read, and small buttons are easier to tap.",
+        "Esc closes the hotel when you're on its top bar, and you land back on the hotel button.",
+        "If your device is set to reduce motion, the Arcade drops its bouncing and pulsing animations."
+    ] },
     { version: "2026.12.213", date: "2026-12-08", title: "Prize races in the Arcade", items: [
         "The Arcade lobby has a new Prize races board: every prize your server has up, the top five so far, how long is left, and where you stand (even if you're further down).",
         "After a game, the race that game counts toward appears under the results, updated with your new score.",
