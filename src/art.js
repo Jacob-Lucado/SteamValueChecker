@@ -5,6 +5,8 @@ import { join } from "node:path";
 
 const KINDS = { header: ["header.jpg", "capsule_616x353.jpg", "capsule_231x87.jpg"], hero: ["library_hero.jpg", "header.jpg"], portrait: ["library_600x900.jpg", "header.jpg"] };
 export const ART_KINDS = Object.keys(KINDS);
+/** Which of the store API's asset names stand in for each kind, best first. */
+const ASSET_KEYS = { header: ["header", "main_capsule", "small_capsule"], hero: ["library_hero", "header"], portrait: ["library_capsule", "header"] };
 const HOSTS = id => [`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${id}/`, `https://cdn.akamai.steamstatic.com/steam/apps/${id}/`];
 const MISS_MS = 60 * 60_000, MEM_MAX = 400, MAX_BYTES = 3_000_000;
 
@@ -69,6 +71,20 @@ async function grab(fetchImpl, url) {
 }
 async function find(appid, kind, fetchImpl) {
     for (const name of KINDS[kind]) for (const host of HOSTS(appid)) { const b = await grab(fetchImpl, host + name); if (b) return b; }
+    // Newer games only have their pictures under a hashed folder. Steam's store API lists those paths, and unlike the store page's
+    // appdetails it isn't throttled to a couple hundred calls per few minutes, so it goes first.
+    try {
+        const input = { ids: [{ appid: Number(appid) }], context: { language: "english", country_code: "US" }, data_request: { include_assets: true } };
+        const res = await fetchImpl(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`, { signal: AbortSignal.timeout(8000) });
+        const a = res.ok ? (await res.json())?.response?.store_items?.[0]?.assets : null;
+        if (a?.asset_url_format) {
+            for (const key of ASSET_KEYS[kind]) {
+                if (typeof a[key] !== "string") continue;
+                const b = await grab(fetchImpl, "https://shared.akamai.steamstatic.com/store_item_assets/" + a.asset_url_format.replace("${FILENAME}", a[key]));
+                if (b) return b;
+            }
+        }
+    } catch { /* try the store page next */ }
     try { // the store's own record names the current header, hashed path and all
         const res = await fetchImpl(`https://store.steampowered.com/api/appdetails?appids=${appid}&filters=basic`, { signal: AbortSignal.timeout(8000) });
         const url = res.ok ? (await res.json())?.[appid]?.data?.header_image : null;
