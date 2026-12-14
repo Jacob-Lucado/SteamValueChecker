@@ -163,7 +163,7 @@ export function biomeAt(x, y) {
 export function makeMap(seed) {
   const r = rng(seed ^ 0x5eed), n1 = noise2(seed + 1), n2 = noise2(seed + 2);
   const m = new Uint8Array(MW * MH), set = (x, y, t) => { if (x >= 0 && y >= 0 && x < MW && y < MH) m[y * MW + x] = t; }, get = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? T.TREE : m[y * MW + x]);
-  const props = { fire: { x: 48, y: 42 }, stall: { x: 52, y: 38 }, signs: [], chests: [], houses: [], lamps: [] };
+  const props = { fire: { x: 48, y: 42 }, stall: { x: 52, y: 38 }, signs: [], chests: [], houses: [], lamps: [], npcs: [], decor: [] };
   // ground by biome, with clumps of wild grass from noise
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const b = biomeAt(x, y), v = n1(x / 6, y / 6), w = n2(x / 4, y / 4);
@@ -195,17 +195,34 @@ export function makeMap(seed) {
     }
   };
   path(48, 40, 48, 4, 2); path(48, 40, 90, 38, 2); path(48, 40, 8, 40, 2); path(47, 40, 47, 68, 2); path(48, 30, 70, 12); path(40, 46, 16, 62); path(56, 46, 84, 60); path(30, 33, 12, 22);
-  // the village: a stone square, houses around it, the campfire and the stall
-  for (let y = 36; y <= 45; y++) for (let x = 42; x <= 55; x++) if (Math.abs(x - 48.5) + Math.abs(y - 40.5) < 9.5) set(x, y, T.PLAZA);
-  for (const [hx, hy] of [[40, 34], [55, 34], [40, 45], [55, 45]]) {
-    for (let y = hy; y < hy + 3; y++) for (let x = hx; x < hx + 3; x++) set(x, y, T.HOUSE);
-    props.houses.push({ x: hx, y: hy }); set(hx + 1, hy + 3, T.PATH);
+  // the village: a stone square with cottages around it, the campfire, the stall and the folks who live here
+  for (let y = 34; y <= 47; y++) for (let x = 38; x <= 59; x++) if (Math.abs(x - 48.5) / 11 + Math.abs(y - 40.5) / 7.5 < 1) set(x, y, T.PLAZA);
+  for (const [hx, hy, kind] of [[36, 30, "house_wood"], [55, 30, "house_teal"], [36, 47, "house_log"], [55, 47, "house_wood"]]) {
+    for (let y = hy; y < hy + 3; y++) for (let x = hx; x < hx + 7; x++) set(x, y, T.HOUSE);
+    props.houses.push({ x: hx, y: hy, kind }); set(hx + 3, hy + 3, T.PATH); set(hx + 3, hy + 4, T.PATH);
   }
-  for (const [lx, ly] of [[44, 37], [53, 37], [44, 44], [53, 44]]) props.lamps.push({ x: lx, y: ly });
+  for (const [lx, ly] of [[43, 36], [54, 36], [43, 45], [54, 45]]) props.lamps.push({ x: lx, y: ly });
   set(props.fire.x, props.fire.y, T.PLAZA);
+  props.npcs = [
+    { x: 46, y: 42, look: "peasant", name: "Nurse Meghan", voice: "meghan", role: "healer" },
+    { x: 52, y: 37, look: "peasant", name: "Karen", voice: "karen", role: "shop", flip: true },
+    { x: 49, y: 31, look: "knight", name: "Ranger Ian", voice: "ian", role: "guide" },
+    { x: 44, y: 40, look: "wizard", name: "Old Sean", voice: "sean", role: "sage" }
+  ];
+  props.decor = [
+    { x: 41, y: 40, s: "well" }, { x: 57, y: 40, s: "statue" },
+    { x: 46, y: 45, s: "bench", w: 3 }, { x: 51, y: 45, s: "bench", w: 3 },
+    { x: 35, y: 33, s: "barrel" }, { x: 63, y: 33, s: "crates" }, { x: 35, y: 50, s: "crate" }, { x: 63, y: 50, s: "barrel" },
+    { x: 50, y: 37, s: "vase" }, { x: 54, y: 38, s: "crates" },
+    // old ruins out in the meadow, and a few lonely markers further out
+    { x: 62, y: 25, s: "pillar" }, { x: 66, y: 26, s: "pillar_broken" }, { x: 64, y: 29, s: "runestone" }, { x: 60, y: 29, s: "pillar_broken" },
+    { x: 28, y: 52, s: "statue" }, { x: 78, y: 46, s: "runestone" }, { x: 22, y: 12, s: "pillar" }
+  ];
+  for (const d of props.decor) for (let i = 0; i < (d.w ?? 1); i++) set(d.x + i, d.y, biomeAt(d.x, d.y) === "snow" ? T.SNOW : biomeAt(d.x, d.y) === "cave" ? T.CAVE : biomeAt(d.x, d.y) === "village" ? T.PLAZA : T.GRASS);
+  for (const n of props.npcs) set(n.x, n.y, T.PLAZA);
   // signs at the edge of each place
-  props.signs.push({ x: 50, y: 21, text: "North: Frostpeak Fields. Bring a scarf." }, { x: 71, y: 41, text: "East: the Glimmer Caves. Rare critters live deep inside." },
-    { x: 33, y: 41, text: "West: Stillwater Lake. Something stirs in the reeds." }, { x: 49, y: 55, text: "South: the Hollow Woods. Easy to get lost." }, { x: 46, y: 39, text: "Brambleton. Rest by the fire, grab charms at the stall." });
+  props.signs.push({ x: 50, y: 21, dir: "e", text: "North: Frostpeak Fields. Bring a scarf." }, { x: 71, y: 41, dir: "e", text: "East: the Glimmer Caves. Rare critters live deep inside." },
+    { x: 33, y: 41, dir: "w", text: "West: Stillwater Lake. Something stirs in the reeds." }, { x: 50, y: 56, dir: "e", text: "South: the Hollow Woods. Easy to get lost." });
   for (const s of props.signs) set(s.x, s.y, T.PATH);
   // treasure chests, out in the wild, never walled in
   const spots = [[12, 20], [30, 60], [14, 64], [62, 64], [86, 50], [88, 22], [76, 30], [30, 6], [64, 4], [84, 6], [24, 46], [66, 52]];

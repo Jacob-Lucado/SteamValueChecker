@@ -839,3 +839,5 @@ body.bigmode .top { margin-bottom: 4px; }
 .wb-table b { flex: 1; } .wb-table small { color: #c9bfe6; }
 .wb-st-team { display: flex; } .wb-st-team canvas { width: 32px; height: 32px; image-rendering: pixelated; }
 @media (max-width: 640px) { .wb-panel { width: 56%; } .wb-team .wb-tc { min-width: 0; } .wb-tc small { display: none; } .wb-mm { display: none; } }
+.wb-credits { max-width: 520px; font-size: 11px; color: #8f86ad; }
+.wb .rr-loading { position: absolute; inset: auto 0 20px; }

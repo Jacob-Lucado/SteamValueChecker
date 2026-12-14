@@ -89,115 +89,146 @@ export function critterSprite(sp, frame = 0) {
   spriteCache.set(key, cv); return cv;
 }
 
-// the trainers: a little walker in four directions, two steps each, in a color that's yours
-function trainerSprite(seed, dir, step) {
-  const key = `t${seed}:${dir}:${step}`; if (spriteCache.has(key)) return spriteCache.get(key);
-  const cv = document.createElement("canvas"); cv.width = 16; cv.height = 20; const g = cv.getContext("2d");
-  const hue = seed % 360, shirt = `hsl(${hue} 65% 50%)`, shirtD = `hsl(${hue} 65% 36%)`, hair = ["#3b2a1f", "#e0b04a", "#7a3b1f", "#1f1f2b", "#c25a3a"][seed % 5], skin = ["#f2c9a0", "#d9a37a", "#a86d48", "#7a4a2e"][(seed >> 3) % 4];
-  const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  const lift = step ? 1 : 0;
-  // legs
-  r(5, 15, 2, 4 - (step === 1 ? 1 : 0), "#2b3550"); r(9, 15, 2, 4 - (step === 2 ? 1 : 0), "#2b3550"); r(5, 18 - (step === 1 ? 1 : 0), 2, 1, "#1b1b2b"); r(9, 18 - (step === 2 ? 1 : 0), 2, 1, "#1b1b2b");
-  // body
-  r(4, 9, 8, 6, shirt); r(4, 13, 8, 2, shirtD); r(3, 10, 1, 4, skin); r(12, 10, 1, 4, skin);
-  // head
-  r(4, 2 - lift * 0, 8, 7, skin);
-  if (dir === "up") r(4, 2, 8, 6, hair);
-  else { r(4, 1, 8, 3, hair); r(3, 2, 1, 4, hair); r(12, 2, 1, 4, hair); }
-  if (dir === "down") { r(6, 5, 1, 2, "#1b1b2b"); r(9, 5, 1, 2, "#1b1b2b"); }
-  if (dir === "left") { r(3, 2, 2, 5, hair); r(5, 5, 1, 2, "#1b1b2b"); }
-  if (dir === "right") { r(11, 2, 2, 5, hair); r(10, 5, 1, 2, "#1b1b2b"); }
-  // backpack strap and a cap brim, for character
-  if (dir !== "up") r(4, 9, 1, 5, "#7a4a2e"); else r(5, 9, 6, 5, "#8a5a2b");
-  // outline
-  const img = g.getImageData(0, 0, 16, 20), d = img.data, out = new Uint8ClampedArray(d), al = (x, y) => (x < 0 || y < 0 || x > 15 || y > 19 ? 0 : d[(y * 16 + x) * 4 + 3]);
-  for (let y = 0; y < 20; y++) for (let x = 0; x < 16; x++) { const i = (y * 16 + x) * 4; if (!al(x, y) && (al(x + 1, y) || al(x - 1, y) || al(x, y + 1) || al(x, y - 1))) { out[i] = 29; out[i + 1] = 26; out[i + 2] = 43; out[i + 3] = 230; } }
-  g.putImageData(new ImageData(out, 16, 20), 0, 0);
-  spriteCache.set(key, cv); return cv;
+// ---------- the art packs ----------
+// Everything in the world comes from one atlas cut out of the Pixel Crawler and Pixel Art Top Down packs: ground
+// textures, trees, rocks, houses, props, the campfire and the people. Each frame is [x, y, w, h, anchorX, anchorY],
+// where the anchor is the spot that stands on the ground.
+const ART = {"frames":{"house_wood":[0,0,128,133,64.0,133],"house_teal":[129,0,128,133,64.0,133],"house_log":[258,0,128,133,64.0,133],"tree_green":[387,0,48,96,24.0,96],"tree_lime":[436,0,48,96,24.0,96],"tree_bare":[485,0,48,96,24.0,96],"tree_ice":[534,0,48,96,24.0,96],"tree_red":[583,0,48,96,24.0,96],"tree_gold":[632,0,48,96,24.0,96],"pillar":[681,0,32,77,16.0,77],"pine_teal":[714,0,37,76,18.5,76],"pine_dark":[752,0,37,76,18.5,76],"pine_green":[790,0,37,76,18.5,76],"statue":[828,0,37,72,18.5,72],"pillar_broken":[866,0,32,57,16.0,57],"runestone":[899,0,26,52,13.0,52],"chest_open":[926,0,32,49,16.0,49],"well":[959,0,55,49,27.5,49],"crates":[0,134,32,46,16.0,46],"bigbush0":[33,134,43,43,21.5,43],"bigbush1":[77,134,43,43,21.5,43],"bigbush2":[121,134,43,43,21.5,43],"bigbush3":[165,134,43,43,21.5,43],"rock_big":[209,134,28,43,14.0,43],"rock_gbig":[238,134,28,43,14.0,43],"bigrock":[267,134,57,42,28.5,42],"bench":[325,134,56,41,28.0,41],"crate":[382,134,26,39,13.0,39],"lantern":[409,134,22,37,11.0,37],"barrel":[432,134,28,36,14.0,36],"wizard_run1":[461,134,25,35,13,35],"wizard_run2":[487,134,25,35,13,35],"wizard_run4":[513,134,25,35,13,35],"wizard_run5":[539,134,25,35,13,35],"vase":[565,134,21,34,10.5,34],"wizard_run0":[587,134,26,34,13,34],"wizard_run3":[614,134,25,34,13,34],"flame3":[640,134,23,33,11.5,33],"sign_e":[664,134,27,32,13.5,32],"sign_w":[692,134,27,32,13.5,32],"flame2":[720,134,22,32,11.0,32],"rogue_run1":[743,134,18,32,10,32],"rogue_run4":[762,134,18,32,10,32],"wizard_idle0":[781,134,25,32,12.0,32],"cattail0":[807,134,11,31,5.5,31],"chest":[819,134,32,31,16.0,31],"flame1":[852,134,22,31,11.0,31],"knight_run1":[875,134,17,31,8,31],"knight_run4":[893,134,17,31,8,31],"rogue_run2":[911,134,18,31,10,31],"rogue_run5":[930,134,18,31,10,31],"wizard_idle3":[949,134,25,31,12.0,31],"peasant_run2":[975,134,16,31,8,31],"peasant_run5":[992,134,16,31,8,31],"knight_run2":[0,181,18,30,9,30],"knight_run5":[19,181,18,30,9,30],"rogue_run0":[38,181,24,30,11,30],"rogue_run3":[63,181,23,30,11,30],"rogue_idle0":[87,181,19,30,9.0,30],"wizard_idle1":[107,181,25,30,12.0,30],"wizard_idle2":[133,181,25,30,12.0,30],"peasant_run0":[159,181,16,30,8,30],"peasant_run1":[176,181,16,30,8,30],"peasant_run3":[193,181,16,30,8,30],"peasant_run4":[210,181,16,30,8,30],"peasant_idle0":[227,181,16,30,8.0,30],"fire_ring0":[244,181,30,29,15.0,29],"fire_ring1":[275,181,30,29,15.0,29],"fire_ring2":[306,181,30,29,15.0,29],"fire_ring3":[337,181,30,29,15.0,29],"knight_run0":[368,181,24,29,11,29],"knight_run3":[393,181,24,29,11,29],"knight_idle0":[418,181,19,29,11.0,29],"rogue_idle3":[438,181,19,29,9.0,29],"peasant_idle1":[458,181,16,29,8.0,29],"peasant_idle3":[475,181,16,29,8.0,29],"knight_idle3":[492,181,19,28,11.0,28],"rogue_idle1":[512,181,19,28,9.0,28],"rogue_idle2":[532,181,19,28,9.0,28],"peasant_idle2":[552,181,16,28,8.0,28],"bush0":[569,181,29,27,14.5,27],"bush1":[599,181,29,27,14.5,27],"bush2":[629,181,29,27,14.5,27],"bush3":[659,181,29,27,14.5,27],"cattail1":[689,181,9,27,4.5,27],"rock_mid":[699,181,26,27,13.0,27],"rock_gmid":[726,181,26,27,13.0,27],"pot":[753,181,25,27,12.5,27],"knight_idle1":[779,181,19,27,11.0,27],"knight_idle2":[799,181,19,27,11.0,27],"plant0":[819,181,32,26,16.0,26],"plant1":[852,181,15,26,7.5,26],"crystal0":[868,181,12,25,6.0,25],"flame0":[881,181,21,25,10.5,25],"grass0":[903,181,16,16,0,0],"grass1":[920,181,16,16,0,0],"grass2":[937,181,16,16,0,0],"grass3":[954,181,16,16,0,0],"grass4":[971,181,16,16,0,0],"grass5":[988,181,16,16,0,0],"dirt0":[1005,181,16,16,0,0],"dirt1":[0,212,16,16,0,0],"dirt2":[17,212,16,16,0,0],"cob0":[34,212,16,16,0,0],"cob1":[51,212,16,16,0,0],"cob2":[68,212,16,16,0,0],"snow0":[85,212,16,16,0,0],"snow1":[102,212,16,16,0,0],"snow2":[119,212,16,16,0,0],"snow3":[136,212,16,16,0,0],"sand0":[153,212,16,16,0,0],"sand1":[170,212,16,16,0,0],"sand2":[187,212,16,16,0,0],"sand3":[204,212,16,16,0,0],"cave0":[221,212,16,16,0,0],"cave1":[238,212,16,16,0,0],"cave2":[255,212,16,16,0,0],"ice0":[272,212,16,16,0,0],"ice1":[289,212,16,16,0,0],"water0":[306,212,16,16,0,0],"water1":[323,212,16,16,0,0],"water2":[340,212,16,16,0,0],"water3":[357,212,16,16,0,0],"waterb0":[374,212,16,16,0,0],"waterb1":[391,212,16,16,0,0],"waterb2":[408,212,16,16,0,0],"waterb3":[425,212,16,16,0,0],"plant3":[442,212,9,16,4.5,16],"fence":[452,212,36,16,18.0,16],"plant2":[489,212,14,15,7.0,15],"crystal1":[504,212,8,15,4.0,15],"crystal2":[513,212,10,15,5.0,15],"pebble0":[524,212,15,10,7.5,10],"pebble1":[540,212,15,10,7.5,10],"flower0":[556,212,8,7,4.0,7],"flower1":[565,212,8,7,4.0,7],"flower2":[574,212,8,7,4.0,7],"flower3":[583,212,8,7,4.0,7],"flowers0":[592,212,7,6,3.5,6],"flowers1":[600,212,7,6,3.5,6],"flowers2":[608,212,7,6,3.5,6],"flowers3":[616,212,7,6,3.5,6]},"counts":{"knight":6,"rogue":6,"wizard":6,"peasant":6,"knight_idle":4,"rogue_idle":4,"wizard_idle":4,"peasant_idle":4}};
+const ATLAS_URL = "./art/wild-atlas.png?v=1";
+let atlasImg = null, atlasData = null;
+function loadAtlas() {
+  if (atlasImg) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const im = new Image(); im.onload = () => {
+      const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+      atlasImg = im; atlasData = g.getImageData(0, 0, im.width, im.height); res();
+    }; im.onerror = rej; im.src = ATLAS_URL;
+  });
+}
+/** draw a named sprite with its feet at (x, y) */
+function spr(g, name, x, y, { flip = false, scale = 1, alpha = 1 } = {}) {
+  const f = ART.frames[name]; if (!f || !atlasImg) return;
+  const [sx, sy, w, h, ax, ay] = f;
+  if (alpha !== 1) g.globalAlpha = alpha;
+  if (flip) { g.save(); g.translate(Math.round(x), 0); g.scale(-1, 1); g.drawImage(atlasImg, sx, sy, w, h, Math.round(-ax * scale), Math.round(y - ay * scale), w * scale, h * scale); g.restore(); }
+  else g.drawImage(atlasImg, sx, sy, w, h, Math.round(x - ax * scale), Math.round(y - ay * scale), w * scale, h * scale);
+  if (alpha !== 1) g.globalAlpha = 1;
+}
+const LOOKS = ["knight", "rogue", "wizard", "peasant"];
+const VOICE_OF = { knight: ["ian", "sean"], rogue: ["sean", "ian"], wizard: ["sean", "ian"], peasant: ["karen", "meghan"] };
+/** a person, running or standing, facing left or right */
+function person(g, look, x, y, moving, faceLeft, t, alpha = 1) {
+  const n = moving ? ART.counts[look] : ART.counts[look + "_idle"];
+  const fr = Math.floor(t / (moving ? 90 : 180)) % n;
+  spr(g, `${look}_${moving ? "run" : "idle"}${fr}`, x, y, { flip: !faceLeft, alpha }); // the pack draws people facing left
 }
 
-// ---------- pixel art: the world ----------
-function paintMap(map, water) {
-  const cv = document.createElement("canvas"); cv.width = MW * TILE; cv.height = MH * TILE;
-  const top = document.createElement("canvas"); top.width = cv.width; top.height = cv.height;
-  const g = cv.getContext("2d"), tg = top.getContext("2d");
-  let s = 12345;
-  const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
-  const r = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-  const speck = (x, y, cols, n) => { for (let i = 0; i < n; i++) r(g, x + Math.floor(rnd() * 16), y + Math.floor(rnd() * 16), 1, 1, cols[Math.floor(rnd() * cols.length)]); };
-  const grass = (x, y) => { r(g, x, y, 16, 16, "#6fbf4f"); speck(x, y, ["#5fae42", "#84cf60", "#5fae42"], 9); };
-  const snow = (x, y) => { r(g, x, y, 16, 16, "#eef5fb"); speck(x, y, ["#dbe8f3", "#ffffff"], 7); };
-  const cave = (x, y) => { r(g, x, y, 16, 16, "#4b3f63"); speck(x, y, ["#3e3454", "#57496f"], 10); };
-  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
-    s = (tx * 73856093) ^ (ty * 19349663) ^ 0x9e37;
-    const t = map.tiles[ty * MW + tx], x = tx * TILE, y = ty * TILE, b = biomeAt(tx, ty);
-    const floor = () => (b === "snow" ? snow(x, y) : b === "cave" ? cave(x, y) : grass(x, y));
-    switch (t) {
-      case T.GRASS: grass(x, y); break;
-      case T.FLOWER: grass(x, y); for (let i = 0; i < 3; i++) { const fx = x + 2 + Math.floor(rnd() * 11), fy = y + 2 + Math.floor(rnd() * 11), c = ["#ff6b8b", "#ffe15a", "#ffffff", "#b58cff"][Math.floor(rnd() * 4)]; r(g, fx, fy, 2, 2, c); r(g, fx + 2, fy + 1, 1, 1, "#4c9a35"); } break;
-      case T.TALL: grass(x, y); for (let i = 0; i < 7; i++) { const bx = x + 1 + Math.floor(rnd() * 14), by = y + 4 + Math.floor(rnd() * 9); r(g, bx, by, 1, 4, "#3f8f3a"); r(g, bx, by, 1, 1, "#9be36f"); r(g, bx + 1, by + 1, 1, 3, "#2f7a30"); } break;
-      case T.PATH: r(g, x, y, 16, 16, "#d8b77a"); speck(x, y, ["#c59f63", "#e6c992", "#bf9a5c"], 8); break;
-      case T.PLAZA: r(g, x, y, 16, 16, "#bdb7aa"); r(g, x, y + 7, 16, 1, "#a19b8e"); r(g, x + ((ty % 2) ? 4 : 11), y, 1, 7, "#a19b8e"); r(g, x + ((ty % 2) ? 11 : 4), y + 8, 1, 8, "#a19b8e"); speck(x, y, ["#cdc8bd"], 4); break;
-      case T.SAND: r(g, x, y, 16, 16, "#ead59f"); speck(x, y, ["#dcc58c", "#f4e3b8"], 8); break;
-      case T.WATER: case T.BRIDGE: {
-        r(g, x, y, 16, 16, "#3f8fd6"); speck(x, y, ["#357cc0"], 6);
-        for (let i = 0; i < 2; i++) { const wy = y + 3 + ((i * 7 + water * 3 + tx) % 12); r(g, x + 2 + ((tx * 5 + i * 6 + water * 2) % 8), wy, 5, 1, "#7cc0f3"); }
-        if (t === T.BRIDGE) { r(g, x, y + 2, 16, 12, "#a8763e"); for (let i = 0; i < 4; i++) r(g, x + i * 4, y + 2, 1, 12, "#7d5429"); r(g, x, y + 2, 16, 1, "#c99a5c"); r(g, x, y + 13, 16, 1, "#5e3d1c"); }
-        break;
-      }
-      case T.REEDS: grass(x, y); r(g, x, y + 10, 16, 6, "#58a7d9"); for (let i = 0; i < 6; i++) { const bx = x + 1 + Math.floor(rnd() * 14); r(g, bx, y + 3 + Math.floor(rnd() * 4), 1, 10, "#7a9a3a"); r(g, bx, y + 2 + Math.floor(rnd() * 3), 1, 3, "#8a5a2b"); } break;
-      case T.TREE: {
-        floor(); r(g, x + 6, y + 9, 4, 7, "#6b4a2b"); r(g, x + 6, y + 9, 1, 7, "#53381f");
-        const c = (cx, cy, rr, col) => { tg.fillStyle = col; tg.beginPath(); tg.arc(cx, cy, rr, 0, 7); tg.fill(); };
-        c(x + 8, y + 3, 8, "#1f5a2c"); c(x + 8, y + 2, 7, "#2f7d3a"); c(x + 6, y, 3, "#4fa34a"); c(x + 11, y + 4, 2, "#3f8f3a");
-        break;
-      }
-      case T.PINE: {
-        snow(x, y); r(g, x + 7, y + 11, 3, 5, "#6b4a2b");
-        const tri = (yy, w, col) => { tg.fillStyle = col; tg.beginPath(); tg.moveTo(x + 8, yy - 7); tg.lineTo(x + 8 - w, yy); tg.lineTo(x + 8 + w, yy); tg.closePath(); tg.fill(); };
-        tri(y + 12, 7, "#24573f"); tri(y + 7, 6, "#2c6b4f"); tri(y + 2, 4, "#2c6b4f"); tg.fillStyle = "#ffffff"; tg.fillRect(x + 6, y - 5, 4, 2); tg.fillRect(x + 3, y + 1, 3, 1); tg.fillRect(x + 10, y + 6, 3, 1);
-        break;
-      }
-      case T.SNOW: snow(x, y); break;
-      case T.DRIFT: snow(x, y); for (let i = 0; i < 3; i++) { const bx = x + 1 + Math.floor(rnd() * 10), by = y + 3 + Math.floor(rnd() * 9); r(g, bx, by, 5, 2, "#cfe0ee"); r(g, bx + 1, by - 1, 3, 1, "#ffffff"); } r(g, x + Math.floor(rnd() * 14), y + Math.floor(rnd() * 14), 1, 1, "#9ee6ff"); break;
-      case T.ICE: r(g, x, y, 16, 16, "#bfe6f7"); r(g, x + 2 + (tx % 5), y + 4, 6, 1, "#ffffff"); r(g, x + 8, y + 11, 4, 1, "#e4f6fd"); break;
-      case T.CAVE: cave(x, y); break;
-      case T.MOSS: cave(x, y); for (let i = 0; i < 6; i++) { const bx = x + 1 + Math.floor(rnd() * 14), by = y + 1 + Math.floor(rnd() * 14); r(g, bx, by, 2, 2, "#3f8f6a"); r(g, bx, by, 1, 1, "#7ff0c0"); } break;
-      case T.CRYSTAL: {
-        cave(x, y);
-        const sh = (cx, h, col) => { tg.fillStyle = col; tg.beginPath(); tg.moveTo(cx, y + 14 - h); tg.lineTo(cx - 3, y + 14); tg.lineTo(cx + 3, y + 14); tg.closePath(); tg.fill(); };
-        const col = (tx + ty) % 2 ? "#9ee6ff" : "#c8b6ff"; sh(x + 5, 12, shade(col, 0.75)); sh(x + 10, 15, col); sh(x + 12, 8, shade(col, 0.9)); tg.fillStyle = "#ffffff"; tg.fillRect(x + 10, y + 2, 1, 5);
-        break;
-      }
-      case T.ROCK: floor(); r(g, x + 1, y + 4, 14, 11, "#6d6a7a"); r(g, x + 3, y + 2, 10, 4, "#7f7c8d"); r(g, x + 4, y + 3, 4, 2, "#9a97a8"); r(g, x + 1, y + 13, 14, 2, "#55525f"); break;
-      case T.HOUSE: grass(x, y); break;
-      default: floor();
+// the ground: each biome's texture from the packs, blended into its neighbors with ragged natural edges, then the
+// banks and foam where land meets water, and little details like grass tufts, flowers and snow drifts on top
+const G_WATER = 0, G_ICE = 1, G_SAND = 2, G_DIRT = 3, G_CAVE = 4, G_COB = 5, G_GRASS = 6, G_SNOW = 7;
+function groundOf(t, x, y) {
+  switch (t) {
+    case T.WATER: case T.BRIDGE: return G_WATER;
+    case T.ICE: return G_ICE;
+    case T.SAND: return G_SAND;
+    case T.PATH: return G_DIRT;
+    case T.PLAZA: return G_COB;
+    case T.SNOW: case T.DRIFT: case T.PINE: return G_SNOW;
+    case T.CAVE: case T.MOSS: case T.CRYSTAL: case T.ROCK: return biomeAt(x, y) === "cave" ? G_CAVE : G_GRASS;
+    default: return G_GRASS;
+  }
+}
+function vnoise(seed) {
+  const N = 64, v = new Float32Array(N * N); let a = seed >>> 0;
+  for (let i = 0; i < v.length; i++) { a = (a * 1664525 + 1013904223) >>> 0; v[i] = a / 4294967296; }
+  const at = (x, y) => v[((y & (N - 1)) * N) + (x & (N - 1))];
+  return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const p = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * sx, q = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * sx; return p + (q - p) * sy; };
+}
+function buildGround(map, seed) {
+  const W = MW * TILE, H = MH * TILE, cls = new Uint8Array(W * H), tileCls = new Uint8Array(MW * MH);
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) tileCls[y * MW + x] = groundOf(map.tiles[y * MW + x], x, y);
+  const nx = vnoise(seed + 11), ny = vnoise(seed + 29);
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const jx = (nx(px / 6, py / 6) - 0.5) * 10, jy = (ny(px / 6, py / 6) - 0.5) * 10;
+    const tx = Math.max(0, Math.min(MW - 1, (px + jx) >> 4)), ty = Math.max(0, Math.min(MH - 1, (py + jy) >> 4));
+    cls[py * W + px] = tileCls[ty * MW + tx];
+  }
+  // texture for each ground kind (and which variants: the woods get the darker grass)
+  const TEX = { [G_ICE]: ["ice0", "ice1"], [G_SAND]: ["sand0", "sand1", "sand2", "sand3"], [G_DIRT]: ["dirt0", "dirt1", "dirt2"], [G_CAVE]: ["cave0", "cave1", "cave2"], [G_COB]: ["cob0", "cob1", "cob2"], [G_SNOW]: ["snow0", "snow1", "snow2", "snow3"] };
+  const src = atlasData.data, SW = atlasData.width;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), img = g.createImageData(W, H), d = img.data;
+  const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const i = py * W + px, c = cls[i], o = i * 4;
+    if (c === G_WATER) {
+      // a bank of earth under the land's edge, and a line of foam where the water touches it
+      const up1 = py > 0 ? cls[i - W] : c, up2 = py > 1 ? cls[i - 2 * W] : c, up3 = py > 2 ? cls[i - 3 * W] : c;
+      if (up1 !== G_WATER && up1 !== G_ICE) { d[o] = 107; d[o + 1] = 74; d[o + 2] = 43; d[o + 3] = 255; continue; }
+      if (up2 !== G_WATER && up2 !== G_ICE) { d[o] = 74; d[o + 1] = 48; d[o + 2] = 32; d[o + 3] = 255; continue; }
+      if (up3 !== G_WATER && up3 !== G_ICE) { d[o] = 220; d[o + 1] = 240; d[o + 2] = 255; d[o + 3] = 170; continue; }
+      const side = (px > 0 && cls[i - 1] !== G_WATER) || (px < W - 1 && cls[i + 1] !== G_WATER) || (py < H - 1 && cls[i + W] !== G_WATER);
+      if (side) { d[o] = 220; d[o + 1] = 240; d[o + 2] = 255; d[o + 3] = 150; continue; }
+      d[o + 3] = 0; continue; // open water is drawn underneath, moving
     }
+    const tx = px >> 4, ty = py >> 4, hsh = hash(tx, ty);
+    let name;
+    if (c === G_GRASS) { const dark = biomeAt(tx, ty) === "forest"; name = "grass" + ((dark ? 3 : 0) + (hsh % 3)); }
+    else { const list = TEX[c]; name = list[hsh % list.length]; }
+    const f = ART.frames[name], so = ((f[1] + (py & 15)) * SW + f[0] + (px & 15)) * 4;
+    let r = src[so], gg = src[so + 1], b = src[so + 2];
+    // a darker rim where this ground sits on top of a lower one, like the packs' own edges
+    const lower = (j) => j >= 0 && j < W * H && cls[j] < c && cls[j] !== G_WATER;
+    if (lower(i + W) || lower(i - 1) || lower(i + 1) || lower(i - W)) { r *= 0.72; gg *= 0.72; b *= 0.78; }
+    d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
   }
-  // houses, the stall, signs, lamps: drawn whole over the tiles
-  for (const hs of map.props.houses) {
-    const x = hs.x * TILE, y = hs.y * TILE, roof = ["#c0504d", "#4d7cc0", "#8a5ac0", "#c08a3a"][(hs.x + hs.y) % 4];
-    r(g, x + 2, y + 18, 44, 30, "#e8d2a8"); r(g, x + 2, y + 44, 44, 4, "#c7ad80");
-    for (let i = 0; i < 5; i++) r(g, x + 2, y + 22 + i * 5, 44, 1, "#d8c095");
-    r(g, x + 19, y + 32, 10, 16, "#7d5429"); r(g, x + 26, y + 40, 2, 2, "#ffd23f");
-    r(g, x + 7, y + 26, 8, 7, "#8fd3ff"); r(g, x + 33, y + 26, 8, 7, "#8fd3ff"); r(g, x + 10, y + 26, 1, 7, "#5e3d1c"); r(g, x + 36, y + 26, 1, 7, "#5e3d1c");
-    tg.fillStyle = shade(roof, 0.7); tg.beginPath(); tg.moveTo(x - 2, y + 20); tg.lineTo(x + 24, y - 4); tg.lineTo(x + 50, y + 20); tg.closePath(); tg.fill();
-    tg.fillStyle = roof; tg.beginPath(); tg.moveTo(x + 1, y + 18); tg.lineTo(x + 24, y - 1); tg.lineTo(x + 47, y + 18); tg.closePath(); tg.fill();
-    tg.fillStyle = "#7d5429"; tg.fillRect(x + 34, y + 2, 5, 9);
+  g.putImageData(img, 0, 0);
+  // little things on the ground
+  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+    const t = map.tiles[ty * MW + tx], h0 = hash(tx * 7, ty * 13), x = tx * TILE, y = ty * TILE;
+    if (t === T.TALL) { spr(g, "plant2", x + 4 + (h0 % 4), y + 9); spr(g, "plant2", x + 12 - (h0 % 3), y + 16, { flip: true }); if (h0 % 3 === 0) spr(g, "plant3", x + 9, y + 14); }
+    else if (t === T.FLOWER) { spr(g, "flower" + (h0 % 4), x + 5, y + 8); spr(g, "flowers" + ((h0 >> 3) % 4), x + 11, y + 14); }
+    else if (t === T.GRASS && h0 % 23 === 0 && biomeAt(tx, ty) !== "village") spr(g, "flowers" + (h0 % 4), x + 8, y + 10);
+    else if (t === T.REEDS) { spr(g, "cattail" + (h0 % 2), x + 5, y + 15); spr(g, "cattail" + ((h0 >> 2) % 2), x + 11, y + 13, { flip: true }); }
+    else if (t === T.DRIFT) { g.fillStyle = "#c7d7ec"; g.fillRect(x + 2, y + 9, 9, 3); g.fillRect(x + 7, y + 4, 7, 3); g.fillStyle = "#ffffff"; g.fillRect(x + 3, y + 8, 7, 1); g.fillRect(x + 8, y + 3, 5, 1); g.fillStyle = "#9ee6ff"; g.fillRect(x + (h0 % 12) + 2, y + (h0 % 9) + 3, 1, 1); }
+    else if (t === T.MOSS) { for (let k = 0; k < 5; k++) { const mx = x + ((h0 >> (k * 3)) % 14) + 1, my = y + ((h0 >> (k * 2 + 1)) % 13) + 1; g.fillStyle = "#2f6f58"; g.fillRect(mx, my, 3, 2); g.fillStyle = "#7ff0c0"; g.fillRect(mx + 1, my, 1, 1); } }
+    else if (t === T.BRIDGE) { g.fillStyle = "#5e3d1c"; g.fillRect(x, y + 1, 16, 14); g.fillStyle = "#a8763e"; g.fillRect(x, y + 2, 16, 12); g.fillStyle = "#7d5429"; for (let k = 0; k < 4; k++) g.fillRect(x + k * 4, y + 2, 1, 12); g.fillStyle = "#c99a5c"; g.fillRect(x, y + 2, 16, 1); }
+    else if ((t === T.GRASS || t === T.SNOW || t === T.CAVE) && h0 % 31 === 0) spr(g, "pebble" + (h0 % 2), x + 8, y + 12);
   }
-  const st = map.props.stall, sx = st.x * TILE, sy = st.y * TILE;
-  r(g, sx - 6, sy + 6, 28, 10, "#a8763e"); r(g, sx - 6, sy + 6, 28, 2, "#c99a5c");
-  for (let i = 0; i < 7; i++) r(tg, sx - 8 + i * 4, sy - 4, 4, 8, i % 2 ? "#ffffff" : "#3fa7ff");
-  r(g, sx - 2, sy + 2, 3, 3, "#ffd23f"); r(g, sx + 4, sy + 2, 3, 3, "#ff6b8b"); r(g, sx + 10, sy + 2, 3, 3, "#5fd067");
-  for (const sg of map.props.signs) { const x = sg.x * TILE, y = sg.y * TILE; r(g, x + 7, y + 8, 2, 8, "#6b4a2b"); r(g, x + 2, y + 2, 12, 8, "#a8763e"); r(g, x + 2, y + 9, 12, 1, "#5e3d1c"); r(g, x + 4, y + 4, 8, 1, "#5e3d1c"); r(g, x + 4, y + 6, 6, 1, "#5e3d1c"); }
-  for (const lp of map.props.lamps) { const x = lp.x * TILE, y = lp.y * TILE; r(g, x + 7, y + 2, 2, 14, "#3b3b46"); r(tg, x + 5, y - 3, 6, 5, "#3b3b46"); r(tg, x + 6, y - 2, 4, 3, "#ffe68a"); }
-  return { base: cv, top };
+  return cv;
+}
+/** what stands in the world: trees, rocks, houses, props and the folks of Brambleton, sorted later by where they stand */
+function buildThings(map) {
+  const out = [], hash = (x, y) => ((x * 2654435761) ^ (y * 40503)) >>> 0, P = map.props;
+  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+    const t = map.tiles[ty * MW + tx], h0 = hash(tx, ty), b = biomeAt(tx, ty), x = tx * TILE + 8, y = ty * TILE + 14;
+    const flip = (h0 & 1) === 1;
+    if (t === T.TREE) {
+      const big = b === "forest" ? ["tree_green", "tree_gold", "tree_red", "pine_green", "pine_dark"] : b === "lake" ? ["tree_lime", "tree_green"] : ["tree_green", "tree_lime", "tree_gold"];
+      if (h0 % 3 === 0 || tx === 0 || ty === 0 || tx === MW - 1 || ty === MH - 1) out.push({ x, y, s: big[(h0 >> 3) % big.length], flip });
+      else out.push({ x, y: y + 1, s: (b === "forest" ? "bigbush" : "bush") + ((h0 >> 4) % (b === "forest" ? 4 : 2)), flip });
+    } else if (t === T.PINE) out.push({ x, y, s: h0 % 4 === 0 ? "tree_ice" : "pine_teal", flip });
+    else if (t === T.ROCK) out.push({ x, y, s: biomeAt(tx, ty) === "cave" ? (h0 % 2 ? "rock_gbig" : "rock_gmid") : "rock_mid", flip });
+    else if (t === T.CRYSTAL) { out.push({ x: x - 3, y, s: "crystal0" }); out.push({ x: x + 4, y: y + 1, s: "crystal" + (1 + (h0 % 2)), flip }); }
+  }
+  for (const hs of P.houses) out.push({ x: hs.x * TILE + 56, y: (hs.y + 3) * TILE - 1, s: hs.kind });
+  for (const lp of P.lamps) out.push({ x: lp.x * TILE + 8, y: lp.y * TILE + 14, s: "lantern" });
+  for (const d of P.decor) out.push({ x: d.x * TILE + (d.w ?? 1) * 8, y: d.y * TILE + 15, s: d.s });
+  for (const sg of P.signs) out.push({ x: sg.x * TILE + 8, y: sg.y * TILE + 15, s: sg.dir === "w" ? "sign_w" : "sign_e" });
+  { const st = P.stall; out.push({ x: st.x * TILE - 4, y: st.y * TILE + 15, s: "crate" }); out.push({ x: st.x * TILE + 12, y: st.y * TILE + 15, s: "barrel" }); out.push({ x: st.x * TILE + 26, y: st.y * TILE + 15, s: "pot" }); }
+  const rows = Array.from({ length: MH + 12 }, () => []);
+  for (const o of out) rows[Math.max(0, Math.min(MH + 11, Math.floor(o.y / TILE)))].push(o);
+  return rows;
 }
 
 // ---------- the game ----------
 export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
   const first0 = getGame(); if (!first0) return { destroy() {} };
-  const seed = first0.seed, map = makeMap(seed), frames = [paintMap(map, 0), paintMap(map, 1)];
+  const seed = first0.seed, map = makeMap(seed);
+  let ground = null, things = null; // built once the art has loaded
+  const wet = new Uint8Array(MW * MH);
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = map.get(x + dx, y + dy); if (t === T.WATER || t === T.BRIDGE) wet[y * MW + x] = 1; }
   const SAVE = `svc_wild_${seed}`;
   const canvas = h("canvas", { class: "wb-canvas", tabindex: "0", "aria-label": "Wildbound world. Move with WASD or the arrow keys, E to interact." });
   const ctx = canvas.getContext("2d");
@@ -214,7 +245,11 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
   const ghosts = new Map(); // other players, smoothed
   let mode = "walk", battle = null, dialog = null, biome = biomeAt(me.x, me.y), banner = { text: BIOMES[biome], until: performance.now() + 2500 };
   let sinceFight = 0, lastPos = "", teamSig = "", alive = true, raf = 0, music = null, offAt = 0;
-  const myColor = hash(meSeat()?.id ?? "me");
+  const myHash = hash(meSeat()?.id ?? "me"), myLook = LOOKS[myHash % 4], myVoice = VOICE_OF[myLook][(myHash >> 3) % 2];
+  let faceLeft = false;
+  const voice = (who, line) => sfx?.sample?.(`vo_${who}_${line}`, { vol: 0.95 });
+  sfx?.preload?.(["vo_meghan_completion1", "vo_karen_greeting6", "vo_karen_refusal3", "vo_ian_greeting3", "vo_sean_greeting1", `vo_${myVoice}_confirmation7`]);
+  loadAtlas().then(() => { ground = buildGround(map, seed); things = buildThings(map); }).catch(() => { el.querySelector(".wb")?.append(h("div", { class: "rr-loading", text: "The world's art didn't load. Try reopening the game." })); });
   const keys = new Set();
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const KEYDIR = { w: "up", arrowup: "up", s: "down", arrowdown: "down", a: "left", arrowleft: "left", d: "right", arrowright: "right" };
@@ -260,9 +295,28 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
   function say(text) { dialog = text; drawHud(); }
   function closeDialog() { dialog = null; drawHud(); }
   const near = (x, y, d = 1) => Math.abs(me.x - x) <= d && Math.abs(me.y - y) <= d;
+  const npcNear = () => { const [dx, dy] = DIRS[me.dir]; return map.props.npcs.find(n => (n.x === me.x + dx && n.y === me.y + dy) || (Math.abs(n.x - me.x) + Math.abs(n.y - me.y) === 1)); };
+  const TIPS = ["Wild critters hide in tall grass, reeds, snow drifts and glowing cave moss.", "Knock a critter's health down before you toss a charm. The weaker it is, the better your odds.",
+    "The caves to the east are where the rare ones live. Kilnox, and if you're very lucky, a Rimeling.", "The Showdown is three on three. Bring a mix of types so nothing walks all over you."];
+  const LORE = ["Ember beats Bloom and Frost. Tide beats Ember. Bloom beats Tide.", "Spark is great against Tide and Frost, but Bloom just shrugs it off.", "Frost bites hard against Bloom, but Ember melts it.", "A critter fighting with its own type of move hits a little harder."];
   function interact() {
     const P = map.props, [dx, dy] = DIRS[me.dir], fx = me.x + dx, fy = me.y + dy;
-    const chest = P.chests.find(c => !S.opened.includes(c.id) && ((c.x === fx && c.y === fy) || near(c.x, c.y, 0) || (Math.abs(c.x - me.x) + Math.abs(c.y - me.y) === 1)));
+    const npc = npcNear();
+    if (npc) {
+      if (npc.role === "healer") {
+        for (const c of S.team) c.hp = maxHp(c); persist(); voice("meghan", "completion1"); sfx?.sample?.("harpsichord_chime_positive", { vol: 0.5 });
+        say(`${npc.name}: "All done! Your critters are fully healed. Come back any time."`); return;
+      }
+      if (npc.role === "shop") {
+        const wait = Math.ceil((S.stallAt + 45_000 - Date.now()) / 1000);
+        if (wait > 0) { voice("karen", "refusal3"); say(`${npc.name}: "Sorry, I'm all out! Fresh charms in ${wait} seconds."`); return; }
+        S.stallAt = Date.now(); S.charms += 3; S.berries += 1; persist(); voice("karen", "greeting6"); sfx?.sample?.("coin_collect", { vol: 0.5 });
+        say(`${npc.name}: "Welcome! Here, on the house: 3 charms and a berry. Good luck out there!"`); return;
+      }
+      if (npc.role === "guide") { voice("ian", "greeting3"); say(`${npc.name}: "Hey! ${TIPS[(Date.now() >> 12) % TIPS.length]}"`); return; }
+      voice("sean", "greeting1"); say(`${npc.name}: "Hello there. ${LORE[(Date.now() >> 12) % LORE.length]}"`); return;
+    }
+    const chest = P.chests.find(c => !S.opened.includes(c.id) && ((c.x === fx && c.y === fy) || (Math.abs(c.x - me.x) + Math.abs(c.y - me.y) === 1)));
     if (chest) {
       S.opened.push(chest.id); const ch = 2 + (chest.id % 2), be = 1; S.charms += ch; S.berries += be; persist();
       sfx?.sample?.("chest_open", { vol: 0.7 }); say(`You opened a chest: ${ch} charms and a berry!`); return;
@@ -271,20 +325,14 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
       for (const c of S.team) c.hp = maxHp(c); persist(); sfx?.sample?.("harpsichord_chime_positive", { vol: 0.6 });
       say(S.team.length ? "Your critters warm up by the fire. Everyone's fully healed!" : "The fire crackles. Nice and warm."); return;
     }
-    if (near(P.stall.x, P.stall.y, 1)) {
-      const wait = Math.ceil((S.stallAt + 45_000 - Date.now()) / 1000);
-      if (wait > 0) { say(`"Fresh charms are on the way. Come back in ${wait} seconds!"`); return; }
-      S.stallAt = Date.now(); S.charms += 3; S.berries += 1; persist(); sfx?.sample?.("coin_collect", { vol: 0.6 });
-      say(`"Here you go, on the house: 3 charms and a berry. Good luck out there!"`); return;
-    }
-    const sign = P.signs.find(sg => (sg.x === fx && sg.y === fy) || near(sg.x, sg.y, 0));
+    const sign = P.signs.find(sg => sg.x === fx && sg.y === fy);
     if (sign) { say(sign.text); return; }
   }
   function hint() {
-    const P = map.props;
+    const P = map.props, npc = npcNear();
+    if (npc) return `Talk to ${npc.name}`;
     if (P.chests.some(c => !S.opened.includes(c.id) && Math.abs(c.x - me.x) + Math.abs(c.y - me.y) <= 1)) return "Open the chest";
     if (near(P.fire.x, P.fire.y, 1)) return "Rest by the fire";
-    if (near(P.stall.x, P.stall.y, 1)) return "Get charms at the stall";
     const [dx, dy] = DIRS[me.dir];
     if (P.signs.some(sg => sg.x === me.x + dx && sg.y === me.y + dy)) return "Read the sign";
     return null;
@@ -299,6 +347,9 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
     if (P.fire.x === x && P.fire.y === y) return true;
     if (P.signs.some(sg => sg.x === x && sg.y === y)) return true;
     if (Math.abs(P.stall.x - x) <= 1 && P.stall.y === y) return true;
+    if (P.npcs.some(n => n.x === x && n.y === y)) return true;
+    if (P.lamps.some(l => l.x === x && l.y === y)) return true;
+    if (P.decor.some(d => d.y === y && x >= d.x && x < d.x + (d.w ?? 1))) return true;
     return false;
   };
   function walk(now) {
@@ -313,7 +364,8 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
     }
     if (mode !== "walk" || dialog) return;
     const d = ["up", "down", "left", "right"].find(x => keys.has(x)); if (!d) return;
-    me.dir = d; const [dx, dy] = DIRS[d], nx = me.x + dx, ny = me.y + dy;
+    me.dir = d; if (d === "left") faceLeft = true; else if (d === "right") faceLeft = false;
+    const [dx, dy] = DIRS[d], nx = me.x + dx, ny = me.y + dy;
     if (blocked(nx, ny)) return;
     me.moving = { fx: me.x, fy: me.y }; me.t0 = now; me.step = (me.step + 1) % 4;
     pal.moving = { fx: pal.x, fy: pal.y }; pal.x = me.x; pal.y = me.y;
@@ -338,50 +390,48 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
     const z = Math.max(2, Math.round(W / (TILE * VIEW_TILES)));
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = "#1b1730"; ctx.fillRect(0, 0, W, H);
-    const cx = Math.round(me.fx * TILE + 8 - W / z / 2), cy = Math.round(me.fy * TILE + 8 - H / z / 2);
+    if (!ground) { ctx.fillStyle = "#fff3d6"; ctx.font = "16px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText("Drawing the world…", W / 2, H / 2); ctx.textAlign = "left"; return; }
+    const vw = W / z, vh = H / z;
+    const cx = Math.round(Math.max(0, Math.min(MW * TILE - vw, me.fx * TILE + 8 - vw / 2))), cy = Math.round(Math.max(0, Math.min(MH * TILE - vh, me.fy * TILE + 8 - vh / 2)));
     ctx.save(); ctx.scale(z, z); ctx.translate(-cx, -cy);
-    const fr = frames[Math.floor(now / 650) % 2];
-    ctx.drawImage(fr.base, 0, 0);
-    // chests and the campfire
-    for (const c of map.props.chests) {
-      const x = c.x * TILE, y = c.y * TILE, open = S.opened.includes(c.id);
-      ctx.fillStyle = "#5e3d1c"; ctx.fillRect(x + 2, y + 5, 12, 10); ctx.fillStyle = open ? "#3b2612" : "#a8763e"; ctx.fillRect(x + 3, y + 6, 10, 8);
-      ctx.fillStyle = "#ffd23f"; ctx.fillRect(x + 7, y + (open ? 4 : 8), 2, 3);
-      if (!open && Math.floor(now / 400 + c.id) % 6 === 0) { ctx.fillStyle = "#ffffff"; ctx.fillRect(x + 12, y + 4, 1, 1); }
-    }
-    { const f = map.props.fire, x = f.x * TILE, y = f.y * TILE, k = Math.floor(now / 120) % 3;
-      ctx.fillStyle = "#6b4a2b"; ctx.fillRect(x + 2, y + 11, 12, 3); ctx.fillRect(x + 4, y + 9, 8, 2);
-      ctx.fillStyle = "#ff7a3d"; ctx.fillRect(x + 4, y + 4 + k, 8, 7 - k); ctx.fillStyle = "#ffd23f"; ctx.fillRect(x + 6, y + 6 + (k % 2), 4, 5); ctx.fillStyle = "#fff2a8"; ctx.fillRect(x + 7, y + 8, 2, 2);
-      ctx.fillStyle = "rgba(255,180,90,.10)"; ctx.beginPath(); ctx.arc(x + 8, y + 8, 30 + k * 2, 0, 7); ctx.fill(); }
-    // everyone, sorted top to bottom so they overlap right
+    const x0 = Math.max(0, Math.floor(cx / TILE) - 1), x1 = Math.min(MW - 1, Math.ceil((cx + vw) / TILE) + 1), y0 = Math.max(0, Math.floor(cy / TILE) - 1), y1 = Math.min(MH - 1, Math.ceil((cy + vh) / TILE) + 1);
+    // moving water underneath, then the ground on top
+    const wf = Math.floor(now / 260) % 4;
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) { if (wet[ty * MW + tx]) spr(ctx, ((tx * 7 + ty * 3) % 5 === 0 ? "waterb" : "water") + ((wf + tx + ty) % 4), tx * TILE, ty * TILE); }
+    ctx.drawImage(ground, x0 * TILE, y0 * TILE, (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE, x0 * TILE, y0 * TILE, (x1 - x0 + 1) * TILE, (y1 - y0 + 1) * TILE);
+    // everything that stands up, sorted by where its feet are
     const ents = [];
+    for (let r = y0; r <= Math.min(MH + 11, y1 + 9); r++) for (const o of things[r] ?? []) if (o.x > cx - 80 && o.x < cx + vw + 80) ents.push({ y: o.y, draw: () => spr(ctx, o.s, o.x, o.y, { flip: o.flip }) });
+    for (const c of map.props.chests) { const op = S.opened.includes(c.id); ents.push({ y: c.y * TILE + 15, draw: () => spr(ctx, op ? "chest_open" : "chest", c.x * TILE + 8, c.y * TILE + 15) }); }
+    { const f = map.props.fire, k = Math.floor(now / 110) % 4, fx = f.x * TILE + 8, fy = f.y * TILE + 15;
+      ents.push({ y: fy, draw: () => { ctx.fillStyle = "rgba(255,170,80,.10)"; ctx.beginPath(); ctx.arc(fx, fy - 6, 34 + (k % 2) * 2, 0, 7); ctx.fill(); spr(ctx, "fire_ring" + k, fx, fy + 2); spr(ctx, "flame" + k, fx, fy - 1); } }); }
+    for (const n of map.props.npcs) ents.push({ y: n.y * TILE + 15, draw: () => { person(ctx, n.look, n.x * TILE + 8, n.y * TILE + 15, false, Boolean(n.flip) !== (me.x < n.x), now + n.x * 97); } });
     const g = getGame();
     for (const p of g?.players ?? []) {
       if (p.me || p.bot || p.gone || g.phase !== "explore") continue;
-      let gh = ghosts.get(p.id); if (!gh) { gh = { x: p.x, y: p.y, px: p.x, py: p.y + 1, dir: "down", t: 0 }; ghosts.set(p.id, gh); }
-      const dx = p.x - gh.x, dy = p.y - gh.y; if (Math.abs(dx) + Math.abs(dy) > 0.05) { gh.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up"; gh.t += 1; }
+      let gh = ghosts.get(p.id); if (!gh) { gh = { x: p.x, y: p.y, px: p.x, py: p.y + 1, left: false }; ghosts.set(p.id, gh); }
+      const dx = p.x - gh.x, dy = p.y - gh.y; if (Math.abs(dx) > 0.05) gh.left = dx < 0;
       gh.x += dx * 0.18; gh.y += dy * 0.18; gh.px += (gh.x - gh.px) * 0.1; gh.py += (gh.y - gh.py) * 0.1;
-      const moving = Math.abs(dx) + Math.abs(dy) > 0.1;
-      ents.push({ y: gh.py, draw: () => drawCritter(p.lead, gh.px, gh.py, now, 0.75) });
-      ents.push({ y: gh.y, draw: () => { ctx.globalAlpha = 0.8; ctx.drawImage(trainerSprite(hash(p.id), gh.dir, moving ? 1 + (Math.floor(now / 160) % 2) : 0), Math.round(gh.x * TILE), Math.round(gh.y * TILE - 6)); ctx.globalAlpha = 1; tag(p.name, gh.x * TILE + 8, gh.y * TILE - 9); } });
+      const moving = Math.abs(dx) + Math.abs(dy) > 0.1, look = LOOKS[hash(p.id) % 4];
+      ents.push({ y: gh.py * TILE + 14, draw: () => drawCritter(p.lead, gh.px, gh.py, now, 0.8) });
+      ents.push({ y: gh.y * TILE + 15, draw: () => { person(ctx, look, gh.x * TILE + 8, gh.y * TILE + 15, moving, gh.left, now, 0.85); tag(p.name, gh.x * TILE + 8, gh.y * TILE - 12); } });
     }
     const lead = S.team[leadIdx()];
-    if (lead) ents.push({ y: pal.fy, draw: () => drawCritter(lead.s, pal.fx, pal.fy, now, 1) });
-    ents.push({ y: me.fy, draw: () => ctx.drawImage(trainerSprite(myColor, me.dir, me.moving ? 1 + (me.step % 2) : 0), Math.round(me.fx * TILE), Math.round(me.fy * TILE - 6)) });
+    if (lead) ents.push({ y: pal.fy * TILE + 14, draw: () => drawCritter(lead.s, pal.fx, pal.fy, now, 1) });
+    ents.push({ y: me.fy * TILE + 15, draw: () => { ctx.fillStyle = "rgba(0,0,0,.22)"; ctx.beginPath(); ctx.ellipse(me.fx * TILE + 8, me.fy * TILE + 15, 6, 2.5, 0, 0, 7); ctx.fill(); person(ctx, myLook, me.fx * TILE + 8, me.fy * TILE + 15, Boolean(me.moving) || ["up", "down", "left", "right"].some(d => keys.has(d)), faceLeft, now); } });
     ents.sort((a, b) => a.y - b.y).forEach(e => e.draw());
-    ctx.drawImage(fr.top, 0, 0);
     ctx.restore();
     // the snow and the caves get their own light
     const b = biomeAt(me.x, me.y);
-    if (b === "cave") { const gr = ctx.createRadialGradient(W / 2, H / 2, 40 * z, W / 2, H / 2, 160 * z); gr.addColorStop(0, "rgba(20,10,40,0)"); gr.addColorStop(1, "rgba(20,10,40,.72)"); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); }
-    if (b === "snow") { ctx.fillStyle = "#ffffff"; for (let i = 0; i < 40; i++) { const sx = ((i * 97 + now * 0.02 * (1 + (i % 3))) % W), sy = ((i * 53 + now * 0.04 * (1 + (i % 2))) % H); ctx.fillRect(sx, sy, z, z); } }
+    if (b === "cave") { const gr = ctx.createRadialGradient(W / 2, H / 2, 40 * z, W / 2, H / 2, 170 * z); gr.addColorStop(0, "rgba(20,10,40,0)"); gr.addColorStop(1, "rgba(20,10,40,.7)"); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); }
+    if (b === "snow") { ctx.fillStyle = "rgba(255,255,255,.9)"; for (let i = 0; i < 46; i++) { const sx = ((i * 97 + now * 0.02 * (1 + (i % 3))) % W), sy = ((i * 53 + now * 0.04 * (1 + (i % 2))) % H); ctx.fillRect(sx, sy, z, z); } }
     if (banner && now < banner.until) {
       const a = Math.min(1, (banner.until - now) / 500);
-      ctx.globalAlpha = a; ctx.font = `${10 * z}px "Bebas", Impact, sans-serif`; ctx.textAlign = "center"; const tw = ctx.measureText(banner.text).width;
-      ctx.fillStyle = "rgba(14,12,28,.8)"; ctx.fillRect(W / 2 - tw / 2 - 8 * z, 12 * z, tw + 16 * z, 14 * z); ctx.fillStyle = "#fff3d6"; ctx.fillText(banner.text, W / 2, 23 * z); ctx.globalAlpha = 1; ctx.textAlign = "left";
+      ctx.globalAlpha = a; ctx.font = `${12 * z}px "Bebas", Impact, sans-serif`; ctx.textAlign = "center"; const tw = ctx.measureText(banner.text).width;
+      ctx.fillStyle = "rgba(14,12,28,.8)"; ctx.fillRect(W / 2 - tw / 2 - 10 * z, 10 * z, tw + 20 * z, 17 * z); ctx.fillStyle = "#fff3d6"; ctx.fillText(banner.text, W / 2, 23 * z); ctx.globalAlpha = 1; ctx.textAlign = "left";
     }
-    function drawCritter(sp, x, y, t, a) { const im = critterSprite(sp, Math.floor(t / 300) % 2); ctx.globalAlpha = a; ctx.drawImage(im, Math.round(x * TILE - 4), Math.round(y * TILE - 8), 24, 24); ctx.globalAlpha = 1; }
-    function tag(text, x, y) { ctx.font = "6px Inter, sans-serif"; ctx.textAlign = "center"; const w = ctx.measureText(text).width + 4; ctx.fillStyle = "rgba(14,12,28,.7)"; ctx.fillRect(Math.round(x - w / 2), Math.round(y - 6), Math.ceil(w), 8); ctx.fillStyle = "#fff"; ctx.fillText(text, x, y); ctx.textAlign = "left"; }
+    function drawCritter(sp, x, y, t, a) { const im = critterSprite(sp, Math.floor(t / 300) % 2); ctx.globalAlpha = a; ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(x * TILE + 8, y * TILE + 14, 7, 2.5, 0, 0, 7); ctx.fill(); ctx.drawImage(im, Math.round(x * TILE - 4), Math.round(y * TILE - 8), 24, 24); ctx.globalAlpha = 1; }
+    function tag(text, x, y) { ctx.font = "7px Inter, sans-serif"; ctx.textAlign = "center"; const w = ctx.measureText(text).width + 6; ctx.fillStyle = "rgba(14,12,28,.75)"; ctx.fillRect(Math.round(x - w / 2), Math.round(y - 7), Math.ceil(w), 9); ctx.fillStyle = "#fff"; ctx.fillText(text, x, y); ctx.textAlign = "left"; }
   }
 
   // ---- the HUD over the world ----
@@ -441,23 +491,38 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
       isMine ? h("div", { class: "wb-pbot" }, h("small", { text: `${Math.max(0, Math.round(shownHp))} / ${mx} HP` }), c.xp !== undefined ? h("div", { class: "wb-xp" }, h("i", { style: { width: Math.round(((c.xp ?? 0) / xpNeed(c.lv)) * 100) + "%" } })) : null) : null,
       extra ?? null);
   }
+  // battle backdrops, built from the same art as the world: the ground of where you are, things on the horizon
   const BACKDROP = {
-    meadow: ["#8fd3ff", "#c6ecff", "#6fbf4f", "#a7d86a"], lake: ["#a9dcff", "#d8f0ff", "#3f8fd6", "#ead59f"], forest: ["#2f5e3a", "#4a8a52", "#2f6b35", "#6fbf4f"],
-    snow: ["#b9d8f5", "#e7f3ff", "#cfe0ee", "#ffffff"], cave: ["#1e1733", "#33284f", "#4b3f63", "#5c4f78"], village: ["#f6a15b", "#ffd08a", "#8a5ac0", "#d9a066"], arena: ["#f08a4b", "#ffcf7a", "#6b3d7a", "#d9a066"]
+    meadow: { sky: ["#8fd3ff", "#d6f1ff"], tile: "grass", n: 3, far: ["tree_green", "tree_lime", "bigbush0", "tree_gold"] },
+    lake: { sky: ["#a9dcff", "#e2f4ff"], tile: "sand", n: 4, far: ["tree_lime", "cattail0", "cattail1", "bush0"], water: true },
+    forest: { sky: ["#3d6b45", "#7fae6a"], tile: "grass", n: 3, off: 3, far: ["tree_green", "pine_dark", "tree_red", "pine_green", "tree_gold"] },
+    snow: { sky: ["#b9d8f5", "#eef7ff"], tile: "snow", n: 4, far: ["pine_teal", "tree_ice", "pine_teal"] },
+    cave: { sky: ["#1e1733", "#3a2d5a"], tile: "cave", n: 3, far: ["rock_gbig", "crystal0", "rock_gmid", "crystal0"] },
+    village: { sky: ["#ffb36b", "#ffe1a3"], tile: "cob", n: 3, far: ["house_wood", "tree_green", "house_teal"] },
+    arena: { sky: ["#f08a4b", "#ffd08a"], tile: "sand", n: 4, far: ["pillar", "statue", "pillar_broken", "pillar"] }
   };
+  const bgCache = new Map();
+  function backdrop(kind) {
+    if (bgCache.has(kind)) return bgCache.get(kind);
+    const D = BACKDROP[kind] ?? BACKDROP.meadow, cv = document.createElement("canvas"); cv.width = 240; cv.height = 135; const g = cv.getContext("2d"); g.imageSmoothingEnabled = false;
+    const sky = g.createLinearGradient(0, 0, 0, 84); sky.addColorStop(0, D.sky[0]); sky.addColorStop(1, D.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, 240, 84);
+    if (kind === "arena" || kind === "village") { g.fillStyle = "#fff1b8"; g.beginPath(); g.arc(196, 56, 17, 0, 7); g.fill(); }
+    if (kind === "cave") { g.fillStyle = "#9ee6ff"; for (let i = 0; i < 8; i++) { const x = 10 + i * 31; g.beginPath(); g.moveTo(x - 4, 0); g.lineTo(x + 4, 0); g.lineTo(x, 10 + (i % 3) * 7); g.fill(); } }
+    // the horizon line of trees or stones, a little smaller for distance
+    for (let i = 0, x = -6; x < 250; i++) { const n = D.far[i % D.far.length], f = ART.frames[n], k = n.startsWith("house") ? 0.45 : 0.7; spr(g, n, x + f[2] * k / 2, 84, { scale: k, alpha: 0.92, flip: i % 2 === 1 }); x += f[2] * k + 4 + (i * 7) % 11; }
+    g.fillStyle = "rgba(255,255,255,.12)"; g.fillRect(0, 0, 240, 84);
+    for (let y = 80; y < 135; y += 16) for (let x = 0; x < 240; x += 16) spr(g, D.tile + ((((x * 7 + y * 3) >> 4) % D.n) + (D.off ?? 0)), x, y);
+    if (D.water) for (let x = 0; x < 240; x += 16) spr(g, "water" + ((x >> 4) % 4), x, 72);
+    g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(0, 80, 240, 2);
+    bgCache.set(kind, cv); return cv;
+  }
   function drawScene(B, now) {
-    const g = B.scene.getContext("2d"), c = BACKDROP[B.bg] ?? BACKDROP.meadow;
+    const g = B.scene.getContext("2d");
     g.imageSmoothingEnabled = false;
-    const sky = g.createLinearGradient(0, 0, 0, 80); sky.addColorStop(0, c[0]); sky.addColorStop(1, c[1]); g.fillStyle = sky; g.fillRect(0, 0, 240, 80);
-    if (B.bg === "arena" || B.bg === "village") { g.fillStyle = "#fff1b8"; g.beginPath(); g.arc(190, 62, 16, 0, 7); g.fill(); }
-    g.fillStyle = c[2]; for (let x = 0; x < 240; x += 4) { const hgt = 8 + Math.sin(x / 19) * 5 + Math.sin(x / 7) * 2; g.fillRect(x, 80 - hgt, 4, hgt); }
-    if (B.bg === "snow" || B.bg === "forest") { g.fillStyle = B.bg === "snow" ? "#2c6b4f" : "#1f4a2a"; for (let i = 0; i < 9; i++) { const x = 8 + i * 28, hh = 18 + (i % 3) * 6; g.beginPath(); g.moveTo(x, 80 - hh); g.lineTo(x - 8, 80); g.lineTo(x + 8, 80); g.fill(); } }
-    if (B.bg === "cave") { g.fillStyle = "#9ee6ff"; for (let i = 0; i < 7; i++) { const x = 12 + i * 34; g.beginPath(); g.moveTo(x, 0); g.lineTo(x - 4, 0); g.lineTo(x - 1, 10 + (i % 3) * 6); g.fill(); } }
-    g.fillStyle = c[3]; g.fillRect(0, 80, 240, 55);
-    g.fillStyle = shade(c[3], 0.88); for (let i = 0; i < 30; i++) g.fillRect((i * 37) % 240, 84 + ((i * 13) % 48), 3, 1);
-    // the two platforms
-    const plat = (x, y, w) => { g.fillStyle = shade(c[3], 0.75); g.beginPath(); g.ellipse(x, y, w, w / 4, 0, 0, 7); g.fill(); g.fillStyle = shade(c[3], 1.08); g.beginPath(); g.ellipse(x, y - 1, w - 4, w / 4 - 2, 0, 0, 7); g.fill(); };
-    plat(64, 112, 42); plat(178, 74, 36);
+    g.drawImage(backdrop(B.bg), 0, 0);
+    // the two spots the critters stand on
+    const plat = (x, y, w) => { g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(x, y + 2, w, w / 4, 0, 0, 7); g.fill(); g.fillStyle = "rgba(255,255,255,.18)"; g.beginPath(); g.ellipse(x, y - 1, w - 5, w / 4 - 3, 0, 0, 7); g.fill(); };
+    plat(64, 114, 42); plat(178, 80, 36);
     const put = (who, x, y, flip) => {
       const c2 = B[who]; if (!c2) return;
       const fx = B.fx[who]; let dx = 0, dy = Math.sin(now / 260 + (flip ? 1 : 0)) > 0 ? 0 : 1, alpha = 1;
@@ -467,7 +532,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
       g.globalAlpha = alpha; g.save(); g.translate(Math.round(x + dx), Math.round(y - 60 + dy)); if (flip) { g.scale(-1, 1); g.translate(-64, 0); }
       g.drawImage(critterSprite(c2.s, Math.floor(now / 320) % 2), 0, 0, 64, 64); g.restore(); g.globalAlpha = 1;
     };
-    put("mine", 32, 116, false); put("foe", 146, 78, true);
+    put("mine", 32, 118, false); put("foe", 146, 84, true);
   }
   function refreshPanels(B) {
     if (B.foe) panel(B.foeP, B.foe, B.shown.foe, false, B.foeExtra ?? null);
@@ -618,7 +683,8 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
         ic, h("b", { text: SPECIES[sp].name }), h("span", { class: "wb-type", style: { background: ty.color }, text: ty.name.toUpperCase() }), h("small", { text: SPECIES[sp].blurb })); };
     over.replaceChildren(h("div", { class: "wb-pick" }, h("h2", { text: "Choose your partner" }),
       h("p", { text: "Ember beats Bloom, Bloom beats Tide, Tide beats Ember. You'll have five minutes to explore and catch more before the Showdown." }),
-      h("div", { class: "wb-starts" }, ...STARTERS.map(card)), h("p", { class: "wb-count", text: mine ? `Good pick! Heading out in ${left}s…` : `${left}s to choose` })));
+      h("div", { class: "wb-starts" }, ...STARTERS.map(card)), h("p", { class: "wb-count", text: mine ? `Good pick! Heading out in ${left}s…` : `${left}s to choose` }),
+      h("small", { class: "wb-credits", text: "World art: Pixel Crawler by Anokolisa and Pixel Art Top Down by Cainos. Voices: Super Dialogue Audio Pack by Dillon Becker (CC BY 4.0)." })));
   }
 
   // ---------- the Showdown ----------
@@ -631,6 +697,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
       B.mine = { ...bt.mine[bt.act], xp: undefined }; B.foe = { ...bt.foe }; B.shown = { mine: B.mine.hp, foe: B.foe.hp }; B.fx.foe = { kind: "in", t: performance.now(), ms: 500 }; B.fx.mine = { kind: "in", t: performance.now(), ms: 500 };
       B.foeExtra = h("small", { class: "wb-left", text: `${bt.foeName} · ${"●".repeat(bt.foeLeft)}${"○".repeat(bt.foeTotal - bt.foeLeft)}` });
       battle = B; refreshPanels(B); sfx?.sample?.("whoosh_1", { vol: 0.5 });
+      const fh = hash(bt.foeName); sd.foeVoice = VOICE_OF[LOOKS[fh % 4]][(fh >> 3) % 2]; voice(sd.foeVoice, "confirmation7");
     }
     if (sd.turn !== bt.turn && !sd.playing) playTurn(bt);
   }
@@ -669,7 +736,8 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
     if (bt.over) {
       B.menuEl.replaceChildren();
       B.msg.textContent = bt.won === true ? "You won this battle! 🏆" : bt.won === false ? `${bt.foeName} won this one. Next round!` : "A draw!";
-      sfx?.play?.(bt.won ? "win" : "lose"); return;
+      if (!sd.ended) { sd.ended = true; sfx?.play?.(bt.won ? "win" : "lose"); setTimeout(() => (bt.won ? voice(myVoice, "confirmation6") : bt.won === false ? voice(sd.foeVoice, "confirmation6") : null), 700); }
+      return;
     }
     if (bt.waiting) { B.msg.textContent = `Waiting for ${bt.foeName}…`; B.menuEl.replaceChildren(); return; }
     const c = bt.mine[bt.act];
@@ -708,6 +776,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report, toast }) {
         if (!S.team.length) { const sp = meSeat()?.starter ?? STARTERS[0]; S.team = [critter(sp, 5)]; S.team[0].xp = 0; addDex(sp); persist(); }
         sendTeam(true); banner = { text: BIOMES[biome], until: performance.now() + 2500 };
         if (sfx?.loop && !music) music = sfx.loop("bgm_day", 0.22);
+        if (was === "pick") { voice(myVoice, "confirmation7"); }
         if (was === "pick") say("Welcome to Brambleton! Walk through tall grass, snow drifts, reeds and glowing moss to find wild critters. Weaken them, then toss a charm.");
         canvas.focus({ preventScroll: true });
       }

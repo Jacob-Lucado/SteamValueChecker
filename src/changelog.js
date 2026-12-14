@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.216", date: "2026-12-13", title: "Wildbound gets a real makeover", items: [
+        "The whole world is redrawn with proper pixel art: grassy meadows, sandy lake shores with real banks and moving water, snowy pines and frosted trees, crystal caves, and autumn colors in the Hollow Woods.",
+        "Brambleton is a proper village now, with timber cottages, lanterns, a well, a statue and benches around the square, plus old stone ruins out in the meadow.",
+        "Meet the locals: Nurse Meghan heals your team, Karen hands out charms at the stall, Ranger Ian has tips, and Old Sean knows his type matchups. They talk, too.",
+        "You and everyone else now walk around as knights, rogues, wizards and villagers.",
+        "Battles take place in front of scenery from wherever you found the fight, and Showdown opponents call out when the battle starts and ends."
+    ] },
     { version: "2026.12.215", date: "2026-12-13", title: "New in the Arcade: Wildbound", items: [
         "Wildbound is a retro critter-catching adventure. Pick a partner (Cindle, Purl or Sproutle), then roam a little pixel world with everyone else in the Activity.",
         "Five places to explore: Sunny Meadow, Stillwater Lake, the Hollow Woods, Frostpeak Fields and the Glimmer Caves, with 15 critters across five types: Ember, Tide, Bloom, Spark and Frost.",
