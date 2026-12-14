@@ -841,3 +841,13 @@ body.bigmode .top { margin-bottom: 4px; }
 @media (max-width: 640px) { .wb-panel { width: 56%; } .wb-team .wb-tc { min-width: 0; } .wb-tc small { display: none; } .wb-mm { display: none; } }
 .wb-credits { max-width: 520px; font-size: 11px; color: #8f86ad; }
 .wb .rr-loading { position: absolute; inset: auto 0 20px; }
+.wb-fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.wb-fade.on { opacity: 1; }
+.wb-mm.world { width: 192px; height: 144px; cursor: pointer; }
+.wb-icon { image-rendering: pixelated; }
+.wb-run { position: absolute; right: 92px; bottom: 140px; width: 48px; height: 48px; border-radius: 50%; border: 2px solid #fff3d6; background: #1b1730cc; font-size: 20px; }
+.wb-run.on { background: #3f8f6acc; }
+.wb-bigmap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #0e0b1ce6; cursor: pointer; padding: 16px; }
+.wb-bigmap canvas { max-width: 100%; max-height: calc(100% - 30px); image-rendering: pixelated; border: 3px solid #3d3460; border-radius: 8px; }
+.wb-bigmap small { color: #c9bfe6; }
+@media (max-width: 640px) { .wb-mm.world { width: 120px; height: 90px; display: block; } }

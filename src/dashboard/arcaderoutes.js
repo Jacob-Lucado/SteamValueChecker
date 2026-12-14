@@ -186,7 +186,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                     const wb = b.move && typeof b.move === "object" && /^wb-[a-z]+$/.test(String(b.move.type ?? "")) ? b.move : null;
                     if (wb) {
                         const team = Array.isArray(wb.team) ? wb.team.slice(0, 3).map(c => ({ s: String(c?.s ?? "").slice(0, 12), lv: Number(c?.lv) })) : undefined;
-                        const m = { type: wb.type, x: Number(wb.x), y: Number(wb.y), q: Number(wb.q), mv: typeof wb.mv === "string" ? wb.mv.slice(0, 12) : undefined, team, dex: Number(wb.dex), catches: Number(wb.catches) };
+                        const m = { type: wb.type, x: Number(wb.x), y: Number(wb.y), q: Number(wb.q), mv: typeof wb.mv === "string" ? wb.mv.slice(0, 12) : undefined, a: typeof wb.a === "string" ? wb.a.slice(0, 12) : undefined, team, dex: Number(wb.dex), catches: Number(wb.catches) };
                         return out(res, 200, arcade.move({ instance: inst(b.instance), userId: u.id, move: m })), true;
                     }
                     const m = b.move && typeof b.move === "object" ? { type: String(b.move.type ?? ""), to: Number(b.move.to), bet: Number(b.move.bet), col: Number(b.move.col), q: Number(b.move.q), f: Number(b.move.f), dist: Number(b.move.dist), coins: Number(b.move.coins), why: typeof b.move.why === "string" ? b.move.why.slice(0, 40) : undefined, ...(b.move.angle !== undefined ? { angle: Number(b.move.angle), power: Number(b.move.power), spin: b.move.spin, x: Number(b.move.x), y: Number(b.move.y), call: b.move.call } : {}) } : null;

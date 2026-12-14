@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.217", date: "2026-12-13", title: "Wildbound: a whole world to explore", items: [
+        "The map is four times bigger, with four towns: Brambleton, Frosthollow up in the snow, Reedport on the big lake, and Crag Camp out east.",
+        "New places: the Ashen Crags, the Dustbowl Dunes, and the creepy Blightmarsh in the southwest, plus islands and bridges across Stillwater Lake.",
+        "Step through doors: clinics, shops, a library, your own home (take a nap to heal), a lodge, a fishing hut and a miner's cabin, each with someone inside.",
+        "Two dungeons: the Glimmer Caves (take the stairs down to the Crystal Depths) and the Sunken Ruins. Each has a guardian waiting at the bottom that you can battle, and even catch.",
+        "Brand new critters with real animations: 16 in all, from Snapjaw, Bulbub and Capling (the new starters) to the rare Cinderbark and Crystbark.",
+        "Hold Shift (or tap the runner on a phone) to run, and press M for the world map. You'll see other players only when you're in the same place.",
+        "The explore phase is now eight minutes, so there's time to actually go places before the Showdown."
+    ] },
     { version: "2026.12.216", date: "2026-12-13", title: "Wildbound gets a real makeover", items: [
         "The whole world is redrawn with proper pixel art: grassy meadows, sandy lake shores with real banks and moving water, snowy pines and frosted trees, crystal caves, and autumn colors in the Hollow Woods.",
         "Brambleton is a proper village now, with timber cottages, lanterns, a well, a statue and benches around the square, plus old stone ruins out in the meadow.",
