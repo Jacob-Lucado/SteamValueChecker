@@ -11,6 +11,9 @@ const hash = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imu
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 
+// fill an element with children, skipping the empty slots (replaceChildren would print them as "null")
+const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k !== null && k !== undefined && k !== false));
+
 // ---------- the art packs ----------
 // Everything in the world comes from one atlas cut out of the Pixel Crawler and Pixel Art Top Down packs: ground
 // textures, trees, rocks, houses, props, the campfire and the people. Each frame is [x, y, w, h, anchorX, anchorY],
@@ -248,7 +251,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   const canvas = h("canvas", { class: "wb-canvas", tabindex: "0", "aria-label": "Wildbound world. Move with WASD or the arrow keys, hold Shift to run, E to interact." });
   const ctx = canvas.getContext("2d");
   const hud = h("div", { class: "wb-hud" }), over = h("div", { class: "wb-over" }), fade = h("div", { class: "wb-fade" });
-  el.replaceChildren(h("div", { class: "wb" }, canvas, hud, fade, over));
+  fill(el, h("div", { class: "wb" }, canvas, hud, fade, over));
   sfx?.preload?.(["grass_shuffle", "punch", "punch_2", "swipe", "gem_collect", "chest_open", "coin_collect", "xylophone_chime_quick", "harpsichord_chime_positive", "pop_2", "splash_quick", "whoosh_1", "munching_food", "creaky_door_short", "foley_footstep_gravel_1"]);
 
   // ---- your adventure, saved in this browser so a reload doesn't lose it ----
@@ -518,7 +521,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     const left = Math.max(0, Math.ceil(((g.exploreUntil || 0) - clock()) / 1000));
     const sig = [mode, dialog, left, S.charms, S.berries, S.dex.length, JSON.stringify(S.team.map(c => [c.s, c.lv, c.hp, c.xp])), meSeat()?.ready, hint(), g.phase, bigMap, A.id, Math.floor(performance.now() / 1000)].join("|");
     if (sig === hudSig) return; hudSig = sig;
-    if (g.phase !== "explore") { hud.replaceChildren(); return; }
+    if (g.phase !== "explore") { fill(hud); return; }
     const team = h("div", { class: "wb-team" }, ...S.team.map((c, i) => {
       const mx = maxHp(c), pct = Math.round((c.hp / mx) * 100), ic = critIcon(c.s, 32);
       return h("div", { class: "wb-tc" + (i === leadIdx() ? " lead" : "") + (c.hp <= 0 ? " out" : "") }, ic,
@@ -531,7 +534,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
       h("div", { class: "wb-bag" }, h("span", { title: "Charms (catch critters)", text: `🔮 ${S.charms}` }), h("span", { title: "Berries (heal in battle)", text: `🫐 ${S.berries}` }), h("span", { title: "Critters seen and caught", text: `📖 ${S.dex.length}` })),
       h("button", { class: "btn small" + (ready ? " on" : ""), disabled: ready, text: ready ? "Ready ✓" : "Ready for the Showdown", onclick: () => report({ type: "wb-ready" }) }));
     const hn = hint();
-    hud.replaceChildren(team, side, minimap(),
+    fill(hud, team, side, minimap(),
       hn && !dialog ? h("div", { class: "wb-hint" }, h("kbd", { text: touch ? "A" : "E" }), hn) : null,
       dialog ? h("div", { class: "wb-dialog", role: "status", onclick: closeDialog }, dialog, h("small", { text: touch ? "Tap to close" : "E to close" })) : null,
       leadIdx() < 0 && S.team.length ? h("div", { class: "wb-hint warn", text: "Your critters are worn out. Rest by a fire or visit a clinic." }) : null,
@@ -576,13 +579,13 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     const foeP = h("div", { class: "wb-panel foe" }), myP = h("div", { class: "wb-panel mine" }), msg = h("div", { class: "wb-msg", role: "status", "aria-live": "polite" }), menuEl = h("div", { class: "wb-menu" });
     const timer = h("div", { class: "wb-timer" });
     const root = h("div", { class: "wb-battle " + kind }, h("div", { class: "wb-stage" }, scene, foeP, myP, timer), msg, menuEl);
-    over.replaceChildren(root);
+    fill(over, root);
     const B = { kind, root, scene, foeP, myP, msg, menuEl, timer, mine: null, foe: null, shown: { mine: 0, foe: 0 }, fx: { mine: null, foe: null }, adv: null, bg: bgKey() };
     return B;
   }
   function panel(el, c, shownHp, isMine, extra) {
     const mx = maxHp(c), pct = Math.max(0, Math.round((shownHp / mx) * 100)), ty = TYPES[SPECIES[c.s].type];
-    el.replaceChildren(h("div", { class: "wb-ptop" }, h("b", { text: nm(c) }), h("span", { class: "wb-type", style: { background: ty.color }, text: ty.name.toUpperCase() }), h("span", { class: "wb-lv", text: `Lv ${c.lv}` })),
+    fill(el, h("div", { class: "wb-ptop" }, h("b", { text: nm(c) }), h("span", { class: "wb-type", style: { background: ty.color }, text: ty.name.toUpperCase() }), h("span", { class: "wb-lv", text: `Lv ${c.lv}` })),
       h("div", { class: "wb-hp big" }, h("i", { style: { width: pct + "%", background: pct > 50 ? "#5fd067" : pct > 20 ? "#ffd23f" : "#ff5a5a" } })),
       isMine ? h("div", { class: "wb-pbot" }, h("small", { text: `${Math.max(0, Math.round(shownHp))} / ${mx} HP` }), c.xp !== undefined ? h("div", { class: "wb-xp" }, h("i", { style: { width: Math.round(((c.xp ?? 0) / xpNeed(c.lv)) * 100) + "%" } })) : null) : null,
       extra ?? null);
@@ -653,7 +656,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   }
   // a line of text; waits a moment or until you press a key or tap
   function line(B, text, ms = 1100) {
-    B.msg.textContent = text; B.menuEl.replaceChildren();
+    B.msg.textContent = text; fill(B.menuEl);
     return new Promise(res => { let done = false; const fin = () => { if (done) return; done = true; B.adv = null; res(); }; B.adv = fin; setTimeout(fin, ms); });
   }
   function battleKeys(k, e) {
@@ -680,10 +683,10 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     await line(B, `Go, ${nm(B.mine)}!`, 800);
     wildMenu(B);
   }
-  function endWild(text) { lastFight = performance.now(); mode = "walk"; battle = null; over.replaceChildren(); persist(); sendTeam(); if (text) say(text); drawHud(); canvas.focus({ preventScroll: true }); }
+  function endWild(text) { lastFight = performance.now(); mode = "walk"; battle = null; fill(over); persist(); sendTeam(); if (text) say(text); drawHud(); canvas.focus({ preventScroll: true }); }
   function wildMenu(B) {
     B.msg.textContent = `What will ${nm(B.mine)} do?`;
-    B.menuEl.replaceChildren(
+    fill(B.menuEl, 
       h("button", { class: "wb-b fight", text: "Fight", onclick: () => moveMenu(B) }),
       h("button", { class: "wb-b charm", text: `Charm (${S.charms})`, disabled: S.charms <= 0, onclick: () => throwCharm(B) }),
       h("button", { class: "wb-b berry", text: `Berry (${S.berries})`, disabled: S.berries <= 0 || B.mine.hp >= maxHp(B.mine), onclick: () => eatBerry(B) }),
@@ -695,13 +698,13 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     const btns = movesAt(c.s, c.lv).map(m => { const M = MOVES[m], ty = TYPES[M.type];
       return h("button", { class: "wb-b mv", style: { "--tc": ty.color }, title: M.text ?? `${ty.name} move, power ${M.power}, ${M.acc}% accuracy`, onclick: () => pick(m) },
         h("b", { text: M.name }), h("small", { text: M.power ? `${ty.name} · ${M.power}` : M.text ?? "Status" })); });
-    B.menuEl.replaceChildren(...btns, back ? h("button", { class: "wb-b back", text: "Back", onclick: back }) : null);
+    fill(B.menuEl, ...btns, back ? h("button", { class: "wb-b back", text: "Back", onclick: back }) : null);
     B.menuEl.querySelector("button")?.focus({ preventScroll: true });
   }
   function moveMenu(B) { B.msg.textContent = "Pick a move."; moveButtons(B, B.mine, m => wildTurn(B, { mv: m }), () => wildMenu(B)); }
   function swapMenu(B, forced) {
     B.msg.textContent = forced ? "Who's next?" : "Swap to which critter?";
-    B.menuEl.replaceChildren(...S.team.map((c, i) => h("button", { class: "wb-b", disabled: c.hp <= 0 || i === B.act, onclick: () => (forced ? sendIn(B, i, true) : wildTurn(B, { swap: i })) },
+    fill(B.menuEl, ...S.team.map((c, i) => h("button", { class: "wb-b", disabled: c.hp <= 0 || i === B.act, onclick: () => (forced ? sendIn(B, i, true) : wildTurn(B, { swap: i })) },
       h("b", { text: nm(c) }), h("small", { text: `Lv ${c.lv} · ${c.hp}/${maxHp(c)} HP` }))), forced ? null : h("button", { class: "wb-b back", text: "Back", onclick: () => wildMenu(B) }));
     B.menuEl.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
   }
@@ -721,7 +724,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   }
   async function foeAttacks(B) { const mv = Math.random() < 0.65 ? bestMove(B.them, B.me, Math.random) : movesAt(B.foe.s, B.foe.lv)[Math.floor(Math.random() * movesAt(B.foe.s, B.foe.lv).length)]; return attack(B, "foe", mv); }
   async function wildTurn(B, pick) {
-    B.menuEl.replaceChildren();
+    fill(B.menuEl);
     if (pick.swap !== undefined) { await line(B, `Come back, ${nm(B.mine)}!`, 700); await sendIn(B, pick.swap, false); const r = await foeAttacks(B); return afterTurn(B, r, null); }
     const meFirst = first(B.me, B.them, Math.random);
     let rMine = null, rFoe = null;
@@ -756,7 +759,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     endWild(null);
   }
   async function throwCharm(B) {
-    B.menuEl.replaceChildren(); S.charms--; persist();
+    fill(B.menuEl); S.charms--; persist();
     await line(B, "You tossed a charm!", 700);
     B.fx.foe = { kind: "charm", t: performance.now(), ms: 2600 }; sfx?.sample?.("glass_ping_small", { vol: 0.5 });
     const chance = catchChance(B.foe), ok = Math.random() < chance, wobbles = ok ? 3 : Math.max(0, Math.min(2, Math.floor(chance * 4 + Math.random())));
@@ -772,17 +775,17 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     if (S.team.length < MAX_TEAM) { S.team.push(caught); await line(B, `${SPECIES[caught.s].name} joined your team.`, 1000); return endWild(null); }
     // the team's full: swap someone out, or let it go
     B.msg.textContent = `Your team is full. Send someone home to make room for ${SPECIES[caught.s].name}?`;
-    B.menuEl.replaceChildren(...S.team.map((c, i) => h("button", { class: "wb-b", onclick: () => { S.team[i] = caught; endWild(`${nm(c)} headed home, and ${SPECIES[caught.s].name} joined your team.`); } }, h("b", { text: `Send ${nm(c)} home` }), h("small", { text: `Lv ${c.lv}` }))),
+    fill(B.menuEl, ...S.team.map((c, i) => h("button", { class: "wb-b", onclick: () => { S.team[i] = caught; endWild(`${nm(c)} headed home, and ${SPECIES[caught.s].name} joined your team.`); } }, h("b", { text: `Send ${nm(c)} home` }), h("small", { text: `Lv ${c.lv}` }))),
       h("button", { class: "wb-b back", text: `Let ${SPECIES[caught.s].name} go`, onclick: () => endWild(`${SPECIES[caught.s].name} scampered back into the wild. It still counts in your book!`) }));
     B.menuEl.querySelector("button")?.focus({ preventScroll: true });
   }
   async function eatBerry(B) {
-    B.menuEl.replaceChildren(); S.berries--; const heal = Math.max(20, Math.round(maxHp(B.mine) * 0.45)); B.mine.hp = Math.min(maxHp(B.mine), B.mine.hp + heal); persist();
+    fill(B.menuEl); S.berries--; const heal = Math.max(20, Math.round(maxHp(B.mine) * 0.45)); B.mine.hp = Math.min(maxHp(B.mine), B.mine.hp + heal); persist();
     sfx?.sample?.("munching_food", { vol: 0.5 }); await line(B, `${nm(B.mine)} munched a berry!`, 800); await tweenHp(B, "mine", B.mine.hp);
     const r = await foeAttacks(B); return afterTurn(B, r, null);
   }
   async function runAway(B) {
-    B.menuEl.replaceChildren();
+    fill(B.menuEl);
     if (B.guardian) { await line(B, "There's no running from this one!", 1000); return wildMenu(B); }
     const fast = stats(B.mine.s, B.mine.lv).spd >= stats(B.foe.s, B.foe.lv).spd;
     if (fast || Math.random() < 0.6) { sfx?.sample?.("whoosh_1", { vol: 0.4 }); await line(B, "You got away safely!", 900); return endWild(null); }
@@ -797,7 +800,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     const card = (sp, i) => { const ty = TYPES[SPECIES[sp].type], ic = critIcon(sp, 96);
       return h("button", { class: "wb-start" + (mine === sp ? " on" : ""), "aria-pressed": String(mine === sp), onclick: () => { pickedLocal = sp; S.team = [critter(sp, 5)]; S.team[0].xp = 0; addDex(sp); persist(); report({ type: "wb-pick", q: i }); sfx?.sample?.("pop_2", { vol: 0.6 }); render(true); } },
         ic, h("b", { text: SPECIES[sp].name }), h("span", { class: "wb-type", style: { background: ty.color }, text: ty.name.toUpperCase() }), h("small", { text: SPECIES[sp].blurb })); };
-    over.replaceChildren(h("div", { class: "wb-pick" }, h("h2", { text: "Choose your partner" }),
+    fill(over, h("div", { class: "wb-pick" }, h("h2", { text: "Choose your partner" }),
       h("p", { text: "Ember beats Bloom, Bloom beats Tide, Tide beats Ember. You'll have five minutes to explore and catch more before the Showdown." }),
       h("div", { class: "wb-starts" }, ...STARTERS.map(card)), h("p", { class: "wb-count", text: mine ? `Good pick! Heading out in ${left}s…` : `${left}s to choose` }),
       h("small", { class: "wb-credits", text: "World art: Pixel Crawler by Anokolisa and Pixel Art Top Down by Cainos. Voices: Super Dialogue Audio Pack by Dillon Becker (CC BY 4.0)." })));
@@ -850,22 +853,22 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   function pvpMenu(bt) {
     const B = sd?.B; if (!B) return;
     if (bt.over) {
-      B.menuEl.replaceChildren();
+      fill(B.menuEl);
       B.msg.textContent = bt.won === true ? "You won this battle! 🏆" : bt.won === false ? `${bt.foeName} won this one. Next round!` : "A draw!";
       if (!sd.ended) { sd.ended = true; sfx?.play?.(bt.won ? "win" : "lose"); setTimeout(() => (bt.won ? voice(myVoice, "confirmation6") : bt.won === false ? voice(sd.foeVoice, "confirmation6") : null), 700); }
       return;
     }
-    if (bt.waiting) { B.msg.textContent = `Waiting for ${bt.foeName}…`; B.menuEl.replaceChildren(); return; }
+    if (bt.waiting) { B.msg.textContent = `Waiting for ${bt.foeName}…`; fill(B.menuEl); return; }
     const c = bt.mine[bt.act];
     B.msg.textContent = `What will ${nm(c)} do?`;
-    const fight = () => { B.msg.textContent = "Pick a move."; moveButtons(B, c, m => { report({ type: "wb-move", mv: m }); B.menuEl.replaceChildren(); B.msg.textContent = `Waiting for ${bt.foeName}…`; }, () => pvpMenu(getGame()?.battle ?? bt)); };
+    const fight = () => { B.msg.textContent = "Pick a move."; moveButtons(B, c, m => { report({ type: "wb-move", mv: m }); fill(B.menuEl); B.msg.textContent = `Waiting for ${bt.foeName}…`; }, () => pvpMenu(getGame()?.battle ?? bt)); };
     const swap = () => {
       B.msg.textContent = "Swap to which critter?";
-      B.menuEl.replaceChildren(...bt.mine.map((m, i) => h("button", { class: "wb-b", disabled: m.hp <= 0 || i === bt.act, onclick: () => { report({ type: "wb-swap", q: i }); B.menuEl.replaceChildren(); B.msg.textContent = `Waiting for ${bt.foeName}…`; } }, h("b", { text: nm(m) }), h("small", { text: `Lv ${m.lv} · ${m.hp}/${m.max} HP` }))),
+      fill(B.menuEl, ...bt.mine.map((m, i) => h("button", { class: "wb-b", disabled: m.hp <= 0 || i === bt.act, onclick: () => { report({ type: "wb-swap", q: i }); fill(B.menuEl); B.msg.textContent = `Waiting for ${bt.foeName}…`; } }, h("b", { text: nm(m) }), h("small", { text: `Lv ${m.lv} · ${m.hp}/${m.max} HP` }))),
         h("button", { class: "wb-b back", text: "Back", onclick: () => pvpMenu(getGame()?.battle ?? bt) }));
       B.menuEl.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
     };
-    B.menuEl.replaceChildren(h("button", { class: "wb-b fight", text: "Fight", onclick: fight }), h("button", { class: "wb-b swap", text: "Swap", disabled: bt.mine.filter((m, i) => m.hp > 0 && i !== bt.act).length === 0, onclick: swap }));
+    fill(B.menuEl, h("button", { class: "wb-b fight", text: "Fight", onclick: fight }), h("button", { class: "wb-b swap", text: "Swap", disabled: bt.mine.filter((m, i) => m.hp > 0 && i !== bt.act).length === 0, onclick: swap }));
     B.menuEl.querySelector("button")?.focus({ preventScroll: true });
   }
   let standSig = "";
@@ -876,7 +879,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
       h("span", { class: "wb-st-team" }, ...p.team.map(c => { const ic = critIcon(c.s, 32); ic.title = `${SPECIES[c.s].name}, Lv ${c.lv}`; return ic; })),
       h("b", { text: p.name }), h("small", { text: `${p.wins}–${p.losses} · 📖 ${p.dex}` })));
     const title = g.breakUntil ? (g.round + 1 >= g.rounds ? "That's the last round!" : `Round ${g.round + 1} done. Next round soon…`) : g.bye ? "You sit this round out. Here's how the others are doing:" : "Showdown";
-    over.replaceChildren(h("div", { class: "wb-stand" }, h("h2", { text: `⚔️ Showdown · Round ${Math.min(g.round + 1, g.rounds)} of ${g.rounds}` }), h("p", { text: title }),
+    fill(over, h("div", { class: "wb-stand" }, h("h2", { text: `⚔️ Showdown · Round ${Math.min(g.round + 1, g.rounds)} of ${g.rounds}` }), h("p", { text: title }),
       h("ul", { class: "wb-fights" }, ...g.fights.map(f => h("li", { text: f.over ? (f.winner ? `${f.winner} won (${f.a} vs ${f.b})` : `${f.a} and ${f.b} drew`) : `${f.a} vs ${f.b}: battling…` }))),
       h("ol", { class: "wb-table" }, ...rows)));
   }
@@ -888,7 +891,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     if (g.phase !== lastPhase) {
       const was = lastPhase; lastPhase = g.phase;
       if (g.phase === "explore") {
-        over.replaceChildren(); mode = "walk";
+        fill(over); mode = "walk";
         if (!S.team.length) { const sp = meSeat()?.starter ?? STARTERS[0]; S.team = [critter(sp, 5)]; S.team[0].xp = 0; addDex(sp); persist(); }
         sendTeam(true); place = placeName(); banner = { text: place, until: performance.now() + 2500 };
         if (sfx?.loop && !music) music = sfx.loop("bgm_day", 0.22);
@@ -912,7 +915,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     draw(now);
     if (battle?.root?.isConnected) drawScene(battle, now);
     if (getGame()?.phase === "explore") { drawHud(); const pos = me.x + "," + me.y; if (pos !== lastPos && (!loop.sent || now - loop.sent > 280)) { lastPos = pos; loop.sent = now; report({ type: "wb-pos", x: me.x, y: me.y, a: A.id }); } }
-    else hud.replaceChildren();
+    else fill(hud);
     if (getGame()?.phase === "pick" && Math.floor(now / 500) !== loop.tick) { loop.tick = Math.floor(now / 500); pickScreen(getGame()); }
   }
   raf = requestAnimationFrame(loop);

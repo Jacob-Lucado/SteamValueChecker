@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.220", date: "2026-12-13", title: "Wildbound fix", items: [
+        "Fixed the battle panels (and a few other spots) showing the word \"null\" under a critter's name."
+    ] },
     { version: "2026.12.219", date: "2026-12-13", title: "Wildbound: a more lifelike world", items: [
         "Mountains: a ridge of cliffs runs along the snow line with passes where the roads cut through, a high massif rises around the Glimmer Caves, and flat-topped mesas stand out in the dunes.",
         "Rivers: snowmelt runs down from the mountains into Stillwater Lake, and another river winds from the crags past Brambleton to the oasis in the dunes. Roads cross them on bridges.",
