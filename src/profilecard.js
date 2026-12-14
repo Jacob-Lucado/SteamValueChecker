@@ -105,7 +105,7 @@ export function profileCardSvg(profile, pics = {}) {
             const stats = [[s.games, "Steam games"], [s.hours, "Hours played"], [s.library, "In the library"], [s.finished, "Finished"]];
             card(130, yy => { body.push(label(TITLES.steam, yy)); stats.forEach(([n, l], i) => { const x = PAD + i * 270; body.push(`<text x="${x}" y="${yy + 92}" font-size="40" font-weight="700" fill="${ink}">${esc(Number(n ?? 0).toLocaleString("en-US"))}</text><text x="${x}" y="${yy + 118}" font-size="19" fill="${sub}">${esc(l)}</text>`); }); });
         } else if (s.key === "value") {
-            const usd = n => "$" + Number(n).toLocaleString("en-US");
+            const usd = n => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: s.currency || "USD", maximumFractionDigits: 0 }).format(n); } catch { return "$" + Number(n).toLocaleString("en-US"); } };
             const stats = [[usd(s.worth), "Library worth"], [usd(s.paid), "Actually paid"], [usd(s.saved), "Saved"], [Number(s.games).toLocaleString("en-US"), "Games counted"]];
             card(130, yy => { body.push(label(TITLES.value, yy)); stats.forEach(([n, l], i) => { const x = PAD + i * 270; body.push(`<text x="${x}" y="${yy + 92}" font-size="40" font-weight="700" fill="${ink}">${esc(n)}</text><text x="${x}" y="${yy + 118}" font-size="20" fill="${sub}">${esc(l)}</text>`); }); });
         } else if (s.key === "achievements") {

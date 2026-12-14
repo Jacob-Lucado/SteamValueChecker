@@ -75,7 +75,8 @@
         inner = h("div", { class: "pf-stats" }, stat(s.games, "Steam games"), stat(s.hours, "Hours played"), stat(s.library, "In the library"), stat(s.finished, "Finished"));
       } else if (s.key === "value") {
         const stat = (n, l) => h("div", { class: "pf-stat" }, h("b", { text: n }), h("span", { text: l }));
-        const usd = n => "$" + Number(n).toLocaleString();
+        // in the owner's currency (the one their library is priced in)
+        const usd = n => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: s.currency || "USD", maximumFractionDigits: 0 }).format(n); } catch { return "$" + Number(n).toLocaleString(); } };
         inner = h("div", {}, h("div", { class: "pf-stats" }, stat(usd(s.worth), "Library worth"), stat(usd(s.paid), "Actually paid"), stat(usd(s.saved), "Saved"), stat(Number(s.games).toLocaleString(), "Games counted")),
           h("p", { class: "muted small", text: "Worth is the full price of every game. Updated " + s.day + "." }),
           p.owner && p.slug ? h("label", { class: "muted small" }, "Badge image link for your bio or signature ",

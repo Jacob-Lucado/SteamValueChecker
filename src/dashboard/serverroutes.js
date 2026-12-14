@@ -11,6 +11,7 @@ import { applyBundleFeedSettings, bundleFeedView } from "../bundlefeed.js";
 import { applyCodeSettings, codeFamilies, codeGames } from "../codes.js";
 import { applyDropSettings, cleanDrop, dropView } from "../drops.js";
 import { autoSetup, setupStatus } from "../setup.js";
+import { userCurrencyNow } from "../market.js";
 
 export function createServerRoutes(ctx) {
     const { channelCheck, botGuilds, bundleFeed, cd, codes, comm, config, cooldown, db, drops, guildChoices, guildFor, isManager, itad, managedGuild, managerGuild, names, now, rest, session, userRow } = ctx;
@@ -241,7 +242,7 @@ export function createServerRoutes(ctx) {
             const g = guildFor(s, url.searchParams.get("guild"));
             const which = url.searchParams.get("board");
             const finished = which === "finished";
-            const entries = finished ? finishedLeague(db, g.id, now()) : EXTRA_BOARDS[which] ? extraBoard(db, g.id, which, now()) : leaderboard(db, g.id);
+            const entries = finished ? finishedLeague(db, g.id, now()) : EXTRA_BOARDS[which] ? extraBoard(db, g.id, which, now(), { cur: userCurrencyNow(db, s.userId) }) : leaderboard(db, g.id);
             const t = now();
             const out = [];
             for (const e of entries) {

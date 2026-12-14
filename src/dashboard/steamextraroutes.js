@@ -1,7 +1,7 @@
 // Inventory value and Workshop follows, for the dashboard.
 // server.js passes in the helpers it already has (ctx) and merges these routes into its table.
 import { HttpError } from "./http.js";
-import { INVENTORY_GAMES, gameByKey, InventoryError, loadInventory } from "../market.js";
+import { INVENTORY_GAMES, gameByKey, InventoryError, loadInventory, toUsdCents, userCurrency } from "../market.js";
 import { MAX_MARKET_WATCHES } from "../marketstore.js";
 import { followItem, followView, workshopGamesFor, workshopId, WorkshopError } from "../workshop.js";
 
@@ -16,11 +16,11 @@ export function createSteamExtraRoutes(ctx) {
             const s = session(req);
             const game = gameByKey(url.searchParams.get("game") || "cs2");
             const linked = Boolean(db.getSteamLink(s.userId)?.steamid);
-            const alerts = alertList(s.userId);
-            if (!linked) return { linked: false, alerts, games: INVENTORY_GAMES.map(g => ({ key: g.key, name: g.name, short: g.short })) };
+            const alerts = alertList(s.userId), currency = await userCurrency(db, s.userId);
+            if (!linked) return { linked: false, alerts, currency, games: INVENTORY_GAMES.map(g => ({ key: g.key, name: g.name, short: g.short })) };
             try {
                 const v = await loadInventory({ db, userId: s.userId, game, now: now() });
-                return { linked: true, alerts, appId: game.appId, games: INVENTORY_GAMES.map(g => ({ key: g.key, name: g.name, short: g.short })), inventory: { ...v, items: v.items.slice(0, 600) } };
+                return { linked: true, alerts, currency, appId: game.appId, games: INVENTORY_GAMES.map(g => ({ key: g.key, name: g.name, short: g.short })), inventory: { ...v, items: v.items.slice(0, 600) } };
             } catch (e) { throw asHttp(e); }
         },
         "POST /api/inventory/refresh": async (req, b) => {
@@ -34,9 +34,11 @@ export function createSteamExtraRoutes(ctx) {
             const s = session(req);
             const appId = Number(b?.appId), name = String(b?.name ?? "").trim().slice(0, 300);
             if (!INVENTORY_GAMES.some(g => g.appId === appId) || !name) throw new HttpError(400, "That item isn't one I can price.");
-            const cents = v => (v === "" || v == null ? null : Math.round(Number(v) * 100));
+            // Typed in the member's own currency, stored in US cents like every Market price
+            const cur = await userCurrency(db, s.userId);
+            const cents = v => (v === "" || v == null ? null : toUsdCents(Number(v), cur));
             const below = cents(b?.below), above = cents(b?.above);
-            for (const c of [below, above]) if (c != null && (!Number.isFinite(c) || c < 3 || c > 10_000_000)) throw new HttpError(400, "Prices go from $0.03 to $100,000.");
+            for (const c of [below, above]) if (c != null && (!Number.isFinite(c) || c < 3 || c > 10_000_000)) throw new HttpError(400, "That price is out of range.");
             if (below == null && above == null) throw new HttpError(400, "Set a below price, an above price, or both.");
             if (below != null && above != null && below >= above) throw new HttpError(400, "The below price has to be lower than the above price.");
             const mine = db.userMarketWatches(s.userId);

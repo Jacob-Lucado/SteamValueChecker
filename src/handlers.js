@@ -58,6 +58,7 @@ import { expandGames } from "./codesource.js";
 import { whoIsPlaying, nowPlayingEmbed } from "./nowplaying.js";
 import { boardSvg, artFor } from "./communitycards.js";
 import { panelSvg, toPng, challengeSpec, spendSpec, trendSpec, compareSpec, badgesSpec, statusSpec, serverStatsSpec } from "./panelcards.js";
+import { convertedNote, userCurrencyNow } from "./market.js";
 export { UserError };
 
 const PAGE_TIMEOUT_MS = 10 * 60_000;
@@ -890,8 +891,8 @@ export function createHandlers({ ownerId = null, panels, db, itad, nowPlaying = 
                 return void await i.editReply({ content: `**${i.guild?.name ?? "Your server"}: ${data.year} wrapped.** Want to be in it? Turn on \`/alerts share\` and link Steam.`, files: [{ attachment: Buffer.from(png), name: "server-wrapped.png", description: `Server wrapped ${data.year}` }], allowedMentions: { parse: [] } });
             }
             const finished = board === "finished", extra = EXTRA_BOARDS[board];
-            const entries = finished ? finishedLeague(db, guild) : extra ? extraBoard(db, guild, board) : leaderboard(db, guild);
-            const footer = board === "hours" ? "Only members who opted in. Counts hours tracked since they linked Steam." : board === "inventory" ? "Only members who opted in and checked /me steam inventory for CS2. Steam Market prices in USD." : "Only members who opted in.";
+            const entries = finished ? finishedLeague(db, guild) : extra ? extraBoard(db, guild, board, Date.now(), { cur: userCurrencyNow(db, i.user.id) }) : leaderboard(db, guild);
+            const footer = board === "hours" ? "Only members who opted in. Counts hours tracked since they linked Steam." : board === "inventory" ? `Only members who opted in and checked /me steam inventory for CS2. ${convertedNote(userCurrencyNow(db, i.user.id))}` : "Only members who opted in.";
             const embed = finished ? leagueEmbed(entries) : extra ? boardEmbed(extra, entries, footer) : leaderboardEmbed(entries);
             // Names and pictures for the card. If anything goes wrong the plain embed answers instead.
             try {

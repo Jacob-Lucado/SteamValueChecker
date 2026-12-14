@@ -3,7 +3,13 @@
 (function (root) {
   "use strict";
   const GAMES = [["cs2", "CS2"], ["tf2", "TF2"], ["dota2", "Dota 2"], ["rust", "Rust"], ["steam", "Steam cards"]];
-  const money = c => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Prices come in US cents; they're shown in the member's own currency (from their price region) at today's rate.
+  let CUR = { code: "USD", rate: 1 };
+  const money = c => {
+    if (CUR.code === "USD" || !(CUR.rate > 0)) return "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    try { return new Intl.NumberFormat("en-US", { style: "currency", currency: CUR.code }).format((c / 100) * CUR.rate); } catch { return "$" + (c / 100).toFixed(2); }
+  };
+  const priceNote = () => (CUR.code === "USD" ? "in USD" : `converted to ${CUR.code} from Steam's US prices at today's rate`);
   async function view(ctx) {
     const { api, app, busy, h, pageHead, toast } = ctx;
     const st = { game: "cs2", filter: "" };
@@ -44,7 +50,7 @@
         h("div", { class: "panel inv-hero" },
           h("div", {}, h("div", { class: "muted small", text: v.game.name }), h("div", { class: "inv-total", text: money(v.cents) + (v.waiting ? "+" : "") }),
             trendEl(v.trend),
-            h("div", { class: "muted", text: `${v.count.toLocaleString("en-US")} marketable item${v.count === 1 ? "" : "s"} in ${v.kinds} kind${v.kinds === 1 ? "" : "s"} · Steam Market lowest listings, in USD` })),
+            h("div", { class: "muted", text: `${v.count.toLocaleString("en-US")} marketable item${v.count === 1 ? "" : "s"} in ${v.kinds} kind${v.kinds === 1 ? "" : "s"} · Steam Market lowest listings, ${priceNote()}` })),
           h("div", { class: "inv-side" },
             v.waiting ? h("div", {}, h("div", { class: "inv-bar" }, h("i", { style: `width:${pct}%` })), h("div", { class: "muted small", text: `${v.priced} of ${v.kinds} priced. The rest are being looked up now (a few a minute, rarest first), and this page fills in by itself.` }))
               : h("div", { class: "muted small", text: "Every item is priced." }),
@@ -117,9 +123,9 @@
       const b = h("button", { class: "btn gray small inv-bell" + (on ? " on" : ""), type: "button", text: on ? "🔔 Watching" : "🔔 Alert", "aria-label": `Price alert for ${it.label}` });
       b.addEventListener("click", () => {
         const cur = alerts.find(a => a.appId === appId && a.name === it.name);
-        const val = c => (c != null ? (c / 100).toFixed(2) : "");
-        const below = h("input", { type: "number", min: "0.03", step: "0.01", placeholder: "Under $", value: val(cur?.below ?? (it.each ? Math.round(it.each * 0.85) : null)), "aria-label": "Alert under this price" });
-        const above = h("input", { type: "number", min: "0.03", step: "0.01", placeholder: "Over $", value: val(cur?.above), "aria-label": "Alert over this price" });
+        const val = c => (c != null ? ((c / 100) * (CUR.rate > 0 ? CUR.rate : 1)).toFixed(2) : ""); // shown and typed in their currency
+        const below = h("input", { type: "number", min: "0.03", step: "0.01", placeholder: `Under (${CUR.code})`, value: val(cur?.below ?? (it.each ? Math.round(it.each * 0.85) : null)), "aria-label": "Alert under this price" });
+        const above = h("input", { type: "number", min: "0.03", step: "0.01", placeholder: `Over (${CUR.code})`, value: val(cur?.above), "aria-label": "Alert over this price" });
         const save = h("button", { class: "btn small", type: "button", text: "Save" });
         save.addEventListener("click", () => busy(save, async () => {
           alerts = (await api("/api/pricealerts", { appId, name: it.name, label: it.label, below: below.value, above: above.value })).alerts;
@@ -133,7 +139,7 @@
 
     async function load(quiet = false) {
       if (!quiet) { body.className = "muted"; body.textContent = "Reading your inventory from Steam…"; }
-      try { const d = await api("/api/inventory?game=" + encodeURIComponent(st.game)); alerts = d.alerts ?? []; draw(d); }
+      try { const d = await api("/api/inventory?game=" + encodeURIComponent(st.game)); alerts = d.alerts ?? []; if (d.currency) CUR = d.currency; draw(d); }
       catch (e) { drawTabs(); body.className = ""; body.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
     }
     load();

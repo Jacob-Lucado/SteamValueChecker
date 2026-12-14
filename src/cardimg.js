@@ -232,7 +232,7 @@ ${chips}
 export function shareFacts(profile) {
     const get = k => profile.sections.find(s => s.key === k);
     const facts = [], v = get("value"), favs = get("favorites")?.games ?? [], wish = get("wishlist")?.games ?? [], tr = get("trophies");
-    if (v?.worth > 0) facts.push(`$${Number(v.worth).toLocaleString("en-US")} library`);
+    if (v?.worth > 0) { let w; try { w = new Intl.NumberFormat("en-US", { style: "currency", currency: v.currency || "USD", maximumFractionDigits: 0 }).format(v.worth); } catch { w = `$${Number(v.worth).toLocaleString("en-US")}`; } facts.push(`${w} library`); }
     if (favs.length) facts.push(`${favs.length} favorite${favs.length === 1 ? "" : "s"}`);
     if (wish.length) facts.push(`${wish.length} on wishlist`);
     if (tr?.earned) facts.push(`${tr.earned} trophies`);

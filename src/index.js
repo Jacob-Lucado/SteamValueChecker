@@ -119,7 +119,7 @@ import { createSteamHandlers } from "./steamhandlers.js";
 import { createCardHandlers } from "./cardhandlers.js";
 import { createRedeemHandlers } from "./redeemhandlers.js";
 import { createDealHandlers } from "./dealhandlers.js";
-import { createFx } from "./fx.js";
+import { fx as sharedFx } from "./fx.js";
 import { createLfgService } from "./lfg.js";
 import { createCalendarService } from "./calendar.js";
 import { createCalendarHandlers } from "./calendarhandlers.js";
@@ -156,7 +156,7 @@ import { runCodes } from "./codes.js";
 import { createFeedHealth, unblockGuild } from "./feedhealth.js";
 import { createInventoryHandlers, priceAlertMessage } from "./inventoryhandlers.js";
 import { createWorkshopHandlers } from "./workshophandlers.js";
-import { createMarketPricer, recordInventoryValues } from "./market.js";
+import { createMarketPricer, recordInventoryValues, userCurrency } from "./market.js";
 import { pollWorkshop } from "./workshop.js";
 import { clientInspector, runChannelAudit } from "./channelcheck.js";
 import { runBundleFeed } from "./bundlefeed.js";
@@ -280,10 +280,10 @@ const redeemUi = createRedeemHandlers({ db, publicUrl: cfg.dashboard?.publicUrl 
 const steamUi = createSteamHandlers({ db, itad, apiKey: cfg.steamApiKey, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const inventoryUi = createInventoryHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const workshopUi = createWorkshopHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
-const marketPricer = createMarketPricer({ db, log: m => console.log(`[market] ${m}`), onAlert: a => discord.sendDm(a.discord_id, priceAlertMessage(a)) });
+const marketPricer = createMarketPricer({ db, log: m => console.log(`[market] ${m}`), onAlert: async a => discord.sendDm(a.discord_id, priceAlertMessage(a, await userCurrency(db, a.discord_id))) });
 const profileUi = createProfileHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const cardUi = createCardHandlers({ db, itad, nowPlaying, publicUrl: cfg.dashboard?.publicUrl ?? null });
-const fx = createFx();
+const fx = sharedFx;
 const dealUi = createDealHandlers({ db, itad, fx });
 
 // DMs and channel posts go through here, so notify.js can be tested without Discord.

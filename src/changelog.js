@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.245", date: "2026-12-14", title: "Your currency everywhere", items: [
+        "Steam items now show in your own currency. Inventory value, the value chart, price alerts, the Richest CS2 inventory board and the weekly digest all use the currency of the price region you picked, converted from Steam's US Market prices at today's rate (each one says so).",
+        "Market price alerts are set in your currency too: type 20 in `/me steam pricealert` and it means 20 of your currency, and the DM you get is written in it.",
+        "Fixed a few spots that always showed dollars: wishlist price-target suggestions, and the library worth on public profile pages, profile cards and share pictures now use the owner's currency."
+    ] },
     { version: "2026.12.244", date: "2026-12-14", title: "Mod change notes, items in your digest, codes for games you own", items: [
         "Workshop update messages now include the author's own change notes when they wrote some, so you can see what changed without opening Steam.",
         "The weekly digest now has a **Your Steam items** section with each inventory's value and how much it moved this week. On a week with no wishlist sales, you still get it if you track an inventory.",

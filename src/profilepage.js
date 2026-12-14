@@ -3,6 +3,7 @@ import { achIcon } from "./art.js";
 // add links, choose favorite games and a profile song. Nothing shows unless they chose it: the wishlist page that already
 // existed is now just one section. Validation lives here so the Discord commands and the dashboard follow the same rules.
 import { UserError } from "./errors.js";
+import { REGIONS } from "./constants.js";
 import { THEMES } from "./cardprefs.js";
 import { artUrl, steamArt } from "./render.js";
 import { publicWishlist, fillAppIds } from "./profile.js";
@@ -267,7 +268,7 @@ export async function buildProfile({ db, itad, nowPlaying = null }, owner, viewe
             } else if (s.key === "value") {
                 // The newest daily snapshot: what the games would cost at full price, what was actually paid, and what that saved.
                 const snap = db.listSnapshots(owner.discord_id, 1)[0];
-                if (snap && snap.games > 0 && snap.msrp > 0) sections.push({ key: "value", vis: s.vis, games: snap.games, worth: Math.round(snap.msrp), paid: Math.round(snap.paid), saved: Math.max(0, Math.round(snap.msrp_paid ?? 0) - Math.round(snap.paid)), day: snap.day });
+                if (snap && snap.games > 0 && snap.msrp > 0) sections.push({ key: "value", vis: s.vis, games: snap.games, worth: Math.round(snap.msrp), currency: REGIONS.find(r => r.value === owner.region)?.name.match(/\(([A-Z]{3})\)/)?.[1] ?? "USD", paid: Math.round(snap.paid), saved: Math.max(0, Math.round(snap.msrp_paid ?? 0) - Math.round(snap.paid)), day: snap.day });
             } else if (s.key === "streams") {
                 const mine = owner.guild_id ? db.getStreamLinks(owner.guild_id, owner.discord_id) : [], l = mine[0];
                 const live = owner.guild_id ? db.getStreamLive(owner.guild_id, owner.discord_id) : null;

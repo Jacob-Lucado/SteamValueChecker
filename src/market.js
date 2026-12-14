@@ -1,3 +1,5 @@
+import { fx } from "./fx.js";
+import { REGIONS } from "./constants.js";
 // Steam inventory value: read a public inventory, then price every item from the Steam Community Market.
 // The Market answers about twenty price questions a minute per address, so prices are shared by everyone, kept for a day,
 // and fetched by a background job a few at a time, rarest items first. A look at an inventory shows what's priced so far.
@@ -186,7 +188,7 @@ export function recordInventoryValues({ db, now = Date.now() }) {
  * For the weekly digest: one line per inventory with saved history, like "CS2: $412.30 (▲ $18.20 this week)".
  * Uses the saved daily values, so it never waits on Steam. Empty when nothing is tracked.
  */
-export function inventoryDigestLines(db, userId, now = Date.now()) {
+export function inventoryDigestLines(db, userId, now = Date.now(), cur = null) {
     const lines = [];
     for (const g of INVENTORY_GAMES) {
         const h = db.inventoryHistory(userId, g.appId, 40);
@@ -195,12 +197,43 @@ export function inventoryDigestLines(db, userId, now = Date.now()) {
         if (now - Date.parse(last.day + "T00:00:00Z") > 8 * 86400_000) continue; // nobody's looked in ages; don't report a stale number
         const cut = dayOf(now - 7 * 86400_000), old = [...h].reverse().find(p => p.day <= cut);
         const d = old ? last.cents - old.cents : null;
-        lines.push(`**${g.short}**: ${money(last.cents)}${d == null ? "" : d === 0 ? " (no change this week)" : ` (${d > 0 ? "▲" : "▼"} ${money(Math.abs(d))} this week)`}`);
+        lines.push(`**${g.short}**: ${money(last.cents, cur)}${d == null ? "" : d === 0 ? " (no change this week)" : ` (${d > 0 ? "▲" : "▼"} ${money(Math.abs(d), cur)} this week)`}`);
     }
     return lines;
 }
 
-export const money = cents => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const usdMoney = cents => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * Market prices are kept in US cents (one shared list). `cur` ({ code, rate }) shows them in someone's own currency,
+ * converted at the day's exchange rate. Without a currency or a known rate it stays in dollars.
+ */
+export function money(cents, cur = null) {
+    if (!cur || cur.code === "USD" || !(cur.rate > 0)) return usdMoney(cents);
+    try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur.code }).format((cents / 100) * cur.rate); }
+    catch { return usdMoney(cents); }
+}
+
+const codeOfRegion = region => REGIONS.find(r => r.value === region)?.name.match(/\(([A-Z]{3})\)/)?.[1] ?? "USD";
+/** The currency someone picked (from their price region) and today's rate from US dollars. Falls back to USD if the rate is unknown. */
+export async function userCurrency(db, userId) {
+    const code = codeOfRegion(db.getUser?.(userId)?.region);
+    if (code === "USD") return { code, rate: 1 };
+    const rate = await fx.rate(code).catch(() => null);
+    return rate ? { code, rate } : { code: "USD", rate: 1 };
+}
+/** The same without waiting: uses the cached rate (and fetches one for next time). For replies that must answer within seconds. */
+export function userCurrencyNow(db, userId) {
+    const code = codeOfRegion(db.getUser?.(userId)?.region);
+    if (code === "USD") return { code, rate: 1 };
+    const rate = fx.rateNow(code);
+    if (!rate) fx.warm().catch(() => {});
+    return rate ? { code, rate } : { code: "USD", rate: 1 };
+}
+/** A note for the bottom of anything shown in a converted currency. */
+export const convertedNote = cur => (cur && cur.code !== "USD" ? `Converted to ${cur.code} from Steam's US prices at today's rate.` : "Steam Market prices in USD.");
+/** Someone's typed amount in their currency -> US cents for storing (null stays null). */
+export const toUsdCents = (amount, cur) => (amount == null ? null : Math.round((amount * 100) / (cur?.rate > 0 ? cur.rate : 1)));
 
 /**
  * The whole "look at my inventory" step, shared by Discord and the dashboard.

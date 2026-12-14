@@ -13,5 +13,15 @@ export function createFx({ fetchImpl = globalThis.fetch, now = () => Date.now(),
         return cache?.rates ?? null;
     }
     return { /** Amount in a currency -> US dollars, or null when the rate is unknown. */
-        async toUsd(amount, currency) { const r = await rates(); const rate = Number(r?.[currency]); return rate > 0 && Number.isFinite(amount) ? amount / rate : null; } };
+        async toUsd(amount, currency) { const r = await rates(); const rate = Number(r?.[currency]); return rate > 0 && Number.isFinite(amount) ? amount / rate : null; },
+        /** US dollars -> a currency, or null when the rate is unknown. */
+        async fromUsd(amount, currency) { if (currency === "USD") return amount; const r = await rates(); const rate = Number(r?.[currency]); return rate > 0 && Number.isFinite(amount) ? amount * rate : null; },
+        /** How many of `currency` one US dollar buys (1 for USD), or null when unknown. Refreshes the rates if they're old. */
+        async rate(currency) { if (!currency || currency === "USD") return 1; const r = await rates(); const v = Number(r?.[currency]); return v > 0 ? v : null; },
+        /** The same from the cache only (never waits on the network): for code that can't be async. */
+        rateNow(currency) { if (!currency || currency === "USD") return 1; const v = Number(cache?.rates?.[currency]); return v > 0 ? v : null; },
+        warm: () => rates() };
 }
+
+/** One shared converter for the whole bot, so every feature uses the same cached rates. */
+export const fx = createFx();

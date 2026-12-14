@@ -3,6 +3,8 @@
 import { summarize } from "./report.js";
 import { current, describeTrigger, parseTrigger, dealVerdict, triggerGap } from "./alerts.js";
 import { suggestTarget } from "./advice.js";
+import { money } from "./render.js";
+import { REGIONS } from "./constants.js";
 
 /** Finds one of the user's games by title. Returns { item } | { ambiguous: [titles] } | { none: true }. */
 export function findItem(items, query) {
@@ -153,13 +155,15 @@ export const SUGGEST_LIMIT = 15;
  * `limit` so the history lookups stay polite. Games with too little history are skipped.
  */
 export async function suggestForList({ db, itad, user, limit = SUGGEST_LIMIT, now = Date.now() }) {
+    // Price history comes in the member's region currency, so the target text is written in it too
+    const cur = REGIONS.find(r => r.value === user.region)?.name.match(/\(([A-Z]{3})\)/)?.[1] ?? "USD";
     const owned = new Set(db.listLibrary(user.discord_id).map(x => x.itad_id));
     const pool = db.listItems(user.discord_id).filter(i => !owned.has(i.itad_id) && i.trigger_type !== "price")
         .sort((a, b) => Number(b.priority) - Number(a.priority)).slice(0, limit);
     const out = [];
     for (let at = 0; at < pool.length; at += 5) {
         const batch = await Promise.all(pool.slice(at, at + 5).map(async it => {
-            try { return { it, target: suggestTarget(await itad.getHistory(it.itad_id, user.region), { now }) }; } catch { return { it, target: null }; }
+            try { return { it, target: suggestTarget(await itad.getHistory(it.itad_id, user.region), { now, money: n => money(n, cur) }) }; } catch { return { it, target: null }; }
         }));
         for (const { it, target } of batch) if (target) out.push({ itad_id: it.itad_id, title: it.title, price: target.price, text: target.text });
     }
