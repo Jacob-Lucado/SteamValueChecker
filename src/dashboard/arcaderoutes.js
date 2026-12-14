@@ -140,6 +140,19 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 if (!data) throw new HttpError(404, "Not found.");
                 return send(res, 200, data, { "Content-Type": artName[2] === "png" ? "image/png" : "image/jpeg", "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*", "Content-Security-Policy": "default-src 'none'; sandbox" }), true;
             }
+            // The promo clips Blocklands' TVs play. Browsers ask for video in pieces (Range), so answer that way too.
+            const vid = /^\/activity\/video\/(tv-[a-z0-9]{2,24})\.mp4$/.exec(p);
+            if (req.method === "GET" && vid) {
+                const data = await file(`activity/video/${vid[1]}.mp4`).catch(() => null);
+                if (!data) throw new HttpError(404, "Not found.");
+                const base = { "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400" };
+                const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+                if (!m || (m[1] === "" && m[2] === "")) return send(res, 200, data, base), true;
+                let start = m[1] === "" ? data.length - Number(m[2]) : Number(m[1]), end = m[1] !== "" && m[2] !== "" ? Number(m[2]) : data.length - 1;
+                start = Math.max(0, start); end = Math.min(data.length - 1, end);
+                if (start > end) return send(res, 416, "", { ...base, "Content-Range": `bytes */${data.length}` }), true;
+                return send(res, 206, data.subarray(start, end + 1), { ...base, "Content-Range": `bytes ${start}-${end}/${data.length}` }), true;
+            }
             // Sound effects and music (shared by every game) and the white icon set the game screens tint
             const sound = /^\/activity\/sounds\/([a-z0-9_]{2,48})\.mp3$/.exec(p), icon = /^\/activity\/(icons|keys|ui)\/([a-z0-9_-]{1,40})\.png$/.exec(p);
             if (req.method === "GET" && (sound || icon)) {

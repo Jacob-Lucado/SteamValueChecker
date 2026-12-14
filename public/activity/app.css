@@ -874,3 +874,6 @@ body.bigmode .top { margin-bottom: 4px; }
 .gm-cmd { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 7px 10px; border-radius: 10px; border: 1px solid #ffffff14; background: #ffffff08; color: #c9d1e3; font: 500 12.5px Inter, system-ui, sans-serif; cursor: pointer; }
 .gm-cmd:hover, .gm-cmd:focus-visible { background: #3fae8a22; border-color: #3fae8a77; outline: none; }
 .gm-cmd code { font: 700 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: #7ee0b8; }
+
+.bl-tvhint { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; background: #000a; color: #e8eefb; font: 600 13px Inter, system-ui, sans-serif; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+.bl-tvhint.on { opacity: 1; }

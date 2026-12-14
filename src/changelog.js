@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.234", date: "2026-12-14", title: "Blocklands: TVs", items: [
+        "Old TVs have turned up around the Blocklands world, a few hundred steps apart. They play clips from the bot's promo videos, plus the odd little message from us.",
+        "Right-click a TV to open whatever it's showing, like the invite link to add the bot to your server. Discord checks with you before it opens anything."
+    ] },
     { version: "2026.12.233", date: "2026-12-14", title: "Camera option and a freeze fix", items: [
         "The Blocklands settings menu has a Camera option: first person, third person from behind, or out front. Third person view is also in the Keys list, so you can put it on any key (it's V to start).",
         "Fixed a freeze when the world redraws a lot at once. It now redraws a few chunks at a time, nearest first."

@@ -529,6 +529,105 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     boltMesh.position.set(x + 0.5, y + 40, z + 0.5); boltMesh.visible = true; boltUntil = performance.now() + 160;
     setTimeout(() => { snd("explosion_medium", { vol: Math.max(0.3, 1 - d / 120), rate: 0.5 }); snd("stone_rumble", { vol: Math.max(0.25, 0.8 - d / 120), rate: 0.6, delay: 0.1 }); }, Math.min(1500, d * 12));
   }
+  // ---- TVs: old CRT sets dotted around the world (one every few hundred steps), all tuned to the same channel:
+  //      the promo clips, with a few little ads in between. Right-click one to open what it's showing. ----
+  const TVR = 150, TVLINKS = { invite: "https://steamvaluechecker.com/invite?src=blocklands", discord: "https://discord.gg/uCqSXgwSCQ", vote: `https://top.gg/bot/${document.body.dataset.client ?? ""}/vote`, site: "https://steamvaluechecker.com" };
+  const TVSHOW = [
+    { video: "video/tv-promo.mp4", link: "invite" },
+    { card: { title: "Add Steam Value Checker to your server", sub: "Price checks, deal alerts, wishlists and this whole Arcade, free.", url: "steamvaluechecker.com/invite" }, link: "invite" },
+    { video: "video/tv-arcade.mp4", link: "invite" },
+    { card: { title: "Never miss a sale again", sub: "Add games to your wishlist and the bot pings you the moment they drop.", url: "Type /wishlist in any server with the bot" }, link: "site" },
+    { video: "video/tv-studio.mp4", link: "site" },
+    { card: { title: "Come hang out with us", sub: "Game nights, giveaways and first looks at what's coming next.", url: "discord.gg/uCqSXgwSCQ" }, link: "discord" },
+    { card: { title: "Enjoying Blocklands?", sub: "A vote on Top.gg helps more people find the bot. It takes ten seconds.", url: "top.gg: vote for Steam Value Checker" }, link: "vote" },
+    { card: { title: "Game Night Arcade", sub: "Poker, pool, Voxel Strike, Wildbound and more. Start one from the Arcade menu.", url: "Right here in your server's Activity" }, link: "invite" },
+  ];
+  const tvVideo = document.createElement("video"); tvVideo.muted = true; tvVideo.playsInline = true; tvVideo.preload = "auto"; tvVideo.setAttribute("playsinline", "");
+  const tvVideoTex = new T.VideoTexture(tvVideo); tvVideoTex.colorSpace = T.SRGBColorSpace;
+  const tvCanvas = document.createElement("canvas"); tvCanvas.width = 1280; tvCanvas.height = 720; const tvCardTex = new T.CanvasTexture(tvCanvas); tvCardTex.colorSpace = T.SRGBColorSpace;
+  const tvLogo = new Image(); tvLogo.src = "art/realm-tvlogo.png"; const tvMe = new Image(); tvMe.src = "art/realm-tvme.png";
+  const tvScreenMat = new T.ShaderMaterial({ uniforms: { map: { value: tvCardTex }, uTime: uni.uTime },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform sampler2D map; uniform float uTime; varying vec2 vUv;
+      void main() { vec2 d = vUv - 0.5; vec2 uv = 0.5 + d * (1.0 + dot(d, d) * 0.06); vec3 c = texture2D(map, uv).rgb;
+        float scan = 0.9 + 0.1 * sin(uv.y * 900.0); float vig = 1.0 - dot(d, d) * 1.1; float flick = 0.97 + 0.03 * sin(uTime * 50.0);
+        gl_FragColor = vec4(c * scan * vig * flick * 1.08, 1.0);
+        #include <colorspace_fragment>
+      }` });
+  function tvCard(c) {
+    const g = tvCanvas.getContext("2d"), W2 = 1280, H2 = 720;
+    const bg = g.createLinearGradient(0, 0, W2, H2); bg.addColorStop(0, "#0b1226"); bg.addColorStop(1, "#16304f"); g.fillStyle = bg; g.fillRect(0, 0, W2, H2);
+    if (tvMe.complete && tvMe.naturalWidth) { g.globalAlpha = 0.09; g.drawImage(tvMe, W2 - 560, H2 - 560, 560, 560); g.globalAlpha = 1; }
+    if (tvLogo.complete && tvLogo.naturalWidth) g.drawImage(tvLogo, 80, 70, 130, 130);
+    g.fillStyle = "#7ee0b8"; g.font = "800 30px Inter, system-ui, sans-serif"; g.fillText("STEAM VALUE CHECKER", 236, 128); g.fillStyle = "#9fb0cc"; g.font = "600 24px Inter, system-ui, sans-serif"; g.fillText("A message from the bot that runs this world", 236, 168);
+    const wrap = (text, x, y, max, lh) => { const words = text.split(" "); let line = ""; for (const w of words) { const t = line ? line + " " + w : w; if (g.measureText(t).width > max && line) { g.fillText(line, x, y); y += lh; line = w; } else line = t; } g.fillText(line, x, y); return y + lh; };
+    g.fillStyle = "#ffffff"; g.font = "900 70px Inter, system-ui, sans-serif"; let y = wrap(c.title, 80, 320, 1100, 80);
+    g.fillStyle = "#c9d4ea"; g.font = "500 38px Inter, system-ui, sans-serif"; y = wrap(c.sub, 80, y + 10, 1000, 50);
+    g.font = "800 36px Inter, system-ui, sans-serif"; const w = g.measureText(c.url).width + 56; g.fillStyle = "#3fae8a"; g.beginPath(); g.roundRect(80, H2 - 150, w, 72, 36); g.fill(); g.fillStyle = "#04140e"; g.fillText(c.url, 108, H2 - 102);
+    g.fillStyle = "#8e9ab3"; g.font = "600 24px Inter, system-ui, sans-serif"; g.fillText("Right-click the TV to open it", W2 - 420, H2 - 104);
+    tvCardTex.needsUpdate = true;
+  }
+  let tvAt = 0, tvUntil = 0, tvNearest = Infinity; const tvs = new Map();
+  function tvItem() { return TVSHOW[tvAt % TVSHOW.length]; }
+  function tvStart() {
+    const it = tvItem();
+    if (it.video) { tvVideo.src = it.video; tvVideo.currentTime = 0; tvScreenMat.uniforms.map.value = tvVideoTex; tvVideo.play().catch(() => { tvUntil = performance.now() + 4000; }); tvUntil = 0; }
+    else { tvVideo.pause(); tvCard(it.card); tvScreenMat.uniforms.map.value = tvCardTex; tvUntil = performance.now() + 9000; }
+  }
+  tvVideo.addEventListener("ended", () => { tvAt++; tvStart(); });
+  tvVideo.addEventListener("error", () => { tvAt++; setTimeout(tvStart, 50); });
+  const tvHash = (a, b, c) => { let x = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(c | 0, 2147483647)) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
+  function tvSpot(rx, rz) {
+    const sd = world.seed | 0; if (tvHash(sd, rx * 7 + 1, rz * 13 + 5) > 0.55) return null;
+    const x = rx * TVR + 24 + Math.floor(tvHash(sd, rx, rz + 99) * (TVR - 48)), z = rz * TVR + 24 + Math.floor(tvHash(sd, rx + 77, rz) * (TVR - 48));
+    if (Math.hypot(x, z) < 40) return null;
+    const col = world.column(x, z); if (col.h <= 23 || col.peak) return null;
+    if (world.structuresNear?.(x, z, 18)?.length) return null;
+    return { x, z, h: col.h, yaw: Math.floor(tvHash(sd, rx + 5, rz + 3) * 4) * Math.PI / 2 };
+  }
+  const tvWood = new T.MeshLambertMaterial({ color: 0x6b4426 }), tvDark = new T.MeshLambertMaterial({ color: 0x1b1d22 }), tvMetal = new T.MeshLambertMaterial({ color: 0xb8bcc6 });
+  function tvBuild(sp) {
+    const g = new T.Group(), add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+    for (const [lx, lz] of [[-1.3, -0.5], [1.3, -0.5], [-1.3, 0.5], [1.3, 0.5]]) add(new T.BoxGeometry(0.14, 0.7, 0.14), tvDark, lx, 0.35, lz);
+    add(new T.BoxGeometry(3.3, 2.2, 1.5), tvWood, 0, 1.8, 0);
+    add(new T.BoxGeometry(2.9, 1.82, 0.06), tvDark, -0.12, 1.82, 0.76);
+    const scr = add(new T.PlaneGeometry(2.56, 1.44), tvScreenMat, -0.12, 1.84, 0.80); scr.userData.tv = true;
+    for (const ky of [1.45, 2.15]) { const k = add(new T.CylinderGeometry(0.1, 0.1, 0.08, 12), tvMetal, 1.42, ky, 0.78); k.rotation.x = Math.PI / 2; }
+    for (const s2 of [-1, 1]) { const a = add(new T.CylinderGeometry(0.025, 0.025, 1.5, 6), tvMetal, s2 * 0.35, 3.5, -0.1); a.rotation.z = -s2 * 0.45; add(new T.SphereGeometry(0.07, 8, 6), tvMetal, s2 * 0.67, 4.18, -0.1); }
+    g.position.set(sp.x + 0.5, sp.h + 1, sp.z + 0.5); g.rotation.y = sp.yaw; g.userData.screen = scr; scene.add(g); return g;
+  }
+  let tvCheckAt = 0;
+  function tvFrame(nowP) {
+    if (nowP > tvCheckAt) {
+      tvCheckAt = nowP + 700; const prx = Math.floor(me.x / TVR), prz = Math.floor(me.z / TVR), want = new Set();
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const rx = prx + dx, rz = prz + dz, k = rx + "," + rz; want.add(k); if (tvs.has(k)) continue;
+        const sp = tvSpot(rx, rz); if (!sp) { tvs.set(k, null); continue; }
+        if (Math.hypot(sp.x - me.x, sp.z - me.z) > FAR || !meshes.has(ckey(Math.floor(sp.x / CH), Math.floor(sp.z / CH)))) continue; // wait until its ground is loaded
+        tvs.set(k, { sp, g: tvBuild(sp) });
+      }
+      for (const [k, t] of tvs) if (!want.has(k)) { if (t) { scene.remove(t.g); t.g.traverse(o => o.geometry?.dispose?.()); } tvs.delete(k); }
+    }
+    tvNearest = Infinity; for (const t of tvs.values()) if (t) tvNearest = Math.min(tvNearest, Math.hypot(t.sp.x - me.x, t.sp.z - me.z));
+    // the channel only plays while someone could be watching
+    if (tvNearest > 90) { if (!tvVideo.paused) tvVideo.pause(); return; }
+    if (!tvStarted) { tvStarted = true; tvAt = Math.floor(Math.random() * TVSHOW.length); tvStart(); return; }
+    const it = tvItem();
+    if (it.video && tvVideo.paused && !tvUntil) tvVideo.play().catch(() => {});
+    if (tvUntil && nowP > tvUntil) { tvAt++; tvStart(); }
+    tvHint.classList.toggle("on", Boolean(tvAimed()));
+  }
+  let tvStarted = false;
+  const tvRay = new T.Raycaster();
+  function tvAimed() {
+    if (tvNearest > 9) return null; const [dx, dy, dz] = lookDir();
+    tvRay.set(new T.Vector3(me.x, me.y + PLAYER.eye, me.z), new T.Vector3(dx, dy, dz)); tvRay.far = 8;
+    const screens = [...tvs.values()].filter(Boolean).map(t => t.g); const hit = tvRay.intersectObjects(screens, true)[0];
+    return hit ? tvItem() : null;
+  }
+  function tvOpen() { const it = tvAimed(); if (!it) return false; const url = TVLINKS[it.link] ?? TVLINKS.site; (window.__svcOpenLink ?? (u => window.open(u, "_blank", "noopener")))(url); snd("select_2", { vol: 0.5 }); return true; }
+  const tvHint = h("div", { class: "bl-tvhint", text: "Right-click to open what's on the TV" }); hud.append(tvHint);
+
   let rainLoop = null, windLoop = null, dripLoop = null; const wx = { wet: false, cold: false, roofed: false };
   function weatherFrame(dt, nowP) {
     const covered = world.ground(Math.floor(me.x), Math.floor(me.z)) > me.y + PLAYER.eye + 1;
@@ -719,6 +818,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   function secondary() {
     if (!canPlay()) return;
     const s = heldItem(); const now = performance.now(); if (now < nextPlace) return; nextPlace = now + 220;
+    if (tvOpen()) return;
     // people and animals: trade with a villager, tame a wolf with some meat
     if (target?.mob) {
       const kind = bodies.get("m:" + target.mob)?.kind;
@@ -893,7 +993,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     if ((mouseL || touchDig) && (target?.mob || heldItem()?.id === 123)) primary(false);
     if (mouseR && nowP > nextPlace) secondary();
 
-    bossFrame();
+    bossFrame(); tvFrame(nowP);
     if (bobber) { bobber.position.y = (fishing?.y ?? 0) + 0.86 + Math.sin(nowP / 300) * 0.04; if (heldItem()?.id !== 143) { fishing = null; dropBobber(); } }
     // hand
     swingT = Math.max(0, swingT - dt * 3.2); const sw = Math.sin(swingT * Math.PI);
@@ -981,7 +1081,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
 
   const api = {
     destroy() {
-      if (destroyed) return; destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(invSendT); clearInterval(raceTimer); clearTimeout(raceSoon); menu.done(); offSettings();
+      if (destroyed) return; destroyed = true; try { tvVideo.pause(); tvVideo.removeAttribute("src"); tvVideo.load(); } catch { /* fine */ } cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(invSendT); clearInterval(raceTimer); clearTimeout(raceSoon); menu.done(); offSettings();
       if (hello) send({ t: "inv", inv, armor, held });
       window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); window.removeEventListener("mouseup", mouseUp);
       document.removeEventListener("pointerlockchange", onLock); document.removeEventListener("mousemove", onMove);

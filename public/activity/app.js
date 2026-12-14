@@ -101,6 +101,8 @@ async function boot() {
   try {
     sdk = new DiscordSDK(CLIENT);
     await sdk.ready();
+    // games can open outside links (Discord asks the player first)
+    window.__svcOpenLink = url => sdk.commands.openExternalLink({ url }).catch(() => {});
     await signIn();
     instance = sdk.instanceId; guild = sdk.guildId; channel = sdk.channelId;
     take(await api("api/join", { instance, guild, channel }));
