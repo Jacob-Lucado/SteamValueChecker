@@ -12,7 +12,7 @@ const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k !=
 const touchy = () => window.matchMedia?.("(pointer: coarse)").matches;
 // The block textures ride along in this file (they're tiny), so they can never be held up or blocked on the way in.
 // the block textures: 64px each, 16 x 16 to a sheet (most are from Wolf's texture pack)
-const ATLAS = "art/realm-atlas.png?v=5";
+const ATLAS = "art/realm-atlas.png?v=6";
 const loader = new T.GLTFLoader(), glbs = {};
 const glb = name => (glbs[name] ??= new Promise((ok, no) => loader.load(`./models/kaykit/${name}.glb`, ok, undefined, no)));
 let realmData = null;

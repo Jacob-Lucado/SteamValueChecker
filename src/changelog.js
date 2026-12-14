@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.231", date: "2026-12-14", title: "Cactus fix", items: [
+        "Fixed cactus in Blocklands having see-through strips down its edges that let you look into the blocks behind it."
+    ] },
     { version: "2026.12.230", date: "2026-12-14", title: "Bigger games, better footsteps", items: [
         "Blocklands and the other 3D games now fill the whole Activity window, edge to edge. The game menu buttons tuck into a small bar on the right edge and light up when you hover over them.",
         "Fixed big mode stopping partway across the screen and leaving an empty space on the right.",
