@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.239", date: "2026-12-14", title: "Inventory value and Workshop updates", items: [
+        "New: inventory value. `/me steam inventory` shows what your CS2, TF2, Dota 2 or Rust items, or your Steam trading cards, backgrounds and emoticons, are worth on the Steam Community Market, with your most valuable items listed. Add `public:True` to show it off.",
+        "Prices are looked up a few a minute, rarest items first (knives and gloves before cases), and shared by everyone, so the bigger the community, the faster everything gets priced.",
+        "New: Workshop updates. `/games workshop follow` any Steam Workshop mod, or a whole collection like your server's modpack, and get a message when it updates, with a link to what changed. Server managers can send updates to a channel for everyone.",
+        "Both have their own dashboard pages under Library: Inventory value (every item with its icon and price, plus search) and Workshop mods (follow by link, for yourself or a server you manage)."
+    ] },
     { version: "2026.12.238", date: "2026-12-14", title: "Dashboard catch-up", items: [
         "The dashboard's Game Night Arcade page has a Blocklands guide: the controls (including V for third person), every chat command, and what's out there to find.",
         "The Blocklands description is up to date everywhere: villages, villagers, wolves, the new monsters, shipwrecks and the Bone Colossus.",

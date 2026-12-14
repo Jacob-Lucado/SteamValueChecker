@@ -1,0 +1,157 @@
+// Steam inventory value: read a public inventory, then price every item from the Steam Community Market.
+// The Market answers about twenty price questions a minute per address, so prices are shared by everyone, kept for a day,
+// and fetched by a background job a few at a time, rarest items first. A look at an inventory shows what's priced so far.
+
+export const INVENTORY_GAMES = [
+    { key: "cs2", appId: 730, ctx: 2, name: "Counter-Strike 2", short: "CS2" },
+    { key: "tf2", appId: 440, ctx: 2, name: "Team Fortress 2", short: "TF2" },
+    { key: "dota2", appId: 570, ctx: 2, name: "Dota 2", short: "Dota 2" },
+    { key: "rust", appId: 252490, ctx: 2, name: "Rust", short: "Rust" },
+    { key: "steam", appId: 753, ctx: 6, name: "Steam trading cards, backgrounds and emoticons", short: "Steam cards" }
+];
+export const gameByKey = k => INVENTORY_GAMES.find(g => g.key === k) ?? INVENTORY_GAMES[0];
+export const PRICE_TTL_MS = 24 * 3600_000;
+export const INVENTORY_TTL_MS = 60 * 60_000;
+export const REFRESH_GAP_MS = 10 * 60_000;
+const ICON = "https://community.cloudflare.steamstatic.com/economy/image/";
+
+export class InventoryError extends Error {}
+
+// How likely an item is to be worth something, from what Steam calls it. Rarer goes to the front of the pricing queue.
+const RARITY = { contraband: 9, covert: 8, extraordinary: 8, classified: 7, restricted: 6, "mil-spec grade": 5, "mil-spec": 5, "industrial grade": 3, "consumer grade": 2, "base grade": 1,
+    arcana: 9, immortal: 8, legendary: 7, mythical: 6, rare: 5, uncommon: 3, common: 2, ancient: 7 };
+export function priority(desc) {
+    let p = 1;
+    for (const t of desc.tags ?? []) {
+        const n = String(t.localized_tag_name ?? t.name ?? "").toLowerCase();
+        if (/rarity/i.test(t.category ?? "") && RARITY[n]) p = Math.max(p, RARITY[n]);
+        if (/quality/i.test(t.category ?? "") && /unusual/.test(n)) p = Math.max(p, 9);
+        if (/quality/i.test(t.category ?? "") && /strange|stattrak|genuine/.test(n)) p = Math.max(p, p + 1);
+    }
+    const name = String(desc.market_hash_name ?? "");
+    if (name.startsWith("★")) p = 10;
+    if (/\bcase\b|sticker capsule|graffiti/i.test(name)) p = Math.max(p, 3);
+    return p;
+}
+
+/** One public inventory, grouped: [{ name, label, count, icon, color, type, prio, tradable }]. */
+export function parseInventory(data) {
+    if (!data || data.success === false || data.success === 0) throw new InventoryError("Steam didn't send that inventory back.");
+    const descs = new Map();
+    for (const d of data.descriptions ?? []) descs.set(`${d.classid}_${d.instanceid ?? "0"}`, d);
+    const groups = new Map();
+    for (const a of data.assets ?? []) {
+        const d = descs.get(`${a.classid}_${a.instanceid ?? "0"}`);
+        if (!d || !d.marketable || !d.market_hash_name) continue;
+        const g = groups.get(d.market_hash_name) ?? { name: d.market_hash_name, label: String(d.name || d.market_hash_name).slice(0, 120), count: 0, icon: d.icon_url ? ICON + d.icon_url + "/96fx96f" : null,
+            color: /^[0-9a-f]{6}$/i.test(d.name_color ?? "") ? "#" + d.name_color : null, type: String(d.type ?? "").slice(0, 80), prio: priority(d), tradable: Boolean(d.tradable) };
+        g.count += Math.max(1, Number(a.amount) || 1);
+        groups.set(d.market_hash_name, g);
+    }
+    return { items: [...groups.values()], total: Number(data.total_inventory_count) || (data.assets ?? []).length };
+}
+
+export async function fetchInventory(steamid, game, { fetchImpl = globalThis.fetch } = {}) {
+    const url = `https://steamcommunity.com/inventory/${encodeURIComponent(steamid)}/${game.appId}/${game.ctx}?l=english&count=2000`;
+    const res = await fetchImpl(url, { headers: { accept: "application/json", "user-agent": "SteamValueChecker/1.0 (+inventory value)" }, signal: AbortSignal.timeout?.(20_000) });
+    if (res.status === 403 || res.status === 401) throw new InventoryError("That inventory is private. In Steam, open Profile > Edit Profile > Privacy Settings and set **Inventory** to Public, then try again.");
+    if (res.status === 429) throw new InventoryError("Steam is asking me to slow down. Try again in a minute.");
+    if (!res.ok) throw new InventoryError(`Steam didn't answer (${res.status}). Try again in a bit.`);
+    const data = await res.json().catch(() => null);
+    if (data === null) throw new InventoryError("That inventory is private or empty.");
+    return parseInventory(data);
+}
+
+/** "$1,234.56" (or "1.234,56€") -> cents. */
+export function priceCents(text) {
+    const s = String(text ?? "").replace(/[^\d.,]/g, "");
+    if (!s) return null;
+    const lastSep = Math.max(s.lastIndexOf("."), s.lastIndexOf(","));
+    const whole = lastSep >= 0 && s.length - lastSep - 1 === 2 ? s.slice(0, lastSep).replace(/[.,]/g, "") : s.replace(/[.,]/g, "");
+    const frac = lastSep >= 0 && s.length - lastSep - 1 === 2 ? s.slice(lastSep + 1) : "00";
+    const n = Number(whole) * 100 + Number(frac);
+    return Number.isFinite(n) ? n : null;
+}
+
+/** One Market price (USD). Returns { cents, volume } (0 cents when nobody is selling), or throws { rateLimited }. */
+export async function fetchMarketPrice(appId, name, { fetchImpl = globalThis.fetch } = {}) {
+    const url = `https://steamcommunity.com/market/priceoverview/?appid=${appId}&currency=1&market_hash_name=${encodeURIComponent(name)}`;
+    const res = await fetchImpl(url, { headers: { accept: "application/json", "user-agent": "SteamValueChecker/1.0 (+inventory value)" }, signal: AbortSignal.timeout?.(15_000) });
+    if (res.status === 429) throw Object.assign(new Error("rate_limited"), { rateLimited: true });
+    if (res.status === 500 || res.status === 404) return { cents: 0, volume: 0 }; // Steam's answer for an item nobody has listed
+    if (!res.ok) throw new Error(`market answered ${res.status}`);
+    const d = await res.json().catch(() => null);
+    if (!d?.success) return { cents: 0, volume: 0 };
+    const cents = priceCents(d.lowest_price) ?? priceCents(d.median_price) ?? 0;
+    return { cents, volume: Number(String(d.volume ?? "0").replace(/[^\d]/g, "")) || 0 };
+}
+
+/**
+ * The background job: price the next few queued items, about one every three and a half seconds.
+ * Stops for a few minutes when the Market says to slow down.
+ */
+export function createMarketPricer({ db, fetchImpl = globalThis.fetch, sleep = ms => new Promise(r => setTimeout(r, ms)), now = () => Date.now(), log = () => {} }) {
+    let pausedUntil = 0, priced = 0;
+    async function tick({ max = 15, gapMs = 3500 } = {}) {
+        if (now() < pausedUntil) return { skipped: "paused" };
+        const next = db.nextMarketPrices(max);
+        let done = 0;
+        for (const q of next) {
+            try {
+                const p = await fetchMarketPrice(q.app_id, q.name, { fetchImpl });
+                db.setMarketPrice(q.app_id, q.name, p.cents, p.volume); done++; priced++;
+            } catch (e) {
+                if (e.rateLimited) { pausedUntil = now() + 5 * 60_000; log(`market prices: Steam asked to slow down, resting 5 minutes (${db.marketQueueSize()} waiting)`); break; }
+                db.dropMarketQueued(q.app_id, q.name); // a bad name shouldn't block the queue; it comes back next time someone looks
+            }
+            await sleep(gapMs);
+        }
+        return { priced: done, waiting: db.marketQueueSize() };
+    }
+    return { tick, status: () => ({ pausedUntil, priced, waiting: db.marketQueueSize() }) };
+}
+
+/** Puts every unpriced or stale item in the queue, rarest first. */
+export function queueMissing(db, game, items, at = Date.now()) {
+    const known = db.marketPricesFor(game.appId, items.map(i => i.name));
+    let n = 0;
+    for (const it of items) {
+        const p = known.get(it.name);
+        if (!p || at - p.at > PRICE_TTL_MS) { db.queueMarketPrice(game.appId, it.name, it.prio * 10 + Math.min(9, it.count)); n++; }
+    }
+    return n;
+}
+
+/** What a saved inventory is worth right now, from whatever prices we have. */
+export function inventoryView(db, game, snap) {
+    if (!snap) return null;
+    const prices = db.marketPricesFor(game.appId, snap.items.map(i => i.name));
+    let cents = 0, priced = 0, waiting = 0;
+    const items = snap.items.map(it => {
+        const p = prices.get(it.name);
+        if (p) { priced++; cents += p.cents * it.count; } else waiting++;
+        return { ...it, each: p ? p.cents : null, worth: p ? p.cents * it.count : null };
+    }).sort((a, b) => (b.worth ?? -1) - (a.worth ?? -1) || b.prio - a.prio || a.label.localeCompare(b.label));
+    const count = snap.items.reduce((n, i) => n + i.count, 0);
+    return { game: { key: game.key, name: game.name, short: game.short }, cents, priced, waiting, kinds: snap.items.length, count, total: snap.total, at: snap.at, items };
+}
+
+export const money = cents => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * The whole "look at my inventory" step, shared by Discord and the dashboard.
+ * Uses the saved copy when it is fresh; refresh=true reads Steam again (at most every ten minutes).
+ */
+export async function loadInventory({ db, userId, game, refresh = false, fetchImpl = globalThis.fetch, now = Date.now() }) {
+    const link = db.getSteamLink(userId);
+    if (!link?.steamid) throw new InventoryError("Link your Steam account first with `/me steam link` (or on the dashboard's Steam page).");
+    let snap = db.getInventory(userId, game.appId);
+    const stale = !snap || snap.steamid !== link.steamid || now - snap.at > INVENTORY_TTL_MS || (refresh && now - snap.at > REFRESH_GAP_MS);
+    if (stale) {
+        const inv = await fetchInventory(link.steamid, game, { fetchImpl });
+        db.saveInventory(userId, game.appId, link.steamid, inv.items.slice(0, 1500), inv.total);
+        snap = db.getInventory(userId, game.appId);
+    }
+    queueMissing(db, game, snap.items, now);
+    return inventoryView(db, game, snap);
+}

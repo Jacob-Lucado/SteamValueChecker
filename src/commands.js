@@ -120,6 +120,11 @@ const steam = new SlashCommandBuilder()
     .addSubcommand(s => s.setName("family").setDescription("Your Steam Family: their games are skipped in alerts")
         .addStringOption(o => o.setName("add").setDescription("Their Steam profile link, custom name or SteamID64 (games public)").setMaxLength(200))
         .addStringOption(o => o.setName("remove").setDescription("Remove someone: their name as listed, or their profile link").setMaxLength(200)))
+    .addSubcommand(s => s.setName("inventory").setDescription("What your CS2, TF2, Dota 2, Rust or Steam card items are worth on the Market")
+        .addStringOption(o => o.setName("game").setDescription("Which inventory (default CS2)").addChoices(
+            { name: "Counter-Strike 2", value: "cs2" }, { name: "Team Fortress 2", value: "tf2" }, { name: "Dota 2", value: "dota2" }, { name: "Rust", value: "rust" }, { name: "Steam cards, backgrounds and emoticons", value: "steam" }))
+        .addBooleanOption(o => o.setName("refresh").setDescription("Read the inventory from Steam again (at most every 10 minutes)"))
+        .addBooleanOption(o => o.setName("public").setDescription("Post it in the channel so others can see it")))
     .addSubcommand(s => s.setName("unlink").setDescription("Forget your Steam profile")
         .addBooleanOption(o => o.setName("remove_games").setDescription("Also remove the games that came from Steam")));
 
@@ -940,6 +945,17 @@ const feature = new SlashCommandBuilder()
     .addSubcommand(s => s.setName("vote").setDescription("Vote for an idea, or take your vote back")
         .addIntegerOption(o => o.setName("id").setDescription("The number shown in /bot feature list").setRequired(true).setMinValue(1)));
 
+const workshopCmd = new SlashCommandBuilder()
+    .setName("workshop")
+    .setDescription("Follow Steam Workshop mods or collections and hear when they update")
+    .addSubcommand(s => s.setName("follow").setDescription("Follow a mod or a whole collection (like your server's modpack)")
+        .addStringOption(o => o.setName("link").setDescription("The Workshop link or the item's number").setRequired(true).setMaxLength(300))
+        .addChannelOption(o => o.setName("channel").setDescription("Managers: post updates in this channel for the whole server (leave empty for DMs)").addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)))
+    .addSubcommand(s => s.setName("unfollow").setDescription("Stop following a Workshop item")
+        .addStringOption(o => o.setName("link").setDescription("The Workshop link or the item's number").setRequired(true).setMaxLength(300))
+        .addBooleanOption(o => o.setName("server").setDescription("Managers: remove this server's follow instead of yours")))
+    .addSubcommand(s => s.setName("list").setDescription("What you (and this server) follow"));
+
 const codes = new SlashCommandBuilder()
     .setName("codes")
     .setDescription("Limited-time game codes: Borderlands, Genshin, Star Rail, Zenless, Destiny 2, Warframe")
@@ -1082,7 +1098,7 @@ const playerCmd = new SlashCommandBuilder()
     .setDescription("Open the big music player for this server");
 
 export const commands = [
-    ...[canirunCmd, guidesCmd, remindCmd, value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
+    ...[canirunCmd, guidesCmd, remindCmd, value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, workshopCmd, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
     ...[bumpCmd, alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, arcadeCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, tempvoiceCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd, splitCmd, insightsCmd, shopCmd].map(serverOnly),
     ...[serverlist, leaderboard, serverstats, calendarCmd].map(serverOrDm),
 ].map(c => c.toJSON());
@@ -1092,7 +1108,7 @@ export const commands = [
 // noisy list that way, so they are folded into a few grouped commands. The handlers still think in the old names:
 // legacyRoute() turns "/me wishlist add" back into ("wishlist", "add") before anything else runs.
 const HUBS = [
-    { name: "games", description: "Prices, deals, free games and sales", kind: "everywhere", flat: ["value", "fixmatch", "regions", "bundle", "sales", "freegames", "watch", "pact", "pledge", "split", "guides", "canirun", "redeem"], groups: ["saleprep", "codes"] },
+    { name: "games", description: "Prices, deals, free games and sales", kind: "everywhere", flat: ["value", "fixmatch", "regions", "bundle", "sales", "freegames", "watch", "pact", "pledge", "split", "guides", "canirun", "redeem"], groups: ["saleprep", "codes", "workshop"] },
     { name: "me", description: "Your wishlist, library, Steam link, alerts and data", kind: "everywhere", flat: ["currency", "profilecard", "publicpage"], groups: ["wishlist", "library", "steam", "friend", "profile", "remind", "mydata"] },
     { name: "together", description: "Play together: game nights, tournaments, LFG, events, trivia and Secret Santa", kind: "serverOrDm", flat: ["arcade", "gamenight", "coop", "compare", "nowplaying"], groups: ["tournament", "lfg", "calendar", "club", "trivia", "santa"] },
     { name: "server", description: "Your server: giveaways, levels, boards, suggestions and streams", kind: "serverOrDm", flat: ["rank", "levels", "serverstats", "leaderboard", "bump", "suggest", "tag"], groups: ["giveaway", "shop", "promos", "serverlist", "invites", "stream"] },

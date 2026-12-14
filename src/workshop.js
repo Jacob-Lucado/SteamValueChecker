@@ -1,0 +1,107 @@
+// Steam Workshop: follow a mod (or a whole collection, like a server's modpack) and hear about it when it updates.
+// Steam's public Workshop API needs no key. Details come back a hundred items at a time.
+import { MAX_GUILD_FOLLOWS, MAX_USER_FOLLOWS } from "./workshopstore.js";
+
+const API = "https://api.steampowered.com/ISteamRemoteStorage";
+export class WorkshopError extends Error {}
+
+/** A Workshop link (…/filedetails/?id=123) or just the number -> "123". */
+export function workshopId(input) {
+    const s = String(input ?? "").trim();
+    const m = s.match(/[?&]id=(\d{4,20})/) || s.match(/^(\d{4,20})$/) || s.match(/filedetails\/(?:changelog\/)?(\d{4,20})/);
+    if (!m) throw new WorkshopError("Paste a Steam Workshop link (it has `?id=` and a number in it) or just the item's number.");
+    return m[1];
+}
+export const pageUrl = id => `https://steamcommunity.com/sharedfiles/filedetails/?id=${id}`;
+export const changesUrl = id => `https://steamcommunity.com/sharedfiles/filedetails/changelog/${id}`;
+
+async function post(path, form, fetchImpl) {
+    const res = await fetchImpl(`${API}/${path}/v1/`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "SteamValueChecker/1.0 (+workshop updates)" }, body: new URLSearchParams(form).toString(), signal: AbortSignal.timeout?.(20_000) });
+    if (!res.ok) throw new WorkshopError(`Steam's Workshop didn't answer (${res.status}). Try again in a bit.`);
+    return res.json();
+}
+
+/** Details for up to a hundred items: [{ id, ok, title, appId, updated (ms), preview, size }]. */
+export async function fetchDetails(ids, { fetchImpl = globalThis.fetch } = {}) {
+    const out = [];
+    for (let i = 0; i < ids.length; i += 100) {
+        const part = ids.slice(i, i + 100), form = { itemcount: String(part.length) };
+        part.forEach((id, k) => { form[`publishedfileids[${k}]`] = String(id); });
+        const d = await post("GetPublishedFileDetails", form, fetchImpl);
+        for (const f of d?.response?.publishedfiledetails ?? []) {
+            out.push({ id: String(f.publishedfileid), ok: f.result === 1, title: String(f.title || "Workshop item").slice(0, 200), appId: Number(f.consumer_app_id || f.creator_app_id) || null,
+                updated: (Number(f.time_updated) || 0) * 1000, preview: /^https:\/\//.test(f.preview_url ?? "") ? f.preview_url : null, size: Number(f.file_size) || 0 });
+        }
+    }
+    return out;
+}
+
+/** The mods inside a collection (or [] when it isn't one). */
+export async function fetchChildren(id, { fetchImpl = globalThis.fetch } = {}) {
+    const d = await post("GetCollectionDetails", { collectioncount: "1", "publishedfileids[0]": String(id) }, fetchImpl);
+    const c = d?.response?.collectiondetails?.[0];
+    return c?.result === 1 ? (c.children ?? []).map(x => String(x.publishedfileid)).filter(Boolean) : [];
+}
+
+/** Looks the item up, saves it (and a collection's mods), and adds the follow. Returns what was followed. */
+export async function followItem({ db, input, discordId = null, guildId = null, channelId = null, addedBy = null, fetchImpl = globalThis.fetch }) {
+    const id = workshopId(input);
+    const limit = guildId ? MAX_GUILD_FOLLOWS : MAX_USER_FOLLOWS;
+    if (db.countWorkshopFollows({ discordId, guildId }) >= limit) throw new WorkshopError(`That's the limit of ${limit} followed items. Unfollow something first.`);
+    const [info] = await fetchDetails([id], { fetchImpl });
+    if (!info?.ok) throw new WorkshopError("I couldn't find that Workshop item. It may be private, hidden or deleted.");
+    const children = await fetchChildren(id, { fetchImpl }).catch(() => []);
+    db.saveWorkshopItem({ ...info, isCollection: children.length > 0 });
+    if (children.length) {
+        db.setWorkshopChildren(id, children);
+        for (const c of await fetchDetails(children.slice(0, 400), { fetchImpl })) if (c.ok) db.saveWorkshopItem(c);
+    }
+    const added = db.followWorkshop({ itemId: id, discordId, guildId, channelId, addedBy });
+    return { id, title: info.title, isCollection: children.length > 0, mods: children.length, added, updated: info.updated, preview: info.preview };
+}
+
+export function updateEmbed(it, via = null) {
+    const when = it.updated ? `<t:${Math.floor(it.updated / 1000)}:R>` : "just now";
+    return {
+        embeds: [{ color: 0x1b9aaa, author: { name: "Steam Workshop update" }, title: `🔧 ${it.title} was updated`, url: changesUrl(it.id),
+            description: [`Updated ${when}.`, via ? `It's part of **${via.title}**, which you follow.` : null, it.size ? `Size: ${(it.size / 1048576).toFixed(it.size > 104857600 ? 0 : 1)} MB.` : null].filter(Boolean).join("\n"),
+            ...(it.preview ? { thumbnail: { url: it.preview } } : {}), footer: { text: "Steam Value Checker · /games workshop" } }],
+        components: [{ type: 1, components: [{ type: 2, style: 5, label: "What changed", url: changesUrl(it.id) }, { type: 2, style: 5, label: "Workshop page", url: pageUrl(it.id) }] }],
+        allowed_mentions: { parse: [] }
+    };
+}
+
+/**
+ * The check: re-read every followed item, and tell its followers about anything newer than last time.
+ * The first look at an item only records it, so following something never sends an old update.
+ */
+export async function pollWorkshop({ db, discord, fetchImpl = globalThis.fetch, log = () => {} }) {
+    const ids = db.watchedWorkshopIds();
+    if (!ids.length) return { checked: 0, updated: 0, sent: 0 };
+    const fresh = await fetchDetails(ids, { fetchImpl });
+    let updated = 0, sent = 0;
+    for (const f of fresh) {
+        if (!f.ok) continue;
+        const was = db.workshopItem(f.id);
+        db.saveWorkshopItem({ ...f, isCollection: Boolean(was?.is_collection) });
+        if (!was || !was.updated || f.updated <= was.updated) continue;
+        updated++;
+        // a collection's own page changing (a mod added or removed) refreshes its list instead of pinging anyone
+        if (was.is_collection) { db.setWorkshopChildren(f.id, await fetchChildren(f.id, { fetchImpl }).catch(() => db.workshopChildren(f.id))); continue; }
+        const told = new Set();
+        for (const a of db.workshopAudience(f.id)) {
+            const key = a.guild_id ? `g${a.guild_id}` : `u${a.discord_id}`;
+            if (told.has(key)) continue; told.add(key);
+            const payload = updateEmbed(f, a.via ? db.workshopItem(a.via) : null);
+            try {
+                if (a.guild_id && a.channel_id) await discord.sendChannel(a.channel_id, payload);
+                else if (a.discord_id) await discord.sendDm(a.discord_id, payload);
+                sent++;
+            } catch (e) { log(`couldn't post an update for ${f.id} to ${key}: ${String(e?.message ?? e).slice(0, 80)}`); }
+        }
+    }
+    return { checked: fresh.length, updated, sent };
+}
+
+export const followView = f => ({ id: f.item_id, title: f.title ?? "Workshop item", preview: f.preview ?? null, updated: f.updated ?? 0, collection: Boolean(f.is_collection),
+    channelId: f.channel_id ?? null, url: pageUrl(f.item_id), changes: changesUrl(f.item_id) });

@@ -154,6 +154,10 @@ import { createTicketHandlers } from "./tickethandlers.js";
 import { createCodeHandlers } from "./codeshandlers.js";
 import { runCodes } from "./codes.js";
 import { createFeedHealth, unblockGuild } from "./feedhealth.js";
+import { createInventoryHandlers } from "./inventoryhandlers.js";
+import { createWorkshopHandlers } from "./workshophandlers.js";
+import { createMarketPricer } from "./market.js";
+import { pollWorkshop } from "./workshop.js";
 import { clientInspector, runChannelAudit } from "./channelcheck.js";
 import { runBundleFeed } from "./bundlefeed.js";
 import { runBundleMatch } from "./bundlematch.js";
@@ -274,6 +278,9 @@ const handlers = createHandlers({ ownerId: cfg.ownerId, panels, db, itad, nowPla
 const unfurl = createUnfurl({ db, itad, origin: cfg.dashboard?.publicUrl ?? null });
 const redeemUi = createRedeemHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const steamUi = createSteamHandlers({ db, itad, apiKey: cfg.steamApiKey, publicUrl: cfg.dashboard?.publicUrl ?? null });
+const inventoryUi = createInventoryHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
+const workshopUi = createWorkshopHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
+const marketPricer = createMarketPricer({ db, log: m => console.log(`[market] ${m}`) });
 const profileUi = createProfileHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const cardUi = createCardHandlers({ db, itad, nowPlaying, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const fx = createFx();
@@ -641,6 +648,10 @@ client.once(Events.ClientReady, c => {
     sched(async () => { await calendar.tick(); }, 5 * 60_000, { onError: err => { console.error(`[calendar] ${err.name}: ${err.message}`); ops.error("calendar", err); } });
     sched(async () => { await shield.daily([...client.guilds.cache.keys()]); }, 60 * 60_000, { firstRunMs: 10 * 60_000, onError: err => { console.error(`[shield] ${err.name}: ${err.message}`); ops.error("raid shield", err); } });
     sched(async () => { await pledge.tick(); }, 30 * 60_000, { onError: err => { console.error(`[pledge] ${err.name}: ${err.message}`); ops.error("pledge", err); } });
+    // Steam Market prices for inventories: a few a minute, rarest items first
+    sched(async () => { await marketPricer.tick(); }, 60_000, { onError: err => { console.error(`[market] ${err.name}: ${err.message}`); } });
+    // Workshop follows: anything updated since the last look gets its followers a message
+    sched(async () => { const r = await pollWorkshop({ db, discord, log: m => console.log(`[workshop] ${m}`) }); if (r.updated) console.log(`[workshop] ${r.updated} updated, ${r.sent} messages sent`); }, 15 * 60_000, { onError: err => { console.error(`[workshop] ${err.name}: ${err.message}`); } });
     sched(async () => { await pact.tick(); }, 20 * 60_000, { onError: err => { console.error(`[pact] ${err.name}: ${err.message}`); ops.error("pact", err); } });
     sched(async () => { await lfg.tick(); }, 5 * 60_000, { onError: err => { console.error(`[lfg] ${err.name}: ${err.message}`); ops.error("lfg", err); } });
     sched(async () => { await pollBundles(); }, 30 * 60_000, { onError: err => { console.error(`[bundles] ${err.name}: ${err.message}`); ops.error("bundle feed", err); } });
@@ -1308,7 +1319,8 @@ async function onInteraction(i, again = false) {
             }
             case "redeem": return await redeemUi.handle(i);
             case "compare": return await handlers.handleCompare(i);
-            case "steam": return i.options.getSubcommand() === "verify" ? await communityUi.verify(i) : await steamUi.handle(i);
+            case "steam": { const sub = i.options.getSubcommand(); return sub === "verify" ? await communityUi.verify(i) : sub === "inventory" ? await inventoryUi.handle(i) : await steamUi.handle(i); }
+            case "workshop": return await workshopUi.handle(i);
             case "profilecard": return await cardUi.handle(i);
             case "profile": return await profileUi.handle(i);
             case "bundle": return await dealUi.handleBundle(i);
