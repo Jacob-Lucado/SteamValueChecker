@@ -533,25 +533,26 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   //      the promo clips, with a few little ads in between. Right-click one to open what it's showing. ----
   const TVR = 150, TVLINKS = { invite: "https://steamvaluechecker.com/invite?src=blocklands", discord: "https://discord.gg/uCqSXgwSCQ", vote: `https://top.gg/bot/${document.body.dataset.client ?? ""}/vote`, site: "https://steamvaluechecker.com" };
   const TVSHOW = [
-    { video: "video/tv-promo.mp4", link: "invite" },
+    { video: "video/tv-promo.mp4?v=2", link: "invite" },
     { card: { title: "Add Steam Value Checker to your server", sub: "Price checks, deal alerts, wishlists and this whole Arcade, free.", url: "steamvaluechecker.com/invite" }, link: "invite" },
-    { video: "video/tv-arcade.mp4", link: "invite" },
+    { video: "video/tv-arcade.mp4?v=2", link: "invite" },
     { card: { title: "Never miss a sale again", sub: "Add games to your wishlist and the bot pings you the moment they drop.", url: "Type /wishlist in any server with the bot" }, link: "site" },
-    { video: "video/tv-studio.mp4", link: "site" },
+    { video: "video/tv-studio.mp4?v=2", link: "site" },
     { card: { title: "Come hang out with us", sub: "Game nights, giveaways and first looks at what's coming next.", url: "discord.gg/uCqSXgwSCQ" }, link: "discord" },
     { card: { title: "Enjoying Blocklands?", sub: "A vote on Top.gg helps more people find the bot. It takes ten seconds.", url: "top.gg: vote for Steam Value Checker" }, link: "vote" },
     { card: { title: "Game Night Arcade", sub: "Poker, pool, Voxel Strike, Wildbound and more. Start one from the Arcade menu.", url: "Right here in your server's Activity" }, link: "invite" },
   ];
   const tvVideo = document.createElement("video"); tvVideo.muted = true; tvVideo.playsInline = true; tvVideo.preload = "auto"; tvVideo.setAttribute("playsinline", "");
-  const tvVideoTex = new T.VideoTexture(tvVideo); tvVideoTex.colorSpace = T.SRGBColorSpace;
-  const tvCanvas = document.createElement("canvas"); tvCanvas.width = 1280; tvCanvas.height = 720; const tvCardTex = new T.CanvasTexture(tvCanvas); tvCardTex.colorSpace = T.SRGBColorSpace;
+  const tvVideoTex = new T.VideoTexture(tvVideo); tvVideoTex.colorSpace = T.SRGBColorSpace; tvVideoTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const tvCanvas = document.createElement("canvas"); tvCanvas.width = 1280; tvCanvas.height = 720; const tvCardTex = new T.CanvasTexture(tvCanvas); tvCardTex.colorSpace = T.SRGBColorSpace; tvCardTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const tvLogo = new Image(); tvLogo.src = "art/realm-tvlogo.png"; const tvMe = new Image(); tvMe.src = "art/realm-tvme.png";
   const tvScreenMat = new T.ShaderMaterial({ uniforms: { map: { value: tvCardTex }, uTime: uni.uTime },
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `uniform sampler2D map; uniform float uTime; varying vec2 vUv;
-      void main() { vec2 d = vUv - 0.5; vec2 uv = 0.5 + d * (1.0 + dot(d, d) * 0.06); vec3 c = texture2D(map, uv).rgb;
-        float scan = 0.9 + 0.1 * sin(uv.y * 900.0); float vig = 1.0 - dot(d, d) * 1.1; float flick = 0.97 + 0.03 * sin(uTime * 50.0);
-        gl_FragColor = vec4(c * scan * vig * flick * 1.08, 1.0);
+      void main() { vec2 d = vUv - 0.5; vec3 c = texture2D(map, vUv).rgb;
+        // just a hint of old TV: very faint scanlines and darker corners, so the picture stays sharp
+        float scan = 0.975 + 0.025 * sin(vUv.y * 1440.0); float vig = 1.0 - dot(d, d) * 0.35;
+        gl_FragColor = vec4(c * scan * vig, 1.0);
         #include <colorspace_fragment>
       }` });
   function tvCard(c) {
