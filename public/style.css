@@ -3086,3 +3086,6 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .ws-game-art img { width: 100%; aspect-ratio: 460 / 215; object-fit: cover; display: block; background: var(--panel); }
 .ws-game-info { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
 .ws-game-info .row { gap: 6px; flex-wrap: wrap; }
+.free-grid.hide-used .free-card.used { display: none; }
+.code-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.new-chip { background: color-mix(in srgb, #f5c542 20%, transparent); color: #f5c542; font-size: 11px; padding: 2px 8px; text-transform: uppercase; letter-spacing: .04em; }
