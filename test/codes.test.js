@@ -349,7 +349,7 @@ test("warframe: only the Active section is read, and 'Redeem for' is trimmed fro
 });
 
 test("community codes: one list being down does not hide the other, and a game is only 'complete' when its page answered", async () => {
-    const fetchImpl = async url => url.includes("ggrecon") ? { ok: false, status: 503 } : { ok: true, status: 200, text: async () => WF_HTML };
+    const fetchImpl = async url => url.includes("ggrecon") ? { ok: false, status: 503 } : url.includes("progameguides") ? { ok: true, status: 200, text: async () => WF_HTML } : { ok: false, status: 404 };
     const r = await fetchCommunityCodes({ fetchImpl, now: 5 });
     assert.deepEqual(r.complete, ["warframe"]);
     assert.equal(r.codes.length, 3); assert.equal(r.codes[0].key, "community:warframe:ANDROID-QV4RX");
