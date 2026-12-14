@@ -3,9 +3,9 @@
 import { randomBytes } from "node:crypto";
 import { upcomingSales } from "./salescal.js";
 
-export const OVERLAY_KINDS = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "song", "requests"];
+export const OVERLAY_KINDS = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price"];
 export const SCENE_MAX_ITEMS = 8;
-export const SCENE_KINDS = ["goal", "stats", "timer", "sale", "board", "playing", "free", "deals", "song", "requests"]; // what a scene may rotate through (alerts need their own live feed)
+export const SCENE_KINDS = ["goal", "stats", "timer", "sale", "board", "playing", "free", "deals"]; // what a scene may rotate through (alerts need their own live feed)
 export const OVERLAY_THEMES = ["classic", "glass", "neon", "gradient", "retro", "minimal", "steam", "cyber", "sunset"];
 export const OVERLAY_FONTS = ["Inter", "System", "Georgia", "Mono"];
 export const MAX_OVERLAYS = 12;

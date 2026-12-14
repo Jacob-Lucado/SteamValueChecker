@@ -298,6 +298,9 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     for (const [col, def] of MUSIC_EXTRA_COLUMNS) addColumn("music_settings", col, def);
     addColumn("drop_news", "video", "TEXT");
     addColumn("alert_subs", "owned_only", "INTEGER NOT NULL DEFAULT 0");
+    addColumn("streamify_now", "duration_ms", "INTEGER NOT NULL DEFAULT 0");
+    addColumn("streamify_now", "progress_ms", "INTEGER NOT NULL DEFAULT 0");
+    addColumn("streamify_now", "playing", "INTEGER NOT NULL DEFAULT 1");
     addColumn("shop_settings", "bump_win", "INTEGER NOT NULL DEFAULT 5");
     addColumn("partners", "banner", "TEXT");
     for (const [c, d] of [["verified", "INTEGER NOT NULL DEFAULT 0"], ["verify_code", "TEXT"], ["keys_open", "INTEGER NOT NULL DEFAULT 0"], ["spotlit", "INTEGER"]]) addColumn("indie_games", c, d);

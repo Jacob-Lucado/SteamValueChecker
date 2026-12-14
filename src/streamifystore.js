@@ -101,11 +101,14 @@ export function streamifyStore({ run, get, all, clean, now }) {
         setStreamifyNow(userId, s) {
             const title = clip(s.title, 200) ?? "", artist = clip(s.artist, 200) ?? "";
             const was = clean(get("SELECT title, artist FROM streamify_now WHERE user_id = ?", String(userId)));
-            run(`INSERT INTO streamify_now (user_id, title, artist, cover, song_id, player, requester, next, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            const ms = v => Math.max(0, Math.min(24 * 3600_000, Math.round(Number(v) || 0)));
+            run(`INSERT INTO streamify_now (user_id, title, artist, cover, song_id, player, requester, next, at, duration_ms, progress_ms, playing) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT(user_id) DO UPDATE SET title = excluded.title, artist = excluded.artist, cover = excluded.cover, song_id = excluded.song_id,
-                 player = excluded.player, requester = excluded.requester, next = excluded.next, at = excluded.at`,
+                 player = excluded.player, requester = excluded.requester, next = excluded.next, at = excluded.at,
+                 duration_ms = excluded.duration_ms, progress_ms = excluded.progress_ms, playing = excluded.playing`,
             String(userId), title, artist, httpsOrNull(s.cover), clip(s.songId, 200), clip(s.player, 20), clip(s.requester, 60),
-            s.next ? JSON.stringify({ title: clip(s.next.title, 200) ?? "", artist: clip(s.next.artist, 200) ?? "", requester: clip(s.next.requester, 60), cover: httpsOrNull(s.next.cover) }) : null, now());
+            s.next ? JSON.stringify({ title: clip(s.next.title, 200) ?? "", artist: clip(s.next.artist, 200) ?? "", requester: clip(s.next.requester, 60), cover: httpsOrNull(s.next.cover) }) : null, now(),
+            ms(s.durationMs), ms(s.progressMs), s.playing === false ? 0 : 1);
             const changed = Boolean(title) && (!was || was.title !== title || was.artist !== artist);
             if (changed) run("INSERT INTO streamify_plays (user_id, at, title, artist, requester, cover, player) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 String(userId), now(), title, artist, clip(s.requester, 60), httpsOrNull(s.cover), clip(s.player, 20));

@@ -2,10 +2,11 @@
 // public pages live under /streamify/* (Twitch login fallback, the update feed, the download, the logo).
 // Everything here is outside the dashboard's normal route table because the app isn't a browser: it sends PATCH requests,
 // a Bearer token instead of a cookie, and no dashboard headers.
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HttpError } from "./http.js";
+import { createStreamifyHelp } from "../streamifyhelp.js";
 
 const REPO = "Jacob-Lucado/Streamify";
 const ACCESS_TTL_S = 3600;
@@ -26,7 +27,47 @@ export const requestView = (r, uuid) => ({ queueid: r.id, uuid, trackid: r.track
 export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter, now = () => Date.now(), publicDir, twitchClientId = process.env.TWITCH_CLIENT_ID ?? "", fetchImpl = globalThis.fetch, origin = "https://steamvaluechecker.com" }) {
     // Short-lived access tokens handed out by /auth. Memory only: after a restart the app gets a 401 and signs in again by itself.
     const access = new Map();
+    const help = createStreamifyHelp({ publicDir });
     const sweep = () => { const t = now(); for (const [k, v] of access) if (v.exp < t) access.delete(k); };
+
+    // ----- the now-playing overlay feed: the same "np" events the music bot's overlay reads, so every overlay look works with it -----
+    const watchers = new Map(); // user id -> set of push functions, one per open overlay
+    let openFeeds = 0;
+    function npFor(userId) {
+        const r = db.streamifyNow(userId);
+        if (!r?.title) return { on: false, playing: false };
+        const t = now(), dur = (Number(r.duration_ms) || 0) / 1000, from = (Number(r.progress_ms) || 0) / 1000, playing = r.playing !== 0;
+        // The app only checks in when the song changes, so once a song should have ended a good while ago, the music has stopped
+        const quiet = dur ? t - r.at > Math.max(0, dur - from) * 1000 + 90_000 : t - r.at > 10 * 60_000;
+        if (quiet) return { on: false, playing: false };
+        const next = r.next?.title ? (r.next.artist ? `${r.next.title} by ${r.next.artist}` : r.next.title) : "";
+        return { on: true, playing, paused: !playing, id: `${r.title}|${r.artist}`, title: r.title.slice(0, 150), artist: r.artist.slice(0, 80), thumb: r.cover ?? "",
+            duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false };
+    }
+    const pushNow = userId => { for (const f of watchers.get(userId) ?? []) f(); };
+    function overlayFeed(req, res, url) {
+        const sid = url.searchParams.get("sid") ?? "", l = db.streamifyByUuid(sid);
+        if (!l) throw new HttpError(404, "This overlay link isn't valid any more. Copy it again from Overlay studio.");
+        const lim = limiter?.hit(clientIp(req));
+        if (lim && !lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
+        const mine = watchers.get(l.user_id) ?? new Set();
+        if (openFeeds >= 300 || mine.size >= 6) throw new HttpError(429, "This overlay is open in too many places.");
+        res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });
+        res.write("retry: 3000\n\n");
+        const born = now();
+        let over = false, timer = 0;
+        const push = () => { try { res.write(`event: np\ndata: ${JSON.stringify(npFor(l.user_id))}\n\n`); } catch { end(); } };
+        const end = () => {
+            if (over) return; over = true; clearInterval(timer); openFeeds--;
+            mine.delete(push); if (!mine.size && watchers.get(l.user_id) === mine) watchers.delete(l.user_id);
+            try { res.end(); } catch { /* already gone */ }
+        };
+        openFeeds++; mine.add(push); watchers.set(l.user_id, mine);
+        push();
+        timer = setInterval(() => { if (now() - born > 12 * 3600_000 || db.streamifyByUuid(sid)?.user_id !== l.user_id) return end(); push(); }, 5000);
+        req.on("close", end); res.on("error", end);
+        return true;
+    }
 
     function bearer(req) {
         const m = /^Bearer\s+(\S{10,200})$/i.exec(String(req.headers.authorization ?? ""));
@@ -114,6 +155,15 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             // The single Streamify.exe when the release has one; older releases only had the zip
             res.writeHead(302, { Location: r?.exe ?? r?.zip ?? `https://github.com/${REPO}/releases`, "Cache-Control": "no-store" }); res.end(); return true;
         }
+        if (req.method === "GET" && path === "/streamify/live") return overlayFeed(req, res, url);
+        // Help pages the app links to (public, no sign-in)
+        const helpAt = path.match(/^\/streamify\/help(?:\/([a-z0-9-]*))?\/?$/i);
+        if (req.method === "GET" && helpAt) {
+            const html = await help.render(helpAt[1] || "index");
+            if (!html) { res.writeHead(302, { Location: "/streamify/help/", "Cache-Control": "no-store" }); res.end(); return true; }
+            send(res, 200, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=600", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": pageCsp(html) }); return true;
+        }
+        if (req.method === "GET" && path === "/streamify/queue") { send(res, 200, QUEUE_PAGE, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": QUEUE_CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" }); return true; }
         if (path.startsWith("/streamify/")) return false; // anything else under /streamify is the dashboard page itself
 
         // ----- the app's API -----
@@ -147,8 +197,10 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
                 db.setStreamifyNow(a.userId, {
                     title: pick(body, "Title", "title") ?? "", artist: pick(body, "Artists", "artists", "artist") ?? "", cover: body?.cover, songId: body?.song_id,
                     player: body?.playertype, requester: pick(body, "Requester", "requester"),
-                    next: n && (n.title || n.artist) ? { title: n.title, artist: n.artist, requester: n.requester, cover: n.albumcover } : null
+                    next: n && (n.title || n.artist) ? { title: n.title, artist: n.artist, requester: n.requester, cover: n.albumcover } : null,
+                    durationMs: body?.duration_ms, progressMs: body?.progress_ms, playing: body?.playing
                 });
+                pushNow(a.userId);
                 ok(res, {}); return true;
             }
             case "GET /queue": { // public by the widget id, as it always was (overlays read it)
@@ -197,3 +249,41 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
 
     return { handle, latestRelease };
 }
+
+/** A tight policy for our own self-contained pages: only their exact inline script and style may run. */
+const hashes = (html, tag) => [...html.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g"))].map(m => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join(" ");
+export const pageCsp = html => `default-src 'none'; script-src ${hashes(html, "script") || "'none'"}; style-src ${hashes(html, "style") || "'none'"}; img-src 'self' https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+
+/** The app's "open the queue in a browser" page: the open song requests, refreshed every few seconds. */
+function queuePage() {
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Song requests · Streamify</title>
+<link rel="icon" type="image/png" href="/streamify/logo.png"><style>
+:root{--bg:#0f1724;--panel:#162134;--panel2:#1b2a40;--line:rgba(148,176,214,.14);--text:#cdd9e8;--muted:#8396ad;--accent:#4da3ff;--accent2:#7c6cff;--head:#eef4fb}
+@media (prefers-color-scheme:light){:root{--bg:#e4eaf3;--panel:#f4f7fb;--panel2:#e6edf6;--line:rgba(20,40,80,.2);--text:#1f2d44;--muted:#4a5c75;--accent:#165fc0;--accent2:#6a55ec;--head:#0f1b2d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 18px}h1{display:flex;align-items:center;gap:12px;margin:0 0 4px;color:var(--head);font-size:26px}h1 img{width:34px;height:34px;border-radius:9px}
+p.sub{margin:0 0 20px;color:var(--muted)}ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li{display:grid;grid-template-columns:34px 56px 1fr auto;gap:12px;align-items:center;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+li .n{font-weight:700;color:var(--muted);text-align:center}li img,li .ph{width:56px;height:56px;border-radius:10px;object-fit:cover;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+li b{display:block;color:var(--head);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li span{color:var(--muted);font-size:13.5px}li .who{font-size:13px;color:var(--muted);text-align:right}
+li:first-child{border-color:var(--accent)}.empty{padding:28px;text-align:center;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:14px}
+li>div{min-width:0}
+</style></head><body><main><h1><img src="/streamify/logo.png" alt="">Song requests</h1><p class="sub" id="sub">Loading the queue…</p><ol id="q"></ol></main>
+<script>
+const id=new URLSearchParams(location.search).get("id")||"",q=document.getElementById("q"),sub=document.getElementById("sub");
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+async function load(){
+  if(!/^[0-9a-f]{32}$/i.test(id)){sub.textContent="This link is missing its queue id. Open it again from Streamify.";return}
+  try{
+    const r=await fetch("/api/streamify/v1/queue?uuid="+encodeURIComponent(id),{cache:"no-store"});const list=r.ok?await r.json():[];
+    sub.textContent=list.length?list.length+(list.length===1?" song":" songs")+" waiting. Updates by itself.":"Updates by itself.";
+    q.replaceChildren(...(list.length?list.map((s,i)=>{const li=el("li");li.append(el("span","n",String(i+1)));
+      if(/^https:/.test(s.albumcover||"")){const im=el("img");im.src=s.albumcover;im.alt="";im.referrerPolicy="no-referrer";li.append(im)}else li.append(el("div","ph"));
+      const d=el("div");d.append(el("b",null,s.title||"Unknown song"),el("span",null,s.artist||""));li.append(d,el("div","who",s.requester?"Requested by "+s.requester:""));return li})
+      :[el("div","empty","No song requests right now.")]));
+  }catch{sub.textContent="Couldn't load the queue. Trying again…"}
+}
+load();setInterval(load,8000);
+</script></body></html>`;
+}
+const QUEUE_PAGE = queuePage(), QUEUE_CSP = pageCsp(QUEUE_PAGE);

@@ -7,7 +7,7 @@
   const hex = (k, d) => (/^[0-9a-fA-F]{6}$/.test(q.get(k) || "") ? "#" + q.get(k) : d);
   const pick = (k, list, d) => (list.includes(q.get(k)) ? q.get(k) : d);
   const cfg = {
-    token: q.get("token") || "", demo: q.has("demo") && q.get("demo") !== "0",
+    token: q.get("token") || "", sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", demo: q.has("demo") && q.get("demo") !== "0",
     style: pick("style", ["card", "minimal", "bar", "square", "vinyl", "neon", "poster", "ticker", "compact"], "card"), theme: pick("theme", ["dark", "light", "glass", "clear"], "dark"),
     accent: hex("accent", "#4da3ff"), accent2: hex("accent2", "#7c6cff"), scale: num("scale", 1, 0.5, 3),
     anchor: pick("anchor", ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"], "bl"),
@@ -169,5 +169,18 @@
     });
     try { window.parent.postMessage({ svc: "ready" }, location.origin); } catch { /* not framed */ }
   }
-  if (cfg.feed) fed(); else if (cfg.demo) demo(); else if (cfg.token) live();
+  // Music from the Streamify desktop app instead of the Discord bot. Same events, so every look works the same.
+  function streamify() {
+    if (!window.EventSource) return;
+    const es = new EventSource(`/streamify/live?sid=${encodeURIComponent(cfg.sfy)}`);
+    es.addEventListener("np", e => { try { onNp(JSON.parse(e.data)); } catch { /* skip */ } });
+    // The app doesn't send sound levels, so the visualizer gets a soft bounce while a song plays
+    if (cfg.viz) setInterval(() => {
+      if (!song.playing) return;
+      const tt = performance.now() / 1000;
+      for (let b = 0; b < BANDS; b++) aim[b] = Math.max(0, Math.min(1, (0.3 + 0.25 * Math.sin(tt * 4.2 + b * 0.6) + 0.12 * Math.sin(tt * 9.1 + b * 1.7)) * (1 - b / 44)));
+      vFresh = performance.now();
+    }, 50);
+  }
+  if (cfg.feed) fed(); else if (cfg.demo) demo(); else if (cfg.sfy) streamify(); else if (cfg.token) live();
 })();

@@ -17,6 +17,8 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
         return {
             linked: Boolean(l),
             link: l ? { hint: l.token_hint, created: l.created, lastSeen: l.last_seen ?? null, twitch: Boolean(l.twitch_id) } : null,
+            // Ties the now-playing overlay to this account. It's the same id the app's song request widget has always used.
+            overlayId: l?.uuid ?? null,
             // "live" = the app reported a song in the last 10 minutes
             now: np && np.title ? { title: np.title, artist: np.artist, cover: np.cover, requester: np.requester, player: np.player, next: np.next, at: np.at, live: t - np.at < 10 * 60_000 } : null,
             queue: db.streamifyQueue(userId, 50).map(r => ({ id: r.id, title: r.title, artist: r.artist, requester: r.requester, cover: r.albumcover, length: r.length, player: r.player })),

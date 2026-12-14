@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.247", date: "2026-12-14", title: "Streamify on the Now playing overlay", items: [
+        "Overlay studio → Now playing has a new **Music from** switch. Pick **Streamify app** and every now-playing look (card, spinning record, neon, poster and the rest) shows what Streamify is playing, with the progress bar, cover and up next. It gets its own link that isn't tied to a server.",
+        "The two Streamify overlays that briefly showed up under Goal bars are gone. They failed to save, and the Now playing tab does the job better.",
+        "Streamify now has help pages at steamvaluechecker.com/streamify/help, including a step-by-step guide to getting your Spotify Client ID. Every help button in the app opens these pages.",
+        "The app's \"open the queue in a browser\" button now opens a live song request page here."
+    ] },
     { version: "2026.12.246", date: "2026-12-14", title: "Streamify", items: [
         "New: **Streamify**, a free desktop app for streamers (Windows). It shows what you're playing from Spotify, SoundCloud, YouTube Music and other players, takes Twitch song requests from chat and channel points, and links to your account here.",
         "Its page is under Creators → Streamify: link the app with a token, see the current song and the request queue live, your top songs and requesters for the last 30 days, and a day-by-day recap of what played on stream.",

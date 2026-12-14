@@ -17,11 +17,11 @@
     return e;
   }
 
-  window.SvcOverlayPanel = function create({ api, toast, getData, getGuild, storeKey = "svc_overlay_opts" }) {
+  window.SvcOverlayPanel = function create({ api, toast, getData = () => null, getGuild = () => "", storeKey = "svc_overlay_opts", streamify = false }) {
     const o = { ...DEFAULTS };
     try { Object.assign(o, JSON.parse(localStorage.getItem(storeKey) || "{}")); } catch { /* start fresh */ }
     const save = () => { try { localStorage.setItem(storeKey, JSON.stringify(o)); } catch { /* storage blocked */ } };
-    const S = { token: null, base: location.origin + "/overlay", guild: "", loaded: false };
+    const S = { token: null, sfy: null, base: location.origin + "/overlay", guild: "", loaded: false };
 
     // ---- what is playing, on a clock that only gets nudged by each refresh, so the bar glides ----
     const clock = { id: "", pos: 0, at: 0, running: false };
@@ -37,14 +37,15 @@
     // ---- the URL for the preview and the real link ----
     const params = kind => {
       const p = new URLSearchParams();
-      if (kind === "link") p.set("token", S.token); else if (kind === "feed") p.set("feed", "parent"); else p.set("demo", "1");
+      if (kind === "link") { if (streamify) p.set("streamify", S.sfy); else p.set("token", S.token); } else if (kind === "feed") p.set("feed", "parent"); else p.set("demo", "1");
       p.set("style", o.style); p.set("theme", o.theme); p.set("accent", o.accent); if (o.scale !== 1) p.set("scale", String(o.scale)); p.set("anchor", o.anchor);
       for (const k of ["art", "progress", "viz", "label", "next", "bg", "opacity"]) if (o[k] !== DEFAULTS[k]) p.set(k, String(o[k]));
       if (o.mode === "popup") { p.set("mode", "popup"); p.set("hold", String(o.hold)); }
       if (o.pause !== DEFAULTS.pause) p.set("pause", String(o.pause));
       return p.toString();
     };
-    const src = () => "/overlay?" + params(o.preview === "demo" ? "demo" : "feed");
+    // Streamify previews read the real feed straight away (it's the same thing OBS will see); the bot's preview gets fed from this page
+    const src = () => "/overlay?" + params(o.preview === "demo" ? "demo" : streamify ? (S.sfy ? "link" : "demo") : "feed");
 
     // ---- the preview ----
     const frame = h("iframe", { class: "ovp-frame", title: "Preview of the stream overlay", loading: "lazy" });
@@ -59,6 +60,7 @@
       else { frame.style.width = "100%"; frame.style.height = "100%"; frame.style.transform = "none"; stage.style.height = ""; }
     }
     function pushNp() {
+      if (streamify) { now.textContent = o.preview === "live" ? (S.sfy ? "Showing what Streamify is playing right now. Nothing shows while the app is quiet, so flip to the demo reel to see the looks." : "") : "Showing the demo reel: made-up songs so you can see the fades and the song swap."; return; }
       const d = getData(), st = d?.status, t = st?.current; let np;
       if (!st?.active || !t) np = { on: false };
       else np = { on: true, playing: Boolean(st.playing), paused: Boolean(st.paused), id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? ""), artist: String(t.artist ?? ""), thumb: /^https:/.test(t.thumb ?? "") ? t.thumb : "", duration: t.duration || 0, live: Boolean(t.live || st.live), position: clockNow(), next: st.next?.[0]?.title ?? "", auto: Boolean(t.auto), volume: st.volume };
@@ -103,14 +105,26 @@
     function paintUrl() {
       const [w, hh] = SIZES[o.style].map(n => Math.round(n * o.scale));
       size.textContent = `In OBS: add a Browser source, paste the link, set the width to ${w} and the height to ${hh} (or the size of your whole scene and pick where it sits above). Leave "Shutdown source when not visible" off for the smoothest fades.`;
-      if (S.token) url.value = `${S.base}?${params("link")}`;
+      if (streamify ? S.sfy : S.token) url.value = `${S.base}?${params("link")}`;
     }
     function drawLink(on) {
+      if (streamify) {
+        if (!on) { S.sfy = null; size.hidden = true; linkBox.replaceChildren(h("p", { class: "ovp-note", text: "Link the Streamify app to your account first. Your link shows up here as soon as it's connected." }), h("a", { class: "ovp-btn", href: "/streamify", text: "Set up Streamify" })); return; }
+        size.hidden = false; paintUrl();
+        linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy), h("p", { class: "ovp-note", text: "Anyone with this link can see the song Streamify is playing, nothing else. It stays the same if you make a new app token, and stops working if you unlink the app." }));
+        return;
+      }
       if (!on) { S.token = null; size.hidden = true; linkBox.replaceChildren(h("p", { class: "ovp-note", text: "No link yet for this server. This link is yours alone: it's made for your account, so nobody else shares it and resetting it only affects you. Anyone who has it can see the song that's playing here, nothing else." }), h("div", { class: "ovp-row" }, make)); return; }
       size.hidden = false; paintUrl();
       linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy), h("div", { class: "ovp-row" }, reset, off), h("p", { class: "ovp-note", text: "Keep it private like a password. Make a new link any time and the old one stops working. It also stops working if you lose your streamer or moderator role." }));
     }
     async function load() {
+      if (streamify) {
+        S.loaded = true;
+        try { const r = await api("/api/streamify"); S.sfy = r.overlayId || null; drawLink(Boolean(S.sfy)); if (o.preview === "live") frame.src = src(); }
+        catch (e) { linkBox.replaceChildren(h("p", { class: "ovp-note", text: e.message })); }
+        return;
+      }
       const g = getGuild(); S.guild = g; S.loaded = true;
       try { const r = await api("/api/music/overlay?guild=" + encodeURIComponent(g)); if (g !== S.guild) return; S.token = r.token; S.base = r.base || S.base; drawLink(r.on); }
       catch (e) { linkBox.replaceChildren(h("p", { class: "ovp-note", text: e.message })); }
@@ -130,10 +144,10 @@
       box("art", "Cover art"), box("progress", "Progress bar"), box("viz", "Live visualizer"), box("label", "“Now playing” label"), box("next", "Up next"));
 
     const el = h("div", { class: "ovp" },
-      h("p", { class: "ovp-note", text: "A compact now-playing card for your stream. It fades in when a song starts, swaps with a shine when it changes, and fades out when the music stops. The preview below shows what is playing right now. Pick a look, then paste your link into OBS." }),
+      h("p", { class: "ovp-note", text: streamify ? "The same now-playing card, fed by the Streamify app on your PC instead of the Discord bot. It fades in when a song starts, swaps with a shine when it changes, and fades out when the music stops. Pick a look, then paste your link into OBS." : "A compact now-playing card for your stream. It fades in when a song starts, swaps with a shine when it changes, and fades out when the music stops. The preview below shows what is playing right now. Pick a look, then paste your link into OBS." }),
       h("div", { class: "ovp-bar" }, seg("preview", "Preview", [["live", "What's playing now"], ["demo", "Demo reel"]]), seg("backdrop", "Behind it", [["checker", "Transparent"], ["game", "Game scene"], ["bright", "Bright"]]), seg("view", "View", [["close", "Close-up"], ["scene", "Full 1080p scene"]]),
         h("button", { class: "ovp-mini", type: "button", text: "↻ Replay", onclick: () => { frame.src = src() + "&r=" + Date.now(); } })),
-      stage, now, options, h("h3", { class: "ovp-h", text: "Your own link for this server" }), linkBox, size);
+      stage, now, options, h("h3", { class: "ovp-h", text: streamify ? "Your own link" : "Your own link for this server" }), linkBox, size);
     paintSegs(); frame.src = src(); sizeStage();
     if (window.ResizeObserver) new ResizeObserver(sizeStage).observe(stage);
     frame.addEventListener("load", pushNp);
@@ -144,6 +158,7 @@
       el,
       /** Call after every refresh of the music data. */
       update() {
+        if (streamify) { if (!S.loaded) load(); pushNp(); return; }
         const d = getData(); if (!d) return;
         el.hidden = !d.access?.canStream; if (el.hidden) return;
         syncClock(); pushNp();
@@ -151,7 +166,7 @@
       },
       /** The studio hands over the visualizer levels it already receives. */
       viz(m) { if (o.preview === "live" && el.isConnected && el.offsetParent !== null) { try { frame.contentWindow.postMessage({ svc: "viz", m }, location.origin); } catch { /* not ready */ } } },
-      reload() { S.loaded = false; if (getData()?.access?.canStream) load(); },
+      reload() { S.loaded = false; if (streamify) { load(); return; } if (getData()?.access?.canStream) load(); },
       destroy() { clearInterval(feed); }
     };
   };

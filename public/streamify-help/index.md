@@ -1,0 +1,37 @@
+# Streamify help
+
+**Streamify** is a free Windows app for streamers. It shows what you're playing in OBS, takes song requests from Twitch chat and channel points, and works with Spotify, YouTube Music, SoundCloud and more.
+
+**Download:** [Get Streamify](https://steamvaluechecker.com/streamify) · **Your Streamify page:** [steamvaluechecker.com/streamify](https://steamvaluechecker.com/streamify) · **Questions:** [Discord](https://discord.gg/uCqSXgwSCQ)
+
+---
+
+## Start here
+
+- [Getting started](Getting-Started): install and the first-run setup
+- [Spotify setup](Spotify-setup): get your Client ID and link Spotify
+- [Twitch setup](Twitch-setup): link your channel
+- [Song requests](Song-requests): channel points and `!ssr`
+- [Linking Steam Value Checker](Steam-Value-Checker-link): your token, overlays and stats
+
+## Music players
+
+- [Music sources](Music-sources)
+- [SoundCloud](SoundCloud)
+- [Pear (YouTube Music)](Pear-YouTube-Music)
+- [YTM Desktop](YTM-Desktop)
+- [YouTube Data API key](YouTube-Data-API-Key)
+- [Spotify fetching, Test Mode, and live gating](Spotify-fetching-Test-Mode-and-live-gating)
+
+## Overlays
+
+- [Widget and OBS](Widget-and-OBS)
+- [Web server and API](Web-server-and-API)
+- [WebSocket commands](WebSocket-commands)
+- [WebSocket data stream](WebSocket-data)
+
+## Reference
+
+- [Settings reference](Settings-reference)
+- [Twitch commands](Twitch-commands)
+- [Troubleshooting](Troubleshooting)

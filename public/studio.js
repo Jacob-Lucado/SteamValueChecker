@@ -8,7 +8,7 @@
       let d;
       try { d = await api("/api/overlays"); } catch (e) { return app.replaceChildren(pageHead("Overlay studio", ""), h("div", { class: "notice warn", text: e.message })); }
       const KIND = { goal: ["Goal bar", "A progress bar toward a number you pick"], stats: ["Server stats", "Live member and boost counts"], timer: ["Timer", "Count down to a time, or count up from one"],
-        alerts: ["Alerts", "A pop-up for each new member or boost"], board: ["Leaderboard", "Your server's top XP members"], poll: ["Poll", "Ask your Discord a question and show the votes live"], playing: ["Who is playing", "Members playing a game right now"], price: ["Game price", "Price, lowest ever and a buy-or-wait call for one game"], deals: ["Best deals", "The biggest discounts on Steam right now"], free: ["Free games", "The free games you can claim right now"], sale: ["Sale countdown", "Counts down to the next big Steam sale"], scene: ["Scene", "One link that rotates through your other overlays"], song: ["Now playing (Streamify)", "The song playing in your Streamify app, with who requested it"], requests: ["Song requests (Streamify)", "Your Twitch song request queue from Streamify"] };
+        alerts: ["Alerts", "A pop-up for each new member or boost"], board: ["Leaderboard", "Your server's top XP members"], poll: ["Poll", "Ask your Discord a question and show the votes live"], playing: ["Who is playing", "Members playing a game right now"], price: ["Game price", "Price, lowest ever and a buy-or-wait call for one game"], deals: ["Best deals", "The biggest discounts on Steam right now"], free: ["Free games", "The free games you can claim right now"], sale: ["Sale countdown", "Counts down to the next big Steam sale"], scene: ["Scene", "One link that rotates through your other overlays"] };
       const SIZE = { song: [520, 150], requests: [460, 300], poll: [460, 280], free: [460, 220], deals: [460, 220], price: [460, 220], board: [420, 330], playing: [460, 220], goal: [520, 120], stats: [380, 140], timer: [440, 150], alerts: [900, 150], sale: [480, 180], scene: [520, 180] };
       const sampleData = (k, cfg, value) => k === "song" ? { on: true, title: "Midnight City", artist: "M83", cover: null, requester: "Alex", next: { title: "Starboy", artist: "The Weeknd" } } : k === "requests" ? { rows: [{ title: "Midnight City", artist: "M83", requester: "Alex" }, { title: "Starboy", artist: "The Weeknd", requester: "Sam" }, { title: "Dreams", artist: "Fleetwood Mac", requester: "Riley" }, { title: "Blinding Lights", artist: "The Weeknd", requester: "Jo" }, { title: "Feel Good Inc.", artist: "Gorillaz", requester: "Kai" }].slice(0, cfg.limit || 5) } : k === "goal" ? { current: cfg.source === "manual" ? Number(value) || 0 : Math.round(cfg.target * 0.6), target: cfg.target, pct: cfg.source === "manual" ? Math.max(0, Math.min(100, Math.round((Number(value) || 0) / cfg.target * 100))) : 60 } : k === "stats" ? { members: 1280, boosts: 14 } : k === "board" ? { rows: [["Alex", 12, 4210], ["Sam", 9, 2890], ["Riley", 7, 1760], ["Jo", 5, 940], ["Kai", 3, 410]].slice(0, cfg.limit || 5).map(([name, level, xp]) => ({ name, level, xp })) } : k === "playing" ? { games: [{ game: "Deep Rock Galactic", count: 4, names: ["Alex", "Sam", "Riley"] }, { game: "Hades II", count: 1, names: ["Jo"] }] } : k === "price" ? { game: { title: cfg.gameName || "Hades II", price: 17.99, currency: "USD", shop: "Steam", msrp: 29.99, atl: 14.99, verdict: "lean_buy" } } : k === "deals" ? { deals: [{ title: "Hades II", cut: 40, price: 17.99, currency: "USD" }, { title: "Balatro", cut: 25, price: 10.49, currency: "USD" }, { title: "Elden Ring", cut: 35, price: 38.99, currency: "USD" }, { title: "Hollow Knight", cut: 50, price: 7.49, currency: "USD" }].slice(0, cfg.limit || 4) } : k === "free" ? { games: [{ title: "Hades", shop: "Epic", expiry: new Date(Date.now() + 2 * 86400000).toISOString() }, { title: "Balatro", shop: "GOG", expiry: null }, { title: "Dead Cells", shop: "Steam", expiry: new Date(Date.now() + 5 * 3600000).toISOString() }].slice(0, cfg.limit || 4) } : k === "sale" ? { name: "Steam Winter Sale", start: Date.now() + 6 * 86400_000 + 4 * 3600_000, end: Date.now() + 24 * 86400_000, live: false } : { at: cfg.at, mode: cfg.mode };
       let sel = d.overlays[0]?.token ?? null, draft = null, frameTimer = 0, connTimer = 0;
@@ -196,7 +196,29 @@
       paintList(); paintEditor(); show(tab);
 
     /** The now-playing card for OBS, with a server picker. Same panel the music page used to carry. */
+    /** The Now playing tab: music from the Discord bot, or from the Streamify app. Same looks either way. */
     function nowPlayingOverlayPanel() {
+      let src = "bot"; try { src = localStorage.getItem("svc_np_src") === "streamify" ? "streamify" : "bot"; } catch { /* fine */ }
+      const pick = h("div", { class: "chips", role: "radiogroup", "aria-label": "Where the music comes from" }), body = h("div");
+      const show = key => {
+        src = key; try { localStorage.setItem("svc_np_src", key); } catch { /* fine */ }
+        pick.replaceChildren(h("span", { class: "muted small", text: "Music from " }), ...[["bot", "Discord music bot"], ["streamify", "Streamify app"]].map(([k, label]) => h("button", { type: "button", role: "radio", class: "chip-btn" + (k === key ? " on" : ""), "aria-checked": String(k === key), text: label, onclick: () => show(k) })));
+        body.replaceChildren(key === "streamify" ? streamifyNpPanel() : botNpPanel());
+      };
+      show(src);
+      return h("div", null, h("div", { class: "panel" }, pick), body);
+    }
+    function streamifyNpPanel() {
+      const wrap = h("div");
+      (async () => {
+        try { await overlayAssets(); } catch { wrap.replaceChildren(h("div", { class: "notice warn", text: "The overlay couldn't load. Refresh and try again." })); return; }
+        const ov = window.SvcOverlayPanel({ api, toast, storeKey: "svc_sfy_ov", streamify: true });
+        wrap.append(h("div", { class: "panel" }, h("h3", { text: "Now playing overlay for Streamify" }), ov.el));
+        ov.update();
+      })();
+      return wrap;
+    }
+    function botNpPanel() {
       const servers = state.me.servers.filter(g => g.bot !== false);
       if (!servers.length) return h("div", { class: "notice warn", text: "The bot is not in any of your servers yet. Add it from the Servers page." });
       const guild = serverPicker(servers, currentParam());

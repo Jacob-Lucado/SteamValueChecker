@@ -38,7 +38,8 @@
           h("h2", { text: "Streamify" }),
           h("p", { class: "muted", text: "Your music on stream. Shows what's playing from Spotify, SoundCloud, YouTube Music and more, takes Twitch song requests from chat and channel points, and feeds your overlays here." }),
           h("div", { class: "row" },
-            r && r.download ? downloadButton(r) : h("span", { class: "chip dim", text: "First release coming soon" }))));
+            r && r.download ? downloadButton(r) : h("span", { class: "chip dim", text: "First release coming soon" }),
+            h("a", { class: "btn gray", href: "/streamify/help/", target: "_blank", rel: "noopener", text: "Setup guides" }))));
     }
 
     function steps() {
