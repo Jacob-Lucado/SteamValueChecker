@@ -7,7 +7,7 @@ import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 import { WebSocketServer } from "ws";
-import { makeWorld, moveBody, raycast, solid, isCrop, isDoor, ANIMALS, PEOPLE, SEA, CHEST_SLOTS, ARROW, stackOf, breakable, dropOf, placeable, damageOf, needsFloor, dayFrac, isNight, BLOCKS, ITEMS, MOBS, LOOKS, ARMOR_SLOTS, B, H, TICK, REACH, MAX_HP, DAY_MS, PLAYER, LOOT, RARITY } from "../public/activity/realmworld.js";
+import { makeWorld, moveBody, raycast, solid, isCrop, isDoor, ANIMALS, PEOPLE, SEA, CHEST_SLOTS, ARROW, stackOf, breakable, dropOf, placeable, damageOf, needsFloor, dayFrac, isNight, BLOCKS, ITEMS, MOBS, LOOKS, ARMOR_SLOTS, B, H, TICK, REACH, MAX_HP, DAY_MS, PLAYER, LOOT, RARITY, RECIPES, TRADES } from "../public/activity/realmworld.js";
 
 const DIR = join(dirname(process.env.DATABASE_PATH || "data/steamvaluechecker.db"), "realms");
 const MAX_EDITS = 250_000, SAVE_MS = 45_000, SLOTS = 36;
@@ -86,7 +86,12 @@ function player(W, u) {
   const p = { id: u.id, name: u.name ?? was?.name ?? "Player", avatar: u.avatar ?? null, look: was?.look ?? lookOf(u.id), x: 0, y: 0, z: 0, yaw: was?.yaw ?? 0, pitch: 0,
     hp: Math.max(4, was?.hp ?? MAX_HP), inv: Array.isArray(was?.inv) ? was.inv.slice(0, SLOTS) : null, armor: was?.armor && typeof was.armor === "object" ? was.armor : {}, held: was?.held ?? 0, spawn: was?.spawn ?? null,
     stats: { kills: 0, mined: 0, placed: 0, deaths: 0, ...(was?.stats ?? {}) }, sock: null, seen: 0, lastIn: 0, dead: false, deadUntil: 0, hurtAt: 0, atkAt: 0, eatAt: 0, act: null, actAt: 0, pend: [] };
-  if (was && Number.isFinite(was.x)) Object.assign(p, { x: was.x, y: was.y, z: was.z }); else [p.x, p.y, p.z] = W.spawn;
+  if (was && Number.isFinite(was.x)) Object.assign(p, { x: was.x, y: was.y, z: was.z });
+  else {
+    // new faces show up in a little circle around spawn, not all on the same block
+    const a = W.players.size * 2.4, x = Math.floor(W.spawn[0] + Math.cos(a) * 2.5), z = Math.floor(W.spawn[2] + Math.sin(a) * 2.5), gy = W.world.ground(x, z);
+    if (W.players.size && gy > SEA && Math.abs(gy + 1 - W.spawn[1]) < 4) [p.x, p.y, p.z] = [x + 0.5, gy + 1, z + 0.5]; else [p.x, p.y, p.z] = W.spawn;
+  }
   // the starting kit for someone new
   if (!p.inv) { p.inv = Array(SLOTS).fill(null); p.inv[0] = { id: 104, n: 1 }; p.inv[1] = { id: 105, n: 1 }; p.inv[2] = { id: B.TORCH, n: 8 }; p.inv[3] = { id: 108, n: 3 }; }
   // never start inside a block (someone may have built where you logged off)
@@ -178,7 +183,7 @@ function fishTick(W, now) {
     if (now < F.until) continue;
     p.fishing = null;
     const r = Math.random(), got = r < 0.62 ? { id: 141, n: 1 } : r < 0.72 ? { id: 141, n: 2 } : r < 0.8 ? { id: 100, n: rint(1, 3) } : r < 0.88 ? { id: 125, n: rint(1, 2) } : r < 0.93 ? { id: 137, n: 2 } : r < 0.97 ? { id: 110, n: 1 } : r < 0.995 ? { id: 126, n: 1 } : { id: "w", key: BLADES[Math.floor(Math.random() * BLADES.length)], r: "epic" };
-    send(p, { t: "fish", done: true, caught: true }); send(p, { t: "got", items: [got], from: "fish" }); emit(W, { e: "splash", x: F.x, y: F.y, z: F.z });
+    send(p, { t: "fish", done: true, caught: true }); give(p, [got], { from: "fish" }); emit(W, { e: "splash", x: F.x, y: F.y, z: F.z });
   }
 }
 // villagers live in villages: keep a few about whenever someone's nearby, and dungeons keep a guard or two
@@ -475,7 +480,7 @@ function breakBlock(W, p, x, y, z, now) {
   const id = W.world.get(x, y, z);
   if (p.dead || !breakable(id) || eyeDist(p, x, y, z) > REACH + 1.5 || y < 1) return send(p, { t: "set", x, y, z, b: id });
   if (BLOCKS[id]?.chest && (W.crates.get(`${x},${y},${z}`) ?? []).some(Boolean)) { send(p, { t: "set", x, y, z, b: id }); return send(p, { t: "note", text: "Empty the chest before you break it." }); }
-  if (BLOCKS[id]?.loot && !W.crates.has(`${x},${y},${z}`)) { const spill = lootFor(W, x, y, z).filter(Boolean); if (spill.length) send(p, { t: "got", items: spill }); }
+  if (BLOCKS[id]?.loot && !W.crates.has(`${x},${y},${z}`)) { const spill = lootFor(W, x, y, z).filter(Boolean); if (spill.length) give(p, spill); }
   if (BLOCKS[id]?.chest) W.crates.delete(`${x},${y},${z}`);
   if (isDoor(id)) { const oy = BLOCKS[id].door === "bottom" ? y + 1 : y - 1; if (isDoor(W.world.get(x, oy, z))) { W.world.set(x, oy, z, 0); emit(W, { e: "set", x, y: oy, z, b: 0 }); } }
   const got = []; const give = (gid, n = 1) => { if (gid !== null && gid !== undefined) got.push({ id: gid, n }); };
@@ -494,7 +499,7 @@ function breakBlock(W, p, x, y, z, now) {
   if (needsFloor(up)) { W.world.set(x, y + 1, z, 0); emit(W, { e: "set", x, y: y + 1, z, b: 0 }); if (up === B.WHEAT) { give(107); give(118); } else if (isCrop(up)) give(118); else if (up !== B.TALL_GRASS) give(dropOf(up)); W.crops.delete(`${x},${y + 1},${z}`); }
   W.crops.delete(`${x},${y},${z}`);
   p.stats.mined++; W.dirty = true;
-  if (got.length) send(p, { t: "got", items: got });
+  if (got.length) give(p, got);
 }
 function placeBlock(W, p, x, y, z, id) {
   const here = W.world.get(x, y, z);
@@ -533,10 +538,42 @@ function damageMob(W, m, p, dmg, now, crit = false, from = p) {
     emit(W, { e: "kill", id: m.id, by: p.id, type: m.type });
     if (m.type === "slime") for (let k = 0; k < 2; k++) { const S = MOBS.slimelet, add = { id: W.seq++, type: "slimelet", x: m.x + (k ? 0.4 : -0.4), y: m.y + 0.3, z: m.z, vx: 0, vy: 4, vz: 0, yaw: 0, hp: S.hp, max: S.hp, atkAt: now + 900, state: "walk", look: 0, ground: false, burn: 0, hitAt: 0, hopAt: now + 400 }; W.mobs.set(add.id, add); }
     if (m.type === "colossus") emit(W, { e: "bossdown", by: p.id, name: p.name });
-    const got = mobLoot(m.type, W.blood); if (got.length) send(p, { t: "got", items: got, from: m.type });
+    const got = mobLoot(m.type, W.blood); if (got.length) give(p, got, { from: m.type });
   }
 }
 // keep someone's pack the way their browser has it, as long as it looks like a pack
+// ---- the server's copy of everyone's pack ----
+// Your browser moves things around in your pack and shows changes right away, but only the server hands out new
+// items. Every drop, craft and trade happens here too, and a pack your browser sends back can only ever hold what
+// the server's copy holds (moved around, or less of it). Anything else gets the server's copy sent back.
+const invKey = s => (s.id === "w" ? `w:${s.key}:${s.r}` : String(s.id));
+function invTally(inv, armor) {
+  const t = new Map();
+  for (const s of inv ?? []) if (s) t.set(invKey(s), (t.get(invKey(s)) ?? 0) + (s.id === "w" ? 1 : s.n));
+  for (const k of ARMOR_SLOTS) if (armor?.[k] != null) t.set(String(armor[k]), (t.get(String(armor[k])) ?? 0) + 1);
+  return t;
+}
+const invCount = (p, id) => (p.inv ?? []).reduce((n, o) => n + (o && o.id === id ? o.n : 0), 0);
+/** Same order as the browser's: top up stacks first, then the first empty slots. Returns whatever didn't fit. */
+function invAdd(p, s) {
+  if (s.id === "w") { const i = p.inv.findIndex(o => !o); if (i < 0) return 1; p.inv[i] = { id: "w", key: s.key, r: s.r }; return 0; }
+  let n = s.n ?? 1; const max = stackOf(s.id);
+  for (let i = 0; i < SLOTS && n > 0; i++) { const o = p.inv[i]; if (o && o.id === s.id && o.n < max) { const k = Math.min(n, max - o.n); o.n += k; n -= k; } }
+  for (let i = 0; i < SLOTS && n > 0; i++) if (!p.inv[i]) { const k = Math.min(n, max); p.inv[i] = { id: s.id, n: k }; n -= k; }
+  return n;
+}
+/** Same order as the browser's: from the back of the pack forward. */
+function invTake(p, id, n) { for (let i = SLOTS - 1; i >= 0 && n > 0; i--) { const o = p.inv[i]; if (o && o.id === id) { const k = Math.min(n, o.n); o.n -= k; n -= k; if (!o.n) p.inv[i] = null; } } }
+/** Hand someone new items: they go in the server's copy first, then the browser hears about it. */
+function give(p, items, extra = {}) {
+  if (!items?.length) return;
+  for (const s of items) invAdd(p, s);
+  p.iv = (p.iv ?? 0) + 1;
+  send(p, { t: "got", items, v: p.iv, ...extra });
+}
+const invResync = p => { p.iv = (p.iv ?? 0) + 1; send(p, { t: "inv", inv: p.inv, armor: p.armor, held: p.held, v: p.iv }); };
+const needsOf = (p, R) => [R.need, ...(R.alt ?? [])].find(list => list.every(([id, n]) => invCount(p, id) >= n));
+
 function cleanInv(list) {
   if (!Array.isArray(list)) return null;
   return list.slice(0, SLOTS).map(s => {
@@ -565,7 +602,7 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
       // everyone in a session counts toward that session's results
       for (const g of W.tgs) if (!g.ids.includes(user.id)) { g.ids.push(user.id); g.names[user.id] = { name: p.name, avatar: p.avatar }; }
       for (const g of W.tgs) g.base[user.id] ??= { ...p.stats };
-      ws.send(JSON.stringify({ ...snapshot(W, Date.now()), t: "hello", you: p.id, seed: W.world.seed, classic: W.classic, spawn: W.spawn, edits: W.world.packEdits(), me: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, inv: p.inv, armor: p.armor, held: p.held, look: p.look, stats: p.stats, home: p.spawn ?? W.spawn },
+      ws.send(JSON.stringify({ ...snapshot(W, Date.now()), t: "hello", you: p.id, seed: W.world.seed, classic: W.classic, spawn: W.spawn, edits: W.world.packEdits(), me: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, inv: p.inv, armor: p.armor, held: p.held, v: p.iv ?? 0, look: p.look, stats: p.stats, home: p.spawn ?? W.spawn },
         roster: [...W.players.values()].map(o => ({ id: o.id, name: o.name, look: o.look })) }));
       emit(W, { e: "join", id: p.id, name: p.name, look: p.look });
       ws.on("message", raw => {
@@ -587,8 +624,29 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
         if (d.t === "place") { p.act = "place"; p.actAt = now; return placeBlock(W, p, Math.floor(d.x), Math.floor(d.y), Math.floor(d.z), Number(d.b)); }
         if (d.t === "hit") { p.act = "hit"; p.actAt = now; return hitMob(W, p, Number(d.id), now); }
         if (d.t === "swing") { p.act = "hit"; p.actAt = now; return; }
-        if (d.t === "inv") { const inv = cleanInv(d.inv); if (inv) { p.inv = inv; while (p.inv.length < SLOTS) p.inv.push(null); } if (d.armor && typeof d.armor === "object") p.armor = Object.fromEntries(ARMOR_SLOTS.map(k => [k, ITEMS[d.armor[k]]?.armor === k ? Number(d.armor[k]) : null])); if (Number.isInteger(d.held)) p.held = Math.max(0, Math.min(8, d.held)); W.dirty = true; return; }
-        if (d.t === "eat") { const it = ITEMS[Number(d.id)]; if (it?.food && now > p.eatAt && !p.dead) { p.eatAt = now + 900; p.hp = Math.min(MAX_HP, p.hp + it.food); emit(W, { e: "eat", id: p.id }); } return; }
+        if (d.t === "inv") {
+          if (Number.isInteger(d.held)) p.held = Math.max(0, Math.min(8, d.held));
+          // sent before the browser saw the latest things we gave it; a fresher one is on its way
+          if ((d.v ?? 0) !== (p.iv ?? 0)) return;
+          const inv = cleanInv(d.inv); if (!inv) return; while (inv.length < SLOTS) inv.push(null);
+          const armor = d.armor && typeof d.armor === "object" ? Object.fromEntries(ARMOR_SLOTS.map(k => [k, ITEMS[d.armor[k]]?.armor === k ? Number(d.armor[k]) : null])) : p.armor;
+          const have = invTally(p.inv, p.armor);
+          for (const [k, n] of invTally(inv, armor)) if (n > (have.get(k) ?? 0)) return invResync(p);
+          p.inv = inv; p.armor = armor; W.dirty = true; return;
+        }
+        if (d.t === "craft") {
+          const R = RECIPES[Math.floor(Number(d.i))], list = R && needsOf(p, R); if (!list || p.dead) return invResync(p);
+          for (const [id, n] of list) invTake(p, id, n);
+          const [oid, on, key, r] = R.out; invAdd(p, oid === "w" ? { id: "w", key, r } : { id: oid, n: on }); W.dirty = true; return;
+        }
+        if (d.t === "trade") {
+          const T = TRADES[Math.floor(Number(d.i))];
+          const near = [...W.mobs.values()].some(m => m.type === "villager" && m.state !== "dead" && Math.hypot(m.x - p.x, m.z - p.z) < 8);
+          if (!T || p.dead || !near || !T.give.every(([id, n]) => invCount(p, id) >= n)) return invResync(p);
+          for (const [id, n] of T.give) invTake(p, id, n);
+          invAdd(p, { id: T.get[0], n: T.get[1] }); W.dirty = true; return;
+        }
+        if (d.t === "eat") { const it = ITEMS[Number(d.id)]; if (!it?.food || p.dead || invCount(p, Number(d.id)) < 1) return; invTake(p, Number(d.id), 1); W.dirty = true; if (now > p.eatAt) { p.eatAt = now + 900; p.hp = Math.min(MAX_HP, p.hp + it.food); emit(W, { e: "eat", id: p.id }); } return; }
         if (d.t === "hurt") { const n = Math.min(20, Math.max(0, Math.round(Number(d.dmg) || 0))); if (["fall", "lava", "drown", "cactus"].includes(d.why)) hurt(W, p, n, d.why, now); return; }
         if (d.t === "till") {
           const x = Math.floor(d.x), y = Math.floor(d.y), z = Math.floor(d.z), id = W.world.get(x, y, z);
@@ -614,14 +672,17 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
           const box = W.crates.get(key) ?? Array(CHEST_SLOTS).fill(null);
           if (d.t === "put") {
             const it = cleanInv([d.item])[0]; if (!it) return;
+            // it has to come out of your pack (the server's copy of it)
+            if (it.id === "w") { const i = p.inv.findIndex(o => o && o.id === "w" && o.key === it.key && o.r === it.r); if (i < 0) return invResync(p); p.inv[i] = null; }
+            else { if (invCount(p, it.id) < it.n) return invResync(p); invTake(p, it.id, it.n); }
             let left = it.id === "w" ? 1 : it.n;
             if (it.id !== "w") for (let i = 0; i < CHEST_SLOTS && left > 0; i++) { const o = box[i]; if (o && o.id === it.id && o.n < stackOf(it.id)) { const k = Math.min(left, stackOf(it.id) - o.n); o.n += k; left -= k; } }
             for (let i = 0; i < CHEST_SLOTS && left > 0; i++) if (!box[i]) { box[i] = it.id === "w" ? it : { id: it.id, n: Math.min(left, stackOf(it.id)) }; left -= it.id === "w" ? 1 : box[i].n; }
             // what didn't fit goes back in your pack
-            if (left > 0) send(p, { t: "got", items: [it.id === "w" ? it : { id: it.id, n: left }], quiet: true });
+            if (left > 0) give(p, [it.id === "w" ? it : { id: it.id, n: left }], { quiet: true });
           } else if (d.t === "take") {
             const i = Math.floor(Number(d.slot)); const it = box[i]; if (!it) return;
-            box[i] = null; send(p, { t: "got", items: [it], quiet: true });
+            box[i] = null; give(p, [it], { quiet: true });
           }
           if (d.t !== "open") { W.crates.set(key, box); W.dirty = true; emit(W, { e: "crate", x, y, z, items: box }); }
           else send(p, { t: "crate", x, y, z, items: box });
@@ -629,9 +690,9 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
         }
         if (d.t === "shoot") {
           const held = p.inv?.[p.held];
-          if (p.dead || held?.id !== 123 || now < (p.bowAt ?? 0)) return;
+          if (p.dead || held?.id !== 123 || now < (p.bowAt ?? 0) || invCount(p, 124) < 1) return;
           const dx = Number(d.dx), dy = Number(d.dy), dz = Number(d.dz), L = Math.hypot(dx, dy, dz); if (!(L > 0.5 && L < 1.5)) return;
-          p.bowAt = now + ARROW.every; p.act = "shoot"; p.actAt = now;
+          p.bowAt = now + ARROW.every; p.act = "shoot"; p.actAt = now; invTake(p, 124, 1);
           const ex = p.x + dx / L * 0.6, ey = p.y + PLAYER.eye - 0.1 + dy / L * 0.6, ez = p.z + dz / L * 0.6;
           W.arrows.push({ id: W.seq++, x: ex, y: ey, z: ez, vx: dx / L * ARROW.speed, vy: dy / L * ARROW.speed, vz: dz / L * ARROW.speed, until: now + 3000, dmg: ARROW.dmg, by: p.id });
           emit(W, { e: "bow", id: p.id });
@@ -655,6 +716,7 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
         if (d.t === "tame") {
           const m = W.mobs.get(Number(d.id)); const held = p.inv?.[p.held];
           if (!m || p.dead || m.tame || !ANIMALS[m.type]?.tamable || m.state === "dead" || Math.hypot(m.x - p.x, m.z - p.z) > 5 || (held?.id !== 116 && held?.id !== 117)) return;
+          held.n--; if (held.n <= 0) p.inv[p.held] = null; W.dirty = true;
           if (Math.random() < 0.65) { m.tame = true; m.owner = p.id; m.fleeUntil = 0; m.hp = m.max; emit(W, { e: "tame", id: m.id, by: p.id, name: p.name }); }
           else emit(W, { e: "untamed", id: m.id, by: p.id });
           return;

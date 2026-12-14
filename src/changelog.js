@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.224", date: "2026-12-14", title: "Blocklands: no more cheating packs", items: [
+        "Blocklands packs are now kept by the server. Crafting, villager trades, eating, arrows, taming and chests all go through it, and it won't accept a pack holding things it never handed out. Trading and crafting feel the same as before; they just can't be cheated anymore.",
+        "New players now show up in a little circle around spawn instead of all on the same block.",
+        "Fixed the word \"null\" showing next to your coordinates (and in a couple of banners) in Blocklands."
+    ] },
     { version: "2026.12.223", date: "2026-12-13", title: "Blocklands fix", items: [
         "Fixed Blocklands not opening after the big update. It showed a \"needs 3D graphics\" message on every device."
     ] },
