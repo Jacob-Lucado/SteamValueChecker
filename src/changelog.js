@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.248", date: "2026-12-14", title: "SoundCloud queue fixes in Streamify", items: [
+        "Streamify's SoundCloud player now moves on to the next request reliably when a song ends, even while its window is minimized.",
+        "The player window has **Add to queue** for your own tracks, an **Up next** list where you can remove songs, and play/pause and skip buttons.",
+        "The SoundCloud help page covers the new queue controls."
+    ] },
     { version: "2026.12.247", date: "2026-12-14", title: "Streamify on the Now playing overlay", items: [
         "Overlay studio → Now playing has a new **Music from** switch. Pick **Streamify app** and every now-playing look (card, spinning record, neon, poster and the rest) shows what Streamify is playing, with the progress bar, cover and up next. It gets its own link that isn't tied to a server.",
         "The two Streamify overlays that briefly showed up under Goal bars are gone. They failed to save, and the Now playing tab does the job better.",
