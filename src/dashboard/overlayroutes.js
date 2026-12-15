@@ -59,7 +59,7 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
                 let rows = (db.streamifyTop?.(o.user_id, field, since, o.config.what === "artists" ? 200 : o.config.limit) ?? []).map(r => { const [title, artist] = String(r.k ?? "").split("\u001f"); return { title, artist: artist ?? "", n: r.n, cover: r.cover ?? null }; });
                 if (o.config.what === "artists") { const by = new Map(); for (const r of rows) if (r.artist) by.set(r.artist, (by.get(r.artist) ?? 0) + r.n); rows = [...by].sort((a, b) => b[1] - a[1]).slice(0, o.config.limit).map(([artist, n]) => ({ title: artist, artist: "", n })); }
                 data = { rows, linked: Boolean(db.streamifyLink?.(o.user_id)) };
-            } else if (o.kind === "ticker" && o.config.withSong) {
+            } else if ((o.kind === "ticker" && o.config.withSong) || (o.kind === "screen" && o.config.showSong)) {
                 const np = db.streamifyNow?.(o.user_id);
                 data = { song: np && np.title && now() - (np.updated ?? np.at ?? 0) < 10 * 60_000 ? { title: np.title, artist: np.artist ?? "" } : null };
             } else if (o.kind === "board" && o.guild_id) {

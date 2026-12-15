@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.261", date: "2026-12-15", title: "Overlay studio: stream screens, a wheel and more chat overlays", items: [
+        "**Stream screens.** Full-screen Starting soon, Be right back and Ending screens with an animated background (aurora, stars, waves or a moving grid), your own title and lines, a one-click countdown (3, 5, 10 or 15 minutes) and the song Streamify is playing.",
+        "**Wheel.** Viewers type !join (or any word you pick) to get on the wheel, then hit Spin in the studio for a winner with confetti. Or fill it with your own options, like which game to play next.",
+        "**Chat welcome.** A pop-up the first time each person chats, once a day, with your own message and sound.",
+        "**Top chatters.** A live leaderboard of who's chatting the most this stream."
+    ] },
     { version: "2026.12.260", date: "2026-12-15", title: "Chat-powered overlays and a public setlist", items: [
         "**Emote wall.** Emotes (and emoji) from your Twitch chat rain down, float up or bounce across your screen. Pick the size, how many can be on screen and how long they stay.",
         "**Hype meter.** A bar that fills as chat gets busier and drains when it goes quiet, with levels, a messages-a-minute readout and confetti at max hype.",

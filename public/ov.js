@@ -118,7 +118,7 @@
     clearInterval(liveDemo);
     if (demo) {
       const words = ["1", "2", "PogChamp", "lol", "3", "Kappa", "1", "gg", "LUL LUL", "<3", "2", "hype!"], ems = [["25", "Kappa"], ["305954156", "PogChamp"], ["425618", "LUL"], ["9", "<3"]];
-      let k = 0; liveDemo = setInterval(() => { k++; const e = ems[k % ems.length]; onMsg({ login: "viewer" + (k % 9), text: words[k % words.length], emotes: k % 2 ? [[e[0], 0, e[1].length - 1]] : [] }); }, 380);
+      let k = 0; liveDemo = setInterval(() => { k++; const e = ems[k % ems.length]; onMsg({ login: "viewer" + (k % 9), name: ["Alex", "Sam", "Riley", "Jordan", "Casey", "Morgan", "Taylor", "Drew", "Kai"][k % 9], text: k % 4 === 0 ? "!join" : words[k % words.length], emotes: k % 2 ? [[e[0], 0, e[1].length - 1]] : [] }); }, 380);
       return;
     }
     if (!channel) return;
@@ -133,7 +133,7 @@
           if (line[0] === "@") { const sp = line.indexOf(" "); line.slice(1, sp).split(";").forEach(kv => { const i = kv.indexOf("="); tags[kv.slice(0, i)] = kv.slice(i + 1); }); line = line.slice(sp + 1); }
           const m = /^:([^!]+)![^ ]+ PRIVMSG #[^ ]+ :(.*)$/.exec(line); if (!m) continue;
           const emotes = []; (tags.emotes || "").split("/").filter(Boolean).forEach(part => { const [id, spots] = part.split(":"); (spots || "").split(",").forEach(r => { const [a, b] = r.split("-").map(Number); if (Number.isFinite(a)) emotes.push([id, a, b]); }); });
-          onMsg({ login: m[1].toLowerCase(), text: m[2], emotes });
+          onMsg({ login: m[1].toLowerCase(), name: (tags["display-name"] || m[1]).replace(/\\s/g, " "), text: m[2], emotes });
         }
       };
       ws.onclose = () => { if (liveSock === ws) setTimeout(connect, 5000); };
@@ -211,13 +211,120 @@
     paint(); timers.push(setInterval(paint, 2000));
   }
 
+  // ---- full-screen stream screens: starting soon, be right back, ending ----
+  function streamScreen(c, d, timers) {
+    const scr = el("div", "screen bg-" + (c.bg || "aurora")); look(c, scr);
+    const cv = el("canvas", "scr-bg"); scr.append(cv);
+    const box = el("div", "scr-box"), preset = c.preset || "starting";
+    const word = { starting: "Starting soon", brb: "Be right back", ending: "Thanks for watching" }[preset];
+    box.append(el("div", "scr-kicker", c.kicker || { starting: "Stream", brb: "Hang tight", ending: "That's a wrap" }[preset]), el("div", "scr-title", c.title || word));
+    if (c.subtitle) box.append(el("div", "scr-sub", c.subtitle));
+    const clockEl = el("div", "scr-clock"); box.append(clockEl);
+    if (c.showSong !== false && d.song && d.song.title) { const s = el("div", "scr-song"); s.append(el("span", "eqs", "♪"), el("span", "", d.song.title + (d.song.artist ? " · " + d.song.artist : ""))); box.append(s); }
+    if (c.footer) box.append(el("div", "scr-foot", c.footer));
+    scr.append(box);
+    const tick = () => { if (!c.at) { clockEl.hidden = true; return; } const left = c.at - (Date.now() + offset); clockEl.hidden = false; clockEl.textContent = left > 0 ? clock(left).replace(/^00:/, "") : (c.endText || (preset === "brb" ? "Back any second" : preset === "ending" ? "Bye!" : "Any second now")); };
+    tick(); timers.push(setInterval(tick, 500));
+    // a slow animated background so the screen never looks frozen
+    const ctx2 = cv.getContext("2d"), dots = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.5, s: 0.2 + Math.random() * 0.8 }));
+    const acc = hexOk(c.accent) || "#5865f2";
+    let t0 = performance.now(), running = true;
+    const paint = now => {
+      if (!running || !scr.isConnected) return;
+      const W = cv.width = innerWidth, H = cv.height = innerHeight, t = (now - t0) / 1000, style = c.bg || "aurora";
+      ctx2.clearRect(0, 0, W, H);
+      if (style === "aurora") { for (let i = 0; i < 3; i++) { const g = ctx2.createRadialGradient(W * (0.3 + 0.4 * Math.sin(t * 0.07 + i * 2)), H * (0.4 + 0.3 * Math.cos(t * 0.05 + i)), 0, W / 2, H / 2, Math.max(W, H) * 0.7); g.addColorStop(0, i === 1 ? (hexOk(c.accent2) || "#7c6cff") + "55" : acc.trim() + "55"); g.addColorStop(1, "transparent"); ctx2.fillStyle = g; ctx2.fillRect(0, 0, W, H); } }
+      if (style === "stars" || style === "aurora") for (const p of dots) { const y = ((p.y + t * 0.004 * p.s) % 1) * H; ctx2.fillStyle = `rgba(255,255,255,${0.25 + 0.5 * Math.abs(Math.sin(t * p.s + p.x * 9))})`; ctx2.beginPath(); ctx2.arc(p.x * W, y, p.r, 0, 7); ctx2.fill(); }
+      if (style === "waves") for (let k = 0; k < 4; k++) { ctx2.beginPath(); for (let x = 0; x <= W; x += 12) ctx2.lineTo(x, H * (0.62 + k * 0.08) + Math.sin(x / 180 + t * (0.5 + k * 0.2)) * 26); ctx2.lineTo(W, H); ctx2.lineTo(0, H); ctx2.fillStyle = acc.trim() + ["22", "33", "44", "66"][k]; ctx2.fill(); }
+      if (style === "grid") { ctx2.strokeStyle = acc.trim() + "44"; ctx2.lineWidth = 1; const off = (t * 30) % 60; for (let x = -60; x < W + 60; x += 60) { ctx2.beginPath(); ctx2.moveTo(x + off, 0); ctx2.lineTo(x + off, H); ctx2.stroke(); } for (let y = -60; y < H + 60; y += 60) { ctx2.beginPath(); ctx2.moveTo(0, y + off); ctx2.lineTo(W, y + off); ctx2.stroke(); } }
+      requestAnimationFrame(paint);
+    };
+    requestAnimationFrame(paint);
+    timers.push(setInterval(() => { if (!scr.isConnected) running = false; }, 2000));
+    return scr;
+  }
+
+  // ---- giveaway wheel: chat joins with a keyword (or you list the options), you spin it from the studio ----
+  const wheelState = { entrants: [], reset: 0 };
+  function wheel(c, card, timers) {
+    card.classList.add("wheel");
+    if (wheelState.reset !== (c.resetAt || 0)) { wheelState.entrants = []; wheelState.reset = c.resetAt || 0; }
+    const list = () => c.mode === "list" ? (c.options || []).filter(Boolean) : wheelState.entrants;
+    const title = el("div", "label", c.title || (c.mode === "list" ? "Spin the wheel" : `Type ${c.keyword || "!join"} to enter`));
+    const cv = el("canvas", "wcv"); cv.width = cv.height = 520;
+    const count = el("div", "nums"), win = el("div", "wwin"); win.hidden = true;
+    card.append(title, cv, count, win);
+    const colors = ["#4dabf7", "#f06595", "#51cf66", "#fcc419", "#845ef7", "#ff922b", "#20c997", "#e64980"];
+    let angle = 0;
+    const drawWheel = () => {
+      const x = cv.getContext("2d"), L = list(), n = Math.max(1, L.length), R = 250;
+      x.clearRect(0, 0, 520, 520); x.save(); x.translate(260, 260); x.rotate(angle);
+      for (let i = 0; i < n; i++) { const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, R, a0, a1); x.closePath(); x.fillStyle = L.length ? colors[i % colors.length] : "#334155"; x.fill(); x.strokeStyle = "rgba(255,255,255,.6)"; x.lineWidth = 2; x.stroke();
+        if (L.length && n <= 40) { x.save(); x.rotate((a0 + a1) / 2); x.fillStyle = "#fff"; x.font = `700 ${n > 20 ? 13 : n > 10 ? 17 : 22}px system-ui`; x.textAlign = "right"; x.textBaseline = "middle"; x.fillText(String(L[i]).slice(0, 18), R - 14, 0); x.restore(); } }
+      x.restore();
+      x.beginPath(); x.arc(260, 260, 26, 0, 7); x.fillStyle = "#fff"; x.fill();
+      x.beginPath(); x.moveTo(500, 260); x.lineTo(530, 244); x.lineTo(530, 276); x.closePath(); x.fillStyle = "#fff"; x.fill();
+      count.textContent = c.mode === "list" ? `${L.length} options` : `${L.length} entered`;
+    };
+    drawWheel();
+    if (c.mode !== "list") liveChat(c.channel, m => { const kw = (c.keyword || "!join").toLowerCase(); if (m.text.trim().toLowerCase().split(/\s+/)[0] !== kw) return; if (!wheelState.entrants.includes(m.login) && wheelState.entrants.length < 500) { wheelState.entrants.push(m.login); drawWheel(); } });
+    // spin when the studio says so (only if that was in the last 20 seconds, so a reload doesn't spin again)
+    const L = list();
+    if (c.spinAt && Date.now() + offset - c.spinAt < 20000 && L.length) {
+      const n = L.length, pick = Math.abs(Number(c.seed) || 0) % n, target = -((pick + 0.5) / n) * Math.PI * 2 + Math.PI * 2 * (6 + (Number(c.seed) % 3));
+      const start = performance.now(), dur = 6500, a0 = angle;
+      blip("pop", 40);
+      const spin = now => { const k = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - k, 4); angle = a0 + (target - a0) * e; drawWheel(); if (k < 1) requestAnimationFrame(spin); else { win.hidden = false; win.textContent = "🎉 " + L[pick]; blip("fanfare", 60); celebrated = false; confetti(card); if (c.mode !== "list" && c.removeWinner) wheelState.entrants = wheelState.entrants.filter(x => x !== L[pick]); } };
+      requestAnimationFrame(spin);
+    }
+    void timers;
+  }
+
+  // ---- chat welcome: a pop-up the first time each person chats (per day) ----
+  function chatWelcome(c, root2) {
+    const wrap = el("div", "alertwrap " + (c.position === "bottom" ? "bottom" : "top")); root2.append(wrap);
+    const day = new Date().toISOString().slice(0, 10), key = "svcwel:" + (c.channel || "demo") + ":" + day;
+    let seen; try { seen = new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { seen = new Set(); }
+    const bots = new Set(String(c.hideBots || "").toLowerCase().split(/[\s,]+/).filter(Boolean)), q2 = [];
+    let busy2 = false;
+    const pumpW = () => {
+      if (busy2 || !q2.length) return; busy2 = true;
+      const name = q2.shift(), card = el("div", "card alertcard" + (c.showBorder ? " bordered" : "") + (c.shadow ? " shadow" : "")); look(c, card);
+      const body = el("div", "abody"); body.append(el("div", "label", String(c.text || "Welcome {name}!").replace(/\{name\}/g, name)));
+      card.append(el("div", "aicon", "👋"), body); wrap.replaceChildren(card); blip(c.sound, Number(c.volume ?? 50));
+      requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("in")));
+      const hold = Math.max(2, c.hold || 4) * 1000;
+      setTimeout(() => card.classList.remove("in"), hold); setTimeout(() => { wrap.replaceChildren(); busy2 = false; pumpW(); }, hold + 600);
+    };
+    liveChat(c.channel, m => {
+      if (seen.has(m.login) || bots.has(m.login)) return;
+      seen.add(m.login); try { localStorage.setItem(key, JSON.stringify([...seen].slice(-3000))); } catch { /* fine */ }
+      if (q2.length < 6) q2.push(m.name || m.login); pumpW();
+    });
+  }
+
+  // ---- top chatters this session ----
+  const chatCounts = new Map();
+  function topChatters(c, card, timers) {
+    const head = el("div", "head"); head.append(el("div", "label", c.label || "Top chatters")); card.append(head);
+    const rows = el("div", "rows"); card.append(rows);
+    const bots = new Set(String(c.hideBots || "").toLowerCase().split(/[\s,]+/).filter(Boolean)), medal = ["🥇", "🥈", "🥉"];
+    const paint = () => { const top = [...chatCounts].sort((a, b) => b[1].n - a[1].n).slice(0, Math.max(3, Math.min(10, c.limit || 5))); rows.replaceChildren(...top.map(([, v], i) => { const r = el("div", "row"); r.append(el("span", "who", (medal[i] || (i + 1) + ".") + " " + v.name), el("span", "val", n(v.n) + " msgs")); return r; })); if (!top.length) rows.append(el("div", "nums", c.channel || demo ? "Waiting for chat…" : "Set your Twitch channel in the studio")); };
+    liveChat(c.channel, m => { if (bots.has(m.login) || (c.hideCommands !== false && m.text.startsWith("!"))) return; const v = chatCounts.get(m.login) || { name: m.name || m.login, n: 0 }; v.n++; chatCounts.set(m.login, v); });
+    paint(); timers.push(setInterval(paint, 2000));
+  }
+
   /** One card for one overlay. Used on its own and, for a scene, once per overlay in the rotation. */
   function build(kind, c, d, timers) {
     if (kind === "emotes") return emoteWall(c);
+    if (kind === "screen") return streamScreen(c, d, timers);
+    if (kind === "welcome") { const w = el("div", "welcome-root"); chatWelcome(c, w); return w; }
     const card = el("div", "card" + (c.showBorder ? " bordered" : "") + (c.shadow ? " shadow" : ""));
     look(c, card);
     if (kind === "hype") { hypeMeter(c, card, timers); return card; }
     if (kind === "chatvote") { chatVote(c, card, timers); return card; }
+    if (kind === "wheel") { wheel(c, card, timers); return card; }
+    if (kind === "topchat") { topChatters(c, card, timers); return card; }
     if (kind === "goal") {
       const head = el("div", "head"); head.append(el("div", "label", c.label || "Goal"));
       const nums = el("div", "nums"); const cur = el("b", "", n(d.current));
@@ -460,7 +567,7 @@
   if (demo) {
     // The studio preview: everything comes from the address, nothing is fetched.
     let c = {}, v = {}; try { c = JSON.parse(q.get("c") || "{}"); v = JSON.parse(q.get("v") || "{}"); } catch { /* an empty preview is fine */ }
-    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote"].includes(q.get("k")) ? q.get("k") : "goal";
+    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat"].includes(q.get("k")) ? q.get("k") : "goal";
     const demoSongs = [["Midnight City", "M83", "alex"], ["Blinding Lights", "The Weeknd", "sam"], ["Levitating", "Dua Lipa", null], ["Mr. Brightside", "The Killers", "riley"], ["Take On Me", "a-ha", null], ["Dreams", "Fleetwood Mac", "jordan"], ["Sweater Weather", "The Neighbourhood", null], ["Electric Feel", "MGMT", "alex"], ["Heat Waves", "Glass Animals", null], ["Riptide", "Vance Joy", "sam"]];
     const target = Math.max(1, Number(c.target) || 100), current = Number(v.current) || 0;
     if (kind === "alerts") {
@@ -474,7 +581,7 @@
         : kind === "history" ? { rows: demoSongs.slice(0, c.limit || 5).map(([title, artist, requester], i) => ({ title, artist, requester, at: Date.now() - (i * 4 + 1) * 60000 })) }
         : kind === "topsongs" ? { rows: c.what === "artists" ? demoSongs.slice(0, c.limit || 5).map(([, artist], i) => ({ title: artist, artist: "", n: 9 - i })) : c.what === "requesters" ? ["alex", "sam", "riley", "jordan", "casey", "morgan", "taylor", "drew", "jamie", "kai"].slice(0, c.limit || 5).map((r, i) => ({ title: r, artist: "", n: 12 - i * 2 })) : demoSongs.slice(0, c.limit || 5).map(([title, artist], i) => ({ title, artist, n: 6 - Math.min(i, 5) })) }
         : kind === "counter" ? { value: Number(v.current) || 7 }
-        : kind === "ticker" ? { song: { title: "Midnight City", artist: "M83" } }
+        : kind === "ticker" || kind === "screen" ? { song: { title: "Midnight City", artist: "M83" } }
         : kind === "stats" ? { members: v.members ?? null, boosts: v.boosts ?? null } : kind === "sale" ? sale : kind === "poll" ? { on: true, question: "What should we play next?", open: true, until: Date.now() + 240000, total: 24, options: [{ title: "Deep Rock Galactic", count: 11 }, { title: "Hades II", count: 8 }, { title: "Balatro", count: 5 }] } : kind === "song" ? { on: true, title: "Midnight City", artist: "M83", cover: null, requester: "Alex", next: { title: "Starboy", artist: "The Weeknd" } } : kind === "requests" ? { rows: [{ title: "Midnight City", artist: "M83", requester: "Alex" }, { title: "Starboy", artist: "The Weeknd", requester: "Sam" }, { title: "Dreams", artist: "Fleetwood Mac", requester: "Riley" }, { title: "Blinding Lights", artist: "The Weeknd", requester: "Jo" }, { title: "Feel Good Inc.", artist: "Gorillaz", requester: "Kai" }].slice(0, c.limit || 5) } : kind === "board" ? { rows: [["Alex", 12, 4210], ["Sam", 9, 2890], ["Riley", 7, 1760], ["Jo", 5, 940], ["Kai", 3, 410]].slice(0, Math.max(3, Number(c.limit) || 5)).map(([name, level, xp]) => ({ name, level, xp })) } : kind === "price" ? { game: { title: "Hades II", price: 17.99, currency: "USD", shop: "Steam", msrp: 29.99, atl: 14.99, verdict: "lean_buy" } } : kind === "deals" ? { deals: [{ title: "Hades II", cut: 40, price: 17.99, currency: "USD" }, { title: "Balatro", cut: 25, price: 10.49, currency: "USD" }, { title: "Elden Ring", cut: 35, price: 38.99, currency: "USD" }, { title: "Hollow Knight", cut: 50, price: 7.49, currency: "USD" }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "free" ? { games: [{ title: "Hades", shop: "Epic", expiry: new Date(Date.now() + 2 * 86400000).toISOString() }, { title: "Balatro", shop: "GOG", expiry: null }, { title: "Dead Cells", shop: "Steam", expiry: new Date(Date.now() + 5 * 3600000).toISOString() }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "playing" ? { games: [{ game: "Deep Rock Galactic", count: 4, names: ["Alex", "Sam", "Riley"] }, { game: "Hades II", count: 1, names: ["Jo"] }] } : kind === "scene" ? { children: Array.isArray(v.children) ? v.children : [] } : { at: c.at, mode: c.mode };
       state = { kind, config: c, data };
       draw();
