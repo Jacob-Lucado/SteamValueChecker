@@ -147,6 +147,7 @@ export function streamifyStore({ run, get, all, clean, now }) {
         streamifyPlaysBetween(userId, from, to, limit = 300) {
             return all("SELECT at, title, artist, requester, cover, player FROM streamify_plays WHERE user_id = ? AND at >= ? AND at < ? ORDER BY at LIMIT ?", String(userId), from, to, limit).map(clean);
         },
+        streamifyRecent(userId, limit = 5) { return all("SELECT at, title, artist, requester, cover FROM streamify_plays WHERE user_id = ? ORDER BY at DESC LIMIT ?", String(userId), limit).map(clean); },
         streamifyPlayCount(userId, sinceMs = 0) { return Number(get("SELECT COUNT(*) AS n FROM streamify_plays WHERE user_id = ? AND at >= ?", String(userId), sinceMs)?.n ?? 0); },
         clearStreamifyHistory(userId) { run("DELETE FROM streamify_plays WHERE user_id = ?", String(userId)); },
         pruneStreamify(at = now()) {

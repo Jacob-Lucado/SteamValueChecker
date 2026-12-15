@@ -8,7 +8,63 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const n = v => Number(v ?? 0).toLocaleString("en-US");
   const hexOk = v => /^#[0-9a-f]{6}$/i.test(v) ? v : null;
-  let state = null, offset = 0, poll = 0;
+  let state = null, offset = 0, poll = 0, lastCount = null;
+  const ago = at => { const m = Math.max(0, Math.round((Date.now() + offset - at) / 60000)); return m < 1 ? "now" : m < 60 ? m + "m ago" : Math.round(m / 60) + "h ago"; };
+  const SOC = { twitch: ["T", "#9146ff"], youtube: ["▶", "#ff0033"], x: ["𝕏", "#111111"], tiktok: ["♪", "#111111"], instagram: ["◎", "linear-gradient(45deg,#f58529,#dd2a7b,#8134af)"], discord: ["D", "#5865f2"], kick: ["K", "#53fc18"], bluesky: ["🦋", "#1185fe"], website: ["🌐", "#334155"] };
+
+  // ---- Twitch chat: read anonymously straight from Twitch, so nothing about the chat passes through our server ----
+  let chatSock = null, chatDemo = 0;
+  function startChat(c, list) {
+    if (chatSock) { chatSock.onclose = null; try { chatSock.close(); } catch { /* already closed */ } chatSock = null; }
+    clearInterval(chatDemo);
+    const bots = new Set(String(c.hideBots || "").toLowerCase().split(/[\s,]+/).filter(Boolean));
+    const limit = Math.max(3, Math.min(30, c.limit || 12));
+    const add = (m) => {
+      if (c.hideCommands !== false && m.text.startsWith("!")) return;
+      if (bots.has(m.login)) return;
+      const line = el("div", "cl"); line.dataset.id = m.id || ""; line.dataset.user = m.login;
+      if (c.showBadges !== false) for (const b of m.badges) { const g = { broadcaster: "🎥", moderator: "⚔️", vip: "💎", subscriber: "★", founder: "★", partner: "✔" }[b]; if (g) line.append(el("span", "cb cb-" + b, g)); }
+      const name = el("span", "cn", m.name); if (c.nameColors !== false && /^#[0-9a-f]{6}$/i.test(m.color || "")) name.style.color = m.color; line.append(name);
+      const msg = el("span", "cm" + (m.action ? " act" : "")); if (m.action && c.nameColors !== false && m.color) msg.style.color = m.color;
+      const chars = Array.from(m.text); let at = 0;
+      const ranges = c.showEmotes === false ? [] : m.emotes.sort((a, b) => a[1] - b[1]);
+      for (const [id, s0, e0] of ranges) { if (s0 < at) continue; if (s0 > at) msg.append(document.createTextNode(chars.slice(at, s0).join(""))); const im = el("img", "ce"); im.alt = chars.slice(s0, e0 + 1).join(""); im.src = "https://static-cdn.jtvnw.net/emoticons/v2/" + encodeURIComponent(id) + "/default/dark/2.0"; msg.append(im); at = e0 + 1; }
+      if (at < chars.length) msg.append(document.createTextNode(chars.slice(at).join("")));
+      line.append(msg); list.append(line);
+      requestAnimationFrame(() => line.classList.add("in"));
+      while (list.children.length > limit) list.firstElementChild.remove();
+      if (c.fade > 0) setTimeout(() => { line.classList.add("out"); setTimeout(() => line.remove(), 500); }, c.fade * 1000);
+    };
+    if (demo) {
+      const fake = [["Alex", "#ff7a59", "this song is so good"], ["Sam", "#4da3ff", "hype! let's go"], ["Riley", "#2fb36b", "first time here, love the overlay"], ["Jordan", "#b197fc", "gg that was close"]];
+      let k = 0; const tick = () => { const [nm, col, tx] = fake[k++ % fake.length]; add({ name: nm, login: nm.toLowerCase(), color: col, text: tx, badges: k % 3 === 0 ? ["subscriber"] : [], emotes: [] }); };
+      tick(); chatDemo = setInterval(tick, 1800); return;
+    }
+    if (!c.channel) { list.append(el("div", "nums", "Set your Twitch channel in the studio")); return; }
+    const connect = () => {
+      const ws = new WebSocket("wss://irc-ws.chat.twitch.tv:443"); chatSock = ws;
+      ws.onopen = () => { ws.send("CAP REQ :twitch.tv/tags twitch.tv/commands"); ws.send("PASS SCHMOOPIIE"); ws.send("NICK justinfan" + (10000 + Math.floor(Math.random() * 80000))); ws.send("JOIN #" + c.channel); };
+      ws.onmessage = ev => {
+        for (const raw of String(ev.data).split("\r\n")) {
+          if (!raw) continue;
+          if (raw.startsWith("PING")) { ws.send("PONG :tmi.twitch.tv"); continue; }
+          let line = raw, tags = {};
+          if (line[0] === "@") { const sp = line.indexOf(" "); line.slice(1, sp).split(";").forEach(kv => { const i = kv.indexOf("="); tags[kv.slice(0, i)] = kv.slice(i + 1); }); line = line.slice(sp + 1); }
+          const m = /^:([^!]+)![^ ]+ (PRIVMSG|CLEARMSG|CLEARCHAT) #[^ ]+(?: :(.*))?$/.exec(line) || /^:tmi\.twitch\.tv (CLEARCHAT|CLEARMSG) #[^ ]+(?: :(.*))?$/.exec(line);
+          if (!m) continue;
+          const cmd = m.length === 4 ? m[2] : m[1];
+          if (cmd === "CLEARCHAT") { const who = (m.length === 4 ? m[3] : m[2]) || ""; [...list.children].forEach(x => { if (!who || x.dataset.user === who.toLowerCase()) x.remove(); }); continue; }
+          if (cmd === "CLEARMSG") { const id = tags["target-msg-id"]; [...list.children].forEach(x => { if (x.dataset.id === id) x.remove(); }); continue; }
+          let text = m[3] || "", action = false;
+          if (text.startsWith("\u0001ACTION ") && text.endsWith("\u0001")) { text = text.slice(8, -1); action = true; }
+          const emotes = []; (tags.emotes || "").split("/").filter(Boolean).forEach(part => { const [id, spots] = part.split(":"); (spots || "").split(",").forEach(r => { const [a, b] = r.split("-").map(Number); if (Number.isFinite(a) && Number.isFinite(b)) emotes.push([id, a, b]); }); });
+          add({ id: tags.id, name: (tags["display-name"] || m[1]).replace(/\\s/g, " "), login: m[1].toLowerCase(), color: tags.color, text, action, badges: (tags.badges || "").split(",").map(b => b.split("/")[0]).filter(Boolean), emotes });
+        }
+      };
+      ws.onclose = () => { if (chatSock === ws) setTimeout(connect, 5000); };
+    };
+    connect();
+  }
 
   function look(c, target = root) {
     const s = target.style;
@@ -144,6 +200,51 @@
       (d.rows || []).forEach((r, i) => { const row = el("div", "row"); row.append(el("span", "who", (i + 1) + ". " + r.title + (r.artist ? " · " + r.artist : "")), el("span", "val", c.showRequester !== false && r.requester ? r.requester : "")); rows.append(row); });
       if (!(d.rows || []).length) rows.append(el("div", "nums", d.linked === false ? "Link Streamify on your Streamify page" : "No requests yet. Type !sr in chat"));
       card.append(rows);
+    } else if (kind === "history") {
+      const head = el("div", "head"); head.append(el("div", "label", c.label || "Recently played")); card.append(head);
+      const rows = el("div", "rows");
+      (d.rows || []).forEach(r => {
+        const row = el("div", "row hrow");
+        if (c.showArt !== false) { const art = el("div", "hart", "♪"); if (r.cover && /^https:\/\//.test(r.cover)) { const im = el("img"); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = r.cover; im.onerror = () => im.remove(); art.textContent = ""; art.append(im); } row.append(art); }
+        const t = el("div", "htext"); t.append(el("div", "htitle", r.title), el("div", "hsub", [r.artist, c.showRequester !== false && r.requester ? "req. " + r.requester : ""].filter(Boolean).join(" · "))); row.append(t);
+        if (c.showTime !== false && r.at) row.append(el("span", "val", ago(r.at)));
+        rows.append(row);
+      });
+      if (!(d.rows || []).length) rows.append(el("div", "nums", d.linked === false ? "Link Streamify on your Streamify page" : "Nothing played yet"));
+      card.append(rows);
+    } else if (kind === "topsongs") {
+      const what = c.what || "songs", range = { stream: "this stream", week: "this week", month: "this month" }[c.range || "stream"];
+      const head = el("div", "head"); head.append(el("div", "label", c.label || ("Top " + (what === "requesters" ? "requesters" : what) + " " + range))); card.append(head);
+      const rows = el("div", "rows"), medal = ["🥇", "🥈", "🥉"];
+      (d.rows || []).forEach((r, i) => { const row = el("div", "row"); row.append(el("span", "who", (medal[i] || (i + 1) + ".") + " " + r.title + (r.artist ? " · " + r.artist : "")), c.showCount !== false ? el("span", "val", r.n + (what === "requesters" ? " req" : "×")) : el("span")); rows.append(row); });
+      if (!(d.rows || []).length) rows.append(el("div", "nums", d.linked === false ? "Link Streamify on your Streamify page" : "Play some music and it'll show up here"));
+      card.append(rows);
+    } else if (kind === "counter") {
+      card.classList.add("counter");
+      const v = Number(d.value) || 0, big = el("div", "cval", n(v));
+      if (lastCount !== null && lastCount !== v && big.animate) big.animate([{ transform: "scale(1.45)", color: "var(--accent)" }, { transform: "scale(1)" }], { duration: 500, easing: "cubic-bezier(.2,1.6,.4,1)" });
+      lastCount = v;
+      card.append(el("div", "cicon", c.icon || ""), el("div", "ctext")); card.lastChild.append(el("div", "label", c.label || "Count"), big);
+    } else if (kind === "socials") {
+      card.classList.add("socials", "s-" + (c.layout || "rotate"));
+      const items = (c.items || []).filter(x => x.h);
+      const chip = x => { const s = el("div", "soc"); const ic = el("span", "sicon s-" + x.p, SOC[x.p]?.[0] || "•"); ic.style.background = SOC[x.p]?.[1] || "var(--accent)"; s.append(ic, el("span", "shandle", x.h)); return s; };
+      if (!items.length) card.append(el("div", "nums", "Add your handles in the studio"));
+      else if ((c.layout || "rotate") !== "rotate" || items.length === 1) items.forEach(x => card.append(chip(x)));
+      else { let i = 0; const slot = el("div", "sslot"); card.append(slot); const show = () => { const nx = chip(items[i++ % items.length]); nx.classList.add("sin"); slot.replaceChildren(nx); }; show(); timers.push(setInterval(show, Math.max(3, c.seconds || 6) * 1000)); }
+    } else if (kind === "ticker") {
+      card.classList.add("ticker");
+      const msgs = [...(c.messages || [])]; if (c.withSong !== false && d.song && d.song.title) msgs.unshift("♪ Now playing: " + d.song.title + (d.song.artist ? " · " + d.song.artist : ""));
+      if (c.label) card.append(el("div", "tlabel", c.label));
+      const lane = el("div", "tlane"), run = el("div", "trun");
+      const fill = () => { run.replaceChildren(); for (let k = 0; k < 2; k++) msgs.forEach(m => run.append(el("span", "titem", m))); };
+      if (!msgs.length) run.append(el("span", "titem", "Add messages in the studio")); else fill();
+      lane.append(run); card.append(lane);
+      requestAnimationFrame(() => { const w = run.scrollWidth / 2 || 600; run.style.animationDuration = Math.max(6, w / Math.max(20, c.speed || 70)) + "s"; run.classList.add("go"); });
+    } else if (kind === "chat") {
+      card.classList.add("chatbox"); if (c.bubbles) card.classList.add("bubbles");
+      const list = el("div", "chat"); card.append(list);
+      startChat(c, list);
     } else if (kind === "playing") {
       const head = el("div", "head"); head.append(el("div", "label", c.label || "Playing now")); card.append(head);
       const rows = el("div", "rows");
@@ -256,7 +357,8 @@
   if (demo) {
     // The studio preview: everything comes from the address, nothing is fetched.
     let c = {}, v = {}; try { c = JSON.parse(q.get("c") || "{}"); v = JSON.parse(q.get("v") || "{}"); } catch { /* an empty preview is fine */ }
-    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price"].includes(q.get("k")) ? q.get("k") : "goal";
+    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker"].includes(q.get("k")) ? q.get("k") : "goal";
+    const demoSongs = [["Midnight City", "M83", "alex"], ["Blinding Lights", "The Weeknd", "sam"], ["Levitating", "Dua Lipa", null], ["Mr. Brightside", "The Killers", "riley"], ["Take On Me", "a-ha", null], ["Dreams", "Fleetwood Mac", "jordan"], ["Sweater Weather", "The Neighbourhood", null], ["Electric Feel", "MGMT", "alex"], ["Heat Waves", "Glass Animals", null], ["Riptide", "Vance Joy", "sam"]];
     const target = Math.max(1, Number(c.target) || 100), current = Number(v.current) || 0;
     if (kind === "alerts") {
       look(c); let k = 0;
@@ -265,6 +367,11 @@
     } else {
       const sale = v.sale || { name: "Steam Winter Sale", start: Date.now() + 6 * 86400_000 + 4 * 3600_000, end: Date.now() + 24 * 86400_000, live: false };
       const data = kind === "goal" ? { current, target, pct: Math.max(0, Math.min(100, Math.round(current / target * 100))) }
+        : kind === "requests" ? { rows: demoSongs.slice(0, c.limit || 5).map(([title, artist, requester]) => ({ title, artist, requester: requester || "viewer" })) }
+        : kind === "history" ? { rows: demoSongs.slice(0, c.limit || 5).map(([title, artist, requester], i) => ({ title, artist, requester, at: Date.now() - (i * 4 + 1) * 60000 })) }
+        : kind === "topsongs" ? { rows: c.what === "artists" ? demoSongs.slice(0, c.limit || 5).map(([, artist], i) => ({ title: artist, artist: "", n: 9 - i })) : c.what === "requesters" ? ["alex", "sam", "riley", "jordan", "casey", "morgan", "taylor", "drew", "jamie", "kai"].slice(0, c.limit || 5).map((r, i) => ({ title: r, artist: "", n: 12 - i * 2 })) : demoSongs.slice(0, c.limit || 5).map(([title, artist], i) => ({ title, artist, n: 6 - Math.min(i, 5) })) }
+        : kind === "counter" ? { value: Number(v.current) || 7 }
+        : kind === "ticker" ? { song: { title: "Midnight City", artist: "M83" } }
         : kind === "stats" ? { members: v.members ?? null, boosts: v.boosts ?? null } : kind === "sale" ? sale : kind === "poll" ? { on: true, question: "What should we play next?", open: true, until: Date.now() + 240000, total: 24, options: [{ title: "Deep Rock Galactic", count: 11 }, { title: "Hades II", count: 8 }, { title: "Balatro", count: 5 }] } : kind === "song" ? { on: true, title: "Midnight City", artist: "M83", cover: null, requester: "Alex", next: { title: "Starboy", artist: "The Weeknd" } } : kind === "requests" ? { rows: [{ title: "Midnight City", artist: "M83", requester: "Alex" }, { title: "Starboy", artist: "The Weeknd", requester: "Sam" }, { title: "Dreams", artist: "Fleetwood Mac", requester: "Riley" }, { title: "Blinding Lights", artist: "The Weeknd", requester: "Jo" }, { title: "Feel Good Inc.", artist: "Gorillaz", requester: "Kai" }].slice(0, c.limit || 5) } : kind === "board" ? { rows: [["Alex", 12, 4210], ["Sam", 9, 2890], ["Riley", 7, 1760], ["Jo", 5, 940], ["Kai", 3, 410]].slice(0, Math.max(3, Number(c.limit) || 5)).map(([name, level, xp]) => ({ name, level, xp })) } : kind === "price" ? { game: { title: "Hades II", price: 17.99, currency: "USD", shop: "Steam", msrp: 29.99, atl: 14.99, verdict: "lean_buy" } } : kind === "deals" ? { deals: [{ title: "Hades II", cut: 40, price: 17.99, currency: "USD" }, { title: "Balatro", cut: 25, price: 10.49, currency: "USD" }, { title: "Elden Ring", cut: 35, price: 38.99, currency: "USD" }, { title: "Hollow Knight", cut: 50, price: 7.49, currency: "USD" }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "free" ? { games: [{ title: "Hades", shop: "Epic", expiry: new Date(Date.now() + 2 * 86400000).toISOString() }, { title: "Balatro", shop: "GOG", expiry: null }, { title: "Dead Cells", shop: "Steam", expiry: new Date(Date.now() + 5 * 3600000).toISOString() }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "playing" ? { games: [{ game: "Deep Rock Galactic", count: 4, names: ["Alex", "Sam", "Riley"] }, { game: "Hades II", count: 1, names: ["Jo"] }] } : kind === "scene" ? { children: Array.isArray(v.children) ? v.children : [] } : { at: c.at, mode: c.mode };
       state = { kind, config: c, data };
       draw();

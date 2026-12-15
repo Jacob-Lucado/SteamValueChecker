@@ -3171,3 +3171,8 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .sl-clicks { text-align: center; line-height: 1.1; } .sl-clicks b { display: block; font-size: 18px; } .sl-clicks span { font-size: 11px; color: var(--muted); }
 .sl-facts { margin: 0; padding-left: 20px; color: var(--muted); } .sl-facts li { margin: 4px 0; }
 @media (max-width: 640px) { .sl-item, .sl-item.anon { grid-template-columns: minmax(0, 1fr) auto; } .sl-when { display: none; } }
+.sfy-cmds { margin: 10px 0; padding-left: 18px; display: grid; gap: 4px; }
+.sfy-cmds code { font-weight: 700; margin-right: 4px; }
+.ovs-socials { display: grid; gap: 8px; margin-bottom: 8px; }
+.ovs-socials .row { gap: 6px; }
+.ovs-url { flex: 1; min-width: 0; font-size: 12px; }

@@ -98,3 +98,51 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 .ov .song-artist { font-size: 16px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ov .song-req, .ov .song-next { font-size: 13px; color: var(--accent); font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ov .song-next { color: var(--muted); font-weight: 600; }
+
+/* recently played */
+.ov .hrow { align-items: center; }
+.ov .hart { width: 40px; height: 40px; border-radius: 8px; overflow: hidden; flex: none; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); font-weight: 800; }
+.ov .hart img { width: 100%; height: 100%; object-fit: cover; }
+.ov .htext { flex: 1; min-width: 0; }
+.ov .htitle { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+.ov .hsub { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+
+/* counter */
+.ov .card.counter { flex-direction: row; align-items: center; gap: 16px; }
+.ov .counter .cicon { font-size: 42px; line-height: 1; }
+.ov .counter .cicon:empty { display: none; }
+.ov .counter .label { font-size: 15px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.ov .counter .cval { font-size: 46px; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; display: inline-block; transform-origin: left center; }
+
+/* socials */
+.ov .card.socials { gap: 10px; }
+.ov .card.socials.s-row { flex-direction: row; flex-wrap: wrap; gap: 18px; }
+.ov .soc { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; }
+.ov .sicon { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 17px; flex: none; }
+.ov .sicon.s-kick { color: #0b0e14; }
+.ov .sslot { min-width: 240px; }
+.ov .soc.sin { animation: socin .5s cubic-bezier(.2,1.3,.4,1); }
+@keyframes socin { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* ticker */
+.ov .card.ticker { flex-direction: row; align-items: center; gap: 0; padding: 0; width: min(1600px, 96vw); overflow: hidden; }
+.ov .ticker .tlabel { flex: none; align-self: stretch; display: grid; place-items: center; padding: 0 18px; background: var(--accent); color: #fff; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; }
+.ov .ticker .tlane { flex: 1; overflow: hidden; padding: 12px 0; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
+.ov .ticker .trun { display: inline-flex; white-space: nowrap; }
+.ov .ticker .trun.go { animation: tick linear infinite; }
+.ov .ticker .titem { font-size: 20px; font-weight: 600; padding: 0 28px; }
+.ov .ticker .titem + .titem::before { content: "•"; color: var(--accent); margin-right: 28px; margin-left: -28px; position: relative; left: -14px; }
+@keyframes tick { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* Twitch chat */
+.ov .card.chatbox { width: 420px; min-height: 120px; justify-content: flex-end; }
+.ov .chat { display: flex; flex-direction: column; gap: 6px; justify-content: flex-end; }
+.ov .cl { font-size: 17px; line-height: 1.35; word-wrap: break-word; overflow-wrap: anywhere; opacity: 0; transform: translateX(-10px); transition: opacity .3s, transform .3s; }
+.ov .cl.in { opacity: 1; transform: none; }
+.ov .cl.out { opacity: 0; transform: translateX(-10px); }
+.ov .cl .cb { margin-right: 4px; font-size: 13px; }
+.ov .cl .cn { font-weight: 800; margin-right: 6px; color: var(--accent); }
+.ov .cl .cn::after { content: ":"; color: var(--muted); }
+.ov .cl .cm.act { font-style: italic; }
+.ov .cl .ce { height: 1.6em; vertical-align: middle; margin: -0.2em 1px; }
+.ov .card.chatbox.bubbles .cl { background: color-mix(in srgb, var(--bg) 70%, transparent); border-radius: 12px; padding: 6px 10px; }

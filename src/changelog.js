@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.259", date: "2026-12-15", title: "Overlay studio and Streamify: lots more for your stream", items: [
+        "**Twitch chat overlay.** Your chat on screen with emotes, badges and name colors. Pick how many lines show, whether messages fade out, and hide !commands and bots. Messages mods delete disappear from it too.",
+        "**Counter overlay** for deaths, wins or anything else. Bump it from the studio, or point a Stream Deck button at its private control links (+1, −1 and reset).",
+        "**Socials overlay**: your Twitch, YouTube, X, TikTok, Instagram, Discord, Kick, Bluesky and website handles, rotating one at a time or all in a row.",
+        "**Ticker overlay**: scrolling messages along the bottom of the screen, with the song Streamify is playing mixed in.",
+        "**Music overlays from Streamify**: Song requests is back, plus Recently played (with covers and how long ago) and Top songs (songs, artists or top requesters, for this stream, week or month). All of them work in Scenes too.",
+        "**Chat commands for Streamify.** Turn them on from your Streamify page and the bot answers !song, !lastsong and !queue in your Twitch chat while you're playing music.",
+        "Your Streamify page has one-click buttons to add the music overlays to your Overlay studio."
+    ] },
     { version: "2026.12.258", date: "2026-12-15", title: "Hometown: gardening and town sounds", items: [
         "**Gardening.** Farmer Fern runs the new seed stand next to the plots. Pick the Garden tool (press 3), choose a seed and click your plot's lawn (or a grass or dirt block) to plant.",
         "Plants grow in real time, even while you're away. When you see 💧 it needs a drink, and three drinks later it's ready to pick (✨). Carrots take a few minutes; golden corn takes an hour and glows when it's ready.",

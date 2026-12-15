@@ -40,6 +40,14 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
             const chat = streamGw.chatFor(g.id);
             if (chat) out.set(String(l.handle).toLowerCase(), { giveawayId: g.id, guildId: g.guild_id, hostId: l.user_id, invite: chat.invite ?? null });
         }
+        // Streamers who turned on song commands, while Streamify is actually reporting music (the last two hours)
+        if (canSay) for (const l of db.allStreamLinks()) {
+            if (l.platform !== "twitch" || db.getMeta?.(`sfychat:${l.user_id}`) !== "1") continue;
+            const np = db.streamifyNow?.(l.user_id);
+            if (!np?.title || now() - np.at > 2 * 3600_000) continue;
+            const key = String(l.handle).toLowerCase();
+            out.set(key, { ...(out.get(key) ?? {}), sfy: l.user_id });
+        }
         return out;
     }
 
@@ -84,8 +92,25 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
         if (m.command === "NOTICE" && /authentication failed|login unsuccessful/i.test(m.text)) { log("twitch chat: the bot login was refused, check TWITCH_BOT_TOKEN"); return disconnect(); }
         if (m.command === "RECONNECT") return disconnect();
         if (m.command !== "PRIVMSG" || !m.channel) return;
-        if (!/^!enter\b/i.test(m.text.trim())) return;
-        handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`));
+        if (m.nick === botLogin) return;
+        const cmd = /^!(enter|song|lastsong|prevsong|queue|songlist)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
+        if (!cmd) return;
+        if (cmd === "enter") { if (wanted.get(m.channel)?.giveawayId) handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`)); return; }
+        const w = wanted.get(m.channel); if (!w?.sfy) return;
+        const key = `${m.channel}:${cmd}`; if (now() - (cool.get(key) ?? 0) < 10_000) return; cool.set(key, now());
+        const clip = (t, n = 80) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+        const song = r => `${clip(r.title)}${r.artist ? " by " + clip(r.artist, 60) : ""}`;
+        if (cmd === "song") {
+            const np = db.streamifyNow?.(w.sfy);
+            if (!np?.title || now() - np.at > 10 * 60_000) return say(m.channel, "No music playing right now.");
+            return say(m.channel, `🎵 Now playing: ${song(np)}${np.requester ? ` (requested by ${clip(np.requester, 30)})` : ""}`);
+        }
+        if (cmd === "lastsong" || cmd === "prevsong") {
+            const last = (db.streamifyRecent?.(w.sfy, 2) ?? [])[1];
+            return say(m.channel, last ? `⏮️ Last song: ${song(last)}${last.requester ? ` (requested by ${clip(last.requester, 30)})` : ""}` : "Nothing before this one yet.");
+        }
+        const q = db.streamifyQueue?.(w.sfy, 5) ?? [];
+        say(m.channel, q.length ? `📋 Up next: ${q.slice(0, 3).map((r, i) => `${i + 1}. ${song(r)}`).join(" | ")}${q.length > 3 ? ` (+${q.length - 3} more)` : ""}` : "The request queue is empty. Ask for a song with !sr");
     }
 
     async function handleEnter(m) {

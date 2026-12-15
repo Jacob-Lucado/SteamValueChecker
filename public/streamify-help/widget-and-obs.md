@@ -12,6 +12,27 @@ Streamify can drive overlays through **Overlay studio** on Steam Value Checker, 
 
 Both overlays can also go into a **Scene**, which rotates through several overlays on one link.
 
+### More music overlays
+
+Overlay studio has a few more that read from Streamify (you can also add them in one click on your [Streamify page](https://steamvaluechecker.com/streamify)):
+
+- **Song requests**: the request queue in order, with who asked for each song.
+- **Recently played**: the last few songs with covers and how long ago they played.
+- **Top songs**: the most played songs, artists or requesters this stream, this week or this month.
+- **Ticker**: scrolling messages along the bottom of the screen, with the current song mixed in.
+
+### Chat commands
+
+Turn on **Chat commands** on your [Streamify page](https://steamvaluechecker.com/streamify) and the Steam Value Checker bot answers these in your Twitch chat while Streamify is playing:
+
+| Command | What it says |
+|---|---|
+| `!song` | What's playing now, and who requested it |
+| `!lastsong` | The song before this one |
+| `!queue` | The next few requests |
+
+Your Twitch channel needs to be linked in your Discord server first (`/stream link`).
+
 ---
 
 ## OBS — Text and cover files

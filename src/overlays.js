@@ -3,11 +3,12 @@
 import { randomBytes } from "node:crypto";
 import { upcomingSales } from "./salescal.js";
 
-export const OVERLAY_KINDS = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price"];
+export const OVERLAY_KINDS = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker"];
 export const SCENE_MAX_ITEMS = 8;
-export const SCENE_KINDS = ["goal", "stats", "timer", "sale", "board", "playing", "free", "deals"]; // what a scene may rotate through (alerts need their own live feed)
+export const SCENE_KINDS = ["goal", "stats", "timer", "sale", "board", "playing", "free", "deals", "requests", "history", "topsongs", "socials", "counter"]; // what a scene may rotate through (alerts need their own live feed)
 export const OVERLAY_THEMES = ["classic", "glass", "neon", "gradient", "retro", "minimal", "steam", "cyber", "sunset"];
 export const OVERLAY_FONTS = ["Inter", "System", "Georgia", "Mono"];
+export const SOCIALS = ["twitch", "youtube", "x", "tiktok", "instagram", "discord", "kick", "bluesky", "website"];
 export const MAX_OVERLAYS = 12;
 export const MAX_SUPPORTER_OVERLAYS = 24;
 
@@ -49,6 +50,12 @@ export function cleanConfig(kind, input = {}) {
     // Streamify: the streamer's own music app reports what's playing and the request queue
     if (kind === "song") return { ...look, label: text(c.label, "Now playing", 40), showArt: flag(c.showArt, true), showRequester: flag(c.showRequester, true), showNext: flag(c.showNext, false), hideIdle: flag(c.hideIdle, true) };
     if (kind === "requests") return { ...look, label: text(c.label, "Song requests", 40), limit: Math.round(num(c.limit, 5, 3, 10)), showRequester: flag(c.showRequester, true) };
+    if (kind === "history") return { ...look, label: text(c.label, "Recently played", 40), limit: Math.round(num(c.limit, 5, 3, 10)), showRequester: flag(c.showRequester, true), showArt: flag(c.showArt, true), showTime: flag(c.showTime, true) };
+    if (kind === "topsongs") return { ...look, label: text(c.label, "", 40), limit: Math.round(num(c.limit, 5, 3, 10)), range: pick(c.range, ["stream", "week", "month"], "stream"), what: pick(c.what, ["songs", "artists", "requesters"], "songs"), showCount: flag(c.showCount, true) };
+    if (kind === "chat") return { ...look, refresh: 120, channel: /^[a-z0-9_]{3,25}$/.test(String(c.channel ?? "").toLowerCase().replace(/^@/, "")) ? String(c.channel).toLowerCase().replace(/^@/, "") : "", limit: Math.round(num(c.limit, 12, 3, 30)), fade: Math.round(num(c.fade, 0, 0, 300)), hideCommands: flag(c.hideCommands, true), hideBots: text(c.hideBots, "nightbot, streamelements, moobot, fossabot, streamlabs, wizebot", 200), showBadges: flag(c.showBadges, true), showEmotes: flag(c.showEmotes, true), nameColors: flag(c.nameColors, true), bubbles: flag(c.bubbles, false) };
+    if (kind === "socials") return { ...look, refresh: 120, seconds: Math.round(num(c.seconds, 6, 3, 30)), layout: pick(c.layout, ["rotate", "row", "column"], "rotate"), items: (Array.isArray(c.items) ? c.items : []).slice(0, 8).map(x => ({ p: pick(x?.p, SOCIALS, "twitch"), h: text(x?.h, "", 40) })).filter(x => x.h) };
+    if (kind === "counter") return { ...look, refresh: num(c.refresh, 5, 2, 60), label: text(c.label, "Deaths", 30), icon: text(c.icon, "💀", 8), ctl: /^[A-Za-z0-9]{20}$/.test(String(c.ctl ?? "")) ? String(c.ctl) : "" };
+    if (kind === "ticker") return { ...look, label: text(c.label, "", 16), messages: (Array.isArray(c.messages) ? c.messages : []).slice(0, 10).map(m => text(m, "", 160)).filter(Boolean), speed: Math.round(num(c.speed, 70, 20, 200)), withSong: flag(c.withSong, true) };
     if (kind === "board") return { ...look, label: text(c.label, "Top members", 40), limit: Math.round(num(c.limit, 5, 3, 10)), showLevel: flag(c.showLevel, true) };
     if (kind === "poll") return { ...look, refresh: num(c.refresh, 5, 5, 60), pollId: /^\d{5,25}$/.test(String(c.pollId ?? "")) ? String(c.pollId) : "", showPercent: flag(c.showPercent, true) };
     if (kind === "price") return { ...look, appid: /^\d{1,9}$/.test(String(c.appid ?? "")) ? String(c.appid) : "", gameName: text(c.gameName, "", 80), showVerdict: flag(c.showVerdict, true) };
@@ -73,7 +80,8 @@ export function streamOverlayStore({ run, get, all, now }) {
             if (!OVERLAY_KINDS.includes(kind)) throw new Error("Unknown overlay type.");
             if (get("SELECT COUNT(*) AS n FROM stream_overlays WHERE user_id = ?", String(userId)).n >= max) throw new Error(`You can have up to ${max} overlays. Delete one first.${max === MAX_OVERLAYS ? " Supporters get more." : ""}`);
             const token = "svcx_" + randomBytes(24).toString("base64url");
-            run("INSERT INTO stream_overlays (token, user_id, kind, name, guild_id, config, value, created) VALUES (?,?,?,?,?,?,0,?)", token, String(userId), kind, text(name, ({ goal: "Goal", stats: "Server stats", timer: "Timer", alerts: "Alerts", sale: "Sale countdown", scene: "Scene", board: "Leaderboard", playing: "Who is playing", poll: "Poll", free: "Free games", deals: "Best deals", price: "Game price" })[kind], 40), guildId, JSON.stringify(cleanConfig(kind, config)), now());
+            if (kind === "counter") config = { ...config, ctl: randomBytes(30).toString("base64").replace(/[^A-Za-z0-9]/g, "").slice(0, 20).padEnd(20, "x") };
+            run("INSERT INTO stream_overlays (token, user_id, kind, name, guild_id, config, value, created) VALUES (?,?,?,?,?,?,0,?)", token, String(userId), kind, text(name, ({ goal: "Goal", stats: "Server stats", timer: "Timer", alerts: "Alerts", sale: "Sale countdown", scene: "Scene", board: "Leaderboard", playing: "Who is playing", poll: "Poll", free: "Free games", deals: "Best deals", price: "Game price", requests: "Song requests", history: "Recently played", topsongs: "Top songs", chat: "Twitch chat", socials: "Socials", counter: "Counter", ticker: "Ticker" })[kind], 40), guildId, JSON.stringify(cleanConfig(kind, config)), now());
             return token;
         },
         updateOv(userId, token, { name, guildId, config, value }) {
@@ -101,6 +109,7 @@ export function overlayData(o, guild, at = Date.now()) {
         return { current: Math.round(current), target: c.target, pct: Math.max(0, Math.min(100, Math.round((current / c.target) * 100))) };
     }
     if (o.kind === "stats") return { members: guild?.members ?? null, boosts: guild?.boosts ?? null };
+    if (o.kind === "counter") return { value: Math.round(o.value) };
     if (o.kind === "timer") {
         const ms = c.mode === "countdown" ? c.at - at : at - c.at;
         return { at: c.at, mode: c.mode, remainingMs: Math.max(0, ms), done: c.mode === "countdown" && c.at > 0 && ms <= 0, set: c.at > 0 };

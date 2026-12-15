@@ -17,6 +17,7 @@
     const statsBox = h("div", { class: "panel" });
     const recapBox = h("div", { class: "panel" });
     const aboutBox = h("div", { class: "panel sfy-about" });
+    const chatBox = h("div", { class: "panel" }), ovBox = h("div", { class: "panel" });
 
     // The big download button: Windows logo, "Download for Windows", and the version and size underneath
     function downloadButton(r) {
@@ -128,12 +129,34 @@
       } catch (e) { body.className = ""; body.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
     }
 
+    function drawChat() {
+      const c = d.chat || {};
+      const tog = h("input", { type: "checkbox", checked: Boolean(c.on) });
+      tog.addEventListener("change", () => busy(tog, async () => { try { d = { ...d, ...(await api("/api/streamify/chat", { on: tog.checked })) }; drawChat(); toast(tog.checked ? "Song commands on." : "Song commands off.", "ok"); } catch (e) { toast(e.message, "error"); tog.checked = !tog.checked; } }));
+      chatBox.replaceChildren(h("h3", { text: "Chat commands" }),
+        h("label", { class: "ovs-check" }, tog, " Answer song commands in my Twitch chat"),
+        h("ul", { class: "sfy-cmds" },
+          h("li", {}, h("code", { text: "!song" }), " what's playing now, and who asked for it"),
+          h("li", {}, h("code", { text: "!lastsong" }), " the song before this one"),
+          h("li", {}, h("code", { text: "!queue" }), " the next few requests")),
+        c.channel ? h("p", { class: "muted small", text: `The bot joins twitch.tv/${c.channel} while Streamify is playing music and leaves when you stop. Each command has a short cooldown so it can't be spammed.` })
+          : h("p", { class: "muted small" }, "Link your Twitch channel first with ", h("code", { text: "/stream link" }), " in your Discord server, so the bot knows which chat is yours."));
+    }
+
+    function drawOverlays() {
+      const add = (kind, label, cfg) => { const b = h("button", { class: "btn gray small", type: "button", text: "+ " + label }); b.addEventListener("click", () => busy(b, async () => { try { await api("/api/overlays", { action: "create", kind, config: cfg || {} }); toast(`Added. Find it in the Overlay studio.`, "ok"); } catch (e) { toast(e.message, "error"); } })); return b; };
+      ovBox.replaceChildren(h("h3", { text: "Put it on stream" }),
+        h("p", { class: "muted small", text: "One click adds an overlay to your Overlay studio, already hooked up to Streamify. Style it there and copy its link into OBS as a browser source." }),
+        h("div", { class: "row wrap" }, add("requests", "Song requests"), add("history", "Recently played"), add("topsongs", "Top songs"), add("ticker", "Ticker with the song", { withSong: true, messages: ["Request a song with !sr"] })),
+        h("p", { class: "muted small" }, "For the animated now-playing card, use the Now playing section of the ", h("a", { href: "/overlays", text: "Overlay studio" }), " and pick Streamify as the music source."));
+    }
+
     function drawAbout() {
       aboutBox.replaceChildren(h("h3", { text: "Your data" }),
         h("p", { class: "muted small", text: "Your song history is kept for about a year so stats and the recap work. Delete it any time above; unlinking keeps it, deleting your account removes it." }));
     }
 
-    function drawAll() { drawHero(); drawLink(); drawNow(); drawQueue(); drawStats(); drawAbout(); }
+    function drawAll() { drawHero(); drawLink(); drawNow(); drawQueue(); drawStats(); drawChat(); drawOverlays(); drawAbout(); }
 
     async function load(first) {
       try {
@@ -148,7 +171,7 @@
     app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."), h("div", { class: "muted", text: "Loading…" }));
     await load(true);
     if (d) app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."),
-      hero, h("div", { class: "sfy-grid" }, h("div", {}, linkBox, nowBox, queueBox), h("div", {}, statsBox, recapBox, aboutBox)));
+      hero, h("div", { class: "sfy-grid" }, h("div", {}, linkBox, nowBox, queueBox, ovBox), h("div", {}, chatBox, statsBox, recapBox, aboutBox)));
   }
   root.StreamifyUI = { view };
 })(window);

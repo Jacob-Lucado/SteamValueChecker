@@ -51,6 +51,17 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
                     : { on: false, linked: Boolean(db.streamifyLink?.(o.user_id)) };
             } else if (o.kind === "requests") {
                 data = { rows: (db.streamifyQueue?.(o.user_id, o.config.limit) ?? []).map(r => ({ title: r.title, artist: r.artist, requester: r.requester ?? null })), linked: Boolean(db.streamifyLink?.(o.user_id)) };
+            } else if (o.kind === "history") {
+                data = { rows: (db.streamifyRecent?.(o.user_id, o.config.limit) ?? []).map(r => ({ title: r.title, artist: r.artist, requester: r.requester ?? null, cover: r.cover ?? null, at: r.at })), linked: Boolean(db.streamifyLink?.(o.user_id)) };
+            } else if (o.kind === "topsongs") {
+                const since = now() - ({ stream: 12 * 3600_000, week: 7 * 86400_000, month: 30 * 86400_000 }[o.config.range]);
+                const field = o.config.what === "requesters" ? "requester" : "song";
+                let rows = (db.streamifyTop?.(o.user_id, field, since, o.config.what === "artists" ? 200 : o.config.limit) ?? []).map(r => { const [title, artist] = String(r.k ?? "").split("\u001f"); return { title, artist: artist ?? "", n: r.n, cover: r.cover ?? null }; });
+                if (o.config.what === "artists") { const by = new Map(); for (const r of rows) if (r.artist) by.set(r.artist, (by.get(r.artist) ?? 0) + r.n); rows = [...by].sort((a, b) => b[1] - a[1]).slice(0, o.config.limit).map(([artist, n]) => ({ title: artist, artist: "", n })); }
+                data = { rows, linked: Boolean(db.streamifyLink?.(o.user_id)) };
+            } else if (o.kind === "ticker" && o.config.withSong) {
+                const np = db.streamifyNow?.(o.user_id);
+                data = { song: np && np.title && now() - (np.updated ?? np.at ?? 0) < 10 * 60_000 ? { title: np.title, artist: np.artist ?? "" } : null };
             } else if (o.kind === "board" && o.guild_id) {
                 const top = db.xpTop(o.guild_id, o.config.limit);
                 data = { rows: await Promise.all(top.map(async r => ({ name: await nameOf(r.user_id), level: r.level, xp: r.xp }))) };
@@ -147,6 +158,16 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
             const s = session(req);
             await streamAccess(s, String(url.searchParams.get("guild") ?? ""));
             try { return { channels: await rest.listChannels(String(url.searchParams.get("guild"))) }; } catch { throw new HttpError(400, "The bot can't see that server right now."); }
+        },
+        // A Stream Deck (or any hotkey tool) bumps a counter with its own control link, which never shows up in the overlay itself.
+        "GET /api/ov/bump": async (req, _b, url) => {
+            if (!overlayLimit.hit(clientIp(req)).ok) throw new HttpError(429, "Slow down a little.");
+            const o = db.ovByToken(String(url.searchParams.get("token") ?? ""));
+            if (!o || o.kind !== "counter" || !o.config.ctl || url.searchParams.get("key") !== o.config.ctl) throw new HttpError(404, "That control link isn't valid.");
+            const set = url.searchParams.get("set"), by = Math.max(-1000, Math.min(1000, Math.round(Number(url.searchParams.get("by") ?? 1)) || 0));
+            const value = set !== null && Number.isFinite(Number(set)) ? Math.max(0, Math.min(1e9, Math.round(Number(set)))) : Math.max(0, Number(o.value) + by);
+            db.updateOv(o.user_id, o.token, { value });
+            return { ok: true, value };
         },
         // What the OBS page asks for every few seconds. Only the chosen look and the numbers on screen, nothing about the owner.
         "GET /api/ov/data": async (req, _b, url) => {
