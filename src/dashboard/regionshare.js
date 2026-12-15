@@ -170,7 +170,7 @@ ${share.image ? `<meta property="og:image" content="${esc(share.image)}"><meta n
   <section class="game flat">
     ${share.image ? `<img class="cover" src="${esc(share.image)}" alt="" referrerpolicy="no-referrer">` : `<div class="cover"></div>`}
     <div><div class="eyebrow">Who can enter</div><h1>${esc(share.title)}</h1>
-    <div class="sub">Key from <a href="${esc(share.url)}" target="_blank" rel="noopener nofollow">${esc(s.name)}</a> · Region list from ${esc(s.name)}'s own store data</div></div>
+    <div class="sub">Region list from the store's own data</div></div>
   </section>
   <div class="verdict v-${mode}"><div class="ic">${verdict[0]}</div><div><b>${esc(verdict[1])}</b><span>${esc(verdict[2])}</span></div></div>
   ${youBox(share, viewer, origin)}
@@ -182,7 +182,7 @@ ${share.image ? `<meta property="og:image" content="${esc(share.image)}"><meta n
 </main>
 ${ads(s, origin)}
 <div class="band"><div><b>Running a giveaway?</b> <span>Make a page like this for any Fanatical, Green Man Gaming or Humble game with the free FanaticalGrabber extension.</span></div><a class="cta" href="${GRABBER_URL}" target="_blank" rel="noopener">Get FanaticalGrabber</a></div>
-<footer>Made with FanaticalGrabber · <a href="${origin}/" target="_blank" rel="noopener">steamvaluechecker.com</a> · Not affiliated with ${esc(s.name)}</footer>
+<footer>Made with FanaticalGrabber · <a href="${origin}/" target="_blank" rel="noopener">steamvaluechecker.com</a></footer>
 </div>
 <script type="application/json" id="data">${data}</script>
 <script>${SCRIPT}</script>
