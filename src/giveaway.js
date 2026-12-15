@@ -19,6 +19,7 @@ import { MAX_ACTIVE_GIVEAWAYS } from "./gwstore.js";
 import { cleanText, clampInt } from "./gwparse.js";
 import { roleIds, roleList, hasAnyRole, hasAllRoles } from "./gwroles.js";
 import { buildRoyale, royaleFrame } from "./gwroyale.js";
+import { want as wantTwitch, onEvent as onTwitchEvent } from "./twitchevents.js";
 import { readBoss, writeBoss, newBoss, withBoss, BOSS_COOLDOWN_MS, BOSS_MAX_ENTRIES, CRIT_CHANCE } from "./gwboss.js";
 import { ID, giveawayPayload, winnersPayload, confirmPayload, vouchPayload, proofPayload, leftoverMessage, hostNote, winnerNudge, leftText } from "./gwrender.js";
 
@@ -253,6 +254,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         const id = db.createGiveaway(g, input.keys.map(k => ({ label: k.label, kind: k.kind ?? "key", enc: vault.encrypt(k.key) })));
         if (video) db.saveVideo(id, video);
         if (input.boss) writeBoss(db, id, newBoss(input.boss.max, input.boss.name, rand));
+        if (input.trigger) { db.setMeta?.(`gwtrigger:${id}`, JSON.stringify(input.trigger)); wantTwitch(input.trigger.channel, now()); }
         if (input.crate) db.setMeta?.(`gwcrate:${id}`, input.crate === "town" ? "town" : "1");
         if (startAt) return { id, ends_at: g.ends_at, starts_at: startAt, prizes: input.keys.length, imageSource, scheduled: true };
         let videoDropped = false;
@@ -340,6 +342,30 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
 
     // ---------- enter ----------
     /** who: { userId, roleIds, joinedAt, createdAt }. Pressing the button again leaves the giveaway. */
+    // ---------- armed crates: a crate that drops when something happens on the host's Twitch stream ----------
+    const TRIGGERS = { raid: "raided the stream", sub: "subscribed", gift: "gifted subs", bits: "cheered" };
+    const armed = () => (db.listMetaPrefix?.("gwtrigger:") ?? []).map(r => { try { return { id: Number(r.key.slice(10)), ...JSON.parse(r.value) }; } catch { return null; } }).filter(Boolean);
+    /** Keep listening to the chats of streamers who have a crate waiting. */
+    const keepListening = () => { for (const a of armed()) wantTwitch(a.channel, now()); };
+    function eventMatches(a, e) {
+        if (a.type === "raid") return e.type === "raid" && (e.amount ?? 0) >= (a.min || 0);
+        if (a.type === "sub") return ["sub", "resub", "gift"].includes(e.type);
+        if (a.type === "bits") return e.type === "bits" && (e.amount ?? 0) >= (a.min || 100);
+        return false;
+    }
+    onTwitchEvent((channel, e) => {
+        if (e.test) return;
+        for (const a of armed()) {
+            if (a.channel !== channel || !eventMatches(a, e)) continue;
+            db.setMeta?.(`gwtrigger:${a.id}`, ""); // one drop per crate
+            (async () => {
+                const g = db.getGiveaway(a.id);
+                if (!g || g.status !== "scheduled") return;
+                if (await launch(g.id)) await announceNew(g, `🚨 **${String(e.name ?? "Someone").slice(0, 40)}** ${TRIGGERS[e.type === "resub" ? "sub" : e.type] ?? "showed up"} and knocked a supply crate loose! First to grab it wins.`);
+            })().catch(err => log(`armed crate ${a.id} failed: ${err?.message ?? err}`));
+        }
+    });
+
     // ---------- boss fights ----------
     const bossCooldown = new Map(), bossRefresh = new Map();
     /** One press of Attack: a hit (sometimes a crit), an entry for each hit, and the draw the moment the boss goes down. */
@@ -839,6 +865,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
     /** Run about once a minute. */
     async function tick() {
         const done = { ended: 0, forfeited: 0, prompts: 0, purged: 0, started: 0, reminded: 0 };
+        try { keepListening(); } catch { /* listening is best effort */ }
         for (const g of db.dueScheduled(now())) {
             try { if (await launch(g.id)) done.started++; } catch (e) { log(`giveaway start failed: ${e?.name ?? "error"}`); }
         }

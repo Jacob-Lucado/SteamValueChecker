@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.274", date: "2026-12-15", title: "Twitch-armed crates and a boss fight overlay", items: [
+        "**🧨 Armed crates.** `/server giveaway crate` has a new trigger: pick *Someone raids me*, *A sub or gift sub* or *Someone cheers 500+ bits*, and the crate sits hidden until it happens on your Twitch stream. Then it drops in Discord and names who set it off.",
+        "**👹 Boss fight overlay.** A new overlay in the Stream studio shows your server's boss fight live on stream: a big health bar that shakes and drops with every hit, how many people are fighting, and the time left. Viewers can `!attack` from chat and watch the bar fall."
+    ] },
     { version: "2026.12.273", date: "2026-12-15", title: "Boss fight giveaways", items: [
         "**👹 Boss fights.** `/server giveaway boss` spawns a boss guarding the prizes. Everyone hits Attack to wear it down together. Every hit is an entry, crits count triple (up to 10 entries each), and the draw happens the second it goes down.",
         "**Beat it in time.** If the timer runs out with the boss still standing, it escapes with the loot and the keys go back to the host. You pick the HP and how long people have.",

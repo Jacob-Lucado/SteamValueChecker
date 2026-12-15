@@ -137,6 +137,14 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         const windowMs = within ? parseDuration(within, { min: 0 }) : 0;
         if (windowMs > 7 * 86400_000) throw new UserError("Keep the drop window to a week or less.");
         const inTown = o.getString("where") === "town";
+        // Armed: it waits, hidden, until something happens on the host's Twitch stream.
+        const trig = o.getString("trigger");
+        let trigger = null;
+        if (trig) {
+            const tw = (db.allStreamLinks?.() ?? []).find(l => l.platform === "twitch" && l.user_id === i.user.id && l.guild_id === i.guildId) ?? (db.allStreamLinks?.() ?? []).find(l => l.platform === "twitch" && l.user_id === i.user.id);
+            if (!tw) throw new UserError("Link your Twitch channel first (`/server stream`), so I know whose stream to watch.");
+            trigger = { type: trig, channel: String(tw.handle).toLowerCase(), min: trig === "bits" ? 500 : 0 };
+        }
         const draft = {
             crate: inTown ? "town" : true, guild_id: i.guildId, channel_id: ch.id, host_id: i.user.id,
             title: cleanText(o.getString("title"), 80) ?? (inTown ? "🗺️ Hidden crate" : "🎁 Supply crate"), button_label: inTown ? "Find it in Hometown" : "Grab it!",
@@ -145,7 +153,8 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
                 : "A supply crate just dropped. **First to grab it wins.** No raffle, no waiting, just be quick.",
             duration_ms: 24 * 3600_000, claim_hours: 48, color: 0xffb02e,
             // A surprise: somewhere inside the window, nobody knows when. Not even the host.
-            start_in_ms: windowMs ? Math.floor(Math.random() * windowMs) : 0
+            start_in_ms: trigger ? 30 * 86400_000 : windowMs ? Math.floor(Math.random() * windowMs) : 0,
+            ...(trigger ? { trigger } : {})
         };
         const nonce = stash({ draft, userId: i.user.id, guildId: i.guildId });
         await i.showModal({
@@ -167,6 +176,10 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
             const { crate: isCrate, ...draftRest } = rest;
             const r = await giveaways.create({ ...draftRest, keys, video, ...(isCrate ? { crate: isCrate } : {}) });
             if (draftRest.boss) return void await i.editReply(`👹 **${(() => { try { return JSON.parse(db.getMeta?.(`gwboss:${r.id}`) || "{}").name; } catch { return null; } })() || "The boss"}** has spawned in <#${d.draft.channel_id}> with ${draftRest.boss.max} HP, guarding ${keys.length} prize${keys.length === 1 ? "" : "s"}. The fight ends <t:${Math.floor(r.ends_at / 1000)}:R>.`);
+            if (isCrate && draftRest.trigger) {
+                const what = { raid: "the next time someone raids", sub: "on the next sub or gift sub on", bits: "the next time someone cheers 500+ bits on" }[draftRest.trigger.type];
+                return void await i.editReply(`🧨 Crate **#${r.id}** is armed with ${keys.length} prize${keys.length === 1 ? "" : "s"}. It drops in <#${d.draft.channel_id}> ${what} twitch.tv/${draftRest.trigger.channel}. (If nothing sets it off in 30 days, it drops anyway.)`);
+            }
             if (isCrate) {
                 return void await i.editReply(r.scheduled
                     ? `🎁 Crate **#${r.id}** is loaded with ${keys.length} prize${keys.length === 1 ? "" : "s"}. It'll drop in <#${d.draft.channel_id}> at a random moment. Even I won't tell you when. 🤫`

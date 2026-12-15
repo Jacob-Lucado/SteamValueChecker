@@ -72,6 +72,15 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
                     : { on: false, linked: Boolean(db.streamifyLink?.(o.user_id)) };
             } else if (o.kind === "requests") {
                 data = { rows: (db.streamifyQueue?.(o.user_id, o.config.limit) ?? []).map(r => ({ title: r.title, artist: r.artist, requester: r.requester ?? null })), linked: Boolean(db.streamifyLink?.(o.user_id)) };
+            } else if (o.kind === "boss") {
+                // The boss fight running in this overlay's server (the newest one, if there are several).
+                let fight = null;
+                for (const g of o.guild_id ? (db.listGiveaways?.(o.guild_id, { limit: 25 }) ?? []) : []) {
+                    if (g.status !== "active") continue;
+                    let b = null; try { b = JSON.parse(db.getMeta?.(`gwboss:${g.id}`) || "null"); } catch { b = null; }
+                    if (b) { fight = { on: true, name: b.name, hp: Math.max(0, b.hp), max: b.max, hits: b.hits ?? 0, title: g.title, endsAt: g.ends_at, prizes: db.listKeys(g.id).length, fighters: db.countEntries(g.id) }; break; }
+                }
+                data = fight ?? { on: false, server: Boolean(o.guild_id) };
             } else if (o.kind === "uptime") {
                 const live = db.streamLiveFor?.(o.user_id);
                 data = live ? { live: true, started: live.started, title: live.title ?? "", game: live.game ?? "" } : { live: false };
@@ -121,7 +130,7 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
         "POST /api/overlays": async (req, body) => {
             const s = session(req), action = String(body.action ?? "");
             const guildId = body.guild_id ? String((await streamAccess(s, body.guild_id)).id) : null;
-            const wants = (kind, cfg) => kind === "stats" || kind === "alerts" || kind === "board" || kind === "playing" || kind === "poll" || (kind === "goal" && ["members", "boosts"].includes(cfg?.source));
+            const wants = (kind, cfg) => kind === "stats" || kind === "alerts" || kind === "board" || kind === "playing" || kind === "poll" || kind === "boss" || (kind === "goal" && ["members", "boosts"].includes(cfg?.source));
             try {
                 if (action === "kit") { // a starter kit: a matching set of overlays for one kind of stream, in one click
                     const kits = {

@@ -5,6 +5,7 @@
   const root = document.getElementById("ov");
   const FONTS = { Inter: "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif", System: "system-ui, -apple-system, 'Segoe UI', sans-serif", Georgia: "Georgia, 'Times New Roman', serif", Mono: "ui-monospace, Menlo, Consolas, monospace" };
   const demo = q.get("demo") === "1";
+  let bossLast = null; // the boss health from the last refresh, so a drop can animate
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const n = v => Number(v ?? 0).toLocaleString("en-US");
   const hexOk = v => /^#[0-9a-f]{6}$/i.test(v) ? v : null;
@@ -483,6 +484,26 @@
       const tick = () => { const now = new Date(Date.now() + offset); try { t.textContent = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: c.seconds ? "2-digit" : undefined, hour12: c.hour12 !== false, timeZone: tz }); dt.textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: tz }); } catch { t.textContent = now.toLocaleTimeString(); } };
       tick(); timers.push(setInterval(tick, 1000)); return card;
     }
+    if (kind === "boss") {
+      card.classList.add("boss");
+      if (!d.on) { if (c.hideIdle !== false) card.style.display = "none"; card.append(el("div", "label", d.server === false ? "Pick your server for this overlay" : "No boss fight right now")); bossLast = null; return card; }
+      const pct = Math.max(0, Math.min(100, d.hp / d.max * 100));
+      const top = el("div", "bartop"); top.append(el("span", "bname", "👹 " + d.name), el("span", "label", c.label || d.title)); card.append(top);
+      const track = el("div", "track bosstrack"), ghost = el("div", "ghost"), fill = el("div", "fill"); track.append(ghost, fill); card.append(track);
+      const nums = el("div", "nums"); nums.append(el("b", "", n(d.hp) + " / " + n(d.max) + " HP"), document.createTextNode(` · ${n(d.fighters)} fighting · ${n(d.prizes)} prize${d.prizes === 1 ? "" : "s"}`)); card.append(nums);
+      const foot = el("div", "bhint", c.hint || ""); card.append(foot);
+      if (c.showTimer !== false && d.endsAt) { const t = el("span", "btimer"); foot.append(t); const tick = () => { t.textContent = "  ⏳ " + clock(Math.max(0, d.endsAt - Date.now() - offset)); }; tick(); timers.push(setInterval(tick, 1000)); }
+      const was = bossLast && bossLast.name === d.name ? bossLast.hp : d.hp;
+      ghost.style.width = Math.max(0, Math.min(100, was / d.max * 100)) + "%"; fill.style.width = Math.max(0, Math.min(100, was / d.max * 100)) + "%";
+      requestAnimationFrame(() => { fill.style.width = pct + "%"; setTimeout(() => { ghost.style.width = pct + "%"; }, 450); });
+      if (was > d.hp) {
+        card.classList.add("hurt"); setTimeout(() => card.classList.remove("hurt"), 500);
+        const pop = el("div", "bdmg", "-" + (was - d.hp)); card.append(pop); setTimeout(() => pop.remove(), 1200);
+        if (d.hp <= 0) setTimeout(() => { if (card.isConnected) { confetti(card); blip("fanfare", Number(c.volume ?? 0)); } }, 600);
+      }
+      bossLast = { name: d.name, hp: d.hp };
+      return card;
+    }
     if (kind === "uptime") {
       card.classList.add("uptime");
       if (!d.live) { if (c.offline === "hide") card.style.display = "none"; card.append(el("div", "label", c.offlineText || "Offline")); return card; }
@@ -752,7 +773,7 @@
   } else if (demo) {
     // The studio preview: everything comes from the address, nothing is fetched.
     let c = {}, v = {}; try { c = JSON.parse(q.get("c") || "{}"); v = JSON.parse(q.get("v") || "{}"); } catch { /* an empty preview is fine */ }
-    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat", "clock", "uptime", "twalerts", "subathon", "effects", "focus", "songvote"].includes(q.get("k")) ? q.get("k") : "goal";
+    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat", "clock", "uptime", "twalerts", "subathon", "effects", "focus", "songvote", "boss"].includes(q.get("k")) ? q.get("k") : "goal";
     const demoSongs = [["Midnight City", "M83", "alex"], ["Blinding Lights", "The Weeknd", "sam"], ["Levitating", "Dua Lipa", null], ["Mr. Brightside", "The Killers", "riley"], ["Take On Me", "a-ha", null], ["Dreams", "Fleetwood Mac", "jordan"], ["Sweater Weather", "The Neighbourhood", null], ["Electric Feel", "MGMT", "alex"], ["Heat Waves", "Glass Animals", null], ["Riptide", "Vance Joy", "sam"]];
     const target = Math.max(1, Number(c.target) || 100), current = Number(v.current) || 0;
     if (kind === "alerts") {
@@ -772,6 +793,7 @@
         : kind === "topsongs" ? { rows: c.what === "artists" ? demoSongs.slice(0, c.limit || 5).map(([, artist], i) => ({ title: artist, artist: "", n: 9 - i })) : c.what === "requesters" ? ["alex", "sam", "riley", "jordan", "casey", "morgan", "taylor", "drew", "jamie", "kai"].slice(0, c.limit || 5).map((r, i) => ({ title: r, artist: "", n: 12 - i * 2 })) : demoSongs.slice(0, c.limit || 5).map(([title, artist], i) => ({ title, artist, n: 6 - Math.min(i, 5) })) }
         : kind === "counter" ? { value: Number(v.current) || 7 }
         : kind === "subathon" ? (c.paused ? { endsAt: 0, paused: true, left: c.left || 7200000 } : { endsAt: Date.now() + 3 * 3600000 + 1234000, paused: false })
+        : kind === "boss" ? { on: true, name: "Lord of Lootboxes", hp: 37, max: 60, hits: 29, title: "Boss fight", endsAt: Date.now() + 1800000, prizes: 2, fighters: 14 }
         : kind === "uptime" ? { live: true, started: Date.now() - 5025000, title: "Chill stream, come hang out", game: "Stardew Valley" }
         : kind === "ticker" || kind === "screen" || kind === "songvote" ? { song: { title: "Midnight City", artist: "M83" } }
         : kind === "stats" ? { members: v.members ?? null, boosts: v.boosts ?? null } : kind === "sale" ? sale : kind === "poll" ? { on: true, question: "What should we play next?", open: true, until: Date.now() + 240000, total: 24, options: [{ title: "Deep Rock Galactic", count: 11 }, { title: "Hades II", count: 8 }, { title: "Balatro", count: 5 }] } : kind === "song" ? { on: true, title: "Midnight City", artist: "M83", cover: null, requester: "Alex", next: { title: "Starboy", artist: "The Weeknd" } } : kind === "requests" ? { rows: [{ title: "Midnight City", artist: "M83", requester: "Alex" }, { title: "Starboy", artist: "The Weeknd", requester: "Sam" }, { title: "Dreams", artist: "Fleetwood Mac", requester: "Riley" }, { title: "Blinding Lights", artist: "The Weeknd", requester: "Jo" }, { title: "Feel Good Inc.", artist: "Gorillaz", requester: "Kai" }].slice(0, c.limit || 5) } : kind === "board" ? { rows: [["Alex", 12, 4210], ["Sam", 9, 2890], ["Riley", 7, 1760], ["Jo", 5, 940], ["Kai", 3, 410]].slice(0, Math.max(3, Number(c.limit) || 5)).map(([name, level, xp]) => ({ name, level, xp })) } : kind === "price" ? { game: { title: "Hades II", price: 17.99, currency: "USD", shop: "Steam", msrp: 29.99, atl: 14.99, verdict: "lean_buy" } } : kind === "deals" ? { deals: [{ title: "Hades II", cut: 40, price: 17.99, currency: "USD" }, { title: "Balatro", cut: 25, price: 10.49, currency: "USD" }, { title: "Elden Ring", cut: 35, price: 38.99, currency: "USD" }, { title: "Hollow Knight", cut: 50, price: 7.49, currency: "USD" }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "free" ? { games: [{ title: "Hades", shop: "Epic", expiry: new Date(Date.now() + 2 * 86400000).toISOString() }, { title: "Balatro", shop: "GOG", expiry: null }, { title: "Dead Cells", shop: "Steam", expiry: new Date(Date.now() + 5 * 3600000).toISOString() }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "playing" ? { games: [{ game: "Deep Rock Galactic", count: 4, names: ["Alex", "Sam", "Riley"] }, { game: "Hades II", count: 1, names: ["Jo"] }] } : kind === "scene" ? { children: Array.isArray(v.children) ? v.children : [] } : { at: c.at, mode: c.mode };

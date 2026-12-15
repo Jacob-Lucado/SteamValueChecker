@@ -224,3 +224,16 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 .ov .songvote .svbar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; margin-top: 10px; background: rgba(255,255,255,.1); }
 .ov .songvote .svup { background: #51cf66; transition: width .5s ease; }
 .ov .songvote .svdown { background: #ff6b6b; transition: width .5s ease; }
+/* boss fight */
+.ov .card.boss { position: relative; }
+.ov .card.boss .bname { font-weight: 900; font-size: 1.15em; color: #ff6b81; letter-spacing: .02em; }
+.ov .card.boss .bosstrack { position: relative; height: 22px; background: rgba(0, 0, 0, .45); border: 2px solid rgba(255, 80, 110, .6); }
+.ov .card.boss .bosstrack .ghost, .ov .card.boss .bosstrack .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
+.ov .card.boss .bosstrack .ghost { background: #fff3c4; transition: width .8s ease .15s; }
+.ov .card.boss .bosstrack .fill { background: linear-gradient(90deg, #ff2d55, #ff9a2e); transition: width .35s ease; }
+.ov .card.boss .bhint { margin-top: 4px; font-size: .82em; opacity: .85; }
+.ov .card.boss.hurt { animation: bosshurt .45s ease; }
+.ov .card.boss .bdmg { position: absolute; right: 18px; top: 6px; font-weight: 900; font-size: 1.6em; color: #ff2d55; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); animation: bossdmg 1.2s ease forwards; pointer-events: none; }
+@keyframes bosshurt { 20% { transform: translateX(-6px) rotate(-1deg); } 40% { transform: translateX(6px) rotate(1deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@keyframes bossdmg { from { opacity: 1; transform: translateY(0) scale(1.2); } to { opacity: 0; transform: translateY(-34px) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ov .card.boss.hurt, .ov .card.boss .bdmg { animation: none; } }
