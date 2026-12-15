@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.257", date: "2026-12-15", title: "Hometown: fishing, pets, a minimap and photos", items: [
+        "**Fishing.** There's a pond east of the plaza with a wooden dock, reeds and lily pads. Grab the rod (press 4), click the water to cast, and click the moment the bobber dips. There are 16 things to catch, from old boots to the legendary golden koi, and a couple only bite at night.",
+        "**Captain Rowan** runs the bait shed by the dock. Sell him your bucket for credits and check your **fish journal** to see what you've found and your biggest catch of each. He has five new quests too.",
+        "**Pets.** Adopt a duck, bunny, cat, dog, fox or penguin from Juniper's wardrobe and it trots along behind you everywhere. Juniper has her own cat now.",
+        "**Minimap** in the top left (press M to hide or show it) with the plaza, plots, the pond, townsfolk and other players.",
+        "**Photos.** Press P to save a screenshot of the town.",
+        "Number keys 1 to 5 pick your tools."
+    ] },
     { version: "2026.12.256", date: "2026-12-14", title: "Hometown: a big graphics upgrade", items: [
         "**Real textures.** Every block type now has its own hand-painted look: grass with dirt sides, brick, planks, logs with rings, cobblestone, leaves you can see through, glass with a frame, shiny gold. The lawn, plaza, paths, hills and town hall are all textured too.",
         "**Day and night.** The town follows your own clock: sunrise, bright midday, a golden sunset, then a starry night where the street lamps and windows glow. Tap the clock button at the top to pick Day, Sunset or Night instead.",

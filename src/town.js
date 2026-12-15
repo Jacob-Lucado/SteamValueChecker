@@ -30,22 +30,62 @@ export const QUESTS = [
     { id: "outfit", npc: "juniper", title: "Try on a new look", goal: 1, stat: "look", pay: 30 },
     { id: "snowman", npc: "maple", title: "Find the hidden snowman", goal: 1, stat: "snowman", pay: 40 },
     { id: "dance", npc: "biscuit", title: "Dance in the plaza", goal: 1, stat: "dance", pay: 20 },
-    { id: "autobuild", npc: "pip", title: "Describe a build and let the Forge make it", goal: 1, stat: "autobuild", pay: 40 }
+    { id: "autobuild", npc: "pip", title: "Describe a build and let the Forge make it", goal: 1, stat: "autobuild", pay: 40 },
+    { id: "fish1", npc: "rowan", title: "Catch a fish at the pond", goal: 1, stat: "fish", pay: 30 },
+    { id: "fish10", npc: "rowan", title: "Catch 10 fish", goal: 10, stat: "fish", pay: 90 },
+    { id: "fishrare", npc: "rowan", title: "Land a rare fish (or better)", goal: 1, stat: "fishrare", pay: 100 },
+    { id: "species", npc: "rowan", title: "Fill 8 pages of the fish journal", goal: 8, stat: "species", pay: 150 },
+    { id: "golden", npc: "rowan", title: "Catch the legendary golden koi", goal: 1, stat: "legend", pay: 300 },
+    { id: "pet", npc: "juniper", title: "Adopt a pet", goal: 1, stat: "pet", pay: 50 }
 ];
 export const DAILY_PAY = 25;
 // Where the hidden snowman sits (the browser draws it here; the server checks you were near it)
 export const SNOWMAN = [-58, 0, -38];
 
+// ---------- fishing ----------
+export const POND = { x: 52, z: 14, r: 7.6 };
+export const ROWAN = [41.2, 17.5]; // Captain Rowan buys your catch
+export const FISH = [
+    { id: "boot", name: "Old boot", icon: "🥾", tier: "junk", price: 1, min: 25, max: 32 },
+    { id: "can", name: "Soggy can", icon: "🥫", tier: "junk", price: 1, min: 8, max: 12 },
+    { id: "minnow", name: "Minnow", icon: "🐟", tier: "common", price: 4, min: 4, max: 10 },
+    { id: "bluegill", name: "Bluegill", icon: "🐠", tier: "common", price: 6, min: 10, max: 24 },
+    { id: "perch", name: "Yellow perch", icon: "🐟", tier: "common", price: 7, min: 12, max: 30 },
+    { id: "carp", name: "Carp", icon: "🐟", tier: "common", price: 9, min: 25, max: 70 },
+    { id: "trout", name: "Rainbow trout", icon: "🐟", tier: "uncommon", price: 16, min: 25, max: 60 },
+    { id: "catfish", name: "Catfish", icon: "🐡", tier: "uncommon", price: 20, min: 30, max: 95 },
+    { id: "pike", name: "Northern pike", icon: "🐊", tier: "uncommon", price: 24, min: 45, max: 110 },
+    { id: "eel", name: "Moon eel", icon: "🐍", tier: "rare", price: 40, min: 50, max: 120, night: true },
+    { id: "koi", name: "Koi", icon: "🎏", tier: "rare", price: 45, min: 30, max: 80 },
+    { id: "puffer", name: "Pufferfish", icon: "🐡", tier: "rare", price: 38, min: 15, max: 40 },
+    { id: "chest", name: "Sunken treasure", icon: "💰", tier: "epic", price: 110, min: 30, max: 45 },
+    { id: "sturgeon", name: "Sturgeon", icon: "🦈", tier: "epic", price: 90, min: 100, max: 220 },
+    { id: "glowfish", name: "Starlight glowfish", icon: "✨", tier: "epic", price: 120, min: 15, max: 35, night: true },
+    { id: "goldkoi", name: "Golden koi", icon: "🌟", tier: "legendary", price: 300, min: 40, max: 90 }
+];
+const TIER_W = { junk: 7, common: 54, uncommon: 26, rare: 9.5, epic: 3, legendary: 0.6 };
+const RANK = { junk: 0, common: 1, uncommon: 2, rare: 3, epic: 4, legendary: 5 };
+export function rollFish(night, rand = Math.random) {
+    const pool = FISH.filter(f => !f.night || night), tiers = [...new Set(pool.map(f => f.tier))];
+    let roll = rand() * tiers.reduce((n, t) => n + TIER_W[t], 0), tier = tiers[0];
+    for (const t of tiers) { roll -= TIER_W[t]; if (roll <= 0) { tier = t; break; } }
+    const list = pool.filter(f => f.tier === tier), f = list[Math.floor(rand() * list.length)];
+    const k = Math.pow(rand(), 1.7), size = Math.round((f.min + (f.max - f.min) * k) * 10) / 10;
+    return { f: f.id, s: size, v: Math.round(f.price * (1 + k * 0.6)) };
+}
+export const BAG_MAX = 30;
+
 // ---------- outfits: free basics, and extras bought with credits ----------
 export const SHOP = {
     hat_beanie: 60, hat_cap: 60, hat_party: 80, hat_cowboy: 120, hat_headphones: 150, hat_tophat: 180, hat_crown: 400, hat_halo: 300,
     hair_spiky: 40, hair_long: 40, hair_bun: 40, hair_mohawk: 90,
-    shirt_hoodie: 70, shirt_jacket: 90, shirt_stripes: 60
+    shirt_hoodie: 70, shirt_jacket: 90, shirt_stripes: 60,
+    pet_duck: 150, pet_bunny: 200, pet_cat: 250, pet_dog: 250, pet_fox: 300, pet_penguin: 350
 };
-const FREE = new Set(["hat_none", "hair_short", "hair_bald", "shirt_tee", "pants_jeans", "pants_shorts"]);
-const PARTS = { hat: ["none", "beanie", "cap", "party", "cowboy", "headphones", "tophat", "crown", "halo"], hair: ["short", "bald", "spiky", "long", "bun", "mohawk"], shirt: ["tee", "hoodie", "jacket", "stripes"], pants: ["jeans", "shorts"] };
+const FREE = new Set(["pet_none", "hat_none", "hair_short", "hair_bald", "shirt_tee", "pants_jeans", "pants_shorts"]);
+const PARTS = { hat: ["none", "beanie", "cap", "party", "cowboy", "headphones", "tophat", "crown", "halo"], hair: ["short", "bald", "spiky", "long", "bun", "mohawk"], shirt: ["tee", "hoodie", "jacket", "stripes"], pants: ["jeans", "shorts"], pet: ["none", "duck", "bunny", "cat", "dog", "fox", "penguin"] };
 const hex = v => (/^#[0-9a-f]{6}$/i.test(String(v ?? "")) ? String(v).toLowerCase() : null);
-export const DEFAULT_LOOK = { skin: "#f2c6a0", hair: "short", hairColor: "#5a3a22", shirt: "tee", shirtColor: "#4da3ff", pants: "jeans", pantsColor: "#3b4a6b", hat: "none", hatColor: "#ff7a3d" };
+export const DEFAULT_LOOK = { skin: "#f2c6a0", hair: "short", hairColor: "#5a3a22", shirt: "tee", shirtColor: "#4da3ff", pants: "jeans", pantsColor: "#3b4a6b", hat: "none", hatColor: "#ff7a3d", pet: "none" };
 
 const keyFor = (kind, v) => `${kind}_${v}`;
 /** A look someone sent, with anything they don't own swapped back to what they had. */
@@ -212,6 +252,53 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
         } finally { building.delete(p.id); if (!done) emit(T, { e: "builddone", slot, id: p.id, name: null }); }
     }
 
+    // ----- fishing: cast at the pond, wait for the bite, click in time -----
+    const nearPond = p => { const d = Math.hypot(p.x - POND.x, p.z - POND.z); return d < POND.r + 3.2 && p.y < 2; };
+    function fishView(T, uid) { const P = person(T, uid); return { bag: P.bag ?? [], journal: P.fish ?? {} }; }
+    function stopCast(T, p, quiet = false) { clearTimeout(p.castTimer); p.castTimer = null; if (p.cast && !quiet) emit(T, { e: "uncast", id: p.id }); p.cast = null; }
+    function cast(T, p, d) {
+        if (!nearPond(p)) return send(p, { t: "toast", text: "Walk up to the pond (or out on the dock) to fish." });
+        const P = person(T, p.id); P.bag ??= [];
+        if (P.bag.length >= BAG_MAX) return send(p, { t: "toast", text: "Your bucket is full. Sell your catch to Captain Rowan by the dock." });
+        const bx = Number(d.x), bz = Number(d.z);
+        if (!Number.isFinite(bx) || !Number.isFinite(bz) || Math.hypot(bx - POND.x, bz - POND.z) > POND.r - 0.5 || Math.hypot(bx - p.x, bz - p.z) > 10) return send(p, { t: "toast", text: "Aim at the water." });
+        stopCast(T, p, true);
+        const id = Math.random().toString(36).slice(2, 8);
+        p.cast = { id, bx, bz, night: Boolean(d.night), biteAt: 0 };
+        emit(T, { e: "cast", id: p.id, x: bx, z: bz }, p);
+        p.castTimer = setTimeout(() => {
+            if (p.cast?.id !== id) return;
+            p.cast.biteAt = Date.now(); send(p, { t: "bite", c: id }); emit(T, { e: "bite", id: p.id }, p);
+            p.castTimer = setTimeout(() => { if (p.cast?.id === id) { stopCast(T, p); send(p, { t: "miss", text: "It got away. Click as soon as the bobber dips!" }); } }, 1500);
+        }, 2600 + Math.random() * 6500);
+        send(p, { t: "cast", c: id });
+    }
+    function reel(T, p) {
+        const c = p.cast; if (!c) return;
+        if (!c.biteAt) { stopCast(T, p); return send(p, { t: "miss", text: "Too soon! Wait for the bobber to dip, then click." }); }
+        if (Date.now() - c.biteAt > 1700) { stopCast(T, p); return send(p, { t: "miss", text: "Too slow, it got away." }); }
+        stopCast(T, p, true);
+        const P = person(T, p.id), got = rollFish(c.night), fish = FISH.find(f => f.id === got.f);
+        P.bag ??= []; P.fish ??= {};
+        const page = P.fish[got.f] ??= { n: 0, best: 0 }, isNew = page.n === 0, record = got.s > page.best;
+        page.n++; if (record) page.best = got.s;
+        P.bag.push(got); T.dirty = true;
+        send(p, { t: "catch", fish: got, isNew, record: record && !isNew, bag: P.bag.length });
+        emit(T, { e: "caught", id: p.id, name: p.name, f: got.f, s: got.s }, null);
+        if (fish.tier !== "junk") progress(T, p, "fish", 1);
+        if (RANK[fish.tier] >= 3) progress(T, p, "fishrare", 1);
+        if (fish.tier === "legendary") progress(T, p, "legend", 1);
+        progress(T, p, "species", Object.keys(P.fish).filter(k => FISH.find(f => f.id === k)?.tier !== "junk").length, true);
+    }
+    function sell(T, p) {
+        if (Math.hypot(p.x - ROWAN[0], p.z - ROWAN[1]) > 7) return send(p, { t: "toast", text: "Captain Rowan is by the dock." });
+        const P = person(T, p.id), bag = P.bag ?? [];
+        if (!bag.length) return send(p, { t: "toast", text: "Your bucket is empty. Go catch something!" });
+        const total = bag.reduce((n, b) => n + (b.v || 0), 0), count = bag.length;
+        P.bag = []; T.dirty = true;
+        send(p, { t: "sold", total, count, credits: addCredits(p.id, total) });
+    }
+
     // ----- the live room -----
     function tick(T) {
         if (!T.players.size) return;
@@ -236,7 +323,7 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
             const info = townInfo(gid) ?? {};
             send(p, { t: "hello", you: p.id, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values()].filter(o => o !== p).map(o => card(T, o)),
                 plots: Object.entries(T.plots).map(([slot, v]) => ({ slot: Number(slot), owner: v.owner, name: v.name, blocks: v.blocks })), myPlot: plotOf(T, p.id),
-                quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
+                quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, pond: POND, rowan: ROWAN, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
                 plotSize: PLOT, plotGap: PLOT_GAP, plotCols: PLOT_COLS, plotRows: PLOT_ROWS, plotsZ0: PLOTS_Z0, plotH: PLOT_H });
             emit(T, { e: "join", ...card(T, p) }, p);
             daily(T, p);
@@ -282,8 +369,13 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
                     p.look = cleanLook(d.look, owned(p.id), p.look); db.setMeta(`townlook:${p.id}`, JSON.stringify(p.look));
                     emit(T, { e: "look", id: p.id, look: p.look });
                     if (JSON.stringify(p.look) !== before) progress(T, p, "look", 1, true);
+                    if (p.look.pet && p.look.pet !== "none") progress(T, p, "pet", 1, true);
                     return;
                 }
+                if (d.t === "cast") return cast(T, p, d);
+                if (d.t === "reel") return reel(T, p);
+                if (d.t === "uncast") return stopCast(T, p);
+                if (d.t === "sell") return sell(T, p);
                 if (d.t === "autobuild") { autoBuild(T, p, d).catch(err => { building.delete(p.id); log(`town autobuild: ${err?.message ?? err}`); send(p, { t: "buildfail", text: "The Forge sputtered. Try again in a moment." }); }); return; }
                 if (d.t === "buy") {
                     const item = String(d.item), price = SHOP[item]; if (!price) return;
@@ -294,6 +386,7 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
                 }
             });
             ws.on("close", () => {
+                clearTimeout(p.castTimer);
                 if (T.players.get(p.id) !== p) return;
                 person(T, p.id).pos = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10]; T.dirty = true;
                 T.players.delete(p.id);

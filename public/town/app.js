@@ -1,7 +1,7 @@
 // Hometown: your Discord server's own little town. Walk around with everyone who's online, chat and emote, throw
 // snowballs, claim a plot and build on it with the Forge, and do quests for the townsfolk to earn credits for outfits.
 import * as T from "/activity/three-0.187-full.js";
-import { BLOCKS, makeLayout, buildWorld, makeCharacter, animate, labelSprite, bubbleSprite } from "./world.js";
+import { BLOCKS, makeLayout, buildWorld, makeCharacter, animate, updatePet, labelSprite, bubbleSprite } from "./world.js";
 import { createBlocks, makeAtmosphere, makePost, wind, QUALITIES } from "./look.js";
 
 const $ = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null || v === false) continue; if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else if (k === "style") n.style.cssText = v; else n.setAttribute(k, v === true ? "" : v); } n.append(...kids.filter(k => k !== null && k !== undefined && k !== false)); return n; };
@@ -74,7 +74,7 @@ function start(ws, H, info) {
       toasts, prompt, panel, emotes,
       $("div", { class: "chat" }, chatLog, chatIn),
       $("div", { class: "bottom" }, palette, tools),
-      coarse ? $("div", { class: "touch" }, stick, jumpBtn) : $("div", { class: "keys" }, ...[["WASD", "Move"], ["Space", "Jump"], ["Shift", "Run"], ["Drag", "Look"], ["F", "Talk"], ["E", "Emotes"]].map(([k, v]) => $("span", {}, $("kbd", { text: k }), " " + v)))));
+      coarse ? $("div", { class: "touch" }, stick, jumpBtn) : $("div", { class: "keys" }, ...[["WASD", "Move"], ["Space", "Jump"], ["Shift", "Run"], ["Drag", "Look"], ["F", "Talk"], ["E", "Emotes"], ["M", "Map"], ["P", "Photo"]].map(([k, v]) => $("span", {}, $("kbd", { text: k }), " " + v)))));
   muteBtn.onclick = () => { muteBtn.textContent = audio.toggle() ? "🔇" : "🔊"; };
   inviteBtn.onclick = async () => { try { await navigator.clipboard.writeText(location.origin + "/town/" + gid); toast("Town link copied. Share it with the server!"); } catch { toast(location.origin + "/town/" + gid); } };
 
@@ -150,11 +150,13 @@ function start(ws, H, info) {
   chatIn.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { const t = chatIn.value.trim(); if (t) send({ t: "chat", text: t }); chatIn.value = ""; chatIn.blur(); } if (e.key === "Escape") chatIn.blur(); });
 
   // ---------- tools ----------
-  const TOOLS = [["hand", "✋", "Hand"], ["forge", "🔨", "Forge"], ["snow", "❄️", "Snowball"], ["emote", "😀", "Emotes"]];
+  const TOOLS = [["hand", "✋", "Hand"], ["forge", "🔨", "Forge"], ["snow", "❄️", "Snowball"], ["rod", "🎣", "Fishing"], ["emote", "😀", "Emotes"]];
   let tool = "hand", brush = 6, erase = false;
   function setTool(t) {
     tool = t; tools.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
     palette.hidden = t !== "forge"; emotes.hidden = t !== "emote"; ghost.visible = false;
+    if (t !== "rod") stopFishing(true);
+    if (t === "rod" && Math.hypot(me.x - L.pond.x, me.z - L.pond.z) > L.pond.r + 6) toast("Head to the pond east of the plaza, then click the water to cast.");
     if (t === "forge" && myPlot === null) toast("Talk to Pip at the Plots booth to get a plot, then build here with the Forge.");
   }
   TOOLS.forEach(([id, icon, label], i) => tools.append($("button", { type: "button", "data-t": id, title: `${label} (${i + 1})`, onclick: () => setTool(id) }, $("span", { class: "ic", text: icon }), $("small", { text: label }))));
@@ -217,6 +219,11 @@ function start(ws, H, info) {
     if (n.id === "pip" && myPlot !== null) acts.push($("button", { class: "btn ghost", type: "button", text: "✨ Auto-build", onclick: () => autoPanel() }));
     if (n.id === "juniper") acts.push($("button", { class: "btn", type: "button", text: "Open the wardrobe", onclick: () => wardrobe() }));
     if (n.id === "biscuit") acts.push($("button", { class: "btn", type: "button", text: "Give me snowballs", onclick: () => { setTool("snow"); closePanel(); toast("Snowball ready. Click to throw!"); } }));
+    if (n.id === "rowan") {
+      const worth = fishing.bag.reduce((t, b) => t + (b.v || 0), 0);
+      acts.push($("button", { class: "btn", type: "button", text: fishing.bag.length ? `Sell my catch (${fishing.bag.length} for ${worth} 🪙)` : "Give me a rod", onclick: () => { if (fishing.bag.length) send({ t: "sell" }); else { setTool("rod"); closePanel(); toast("Rod ready! Click the water to cast."); } } }));
+      acts.push($("button", { class: "btn ghost", type: "button", text: "📖 Fish journal", onclick: () => journal() }));
+    }
     if (n.id === "maple") acts.push($("button", { class: "btn ghost", type: "button", text: "Copy the town link", onclick: () => inviteBtn.click() }));
     panel.replaceChildren($("div", { class: "npc" }, $("div", { class: "nh" }, $("b", { text: n.name }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })), $("p", { class: "say", text: n.hi }), ...rows, $("div", { class: "acts" }, ...acts)));
     panel.hidden = false; audio.play("pop_2", 0.25, 1.4);
@@ -287,9 +294,9 @@ function start(ws, H, info) {
   }
 
   // ---------- wardrobe ----------
-  const PARTS = { hair: ["short", "bald", "spiky", "long", "bun", "mohawk"], shirt: ["tee", "hoodie", "jacket", "stripes"], pants: ["jeans", "shorts"], hat: ["none", "beanie", "cap", "party", "cowboy", "headphones", "tophat", "crown", "halo"] };
+  const PARTS = { pet: ["none", "duck", "bunny", "cat", "dog", "fox", "penguin"], hair: ["short", "bald", "spiky", "long", "bun", "mohawk"], shirt: ["tee", "hoodie", "jacket", "stripes"], pants: ["jeans", "shorts"], hat: ["none", "beanie", "cap", "party", "cowboy", "headphones", "tophat", "crown", "halo"] };
   const SWATCH = { skin: ["#ffe0c4", "#f2c6a0", "#e7b48a", "#c98c62", "#9a6440", "#6b4128"], hairColor: ["#1f1a17", "#5a3a22", "#c96b2c", "#e8c26a", "#f2f2f2", "#8c5ad8", "#e5484d", "#3d7be0"], shirtColor: ["#4da3ff", "#e5484d", "#f0bf3a", "#2fb5a6", "#8c5ad8", "#f08cc0", "#2b2d33", "#f2f2f2"], pantsColor: ["#3b4a6b", "#2b2d33", "#8a5a36", "#4b5a7a", "#2f6f5e"], hatColor: ["#ff7a3d", "#e5484d", "#3d7be0", "#2b2d33", "#f2f2f2", "#2fb5a6", "#f08cc0"] };
-  const FREE = new Set(["hat_none", "hair_short", "hair_bald", "shirt_tee", "pants_jeans", "pants_shorts"]);
+  const FREE = new Set(["pet_none", "hat_none", "hair_short", "hair_bald", "shirt_tee", "pants_jeans", "pants_shorts"]);
   function wardrobe() {
     let draft = { ...me.look };
     const preview = () => me.C.setLook(draft);
@@ -297,7 +304,7 @@ function start(ws, H, info) {
     const draw = () => {
       body.replaceChildren(
         ...Object.entries(SWATCH).map(([k, list]) => $("div", { class: "wrow" }, $("small", { text: { skin: "Skin", hairColor: "Hair color", shirtColor: "Shirt color", pantsColor: "Pants color", hatColor: "Hat color" }[k] }), $("div", { class: "sw" }, ...list.map(c => { const b = $("button", { type: "button", class: draft[k] === c ? "on" : "", onclick: () => { draft[k] = c; preview(); draw(); } }); b.style.background = c; return b; })))),
-        ...Object.entries(PARTS).map(([kind, list]) => $("div", { class: "wrow" }, $("small", { text: { hair: "Hair", shirt: "Shirt", pants: "Pants", hat: "Hat" }[kind] }), $("div", { class: "opts" }, ...list.map(v => {
+        ...Object.entries(PARTS).map(([kind, list]) => $("div", { class: "wrow" }, $("small", { text: { pet: "Pet 🐾", hair: "Hair", shirt: "Shirt", pants: "Pants", hat: "Hat" }[kind] }), $("div", { class: "opts" }, ...list.map(v => {
           const key = `${kind}_${v}`, price = H.shop[key], has = FREE.has(key) || owned.has(key);
           return $("button", { type: "button", class: (draft[kind] === v ? "on " : "") + (has ? "" : "lock"), onclick: () => { if (!has) { if (confirm(`Buy ${v} for ${price} credits?`)) send({ t: "buy", item: key }); return; } draft[kind] = v; preview(); draw(); } }, v, has ? null : $("em", { text: ` 🪙${price}` }));
         })))));
@@ -309,6 +316,135 @@ function start(ws, H, info) {
     panel.hidden = false; wardrobeOpen = true; wardrobeRedraw = draw;
   }
   let wardrobeOpen = false, wardrobeRedraw = null;
+
+  // ---------- fishing ----------
+  const FISH = Object.fromEntries((H.fishing?.list ?? []).map(f => [f.id, f]));
+  const TIER = { junk: ["Junk", "#8a8f98"], common: ["Common", "#6b7c93"], uncommon: ["Uncommon", "#2fb36b"], rare: ["Rare", "#3d7be0"], epic: ["Epic", "#8c5ad8"], legendary: ["Legendary", "#f0a020"] };
+  const fishing = { bag: H.fishing?.bag ?? [], journal: H.fishing?.journal ?? {}, max: H.fishing?.bagMax ?? 30 };
+  const bubble = (who, text) => { if (who.C.bubble) who.C.root.remove(who.C.bubble); const b = bubbleSprite(text); b.position.y = 3.2; who.C.root.add(b); who.C.bubble = b; who.C.bubbleT = 1.6; };
+  const bobGeo = new T.SphereGeometry(0.13, 12, 8), bobMat = new T.MeshStandardMaterial({ color: 0xe5484d, roughness: 0.4 }), bobTop = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+  const makeBob = () => { const g = new T.Group(); g.add(new T.Mesh(bobGeo, bobMat)); const b = new T.Mesh(bobGeo, bobTop); b.scale.setScalar(0.7); b.position.y = 0.09; g.add(b); scene.add(g); return g; };
+  const fish = { state: "idle", bob: null, c: null, at: [0, 0], from: null, to: null, line: null };
+  const bobs = new Map(); // other people's bobbers
+  const theirBob = id => { let b = bobs.get(id); if (!b) { b = makeBob(); b.userData.bite = 0; bobs.set(id, b); } return b; };
+  const dropBob = id => { const b = bobs.get(id); if (b) { scene.remove(b); bobs.delete(id); } };
+  const rod = new T.Group();
+  {
+    const pole = new T.Mesh(new T.CylinderGeometry(0.018, 0.035, 1.9, 6), new T.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.6 })); pole.position.y = 0.95; rod.add(pole);
+    const reel = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 0.06, 10), new T.MeshStandardMaterial({ color: 0x2b2d33, metalness: 0.5, roughness: 0.4 })); reel.rotation.z = Math.PI / 2; reel.position.y = 0.25; rod.add(reel);
+    const tip = new T.Object3D(); tip.position.y = 1.9; rod.add(tip); rod.userData.tip = tip; rod.rotation.x = 1.15; rod.position.set(0, -0.52, 0.05);
+  }
+  fish.line = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]), new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
+  fish.line.visible = false; fish.line.frustumCulled = false; scene.add(fish.line);
+  const splashes = [];
+  function splash(x, z) { for (let i = 0; i < 8; i++) { const d = new T.Mesh(snowGeo, new T.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: 0.9 })); d.scale.setScalar(0.35); d.position.set(x, W.waterY + 0.1, z); scene.add(d); splashes.push({ d, v: [(Math.random() - 0.5) * 2.4, 2 + Math.random() * 2, (Math.random() - 0.5) * 2.4], t: 0.7 }); } }
+  function stopFishing(tell) {
+    if (fish.state !== "idle" && tell) send({ t: "uncast" });
+    fish.state = "idle"; fish.c = null; if (fish.bob) { scene.remove(fish.bob); fish.bob = null; } fish.line.visible = false;
+  }
+  const isNight = () => { const d = new Date(), mode = atmos.mode, h = mode === "auto" ? d.getHours() + d.getMinutes() / 60 : mode; return h >= 20 || h < 5.5; };
+  function fishClick() {
+    if (fish.state !== "idle") { send({ t: "reel" }); if (fish.state === "bite") audio.play("water_splashing", 0.35); return; }
+    if (Math.hypot(me.x - L.pond.x, me.z - L.pond.z) > L.pond.r + 3.2) { toast("Walk up to the pond (or out on the dock) to fish."); return; }
+    if (fishing.bag.length >= fishing.max) { toast("Your bucket is full. Sell your catch to Captain Rowan."); return; }
+    ray.setFromCamera(mouse, camera);
+    const hit = new T.Vector3(); if (!ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -W.waterY), hit)) return;
+    if (Math.hypot(hit.x - L.pond.x, hit.z - L.pond.z) > L.pond.r - 0.6 || Math.hypot(hit.x - me.x, hit.z - me.z) > 9.5) { toast("Aim at the water, not too far out."); return; }
+    me.yaw = Math.atan2(hit.x - me.x, hit.z - me.z);
+    fish.state = "wait"; fish.c = null; fish.at = [me.x, me.z];
+    fish.bob = makeBob(); fish.bob.userData.fly = 0;
+    fish.from = new T.Vector3(me.x, me.y + 2.2, me.z); fish.to = new T.Vector3(hit.x, W.waterY + 0.05, hit.z); fish.bob.position.copy(fish.from);
+    send({ t: "cast", x: Math.round(hit.x * 100) / 100, z: Math.round(hit.z * 100) / 100, night: isNight() });
+    audio.play("whoosh_1", 0.3, 0.8);
+  }
+  const tipPos = new T.Vector3();
+  function fishTick(dt, now) {
+    const arm = me.C.rig.arms?.[1];
+    if (arm) { if (tool === "rod" && rod.parent !== arm) arm.add(rod); if (tool !== "rod" && rod.parent) rod.parent.remove(rod); }
+    if (tool === "rod" && arm && !me.C.emote && Math.hypot(me.vx, me.vz) < 0.4) arm.rotation.x = fish.state === "idle" ? -0.5 : -0.9;
+    if (fish.bob) {
+      const b = fish.bob, u = b.userData;
+      if (u.fly < 1) { u.fly = Math.min(1, u.fly + dt * 2.2); b.position.lerpVectors(fish.from, fish.to, u.fly); b.position.y += Math.sin(u.fly * Math.PI) * 2.2; if (u.fly === 1) { audio.play("pop_2", 0.25); splash(b.position.x, b.position.z); } }
+      else b.position.y = W.waterY + 0.05 + (fish.state === "bite" ? -0.12 + Math.sin(now * 0.05) * 0.05 : Math.sin(now * 0.004) * 0.025);
+      rod.userData.tip.getWorldPosition(tipPos);
+      const pos = fish.line.geometry.attributes.position; pos.setXYZ(0, tipPos.x, tipPos.y, tipPos.z); pos.setXYZ(1, b.position.x, b.position.y + 0.08, b.position.z); pos.needsUpdate = true; fish.line.visible = true;
+      if (Math.hypot(me.x - fish.at[0], me.z - fish.at[1]) > 2) { stopFishing(true); toast("You walked off and reeled in."); }
+    }
+    for (const b of bobs.values()) { const u = b.userData; if (u.bite > 0) u.bite -= dt; b.position.y = W.waterY + 0.05 + (u.bite > 0 ? -0.12 : Math.sin(now * 0.004 + b.position.x) * 0.025); }
+    for (let i = splashes.length - 1; i >= 0; i--) { const s = splashes[i]; s.t -= dt; s.v[1] -= 9 * dt; s.d.position.x += s.v[0] * dt; s.d.position.y += s.v[1] * dt; s.d.position.z += s.v[2] * dt; s.d.material.opacity = Math.max(0, s.t); if (s.t <= 0) { scene.remove(s.d); s.d.material.dispose(); splashes.splice(i, 1); } }
+  }
+  function landed(m) {
+    stopFishing(false);
+    const F = FISH[m.fish.f] ?? { name: "Something", icon: "🐟", tier: "common" }, [tierName, tierColor] = TIER[F.tier] ?? TIER.common;
+    fishing.bag.push(m.fish); const page = fishing.journal[m.fish.f] ??= { n: 0, best: 0 }; page.n++; page.best = Math.max(page.best, m.fish.s);
+    audio.play(F.tier === "legendary" || F.tier === "epic" ? "vibraphone_level_complete" : "coin_collect", 0.45);
+    me.C.emote = "cheer"; me.C.emoteT = 0;
+    const tier = $("div", { class: "tier", text: tierName }); tier.style.color = tierColor;
+    panel.replaceChildren($("div", { class: "npc catch" },
+      $("div", { class: "nh" }, $("b", { text: F.tier === "junk" ? "Oh well..." : "Got one!" }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })),
+      $("div", { class: "fishbig", text: F.icon }),
+      $("div", { class: "fishname" }, $("b", { text: F.name }), m.isNew ? $("span", { class: "newtag", text: "NEW" }) : m.record ? $("span", { class: "newtag", text: "RECORD" }) : null),
+      tier,
+      $("div", { class: "abstats" }, ...[[`${m.fish.s} cm`, "Size"], [`${m.fish.v} 🪙`, "Worth"], [`${m.bag} / ${fishing.max}`, "Bucket"]].map(([v, k]) => $("div", {}, $("b", { text: v }), $("small", { text: k })))),
+      $("div", { class: "acts" }, $("button", { class: "btn", type: "button", text: "Keep fishing", onclick: closePanel }), $("button", { class: "btn ghost", type: "button", text: "📖 Journal", onclick: () => journal() }))));
+    panel.hidden = false;
+  }
+  function journal() {
+    const list = Object.values(FISH), found = list.filter(f => fishing.journal[f.id]).length;
+    panel.replaceChildren($("div", { class: "npc journal" },
+      $("div", { class: "nh" }, $("b", { text: `📖 Fish journal  ${found} / ${list.length}` }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })),
+      $("div", { class: "jgrid" }, ...list.map(f => {
+        const pg = fishing.journal[f.id], [tn, tc] = TIER[f.tier];
+        const cell = $("div", { class: "jcell" + (pg ? "" : " unk") }, $("div", { class: "ji", text: pg ? f.icon : "❓" }), $("b", { text: pg ? f.name : "???" }), $("small", { text: pg ? `Best ${pg.best} cm · ×${pg.n}` : f.night ? "🌙 Bites at night" : tn }));
+        cell.style.borderColor = tc; return cell;
+      })),
+      $("p", { class: "say", text: `Bucket: ${fishing.bag.length} / ${fishing.max}. Sell to Captain Rowan by the dock.` })));
+    panel.hidden = false;
+  }
+
+  // ---------- minimap ----------
+  const mapCanvas = $("canvas", { class: "minimap", width: "360", height: "360", title: "Map (M)" });
+  document.querySelector(".hud").append(mapCanvas);
+  let mapOn = !coarse; try { const v = localStorage.getItem("town:map"); if (v) mapOn = v === "1"; } catch { /* no storage */ }
+  mapCanvas.hidden = !mapOn;
+  function toggleMap() { mapOn = !mapOn; mapCanvas.hidden = !mapOn; try { localStorage.setItem("town:map", mapOn ? "1" : "0"); } catch { /* no storage */ } }
+  mapCanvas.addEventListener("click", toggleMap);
+  let mapAt = 0;
+  function mapTick(now) {
+    if (!mapOn || now - mapAt < 120) return; mapAt = now;
+    const x = mapCanvas.getContext("2d"), S = 360, sc = S / 110, cx = me.x, cz = me.z;
+    const P = (wx, wz) => [S / 2 + (wx - cx) * sc, S / 2 + (wz - cz) * sc];
+    const disc = (wx, wz, r, c) => { const [a, b] = P(wx, wz); x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
+    x.save(); x.clearRect(0, 0, S, S); x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 4, 0, 7); x.clip();
+    x.fillStyle = "#79b85a"; x.fillRect(0, 0, S, S);
+    disc(0, -2, 17 * sc, "#c9c5bb");
+    x.fillStyle = "#c9c5bb";
+    for (const [x0, z0, x1, z1] of [[-3, 14, 3, L.plotsZ0], [-L.width / 2 - 3, L.plotsZ0 - 3, L.width / 2 + 3, L.plotsZ0], [-34, -2, -16, 2], [16, -2, 34, 2], [-3, -20, 3, -15], [39.5, -2, 42.5, L.pond.z - 1.2]]) { const [a, b] = P(x0, z0); x.fillRect(a, b, (x1 - x0) * sc, (z1 - z0) * sc); }
+    for (let sl = 0; sl < L.plotCols * L.plotRows; sl++) { const [ox, oz] = L.plotOrigin(sl), [a, b] = P(ox, oz); x.fillStyle = sl === myPlot ? "#ffd43b" : plots.get(sl) ? "#a8d88a" : "#94c77a"; x.fillRect(a, b, L.plotSize * sc, L.plotSize * sc); }
+    disc(L.pond.x, L.pond.z, L.pond.r * sc, "#3d9ae0");
+    { const [a, b] = P(L.dock.x0, L.dock.z0); x.fillStyle = "#c9a06e"; x.fillRect(a, b, (L.dock.x1 - L.dock.x0) * sc, (L.dock.z1 - L.dock.z0) * sc); }
+    disc(-42, 10, 12 * sc, "#f4f8ff");
+    { const [a, b] = P(-9, -31); x.fillStyle = "#e8e4da"; x.fillRect(a, b, 18 * sc, 11 * sc); }
+    x.font = "bold 18px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
+    for (const n of npcs) { disc(n.x, n.z, 8, "#ffd43b"); const [a, b] = P(n.x, n.z); x.fillStyle = "#1d2f4f"; x.fillText("!", a, b + 1); }
+    for (const o of others.values()) { const [a, b] = P(o.x, o.z); x.fillStyle = "#ffffff"; x.beginPath(); x.arc(a, b, 6, 0, 7); x.fill(); x.strokeStyle = "#1d2f4f"; x.lineWidth = 2; x.stroke(); }
+    x.restore();
+    x.save(); x.translate(S / 2, S / 2); x.rotate(Math.PI - me.yaw); x.fillStyle = "#ff8a3d"; x.strokeStyle = "#fff"; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -14); x.lineTo(10, 10); x.lineTo(0, 5); x.lineTo(-10, 10); x.closePath(); x.fill(); x.stroke(); x.restore();
+    x.strokeStyle = "rgba(255,255,255,.9)"; x.lineWidth = 6; x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 4, 0, 7); x.stroke();
+  }
+
+  // ---------- photos ----------
+  let snapQ = false;
+  function takePhoto() { document.body.classList.add("snapping"); snapQ = true; }
+  function savePhoto() {
+    try {
+      const url = renderer.domElement.toDataURL("image/png"), a = document.createElement("a");
+      a.href = url; a.download = `hometown-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.png`; document.body.append(a); a.click(); a.remove();
+      audio.play("pop_2", 0.4, 1.4); toast("📸 Photo saved");
+    } catch { toast("Couldn't save the photo on this device."); }
+    const flash = $("div", { class: "flash" }); document.body.append(flash); setTimeout(() => flash.remove(), 400);
+    document.body.classList.remove("snapping");
+  }
 
   // ---------- input ----------
   const keys = new Set(); let camYaw = (me.yaw ?? Math.PI) + Math.PI, camPitch = 0.42, camDist = 9, drag = null, joy = null, jumpQ = 0;
@@ -322,7 +458,9 @@ function start(ws, H, info) {
     if (k === "f" && nearNpc) openNpc(nearNpc);
     if (k === "e") setTool(tool === "emote" ? "hand" : "emote");
     if (k === "escape") { closePanel(); setTool("hand"); }
-    if (["1", "2", "3", "4"].includes(k)) setTool(TOOLS[Number(k) - 1][0]);
+    if (["1", "2", "3", "4", "5"].includes(k)) setTool(TOOLS[Number(k) - 1][0]);
+    if (k === "m") toggleMap();
+    if (k === "p") takePhoto();
   });
   addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
   addEventListener("blur", () => keys.clear());
@@ -344,6 +482,7 @@ function start(ws, H, info) {
         mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); aim();
         if (tool === "forge") forge(drag.button === 2 || erase);
         else if (tool === "snow") throwSnow();
+        else if (tool === "rod") fishClick();
         else { // clicking a townsperson talks to them
           ray.setFromCamera(mouse, camera);
           const hit = npcs.find(n => ray.ray.distanceToPoint(new T.Vector3(n.x, 1.2, n.z)) < 1 && Math.hypot(n.x - me.x, n.z - me.z) < 10);
@@ -402,13 +541,22 @@ function start(ws, H, info) {
   function onMessage(m) {
     if (m.t === "s") { for (const [id, x, y, z, yaw, a] of m.p) { const o = others.get(id); if (o) { o.tx = x; o.ty = y; o.tz = z; o.tyaw = yaw; o.anim = a; } } return; }
     if (m.t === "fix") { me.x = m.x; me.y = m.y; me.z = m.z; return; }
-    if (m.t === "toast") return toast(m.text);
+    if (m.t === "toast") { if (fish.state === "wait" && !fish.c) stopFishing(false); return toast(m.text); }
+    if (m.t === "cast") { fish.c = m.c; return; }
+    if (m.t === "bite") { if (fish.state !== "wait") return; fish.state = "bite"; audio.play("splash_quick", 0.5); if (fish.bob) splash(fish.bob.position.x, fish.bob.position.z); bubble(me, "❗ Click!"); navigator.vibrate?.(80); return; }
+    if (m.t === "miss") { stopFishing(false); toast(m.text); return; }
+    if (m.t === "catch") { landed(m); return; }
+    if (m.t === "sold") { fishing.bag = []; credits = m.credits; credEl.textContent = String(credits); audio.play("coin_collect", 0.5); toast(`Sold ${m.count} for ${m.total} credits!`, "gold"); closePanel(); return; }
+    if (m.e === "cast") { if (others.has(m.id)) theirBob(m.id).position.set(m.x, W.waterY + 0.05, m.z); return; }
+    if (m.e === "bite") { const b = bobs.get(m.id); if (b) { b.userData.bite = 1.2; splash(b.position.x, b.position.z); } return; }
+    if (m.e === "uncast") { dropBob(m.id); return; }
+    if (m.e === "caught") { if (m.id !== me.id) { dropBob(m.id); const F = FISH[m.f]; if (F && ["rare", "epic", "legendary"].includes(F.tier)) toast(`${m.name} caught a ${F.name} ${F.icon}`, F.tier === "legendary" ? "gold" : ""); } return; }
     if (m.t === "undo") return toast("That block can't go there.");
     if (m.t === "stats") { quests = { ...quests, stats: m.stats }; drawQuests(); return; }
     if (m.t === "quest") { quests.done[m.id] = Date.now(); credits = m.credits; credEl.textContent = String(credits); drawQuests(); toast(`✨ ${m.title}  +${m.pay} credits`, "gold"); audio.play("xylophone_chime_quick", 0.45, 1.1); return; }
     if (m.t === "bought") { owned = new Set(m.owned); credits = m.credits; credEl.textContent = String(credits); toast("Bought! Pick it and press Wear it.", "gold"); audio.play("coin_collect", 0.4); if (wardrobeOpen) wardrobeRedraw?.(); return; }
     if (m.e === "join") { addOther(m); updateOnline(); toast(`${m.name} walked into town`); return; }
-    if (m.e === "leave") { const o = others.get(m.id); if (o) { scene.remove(o.C.root); others.delete(m.id); updateOnline(); } return; }
+    if (m.e === "leave") { const o = others.get(m.id); if (o) { dropBob(m.id); o.C.dispose?.(); scene.remove(o.C.root); others.delete(m.id); updateOnline(); } return; }
     if (m.e === "chat") return say(m.id, m.name, m.text);
     if (m.e === "emote") { const o = m.id === me.id ? null : others.get(m.id); if (o) { o.C.emote = m.k; o.C.emoteT = 0; } return; }
     if (m.e === "look") { const o = others.get(m.id); if (o) { o.look = m.look; o.C.setLook(m.look); } return; }
@@ -458,14 +606,15 @@ function start(ws, H, info) {
       o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; o.z += (o.tz - o.z) * k;
       o.C.root.position.set(o.x, o.y, o.z); o.C.root.rotation.y += angle(o.C.root.rotation.y, o.tyaw) * Math.min(1, dt * 10);
       o.speed += (Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3) - o.speed) * 0.25;
-      animate(o.C, { speed: o.speed, air: o.anim === 3, dt, now });
+      animate(o.C, { speed: o.speed, air: o.anim === 3, dt, now }); updatePet(o.C, dt, now);
     }
+    updatePet(me.C, dt, now); fishTick(dt, now); mapTick(now);
     for (const C of [me.C, ...[...others.values()].map(o => o.C)]) if (C.bubble) { C.bubbleT -= dt; if (C.bubbleT <= 0) { C.root.remove(C.bubble); C.bubble = null; } }
     // townsfolk look at you when you're close
     nearNpc = null;
     for (const n of npcs) {
       const d = Math.hypot(n.x - me.x, n.z - me.z);
-      animate(n.C, { speed: 0, dt, now });
+      animate(n.C, { speed: 0, dt, now }); updatePet(n.C, dt, now);
       if (d < 7) n.C.root.rotation.y += angle(n.C.root.rotation.y, Math.atan2(me.x - n.x, me.z - n.z)) * Math.min(1, dt * 4);
       if (d < 3.6 && (!nearNpc || d < Math.hypot(nearNpc.x - me.x, nearNpc.z - me.z))) nearNpc = n;
       n.mark.position.y = 3.15 + Math.sin(now * 0.004) * 0.1;
@@ -489,6 +638,7 @@ function start(ws, H, info) {
     wind.value = now / 1000; W.tick(now / 1000);
     atmos.update(dt, me, post);
     if (post) post.render(); else renderer.render(scene, camera);
+    if (snapQ) { snapQ = false; savePhoto(); }
   }
   const angle = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
   requestAnimationFrame(frame);

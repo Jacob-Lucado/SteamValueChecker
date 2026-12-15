@@ -33,6 +33,10 @@ export function makeLayout(H) {
   };
   // solid boxes people can't walk through: [x0, z0, x1, z1, top]
   L.walls = [[-10, -32, 10, -20, 9], [-3.2, -3.2, 3.2, 3.2, 1.1], [12, 19, 17, 23, 3], [-41, -3, -35, 3, 3], [33, -3, 39, 3, 3]];
+  // the fishing pond on the east side, with a dock you can walk out on
+  L.pond = H.pond ?? { x: 52, z: 14, r: 7.6 };
+  { const P = L.pond; L.dock = { x0: P.x - P.r - 2.4, x1: P.x - 1.4, z0: P.z - 1.2, z1: P.z + 1.2 };
+    L.walls.push([P.x - P.r + 0.9, P.z - P.r + 0.9, P.x + P.r - 0.9, L.dock.z0 - 0.05, 3], [P.x - P.r + 0.9, L.dock.z1 + 0.05, P.x + P.r - 0.9, P.z + P.r - 0.9, 3], [L.dock.x1 + 0.1, L.dock.z0 - 0.05, P.x + P.r - 0.9, L.dock.z1 + 0.05, 3]); }
   L.npcs = [
     { id: "maple", name: "Mayor Maple", x: 4, z: -16, yaw: Math.PI, look: { skin: "#f5cfa8", hair: "bun", hairColor: "#c96b2c", shirt: "jacket", shirtColor: "#2f6f5e", pants: "jeans", pantsColor: "#33384a", hat: "tophat", hatColor: "#2b2d33" },
       hi: "Welcome to town! I'm the mayor. Have a look around, say hello, and help folks out. Everyone here pays in credits." },
@@ -40,13 +44,16 @@ export function makeLayout(H) {
       hi: "I hand out the plots! Every member gets one 12 by 12 plot to build anything on with the Forge." },
     { id: "biscuit", name: "Biscuit", x: -38, z: 5, yaw: 0, look: { skin: "#c98c62", hair: "short", hairColor: "#1f1a17", shirt: "stripes", shirtColor: "#3d7be0", pants: "jeans", pantsColor: "#2a3550", hat: "beanie", hatColor: "#f08cc0" },
       hi: "Snowball fight! Pick the snowball tool, aim and click. Bonus points if they never see it coming." },
-    { id: "juniper", name: "Juniper", x: 36, z: 5, yaw: 0, look: { skin: "#f2c6a0", hair: "long", hairColor: "#8c5ad8", shirt: "tee", shirtColor: "#f08cc0", pants: "jeans", pantsColor: "#3b4a6b", hat: "party", hatColor: "#2fb5a6" },
-      hi: "Looking for a new look? My wardrobe has hats, hair and clothes. Some cost credits, the basics are free." }
+    { id: "juniper", name: "Juniper", x: 36, z: 5, yaw: 0, look: { skin: "#f2c6a0", hair: "long", hairColor: "#8c5ad8", shirt: "tee", shirtColor: "#f08cc0", pants: "jeans", pantsColor: "#3b4a6b", hat: "party", hatColor: "#2fb5a6", pet: "cat" },
+      hi: "Looking for a new look? My wardrobe has hats, hair, clothes and even pets. Some cost credits, the basics are free." },
+    { id: "rowan", name: "Captain Rowan", x: (H.rowan ?? [41.2, 17.5])[0], z: (H.rowan ?? [41.2, 17.5])[1], yaw: -Math.PI / 2, look: { skin: "#d9a27a", hair: "short", hairColor: "#e8e2d6", shirt: "jacket", shirtColor: "#f0bf3a", pants: "jeans", pantsColor: "#2a3550", hat: "beanie", hatColor: "#2f6f5e" },
+      hi: "Ahoy! Grab the fishing rod (press 4), cast into the pond and click the moment the bobber dips. Bring me your bucket and I'll pay for every fish. Some only bite at night..." }
   ];
   return L;
 }
 
 export function buildWorld(scene, L, { icon = null } = {}) {
+  const H = L;
   const TX = groundTextures();
   const mat = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
   const wmat = (map, scale, c = 0xffffff, o = {}) => worldUV(new T.MeshStandardMaterial({ color: c, map, roughness: 0.9, ...o }), scale);
@@ -104,7 +111,7 @@ export function buildWorld(scene, L, { icon = null } = {}) {
   const paths = [];
   const path = (x0, z0, x1, z1) => { paths.push([x0, z0, x1, z1]); const m = new T.Mesh(new T.BoxGeometry(x1 - x0, 0.1, z1 - z0), stone); m.receiveShadow = true; add(m, (x0 + x1) / 2, 0.05, (z0 + z1) / 2); };
   path(-3, 14, 3, L.plotsZ0); path(-L.width / 2 - 3, L.plotsZ0 - 3, L.width / 2 + 3, L.plotsZ0);
-  path(-34, -2, -16, 2); path(16, -2, 34, 2); path(-3, -20, 3, -15);
+  path(-34, -2, -16, 2); path(16, -2, 34, 2); path(39.5, -2, 42.5, L.pond.z - 1.2); path(-3, -20, 3, -15);
   for (let c = 0; c < L.plotCols - 1; c++) { const [ox] = L.plotOrigin(c); path(ox + L.plotSize, L.plotsZ0, ox + L.plotSize + L.plotGap, L.plotsEnd); }
   for (let r = 1; r < L.plotRows; r++) { const z = L.plotsZ0 + r * (L.plotSize + L.plotGap) - L.plotGap; path(-L.width / 2, z, L.width / 2, z + L.plotGap); }
   const pads = [], padMat = wmat(TX.turf, 1, 0xe6f5dc), padMine = wmat(TX.turf, 1, 0xfff1c9);
@@ -174,6 +181,33 @@ export function buildWorld(scene, L, { icon = null } = {}) {
     const pg = new T.BufferGeometry(), n = 90, p = new Float32Array(n * 3); pg.setAttribute("position", new T.BufferAttribute(p, 3));
     spray = new T.Points(pg, new T.PointsMaterial({ color: 0xd8f2ff, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false })); spray.frustumCulled = false; spray.userData.seed = Array.from({ length: n }, (_, i) => [hash(i, 1) * Math.PI * 2, 0.6 + hash(i, 2) * 0.6, hash(i, 3)]); add(spray, 0, 0, 0);
   }
+  // fishing pond: rocks round the edge, a wooden dock, reeds and lily pads
+  let pondWater = null;
+  {
+    const P = L.pond, D = L.dock;
+    const rip = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); const g = x.createRadialGradient(64, 64, 10, 64, 64, 90); g.addColorStop(0, "#2a86c9"); g.addColorStop(1, "#1d6aa6"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); x.strokeStyle = "rgba(255,255,255,.22)"; x.lineWidth = 1.5; for (let i = 0; i < 26; i++) { x.beginPath(); const cx = hash(i, 8) * 128, cy = hash(i, 9) * 128, r = 4 + hash(i, 10) * 14; x.arc(cx, cy, r, 0.3, 2.4); x.stroke(); } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.repeat.set(3, 3); return t; })();
+    const bed = new T.Mesh(new T.CircleGeometry(P.r + 0.4, 48), mat(0x6f5a3e, { roughness: 1 })); bed.rotation.x = -Math.PI / 2; add(bed, P.x, 0.015, P.z);
+    pondWater = new T.Mesh(new T.CircleGeometry(P.r, 48), new T.MeshStandardMaterial({ map: rip, color: 0xffffff, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.92, emissive: 0x08355a, emissiveIntensity: 0.4 }));
+    pondWater.rotation.x = -Math.PI / 2; pondWater.receiveShadow = true; pondWater.userData.noAO = true; add(pondWater, P.x, 0.07, P.z);
+    const rock = new T.DodecahedronGeometry(1, 0), rockMat = mat(0x8e959c, { flatShading: true });
+    for (let i = 0; i < 44; i++) { const a = (i / 44) * Math.PI * 2; const x = P.x + Math.cos(a) * (P.r + 0.35), z = P.z + Math.sin(a) * (P.r + 0.35); if (x < P.x - P.r + 1 && Math.abs(z - P.z) < 1.6) continue; const r = shadow(new T.Mesh(rock, rockMat)); r.scale.set(0.45 + hash(i, 1) * 0.35, 0.3 + hash(i, 2) * 0.25, 0.45 + hash(i, 3) * 0.3); r.rotation.set(hash(i, 4) * 3, hash(i, 5) * 3, 0); add(r, x, 0.12, z); }
+    const wood = wmat(TX.planks, 1, 0xc9a06e), dark = mat(0x6e4a2c);
+    for (let x = D.x0; x < D.x1; x += 0.6) { const pl = shadow(new T.Mesh(new T.BoxGeometry(0.56, 0.12, D.z1 - D.z0), wood)); pl.position.set(x + 0.3, 0.13 + (hash(x * 10 | 0, 2) - 0.5) * 0.03, (D.z0 + D.z1) / 2); pl.rotation.x = (hash(x * 10 | 0, 3) - 0.5) * 0.03; scene.add(pl); }
+    for (let x = D.x0 + 0.4; x <= D.x1; x += 2.4) for (const z of [D.z0 + 0.1, D.z1 - 0.1]) add(shadow(new T.Mesh(new T.CylinderGeometry(0.12, 0.12, 1.1, 8), dark)), x, 0.3, z);
+    for (const z of [D.z0 + 0.1, D.z1 - 0.1]) { const rail = shadow(new T.Mesh(new T.BoxGeometry(D.x1 - D.x0 - 3.2, 0.08, 0.08), dark)); rail.position.set((D.x0 + D.x1) / 2 + 1.6, 0.8, z); scene.add(rail); for (let x = D.x0 + 3.2; x <= D.x1; x += 1.6) add(shadow(new T.Mesh(new T.BoxGeometry(0.08, 0.6, 0.08), dark)), x, 0.5, z); }
+    // reeds and cattails
+    const reedMat = windy(new T.MeshStandardMaterial({ color: 0x5f8f3a, roughness: 1 }), 0.12, 0), tail = mat(0x6e4a2c);
+    for (let i = 0; i < 70; i++) { const a = hash(i, 21) * Math.PI * 2; if (Math.cos(a) < -0.75) continue; const rr = P.r - 0.4 - hash(i, 22) * 1.2, x = P.x + Math.cos(a) * rr, z = P.z + Math.sin(a) * rr, hgt = 0.8 + hash(i, 23) * 1; const reed = new T.Mesh(new T.CylinderGeometry(0.025, 0.04, hgt, 4), reedMat); reed.position.set(x, hgt / 2, z); reed.rotation.z = (hash(i, 24) - 0.5) * 0.25; scene.add(reed); if (hash(i, 25) < 0.35) { const c = new T.Mesh(new T.CapsuleGeometry(0.06, 0.18, 2, 6), tail); c.position.set(x, hgt, z); scene.add(c); } }
+    const lily = new T.CircleGeometry(0.42, 10, 0.4, Math.PI * 1.8), lilyMat = mat(0x3f8f3d, { side: T.DoubleSide }), bloom = mat(0xf7c6dc, { emissive: 0x3a1020, emissiveIntensity: 0.2 });
+    for (let i = 0; i < 14; i++) { const a = hash(i, 31) * Math.PI * 2, rr = 1.5 + hash(i, 32) * (P.r - 2.5), x = P.x + Math.cos(a) * rr, z = P.z + Math.sin(a) * rr; if (Math.abs(z - P.z) < 1.8 && x < P.x) continue; const l = new T.Mesh(lily, lilyMat); l.rotation.set(-Math.PI / 2, 0, hash(i, 33) * 6); add(l, x, 0.09, z); if (hash(i, 34) < 0.35) add(new T.Mesh(new T.IcosahedronGeometry(0.13, 0), bloom), x + 0.1, 0.18, z); }
+    // a little bait shed for Rowan
+    const shed = new T.Group(); const sw = shadow(new T.Mesh(new T.BoxGeometry(2.6, 2.2, 2), wmat(TX.planks, 1, 0x8fb3c9))); sw.position.y = 1.1; shed.add(sw);
+    const sr = shadow(new T.Mesh(new T.ConeGeometry(2.1, 1, 4), mat(0xe5484d, { flatShading: true }))); sr.position.y = 2.7; sr.rotation.y = Math.PI / 4; shed.add(sr);
+    const sign = labelSprite("Bait & Tackle", { bg: "#ffffff", fg: "#1d2f4f", w: 3 }); sign.position.set(0, 3.6, 0); shed.add(sign);
+    shed.position.set((H.rowan ?? [41.2, 17.5])[0] - 2.2, 0, (H.rowan ?? [41.2, 17.5])[1] + 2.4); scene.add(shed);
+    lamp(D.x0 + 0.2, D.z0 - 0.5);
+  }
+
   // booths for Pip, Biscuit and Juniper: striped awnings
   const stripeTex = c => { const k = document.createElement("canvas"); k.width = 64; k.height = 8; const x = k.getContext("2d"); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? "#ffffff" : c; x.fillRect(i * 8, 0, 8, 8); } const t = new T.CanvasTexture(k); t.colorSpace = T.SRGBColorSpace; t.magFilter = T.NearestFilter; return t; };
   const booth = (x, z, color, sign) => {
@@ -201,7 +235,7 @@ export function buildWorld(scene, L, { icon = null } = {}) {
     || (x > -L.width / 2 - 4 - m && x < L.width / 2 + 4 + m && z > L.plotsZ0 - 4.5 - m && z < L.plotsEnd + 3 + m)
     || paths.some(([x0, z0, x1, z1]) => x > x0 - 0.6 - m && x < x1 + 0.6 + m && z > z0 - 0.6 - m && z < z1 + 0.6 + m)
     || L.walls.some(([x0, z0, x1, z1]) => x > x0 - 1.5 - m && x < x1 + 1.5 + m && z > z0 - 1.5 - m && z < z1 + 1.5 + m)
-    || Math.hypot(x + 42, z - 10) < 12.5 + m || Math.hypot(x - 14.5, z - 21) < 4 + m || Math.hypot(x + 38, z) < 4 + m || Math.hypot(x - 36, z) < 4 + m;
+    || Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.5 + m || Math.hypot(x + 42, z - 10) < 12.5 + m || Math.hypot(x - 14.5, z - 21) < 4 + m || Math.hypot(x + 38, z) < 4 + m || Math.hypot(x - 36, z) < 4 + m;
   const inCore = (x, z) => x > L.core.x0 + 1 && x < L.core.x1 - 1 && z > L.core.z0 + 1 && z < L.core.z1 - 1;
 
   // trees: pines and round leafy trees in a few shades, swaying a little
@@ -267,11 +301,12 @@ export function buildWorld(scene, L, { icon = null } = {}) {
     for (let i = 0; i < pos.count; i++) { const x = b[i * 3]; pos.setZ(i, Math.sin(t * 3.2 - x * 2.2) * 0.14 * x / 2.6); }
     pos.needsUpdate = true; flag.geometry.computeVertexNormals();
     water.material.map.offset.set(Math.sin(t * 0.3) * 0.2, t * 0.04);
+    pondWater.material.map.offset.set(Math.sin(t * 0.13) * 0.3, t * 0.015);
     const p = spray.geometry.attributes.position;
     spray.userData.seed.forEach(([a, sp, ph], i) => { const k = (t * 0.7 + ph) % 1; p.setXYZ(i, Math.cos(a) * sp * k * 1.6, 3.2 + k * 1.6 - k * k * 3.4, Math.sin(a) * sp * k * 1.6); });
     p.needsUpdate = true;
   }
-  return { sun, hemi, clouds, pads, padMat, padMine, lamps, lampMat, windowMat, tick };
+  return { sun, hemi, clouds, pads, padMat, padMine, lamps, lampMat, windowMat, tick, waterY: 0.07 };
 }
 
 /** Joins two non-indexed-compatible geometries (position, normal, uv) into one. */
@@ -368,7 +403,14 @@ export function makeCharacter(look, name, { mine = false, npc = false } = {}) {
   dress(look);
   const tag = labelSprite(name, { bg: mine ? "rgba(255,150,40,.9)" : npc ? "rgba(255,255,255,.92)" : "rgba(12,30,60,.72)", fg: npc ? "#1d2f4f" : "#ffffff", w: 2.4 });
   tag.position.y = 2.55; root.add(tag);
-  const C = { root, body, rig, tag, phase: Math.random() * 6, emote: null, emoteT: 0, bubble: null, bubbleT: 0, setLook: L => dress(L) };
+  let petKind = null;
+  const setPet = kind => {
+    kind = kind && kind !== "none" && PET_LOOK[kind] ? kind : null; if (kind === petKind) return;
+    if (C.pet) { C.pet.parent?.remove(C.pet); C.pet = null; }
+    petKind = kind; if (kind) C.pet = makePet(kind);
+  };
+  const C = { root, body, rig, tag, phase: Math.random() * 6, emote: null, emoteT: 0, bubble: null, bubbleT: 0, pet: null, setLook: L => { dress(L); setPet(L.pet); }, dispose: () => { C.pet?.parent?.remove(C.pet); } };
+  setPet(look.pet);
   return C;
 }
 
@@ -392,4 +434,72 @@ export function animate(C, { speed = 0, air = false, dt, now }) {
   C.body.position.y = bob + lift - sit * 0.38; C.body.rotation.y = twist;
   r.head.rotation.z = Math.sin(now * 0.0015 + C.phase) * 0.03;
   r.head.traverse(o => { if (o.userData.spin) o.rotation.z += dt * 1.5; });
+}
+
+// ---------- pets: little friends that trot along behind you ----------
+const PET_LOOK = {
+  duck: { body: 0xffd43b, accent: 0xf38b3c, kind: "bird" },
+  penguin: { body: 0x2b2d33, belly: 0xffffff, accent: 0xf38b3c, kind: "bird" },
+  bunny: { body: 0xf4f1ea, inner: 0xf6b6c8, kind: "bunny" },
+  cat: { body: 0xf0a257, kind: "cat" },
+  dog: { body: 0xb5824f, ear: 0x6e4a2c, belly: 0xe8d2b4, kind: "dog" },
+  fox: { body: 0xe8742c, belly: 0xffffff, kind: "fox" }
+};
+export function makePet(kind) {
+  const P = PET_LOOK[kind]; if (!P) return null;
+  const g = new T.Group(), body = new T.Group(); g.add(body);
+  const M = c => new T.MeshStandardMaterial({ color: c, roughness: 0.7 });
+  const sph = new T.SphereGeometry(1, 14, 10), box = new T.BoxGeometry(1, 1, 1), cone = new T.ConeGeometry(1, 1, 8), eye = M(0x111111), legs = [];
+  const put = (geo, mt, x, y, z, sx, sy, sz, parent = body) => { const m = new T.Mesh(geo, mt); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m; };
+  const head = new T.Group(); body.add(head);
+  let tail = null;
+  if (P.kind === "bird") {
+    put(sph, M(P.body), 0, 0.32, 0, 0.26, 0.3, 0.26);
+    if (P.belly) put(sph, M(P.belly), 0, 0.3, 0.09, 0.2, 0.25, 0.2);
+    head.position.set(0, 0.62, 0.02);
+    put(sph, M(P.body), 0, 0, 0, 0.17, 0.17, 0.17, head);
+    put(cone, M(P.accent), 0, -0.02, 0.2, 0.06, 0.14, 0.06, head).rotation.x = Math.PI / 2;
+    for (const sx of [-0.07, 0.07]) put(sph, eye, sx, 0.05, 0.14, 0.025, 0.025, 0.025, head);
+    for (const sx of [-0.09, 0.09]) legs.push(put(box, M(P.accent), sx, 0.03, 0.05, 0.08, 0.04, 0.14));
+    for (const sx of [-1, 1]) put(sph, M(P.body), sx * 0.24, 0.34, -0.02, 0.06, 0.18, 0.14).rotation.z = sx * 0.2;
+  } else {
+    const fur = M(P.body), long = P.kind !== "bunny";
+    put(sph, fur, 0, 0.32, 0, 0.2, 0.19, long ? 0.32 : 0.24);
+    if (P.belly) put(sph, M(P.belly), 0, 0.27, 0.05, 0.16, 0.14, 0.25);
+    head.position.set(0, 0.5, long ? 0.3 : 0.2);
+    put(sph, fur, 0, 0, 0, 0.17, 0.16, 0.17, head);
+    if (P.kind === "dog" || P.kind === "fox") put(sph, M(P.belly ?? P.body), 0, -0.04, 0.14, 0.08, 0.07, 0.1, head);
+    put(sph, eye, 0, -0.01, 0.235, 0.025, 0.022, 0.02, head);
+    for (const sx of [-0.07, 0.07]) put(sph, eye, sx, 0.04, 0.14, 0.025, 0.03, 0.025, head);
+    if (P.kind === "bunny") for (const sx of [-0.06, 0.06]) { put(sph, fur, sx, 0.22, -0.02, 0.045, 0.16, 0.03, head); put(sph, M(P.inner), sx, 0.22, 0.012, 0.025, 0.12, 0.02, head); }
+    else if (P.kind === "dog") for (const sx of [-1, 1]) put(sph, M(P.ear), sx * 0.15, 0.02, -0.02, 0.05, 0.12, 0.08, head).rotation.z = sx * 0.3;
+    else for (const sx of [-1, 1]) put(cone, fur, sx * 0.08, 0.16, 0, 0.06, 0.12, 0.04, head);
+    for (const [sx, sz] of [[-0.1, 0.18], [0.1, 0.18], [-0.1, -0.18], [0.1, -0.18]]) legs.push(put(box, fur, sx, 0.08, long ? sz : sz * 0.6, 0.08, 0.16, 0.08));
+    if (P.kind === "bunny") tail = put(sph, M(0xffffff), 0, 0.32, -0.25, 0.08, 0.08, 0.08);
+    else { tail = new T.Group(); tail.position.set(0, 0.4, -0.3); body.add(tail); put(sph, fur, 0, 0.02, -0.12, 0.06, 0.06, P.kind === "fox" ? 0.2 : 0.16, tail); if (P.kind === "fox") put(sph, M(0xffffff), 0, 0.02, -0.3, 0.05, 0.05, 0.07, tail); tail.rotation.x = P.kind === "cat" ? -0.9 : P.kind === "dog" ? -0.5 : -0.2; }
+  }
+  g.userData = { kind: P.kind, body, head, legs, tail, phase: Math.random() * 6, x: 0, z: 0, yaw: 0, init: false };
+  return g;
+}
+/** Keeps a pet trotting along just behind and beside its owner. */
+export function updatePet(C, dt, now) {
+  const pet = C.pet; if (!pet) return;
+  if (!pet.parent && C.root.parent) C.root.parent.add(pet);
+  const u = pet.userData, r = C.root, yaw = r.rotation.y;
+  const tx = r.position.x - Math.sin(yaw) * 1.2 + Math.cos(yaw) * 0.8, tz = r.position.z - Math.cos(yaw) * 1.2 - Math.sin(yaw) * 0.8;
+  if (!u.init) { u.x = tx; u.z = tz; u.yaw = yaw; u.init = true; }
+  const dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz);
+  let speed = 0;
+  if (d > 14) { u.x = tx; u.z = tz; }
+  else if (d > 0.3) { const k = Math.min(1, dt * (d > 5 ? 6 : 3.2)); u.x += dx * k; u.z += dz * k; speed = d * 3.2; u.yaw = Math.atan2(dx, dz); }
+  else u.yaw = yaw;
+  pet.position.set(u.x, r.position.y, u.z);
+  const turn = Math.atan2(Math.sin(u.yaw - pet.rotation.y), Math.cos(u.yaw - pet.rotation.y)); pet.rotation.y += turn * Math.min(1, dt * 7);
+  const move = Math.min(1, speed / 3);
+  u.phase += dt * (3 + speed * 2.2);
+  if (u.kind === "bunny") u.body.position.y = Math.abs(Math.sin(u.phase * 0.8)) * 0.28 * move;
+  else if (u.kind === "bird") { u.body.rotation.z = Math.sin(u.phase) * 0.16 * move; u.legs.forEach((l, i) => { l.position.z = 0.05 + Math.sin(u.phase + i * Math.PI) * 0.06 * move; }); }
+  else { u.legs.forEach((l, i) => { l.rotation.x = Math.sin(u.phase + ((i === 0 || i === 3) ? 0 : Math.PI)) * 0.8 * move; }); u.body.position.y = Math.abs(Math.sin(u.phase)) * 0.035 * move; }
+  u.head.rotation.y = Math.sin(now * 0.0011 + u.phase) * 0.3 * (1 - move);
+  if (u.tail && u.kind !== "bunny") u.tail.rotation.y = Math.sin(now * (u.kind === "dog" ? 0.02 : 0.006)) * 0.5;
 }
