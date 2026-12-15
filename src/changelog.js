@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.252", date: "2026-12-14", title: "New Arcade game: Ice Breakers", items: [
+        "**Ice Breakers** is in the Game Night Arcade (Big party). Four floors of hexagon ice, stacked up. Every tile cracks the moment someone steps on it and drops a second later.",
+        "Fall through a hole and you land on the floor below. Fall off the bottom floor and you're in the water. Last one standing wins.",
+        "Run, jump and dive (WASD, Space, Shift, drag to look; on phones, a stick and buttons). Everyone sees the same ice break at the same moment, and ice bots fill the floor so there's always a crowd."
+    ] },
     { version: "2026.12.251", date: "2026-12-14", title: "Short links in Discord, and a tidier command list", items: [
         "**`/tools links shorten`** makes a short link right in Discord, and **`/tools links list`** shows yours with their clicks. Same links and same limit as the website: 2 a day free, unlimited for supporters (who can also pick the ending).",
         "Right-click any message with a link, then **Apps → Shorten link**, to shorten it without typing anything.",

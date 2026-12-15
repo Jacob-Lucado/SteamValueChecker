@@ -1,0 +1,419 @@
+// Ice Breakers: four stacked floors of hexagon ice in a snowy arena. Every tile cracks when someone stands on it and drops a
+// second later. Fall through to the floor below; fall off the bottom and you're out. Last one standing wins.
+// This browser runs your bean (moving, jumping, diving, landing) and tells the server where you are and which tiles you stood
+// on. The server owns the ice and the bots, so everyone sees the same holes open at the same moment.
+import * as T from "./three-0.187-full.js";
+
+const SQ3 = Math.sqrt(3), SIZE = 1.0, TILE_H = 0.5;
+const RUN = 6.2, ACCEL = 38, AIR = 0.55, JUMP_V = 8.4, GRAV = 24, DIVE_V = 11.5, DIVE_UP = 3.2, DIVE_REST = 0.55;
+const hexToXZ = (q, r) => [SIZE * SQ3 * (q + r / 2), SIZE * 1.5 * r];
+function xzToHex(x, z) {
+  const qf = (SQ3 / 3 * x - z / 3) / SIZE, rf = (2 / 3 * z) / SIZE, sf = -qf - rf;
+  let q = Math.round(qf), r = Math.round(rf); const s = Math.round(sf);
+  const dq = Math.abs(q - qf), dr = Math.abs(r - rf), ds = Math.abs(s - sf);
+  if (dq > dr && dq > ds) q = -r - s; else if (dr > ds) r = -q - s;
+  return [q, r];
+}
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export function mountIce(host, { h, getGame, clock, report, sfx }) {
+  const g0 = getGame();
+  const LAYERS = g0?.layers ?? 4, RADIUS = g0?.radius ?? 7, GAP = g0?.gap ?? 7, FALL_MS = g0?.fallMs ?? 1000;
+  const layerY = l => -l * GAP, topY = l => layerY(l) + TILE_H / 2, WATER = layerY(LAYERS - 1) - 7;
+  const onBoard = (q, r) => Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r)) <= RADIUS;
+  const startAt = g0?.startAt ?? clock() + 3000;
+
+  // ---------- page bits ----------
+  const canvas = document.createElement("canvas"); canvas.className = "rr-canvas";
+  const layerEl = h("b", { class: "ib-chip", text: `ICE 1 / ${LAYERS}` }), aliveEl = h("b", { class: "ib-chip", text: "👥 –" }), timeEl = h("b", { class: "ib-chip ib-time", text: "0:00" });
+  const big = h("div", { class: "ib-big" }), feed = h("div", { class: "ib-feed" }), banner = h("div", { class: "ib-banner", hidden: true });
+  const coarse = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+  const stick = h("div", { class: "ib-stick" }, h("div", { class: "ib-knob" }));
+  const jumpBtn = h("button", { class: "ib-btn ib-jump", type: "button", text: "JUMP" }), diveBtn = h("button", { class: "ib-btn ib-dive", type: "button", text: "DIVE" });
+  const legend = h("div", { class: "ib-legend" }, ...(coarse ? [h("span", { text: "Drag the left side to move" }), h("span", { text: "Drag the right side to look" })]
+    : [["WASD", "Move"], ["Space", "Jump"], ["Shift", "Dive"], ["Drag", "Look"]].map(([k, v]) => h("span", {}, h("kbd", { text: k }), " " + v))));
+  const hud = h("div", { class: "rr-hud ib-hud" },
+    h("div", { class: "ib-top" }, h("div", { class: "ib-left" }, aliveEl, layerEl), timeEl), big, banner, feed, legend,
+    coarse ? h("div", { class: "ib-touch" }, stick, h("div", { class: "ib-btns" }, diveBtn, jumpBtn)) : null);
+  host.replaceChildren(canvas, hud);
+
+  // ---------- 3D ----------
+  let renderer;
+  try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); }
+  catch { host.replaceChildren(h("div", { class: "rr-loading", text: "Ice Breakers needs 3D graphics, which this device can't do right now." })); return { destroy() {} }; }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(55, 1, 0.1, 600);
+
+  // sky: a soft vertical gradient, painted once
+  {
+    const c = document.createElement("canvas"); c.width = 4; c.height = 256; const x = c.getContext("2d");
+    const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#3e8fe8"); gr.addColorStop(0.45, "#8fd0ff"); gr.addColorStop(0.75, "#dff3ff"); gr.addColorStop(1, "#f6fbff");
+    x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+    const sky = new T.Mesh(new T.SphereGeometry(400, 24, 16), new T.MeshBasicMaterial({ map: tex, side: T.BackSide, depthWrite: false, fog: false }));
+    scene.add(sky);
+  }
+  scene.fog = new T.Fog(0xcfeaff, 45, 170);
+  scene.add(new T.HemisphereLight(0xdff3ff, 0x5b8fb8, 1.15));
+  const sun = new T.DirectionalLight(0xffffff, 2.1);
+  sun.position.set(18, 30, 12); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 90 });
+  sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
+
+  // water far below
+  const water = new T.Mesh(new T.CircleGeometry(120, 64), new T.MeshStandardMaterial({ color: 0x0d6c9a, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.94 }));
+  water.rotation.x = -Math.PI / 2; water.position.y = WATER; scene.add(water);
+
+  // snowy ground, mountains, pines and a candy arch around the arena
+  const snowMat = new T.MeshStandardMaterial({ color: 0xf3f8ff, roughness: 0.95, flatShading: true });
+  const rim = new T.Mesh(new T.CylinderGeometry(70, 90, 26, 48, 1, true), snowMat); rim.position.y = WATER - 2; scene.add(rim);
+  const shelf = new T.Mesh(new T.RingGeometry(RADIUS * 2.2 + 3, 90, 64), snowMat); shelf.rotation.x = -Math.PI / 2; shelf.position.y = 1.2; shelf.receiveShadow = true; scene.add(shelf);
+  const wall = new T.Mesh(new T.CylinderGeometry(RADIUS * 2.2 + 3, RADIUS * 2.2 + 3, layerY(LAYERS - 1) - WATER + 1.2 + 4, 48, 1, true), new T.MeshStandardMaterial({ color: 0xbfe4f7, roughness: 0.6, side: T.BackSide }));
+  wall.position.y = (1.2 + WATER) / 2; scene.add(wall);
+  const rnd = (() => { let a = (g0?.seed ?? 7) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2 + rnd() * 0.2, d = 95 + rnd() * 50, hgt = 26 + rnd() * 38;
+    const m = new T.Mesh(new T.ConeGeometry(14 + rnd() * 12, hgt, 6 + Math.floor(rnd() * 3)), new T.MeshStandardMaterial({ color: rnd() < 0.5 ? 0xe9f3fb : 0xd6e7f4, flatShading: true, roughness: 1 }));
+    m.position.set(Math.cos(a) * d, hgt / 2 - 4, Math.sin(a) * d); m.rotation.y = rnd() * 3; scene.add(m);
+  }
+  const pineMat = new T.MeshStandardMaterial({ color: 0x2f7d5b, flatShading: true, roughness: 0.9 }), capMat = new T.MeshStandardMaterial({ color: 0xffffff, flatShading: true });
+  for (let i = 0; i < 40; i++) {
+    const a = rnd() * Math.PI * 2, d = RADIUS * 2.2 + 6 + rnd() * 30, s = 1 + rnd() * 1.4, tree = new T.Group();
+    for (let k = 0; k < 3; k++) { const c = new T.Mesh(new T.ConeGeometry((1.4 - k * 0.35) * s, 1.8 * s, 7), pineMat); c.position.y = (1 + k * 1.1) * s; c.castShadow = true; tree.add(c);
+      const cap = new T.Mesh(new T.ConeGeometry((0.55 - k * 0.12) * s, 0.6 * s, 7), capMat); cap.position.y = (1.75 + k * 1.1) * s; tree.add(cap); }
+    tree.position.set(Math.cos(a) * d, 1.2, Math.sin(a) * d); scene.add(tree);
+  }
+  {
+    const arch = new T.Group(), cols = [0xff5c7a, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa];
+    cols.forEach((c, i) => { const t = new T.Mesh(new T.TorusGeometry(15 - i * 0.9, 0.48, 10, 48, Math.PI), new T.MeshStandardMaterial({ color: c, roughness: 0.5 })); arch.add(t); });
+    arch.position.set(0, 1, -(RADIUS * 2.2 + 12)); scene.add(arch);
+  }
+  // drifting snow
+  const flakes = (() => {
+    const n = 900, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { pos[i * 3] = (rnd() - 0.5) * 90; pos[i * 3 + 1] = WATER + rnd() * 60; pos[i * 3 + 2] = (rnd() - 0.5) * 90; }
+    const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+    const pts = new T.Points(geo, new T.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.85, depthWrite: false })); scene.add(pts);
+    return { pts, pos, n };
+  })();
+
+  // ---------- the ice ----------
+  const cells = [];
+  for (let q = -RADIUS; q <= RADIUS; q++) for (let r = -RADIUS; r <= RADIUS; r++) if (onBoard(q, r)) cells.push([q, r]);
+  const iceGeo = new T.CylinderGeometry(SIZE * 0.97, SIZE * 0.9, TILE_H, 6), capGeo = new T.CylinderGeometry(SIZE * 0.8, SIZE * 0.88, 0.06, 6);
+  const iceMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.9, emissive: 0x2a7fb0, emissiveIntensity: 0.18 });
+  const capMat2 = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, transparent: true, opacity: 0.85 });
+  const BASE = new T.Color(0x9fe6ff), DEEP = new T.Color(0x6fc9f5), CRACK = new T.Color(0xeafaff), CAP = new T.Color(0xe9fbff);
+  const floors = [], tileOf = new Map(); // "l:q:r" -> { l, i, x, z, state, t }
+  for (let l = 0; l < LAYERS; l++) {
+    const m = new T.InstancedMesh(iceGeo, iceMat, cells.length), cap = new T.InstancedMesh(capGeo, capMat2, cells.length);
+    m.castShadow = true; m.receiveShadow = true; cap.receiveShadow = true;
+    const tint = BASE.clone().lerp(DEEP, l / Math.max(1, LAYERS - 1));
+    cells.forEach(([q, r], i) => {
+      const [x, z] = hexToXZ(q, r), t = { l, i, q, r, x, z, crackAt: null, gone: false, tint: tint.clone().offsetHSL(0, 0, (rnd() - 0.5) * 0.05) };
+      tileOf.set(`${l}:${q}:${r}`, t);
+      m.setColorAt(i, t.tint); cap.setColorAt(i, CAP);
+    });
+    floors.push({ m, cap }); scene.add(m, cap);
+  }
+  const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), S1 = new T.Vector3(1, 1, 1);
+  function placeTile(t, now) {
+    let y = layerY(t.l), sx = 1, rx = 0, rz = 0, dx = 0, dz = 0;
+    if (t.crackAt !== null) {
+      const age = now - t.crackAt;
+      if (age >= FALL_MS) { const f = (age - FALL_MS) / 1000; y -= 9 * f * f + f * 2; rx = f * 2.2 * (t.i % 2 ? 1 : -1); rz = f * 1.6; sx = Math.max(0, 1 - f * 1.1); }
+      else { const k = age / FALL_MS, j = 0.02 + k * 0.06; dx = Math.sin(now * 0.09 + t.i) * j; dz = Math.cos(now * 0.11 + t.i) * j; y -= k * 0.06; }
+      if (sx <= 0.001) t.gone = true;
+    }
+    E.set(rx, 0, rz); Q.setFromEuler(E); V.set(t.x + dx, y, t.z + dz); S1.set(sx, sx, sx);
+    M.compose(V, Q, S1); floors[t.l].m.setMatrixAt(t.i, M);
+    V.y += TILE_H / 2 + 0.01; M.compose(V, Q, S1); floors[t.l].cap.setMatrixAt(t.i, M);
+  }
+  const live = new Set(); // tiles that are cracking or falling (redrawn every frame)
+  for (const t of tileOf.values()) placeTile(t, 0);
+  floors.forEach(f => { f.m.instanceMatrix.needsUpdate = true; f.cap.instanceMatrix.needsUpdate = true; f.m.instanceColor.needsUpdate = true; f.cap.instanceColor.needsUpdate = true; });
+  let lastCrackSound = 0;
+  function crackTile(t, at, mine) {
+    if (!t || t.crackAt !== null && t.crackAt <= at) return;
+    const fresh = t.crackAt === null;
+    t.crackAt = at; live.add(t);
+    floors[t.l].m.setColorAt(t.i, CRACK); floors[t.l].m.instanceColor.needsUpdate = true;
+    if (fresh && (mine || Math.hypot(t.x - me.x, t.z - me.z) < 9) && performance.now() - lastCrackSound > 70) { lastCrackSound = performance.now(); sfx?.sample(mine ? "glass_ping_small" : "crunch_quick", { vol: mine ? 0.35 : 0.18, rate: 0.9 + Math.random() * 0.35 }); }
+  }
+  const solid = (l, q, r, now) => { const t = tileOf.get(`${l}:${q}:${r}`); return Boolean(t) && (t.crackAt === null || now < t.crackAt + FALL_MS); };
+
+  // ---------- beans ----------
+  function nameTag(text, mine) {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 64; const x = c.getContext("2d");
+    x.font = "800 30px Inter, system-ui, sans-serif"; const w = Math.min(240, x.measureText(text).width + 28);
+    x.fillStyle = mine ? "rgba(255,170,40,.92)" : "rgba(10,30,60,.72)"; x.beginPath(); x.roundRect((256 - w) / 2, 10, w, 44, 22); x.fill();
+    x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text.slice(0, 14), 128, 33);
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+    const s = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); s.scale.set(2.2, 0.55, 1); s.renderOrder = 10; return s;
+  }
+  const eyeWhite = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }), pupil = new T.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
+  function bean(p) {
+    const grp = new T.Group(), body = new T.Group(); grp.add(body);
+    const col = new T.Color().setHSL(((p.hue ?? 200) % 360) / 360, 0.75, 0.6);
+    const skin = new T.MeshStandardMaterial({ color: col, roughness: 0.45 });
+    const torso = new T.Mesh(new T.CapsuleGeometry(0.42, 0.5, 6, 16), skin); torso.position.y = 0.72; torso.castShadow = true; body.add(torso);
+    const visor = new T.Mesh(new T.SphereGeometry(0.3, 20, 14), eyeWhite); visor.scale.set(1.15, 0.72, 0.55); visor.position.set(0, 0.98, 0.3); body.add(visor);
+    for (const sx of [-0.1, 0.1]) { const e = new T.Mesh(new T.SphereGeometry(0.06, 10, 8), pupil); e.scale.set(0.8, 1.25, 0.6); e.position.set(sx, 1.0, 0.45); body.add(e); }
+    const feet = [];
+    for (const sx of [-0.18, 0.18]) { const f = new T.Mesh(new T.SphereGeometry(0.17, 12, 8), skin); f.scale.set(1, 0.6, 1.4); f.position.set(sx, 0.1, 0.04); f.castShadow = true; body.add(f); feet.push(f); }
+    const arms = [];
+    for (const sx of [-0.47, 0.47]) { const a = new T.Mesh(new T.SphereGeometry(0.12, 10, 8), skin); a.scale.set(0.9, 1.4, 0.9); a.position.set(sx, 0.7, 0); body.add(a); arms.push(a); }
+    const tag = nameTag(p.me ? "You" : p.name, p.me); tag.position.y = 1.95; grp.add(tag);
+    scene.add(grp);
+    return { grp, body, feet, arms, phase: Math.random() * 6 };
+  }
+  function animateBean(b, speed, air, dive, dt) {
+    b.phase += dt * (6 + speed * 1.6);
+    const run = Math.min(1, speed / RUN), bob = air ? 0 : Math.abs(Math.sin(b.phase)) * 0.09 * run;
+    b.body.position.y = bob;
+    b.body.rotation.x = dive ? lerp(b.body.rotation.x, 1.35, Math.min(1, dt * 12)) : lerp(b.body.rotation.x, run * 0.12, Math.min(1, dt * 10));
+    b.feet[0].position.z = 0.04 + Math.sin(b.phase) * 0.18 * run; b.feet[1].position.z = 0.04 - Math.sin(b.phase) * 0.18 * run;
+    b.arms[0].position.y = 0.7 + (air ? 0.25 : Math.sin(b.phase) * 0.06 * run); b.arms[1].position.y = 0.7 + (air ? 0.25 : -Math.sin(b.phase) * 0.06 * run);
+  }
+
+  // splashes
+  const splashes = [];
+  function splash(x, z) {
+    const n = 26, pos = new Float32Array(n * 3), vel = [];
+    for (let i = 0; i < n; i++) { pos[i * 3] = x; pos[i * 3 + 1] = WATER; pos[i * 3 + 2] = z; const a = Math.random() * 6.28, s = 1.5 + Math.random() * 3; vel.push([Math.cos(a) * s, 5 + Math.random() * 6, Math.sin(a) * s]); }
+    const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+    const p = new T.Points(geo, new T.PointsMaterial({ color: 0xe8fbff, size: 0.35, transparent: true, opacity: 1, depthWrite: false })); scene.add(p);
+    const ring = new T.Mesh(new T.RingGeometry(0.3, 0.5, 32), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: T.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, WATER + 0.05, z); scene.add(ring);
+    splashes.push({ p, pos, vel, ring, t: 0 });
+  }
+
+  // ---------- you ----------
+  const g1 = getGame(), meInfo = g1?.players?.find(p => p.me);
+  const me = { x: meInfo?.x ?? 0, y: topY(0), z: meInfo?.z ?? 0, vx: 0, vy: 0, vz: 0, ground: true, layer: 0, out: Boolean(meInfo?.out), spectator: !meInfo, face: 0,
+    dive: 0, diveRest: 0, jumpQ: 0, coyote: 0, pend: [], lastSent: 0, b: null };
+  if (meInfo) me.b = bean({ ...meInfo, me: true });
+  const others = new Map(); // id -> { b, x, y, z, tx, ty, tz, out, face, speed }
+  let camYaw = Math.atan2(-(meInfo?.x ?? 0), -(meInfo?.z ?? 1)) + Math.PI, camPitch = 0.5, camDist = 10.5;
+  const camPos = new T.Vector3(me.x, me.y + 8, me.z + 10);
+  let spectate = null;
+
+  // ---------- input ----------
+  const keys = new Set();
+  const down = e => {
+    if (e.target?.tagName === "INPUT" || e.target?.tagName === "TEXTAREA") return;
+    const k = e.key.toLowerCase();
+    if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "shift"].includes(k)) { e.preventDefault(); keys.add(k); }
+    if (k === " ") me.jumpQ = 0.15;
+    if (k === "shift") wantDive = true;
+  };
+  const up = e => keys.delete(e.key.toLowerCase());
+  addEventListener("keydown", down); addEventListener("keyup", up);
+  const blur = () => keys.clear(); addEventListener("blur", blur);
+  let wantDive = false, drag = null, joy = null;
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+  canvas.addEventListener("pointerdown", e => {
+    canvas.setPointerCapture?.(e.pointerId);
+    const rect = canvas.getBoundingClientRect();
+    if (coarse && e.clientX - rect.left < rect.width * 0.45) joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 };
+    else drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (joy && e.pointerId === joy.id) { const dx = e.clientX - joy.x0, dy = e.clientY - joy.y0, m = Math.hypot(dx, dy), lim = 60; joy.x = (m > lim ? dx / m * lim : dx) / lim; joy.y = (m > lim ? dy / m * lim : dy) / lim; stick.style.transform = ""; stick.firstChild.style.transform = `translate(${joy.x * 34}px, ${joy.y * 34}px)`; }
+    else if (drag && e.pointerId === drag.id) { camYaw -= (e.clientX - drag.x) * 0.006; camPitch = clamp(camPitch + (e.clientY - drag.y) * 0.004, 0.15, 1.2); drag.x = e.clientX; drag.y = e.clientY; }
+  });
+  const release = e => { if (joy && e.pointerId === joy.id) { joy = null; stick.firstChild.style.transform = ""; } if (drag && e.pointerId === drag.id) drag = null; };
+  canvas.addEventListener("pointerup", release); canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener("wheel", e => { e.preventDefault(); camDist = clamp(camDist + Math.sign(e.deltaY) * 0.8, 6, 18); }, { passive: false });
+  jumpBtn.addEventListener("pointerdown", e => { e.preventDefault(); me.jumpQ = 0.15; });
+  diveBtn.addEventListener("pointerdown", e => { e.preventDefault(); wantDive = true; });
+
+  // ---------- server state ----------
+  let seenLog = "", endShown = false;
+  function sync() {
+    const g = getGame(); if (!g) return;
+    // the ice
+    for (const [k, dt] of Object.entries(g.cracked ?? {})) crackTile(tileOf.get(k), g.startAt + dt, false);
+    // everyone else
+    for (const p of g.players ?? []) {
+      if (p.me) {
+        if (p.out && !me.out) { me.out = true; } // the server says you're out (left, or timed out)
+        continue;
+      }
+      let o = others.get(p.id);
+      if (!o) { o = { b: bean(p), x: p.x, y: p.y + TILE_H / 2, z: p.z, tx: p.x, ty: p.y, tz: p.z, out: p.out, face: 0, speed: 0, name: p.name }; others.set(p.id, o); o.b.grp.position.set(o.x, o.y, o.z); }
+      o.tx = p.x; o.tz = p.z; o.ty = p.y + TILE_H / 2;
+      if (p.out && !o.out) { o.out = true; if (o.y > WATER) splash(o.x, o.z); setTimeout(() => { o.b.grp.visible = false; }, 400); }
+    }
+    aliveEl.textContent = `👥 ${g.alive ?? "–"}`;
+    const lines = (g.log ?? []).slice(-3), key = lines.join("|");
+    if (key !== seenLog) { seenLog = key; feed.replaceChildren(...lines.map(t => h("div", { class: "ib-line", text: t }))); }
+    if (g.over && !endShown) { endShown = true; finish(g); }
+  }
+  function finish(g) {
+    const ranked = [...(g.players ?? [])].sort((a, b) => (a.out === b.out ? b.time - a.time : a.out ? 1 : -1));
+    const place = ranked.findIndex(p => p.me) + 1, winner = ranked[0];
+    const won = winner?.me && !winner.out;
+    banner.hidden = false;
+    banner.replaceChildren(h("div", { class: "ib-btitle", text: won ? "🏆 Last one standing!" : winner && !winner.out ? `${winner.name} wins!` : "Everyone fell in!" }),
+      me.spectator ? null : h("div", { class: "ib-bsub", text: won ? "You outlasted everyone on the ice." : `You came ${ordinal(place)} of ${ranked.length}.` }));
+    sfx?.play(won ? "win" : "lose");
+  }
+  const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+
+  // ---------- your movement ----------
+  const fwd = new T.Vector3(), right = new T.Vector3();
+  function stepMe(dt, now) {
+    if (me.spectator) return;
+    if (me.out) return;
+    const started = now >= startAt;
+    // input in camera space
+    let ix = 0, iz = 0;
+    if (keys.has("w") || keys.has("arrowup")) iz += 1;
+    if (keys.has("s") || keys.has("arrowdown")) iz -= 1;
+    if (keys.has("a") || keys.has("arrowleft")) ix -= 1;
+    if (keys.has("d") || keys.has("arrowright")) ix += 1;
+    if (joy) { ix += joy.x; iz -= joy.y; }
+    const im = Math.hypot(ix, iz); if (im > 1) { ix /= im; iz /= im; }
+    fwd.set(-Math.sin(camYaw), 0, -Math.cos(camYaw)); right.set(-fwd.z, 0, fwd.x);
+    let wx = fwd.x * iz + right.x * ix, wz = fwd.z * iz + right.z * ix;
+    if (!started) { wx = 0; wz = 0; me.jumpQ = 0; wantDive = false; }
+    me.diveRest = Math.max(0, me.diveRest - dt); me.jumpQ = Math.max(0, me.jumpQ - dt); me.coyote = Math.max(0, me.coyote - dt);
+    if (me.dive <= 0) {
+      const ctl = me.ground ? 1 : AIR, tx = wx * RUN, tz = wz * RUN, k = Math.min(1, ACCEL * ctl * dt / RUN);
+      me.vx = lerp(me.vx, tx, k); me.vz = lerp(me.vz, tz, k);
+      if (Math.hypot(wx, wz) > 0.1) me.face = Math.atan2(wx, wz);
+    } else { me.dive -= dt; if (me.ground) { me.vx *= Math.max(0, 1 - dt * 6); me.vz *= Math.max(0, 1 - dt * 6); } }
+    if (me.jumpQ > 0 && (me.ground || me.coyote > 0) && me.dive <= 0) { me.vy = JUMP_V; me.ground = false; me.coyote = 0; me.jumpQ = 0; sfx?.sample("pop_2", { vol: 0.25, rate: 1.1 }); }
+    if (wantDive && started && me.diveRest <= 0 && me.dive <= 0) {
+      wantDive = false; me.dive = 0.6; me.diveRest = 0.6 + DIVE_REST;
+      me.vx = Math.sin(me.face) * DIVE_V; me.vz = Math.cos(me.face) * DIVE_V; me.vy = Math.max(me.vy, DIVE_UP); me.ground = false;
+      sfx?.sample("whoosh_1", { vol: 0.3 });
+    }
+    wantDive = false;
+    me.vy -= GRAV * dt;
+    const py = me.y;
+    me.x += me.vx * dt; me.y += me.vy * dt; me.z += me.vz * dt;
+    // land on a floor: the highest solid tile we passed down onto this frame
+    const wasGround = me.ground; me.ground = false;
+    const [q, r] = xzToHex(me.x, me.z);
+    for (let l = 0; l < LAYERS; l++) {
+      const top = topY(l);
+      if (py >= top - 0.05 && me.y <= top && me.vy <= 0 && solid(l, q, r, now)) {
+        me.y = top; me.vy = 0; me.ground = true;
+        if (!wasGround && py - top > 1.5) sfx?.sample("splat_quick", { vol: 0.2, rate: 1.4 });
+        if (me.layer !== l) { me.layer = l; layerEl.textContent = `ICE ${l + 1} / ${LAYERS}`; }
+        break;
+      }
+    }
+    if (wasGround && !me.ground && me.vy <= 0) me.coyote = 0.08;
+    // standing on a tile cracks it, right away here, and the server hears about it in the next report
+    if (me.ground && started) {
+      const t = tileOf.get(`${me.layer}:${q}:${r}`);
+      if (t && t.crackAt === null) { crackTile(t, now, true); me.pend.push([me.layer, q, r]); }
+    }
+    if (me.y < WATER + 0.2) {
+      me.out = true; splash(me.x, me.z); sfx?.sample("splash_quick", { vol: 0.6 });
+      report({ type: "ti-out", x: me.x, y: me.y, z: me.z, cells: me.pend.splice(0) });
+      big.textContent = "SPLASH!"; big.className = "ib-big show out"; setTimeout(() => { if (!endShown) { big.className = "ib-big"; } }, 1600);
+      setTimeout(() => { if (me.b) me.b.grp.visible = false; }, 300);
+      return;
+    }
+    if (now - me.lastSent > 150 && started) {
+      me.lastSent = now;
+      report({ type: "ti-pos", x: Math.round(me.x * 100) / 100, y: Math.round((me.y - TILE_H / 2) * 100) / 100, z: Math.round(me.z * 100) / 100, cells: me.pend.splice(0, 16) });
+    }
+  }
+
+  // ---------- loop ----------
+  let raf = 0, last = performance.now(), destroyed = false, lastSync = 0, count = -1, wind = null;
+  function resize() { const w = host.clientWidth || 800, hgt = host.clientHeight || 500; renderer.setSize(w, hgt, false); camera.aspect = w / hgt; camera.updateProjectionMatrix(); }
+  const ro = new ResizeObserver(resize); ro.observe(host); resize();
+  sfx?.preload?.(["glass_ping_small", "crunch_quick", "splash_quick", "whoosh_1", "pop_2", "splat_quick", "xylophone_chime_quick"]);
+  try { wind = sfx?.loop?.("ambient_wind", 0.12) ?? null; } catch { wind = null; }
+
+  function frame() {
+    if (destroyed) return;
+    raf = requestAnimationFrame(frame);
+    const pnow = performance.now(), dt = Math.min(0.05, (pnow - last) / 1000); last = pnow;
+    const now = clock();
+    if (pnow - lastSync > 120) { lastSync = pnow; sync(); }
+
+    // countdown
+    const left = Math.ceil((startAt - now) / 1000);
+    if (left !== count) {
+      count = left;
+      if (left > 0 && left <= 3) { big.textContent = String(left); big.className = "ib-big show"; sfx?.sample("xylophone_chime_quick", { vol: 0.35, rate: 0.8 }); }
+      else if (left === 0) { big.textContent = "GO!"; big.className = "ib-big show go"; sfx?.sample("xylophone_chime_quick", { vol: 0.45, rate: 1.3 }); setTimeout(() => { if (!me.out && !endShown) big.className = "ib-big"; }, 900); }
+      else if (left > 3) { big.textContent = "Get ready"; big.className = "ib-big show small"; }
+    }
+    const el = Math.max(0, (now - startAt) / 1000); timeEl.textContent = `${Math.floor(el / 60)}:${String(Math.floor(el % 60)).padStart(2, "0")}`;
+
+    stepMe(dt, now);
+    if (me.b && !me.out) {
+      me.b.grp.position.set(me.x, me.y, me.z);
+      me.b.grp.rotation.y = lerp(me.b.grp.rotation.y, me.b.grp.rotation.y + angDiff(me.b.grp.rotation.y, me.face), Math.min(1, dt * 14));
+      animateBean(me.b, Math.hypot(me.vx, me.vz), !me.ground, me.dive > 0, dt);
+    }
+    // others glide toward where they last said they were
+    for (const o of others.values()) {
+      if (o.out && !o.b.grp.visible) continue;
+      const k = Math.min(1, dt * 10), nx = lerp(o.x, o.tx, k), nz = lerp(o.z, o.tz, k), ny = lerp(o.y, o.ty, Math.min(1, dt * 12));
+      const sp = Math.hypot(nx - o.x, nz - o.z) / Math.max(dt, 1e-3);
+      if (sp > 0.3) o.face = Math.atan2(nx - o.x, nz - o.z);
+      o.speed = lerp(o.speed, sp, 0.2); o.x = nx; o.z = nz; o.y = o.out ? o.y - dt * 12 : ny;
+      o.b.grp.position.set(o.x, o.y, o.z);
+      o.b.grp.rotation.y += angDiff(o.b.grp.rotation.y, o.face) * Math.min(1, dt * 10);
+      animateBean(o.b, Math.min(RUN * 1.4, o.speed), o.ty < o.y - 0.4, false, dt);
+    }
+    // the ice that's cracking or falling
+    if (live.size) {
+      const touched = new Set();
+      for (const t of live) { placeTile(t, now); touched.add(t.l); if (t.gone) live.delete(t); }
+      for (const l of touched) { floors[l].m.instanceMatrix.needsUpdate = true; floors[l].cap.instanceMatrix.needsUpdate = true; }
+    }
+    // splashes
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      const s = splashes[i]; s.t += dt;
+      for (let j = 0; j < s.vel.length; j++) { s.vel[j][1] -= 18 * dt; s.pos[j * 3] += s.vel[j][0] * dt; s.pos[j * 3 + 1] = Math.max(WATER, s.pos[j * 3 + 1] + s.vel[j][1] * dt); s.pos[j * 3 + 2] += s.vel[j][2] * dt; }
+      s.p.geometry.attributes.position.needsUpdate = true; s.p.material.opacity = Math.max(0, 1 - s.t / 1.3);
+      s.ring.scale.setScalar(1 + s.t * 6); s.ring.material.opacity = Math.max(0, 0.8 - s.t * 0.7);
+      if (s.t > 1.4) { scene.remove(s.p, s.ring); s.p.geometry.dispose(); s.ring.geometry.dispose(); splashes.splice(i, 1); }
+    }
+    // snow
+    const fp = flakes.pos;
+    for (let i = 0; i < flakes.n; i++) { fp[i * 3 + 1] -= dt * (1.2 + (i % 5) * 0.25); fp[i * 3] += Math.sin(pnow * 0.0004 + i) * dt * 0.3; if (fp[i * 3 + 1] < WATER) fp[i * 3 + 1] = WATER + 60; }
+    flakes.pts.geometry.attributes.position.needsUpdate = true;
+    water.position.y = WATER + Math.sin(pnow * 0.0012) * 0.08;
+
+    // camera: behind you, or watching someone still standing once you're out
+    let fx = me.x, fy = me.y, fz = me.z;
+    if (me.out || me.spectator) {
+      if (!spectate || spectate.out) spectate = [...others.values()].find(o => !o.out) ?? null;
+      if (spectate) { fx = spectate.x; fy = spectate.y; fz = spectate.z; } else { fx = 0; fy = 0; fz = 0; }
+      if (!drag) camYaw += dt * 0.12;
+    }
+    const tx = fx + Math.sin(camYaw) * Math.cos(camPitch) * camDist, ty = fy + 1 + Math.sin(camPitch) * camDist, tz = fz + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+    camPos.x = lerp(camPos.x, tx, Math.min(1, dt * 8)); camPos.y = lerp(camPos.y, ty, Math.min(1, dt * 6)); camPos.z = lerp(camPos.z, tz, Math.min(1, dt * 8));
+    camera.position.copy(camPos); camera.lookAt(fx, fy + 0.9, fz);
+    sun.position.set(fx + 18, fy + 30, fz + 12); sun.target.position.set(fx, fy, fz);
+    renderer.render(scene, camera);
+  }
+  const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+  raf = requestAnimationFrame(frame);
+
+  return {
+    destroy() {
+      destroyed = true; cancelAnimationFrame(raf); ro.disconnect();
+      removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur);
+      try { wind?.stop(); } catch { /* fine */ }
+      renderer.dispose();
+      scene.traverse(o => { o.geometry?.dispose?.(); const m = o.material; if (Array.isArray(m)) m.forEach(x => { x.map?.dispose?.(); x.dispose(); }); else if (m) { m.map?.dispose?.(); m.dispose(); } });
+    }
+  };
+}

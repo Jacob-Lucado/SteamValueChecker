@@ -110,6 +110,21 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     }
     return h("div", { class: "screen rrscreen" }, turnHeader(v, "⭐ Hop Heroes"), hopRun.el);
   }
+  // ---------- Ice Breakers: the hexagon ice, in its own file ----------
+  let iceRun = null;
+  function iceScreen(v, t) {
+    if (!iceRun || iceRun.seed !== t.seed) {
+      iceRun?.ctl?.destroy?.();
+      const el = h("div", { class: "rr ib" }, h("div", { class: "rr-loading", text: "Freezing the ice…" }));
+      iceRun = { seed: t.seed, el, ctl: null }; const mine = iceRun;
+      import("./icebreak.js").then(m => {
+        if (iceRun !== mine) return;
+        mine.ctl = m.mountIce(el, { h, sfx, clock: serverNow, getGame: () => (S.view?.turn?.kind === "ice" ? S.view.turn : null),
+          report: move => api("api/move", { instance: S.instance, move }).catch(() => {}) });
+      }).catch(e => { console.error("[ice]", e); el.replaceChildren(h("div", { class: "rr-loading", text: "Ice Breakers needs 3D graphics, which this device can't do right now." })); });
+    }
+    return h("div", { class: "screen rrscreen" }, turnHeader(v, "🧊 Ice Breakers"), iceRun.el);
+  }
   function fpsScreen(v, t) {
     if (!fpsRun || fpsRun.match !== t.match) {
       fpsRun?.ctl?.destroy?.();
@@ -167,6 +182,7 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     if (t.kind === "runner") return runnerScreen(v, t);
     if (t.kind === "fps") return fpsScreen(v, t);
     if (t.kind === "hop") return hopScreen(v, t);
+    if (t.kind === "ice") return iceScreen(v, t);
     if (t.kind === "crypt") return cryptScreen(v, t);
     if (t.kind === "realm") return realmScreen(v, t);
     if (t.kind === "wild") return wildScreen(v, t);

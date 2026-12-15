@@ -134,7 +134,8 @@ async function loop() {
     const sk = view?.phase === "question" && view.question?.kind === "sketch";
     try { take(await api("api/state?i=" + encodeURIComponent(instance) + (sk ? `&s=${pad.strokes.length}&g=${pad.gen}` : "") + (view?.pool ? `&ps=${cue.seen}` : ""))); }
     catch (e) { if (/closed/.test(e.message)) { try { take(await api("api/join", { instance, guild, channel })); } catch { /* try again */ } } }
-    await sleep(view?.phase === "question" ? (view.question?.kind === "sketch" ? 300 : 600) : 1000);
+    // Ice Breakers moves fast (other players and falling tiles), so it checks in more often
+    await sleep(view?.phase === "question" ? (view.question?.kind === "sketch" ? 300 : 600) : view?.turn?.kind === "ice" && !view.turn.over ? 250 : 1000);
   }
 }
 
@@ -144,7 +145,7 @@ function draw() {
   const tk = v.table ? `${v.table.hand}:${v.table.street}:${v.table.toAct}:${v.table.board.length}:${JSON.stringify(v.table.you)}:${v.table.seats.map(x => x.stack + "/" + x.bet + "/" + x.folded + "/" + x.out + "/" + x.last).join(",")}` : "";
   const pk = v.pool ? `pool:${v.pool.turn}:${v.pool.inHand}:${v.pool.over}:${v.pool.yourTurn}:${v.pool.players.map(p => p.group).join()}:${v.pool.sunk.length}` : "";
   // the runner redraws itself every frame, so only a new race (or its end) redraws the screen around it
-  const tg = v.turn ? (v.turn.kind === "runner" ? `run:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "fps" ? `fps:${v.turn.match}:${v.turn.over}` : v.turn.kind === "hop" ? `hop:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "crypt" ? `crypt:${v.turn.match}:${v.turn.over}` : v.turn.kind === "realm" ? `realm:${v.turn.match}:${v.turn.over}` : JSON.stringify({ ...v.turn, deadline: 0 })) : "";
+  const tg = v.turn ? (v.turn.kind === "runner" ? `run:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "fps" ? `fps:${v.turn.match}:${v.turn.over}` : v.turn.kind === "hop" ? `hop:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "ice" ? `ice:${v.turn.seed}:${v.turn.over}` : v.turn.kind === "crypt" ? `crypt:${v.turn.match}:${v.turn.over}` : v.turn.kind === "realm" ? `realm:${v.turn.match}:${v.turn.over}` : JSON.stringify({ ...v.turn, deadline: 0 })) : "";
   const key = `${tg}${tk}${pk}${v.phase}:${v.round}:${v.game}:${v.rounds}:${v.loading}:${v.isHost}:${v.you?.raw !== null && v.you?.raw !== undefined}:${v.you?.gained > 0}:${v.question?.drawer || ""}`;
   if (key !== screenKey) {
     screenKey = key;
