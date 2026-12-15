@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.267", date: "2026-12-15", title: "Streamify: play anyone's SoundCloud likes, and save playlists", items: [
+        "**Profiles play their likes.** In the SoundCloud player, paste a profile (soundcloud.com/name, or just the name) and press Play now to play that account's likes. Works for anyone with public likes.",
+        "**My playlists.** Press Save to keep a playlist or someone's likes in a list, then switch between them any time. Comes with the next Streamify release."
+    ] },
     { version: "2026.12.266", date: "2026-12-15", title: "Streamify: a much better SoundCloud player", items: [
         "**No more reloading.** Your SoundCloud playlist or likes now stays loaded the whole time, so after requests it picks up on the next song, every time, however long your playlist is.",
         "**Requests start instantly.** The next request is loaded and waiting before your song ends, so there's no gap. Turn on **crossfade** (2 to 12 seconds) for smooth blends.",

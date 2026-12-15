@@ -7,7 +7,9 @@ link and position, and viewers can request songs.
 ## Setting it up
 
 1. Pick **SoundCloud** in the player dropdown on Streamify's main window. The SoundCloud player opens.
-2. Paste the address of a playlist, your likes (`soundcloud.com/yourname/likes`) or a single track, and press **Play now**. That becomes your music between requests.
+2. Paste a playlist, a profile, a likes page or a single track, and press **Play now**. That becomes your music between requests.
+   - A **profile** (`soundcloud.com/name`, or just the name) plays that account's **likes**. It works for anyone's public likes, not just yours.
+   - A **playlist** or album plays in order (or shuffled).
 3. Leave the window open (minimized is fine) while you stream. Closing it stops the music.
 
 Under the address box you'll find previous, play/pause, skip and **shuffle**, a volume slider, a **seek bar** you can click or drag, and **Crossfade between songs** (off, or 2 to 12 seconds). The volume slider is Streamify's own and doesn't change your Windows volume.
@@ -19,6 +21,10 @@ Streamify remembers where you were in your playlist, so after a restart it picks
 The music plays inside the player window, so capture it with **Application Audio Capture** pointed at the SoundCloud player window, or with your **Desktop Audio**. (Capturing Streamify's main window won't pick it up.)
 
 You need the Microsoft Edge WebView2 Runtime, which comes with Windows 10 and 11 (if it's missing, the player tells you where to get it).
+
+## My playlists
+
+Press **Save** to keep what's in the address box in **My playlists**: a playlist, or a profile's likes (saved as "*Name*'s likes"). Pick one from the list and press **Play** to switch to it, or the trash button to take it off the list. Up to 50 can be saved.
 
 ## Song requests
 
