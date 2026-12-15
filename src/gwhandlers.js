@@ -114,10 +114,13 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         const within = o.getString("within");
         const windowMs = within ? parseDuration(within, { min: 0 }) : 0;
         if (windowMs > 7 * 86400_000) throw new UserError("Keep the drop window to a week or less.");
+        const inTown = o.getString("where") === "town";
         const draft = {
-            crate: true, guild_id: i.guildId, channel_id: ch.id, host_id: i.user.id,
-            title: cleanText(o.getString("title"), 80) ?? "🎁 Supply crate", button_label: "Grab it!",
-            description: "A supply crate just dropped. **First to grab it wins.** No raffle, no waiting, just be quick.",
+            crate: inTown ? "town" : true, guild_id: i.guildId, channel_id: ch.id, host_id: i.user.id,
+            title: cleanText(o.getString("title"), 80) ?? (inTown ? "🗺️ Hidden crate" : "🎁 Supply crate"), button_label: inTown ? "Find it in Hometown" : "Grab it!",
+            description: inTown
+                ? `A supply crate dropped somewhere in this server's **Hometown**. Follow the beam of light and walk right into it. **First to reach it wins.**\n[Open Hometown](https://steamvaluechecker.com/town/${i.guildId})`
+                : "A supply crate just dropped. **First to grab it wins.** No raffle, no waiting, just be quick.",
             duration_ms: 24 * 3600_000, claim_hours: 48, color: 0xffb02e,
             // A surprise: somewhere inside the window, nobody knows when. Not even the host.
             start_in_ms: windowMs ? Math.floor(Math.random() * windowMs) : 0
@@ -140,7 +143,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
             const { videoFile, ...rest } = d.draft;
             const video = videoFile ? await fetchDiscordFile(videoFile, { types: VIDEO_TYPES, what: "video" }) : null; // fetched after the reply is deferred, so it can't time out the form
             const { crate: isCrate, ...draftRest } = rest;
-            const r = await giveaways.create({ ...draftRest, keys, video, ...(isCrate ? { crate: true } : {}) });
+            const r = await giveaways.create({ ...draftRest, keys, video, ...(isCrate ? { crate: isCrate } : {}) });
             if (isCrate) {
                 return void await i.editReply(r.scheduled
                     ? `🎁 Crate **#${r.id}** is loaded with ${keys.length} prize${keys.length === 1 ? "" : "s"}. It'll drop in <#${d.draft.channel_id}> at a random moment. Even I won't tell you when. 🤫`

@@ -131,7 +131,7 @@ const plain = s => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replac
 
 export const BUILD_COST = 60, BUILD_DAILY = 12, BUILD_GAP_MS = 45_000;
 
-export function attachTown(server, { db, userOf, townInfo, designer = null, log = () => {} }) {
+export function attachTown(server, { db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {} }) {
     const towns = new Map(); // guild id -> live town
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
@@ -155,6 +155,7 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
             T.timer = setInterval(() => tick(T), TICK_MS);
             T.grower = setInterval(() => grow(T), 4000);
             T.saver = setInterval(() => save(T), SAVE_MS);
+            T.crate = crateOf(gid); T.crater = setInterval(() => syncCrate(T), 8000);
             return T;
         })();
         return T.ready;
@@ -169,8 +170,49 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
     }
     function close(T) {
         if (T.players.size) return;
-        save(T).finally(() => { if (T.players.size) return; clearInterval(T.timer); clearInterval(T.saver); clearInterval(T.grower); towns.delete(T.gid); });
+        save(T).finally(() => { if (T.players.size) return; clearInterval(T.timer); clearInterval(T.saver); clearInterval(T.grower); clearInterval(T.crater); towns.delete(T.gid); });
     }
+    // ----- hidden supply crates: a giveaway prize sitting somewhere in town, first to walk into it wins -----
+    const snowTime = id => { try { return Number((BigInt(id) >> 22n) + 1420070400000n); } catch { return null; } };
+    function crateOf(gid) {
+        try {
+            for (const g of db.listGiveaways?.(gid, { limit: 25 }) ?? []) {
+                if (g.status !== "active" || db.getMeta(`gwcrate:${g.id}`) !== "town") continue;
+                let pos = null; try { pos = JSON.parse(db.getMeta(`gwcratepos:${g.id}`) || "null"); } catch { pos = null; }
+                if (!Array.isArray(pos)) {
+                    // Somewhere out in the open: not on the plaza, not in the pond.
+                    for (let n = 0; n < 20; n++) {
+                        const a = Math.random() * Math.PI * 2, r = 24 + Math.random() * 52, x = Math.round(Math.cos(a) * r * 10) / 10, z = Math.round(Math.sin(a) * r * 10) / 10;
+                        pos = [x, z];
+                        if (Math.hypot(x - POND.x, z - POND.z) > POND.r + 4) break;
+                    }
+                    db.setMeta(`gwcratepos:${g.id}`, JSON.stringify(pos));
+                }
+                return { id: g.id, x: pos[0], z: pos[1], title: plain(g.title).slice(0, 80) };
+            }
+        } catch (e) { log("town crate", e?.message ?? e); }
+        return null;
+    }
+    function syncCrate(T) {
+        const c = crateOf(T.gid);
+        if (JSON.stringify(c) === JSON.stringify(T.crate)) return;
+        const was = T.crate; T.crate = c;
+        emit(T, { e: "crate", crate: c, gone: Boolean(was && !c) });
+    }
+    function grabCrate(T, p, d, now) {
+        const c = T.crate, gw = giveaways();
+        if (!c || !gw || Number(d.id) !== c.id || now - (p.lastGrab || 0) < 1200) return;
+        p.lastGrab = now;
+        if (Math.hypot(p.x - c.x, p.z - c.z) > 4) return send(p, { t: "toast", text: "Get closer to the crate!" });
+        gw.enter(c.id, { userId: p.id, channelId: "town", roleIds: [], boosting: false, joinedAt: null, createdAt: snowTime(p.id) })
+            .then(() => {
+                send(p, { t: "grabbed", text: "🎁 You got it! Your prize is on its way to your Discord DMs." });
+                emit(T, { e: "crategrab", id: p.id, name: p.name }, p);
+                setTimeout(() => syncCrate(T), 1500);
+            })
+            .catch(e => send(p, { t: "toast", text: String(e?.message ?? "Couldn't grab it just now.").replace(/\*\*|`/g, "").replace(/<t:\d+:[a-zA-Z]>/g, "soon").replace(/<[@#&!]*\d+>/g, "") }));
+    }
+
     /** Write every open town now (the site is about to stop). */
     function flush() { for (const T of towns.values()) { T.dirty = true; save(T); } }
 
@@ -427,7 +469,7 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
             const info = townInfo(gid) ?? {};
             send(p, { t: "hello", you: p.id, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values()].filter(o => o !== p).map(o => card(T, o)),
                 plots: Object.entries(T.plots).map(([slot, v]) => { if (v.crops) for (const c of Object.values(v.crops)) ripen(c); return { slot: Number(slot), owner: v.owner, name: v.name, blocks: v.blocks, crops: v.crops ?? {} }; }), myPlot: plotOf(T, p.id),
-                quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, pond: POND, rowan: ROWAN, fern: FERN, garden: { list: CROPS, basket: person(T, p.id).basket ?? {}, basketMax: BASKET_MAX, now: Date.now() }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
+                crate: T.crate, quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, pond: POND, rowan: ROWAN, fern: FERN, garden: { list: CROPS, basket: person(T, p.id).basket ?? {}, basketMax: BASKET_MAX, now: Date.now() }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
                 plotSize: PLOT, plotGap: PLOT_GAP, plotCols: PLOT_COLS, plotRows: PLOT_ROWS, plotsZ0: PLOTS_Z0, plotH: PLOT_H });
             emit(T, { e: "join", ...card(T, p) }, p);
             daily(T, p);
@@ -468,6 +510,7 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
                 }
                 if (d.t === "place") return placeBlock(T, p, Math.floor(d.x), Math.floor(d.y), Math.floor(d.z), Math.floor(d.b));
                 if (d.t === "claim") return claim(T, p);
+                if (d.t === "grab") return grabCrate(T, p, d, now);
                 if (d.t === "look") {
                     const before = JSON.stringify(p.look);
                     p.look = cleanLook(d.look, owned(p.id), p.look); db.setMeta(`townlook:${p.id}`, JSON.stringify(p.look));

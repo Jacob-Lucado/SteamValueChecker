@@ -26,6 +26,7 @@ const CONFIRM_REMINDER_MS = 24 * 3600_000;
 const MAX_REDRAWS = 3;
 
 const closed = g => g.status !== "active";
+const isCrate = v => v === "1" || v === "town";
 const cancellable = g => g.status === "active" || g.status === "scheduled";
 const MAX_ROUNDS = 12;
 
@@ -248,7 +249,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         if (regionLink) db.extendRegionShare?.(regionLink.share.id, g.ends_at + 3 * 86400_000); // keep the page up for the whole giveaway and the claim window
         const id = db.createGiveaway(g, input.keys.map(k => ({ label: k.label, kind: k.kind ?? "key", enc: vault.encrypt(k.key) })));
         if (video) db.saveVideo(id, video);
-        if (input.crate) db.setMeta?.(`gwcrate:${id}`, "1");
+        if (input.crate) db.setMeta?.(`gwcrate:${id}`, input.crate === "town" ? "town" : "1");
         if (startAt) return { id, ends_at: g.ends_at, starts_at: startAt, prizes: input.keys.length, imageSource, scheduled: true };
         let videoDropped = false;
         try {
@@ -296,7 +297,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             claim_hours: g.claim_hours, regions: g.regions, region_link: g.region_link, vouch_channel_id: g.vouch_channel_id,
             require_boost: g.require_boost, require_steam: g.require_steam, require_wishlist: g.require_wishlist, duration_ms: length,
             host: { host_name: g.host_name, host_kind: g.host_kind, host_links: g.host_links, host_logo: g.host_logo }, steps,
-            video: db.getVideo?.(g.id) ?? null, keys: prizes, crate: db.getMeta?.(`gwcrate:${g.id}`) === "1"
+            video: db.getVideo?.(g.id) ?? null, keys: prizes, crate: (v => v === "town" ? "town" : v === "1")(db.getMeta?.(`gwcrate:${g.id}`))
         }, null);
         // Carried-over keys now live in the new giveaway, so the old copies are dropped.
         for (const k of carried) db.wipeKey(k.id, "reposted");
@@ -339,8 +340,10 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         const g = must(id);
         if (closed(g) || g.ends_at <= now()) throw new UserError("This giveaway has ended.");
         if (who.userId === g.host_id) throw new UserError("You are hosting this giveaway, so you can't enter it.");
+        // A Hometown crate has to be found in the 3D town; the Discord button just points the way.
+        if (db.getMeta?.(`gwcrate:${g.id}`) === "town" && who.channelId !== "town") throw new UserError(`This crate is hidden somewhere in your server's Hometown. Go find it and walk right into it to grab it: https://steamvaluechecker.com/town/${g.guild_id}`);
         if (db.getEntry(g.id, who.userId)) {
-            if (db.getMeta?.(`gwcrate:${g.id}`) === "1") throw new UserError("You already grabbed one. Hang tight, the winners go out the moment it's empty.");
+            if (isCrate(db.getMeta?.(`gwcrate:${g.id}`))) throw new UserError("You already grabbed one. Hang tight, the winners go out the moment it's empty.");
             db.removeEntry(g.id, who.userId);
             return { status: "left", total: entryCount(g.id) };
         }
@@ -388,7 +391,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         db.addEntry(g.id, who.userId, entries, who.channelId ?? null);
         const out = { status: "entered", entries, total: entryCount(g.id), steps: stepsOf(g), hostName: g.host_name ?? null };
         // Supply crates: the first people to grab one win it outright, so the crate closes as soon as every prize has a taker.
-        if (db.getMeta?.(`gwcrate:${g.id}`) === "1") {
+        if (isCrate(db.getMeta?.(`gwcrate:${g.id}`))) {
             out.crate = true;
             if (out.total >= db.listKeys(g.id).length) setTimeout(() => end(g.id, { by: "crate" }).catch(e => log(`crate close failed: ${e?.message}`)), 250);
         }
@@ -509,7 +512,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             for (const w of won) await nudgeWinner(g, w, 0);
         };
         const entrants = won.length ? db.listEntries(g.id).map(e => e.discord_id) : [];
-        if (won.length && db.getMeta?.(`gwshow:${g.guild_id}`) === "royale" && entrants.length >= 3 && db.getMeta?.(`gwcrate:${g.id}`) !== "1") {
+        if (won.length && db.getMeta?.(`gwshow:${g.guild_id}`) === "royale" && entrants.length >= 3 && !isCrate(db.getMeta?.(`gwcrate:${g.id}`))) {
             // The show takes about half a minute, so it plays on its own and nobody's command waits for it.
             royaleShow(g, entrants, won.map(w => w.userId)).catch(e => log(`royale show failed: ${e?.message}`)).finally(() => announce().catch(() => {}));
         } else await announce();

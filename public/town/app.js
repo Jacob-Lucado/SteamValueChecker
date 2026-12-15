@@ -618,10 +618,49 @@ function start(ws, H, info) {
     if (me.ground && floor > me.y) me.y = floor;
   }
 
+  // ---------- hidden supply crates: a giveaway prize somewhere in town, first to walk into it wins ----------
+  let crate = null, crateObj = null, grabAt = 0;
+  function makeCrate() {
+    const g = new T.Group(), wood = new T.MeshStandardMaterial({ color: 0xc27a2c, roughness: 0.7, emissive: 0x5a2a00, emissiveIntensity: 0.35 });
+    const band = new T.MeshStandardMaterial({ color: 0xffd34d, metalness: 0.6, roughness: 0.3, emissive: 0xffb02e, emissiveIntensity: 0.6 });
+    const box = new T.Group();
+    const body = new T.Mesh(new T.BoxGeometry(1.1, 0.9, 1.1), wood); body.castShadow = true; box.add(body);
+    for (const y of [-0.3, 0.3]) { const b = new T.Mesh(new T.BoxGeometry(1.16, 0.12, 1.16), band); b.position.y = y; box.add(b); }
+    const lid = new T.Mesh(new T.BoxGeometry(1.2, 0.18, 1.2), band); lid.position.y = 0.52; box.add(lid);
+    box.position.y = 0.9; g.add(box);
+    // A tall beam you can spot from across town, like a supply drop flare.
+    const beam = new T.Mesh(new T.CylinderGeometry(0.35, 0.9, 60, 16, 1, true), new T.MeshBasicMaterial({ color: 0xffc04d, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    beam.position.y = 30; g.add(beam);
+    const glow = new T.PointLight(0xffb02e, 6, 14, 1.6); glow.position.y = 1.6; g.add(glow);
+    g.userData = { box, beam, glow };
+    return g;
+  }
+  function setCrate(c, announce) {
+    if (crateObj) { scene.remove(crateObj); crateObj.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); crateObj = null; }
+    crate = c || null;
+    if (!crate) return;
+    crateObj = makeCrate();
+    crateObj.position.set(crate.x, groundAt(crate.x, crate.z, 40), crate.z);
+    scene.add(crateObj);
+    if (announce) { toast(`🎁 A supply crate just dropped in town! Follow the beam of light.`, "big"); audio.play("pop_2", 0.4, 0.7); }
+  }
+  function crateTick(dt, now) {
+    if (!crateObj) return;
+    const u = crateObj.userData;
+    u.box.rotation.y += dt * 1.4; u.box.position.y = 0.9 + Math.sin(now * 0.003) * 0.18;
+    u.beam.material.opacity = 0.16 + Math.sin(now * 0.004) * 0.06; u.glow.intensity = 5 + Math.sin(now * 0.006) * 2;
+    const d = Math.hypot(me.x - crate.x, me.z - crate.z);
+    if (d < 2.6 && now - grabAt > 1500) { grabAt = now; send({ t: "grab", id: crate.id }); }
+  }
+  if (H.crate) setTimeout(() => { setCrate(H.crate, false); toast(`🎁 There's a supply crate hidden in town! Look for the beam of light.`); }, 1200);
+
   // ---------- messages from the server ----------
   function onMessage(m) {
     if (m.t === "s") { for (const [id, x, y, z, yaw, a] of m.p) { const o = others.get(id); if (o) { o.tx = x; o.ty = y; o.tz = z; o.tyaw = yaw; o.anim = a; } } return; }
     if (m.t === "fix") { me.x = m.x; me.y = m.y; me.z = m.z; return; }
+    if (m.t === "grabbed") { toast(m.text, "big"); audio.play("pop_2", 0.5, 1.4); if (crateObj) puff(crate.x, 1.5, crate.z); return; }
+    if (m.e === "crate") { if (!m.crate && crate && m.gone) toast("The supply crate is empty. Nice hunting, everyone!"); setCrate(m.crate, Boolean(m.crate)); return; }
+    if (m.e === "crategrab") { toast(`🎁 ${m.name} found the crate!`); return; }
     if (m.t === "toast") { if (fish.state === "wait" && !fish.c) stopFishing(false); return toast(m.text); }
     if (m.t === "cast") { fish.c = m.c; return; }
     if (m.e === "crop") { cropEvent(m); return; }
@@ -693,7 +732,7 @@ function start(ws, H, info) {
       o.speed += (Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3) - o.speed) * 0.25;
       animate(o.C, { speed: o.speed, air: o.anim === 3, dt, now }); updatePet(o.C, dt, now);
     }
-    updatePet(me.C, dt, now); fishTick(dt, now); mapTick(now); gardenTick(dt, now); ambience(now);
+    updatePet(me.C, dt, now); fishTick(dt, now); mapTick(now); gardenTick(dt, now); ambience(now); crateTick(dt, now);
     for (const C of [me.C, ...[...others.values()].map(o => o.C)]) if (C.bubble) { C.bubbleT -= dt; if (C.bubbleT <= 0) { C.root.remove(C.bubble); C.bubble = null; } }
     // townsfolk look at you when you're close
     nearNpc = null;

@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.272", date: "2026-12-15", title: "Hide a giveaway in Hometown", items: [
+        "**🗺️ Hidden crates.** Pick *Hidden in Hometown* on `/server giveaway crate` and the prize drops somewhere in your server's 3D town with a beam of light over it. First person to walk into it wins, and everyone in town sees who found it.",
+        "Works with the random drop window too, so a crate can land in town while nobody's looking. Whoever's around when it shows up gets a heads-up."
+    ] },
     { version: "2026.12.271", date: "2026-12-15", title: "Battle royale reveals and supply crate drops", items: [
         "**🪂 Battle royale reveal.** Turn it on in `/server giveaway setup` (or the dashboard) and when a giveaway ends, everyone who entered drops onto an island and gets knocked out live, a few at a time, until only the winners are left. The winners are still drawn fairly first; it's all show.",
         "**🎁 Supply crates.** `/server giveaway crate` drops a crate with a Grab it! button. No raffle: the first person to grab each prize wins it, and the crate closes the second it's empty.",

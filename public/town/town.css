@@ -34,6 +34,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe4ff; fon
 .toasts { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; }
 .toast { padding: 8px 16px; border-radius: 999px; background: rgba(16,42,92,.88); border: 2px solid #fff; font-weight: 800; transition: opacity .5s, transform .5s; }
 .toast.gold { background: #ffb020; color: #3a2400; border-color: #fff4d0; }
+.toast.big { background: linear-gradient(135deg, #ff9a2e, #ffd34d); color: #3a2000; border-color: #fff4d0; font-size: 1.08rem; padding: 10px 20px; box-shadow: 0 6px 24px rgba(255,176,46,.45); }
 .toast.out { opacity: 0; transform: translateY(-8px); }
 .prompt { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: #fff; color: #1d2f4f; font-weight: 800; box-shadow: 0 4px 0 rgba(10,30,70,.3); }
 .chat { position: absolute; left: 12px; bottom: 50px; width: min(380px, 60vw); display: grid; gap: 6px; }

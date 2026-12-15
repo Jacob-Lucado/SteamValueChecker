@@ -2304,7 +2304,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             messages: [{ role: "user", content: `Build this: ${prompt}` }] });
         return r.ok ? townParsePlan(r.text) : null;
     } : null;
-    town = attachTown(server, { db, userOf: townUser, townInfo, designer: townDesigner, log });
+    town = attachTown(server, { db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log });
 
     return {
         server,
