@@ -105,7 +105,7 @@
       }
       if (!d.signedIn && d.status === "signup") actions.push(h("a", { class: "btn blue", href: "/auth/login", text: "Sign in with Discord to join" }));
       const share = h("button", { class: "btn gray small", type: "button", text: "Copy link" });
-      share.addEventListener("click", async () => { try { await navigator.clipboard.writeText(location.origin + "/tournaments/" + d.id); toast("Link copied.", "ok"); } catch { toast("Couldn't copy. The link is in your address bar.", "warn"); } });
+      share.addEventListener("click", async () => { try { await navigator.clipboard.writeText((window.svcShort ? await window.svcShort(location.origin + "/tournaments/" + d.id) : location.origin + "/tournaments/" + d.id)); toast("Link copied.", "ok"); } catch { toast("Couldn't copy. The link is in your address bar.", "warn"); } });
       actions.push(share);
 
       const hero = h("div", { class: "tn-hero st-" + d.status },

@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.250", date: "2026-12-14", title: "Short links", items: [
+        "New **Short links** page (Account, or steamvaluechecker.com/links): paste any long link and get a short one. Anyone can use it, no account needed.",
+        "Everyone gets 2 free short links a day. Supporters get unlimited links and can pick their own ending.",
+        "Signed in, you see every link you made with its clicks, and can delete them.",
+        "Giveaway region links from FanaticalGrabber now come out short, and the Copy link buttons on profiles, guides, tournaments, indie games and the Fortnite shop copy a short link too.",
+        "Links made without an account show a quick \"this goes to...\" page first, so nobody can hide a bad site behind one."
+    ] },
     { version: "2026.12.249", date: "2026-12-14", title: "Giveaway region links", items: [
         "FanaticalGrabber's region check has a new **Make giveaway link** button. It makes a public page here showing the game, which countries can enter and which can't, with a box to check your own country.",
         "Links last 72 hours and show a proper preview (cover, game and region summary) when pasted in Discord or on social media.",

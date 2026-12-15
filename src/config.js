@@ -45,6 +45,8 @@ export function loadConfig(env = process.env, required = ["DISCORD_TOKEN", "CLIE
             clientSecret: env.DISCORD_CLIENT_SECRET,
             adminUrl: adminUrlOf(publicUrlOf(env.DASHBOARD_URL), env.ADMIN_URL),
             musicUrl: musicUrlOf(publicUrlOf(env.DASHBOARD_URL), env.MUSIC_URL),
+            // A short domain for short links (https://example.ink). Without it, short links are DASHBOARD_URL/s/CODE.
+            shortUrl: env.SHORT_URL ? publicUrlOf(env.SHORT_URL) : null,
             // One sign-in for the main site and the admin panel: the session cookie is set for the whole domain.
             cookieDomain: env.COOKIE_DOMAIN || (adminUrlOf(publicUrlOf(env.DASHBOARD_URL), env.ADMIN_URL) || musicUrlOf(publicUrlOf(env.DASHBOARD_URL), env.MUSIC_URL) ? new URL(publicUrlOf(env.DASHBOARD_URL)).hostname : null),
             port: Number(env.DASHBOARD_PORT) || 3000,

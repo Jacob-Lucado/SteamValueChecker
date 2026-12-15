@@ -136,7 +136,7 @@
       return u.toString();
     };
     function buyRow(url) {
-      const copy = h("button", { type: "button", class: "btn gray small", text: "Copy link", onclick: async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText(url); } catch { /* the link is on the button to copy by hand */ } b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy link"; }, 1500); } });
+      const copy = h("button", { type: "button", class: "btn gray small", text: "Copy link", onclick: async ev => { const b = ev.currentTarget; try { await navigator.clipboard.writeText((window.svcShort ? await window.svcShort(url) : url)); } catch { /* the link is on the button to copy by hand */ } b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy link"; }, 1500); } });
       const code = st.status && st.status.creatorCode;
       return h("div", { class: "fn-buy" }, h("a", { class: "btn blue", href: url, target: "_blank", rel: "noopener noreferrer", text: "Buy in the Fortnite shop" }), copy, code ? h("small", { class: "muted", text: `Opens with creator code ${code.toUpperCase()} already applied.` }) : null);
     }

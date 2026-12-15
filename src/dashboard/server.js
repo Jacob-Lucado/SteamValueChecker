@@ -135,6 +135,7 @@ import { checkPassword, burnTime, matchTotp } from "../adminlogin.js";
 import { ORDER as I18N_ORDER, buildPack } from "../dashi18n.js";
 import { createStreamifyApi } from "./streamifyapi.js";
 import { createRegionShare } from "./regionshare.js";
+import { createShortLinks } from "./shortlinks.js";
 import { createStreamifyRoutes } from "./streamifyroutes.js";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../../public/", import.meta.url));
@@ -218,6 +219,7 @@ const FILES = {
     "/codesui.js": ["codesui.js", "text/javascript; charset=utf-8"],
     "/inventoryui.js": ["inventoryui.js", "text/javascript; charset=utf-8"],
     "/streamifyui.js": ["streamifyui.js", "text/javascript; charset=utf-8"],
+    "/linksui.js": ["linksui.js", "text/javascript; charset=utf-8"],
     "/workshopui.js": ["workshopui.js", "text/javascript; charset=utf-8"],
     "/playtestsui.js": ["playtestsui.js", "text/javascript; charset=utf-8"],
     "/discoverui.js": ["discoverui.js", "text/javascript; charset=utf-8"],
@@ -530,6 +532,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const overlayLimit = createLimiter({ windowMs: 60_000, max: 120, now });
     const streamifyLimit = createLimiter({ windowMs: 60_000, max: 240, now }); // the desktop app checks in every few seconds while music plays
     const regionShareLimit = createLimiter({ windowMs: 3600_000, max: 30, now });
+    const shortLinkLimit = createLimiter({ windowMs: 3600_000, max: 60, now });
     const idFinderLimit = createLimiter({ windowMs: 60_000, max: 15, now });
     const indieApi = indieSvc ?? createIndie();
     const fortniteCall = async fn => { try { return await fn(); } catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message); throw e; } };
@@ -821,7 +824,8 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     };
     // Streamify's online side (the desktop music app's API and its public pages)
     const streamifyApi = createStreamifyApi({ db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin });
-    const regionShare = createRegionShare({ db, readJson, send, json, clientIp, limiter: regionShareLimit, origin, session, countryLookup: id => fetchSteamCountry(id, config.steamApiKey ?? null) });
+    const shortLinks = createShortLinks({ db, session, send, origin, shortUrl: config.shortUrl ?? null, limiter: shortLinkLimit, clientIp, ownerId: config.ownerId, now });
+    const regionShare = createRegionShare({ db, readJson, send, json, clientIp, limiter: regionShareLimit, origin, session, shorten: shortLinks.shorten, countryLookup: id => fetchSteamCountry(id, config.steamApiKey ?? null) });
 
     const managedGuild = (req, guildId) => {
         const g = session(req).guilds.find(x => x.id === guildId);
@@ -1202,6 +1206,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         ...redeemRoutes,
         ...steamExtraRoutes,
         ...streamifyRoutes,
+        ...shortLinks.routes,
         ...createCoreRoutes({ COOKIE, MAX_HISTORY_POINTS, adminOrigin, authorCard, botInfo, clientIp, config, cookies, cooldown, db, djsVersion, fx, getAbg, getNews, giftLimit, giveaways, isIndieDev: id => isIndieDev(id), isOwner, isStaff, itad, lastRun, log, miscRoutes, modRoutes, musicOrigin, now, nowPlaying, num, origin, playRoutes, profileRoutes, publicSettings, rt, serversFor, session, sessions, setupSteps, sidKey, slugOwner, socialRead, softSession, status, steamFetch, supporters, toolsRoutes, userRow })
     };
 
@@ -1741,6 +1746,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
                 const ok = dbOk && (url.searchParams.get("strict") !== "1" || discord !== false);
                 return send(res, ok ? 200 : 503, JSON.stringify({ ok, database: dbOk, discord }), { "Content-Type": "application/json", "Cache-Control": "no-store" });
             }
+            if (shortLinks.handle(req, res, url)) return; // /s/CODE, or anything on the short domain
 
             if (req.method === "GET" && /^\/(terms|privacy|licenses)(\.html)?$/.test(url.pathname)) {
                 const kind = url.pathname.slice(1).replace(/\.html$/, "");

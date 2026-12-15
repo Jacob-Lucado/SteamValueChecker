@@ -136,7 +136,7 @@
         tools.push(hide);
       }
       const share = h("button", { type: "button", class: "btn gray small", text: "Copy link" });
-      share.addEventListener("click", async () => { try { await navigator.clipboard.writeText(location.origin + "/guides/" + g.id); toast("Link copied.", "ok"); } catch { toast(location.origin + "/guides/" + g.id, "ok"); } });
+      share.addEventListener("click", async () => { try { await navigator.clipboard.writeText((window.svcShort ? await window.svcShort(location.origin + "/guides/" + g.id) : location.origin + "/guides/" + g.id)); toast("Link copied.", "ok"); } catch { toast(location.origin + "/guides/" + g.id, "ok"); } });
       tools.push(share);
       app.replaceChildren(
         h("article", { class: "gd-read" },

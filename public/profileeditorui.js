@@ -147,7 +147,7 @@
     }));
     const open = h("a", { class: "btn gray", href: "#/u/" + d.slug, text: "Open my page" });
     const copy = h("button", { type: "button", class: "btn gray", text: "Copy link" });
-    copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(location.origin + "/u/" + d.slug); toast("Link copied.", "ok"); } catch { toast(location.origin + "/u/" + d.slug); } });
+    copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText((window.svcShort ? await window.svcShort(location.origin + "/u/" + d.slug) : location.origin + "/u/" + d.slug)); toast("Link copied.", "ok"); } catch { toast(location.origin + "/u/" + d.slug); } });
     // behind the page: a preset, an uploaded picture, or the Steam profile background
     const bgBox = h("div", { class: "pf-bg-panel" });
     const shrink = file => new Promise((resolve, reject) => {

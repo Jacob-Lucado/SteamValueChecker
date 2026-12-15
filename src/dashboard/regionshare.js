@@ -155,7 +155,7 @@ function page({ share, origin, viewer }) {
     // The short list is what entrants look for, so it goes first
     const panes = global || none ? "" : `<div class="cols">${blocked.length <= works.length ? pane("p-bad", "Can't enter from", blocked) + pane("p-good", "Can enter from", works) : pane("p-good", "Can enter from", works) + pane("p-bad", "Can't enter from", blocked)}</div>`;
     const data = JSON.stringify([...works.map(c => ({ c: c.code, n: c.name, ok: true })), ...blocked.map(c => ({ c: c.code, n: c.name, ok: false }))]).replace(/</g, "\\u003c");
-    const link = `${origin}/regions/${share.id}`;
+    const link = `${origin}/regions/${share.id}`; // og:url stays the full page address
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(share.title)} · Who can enter</title>
 <meta name="description" content="${esc(desc)}"><meta name="robots" content="noindex">
@@ -198,7 +198,7 @@ function gonePage(origin) {
 }
 
 /** Handles POST /api/region-share (from the extension) and GET /regions/<id> (the page). Returns true when it answered. */
-export function createRegionShare({ db, readJson, send, json, clientIp, limiter, origin, session = null, countryLookup = null }) {
+export function createRegionShare({ db, readJson, send, json, clientIp, limiter, origin, session = null, countryLookup = null, shorten = null }) {
     /** Who's looking: null when signed out, else whether they linked Steam and the country on that profile. */
     async function viewerOf(req) {
         let userId = null;
@@ -219,7 +219,10 @@ export function createRegionShare({ db, readJson, send, json, clientIp, limiter,
             const lim = limiter.hit(clientIp(req));
             if (!lim.ok) throw new HttpError(429, `You've made a lot of links. Try again in ${Math.ceil(lim.retryAfterS / 60)} minutes.`);
             const share = db.createRegionShare(cleanShare(await readJson(req, 20_000)));
-            json(res, 200, { ok: true, url: `${origin}/regions/${share.id}`, expires: share.expires });
+            const full = `${origin}/regions/${share.id}`;
+            let link = full;
+            try { if (shorten) link = shorten(full, { expires: share.expires }); } catch { /* the full address works too */ }
+            json(res, 200, { ok: true, url: link, page: full, expires: share.expires });
             return true;
         }
         const m = req.method === "GET" && path.match(/^\/regions\/([A-Za-z0-9_-]{6,16})\/?$/);

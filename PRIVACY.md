@@ -1,6 +1,6 @@
 # Privacy Policy: Steam Value Checker
 
-Last updated: November 12, 2026 (Steam Family and saved match corrections added)
+Last updated: December 14, 2026 (short links and giveaway region pages added)
 
 Steam Value Checker is a Discord bot that prices a list of games and, if you choose, watches your wishlist and tells you when a game goes on sale. This page explains what it does with your data.
 
@@ -150,3 +150,10 @@ If this policy changes, the date above will be updated.
 - To answer, the AI can call the bot's own lookups: game prices, free games, the asker's own wishlist and library summary, and the server's opt-in savings leaderboard. The results of those lookups for that question are sent along. It only sees the asker's own lists, never another member's, and it can add a game to the asker's wishlist only when they ask.
 - A server manager can add that server's own AI API key (for any of those services) in the dashboard. It is stored encrypted, only that server's questions use it, and it can be removed at any time.
 - The bot keeps counts only (answers per day, tokens used, per-server daily totals), not the questions or answers.
+
+## Short links and giveaway region pages
+
+- **Short links** (steamvaluechecker.com/links): we store the address you shortened, its short code, when it was made and a click count. Signed in, the link is tied to your account so you can see and delete it. Signed out, we keep a one-way hash of your internet address (not the address itself) only to count the 2 free links a day. Clicks are counted as a number; nothing about the people who click is stored.
+- **Giveaway region pages** (made with the FanaticalGrabber extension): we store the game's name, its store page and picture, and the country list, for 72 hours. Nothing about who made the page is stored. If you're signed in when you open one, the page reads the country on your linked Steam profile to tell you whether you can enter; that check isn't saved anywhere new.
+- Deleting your data removes your short links too.
+
