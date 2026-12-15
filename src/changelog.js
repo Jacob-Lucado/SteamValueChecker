@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.271", date: "2026-12-15", title: "Battle royale reveals and supply crate drops", items: [
+        "**🪂 Battle royale reveal.** Turn it on in `/server giveaway setup` (or the dashboard) and when a giveaway ends, everyone who entered drops onto an island and gets knocked out live, a few at a time, until only the winners are left. The winners are still drawn fairly first; it's all show.",
+        "**🎁 Supply crates.** `/server giveaway crate` drops a crate with a Grab it! button. No raffle: the first person to grab each prize wins it, and the crate closes the second it's empty.",
+        "**Surprise drops.** Give a crate a window like `3h` and it drops at a random moment inside it. Nobody knows when, not even you."
+    ] },
     { version: "2026.12.270", date: "2026-12-15", title: "Recently redeemed wins, one-tap reposts, and crowd favorites", items: [
         "**Recently redeemed.** The public Giveaways page now shows prizes winners confirmed in the last month, with a 📸 tag when they added proof. No names, just proof it's real.",
         "**Run it again from your DMs.** When your giveaway ends, the note I send you has a 🔁 Run it again button. Tap it, paste new keys (or reuse leftovers) and it's back up.",

@@ -106,6 +106,32 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         });
     }
 
+    // ---------- supply crates: first to grab it wins ----------
+    async function crate(i) {
+        needManager(i);
+        const o = i.options, ch = o.getChannel("channel") ?? i.channel;
+        if (!ch || ![0, 5].includes(ch.type)) throw new UserError("Pick a text channel for the crate to drop in.");
+        const within = o.getString("within");
+        const windowMs = within ? parseDuration(within, { min: 0 }) : 0;
+        if (windowMs > 7 * 86400_000) throw new UserError("Keep the drop window to a week or less.");
+        const draft = {
+            crate: true, guild_id: i.guildId, channel_id: ch.id, host_id: i.user.id,
+            title: cleanText(o.getString("title"), 80) ?? "🎁 Supply crate", button_label: "Grab it!",
+            description: "A supply crate just dropped. **First to grab it wins.** No raffle, no waiting, just be quick.",
+            duration_ms: 24 * 3600_000, claim_hours: 48, color: 0xffb02e,
+            // A surprise: somewhere inside the window, nobody knows when. Not even the host.
+            start_in_ms: windowMs ? Math.floor(Math.random() * windowMs) : 0
+        };
+        const nonce = stash({ draft, userId: i.user.id, guildId: i.guildId });
+        await i.showModal({
+            custom_id: `${ID.keysModal}:${nonce}`, title: "What's in the crate?",
+            components: [{ type: 1, components: [{
+                type: 4, custom_id: "keys", label: "One prize per line (Name | KEY)", style: 2, required: true, max_length: 4000,
+                placeholder: "Hades | KEY\nEach prize goes to the next person who grabs it."
+            }] }]
+        });
+    }
+
     async function keysSubmitted(i) {
         try {
             const d = take(i.customId.split(":")[1], i);
@@ -113,7 +139,13 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
             await i.deferReply({ flags: MessageFlags.Ephemeral });
             const { videoFile, ...rest } = d.draft;
             const video = videoFile ? await fetchDiscordFile(videoFile, { types: VIDEO_TYPES, what: "video" }) : null; // fetched after the reply is deferred, so it can't time out the form
-            const r = await giveaways.create({ ...rest, keys, video });
+            const { crate: isCrate, ...draftRest } = rest;
+            const r = await giveaways.create({ ...draftRest, keys, video, ...(isCrate ? { crate: true } : {}) });
+            if (isCrate) {
+                return void await i.editReply(r.scheduled
+                    ? `🎁 Crate **#${r.id}** is loaded with ${keys.length} prize${keys.length === 1 ? "" : "s"}. It'll drop in <#${d.draft.channel_id}> at a random moment. Even I won't tell you when. 🤫`
+                    : `🎁 Crate **#${r.id}** just dropped in <#${d.draft.channel_id}> with ${keys.length} prize${keys.length === 1 ? "" : "s"}. First to grab wins.`);
+            }
             const art = { auto: "Artwork was found automatically.", custom: "Using your image.", none: "No artwork (none was found; you can recreate it with an `image:` link)." }[r.imageSource];
             await i.editReply([
                 r.rounds > 1 ? `Series created: **${r.rounds} rounds** scheduled in <#${d.draft.channel_id}>, the first starting <t:${Math.floor(r.starts_at / 1000)}:R> (giveaway #${r.ids.join(", #")}). Cancel any round with \`/server giveaway cancel\`.`
@@ -272,6 +304,8 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         const pause = i.options.getInteger("winnerpause");
         if (pause !== null && pause !== undefined) patch.win_cooldown_days = pause;
         if (clear) { patch.vouch_channel_id = null; patch.manager_role_id = null; patch.giveaway_channel_id = null; patch.win_cooldown_days = 0; }
+        const reveal = clear ? "instant" : i.options.getString("reveal");
+        if (reveal) db.setMeta?.(`gwshow:${i.guildId}`, reveal === "royale" ? "royale" : "");
         const s = Object.keys(patch).length ? db.setGiveawaySettings(i.guildId, patch) : db.getGiveawaySettings(i.guildId);
         const note = [];
         const bu = i.options.getUser("block"), uu = i.options.getUser("unblock");
@@ -288,6 +322,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
             `Vouches channel: ${s.vouch_channel_id ? `<#${s.vouch_channel_id}>` : "a channel named #vouches, if there is one"}`,
             `Giveaway manager role: ${s.manager_role_id ? `<@&${s.manager_role_id}>` : "none (only people with Manage Server)"}`,
             `Giveaway channel (network-wide giveaways from the bot owner): ${s.giveaway_channel_id ? `<#${s.giveaway_channel_id}>` : "the alert channel, if one is set"}`,
+            `Winner reveal: ${db.getMeta?.(`gwshow:${i.guildId}`) === "royale" ? "🪂 battle royale (everyone who entered gets knocked out live until the winners are left)" : "instant"}`,
             `Winners sit out: ${s.win_cooldown_days ? `${s.win_cooldown_days} day${s.win_cooldown_days === 1 ? "" : "s"} after a prize` : "off"}`,
             `Blocked from your giveaways: ${blocked.length ? blocked.slice(0, 15).map(b => `<@${b.discord_id}>`).join(", ") + (blocked.length > 15 ? ` and ${blocked.length - 15} more` : "") : "nobody"}`
         ].join("\n"));
@@ -304,6 +339,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
                 case "info": return await manage(i, "info");
                 case "replace": return await replace(i);
                 case "repost": return await repost(i);
+                case "crate": return await crate(i);
                 case "rules": return await rules(i);
                 case "list": return await list(i);
                 case "setup": return await setup(i);
@@ -324,6 +360,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
     async function enter(i, id) {
         const r = await giveaways.enter(id, who(i));
         const todo = r.steps?.length ? `\n\n**Before the draw, make sure you did these:**\n${r.steps.map((s, n) => `${n + 1}. [${s.label.replace(/[\[\]]/g, "")}](${s.url})`).join("\n")}\nWinners may be checked, and a new winner is drawn if a step was skipped.` : "";
+        if (r.crate) return void await eph(i, "🎁 **You grabbed it!** Keep an eye on your DMs, the prize is on its way once the crate's empty.");
         await eph(i, r.status === "left" ? "You left the giveaway." : `You're in!${r.entries > 1 ? ` You have ${r.entries} entries.` : ""} Press the button again to leave. Good luck!${todo}`);
         const t = now();
         if (t - (lastRefresh.get(id) ?? 0) > REFRESH_EVERY_MS) { if (lastRefresh.size > 2000) lastRefresh.clear(); lastRefresh.set(id, t); giveaways.refresh(id).catch(() => {}); }

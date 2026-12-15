@@ -18,6 +18,7 @@ import { reportProblem as reportGuildProblem } from "./guildproblems.js";
 import { MAX_ACTIVE_GIVEAWAYS } from "./gwstore.js";
 import { cleanText, clampInt } from "./gwparse.js";
 import { roleIds, roleList, hasAnyRole, hasAllRoles } from "./gwroles.js";
+import { buildRoyale, royaleFrame } from "./gwroyale.js";
 import { ID, giveawayPayload, winnersPayload, confirmPayload, vouchPayload, proofPayload, leftoverMessage, hostNote, winnerNudge, leftText } from "./gwrender.js";
 
 const CONFIRM_FIRST_MS = 10 * 60_000;
@@ -247,6 +248,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         if (regionLink) db.extendRegionShare?.(regionLink.share.id, g.ends_at + 3 * 86400_000); // keep the page up for the whole giveaway and the claim window
         const id = db.createGiveaway(g, input.keys.map(k => ({ label: k.label, kind: k.kind ?? "key", enc: vault.encrypt(k.key) })));
         if (video) db.saveVideo(id, video);
+        if (input.crate) db.setMeta?.(`gwcrate:${id}`, "1");
         if (startAt) return { id, ends_at: g.ends_at, starts_at: startAt, prizes: input.keys.length, imageSource, scheduled: true };
         let videoDropped = false;
         try {
@@ -294,7 +296,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             claim_hours: g.claim_hours, regions: g.regions, region_link: g.region_link, vouch_channel_id: g.vouch_channel_id,
             require_boost: g.require_boost, require_steam: g.require_steam, require_wishlist: g.require_wishlist, duration_ms: length,
             host: { host_name: g.host_name, host_kind: g.host_kind, host_links: g.host_links, host_logo: g.host_logo }, steps,
-            video: db.getVideo?.(g.id) ?? null, keys: prizes
+            video: db.getVideo?.(g.id) ?? null, keys: prizes, crate: db.getMeta?.(`gwcrate:${g.id}`) === "1"
         }, null);
         // Carried-over keys now live in the new giveaway, so the old copies are dropped.
         for (const k of carried) db.wipeKey(k.id, "reposted");
@@ -338,6 +340,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         if (closed(g) || g.ends_at <= now()) throw new UserError("This giveaway has ended.");
         if (who.userId === g.host_id) throw new UserError("You are hosting this giveaway, so you can't enter it.");
         if (db.getEntry(g.id, who.userId)) {
+            if (db.getMeta?.(`gwcrate:${g.id}`) === "1") throw new UserError("You already grabbed one. Hang tight, the winners go out the moment it's empty.");
             db.removeEntry(g.id, who.userId);
             return { status: "left", total: entryCount(g.id) };
         }
@@ -383,7 +386,13 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         }
         const entries = hasAnyRole(have, g.bonus_role_id) ? g.bonus_entries : 1;
         db.addEntry(g.id, who.userId, entries, who.channelId ?? null);
-        return { status: "entered", entries, total: entryCount(g.id), steps: stepsOf(g), hostName: g.host_name ?? null };
+        const out = { status: "entered", entries, total: entryCount(g.id), steps: stepsOf(g), hostName: g.host_name ?? null };
+        // Supply crates: the first people to grab one win it outright, so the crate closes as soon as every prize has a taker.
+        if (db.getMeta?.(`gwcrate:${g.id}`) === "1") {
+            out.crate = true;
+            if (out.total >= db.listKeys(g.id).length) setTimeout(() => end(g.id, { by: "crate" }).catch(e => log(`crate close failed: ${e?.message}`)), 250);
+        }
+        return out;
     }
 
     /** Posts a scheduled giveaway when its time comes. If the channel can't be used it is canceled and the host gets the keys back. */
@@ -488,15 +497,22 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         }
         const keys = db.listKeys(g.id);
         if (g.message_id) { try { await discord.edit(g.channel_id, g.message_id, giveawayPayload(g, keys, entryCount(g.id), "ended")); } catch (e) { reportGuildProblem(db, g.guild_id, "giveaway", "mark a giveaway post as ended", e); } }
-        if (won.length) {
-            try {
-                const m = await discord.post(g.channel_id, winnersPayload(g, keys));
-                db.setAnnounceMessage(g.id, m.id);
-            } catch (e) { log(`Giveaway winners post failed in server ${g.guild_id}, channel ${g.channel_id}: ${whyFailed(e)}`); reportGuildProblem(db, g.guild_id, "giveaway-winners", "announce the giveaway winners", e); }
-        } else {
-            await announceNew(g, `**${g.title}** ended with no valid entries.`);
-        }
-        for (const w of won) await nudgeWinner(g, w, 0);
+        const announce = async () => {
+            if (won.length) {
+                try {
+                    const m = await discord.post(g.channel_id, winnersPayload(g, db.listKeys(g.id)));
+                    db.setAnnounceMessage(g.id, m.id);
+                } catch (e) { log(`Giveaway winners post failed in server ${g.guild_id}, channel ${g.channel_id}: ${whyFailed(e)}`); reportGuildProblem(db, g.guild_id, "giveaway-winners", "announce the giveaway winners", e); }
+            } else {
+                await announceNew(g, `**${g.title}** ended with no valid entries.`);
+            }
+            for (const w of won) await nudgeWinner(g, w, 0);
+        };
+        const entrants = won.length ? db.listEntries(g.id).map(e => e.discord_id) : [];
+        if (won.length && db.getMeta?.(`gwshow:${g.guild_id}`) === "royale" && entrants.length >= 3 && db.getMeta?.(`gwcrate:${g.id}`) !== "1") {
+            // The show takes about half a minute, so it plays on its own and nobody's command waits for it.
+            royaleShow(g, entrants, won.map(w => w.userId)).catch(e => log(`royale show failed: ${e?.message}`)).finally(() => announce().catch(() => {}));
+        } else await announce();
         if (g.is_global) await closeMirrors(g, keys, won.length > 0);
         const unused = await returnUnused(g, ["available"], won.length ? "Fewer people entered than there were prizes, so these prizes had no winner." : "Nobody entered.");
         await dmHost(g, hostNote(g, `Ended${by ? "" : " on schedule"}: ${won.length} of ${keys.length} prizes have a winner (${entryCount(g.id)} entries).` +
@@ -533,6 +549,20 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         if (!won.length) throw new UserError("There is nobody else left to draw.");
         await postReplacement(g, won, userId);
         return { winners: won };
+    }
+
+    /** Plays the battle royale reveal in the giveaway channel, then hands back so the normal winners post goes out. */
+    async function royaleShow(g, entrants, winners) {
+        const frames = buildRoyale(entrants, [...new Set(winners)], rand);
+        const history = [];
+        let msg = null;
+        for (const [n, f] of frames.entries()) {
+            history.push(...f.log);
+            const body = royaleFrame(g, f, history, [...new Set(winners)]);
+            if (!msg) msg = await discord.post(g.channel_id, body);
+            else await discord.edit(g.channel_id, msg.id, body).catch(() => {});
+            if (n < frames.length - 1) await new Promise(r => setTimeout(r, n === 0 ? 3500 : 4200));
+        }
     }
 
     async function postReplacement(g, won, previous) {

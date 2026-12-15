@@ -27,7 +27,7 @@ export function createGiveawayRoutes(ctx) {
                 const keys = db.listKeys(x.id);
                 return { id: x.id, title: x.title, regions: x.regions ?? null, region_link: x.region_link ?? null, status: x.status, starts_at: x.starts_at, ends_at: x.ends_at, channel_id: x.channel_id, entries: db.countEntries(x.id), prizes: keys.length, redeemed: keys.filter(k => k.status === "confirmed").length, outcome: outcomeOf(x, keys) };
             });
-            return { stats: db.giveawayStats(g.id), giveaways: rows, pending: await pendingClaimsFor(g.id), settings: db.getGiveawaySettings(g.id), blocked: giveaways ? giveaways.blockedList(g.id) : [], max: MAX_KEYS, stepKinds: Object.entries(STEP_KINDS).map(([id, k]) => ({ id, label: k.label, hint: k.hint })) };
+            return { stats: db.giveawayStats(g.id), giveaways: rows, pending: await pendingClaimsFor(g.id), settings: { ...db.getGiveawaySettings(g.id), reveal: db.getMeta?.(`gwshow:${g.id}`) === "royale" ? "royale" : "instant" }, blocked: giveaways ? giveaways.blockedList(g.id) : [], max: MAX_KEYS, stepKinds: Object.entries(STEP_KINDS).map(([id, k]) => ({ id, label: k.label, hint: k.hint })) };
         },
         "GET /api/giveaways/templates": async (req, _b, url) => {
             const s = session(req); needGiveaways();
@@ -148,6 +148,7 @@ export function createGiveawayRoutes(ctx) {
                 patch.giveaway_channel_id = body.giveaway_channel_id || null;
             }
             if (body.win_cooldown_days !== undefined) patch.win_cooldown_days = Math.max(0, Math.min(365, Math.trunc(Number(body.win_cooldown_days)) || 0));
+            if (body.reveal !== undefined) db.setMeta?.(`gwshow:${g.id}`, body.reveal === "royale" ? "royale" : "");
             return { settings: db.setGiveawaySettings(g.id, patch) };
         },
     };
