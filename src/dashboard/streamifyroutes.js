@@ -26,6 +26,7 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
                 plays30: db.streamifyPlayCount(userId, t - 30 * DAY), playsAll: db.streamifyPlayCount(userId, 0),
                 songs: top(userId, "song", t - 30 * DAY, 10), requesters: top(userId, "requester", t - 30 * DAY, 10)
             },
+            webreq: { on: db.getMeta(`sfyreq:${userId}`) === "1", limit: Number(db.getMeta(`sfyreqlim:${userId}`)) || 3, path: l?.uuid ? `/streamify/request/${l.uuid}` : null, pending: db.pendingWebRequests(userId) },
             setlist: { on: db.getMeta(`sfyset:${userId}`) === "1", path: l?.uuid ? `/streamify/setlist/${l.uuid}` : null },
             chat: { on: db.getMeta(`sfychat:${userId}`) === "1", channel: (db.allStreamLinks?.() ?? []).find(x => x.user_id === String(userId) && x.platform === "twitch")?.handle ?? null },
             days: db.streamifyDays(userId, dayStart(t) - 89 * DAY).map(d => ({ day: new Date(d.day * DAY).toISOString().slice(0, 10), plays: d.plays, requests: d.requests }))
@@ -70,6 +71,44 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
             const s = session(req);
             db.setMeta(`sfychat:${s.userId}`, body.on ? "1" : "0");
             return overview(s.userId);
+        },
+        "POST /api/streamify/requests": async (req, body) => {
+            const s = session(req);
+            if (body.on !== undefined) db.setMeta(`sfyreq:${s.userId}`, body.on ? "1" : "0");
+            if (body.limit !== undefined) db.setMeta(`sfyreqlim:${s.userId}`, String([1, 2, 3, 5, 10].includes(Number(body.limit)) ? Number(body.limit) : 3));
+            if (body.clear) db.clearWebRequests(s.userId);
+            return overview(s.userId);
+        },
+        /** The public request page: what's playing, the queue, and (signed in) the viewer's own requests and whether they made it. */
+        "GET /api/streamify/request": async (req, _b, url) => {
+            const link = db.streamifyByUuid(String(url.searchParams.get("id") ?? ""));
+            if (!link) throw new HttpError(404, "This request page doesn't exist.");
+            let s = null; try { s = session(req); } catch { s = null; }
+            const t = now(), np = db.streamifyNow(link.user_id), live = Boolean(np && np.title && t - np.at < 15 * 60_000);
+            const channel = (db.allStreamLinks?.() ?? []).find(x => x.user_id === link.user_id && x.platform === "twitch")?.handle ?? null;
+            return {
+                open: db.getMeta(`sfyreq:${link.user_id}`) === "1", live, channel, player: np?.player ?? null,
+                limit: Number(db.getMeta(`sfyreqlim:${link.user_id}`)) || 3,
+                now: live ? { title: np.title, artist: np.artist, cover: np.cover ?? null, requester: np.requester ?? null } : null,
+                queue: db.streamifyQueue(link.user_id, 10).map(r => ({ title: r.title, artist: r.artist, requester: r.requester, cover: r.albumcover })),
+                signedIn: Boolean(s), me: s ? s.username : null,
+                mine: s ? db.webRequestsBy(link.user_id, s.userId).map(r => ({ track: r.track, status: r.status, message: r.message, at: r.created })) : []
+            };
+        },
+        "POST /api/streamify/request": async (req, body) => {
+            const s = session(req);
+            const link = db.streamifyByUuid(String(body.id ?? ""));
+            if (!link) throw new HttpError(404, "This request page doesn't exist.");
+            if (db.getMeta(`sfyreq:${link.user_id}`) !== "1") throw new HttpError(400, "Song requests are closed right now.");
+            const np = db.streamifyNow(link.user_id);
+            if (!np || now() - np.at > 15 * 60_000) throw new HttpError(400, "The streamer isn't playing music right now, so requests are paused.");
+            const track = String(body.track ?? "").replace(/\s+/g, " ").trim();
+            if (track.length < 2 || track.length > 300) throw new HttpError(400, "Paste a song link or type the song and artist.");
+            const limit = Number(db.getMeta(`sfyreqlim:${link.user_id}`)) || 3;
+            if (link.user_id !== s.userId && db.webRequestCountSince(link.user_id, s.userId, now() - 3600_000) >= limit) throw new HttpError(429, `That's ${limit} request${limit === 1 ? "" : "s"} this hour. Try again a bit later.`);
+            if (db.pendingWebRequests(link.user_id) >= 25) throw new HttpError(429, "Lots of requests are waiting. Try again in a minute.");
+            db.addWebRequest(link.user_id, s.userId, `${String(s.username || "viewer").slice(0, 32)} (web)`, track);
+            return { ok: true };
         },
         "POST /api/streamify/setlist": async (req, body) => {
             const s = session(req);

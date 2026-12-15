@@ -53,3 +53,16 @@ Use **Song requests → Blocklist** to block **artists**, **songs**, or **users*
 ## WebSocket / API
 
 External tools can add to the queue via the local WebSocket API. See [WebSocket commands](WebSocket-commands).
+
+
+---
+
+## Request page (from the browser)
+
+Viewers can also send requests from a web page, on their phone or computer, no chat needed.
+
+1. On your [Streamify page](https://steamvaluechecker.com/streamify), turn on **Take requests from my request page** and copy your link.
+2. Share it in your panels, Discord or chat. With chat commands on, `!requestpage` posts it for you.
+3. Viewers sign in with Discord, paste a song link (or type the song and artist) and hit **Request**.
+
+Streamify picks requests up within a few seconds and adds them exactly like `!sr`, with the same rules you set in the app (length limits, blocked songs and artists, and so on). The viewer sees whether it was added or why it wasn't. Requests only go through while Streamify is open and playing, and you choose how many each viewer can send per hour.

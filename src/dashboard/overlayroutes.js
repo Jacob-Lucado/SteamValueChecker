@@ -2,7 +2,7 @@
 // for numbers every few seconds. server.js passes in what it already has and merges these routes into its table.
 import { HttpError } from "./http.js";
 import { nextSeq, currentSeq, hasNamedFeed, overlayEventsFor } from "../ovfeed.js";
-import { overlayData, OVERLAY_KINDS, OVERLAY_FONTS, MAX_SUPPORTER_OVERLAYS, SCENE_KINDS } from "../overlays.js";
+import { overlayData, focusPhase, OVERLAY_KINDS, OVERLAY_FONTS, MAX_SUPPORTER_OVERLAYS, SCENE_KINDS } from "../overlays.js";
 import { pollEmbed, pollButtons } from "../gamenight.js";
 import { pickDeals } from "../weeklydeals.js";
 import { isSupporter } from "../supporters.js";
@@ -11,11 +11,32 @@ import { summarize } from "../report.js";
 import { buyOrWait } from "../advice.js";
 import { upcomingSales, salesBefore } from "../salescal.js";
 import { isDlc } from "../freemenu.js";
+import { want as wantTwitch, since as twitchSince, currentSeq as twitchSeq, onEvent as onTwitchEvent, record as recordTwitch } from "../twitchevents.js";
 
 export function createOverlayRoutes({ db, rest, itad, now, remember, session, streamAccess, mayStream, clientIp, overlayLimit, origin, botGuilds, guildList, nowPlaying }) {
     // Studio overlays: when each link was last opened (so the studio can say "connected"), and the live feed the alerts overlay reads.
     // The feed is worked out from member and boost counts every time an overlay asks, so nothing runs while nobody is streaming.
     const ovSeen = new Map(), ovFeed = new Map(), ovTest = new Map(), ovPolls = new Map();
+    // Subs, gifts, bits and raids from Twitch chat move subathon timers and sub/bit goal bars on their own.
+    onTwitchEvent((channel, e) => {
+        if (e.test) return; // studio test alerts don't move real timers or goals
+        let rows; try { rows = db.ovsOfKinds(["subathon", "goal"]); } catch { return; }
+        for (const o of rows) {
+            if (o.config.channel !== channel) continue;
+            const subs = e.type === "sub" || e.type === "resub" ? 1 : e.type === "gift" ? e.amount : 0, tierX = ({ 1: 1, 2: 2, 3: 5 })[e.tier] ?? 1;
+            if (o.kind === "goal") {
+                const add = o.config.source === "twsubs" ? subs : o.config.source === "twbits" && e.type === "bits" ? e.amount : 0;
+                if (add) db.updateOv(o.user_id, o.token, { value: Number(o.value) + add });
+                continue;
+            }
+            const c = o.config; if (!o.value && !c.paused) continue; // not started
+            const mins = subs * c.perSub * tierX + (e.type === "bits" ? (e.amount / 100) * c.per100Bits : 0) + (e.type === "raid" ? c.perRaid : 0);
+            if (!(mins > 0)) continue;
+            const cap = c.capHours > 0 ? c.capHours * 3600_000 : Infinity, ms = mins * 60_000;
+            if (c.paused) db.updateOv(o.user_id, o.token, { config: { ...c, left: Math.min(cap, c.left + ms) } });
+            else db.updateOv(o.user_id, o.token, { value: Math.min(now() + cap, Math.max(now(), Number(o.value)) + ms) });
+        }
+    });
     function feedFor(guildId, g) {
         if (!guildId || !g) return { ev: [] };
         let f = ovFeed.get(guildId);
@@ -158,6 +179,12 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
                     if (st) { st.until = now() - 1; db.setMeta(`poll:${mine.config.pollId}`, JSON.stringify(st)); const at = ovPolls.get(mine.token); if (at && at.id === mine.config.pollId) { try { await rest.editMessage?.(at.channel, at.id, { embeds: [pollEmbed(st, now())], components: pollButtons(st.options, false) }); } catch { /* the next click closes it anyway */ } } }
                     return { ok: true };
                 }
+                if (action === "twtest") { // a fake event on this overlay's channel, so the streamer can see the alert
+                    const ch = mine.config.channel; if (!ch) throw new HttpError(400, "Set your Twitch channel first.");
+                    const type = ["sub", "resub", "gift", "raid", "bits"].includes(body.type) ? body.type : "sub";
+                    recordTwitch(ch, { type, name: "TestViewer", amount: type === "gift" ? 5 : type === "raid" ? 42 : type === "bits" ? 500 : 1, months: 7, tier: 1, message: type === "bits" || type === "resub" ? "This is a test message!" : "", test: true }, now());
+                    return { ok: true };
+                }
                 if (action === "ctl") { const ctl = [...crypto.getRandomValues(new Uint8Array(20))].map(b => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"[b % 56]).join(""); db.updateOv(s.userId, mine.token, { config: { ...mine.config, ctl } }); return { ctl }; }
                 if (action === "reset") return { token: db.resetOvToken(s.userId, mine.token) };
                 if (action === "delete") { db.removeOv(s.userId, mine.token); return { ok: true }; }
@@ -191,6 +218,20 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
             else if (o.kind === "chatvote" && doIt === "close") c.open = false;
             else if (o.kind === "screen" && doIt === "countdown") c.at = now() + Math.max(1, Math.min(120, Number(url.searchParams.get("min")) || 5)) * 60_000;
             else if (o.kind === "screen" && doIt === "stop") c.at = 0;
+            else if (o.kind === "subathon") {
+                const left = c.paused ? c.left : Math.max(0, Number(o.value) - now()), mins = Math.max(-600, Math.min(1440, Number(url.searchParams.get("min")) || 0));
+                if (doIt === "start") { const hrs = Math.max(0.1, Math.min(72, Number(url.searchParams.get("hours")) || 1)); db.updateOv(o.user_id, o.token, { value: now() + hrs * 3600_000, config: { ...c, paused: false, left: 0 } }); return { ok: true }; }
+                if (doIt === "add") { if (c.paused) c.left = Math.max(0, left + mins * 60_000); else { db.updateOv(o.user_id, o.token, { value: now() + Math.max(0, left + mins * 60_000) }); return { ok: true }; } }
+                else if (doIt === "pause") { if (!c.paused && o.value) { c.paused = true; c.left = left; db.updateOv(o.user_id, o.token, { value: 0, config: c }); } return { ok: true }; }
+                else if (doIt === "resume") { if (c.paused) { db.updateOv(o.user_id, o.token, { value: now() + c.left, config: { ...c, paused: false, left: 0 } }); } return { ok: true }; }
+                else if (doIt === "reset") { db.updateOv(o.user_id, o.token, { value: 0, config: { ...c, paused: false, left: 0 } }); return { ok: true }; }
+                else throw new HttpError(400, "That isn't something this overlay can do.");
+            }
+            else if (o.kind === "focus" && doIt === "start") Object.assign(c, { startedAt: now(), paused: false, pausedAt: 0, skip: 0 });
+            else if (o.kind === "focus" && doIt === "pause") { if (!c.paused && c.startedAt) Object.assign(c, { paused: true, pausedAt: now() }); }
+            else if (o.kind === "focus" && doIt === "resume") { if (c.paused) Object.assign(c, { startedAt: c.startedAt + (now() - c.pausedAt), paused: false, pausedAt: 0 }); }
+            else if (o.kind === "focus" && doIt === "skip") { const ph = focusPhase(c, now()); if (ph) { c.startedAt -= ph.left; if (c.paused) c.pausedAt = now(); } }
+            else if (o.kind === "focus" && doIt === "reset") Object.assign(c, { startedAt: 0, paused: false, pausedAt: 0, skip: 0 });
             else throw new HttpError(400, "That isn't something this overlay can do.");
             db.updateOv(o.user_id, o.token, { config: c });
             return { ok: true };
@@ -211,6 +252,14 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
                 ovTest.set(o.token, mine.filter(e => now() - e.at < 60_000));
                 return { kind: o.kind, name: o.name, config: o.config, data: { seq: currentSeq(), events }, now: now() };
             }
+            if (o.kind === "twalerts") {
+                wantTwitch(o.config.channel, now());
+                const since = url.searchParams.has("since") ? Number(url.searchParams.get("since")) : NaN, c = o.config;
+                const events = Number.isFinite(since) && since >= 0 ? twitchSince(c.channel, since).filter(e => ((e.type === "sub" || e.type === "resub") && c.showSubs) || (e.type === "gift" && c.showGifts) || (e.type === "raid" && c.showRaids) || (e.type === "bits" && c.showBits && e.amount >= c.minBits)) : [];
+                return { kind: o.kind, name: o.name, config: o.config, data: { seq: twitchSeq(), events }, now: now() };
+            }
+            if (o.kind === "subathon" || (o.kind === "goal" && ["twsubs", "twbits"].includes(o.config.source))) wantTwitch(o.config.channel, now());
+            if (o.kind === "subathon") return { kind: o.kind, name: o.name, config: o.config, data: { endsAt: Number(o.value) || 0, paused: o.config.paused, left: o.config.left }, now: now() };
             if (o.kind === "scene") {
                 const kids = await Promise.all(o.config.items.map(t => db.ovByToken(t)).filter(k => k && k.user_id === o.user_id && SCENE_KINDS.includes(k.kind)).map(async k => { const q = await overlayPayload(k); return { kind: q.kind, name: q.name, config: q.config, data: q.data }; }));
                 return { kind: o.kind, name: o.name, config: o.config, data: { children: kids }, now: now() };

@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.264", date: "2026-12-15", title: "Twitch alerts, subathon timers, chat effects and a song request page", items: [
+        "**Twitch alerts overlay.** Pop-ups for subs, resubs, gift subs, raids and cheers, with your own messages, sounds, confetti and the viewer's message. Twitch announces all of these in chat, so there's nothing to log in to. Send test alerts from the studio.",
+        "**Subathon timer.** A countdown that subs, gift subs, bits and raids add time to, with your own minutes for each (tier 2 and 3 count extra) and an optional limit. Start, add time, pause and resume from the studio or a Stream Deck.",
+        "**Goal bars that count themselves.** Pick Twitch subs or Twitch bits as a goal's source and it counts up on its own as they come in.",
+        "**Chat effects.** Set up commands like !confetti, !hearts or !hype and viewers trigger confetti, hearts, fireworks, emoji rain, a screen flash or big text on stream. Cooldowns, and you choose whether everyone, subs, VIPs or mods can use them.",
+        "**Focus timer.** A pomodoro timer with focus blocks, short and long breaks, a chime between them, and Stream Deck control. Great for study and work streams.",
+        "**Song request page for Streamify.** Turn it on from your Streamify page and viewers can send requests from their browser or phone. They sign in with Discord, Streamify adds the song like !sr (same rules), and they see whether it made it. Set how many each viewer can send an hour. !requestpage posts the link in chat. Needs the newest Streamify release."
+    ] },
     { version: "2026.12.263", date: "2026-12-15", title: "Overlays work in every streaming app", items: [
         "**Not just OBS.** Overlay studio now walks you through Streamlabs Desktop, XSplit, Meld Studio, vMix, PRISM Live Studio, TikTok LIVE Studio and Lightstream too. Pick your app and it shows exactly where to add the overlay and what size to use.",
         "**Older apps look right.** Some apps (and older OBS versions) have an older built-in browser that can't do some of the newer styling. The overlays now notice that and work out the colors and glows themselves, so nothing turns see-through or flat.",

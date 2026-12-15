@@ -17,7 +17,7 @@
     const statsBox = h("div", { class: "panel" });
     const recapBox = h("div", { class: "panel" });
     const aboutBox = h("div", { class: "panel sfy-about" });
-    const chatBox = h("div", { class: "panel" }), ovBox = h("div", { class: "panel" });
+    const chatBox = h("div", { class: "panel" }), ovBox = h("div", { class: "panel" }), reqBox = h("div", { class: "panel" });
 
     // The big download button: Windows logo, "Download for Windows", and the version and size underneath
     function downloadButton(r) {
@@ -138,10 +138,26 @@
         h("ul", { class: "sfy-cmds" },
           h("li", {}, h("code", { text: "!song" }), " what's playing now, and who asked for it"),
           h("li", {}, h("code", { text: "!lastsong" }), " the song before this one"),
-          h("li", {}, h("code", { text: "!queue" }), " the next few requests"), h("li", {}, h("code", { text: "!setlist" }), " a link to today's setlist (if it's public)")),
+          h("li", {}, h("code", { text: "!queue" }), " the next few requests"), h("li", {}, h("code", { text: "!setlist" }), " a link to today's setlist (if it's public)"), h("li", {}, h("code", { text: "!requestpage" }), " a link to your song request page (if it's open)")),
         c.channel ? h("p", { class: "muted small", text: `The bot joins twitch.tv/${c.channel} while Streamify is playing music and leaves when you stop. Each command has a short cooldown so it can't be spammed.` })
           : h("p", { class: "muted small" }, "Link your Twitch channel first with ", h("code", { text: "/stream link" }), " in your Discord server, so the bot knows which chat is yours."),
         setlistPart());
+    }
+
+    function drawWebReq() {
+      const w = d.webreq || {}, url = w.path ? location.origin + w.path : null;
+      const tog = h("input", { type: "checkbox", checked: Boolean(w.on) });
+      const save = async body => { try { d = { ...d, ...(await api("/api/streamify/requests", body)) }; drawWebReq(); } catch (e) { toast(e.message, "error"); } };
+      tog.addEventListener("change", () => busy(tog, async () => { await save({ on: tog.checked }); toast(tog.checked ? "Your request page is open." : "Your request page is closed.", "ok"); }));
+      const lim = h("select", {}, ...[1, 2, 3, 5, 10].map(n => h("option", { value: String(n), text: n + " an hour", selected: n === (w.limit || 3) })));
+      lim.addEventListener("change", () => save({ limit: Number(lim.value) }));
+      reqBox.replaceChildren(h("h3", { text: "Song request page" }),
+        h("p", { class: "muted small", text: "A page where viewers send you requests from their browser or phone. They go straight into Streamify's queue, the same as !sr, with the same rules you set in the app." }),
+        h("label", { class: "ovs-check" }, tog, " Take requests from my request page"),
+        url ? h("div", { class: "row" }, h("input", { type: "text", readonly: true, value: url, class: "ovs-url" }), h("button", { type: "button", class: "btn gray small", text: "Copy", onclick: async () => { try { await navigator.clipboard.writeText(url); toast("Copied", "ok"); } catch { toast("Copy it from the box", "warn"); } } }), h("a", { class: "btn gray small", href: url, target: "_blank", rel: "noopener", text: "Open" })) : h("p", { class: "muted small", text: "Link the app first to get your page." }),
+        h("label", { class: "ovs-row" }, h("span", { text: "Each viewer can send" }), lim),
+        w.pending ? h("div", { class: "row" }, h("span", { class: "muted small", text: `${w.pending} waiting for Streamify` }), h("button", { type: "button", class: "btn gray small", text: "Clear them", onclick: () => save({ clear: true }) })) : null,
+        h("p", { class: "muted small" }, "Viewers sign in with Discord to request, so you can see who asked and spam stays out. Requests only go through while Streamify is open and playing. Needs the latest Streamify release. With chat commands on, ", h("code", { text: "!requestpage" }), " posts the link."));
     }
 
     function setlistPart() {
@@ -168,7 +184,7 @@
         h("p", { class: "muted small", text: "Your song history is kept for about a year so stats and the recap work. Delete it any time above; unlinking keeps it, deleting your account removes it." }));
     }
 
-    function drawAll() { drawHero(); drawLink(); drawNow(); drawQueue(); drawStats(); drawChat(); drawOverlays(); drawAbout(); }
+    function drawAll() { drawHero(); drawLink(); drawNow(); drawQueue(); drawStats(); drawChat(); drawWebReq(); drawOverlays(); drawAbout(); }
 
     async function load(first) {
       try {
@@ -183,7 +199,7 @@
     app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."), h("div", { class: "muted", text: "Loading…" }));
     await load(true);
     if (d) app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."),
-      hero, h("div", { class: "sfy-grid" }, h("div", {}, linkBox, nowBox, queueBox, ovBox), h("div", {}, chatBox, statsBox, recapBox, aboutBox)));
+      hero, h("div", { class: "sfy-grid" }, h("div", {}, linkBox, nowBox, queueBox, reqBox, ovBox), h("div", {}, chatBox, statsBox, recapBox, aboutBox)));
   }
   root.StreamifyUI = { view };
 })(window);

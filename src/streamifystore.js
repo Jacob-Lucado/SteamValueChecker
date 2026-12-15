@@ -57,6 +57,19 @@ CREATE TABLE IF NOT EXISTS streamify_settings (
     created  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS streamify_settings_user ON streamify_settings(user_id, id);
+CREATE TABLE IF NOT EXISTS streamify_webreq (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id   TEXT NOT NULL,
+    by_id     TEXT NOT NULL,
+    by_name   TEXT NOT NULL,
+    track     TEXT NOT NULL,
+    status    TEXT NOT NULL DEFAULT 'pending',
+    message   TEXT,
+    created   INTEGER NOT NULL,
+    done_at   INTEGER
+);
+CREATE INDEX IF NOT EXISTS streamify_webreq_user ON streamify_webreq(user_id, status, id);
+CREATE INDEX IF NOT EXISTS streamify_webreq_by ON streamify_webreq(by_id, created);
 `;
 
 export const STREAMIFY_MAX_QUEUE = 200;      // open requests kept per streamer
@@ -150,7 +163,21 @@ export function streamifyStore({ run, get, all, clean, now }) {
         streamifyRecent(userId, limit = 5) { return all("SELECT at, title, artist, requester, cover FROM streamify_plays WHERE user_id = ? ORDER BY at DESC LIMIT ?", String(userId), limit).map(clean); },
         streamifyPlayCount(userId, sinceMs = 0) { return Number(get("SELECT COUNT(*) AS n FROM streamify_plays WHERE user_id = ? AND at >= ?", String(userId), sinceMs)?.n ?? 0); },
         clearStreamifyHistory(userId) { run("DELETE FROM streamify_plays WHERE user_id = ?", String(userId)); },
+        // ----- song requests from the web request page: the app takes them, adds them, and reports back -----
+        addWebRequest(userId, byId, byName, track) { return Number(run("INSERT INTO streamify_webreq (user_id, by_id, by_name, track, created) VALUES (?,?,?,?,?)", String(userId), String(byId), String(byName).slice(0, 40), String(track).slice(0, 300), now()).lastInsertRowid); },
+        takeWebRequests(userId, limit = 5) {
+            const rows = all("SELECT id, track, by_name FROM streamify_webreq WHERE user_id = ? AND status = 'pending' ORDER BY id LIMIT ?", String(userId), limit);
+            for (const r of rows) run("UPDATE streamify_webreq SET status = 'taken' WHERE id = ?", r.id);
+            run("UPDATE streamify_webreq SET status = 'failed', message = 'Streamify didn\'t answer in time.', done_at = ? WHERE user_id = ? AND status = 'taken' AND created < ?", now(), String(userId), now() - 10 * 60_000);
+            return rows;
+        },
+        reportWebRequest(userId, id, ok, message) { run("UPDATE streamify_webreq SET status = ?, message = ?, done_at = ? WHERE id = ? AND user_id = ?", ok ? "ok" : "failed", String(message ?? "").slice(0, 200), now(), Number(id), String(userId)); },
+        webRequestsBy(userId, byId, limit = 6) { return all("SELECT id, track, status, message, created FROM streamify_webreq WHERE user_id = ? AND by_id = ? ORDER BY id DESC LIMIT ?", String(userId), String(byId), limit); },
+        webRequestCountSince(userId, byId, since) { return Number(get("SELECT COUNT(*) AS n FROM streamify_webreq WHERE user_id = ? AND by_id = ? AND created >= ?", String(userId), String(byId), since).n); },
+        pendingWebRequests(userId) { return Number(get("SELECT COUNT(*) AS n FROM streamify_webreq WHERE user_id = ? AND status IN ('pending', 'taken')", String(userId)).n); },
+        clearWebRequests(userId) { run("DELETE FROM streamify_webreq WHERE user_id = ? AND status IN ('pending', 'taken')", String(userId)); },
         pruneStreamify(at = now()) {
+            run("DELETE FROM streamify_webreq WHERE created < ?", at - 2 * 86400_000);
             run("DELETE FROM streamify_plays WHERE at < ?", at - STREAMIFY_KEEP_PLAYS_DAYS * 86400_000);
             run("DELETE FROM streamify_queue WHERE played = 1 AND added < ?", at - 7 * 86400_000);
         },
@@ -163,7 +190,7 @@ export function streamifyStore({ run, get, all, clean, now }) {
         streamifySettings(userId) { return all("SELECT id, schema, settings, created FROM streamify_settings WHERE user_id = ? ORDER BY id DESC", String(userId)).map(clean); },
 
         forgetStreamifyUser(userId) {
-            for (const t of ["streamify_links", "streamify_now", "streamify_queue", "streamify_plays", "streamify_settings"]) run(`DELETE FROM ${t} WHERE user_id = ?`, String(userId));
+            for (const t of ["streamify_links", "streamify_now", "streamify_queue", "streamify_plays", "streamify_settings", "streamify_webreq"]) run(`DELETE FROM ${t} WHERE user_id = ?`, String(userId));
         }
     };
 }

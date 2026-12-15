@@ -141,7 +141,7 @@
     clearInterval(liveDemo);
     if (demo) {
       const words = ["1", "2", "PogChamp", "lol", "3", "Kappa", "1", "gg", "LUL LUL", "<3", "2", "hype!"], ems = [["25", "Kappa"], ["305954156", "PogChamp"], ["425618", "LUL"], ["9", "<3"]];
-      let k = 0; liveDemo = setInterval(() => { k++; const e = ems[k % ems.length]; onMsg({ login: "viewer" + (k % 9), name: ["Alex", "Sam", "Riley", "Jordan", "Casey", "Morgan", "Taylor", "Drew", "Kai"][k % 9], text: k % 4 === 0 ? "!join" : words[k % words.length], emotes: k % 2 ? [[e[0], 0, e[1].length - 1]] : [] }); }, 380);
+      let k = 0; liveDemo = setInterval(() => { k++; const e = ems[k % ems.length]; onMsg({ login: "viewer" + (k % 9), name: ["Alex", "Sam", "Riley", "Jordan", "Casey", "Morgan", "Taylor", "Drew", "Kai"][k % 9], text: k % 4 === 0 ? "!join" : k % 7 === 0 ? ["!confetti", "!hearts", "!hype"][k % 3] : words[k % words.length], badges: ["subscriber"], emotes: k % 2 ? [[e[0], 0, e[1].length - 1]] : [] }); }, 380);
       return;
     }
     if (!channel) return;
@@ -156,7 +156,7 @@
           if (line[0] === "@") { const sp = line.indexOf(" "); line.slice(1, sp).split(";").forEach(kv => { const i = kv.indexOf("="); tags[kv.slice(0, i)] = kv.slice(i + 1); }); line = line.slice(sp + 1); }
           const m = /^:([^!]+)![^ ]+ PRIVMSG #[^ ]+ :(.*)$/.exec(line); if (!m) continue;
           const emotes = []; (tags.emotes || "").split("/").filter(Boolean).forEach(part => { const [id, spots] = part.split(":"); (spots || "").split(",").forEach(r => { const [a, b] = r.split("-").map(Number); if (Number.isFinite(a)) emotes.push([id, a, b]); }); });
-          onMsg({ login: m[1].toLowerCase(), name: (tags["display-name"] || m[1]).replace(/\\s/g, " "), text: m[2], emotes });
+          onMsg({ login: m[1].toLowerCase(), name: (tags["display-name"] || m[1]).replace(/\\s/g, " "), text: m[2], emotes, badges: (tags.badges || "").split(",").map(b => b.split("/")[0]).filter(Boolean) });
         }
       };
       ws.onclose = () => { if (liveSock === ws) setTimeout(connect, 5000); };
@@ -337,16 +337,116 @@
     paint(); timers.push(setInterval(paint, 2000));
   }
 
+  // ---- Twitch alerts: subs, resubs, gift subs, raids and cheers, one pop-up at a time ----
+  const TWICON = { sub: "⭐", resub: "🌟", gift: "🎁", raid: "🚀", bits: "💎" };
+  let twBusy = false; const twQueue = [];
+  function twPump(c) {
+    if (twBusy || !twQueue.length) return;
+    twBusy = true;
+    const e = twQueue.shift();
+    const tmpl = { sub: c.subText, resub: c.resubText, gift: c.giftText, raid: c.raidText, bits: c.bitsText }[e.type] || "{name}";
+    const card = el("div", "card alertcard twalert t-" + e.type + (c.showBorder ? " bordered" : "") + (c.shadow ? " shadow" : "")); look(c, card);
+    const body = el("div", "abody");
+    body.append(el("div", "label", String(tmpl).replace(/\{name\}/g, e.name || "Someone").replace(/\{amount\}/g, n(e.amount || 1)).replace(/\{months\}/g, String(e.months || 1)).replace(/\{recipient\}/g, e.recipient || "")));
+    if (e.type === "gift" && e.single && e.recipient) body.append(el("div", "nums", "to " + e.recipient));
+    if (c.showMessage !== false && e.message) body.append(el("div", "amsg", "“" + e.message + "”"));
+    card.append(el("div", "aicon", TWICON[e.type] || "✨"), body);
+    const wrap = el("div", "alertwrap " + (c.position || "top")); wrap.append(card);
+    root.replaceChildren(wrap);
+    blip(c.sound, Number(c.volume ?? 60));
+    requestAnimationFrame(() => requestAnimationFrame(() => { card.classList.add("in"); if (c.confetti !== false && (e.type === "gift" || e.type === "raid" || (e.type === "bits" && e.amount >= 500) || e.type === "sub" || e.type === "resub")) { celebrated = false; confetti(card); } }));
+    const hold = Math.max(3, c.hold || 6) * 1000;
+    setTimeout(() => card.classList.remove("in"), hold);
+    setTimeout(() => { root.replaceChildren(); twBusy = false; twPump(c); }, hold + 600);
+  }
+  function onTwAlerts(j) {
+    const prev = since; since = j.data.seq;
+    if (prev === null) return;
+    twQueue.push(...(j.data.events || []));
+    if (twQueue.length > 10) twQueue.splice(0, twQueue.length - 10);
+    twPump(j.config);
+  }
+
+  // ---- subathon: a countdown that subs, gifts, bits and raids push back ----
+  let subEnded = false;
+  function subathon(c, d, card, timers) {
+    card.classList.add("subathon");
+    card.append(el("div", "label", c.label || "Subathon"));
+    const t = el("div", "clock"), tag = el("div", "nums"); card.append(t, tag);
+    if (c.showRules !== false) { const r = [c.perSub ? "Sub +" + c.perSub + "m" : "", c.per100Bits ? "100 bits +" + c.per100Bits + "m" : "", c.perRaid ? "Raid +" + c.perRaid + "m" : ""].filter(Boolean).join(" · "); if (r) card.append(el("div", "rules", r)); }
+    const tick = () => {
+      if (d.paused) { t.textContent = clock(d.left || 0); tag.textContent = "⏸ Paused"; return; }
+      if (!d.endsAt) { t.textContent = "--:--:--"; tag.textContent = "Starting soon"; return; }
+      const left = d.endsAt - (Date.now() + offset);
+      if (left <= 0) { t.textContent = "00:00:00"; tag.textContent = c.endText || "It's over!"; if (!subEnded) { subEnded = true; celebrated = false; confetti(card); blip("fanfare", 60); } return; }
+      subEnded = false; t.textContent = clock(left); tag.textContent = "";
+    };
+    tick(); timers.push(setInterval(tick, 500));
+  }
+
+  // ---- chat effects: viewers trigger confetti, hearts, fireworks and more with chat commands ----
+  function chatEffects(c) {
+    const layer = el("div", "fxlayer"), last = new Map(), size = Math.max(24, Math.min(120, c.size || 48));
+    const RANK = { everyone: 0, subs: 1, vips: 2, mods: 3 }, need = RANK[c.who || "everyone"];
+    const rankOf = b => b.includes("broadcaster") || b.includes("moderator") ? 3 : b.includes("vip") ? 2 : b.includes("subscriber") || b.includes("founder") ? 1 : 0;
+    const particle = (glyph, x, y, frames, dur, px) => { const p = el("span", "fxp", glyph); p.style.fontSize = (px || size) + "px"; p.style.left = x + "px"; p.style.top = y + "px"; layer.append(p); const a = p.animate(frames, { duration: dur, easing: "cubic-bezier(.2,.7,.3,1)" }); a.onfinish = () => p.remove(); };
+    const burst = (x, y, colors, count, spread) => { for (let i = 0; i < count; i++) { const dot = el("i", "fxdot"); dot.style.background = colors[i % colors.length]; dot.style.left = x + "px"; dot.style.top = y + "px"; layer.append(dot); const a = Math.random() * Math.PI * 2, r = spread * (0.4 + Math.random() * 0.6); const an = dot.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r + 60}px) scale(.3)`, opacity: 0 }], { duration: 1200 + Math.random() * 600, easing: "cubic-bezier(.1,.8,.3,1)" }); an.onfinish = () => dot.remove(); } };
+    const FX = {
+      confetti: () => { const W = innerWidth; for (let i = 0; i < 60; i++) { const x = Math.random() * W; particle(["🎉", "🎊", "✨"][i % 3], x, -60, [{ transform: "translateY(0) rotate(0)" }, { transform: `translate(${(Math.random() - .5) * 200}px, ${innerHeight + 120}px) rotate(${(Math.random() - .5) * 720}deg)` }], 2600 + Math.random() * 1600, size * 0.6); } if (c.sound !== false) blip("pop", 50); },
+      hearts: () => { for (let i = 0; i < 26; i++) { const x = innerWidth * (0.1 + Math.random() * 0.8); setTimeout(() => particle(["❤️", "💖", "💕", "💗"][i % 4], x, innerHeight, [{ transform: "translateY(0) scale(.6)", opacity: 1 }, { transform: `translate(${(Math.random() - .5) * 160}px, ${-innerHeight * (0.5 + Math.random() * 0.5)}px) scale(1.2)`, opacity: 0 }], 2800), i * 60); } if (c.sound !== false) blip("chime", 50); },
+      fireworks: () => { const cols = [["#ff6b6b", "#ffd43b", "#fff"], ["#4dabf7", "#b197fc", "#fff"], ["#51cf66", "#ffd43b", "#fff"], ["#f783ac", "#ff922b", "#fff"]]; for (let k = 0; k < 5; k++) setTimeout(() => { burst(innerWidth * (0.15 + Math.random() * 0.7), innerHeight * (0.15 + Math.random() * 0.4), cols[k % cols.length], 34, 220); if (c.sound !== false) blip("pop", 40); }, k * 350); },
+      emoji: cmd => { for (let i = 0; i < 30; i++) particle(cmd.emoji || "🎉", Math.random() * innerWidth, -80, [{ transform: "translateY(0)" }, { transform: `translate(${(Math.random() - .5) * 120}px, ${innerHeight + 160}px)` }], 2400 + Math.random() * 1800); },
+      flash: () => { const f = el("div", "fxflash"); layer.append(f); f.animate([{ opacity: .8 }, { opacity: 0 }], { duration: 700 }).onfinish = () => f.remove(); if (c.sound !== false) blip("coin", 40); },
+      text: (cmd, m) => { const tx = el("div", "fxtext", String(cmd.text || "{name}!").replace(/\{name\}/g, m.name || m.login)); layer.append(tx); tx.animate([{ transform: "translate(-50%,-50%) scale(.3)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.1)", opacity: 1, offset: .2 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: .8 }, { transform: "translate(-50%,-60%) scale(1)", opacity: 0 }], { duration: 3200 }).onfinish = () => tx.remove(); if (c.sound !== false) blip("chime", 45); }
+    };
+    liveChat(c.channel, m => {
+      const word = m.text.trim().toLowerCase().split(/\s+/)[0], cmd = (c.commands || []).find(x => x.cmd === word); if (!cmd) return;
+      if (rankOf(m.badges || []) < need) return;
+      const t = Date.now(); if (t - (last.get(cmd.cmd) || 0) < (c.cooldown ?? 20) * 1000) return; last.set(cmd.cmd, t);
+      (FX[cmd.fx] || FX.confetti)(cmd, m);
+    });
+    if (!demo && !c.channel) layer.append(el("div", "card ewall-tip", "Set your Twitch channel in the studio"));
+    return layer;
+  }
+
+  // ---- focus timer: work and break blocks (pomodoro), steered from the studio or a Stream Deck ----
+  function focusPhaseC(c, at) {
+    if (!c.startedAt) return null;
+    const elp = (c.paused ? c.pausedAt : at) - c.startedAt, every = c.every || 4; let t = 0;
+    for (let i = 0; i < 10000; i++) { const kind = i % 2 === 0 ? "work" : ((i + 1) / 2) % every === 0 ? "long" : "short", len = (kind === "work" ? c.work : kind === "long" ? c.long : c.short) * 60000; if (t + len > elp) return { i, kind, left: t + len - elp, len, cycle: Math.floor(i / 2) + 1 }; t += len; }
+    return null;
+  }
+  let lastPhase = null;
+  function focusTimer(c, card, timers) {
+    card.classList.add("focus");
+    if (c.label) card.append(el("div", "label", c.label));
+    const mode = el("div", "fmode"), t = el("div", "clock"), track = el("div", "track"), fill = el("div", "fill"), info = el("div", "nums");
+    track.append(fill); card.append(mode, t, track, info);
+    const tick = () => {
+      const ph = focusPhaseC(c, Date.now() + offset);
+      if (!ph) { mode.textContent = c.workText || "Focus"; t.textContent = clock((c.work || 25) * 60000).replace(/^00:/, ""); fill.style.width = "0%"; info.textContent = "Ready when you are"; card.dataset.mode = "work"; return; }
+      card.dataset.mode = ph.kind === "work" ? "work" : "break";
+      mode.textContent = ph.kind === "work" ? (c.workText || "Focus") : (c.breakText || "Break") + (ph.kind === "long" ? " (long)" : "");
+      t.textContent = clock(ph.left).replace(/^00:/, ""); fill.style.width = Math.round((1 - ph.left / ph.len) * 100) + "%";
+      info.textContent = (c.paused ? "⏸ Paused · " : "") + "Session " + ph.cycle;
+      const key = ph.i + ":" + c.startedAt; if (lastPhase !== null && lastPhase !== key && c.sound !== false) blip(ph.kind === "work" ? "chime" : "coin", 55); lastPhase = key;
+    };
+    tick(); timers.push(setInterval(tick, 500));
+  }
+
   /** One card for one overlay. Used on its own and, for a scene, once per overlay in the rotation. */
   function build(kind, c, d, timers) {
     if (kind === "emotes") return emoteWall(c);
     if (kind === "screen") return streamScreen(c, d, timers);
+    if (kind === "effects") return chatEffects(c);
     if (kind === "welcome") { const w = el("div", "welcome-root"); chatWelcome(c, w); return w; }
     const card = el("div", "card" + (c.showBorder ? " bordered" : "") + (c.shadow ? " shadow" : ""));
     look(c, card);
     if (kind === "hype") { hypeMeter(c, card, timers); return card; }
     if (kind === "chatvote") { chatVote(c, card, timers); return card; }
     if (kind === "wheel") { wheel(c, card, timers); return card; }
+    if (kind === "subathon") { subathon(c, d, card, timers); return card; }
+    if (kind === "focus") { focusTimer(c, card, timers); return card; }
     if (kind === "topchat") { topChatters(c, card, timers); return card; }
     if (kind === "clock") {
       card.classList.add("clockcard");
@@ -533,7 +633,7 @@
   function draw() {
     if (!state) return;
     const { kind, config: c, data: d } = state;
-    if (kind === "alerts") return;
+    if (kind === "alerts" || kind === "twalerts") return;
     stopTimers();
     root.classList.toggle("scene", kind === "scene");
     if (kind === "scene") return drawScene(c, d.children || []);
@@ -598,6 +698,7 @@
       const r = await fetch("/api/ov/data?token=" + encodeURIComponent(q.get("token") || "") + (since !== null ? "&since=" + since : ""), { cache: "no-store" });
       if (!r.ok) { root.replaceChildren(); return; }
       const j = await r.json(); offset = j.now - Date.now();
+      if (j.kind === "twalerts") { state = j; onTwAlerts(j); poll = setTimeout(load, 4000); return; }
       if (j.kind === "alerts") { state = j; onAlerts(j); poll = setTimeout(load, Math.max(5, Math.min(60, Number(j.config.refresh) || 5)) * 1000); return; }
       const same = state && JSON.stringify(state.data) === JSON.stringify(j.data) && JSON.stringify(state.config) === JSON.stringify(j.config);
       state = j; if (!same) draw();
@@ -624,20 +725,26 @@
   } else if (demo) {
     // The studio preview: everything comes from the address, nothing is fetched.
     let c = {}, v = {}; try { c = JSON.parse(q.get("c") || "{}"); v = JSON.parse(q.get("v") || "{}"); } catch { /* an empty preview is fine */ }
-    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat", "clock", "uptime"].includes(q.get("k")) ? q.get("k") : "goal";
+    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat", "clock", "uptime", "twalerts", "subathon", "effects", "focus"].includes(q.get("k")) ? q.get("k") : "goal";
     const demoSongs = [["Midnight City", "M83", "alex"], ["Blinding Lights", "The Weeknd", "sam"], ["Levitating", "Dua Lipa", null], ["Mr. Brightside", "The Killers", "riley"], ["Take On Me", "a-ha", null], ["Dreams", "Fleetwood Mac", "jordan"], ["Sweater Weather", "The Neighbourhood", null], ["Electric Feel", "MGMT", "alex"], ["Heat Waves", "Glass Animals", null], ["Riptide", "Vance Joy", "sam"]];
     const target = Math.max(1, Number(c.target) || 100), current = Number(v.current) || 0;
     if (kind === "alerts") {
       look(c); let k = 0;
       const fire = () => { k++; queue.push({ type: k % 3 === 1 ? "join" : k % 3 === 2 ? "boost" : "level", count: k % 3 === 1 ? 1280 + k : k % 3 === 2 ? 14 + k : 5 + k, by: 1, name: c.showNames === false ? "" : ["Alex", "Sam", "Riley"][k % 3] }); pump(c); };
       fire(); setInterval(() => { if (queue.length < 2) fire(); }, Math.max(4, (c.hold || 6) + 2) * 1000);
+    } else if (kind === "twalerts") {
+      look(c); let k = 0; const types = ["sub", "gift", "resub", "raid", "bits"];
+      const fire = () => { const t = types[k++ % types.length]; twQueue.push({ type: t, name: ["Alex", "Sam", "Riley", "Jordan", "Casey"][k % 5], amount: t === "gift" ? 5 : t === "raid" ? 42 : t === "bits" ? 500 : 1, months: 7, message: t === "resub" || t === "bits" ? "Love the stream!" : "" }); twPump(c); };
+      fire(); setInterval(() => { if (twQueue.length < 2) fire(); }, Math.max(4, (c.hold || 6) + 2) * 1000);
     } else {
+      if (kind === "focus" && !c.startedAt) c.startedAt = Date.now() - 8 * 60000;
       const sale = v.sale || { name: "Steam Winter Sale", start: Date.now() + 6 * 86400_000 + 4 * 3600_000, end: Date.now() + 24 * 86400_000, live: false };
       const data = kind === "goal" ? { current, target, pct: Math.max(0, Math.min(100, Math.round(current / target * 100))) }
         : kind === "requests" ? { rows: demoSongs.slice(0, c.limit || 5).map(([title, artist, requester]) => ({ title, artist, requester: requester || "viewer" })) }
         : kind === "history" ? { rows: demoSongs.slice(0, c.limit || 5).map(([title, artist, requester], i) => ({ title, artist, requester, at: Date.now() - (i * 4 + 1) * 60000 })) }
         : kind === "topsongs" ? { rows: c.what === "artists" ? demoSongs.slice(0, c.limit || 5).map(([, artist], i) => ({ title: artist, artist: "", n: 9 - i })) : c.what === "requesters" ? ["alex", "sam", "riley", "jordan", "casey", "morgan", "taylor", "drew", "jamie", "kai"].slice(0, c.limit || 5).map((r, i) => ({ title: r, artist: "", n: 12 - i * 2 })) : demoSongs.slice(0, c.limit || 5).map(([title, artist], i) => ({ title, artist, n: 6 - Math.min(i, 5) })) }
         : kind === "counter" ? { value: Number(v.current) || 7 }
+        : kind === "subathon" ? (c.paused ? { endsAt: 0, paused: true, left: c.left || 7200000 } : { endsAt: Date.now() + 3 * 3600000 + 1234000, paused: false })
         : kind === "uptime" ? { live: true, started: Date.now() - 5025000, title: "Chill stream, come hang out", game: "Stardew Valley" }
         : kind === "ticker" || kind === "screen" ? { song: { title: "Midnight City", artist: "M83" } }
         : kind === "stats" ? { members: v.members ?? null, boosts: v.boosts ?? null } : kind === "sale" ? sale : kind === "poll" ? { on: true, question: "What should we play next?", open: true, until: Date.now() + 240000, total: 24, options: [{ title: "Deep Rock Galactic", count: 11 }, { title: "Hades II", count: 8 }, { title: "Balatro", count: 5 }] } : kind === "song" ? { on: true, title: "Midnight City", artist: "M83", cover: null, requester: "Alex", next: { title: "Starboy", artist: "The Weeknd" } } : kind === "requests" ? { rows: [{ title: "Midnight City", artist: "M83", requester: "Alex" }, { title: "Starboy", artist: "The Weeknd", requester: "Sam" }, { title: "Dreams", artist: "Fleetwood Mac", requester: "Riley" }, { title: "Blinding Lights", artist: "The Weeknd", requester: "Jo" }, { title: "Feel Good Inc.", artist: "Gorillaz", requester: "Kai" }].slice(0, c.limit || 5) } : kind === "board" ? { rows: [["Alex", 12, 4210], ["Sam", 9, 2890], ["Riley", 7, 1760], ["Jo", 5, 940], ["Kai", 3, 410]].slice(0, Math.max(3, Number(c.limit) || 5)).map(([name, level, xp]) => ({ name, level, xp })) } : kind === "price" ? { game: { title: "Hades II", price: 17.99, currency: "USD", shop: "Steam", msrp: 29.99, atl: 14.99, verdict: "lean_buy" } } : kind === "deals" ? { deals: [{ title: "Hades II", cut: 40, price: 17.99, currency: "USD" }, { title: "Balatro", cut: 25, price: 10.49, currency: "USD" }, { title: "Elden Ring", cut: 35, price: 38.99, currency: "USD" }, { title: "Hollow Knight", cut: 50, price: 7.49, currency: "USD" }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "free" ? { games: [{ title: "Hades", shop: "Epic", expiry: new Date(Date.now() + 2 * 86400000).toISOString() }, { title: "Balatro", shop: "GOG", expiry: null }, { title: "Dead Cells", shop: "Steam", expiry: new Date(Date.now() + 5 * 3600000).toISOString() }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "playing" ? { games: [{ game: "Deep Rock Galactic", count: 4, names: ["Alex", "Sam", "Riley"] }, { game: "Hades II", count: 1, names: ["Jo"] }] } : kind === "scene" ? { children: Array.isArray(v.children) ? v.children : [] } : { at: c.at, mode: c.mode };

@@ -3,6 +3,7 @@
 // the entries still count for linked viewers, the bot just stays quiet.
 // A chat name is not a Discord account, so only viewers who linked their Twitch to the bot (the dashboard Account page) are entered.
 import { UserError } from "./errors.js";
+import { wantedChannels, record as recordTwitchEvent, eventFrom } from "./twitchevents.js";
 
 const URL_IRC = "wss://irc-ws.chat.twitch.tv:443";
 const plain = t => String(t).replace(/<@&\d+>/g, "the required role").replace(/<[@#][!&]?\d+>/g, "someone").replace(/[*_`~|]/g, "").replace(/\s+/g, " ").trim().slice(0, 300);
@@ -40,6 +41,8 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
             const chat = streamGw.chatFor(g.id);
             if (chat) out.set(String(l.handle).toLowerCase(), { giveawayId: g.id, guildId: g.guild_id, hostId: l.user_id, invite: chat.invite ?? null });
         }
+        // Channels with an overlay open that follows subs, raids and cheers (read only, no login needed)
+        for (const ch of wantedChannels(now())) if (!out.has(ch)) out.set(ch, { events: true }); else out.get(ch).events = true;
         // Streamers who turned on song commands, while Streamify is actually reporting music (the last two hours)
         if (canSay) for (const l of db.allStreamLinks()) {
             if (l.platform !== "twitch" || db.getMeta?.(`sfychat:${l.user_id}`) !== "1") continue;
@@ -91,9 +94,10 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
         if (m.command === "001") { ready = true; backoff = 5_000; return sync(); }
         if (m.command === "NOTICE" && /authentication failed|login unsuccessful/i.test(m.text)) { log("twitch chat: the bot login was refused, check TWITCH_BOT_TOKEN"); return disconnect(); }
         if (m.command === "RECONNECT") return disconnect();
+        const ev = eventFrom(m); if (ev) recordTwitchEvent(m.channel, ev, now());
         if (m.command !== "PRIVMSG" || !m.channel) return;
         if (m.nick === botLogin) return;
-        const cmd = /^!(enter|song|lastsong|prevsong|queue|songlist|setlist|playlist)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
+        const cmd = /^!(enter|song|lastsong|prevsong|queue|songlist|setlist|playlist|requestpage|srpage)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
         if (!cmd) return;
         if (cmd === "enter") { if (wanted.get(m.channel)?.giveawayId) handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`)); return; }
         const w = wanted.get(m.channel); if (!w?.sfy) return;
@@ -108,6 +112,11 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
         if (cmd === "lastsong" || cmd === "prevsong") {
             const last = (db.streamifyRecent?.(w.sfy, 2) ?? [])[1];
             return say(m.channel, last ? `⏮️ Last song: ${song(last)}${last.requester ? ` (requested by ${clip(last.requester, 30)})` : ""}` : "Nothing before this one yet.");
+        }
+        if (cmd === "requestpage" || cmd === "srpage") {
+            const link = db.streamifyLink?.(w.sfy);
+            if (!link?.uuid || db.getMeta?.(`sfyreq:${w.sfy}`) !== "1") return say(m.channel, "The song request page is closed right now.");
+            return say(m.channel, `🎵 Send a song request from your browser or phone: ${site || "https://steamvaluechecker.com"}/streamify/request/${link.uuid}`);
         }
         if (cmd === "setlist" || cmd === "playlist") {
             const link = db.streamifyLink?.(w.sfy);

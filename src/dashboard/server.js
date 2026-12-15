@@ -1249,6 +1249,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         if (next === "admin" || next === "music" || next === "indie") setCookie(res, NEXT_COOKIE, next, 600);
         else if (/^regions-[A-Za-z0-9_-]{6,16}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a giveaway region page
         else if (/^(town-\d{5,25}|towns)$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a Hometown
+        else if (/^sfyreq-[A-Za-z0-9-]{8,64}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a streamer's song request page
         const state = randomBytes(24).toString("hex");
         states.set(state, now() + 10 * 60_000);
         setCookie(res, STATE_COOKIE, state, 600);
@@ -1359,6 +1360,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         if (cookies(req)[NEXT_COOKIE] === "indie") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/indie/submit" }); }
         if (cookies(req)[NEXT_COOKIE] === "music") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: musicHome }); }
         { const back = /^regions-([A-Za-z0-9_-]{6,16})$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: `/regions/${back[1]}` }); } }
+        { const back = /^sfyreq-([A-Za-z0-9-]{8,64})$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: `/streamify/request/${back[1]}` }); } }
         { const back = /^town-(\d{5,25})$|^towns$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: back[1] ? `/town/${back[1]}` : "/town" }); } }
         send(res, 302, "", { Location: "/#/mypage" });
     }

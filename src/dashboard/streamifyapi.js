@@ -164,6 +164,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             send(res, 200, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=600", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": pageCsp(html) }); return true;
         }
         if (req.method === "GET" && path === "/streamify/queue") { send(res, 200, QUEUE_PAGE, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": QUEUE_CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" }); return true; }
+        if (req.method === "GET" && /^\/streamify\/request\/[A-Za-z0-9-]{8,64}$/.test(path)) { send(res, 200, REQUEST_PAGE, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": REQUEST_CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" }); return true; }
         const setAt = path.match(/^\/streamify\/setlist\/([A-Za-z0-9-]{8,64})$/);
         if (req.method === "GET" && setAt) {
             const link = db.streamifyByUuid(setAt[1]);
@@ -199,6 +200,16 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
                 const t = randomBytes(32).toString("base64url");
                 access.set(t, { userId: l.user_id, uuid: l.uuid, exp: now() + ACCESS_TTL_S * 1000 });
                 ok(res, { access_token: t, token_type: "Bearer", expires_in: ACCESS_TTL_S, uuid: l.uuid }); return true;
+            }
+            case "POST /webrequests/take": { // the app asks for new requests from the web request page every few seconds
+                const a = who(req);
+                if (db.getMeta?.(`sfyreq:${a.userId}`) !== "1") { ok(res, { requests: [] }); return true; }
+                ok(res, { requests: db.takeWebRequests(a.userId, 5).map(r => ({ id: r.id, track: r.track, requester: r.by_name })) }); return true;
+            }
+            case "POST /webrequests/result": {
+                const a = who(req);
+                db.reportWebRequest(a.userId, Number(body?.id) || 0, Boolean(body?.ok), body?.message);
+                ok(res, {}); return true;
             }
             case "POST /song": {
                 const a = who(req), n = body?.next;
@@ -329,3 +340,61 @@ load();setInterval(load,8000);
 </script></body></html>`;
 }
 const QUEUE_PAGE = queuePage(), QUEUE_CSP = pageCsp(QUEUE_PAGE);
+
+/** The page viewers use to send the streamer a song request. Everything on it comes from /api/streamify/request. */
+function requestPage() {
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Request a song · Streamify</title><meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/streamify/logo.png"><style>
+:root{--bg:#0f1724;--panel:#162134;--panel2:#1b2a40;--line:rgba(148,176,214,.14);--text:#cdd9e8;--muted:#8396ad;--accent:#4da3ff;--accent2:#7c6cff;--head:#eef4fb;--ok:#34d399;--bad:#f87171}
+@media (prefers-color-scheme:light){:root{--bg:#e4eaf3;--panel:#f4f7fb;--panel2:#e6edf6;--line:rgba(20,40,80,.2);--text:#1f2d44;--muted:#4a5c75;--accent:#165fc0;--accent2:#6a55ec;--head:#0f1b2d;--ok:#047857;--bad:#b91c1c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 18px 40px}h1{display:flex;align-items:center;gap:12px;margin:0 0 4px;color:var(--head);font-size:26px}h1 img{width:36px;height:36px;border-radius:10px}
+.sub{margin:0 0 18px;color:var(--muted)}.sub a{color:var(--accent)}.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:700;margin-left:6px;vertical-align:middle}
+.chip.on{background:rgba(52,211,153,.15);color:var(--ok)}.chip.off{background:rgba(248,113,113,.15);color:var(--bad)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}.card h2{margin:0 0 10px;font-size:15px;color:var(--head)}
+.np{display:flex;gap:14px;align-items:center}.np img,.np .ph{width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.np b{display:block;color:var(--head);font-size:17px}.np span{color:var(--muted)}.np .req{color:var(--accent);font-size:13px}
+form{display:flex;gap:8px}input{flex:1;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--head);font:inherit}input:focus{outline:2px solid var(--accent);border-color:transparent}
+button,.btn{padding:12px 18px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font:700 15px/1 inherit;cursor:pointer;text-decoration:none;display:inline-block}button:disabled{opacity:.6;cursor:wait}
+.hint{color:var(--muted);font-size:13px;margin:8px 0 0}.msg{margin:10px 0 0;font-size:14px}.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+ol,ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.q{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center}.q img,.q .ph{width:44px;height:44px;border-radius:8px;object-fit:cover;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+.q b{display:block;color:var(--head);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q span{color:var(--muted);font-size:13px}.q>div{min-width:0}
+.mine li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:var(--panel2)}.mine .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.mine .s{flex:none;font-size:13px;font-weight:700}
+.s.ok{color:var(--ok)}.s.failed{color:var(--bad)}.s.pending,.s.taken{color:var(--muted)}.why{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+.empty{color:var(--muted);text-align:center;padding:10px}footer{margin-top:22px;color:var(--muted);font-size:13px;text-align:center}footer a{color:var(--accent)}
+</style></head><body><main>
+<h1><img src="/streamify/logo.png" alt="">Request a song <span id="state"></span></h1><p class="sub" id="sub">Loading…</p>
+<div class="card" id="nowcard" hidden><h2>Now playing</h2><div class="np" id="now"></div></div>
+<div class="card"><h2>Your request</h2><div id="ask"></div></div>
+<div class="card" id="minecard" hidden><h2>Your requests</h2><ul class="mine" id="mine"></ul></div>
+<div class="card"><h2>Up next</h2><ol id="queue"></ol></div>
+<footer>Requests go straight to the streamer's <a href="https://steamvaluechecker.com/streamify">Streamify</a> app.</footer>
+</main><script>
+(function(){
+var id=location.pathname.split("/").pop(),$=function(i){return document.getElementById(i)},busy=false,last=null;
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function art(u,c){if(u&&/^https:\\/\\//.test(u)){var i=el("img",c);i.src=u;i.alt="";i.loading="lazy";i.referrerPolicy="no-referrer";return i}return el("div","ph")}
+var STATUS={pending:"Waiting",taken:"Sending…",ok:"Added ✓",failed:"Didn't make it"};
+function hint(p){p=String(p||"").toLowerCase();if(p.indexOf("soundcloud")>=0)return "Paste a SoundCloud track link.";if(p.indexOf("youtube")>=0||p.indexOf("pear")>=0||p.indexOf("ytm")>=0)return "Paste a YouTube link, or type the song and artist.";return "Paste a Spotify link, or type the song and artist."}
+function draw(d){
+  last=d;$("state").replaceChildren();var st=el("span","chip "+(d.open&&d.live?"on":"off"),d.open?(d.live?"Open":"Paused"):"Closed");$("state").append(st);
+  $("sub").textContent="";
+  if(d.channel){var a=el("a",null,"twitch.tv/"+d.channel);a.href="https://twitch.tv/"+d.channel;a.target="_blank";a.rel="noopener";$("sub").append("Send a song to ",a,". ")}
+  $("sub").append(d.open?(d.live?"Pick something good!":"Requests open again when the streamer starts playing music."):"The streamer has requests turned off right now.");
+  if(d.now){$("nowcard").hidden=false;var w=el("div");w.append(el("b",null,d.now.title),el("span",null,d.now.artist||""));if(d.now.requester)w.append(el("div","req","requested by "+d.now.requester));$("now").replaceChildren(art(d.now.cover),w)}else $("nowcard").hidden=true;
+  if(!busy){var ask=$("ask");ask.replaceChildren();
+    if(!d.signedIn){var p=el("p","hint","Sign in with Discord so the streamer knows who asked (and to keep spam out).");var b=el("a","btn","Sign in with Discord");b.href="/auth/login?next=sfyreq-"+id;ask.append(b,p)}
+    else{var f=el("form"),i=el("input");i.type="text";i.maxLength=300;i.placeholder="Song link, or song and artist";i.required=true;var s=el("button",null,"Request");s.type="submit";if(!(d.open&&d.live)){i.disabled=true;s.disabled=true}f.append(i,s);
+      var m=el("p","msg");var h=el("p","hint",hint(d.player)+" Up to "+d.limit+" an hour. Signed in as "+d.me+".");
+      f.addEventListener("submit",function(e){e.preventDefault();busy=true;s.disabled=true;m.className="msg";m.textContent="Sending…";
+        fetch("/api/streamify/request",{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"dashboard"},body:JSON.stringify({id:id,track:i.value})}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){if(x.ok){m.className="msg ok";m.textContent="Sent! Streamify picks it up in a few seconds.";i.value=""}else{m.className="msg bad";m.textContent=(x.j&&x.j.error)||"That didn't go through."}}).catch(function(){m.className="msg bad";m.textContent="Couldn't reach the server."}).then(function(){busy=false;s.disabled=false;load()})});
+      ask.append(f,h,m)}}
+  var mine=$("mine");mine.replaceChildren();(d.mine||[]).forEach(function(r){var li=el("li"),t=el("span","t",r.track),s=el("span","s "+r.status,STATUS[r.status]||r.status);if(r.status==="failed"&&r.message)s.append(el("span","why",r.message));li.append(t,s);mine.append(li)});$("minecard").hidden=!(d.mine||[]).length;
+  var q=$("queue");q.replaceChildren();(d.queue||[]).forEach(function(r){var li=el("li","q"),w=el("div");w.append(el("b",null,r.title),el("span",null,(r.artist||"")+(r.requester?" · "+r.requester:"")));li.append(art(r.cover),w);q.append(li)});if(!(d.queue||[]).length)q.append(el("li","empty","Nothing waiting. Yours could be next!"));
+}
+function load(){fetch("/api/streamify/request?id="+encodeURIComponent(id),{cache:"no-store"}).then(function(r){if(!r.ok)throw r;return r.json()}).then(draw).catch(function(){$("sub").textContent="This request page doesn't exist."})}
+load();setInterval(function(){if(!document.hidden&&!busy)load()},6000);
+})();
+</script></body></html>`;
+}
+const REQUEST_PAGE = requestPage(), REQUEST_CSP = pageCsp(REQUEST_PAGE);

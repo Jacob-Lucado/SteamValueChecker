@@ -192,3 +192,28 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 .ov .card.clockcard, .ov .card.uptime { text-align: center; align-items: center; }
 .ov .uptime .bartop { gap: 10px; justify-content: center; }
 .ov .uptime .livedot { color: #ff4d4f; font-weight: 900; font-size: 14px; letter-spacing: .06em; animation: scrpulse 1s ease-in-out infinite alternate; }
+
+/* Twitch alerts */
+.ov .alertwrap.center { position: fixed; inset: 0; display: grid; place-items: center; }
+.ov .twalert .amsg { font-size: 16px; color: var(--muted); font-style: italic; margin-top: 4px; max-width: 520px; }
+.ov .twalert.t-raid .aicon, .ov .twalert.t-gift .aicon { animation: hypepulse .6s ease-in-out infinite alternate; }
+
+/* subathon */
+.ov .card.subathon { text-align: center; align-items: center; }
+.ov .subathon .clock { font-size: 52px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.ov .subathon .rules { font-size: 13px; color: var(--muted); letter-spacing: .03em; }
+
+/* chat effects */
+.fxlayer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.fxlayer .fxp { position: absolute; line-height: 1; will-change: transform; filter: drop-shadow(0 3px 6px rgba(0,0,0,.3)); }
+.fxlayer .fxdot { position: absolute; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+.fxlayer .fxflash { position: absolute; inset: 0; background: #fff; }
+.fxlayer .fxtext { position: absolute; left: 50%; top: 45%; font: 900 clamp(40px, 6vw, 96px)/1.05 system-ui, sans-serif; color: #fff; text-align: center; text-shadow: 0 6px 30px rgba(0,0,0,.6), 0 0 2px #000; white-space: nowrap; }
+
+/* focus timer */
+.ov .card.focus { text-align: center; align-items: center; min-width: 300px; }
+.ov .focus .fmode { font-weight: 900; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); }
+.ov .focus[data-mode="break"] .fmode { color: #51cf66; }
+.ov .focus .clock { font-size: 54px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.ov .focus .track { width: 100%; }
+.ov .focus[data-mode="break"] .fill { background: #51cf66; }
