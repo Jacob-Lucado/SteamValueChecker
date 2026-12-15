@@ -138,9 +138,21 @@
         h("ul", { class: "sfy-cmds" },
           h("li", {}, h("code", { text: "!song" }), " what's playing now, and who asked for it"),
           h("li", {}, h("code", { text: "!lastsong" }), " the song before this one"),
-          h("li", {}, h("code", { text: "!queue" }), " the next few requests")),
+          h("li", {}, h("code", { text: "!queue" }), " the next few requests"), h("li", {}, h("code", { text: "!setlist" }), " a link to today's setlist (if it's public)")),
         c.channel ? h("p", { class: "muted small", text: `The bot joins twitch.tv/${c.channel} while Streamify is playing music and leaves when you stop. Each command has a short cooldown so it can't be spammed.` })
-          : h("p", { class: "muted small" }, "Link your Twitch channel first with ", h("code", { text: "/stream link" }), " in your Discord server, so the bot knows which chat is yours."));
+          : h("p", { class: "muted small" }, "Link your Twitch channel first with ", h("code", { text: "/stream link" }), " in your Discord server, so the bot knows which chat is yours."),
+        setlistPart());
+    }
+
+    function setlistPart() {
+      const sl = d.setlist || {};
+      const tog = h("input", { type: "checkbox", checked: Boolean(sl.on) });
+      tog.addEventListener("change", () => busy(tog, async () => { try { d = { ...d, ...(await api("/api/streamify/setlist", { on: tog.checked })) }; drawChat(); toast(tog.checked ? "Your setlist is public." : "Your setlist is private again.", "ok"); } catch (e) { toast(e.message, "error"); tog.checked = !tog.checked; } }));
+      const url = sl.path ? location.origin + sl.path : null;
+      return h("div", { class: "sfy-setlist" }, h("h3", { text: "Public setlist" }),
+        h("label", { class: "ovs-check" }, tog, " Let viewers see every song I played each stream"),
+        sl.on && url ? h("div", { class: "row" }, h("input", { type: "text", readonly: true, value: url, class: "ovs-url" }), h("button", { type: "button", class: "btn gray small", text: "Copy", onclick: async () => { try { await navigator.clipboard.writeText(url); toast("Copied", "ok"); } catch { toast("Copy it from the box", "warn"); } } }), h("a", { class: "btn gray small", href: url, target: "_blank", rel: "noopener", text: "Open" })) : null,
+        h("p", { class: "muted small" }, sl.path ? "A page with each day's songs, who requested them and Spotify and YouTube links. With chat commands on, " : "Link the app first. ", sl.path ? h("code", { text: "!setlist" }) : null, sl.path ? " posts the link in chat." : ""));
     }
 
     function drawOverlays() {

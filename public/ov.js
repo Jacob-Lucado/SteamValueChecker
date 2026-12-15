@@ -111,10 +111,113 @@
     }
   }
 
+  // ---- one anonymous Twitch chat connection shared by the chat-driven overlays (emote wall, hype meter, chat vote) ----
+  let liveSock = null, liveDemo = 0;
+  function liveChat(channel, onMsg) {
+    if (liveSock) { liveSock.onclose = null; try { liveSock.close(); } catch { /* closed */ } liveSock = null; }
+    clearInterval(liveDemo);
+    if (demo) {
+      const words = ["1", "2", "PogChamp", "lol", "3", "Kappa", "1", "gg", "LUL LUL", "<3", "2", "hype!"], ems = [["25", "Kappa"], ["305954156", "PogChamp"], ["425618", "LUL"], ["9", "<3"]];
+      let k = 0; liveDemo = setInterval(() => { k++; const e = ems[k % ems.length]; onMsg({ login: "viewer" + (k % 9), text: words[k % words.length], emotes: k % 2 ? [[e[0], 0, e[1].length - 1]] : [] }); }, 380);
+      return;
+    }
+    if (!channel) return;
+    const connect = () => {
+      const ws = new WebSocket("wss://irc-ws.chat.twitch.tv:443"); liveSock = ws;
+      ws.onopen = () => { ws.send("CAP REQ :twitch.tv/tags"); ws.send("PASS SCHMOOPIIE"); ws.send("NICK justinfan" + (10000 + Math.floor(Math.random() * 80000))); ws.send("JOIN #" + channel); };
+      ws.onmessage = ev => {
+        for (const raw of String(ev.data).split("\r\n")) {
+          if (!raw) continue;
+          if (raw.startsWith("PING")) { ws.send("PONG :tmi.twitch.tv"); continue; }
+          let line = raw, tags = {};
+          if (line[0] === "@") { const sp = line.indexOf(" "); line.slice(1, sp).split(";").forEach(kv => { const i = kv.indexOf("="); tags[kv.slice(0, i)] = kv.slice(i + 1); }); line = line.slice(sp + 1); }
+          const m = /^:([^!]+)![^ ]+ PRIVMSG #[^ ]+ :(.*)$/.exec(line); if (!m) continue;
+          const emotes = []; (tags.emotes || "").split("/").filter(Boolean).forEach(part => { const [id, spots] = part.split(":"); (spots || "").split(",").forEach(r => { const [a, b] = r.split("-").map(Number); if (Number.isFinite(a)) emotes.push([id, a, b]); }); });
+          onMsg({ login: m[1].toLowerCase(), text: m[2], emotes });
+        }
+      };
+      ws.onclose = () => { if (liveSock === ws) setTimeout(connect, 5000); };
+    };
+    connect();
+  }
+  const emoteUrl = id => "https://static-cdn.jtvnw.net/emoticons/v2/" + encodeURIComponent(id) + "/default/dark/3.0";
+  const EMOJI = /\p{Extended_Pictographic}/u;
+
+  /** Emotes from chat fly across the whole screen. */
+  function emoteWall(c) {
+    const wall = el("div", "ewall"), size = Math.max(24, Math.min(112, c.size || 56)), max = Math.max(10, Math.min(80, c.max || 40)), dur = Math.max(2, Math.min(12, c.duration || 5));
+    const fly = (src, glyph) => {
+      if (wall.children.length >= max) return;
+      const e = src ? el("img", "em") : el("span", "em em-g", glyph); if (src) { e.src = src; e.alt = ""; }
+      e.style.width = e.style.height = size + "px"; if (!src) e.style.fontSize = size * 0.85 + "px";
+      const W = innerWidth, H = innerHeight, x = Math.random() * (W - size), style = c.style || "rain";
+      wall.append(e);
+      const frames = style === "rise" ? [{ transform: `translate(${x}px, ${H + size}px)` }, { transform: `translate(${x + (Math.random() - 0.5) * 200}px, ${-size * 2}px)` }]
+        : style === "bounce" ? (() => { const y0 = Math.random() * H * 0.4; return [{ transform: `translate(${-size}px, ${y0}px)` }, { transform: `translate(${W * 0.33}px, ${H - size}px)`, offset: 0.33 }, { transform: `translate(${W * 0.66}px, ${H * 0.35}px)`, offset: 0.62 }, { transform: `translate(${W + size}px, ${H - size}px)` }]; })()
+        : [{ transform: `translate(${x}px, ${-size * 2}px) rotate(0deg)` }, { transform: `translate(${x + (Math.random() - 0.5) * 160}px, ${H + size}px) rotate(${(Math.random() - 0.5) * 540}deg)` }];
+      const a = e.animate(frames, { duration: dur * 1000 * (0.8 + Math.random() * 0.4), easing: style === "rain" ? "cubic-bezier(.4,0,.8,.6)" : "ease-in-out" });
+      a.onfinish = () => e.remove();
+    };
+    liveChat(c.channel, m => {
+      let n = 0;
+      for (const [id] of m.emotes) { if (n++ >= 5) break; fly(emoteUrl(id)); }
+      if (c.emoji !== false) for (const ch of Array.from(m.text)) { if (n >= 5) break; if (EMOJI.test(ch)) { fly(null, ch); n++; } }
+    });
+    if (!demo && !c.channel) wall.append(el("div", "card ewall-tip", "Set your Twitch channel in the studio"));
+    return wall;
+  }
+
+  /** A bar that fills up as chat gets busier. */
+  function hypeMeter(c, card, timers) {
+    card.classList.add("hype");
+    const win = Math.max(30, Math.min(300, c.window || 60)) * 1000, goal = Math.max(5, c.goal || 60), hits = [];
+    const head = el("div", "bartop"), lvl = el("span", "val"), label = el("div", "label", c.label || "Hype meter"); head.append(label, lvl);
+    const track = el("div", "track"), fill = el("div", "fill"); track.append(fill);
+    const rate = el("div", "nums"); card.append(head, track); if (c.showRate !== false) card.append(rate);
+    let wasFull = false;
+    const paint = () => {
+      const now = Date.now(); while (hits.length && now - hits[0][0] > win) hits.shift();
+      const score = hits.reduce((t, h) => t + h[1], 0), perMin = score * 60000 / win, pct = Math.min(100, Math.round(perMin / goal * 100)), level = Math.min(5, Math.floor(pct / 20) + (pct >= 100 ? 0 : 0));
+      fill.style.width = pct + "%"; card.dataset.level = String(level);
+      lvl.textContent = pct >= 100 ? "MAX HYPE 🔥" : "Level " + Math.max(1, Math.ceil(pct / 20 || 1));
+      rate.textContent = Math.round(perMin) + " messages a minute";
+      if (pct >= 100 && !wasFull && c.celebrate !== false) { celebrated = false; confetti(card); blip("fanfare", 50); }
+      wasFull = pct >= 100;
+    };
+    liveChat(c.channel, m => { hits.push([Date.now(), 1 + Math.min(4, m.emotes.length) * 0.5]); });
+    paint(); timers.push(setInterval(paint, 500));
+    if (!demo && !c.channel) rate.textContent = "Set your Twitch channel in the studio";
+  }
+
+  /** Viewers vote by typing an option's number in chat. One vote each; changing your mind moves your vote. */
+  function chatVote(c, card, timers) {
+    card.classList.add("cvote");
+    const opts = (c.options || []).filter(Boolean).slice(0, 6), votes = new Map(), open = c.open !== false;
+    card.append(el("div", "label", c.question || "Vote in chat!"));
+    const rows = el("div", "rows"), foot = el("div", "nums"); card.append(rows, foot);
+    if (opts.length < 2) { rows.append(el("div", "nums", "Add at least two options in the studio")); return; }
+    const bars = opts.map((o, i) => { const b = el("div", "bar"), top = el("div", "bartop"), who = el("span", "who", (i + 1) + ". " + o), val = el("span", "val"), tr = el("div", "track"), f = el("div", "fill"); top.append(who, val); tr.append(f); b.append(top, tr); rows.append(b); return { b, val, f }; });
+    const paint = () => {
+      const counts = opts.map(() => 0); for (const v of votes.values()) counts[v]++;
+      const total = counts.reduce((a, b) => a + b, 0), best = Math.max(...counts);
+      bars.forEach((x, i) => { const pct = total ? Math.round(counts[i] / total * 100) : 0; x.f.style.width = pct + "%"; x.val.textContent = (c.showPercent !== false ? pct + "% · " : "") + counts[i]; x.b.classList.toggle("win", !open && total > 0 && counts[i] === best); });
+      foot.textContent = open ? `Type ${opts.map((_, i) => i + 1).join(", ").replace(/, (\d)$/, " or $1")} in chat · ${total} vote${total === 1 ? "" : "s"}` : `Voting closed · ${total} vote${total === 1 ? "" : "s"}`;
+    };
+    if (open) liveChat(c.channel, m => {
+      const t = m.text.trim().toLowerCase(), num = /^#?([1-6])\b/.exec(t), byName = opts.findIndex(o => o.toLowerCase() === t);
+      const i = num ? Number(num[1]) - 1 : byName; if (i < 0 || i >= opts.length) return;
+      votes.set(m.login, i); paint();
+    });
+    paint(); timers.push(setInterval(paint, 2000));
+  }
+
   /** One card for one overlay. Used on its own and, for a scene, once per overlay in the rotation. */
   function build(kind, c, d, timers) {
+    if (kind === "emotes") return emoteWall(c);
     const card = el("div", "card" + (c.showBorder ? " bordered" : "") + (c.shadow ? " shadow" : ""));
     look(c, card);
+    if (kind === "hype") { hypeMeter(c, card, timers); return card; }
+    if (kind === "chatvote") { chatVote(c, card, timers); return card; }
     if (kind === "goal") {
       const head = el("div", "head"); head.append(el("div", "label", c.label || "Goal"));
       const nums = el("div", "nums"); const cur = el("b", "", n(d.current));
@@ -357,7 +460,7 @@
   if (demo) {
     // The studio preview: everything comes from the address, nothing is fetched.
     let c = {}, v = {}; try { c = JSON.parse(q.get("c") || "{}"); v = JSON.parse(q.get("v") || "{}"); } catch { /* an empty preview is fine */ }
-    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker"].includes(q.get("k")) ? q.get("k") : "goal";
+    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote"].includes(q.get("k")) ? q.get("k") : "goal";
     const demoSongs = [["Midnight City", "M83", "alex"], ["Blinding Lights", "The Weeknd", "sam"], ["Levitating", "Dua Lipa", null], ["Mr. Brightside", "The Killers", "riley"], ["Take On Me", "a-ha", null], ["Dreams", "Fleetwood Mac", "jordan"], ["Sweater Weather", "The Neighbourhood", null], ["Electric Feel", "MGMT", "alex"], ["Heat Waves", "Glass Animals", null], ["Riptide", "Vance Joy", "sam"]];
     const target = Math.max(1, Number(c.target) || 100), current = Number(v.current) || 0;
     if (kind === "alerts") {

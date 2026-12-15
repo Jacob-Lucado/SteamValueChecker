@@ -93,7 +93,7 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
         if (m.command === "RECONNECT") return disconnect();
         if (m.command !== "PRIVMSG" || !m.channel) return;
         if (m.nick === botLogin) return;
-        const cmd = /^!(enter|song|lastsong|prevsong|queue|songlist)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
+        const cmd = /^!(enter|song|lastsong|prevsong|queue|songlist|setlist|playlist)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
         if (!cmd) return;
         if (cmd === "enter") { if (wanted.get(m.channel)?.giveawayId) handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`)); return; }
         const w = wanted.get(m.channel); if (!w?.sfy) return;
@@ -108,6 +108,11 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
         if (cmd === "lastsong" || cmd === "prevsong") {
             const last = (db.streamifyRecent?.(w.sfy, 2) ?? [])[1];
             return say(m.channel, last ? `⏮️ Last song: ${song(last)}${last.requester ? ` (requested by ${clip(last.requester, 30)})` : ""}` : "Nothing before this one yet.");
+        }
+        if (cmd === "setlist" || cmd === "playlist") {
+            const link = db.streamifyLink?.(w.sfy);
+            if (!link?.uuid || db.getMeta?.(`sfyset:${w.sfy}`) !== "1") return say(m.channel, "The setlist isn't public on this channel.");
+            return say(m.channel, `🎶 Every song from today's stream: ${site || "https://steamvaluechecker.com"}/streamify/setlist/${link.uuid}`);
         }
         const q = db.streamifyQueue?.(w.sfy, 5) ?? [];
         say(m.channel, q.length ? `📋 Up next: ${q.slice(0, 3).map((r, i) => `${i + 1}. ${song(r)}`).join(" | ")}${q.length > 3 ? ` (+${q.length - 3} more)` : ""}` : "The request queue is empty. Ask for a song with !sr");

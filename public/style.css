@@ -3176,3 +3176,4 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .ovs-socials { display: grid; gap: 8px; margin-bottom: 8px; }
 .ovs-socials .row { gap: 6px; }
 .ovs-url { flex: 1; min-width: 0; font-size: 12px; }
+.sfy-setlist { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line, rgba(148,176,214,.14)); }

@@ -30,8 +30,17 @@ Turn on **Chat commands** on your [Streamify page](https://steamvaluechecker.com
 | `!song` | What's playing now, and who requested it |
 | `!lastsong` | The song before this one |
 | `!queue` | The next few requests |
+| `!setlist` | A link to today's setlist, if you made it public |
 
 Your Twitch channel needs to be linked in your Discord server first (`/stream link`).
+
+### Public setlist
+
+Turn on **Public setlist** on your Streamify page and viewers get a page with every song you played each stream: the time, who requested it, and Spotify and YouTube links to find it. It's private until you turn it on.
+
+### Chat-driven overlays
+
+Overlay studio also has overlays that react to your Twitch chat directly: **Twitch chat**, **Emote wall** (emotes fly across the screen), **Hype meter** (fills up as chat gets busy) and **Chat vote** (viewers type 1, 2, 3 to vote).
 
 ---
 

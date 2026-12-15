@@ -164,6 +164,14 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             send(res, 200, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=600", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": pageCsp(html) }); return true;
         }
         if (req.method === "GET" && path === "/streamify/queue") { send(res, 200, QUEUE_PAGE, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": QUEUE_CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" }); return true; }
+        const setAt = path.match(/^\/streamify\/setlist\/([A-Za-z0-9-]{8,64})$/);
+        if (req.method === "GET" && setAt) {
+            const link = db.streamifyByUuid(setAt[1]);
+            const on = link && db.getMeta?.(`sfyset:${link.user_id}`) === "1";
+            const html = on ? setlistPage(db, link, url.searchParams.get("day"), setAt[1]) : setlistPage(null);
+            send(res, on ? 200 : 404, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": pageCsp(html), "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
+            return true;
+        }
         if (path.startsWith("/streamify/")) return false; // anything else under /streamify is the dashboard page itself
 
         // ----- the app's API -----
@@ -253,6 +261,40 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
 /** A tight policy for our own self-contained pages: only their exact inline script and style may run. */
 const hashes = (html, tag) => [...html.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g"))].map(m => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join(" ");
 export const pageCsp = html => `default-src 'none'; script-src ${hashes(html, "script") || "'none'"}; style-src ${hashes(html, "style") || "'none'"}; img-src 'self' https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+
+/** A stream's setlist for viewers: every song played that day, with who asked for it and links to find it. Only when the streamer turned it on. */
+function setlistPage(db, link, dayParam, uuid) {
+    const head = title => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(title)}</title><meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/streamify/logo.png"><style>
+:root{--bg:#0f1724;--panel:#162134;--line:rgba(148,176,214,.14);--text:#cdd9e8;--muted:#8396ad;--accent:#4da3ff;--accent2:#7c6cff;--head:#eef4fb}
+@media (prefers-color-scheme:light){:root{--bg:#e4eaf3;--panel:#f4f7fb;--line:rgba(20,40,80,.2);--text:#1f2d44;--muted:#4a5c75;--accent:#165fc0;--accent2:#6a55ec;--head:#0f1b2d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px}h1{display:flex;align-items:center;gap:12px;margin:0 0 4px;color:var(--head);font-size:26px}h1 img{width:34px;height:34px;border-radius:9px}
+p.sub{margin:0 0 16px;color:var(--muted)}.days{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.days a{padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--text);text-decoration:none;font-size:13.5px}.days a.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.stats{display:flex;gap:10px;margin:0 0 18px;flex-wrap:wrap}.stats div{flex:1;min-width:120px;padding:12px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}.stats b{display:block;font-size:22px;color:var(--head)}.stats span{color:var(--muted);font-size:13px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}li{display:grid;grid-template-columns:58px 48px 1fr auto;gap:12px;align-items:center;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+li time{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}li img,li .ph{width:48px;height:48px;border-radius:9px;object-fit:cover;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+li>div{min-width:0}li b{display:block;color:var(--head);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li span{color:var(--muted);font-size:13.5px}li .req{color:var(--accent);font-size:12.5px}
+li .find{display:flex;gap:6px}li .find a{font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);color:var(--text);text-decoration:none}
+.empty{padding:28px;text-align:center;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:14px}footer{margin-top:24px;color:var(--muted);font-size:13px;text-align:center}footer a{color:var(--accent)}
+@media (max-width:560px){li{grid-template-columns:48px 1fr}li time,li .find{display:none}}
+</style></head><body><main>`;
+    const foot = `<footer>Made with <a href="https://steamvaluechecker.com/streamify">Streamify</a></footer></main></body></html>`;
+    if (!db) return head("Setlist · Streamify") + `<h1><img src="/streamify/logo.png" alt="">Setlist</h1><div class="empty">This setlist isn't public.</div>` + foot;
+    const DAY = 86400_000, days = db.streamifyDays(link.user_id, Date.now() - 60 * DAY).slice(0, 14);
+    const picked = /^\d{4}-\d{2}-\d{2}$/.test(dayParam ?? "") ? dayParam : days[0] ? new Date(days[0].day * DAY).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const from = Date.parse(picked + "T00:00:00Z"), plays = Number.isFinite(from) ? db.streamifyPlaysBetween(link.user_id, from, from + DAY, 400) : [];
+    const people = new Set(plays.filter(p => p.requester).map(p => p.requester)), reqs = plays.filter(p => p.requester).length;
+    const pretty = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+    const q = p => encodeURIComponent(`${p.title} ${p.artist ?? ""}`.trim());
+    const rows = plays.map(p => `<li><time data-at="${p.at}">${new Date(p.at).toISOString().slice(11, 16)}</time>${p.cover && /^https:\/\//.test(p.cover) ? `<img src="${escHtml(p.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="ph"></div>`}<div><b>${escHtml(p.title)}</b><span>${escHtml(p.artist ?? "")}</span>${p.requester ? `<div class="req">requested by ${escHtml(p.requester)}</div>` : ""}</div><div class="find"><a href="https://open.spotify.com/search/${q(p)}" target="_blank" rel="noopener">Spotify</a><a href="https://music.youtube.com/search?q=${q(p)}" target="_blank" rel="noopener">YouTube</a></div></li>`).join("");
+    const dayLinks = days.map(d => { const iso = new Date(d.day * DAY).toISOString().slice(0, 10); return `<a href="/streamify/setlist/${escHtml(uuid)}?day=${iso}"${iso === picked ? ' class="on"' : ""}>${escHtml(pretty(iso))}</a>`; }).join("");
+    return head(`Setlist for ${pretty(picked)} · Streamify`) + `<h1><img src="/streamify/logo.png" alt="">Stream setlist</h1><p class="sub">Every song played on ${escHtml(pretty(picked))}, in order.</p>`
+        + (dayLinks ? `<nav class="days">${dayLinks}</nav>` : "")
+        + `<div class="stats"><div><b>${plays.length}</b><span>songs</span></div><div><b>${reqs}</b><span>requests</span></div><div><b>${people.size}</b><span>people requested</span></div></div>`
+        + (rows ? `<ol>${rows}</ol>` : `<div class="empty">No songs that day.</div>`)
+        + `<script>document.querySelectorAll("time[data-at]").forEach(function(t){var d=new Date(Number(t.dataset.at));t.textContent=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});});</script>` + foot;
+}
 
 /** The app's "open the queue in a browser" page: the open song requests, refreshed every few seconds. */
 function queuePage() {

@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.260", date: "2026-12-15", title: "Chat-powered overlays and a public setlist", items: [
+        "**Emote wall.** Emotes (and emoji) from your Twitch chat rain down, float up or bounce across your screen. Pick the size, how many can be on screen and how long they stay.",
+        "**Hype meter.** A bar that fills as chat gets busier and drains when it goes quiet, with levels, a messages-a-minute readout and confetti at max hype.",
+        "**Chat vote.** Ask a question with up to six options and viewers vote by typing 1, 2, 3 (or the option) in chat. One vote each, live bars, and a winner when you close it.",
+        "**Public setlist.** Turn it on from your Streamify page and viewers get a page with every song from each stream: when it played, who requested it, and links to find it on Spotify and YouTube.",
+        "New **!setlist** chat command posts the link (with Streamify chat commands on)."
+    ] },
     { version: "2026.12.259", date: "2026-12-15", title: "Overlay studio and Streamify: lots more for your stream", items: [
         "**Twitch chat overlay.** Your chat on screen with emotes, badges and name colors. Pick how many lines show, whether messages fade out, and hide !commands and bots. Messages mods delete disappear from it too.",
         "**Counter overlay** for deaths, wins or anything else. Bump it from the studio, or point a Stream Deck button at its private control links (+1, −1 and reset).",

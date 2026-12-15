@@ -146,3 +146,24 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 .ov .cl .cm.act { font-style: italic; }
 .ov .cl .ce { height: 1.6em; vertical-align: middle; margin: -0.2em 1px; }
 .ov .card.chatbox.bubbles .cl { background: color-mix(in srgb, var(--bg) 70%, transparent); border-radius: 12px; padding: 6px 10px; }
+
+/* emote wall */
+.ewall { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.ewall .em { position: absolute; left: 0; top: 0; object-fit: contain; will-change: transform; filter: drop-shadow(0 4px 8px rgba(0,0,0,.35)); }
+.ewall .em-g { display: grid; place-items: center; line-height: 1; }
+.ewall .ewall-tip { position: absolute; left: 20px; top: 20px; }
+
+/* hype meter */
+.ov .card.hype .track { height: 18px; }
+.ov .card.hype .fill { transition: width .5s ease, background .5s; }
+.ov .card.hype[data-level="1"] .fill { background: #4dabf7; }
+.ov .card.hype[data-level="2"] .fill { background: #51cf66; }
+.ov .card.hype[data-level="3"] .fill { background: #fcc419; }
+.ov .card.hype[data-level="4"] .fill { background: #ff922b; }
+.ov .card.hype[data-level="5"] .fill { background: linear-gradient(90deg, #ff6b6b, #f06595, #cc5de8); animation: hypepulse .8s ease-in-out infinite alternate; }
+.ov .card.hype[data-level="5"] .val { color: #ff6b6b; font-weight: 800; }
+@keyframes hypepulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+
+/* chat vote */
+.ov .card.cvote .rows { margin-top: 10px; }
+.ov .card.cvote .fill { transition: width .6s cubic-bezier(.2,1,.3,1); }

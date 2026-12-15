@@ -26,6 +26,7 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
                 plays30: db.streamifyPlayCount(userId, t - 30 * DAY), playsAll: db.streamifyPlayCount(userId, 0),
                 songs: top(userId, "song", t - 30 * DAY, 10), requesters: top(userId, "requester", t - 30 * DAY, 10)
             },
+            setlist: { on: db.getMeta(`sfyset:${userId}`) === "1", path: l?.uuid ? `/streamify/setlist/${l.uuid}` : null },
             chat: { on: db.getMeta(`sfychat:${userId}`) === "1", channel: (db.allStreamLinks?.() ?? []).find(x => x.user_id === String(userId) && x.platform === "twitch")?.handle ?? null },
             days: db.streamifyDays(userId, dayStart(t) - 89 * DAY).map(d => ({ day: new Date(d.day * DAY).toISOString().slice(0, 10), plays: d.plays, requests: d.requests }))
         };
@@ -68,6 +69,11 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
         "POST /api/streamify/chat": async (req, body) => {
             const s = session(req);
             db.setMeta(`sfychat:${s.userId}`, body.on ? "1" : "0");
+            return overview(s.userId);
+        },
+        "POST /api/streamify/setlist": async (req, body) => {
+            const s = session(req);
+            db.setMeta(`sfyset:${s.userId}`, body.on ? "1" : "0");
             return overview(s.userId);
         },
         "POST /api/streamify/queue/clear": async req => {
