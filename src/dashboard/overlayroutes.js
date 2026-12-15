@@ -83,6 +83,9 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
                 let rows = (db.streamifyTop?.(o.user_id, field, since, o.config.what === "artists" ? 200 : o.config.limit) ?? []).map(r => { const [title, artist] = String(r.k ?? "").split("\u001f"); return { title, artist: artist ?? "", n: r.n, cover: r.cover ?? null }; });
                 if (o.config.what === "artists") { const by = new Map(); for (const r of rows) if (r.artist) by.set(r.artist, (by.get(r.artist) ?? 0) + r.n); rows = [...by].sort((a, b) => b[1] - a[1]).slice(0, o.config.limit).map(([artist, n]) => ({ title: artist, artist: "", n })); }
                 data = { rows, linked: Boolean(db.streamifyLink?.(o.user_id)) };
+            } else if (o.kind === "songvote") {
+                const np = db.streamifyNow?.(o.user_id);
+                data = np && np.title && now() - np.at < 10 * 60_000 ? { song: { title: np.title, artist: np.artist ?? "", cover: np.cover ?? null } } : { song: null, linked: Boolean(db.streamifyLink?.(o.user_id)) };
             } else if ((o.kind === "ticker" && o.config.withSong) || (o.kind === "screen" && o.config.showSong)) {
                 const np = db.streamifyNow?.(o.user_id);
                 data = { song: np && np.title && now() - (np.updated ?? np.at ?? 0) < 10 * 60_000 ? { title: np.title, artist: np.artist ?? "" } : null };
@@ -120,6 +123,22 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
             const guildId = body.guild_id ? String((await streamAccess(s, body.guild_id)).id) : null;
             const wants = (kind, cfg) => kind === "stats" || kind === "alerts" || kind === "board" || kind === "playing" || kind === "poll" || (kind === "goal" && ["members", "boosts"].includes(cfg?.source));
             try {
+                if (action === "kit") { // a starter kit: a matching set of overlays for one kind of stream, in one click
+                    const kits = {
+                        music: [["song", null], ["requests", {}], ["history", {}], ["topsongs", {}], ["songvote", {}], ["ticker", { withSong: true, messages: ["Request a song with !sr"] }], ["screen", { preset: "starting" }], ["screen", { preset: "brb" }]],
+                        gaming: [["twalerts", {}], ["uptime", {}], ["counter", { label: "Deaths", icon: "💀" }], ["chat", {}], ["socials", {}], ["screen", { preset: "starting" }], ["screen", { preset: "brb" }], ["screen", { preset: "ending" }]],
+                        chatting: [["chat", { bubbles: true }], ["effects", {}], ["hype", {}], ["welcome", {}], ["chatvote", {}], ["wheel", {}], ["socials", {}], ["screen", { preset: "starting" }]],
+                        subathon: [["subathon", {}], ["twalerts", {}], ["goal", { source: "twsubs", label: "Sub goal", target: 100 }], ["topchat", {}], ["effects", {}], ["screen", { preset: "brb" }]]
+                    };
+                    const kit = kits[String(body.kit)]; if (!kit) throw new HttpError(400, "Pick a kit.");
+                    const max = isSupporter(db, s.userId, now()) ? MAX_SUPPORTER_OVERLAYS : undefined, channel = /^[a-z0-9_]{3,25}$/.test(String(body.channel ?? "")) ? String(body.channel) : "";
+                    let made = 0, first = null;
+                    for (const [kind, cfg] of kit) {
+                        if (kind === "song" || !OVERLAY_KINDS.includes(kind)) continue;
+                        try { const t = db.createOv(s.userId, kind, { config: { ...cfg, ...(channel ? { channel } : {}) }, max }); first ??= t; made++; } catch (e) { if (!made) throw new HttpError(400, e.message); break; }
+                    }
+                    return { made, token: first };
+                }
                 if (action === "applylook") { // a look pack: the same colors, font and shape on every overlay at once
                     const keys = ["accent", "text", "muted", "bg", "border", "bgOpacity", "font", "radius", "theme", "showBorder", "shadow"], look = {};
                     for (const k of keys) if (body.look?.[k] !== undefined) look[k] = body.look[k];
@@ -234,6 +253,14 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
             else if (o.kind === "focus" && doIt === "reset") Object.assign(c, { startedAt: 0, paused: false, pausedAt: 0, skip: 0 });
             else throw new HttpError(400, "That isn't something this overlay can do.");
             db.updateOv(o.user_id, o.token, { config: c });
+            return { ok: true };
+        },
+        // The song rating overlay saves chat's votes onto the song in the streamer's history (the setlist shows them).
+        "POST /api/ov/songvote": async (req, body, url) => {
+            if (!overlayLimit.hit(clientIp(req)).ok) throw new HttpError(429, "Slow down a little.");
+            const o = db.ovByToken(String(url.searchParams.get("token") ?? ""));
+            if (!o || o.kind !== "songvote") throw new HttpError(404, "That overlay link isn't valid.");
+            db.rateStreamifyPlay?.(o.user_id, String(body.title ?? ""), Number(body.likes) || 0, Number(body.dislikes) || 0);
             return { ok: true };
         },
         // What the OBS page asks for every few seconds. Only the chosen look and the numbers on screen, nothing about the owner.

@@ -3177,3 +3177,4 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .ovs-socials .row { gap: 6px; }
 .ovs-url { flex: 1; min-width: 0; font-size: 12px; }
 .sfy-setlist { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line, rgba(148,176,214,.14)); }
+.ovs-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; } .ovs-gname { width: 100%; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted, #8396ad); } .ovs-kits input { width: 100%; margin: 6px 0; }

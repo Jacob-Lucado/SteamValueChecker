@@ -158,8 +158,10 @@ export function streamifyStore({ run, get, all, clean, now }) {
             return all("SELECT CAST(at / 86400000 AS INTEGER) AS day, COUNT(*) AS plays, COUNT(requester) AS requests FROM streamify_plays WHERE user_id = ? AND at >= ? GROUP BY day ORDER BY day DESC", String(userId), sinceMs).map(clean);
         },
         streamifyPlaysBetween(userId, from, to, limit = 300) {
-            return all("SELECT at, title, artist, requester, cover, player FROM streamify_plays WHERE user_id = ? AND at >= ? AND at < ? ORDER BY at LIMIT ?", String(userId), from, to, limit).map(clean);
+            return all("SELECT at, title, artist, requester, cover, player, likes, dislikes FROM streamify_plays WHERE user_id = ? AND at >= ? AND at < ? ORDER BY at LIMIT ?", String(userId), from, to, limit).map(clean);
         },
+        /** Saves chat's votes on the most recent play of a song. */
+        rateStreamifyPlay(userId, title, likes, dislikes) { run("UPDATE streamify_plays SET likes = ?, dislikes = ? WHERE rowid = (SELECT rowid FROM streamify_plays WHERE user_id = ? AND title = ? ORDER BY at DESC LIMIT 1)", Math.max(0, Math.min(100000, likes | 0)), Math.max(0, Math.min(100000, dislikes | 0)), String(userId), String(title).slice(0, 300)); },
         streamifyRecent(userId, limit = 5) { return all("SELECT at, title, artist, requester, cover FROM streamify_plays WHERE user_id = ? ORDER BY at DESC LIMIT ?", String(userId), limit).map(clean); },
         streamifyPlayCount(userId, sinceMs = 0) { return Number(get("SELECT COUNT(*) AS n FROM streamify_plays WHERE user_id = ? AND at >= ?", String(userId), sinceMs)?.n ?? 0); },
         clearStreamifyHistory(userId) { run("DELETE FROM streamify_plays WHERE user_id = ?", String(userId)); },

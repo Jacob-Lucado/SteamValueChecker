@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.265", date: "2026-12-15", title: "Starter kits, a stream control panel and song ratings", items: [
+        "**Starter kits.** One click sets up a full matching set of overlays for your kind of stream: Music, Gaming, Just chatting or Subathon. Add your Twitch channel and the chat-powered ones are ready to go.",
+        "**Stream control panel** at steamvaluechecker.com/dock. Big buttons for everything you steer live (counters, goals, the wheel, chat votes, countdowns, the subathon and focus timers, test alerts). Use it on your phone, or add it to OBS as a custom browser dock.",
+        "**Song rating overlay.** Chat votes on the song Streamify is playing with !like and !dislike (or 🔥 and 💩, or your own words). One vote per viewer per song.",
+        "**Ratings on your setlist.** Votes are saved with each song, so your public setlist shows them and crowns chat's favorite song of the stream.",
+        "Overlay studio's list of overlays is now grouped: Twitch, Music, Stream, Discord server and Steam."
+    ] },
     { version: "2026.12.264", date: "2026-12-15", title: "Twitch alerts, subathon timers, chat effects and a song request page", items: [
         "**Twitch alerts overlay.** Pop-ups for subs, resubs, gift subs, raids and cheers, with your own messages, sounds, confetti and the viewer's message. Twitch announces all of these in chat, so there's nothing to log in to. Send test alerts from the studio.",
         "**Subathon timer.** A countdown that subs, gift subs, bits and raids add time to, with your own minutes for each (tier 2 and 3 count extra) and an optional limit. Start, add time, pause and resume from the studio or a Stream Deck.",

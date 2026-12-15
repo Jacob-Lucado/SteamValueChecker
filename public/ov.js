@@ -140,7 +140,7 @@
     if (liveSock) { liveSock.onclose = null; try { liveSock.close(); } catch { /* closed */ } liveSock = null; }
     clearInterval(liveDemo);
     if (demo) {
-      const words = ["1", "2", "PogChamp", "lol", "3", "Kappa", "1", "gg", "LUL LUL", "<3", "2", "hype!"], ems = [["25", "Kappa"], ["305954156", "PogChamp"], ["425618", "LUL"], ["9", "<3"]];
+      const words = ["1", "2", "PogChamp", "!like", "3", "Kappa", "+1", "gg", "LUL LUL", "<3", "!dislike", "🔥"], ems = [["25", "Kappa"], ["305954156", "PogChamp"], ["425618", "LUL"], ["9", "<3"]];
       let k = 0; liveDemo = setInterval(() => { k++; const e = ems[k % ems.length]; onMsg({ login: "viewer" + (k % 9), name: ["Alex", "Sam", "Riley", "Jordan", "Casey", "Morgan", "Taylor", "Drew", "Kai"][k % 9], text: k % 4 === 0 ? "!join" : k % 7 === 0 ? ["!confetti", "!hearts", "!hype"][k % 3] : words[k % words.length], badges: ["subscriber"], emotes: k % 2 ? [[e[0], 0, e[1].length - 1]] : [] }); }, 380);
       return;
     }
@@ -434,6 +434,32 @@
     tick(); timers.push(setInterval(tick, 500));
   }
 
+  // ---- song rating: chat votes on the song Streamify is playing; the votes are saved to the streamer's setlist ----
+  const sv = { title: null, votes: new Map(), sent: "", listening: false, cfg: null };
+  function svSend() {
+    if (demo || !sv.title) return;
+    let likes = 0, dislikes = 0; for (const v of sv.votes.values()) v > 0 ? likes++ : dislikes++;
+    const key = sv.title + ":" + likes + ":" + dislikes; if (key === sv.sent || (!likes && !dislikes)) return; sv.sent = key;
+    fetch("/api/ov/songvote?token=" + encodeURIComponent(q.get("token") || ""), { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "dashboard" }, body: JSON.stringify({ title: sv.title, likes, dislikes }) }).catch(() => {});
+  }
+  function songVote(c, d, card, timers) {
+    card.classList.add("songvote");
+    const song = d.song;
+    if (!song) { if (c.hideIdle !== false) card.style.display = "none"; card.append(el("div", "label", c.label || "Rate this song"), el("div", "nums", d.linked === false ? "Link Streamify on your Streamify page" : "No music right now")); return; }
+    if (sv.title !== song.title) { svSend(); sv.title = song.title; sv.votes = new Map(); sv.sent = ""; }
+    sv.cfg = c;
+    const top = el("div", "svtop");
+    if (c.showArt !== false) { const a = el("div", "hart", "♪"); if (song.cover && /^https:\/\//.test(song.cover)) { const im = el("img"); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = song.cover; a.textContent = ""; a.append(im); } top.append(a); }
+    const tx = el("div", "htext"); tx.append(el("div", "label", c.label || "Rate this song"), el("div", "htitle", song.title + (song.artist ? " · " + song.artist : ""))); top.append(tx); card.append(top);
+    const bar = el("div", "svbar"), up = el("div", "svup"), down = el("div", "svdown"); bar.append(up, down);
+    const counts = el("div", "bartop"), l = el("span", "who"), r = el("span", "val"); counts.append(l, r);
+    const words = s => String(s || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean), likeW = words(c.likeWords), disW = words(c.dislikeWords);
+    card.append(bar, counts, el("div", "nums", "Type " + (likeW[0] || "!like") + " or " + (disW[0] || "!dislike") + " in chat"));
+    const paint = () => { let a = 0, b = 0; for (const v of sv.votes.values()) v > 0 ? a++ : b++; const tot = a + b, pa = tot ? Math.round(a / tot * 100) : 50; up.style.width = pa + "%"; down.style.width = (100 - pa) + "%"; l.textContent = "👍 " + a; r.textContent = b + " 👎"; };
+    if (!sv.listening) { sv.listening = true; liveChat(c.channel, m => { const t = m.text.trim().toLowerCase(), w = sv.cfg ? words(sv.cfg.likeWords) : likeW, x = sv.cfg ? words(sv.cfg.dislikeWords) : disW; if (w.includes(t)) sv.votes.set(m.login, 1); else if (x.includes(t)) sv.votes.set(m.login, -1); }); }
+    paint(); timers.push(setInterval(paint, 700)); timers.push(setInterval(svSend, 20000));
+  }
+
   /** One card for one overlay. Used on its own and, for a scene, once per overlay in the rotation. */
   function build(kind, c, d, timers) {
     if (kind === "emotes") return emoteWall(c);
@@ -447,6 +473,7 @@
     if (kind === "wheel") { wheel(c, card, timers); return card; }
     if (kind === "subathon") { subathon(c, d, card, timers); return card; }
     if (kind === "focus") { focusTimer(c, card, timers); return card; }
+    if (kind === "songvote") { songVote(c, d, card, timers); return card; }
     if (kind === "topchat") { topChatters(c, card, timers); return card; }
     if (kind === "clock") {
       card.classList.add("clockcard");
@@ -725,7 +752,7 @@
   } else if (demo) {
     // The studio preview: everything comes from the address, nothing is fetched.
     let c = {}, v = {}; try { c = JSON.parse(q.get("c") || "{}"); v = JSON.parse(q.get("v") || "{}"); } catch { /* an empty preview is fine */ }
-    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat", "clock", "uptime", "twalerts", "subathon", "effects", "focus"].includes(q.get("k")) ? q.get("k") : "goal";
+    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat", "clock", "uptime", "twalerts", "subathon", "effects", "focus", "songvote"].includes(q.get("k")) ? q.get("k") : "goal";
     const demoSongs = [["Midnight City", "M83", "alex"], ["Blinding Lights", "The Weeknd", "sam"], ["Levitating", "Dua Lipa", null], ["Mr. Brightside", "The Killers", "riley"], ["Take On Me", "a-ha", null], ["Dreams", "Fleetwood Mac", "jordan"], ["Sweater Weather", "The Neighbourhood", null], ["Electric Feel", "MGMT", "alex"], ["Heat Waves", "Glass Animals", null], ["Riptide", "Vance Joy", "sam"]];
     const target = Math.max(1, Number(c.target) || 100), current = Number(v.current) || 0;
     if (kind === "alerts") {
@@ -746,7 +773,7 @@
         : kind === "counter" ? { value: Number(v.current) || 7 }
         : kind === "subathon" ? (c.paused ? { endsAt: 0, paused: true, left: c.left || 7200000 } : { endsAt: Date.now() + 3 * 3600000 + 1234000, paused: false })
         : kind === "uptime" ? { live: true, started: Date.now() - 5025000, title: "Chill stream, come hang out", game: "Stardew Valley" }
-        : kind === "ticker" || kind === "screen" ? { song: { title: "Midnight City", artist: "M83" } }
+        : kind === "ticker" || kind === "screen" || kind === "songvote" ? { song: { title: "Midnight City", artist: "M83" } }
         : kind === "stats" ? { members: v.members ?? null, boosts: v.boosts ?? null } : kind === "sale" ? sale : kind === "poll" ? { on: true, question: "What should we play next?", open: true, until: Date.now() + 240000, total: 24, options: [{ title: "Deep Rock Galactic", count: 11 }, { title: "Hades II", count: 8 }, { title: "Balatro", count: 5 }] } : kind === "song" ? { on: true, title: "Midnight City", artist: "M83", cover: null, requester: "Alex", next: { title: "Starboy", artist: "The Weeknd" } } : kind === "requests" ? { rows: [{ title: "Midnight City", artist: "M83", requester: "Alex" }, { title: "Starboy", artist: "The Weeknd", requester: "Sam" }, { title: "Dreams", artist: "Fleetwood Mac", requester: "Riley" }, { title: "Blinding Lights", artist: "The Weeknd", requester: "Jo" }, { title: "Feel Good Inc.", artist: "Gorillaz", requester: "Kai" }].slice(0, c.limit || 5) } : kind === "board" ? { rows: [["Alex", 12, 4210], ["Sam", 9, 2890], ["Riley", 7, 1760], ["Jo", 5, 940], ["Kai", 3, 410]].slice(0, Math.max(3, Number(c.limit) || 5)).map(([name, level, xp]) => ({ name, level, xp })) } : kind === "price" ? { game: { title: "Hades II", price: 17.99, currency: "USD", shop: "Steam", msrp: 29.99, atl: 14.99, verdict: "lean_buy" } } : kind === "deals" ? { deals: [{ title: "Hades II", cut: 40, price: 17.99, currency: "USD" }, { title: "Balatro", cut: 25, price: 10.49, currency: "USD" }, { title: "Elden Ring", cut: 35, price: 38.99, currency: "USD" }, { title: "Hollow Knight", cut: 50, price: 7.49, currency: "USD" }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "free" ? { games: [{ title: "Hades", shop: "Epic", expiry: new Date(Date.now() + 2 * 86400000).toISOString() }, { title: "Balatro", shop: "GOG", expiry: null }, { title: "Dead Cells", shop: "Steam", expiry: new Date(Date.now() + 5 * 3600000).toISOString() }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "playing" ? { games: [{ game: "Deep Rock Galactic", count: 4, names: ["Alex", "Sam", "Riley"] }, { game: "Hades II", count: 1, names: ["Jo"] }] } : kind === "scene" ? { children: Array.isArray(v.children) ? v.children : [] } : { at: c.at, mode: c.mode };
       state = { kind, config: c, data };
       draw();

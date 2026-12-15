@@ -286,7 +286,7 @@ p.sub{margin:0 0 16px;color:var(--muted)}.days{display:flex;gap:8px;flex-wrap:wr
 ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}li{display:grid;grid-template-columns:58px 48px 1fr auto;gap:12px;align-items:center;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
 li time{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}li img,li .ph{width:48px;height:48px;border-radius:9px;object-fit:cover;background:linear-gradient(135deg,var(--accent),var(--accent2))}
 li>div{min-width:0}li b{display:block;color:var(--head);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li span{color:var(--muted);font-size:13.5px}li .req{color:var(--accent);font-size:12.5px}
-li .find{display:flex;gap:6px}li .find a{font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);color:var(--text);text-decoration:none}
+li .rate{font-size:12.5px;color:var(--muted)}.fav{margin:0 0 16px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--accent)}.fav b{color:var(--head)}.fav span{color:var(--muted)}li .find{display:flex;gap:6px}li .find a{font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);color:var(--text);text-decoration:none}
 .empty{padding:28px;text-align:center;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:14px}footer{margin-top:24px;color:var(--muted);font-size:13px;text-align:center}footer a{color:var(--accent)}
 @media (max-width:560px){li{grid-template-columns:48px 1fr}li time,li .find{display:none}}
 </style></head><body><main>`;
@@ -296,13 +296,15 @@ li .find{display:flex;gap:6px}li .find a{font-size:12px;padding:4px 8px;border-r
     const picked = /^\d{4}-\d{2}-\d{2}$/.test(dayParam ?? "") ? dayParam : days[0] ? new Date(days[0].day * DAY).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
     const from = Date.parse(picked + "T00:00:00Z"), plays = Number.isFinite(from) ? db.streamifyPlaysBetween(link.user_id, from, from + DAY, 400) : [];
     const people = new Set(plays.filter(p => p.requester).map(p => p.requester)), reqs = plays.filter(p => p.requester).length;
+    const fav = plays.filter(p => p.likes > 0).sort((a, b) => (b.likes - b.dislikes) - (a.likes - a.dislikes))[0] ?? null;
     const pretty = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
     const q = p => encodeURIComponent(`${p.title} ${p.artist ?? ""}`.trim());
-    const rows = plays.map(p => `<li><time data-at="${p.at}">${new Date(p.at).toISOString().slice(11, 16)}</time>${p.cover && /^https:\/\//.test(p.cover) ? `<img src="${escHtml(p.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="ph"></div>`}<div><b>${escHtml(p.title)}</b><span>${escHtml(p.artist ?? "")}</span>${p.requester ? `<div class="req">requested by ${escHtml(p.requester)}</div>` : ""}</div><div class="find"><a href="https://open.spotify.com/search/${q(p)}" target="_blank" rel="noopener">Spotify</a><a href="https://music.youtube.com/search?q=${q(p)}" target="_blank" rel="noopener">YouTube</a></div></li>`).join("");
+    const rows = plays.map(p => `<li><time data-at="${p.at}">${new Date(p.at).toISOString().slice(11, 16)}</time>${p.cover && /^https:\/\//.test(p.cover) ? `<img src="${escHtml(p.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="ph"></div>`}<div><b>${escHtml(p.title)}</b><span>${escHtml(p.artist ?? "")}</span>${p.requester ? `<div class="req">requested by ${escHtml(p.requester)}</div>` : ""}${p.likes || p.dislikes ? `<div class="rate">👍 ${p.likes} · 👎 ${p.dislikes}</div>` : ""}</div><div class="find"><a href="https://open.spotify.com/search/${q(p)}" target="_blank" rel="noopener">Spotify</a><a href="https://music.youtube.com/search?q=${q(p)}" target="_blank" rel="noopener">YouTube</a></div></li>`).join("");
     const dayLinks = days.map(d => { const iso = new Date(d.day * DAY).toISOString().slice(0, 10); return `<a href="/streamify/setlist/${escHtml(uuid)}?day=${iso}"${iso === picked ? ' class="on"' : ""}>${escHtml(pretty(iso))}</a>`; }).join("");
     return head(`Setlist for ${pretty(picked)} · Streamify`) + `<h1><img src="/streamify/logo.png" alt="">Stream setlist</h1><p class="sub">Every song played on ${escHtml(pretty(picked))}, in order.</p>`
         + (dayLinks ? `<nav class="days">${dayLinks}</nav>` : "")
         + `<div class="stats"><div><b>${plays.length}</b><span>songs</span></div><div><b>${reqs}</b><span>requests</span></div><div><b>${people.size}</b><span>people requested</span></div></div>`
+        + (fav ? `<div class="fav">🏆 Chat's favorite: <b>${escHtml(fav.title)}</b>${fav.artist ? " · " + escHtml(fav.artist) : ""} <span>(👍 ${fav.likes})</span></div>` : "")
         + (rows ? `<ol>${rows}</ol>` : `<div class="empty">No songs that day.</div>`)
         + `<script>document.querySelectorAll("time[data-at]").forEach(function(t){var d=new Date(Number(t.dataset.at));t.textContent=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});});</script>` + foot;
 }

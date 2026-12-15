@@ -45,3 +45,13 @@ Alerts, the wheel and chat welcome play short sounds. In OBS, Streamlabs and Mel
 ## Stream Deck and hotkeys
 
 The **Counter**, **Wheel**, **Chat vote** and **Stream screen** overlays have private control links in the studio. Point a Stream Deck **Website** button (set to open in the background), Touch Portal, Loupedeck, or any tool that can open a web address at them to bump the count, spin the wheel, open or close a vote, or start a countdown, whichever app you stream with.
+
+---
+
+## Control panel (phone or dock)
+
+**steamvaluechecker.com/dock** has big buttons for every overlay you steer live: counters and goals, the wheel, chat votes, stream screen countdowns, the subathon timer, the focus timer, and test buttons for alerts.
+
+- **On your phone:** open it and sign in with Discord.
+- **In OBS:** Docks → Custom Browser Docks, name it, paste the link, then sign in once inside the dock.
+- **In other apps:** add it wherever your app lets you open a web page in a panel, or keep it open in a browser window.

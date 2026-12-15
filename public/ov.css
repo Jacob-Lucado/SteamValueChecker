@@ -217,3 +217,10 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 .ov .focus .clock { font-size: 54px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .ov .focus .track { width: 100%; }
 .ov .focus[data-mode="break"] .fill { background: #51cf66; }
+
+/* song rating */
+.ov .songvote .svtop { display: flex; gap: 12px; align-items: center; }
+.ov .songvote .hart { width: 52px; height: 52px; }
+.ov .songvote .svbar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; margin-top: 10px; background: rgba(255,255,255,.1); }
+.ov .songvote .svup { background: #51cf66; transition: width .5s ease; }
+.ov .songvote .svdown { background: #ff6b6b; transition: width .5s ease; }
