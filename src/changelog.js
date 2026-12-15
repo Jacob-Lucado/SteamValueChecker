@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.253", date: "2026-12-14", title: "Hometown: your server's own little town", items: [
+        "Every server with the bot now has a **Hometown** on the website: steamvaluechecker.com/town. Walk around with everyone from the server who's online, chat (bubbles show over your head), wave, dance and cheer.",
+        "**Build on your own plot.** Talk to Pip at the Plots booth to claim a 12 by 12 plot, then pick the **Forge** and build with 21 kinds of blocks. Everything you build is saved and everyone sees it appear live.",
+        "**Snowball fights** at Biscuit's snowy corner, or anywhere really.",
+        "**Quests and credits.** Mayor Maple, Pip, Biscuit and Juniper each have quests (say hi, claim a plot, build, land snowballs, find the hidden snowman and more). Credits buy hats, hairstyles and clothes in Juniper's wardrobe, and you get a little bonus every day you visit.",
+        "Open your server's town with **`/together town`** in Discord, or from Play together → Hometown on the dashboard."
+    ] },
     { version: "2026.12.252", date: "2026-12-14", title: "New Arcade game: Ice Breakers", items: [
         "**Ice Breakers** is in the Game Night Arcade (Big party). Four floors of hexagon ice, stacked up. Every tile cracks the moment someone steps on it and drops a second later.",
         "Fall through a hole and you land on the floor below. Fall off the bottom floor and you're in the water. Last one standing wins.",

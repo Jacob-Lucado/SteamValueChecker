@@ -136,12 +136,17 @@ import { ORDER as I18N_ORDER, buildPack } from "../dashi18n.js";
 import { createStreamifyApi } from "./streamifyapi.js";
 import { createRegionShare } from "./regionshare.js";
 import { createShortLinks } from "./shortlinks.js";
+import { attachTown } from "../town.js";
 import { createStreamifyRoutes } from "./streamifyroutes.js";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../../public/", import.meta.url));
 const SEO_SRC = fileURLToPath(new URL("../seopages.js", import.meta.url));
 const FILES = {
     "/": ["index.html", "text/html; charset=utf-8"],
+    "/town/index.html": ["town/index.html", "text/html; charset=utf-8"],
+    "/town/app.js": ["town/app.js", "text/javascript; charset=utf-8"],
+    "/town/world.js": ["town/world.js", "text/javascript; charset=utf-8"],
+    "/town/town.css": ["town/town.css", "text/css; charset=utf-8"],
     "/app.js": ["app.js", "text/javascript; charset=utf-8"],
     "/theme.js": ["theme.js", "text/javascript; charset=utf-8"],
     "/i18n.js": ["i18n.js", "text/javascript; charset=utf-8"],
@@ -825,6 +830,13 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     // Streamify's online side (the desktop music app's API and its public pages)
     const streamifyApi = createStreamifyApi({ db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin });
     const shortLinks = createShortLinks({ db, session, send, origin, shortUrl: config.shortUrl ?? null, limiter: shortLinkLimit, clientIp, ownerId: config.ownerId, now });
+    // ----- Hometown: who may walk into a server's town (members of that server, where the bot is too) -----
+    let town = null;
+    const townSession = req => { const s = sessions.get(cookies(req)[COOKIE]); return s && s.expires > now() && !s.adminOnly && s.userId && !db.isBanned(s.userId) ? s : null; };
+    const townInfo = id => { const g = (guildList ? guildList() : []).find(x => x.id === id); return g ? { name: g.name, icon: g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=128` : null } : null; };
+    const townUser = (req, gid) => { const s = townSession(req); if (!s || !s.guilds?.some(g => g.id === gid) || (botGuilds && !botGuilds(gid))) return null; return { id: s.userId, name: s.globalName || s.username || "Visitor" }; };
+    const townCheck = (req, gid) => { const s = townSession(req), info = townInfo(gid); return { signedIn: Boolean(s), member: Boolean(townUser(req, gid)), name: info?.name ?? null, icon: info?.icon ?? null, online: town?.online(gid) ?? 0 }; };
+    const townList = req => { const s = townSession(req); if (!s) return { signedIn: false, towns: [] }; return { signedIn: true, towns: (s.guilds ?? []).filter(g => !botGuilds || botGuilds(g.id)).map(g => ({ id: g.id, name: g.name, icon: townInfo(g.id)?.icon ?? null, online: town?.online(g.id) ?? 0 })) }; };
     const regionShare = createRegionShare({ db, readJson, send, json, clientIp, limiter: regionShareLimit, origin, session, shorten: shortLinks.shorten, countryLookup: id => fetchSteamCountry(id, config.steamApiKey ?? null) });
 
     const managedGuild = (req, guildId) => {
@@ -1217,6 +1229,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         const next = new URL(req.url, origin).searchParams.get("next");
         if (next === "admin" || next === "music" || next === "indie") setCookie(res, NEXT_COOKIE, next, 600);
         else if (/^regions-[A-Za-z0-9_-]{6,16}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a giveaway region page
+        else if (/^(town-\d{5,25}|towns)$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a Hometown
         const state = randomBytes(24).toString("hex");
         states.set(state, now() + 10 * 60_000);
         setCookie(res, STATE_COOKIE, state, 600);
@@ -1327,6 +1340,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         if (cookies(req)[NEXT_COOKIE] === "indie") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/indie/submit" }); }
         if (cookies(req)[NEXT_COOKIE] === "music") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: musicHome }); }
         { const back = /^regions-([A-Za-z0-9_-]{6,16})$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: `/regions/${back[1]}` }); } }
+        { const back = /^town-(\d{5,25})$|^towns$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: back[1] ? `/town/${back[1]}` : "/town" }); } }
         send(res, 302, "", { Location: "/#/mypage" });
     }
 
@@ -1747,6 +1761,10 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
                 return send(res, ok ? 200 : 503, JSON.stringify({ ok, database: dbOk, discord }), { "Content-Type": "application/json", "Cache-Control": "no-store" });
             }
             if (shortLinks.handle(req, res, url)) return; // /s/CODE, or anything on the short domain
+            // Hometown: the town page itself, and what it needs to know before it connects
+            if (req.method === "GET" && /^\/town(\/\d{5,25})?\/?$/.test(url.pathname)) return await serveFile(res, "/town/index.html");
+            if (req.method === "GET" && url.pathname === "/api/towns") return json(res, 200, townList(req));
+            { const tm = req.method === "GET" && /^\/api\/town\/(\d{5,25})$/.exec(url.pathname); if (tm) return json(res, 200, townCheck(req, tm[1])); }
 
             if (req.method === "GET" && /^\/(terms|privacy|licenses)(\.html)?$/.test(url.pathname)) {
                 const kind = url.pathname.slice(1).replace(/\.html$/, "");
@@ -2252,6 +2270,8 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     attachCrypt(server, { verify: arcadeHttp.verify, log });
     attachRealm(server, { verify: arcadeHttp.verify, log, ownerId: config.ownerId, kills: (guildId, userId, n, name) => { db.logArcade(guildId, userId, "realm", 0, false, Date.now(), n); if (name) { try { db.setMeta(`arcade:name:${userId}`, String(name).slice(0, 64)); } catch { /* the board just says "a player" */ } } } });
     hotel.attach(server);
+    // Hometown: the live side of every server's town, signed in with the website's own session cookie
+    town = attachTown(server, { db, userOf: townUser, townInfo, log });
 
     return {
         server,
