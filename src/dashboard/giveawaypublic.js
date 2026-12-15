@@ -44,6 +44,7 @@ export function createGiveawayPublicRoutes(ctx) {
             rules, steps: steps.slice(0, 6).map(s => ({ label: String(s.label).slice(0, 80), url: https(s.url) })).filter(s => s.url),
             network: cross, host: cross ? String(g.host_name).slice(0, 60) : null, host_logo: cross ? https(g.host_logo) : null,
             server: server ? { id: server.id, name: server.name, icon: server.icon ?? null, invite: server.invite ?? null } : null,
+            boss: (() => { try { const b = JSON.parse(db.getMeta?.(`gwboss:${g.id}`) || "null"); return b ? { name: String(b.name).slice(0, 60), hp: b.hp, max: b.max } : null; } catch { return null; } })(),
             mine: mine ? { entries: mine.entries } : null, yours: Boolean(userId) && g.host_id === userId
         };
     }
@@ -97,7 +98,8 @@ export function createGiveawayPublicRoutes(ctx) {
                     joinedAt: member?.joined_at ? Date.parse(member.joined_at) : null, createdAt: createdAtOf(s.userId)
                 });
                 giveaways.refresh(g.id).catch(() => {}); // keep the Discord post's count fresh
-                return { status: r.status, entries: r.entries ?? 0, total: r.total ?? db.countEntries(g.id), steps: (r.steps ?? []).map(x => ({ label: x.label, url: x.url })) };
+                return { status: r.status, entries: r.entries ?? 0, total: r.total ?? db.countEntries(g.id), steps: (r.steps ?? []).map(x => ({ label: x.label, url: x.url })),
+                    ...(r.boss ? { boss: true, hp: r.hp, max: r.max, crit: r.crit, defeated: r.defeated } : {}) };
             } catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message.replace(/\*\*|`/g, "").replace(/<@&?\d+>/g, "the required role").replace(/<t:\d+:[a-zA-Z]>/g, "later")); throw e; }
         }
     };

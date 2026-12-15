@@ -120,3 +120,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe4ff; fon
 .palette.seeds .seed span { font-size: 22px; line-height: 1; }
 .palette.seeds .seed small { font: 800 11px/1 inherit; color: #4a5c75; }
 .palette.seeds .seed.on { outline: 3px solid #51cf66; background: #ebfbee; }
+.bossbar { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: min(460px, 80vw); display: grid; gap: 4px; padding: 8px 14px 10px; border-radius: 14px; background: rgba(40,6,20,.82); border: 2px solid #ff5570; color: #fff; text-align: center; box-shadow: 0 6px 24px rgba(255,40,80,.35); pointer-events: none; z-index: 5; }
+.bossbar b { font-size: 1rem; letter-spacing: .02em; }
+.bossbar .hp { display: block; height: 12px; border-radius: 999px; background: rgba(0,0,0,.5); overflow: hidden; }
+.bossbar .hp i { display: block; height: 100%; background: linear-gradient(90deg, #ff2d55, #ffb02e); transition: width .35s; }
+.bossbar .sub { font-size: .8rem; opacity: .85; }

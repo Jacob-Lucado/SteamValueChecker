@@ -155,7 +155,7 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, give
             T.timer = setInterval(() => tick(T), TICK_MS);
             T.grower = setInterval(() => grow(T), 4000);
             T.saver = setInterval(() => save(T), SAVE_MS);
-            T.crate = crateOf(gid); T.crater = setInterval(() => syncCrate(T), 8000);
+            T.crate = crateOf(gid); T.boss = bossOfTown(gid); T.crater = setInterval(() => { syncCrate(T); syncBoss(T); }, 8000);
             return T;
         })();
         return T.ready;
@@ -211,6 +211,47 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, give
                 setTimeout(() => syncCrate(T), 1500);
             })
             .catch(e => send(p, { t: "toast", text: String(e?.message ?? "Couldn't grab it just now.").replace(/\*\*|`/g, "").replace(/<t:\d+:[a-zA-Z]>/g, "soon").replace(/<[@#&!]*\d+>/g, "") }));
+    }
+
+    // ----- boss fights show up in town too: snowball the boss, every hit counts toward the same fight -----
+    function bossOfTown(gid) {
+        try {
+            for (const g of db.listGiveaways?.(gid, { limit: 25 }) ?? []) {
+                if (g.status !== "active") continue;
+                let b = null; try { b = JSON.parse(db.getMeta(`gwboss:${g.id}`) || "null"); } catch { b = null; }
+                if (!b || !(b.hp > 0)) continue;
+                let pos = null; try { pos = JSON.parse(db.getMeta(`gwbosspos:${g.id}`) || "null"); } catch { pos = null; }
+                if (!Array.isArray(pos)) {
+                    const a = Math.random() * Math.PI * 2, r = 30 + Math.random() * 30;
+                    pos = [Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r)];
+                    if (Math.hypot(pos[0] - POND.x, pos[1] - POND.z) < POND.r + 8) pos = [-pos[0], -pos[1]];
+                    db.setMeta(`gwbosspos:${g.id}`, JSON.stringify(pos));
+                }
+                return { id: g.id, name: plain(b.name).slice(0, 60), hp: b.hp, max: b.max, x: pos[0], z: pos[1] };
+            }
+        } catch (e) { log("town boss", e?.message ?? e); }
+        return null;
+    }
+    function syncBoss(T) {
+        const b = bossOfTown(T.gid);
+        if (JSON.stringify(b) === JSON.stringify(T.boss)) return;
+        const was = T.boss; T.boss = b;
+        emit(T, { e: "boss", boss: b, down: Boolean(was && !b) });
+    }
+    function bossHit(T, p, d, now) {
+        const b = T.boss, gw = giveaways();
+        if (!b || !gw || Number(d.id) !== b.id || now - (p.lastBoss || 0) < 900) return;
+        p.lastBoss = now;
+        if (Math.hypot(p.x - b.x, p.z - b.z) > 45) return;
+        gw.enter(b.id, { userId: p.id, channelId: "town", roleIds: [], boosting: false, joinedAt: null, createdAt: snowTime(p.id) })
+            .then(r => {
+                if (!r?.boss) return;
+                send(p, { t: "bosshit", crit: r.crit, entries: r.entries, defeated: r.defeated });
+                T.boss = { ...b, hp: r.hp };
+                emit(T, { e: "bosshp", hp: r.hp, max: r.max, name: p.name, crit: r.crit, defeated: r.defeated });
+                if (r.defeated) setTimeout(() => syncBoss(T), 2000);
+            })
+            .catch(e => send(p, { t: "toast", text: String(e?.message ?? "Missed!").replace(/\*\*|`/g, "").replace(/<t:(\d+):[a-zA-Z]>/g, (_, s) => `in ${Math.max(1, Math.round(Number(s) - Date.now() / 1000))}s`).replace(/<[@#&!]*\d+>/g, "") }));
     }
 
     /** Write every open town now (the site is about to stop). */
@@ -469,7 +510,7 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, give
             const info = townInfo(gid) ?? {};
             send(p, { t: "hello", you: p.id, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values()].filter(o => o !== p).map(o => card(T, o)),
                 plots: Object.entries(T.plots).map(([slot, v]) => { if (v.crops) for (const c of Object.values(v.crops)) ripen(c); return { slot: Number(slot), owner: v.owner, name: v.name, blocks: v.blocks, crops: v.crops ?? {} }; }), myPlot: plotOf(T, p.id),
-                crate: T.crate, quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, pond: POND, rowan: ROWAN, fern: FERN, garden: { list: CROPS, basket: person(T, p.id).basket ?? {}, basketMax: BASKET_MAX, now: Date.now() }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
+                crate: T.crate, boss: T.boss, quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, pond: POND, rowan: ROWAN, fern: FERN, garden: { list: CROPS, basket: person(T, p.id).basket ?? {}, basketMax: BASKET_MAX, now: Date.now() }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
                 plotSize: PLOT, plotGap: PLOT_GAP, plotCols: PLOT_COLS, plotRows: PLOT_ROWS, plotsZ0: PLOTS_Z0, plotH: PLOT_H });
             emit(T, { e: "join", ...card(T, p) }, p);
             daily(T, p);
@@ -511,6 +552,7 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, give
                 if (d.t === "place") return placeBlock(T, p, Math.floor(d.x), Math.floor(d.y), Math.floor(d.z), Math.floor(d.b));
                 if (d.t === "claim") return claim(T, p);
                 if (d.t === "grab") return grabCrate(T, p, d, now);
+                if (d.t === "bosshit") return bossHit(T, p, d, now);
                 if (d.t === "look") {
                     const before = JSON.stringify(p.look);
                     p.look = cleanLook(d.look, owned(p.id), p.look); db.setMeta(`townlook:${p.id}`, JSON.stringify(p.look));

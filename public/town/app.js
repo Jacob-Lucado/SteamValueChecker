@@ -654,10 +654,69 @@ function start(ws, H, info) {
   }
   if (H.crate) setTimeout(() => { setCrate(H.crate, false); toast(`🎁 There's a supply crate hidden in town! Look for the beam of light.`); }, 1200);
 
+  // ---------- boss fights: the server's boss shows up in town, and snowballs hurt it ----------
+  let boss = null, bossObj = null, bossReady = 0, bossHurt = 0;
+  const bossBar = $("div", { class: "bossbar", hidden: true });
+  app.append(bossBar);
+  function makeBoss(name) {
+    const g = new T.Group(), skin = new T.MeshStandardMaterial({ color: 0x3b1f4a, roughness: 0.6, emissive: 0x2a0030, emissiveIntensity: 0.5 });
+    const body = new T.Mesh(new T.SphereGeometry(2.6, 28, 20), skin); body.scale.set(1, 1.15, 1); body.position.y = 4; body.castShadow = true; g.add(body);
+    const eyeMat = new T.MeshBasicMaterial({ color: 0xff2d2d });
+    for (const s of [-1, 1]) {
+      const eye = new T.Mesh(new T.SphereGeometry(0.42, 12, 10), eyeMat); eye.position.set(s * 0.9, 4.7, 2.3); g.add(eye);
+      const horn = new T.Mesh(new T.ConeGeometry(0.45, 1.8, 12), new T.MeshStandardMaterial({ color: 0xf4e6c8, roughness: 0.5 })); horn.position.set(s * 1.5, 6.6, 0); horn.rotation.z = -s * 0.5; g.add(horn);
+      const arm = new T.Mesh(new T.CapsuleGeometry(0.5, 1.8, 6, 10), skin); arm.position.set(s * 2.9, 3.4, 0.3); arm.rotation.z = s * 0.7; g.add(arm);
+    }
+    const mouth = new T.Mesh(new T.BoxGeometry(1.6, 0.25, 0.3), new T.MeshBasicMaterial({ color: 0x120008 })); mouth.position.set(0, 3.6, 2.45); g.add(mouth);
+    const aura = new T.PointLight(0xff3355, 8, 22, 1.5); aura.position.y = 5; g.add(aura);
+    const tag = labelSprite(`👹 ${name}`, { bg: "rgba(120,10,30,.8)", w: 4.4 }); tag.position.y = 8.6; g.add(tag);
+    g.userData = { body, aura };
+    return g;
+  }
+  function drawBossBar() {
+    if (!boss) { bossBar.hidden = true; return; }
+    const pct = Math.max(0, Math.round(boss.hp / boss.max * 100)), wait = Math.max(0, Math.ceil((bossReady - Date.now()) / 1000));
+    bossBar.hidden = false;
+    bossBar.replaceChildren($("b", { text: `👹 ${boss.name}` }), $("span", { class: "hp" }, (() => { const i = $("i"); i.style.width = pct + "%"; return i; })()),
+      $("span", { class: "sub", text: `${boss.hp} / ${boss.max} HP · ${wait ? `catching your breath (${wait}s)` : "throw snowballs at it! (4)"}` }));
+  }
+  function setBoss(b, announce) {
+    if (bossObj && (!b || b.id !== boss?.id)) { scene.remove(bossObj); bossObj.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); bossObj = null; }
+    boss = b || null;
+    if (boss && !bossObj) {
+      bossObj = makeBoss(boss.name); bossObj.position.set(boss.x, groundAt(boss.x, boss.z, 40), boss.z); scene.add(bossObj);
+      if (announce) { toast(`👹 ${boss.name} just showed up in town! Grab snowballs (4) and fight it.`, "big"); audio.play("pop_2", 0.5, 0.5); }
+    }
+    drawBossBar();
+  }
+  function bossTick(dt, now) {
+    if (!bossObj) return;
+    const u = bossObj.userData;
+    bossObj.position.y = groundAt(boss.x, boss.z, 40) + Math.sin(now * 0.0016) * 0.5;
+    bossObj.rotation.y += angle(bossObj.rotation.y, Math.atan2(me.x - boss.x, me.z - boss.z)) * Math.min(1, dt * 2);
+    bossHurt = Math.max(0, bossHurt - dt * 3);
+    u.body.material.emissive.setHex(bossHurt > 0 ? 0xff2244 : 0x2a0030); u.body.material.emissiveIntensity = 0.5 + bossHurt;
+    u.aura.intensity = 7 + Math.sin(now * 0.005) * 2;
+    if (Math.floor(now / 1000) !== bossTick.s) { bossTick.s = Math.floor(now / 1000); drawBossBar(); }
+  }
+  /** A snowball of mine reached the boss. */
+  function snowHitsBoss(p) {
+    if (!boss || !bossObj) return false;
+    const c = bossObj.position;
+    if (Math.hypot(p.x - c.x, p.z - c.z) > 3.2 || p.y < c.y || p.y > c.y + 7.5) return false;
+    bossHurt = 1;
+    if (Date.now() >= bossReady) { bossReady = Date.now() + 2500; send({ t: "bosshit", id: boss.id }); } // the server's 20s pause is the real limit
+    return true;
+  }
+  if (H.boss) setTimeout(() => { setBoss(H.boss, false); toast(`👹 ${H.boss.name} is in town! Throw snowballs (4) to fight it.`); }, 1600);
+
   // ---------- messages from the server ----------
   function onMessage(m) {
     if (m.t === "s") { for (const [id, x, y, z, yaw, a] of m.p) { const o = others.get(id); if (o) { o.tx = x; o.ty = y; o.tz = z; o.tyaw = yaw; o.anim = a; } } return; }
     if (m.t === "fix") { me.x = m.x; me.y = m.y; me.z = m.z; return; }
+    if (m.t === "bosshit") { bossReady = Date.now() + 20_000; toast(m.defeated ? "💀 You landed the final blow!" : `${m.crit ? "💥 Critical hit!" : "⚔️ Hit!"} You have ${m.entries} entr${m.entries === 1 ? "y" : "ies"}.`, m.crit || m.defeated ? "big" : ""); drawBossBar(); return; }
+    if (m.e === "boss") { if (!m.boss && boss && m.down) toast("💀 The boss is down! Winners are being drawn in Discord.", "big"); setBoss(m.boss, Boolean(m.boss) && !boss); return; }
+    if (m.e === "bosshp") { if (boss) { boss.hp = m.hp; bossHurt = 1; drawBossBar(); } if (m.crit && m.name !== me.name) toast(`💥 ${m.name} landed a critical hit!`); if (m.defeated) toast(`💀 ${m.name} took down the boss!`, "big"); return; }
     if (m.t === "grabbed") { toast(m.text, "big"); audio.play("pop_2", 0.5, 1.4); if (crateObj) puff(crate.x, 1.5, crate.z); return; }
     if (m.e === "crate") { if (!m.crate && crate && m.gone) toast("The supply crate is empty. Nice hunting, everyone!"); setCrate(m.crate, Boolean(m.crate)); return; }
     if (m.e === "crategrab") { toast(`🎁 ${m.name} found the crate!`); return; }
@@ -732,7 +791,7 @@ function start(ws, H, info) {
       o.speed += (Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3) - o.speed) * 0.25;
       animate(o.C, { speed: o.speed, air: o.anim === 3, dt, now }); updatePet(o.C, dt, now);
     }
-    updatePet(me.C, dt, now); fishTick(dt, now); mapTick(now); gardenTick(dt, now); ambience(now); crateTick(dt, now);
+    updatePet(me.C, dt, now); fishTick(dt, now); mapTick(now); gardenTick(dt, now); ambience(now); crateTick(dt, now); bossTick(dt, now);
     for (const C of [me.C, ...[...others.values()].map(o => o.C)]) if (C.bubble) { C.bubbleT -= dt; if (C.bubbleT <= 0) { C.root.remove(C.bubble); C.bubble = null; } }
     // townsfolk look at you when you're close
     nearNpc = null;
@@ -748,6 +807,7 @@ function start(ws, H, info) {
     for (let i = snowballs.length - 1; i >= 0; i--) {
       const b = snowballs[i]; b.t += dt; b.vy -= 18 * dt; b.s.position.x += b.vx * dt; b.s.position.y += b.vy * dt; b.s.position.z += b.vz * dt;
       const p = b.s.position; let done = p.y < groundAt(p.x, p.z, p.y) || b.t > 4 || solidAt(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z));
+      if (!done && b.mine && snowHitsBoss(p)) done = true;
       if (!done && b.mine) for (const o of others.values()) if (Math.hypot(o.x - p.x, o.z - p.z) < 0.6 && p.y > o.y && p.y < o.y + 2.1) { send({ t: "hit", id: o.id }); done = true; break; }
       if (done) { puff(p.x, Math.max(p.y, 0.2), p.z); scene.remove(b.s); snowballs.splice(i, 1); }
     }

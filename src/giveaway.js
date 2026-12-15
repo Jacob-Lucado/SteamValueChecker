@@ -19,6 +19,7 @@ import { MAX_ACTIVE_GIVEAWAYS } from "./gwstore.js";
 import { cleanText, clampInt } from "./gwparse.js";
 import { roleIds, roleList, hasAnyRole, hasAllRoles } from "./gwroles.js";
 import { buildRoyale, royaleFrame } from "./gwroyale.js";
+import { readBoss, writeBoss, newBoss, withBoss, BOSS_COOLDOWN_MS, BOSS_MAX_ENTRIES, CRIT_CHANCE } from "./gwboss.js";
 import { ID, giveawayPayload, winnersPayload, confirmPayload, vouchPayload, proofPayload, leftoverMessage, hostNote, winnerNudge, leftText } from "./gwrender.js";
 
 const CONFIRM_FIRST_MS = 10 * 60_000;
@@ -116,9 +117,11 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             return { ...(await how(channelId, bare)), videoDropped: true };
         }
     }
+    /** The post for a giveaway, with the boss's health bar when it's a boss fight. */
+    const payloadOf = (g, keys, count, state) => { const p = giveawayPayload(g, keys, count, state); const b = readBoss(db, g.id); return b ? withBoss(p, b, state) : p; };
     /** The giveaway post, with the host's uploaded video attached when there is one. Edits leave the attachment alone. */
     const postable = (row, keys) => {
-        const payload = giveawayPayload(row, keys, 0, "active");
+        const payload = payloadOf(row, keys, 0, "active");
         const v = db.getVideo(row.id);
         if (v) payload.files = [{ attachment: v.buffer, name: `giveaway.${VIDEO_TYPES[v.type] ?? "mp4"}` }];
         return payload;
@@ -136,12 +139,12 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         if (!g) return;
         const keys = db.listKeys(id);
         if (g.message_id) {
-            try { await discord.edit(g.channel_id, g.message_id, giveawayPayload(g, keys, entryCount(id), g.status)); } catch (e) { log(`giveaway edit failed: ${e?.name ?? "error"}`); reportGuildProblem(db, g.guild_id, "giveaway", "update a giveaway post", e); }
+            try { await discord.edit(g.channel_id, g.message_id, payloadOf(g, keys, entryCount(id), g.status)); } catch (e) { log(`giveaway edit failed: ${e?.name ?? "error"}`); reportGuildProblem(db, g.guild_id, "giveaway", "update a giveaway post", e); }
         }
         // Copies in other servers and DMs show the same live entry count as the home post.
         if (g.status === "active") {
             for (const m of db.listMirrors(id)) {
-                try { await discord.edit(m.channel_id, m.message_id, giveawayPayload(g, keys, entryCount(id), g.status)); } catch { /* a deleted copy is fine */ }
+                try { await discord.edit(m.channel_id, m.message_id, payloadOf(g, keys, entryCount(id), g.status)); } catch { /* a deleted copy is fine */ }
             }
         }
         if (g.announce_id) {
@@ -184,7 +187,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
     /** When a global giveaway ends: close every copy, and tell each server who won. */
     async function closeMirrors(g, keys, hadWinners) {
         for (const m of db.listMirrors(g.id)) {
-            try { await discord.edit(m.channel_id, m.message_id, giveawayPayload(g, keys, entryCount(g.id), "ended")); } catch { /* a deleted copy is fine */ }
+            try { await discord.edit(m.channel_id, m.message_id, payloadOf(g, keys, entryCount(g.id), "ended")); } catch { /* a deleted copy is fine */ }
         }
         if (!hadWinners) return;
         for (const m of db.listMirrors(g.id).filter(x => x.kind === "channel")) {
@@ -249,6 +252,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         if (regionLink) db.extendRegionShare?.(regionLink.share.id, g.ends_at + 3 * 86400_000); // keep the page up for the whole giveaway and the claim window
         const id = db.createGiveaway(g, input.keys.map(k => ({ label: k.label, kind: k.kind ?? "key", enc: vault.encrypt(k.key) })));
         if (video) db.saveVideo(id, video);
+        if (input.boss) writeBoss(db, id, newBoss(input.boss.max, input.boss.name, rand));
         if (input.crate) db.setMeta?.(`gwcrate:${id}`, input.crate === "town" ? "town" : "1");
         if (startAt) return { id, ends_at: g.ends_at, starts_at: startAt, prizes: input.keys.length, imageSource, scheduled: true };
         let videoDropped = false;
@@ -297,7 +301,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             claim_hours: g.claim_hours, regions: g.regions, region_link: g.region_link, vouch_channel_id: g.vouch_channel_id,
             require_boost: g.require_boost, require_steam: g.require_steam, require_wishlist: g.require_wishlist, duration_ms: length,
             host: { host_name: g.host_name, host_kind: g.host_kind, host_links: g.host_links, host_logo: g.host_logo }, steps,
-            video: db.getVideo?.(g.id) ?? null, keys: prizes, crate: (v => v === "town" ? "town" : v === "1")(db.getMeta?.(`gwcrate:${g.id}`))
+            video: db.getVideo?.(g.id) ?? null, keys: prizes, boss: (b => b ? { max: b.max, name: b.name } : null)(readBoss(db, g.id)), crate: (v => v === "town" ? "town" : v === "1")(db.getMeta?.(`gwcrate:${g.id}`))
         }, null);
         // Carried-over keys now live in the new giveaway, so the old copies are dropped.
         for (const k of carried) db.wipeKey(k.id, "reposted");
@@ -336,6 +340,37 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
 
     // ---------- enter ----------
     /** who: { userId, roleIds, joinedAt, createdAt }. Pressing the button again leaves the giveaway. */
+    // ---------- boss fights ----------
+    const bossCooldown = new Map(), bossRefresh = new Map();
+    /** One press of Attack: a hit (sometimes a crit), an entry for each hit, and the draw the moment the boss goes down. */
+    function hitBoss(g, userId) {
+        const b = readBoss(db, g.id);
+        if (!b || b.hp <= 0) throw new UserError("The boss is already down. The winners are on their way!");
+        const k = `${g.id}:${userId}`, t = now(), ready = bossCooldown.get(k) ?? 0;
+        if (t < ready) throw new UserError(`You're catching your breath. Attack again <t:${Math.ceil(ready / 1000)}:R>.`);
+        if (bossCooldown.size > 5000) bossCooldown.clear();
+        bossCooldown.set(k, t + BOSS_COOLDOWN_MS);
+        const crit = rand(100) < CRIT_CHANCE, dmg = crit ? 3 : 1;
+        b.hp = Math.max(0, b.hp - dmg); b.hits += 1;
+        writeBoss(db, g.id, b);
+        const before = db.getEntry(g.id, userId)?.entries ?? 0, entries = Math.min(BOSS_MAX_ENTRIES, before + dmg);
+        db.addEntry(g.id, userId, entries, db.getEntry(g.id, userId)?.entry_channel ?? null);
+        const defeated = b.hp <= 0;
+        if (defeated) setTimeout(() => end(g.id, { by: "boss" }).catch(e => log(`boss end failed: ${e?.message}`)), 400);
+        else if (t - (bossRefresh.get(g.id) ?? 0) > 4000) { bossRefresh.set(g.id, t); refresh(g.id).catch(() => {}); }
+        return { status: "entered", boss: true, name: b.name, hit: dmg, crit, hp: b.hp, max: b.max, entries, defeated, total: entryCount(g.id), steps: stepsOf(g) };
+    }
+    /** Time ran out with the boss still standing: it gets away, and the keys go back to the host. */
+    async function bossEscaped(g, b) {
+        db.setGiveawayStatus(g.id, "cancelled");
+        db.dropVideo(g.id);
+        const unused = await returnUnused(g, ["available", "assigned"], `${b.name} escaped, so nobody won.`);
+        await refresh(g.id);
+        await announceNew(g, `💨 **${b.name}** escaped with ${b.hp.toLocaleString()} HP left. Nobody gets the loot from **${g.title}** this time.`);
+        await dmHost(g, hostNote(g, `${b.name} escaped (${b.hp}/${b.max} HP left after ${b.hits} hits).${unused ? ` ${unused} key${unused === 1 ? " was" : "s were"} sent back to you.` : ""} Try a smaller HP pool next time, or run it again.`), { repost: true });
+        return { winners: [], unused, escaped: true };
+    }
+
     async function enter(id, who) {
         const g = must(id);
         if (closed(g) || g.ends_at <= now()) throw new UserError("This giveaway has ended.");
@@ -343,6 +378,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         // A Hometown crate has to be found in the 3D town; the Discord button just points the way.
         if (db.getMeta?.(`gwcrate:${g.id}`) === "town" && who.channelId !== "town") throw new UserError(`This crate is hidden somewhere in your server's Hometown. Go find it and walk right into it to grab it: https://steamvaluechecker.com/town/${g.guild_id}`);
         if (db.getEntry(g.id, who.userId)) {
+            if (readBoss(db, g.id)) return hitBoss(g, who.userId);
             if (isCrate(db.getMeta?.(`gwcrate:${g.id}`))) throw new UserError("You already grabbed one. Hang tight, the winners go out the moment it's empty.");
             db.removeEntry(g.id, who.userId);
             return { status: "left", total: entryCount(g.id) };
@@ -389,6 +425,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         }
         const entries = hasAnyRole(have, g.bonus_role_id) ? g.bonus_entries : 1;
         db.addEntry(g.id, who.userId, entries, who.channelId ?? null);
+        if (readBoss(db, g.id)) { db.addEntry(g.id, who.userId, 0, who.channelId ?? null); return hitBoss(g, who.userId); }
         const out = { status: "entered", entries, total: entryCount(g.id), steps: stepsOf(g), hostName: g.host_name ?? null };
         // Supply crates: the first people to grab one win it outright, so the crate closes as soon as every prize has a taker.
         if (isCrate(db.getMeta?.(`gwcrate:${g.id}`))) {
@@ -485,6 +522,8 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
     async function end(id, { by = null } = {}) {
         let g = must(id);
         if (closed(g)) throw new UserError("That giveaway is already over.");
+        const boss = readBoss(db, g.id);
+        if (boss && boss.hp > 0) return bossEscaped(g, boss);
         db.setGiveawayStatus(g.id, "ended");
         db.dropVideo(g.id); // the post already carries the file
         g = db.getGiveaway(g.id);
@@ -499,7 +538,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             won.push({ keyId: k.id, label: k.label, userId: winner });
         }
         const keys = db.listKeys(g.id);
-        if (g.message_id) { try { await discord.edit(g.channel_id, g.message_id, giveawayPayload(g, keys, entryCount(g.id), "ended")); } catch (e) { reportGuildProblem(db, g.guild_id, "giveaway", "mark a giveaway post as ended", e); } }
+        if (g.message_id) { try { await discord.edit(g.channel_id, g.message_id, payloadOf(g, keys, entryCount(g.id), "ended")); } catch (e) { reportGuildProblem(db, g.guild_id, "giveaway", "mark a giveaway post as ended", e); } }
         const announce = async () => {
             if (won.length) {
                 try {
@@ -512,7 +551,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             for (const w of won) await nudgeWinner(g, w, 0);
         };
         const entrants = won.length ? db.listEntries(g.id).map(e => e.discord_id) : [];
-        if (won.length && db.getMeta?.(`gwshow:${g.guild_id}`) === "royale" && entrants.length >= 3 && !isCrate(db.getMeta?.(`gwcrate:${g.id}`))) {
+        if (won.length && db.getMeta?.(`gwshow:${g.guild_id}`) === "royale" && entrants.length >= 3 && !readBoss(db, g.id) && !isCrate(db.getMeta?.(`gwcrate:${g.id}`))) {
             // The show takes about half a minute, so it plays on its own and nobody's command waits for it.
             royaleShow(g, entrants, won.map(w => w.userId)).catch(e => log(`royale show failed: ${e?.message}`)).finally(() => announce().catch(() => {}));
         } else await announce();

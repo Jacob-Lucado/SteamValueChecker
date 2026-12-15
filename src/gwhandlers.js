@@ -106,6 +106,28 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         });
     }
 
+    // ---------- boss fights: the server beats the boss together, every hit is an entry ----------
+    async function boss(i) {
+        needManager(i);
+        const o = i.options, ch = o.getChannel("channel") ?? i.channel;
+        if (!ch || ![0, 5].includes(ch.type)) throw new UserError("Pick a text channel for the fight.");
+        const name = cleanText(o.getString("name"), 60);
+        const draft = {
+            boss: { max: o.getInteger("hp") ?? 50, name }, guild_id: i.guildId, channel_id: ch.id, host_id: i.user.id,
+            title: cleanText(o.getString("title"), 80) ?? "👹 Boss fight", button_label: "Attack",
+            description: "A boss is guarding the loot. **Hit Attack to fight it.** Every hit is an entry, and crits count triple. Take it down together before the timer runs out, or it escapes with everything.",
+            duration_ms: parseDuration(o.getString("length") ?? "1h"), claim_hours: 48
+        };
+        const nonce = stash({ draft, userId: i.user.id, guildId: i.guildId });
+        await i.showModal({
+            custom_id: `${ID.keysModal}:${nonce}`, title: "The boss's loot",
+            components: [{ type: 1, components: [{
+                type: 4, custom_id: "keys", label: "One prize per line (Name | KEY)", style: 2, required: true, max_length: 4000,
+                placeholder: "Hades | KEY\nThe winners are drawn from everyone who landed a hit."
+            }] }]
+        });
+    }
+
     // ---------- supply crates: first to grab it wins ----------
     async function crate(i) {
         needManager(i);
@@ -144,6 +166,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
             const video = videoFile ? await fetchDiscordFile(videoFile, { types: VIDEO_TYPES, what: "video" }) : null; // fetched after the reply is deferred, so it can't time out the form
             const { crate: isCrate, ...draftRest } = rest;
             const r = await giveaways.create({ ...draftRest, keys, video, ...(isCrate ? { crate: isCrate } : {}) });
+            if (draftRest.boss) return void await i.editReply(`👹 **${(() => { try { return JSON.parse(db.getMeta?.(`gwboss:${r.id}`) || "{}").name; } catch { return null; } })() || "The boss"}** has spawned in <#${d.draft.channel_id}> with ${draftRest.boss.max} HP, guarding ${keys.length} prize${keys.length === 1 ? "" : "s"}. The fight ends <t:${Math.floor(r.ends_at / 1000)}:R>.`);
             if (isCrate) {
                 return void await i.editReply(r.scheduled
                     ? `🎁 Crate **#${r.id}** is loaded with ${keys.length} prize${keys.length === 1 ? "" : "s"}. It'll drop in <#${d.draft.channel_id}> at a random moment. Even I won't tell you when. 🤫`
@@ -343,6 +366,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
                 case "replace": return await replace(i);
                 case "repost": return await repost(i);
                 case "crate": return await crate(i);
+                case "boss": return await boss(i);
                 case "rules": return await rules(i);
                 case "list": return await list(i);
                 case "setup": return await setup(i);
@@ -363,6 +387,11 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
     async function enter(i, id) {
         const r = await giveaways.enter(id, who(i));
         const todo = r.steps?.length ? `\n\n**Before the draw, make sure you did these:**\n${r.steps.map((s, n) => `${n + 1}. [${s.label.replace(/[\[\]]/g, "")}](${s.url})`).join("\n")}\nWinners may be checked, and a new winner is drawn if a step was skipped.` : "";
+        if (r.boss) {
+            const line = r.defeated ? `💀 **You landed the final blow on ${r.name}!** It's down. The winners get drawn right now.`
+                : `${r.crit ? "💥 **CRITICAL HIT!**" : "⚔️ **Hit!**"} ${r.name} took ${r.hit} damage. **${r.hp.toLocaleString()} / ${r.max.toLocaleString()} HP** left.`;
+            return void await eph(i, `${line}\nYou have **${r.entries}** entr${r.entries === 1 ? "y" : "ies"}${r.entries >= 10 ? " (that's the max)" : ""}. Attack again in 20 seconds to add more.`);
+        }
         if (r.crate) return void await eph(i, "🎁 **You grabbed it!** Keep an eye on your DMs, the prize is on its way once the crate's empty.");
         await eph(i, r.status === "left" ? "You left the giveaway." : `You're in!${r.entries > 1 ? ` You have ${r.entries} entries.` : ""} Press the button again to leave. Good luck!${todo}`);
         const t = now();

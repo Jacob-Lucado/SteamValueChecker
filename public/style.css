@@ -2200,6 +2200,10 @@ a.fd-name:hover { text-decoration: underline; }
 .gv-mini b { color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gv-mini-i { font-size: 1.6rem; }
 .gv-foot { text-align: center; font-size: .85rem; }
+.gv-boss { display: grid; gap: 4px; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(229, 72, 77, .1); border: 1px solid rgba(229, 72, 77, .35); }
+.gv-boss b { color: var(--white); }
+.gv-hp { display: block; height: 10px; border-radius: 999px; background: rgba(0, 0, 0, .35); overflow: hidden; }
+.gv-hp i { display: block; height: 100%; background: linear-gradient(90deg, #e5484d, #ff9a2e); transition: width .4s; }
 .gv-won { margin: 26px 0 6px; }
 .gv-won-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }
 .gv-won-head h2 { margin: 0; font-size: 1.2rem; }

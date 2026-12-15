@@ -73,6 +73,7 @@
         ? h("img", { src: `https://cdn.discordapp.com/icons/${g.server.id}/${g.server.icon}.png?size=64`, alt: "", loading: "lazy", referrerpolicy: "no-referrer" })
         : h("span", { class: "gv-av", text: who.slice(0, 1).toUpperCase() }), h("span", { text: who }));
       const prizes = h("div", { class: "gv-prizes" }, g.prizes.slice(0, 4).map(p => h("span", { class: "gv-chip", text: `${p.icon} ${p.label}` })), g.prize_count > 4 ? h("span", { class: "gv-chip more", text: `+${g.prize_count - 4} more` }) : null);
+      const bossBox = g.boss ? h("div", { class: "gv-boss" }, h("b", { text: `👹 ${g.boss.name}` }), h("span", { class: "gv-hp" }, (() => { const i = h("i"); i.style.width = Math.max(0, Math.round(g.boss.hp / g.boss.max * 100)) + "%"; return i; })()), h("span", { class: "muted small", text: `${g.boss.hp} / ${g.boss.max} HP · every hit is an entry` })) : null;
       const rules = g.rules.length ? h("ul", { class: "gv-rules" }, g.rules.map(r => h("li", {}, h("span", { text: r.icon }), " " + r.text))) : h("p", { class: "gv-open", text: "✅ Open to everyone in the server." });
       // Wishlist raffles: one tap puts the game on your wishlist (you also get its sale alerts), then you can enter.
       let wishBox = null;
@@ -95,7 +96,7 @@
       const paint = () => {
         el.classList.toggle("in", Boolean(g.mine));
         if (g.yours) { btn.textContent = "You're hosting this"; btn.disabled = true; return; }
-        btn.textContent = g.mine ? "✓ You're in · Leave" : (g.button || "Enter giveaway");
+        btn.textContent = g.boss ? (g.mine ? `⚔️ Attack again (${g.mine.entries} entr${g.mine.entries === 1 ? "y" : "ies"})` : "⚔️ Attack") : g.mine ? "✓ You're in · Leave" : (g.button || "Enter giveaway");
         btn.classList.toggle("gray", Boolean(g.mine)); btn.classList.toggle("blue", !g.mine);
         meter.querySelector(".gv-odds").textContent = oddsText(g);
         meter.querySelector(".gv-bar i").style.width = odds(g) + "%";
@@ -109,7 +110,12 @@
           try {
             const r = await api("/api/public/giveaways/enter", { id: g.id });
             g.entries = r.total;
-            if (r.status === "entered") {
+            if (r.boss) {
+              g.mine = { entries: r.entries }; if (g.boss) g.boss.hp = r.hp;
+              const bar = bossBox?.querySelector(".gv-hp i"); if (bar) bar.style.width = Math.max(0, Math.round(r.hp / r.max * 100)) + "%";
+              const txt = bossBox?.querySelector(".muted"); if (txt) txt.textContent = `${r.hp} / ${r.max} HP · every hit is an entry`;
+              status.textContent = r.defeated ? "💀 You landed the final blow! Winners are being drawn." : `${r.crit ? "💥 Critical hit!" : "⚔️ Hit!"} ${r.hp} HP left. You have ${r.entries} entries.`; status.classList.add("ok");
+            } else if (r.status === "entered") {
               g.mine = { entries: r.entries }; confetti(btn);
               status.textContent = r.entries > 1 ? `You're in with ${r.entries} entries. Good luck!` : "You're in. Good luck!"; status.classList.add("ok");
             } else { g.mine = null; status.textContent = "You left this giveaway."; }
@@ -119,7 +125,7 @@
         action = btn;
       }
       el.append(cover, h("div", { class: "gv-body" }, badge, h("h3", { text: g.title }), g.game && g.game !== g.title ? h("p", { class: "gv-game", text: g.game }) : null, prizes,
-        g.description ? h("p", { class: "gv-desc", text: g.description }) : null, wishBox, rules, steps, meter, action, status,
+        g.description ? h("p", { class: "gv-desc", text: g.description }) : null, bossBox, wishBox, rules, steps, meter, action, status,
         g.server?.invite && !g.network ? h("p", { class: "gv-invite" }, ext(g.server.invite, "Join this server", "gv-link")) : null));
       return el;
     }
