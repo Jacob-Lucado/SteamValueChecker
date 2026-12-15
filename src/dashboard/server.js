@@ -136,7 +136,9 @@ import { ORDER as I18N_ORDER, buildPack } from "../dashi18n.js";
 import { createStreamifyApi } from "./streamifyapi.js";
 import { createRegionShare } from "./regionshare.js";
 import { createShortLinks } from "./shortlinks.js";
-import { attachTown } from "../town.js";
+import { attachTown, PLOT as TOWN_PLOT, PLOT_H as TOWN_PLOT_H } from "../town.js";
+import { chat as aiChat, PROVIDERS as AI_PROVIDERS } from "../aiproviders.js";
+import { aiPrompt as townAiPrompt, parsePlan as townParsePlan } from "../townbuild.js";
 import { createStreamifyRoutes } from "./streamifyroutes.js";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../../public/", import.meta.url));
@@ -2271,7 +2273,14 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     attachRealm(server, { verify: arcadeHttp.verify, log, ownerId: config.ownerId, kills: (guildId, userId, n, name) => { db.logArcade(guildId, userId, "realm", 0, false, Date.now(), n); if (name) { try { db.setMeta(`arcade:name:${userId}`, String(name).slice(0, 64)); } catch { /* the board just says "a player" */ } } } });
     hotel.attach(server);
     // Hometown: the live side of every server's town, signed in with the website's own session cookie
-    town = attachTown(server, { db, userOf: townUser, townInfo, log });
+    // The Forge's auto-build asks the bot's own AI to design the build; without a key it uses its built-in designs.
+    const townDesigner = config.aiKey ? async prompt => {
+        const provider = rt?.get("ai_provider") || "anthropic", model = rt?.get("ai_model") || AI_PROVIDERS[provider]?.defaultModel;
+        const r = await aiChat({ provider, apiKey: config.aiKey, model, maxTokens: 3500, timeoutMs: 40_000, system: townAiPrompt(TOWN_PLOT, TOWN_PLOT, TOWN_PLOT_H),
+            messages: [{ role: "user", content: `Build this: ${prompt}` }] });
+        return r.ok ? townParsePlan(r.text) : null;
+    } : null;
+    town = attachTown(server, { db, userOf: townUser, townInfo, designer: townDesigner, log });
 
     return {
         server,

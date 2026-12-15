@@ -157,7 +157,8 @@ function start(ws, H, info) {
   }
   TOOLS.forEach(([id, icon, label], i) => tools.append($("button", { type: "button", "data-t": id, title: `${label} (${i + 1})`, onclick: () => setTool(id) }, $("span", { class: "ic", text: icon }), $("small", { text: label }))));
   palette.append(...BLOCKS.slice(1).map((B, i) => { const btn = $("button", { type: "button", title: B.name, class: i + 1 === brush ? "on" : "", onclick: () => { brush = i + 1; erase = false; palette.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === btn)); } }); btn.style.background = "#" + B.c.toString(16).padStart(6, "0"); return btn; }),
-    $("button", { type: "button", class: "erase", title: "Remove blocks (or right-click)", text: "⌫", onclick: e => { erase = !erase; e.currentTarget.classList.toggle("on", erase); } }));
+    $("button", { type: "button", class: "erase", title: "Remove blocks (or right-click)", text: "⌫", onclick: e => { erase = !erase; e.currentTarget.classList.toggle("on", erase); } }),
+    $("button", { type: "button", class: "auto", title: "Describe something and the Forge builds it", onclick: () => autoPanel() }, "✨ Auto-build"));
   emotes.append(...[["wave", "👋"], ["dance", "💃"], ["cheer", "🙌"], ["clap", "👏"], ["sit", "🪑"]].map(([k, ic]) => $("button", { type: "button", title: k, onclick: () => emote(k) }, $("span", { text: ic }), $("small", { text: k }))));
   function emote(k) { send({ t: "emote", k }); me.C.emote = k; me.C.emoteT = 0; }
 
@@ -211,6 +212,7 @@ function start(ws, H, info) {
     const rows = qs.map(q => { const v = Math.min(q.goal, quests.stats[q.stat] ?? 0), done = Boolean(quests.done[q.id]); return $("div", { class: "nq" + (done ? " done" : "") }, $("span", { class: "box" }, done ? "✓" : ""), $("div", {}, $("div", { text: q.title }), $("div", { class: "bar" }, $("i", { style: `width:${(v / q.goal) * 100}%` }))), $("small", { text: done ? "Done" : `+${q.pay}` })); });
     const acts = [];
     if (n.id === "pip") acts.push(myPlot === null ? $("button", { class: "btn", type: "button", text: "Claim a plot", onclick: () => { send({ t: "claim" }); closePanel(); } }) : $("button", { class: "btn", type: "button", text: "Take me to my plot", onclick: () => { goPlot(); closePanel(); } }));
+    if (n.id === "pip" && myPlot !== null) acts.push($("button", { class: "btn ghost", type: "button", text: "✨ Auto-build", onclick: () => autoPanel() }));
     if (n.id === "juniper") acts.push($("button", { class: "btn", type: "button", text: "Open the wardrobe", onclick: () => wardrobe() }));
     if (n.id === "biscuit") acts.push($("button", { class: "btn", type: "button", text: "Give me snowballs", onclick: () => { setTool("snow"); closePanel(); toast("Snowball ready. Click to throw!"); } }));
     if (n.id === "maple") acts.push($("button", { class: "btn ghost", type: "button", text: "Copy the town link", onclick: () => inviteBtn.click() }));
@@ -219,6 +221,68 @@ function start(ws, H, info) {
   }
   function closePanel() { panel.hidden = true; panel.replaceChildren(); }
   function goPlot() { if (myPlot === null) return; const [ox, oz] = L.plotOrigin(myPlot); me.x = ox + L.plotSize / 2; me.z = oz - 1.2; me.y = 0; me.yaw = 0; camYaw = Math.PI; }
+
+  // ---------- auto-build: describe it, the Forge builds it ----------
+  const BUILD = H.build ?? { cost: 60, daily: 12 };
+  const IDEAS = ["a cozy log cabin with a red roof", "a stone castle tower", "a giant snowman in a top hat", "a cherry blossom tree", "a little pyramid", "a fountain with blue water", "a lighthouse by the sea", "a candy-colored ice cream shop"];
+  let lastIdea = "", autoMode = "replace", autoBusy = false;
+  function autoPanel() {
+    if (myPlot === null) { toast("Talk to Pip at the Plots booth to get a plot first."); return; }
+    const box = $("textarea", { class: "abin", maxlength: "240", rows: "3", placeholder: "What should the Forge build? Try \"a snowy cabin with a red roof and a chimney\"" });
+    box.value = lastIdea;
+    const go = $("button", { class: "btn", type: "button", text: `Build it · ${BUILD.cost} 🪙` });
+    const note = $("small", { class: "abnote", text: credits < BUILD.cost ? `You have ${credits} credits. Quests pay more.` : `You have ${credits} credits. Up to ${BUILD.daily} builds a day.` });
+    const modes = $("div", { class: "opts" }, ...[["replace", "Replace my plot"], ["add", "Add to what's there"]].map(([v, t]) => $("button", { type: "button", class: autoMode === v ? "on" : "", text: t, onclick: e => { autoMode = v; modes.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } })));
+    const ideas = $("div", { class: "opts ideas" }, ...IDEAS.slice().sort(() => Math.random() - 0.5).slice(0, 4).map(t => $("button", { type: "button", text: t, onclick: () => { box.value = t; box.focus(); } })));
+    go.onclick = () => {
+      const text = box.value.trim(); if (text.length < 3) { box.focus(); return; }
+      if (autoBusy) return;
+      lastIdea = text; autoBusy = true; go.disabled = true; go.textContent = "Designing…";
+      send({ t: "autobuild", prompt: text, mode: autoMode });
+    };
+    box.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go.click(); } if (e.key === "Escape") box.blur(); });
+    panel.replaceChildren($("div", { class: "npc ab" },
+      $("div", { class: "nh" }, $("b", { text: "✨ Auto-build" }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })),
+      $("p", { class: "say", text: "Say what you want and the Forge designs it and builds it on your plot, block by block." }),
+      box, $("small", { class: "ablabel", text: "Ideas" }), ideas, $("small", { class: "ablabel", text: "Where it goes" }), modes,
+      $("div", { class: "acts" }, go), note));
+    panel.hidden = false; setTimeout(() => box.focus(), 30);
+  }
+  // the yellow scaffolding that stands over a plot while a build goes up
+  const scaffolds = new Map(); // slot -> { g, t, label, h }
+  function scaffoldGeo(w, h, d) {
+    const pts = [], add = (a, b) => pts.push(...a, ...b);
+    for (let x = 0; x <= w; x += 2) for (const z of [0, d]) add([x, 0, z], [x, h, z]);
+    for (let z = 2; z < d; z += 2) for (const x of [0, w]) add([x, 0, z], [x, h, z]);
+    for (let y = 0; y <= h; y += 2) { add([0, y, 0], [w, y, 0]); add([0, y, d], [w, y, d]); add([0, y, 0], [0, y, d]); add([w, y, 0], [w, y, d]); }
+    for (let y = 0; y < h; y += 4) { add([0, y, 0], [w, y + 4 > h ? h : y + 4, d]); add([w, y, 0], [0, y + 4 > h ? h : y + 4, d]); }
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pts, 3)); return g;
+  }
+  const scaffMat = new T.LineBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.85 });
+  function scaffoldOn(slot, name) {
+    scaffoldOff(slot);
+    const [ox, oz] = L.plotOrigin(slot), w = L.plotSize, h = L.plotH;
+    const g = new T.LineSegments(scaffoldGeo(w, h, w), scaffMat); g.position.set(ox, 0, oz); scene.add(g);
+    const label = labelSprite(name ? `${name} is building…` : "Building…", { bg: "rgba(255,212,59,.95)", fg: "#1d2f4f", w: 4.2 }); label.position.set(ox + w / 2, h + 1.6, oz + w / 2); label.userData.y = h + 1.6; scene.add(label);
+    scaffolds.set(slot, { g, label, t: 0 });
+  }
+  function scaffoldResize(slot, size, title) {
+    const s = scaffolds.get(slot); if (!s) return;
+    const [w, h, d] = [Math.max(2, size[0]), Math.max(2, size[1] + 1), Math.max(2, size[2])];
+    s.g.geometry.dispose(); s.g.geometry = scaffoldGeo(w, h, d);
+    if (title) { const [ox, oz] = L.plotOrigin(slot); scene.remove(s.label); s.label = labelSprite(title, { bg: "rgba(255,212,59,.95)", fg: "#1d2f4f", w: 4.6 }); s.label.position.set(ox + w / 2, h + 1.6, oz + d / 2); s.label.userData.y = h + 1.6; scene.add(s.label); }
+  }
+  function scaffoldOff(slot) { const s = scaffolds.get(slot); if (!s) return; scene.remove(s.g); scene.remove(s.label); s.g.geometry.dispose(); scaffolds.delete(slot); }
+  function scaffoldTick(dt) { for (const s of scaffolds.values()) { s.t += dt; s.g.material.opacity = 0.55 + Math.sin(s.t * 6) * 0.3; s.label.position.y = s.label.userData.y + Math.sin(s.t * 3) * 0.15; } }
+  let lastBuild = null;
+  function buildCard(m) {
+    panel.replaceChildren($("div", { class: "npc ab" },
+      $("div", { class: "nh" }, $("b", { text: m.name }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })),
+      m.description ? $("p", { class: "say", text: m.description }) : null,
+      $("div", { class: "abstats" }, ...[[`${m.size[0]}W × ${m.size[2]}L × ${m.size[1]}H`, "Size"], [m.count.toLocaleString(), "Blocks"], [`${BUILD.cost} 🪙`, "Cost"]].map(([v, k]) => $("div", {}, $("b", { text: v }), $("small", { text: k })))),
+      $("div", { class: "acts" }, $("button", { class: "btn", type: "button", text: "Build something else", onclick: () => autoPanel() }), $("button", { class: "btn ghost", type: "button", text: "Done", onclick: closePanel }))));
+    panel.hidden = false;
+  }
 
   // ---------- wardrobe ----------
   const PARTS = { hair: ["short", "bald", "spiky", "long", "bun", "mohawk"], shirt: ["tee", "hoodie", "jacket", "stripes"], pants: ["jeans", "shorts"], hat: ["none", "beanie", "cap", "party", "cowboy", "headphones", "tophat", "crown", "halo"] };
@@ -246,7 +310,7 @@ function start(ws, H, info) {
 
   // ---------- input ----------
   const keys = new Set(); let camYaw = (me.yaw ?? Math.PI) + Math.PI, camPitch = 0.42, camDist = 9, drag = null, joy = null, jumpQ = 0;
-  const typing = () => document.activeElement === chatIn;
+  const typing = () => { const a = document.activeElement; return a === chatIn || a?.tagName === "TEXTAREA" || a?.tagName === "INPUT"; };
   addEventListener("keydown", e => {
     if (typing()) return;
     const k = e.key.toLowerCase();
@@ -349,6 +413,22 @@ function start(ws, H, info) {
     if (m.e === "snow") { throwFrom(m.x, m.y, m.z, m.vx, m.vy, m.vz, false, m.id); return; }
     if (m.e === "splat") { const o = m.id === me.id ? me : others.get(m.id); if (o) { puff((o.x ?? 0), (o.y ?? 0) + 1.3, (o.z ?? 0)); audio.play("splat_quick", 0.4); if (m.id === me.id) toast(`${others.get(m.by)?.name ?? "Someone"} got you with a snowball!`); } return; }
     if (m.e === "set") { setBlock(m.x, m.y, m.z, m.b); return; }
+    if (m.t === "buildfail") { autoBusy = false; toast(m.text); if (!panel.hidden && panel.querySelector(".ab")) autoPanel(); return; }
+    if (m.t === "built") { credits = m.credits; credEl.textContent = String(credits); return; }
+    if (m.e === "buildstart") { scaffoldOn(m.slot, m.id === me.id ? null : m.name); if (m.id === me.id) audio.play("bricks_crunchy", 0.35); return; }
+    if (m.e === "buildplan") {
+      for (const [x, y, z] of m.clear) setBlock(x, y, z, 0);
+      scaffoldResize(m.slot, m.size, m.name);
+      if (m.id === me.id) { lastBuild = m; closePanel(); toast(`🔨 Building "${m.name}"…`, "gold"); }
+      return;
+    }
+    if (m.e === "buildpart") { for (const [x, y, z, b] of m.blocks) setBlock(x, y, z, b); if (plots.get(m.slot)?.owner === me.id || Math.random() < 0.3) audio.play("bricks_place", 0.12, 0.9 + Math.random() * 0.3); return; }
+    if (m.e === "builddone") {
+      scaffoldOff(m.slot);
+      if (m.id === me.id) { autoBusy = false; if (m.name && lastBuild) { audio.play("vibraphone_level_complete", 0.4); buildCard(lastBuild); } }
+      else if (m.name) toast(`${plots.get(m.slot)?.name ?? "Someone"} built "${m.name}"`);
+      return;
+    }
     if (m.e === "plot") { showPlot(m.slot, m.owner, m.name); if (m.owner === me.id) { myPlot = m.slot; toast("The plot is yours! Pick the Forge and start building.", "gold"); goPlot(); setTool("forge"); } return; }
   }
   function closed(code) {
@@ -364,7 +444,7 @@ function start(ws, H, info) {
   function frame() {
     requestAnimationFrame(frame);
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
-    moveMe(dt);
+    moveMe(dt); scaffoldTick(dt);
     me.C.root.position.set(me.x, me.y, me.z);
     me.C.root.rotation.y += angle(me.C.root.rotation.y, me.yaw) * Math.min(1, dt * 14);
     const mySpeed = Math.hypot(me.vx, me.vz);

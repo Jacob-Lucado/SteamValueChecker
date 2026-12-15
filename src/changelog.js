@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.254", date: "2026-12-14", title: "Hometown: the Forge can build for you", items: [
+        "**Auto-build.** Pick the Forge and hit **✨ Auto-build** (Pip has the button too), then just say what you want: \"a cozy cabin with a red roof\", \"a stone lighthouse\", \"a giant snowman in a top hat\". The Forge designs it and builds it on your plot.",
+        "You watch it go up layer by layer under yellow scaffolding, and everyone in town sees it happen. When it's done you get a card with its name, size and block count.",
+        "Replace what's on your plot or add to it. Each build costs 60 credits, with up to 12 a day.",
+        "New quest from Pip for your first auto-build, and gold blocks can now actually be placed."
+    ] },
     { version: "2026.12.253", date: "2026-12-14", title: "Hometown: your server's own little town", items: [
         "Every server with the bot now has a **Hometown** on the website: steamvaluechecker.com/town. Walk around with everyone from the server who's online, chat (bubbles show over your head), wave, dance and cheer.",
         "**Build on your own plot.** Talk to Pip at the Plots booth to claim a 12 by 12 plot, then pick the **Forge** and build with 21 kinds of blocks. Everything you build is saved and everyone sees it appear live.",

@@ -5,10 +5,11 @@
 import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { WebSocketServer } from "ws";
+import { rasterize, buildOrder, templatePlan } from "./townbuild.js";
 
 const DIR = join(dirname(process.env.DATABASE_PATH || "data/steamvaluechecker.db"), "towns");
 export const PLOT = 12, PLOT_GAP = 3, PLOT_COLS = 6, PLOT_ROWS = 8, PLOT_H = 16, PLOT_MAX_BLOCKS = 1800, PLOTS_Z0 = 30;
-export const BLOCK_TYPES = 22;
+export const BLOCK_TYPES = 23; // 0 is air, 1-22 are the palette
 const SAVE_MS = 30_000, TICK_MS = 100, CHAT_MAX = 160, NAME_MAX = 24;
 
 /** The corner of a plot (in blocks) from its number. The browser does the same maths. */
@@ -28,7 +29,8 @@ export const QUESTS = [
     { id: "snow10", npc: "biscuit", title: "Land 10 snowballs", goal: 10, stat: "snowhit", pay: 80 },
     { id: "outfit", npc: "juniper", title: "Try on a new look", goal: 1, stat: "look", pay: 30 },
     { id: "snowman", npc: "maple", title: "Find the hidden snowman", goal: 1, stat: "snowman", pay: 40 },
-    { id: "dance", npc: "biscuit", title: "Dance in the plaza", goal: 1, stat: "dance", pay: 20 }
+    { id: "dance", npc: "biscuit", title: "Dance in the plaza", goal: 1, stat: "dance", pay: 20 },
+    { id: "autobuild", npc: "pip", title: "Describe a build and let the Forge make it", goal: 1, stat: "autobuild", pay: 40 }
 ];
 export const DAILY_PAY = 25;
 // Where the hidden snowman sits (the browser draws it here; the server checks you were near it)
@@ -62,7 +64,9 @@ export function cleanLook(raw, owned, prev = DEFAULT_LOOK) {
 const fileOf = gid => join(DIR, `town-${String(gid).replace(/[^0-9]/g, "")}.json`);
 const plain = s => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
 
-export function attachTown(server, { db, userOf, townInfo, log = () => {} }) {
+export const BUILD_COST = 60, BUILD_DAILY = 12, BUILD_GAP_MS = 45_000;
+
+export function attachTown(server, { db, userOf, townInfo, designer = null, log = () => {} }) {
     const towns = new Map(); // guild id -> live town
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
@@ -164,6 +168,50 @@ export function attachTown(server, { db, userOf, townInfo, log = () => {} }) {
         emit(T, { e: "set", x, y, z, b }, p);
     }
 
+    // ----- auto-build: describe it, the Forge builds it -----
+    const building = new Map(); // uid -> true while a build is running
+    async function autoBuild(T, p, d) {
+        const slot = plotOf(T, p.id); if (slot === null) return send(p, { t: "toast", text: "Claim a plot from Pip first." });
+        const prompt = plain(d.prompt).slice(0, 240);
+        if (prompt.length < 3) return send(p, { t: "buildfail", text: "Tell the Forge what to build, like \"a snowy cabin with a red roof\"." });
+        if (building.get(p.id)) return send(p, { t: "buildfail", text: "Your last build is still going up." });
+        const day = new Date().toISOString().slice(0, 10), used = JSON.parse(db.getMeta(`townab:${p.id}`) || "{}");
+        const count = used.day === day ? used.n : 0;
+        if (count >= BUILD_DAILY) return send(p, { t: "buildfail", text: `That's ${BUILD_DAILY} auto-builds today. The Forge cools down at midnight UTC.` });
+        if (used.last && Date.now() - used.last < BUILD_GAP_MS) return send(p, { t: "buildfail", text: "The Forge is still cooling down. Give it a few seconds." });
+        if (credits(p.id) < BUILD_COST) return send(p, { t: "buildfail", text: `An auto-build costs ${BUILD_COST} credits. Do quests for the townsfolk to earn more.` });
+        building.set(p.id, true);
+        let done = false;
+        try {
+            emit(T, { e: "buildstart", slot, id: p.id, name: p.name });
+            let plan = null;
+            if (designer) plan = await designer(prompt).catch(err => { log(`town autobuild: ${err?.message ?? err}`); return null; });
+            let blocks = plan ? rasterize(plan.ops, PLOT, PLOT, PLOT_H, PLOT_MAX_BLOCKS) : [];
+            if (blocks.length < 12) { plan = templatePlan(prompt, PLOT, PLOT, PLOT_H); blocks = rasterize(plan.ops, PLOT, PLOT, PLOT_H, PLOT_MAX_BLOCKS); }
+            const P = T.plots[slot]; if (!P || P.owner !== p.id) return;
+            const total = addCredits(p.id, -BUILD_COST);
+            db.setMeta(`townab:${p.id}`, JSON.stringify({ day, n: count + 1, last: Date.now() }));
+            const [ox, oz] = plotOrigin(slot), keep = d.mode === "add";
+            const old = keep ? [] : P.blocks.map(([x, y, z]) => [ox + x, y, oz + z, 0]);
+            if (keep) { const at = new Map(P.blocks.map((k, i) => [k[0] + k[1] * 64 + k[2] * 4096, i])); for (const k of blocks) { const i = at.get(k[0] + k[1] * 64 + k[2] * 4096); if (i !== undefined) P.blocks[i] = k; else if (P.blocks.length < PLOT_MAX_BLOCKS) P.blocks.push(k); } }
+            else P.blocks = blocks.map(k => [...k]);
+            T.dirty = true;
+            const order = buildOrder(blocks, PLOT, PLOT).map(([x, y, z, b]) => [ox + x, y, oz + z, b]);
+            const size = blocks.reduce((m, [x, y, z]) => [Math.max(m[0], x + 1), Math.max(m[1], y + 1), Math.max(m[2], z + 1)], [0, 0, 0]);
+            send(p, { t: "built", credits: total, left: BUILD_DAILY - count - 1 });
+            emit(T, { e: "buildplan", slot, id: p.id, name: plan.name, description: plan.description, count: order.length, size, clear: old });
+            // put it up a layer at a time, about four seconds for a big build
+            const step = Math.max(40, Math.ceil(order.length / 36));
+            for (let i = 0; i < order.length; i += step) {
+                emit(T, { e: "buildpart", slot, blocks: order.slice(i, i + step) });
+                await new Promise(r => setTimeout(r, 110));
+            }
+            done = true;
+            emit(T, { e: "builddone", slot, id: p.id, name: plan.name });
+            progress(T, p, "autobuild", 1, true);
+        } finally { building.delete(p.id); if (!done) emit(T, { e: "builddone", slot, id: p.id, name: null }); }
+    }
+
     // ----- the live room -----
     function tick(T) {
         if (!T.players.size) return;
@@ -188,7 +236,7 @@ export function attachTown(server, { db, userOf, townInfo, log = () => {} }) {
             const info = townInfo(gid) ?? {};
             send(p, { t: "hello", you: p.id, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values()].filter(o => o !== p).map(o => card(T, o)),
                 plots: Object.entries(T.plots).map(([slot, v]) => ({ slot: Number(slot), owner: v.owner, name: v.name, blocks: v.blocks })), myPlot: plotOf(T, p.id),
-                quests: questView(T, p.id), credits: credits(p.id), owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
+                quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
                 plotSize: PLOT, plotGap: PLOT_GAP, plotCols: PLOT_COLS, plotRows: PLOT_ROWS, plotsZ0: PLOTS_Z0, plotH: PLOT_H });
             emit(T, { e: "join", ...card(T, p) }, p);
             daily(T, p);
@@ -236,6 +284,7 @@ export function attachTown(server, { db, userOf, townInfo, log = () => {} }) {
                     if (JSON.stringify(p.look) !== before) progress(T, p, "look", 1, true);
                     return;
                 }
+                if (d.t === "autobuild") { autoBuild(T, p, d).catch(err => { building.delete(p.id); log(`town autobuild: ${err?.message ?? err}`); send(p, { t: "buildfail", text: "The Forge sputtered. Try again in a moment." }); }); return; }
                 if (d.t === "buy") {
                     const item = String(d.item), price = SHOP[item]; if (!price) return;
                     const have = owned(p.id); if (have.has(item)) return;
