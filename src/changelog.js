@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.266", date: "2026-12-15", title: "Streamify: a much better SoundCloud player", items: [
+        "**No more reloading.** Your SoundCloud playlist or likes now stays loaded the whole time, so after requests it picks up on the next song, every time, however long your playlist is.",
+        "**Requests start instantly.** The next request is loaded and waiting before your song ends, so there's no gap. Turn on **crossfade** (2 to 12 seconds) for smooth blends.",
+        "**Bad requests are caught early.** 30-second previews (Go+ tracks) and tracks blocked in your region are skipped before their turn, and the bot tells the viewer why in chat.",
+        "**More controls.** Previous, shuffle (your playlist only, requests stay in order), a seek bar, playlists that loop at the end, and Streamify remembers which song you were on after a restart.",
+        "The help page now explains how to capture SoundCloud's sound in OBS. These changes come with the next Streamify release."
+    ] },
     { version: "2026.12.265", date: "2026-12-15", title: "Starter kits, a stream control panel and song ratings", items: [
         "**Starter kits.** One click sets up a full matching set of overlays for your kind of stream: Music, Gaming, Just chatting or Subathon. Add your Twitch channel and the chat-powered ones are ready to go.",
         "**Stream control panel** at steamvaluechecker.com/dock. Big buttons for everything you steer live (counters, goals, the wheel, chat votes, countdowns, the subathon and focus timers, test alerts). Use it on your phone, or add it to OBS as a custom browser dock.",
