@@ -8,6 +8,28 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const n = v => Number(v ?? 0).toLocaleString("en-US");
   const hexOk = v => /^#[0-9a-f]{6}$/i.test(v) ? v : null;
+
+  // ---- other streaming apps: Streamlabs Desktop, XSplit, vMix, Meld, PRISM and older OBS ship older browsers. ----
+  // Where the browser can't do color-mix(), each mix in the stylesheet is swapped for a variable that look() works out.
+  const MIXES = new Map();
+  const NATIVE_MIX = !!(window.CSS && CSS.supports && CSS.supports("color", "color-mix(in srgb, red 50%, blue)"));
+  if (!NATIVE_MIX) {
+    const re = /color-mix\(\s*in srgb\s*,\s*var\(--([a-z0-9]+)\)\s*(var\(--bgop\)|[\d.]+%)?\s*,\s*(transparent|#[0-9a-f]{3,6}|var\(--[a-z0-9]+\))\s*([\d.]+%)?\s*\)/gi;
+    const swap = css => css.replace(re, (m, a, p, b, p2) => { const key = "--mx-" + [a, p || "50%", b, p2 || ""].join("-").replace(/[^a-z0-9-]/gi, ""); MIXES.set(key, [a, p || "50%", b, p2 || ""]); return "var(" + key + ")"; });
+    const walk = rules => { for (const r of rules) { if (r.cssRules) walk(r.cssRules); if (r.style && /color-mix/.test(r.style.cssText)) r.style.cssText = swap(r.style.cssText); } };
+    for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* another site's sheet */ } }
+  }
+  const rgbOf = hx => { const v = String(hx || "").trim().replace("#", ""); const f = v.length === 3 ? v.split("").map(c => c + c).join("") : v; const n = parseInt(f, 16); return Number.isFinite(n) && f.length === 6 ? [n >> 16, (n >> 8) & 255, n & 255] : null; };
+  function mixVars(target, colors, bgop) {
+    for (const [key, [a, p, b, p2]] of MIXES) {
+      const A = rgbOf(colors[a]); if (!A) continue;
+      const wa = p === "var(--bgop)" ? bgop / 100 : parseFloat(p) / 100;
+      if (b === "transparent") { target.style.setProperty(key, `rgba(${A[0]},${A[1]},${A[2]},${Math.max(0, Math.min(1, wa)).toFixed(3)})`); continue; }
+      const B = rgbOf(b.startsWith("var(") ? colors[b.slice(6, -1)] : b); if (!B) continue;
+      let wb = p2 ? parseFloat(p2) / 100 : 1 - wa; const tot = wa + wb || 1; const ka = wa / tot, kb = wb / tot;
+      target.style.setProperty(key, `rgb(${Math.round(A[0] * ka + B[0] * kb)},${Math.round(A[1] * ka + B[1] * kb)},${Math.round(A[2] * ka + B[2] * kb)})`);
+    }
+  }
   let state = null, offset = 0, poll = 0, lastCount = null;
   const ago = at => { const m = Math.max(0, Math.round((Date.now() + offset - at) / 60000)); return m < 1 ? "now" : m < 60 ? m + "m ago" : Math.round(m / 60) + "h ago"; };
   const SOC = { twitch: ["T", "#9146ff"], youtube: ["▶", "#ff0033"], x: ["𝕏", "#111111"], tiktok: ["♪", "#111111"], instagram: ["◎", "linear-gradient(45deg,#f58529,#dd2a7b,#8134af)"], discord: ["D", "#5865f2"], kick: ["K", "#53fc18"], bluesky: ["🦋", "#1185fe"], website: ["🌐", "#334155"] };
@@ -73,6 +95,7 @@
     s.setProperty("--bgop", Math.max(0, Math.min(100, Number(c.bgOpacity ?? 85))) + "%"); s.setProperty("--font", FONTS[c.font] || FONTS.Inter);
     s.setProperty("--radius", Math.max(0, Math.min(40, Number(c.radius ?? 16))) + "px"); s.setProperty("--pad", Math.max(4, Math.min(48, Number(c.padding ?? 20))) + "px");
     s.setProperty("--scale", String(Math.max(0.5, Math.min(3, Number(c.scale ?? 1)))));
+    if (MIXES.size) mixVars(target, { accent: hexOk(c.accent) || "#5865f2", text: hexOk(c.text) || "#ffffff", muted: hexOk(c.muted) || "#94a3b8", bg: hexOk(c.bg) || "#0b0e14", border: hexOk(c.border) || "#1e2638" }, Math.max(0, Math.min(100, Number(c.bgOpacity ?? 85))));
     if (target !== root) { [...target.classList].filter(x => x.startsWith("t-")).forEach(x => target.classList.remove(x)); if (/^[a-z]+$/.test(c.theme || "") && c.theme !== "classic") target.classList.add("t-" + c.theme); }
   }
 
@@ -582,7 +605,23 @@
     } catch { poll = setTimeout(load, 15000); }
   }
 
-  if (demo) {
+  if (q.get("check") === "1") {
+    // A page anyone can add as a browser source in their streaming app to see what that app's browser can do.
+    const ua = navigator.userAgent, chrome = Number((/Chrom(?:e|ium)\/(\d+)/.exec(ua) || [])[1] || 0);
+    const app = /OBS\//i.test(ua) ? "OBS Studio" : /streamlabs|slobs/i.test(ua) ? "Streamlabs Desktop" : /xsplit/i.test(ua) ? "XSplit" : /vmix/i.test(ua) ? "vMix" : /meld/i.test(ua) ? "Meld Studio" : /prism/i.test(ua) ? "PRISM Live Studio" : /twitch/i.test(ua) ? "Twitch Studio" : "Your streaming app";
+    const c = { theme: "classic", accent: "#22c55e", showBorder: true, shadow: true }; look(c);
+    const card = el("div", "card bordered shadow"); look(c, card);
+    card.append(el("div", "label", "✅ " + app + " can show Steam Value Checker overlays"));
+    const rows = el("div", "rows"); card.append(rows);
+    const line = (ok, text) => { const r = el("div", "row"); r.append(el("span", "who", (ok === true ? "✅ " : ok === false ? "⚠️ " : "ℹ️ ") + text)); rows.append(r); };
+    line(chrome >= 95 || !chrome, chrome ? "Browser engine: Chromium " + chrome + (chrome < 95 ? " (old, update your app)" : "") : "Browser engine: " + (ua.split(" ").pop() || "unknown"));
+    line(true, NATIVE_MIX ? "Colors and glows: built in" : "Colors and glows: using the fallback (works fine)");
+    line(typeof WebSocket === "function", typeof WebSocket === "function" ? "Live chat overlays: supported" : "Live chat overlays: not supported here");
+    let actx2 = null; try { actx2 = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* none */ }
+    line(actx2 ? actx2.state === "running" ? true : null : false, actx2 ? actx2.state === "running" ? "Alert sounds: will play" : "Alert sounds: your app may block them until the source is clicked once, or route audio in its settings" : "Alert sounds: not supported here");
+    line(null, "If you can see your scene around this box, the background is see-through. 👍");
+    root.replaceChildren(card);
+  } else if (demo) {
     // The studio preview: everything comes from the address, nothing is fetched.
     let c = {}, v = {}; try { c = JSON.parse(q.get("c") || "{}"); v = JSON.parse(q.get("v") || "{}"); } catch { /* an empty preview is fine */ }
     const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat", "clock", "uptime"].includes(q.get("k")) ? q.get("k") : "goal";

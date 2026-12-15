@@ -4,7 +4,7 @@
   "use strict";
   async function view(ctx) {
     const { h, api, app, state, pageHead, toast, busy, select, field, serverPicker, currentParam, currentView, overlayAssets, giveawayOverlayPanel, streamCardPanel } = ctx;
-      app.replaceChildren(pageHead("Overlay studio", "Build a goal bar, server stats, timer, alerts, sale countdown or a rotating scene, style it, and paste its link into OBS as a Browser source."), h("div", { class: "muted", text: "Loading…" }));
+      app.replaceChildren(pageHead("Overlay studio", "Build a goal bar, server stats, timer, alerts, sale countdown or a rotating scene, style it, and paste its link into OBS, Streamlabs, XSplit or any streaming app as a browser source."), h("div", { class: "muted", text: "Loading…" }));
       let d;
       try { d = await api("/api/overlays"); } catch (e) { return app.replaceChildren(pageHead("Overlay studio", ""), h("div", { class: "notice warn", text: e.message })); }
       const KIND = { goal: ["Goal bar", "A progress bar toward a number you pick"], stats: ["Server stats", "Live member and boost counts"], timer: ["Timer", "Count down to a time, or count up from one"],
@@ -21,7 +21,7 @@
       function paintList() {
         list.replaceChildren(
           ...d.overlays.map(o => h("button", { type: "button", class: "ovs-item" + (o.token === sel ? " on" : ""), onclick: () => { sel = o.token; paintList(); paintEditor(); } },
-            h("strong", { text: (o.seen != null && o.seen < 30_000 ? "● " : "") + o.name }), h("span", { class: "muted small", text: KIND[o.kind][0] + (o.seen != null && o.seen < 30_000 ? " · live in OBS" : "") }))),
+            h("strong", { text: (o.seen != null && o.seen < 30_000 ? "● " : "") + o.name }), h("span", { class: "muted small", text: KIND[o.kind][0] + (o.seen != null && o.seen < 30_000 ? " · live on stream" : "") }))),
           d.overlays.length ? null : h("p", { class: "muted small", text: "Nothing yet. Add one below." }),
           h("div", { class: "ovs-add" }, h("div", { class: "muted small", text: "Add an overlay" }),
             ...d.kinds.map(k => h("button", { type: "button", class: "btn gray small", title: KIND[k][1], text: "+ " + KIND[k][0], onclick: e => busy(e.currentTarget, async () => {
@@ -29,9 +29,34 @@
               try { const r = await api("/api/overlays", { action: "create", kind: k, guild_id: ["stats", "alerts", "board", "playing", "poll"].includes(k) ? d.guilds[0]?.id : undefined, config: cfg }); await reload(r.token); }
               catch (err) { toast(err.message, "error"); }
             }) })),
-            d.overlays.length ? h("div", { class: "ovs-add" }, h("div", { class: "muted small", text: "Get them into OBS" }),
+            d.overlays.length ? h("div", { class: "ovs-add" }, h("div", { class: "muted small", text: "Get them on stream" }),
               h("button", { type: "button", class: "btn blue small", text: "Download an OBS scene", title: "A scene collection with every overlay already placed as a Browser source", onclick: downloadObs }),
-              h("button", { type: "button", class: "btn gray small", text: "Copy all links", onclick: async () => { try { await navigator.clipboard.writeText(d.overlays.map(o => o.name + ": " + o.url).join("\n")); toast("All links copied.", "ok"); } catch { toast("Your browser wouldn't let me copy.", "warn"); } } })) : null));
+              h("button", { type: "button", class: "btn gray small", text: "Copy all links", onclick: async () => { try { await navigator.clipboard.writeText(d.overlays.map(o => { const [w, hh] = sizeOf(o); return `${o.name} (${w}×${hh}): ${o.url}`; }).join("\n")); toast("All links copied.", "ok"); } catch { toast("Your browser wouldn't let me copy.", "warn"); } } })) : null));
+      }
+
+      // Every popular streaming app loads these the same way: a browser source with the link and a size. Only the menus differ.
+      const APPS = [
+        ["obs", "OBS Studio", "Sources, then +, then Browser. Paste the link, set Width {w} and Height {h}, and click OK. Or use \"Download an OBS scene\" to add every overlay at once."],
+        ["streamlabs", "Streamlabs Desktop", "In your scene, click + to add a source, pick Browser Source, then Add Source. Paste the link as the URL, set Width {w} and Height {h}, and click Done."],
+        ["xsplit", "XSplit Broadcaster", "Add Source, then Webpage. Paste the link and click OK. Then right-click the source, open Properties and set its resolution to {w} × {h}."],
+        ["meld", "Meld Studio", "Add a layer, pick Browser, paste the link and set the size to {w} × {h}."],
+        ["vmix", "vMix", "Add Input, then Web Browser. Paste the link and set the size to {w} × {h}. The background is see-through, so put it on an overlay channel or layer it over your camera."],
+        ["prism", "PRISM Live Studio", "Click + to add a source, pick Web (Browser), paste the link and set the size to {w} × {h}."],
+        ["tiktok", "TikTok LIVE Studio", "Add a source, pick Link (or Browser), paste the link and size it to {w} × {h}."],
+        ["lightstream", "Lightstream Studio", "Add a layer, pick Web Page (Browser), paste the link and size it to {w} × {h}."],
+        ["other", "Another app", "Add a browser or web page source, paste the link and set it to {w} × {h}. Leave the background transparent."]
+      ];
+      const FULLSCREEN = ["screen", "emotes", "welcome"];
+      const sizeOf = o => { if (FULLSCREEN.includes(o.kind)) return [1920, 1080]; const [w0, h0] = SIZE[o.kind] || [500, 150], sc = o.config.scale || 1; return [Math.round(w0 * sc), Math.round(h0 * sc)]; };
+      let appPick = "obs"; try { appPick = localStorage.getItem("svc_ov_app") || "obs"; } catch { /* default */ }
+      function appGuide(o) {
+        const [w, hh] = sizeOf(o), box = h("p", { class: "muted small" });
+        const pick = select(APPS.map(([k, n]) => [k, n]), appPick);
+        const paint = () => { const a = APPS.find(x => x[0] === pick.value) || APPS[0]; box.textContent = a[2].replace("{w}", w).replace("{h}", hh) + " Keep the link private."; };
+        pick.addEventListener("change", () => { appPick = pick.value; try { localStorage.setItem("svc_ov_app", appPick); } catch { /* fine */ } paint(); });
+        paint();
+        return h("div", { class: "ovs-app" }, h("label", { class: "ovs-row" }, h("span", { text: "I stream with" }), pick), box,
+          h("p", { class: "muted small" }, `Size: ${w} × ${hh}. Not sure your app can show it? Add `, h("a", { href: "/ov?check=1", target: "_blank", rel: "noopener", text: "this check page" }), " as a browser source the same way and it tells you."));
       }
 
       /** An OBS scene collection with each overlay already set up as a Browser source. In OBS: Scene Collection, Import, pick the file. */
@@ -81,7 +106,7 @@
         draft = { name: o.name, guild_id: o.guild_id, config: { ...o.config }, value: o.value };
         clearInterval(connTimer);
         const conn = h("p", { class: "small" });
-        const paintConn = () => { const live = o.seen != null && o.seen < 30_000; conn.textContent = live ? `● Connected. OBS loaded this overlay ${Math.max(1, Math.round(o.seen / 1000)) === 1 ? "a second" : Math.round(o.seen / 1000) + " seconds"} ago.` : o.seen != null ? "○ Not open right now. OBS last loaded it a while ago." : "○ Not connected yet. Paste the link into OBS and this turns green by itself."; conn.style.color = live ? "var(--good, #3ddc97)" : "var(--muted, #94a3b8)"; };
+        const paintConn = () => { const live = o.seen != null && o.seen < 30_000; conn.textContent = live ? `● Connected. Your streaming app loaded this overlay ${Math.max(1, Math.round(o.seen / 1000)) === 1 ? "a second" : Math.round(o.seen / 1000) + " seconds"} ago.` : o.seen != null ? "○ Not open right now. Your streaming app last loaded it a while ago." : "○ Not connected yet. Paste the link into your streaming app and this turns green by itself."; conn.style.color = live ? "var(--good, #3ddc97)" : "var(--muted, #94a3b8)"; };
         paintConn();
         connTimer = setInterval(async () => { if (!conn.isConnected) return clearInterval(connTimer); try { const r = await api("/api/overlays"); const m = r.overlays.find(x => x.token === o.token); if (m) { o.seen = m.seen; d.overlays.forEach(x => { const y = r.overlays.find(z => z.token === x.token); if (y) x.seen = y.seen; }); paintConn(); paintList(); } } catch { /* try again next time */ } }, 5000);
         const c = draft.config;
@@ -121,7 +146,7 @@
           const pos = select([["top", "Top of the screen"], ["bottom", "Bottom of the screen"]], c.position); pos.addEventListener("change", () => { c.position = pos.value; refresh(); });
           specific.push(check("showJoins", "Show new members"), check("showNames", "Show their name and picture"), row("New member text", text("joinText", 60, "Welcome {name}! We're at {count}")), check("showBoosts", "Show new boosts"), row("Boost text", text("boostText", 60, "{name} boosted the server! {count} boosts")), check("showLevels", "Show level-ups (needs XP turned on)"), row("Sound", soundSel), row("Volume", range("volume", 0, 100, 5, "%")), h("button", { type: "button", class: "btn gray small", text: "Play the sound", onclick: () => playSample(c.sound, c.volume) }), row("Level-up text", text("levelText", 60, "{name} reached level {count}!")), row("Seconds on screen", range("hold", 3, 20, 1, "s")), row("Where", pos),
             h("p", { class: "muted small", text: "{name} is the person, {count} is the new total. Alerts show as people join or boost while the overlay is open." }),
-            h("div", { class: "row" }, h("button", { type: "button", class: "btn gray small", text: "Send a test alert", onclick: e => busy(e.currentTarget, async () => { try { await api("/api/overlays", { action: "test", token: o.token }); toast("Sent. It appears on your stream within a few seconds if OBS has the link open.", "ok"); } catch (err) { toast(err.message, "error"); } }) })));
+            h("div", { class: "row" }, h("button", { type: "button", class: "btn gray small", text: "Send a test alert", onclick: e => busy(e.currentTarget, async () => { try { await api("/api/overlays", { action: "test", token: o.token }); toast("Sent. It appears on your stream within a few seconds if your streaming app has the link open.", "ok"); } catch (err) { toast(err.message, "error"); } }) })));
         } else if (o.kind === "poll") {
           const q = h("input", { type: "text", maxlength: "120", placeholder: "What should we play next?" });
           const opts = h("textarea", { rows: "4", placeholder: "One option per line (2 to 5)", maxlength: "400" });
@@ -158,7 +183,7 @@
           specific.push(row("Screen", pr), row("Background", bg), row("Second color", color("accent2")), row("Small line on top", text("kicker", 40, "Stream")), row("Big title", text("title", 60, "Leave empty for the default")), row("Line under it", text("subtitle", 120, "Grab a drink, we start in a few")), row("Bottom line", text("footer", 120, "twitch.tv/you · @you everywhere")), check("showSong", "Show the song Streamify is playing"),
             h("div", { class: "ovs-bump" }, h("span", { class: "muted small", text: "Countdown (shows on stream within seconds)" }),
               h("div", { class: "row" }, ...[3, 5, 10, 15].map(m => h("button", { type: "button", class: "btn gray small", text: m + " min", onclick: () => { c.at = Date.now() + m * 60000; save(); } })), h("button", { type: "button", class: "btn gray small", text: "No countdown", onclick: () => { c.at = 0; save(); } }))),
-            row("When it hits zero", text("endText", 40, "Any second now")), h("p", { class: "muted small", text: "Make the browser source the full size of your canvas (1920×1080) and put it in its own OBS scene." }));
+            row("When it hits zero", text("endText", 40, "Any second now")), h("p", { class: "muted small", text: "Make the browser source the full size of your canvas (1920×1080) and put it in its own scene." }));
         } else if (o.kind === "wheel") {
           const md = select([["chat", "People who type a word in chat"], ["list", "My own list"]], c.mode); md.addEventListener("change", () => { c.mode = md.value; paintEditor(); });
           const ch = h("input", { type: "text", maxlength: "26", value: c.channel || "", placeholder: "yourchannel" }); ch.addEventListener("input", () => { c.channel = ch.value.trim().toLowerCase().replace(/^@/, "").replace(/^https?:\/\/(www\.)?twitch\.tv\//, ""); });
@@ -166,7 +191,7 @@
           const act = async (patch, msg) => { try { Object.assign(c, patch); await api("/api/overlays", { action: "save", token: o.token, name: draft.name, config: c }); toast(msg, "ok"); refresh(); } catch (e) { toast(e.message, "error"); } };
           specific.push(row("Who's on the wheel", md), c.mode === "list" ? row("Options", op) : row("Twitch channel", ch), c.mode === "list" ? null : row("Word to enter", text("keyword", 21, "!join")), row("Title", text("title", 60, "Leave empty for an automatic one")), c.mode === "list" ? null : check("removeWinner", "Take the winner off the wheel after a spin"),
             h("div", { class: "row" }, h("button", { type: "button", class: "btn blue small", text: "🎡 Spin", onclick: () => act({ spinAt: Date.now(), seed: Math.floor(Math.random() * 2_000_000_000) }, "Spinning on stream!") }), c.mode === "list" ? null : h("button", { type: "button", class: "btn gray small", text: "Clear entries", onclick: () => act({ resetAt: Date.now(), spinAt: 0 }, "Entries cleared.") })),
-            h("p", { class: "muted small", text: c.mode === "list" ? "Spin to pick one of your options, like what to play next." : "Viewers enter by typing the word in chat (once each). Keep the overlay open in OBS while people enter, since entries live in the overlay itself." }));
+            h("p", { class: "muted small", text: c.mode === "list" ? "Spin to pick one of your options, like what to play next." : "Viewers enter by typing the word in chat (once each). Keep the overlay open in your streaming app while people enter, since entries live in the overlay itself." }));
         } else if (o.kind === "welcome" || o.kind === "topchat") {
           const ch = h("input", { type: "text", maxlength: "26", value: c.channel || "", placeholder: "yourchannel" }); ch.addEventListener("input", () => { c.channel = ch.value.trim().toLowerCase().replace(/^@/, "").replace(/^https?:\/\/(www\.)?twitch\.tv\//, ""); });
           specific.push(row("Twitch channel", ch));
@@ -174,11 +199,11 @@
             const snd = select([["off", "No sound"], ["chime", "Chime"], ["pop", "Pop"], ["coin", "Coin"], ["fanfare", "Fanfare"]], c.sound); snd.addEventListener("change", () => { c.sound = snd.value; });
             const pos = select([["top", "Top of the screen"], ["bottom", "Bottom of the screen"]], c.position); pos.addEventListener("change", () => { c.position = pos.value; refresh(); });
             specific.push(row("Message", text("text", 80, "Welcome {name}!")), row("Seconds on screen", range("hold", 2, 15, 1, "s")), row("Position", pos), row("Sound", snd), row("Volume", range("volume", 0, 100, 5, "%")), row("Ignore these bots", text("hideBots", 200)),
-              h("p", { class: "muted small", text: "{name} is the chatter. Each person gets one welcome a day, even if OBS restarts." }));
+              h("p", { class: "muted small", text: "{name} is the chatter. Each person gets one welcome a day, even if your streaming app restarts." }));
           } else {
             const lim = h("input", { type: "number", min: "3", max: "10", value: String(c.limit) }); lim.addEventListener("input", () => { c.limit = Math.max(3, Math.min(10, Number(lim.value) || 5)); refresh(); });
             specific.push(row("Heading", text("label", 40, "Top chatters")), row("How many", lim), check("hideCommands", "Don't count !commands"), row("Ignore these bots", text("hideBots", 200)),
-              h("p", { class: "muted small", text: "Counts messages since OBS opened the overlay, so it starts fresh each stream." }));
+              h("p", { class: "muted small", text: "Counts messages since your streaming app opened the overlay, so it starts fresh each stream." }));
           }
         } else if (o.kind === "emotes" || o.kind === "hype" || o.kind === "chatvote") {
           const ch = h("input", { type: "text", maxlength: "26", value: c.channel || "", placeholder: "yourchannel" }); ch.addEventListener("input", () => { c.channel = ch.value.trim().toLowerCase().replace(/^@/, "").replace(/^https?:\/\/(www\.)?twitch\.tv\//, ""); });
@@ -279,6 +304,16 @@
           try { await api("/api/overlays", { action: "save", token: o.token, name: draft.name, guild_id: needsServer ? (draft.guild_id || undefined) : (draft.guild_id ?? null), config: c }); toast("Saved. The overlay updates within seconds.", "ok"); await reload(o.token); }
           catch (err) { toast(err.message, "error"); }
         }) });
+        if (["wheel", "chatvote", "screen"].includes(o.kind)) {
+          const ACTS = { wheel: [["Spin", "do=spin"], ["Clear entries", "do=clear"]], chatvote: [["Open a new vote", "do=open"], ["Close voting", "do=close"]], screen: [["5 min countdown", "do=countdown&min=5"], ["10 min countdown", "do=countdown&min=10"], ["Stop the countdown", "do=stop"]] }[o.kind];
+          const box = h("div", { class: "ovs-bump" }, h("strong", { class: "small", text: "Stream Deck and hotkeys" }));
+          if (c.ctl) {
+            const base = location.origin + "/api/ov/control?token=" + o.token + "&key=" + c.ctl + "&";
+            box.append(h("span", { class: "muted small", text: "Point a Stream Deck, Touch Portal or Loupedeck button (or any hotkey tool that opens a web address in the background) at these. Keep them private." }),
+              ...ACTS.map(([label, q]) => { const u = base + q; return h("div", { class: "row" }, h("span", { class: "muted small", text: label }), h("input", { type: "text", readonly: true, value: u, class: "ovs-url" }), h("button", { type: "button", class: "btn gray small", text: "Copy", onclick: async () => { try { await navigator.clipboard.writeText(u); toast("Copied"); } catch { toast("Copy it from the box", "error"); } } })); }));
+          } else box.append(h("button", { type: "button", class: "btn gray small", text: "Make control links", onclick: e => busy(e.currentTarget, async () => { try { const r = await api("/api/overlays", { action: "ctl", token: o.token }); o.config.ctl = c.ctl = r.ctl; paintEditor(); } catch (err) { toast(err.message, "error"); } }) }));
+          specific.push(box);
+        }
         editor.replaceChildren(
           h("div", { class: "panel" }, h("h3", { text: KIND[o.kind][0] }), row("Name", name), needsServer ? row("Server", server) : null, ...specific),
           o.kind === "scene" ? null : h("div", { class: "panel" }, h("h3", { text: "Look" }),
@@ -292,10 +327,10 @@
             }) })) : null),
           h("div", { class: "panel" }, h("h3", { text: "Live preview" }), h("div", { class: "ovs-stage" }, frame),
             o.kind !== "timer" && (o.kind === "stats" || c.source !== "manual") ? h("p", { class: "muted small", text: "The preview uses sample numbers. On stream it shows your real ones." }) : null),
-          h("div", { class: "panel" }, h("h3", { text: "OBS link" }), conn, h("p", { class: "muted small", text: "In OBS: Sources, Add, Browser. Paste this as the URL, set the width and height to fit, and leave the background transparent. Keep the link private." }),
+          h("div", { class: "panel" }, h("h3", { text: "Stream link" }), conn, appGuide(o),
             h("div", { class: "row" }, url, h("button", { type: "button", class: "btn gray", text: "Copy", onclick: async () => { try { await navigator.clipboard.writeText(o.url); toast("Link copied.", "ok"); } catch { url.select(); toast("Select the link and copy it by hand.", "warn"); } } })),
             h("div", { class: "row" }, save,
-              h("button", { type: "button", class: "btn gray", text: "New link", title: "The old link stops working", onclick: e => busy(e.currentTarget, async () => { if (!confirm("Make a new link? The old one stops working, so you'll need to paste the new one into OBS.")) return; try { const r = await api("/api/overlays", { action: "reset", token: o.token }); await reload(r.token); toast("New link made.", "ok"); } catch (err) { toast(err.message, "error"); } }) }),
+              h("button", { type: "button", class: "btn gray", text: "New link", title: "The old link stops working", onclick: e => busy(e.currentTarget, async () => { if (!confirm("Make a new link? The old one stops working, so you'll need to paste the new one into your streaming app.")) return; try { const r = await api("/api/overlays", { action: "reset", token: o.token }); await reload(r.token); toast("New link made.", "ok"); } catch (err) { toast(err.message, "error"); } }) }),
               h("button", { type: "button", class: "btn gray", text: "Delete", onclick: e => busy(e.currentTarget, async () => { if (!confirm("Delete this overlay? Its link stops working.")) return; try { await api("/api/overlays", { action: "delete", token: o.token }); await reload(d.overlays.find(x => x.token !== o.token)?.token ?? null); } catch (err) { toast(err.message, "error"); } }) }))));
         refresh();
       }
@@ -309,7 +344,7 @@
         tabs.replaceChildren(...TABS.map(([k, label]) => h("button", { type: "button", role: "tab", class: "chip-btn" + (k === key ? " on" : ""), "aria-selected": String(k === key), text: label, onclick: () => show(k) })));
         stage.replaceChildren(TABS.find(t => t[0] === key)[2]());
       };
-      app.replaceChildren(pageHead("Overlay studio", "Every overlay for OBS in one place. Pick one, style it, and paste its link in as a Browser source."), tabs, stage);
+      app.replaceChildren(pageHead("Overlay studio", "Every overlay for your stream in one place, for OBS, Streamlabs, XSplit, Meld, vMix and more. Pick one, style it, and paste its link in as a browser source."), tabs, stage);
       paintList(); paintEditor(); show(tab);
 
     /** The now-playing card for OBS, with a server picker. Same panel the music page used to carry. */

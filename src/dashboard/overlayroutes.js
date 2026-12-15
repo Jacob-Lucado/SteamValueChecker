@@ -158,6 +158,7 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
                     if (st) { st.until = now() - 1; db.setMeta(`poll:${mine.config.pollId}`, JSON.stringify(st)); const at = ovPolls.get(mine.token); if (at && at.id === mine.config.pollId) { try { await rest.editMessage?.(at.channel, at.id, { embeds: [pollEmbed(st, now())], components: pollButtons(st.options, false) }); } catch { /* the next click closes it anyway */ } } }
                     return { ok: true };
                 }
+                if (action === "ctl") { const ctl = [...crypto.getRandomValues(new Uint8Array(20))].map(b => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"[b % 56]).join(""); db.updateOv(s.userId, mine.token, { config: { ...mine.config, ctl } }); return { ctl }; }
                 if (action === "reset") return { token: db.resetOvToken(s.userId, mine.token) };
                 if (action === "delete") { db.removeOv(s.userId, mine.token); return { ok: true }; }
             } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, e.message || "That didn't work."); }
@@ -177,6 +178,22 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
             const value = set !== null && Number.isFinite(Number(set)) ? Math.max(0, Math.min(1e9, Math.round(Number(set)))) : Math.max(0, Number(o.value) + by);
             db.updateOv(o.user_id, o.token, { value });
             return { ok: true, value };
+        },
+        // The same idea for the wheel, chat vote and stream screens: spin, open or close voting, start a countdown.
+        "GET /api/ov/control": async (req, _b, url) => {
+            if (!overlayLimit.hit(clientIp(req)).ok) throw new HttpError(429, "Slow down a little.");
+            const o = db.ovByToken(String(url.searchParams.get("token") ?? ""));
+            if (!o || !o.config.ctl || url.searchParams.get("key") !== o.config.ctl) throw new HttpError(404, "That control link isn't valid.");
+            const doIt = String(url.searchParams.get("do") ?? ""), c = { ...o.config };
+            if (o.kind === "wheel" && doIt === "spin") Object.assign(c, { spinAt: now(), seed: Math.floor(Math.random() * 2_000_000_000) });
+            else if (o.kind === "wheel" && doIt === "clear") Object.assign(c, { resetAt: now(), spinAt: 0 });
+            else if (o.kind === "chatvote" && doIt === "open") Object.assign(c, { open: true, started: now() });
+            else if (o.kind === "chatvote" && doIt === "close") c.open = false;
+            else if (o.kind === "screen" && doIt === "countdown") c.at = now() + Math.max(1, Math.min(120, Number(url.searchParams.get("min")) || 5)) * 60_000;
+            else if (o.kind === "screen" && doIt === "stop") c.at = 0;
+            else throw new HttpError(400, "That isn't something this overlay can do.");
+            db.updateOv(o.user_id, o.token, { config: c });
+            return { ok: true };
         },
         // What the OBS page asks for every few seconds. Only the chosen look and the numbers on screen, nothing about the owner.
         "GET /api/ov/data": async (req, _b, url) => {

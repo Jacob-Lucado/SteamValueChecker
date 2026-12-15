@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.263", date: "2026-12-15", title: "Overlays work in every streaming app", items: [
+        "**Not just OBS.** Overlay studio now walks you through Streamlabs Desktop, XSplit, Meld Studio, vMix, PRISM Live Studio, TikTok LIVE Studio and Lightstream too. Pick your app and it shows exactly where to add the overlay and what size to use.",
+        "**Older apps look right.** Some apps (and older OBS versions) have an older built-in browser that can't do some of the newer styling. The overlays now notice that and work out the colors and glows themselves, so nothing turns see-through or flat.",
+        "**Compatibility check.** Add steamvaluechecker.com/ov?check=1 to any app as a browser source and it tells you which browser engine it has, whether chat overlays can connect and whether sounds will play.",
+        "**More Stream Deck control.** The Wheel, Chat vote and Stream screen overlays now get private control links too (spin, clear, open or close a vote, start or stop a countdown), on top of the Counter's. They work from Stream Deck, Touch Portal, Loupedeck or any hotkey tool.",
+        "\"Copy all links\" now includes each overlay's size, and there's a new help page: Streamlabs, XSplit and more."
+    ] },
     { version: "2026.12.262", date: "2026-12-15", title: "Overlay studio: clock, uptime and one look for everything", items: [
         "**Uptime overlay.** A live \"● LIVE for 1:23:45\" timer with your game (and title if you like), using the stream the bot already watches for go-live posts. Hide it or show a message while you're offline.",
         "**Clock overlay.** Your time and date in any time zone, 12 or 24 hour, with or without seconds.",

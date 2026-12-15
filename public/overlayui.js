@@ -95,16 +95,16 @@
 
     // ---- the link ----
     const url = h("input", { type: "password", readonly: true, class: "ovp-url", "aria-label": "Overlay link", autocomplete: "off", spellcheck: "false" });
-    const copy = h("button", { class: "ovp-btn", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(url.value); toast("Link copied. Paste it into OBS as a Browser source.", "ok"); } catch { url.type = "text"; url.select(); toast("Press Ctrl+C to copy it."); } } });
+    const copy = h("button", { class: "ovp-btn", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(url.value); toast("Link copied. Paste it into your streaming app (OBS, Streamlabs, XSplit and so on) as a browser source.", "ok"); } catch { url.type = "text"; url.select(); toast("Press Ctrl+C to copy it."); } } });
     const reveal = h("button", { class: "ovp-mini", type: "button", text: "Show", onclick: () => { const on = url.type === "password"; url.type = on ? "text" : "password"; reveal.textContent = on ? "Hide" : "Show"; } });
     const make = h("button", { class: "ovp-btn", type: "button", text: "Create the link", onclick: () => call("create") });
-    const reset = h("button", { class: "ovp-mini", type: "button", text: "Make a new link", title: "The old link stops working right away", onclick: () => { if (confirm("Make a new link? The old one stops working right away, so you'd need to paste the new one into OBS.")) call("reset"); } });
+    const reset = h("button", { class: "ovp-mini", type: "button", text: "Make a new link", title: "The old link stops working right away", onclick: () => { if (confirm("Make a new link? The old one stops working right away, so you'd need to paste the new one into your streaming app.")) call("reset"); } });
     const off = h("button", { class: "ovp-mini bad", type: "button", text: "Turn off", onclick: () => { if (confirm("Turn the overlay off? The link stops working.")) call("remove"); } });
     const linkBox = h("div", { class: "ovp-link" });
     const size = h("p", { class: "ovp-note" });
     function paintUrl() {
       const [w, hh] = SIZES[o.style].map(n => Math.round(n * o.scale));
-      size.textContent = `In OBS: add a Browser source, paste the link, set the width to ${w} and the height to ${hh} (or the size of your whole scene and pick where it sits above). Leave "Shutdown source when not visible" off for the smoothest fades.`;
+      size.textContent = `In OBS, Streamlabs, XSplit, Meld, vMix or any streaming app: add a browser source, paste the link, set the width to ${w} and the height to ${hh} (or the size of your whole scene and pick where it sits above). In OBS, leave "Shutdown source when not visible" off for the smoothest fades.`;
       if (streamify ? S.sfy : S.token) url.value = `${S.base}?${params("link")}`;
     }
     function drawLink(on) {

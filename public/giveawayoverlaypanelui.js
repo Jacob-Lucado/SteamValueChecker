@@ -29,8 +29,8 @@
     }
     async function draw() {
       let d;
-      try { d = await api("/api/streamcard"); } catch (e) { panel.replaceChildren(h("h3", { text: "Giveaway overlay for OBS" }), h("div", { class: "notice warn", text: e.message })); return; }
-      const head = h("h3", { text: "Giveaway overlay for OBS" });
+      try { d = await api("/api/streamcard"); } catch (e) { panel.replaceChildren(h("h3", { text: "Giveaway overlay for your stream" }), h("div", { class: "notice warn", text: e.message })); return; }
+      const head = h("h3", { text: "Giveaway overlay for your stream" });
       const blurb = h("p", { class: "muted", text: "Show your stream giveaway on screen: the prize, how many people entered, a countdown, the steps to enter, and then the winners the moment they are drawn. Pick one giveaway or several and it slides between them with live stats, or pick none and it follows your latest stream giveaway by itself. Add it in OBS as a Browser source." });
       const base = (d.base || "").replace(/streamcard$/, "giveawayoverlay");
       if (!d.on) {
@@ -84,7 +84,7 @@
         h("div", { class: "grid two" }, h("label", { class: "check" }, autoHide, "Hide the winners after a while"), field("Seconds to show winners", hold)),
         field("Your private link (keep it to yourself)", link),
         h("div", { class: "row" }, copyBtn, h("a", { class: "btn gray small", href: link.value, target: "_blank", rel: "noopener noreferrer", text: "Open it" })),
-        h("p", { class: "muted small", text: "In OBS: add a Browser source, paste the link, set width 1920 and height 1080 (your canvas size) and leave the background alone. It is the same private link as your deals overlay, so a new link there replaces this one too. It stays empty until you start a stream giveaway above." }));
+        h("p", { class: "muted small", text: "In OBS, Streamlabs, XSplit, Meld, vMix or any streaming app: add a browser source, paste the link, set width 1920 and height 1080 (your canvas size) and leave the background transparent. It is the same private link as your deals overlay, so a new link there replaces this one too. It stays empty until you start a stream giveaway above." }));
     }
     draw();
     return panel;

@@ -7,7 +7,7 @@ import { join } from "node:path";
 export const HELP_GROUPS = [
     ["Start here", [["getting-started", "Getting started"], ["spotify-setup", "Spotify setup"], ["twitch-setup", "Twitch setup"], ["song-requests", "Song requests"], ["steam-value-checker-link", "Linking Steam Value Checker"]]],
     ["Music players", [["music-sources", "Music sources"], ["soundcloud", "SoundCloud"], ["pear-youtube-music", "Pear (YouTube Music)"], ["ytm-desktop", "YTM Desktop"], ["youtube-data-api-key", "YouTube Data API key"], ["spotify-fetching-test-mode-and-live-gating", "Spotify fetching and Test Mode"]]],
-    ["Overlays", [["widget-and-obs", "Widget and OBS"], ["web-server-and-api", "Web server and API"], ["websocket-commands", "WebSocket commands"], ["websocket-data", "WebSocket data stream"]]],
+    ["Overlays", [["widget-and-obs", "Widget and OBS"], ["streaming-apps", "Streamlabs, XSplit and more"], ["web-server-and-api", "Web server and API"], ["websocket-commands", "WebSocket commands"], ["websocket-data", "WebSocket data stream"]]],
     ["Reference", [["settings-reference", "Settings reference"], ["twitch-commands", "Twitch commands"], ["troubleshooting", "Troubleshooting"]]]
 ];
 const SLUGS = new Set(["index", ...HELP_GROUPS.flatMap(([, pages]) => pages.map(([s]) => s))]);
