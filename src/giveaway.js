@@ -571,6 +571,33 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         return found;
     };
 
+    // ---------- the hidden vouch command ----------
+    const LOOKUP_STATUSES = ["assigned", "delivered", "problem", "confirmed"];
+    /** This person's recent wins (never the keys), newest first. */
+    const vouchLookup = userId => db.prizesFor(userId).filter(p => LOOKUP_STATUSES.includes(p.status));
+
+    /** Opens the screenshot window again on a prize they already confirmed, so a vouch can get (new) proof. */
+    function reopenProof(keyId, userId) {
+        const k = db.getKey(Number(keyId));
+        if (!k || k.winner_id !== userId) throw new UserError("That prize isn't yours.");
+        if (k.status !== "confirmed") throw new UserError("Confirm the prize first, then you can add a screenshot.");
+        db.reopenProof(k.id, now() + PROOF_WINDOW_MS);
+        return { minutes: PROOF_WINDOW_MS / 60_000 };
+    }
+
+    /** A claimed prize still waiting on the winner's "it worked", newest first. */
+    const unconfirmedPrize = userId => vouchLookup(userId).find(p => p.status === "delivered") ?? null;
+
+    /** The winner skipped the button and just sent a screenshot. That's a yes: confirm it, post the vouch, then attach the picture. */
+    async function confirmWithProof(userId, file) {
+        const p = unconfirmedPrize(userId);
+        if (!p) return null;
+        const r = await confirm(p.id, userId);
+        const proof = await addProof(userId, file);
+        return { ...r, label: p.label, link: proof.link };
+    }
+
+
     /** Does this person have a recent confirmation that is still waiting for an optional screenshot? */
     /** Bars a member from a server's giveaways (or lets them back in). Returns "added", "already", "full" or, when unblocking, "removed" / "none". */
     function setBlocked(guildId, userId, on, by = null) {
@@ -722,5 +749,5 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         return done;
     }
 
-    return { spread, spreadStatus, create, launch, updateRules, enter, end, reroll, cancel, prepareClaim, delivered, confirm, awaitingProof, addProof, setBlocked, blockedList, reportProblem, replaceKey, remind, tick, refresh };
+    return { spread, spreadStatus, create, launch, updateRules, enter, end, reroll, cancel, prepareClaim, delivered, confirm, awaitingProof, addProof, vouchLookup, reopenProof, unconfirmedPrize, confirmWithProof, setBlocked, blockedList, reportProblem, replaceKey, remind, tick, refresh };
 }

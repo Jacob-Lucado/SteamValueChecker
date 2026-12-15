@@ -214,6 +214,8 @@ export function giveawayStore({ db, run, get, all, clean, now }) {
     /** Gives a winner a short window after confirming to add a screenshot. */
     const openProof = (keyId, until) => run("UPDATE giveaway_keys SET proof_until = ? WHERE id = ?", until, keyId);
     const keyAwaitingProof = (userId, t) => clean(get("SELECT * FROM giveaway_keys WHERE winner_id = ? AND status = 'confirmed' AND proof_msg IS NULL AND proof_until > ? ORDER BY proof_until DESC LIMIT 1", userId, t)) ?? null;
+    // Lets a winner send a fresh screenshot for a prize they already confirmed (the old proof link is dropped).
+    const reopenProof = (keyId, until) => run("UPDATE giveaway_keys SET proof_msg = NULL, proof_until = ? WHERE id = ? AND status = 'confirmed'", until, keyId).changes;
     const setProof = (keyId, link) => run("UPDATE giveaway_keys SET proof_msg = ?, proof_until = NULL WHERE id = ?", link, keyId).changes;
     /** A host's uploaded video. Kept apart from the giveaway row so the big file is only read when a post is made. */
     const saveVideo = (id, { buffer, type, name }) => run("INSERT OR REPLACE INTO giveaway_videos (giveaway_id, name, type, data) VALUES (?, ?, ?, ?)", id, name, type, buffer);
@@ -313,7 +315,7 @@ export function giveawayStore({ db, run, get, all, clean, now }) {
     const saveTemplate = (guildId, name, data) => run("INSERT INTO giveaway_templates (guild_id, name, data) VALUES (?,?,?) ON CONFLICT(guild_id, name) DO UPDATE SET data = excluded.data", guildId, name, JSON.stringify(data));
     const removeTemplate = (guildId, id) => run("DELETE FROM giveaway_templates WHERE guild_id = ? AND id = ?", guildId, id).changes > 0;
     /** Prizes a person won, for their claim center. Never includes the key. */
-    const prizesFor = userId => all(`SELECT k.id, k.label, k.status, k.deadline, k.delivered_at, g.id AS giveaway_id, g.title, g.guild_id, g.channel_id, g.message_id
+    const prizesFor = userId => all(`SELECT k.id, k.label, k.kind, k.status, k.deadline, k.delivered_at, k.confirmed_at, k.proof_msg, g.id AS giveaway_id, g.title, g.guild_id, g.channel_id, g.message_id
         FROM giveaway_keys k JOIN giveaways g ON g.id = k.giveaway_id WHERE k.winner_id = ? ORDER BY k.assigned_at DESC LIMIT 50`, userId).map(clean);
 
     /** Games staff flagged as "up for giveaway soon", so members know to watch for them. */
@@ -339,7 +341,7 @@ export function giveawayStore({ db, run, get, all, clean, now }) {
         listTemplates, saveTemplate, removeTemplate, prizesFor, giveawayStats, lastWinAt, blockUser, unblockUser, isBlocked, listBlocked,
         setGiveawayRules, getGiveaway, listGiveaways, listPublicGiveaways, markGlobal, addMirror, listMirrors, listGlobalGiveaways, giveawayDestinations, countActiveGiveaways, dueScheduled, startGiveaway, dueGiveaways, giveawayByMessage, createGiveaway, setGiveawayMessage, setAnnounceMessage,
         setGiveawayStatus, markLeftoverNotified, deleteGiveaway, getEntry, addEntry, entryChannel, setNotifyState, removeEntry, listEntries, countEntries,
-        saveVideo, getVideo, hasVideo, dropVideo, openProof, keyAwaitingProof, setProof, listKeys, getKey, getKeyEnc, setRemindStage, pendingClaims, keyForWinner, assignKey, releaseKey, bumpRedraw, markDelivered, markConfirmed, markProblem, replaceKeyEnc,
+        saveVideo, getVideo, hasVideo, dropVideo, openProof, reopenProof, keyAwaitingProof, setProof, listKeys, getKey, getKeyEnc, setRemindStage, pendingClaims, keyForWinner, assignKey, releaseKey, bumpRedraw, markDelivered, markConfirmed, markProblem, replaceKeyEnc,
         wipeKey, setConfirmAt, excludeFor, excludedFor, expiredClaims, duePrompts, purgeKeys, purgeGiveaways,
         giveawayTotals, getGiveawaySettings, setGiveawaySettings, forgetGiveawayUser, hasGiveawayData
     };

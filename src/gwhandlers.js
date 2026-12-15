@@ -303,6 +303,10 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
                 const r = await giveaways.confirm(Number(rest), i.user.id);
                 return await i.update({ content: `Confirmed ✅${r.vouched ? " It was posted in the vouches channel." : ""}\n📸 **Want to add proof?** It's optional. Reply here with a screenshot or short video of the redeemed game in the next ${r.proofMinutes} minutes and I'll post it next to your confirmation.`, embeds: [], components: [] });
             }
+            if (kind === ID.reproof) {
+                const r = giveaways.reopenProof(Number(rest), i.user.id);
+                return await i.reply({ content: `📸 Go ahead and send your screenshot (or a short video) here in my DMs. I'll keep the door open for ${r.minutes} minutes.`, flags: MessageFlags.Ephemeral });
+            }
             if (kind === ID.problem) {
                 const r = await giveaways.reportProblem(Number(rest), i.user.id);
                 return await i.update({ content: `${r.hostTold ? "The host has been told and will sort it out." : "I couldn't reach the host, so please message them directly."}`, embeds: [], components: [] });

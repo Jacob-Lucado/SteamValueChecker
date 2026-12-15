@@ -15,7 +15,7 @@ const safeUrl = u => (typeof u === "string" && /^https:\/\//i.test(u) ? u : unde
 const ts = (ms, f = "R") => `<t:${Math.floor(ms / 1000)}:${f}>`;
 const role = id => `<@&${id}>`;
 
-export const ID = { enter: "gw_enter", claim: "gw_claim", confirm: "gw_confirm", problem: "gw_problem", keysModal: "gw_keys", replaceModal: "gw_replace" };
+export const ID = { enter: "gw_enter", claim: "gw_claim", confirm: "gw_confirm", problem: "gw_problem", keysModal: "gw_keys", replaceModal: "gw_replace", reproof: "gw_reproof" };
 
 export const messageLink = g => (g.message_id ? `https://discord.com/channels/${g.guild_id}/${g.channel_id}/${g.message_id}` : null);
 
@@ -269,5 +269,42 @@ export function winnerNudge(g, key, { stage = 0, left = 0 } = {}) {
     return {
         embeds: [{ color: stage === 2 ? 0xf59e0b : GREEN, title, description: body, url: safeUrl(messageLink(g)), footer: { text: "Only you can claim this prize." } }],
         components: [{ type: 1, components: [{ type: 2, style: 3, label: "Claim prize", emoji: { name: "🎁" }, custom_id: `${ID.claim}:${g.id}` }] }]
+    };
+}
+
+/** The hidden "vouch" command: every prize this person won lately, where each one stands, and what they can do next. */
+export function vouchLookupPayload(prizes) {
+    if (!prizes.length) return { embeds: [{ color: COLOR, title: "🔍 No prizes found", description: "I don't see any giveaway wins on your account yet. If you think that's wrong, ask the host to check the winners list." }] };
+    const day = t => (t ? `<t:${Math.floor(t / 1000)}:D>` : "");
+    const shown = prizes.slice(0, 8);
+    const fields = shown.map(p => {
+        const link = messageLink(p), where = link ? ` · [giveaway](${link})` : "";
+        let value;
+        if (p.status === "confirmed") value = `✅ Confirmed ${day(p.confirmed_at)}${p.proof_msg ? ` · [your proof](${p.proof_msg})` : " · no screenshot yet"}${where}`;
+        else if (p.status === "delivered") value = `📬 Claimed ${day(p.delivered_at)}, waiting on you to say it ${isCode(p.kind) ? "redeemed" : "arrived"}${where}`;
+        else if (p.status === "problem") value = `⚠️ You reported a problem. The host is on it${where}`;
+        else value = `🎁 Not claimed yet. Press **Claim prize** on the winners post${p.deadline ? ` before ${day(p.deadline)}` : ""}${where}`;
+        return { name: `${kindInfo(p.kind).icon} ${p.label} · ${p.title}`.slice(0, 250), value: value.slice(0, 1000) };
+    });
+    const rows = [];
+    for (const p of shown) {
+        if (rows.length >= 5) break;
+        const name = p.label.slice(0, 40);
+        if (p.status === "delivered" || p.status === "problem") rows.push({ type: 1, components: [
+            { type: 2, style: 3, label: `${isCode(p.kind) ? "It redeemed" : "I got it"}: ${name}`.slice(0, 80), custom_id: `${ID.confirm}:${p.id}` },
+            ...(p.status === "delivered" ? [{ type: 2, style: 4, label: isCode(p.kind) ? "It didn't work" : "Not yet", custom_id: `${ID.problem}:${p.id}` }] : [])] });
+        else if (p.status === "confirmed") rows.push({ type: 1, components: [
+            { type: 2, style: 2, emoji: { name: "📸" }, label: `${p.proof_msg ? "New screenshot" : "Add a screenshot"}: ${name}`.slice(0, 80), custom_id: `${ID.reproof}:${p.id}` }] });
+    }
+    const waiting = shown.some(p => p.status === "delivered");
+    return {
+        embeds: [{
+            color: GREEN, title: "🏆 Your giveaway wins",
+            description: waiting
+                ? "Once a prize works, hit the green button and I'll post your vouch. You can also just send me a screenshot of it here and I'll take that as a yes."
+                : "Everything's squared away. If you want to back up a vouch with a screenshot (or swap the old one), use the button and send it here.",
+            fields, footer: { text: prizes.length > shown.length ? `Showing your ${shown.length} most recent wins` : "Only you can see and use these buttons" }
+        }],
+        components: rows
     };
 }

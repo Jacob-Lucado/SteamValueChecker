@@ -72,6 +72,7 @@ import { createHandlers } from "./handlers.js";
 import { createPanels, PANEL_PREFIX } from "./panel.js";
 import { alertPanel } from "./alertpanel.js";
 import { UserError } from "./errors.js";
+import { vouchLookupPayload } from "./gwrender.js";
 import { fetchDiscordFile, matchChannelByName, IMAGE_TYPES, VIDEO_TYPES } from "./gwmedia.js";
 import { registerCommands } from "./registercmds.js";
 import { createLogBuffer, ACTIVITY } from "./logbuffer.js";
@@ -908,9 +909,31 @@ async function chatVote(m) {
 const proofSeen = new Map(); // userId -> last time we handled a DM, so a spammer can't make us download file after file
 // Insights: a count per message (never the text), per server, channel and hour.
 client.on(Events.MessageCreate, m => { if (m.guildId && !m.author?.bot && !m.webhookId) insights.onMessage(m.guildId, m.channelId, m.author.id); });
+// The hidden vouch command: "vouch" or "!vouch" in my DMs (or "!vouch" in a server) shows a winner their prizes,
+// lets them confirm one, and lets them send a screenshot again. It isn't a slash command on purpose, so it never shows up in the menu.
+const VOUCH_WORDS = /^\s*[!/.]?vouch(es)?\s*$/i;
+async function vouchCommand(m) {
+    const payload = vouchLookupPayload(giveaways.vouchLookup(m.author.id));
+    if (!m.guildId) return void await m.reply({ ...payload, allowedMentions: { repliedUser: false } }).catch(() => {});
+    // In a server the buttons belong in DMs, so the channel only gets a thumbs-up.
+    const sent = await m.author.send(payload).then(() => true, () => false);
+    if (sent) await m.react("📬").catch(() => {});
+    else await m.reply({ content: "I couldn't DM you. Open your DMs from this server and try `!vouch` again (or just DM me `vouch`).", allowedMentions: { repliedUser: false } }).catch(() => {});
+}
 client.on(Events.MessageCreate, async m => {
     try {
-        if (m.guildId || m.author.bot || !giveaways || !giveaways.awaitingProof(m.author.id)) return;
+        if (!m.guildId || m.author.bot || m.webhookId || !giveaways || !VOUCH_WORDS.test(m.content ?? "") || !m.content.trim().startsWith("!")) return;
+        await vouchCommand(m);
+    } catch (e) { console.error(`[vouch] ${e?.message}`); }
+});
+client.on(Events.MessageCreate, async m => {
+    try {
+        if (m.guildId || m.author.bot || !giveaways) return;
+        if (VOUCH_WORDS.test(m.content ?? "") && !m.attachments?.size) return void await vouchCommand(m);
+        const waitingProof = giveaways.awaitingProof(m.author.id);
+        // A winner who skips the button and just DMs a screenshot of their redeemed prize: count it as the confirmation.
+        const unconfirmed = !waitingProof && m.attachments?.size ? giveaways.unconfirmedPrize(m.author.id) : null;
+        if (!waitingProof && !unconfirmed) return;
         const last = proofSeen.get(m.author.id) ?? 0;
         if (Date.now() - last < 3000) return;
         if (proofSeen.size > 500) proofSeen.clear();
@@ -918,8 +941,9 @@ client.on(Events.MessageCreate, async m => {
         const a = m.attachments?.first();
         if (!a) return void await m.reply({ content: "Send a screenshot or a short video as an attachment and I'll post it. 📸", allowedMentions: { repliedUser: false } }).catch(() => {});
         let r;
-        try { r = await giveaways.addProof(m.author.id, await fetchProofImage(a)); } catch (e) { r = e; }
-        const text = r instanceof Error ? (r instanceof UserError ? r.message : "I couldn't add that screenshot. Try again in a moment.") : `Posted ✅ ${r.link}`;
+        try { r = unconfirmed ? (await giveaways.confirmWithProof(m.author.id, await fetchProofImage(a))) ?? new UserError("That prize was already confirmed. Send `vouch` to see where it stands.") : await giveaways.addProof(m.author.id, await fetchProofImage(a)); } catch (e) { r = e; }
+        const text = r instanceof Error ? (r instanceof UserError ? r.message : "I couldn't add that screenshot. Try again in a moment.")
+            : unconfirmed ? `Thanks! I marked **${r.label}** as redeemed and posted your vouch with the screenshot ✅ ${r.link}` : `Posted ✅ ${r.link}`;
         await m.reply({ content: text, allowedMentions: { repliedUser: false } }).catch(() => {});
     } catch (e) { console.error(`[proof] ${e?.message}`); }
 });
