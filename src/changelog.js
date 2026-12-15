@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.256", date: "2026-12-14", title: "Hometown: a big graphics upgrade", items: [
+        "**Real textures.** Every block type now has its own hand-painted look: grass with dirt sides, brick, planks, logs with rings, cobblestone, leaves you can see through, glass with a frame, shiny gold. The lawn, plaza, paths, hills and town hall are all textured too.",
+        "**Day and night.** The town follows your own clock: sunrise, bright midday, a golden sunset, then a starry night where the street lamps and windows glow. Tap the clock button at the top to pick Day, Sunset or Night instead.",
+        "**Glow and soft shadows.** Lamps and windows bloom at night, corners and contact points get soft ambient shadowing, and edges are smoothed. If your device struggles, the quality button at the top switches between High, Medium and Low.",
+        "**A livelier town.** Thousands of grass tufts and flowers that sway in the wind, fuller trees (with the odd cherry blossom and autumn tree), new iron street lamps along the paths, hedges around the plaza, striped booth awnings, nicer benches, a fountain with moving water and spray, and your server's icon waving on the town hall flag.",
+        "Fixed a stray \"null\" under the quest list."
+    ] },
     { version: "2026.12.255", date: "2026-12-14", title: "Giveaways: a Check region button", items: [
         "Every giveaway form (server, stream and network-wide giveaways on the dashboard) has a new **Region link** box. Paste the link from FanaticalGrabber's **Make giveaway link** button and the giveaway post gets a **🌍 Check region** button next to Enter, so people can see if the key works where they live before they enter.",
         "Leave Regions allowed blank and it fills in for you with the countries the key works in. The region page stays up until the giveaway (and its claim window) is over, even past the usual 72 hours.",

@@ -1,6 +1,7 @@
 // Hometown's look: the town itself (plaza, town hall, booths, trees, hills, plots) and the chibi characters.
 // Everything here is drawn the same way in every browser, so no layout ever has to be sent over the wire.
 import * as T from "/activity/three-0.187-full.js";
+import { groundTextures, worldUV, windy } from "./look.js";
 
 // ---------- blocks people build with ----------
 export const BLOCKS = [null,
@@ -45,144 +46,211 @@ export function makeLayout(H) {
   return L;
 }
 
-// a small canvas texture with darker edges, so blocks read as blocks
-function edgeTexture(base = "#ffffff", edge = "rgba(0,0,0,.22)", grain = 0.06) {
-  const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d");
-  x.fillStyle = base; x.fillRect(0, 0, 32, 32);
-  for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * grain})`; x.fillRect(Math.random() * 32, Math.random() * 32, 2, 2); }
-  x.strokeStyle = edge; x.lineWidth = 2; x.strokeRect(1, 1, 30, 30);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.magFilter = T.NearestFilter; return t;
-}
-
-export function buildWorld(scene, L) {
+export function buildWorld(scene, L, { icon = null } = {}) {
+  const TX = groundTextures();
   const mat = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
+  const wmat = (map, scale, c = 0xffffff, o = {}) => worldUV(new T.MeshStandardMaterial({ color: c, map, roughness: 0.9, ...o }), scale);
   const shadow = m => { m.castShadow = true; m.receiveShadow = true; return m; };
   const add = (m, x, y, z) => { m.position.set(x, y, z); scene.add(m); return m; };
+  const lamps = [];
+  const lampMat = new T.MeshStandardMaterial({ color: 0xfff3cf, emissive: 0xffc46b, emissiveIntensity: 0.3, roughness: 0.4 });
+  const windowMat = new T.MeshStandardMaterial({ color: 0x9fd3ef, emissive: 0xffb860, emissiveIntensity: 0.05, roughness: 0.15, metalness: 0.2 });
 
-  // sky, clouds, light
-  {
-    const c = document.createElement("canvas"); c.width = 4; c.height = 256; const x = c.getContext("2d");
-    const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, "#2f86e6"); g.addColorStop(0.5, "#7cc4ff"); g.addColorStop(0.8, "#d8f0ff"); g.addColorStop(1, "#eef8ff");
-    x.fillStyle = g; x.fillRect(0, 0, 4, 256); const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-    scene.add(new T.Mesh(new T.SphereGeometry(500, 24, 16), new T.MeshBasicMaterial({ map: tex, side: T.BackSide, depthWrite: false, fog: false })));
-  }
-  scene.fog = new T.Fog(0xd8f0ff, 90, 260);
-  scene.add(new T.HemisphereLight(0xeaf6ff, 0x5f8a52, 1.15));
-  const sun = new T.DirectionalLight(0xfff4e0, 2.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
+  // light (the day/night cycle in look.js moves and colors these)
+  scene.fog = new T.Fog(0xd8f0ff, 80, 250);
+  const hemi = new T.HemisphereLight(0xeaf6ff, 0x5f8a52, 1.1); scene.add(hemi);
+  const sun = new T.DirectionalLight(0xfff4e0, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 180 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
-  const clouds = new T.Group(), cloudMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
-  for (let i = 0; i < 18; i++) {
-    const c = new T.Group(), n = 3 + Math.floor(hash(i, 7) * 4);
-    for (let k = 0; k < n; k++) { const b = new T.Mesh(new T.BoxGeometry(6 + hash(i, k) * 6, 2 + hash(k, i) * 2, 4 + hash(i + k, 3) * 4), cloudMat); b.position.set(k * 4 - n * 2, hash(i, k + 9) * 1.5, hash(k, i + 4) * 3); c.add(b); }
-    c.position.set((hash(i, 1) - 0.5) * 360, 55 + hash(i, 2) * 25, (hash(i, 3) - 0.5) * 360 + 50); clouds.add(c);
+  // soft puffy clouds
+  const clouds = new T.Group(), cloudMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, emissive: 0xffffff, emissiveIntensity: 0.08 });
+  const puff = new T.IcosahedronGeometry(1, 1);
+  for (let i = 0; i < 22; i++) {
+    const c = new T.Group(), n = 4 + Math.floor(hash(i, 7) * 5);
+    for (let k = 0; k < n; k++) { const b = new T.Mesh(puff, cloudMat); const s = 3 + hash(i, k) * 4; b.scale.set(s * 1.3, s * 0.75, s); b.position.set(k * 3.6 - n * 1.8, hash(i, k + 9) * 2, hash(k, i + 4) * 3); c.add(b); }
+    c.position.set((hash(i, 1) - 0.5) * 380, 62 + hash(i, 2) * 30, (hash(i, 3) - 0.5) * 380 + 50); clouds.add(c);
   }
   scene.add(clouds);
 
-  // ground
-  const grassTex = edgeTexture("#ffffff", "rgba(0,0,0,0)", 0.08); grassTex.wrapS = grassTex.wrapT = T.RepeatWrapping; grassTex.repeat.set(140, 140);
-  const ground = new T.Mesh(new T.PlaneGeometry(300, 300), mat(0x5fb744, { map: grassTex }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, 50); ground.receiveShadow = true; scene.add(ground);
+  // ground: a big lawn with patches of lighter and darker grass
+  {
+    const g = new T.PlaneGeometry(320, 320, 160, 160), col = [], pos = g.attributes.position, C = new T.Color();
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = -pos.getY(i) + 50, n = noise(x / 18, z / 18) * 0.6 + noise(x / 5, z / 5) * 0.4; C.setHSL(0.27 + n * 0.04, 0.42 + n * 0.12, 0.72 + n * 0.22); col.push(C.r, C.g, C.b); }
+    g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+    TX.grass.repeat.set(80, 80);
+    const ground = new T.Mesh(g, new T.MeshStandardMaterial({ map: TX.grass, vertexColors: true, roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, 50); ground.receiveShadow = true; scene.add(ground);
+  }
 
-  // terraced hills: a column of dirt with a grass cap per cell
+  // terraced hills: dirt columns with a turf cap
   {
     const cols = [];
     for (let x = L.core.x0 - 30; x <= L.core.x1 + 30; x++) for (let z = L.core.z0 - 30; z <= L.core.z1 + 30; z++) { const h = L.terrain(x, z); if (h > 0) cols.push([x, z, h]); }
-    const dirt = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), mat(0x8a5a36, { map: edgeTexture("#ffffff", "rgba(0,0,0,.15)", 0.1) }), cols.length);
-    const cap = new T.InstancedMesh(new T.BoxGeometry(1, 0.35, 1), mat(0x63bf47, { map: edgeTexture("#ffffff", "rgba(0,0,0,.18)", 0.06) }), cols.length);
+    const dirt = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), wmat(TX.dirt, 0.5), cols.length);
+    const cap = new T.InstancedMesh(new T.BoxGeometry(1, 0.35, 1), wmat(TX.turf, 1), cols.length);
     const M = new T.Matrix4(), C = new T.Color();
     cols.forEach(([x, z, h], i) => {
       M.makeScale(1, h - 0.3, 1); M.setPosition(x + 0.5, (h - 0.3) / 2, z + 0.5); dirt.setMatrixAt(i, M);
       M.makeTranslation(x + 0.5, h - 0.175, z + 0.5); cap.setMatrixAt(i, M);
-      C.setHSL(0.29 + hash(x, z) * 0.02, 0.5, 0.48 + hash(z, x) * 0.05); cap.setColorAt(i, C);
+      const v = 0.86 + hash(x, z) * 0.18; C.setRGB(v, v, v); cap.setColorAt(i, C);
     });
     shadow(dirt); shadow(cap); scene.add(dirt, cap);
   }
 
   // plaza, paths and plot pads
-  const stone = mat(0xb9bec4, { map: edgeTexture("#ffffff", "rgba(0,0,0,.12)", 0.06) });
-  const plaza = new T.Mesh(new T.CylinderGeometry(17, 17, 0.12, 48), stone); plaza.receiveShadow = true; add(plaza, 0, 0.06, -2);
-  const path = (x0, z0, x1, z1) => { const m = new T.Mesh(new T.BoxGeometry(x1 - x0, 0.1, z1 - z0), stone); m.receiveShadow = true; add(m, (x0 + x1) / 2, 0.05, (z0 + z1) / 2); };
+  const stone = wmat(TX.cobble, 0.5);
+  const plaza = new T.Mesh(new T.CylinderGeometry(17, 17, 0.12, 64), stone); plaza.receiveShadow = true; add(plaza, 0, 0.06, -2);
+  const rim = shadow(new T.Mesh(new T.TorusGeometry(17, 0.18, 6, 64), mat(0xa9adb2))); rim.rotation.x = Math.PI / 2; add(rim, 0, 0.12, -2);
+  const paths = [];
+  const path = (x0, z0, x1, z1) => { paths.push([x0, z0, x1, z1]); const m = new T.Mesh(new T.BoxGeometry(x1 - x0, 0.1, z1 - z0), stone); m.receiveShadow = true; add(m, (x0 + x1) / 2, 0.05, (z0 + z1) / 2); };
   path(-3, 14, 3, L.plotsZ0); path(-L.width / 2 - 3, L.plotsZ0 - 3, L.width / 2 + 3, L.plotsZ0);
   path(-34, -2, -16, 2); path(16, -2, 34, 2); path(-3, -20, 3, -15);
   for (let c = 0; c < L.plotCols - 1; c++) { const [ox] = L.plotOrigin(c); path(ox + L.plotSize, L.plotsZ0, ox + L.plotSize + L.plotGap, L.plotsEnd); }
   for (let r = 1; r < L.plotRows; r++) { const z = L.plotsZ0 + r * (L.plotSize + L.plotGap) - L.plotGap; path(-L.width / 2, z, L.width / 2, z + L.plotGap); }
-  const pads = [], padMat = mat(0x7fd35a), padMine = mat(0x9fe07a);
+  const pads = [], padMat = wmat(TX.turf, 1, 0xe6f5dc), padMine = wmat(TX.turf, 1, 0xfff1c9);
+  const postGeo = new T.BoxGeometry(0.22, 0.75, 0.22), postMat = mat(0xf4f1ea), capGeo = new T.ConeGeometry(0.2, 0.2, 4);
   for (let s = 0; s < L.plotCols * L.plotRows; s++) {
     const [ox, oz] = L.plotOrigin(s);
     const pad = new T.Mesh(new T.BoxGeometry(L.plotSize, 0.08, L.plotSize), padMat); pad.receiveShadow = true; add(pad, ox + L.plotSize / 2, 0.04, oz + L.plotSize / 2);
-    for (const [cx, cz] of [[0, 0], [L.plotSize, 0], [0, L.plotSize], [L.plotSize, L.plotSize]]) { const post = shadow(new T.Mesh(new T.BoxGeometry(0.25, 0.7, 0.25), mat(0xf2f2f2))); add(post, ox + cx, 0.35, oz + cz); }
+    for (const [cx, cz] of [[0, 0], [L.plotSize, 0], [0, L.plotSize], [L.plotSize, L.plotSize]]) { add(shadow(new T.Mesh(postGeo, postMat)), ox + cx, 0.37, oz + cz); const c = new T.Mesh(capGeo, postMat); c.rotation.y = Math.PI / 4; add(c, ox + cx, 0.85, oz + cz); }
     pads.push(pad);
   }
+
+  // lamps: an iron post with a glowing lantern
+  const lampParts = { pole: new T.CylinderGeometry(0.07, 0.1, 3.4, 8), base: new T.CylinderGeometry(0.22, 0.28, 0.35, 8), arm: new T.BoxGeometry(0.06, 0.06, 0.5), glass: new T.BoxGeometry(0.34, 0.46, 0.34), hood: new T.ConeGeometry(0.32, 0.26, 4) };
+  const iron = mat(0x23262c, { roughness: 0.5, metalness: 0.5 });
+  const lamp = (x, z) => {
+    const g = new T.Group();
+    const base = shadow(new T.Mesh(lampParts.base, iron)); base.position.y = 0.17; g.add(base);
+    const pole = shadow(new T.Mesh(lampParts.pole, iron)); pole.position.y = 1.85; g.add(pole);
+    const glass = new T.Mesh(lampParts.glass, lampMat); glass.position.y = 3.72; g.add(glass);
+    const hood = shadow(new T.Mesh(lampParts.hood, iron)); hood.position.y = 4.07; hood.rotation.y = Math.PI / 4; g.add(hood);
+    const foot = new T.Mesh(new T.BoxGeometry(0.4, 0.06, 0.4), iron); foot.position.y = 3.47; g.add(foot);
+    g.position.set(x, 0, z); scene.add(g); lamps.push(new T.Vector3(x, 3.7, z));
+  };
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.26, x = Math.cos(a) * 16.2, z = -2 + Math.sin(a) * 16.2; if (Math.abs(x) < 4.5 && (z > 8 || z < -14)) continue; if (Math.abs(z + 2) < 3.5 && Math.abs(x) > 12) continue; lamp(x, z); }
+  for (let z = 18; z < L.plotsZ0 - 3; z += 6) { lamp(-3.6, z); lamp(3.6, z); }
+  for (let x = -L.width / 2; x <= L.width / 2; x += 15) lamp(x + 0.5, L.plotsZ0 - 3.6);
+  for (const sx of [-1, 1]) for (let x = 19; x <= 31; x += 6) { lamp(sx * x, 2.8); }
 
   // town hall
   {
     const g = new T.Group();
-    const wall = shadow(new T.Mesh(new T.BoxGeometry(18, 7, 11), mat(0xc9ccd1, { map: edgeTexture("#ffffff", "rgba(0,0,0,.08)", 0.05) }))); wall.position.y = 3.5; g.add(wall);
-    const front = shadow(new T.Mesh(new T.BoxGeometry(10, 6.2, 0.4), mat(0xa9493a))); front.position.set(0, 3.1, 5.6); g.add(front);
-    for (const x of [-4, -1.4, 1.4, 4]) { const col = shadow(new T.Mesh(new T.CylinderGeometry(0.35, 0.4, 6.4, 12), mat(0xf4f4f4))); col.position.set(x, 3.2, 6.4); g.add(col); }
-    const porch = shadow(new T.Mesh(new T.BoxGeometry(11, 0.5, 2), mat(0xe9e9e9))); porch.position.set(0, 6.6, 6.4); g.add(porch);
-    const roof = shadow(new T.Mesh(new T.CylinderGeometry(7.6, 7.6, 19, 3, 1), mat(0x5e6670, { flatShading: true }))); roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI / 2; roof.scale.set(1, 1, 0.55); roof.position.y = 9; g.add(roof);
-    const door = new T.Mesh(new T.BoxGeometry(2, 3.4, 0.2), mat(0x6b3a22)); door.position.set(0, 1.7, 5.85); g.add(door);
-    for (const x of [-6.5, 6.5]) for (const y of [2.5, 5]) { const w = new T.Mesh(new T.BoxGeometry(2, 1.4, 0.2), mat(0x9fd8ff, { emissive: 0x3a6a8a, emissiveIntensity: 0.3 })); w.position.set(x, y, 5.55); g.add(w); }
-    for (let i = 0; i < 4; i++) { const st = shadow(new T.Mesh(new T.BoxGeometry(8 - i * 0.8, 0.3, 1), mat(0xdedede))); st.position.set(0, 0.15 + i * 0.3, 8.6 - i * 0.8); g.add(st); }
+    const wall = shadow(new T.Mesh(new T.BoxGeometry(18, 7, 11), wmat(TX.plaster, 0.5))); wall.position.y = 3.5; g.add(wall);
+    const base = shadow(new T.Mesh(new T.BoxGeometry(18.6, 1, 11.6), wmat(TX.cobble, 0.6))); base.position.y = 0.5; g.add(base);
+    const front = shadow(new T.Mesh(new T.BoxGeometry(10, 6.2, 0.4), wmat(TX.brick, 0.5))); front.position.set(0, 3.1, 5.6); g.add(front);
+    for (const x of [-4, -1.4, 1.4, 4]) { const col = shadow(new T.Mesh(new T.CylinderGeometry(0.35, 0.4, 6.4, 16), mat(0xf6f4ef, { roughness: 0.6 }))); col.position.set(x, 3.2, 6.4); g.add(col); const ring = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 0.25, 16), mat(0xe8e4dc)); ring.position.set(x, 0.12, 6.4); g.add(ring); }
+    const porch = shadow(new T.Mesh(new T.BoxGeometry(11, 0.5, 2), mat(0xeeeae2))); porch.position.set(0, 6.6, 6.4); g.add(porch);
+    const roof = shadow(new T.Mesh(new T.CylinderGeometry(7.6, 7.6, 19, 3, 1), wmat(TX.shingle, 0.5, 0xffffff, { flatShading: true }))); roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI / 2; roof.scale.set(1, 1, 0.55); roof.position.y = 9; g.add(roof);
+    const door = new T.Mesh(new T.BoxGeometry(2, 3.4, 0.2), wmat(TX.planks, 1, 0x9a6a46)); door.position.set(0, 1.7, 5.85); g.add(door);
+    const doorGlow = new T.Mesh(new T.BoxGeometry(1.4, 0.7, 0.22), windowMat); doorGlow.position.set(0, 3, 5.86); g.add(doorGlow);
+    for (const x of [-6.5, 6.5]) for (const y of [2.5, 5]) { const w = new T.Mesh(new T.BoxGeometry(2, 1.4, 0.2), windowMat); w.position.set(x, y, 5.55); g.add(w); const sill = new T.Mesh(new T.BoxGeometry(2.3, 0.15, 0.4), mat(0xffffff)); sill.position.set(x, y - 0.78, 5.6); g.add(sill); const shutterMat = mat(0x2f6f5e); for (const sx of [-1.2, 1.2]) { const sh = new T.Mesh(new T.BoxGeometry(0.35, 1.4, 0.1), shutterMat); sh.position.set(x + sx, y, 5.6); g.add(sh); } }
+    for (const x of [-8.9, 8.9]) for (const z of [-2.5, 2.5]) { const w = new T.Mesh(new T.BoxGeometry(0.2, 1.4, 1.8), windowMat); w.position.set(x, 4, z); g.add(w); }
+    for (let i = 0; i < 4; i++) { const st = shadow(new T.Mesh(new T.BoxGeometry(8 - i * 0.8, 0.3, 1), wmat(TX.cobble, 0.6))); st.position.set(0, 0.15 + i * 0.3, 8.6 - i * 0.8); g.add(st); }
     g.position.set(0, 0, -26); scene.add(g);
-    const flagPole = shadow(new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 8, 8), mat(0x444a52))); add(flagPole, 8, 4, -18);
-    const flag = new T.Mesh(new T.PlaneGeometry(2.4, 1.6), mat(0x2b2d33, { side: T.DoubleSide })); add(flag, 9.2, 7.2, -18); flag.userData.wave = true;
+    lamps.push(new T.Vector3(0, 4, -18.5));
   }
-  // fountain
+  // flag with the server's icon
+  let flag = null;
   {
-    const basin = shadow(new T.Mesh(new T.CylinderGeometry(3, 3.2, 1, 24), mat(0xd7dbe0))); add(basin, 0, 0.5, 0);
-    const water = new T.Mesh(new T.CylinderGeometry(2.7, 2.7, 0.1, 24), mat(0x4fb8ff, { roughness: 0.15, transparent: true, opacity: 0.85, emissive: 0x1a5f8f, emissiveIntensity: 0.2 })); add(water, 0, 0.95, 0);
-    const mid = shadow(new T.Mesh(new T.CylinderGeometry(0.5, 0.7, 2.4, 12), mat(0xd7dbe0))); add(mid, 0, 1.6, 0);
-    const bowl = shadow(new T.Mesh(new T.CylinderGeometry(1.4, 0.6, 0.5, 16), mat(0xd7dbe0))); add(bowl, 0, 2.9, 0);
+    add(shadow(new T.Mesh(new T.CylinderGeometry(0.08, 0.1, 8.5, 10), iron)), 8, 4.25, -18);
+    add(new T.Mesh(new T.SphereGeometry(0.16, 10, 8), mat(0xf0bf3a, { metalness: 0.7, roughness: 0.3 })), 8, 8.6, -18);
+    const fg = new T.PlaneGeometry(2.6, 1.7, 14, 6); fg.translate(1.3, 0, 0);
+    const fm = mat(0x2b2d33, { side: T.DoubleSide, roughness: 0.9 });
+    flag = new T.Mesh(fg, fm); flag.castShadow = true; add(flag, 8.08, 7.6, -18);
+    flag.userData.base = Float32Array.from(fg.attributes.position.array);
+    if (icon) { const ld = new T.TextureLoader(); ld.setCrossOrigin("anonymous"); ld.load(icon, t => { t.colorSpace = T.SRGBColorSpace; fm.map = t; fm.color.setHex(0xffffff); fm.needsUpdate = true; }, undefined, () => {}); }
   }
-  // booths for Pip, Biscuit and Juniper
+  // fountain with moving water and a little spray
+  let water = null, spray = null;
+  {
+    const marble = mat(0xe3e5e8, { roughness: 0.5 });
+    add(shadow(new T.Mesh(new T.CylinderGeometry(3, 3.25, 1, 32), marble)), 0, 0.5, 0);
+    add(shadow(new T.Mesh(new T.TorusGeometry(3, 0.16, 8, 40), marble)), 0, 1, 0).rotation.x = Math.PI / 2;
+    const rip = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.fillStyle = "#3aa8f0"; x.fillRect(0, 0, 64, 64); x.strokeStyle = "rgba(255,255,255,.35)"; for (let i = 0; i < 14; i++) { x.beginPath(); x.arc(hash(i, 3) * 64, hash(i, 4) * 64, 3 + hash(i, 5) * 9, 0, 7); x.stroke(); } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.repeat.set(2, 2); return t; })();
+    water = new T.Mesh(new T.CylinderGeometry(2.8, 2.8, 0.1, 32), mat(0xffffff, { map: rip, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.9, emissive: 0x0d4f80, emissiveIntensity: 0.35 })); add(water, 0, 0.92, 0); water.userData.noAO = true;
+    add(shadow(new T.Mesh(new T.CylinderGeometry(0.45, 0.7, 2.4, 16), marble)), 0, 1.6, 0);
+    add(shadow(new T.Mesh(new T.CylinderGeometry(1.4, 0.55, 0.5, 24), marble)), 0, 2.9, 0);
+    const pg = new T.BufferGeometry(), n = 90, p = new Float32Array(n * 3); pg.setAttribute("position", new T.BufferAttribute(p, 3));
+    spray = new T.Points(pg, new T.PointsMaterial({ color: 0xd8f2ff, size: 0.12, transparent: true, opacity: 0.85, depthWrite: false })); spray.frustumCulled = false; spray.userData.seed = Array.from({ length: n }, (_, i) => [hash(i, 1) * Math.PI * 2, 0.6 + hash(i, 2) * 0.6, hash(i, 3)]); add(spray, 0, 0, 0);
+  }
+  // booths for Pip, Biscuit and Juniper: striped awnings
+  const stripeTex = c => { const k = document.createElement("canvas"); k.width = 64; k.height = 8; const x = k.getContext("2d"); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? "#ffffff" : c; x.fillRect(i * 8, 0, 8, 8); } const t = new T.CanvasTexture(k); t.colorSpace = T.SRGBColorSpace; t.magFilter = T.NearestFilter; return t; };
   const booth = (x, z, color, sign) => {
     const g = new T.Group();
-    const counter = shadow(new T.Mesh(new T.BoxGeometry(5, 1.2, 1.4), mat(0xc8935a))); counter.position.y = 0.6; g.add(counter);
+    const counter = shadow(new T.Mesh(new T.BoxGeometry(5, 1.2, 1.4), wmat(TX.planks, 1))); counter.position.y = 0.6; g.add(counter);
+    const top = shadow(new T.Mesh(new T.BoxGeometry(5.3, 0.12, 1.6), mat(0x8a5a36))); top.position.y = 1.26; g.add(top);
     for (const sx of [-2.3, 2.3]) { const p = shadow(new T.Mesh(new T.BoxGeometry(0.2, 3, 0.2), mat(0x7a5232))); p.position.set(sx, 1.5, -0.6); g.add(p); }
-    const awning = shadow(new T.Mesh(new T.BoxGeometry(5.6, 0.25, 2.2), mat(color))); awning.position.set(0, 3.1, 0); awning.rotation.x = -0.18; g.add(awning);
+    const awning = shadow(new T.Mesh(new T.BoxGeometry(5.6, 0.18, 2.2), mat(0xffffff, { map: stripeTex(color) }))); awning.position.set(0, 3.1, 0); awning.rotation.x = -0.18; g.add(awning);
     const tag = labelSprite(sign, { bg: "#ffffff", fg: "#1d2f4f", w: 3.2 }); tag.position.set(0, 3.9, 0); g.add(tag);
+    for (let i = 0; i < 3; i++) { const crate = shadow(new T.Mesh(new T.BoxGeometry(0.6, 0.6, 0.6), wmat(TX.planks, 1.5))); crate.position.set(-1.6 + i * 0.7, 1.62, 0.1); crate.rotation.y = hash(i, x | 0) * 0.5; if (i === 1) g.add(crate); }
     g.position.set(x, 0, z); scene.add(g); return g;
   };
-  booth(14.5, 21, 0xf0bf3a, "Plots");
-  booth(-38, 0, 0x3d7be0, "Snowballs").rotation.y = Math.PI / 2;
-  booth(36, 0, 0xf08cc0, "Wardrobe").rotation.y = -Math.PI / 2;
+  booth(14.5, 21, "#f0bf3a", "Plots");
+  booth(-38, 0, "#3d7be0", "Snowballs").rotation.y = Math.PI / 2;
+  booth(36, 0, "#f08cc0", "Wardrobe").rotation.y = -Math.PI / 2;
   // snowy corner for the snowball field
-  { const snow = new T.Mesh(new T.CircleGeometry(12, 32), mat(0xf4f8ff, { roughness: 1 })); snow.rotation.x = -Math.PI / 2; add(snow, -42, 0.03, 10); snow.receiveShadow = true; }
-  // lamps, benches, trees, flowers
-  const lampGlow = new T.MeshStandardMaterial({ color: 0xfff6d6, emissive: 0xffe9a8, emissiveIntensity: 1.2 });
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + 0.3, x = Math.cos(a) * 16.5, z = -2 + Math.sin(a) * 16.5;
-    if (Math.abs(x) < 4 && z > 0) continue;
-    const pole = shadow(new T.Mesh(new T.CylinderGeometry(0.1, 0.14, 3.2, 8), mat(0x2b2d33))); add(pole, x, 1.6, z);
-    add(new T.Mesh(new T.SphereGeometry(0.42, 14, 10), lampGlow), x, 3.4, z);
-  }
-  const bench = (x, z, r) => { const g = new T.Group(); const seat = shadow(new T.Mesh(new T.BoxGeometry(2.4, 0.18, 0.7), mat(0xa8713f))); seat.position.y = 0.55; g.add(seat); const back = shadow(new T.Mesh(new T.BoxGeometry(2.4, 0.6, 0.12), mat(0xa8713f))); back.position.set(0, 0.95, -0.3); g.add(back); for (const sx of [-1, 1]) { const leg = new T.Mesh(new T.BoxGeometry(0.12, 0.55, 0.6), mat(0x2b2d33)); leg.position.set(sx, 0.27, 0); g.add(leg); } g.position.set(x, 0, z); g.rotation.y = r; scene.add(g); };
-  bench(-9, 10, Math.PI * 0.85); bench(9, 10, -Math.PI * 0.85); bench(-12, -10, Math.PI * 0.3); bench(12, -10, -Math.PI * 0.3);
-  const pine = new T.MeshStandardMaterial({ color: 0x2f6f55, flatShading: true, roughness: 0.9 }), leafy = new T.MeshStandardMaterial({ color: 0x3e9a3e, flatShading: true, roughness: 0.9 }), bark = mat(0x6e4a2c);
-  const tree = (x, z, kind, s = 1) => {
-    const g = new T.Group();
-    const trunk = shadow(new T.Mesh(new T.CylinderGeometry(0.2 * s, 0.28 * s, 1.6 * s, 7), bark)); trunk.position.y = 0.8 * s; g.add(trunk);
-    if (kind === 0) for (let k = 0; k < 3; k++) { const c = shadow(new T.Mesh(new T.ConeGeometry((1.7 - k * 0.42) * s, 2 * s, 8), pine)); c.position.y = (1.8 + k * 1.15) * s; g.add(c); }
-    else { const c = shadow(new T.Mesh(new T.IcosahedronGeometry(1.6 * s, 0), leafy)); c.position.y = 2.6 * s; g.add(c); const c2 = shadow(new T.Mesh(new T.IcosahedronGeometry(1.1 * s, 0), leafy)); c2.position.set(0.8 * s, 3.2 * s, 0.3 * s); g.add(c2); }
-    g.position.set(x, L.terrain(Math.floor(x), Math.floor(z)), z); g.rotation.y = hash(x | 0, z | 0) * 6; scene.add(g);
+  { const snow = new T.Mesh(new T.CircleGeometry(12, 40), mat(0xf4f8ff, { roughness: 1 })); snow.rotation.x = -Math.PI / 2; add(snow, -42, 0.03, 10); snow.receiveShadow = true;
+    for (let i = 0; i < 8; i++) { const a = hash(i, 31) * 6.3, r = 4 + hash(i, 32) * 7; const m = shadow(new T.Mesh(new T.SphereGeometry(0.5 + hash(i, 33) * 0.6, 12, 8), mat(0xffffff, { roughness: 1 }))); m.scale.y = 0.55; add(m, -42 + Math.cos(a) * r, 0.1, 10 + Math.sin(a) * r); } }
+  // benches
+  const bench = (x, z, r) => { const g = new T.Group(); const wood = wmat(TX.planks, 2, 0xd9a46c); for (const dz of [-0.2, 0.05, 0.3]) { const slat = shadow(new T.Mesh(new T.BoxGeometry(2.4, 0.08, 0.2), wood)); slat.position.set(0, 0.55, dz - 0.05); g.add(slat); } for (const dy of [0.85, 1.1]) { const back = shadow(new T.Mesh(new T.BoxGeometry(2.4, 0.16, 0.08), wood)); back.position.set(0, dy, -0.32); g.add(back); } for (const sx of [-1.05, 1.05]) { const leg = shadow(new T.Mesh(new T.BoxGeometry(0.1, 1.1, 0.7), iron)); leg.position.set(sx, 0.5, -0.05); g.add(leg); } g.position.set(x, 0, z); g.rotation.y = r; scene.add(g); };
+  bench(-9, 10, Math.PI * 0.85); bench(9, 10, -Math.PI * 0.85); bench(-12, -10, Math.PI * 0.3); bench(12, -10, -Math.PI * 0.3); bench(-13.5, 1.5, Math.PI * 0.55); bench(13.5, 1.5, -Math.PI * 0.55);
+
+  // keeps grass, flowers and trees off paths, plots and buildings
+  const busy = (x, z, m = 0) => Math.hypot(x, z + 2) < 18.5 + m
+    || (x > -L.width / 2 - 4 - m && x < L.width / 2 + 4 + m && z > L.plotsZ0 - 4.5 - m && z < L.plotsEnd + 3 + m)
+    || paths.some(([x0, z0, x1, z1]) => x > x0 - 0.6 - m && x < x1 + 0.6 + m && z > z0 - 0.6 - m && z < z1 + 0.6 + m)
+    || L.walls.some(([x0, z0, x1, z1]) => x > x0 - 1.5 - m && x < x1 + 1.5 + m && z > z0 - 1.5 - m && z < z1 + 1.5 + m)
+    || Math.hypot(x + 42, z - 10) < 12.5 + m || Math.hypot(x - 14.5, z - 21) < 4 + m || Math.hypot(x + 38, z) < 4 + m || Math.hypot(x - 36, z) < 4 + m;
+  const inCore = (x, z) => x > L.core.x0 + 1 && x < L.core.x1 - 1 && z > L.core.z0 + 1 && z < L.core.z1 - 1;
+
+  // trees: pines and round leafy trees in a few shades, swaying a little
+  const pines = [0x2f6f55, 0x2a6650, 0x387a5c].map(c => windy(new T.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 }), 0.035, 1));
+  const leafy = [0x3e9a3e, 0x4caa44, 0x35883a, 0xf09ac0, 0xe0893a].map(c => windy(new T.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 }), 0.03, 1.5));
+  const bark = mat(0x6e4a2c, { roughness: 1 }), cone = new T.ConeGeometry(1, 1, 8), blob = new T.IcosahedronGeometry(1, 1), trunkG = new T.CylinderGeometry(0.7, 1, 1, 7);
+  const tree = (x, z, kind, s = 1, seed = 0) => {
+    const g = new T.Group(), gy = L.terrain(Math.floor(x), Math.floor(z));
+    const trunk = shadow(new T.Mesh(trunkG, bark)); trunk.scale.set(0.28 * s, 1.7 * s, 0.28 * s); trunk.position.y = 0.85 * s; g.add(trunk);
+    if (kind === 0) { const m = pines[seed % 3]; for (let k = 0; k < 4; k++) { const c = shadow(new T.Mesh(cone, m)); const r = (1.75 - k * 0.36) * s; c.scale.set(r, 1.7 * s, r); c.position.y = (1.75 + k * 0.95) * s; c.rotation.y = k * 0.4; g.add(c); } }
+    else { const m = leafy[hash(seed, 5) < 0.12 ? 3 : hash(seed, 6) < 0.1 ? 4 : seed % 3]; const n = 4 + (seed % 3);
+      for (let k = 0; k < n; k++) { const c = shadow(new T.Mesh(blob, m)); const r = (k ? 0.85 + hash(seed, k) * 0.45 : 1.45) * s, a = k * 2.4; c.scale.setScalar(r); c.position.set(k ? Math.cos(a) * 0.9 * s : 0, (k ? 2.4 + hash(k, seed) * 1.1 : 2.9) * s, k ? Math.sin(a) * 0.9 * s : 0); g.add(c); } }
+    g.position.set(x, gy, z); g.rotation.y = hash(x | 0, z | 0) * 6; scene.add(g);
   };
-  for (let i = 0; i < 140; i++) {
-    const x = (hash(i, 11) - 0.5) * 230, z = (hash(i, 12) - 0.5) * 300 + 50;
-    const inPlaza = Math.hypot(x, z + 2) < 21, inPlots = x > -L.width / 2 - 5 && x < L.width / 2 + 5 && z > L.plotsZ0 - 5 && z < L.plotsEnd + 3;
-    const nearBooths = (Math.abs(z) < 14 && Math.abs(Math.abs(x) - 37) < 9) || (Math.abs(x) < 12 && z > -36 && z < -14) || (Math.abs(x) < 6 && z > 10 && z < L.plotsZ0);
-    if (inPlaza || inPlots || nearBooths) continue;
-    tree(x, z, hash(i, 13) < 0.6 ? 0 : 1, 0.9 + hash(i, 14) * 0.7);
+  for (let i = 0; i < 190; i++) {
+    const x = (hash(i, 11) - 0.5) * 240, z = (hash(i, 12) - 0.5) * 310 + 50;
+    if (busy(x, z, 2) || (Math.abs(x) < 12 && z > -36 && z < -14)) continue;
+    tree(x, z, hash(i, 13) < 0.55 ? 0 : 1, 0.9 + hash(i, 14) * 0.8, i);
   }
-  const flowerCols = [0xff6b9a, 0xffd43b, 0x74c0fc, 0xffffff, 0xb197fc];
-  for (let i = 0; i < 70; i++) {
-    const a = hash(i, 21) * Math.PI * 2, r = 18 + hash(i, 22) * 8, x = Math.cos(a) * r, z = -2 + Math.sin(a) * r;
-    if (Math.abs(x) < 5 && z > 8) continue;
-    const f = new T.Mesh(new T.IcosahedronGeometry(0.28, 0), new T.MeshStandardMaterial({ color: flowerCols[i % flowerCols.length], flatShading: true })); add(f, x, 0.3, z);
-    const bush = new T.Mesh(new T.IcosahedronGeometry(0.45, 0), leafy); add(bush, x + 0.25, 0.25, z + 0.2);
+
+  // grass tufts and flowers, instanced so there can be thousands
+  {
+    const blades = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
+      for (let i = 0; i < 26; i++) { const bx = 4 + hash(i, 1) * 56, hgt = 30 + hash(i, 2) * 32, lean = (hash(i, 3) - 0.5) * 14; x.fillStyle = ["#4c9632", "#6cbc4a", "#5aa83a", "#7fcb58"][i % 4]; x.beginPath(); x.moveTo(bx - 2.5, 64); x.quadraticCurveTo(bx + lean * 0.3, 64 - hgt * 0.6, bx + lean, 64 - hgt); x.quadraticCurveTo(bx + lean * 0.3 + 1, 64 - hgt * 0.5, bx + 2.5, 64); x.fill(); }
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
+    const flowerT = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
+      x.strokeStyle = "#4c9632"; x.lineWidth = 3; for (const fx of [16, 34, 50]) { x.beginPath(); x.moveTo(fx, 64); x.lineTo(fx + 2, 30); x.stroke(); }
+      const cols = ["#ff6b9a", "#ffd43b", "#ffffff", "#b197fc", "#74c0fc", "#ff922b"];
+      [[18, 28], [36, 22], [52, 32]].forEach(([fx, fy], i) => { x.fillStyle = cols[i * 2 % cols.length]; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.28; x.beginPath(); x.arc(fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 4.2, 0, 7); x.fill(); } x.fillStyle = "#ffd43b"; x.beginPath(); x.arc(fx, fy, 3, 0, 7); x.fill(); });
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
+    const cross = (w, h) => { const a = new T.PlaneGeometry(w, h); a.translate(0, h / 2, 0); const b = a.clone(); b.rotateY(Math.PI / 2); const g = mergeTwo(a, b); const nrm = g.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0); return g; };
+    const place = (geo, tex, count, seed, scaleMin, scaleRange, tint) => {
+      const m = windy(new T.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: T.DoubleSide, roughness: 1 }), 0.22, 0);
+      const mesh = new T.InstancedMesh(geo, m, count), M = new T.Matrix4(), Q = new T.Quaternion(), S = new T.Vector3(), P = new T.Vector3(), C = new T.Color(), up = new T.Vector3(0, 1, 0);
+      let n = 0;
+      for (let i = 0; n < count && i < count * 6; i++) {
+        const x = (hash(i, seed) - 0.5) * 150, z = L.core.z0 + hash(seed, i) * (L.core.z1 - L.core.z0);
+        if (!inCore(x, z) || busy(x, z)) continue;
+        const s = scaleMin + hash(i, seed + 1) * scaleRange; Q.setFromAxisAngle(up, hash(i, seed + 2) * 6.28); S.set(s, s, s); P.set(x, 0, z); M.compose(P, Q, S); mesh.setMatrixAt(n, M);
+        const v = tint ? 0.85 + hash(i, seed + 3) * 0.3 : 1; mesh.setColorAt(n, C.setRGB(v, v, v)); n++;
+      }
+      mesh.count = n; mesh.receiveShadow = true; mesh.userData.noAO = true; scene.add(mesh);
+    };
+    place(cross(0.9, 0.55), blades, 9000, 51, 0.7, 0.7, true);
+    place(cross(0.7, 0.6), flowerT, 900, 61, 0.7, 0.5, false);
   }
+  // bushes along the plaza
+  { const bm = windy(new T.MeshStandardMaterial({ color: 0x3f8f3d, flatShading: true, roughness: 0.9 }), 0.02, 0);
+    for (let i = 0; i < 46; i++) { const a = (i / 46) * Math.PI * 2, r = 19.4 + hash(i, 41) * 0.6, x = Math.cos(a) * r, z = -2 + Math.sin(a) * r; if (busy(x, z) && Math.hypot(x, z + 2) > 19) continue; if (Math.abs(x) < 4.5 || Math.abs(z + 2) < 3.2) continue; const b = shadow(new T.Mesh(blob, bm)); b.scale.set(0.8 + hash(i, 42) * 0.4, 0.6 + hash(i, 43) * 0.3, 0.8); add(b, x, 0.35, z); } }
   // the hidden snowman, tucked behind the trees in a far corner
   {
     const [sx, , sz] = L.snowman, g = new T.Group(), snowMat = mat(0xffffff, { roughness: 1 });
@@ -192,7 +260,25 @@ export function buildWorld(scene, L) {
     const hat = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 0.45, 12), mat(0x2b2d33)); hat.position.y = 3.65; g.add(hat);
     g.position.set(sx, 0, sz); g.rotation.y = 0.8; scene.add(g);
   }
-  return { sun, clouds, pads, padMat, padMine };
+
+  /** Per-frame bits: the flag waves, the water moves, the fountain sprays. */
+  function tick(t) {
+    const pos = flag.geometry.attributes.position, b = flag.userData.base;
+    for (let i = 0; i < pos.count; i++) { const x = b[i * 3]; pos.setZ(i, Math.sin(t * 3.2 - x * 2.2) * 0.14 * x / 2.6); }
+    pos.needsUpdate = true; flag.geometry.computeVertexNormals();
+    water.material.map.offset.set(Math.sin(t * 0.3) * 0.2, t * 0.04);
+    const p = spray.geometry.attributes.position;
+    spray.userData.seed.forEach(([a, sp, ph], i) => { const k = (t * 0.7 + ph) % 1; p.setXYZ(i, Math.cos(a) * sp * k * 1.6, 3.2 + k * 1.6 - k * k * 3.4, Math.sin(a) * sp * k * 1.6); });
+    p.needsUpdate = true;
+  }
+  return { sun, hemi, clouds, pads, padMat, padMine, lamps, lampMat, windowMat, tick };
+}
+
+/** Joins two non-indexed-compatible geometries (position, normal, uv) into one. */
+function mergeTwo(a, b) {
+  const g = new T.BufferGeometry(), A = a.toNonIndexed(), B = b.toNonIndexed();
+  for (const k of ["position", "normal", "uv"]) { const x = A.attributes[k], y = B.attributes[k]; const arr = new Float32Array(x.array.length + y.array.length); arr.set(x.array, 0); arr.set(y.array, x.array.length); g.setAttribute(k, new T.BufferAttribute(arr, x.itemSize)); }
+  return g;
 }
 
 // ---------- labels ----------

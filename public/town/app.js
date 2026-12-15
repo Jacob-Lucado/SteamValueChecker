@@ -2,6 +2,7 @@
 // snowballs, claim a plot and build on it with the Forge, and do quests for the townsfolk to earn credits for outfits.
 import * as T from "/activity/three-0.187-full.js";
 import { BLOCKS, makeLayout, buildWorld, makeCharacter, animate, labelSprite, bubbleSprite } from "./world.js";
+import { createBlocks, makeAtmosphere, makePost, wind, QUALITIES } from "./look.js";
 
 const $ = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null || v === false) continue; if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else if (k === "style") n.style.cssText = v; else n.setAttribute(k, v === true ? "" : v); } n.append(...kids.filter(k => k !== null && k !== undefined && k !== false)); return n; };
 const app = document.getElementById("app");
@@ -64,10 +65,11 @@ function start(ws, H, info) {
   const palette = $("div", { class: "palette", hidden: true }), panel = $("div", { class: "panel", hidden: true }), emotes = $("div", { class: "emotes", hidden: true });
   const tools = $("div", { class: "tools" }), muteBtn = $("button", { class: "chip", type: "button", text: audio.muted ? "🔇" : "🔊", title: "Sound" });
   const inviteBtn = $("button", { class: "chip", type: "button", text: "Invite" });
+  const timeBtn = $("button", { class: "chip", type: "button", title: "Time of day" }), qualBtn = $("button", { class: "chip", type: "button", title: "Graphics quality" });
   const stick = $("div", { class: "stick" }, $("div", { class: "knob" })), jumpBtn = $("button", { class: "jump", type: "button", text: "Jump" });
   app.replaceChildren(canvas,
     $("div", { class: "hud" },
-      $("div", { class: "topl" }, $("div", { class: "town" }, info.icon ? $("img", { src: info.icon, alt: "" }) : null, $("b", { text: H.town.name }), onlineEl), inviteBtn, muteBtn, $("a", { class: "chip", href: "/town", text: "Towns" })),
+      $("div", { class: "topl" }, $("div", { class: "town" }, info.icon ? $("img", { src: info.icon, alt: "" }) : null, $("b", { text: H.town.name }), onlineEl), inviteBtn, muteBtn, timeBtn, qualBtn, $("a", { class: "chip", href: "/town", text: "Towns" })),
       $("div", { class: "topr" }, $("div", { class: "wallet" }, "🪙 ", credEl, $("small", { text: " credits" })), questBox),
       toasts, prompt, panel, emotes,
       $("div", { class: "chat" }, chatLog, chatIn),
@@ -81,26 +83,26 @@ function start(ws, H, info) {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(55, 1, 0.1, 700);
-  const W = buildWorld(scene, L);
-  const resize = () => { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
-  addEventListener("resize", resize); resize();
+  const W = buildWorld(scene, L, { icon: info?.icon ? String(info.icon).replace(/\?.*$/, "") + "?size=128" : null });
+  const atmos = makeAtmosphere(scene, renderer, W);
+  let quality = coarse ? "medium" : "high";
+  try { const q = localStorage.getItem("town:quality"); if (QUALITIES.some(([k]) => k === q)) quality = q; } catch { /* no storage */ }
+  let post = null;
+  const setQuality = q => {
+    quality = q; post?.dispose(); post = makePost(renderer, scene, camera, q);
+    W.sun.shadow.mapSize.set(q === "high" ? 4096 : 2048, q === "high" ? 4096 : 2048); W.sun.shadow.map?.dispose(); W.sun.shadow.map = null;
+    qualBtn.textContent = (QUALITIES.find(([k]) => k === q) ?? QUALITIES[0])[1]; resize();
+  };
+  const resize = () => { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); post?.setSize(); };
+  addEventListener("resize", resize);
+  setQuality(quality);
+  timeBtn.textContent = atmos.label();
+  timeBtn.onclick = () => { timeBtn.textContent = atmos.cycle(); };
+  qualBtn.onclick = () => { const i = QUALITIES.findIndex(([k]) => k === quality), q = QUALITIES[(i + 1) % QUALITIES.length][0]; try { localStorage.setItem("town:quality", q); } catch { /* no storage */ } setQuality(q); toast(`Graphics: ${QUALITIES.find(([k]) => k === q)[1].replace("✨ ", "")}`); };
 
   // ---------- blocks on plots ----------
-  const blockGeo = new T.BoxGeometry(1, 1, 1);
-  const blockMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, map: (() => { const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 32, 32); for (let i = 0; i < 80; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * 0.07})`; x.fillRect(Math.random() * 32, Math.random() * 32, 2, 2); } x.strokeStyle = "rgba(0,0,0,.25)"; x.lineWidth = 2; x.strokeRect(1, 1, 30, 30); const t = new T.CanvasTexture(c); t.magFilter = T.NearestFilter; t.colorSpace = T.SRGBColorSpace; return t; })() });
-  let cap = 4096, blockMesh = new T.InstancedMesh(blockGeo, blockMat, cap); blockMesh.count = 0; blockMesh.castShadow = blockMesh.receiveShadow = true; scene.add(blockMesh);
-  const blocks = new Map(), order = []; // "x,y,z" -> { b, i }, and instance -> key
-  const M4 = new T.Matrix4(), COL = new T.Color();
-  function grow() { const nm = new T.InstancedMesh(blockGeo, blockMat, cap * 2); nm.castShadow = nm.receiveShadow = true; for (let i = 0; i < blockMesh.count; i++) { blockMesh.getMatrixAt(i, M4); nm.setMatrixAt(i, M4); blockMesh.getColorAt(i, COL); nm.setColorAt(i, COL); } nm.count = blockMesh.count; scene.remove(blockMesh); blockMesh.dispose(); blockMesh = nm; scene.add(nm); cap *= 2; }
-  function setBlock(x, y, z, b) {
-    const k = `${x},${y},${z}`, have = blocks.get(k);
-    if (!b) { if (!have) return; const last = blockMesh.count - 1, lk = order[last]; if (have.i !== last) { blockMesh.getMatrixAt(last, M4); blockMesh.setMatrixAt(have.i, M4); blockMesh.getColorAt(last, COL); blockMesh.setColorAt(have.i, COL); blocks.get(lk).i = have.i; order[have.i] = lk; } order.pop(); blockMesh.count--; blocks.delete(k); }
-    else {
-      if (have) { have.b = b; blockMesh.setColorAt(have.i, COL.setHex(BLOCKS[b].c)); }
-      else { if (blockMesh.count >= cap) grow(); const i = blockMesh.count++; M4.makeTranslation(x + 0.5, y + 0.5, z + 0.5); blockMesh.setMatrixAt(i, M4); blockMesh.setColorAt(i, COL.setHex(BLOCKS[b].c)); blocks.set(k, { b, i }); order[i] = k; }
-    }
-    blockMesh.instanceMatrix.needsUpdate = true; if (blockMesh.instanceColor) blockMesh.instanceColor.needsUpdate = true;
-  }
+  const blockLayer = createBlocks(scene);
+  const setBlock = (x, y, z, b) => blockLayer.set(x, y, z, b);
   const plots = new Map(); // slot -> { owner, name, sign }
   function showPlot(slot, owner, name) {
     const [ox, oz] = L.plotOrigin(slot), was = plots.get(slot);
@@ -112,7 +114,7 @@ function start(ws, H, info) {
   }
   let myPlot = H.myPlot;
   for (const p of H.plots) { showPlot(p.slot, p.owner, p.name); const [ox, oz] = L.plotOrigin(p.slot); for (const [x, y, z, b] of p.blocks) setBlock(ox + x, y, oz + z, b); }
-  const solidAt = (x, y, z) => y < L.terrain(x, z) || blocks.has(`${x},${y},${z}`);
+  const solidAt = (x, y, z) => y < L.terrain(x, z) || blockLayer.has(`${x},${y},${z}`);
 
   // ---------- people ----------
   const me = { id: H.you, x: H.me.x, y: H.me.y, z: H.me.z, vx: 0, vy: 0, vz: 0, yaw: H.me.yaw ?? Math.PI, ground: true, look: H.me.look, C: null, sendAt: 0, anim: 0 };
@@ -131,7 +133,7 @@ function start(ws, H, info) {
     const open = QUESTS.filter(q => !quests.done[q.id]), done = QUESTS.length - open.length;
     questBox.replaceChildren($("div", { class: "qhead" }, $("b", { text: "Quests" }), $("span", { text: ` ${done} / ${QUESTS.length}` })),
       ...open.slice(0, 4).map(q => { const n = Math.min(q.goal, quests.stats[q.stat] ?? 0); return $("div", { class: "q" }, $("span", { class: "box" }), $("div", {}, $("div", { text: q.title }), $("small", { text: `${q.goal > 1 ? `${n} / ${q.goal} · ` : ""}+${q.pay} credits · ${L.npcs.find(x => x.id === q.npc)?.name ?? ""}` }))); }),
-      open.length ? null : $("div", { class: "q done", text: "Every quest done. Nice!" }));
+      ...(open.length ? [] : [$("div", { class: "q done", text: "Every quest done. Nice!" })]));
     for (const n of npcs) n.mark.visible = QUESTS.some(q => q.npc === n.id && !quests.done[q.id]);
   }
   drawQuests();
@@ -171,9 +173,9 @@ function start(ws, H, info) {
   const inMyPlot = (x, z) => { if (myPlot === null) return false; const [ox, oz] = L.plotOrigin(myPlot); return x >= ox && x < ox + L.plotSize && z >= oz && z < oz + L.plotSize; };
   function aim() {
     ray.setFromCamera(mouse, camera); target = null;
-    const hits = ray.intersectObject(blockMesh, false);
-    if (hits.length && hits[0].distance < 30) {
-      const h = hits[0], key = order[h.instanceId], [bx, by, bz] = key.split(",").map(Number), n = h.face.normal;
+    const h = blockLayer.raycast(ray);
+    if (h && h.distance < 30) {
+      const [bx, by, bz] = h.key.split(",").map(Number), n = h.normal;
       target = { hit: [bx, by, bz], place: [bx + Math.round(n.x), by + Math.round(n.y), bz + Math.round(n.z)] };
     } else if (ray.ray.intersectPlane(groundPlane, hitPt) && hitPt.distanceTo(camera.position) < 40) {
       const x = Math.floor(hitPt.x), z = Math.floor(hitPt.z); target = { hit: null, place: [x, 0, z] };
@@ -358,7 +360,7 @@ function start(ws, H, info) {
   const GRAV = 26, JUMP = 9, WALK = 4.6, RUN = 7.4;
   const groundAt = (x, z, feet) => {
     const xi = Math.floor(x), zi = Math.floor(z); let top = L.terrain(xi, zi);
-    for (let y = Math.floor(feet + 1.05); y >= 0; y--) if (blocks.has(`${xi},${y},${zi}`)) { top = Math.max(top, y + 1); break; }
+    for (let y = Math.floor(feet + 1.05); y >= 0; y--) if (blockLayer.has(`${xi},${y},${zi}`)) { top = Math.max(top, y + 1); break; }
     return top;
   };
   const blockedAt = (x, z, feet) => {
@@ -484,8 +486,9 @@ function start(ws, H, info) {
     const tx = me.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist, ty = me.y + 1.6 + Math.sin(camPitch) * camDist, tz = me.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
     camPos.x += (tx - camPos.x) * Math.min(1, dt * 9); camPos.y += (ty - camPos.y) * Math.min(1, dt * 7); camPos.z += (tz - camPos.z) * Math.min(1, dt * 9);
     camera.position.copy(camPos); camera.lookAt(me.x, me.y + 1.3, me.z);
-    W.sun.position.set(me.x + 30, me.y + 50, me.z + 20); W.sun.target.position.set(me.x, me.y, me.z);
-    renderer.render(scene, camera);
+    wind.value = now / 1000; W.tick(now / 1000);
+    atmos.update(dt, me, post);
+    if (post) post.render(); else renderer.render(scene, camera);
   }
   const angle = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
   requestAnimationFrame(frame);
