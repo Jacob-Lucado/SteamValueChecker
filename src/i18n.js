@@ -30,7 +30,7 @@ const T = Object.fromEntries(ORDER.map((l, n) => [l, Object.fromEntries(Object.e
 export const tr = (lang, key) => T[lang]?.[key] ?? key.replace(/^Nav:/, "");
 export const dictionary = lang => T[lang] ?? {};
 
-/** What /language says back, in the language that was just chosen. */
+/** What /alerts language says back, in the language that was just chosen. */
 const DONE = {
     en: "Done. Buttons and messages are in English.",
     es: "Listo. Los botones y mensajes clave ahora están en español.",

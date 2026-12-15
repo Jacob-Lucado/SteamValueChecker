@@ -52,7 +52,7 @@ import { ABOUT, PRIVACY, quickStart } from "./text.js";
 import { helpPayload, handleHelpPick, configureHelp, isHelpNav } from "./helpui.js";
 import { brandInteraction, brandRest } from "./brand.js";
 import { pagedPayload, handlePager, tokenOf, PAGE_PREFIX, JUMP_PREFIX } from "./pager.js";
-import { legacyRoute, SERVER_ONLY_LEGACY, hubCommands } from "./commands.js";
+import { legacyRoute, SERVER_ONLY_LEGACY, hubCommands, CONTEXT_SHORTEN } from "./commands.js";
 import { hubPanel, replayAsCommand, areaIndex } from "./hubpanel.js";
 import { wishlistPanel, libraryPanel, streamPanel } from "./bespoke.js";
 import { areaGlance } from "./panelglance.js";
@@ -135,6 +135,7 @@ import { createBump } from "./bump.js";
 import { createBumpHandlers } from "./bumphandlers.js";
 import { createReminders, reminderPayload } from "./reminders.js";
 import { createReminderHandlers } from "./reminderhandlers.js";
+import { createShortLinkUi } from "./shortlinkui.js";
 import { createTempVoice } from "./tempvoice.js";
 import { createTempVoiceHandlers } from "./tempvoicehandlers.js";
 import { createForms } from "./forms.js";
@@ -258,7 +259,7 @@ panels.register("alerts", alertPanel({ db }));
 // "Run it" in a hub menu replays the command as if it had been typed, minus options (only commands with none are offered).
 const runFromPanel = (i, hub, path, vals) => { try { db.bumpMeta(`pnuse:${hub} ${path.join(" ")}`); } catch { /* counting is best effort */ } return replayAsCommand(i, hub, path, onInteraction, vals); };
 const glanceFor = areaGlance(db);
-const HUB_MENUS = ["games", "me", "together", "server", "manage", "bot", "mod", "music"];
+const HUB_MENUS = ["games", "me", "tools", "together", "server", "manage", "bot", "mod", "music"];
 const GLANCE = {
     me: ctx => { const u = ctx.user; return ["", `Watching **${ctx.db.countItems(u.discord_id)}** games · prices in **${u.region}** · alerts ${u.paused ? "paused" : "on"}`]; }
 };
@@ -480,6 +481,7 @@ const reminders = createReminders({ db, log: m => console.log(`[remind] ${m}`),
         catch (err) { if (r.channel_id) await gwDiscord.post(r.channel_id, reminderPayload(r, { mention: true })); else throw err; }
     },
     notify: r => db.addNotification(r.discord_id, { type: "reminder", title: "⏰ Reminder", body: r.text, url: "/reminders" }) });
+const shortLinkUi = createShortLinkUi({ db, publicUrl: cfg.dashboard?.publicUrl ?? null, shortUrl: cfg.dashboard?.shortUrl ?? null, ownerId: cfg.ownerId });
 const reminderUi = createReminderHandlers({ db, reminders, publicUrl: cfg.dashboard?.publicUrl ? cfg.dashboard.publicUrl.replace(/\/$/, "") : null });
 // Join-to-create voice rooms. The adapter is the only part that talks to Discord.
 const vcChannel = async id => client.channels.cache.get(id) ?? await client.channels.fetch(id).catch(() => null);
@@ -1296,6 +1298,7 @@ async function onInteraction(i, again = false) {
         catch (err) { console.error(`[claim] ${err.name}: ${err.message}`); }
         return;
     }
+    if (i.isMessageContextMenuCommand() && i.commandName === CONTEXT_SHORTEN) return void shortLinkUi.handleContext(i).catch(err => console.error(`[context] ${err.stack ?? err.message}`));
     if (i.isMessageContextMenuCommand()) return void handlers.handleMessageContext(i).catch(err => console.error(`[context] ${err.stack ?? err.message}`));
     if (i.isUserContextMenuCommand()) return void handlers.handleContextMenu(i).catch(err => console.error(`[context] ${err.stack ?? err.message}`));
     if (!i.isChatInputCommand()) return;
@@ -1375,6 +1378,7 @@ async function onInteraction(i, again = false) {
             case "split": return await splitUi.handleCommand(i);
             case "bump": return await bumpUi.handleCommand(i);
             case "remind": return await reminderUi.handleCommand(i, i.options.getSubcommand());
+            case "links": return await shortLinkUi.handleCommand(i, i.options.getSubcommand());
             case "tempvoice": return await tempVoiceUi.handleCommand(i, i.options.getSubcommand());
             case "guides": return await guidesUi(i);
             case "canirun": return await canIRunUi(i);

@@ -20,12 +20,13 @@ export const HELP_PAGES = [
         fields: [
             { name: "🎮 /games", value: "Price games, check bundles, free games, sales, codes, sale prep." },
             { name: "👤 /me  ·  🔔 /alerts", value: "Your wishlist, library, Steam link, friends and data; how you get sale alerts." },
+            { name: "🧰 /tools", value: "Short links (2 a day free, unlimited for supporters) and reminders." },
             { name: "🎲 /together", value: "Game nights, tournaments, looking for group, the calendar, trivia, game club and Secret Santa." },
             { name: "🏠 /server", value: "Giveaways, levels, boards, suggestions, invites and streams." },
             { name: "🎵 /music  ·  /play  ·  /player", value: "Live radio in voice, with an Auto DJ. `/player` opens the big player, and its All commands button opens a menu for every music command." },
             { name: "🛠 /manage  ·  🛡 /mod", value: "Setup and community tools for managers; moderation for mods." },
             { name: "🤖 /bot  ·  /dashboard", value: "Status, changelog, support and ideas. `/dashboard` opens the website." },
-            { name: "🧭 Not sure what to type?", value: "Every hub has a menu: `/games menu`, `/me menu`, `/together menu`, `/server menu`, `/manage menu`, `/bot menu`, `/mod menu`. Pick an area, pick a command, see how it works, and run the simple ones with a button. `/alerts status` opens your alert settings with dropdowns." }
+            { name: "🧭 Not sure what to type?", value: "Every hub has a menu: `/games menu`, `/me menu`, `/tools menu`, `/together menu`, `/server menu`, `/manage menu`, `/bot menu`, `/mod menu`. Pick an area, pick a command, see how it works, and run the simple ones with a button. `/alerts status` opens your alert settings with dropdowns." }
         ] },
     { key: "games", label: "Games and prices", emoji: "🎮", title: "/games",
         description: "Prices come from IsThereAnyDeal. Nothing here needs a login.",
@@ -43,7 +44,7 @@ export const HELP_PAGES = [
             { name: "Wishlist", value: "`/me wishlist` `import` (your public Steam wishlist), `add`, `remove`, `view`, `wallet` (spend a budget on the best mix of games), `check`, `alert` (sale, % off or low), `priority`, `cleanup`, `cards` (choose which extra lines show: reviews, critic score, time to finish, players, Early Access, controller, VR)." },
             { name: "Library", value: "`/me library` `add`, `import`, `remove`, `view`, `status`, `backlog`, `spend`, `trend`, `challenge`, `badges`, `bundles`, `grabber`." },
             { name: "Steam", value: "`/me steam` `link`, `sync`, `view`, `next`, `foryou`, `verify`, `value`, `taste`, `recap`, `wrapped` (five shareable slides of your year), `goal`, `inventory` (what your CS2, TF2, Dota 2, Rust or Steam card items are worth on the Market), `pricealert` (a DM when a Market item drops under or climbs over your price), `unlink`.\n`/me steam family` lists the people in your Steam Family: games they own are skipped in sale alerts and counted as owned in bundle checks." },
-            { name: "Reminders", value: "`/me remind set` `when:` `in 2h` / `tomorrow 9am` / `friday 8pm` and `text:`. I DM you when it's time, with snooze buttons. `repeat` for daily or weekly, `here:true` to post in the channel. `list` / `cancel`." },
+            { name: "Reminders", value: "`/tools remind set` `when:` `in 2h` / `tomorrow 9am` / `friday 8pm` and `text:`. I DM you when it's time, with snooze buttons. `repeat` for daily or weekly, `here:true` to post in the channel. `list` / `cancel`." },
             { name: "Sharing", value: "`/me profilecard` draws your profile page as a picture. `/me publicpage` makes a shareable wishlist page (`share:true` posts the link in the channel). `/me currency` picks your currency.\n`/me friend` `add` / `list` / `deals` / `remove`: friends' birthdays and wishlist sales." },
             { name: "Profile page", value: "`/me profile` builds your public page: `view`, `bio`, `name`, `look` (theme, background, layout, banner), `song` (YouTube, Spotify or a live radio stream), `link`, `unlink`, `favorite`, `unfavorite`, `show` (who sees each section). The dashboard has a live editor." },
             { name: "Data", value: "`/me mydata` `export` / `delete` your data." }
@@ -53,7 +54,7 @@ export const HELP_PAGES = [
         fields: [
             { name: "Settings", value: "`/alerts` `status`, `why` (find out why a game didn't alert), `delivery`, `pause` / `resume`, `region`, `stores`, `quiethours`, `digest`, `mindiscount`, `bundles`, `news`, `dlc`, `refund`, `milestones`, `extras` (backlog pick, year in games, smart alerts), `achievements`, `playtests`, `freegames`, `codes`, `promos`, `mute`, `language`, `share`, `history`." },
             { name: "AI companion", value: "**Coming soon** (the full AI is not switched on yet; for now the bot answers prices, free games and your wishlist and library itself). Server managers can switch it on with `/manage community ai`. Then say `Hey AI` and a question (or mention the bot) and it answers, using live prices, free games and your own wishlist and library. It can add a game to your wishlist if you ask." },
-            { name: "Language", value: "`/language` picks the language for the bot's buttons and alert messages: English, Spanish, French, German, Portuguese, Italian, Russian, Polish, Turkish, Japanese, Korean or Chinese. Command descriptions follow your Discord app's own language, and the dashboard has a language picker in the top bar." }
+            { name: "Language", value: "`/alerts language` picks the language for the bot's buttons and alert messages: English, Spanish, French, German, Portuguese, Italian, Russian, Polish, Turkish, Japanese, Korean or Chinese. Command descriptions follow your Discord app's own language, and the dashboard has a language picker in the top bar." }
         ] },
     { key: "together", label: "Play together", emoji: "🎲", title: "/together",
         description: "Playing with the people in your server. `/together calendar` uses the server you last used the bot in when you ask in a DM.",

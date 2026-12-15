@@ -526,7 +526,7 @@ const remindCmd = new SlashCommandBuilder()
         .addBooleanOption(o => o.setName("here").setDescription("Post here instead of a DM")))
     .addSubcommand(s => s.setName("list").setDescription("Your reminders"))
     .addSubcommand(s => s.setName("cancel").setDescription("Cancel one")
-        .addIntegerOption(o => o.setName("id").setDescription("The # from /me remind list").setRequired(true).setMinValue(1)));
+        .addIntegerOption(o => o.setName("id").setDescription("The # from /tools remind list").setRequired(true).setMinValue(1)));
 
 const bumpCmd = new SlashCommandBuilder()
     .setName("bump")
@@ -1095,6 +1095,14 @@ const playCmd = new SlashCommandBuilder()
     .addBooleanOption(o => o.setName("next").setDescription("Put it at the front of the queue"))
     .addBooleanOption(o => o.setName("shuffle").setDescription("Shuffle a playlist as it's added"));
 
+const linksCmd = new SlashCommandBuilder()
+    .setName("links")
+    .setDescription("Short links: turn any long link into a short one")
+    .addSubcommand(s => s.setName("shorten").setDescription("Make a short link (2 a day free, unlimited for supporters)")
+        .addStringOption(o => o.setName("url").setDescription("The long link").setRequired(true).setMaxLength(2000))
+        .addStringOption(o => o.setName("ending").setDescription("Supporters: pick the ending, like my-stream").setMaxLength(32)))
+    .addSubcommand(s => s.setName("list").setDescription("Your short links and how many clicks each one got"));
+
 const languageCmd = new SlashCommandBuilder()
     .setName("language")
     .setDescription("Language for the bot's buttons and messages")
@@ -1105,7 +1113,7 @@ const playerCmd = new SlashCommandBuilder()
     .setDescription("Open the big music player for this server");
 
 export const commands = [
-    ...[canirunCmd, guidesCmd, remindCmd, value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, workshopCmd, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
+    ...[canirunCmd, guidesCmd, remindCmd, linksCmd, value, wishlist, friendCmd, profileCmd, watch, fixmatch, currency, redeem, regions, sales, publicpage, status, alerts, library, freegames, steam, profilecard, bundle, saleprep, support, bug, codes, workshopCmd, feature, grabberAd, changelog, supporterCmd, mydata, help, about, vote, privacy, dashCmd("dashboard"), dashCmd("dash"), languageCmd].map(everywhere),
     ...[bumpCmd, alertchannel, features, giveaway, promos, musicCmd, playCmd, playerCmd, setup, gamenight, coop, lfgCmd, compare, nowplayingCmd, arcadeCmd, clubCmd, santaCmd, tournamentCmd, triviaCmd, community, rank, levels, invitesCmd, streamCmd, memesCmd, emojiCmd, modCmd, lbRefresh, rolemenuCmd, tempvoiceCmd, starboardCmd, suggestionsCmd, tagsCmd, pollCmd, suggestCmd, tagCmd, pactCmd, pledgeCmd, splitCmd, insightsCmd, shopCmd].map(serverOnly),
     ...[serverlist, leaderboard, serverstats, calendarCmd].map(serverOrDm),
 ].map(c => c.toJSON());
@@ -1116,13 +1124,15 @@ export const commands = [
 // legacyRoute() turns "/me wishlist add" back into ("wishlist", "add") before anything else runs.
 const HUBS = [
     { name: "games", description: "Prices, deals, free games and sales", kind: "everywhere", flat: ["value", "fixmatch", "regions", "bundle", "sales", "freegames", "watch", "pact", "pledge", "split", "guides", "canirun", "redeem"], groups: ["saleprep", "codes", "workshop"] },
-    { name: "me", description: "Your wishlist, library, Steam link, alerts and data", kind: "everywhere", flat: ["currency", "profilecard", "publicpage"], groups: ["wishlist", "library", "steam", "friend", "profile", "remind", "mydata"] },
+    { name: "me", description: "Your wishlist, library, Steam link, alerts and data", kind: "everywhere", flat: ["currency", "profilecard", "publicpage"], groups: ["wishlist", "library", "steam", "friend", "profile", "mydata"] },
+    { name: "tools", description: "Handy extras: short links and reminders", kind: "everywhere", flat: [], groups: ["links", "remind"] },
     { name: "together", description: "Play together: game nights, tournaments, LFG, events, trivia and Secret Santa", kind: "serverOrDm", flat: ["arcade", "gamenight", "coop", "compare", "nowplaying"], groups: ["tournament", "lfg", "calendar", "club", "trivia", "santa"] },
     { name: "server", description: "Your server: giveaways, levels, boards, suggestions and streams", kind: "serverOrDm", flat: ["rank", "levels", "serverstats", "leaderboard", "bump", "suggest", "tag"], groups: ["giveaway", "shop", "promos", "serverlist", "invites", "stream"] },
     { name: "manage", description: "Server managers: setup, community, alert channels and emoji", kind: "serverOnly", perm: PermissionFlagsBits.ManageGuild, flat: ["setup", "insights", "features", "leaderboardrefresh"], groups: ["community", "alertchannel", "emoji", "memes", "rolemenu", "starboard", "suggestions", "tags", "poll", "tempvoice"] },
     { name: "bot", description: "About the bot, its status, changelog, support and ideas", kind: "everywhere", flat: ["about", "vote", "privacy", "status", "changelog", "supporter", "bug", "grabberad"], groups: ["support", "feature"] }
 ];
-const KEEP = ["help", "dashboard", "alerts", "language", "mod", "music", "play", "player"];
+// /language was the same setting as /alerts language, so only that one stays
+const KEEP = ["help", "dashboard", "alerts", "mod", "music", "play", "player"];
 const KINDS = { everywhere, serverOnly, serverOrDm };
 const byName = new Map(commands.map(c => [c.name, c]));
 
@@ -1149,9 +1159,10 @@ export const CONTEXT_TOGETHER = "Play together";
 export const CONTEXT_PRICE = "Check this game's price";
 export const CONTEXT_ADD = "Add to my wishlist";
 export const CONTEXT_OWNERS = "Who owns this?";
+export const CONTEXT_SHORTEN = "Shorten link";
 export const contextCommands = [
     ...[CONTEXT_COMPARE, CONTEXT_WISHLIST, CONTEXT_GIFTS, CONTEXT_TOGETHER].map(name => new ContextMenuCommandBuilder().setName(name).setType(ApplicationCommandType.User).setContexts(InteractionContextType.Guild).toJSON()),
-    ...[CONTEXT_PRICE, CONTEXT_ADD, CONTEXT_OWNERS].map(name => new ContextMenuCommandBuilder().setName(name).setType(ApplicationCommandType.Message).setContexts(InteractionContextType.Guild, InteractionContextType.BotDM).toJSON())
+    ...[CONTEXT_PRICE, CONTEXT_ADD, CONTEXT_OWNERS, CONTEXT_SHORTEN].map(name => new ContextMenuCommandBuilder().setName(name).setType(ApplicationCommandType.Message).setContexts(InteractionContextType.Guild, InteractionContextType.BotDM).toJSON())
 ];
 export const HUB_NAMES = new Set(HUBS.map(h => h.name));
 // Old command names that only worked inside a server (their hub also serves DMs, so the dispatcher checks).

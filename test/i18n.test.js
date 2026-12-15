@@ -20,10 +20,8 @@ test("bot languages: twelve, each with every button and a confirmation of its ow
     assert.equal(tr("fr", "Nav:Library"), "Bibliothèque");
 });
 
-test("/language is a command with every language as a choice, and /alerts language matches", () => {
-    const lang = hubCommands.find(c => c.name === "language");
-    assert.ok(lang);
-    assert.deepEqual(lang.options[0].choices.map(c => c.value), Object.keys(LANGS));
+test("/alerts language offers every language (the old /language duplicate is gone)", () => {
+    assert.equal(hubCommands.find(c => c.name === "language"), undefined);
     const alerts = hubCommands.find(c => c.name === "alerts").options.find(o => o.name === "language");
     assert.deepEqual(alerts.options[0].choices.map(c => c.value), Object.keys(LANGS));
     for (const l of Object.keys(LANGS)) assert.deepEqual(prefsPatch({ lang: l }, {}), { lang: l });

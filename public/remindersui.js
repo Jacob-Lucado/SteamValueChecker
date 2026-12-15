@@ -1,4 +1,4 @@
-// The Reminders page: the same reminders as /me remind in Discord. Add one, see what's coming, cancel.
+// The Reminders page: the same reminders as /tools remind in Discord. Add one, see what's coming, cancel.
 // app.js hands over its helpers (ctx) and calls RemindersUI.view(ctx).
 (function (root) {
   "use strict";
@@ -14,7 +14,7 @@
 
   async function view(ctx) {
     const { api, app, busy, field, h, pageHead, select, toast } = ctx;
-    app.replaceChildren(pageHead("Reminders", "I'll message you on Discord when it's time. These are the same reminders as /me remind in Discord."));
+    app.replaceChildren(pageHead("Reminders", "I'll message you on Discord when it's time. These are the same reminders as /tools remind in Discord."));
     const list = h("div", { class: "rem-list" });
     const text = h("input", { type: "text", maxlength: "300", placeholder: "Check the Steam sale", "aria-label": "What to remind you about" });
     const when = h("input", { type: "text", maxlength: "60", placeholder: "in 2h, tomorrow 9am, friday 8pm", "aria-label": "When" });
@@ -33,7 +33,7 @@
       let d;
       try { d = await api("/api/reminders"); } catch (e) { list.replaceChildren(h("div", { class: "notice warn", text: e.message })); return; }
       if (!d.reminders.length) {
-        list.replaceChildren(h("div", { class: "gv-empty" }, h("span", { text: "⏰" }), h("h3", { text: "Nothing waiting" }), h("p", { class: "muted", text: "Set one above, or in Discord with /me remind set." })));
+        list.replaceChildren(h("div", { class: "gv-empty" }, h("span", { text: "⏰" }), h("h3", { text: "Nothing waiting" }), h("p", { class: "muted", text: "Set one above, or in Discord with /tools remind set." })));
         return;
       }
       list.replaceChildren(...d.reminders.map(r => {

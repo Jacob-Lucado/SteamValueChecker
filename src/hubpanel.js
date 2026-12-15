@@ -7,7 +7,7 @@ import { UserError } from "./errors.js";
 
 const COLOR = 0x5865f2;
 const TYPE = { 3: "text", 4: "number", 10: "number", 5: "yes/no", 6: "member", 7: "channel", 8: "role", 11: "file" };
-const ICON = { music: "🎵", games: "🎮", me: "🧑", server: "🏠", manage: "🛠️", bot: "🤖", mod: "🛡️" };
+const ICON = { music: "🎵", games: "🎮", me: "🧑", tools: "🧰", server: "🏠", manage: "🛠️", bot: "🤖", mod: "🛡️" };
 const MENU = { type: 1, name: "menu", description: "Open the guided menu: browse every command here and run it" };
 export { MENU };
 
@@ -248,7 +248,7 @@ const DASH_PAGE = {
 
 /** What the dashboard's Help page shows: every hub, its areas, and how to use each command. */
 export function commandGuide(jsons) {
-    return jsons.filter(j => ["games", "me", "together", "server", "manage", "bot", "mod", "alerts", "music"].includes(j.name)).map(j => ({
+    return jsons.filter(j => ["games", "me", "tools", "together", "server", "manage", "bot", "mod", "alerts", "music"].includes(j.name)).map(j => ({
         name: j.name, description: j.description, menu: j.name !== "alerts" && j.name !== "music",
         areas: catalog(j).map(a => ({
             label: a.label, desc: a.desc, page: DASH_PAGE[`${j.name}/${a.key}`] ?? null,
@@ -258,7 +258,7 @@ export function commandGuide(jsons) {
 }
 
 // Who each hub is for, as the Commands page groups them.
-const HUB_KIND = { games: "Games & deals", me: "You", together: "Play together", server: "Your server", manage: "Server managers", mod: "Server managers", bot: "The bot", help: "The bot", dashboard: "The bot", language: "The bot", alerts: "Games & deals", music: "Music", play: "Music", player: "Music" };
+const HUB_KIND = { games: "Games & deals", me: "You", tools: "Tools", together: "Play together", server: "Your server", manage: "Server managers", mod: "Server managers", bot: "The bot", help: "The bot", dashboard: "The bot", language: "The bot", alerts: "Games & deals", music: "Music", play: "Music", player: "Music" };
 const MANAGER_HUBS = new Set(["manage", "mod"]);
 
 /** Every command as one flat list, for the Commands page: what to type, what it does, its options, and where it lives on the dashboard. */

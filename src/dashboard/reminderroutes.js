@@ -1,4 +1,4 @@
-// The Reminders page: the same reminders as /me remind, listed, added and cancelled from the dashboard.
+// The Reminders page: the same reminders as /tools remind, listed, added and cancelled from the dashboard.
 import { HttpError } from "./http.js";
 import { DEFAULT_TZ, validTimezone } from "../timeutil.js";
 

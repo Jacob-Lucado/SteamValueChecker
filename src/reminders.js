@@ -1,4 +1,4 @@
-// Personal reminders: "/me remind set in 2h check the Steam sale". They arrive by DM (or in the channel, if asked),
+// Personal reminders: "/tools remind set in 2h check the Steam sale". They arrive by DM (or in the channel, if asked),
 // with snooze buttons, and can repeat daily or weekly. The dashboard's Reminders page shows and edits the same list.
 import { UserError } from "./errors.js";
 import { parseWhen } from "./lfg.js";
@@ -111,7 +111,7 @@ export function reminderPayload(r, { mention = false } = {}) {
             fields: [{ name: "Set", value: `<t:${Math.floor(r.created_at / 1000)}:R>`, inline: true },
                 ...(r.repeat ? [{ name: "Repeats", value: r.repeat === "daily" ? "Every day" : "Every week", inline: true }] : []),
                 ...(late ? [{ name: "Running late", value: "I was offline when this was due, sorry.", inline: true }] : [])],
-            footer: { text: "Snooze it, or see all your reminders with /me remind list" } }],
+            footer: { text: "Snooze it, or see all your reminders with /tools remind list" } }],
         components: [{ type: 1, components: [
             { type: 2, style: 2, label: "10 min", emoji: { name: "💤" }, custom_id: `${REM.snooze}${r.id}:10` },
             { type: 2, style: 2, label: "1 hour", custom_id: `${REM.snooze}${r.id}:60` },

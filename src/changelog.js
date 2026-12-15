@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.251", date: "2026-12-14", title: "Short links in Discord, and a tidier command list", items: [
+        "**`/tools links shorten`** makes a short link right in Discord, and **`/tools links list`** shows yours with their clicks. Same links and same limit as the website: 2 a day free, unlimited for supporters (who can also pick the ending).",
+        "Right-click any message with a link, then **Apps → Shorten link**, to shorten it without typing anything.",
+        "New **`/tools`** group for handy extras: short links and reminders. Reminders moved here from `/me` (now **`/tools remind`**), which keeps `/me` focused on you.",
+        "`/language` is gone because it was the same setting as **`/alerts language`**, which still works the same."
+    ] },
     { version: "2026.12.250", date: "2026-12-14", title: "Short links", items: [
         "New **Short links** page (Account, or steamvaluechecker.com/links): paste any long link and get a short one. Anyone can use it, no account needed.",
         "Everyone gets 2 free short links a day. Supporters get unlimited links and can pick their own ending.",

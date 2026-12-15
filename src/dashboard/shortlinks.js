@@ -2,10 +2,9 @@
 // Members make and manage their own on the dashboard; the site also shortens what it shares (giveaway region pages).
 import { createHash } from "node:crypto";
 import { HttpError } from "./http.js";
-import { isSupporter } from "../supporters.js";
+import { cleanShortTarget, shortQuota, shortUnlimited, FREE_PER_DAY } from "../shortlinkcore.js";
 import { SHORT_MAX_PER_USER, validShortCode } from "../shortlinkstore.js";
 
-const DAY_MS = 86400_000, FREE_PER_DAY = 2, SUPPORTER_PER_DAY = 200;
 const BOTS = /bot|crawl|spider|preview|discord|slack|telegram|whatsapp|facebookexternalhit|twitter|embedly|skype/i;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -14,19 +13,9 @@ export function createShortLinks({ db, session, send, origin, shortUrl = null, l
     const shortHost = shortUrl ? new URL(shortUrl).host.toLowerCase() : null;
     const linkFor = code => `${shortBase}/${code}`;
 
-    /** Checks an address before it's shortened: a plain http(s) link that doesn't point back at a short link. */
+    /** Checks an address before it's shortened (the shared rules, as an HTTP error). */
     function cleanTarget(raw) {
-        const text = String(raw ?? "").trim();
-        if (!text) throw new HttpError(400, "Paste the link you want to shorten.");
-        let u;
-        try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`); } catch { throw new HttpError(400, "That doesn't look like a web address."); }
-        if (u.protocol !== "https:" && u.protocol !== "http:") throw new HttpError(400, "Only web links (http or https) can be shortened.");
-        if (u.username || u.password) throw new HttpError(400, "Links with a username or password in them can't be shortened.");
-        if (!u.hostname.includes(".")) throw new HttpError(400, "That doesn't look like a web address.");
-        if (u.href.length > 2000) throw new HttpError(400, "That link is too long (2,000 characters at most).");
-        const host = u.host.toLowerCase();
-        if ((shortHost && host === shortHost) || (host === new URL(origin).host.toLowerCase() && /^\/s\//.test(u.pathname))) throw new HttpError(400, "That's already a short link.");
-        return u.href;
+        try { return cleanShortTarget(raw, { origin, shortHost }); } catch (e) { throw new HttpError(400, e.message); }
     }
 
     const view = r => ({ code: r.code, short: linkFor(r.code), url: r.url, note: r.note ?? "", created: r.created, expires: r.expires ?? null, clicks: r.clicks, lastClick: r.last_click ?? null });
@@ -85,13 +74,7 @@ export function createShortLinks({ db, session, send, origin, shortUrl = null, l
     // Who's making a link, for the daily limit: the account when signed in, else a hash of the address they came from (never stored raw)
     const signedIn = req => { try { return session(req)?.userId ?? null; } catch { return null; } };
     const makerOf = (req, userId) => (userId ? `u:${userId}` : `ip:${createHash("sha256").update("svc-short:" + clientIp(req)).digest("hex").slice(0, 32)}`);
-    const unlimited = userId => Boolean(userId) && (String(userId) === String(ownerId) || isSupporter(db, userId, now()));
-    function quota(req, userId) {
-        const maker = makerOf(req, userId), since = now() - DAY_MS, premium = unlimited(userId);
-        const used = db.shortLinksMadeSince(maker, since), limit = premium ? SUPPORTER_PER_DAY : FREE_PER_DAY;
-        const oldest = used >= limit ? db.oldestShortLinkSince(maker, since) : null;
-        return { maker, premium, used, limit, left: Math.max(0, limit - used), nextAt: oldest ? oldest + DAY_MS : null };
-    }
+    const quota = (req, userId) => shortQuota(db, makerOf(req, userId), shortUnlimited(db, userId, ownerId, now()), now());
 
     const routes = {
         // Open to everyone: the short link page works signed out (2 a day), and shows your links when signed in
