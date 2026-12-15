@@ -2200,6 +2200,16 @@ a.fd-name:hover { text-decoration: underline; }
 .gv-mini b { color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gv-mini-i { font-size: 1.6rem; }
 .gv-foot { text-align: center; font-size: .85rem; }
+.gv-won { margin: 26px 0 6px; }
+.gv-won-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }
+.gv-won-head h2 { margin: 0; font-size: 1.2rem; }
+.gv-won-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 10px; }
+.gv-won-item { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid #57f287; border-radius: 12px; padding: 9px 12px; animation: gvWonIn .4s ease both; }
+.gv-won-item img, .gv-won-item .gv-av { width: 32px; height: 32px; border-radius: 50%; flex: none; font-size: 1rem; }
+.gv-won-item > div { display: grid; min-width: 0; }
+.gv-won-item b { color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes gvWonIn { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .gv-won-item { animation: none; } }
 .gv-confetti { position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden; }
 .gv-confetti i { position: absolute; width: 8px; height: 12px; border-radius: 2px; animation: gv-pop 1.5s cubic-bezier(.15, .7, .3, 1) forwards; }
 @keyframes gv-pop { to { transform: translate(var(--dx), calc(var(--dy) + 340px)) rotate(var(--rot)); opacity: 0; } }

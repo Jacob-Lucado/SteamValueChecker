@@ -91,6 +91,9 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
                 limit: Number(db.getMeta(`sfyreqlim:${link.user_id}`)) || 3,
                 now: live ? { title: np.title, artist: np.artist, cover: np.cover ?? null, requester: np.requester ?? null } : null,
                 queue: db.streamifyQueue(link.user_id, 10).map(r => ({ title: r.title, artist: r.artist, requester: r.requester, cover: r.albumcover })),
+                // The songs this stream plays most, so viewers can ask for a crowd favorite in one tap.
+                favorites: (db.streamifyTop?.(link.user_id, "song", t - 30 * 86400_000, 6) ?? []).filter(r => r.n > 1).map(r => { const [title, artist] = String(r.k ?? "").split("\u001f"); return { title, artist: artist || "", cover: r.cover ?? null, plays: r.n }; }).filter(r => r.title),
+                recent: (db.streamifyRecent?.(link.user_id, 6) ?? []).filter(r => !live || r.title !== np.title).slice(0, 5).map(r => ({ title: r.title, artist: r.artist, cover: r.cover ?? null, at: r.at })),
                 signedIn: Boolean(s), me: s ? s.username : null,
                 mine: s ? db.webRequestsBy(link.user_id, s.userId).map(r => ({ track: r.track, status: r.status, message: r.message, at: r.created })) : []
             };

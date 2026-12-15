@@ -314,6 +314,10 @@ export function giveawayStore({ db, run, get, all, clean, now }) {
     const listTemplates = guildId => all("SELECT id, name, data FROM giveaway_templates WHERE guild_id = ? ORDER BY name COLLATE NOCASE", guildId).map(r => ({ id: r.id, name: r.name, data: JSON.parse(r.data) }));
     const saveTemplate = (guildId, name, data) => run("INSERT INTO giveaway_templates (guild_id, name, data) VALUES (?,?,?) ON CONFLICT(guild_id, name) DO UPDATE SET data = excluded.data", guildId, name, JSON.stringify(data));
     const removeTemplate = (guildId, id) => run("DELETE FROM giveaway_templates WHERE guild_id = ? AND id = ?", guildId, id).changes > 0;
+    /** Prizes winners confirmed lately, for the public "recently redeemed" strip. No winners, no keys. */
+    const recentRedeemed = (since, limit = 60) => all(`SELECT k.label, k.kind, k.confirmed_at, (k.proof_msg IS NOT NULL) AS proof, g.guild_id, g.is_global, g.host_name, g.title
+        FROM giveaway_keys k JOIN giveaways g ON g.id = k.giveaway_id WHERE k.status = 'confirmed' AND k.confirmed_at > ? ORDER BY k.confirmed_at DESC LIMIT ?`, since, limit).map(clean);
+    const redeemedCount = () => get("SELECT COUNT(*) AS n FROM giveaway_keys WHERE status = 'confirmed'")?.n ?? 0;
     /** Prizes a person won, for their claim center. Never includes the key. */
     const prizesFor = userId => all(`SELECT k.id, k.label, k.kind, k.status, k.deadline, k.delivered_at, k.confirmed_at, k.proof_msg, g.id AS giveaway_id, g.title, g.guild_id, g.channel_id, g.message_id
         FROM giveaway_keys k JOIN giveaways g ON g.id = k.giveaway_id WHERE k.winner_id = ? ORDER BY k.assigned_at DESC LIMIT 50`, userId).map(clean);
@@ -338,7 +342,7 @@ export function giveawayStore({ db, run, get, all, clean, now }) {
 
     return {
         markSoon, unmarkSoon, soonIds, listSoon,
-        listTemplates, saveTemplate, removeTemplate, prizesFor, giveawayStats, lastWinAt, blockUser, unblockUser, isBlocked, listBlocked,
+        listTemplates, saveTemplate, removeTemplate, prizesFor, recentRedeemed, redeemedCount, giveawayStats, lastWinAt, blockUser, unblockUser, isBlocked, listBlocked,
         setGiveawayRules, getGiveaway, listGiveaways, listPublicGiveaways, markGlobal, addMirror, listMirrors, listGlobalGiveaways, giveawayDestinations, countActiveGiveaways, dueScheduled, startGiveaway, dueGiveaways, giveawayByMessage, createGiveaway, setGiveawayMessage, setAnnounceMessage,
         setGiveawayStatus, markLeftoverNotified, deleteGiveaway, getEntry, addEntry, entryChannel, setNotifyState, removeEntry, listEntries, countEntries,
         saveVideo, getVideo, hasVideo, dropVideo, openProof, reopenProof, keyAwaitingProof, setProof, listKeys, getKey, getKeyEnc, setRemindStage, pendingClaims, keyForWinner, assignKey, releaseKey, bumpRedraw, markDelivered, markConfirmed, markProblem, replaceKeyEnc,

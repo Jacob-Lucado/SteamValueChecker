@@ -18,7 +18,7 @@ import { reportProblem as reportGuildProblem } from "./guildproblems.js";
 import { MAX_ACTIVE_GIVEAWAYS } from "./gwstore.js";
 import { cleanText, clampInt } from "./gwparse.js";
 import { roleIds, roleList, hasAnyRole, hasAllRoles } from "./gwroles.js";
-import { giveawayPayload, winnersPayload, confirmPayload, vouchPayload, proofPayload, leftoverMessage, hostNote, winnerNudge, leftText } from "./gwrender.js";
+import { ID, giveawayPayload, winnersPayload, confirmPayload, vouchPayload, proofPayload, leftoverMessage, hostNote, winnerNudge, leftText } from "./gwrender.js";
 
 const CONFIRM_FIRST_MS = 10 * 60_000;
 const CONFIRM_REMINDER_MS = 24 * 3600_000;
@@ -420,8 +420,10 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
     const claimDeadline = g => now() + g.claim_hours * 3600_000;
     const holders = id => new Set(db.listKeys(id).filter(k => k.winner_id && ["assigned", "delivered", "problem", "confirmed"].includes(k.status)).map(k => k.winner_id));
 
-    async function dmHost(g, payload) {
+    async function dmHost(g, payload, { repost = false } = {}) {
         if (!g.host_id || g.host_id === "deleted") return false;
+        // The end-of-giveaway note gets a one-tap way to run it again.
+        if (repost) payload = { ...payload, components: [{ type: 1, components: [{ type: 2, style: 2, emoji: { name: "🔁" }, label: "Run it again", custom_id: `${ID.repostHost}:${g.id}` }] }] };
         try { await discord.dm(g.host_id, payload); return true; } catch { return false; }
     }
 
@@ -499,7 +501,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         const unused = await returnUnused(g, ["available"], won.length ? "Fewer people entered than there were prizes, so these prizes had no winner." : "Nobody entered.");
         await dmHost(g, hostNote(g, `Ended${by ? "" : " on schedule"}: ${won.length} of ${keys.length} prizes have a winner (${entryCount(g.id)} entries).` +
             (unused ? `\n${unused} unused prize key${unused === 1 ? " was" : "s were"} sent to you in a separate message.` : "") +
-            (won.length ? `\nWinners have ${g.claim_hours} hours to press **Claim prize**.` : "")));
+            (won.length ? `\nWinners have ${g.claim_hours} hours to press **Claim prize**.` : "")), { repost: true });
         return { winners: won, unused };
     }
 

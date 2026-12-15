@@ -61,7 +61,14 @@ export function createGiveawayPublicRoutes(ctx) {
                 return shape(g, s ? { id: s.id, name: s.name, icon: s.icon, invite: social?.invite || null } : null, sess?.userId ?? null);
             });
             const live = out.filter(x => x.status === "active");
+            // Proof the prizes are real: wins people confirmed lately, from the same servers. Never who won.
+            const redeemed = (db.recentRedeemed?.(now() - 30 * 86400_000) ?? []).filter(r => r.is_global || listed.has(r.guild_id)).slice(0, 12).map(r => {
+                const s = info.get(r.guild_id), net = Boolean(r.is_global && r.host_name);
+                return { label: String(r.label).slice(0, 80), icon: kindInfo(r.kind).icon, at: r.confirmed_at, proof: Boolean(r.proof),
+                    from: net ? String(r.host_name).slice(0, 60) : (s?.name ?? "A server"), server: !net && s ? { id: s.id, icon: s.icon ?? null } : null };
+            });
             return {
+                redeemed, redeemedTotal: db.redeemedCount?.() ?? 0,
                 signedIn: Boolean(sess), canEnter: Boolean(giveaways), now: now(),
                 stats: { live: live.length, prizes: live.reduce((n, x) => n + x.prize_count, 0), entries: live.reduce((n, x) => n + x.entries, 0), servers: new Set(live.map(x => x.server?.id).filter(Boolean)).size },
                 giveaways: live, upcoming: out.filter(x => x.status === "soon").slice(0, 12)

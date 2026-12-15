@@ -363,6 +363,8 @@ ol,ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.q{display:grid;gr
 .q b{display:block;color:var(--head);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q span{color:var(--muted);font-size:13px}.q>div{min-width:0}
 .mine li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:var(--panel2)}.mine .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.mine .s{flex:none;font-size:13px;font-weight:700}
 .s.ok{color:var(--ok)}.s.failed{color:var(--bad)}.s.pending,.s.taken{color:var(--muted)}.why{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+.fhint{margin:-4px 0 10px}.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.fav{display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;text-align:left;padding:8px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
+.fav:hover:not(:disabled){border-color:var(--accent)}.fav:disabled{cursor:default;opacity:.55}.fav img,.fav .ph{width:40px;height:40px;border-radius:8px;object-fit:cover}.fav>div{min-width:0}.fav b{display:block;color:var(--head);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fav span{color:var(--muted);font-size:12.5px}
 .empty{color:var(--muted);text-align:center;padding:10px}footer{margin-top:22px;color:var(--muted);font-size:13px;text-align:center}footer a{color:var(--accent)}
 </style></head><body><main>
 <h1><img src="/streamify/logo.png" alt="">Request a song <span id="state"></span></h1><p class="sub" id="sub">Loading…</p>
@@ -370,6 +372,8 @@ ol,ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.q{display:grid;gr
 <div class="card"><h2>Your request</h2><div id="ask"></div></div>
 <div class="card" id="minecard" hidden><h2>Your requests</h2><ul class="mine" id="mine"></ul></div>
 <div class="card"><h2>Up next</h2><ol id="queue"></ol></div>
+<div class="card" id="favcard" hidden><h2>Crowd favorites</h2><p class="hint fhint">The songs played most here lately. Tap one to request it.</p><div class="favs" id="favs"></div></div>
+<div class="card" id="recentcard" hidden><h2>Just played</h2><ol id="recent"></ol></div>
 <footer>Requests go straight to the streamer's <a href="https://steamvaluechecker.com/streamify">Streamify</a> app.</footer>
 </main><script>
 (function(){
@@ -392,6 +396,9 @@ function draw(d){
         fetch("/api/streamify/request",{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"dashboard"},body:JSON.stringify({id:id,track:i.value})}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){if(x.ok){m.className="msg ok";m.textContent="Sent! Streamify picks it up in a few seconds.";i.value=""}else{m.className="msg bad";m.textContent=(x.j&&x.j.error)||"That didn't go through."}}).catch(function(){m.className="msg bad";m.textContent="Couldn't reach the server."}).then(function(){busy=false;s.disabled=false;load()})});
       ask.append(f,h,m)}}
   var mine=$("mine");mine.replaceChildren();(d.mine||[]).forEach(function(r){var li=el("li"),t=el("span","t",r.track),s=el("span","s "+r.status,STATUS[r.status]||r.status);if(r.status==="failed"&&r.message)s.append(el("span","why",r.message));li.append(t,s);mine.append(li)});$("minecard").hidden=!(d.mine||[]).length;
+  var can=d.signedIn&&d.open&&d.live,fv=$("favs");fv.replaceChildren();(d.favorites||[]).forEach(function(r){var b=el("button","fav"),w=el("div");b.type="button";w.append(el("b",null,r.title),el("span",null,(r.artist||"")+" · played "+r.plays+"×"));b.append(art(r.cover),w);b.disabled=!can;b.title=can?"Request this":(d.signedIn?"Requests are paused right now":"Sign in to request");
+    b.addEventListener("click",function(){var i=document.querySelector("#ask input");if(!i||busy)return;i.value=r.title+(r.artist?" "+r.artist:"");i.form.requestSubmit()});fv.append(b)});$("favcard").hidden=!(d.favorites||[]).length;
+  var rc=$("recent");rc.replaceChildren();(d.recent||[]).forEach(function(r){var li=el("li","q"),w=el("div");w.append(el("b",null,r.title),el("span",null,r.artist||""));li.append(art(r.cover),w);rc.append(li)});$("recentcard").hidden=!(d.recent||[]).length;
   var q=$("queue");q.replaceChildren();(d.queue||[]).forEach(function(r){var li=el("li","q"),w=el("div");w.append(el("b",null,r.title),el("span",null,(r.artist||"")+(r.requester?" · "+r.requester:"")));li.append(art(r.cover),w);q.append(li)});if(!(d.queue||[]).length)q.append(el("li","empty","Nothing waiting. Yours could be next!"));
 }
 function load(){fetch("/api/streamify/request?id="+encodeURIComponent(id),{cache:"no-store"}).then(function(r){if(!r.ok)throw r;return r.json()}).then(draw).catch(function(){$("sub").textContent="This request page doesn't exist."})}

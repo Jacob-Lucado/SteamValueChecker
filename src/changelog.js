@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.270", date: "2026-12-15", title: "Recently redeemed wins, one-tap reposts, and crowd favorites", items: [
+        "**Recently redeemed.** The public Giveaways page now shows prizes winners confirmed in the last month, with a 📸 tag when they added proof. No names, just proof it's real.",
+        "**Run it again from your DMs.** When your giveaway ends, the note I send you has a 🔁 Run it again button. Tap it, paste new keys (or reuse leftovers) and it's back up.",
+        "**Crowd favorites on song request pages.** Viewers see the songs your stream plays most and can request one with a single tap, plus a short list of what just played."
+    ] },
     { version: "2026.12.269", date: "2026-12-15", title: "Giveaways: repost one that already ran", items: [
         "**Run it back.** `/server giveaway repost` (or the 🔁 Repost button on the dashboard) puts a finished or canceled giveaway back up with the same picture, rules, regions and claim window.",
         "**New keys or old ones.** Paste fresh keys in the private form, or leave it empty to reuse any keys nobody got last time. You can also change how long it runs or post it in a different channel."

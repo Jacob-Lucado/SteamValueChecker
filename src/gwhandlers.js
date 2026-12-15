@@ -206,14 +206,28 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         if (ch && ![0, 5].includes(ch.type)) throw new UserError("Pick a text channel to post it in.");
         const leftover = db.listKeys(g.id).filter(k => k.status === "available" && k.has_key).length;
         const nonce = stash({ giveawayId: g.id, userId: i.user.id, guildId: i.guildId, duration_ms: len ? parseDuration(len) : null, channel_id: ch?.id ?? null, leftover });
-        await i.showModal({
+        await i.showModal(repostModal(g, nonce, leftover));
+    }
+
+    function repostModal(g, nonce, leftover) {
+        return {
             custom_id: `${ID.repostModal}:${nonce}`, title: `Repost: ${g.title}`.slice(0, 45),
             components: [{ type: 1, components: [{
                 type: 4, custom_id: "keys", style: 2, max_length: 4000, required: !leftover,
                 label: leftover ? "New keys (optional)" : "New keys, one per line",
                 placeholder: leftover ? `Leave empty to reuse the ${leftover} key${leftover === 1 ? "" : "s"} nobody got last time` : "Game Name: XXXXX-XXXXX-XXXXX"
             }] }]
-        });
+        };
+    }
+
+    /** The "Run it again" button on the host's end-of-giveaway DM. Only the host can use it. */
+    async function repostFromHost(i, id) {
+        const g = db.getGiveaway(id);
+        if (!g || g.host_id !== i.user.id) throw new UserError("Only the person who hosted this giveaway can run it again from here.");
+        if (!["ended", "cancelled"].includes(g.status)) throw new UserError("That giveaway hasn't finished yet.");
+        const leftover = db.listKeys(g.id).filter(k => k.status === "available" && k.has_key).length;
+        const nonce = stash({ giveawayId: g.id, userId: i.user.id, guildId: i.guildId ?? null, duration_ms: null, channel_id: null, leftover });
+        await i.showModal(repostModal(g, nonce, leftover));
     }
 
     async function repostSubmitted(i) {
@@ -340,6 +354,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
                 const r = await giveaways.confirm(Number(rest), i.user.id);
                 return await i.update({ content: `Confirmed ✅${r.vouched ? " It was posted in the vouches channel." : ""}\n📸 **Want to add proof?** It's optional. Reply here with a screenshot or short video of the redeemed game in the next ${r.proofMinutes} minutes and I'll post it next to your confirmation.`, embeds: [], components: [] });
             }
+            if (kind === ID.repostHost) return await repostFromHost(i, Number(rest));
             if (kind === ID.reproof) {
                 const r = giveaways.reopenProof(Number(rest), i.user.id);
                 return await i.reply({ content: `📸 Go ahead and send your screenshot (or a short video) here in my DMs. I'll keep the door open for ${r.minutes} minutes.`, flags: MessageFlags.Ephemeral });

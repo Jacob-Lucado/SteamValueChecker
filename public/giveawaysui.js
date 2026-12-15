@@ -153,6 +153,16 @@
         if (g.color) c.style.setProperty("--gv", g.color); return c;
       })));
     }
+    // Wins people confirmed lately: the quickest way to show this isn't a scam.
+    function drawRedeemed() {
+      if (!d.redeemed?.length) return null;
+      const ago = t => { const m = Math.max(1, Math.round((d.now - t) / 60000)); return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
+      return h("section", { class: "gv-won" }, h("div", { class: "gv-won-head" }, h("h2", { text: "✅ Recently redeemed" }),
+        h("span", { class: "muted small", text: d.redeemedTotal > d.redeemed.length ? `${d.redeemedTotal.toLocaleString()} prizes confirmed by winners so far` : "Confirmed by the winners themselves" })),
+        h("div", { class: "gv-won-row" }, d.redeemed.map(r => h("div", { class: "gv-won-item" },
+          r.server?.icon ? h("img", { src: `https://cdn.discordapp.com/icons/${r.server.id}/${r.server.icon}.png?size=64`, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("span", { class: "gv-av", text: r.icon }),
+          h("div", {}, h("b", { text: `${r.icon} ${r.label}` }), h("span", { class: "muted small", text: `${r.from} · ${ago(r.at)}${r.proof ? " · 📸 proof" : ""}` }))))));
+    }
     search.addEventListener("input", () => { term = search.value; draw(); });
     sorter.addEventListener("change", () => { sort = sorter.value; draw(); });
     const controls = d.giveaways.length > 1 ? [h("div", { class: "gv-bar-row" }, search, sorter), chips] : [];
@@ -163,7 +173,7 @@
         .map(([n, t, x]) => h("div", { class: "gv-how-step" }, h("span", { class: "gv-how-n", text: n }), h("h3", { text: t }), h("p", { class: "muted", text: x })))),
       h("div", { class: "gv-host" }, h("div", {}, h("h3", { text: "Run giveaways in your own server" }), h("p", { class: "muted", text: "Game keys, Nitro and gift cards, role and region rules, wishlist raffles for indie devs, and claims that stay private. Your giveaways show up here too once your server is in the community directory." })),
         h("a", { class: "btn blue", href: "/servers", text: "Add the bot" })));
-    shell.replaceChildren(hero, ...controls, grid, soonBox, how,
+    shell.replaceChildren(hero, ...controls, grid, soonBox, drawRedeemed(), how,
       d.signedIn ? null : h("p", { class: "gv-foot muted", text: "Sign in with Discord to join. Entering uses the same rules as the button in Discord, so a server's roles and requirements still apply." }));
     draw(); drawSoon();
 
