@@ -822,6 +822,7 @@ details.paste summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .dpreview .dp-fields { display: flex; flex-wrap: wrap; gap: 8px; }
 .dpreview .dp-field { flex: 1 1 100%; } .dpreview .dp-field.inline { flex: 1 1 30%; }
 .dpreview .dp-image { max-width: 100%; border-radius: 4px; }
+.dpreview .dp-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .dpreview .dp-btn { background: #4e5058; color: #fff; padding: 5px 12px; border-radius: 3px; width: max-content; font-weight: 600; }
 .dpreview .dp-foot { color: #949ba4; }
 

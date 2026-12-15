@@ -24,7 +24,7 @@ export function createGiveawayRoutes(ctx) {
             const g = managerGuild(s, url.searchParams.get("guild"));
             const rows = db.listGiveaways(g.id, { limit: 50 }).map(x => {
                 const keys = db.listKeys(x.id);
-                return { id: x.id, title: x.title, regions: x.regions ?? null, status: x.status, starts_at: x.starts_at, ends_at: x.ends_at, channel_id: x.channel_id, entries: db.countEntries(x.id), prizes: keys.length, redeemed: keys.filter(k => k.status === "confirmed").length, outcome: outcomeOf(x, keys) };
+                return { id: x.id, title: x.title, regions: x.regions ?? null, region_link: x.region_link ?? null, status: x.status, starts_at: x.starts_at, ends_at: x.ends_at, channel_id: x.channel_id, entries: db.countEntries(x.id), prizes: keys.length, redeemed: keys.filter(k => k.status === "confirmed").length, outcome: outcomeOf(x, keys) };
             });
             return { stats: db.giveawayStats(g.id), giveaways: rows, pending: await pendingClaimsFor(g.id), settings: db.getGiveawaySettings(g.id), blocked: giveaways ? giveaways.blockedList(g.id) : [], max: MAX_KEYS, stepKinds: Object.entries(STEP_KINDS).map(([id, k]) => ({ id, label: k.label, hint: k.hint })) };
         },
@@ -58,7 +58,7 @@ export function createGiveawayRoutes(ctx) {
             const g = managerGuild(s, url.searchParams.get("guild"));
             const x = giveawayOf(g, url.searchParams.get("id"));
             // names only, never key values
-            return { id: x.id, title: x.title, regions: x.regions ?? null, status: x.status, entries: db.countEntries(x.id), keys: db.listKeys(x.id).map(k => ({ position: k.position, label: k.label, status: k.status, winner_id: k.winner_id })) };
+            return { id: x.id, title: x.title, regions: x.regions ?? null, region_link: x.region_link ?? null, status: x.status, entries: db.countEntries(x.id), keys: db.listKeys(x.id).map(k => ({ position: k.position, label: k.label, status: k.status, winner_id: k.winner_id })) };
         },
         "POST /api/giveaways/create": async (req, body) => {
             const s = session(req);
@@ -86,6 +86,7 @@ export function createGiveawayRoutes(ctx) {
             if (body.require_all !== undefined) patch.require_all = body.require_all === true || body.require_all === "all";
             if (body.bonus_entries !== undefined) patch.bonus_entries = Number(body.bonus_entries);
             if (body.regions !== undefined) patch.regions = String(body.regions);
+            if (body.region_link !== undefined) patch.region_link = String(body.region_link);
             if (body.steam_verified !== undefined) patch.require_steam = body.steam_verified === true;
             if (body.wishlist !== undefined) patch.require_wishlist = String(body.wishlist).slice(0, 100);
             await giveaways.updateRules(x.id, patch);

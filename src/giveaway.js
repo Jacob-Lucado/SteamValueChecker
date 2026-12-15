@@ -12,6 +12,7 @@ import { explain } from "./feedhealth.js";
 // "403 50001 Missing Access. The bot can't see that channel...": what Discord said and why, for the log.
 const whyFailed = e => { const x = explain(e); return `${x.short}. ${x.why}`; };
 import { regionCheck, parseRegions } from "./gwregion.js";
+import { resolveRegionLink, regionsFromShare } from "./gwregionlink.js";
 import { VIDEO_TYPES, MEDIA_MAX_BYTES } from "./gwmedia.js";
 import { reportProblem as reportGuildProblem } from "./guildproblems.js";
 import { MAX_ACTIVE_GIVEAWAYS } from "./gwstore.js";
@@ -231,6 +232,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             if (names.length > 1 && unique.length < 2 && multiBannerUrl) { image = multiBannerUrl; imageSource = "auto"; } // one picture can't stand for several games
             else if (unique.length) { image = unique[0]; if (unique.length > 1) gallery = JSON.stringify(unique.slice(1)); imageSource = "auto"; }
         }
+        const regionLink = resolveRegionLink(db, input.region_link);
         const g = {
             guild_id: input.guild_id, channel_id: input.channel_id, host_id: input.host_id, title,
             description: cleanText(input.description, 1500), game_title: cleanText(input.game_title, 100),
@@ -238,10 +240,11 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
             ping_role_id: input.ping_role_id ?? db.getCommunity?.(input.guild_id)?.ping_giveaway ?? null, require_role_id: roleList(input.require_role_ids ?? input.require_role_id), bonus_role_id: roleList(input.bonus_role_ids ?? input.bonus_role_id), override_role_id: roleList(input.override_role_ids ?? input.override_role_id), require_all: input.require_all ? 1 : 0,
             bonus_entries: clampInt(input.bonus_entries, 1, 10, 1), min_account_days: clampInt(input.min_account_days, 0, 3650, 0),
             min_member_days: clampInt(input.min_member_days, 0, 3650, 0), claim_hours: clampInt(input.claim_hours, 1, 168, 48),
-            regions: parseRegions(input.regions), vouch_channel_id: input.vouch_channel_id ?? null, require_boost: input.require_boost ? 1 : 0, require_steam: input.require_steam ? 1 : 0, require_wishlist: cleanText(input.require_wishlist, 100), duration_ms: input.duration_ms,
+            regions: parseRegions(input.regions) ?? (regionLink ? regionsFromShare(regionLink.share) : null), region_link: regionLink?.link ?? null, vouch_channel_id: input.vouch_channel_id ?? null, require_boost: input.require_boost ? 1 : 0, require_steam: input.require_steam ? 1 : 0, require_wishlist: cleanText(input.require_wishlist, 100), duration_ms: input.duration_ms,
             is_global: input.is_global ? 1 : 0, host_name: input.host?.host_name ?? null, host_kind: input.host?.host_kind ?? null, host_links: input.host?.host_links ?? null, host_logo: input.host?.host_logo ?? null, steps: input.steps?.length ? JSON.stringify(input.steps) : null,
             status: startAt ? "scheduled" : "active", starts_at: startAt, ends_at: (startAt ?? now()) + input.duration_ms
         };
+        if (regionLink) db.extendRegionShare?.(regionLink.share.id, g.ends_at + 3 * 86400_000); // keep the page up for the whole giveaway and the claim window
         const id = db.createGiveaway(g, input.keys.map(k => ({ label: k.label, kind: k.kind ?? "key", enc: vault.encrypt(k.key) })));
         if (video) db.saveVideo(id, video);
         if (startAt) return { id, ends_at: g.ends_at, starts_at: startAt, prizes: input.keys.length, imageSource, scheduled: true };
@@ -271,6 +274,14 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         if (g.is_global) throw new UserError("Cross-server giveaways can't be changed once they are out in other servers.");
         const next = {};
         if (patch.regions !== undefined) next.regions = parseRegions(patch.regions);
+        if (patch.region_link !== undefined) {
+            const rl = resolveRegionLink(db, patch.region_link);
+            next.region_link = rl?.link ?? null;
+            if (rl) {
+                db.extendRegionShare?.(rl.share.id, g.ends_at + 3 * 86400_000);
+                if (!g.regions && !next.regions) next.regions = regionsFromShare(rl.share);
+            }
+        }
         if (patch.clear) Object.assign(next, { regions: null, require_role_id: null, require_all: 0, require_steam: 0, override_role_id: null, bonus_role_id: null });
         if (patch.require_role_ids?.length) next.require_role_id = roleList(patch.require_role_ids);
         if (patch.require_all !== undefined) next.require_all = patch.require_all ? 1 : 0;

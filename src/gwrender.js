@@ -114,7 +114,9 @@ export function giveawayPayload(g, keys, entryCount, state = g.status) {
         embed.url = GALLERY_URL;
         for (const u of extra) embeds.push({ url: GALLERY_URL, image: { url: u } });
     }
-    const payload = { embeds, components: [{ type: 1, components: [enter] }, ...(state === "active" ? stepRows((cross ?? tasks)?.buttons ?? []) : [])] };
+    const row = [enter];
+    if (state === "active" && /^https:\/\/[^\s]{4,300}$/.test(g.region_link ?? "")) row.push({ type: 2, style: 5, url: g.region_link, label: "Check region", emoji: { name: "🌍" } });
+    const payload = { embeds, components: [{ type: 1, components: row }, ...(state === "active" ? stepRows((cross ?? tasks)?.buttons ?? []) : [])] };
     const ping = state === "active" && g.ping_role_id ? role(g.ping_role_id) : null;
     const content = [ping, video ? g.image_url : null].filter(Boolean).join("\n");
     if (content) payload.content = content;

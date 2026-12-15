@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.255", date: "2026-12-14", title: "Giveaways: a Check region button", items: [
+        "Every giveaway form (server, stream and network-wide giveaways on the dashboard) has a new **Region link** box. Paste the link from FanaticalGrabber's **Make giveaway link** button and the giveaway post gets a **🌍 Check region** button next to Enter, so people can see if the key works where they live before they enter.",
+        "Leave Regions allowed blank and it fills in for you with the countries the key works in. The region page stays up until the giveaway (and its claim window) is over, even past the usual 72 hours.",
+        "On Discord, `/giveaway create` and `/giveaway rules` take the link in the **regions** option, alone or with country codes. Type `nolink` in `/giveaway rules` to take the button off. Short svcl.ink links work too.",
+        "The live preview on the dashboard shows the button too."
+    ] },
     { version: "2026.12.254", date: "2026-12-14", title: "Hometown: the Forge can build for you", items: [
         "**Auto-build.** Pick the Forge and hit **✨ Auto-build** (Pip has the button too), then just say what you want: \"a cozy cabin with a red roof\", \"a stone lighthouse\", \"a giant snowman in a top hat\". The Forge designs it and builds it on your plot.",
         "You watch it go up layer by layer under yellow scaffolding, and everyone in town sees it happen. When it's done you get a card with its name, size and block count.",

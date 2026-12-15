@@ -42,6 +42,8 @@ export function regionShareStore({ run, get, now }) {
             if (!/^[A-Za-z0-9_-]{6,16}$/.test(String(id ?? ""))) return null;
             return parse(get("SELECT * FROM region_shares WHERE id = ? AND expires > ?", String(id), now()));
         },
+        /** Keeps a share up at least until `until` (a giveaway that links to it runs longer than 72 hours), up to 60 days out. */
+        extendRegionShare(id, until) { run("UPDATE region_shares SET expires = MAX(expires, ?) WHERE id = ?", Math.min(Number(until) || 0, now() + 60 * 86400_000), String(id)); },
         countRegionShareView(id) { run("UPDATE region_shares SET views = views + 1 WHERE id = ?", String(id)); },
         pruneRegionShares() { return Number(run("DELETE FROM region_shares WHERE expires <= ?", now()).changes); }
     };

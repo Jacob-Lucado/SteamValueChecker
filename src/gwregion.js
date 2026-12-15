@@ -28,7 +28,7 @@ export function parseRegions(text) {
         if (!GROUPS[t] && !/^[A-Z]{2}$/.test(t)) throw new UserError(`"${t}" isn't a region. Use two-letter country codes like US, CA or DE, or a group: ${Object.keys(GROUPS).join(", ")}.`);
         if (!out.includes(t)) out.push(t);
     }
-    if (out.length > 40) throw new UserError("That's a lot of regions. Use a group like EU or EUROPE, or list up to 40.");
+    if (out.length > 250) throw new UserError("That's a lot of regions. Use a group like EU or EUROPE instead.");
     return out.join(",");
 }
 

@@ -1,6 +1,7 @@
 // Discord side of giveaways: the /server giveaway command, the Enter / Claim prize / confirm buttons, and the key forms.
 // Prize keys are typed into a private form (modal), never into a channel, and are encrypted before they are saved.
 
+import { splitRegionInput } from "./gwregionlink.js";
 import { randomBytes } from "node:crypto";
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
 import { UserError } from "./errors.js";
@@ -77,7 +78,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
             title: o.getString("title"), duration_ms: parseDuration(o.getString("length") ?? "24h"),
             channel_id: textChannel(o.getChannel("channel"), "giveaway channel") ?? i.channelId,
             game_title: game, description: o.getString("description"),
-            regions: parseRegions(o.getString("regions")),
+            ...(r => ({ regions: parseRegions(r.regions), region_link: r.link }))(splitRegionInput(o.getString("regions"))),
             videoFile: vid ? { url: vid.url, contentType: vid.contentType, size: vid.size, name: vid.name } : null,
             image_url: parseImageUrl(o.getString("image"), "image"), thumbnail_url: parseImageUrl(o.getString("thumbnail"), "thumbnail"),
             color: parseColor(o.getString("color")), button_label: o.getString("buttonlabel"),
@@ -124,13 +125,21 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         } catch (err) { await failed(i, err); }
     }
 
+    // the regions box on /giveaway rules: codes, a region link, or both; "nolink" takes the link off
+    function regionPatch(raw) {
+        if (raw === null) return {};
+        if (/^\s*no\s*link\s*$/i.test(raw)) return { region_link: "" };
+        const r = splitRegionInput(raw);
+        return { ...(r.regions ? { regions: r.regions } : {}), ...(r.link ? { region_link: r.link } : {}) };
+    }
+
     async function rules(i) {
         needManager(i);
         const g = giveawayIn(i, i.options.getString("giveaway", true));
         const o = i.options, ids = names => names.map(n => o.getRole(n)?.id).filter(Boolean);
         const patch = {
             clear: o.getBoolean("clear") === true, require_role_ids: ids(["requirerole", "requirerole2"]), override_role_ids: ids(["overriderole"]), bonus_role_ids: ids(["bonusrole"]),
-            bonus_entries: o.getInteger("bonusentries") ?? undefined, require_all: o.getBoolean("needall") ?? undefined, regions: o.getString("regions") ?? undefined, require_wishlist: (w => (w === null ? undefined : /^(none|off|no)$/i.test(w.trim()) ? "" : w))(o.getString("wishlist")), require_steam: o.getBoolean("steamverified") ?? undefined
+            bonus_entries: o.getInteger("bonusentries") ?? undefined, require_all: o.getBoolean("needall") ?? undefined, ...regionPatch(o.getString("regions")), require_wishlist: (w => (w === null ? undefined : /^(none|off|no)$/i.test(w.trim()) ? "" : w))(o.getString("wishlist")), require_steam: o.getBoolean("steamverified") ?? undefined
         };
         await i.deferReply({ flags: MessageFlags.Ephemeral });
         const row = await giveaways.updateRules(g.id, patch);

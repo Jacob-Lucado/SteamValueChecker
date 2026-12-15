@@ -1437,6 +1437,8 @@ window.SVC_SITE = envIn => {
       r.onload = () => ok({ video_b64: String(r.result).split(",")[1] || "", video_type: f.type || ({ mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" }[f.name.split(".").pop().toLowerCase()] || ""), video_name: f.name });
       r.readAsDataURL(f);
     }),
+    regionLinkInput: (value = "") => h("input", { type: "url", maxlength: "300", value, placeholder: "https://svcl.ink/... (optional)", "aria-label": "Region link from FanaticalGrabber" }),
+    regionLinkHelp: "Made a region page with FanaticalGrabber's \"Make giveaway link\" button? Paste it here and the giveaway gets a Check region button. If Regions allowed is blank, it's filled in with the countries the key works in, and the page stays up until the giveaway is over.",
     regionHelp: "Country codes like US, CA, DE, or a group: EU, EUROPE, NA, LATAM, OCEANIA, ASIA. Blank means anywhere. People are checked against the country on their Steam profile, or the region they set for the bot; tick Steam Verified to count only Steam-verified countries."
   };
   function giveawayPreview(get) {
@@ -1461,7 +1463,7 @@ window.SVC_SITE = envIn => {
         ok(v.image) ? h("img", { class: "dp-image", src: v.image.trim(), alt: "", referrerpolicy: "no-referrer" }) : (v.artUrl ? h("img", { class: "dp-image", src: v.artUrl, alt: "", referrerpolicy: "no-referrer" }) : null),
         v.hasVideo ? h("div", { class: "dp-body muted small", text: "🎬 Your video is attached under the post." }) : null,
         h("div", { class: "dp-foot muted small", text: "Giveaway #1  •  Press the button to enter, press it again to leave" }),
-        h("div", { class: "dp-btn", text: "🎉 " + (v.label || "Enter giveaway") }));
+        h("div", { class: "dp-btns" }, h("div", { class: "dp-btn", text: "🎉 " + (v.label || "Enter giveaway") }), v.region_link && v.region_link.trim() ? h("div", { class: "dp-btn", text: "🌍 Check region ↗" }) : null));
       if (ok(v.thumb)) card.classList.add("has-thumb"), card.append(h("img", { class: "dp-thumb", src: v.thumb.trim(), alt: "", referrerpolicy: "no-referrer" }));
       card.style.borderLeftColor = color;
       pv.replaceChildren(card);
