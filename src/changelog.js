@@ -4,7 +4,7 @@ export const CHANGELOG = [
         "**👹 Boss fights.** `/server giveaway boss` spawns a boss guarding the prizes. Everyone hits Attack to wear it down together. Every hit is an entry, crits count triple (up to 10 entries each), and the draw happens the second it goes down.",
         "**Beat it in time.** If the timer runs out with the boss still standing, it escapes with the loot and the keys go back to the host. You pick the HP and how long people have.",
         "**Fight it in Hometown too.** While a boss fight is on, the boss shows up in your server's 3D town with a health bar. Snowballs (tool 4) count as attacks in the same fight.",
-        "The public Giveaways page shows the boss's health and lets you attack from the website."
+        "The public Giveaways page shows the boss's health and lets you attack from the website, and on stream giveaways viewers can type `!attack` in Twitch chat."
     ] },
     { version: "2026.12.272", date: "2026-12-15", title: "Hide a giveaway in Hometown", items: [
         "**🗺️ Hidden crates.** Pick *Hidden in Hometown* on `/server giveaway crate` and the prize drops somewhere in your server's 3D town with a beam of light over it. First person to walk into it wins, and everyone in town sees who found it.",

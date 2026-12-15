@@ -6,7 +6,7 @@ import { UserError } from "./errors.js";
 import { wantedChannels, record as recordTwitchEvent, eventFrom } from "./twitchevents.js";
 
 const URL_IRC = "wss://irc-ws.chat.twitch.tv:443";
-const plain = t => String(t).replace(/<@&\d+>/g, "the required role").replace(/<[@#][!&]?\d+>/g, "someone").replace(/[*_`~|]/g, "").replace(/\s+/g, " ").trim().slice(0, 300);
+const plain = t => String(t).replace(/<t:(\d+):[a-zA-Z]>/g, (_, s) => `in ${Math.max(1, Math.round(Number(s) - Date.now() / 1000))}s`).replace(/<@&\d+>/g, "the required role").replace(/<[@#][!&]?\d+>/g, "someone").replace(/[*_`~|]/g, "").replace(/\s+/g, " ").trim().slice(0, 300);
 const unescapeTag = v => String(v ?? "").replace(/\\s/g, " ").replace(/\\:/g, ";").replace(/\\\\/g, "\\");
 
 /** One chat line -> { tags, nick, command, channel, text }. Returns null for anything that isn't well formed. */
@@ -97,8 +97,9 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
         const ev = eventFrom(m); if (ev) recordTwitchEvent(m.channel, ev, now());
         if (m.command !== "PRIVMSG" || !m.channel) return;
         if (m.nick === botLogin) return;
-        const cmd = /^!(enter|song|lastsong|prevsong|queue|songlist|setlist|playlist|requestpage|srpage)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
+        const cmd = /^!(enter|attack|hit|song|lastsong|prevsong|queue|songlist|setlist|playlist|requestpage|srpage)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
         if (!cmd) return;
+        if (cmd === "attack" || cmd === "hit") { if (wanted.get(m.channel)?.giveawayId && db.getMeta?.(`gwboss:${wanted.get(m.channel).giveawayId}`)) handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`)); return; }
         if (cmd === "enter") { if (wanted.get(m.channel)?.giveawayId) handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`)); return; }
         const w = wanted.get(m.channel); if (!w?.sfy) return;
         const key = `${m.channel}:${cmd}`; if (now() - (cool.get(key) ?? 0) < 10_000) return; cool.set(key, now());
@@ -141,10 +142,12 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
         }
         const info = await member(w.guildId, link.discord_id);
         if (!info) return say(m.channel, `@${name} you need to join the Discord first${where}. Then type !enter again.`);
-        if (db.getEntry(w.giveawayId, link.discord_id)) return say(m.channel, `@${name} you're already in. Good luck!`);
+        const bossFight = Boolean(db.getMeta?.(`gwboss:${w.giveawayId}`));
+        if (!bossFight && db.getEntry(w.giveawayId, link.discord_id)) return say(m.channel, `@${name} you're already in. Good luck!`);
         try {
             const r = await giveaways.enter(w.giveawayId, { userId: link.discord_id, roleIds: info.roleIds ?? [], boosting: Boolean(info.boosting), joinedAt: info.joinedAt ?? null, createdAt: info.createdAt ?? null });
-            say(m.channel, `@${name} you're in the giveaway! ${r.total} ${r.total === 1 ? "person has" : "people have"} entered.${r.steps?.length ? " Make sure you did the required steps." : ""}`);
+            if (r.boss) say(m.channel, r.defeated ? `@${name} landed the final blow! ${r.name} is down. Winners get drawn in Discord now.` : `@${name} ${r.crit ? "CRITICAL HIT!" : "hit"} ${r.name} for ${r.hit}. ${r.hp}/${r.max} HP left. You have ${r.entries} entr${r.entries === 1 ? "y" : "ies"}. Type !attack again in 20s.`);
+            else say(m.channel, `@${name} you're in the giveaway! ${r.total} ${r.total === 1 ? "person has" : "people have"} entered.${r.steps?.length ? " Make sure you did the required steps." : ""}`);
             if (now() - (refreshed.get(w.giveawayId) ?? 0) > 20_000) { refreshed.set(w.giveawayId, now()); giveaways.refresh?.(w.giveawayId)?.catch?.(() => {}); }
         } catch (e) {
             if (e instanceof UserError) say(m.channel, `@${name} ${plain(e.message)}`);
