@@ -112,3 +112,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe4ff; fon
 /* photos */
 .flash { position: fixed; inset: 0; background: #fff; pointer-events: none; animation: flash .4s ease-out forwards; z-index: 99; }
 @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
+
+/* garden seeds */
+.palette.seeds { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.palette.seeds .seed { width: auto; min-width: 54px; height: 52px; padding: 4px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: #f8fbff; border-radius: 12px; }
+.palette.seeds .seed span { font-size: 22px; line-height: 1; }
+.palette.seeds .seed small { font: 800 11px/1 inherit; color: #4a5c75; }
+.palette.seeds .seed.on { outline: 3px solid #51cf66; background: #ebfbee; }

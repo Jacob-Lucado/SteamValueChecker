@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.258", date: "2026-12-15", title: "Hometown: gardening and town sounds", items: [
+        "**Gardening.** Farmer Fern runs the new seed stand next to the plots. Pick the Garden tool (press 3), choose a seed and click your plot's lawn (or a grass or dirt block) to plant.",
+        "Plants grow in real time, even while you're away. When you see 💧 it needs a drink, and three drinks later it's ready to pick (✨). Carrots take a few minutes; golden corn takes an hour and glows when it's ready.",
+        "**Help your neighbors.** You can water anyone's plants (they'll get a thank-you note), but only the owner can pick them. Sell your basket to Fern for credits.",
+        "Six crops to grow (carrots, sunflowers, tomatoes, strawberries, giant pumpkins and golden corn) and six new quests from Fern. Fern has a bunny.",
+        "**Town sounds.** A soft breeze and birdsong by day, crickets at night.",
+        "Tool keys are now 1 Hand, 2 Forge, 3 Garden, 4 Snowball, 5 Fishing, 6 Emotes."
+    ] },
     { version: "2026.12.257", date: "2026-12-15", title: "Hometown: fishing, pets, a minimap and photos", items: [
         "**Fishing.** There's a pond east of the plaza with a wooden dock, reeds and lily pads. Grab the rod (press 4), click the water to cast, and click the moment the bobber dips. There are 16 things to catch, from old boots to the legendary golden koi, and a couple only bite at night.",
         "**Captain Rowan** runs the bait shed by the dock. Sell him your bucket for credits and check your **fish journal** to see what you've found and your biggest catch of each. He has five new quests too.",

@@ -1,7 +1,7 @@
 // Hometown: your Discord server's own little town. Walk around with everyone who's online, chat and emote, throw
 // snowballs, claim a plot and build on it with the Forge, and do quests for the townsfolk to earn credits for outfits.
 import * as T from "/activity/three-0.187-full.js";
-import { BLOCKS, makeLayout, buildWorld, makeCharacter, animate, updatePet, labelSprite, bubbleSprite } from "./world.js";
+import { BLOCKS, makeLayout, buildWorld, makeCharacter, animate, updatePet, cropModel, labelSprite, bubbleSprite } from "./world.js";
 import { createBlocks, makeAtmosphere, makePost, wind, QUALITIES } from "./look.js";
 
 const $ = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null || v === false) continue; if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else if (k === "style") n.style.cssText = v; else n.setAttribute(k, v === true ? "" : v); } n.append(...kids.filter(k => k !== null && k !== undefined && k !== false)); return n; };
@@ -18,7 +18,9 @@ const audio = (() => {
   const play = async (n, vol = 0.5, rate = 1) => { const a = ctx(); if (!a || muted) return; const b = await load(n); if (!b) return; const s = a.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; const g = a.createGain(); g.gain.value = vol; s.connect(g); g.connect(gain); s.start(); };
   let music = null;
   const loop = async (n, vol) => { const a = ctx(); if (!a) return; const b = await load(n); if (!b || music) return; const s = a.createBufferSource(); s.buffer = b; s.loop = true; const g = a.createGain(); g.gain.value = vol; s.connect(g); g.connect(gain); s.start(); music = s; };
-  return { play, loop, preload: ns => ns.forEach(load), get muted() { return muted; }, toggle() { muted = !muted; try { localStorage.setItem("svc_town_mute", muted ? "1" : "0"); } catch { /* fine */ } if (gain) gain.gain.value = muted ? 0 : 0.8; return muted; } };
+  const beds = new Map();
+  const bed = async (n, vol) => { const a = ctx(); if (!a) return; let B = beds.get(n); if (!B) { B = { g: a.createGain(), on: false }; B.g.gain.value = 0; B.g.connect(gain); beds.set(n, B); } if (!B.on && vol > 0.01) { B.on = true; const b = await load(n); if (!b) return; const s = a.createBufferSource(); s.buffer = b; s.loop = true; s.connect(B.g); s.start(); } B.g.gain.setTargetAtTime(vol, a.currentTime, 1.5); };
+  return { play, loop, bed, preload: ns => ns.forEach(load), get muted() { return muted; }, toggle() { muted = !muted; try { localStorage.setItem("svc_town_mute", muted ? "1" : "0"); } catch { /* fine */ } if (gain) gain.gain.value = muted ? 0 : 0.8; return muted; } };
 })();
 
 // ---------- boot ----------
@@ -150,11 +152,12 @@ function start(ws, H, info) {
   chatIn.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { const t = chatIn.value.trim(); if (t) send({ t: "chat", text: t }); chatIn.value = ""; chatIn.blur(); } if (e.key === "Escape") chatIn.blur(); });
 
   // ---------- tools ----------
-  const TOOLS = [["hand", "✋", "Hand"], ["forge", "🔨", "Forge"], ["snow", "❄️", "Snowball"], ["rod", "🎣", "Fishing"], ["emote", "😀", "Emotes"]];
+  const TOOLS = [["hand", "✋", "Hand"], ["forge", "🔨", "Forge"], ["garden", "🌱", "Garden"], ["snow", "❄️", "Snowball"], ["rod", "🎣", "Fishing"], ["emote", "😀", "Emotes"]];
   let tool = "hand", brush = 6, erase = false;
   function setTool(t) {
     tool = t; tools.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
-    palette.hidden = t !== "forge"; emotes.hidden = t !== "emote"; ghost.visible = false;
+    palette.hidden = t !== "forge"; emotes.hidden = t !== "emote"; seeds.hidden = t !== "garden"; ghost.visible = false;
+    if (t === "garden" && myPlot === null) toast("Get a plot from Pip, buy seeds here and plant them on it. You can water anyone's plants.");
     if (t !== "rod") stopFishing(true);
     if (t === "rod" && Math.hypot(me.x - L.pond.x, me.z - L.pond.z) > L.pond.r + 6) toast("Head to the pond east of the plaza, then click the water to cast.");
     if (t === "forge" && myPlot === null) toast("Talk to Pip at the Plots booth to get a plot, then build here with the Forge.");
@@ -182,6 +185,7 @@ function start(ws, H, info) {
     } else if (ray.ray.intersectPlane(groundPlane, hitPt) && hitPt.distanceTo(camera.position) < 40) {
       const x = Math.floor(hitPt.x), z = Math.floor(hitPt.z); target = { hit: null, place: [x, 0, z] };
     }
+    if (target && tool === "garden") { const [x, y, z] = target.place; target.ok = inMyPlot(x, z) && y >= 0 && y < L.plotH - 1; ghost.position.set(x + 0.5, y + 0.5, z + 0.5); ghost.visible = true; ghost.material.color.setHex(target.ok ? 0x51cf66 : 0xff4d4d); return; }
     if (!target || tool !== "forge") { ghost.visible = false; return; }
     const [x, y, z] = erase && target.hit ? target.hit : target.place;
     target.ok = inMyPlot(x, z) && y >= 0 && y < L.plotH && (!erase || Boolean(target.hit));
@@ -219,6 +223,11 @@ function start(ws, H, info) {
     if (n.id === "pip" && myPlot !== null) acts.push($("button", { class: "btn ghost", type: "button", text: "✨ Auto-build", onclick: () => autoPanel() }));
     if (n.id === "juniper") acts.push($("button", { class: "btn", type: "button", text: "Open the wardrobe", onclick: () => wardrobe() }));
     if (n.id === "biscuit") acts.push($("button", { class: "btn", type: "button", text: "Give me snowballs", onclick: () => { setTool("snow"); closePanel(); toast("Snowball ready. Click to throw!"); } }));
+    if (n.id === "fern") {
+      const items = Object.entries(garden.basket), count = items.reduce((t, [, v]) => t + v, 0), worth = items.reduce((t, [c, v]) => t + (CROP[c]?.sell ?? 0) * v, 0);
+      acts.push($("button", { class: "btn", type: "button", text: count ? `Sell my harvest (${count} for ${worth} 🪙)` : "Give me the Garden tool", onclick: () => { if (count) send({ t: "sellcrops" }); else { setTool("garden"); closePanel(); } } }));
+      acts.push($("button", { class: "btn ghost", type: "button", text: "🌱 Seed prices", onclick: () => seedBook() }));
+    }
     if (n.id === "rowan") {
       const worth = fishing.bag.reduce((t, b) => t + (b.v || 0), 0);
       acts.push($("button", { class: "btn", type: "button", text: fishing.bag.length ? `Sell my catch (${fishing.bag.length} for ${worth} 🪙)` : "Give me a rod", onclick: () => { if (fishing.bag.length) send({ t: "sell" }); else { setTool("rod"); closePanel(); toast("Rod ready! Click the water to cast."); } } }));
@@ -316,6 +325,77 @@ function start(ws, H, info) {
     panel.hidden = false; wardrobeOpen = true; wardrobeRedraw = draw;
   }
   let wardrobeOpen = false, wardrobeRedraw = null;
+
+  // ---------- gardening ----------
+  const CROP = Object.fromEntries((H.garden?.list ?? []).map(c => [c.id, c]));
+  const garden = { basket: H.garden?.basket ?? {}, max: H.garden?.basketMax ?? 80, seed: (H.garden?.list ?? [])[0]?.id ?? "carrot", skew: (H.garden?.now ?? Date.now()) - Date.now() };
+  const crops = new Map(); // "x,y,z" -> { c, st, w, g, tag }
+  const cropGroup = new T.Group(); scene.add(cropGroup);
+  const emojiTex = {}; const emojiSprite = (e, size = 0.55) => { const tex = emojiTex[e] ??= (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.font = "48px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(e, 32, 36); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })(); const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthWrite: false })); sp.scale.setScalar(size); return sp; };
+  const seeds = $("div", { class: "palette seeds", hidden: true });
+  seeds.append(...Object.values(CROP).map(c => $("button", { type: "button", class: "seed" + (c.id === garden.seed ? " on" : ""), title: `${c.name}: ${c.seed} credits, sells for ${c.sell}, about ${c.mins} min`, onclick: e => { garden.seed = c.id; seeds.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }, $("span", { text: c.icon }), $("small", { text: `${c.seed}🪙` }))));
+  document.querySelector(".bottom").prepend(seeds);
+  function drawCrop(k, data) {
+    const old = crops.get(k); if (old) { cropGroup.remove(old.g); }
+    if (!data) { crops.delete(k); return; }
+    const [x, y, z] = k.split(",").map(Number), g = cropModel(data.c, data.st);
+    g.position.set(x, y, z); g.userData.key = k;
+    const thirsty = data.st < 3 && !data.w, ready = data.st >= 3;
+    if (thirsty || ready) { const tag = emojiSprite(ready ? "✨" : "💧", 0.5); tag.position.set(0.5, data.c === "goldcorn" || data.c === "sunflower" ? 1.9 : 1.1, 0.5); g.add(tag); g.userData.tag = tag; }
+    cropGroup.add(g); crops.set(k, { ...data, g });
+  }
+  for (const pl of H.plots) { const [ox, oz] = L.plotOrigin(pl.slot); for (const [key, c] of Object.entries(pl.crops ?? {})) { const [lx, y, lz] = key.split(",").map(Number); drawCrop(`${ox + lx},${y},${oz + lz}`, c); } }
+  const plotAt = (x, z) => { for (const [slot, pl] of plots) { const [ox, oz] = L.plotOrigin(slot); if (x >= ox && x < ox + L.plotSize && z >= oz && z < oz + L.plotSize) return pl; } return null; };
+  function cropEvent(m) {
+    const before = crops.get(m.k); drawCrop(m.k, m.crop);
+    const [x, y, z] = m.k.split(",").map(Number);
+    if (m.by) { droplets(x + 0.5, y + 0.6, z + 0.5); if (m.by !== me.id && plotAt(x, z)?.owner === me.id) toast(`💧 ${others.get(m.by)?.name ?? "A neighbor"} watered your ${CROP[m.crop?.c]?.name.toLowerCase() ?? "plant"}`); }
+    if (m.crop && before && m.crop.st > before.st && plotAt(x, z)?.owner === me.id && m.crop.st >= 3) toast(`✨ Your ${CROP[m.crop.c]?.name.toLowerCase()} is ready to pick!`);
+    if (!m.crop && m.picked && m.picked !== me.id) { /* someone else picked their own */ }
+  }
+  const drops = [];
+  function droplets(x, y, z) { for (let i = 0; i < 10; i++) { const d = new T.Mesh(snowGeo, new T.MeshBasicMaterial({ color: 0x74c0fc, transparent: true, opacity: 0.9 })); d.scale.setScalar(0.25); d.position.set(x + (Math.random() - 0.5) * 0.5, y + 0.8 + Math.random() * 0.4, z + (Math.random() - 0.5) * 0.5); scene.add(d); drops.push({ d, vy: -1 - Math.random(), t: 0.8 }); } }
+  function gardenTick(dt, now) {
+    for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.t -= dt; d.vy -= 9 * dt; d.d.position.y += d.vy * dt; d.d.material.opacity = Math.max(0, d.t); if (d.t <= 0) { scene.remove(d.d); d.d.material.dispose(); drops.splice(i, 1); } }
+    for (const c of crops.values()) if (c.g.userData.tag) c.g.userData.tag.position.y += Math.sin(now * 0.004 + c.g.position.x) * 0.002;
+  }
+  function gardenClick() {
+    ray.setFromCamera(mouse, camera);
+    const hit = ray.intersectObject(cropGroup, true).find(h => h.distance < 14);
+    if (hit) {
+      let o = hit.object; while (o && !o.userData.key) o = o.parent;
+      const c = o && crops.get(o.userData.key); if (!c) return;
+      const [x, y, z] = o.userData.key.split(",").map(Number), mine = plotAt(x, z)?.owner === me.id, C = CROP[c.c];
+      if (Math.hypot(me.x - x - 0.5, me.z - z - 0.5) > 6.5) { toast("Walk a little closer."); return; }
+      if (c.st >= 3) { if (mine) send({ t: "harvest", x, y, z }); else toast("That's a neighbor's plant. Only they can pick it."); return; }
+      if (!c.w) { send({ t: "water", x, y, z }); audio.play("water_splashing", 0.3, 1.3); droplets(x + 0.5, y + 0.6, z + 0.5); me.yaw = Math.atan2(x + 0.5 - me.x, z + 0.5 - me.z); return; }
+      const left = Math.max(0, C.mins * 60000 / 3 - (Date.now() + garden.skew - c.w)), mins = Math.ceil(left / 60000);
+      toast(`${C.icon} ${C.name}: stage ${c.st + 1} of 3, ${mins <= 1 ? "under a minute" : `about ${mins} min`} until it's thirsty again.`);
+      return;
+    }
+    aim();
+    if (!target) return;
+    const [x, y, z] = target.place;
+    if (!inMyPlot(x, z)) { toast(myPlot === null ? "Get a plot from Pip first." : "Plant on your own plot. You can water anyone's plants though!"); return; }
+    if (crops.has(`${x},${y},${z}`)) return;
+    send({ t: "plant", x, y, z, c: garden.seed }); audio.play("shovel_dig", 0.4);
+  }
+  function seedBook() {
+    panel.replaceChildren($("div", { class: "npc journal" },
+      $("div", { class: "nh" }, $("b", { text: "🌱 Seeds" }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })),
+      $("p", { class: "say", text: "Pick the Garden tool (press 3), choose a seed below the toolbar and click your plot's lawn (or a grass or dirt block) to plant. Water it when you see 💧. Three drinks and it's ready to pick (✨)." }),
+      $("div", { class: "jgrid" }, ...Object.values(CROP).map(c => $("div", { class: "jcell" }, $("div", { class: "ji", text: c.icon }), $("b", { text: c.name }), $("small", { text: `Seed ${c.seed} · sells ${c.sell} · ~${c.mins} min` })))),
+      $("p", { class: "say", text: `Basket: ${Object.values(garden.basket).reduce((a, b) => a + b, 0)} / ${garden.max}` })));
+    panel.hidden = false;
+  }
+  // background sound: wind and birds by day, crickets at night
+  let ambAt = 0, birdAt = 0;
+  function ambience(now) {
+    if (now - ambAt < 1000) return; ambAt = now;
+    const night = isNight();
+    audio.bed("ambient_wind", night ? 0.05 : 0.14); audio.bed("ambient_night", night ? 0.22 : 0);
+    if (!night && now > birdAt) { birdAt = now + 6000 + Math.random() * 14000; audio.play("bird_tweet", 0.12 + Math.random() * 0.1, 0.85 + Math.random() * 0.4); }
+  }
 
   // ---------- fishing ----------
   const FISH = Object.fromEntries((H.fishing?.list ?? []).map(f => [f.id, f]));
@@ -458,7 +538,7 @@ function start(ws, H, info) {
     if (k === "f" && nearNpc) openNpc(nearNpc);
     if (k === "e") setTool(tool === "emote" ? "hand" : "emote");
     if (k === "escape") { closePanel(); setTool("hand"); }
-    if (["1", "2", "3", "4", "5"].includes(k)) setTool(TOOLS[Number(k) - 1][0]);
+    if (["1", "2", "3", "4", "5", "6"].includes(k)) setTool(TOOLS[Number(k) - 1][0]);
     if (k === "m") toggleMap();
     if (k === "p") takePhoto();
   });
@@ -483,6 +563,7 @@ function start(ws, H, info) {
         if (tool === "forge") forge(drag.button === 2 || erase);
         else if (tool === "snow") throwSnow();
         else if (tool === "rod") fishClick();
+        else if (tool === "garden") gardenClick();
         else { // clicking a townsperson talks to them
           ray.setFromCamera(mouse, camera);
           const hit = npcs.find(n => ray.ray.distanceToPoint(new T.Vector3(n.x, 1.2, n.z)) < 1 && Math.hypot(n.x - me.x, n.z - me.z) < 10);
@@ -543,6 +624,10 @@ function start(ws, H, info) {
     if (m.t === "fix") { me.x = m.x; me.y = m.y; me.z = m.z; return; }
     if (m.t === "toast") { if (fish.state === "wait" && !fish.c) stopFishing(false); return toast(m.text); }
     if (m.t === "cast") { fish.c = m.c; return; }
+    if (m.e === "crop") { cropEvent(m); return; }
+    if (m.t === "planted") { credits = m.credits; credEl.textContent = String(credits); return; }
+    if (m.t === "harvested") { garden.basket = m.basket; const C = CROP[m.c]; audio.play("leaf_scrunch_" + (1 + Math.floor(Math.random() * 3)), 0.5); toast(`${C?.icon ?? "🌱"} +1 ${C?.name ?? "crop"}`); return; }
+    if (m.t === "soldcrops") { garden.basket = {}; credits = m.credits; credEl.textContent = String(credits); audio.play("coin_collect", 0.5); toast(`Sold ${m.count} crops for ${m.total} credits!`, "gold"); closePanel(); return; }
     if (m.t === "bite") { if (fish.state !== "wait") return; fish.state = "bite"; audio.play("splash_quick", 0.5); if (fish.bob) splash(fish.bob.position.x, fish.bob.position.z); bubble(me, "❗ Click!"); navigator.vibrate?.(80); return; }
     if (m.t === "miss") { stopFishing(false); toast(m.text); return; }
     if (m.t === "catch") { landed(m); return; }
@@ -608,7 +693,7 @@ function start(ws, H, info) {
       o.speed += (Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3) - o.speed) * 0.25;
       animate(o.C, { speed: o.speed, air: o.anim === 3, dt, now }); updatePet(o.C, dt, now);
     }
-    updatePet(me.C, dt, now); fishTick(dt, now); mapTick(now);
+    updatePet(me.C, dt, now); fishTick(dt, now); mapTick(now); gardenTick(dt, now); ambience(now);
     for (const C of [me.C, ...[...others.values()].map(o => o.C)]) if (C.bubble) { C.bubbleT -= dt; if (C.bubbleT <= 0) { C.root.remove(C.bubble); C.bubble = null; } }
     // townsfolk look at you when you're close
     nearNpc = null;
@@ -628,7 +713,7 @@ function start(ws, H, info) {
       if (done) { puff(p.x, Math.max(p.y, 0.2), p.z); scene.remove(b.s); snowballs.splice(i, 1); }
     }
     for (let i = puffs.length - 1; i >= 0; i--) { const f = puffs[i]; f.t += dt; f.v[1] -= 9 * dt; f.p.position.x += f.v[0] * dt; f.p.position.y += f.v[1] * dt; f.p.position.z += f.v[2] * dt; f.p.scale.setScalar(Math.max(0, 0.5 - f.t * 0.6)); if (f.t > 0.8) { scene.remove(f.p); puffs.splice(i, 1); } }
-    if (tool === "forge") aim();
+    if (tool === "forge" || tool === "garden") aim();
     // world bits
     W.clouds.children.forEach((c, i) => { c.position.x += dt * (0.6 + (i % 3) * 0.2); if (c.position.x > 200) c.position.x = -200; });
     // camera: behind you, over the shoulder

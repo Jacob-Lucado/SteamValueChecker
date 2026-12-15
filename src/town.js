@@ -36,7 +36,13 @@ export const QUESTS = [
     { id: "fishrare", npc: "rowan", title: "Land a rare fish (or better)", goal: 1, stat: "fishrare", pay: 100 },
     { id: "species", npc: "rowan", title: "Fill 8 pages of the fish journal", goal: 8, stat: "species", pay: 150 },
     { id: "golden", npc: "rowan", title: "Catch the legendary golden koi", goal: 1, stat: "legend", pay: 300 },
-    { id: "pet", npc: "juniper", title: "Adopt a pet", goal: 1, stat: "pet", pay: 50 }
+    { id: "pet", npc: "juniper", title: "Adopt a pet", goal: 1, stat: "pet", pay: 50 },
+    { id: "plant1", npc: "fern", title: "Plant a seed on your plot", goal: 1, stat: "planted", pay: 30 },
+    { id: "harvest1", npc: "fern", title: "Harvest your first crop", goal: 1, stat: "harvested", pay: 40 },
+    { id: "waterhelp", npc: "fern", title: "Water a neighbor's plant", goal: 1, stat: "waterhelp", pay: 40 },
+    { id: "harvest25", npc: "fern", title: "Harvest 25 crops", goal: 25, stat: "harvested", pay: 120 },
+    { id: "pumpkin", npc: "fern", title: "Grow a giant pumpkin", goal: 1, stat: "pumpkin", pay: 80 },
+    { id: "goldcorn", npc: "fern", title: "Grow golden corn", goal: 1, stat: "goldcorn", pay: 200 }
 ];
 export const DAILY_PAY = 25;
 // Where the hidden snowman sits (the browser draws it here; the server checks you were near it)
@@ -74,6 +80,25 @@ export function rollFish(night, rand = Math.random) {
     return { f: f.id, s: size, v: Math.round(f.price * (1 + k * 0.6)) };
 }
 export const BAG_MAX = 30;
+
+// ---------- gardening: seeds from Fern, three waterings to grow, harvest and sell ----------
+export const FERN = [-14.5, 25];
+export const CROPS = [
+    { id: "carrot", name: "Carrot", icon: "🥕", seed: 5, sell: 14, mins: 6 },
+    { id: "sunflower", name: "Sunflower", icon: "🌻", seed: 6, sell: 18, mins: 9 },
+    { id: "tomato", name: "Tomato", icon: "🍅", seed: 8, sell: 24, mins: 12 },
+    { id: "strawberry", name: "Strawberry", icon: "🍓", seed: 10, sell: 32, mins: 18 },
+    { id: "pumpkin", name: "Pumpkin", icon: "🎃", seed: 20, sell: 75, mins: 30 },
+    { id: "goldcorn", name: "Golden corn", icon: "🌽", seed: 40, sell: 160, mins: 60 }
+];
+export const CROPS_MAX = 60, BASKET_MAX = 80;
+const SOIL = new Set([1, 2]); // grass and dirt blocks (or the plot's own lawn)
+const stageMs = c => (CROPS.find(x => x.id === c)?.mins ?? 10) * 60_000 / 3;
+/** Moves a watered crop on a stage once its time is up. Returns true if it changed. */
+export function ripen(crop, now = Date.now()) {
+    if (crop.st >= 3 || !crop.w || now - crop.w < stageMs(crop.c)) return false;
+    crop.st++; crop.w = 0; return true;
+}
 
 // ---------- outfits: free basics, and extras bought with credits ----------
 export const SHOP = {
@@ -128,6 +153,7 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
                 if (d?.plots) Object.assign(T, { plots: d.plots, owners: d.owners ?? {}, people: d.people ?? {} });
             } catch { /* a brand new town */ }
             T.timer = setInterval(() => tick(T), TICK_MS);
+            T.grower = setInterval(() => grow(T), 4000);
             T.saver = setInterval(() => save(T), SAVE_MS);
             return T;
         })();
@@ -143,7 +169,7 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
     }
     function close(T) {
         if (T.players.size) return;
-        save(T).finally(() => { if (T.players.size) return; clearInterval(T.timer); clearInterval(T.saver); towns.delete(T.gid); });
+        save(T).finally(() => { if (T.players.size) return; clearInterval(T.timer); clearInterval(T.saver); clearInterval(T.grower); towns.delete(T.gid); });
     }
     /** Write every open town now (the site is about to stop). */
     function flush() { for (const T of towns.values()) { T.dirty = true; save(T); } }
@@ -197,9 +223,11 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
         if (![x, y, z, b].every(Number.isInteger) || lx < 0 || lx >= PLOT || lz < 0 || lz >= PLOT || y < 0 || y >= PLOT_H || b < 0 || b >= BLOCK_TYPES) return send(p, { t: "undo", x, y, z });
         const P = T.plots[slot];
         const at = P.blocks.findIndex(k => k[0] === lx && k[1] === y && k[2] === lz);
+        if (b !== 0 && P.crops?.[`${lx},${y},${lz}`]) return send(p, { t: "undo", x, y, z });
         if (b === 0) { // remove
             if (at < 0) return;
             P.blocks.splice(at, 1);
+            if (P.crops?.[`${lx},${y + 1},${lz}`]) { delete P.crops[`${lx},${y + 1},${lz}`]; emit(T, { e: "crop", k: `${x},${y + 1},${z}`, crop: null }); }
         } else {
             if (at >= 0) P.blocks[at][3] = b;
             else { if (P.blocks.length >= PLOT_MAX_BLOCKS) return send(p, { t: "toast", text: `That's ${PLOT_MAX_BLOCKS} blocks, the most a plot can hold.` }); P.blocks.push([lx, y, lz, b]); progress(T, p, "placed"); }
@@ -235,6 +263,10 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
             const old = keep ? [] : P.blocks.map(([x, y, z]) => [ox + x, y, oz + z, 0]);
             if (keep) { const at = new Map(P.blocks.map((k, i) => [k[0] + k[1] * 64 + k[2] * 4096, i])); for (const k of blocks) { const i = at.get(k[0] + k[1] * 64 + k[2] * 4096); if (i !== undefined) P.blocks[i] = k; else if (P.blocks.length < PLOT_MAX_BLOCKS) P.blocks.push(k); } }
             else P.blocks = blocks.map(k => [...k]);
+            if (P.crops) {
+                const solid = new Set(P.blocks.map(k => `${k[0]},${k[1]},${k[2]}`));
+                for (const key of Object.keys(P.crops)) { const [cx, cy, cz] = key.split(",").map(Number); if (solid.has(key) || (cy > 0 && !solid.has(`${cx},${cy - 1},${cz}`))) { delete P.crops[key]; emit(T, { e: "crop", k: `${ox + cx},${cy},${oz + cz}`, crop: null }); } }
+            }
             T.dirty = true;
             const order = buildOrder(blocks, PLOT, PLOT).map(([x, y, z, b]) => [ox + x, y, oz + z, b]);
             const size = blocks.reduce((m, [x, y, z]) => [Math.max(m[0], x + 1), Math.max(m[1], y + 1), Math.max(m[2], z + 1)], [0, 0, 0]);
@@ -299,6 +331,78 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
         send(p, { t: "sold", total, count, credits: addCredits(p.id, total) });
     }
 
+    // ----- gardening -----
+    const cropAt = (T, x, y, z) => {
+        for (const [slot, P] of Object.entries(T.plots)) {
+            const [ox, oz] = plotOrigin(Number(slot)), lx = x - ox, lz = z - oz;
+            if (lx >= 0 && lx < PLOT && lz >= 0 && lz < PLOT) { const key = `${lx},${y},${lz}`; return { slot: Number(slot), P, key, crop: P.crops?.[key] ?? null }; }
+        }
+        return null;
+    };
+    const near = (p, x, y, z) => Math.hypot(p.x - x - 0.5, p.z - z - 0.5) < 7 && Math.abs(p.y - y) < 6;
+    const cropView = c => ({ c: c.c, st: c.st, w: c.w });
+    function plant(T, p, d) {
+        const x = Math.floor(d.x), y = Math.floor(d.y), z = Math.floor(d.z), C = CROPS.find(c => c.id === d.c);
+        if (!C || ![x, y, z].every(Number.isFinite)) return;
+        const slot = plotOf(T, p.id); if (slot === null) return send(p, { t: "toast", text: "Claim a plot from Pip first, then plant on it." });
+        const [ox, oz] = plotOrigin(slot), lx = x - ox, lz = z - oz, P = T.plots[slot];
+        if (lx < 0 || lx >= PLOT || lz < 0 || lz >= PLOT || y < 0 || y >= PLOT_H - 1) return send(p, { t: "toast", text: "You can only plant on your own plot." });
+        if (!near(p, x, y, z)) return send(p, { t: "toast", text: "Get a little closer to plant there." });
+        P.crops ??= {};
+        const key = `${lx},${y},${lz}`, solid = k => P.blocks.find(b => b[0] === k[0] && b[1] === k[1] && b[2] === k[2]);
+        if (P.crops[key] || solid([lx, y, lz])) return send(p, { t: "toast", text: "Something's already there." });
+        const under = y === 0 ? null : solid([lx, y - 1, lz]);
+        if (y > 0 && (!under || !SOIL.has(under[3]))) return send(p, { t: "toast", text: "Seeds need soil: plant on the lawn, or on grass or dirt blocks." });
+        if (Object.keys(P.crops).length >= CROPS_MAX) return send(p, { t: "toast", text: `That's ${CROPS_MAX} plants, a full garden.` });
+        if (credits(p.id) < C.seed) return send(p, { t: "toast", text: `${C.name} seeds cost ${C.seed} credits.` });
+        const total = addCredits(p.id, -C.seed);
+        P.crops[key] = { c: C.id, st: 0, w: Date.now() }; T.dirty = true;
+        send(p, { t: "planted", credits: total });
+        emit(T, { e: "crop", k: `${x},${y},${z}`, crop: cropView(P.crops[key]) });
+        progress(T, p, "planted", 1);
+    }
+    function water(T, p, d) {
+        const x = Math.floor(d.x), y = Math.floor(d.y), z = Math.floor(d.z), at = cropAt(T, x, y, z);
+        if (!at?.crop || !near(p, x, y, z)) return;
+        const c = at.crop; if (c.st >= 3 || c.w) return;
+        c.w = Date.now(); T.dirty = true;
+        emit(T, { e: "crop", k: `${x},${y},${z}`, crop: cropView(c), by: p.id });
+        if (at.P.owner !== p.id) progress(T, p, "waterhelp", 1);
+    }
+    function harvest(T, p, d) {
+        const x = Math.floor(d.x), y = Math.floor(d.y), z = Math.floor(d.z), at = cropAt(T, x, y, z);
+        if (!at?.crop || !near(p, x, y, z)) return;
+        if (at.P.owner !== p.id) return send(p, { t: "toast", text: "That's a neighbor's plant. You can water it, but only they can pick it." });
+        if (at.crop.st < 3) return;
+        const Pp = person(T, p.id); Pp.basket ??= {};
+        const count = Object.values(Pp.basket).reduce((n, v) => n + v, 0);
+        if (count >= BASKET_MAX) return send(p, { t: "toast", text: "Your basket is full. Sell to Farmer Fern at the seed stand." });
+        const c = at.crop.c; delete at.P.crops[at.key]; T.dirty = true;
+        Pp.basket[c] = (Pp.basket[c] ?? 0) + 1;
+        emit(T, { e: "crop", k: `${x},${y},${z}`, crop: null, picked: p.id });
+        send(p, { t: "harvested", c, basket: Pp.basket });
+        progress(T, p, "harvested", 1);
+        if (c === "pumpkin" || c === "goldcorn") progress(T, p, c, 1);
+    }
+    function sellCrops(T, p) {
+        if (Math.hypot(p.x - FERN[0], p.z - FERN[1]) > 7) return send(p, { t: "toast", text: "Farmer Fern is at the seed stand by the plots." });
+        const Pp = person(T, p.id), b = Pp.basket ?? {};
+        let total = 0, count = 0;
+        for (const [c, n] of Object.entries(b)) { const C = CROPS.find(x => x.id === c); if (C) { total += C.sell * n; count += n; } }
+        if (!count) return send(p, { t: "toast", text: "Your basket is empty. Grow something first!" });
+        Pp.basket = {}; T.dirty = true;
+        send(p, { t: "soldcrops", total, count, credits: addCredits(p.id, total) });
+    }
+    /** Every few seconds, watered crops whose time is up move on a stage (and tell everyone). */
+    function grow(T) {
+        const now = Date.now();
+        for (const [slot, P] of Object.entries(T.plots)) {
+            if (!P.crops) continue;
+            const [ox, oz] = plotOrigin(Number(slot));
+            for (const [key, c] of Object.entries(P.crops)) if (ripen(c, now)) { T.dirty = true; const [lx, y, lz] = key.split(",").map(Number); emit(T, { e: "crop", k: `${ox + lx},${y},${oz + lz}`, crop: cropView(c) }); }
+        }
+    }
+
     // ----- the live room -----
     function tick(T) {
         if (!T.players.size) return;
@@ -322,8 +426,8 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
             T.players.set(user.id, p);
             const info = townInfo(gid) ?? {};
             send(p, { t: "hello", you: p.id, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values()].filter(o => o !== p).map(o => card(T, o)),
-                plots: Object.entries(T.plots).map(([slot, v]) => ({ slot: Number(slot), owner: v.owner, name: v.name, blocks: v.blocks })), myPlot: plotOf(T, p.id),
-                quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, pond: POND, rowan: ROWAN, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
+                plots: Object.entries(T.plots).map(([slot, v]) => { if (v.crops) for (const c of Object.values(v.crops)) ripen(c); return { slot: Number(slot), owner: v.owner, name: v.name, blocks: v.blocks, crops: v.crops ?? {} }; }), myPlot: plotOf(T, p.id),
+                quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, pond: POND, rowan: ROWAN, fern: FERN, garden: { list: CROPS, basket: person(T, p.id).basket ?? {}, basketMax: BASKET_MAX, now: Date.now() }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
                 plotSize: PLOT, plotGap: PLOT_GAP, plotCols: PLOT_COLS, plotRows: PLOT_ROWS, plotsZ0: PLOTS_Z0, plotH: PLOT_H });
             emit(T, { e: "join", ...card(T, p) }, p);
             daily(T, p);
@@ -376,6 +480,10 @@ export function attachTown(server, { db, userOf, townInfo, designer = null, log 
                 if (d.t === "reel") return reel(T, p);
                 if (d.t === "uncast") return stopCast(T, p);
                 if (d.t === "sell") return sell(T, p);
+                if (d.t === "plant") return plant(T, p, d);
+                if (d.t === "water") return water(T, p, d);
+                if (d.t === "harvest") return harvest(T, p, d);
+                if (d.t === "sellcrops") return sellCrops(T, p);
                 if (d.t === "autobuild") { autoBuild(T, p, d).catch(err => { building.delete(p.id); log(`town autobuild: ${err?.message ?? err}`); send(p, { t: "buildfail", text: "The Forge sputtered. Try again in a moment." }); }); return; }
                 if (d.t === "buy") {
                     const item = String(d.item), price = SHOP[item]; if (!price) return;

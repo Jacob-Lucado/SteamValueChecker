@@ -32,7 +32,7 @@ export function makeLayout(H) {
     return Math.min(14, Math.floor(Math.min(d, 26) / 3.2 * (0.55 + noise(x / 9, z / 9) * 0.9)));
   };
   // solid boxes people can't walk through: [x0, z0, x1, z1, top]
-  L.walls = [[-10, -32, 10, -20, 9], [-3.2, -3.2, 3.2, 3.2, 1.1], [12, 19, 17, 23, 3], [-41, -3, -35, 3, 3], [33, -3, 39, 3, 3]];
+  L.walls = [[-10, -32, 10, -20, 9], [-3.2, -3.2, 3.2, 3.2, 1.1], [12, 19, 17, 23, 3], [-17, 19, -12, 23, 3], [-41, -3, -35, 3, 3], [33, -3, 39, 3, 3]];
   // the fishing pond on the east side, with a dock you can walk out on
   L.pond = H.pond ?? { x: 52, z: 14, r: 7.6 };
   { const P = L.pond; L.dock = { x0: P.x - P.r - 2.4, x1: P.x - 1.4, z0: P.z - 1.2, z1: P.z + 1.2 };
@@ -46,8 +46,10 @@ export function makeLayout(H) {
       hi: "Snowball fight! Pick the snowball tool, aim and click. Bonus points if they never see it coming." },
     { id: "juniper", name: "Juniper", x: 36, z: 5, yaw: 0, look: { skin: "#f2c6a0", hair: "long", hairColor: "#8c5ad8", shirt: "tee", shirtColor: "#f08cc0", pants: "jeans", pantsColor: "#3b4a6b", hat: "party", hatColor: "#2fb5a6", pet: "cat" },
       hi: "Looking for a new look? My wardrobe has hats, hair, clothes and even pets. Some cost credits, the basics are free." },
+    { id: "fern", name: "Farmer Fern", x: (H.fern ?? [-14.5, 25])[0], z: (H.fern ?? [-14.5, 25])[1], yaw: Math.PI, look: { skin: "#f5cfa8", hair: "long", hairColor: "#e8c26a", shirt: "stripes", shirtColor: "#2fb36b", pants: "jeans", pantsColor: "#4b5a7a", hat: "cowboy", hatColor: "#c8935a", pet: "bunny" },
+      hi: "Howdy! Buy seeds here, plant them on your plot with the Garden tool (press 3), and water them. Each plant needs three drinks to grow. Neighbors can water yours too! Bring me your harvest and I'll pay well." },
     { id: "rowan", name: "Captain Rowan", x: (H.rowan ?? [41.2, 17.5])[0], z: (H.rowan ?? [41.2, 17.5])[1], yaw: -Math.PI / 2, look: { skin: "#d9a27a", hair: "short", hairColor: "#e8e2d6", shirt: "jacket", shirtColor: "#f0bf3a", pants: "jeans", pantsColor: "#2a3550", hat: "beanie", hatColor: "#2f6f5e" },
-      hi: "Ahoy! Grab the fishing rod (press 4), cast into the pond and click the moment the bobber dips. Bring me your bucket and I'll pay for every fish. Some only bite at night..." }
+      hi: "Ahoy! Grab the fishing rod (press 5), cast into the pond and click the moment the bobber dips. Bring me your bucket and I'll pay for every fish. Some only bite at night..." }
   ];
   return L;
 }
@@ -221,6 +223,7 @@ export function buildWorld(scene, L, { icon = null } = {}) {
     g.position.set(x, 0, z); scene.add(g); return g;
   };
   booth(14.5, 21, "#f0bf3a", "Plots");
+  booth(-14.5, 21, "#2fb36b", "Seeds");
   booth(-38, 0, "#3d7be0", "Snowballs").rotation.y = Math.PI / 2;
   booth(36, 0, "#f08cc0", "Wardrobe").rotation.y = -Math.PI / 2;
   // snowy corner for the snowball field
@@ -235,7 +238,7 @@ export function buildWorld(scene, L, { icon = null } = {}) {
     || (x > -L.width / 2 - 4 - m && x < L.width / 2 + 4 + m && z > L.plotsZ0 - 4.5 - m && z < L.plotsEnd + 3 + m)
     || paths.some(([x0, z0, x1, z1]) => x > x0 - 0.6 - m && x < x1 + 0.6 + m && z > z0 - 0.6 - m && z < z1 + 0.6 + m)
     || L.walls.some(([x0, z0, x1, z1]) => x > x0 - 1.5 - m && x < x1 + 1.5 + m && z > z0 - 1.5 - m && z < z1 + 1.5 + m)
-    || Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.5 + m || Math.hypot(x + 42, z - 10) < 12.5 + m || Math.hypot(x - 14.5, z - 21) < 4 + m || Math.hypot(x + 38, z) < 4 + m || Math.hypot(x - 36, z) < 4 + m;
+    || Math.hypot(x - L.pond.x, z - L.pond.z) < L.pond.r + 1.5 + m || Math.hypot(x + 42, z - 10) < 12.5 + m || Math.hypot(x - 14.5, z - 21) < 4 + m || Math.hypot(x + 14.5, z - 21) < 4 + m || Math.hypot(x + 38, z) < 4 + m || Math.hypot(x - 36, z) < 4 + m;
   const inCore = (x, z) => x > L.core.x0 + 1 && x < L.core.x1 - 1 && z > L.core.z0 + 1 && z < L.core.z1 - 1;
 
   // trees: pines and round leafy trees in a few shades, swaying a little
@@ -502,4 +505,29 @@ export function updatePet(C, dt, now) {
   else { u.legs.forEach((l, i) => { l.rotation.x = Math.sin(u.phase + ((i === 0 || i === 3) ? 0 : Math.PI)) * 0.8 * move; }); u.body.position.y = Math.abs(Math.sin(u.phase)) * 0.035 * move; }
   u.head.rotation.y = Math.sin(now * 0.0011 + u.phase) * 0.3 * (1 - move);
   if (u.tail && u.kind !== "bunny") u.tail.rotation.y = Math.sin(now * (u.kind === "dog" ? 0.02 : 0.006)) * 0.5;
+}
+
+// ---------- crops: a model for each crop at each of its four stages ----------
+const cropMats = {}, CG = { sph: new T.SphereGeometry(1, 10, 8), cone: new T.ConeGeometry(1, 1, 6), cyl: new T.CylinderGeometry(1, 1, 1, 6) }, soilMat = new T.MeshStandardMaterial({ color: 0x6e4a2c, roughness: 1 });
+const cm = (c, o = {}) => (cropMats[c + JSON.stringify(o)] ??= windy(new T.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true, ...o }), 0.08, 0));
+export function cropModel(c, st) {
+  const g = new T.Group(), leaf = cm(0x4caa44), dark = cm(0x2f7d37), soil = soilMat;
+  const put = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+  const { sph, cone, cyl } = CG;
+  put(sph, soil, 0.5, 0.02, 0.5, 0.36, 0.08, 0.36).castShadow = false;
+  if (st === 0) { put(sph, cm(0xe0c47a), 0.5, 0.08, 0.5, 0.05, 0.04, 0.05); return g; }
+  const h = st === 1 ? 0.25 : st === 2 ? 0.5 : 0.7;
+  const leaves = (n, len, y = 0.08) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; const l = put(sph, i % 2 ? leaf : dark, 0.5 + Math.cos(a) * len * 0.5, y + len * 0.35, 0.5 + Math.sin(a) * len * 0.5, 0.06, len * 0.45, 0.14); l.rotation.set(Math.sin(a) * 0.7, -a, Math.cos(a) * -0.7); } };
+  if (st === 1) { leaves(2, 0.25); return g; }
+  switch (c) {
+    case "carrot": leaves(st === 2 ? 4 : 6, h * 0.9); if (st === 3) put(cone, cm(0xf38b3c), 0.5, 0.06, 0.5, 0.09, 0.14, 0.09).rotation.x = Math.PI; break;
+    case "sunflower": { put(cyl, leaf, 0.5, h * 1.2 / 2 + 0.05, 0.5, 0.035, h * 1.2, 0.035); leaves(4, 0.3, 0.1); if (st === 3) { const y = h * 1.2 + 0.1; put(cyl, cm(0x6e4a2c), 0.5, y, 0.56, 0.12, 0.05, 0.12).rotation.x = Math.PI / 2 - 0.3; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; put(sph, cm(0xffd43b), 0.5 + Math.cos(a) * 0.17, y + Math.sin(a) * 0.17 * 0.95, 0.59, 0.07, 0.035, 0.02).rotation.z = a; } } else put(sph, leaf, 0.5, h * 1.2 + 0.08, 0.5, 0.07, 0.07, 0.07); break; }
+    case "tomato": case "strawberry": { leaves(st === 2 ? 5 : 7, c === "tomato" ? h : h * 0.7); if (c === "tomato") put(cyl, cm(0x8a6440), 0.5, h * 0.6, 0.5, 0.02, h * 1.2, 0.02);
+      if (st === 3) for (let i = 0; i < (c === "tomato" ? 4 : 6); i++) { const a = i * 1.7; const fr = put(c === "tomato" ? sph : cone, cm(0xe5484d, { emissive: 0x3a0505 }), 0.5 + Math.cos(a) * 0.2, c === "tomato" ? 0.25 + (i % 3) * 0.16 : 0.08, 0.5 + Math.sin(a) * 0.2, c === "tomato" ? 0.08 : 0.05, c === "tomato" ? 0.08 : 0.07, c === "tomato" ? 0.08 : 0.05); if (c === "strawberry") fr.rotation.x = Math.PI; } break; }
+    case "pumpkin": { leaves(st === 2 ? 4 : 5, 0.45); if (st === 3) { const pm = cm(0xf38b3c); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; put(sph, pm, 0.5 + Math.cos(a) * 0.1, 0.24, 0.5 + Math.sin(a) * 0.1, 0.22, 0.2, 0.22); } put(cyl, cm(0x5e7a2a), 0.5, 0.48, 0.5, 0.035, 0.12, 0.035); } else put(sph, cm(0x8fbf4a), 0.5, 0.1, 0.5, 0.1, 0.09, 0.1); break; }
+    case "goldcorn": { const stalkH = st === 2 ? 0.9 : 1.5; put(cyl, cm(0x7fb34a), 0.5, stalkH / 2 + 0.04, 0.5, 0.04, stalkH, 0.04); for (let i = 0; i < 4; i++) { const l = put(sph, i % 2 ? leaf : dark, 0.5 + (i % 2 ? 0.14 : -0.14), 0.3 + i * stalkH * 0.18, 0.5, 0.04, 0.3, 0.08); l.rotation.z = i % 2 ? -0.7 : 0.7; }
+      if (st === 3) for (const sx of [-1, 1]) { const cob = put(sph, cm(0xffd43b, { emissive: 0xffb800, emissiveIntensity: 0.6, metalness: 0.4, roughness: 0.35 }), 0.5 + sx * 0.1, stalkH * 0.62, 0.5, 0.06, 0.16, 0.06); cob.rotation.z = sx * -0.35; } break; }
+    default: leaves(4, h);
+  }
+  return g;
 }
