@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.269", date: "2026-12-15", title: "Giveaways: repost one that already ran", items: [
+        "**Run it back.** `/server giveaway repost` (or the 🔁 Repost button on the dashboard) puts a finished or canceled giveaway back up with the same picture, rules, regions and claim window.",
+        "**New keys or old ones.** Paste fresh keys in the private form, or leave it empty to reuse any keys nobody got last time. You can also change how long it runs or post it in a different channel."
+    ] },
     { version: "2026.12.268", date: "2026-12-15", title: "Giveaways: vouching that actually catches people", items: [
         "**DM a screenshot, get vouched.** If a winner skips the button and just sends me a screenshot of their redeemed prize, I now take that as a yes: the prize is marked redeemed and the vouch goes up with their picture.",
         "**A quiet way to check your wins.** DM the bot `vouch` (or type `!vouch` in a server) to see every prize you've won, where each one stands, and buttons to confirm one or send a fresh screenshot."

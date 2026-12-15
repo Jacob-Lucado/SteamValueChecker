@@ -197,6 +197,42 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         } catch (err) { await failed(i, err); }
     }
 
+    // ---------- repost a finished giveaway ----------
+    async function repost(i) {
+        needManager(i);
+        const g = giveawayIn(i, i.options.getString("giveaway", true));
+        if (!["ended", "cancelled"].includes(g.status)) throw new UserError("That giveaway hasn't finished yet. You can repost it once it's over.");
+        const len = i.options.getString("length"), ch = i.options.getChannel("channel");
+        if (ch && ![0, 5].includes(ch.type)) throw new UserError("Pick a text channel to post it in.");
+        const leftover = db.listKeys(g.id).filter(k => k.status === "available" && k.has_key).length;
+        const nonce = stash({ giveawayId: g.id, userId: i.user.id, guildId: i.guildId, duration_ms: len ? parseDuration(len) : null, channel_id: ch?.id ?? null, leftover });
+        await i.showModal({
+            custom_id: `${ID.repostModal}:${nonce}`, title: `Repost: ${g.title}`.slice(0, 45),
+            components: [{ type: 1, components: [{
+                type: 4, custom_id: "keys", style: 2, max_length: 4000, required: !leftover,
+                label: leftover ? "New keys (optional)" : "New keys, one per line",
+                placeholder: leftover ? `Leave empty to reuse the ${leftover} key${leftover === 1 ? "" : "s"} nobody got last time` : "Game Name: XXXXX-XXXXX-XXXXX"
+            }] }]
+        });
+    }
+
+    async function repostSubmitted(i) {
+        try {
+            const d = take(i.customId.split(":")[1], i);
+            await i.deferReply({ flags: MessageFlags.Ephemeral });
+            const g = db.getGiveaway(d.giveawayId);
+            const typed = String(i.fields.getTextInputValue("keys") ?? "").trim();
+            const parsed = typed ? parseKeys(typed, g?.game_title ?? g?.title ?? "Prize") : { keys: null, duplicates: 0 };
+            const r = await giveaways.repost(d.giveawayId, { host_id: i.user.id, keys: parsed.keys, duration_ms: d.duration_ms, channel_id: d.channel_id });
+            await i.editReply([
+                `🔁 Reposted as giveaway **#${r.id}** in <#${d.channel_id || g.channel_id}>. It ends <t:${Math.floor(r.ends_at / 1000)}:R>.`,
+                r.carried ? `Reused ${r.carried} key${r.carried === 1 ? "" : "s"} from last time.` : `${r.prizes} new key${r.prizes === 1 ? "" : "s"} locked in.`,
+                parsed.duplicates ? `${parsed.duplicates} duplicate key${parsed.duplicates === 1 ? " was" : "s were"} skipped.` : null,
+                r.videoDropped ? "The video was too big to repost, so it went up without it." : null
+            ].filter(Boolean).join("\n"));
+        } catch (err) { await failed(i, err); }
+    }
+
     async function list(i) {
         needManager(i);
         const rows = db.listGiveaways(i.guildId, { limit: 15 });
@@ -253,6 +289,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
                 case "reroll": return await manage(i, "reroll");
                 case "info": return await manage(i, "info");
                 case "replace": return await replace(i);
+                case "repost": return await repost(i);
                 case "rules": return await rules(i);
                 case "list": return await list(i);
                 case "setup": return await setup(i);
@@ -318,6 +355,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         if (!giveaways) return eph(i, NOT_SET_UP);
         if (i.customId.startsWith(`${ID.keysModal}:`)) return keysSubmitted(i);
         if (i.customId.startsWith(`${ID.replaceModal}:`)) return replaceSubmitted(i);
+        if (i.customId.startsWith(`${ID.repostModal}:`)) return repostSubmitted(i);
     }
 
     async function handleAutocomplete(i) {

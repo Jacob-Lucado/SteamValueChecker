@@ -15,7 +15,7 @@ const safeUrl = u => (typeof u === "string" && /^https:\/\//i.test(u) ? u : unde
 const ts = (ms, f = "R") => `<t:${Math.floor(ms / 1000)}:${f}>`;
 const role = id => `<@&${id}>`;
 
-export const ID = { enter: "gw_enter", claim: "gw_claim", confirm: "gw_confirm", problem: "gw_problem", keysModal: "gw_keys", replaceModal: "gw_replace", reproof: "gw_reproof" };
+export const ID = { enter: "gw_enter", claim: "gw_claim", confirm: "gw_confirm", problem: "gw_problem", keysModal: "gw_keys", replaceModal: "gw_replace", reproof: "gw_reproof", repostModal: "gw_repost" };
 
 export const messageLink = g => (g.message_id ? `https://discord.com/channels/${g.guild_id}/${g.channel_id}/${g.message_id}` : null);
 

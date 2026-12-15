@@ -8,6 +8,7 @@ import { UserError } from "../errors.js";
 import { autoImage } from "../giveaway.js";
 import { giveawayInput } from "../gwinput.js";
 import { roleIds } from "../gwroles.js";
+import { parseKeys, parseDuration } from "../gwparse.js";
 
 export function createGiveawayRoutes(ctx) {
     const { cooldown, db, giveawayOf, giveaways, itad, managerGuild, needGiveaways, outcomeOf, pendingClaimsFor, rest, session } = ctx;
@@ -75,6 +76,20 @@ export function createGiveawayRoutes(ctx) {
             const r = await giveaways.create({ ...input, guild_id: g.id, channel_id: body.channel_id, host_id: s.userId });
             return { ...r, duplicates };
             } catch (err) { undo(); throw err; }
+        },
+        // Run a finished giveaway again. Keys are optional; without them the ones nobody got are reused.
+        "POST /api/giveaways/repost": async (req, body) => {
+            const s = session(req);
+            const g = managerGuild(s, body.guild_id); needGiveaways();
+            const x = giveawayOf(g, body.id);
+            const undo = cooldown(s.userId, "add");
+            try {
+                const typed = String(body.keys ?? "").slice(0, 20_000).trim();
+                const parsed = typed ? parseKeys(typed, x.game_title ?? x.title ?? "Prize") : { keys: null, duplicates: 0 };
+                const length = String(body.length ?? "").trim();
+                const r = await giveaways.repost(x.id, { host_id: s.userId, keys: parsed.keys, duration_ms: length ? parseDuration(length) : null });
+                return { id: r.id, ends_at: r.ends_at, carried: r.carried, duplicates: parsed.duplicates };
+            } catch (err) { undo(); if (err instanceof UserError) throw new HttpError(400, err.message); throw err; }
         },
         "POST /api/giveaways/end": async (req, body) => { const g = managerGuild(session(req), body.guild_id); needGiveaways(); const x = giveawayOf(g, body.id); const r = await giveaways.end(x.id); return { winners: r.winners.length, unused: r.unused }; },
         "POST /api/giveaways/cancel": async (req, body) => { const g = managerGuild(session(req), body.guild_id); needGiveaways(); const x = giveawayOf(g, body.id); return await giveaways.cancel(x.id); },

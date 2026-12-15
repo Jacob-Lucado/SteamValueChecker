@@ -266,6 +266,41 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         return { id, ends_at: g.ends_at, prizes: input.keys.length, imageSource, videoDropped };
     }
 
+    // ---------- repost a finished giveaway ----------
+    /**
+     * Runs an ended (or canceled) giveaway again with the same look and rules. New keys are optional: without them, any prize
+     * keys that were never handed out are carried over. opts: { host_id, keys, duration_ms, channel_id }.
+     */
+    async function repost(id, { host_id, keys = null, duration_ms = null, channel_id = null } = {}) {
+        const g = must(id);
+        if (!["ended", "cancelled"].includes(g.status)) throw new UserError("That giveaway hasn't finished yet. You can repost it once it's over.");
+        let prizes = keys?.length ? keys : null, carried = [];
+        if (!prizes) {
+            carried = db.listKeys(g.id).filter(k => k.status === "available" && k.has_key)
+                .map(k => ({ id: k.id, label: k.label, kind: k.kind, key: vault.decrypt(db.getKeyEnc(k.id)) })).filter(k => k.key);
+            prizes = carried.map(({ label, kind, key }) => ({ label, kind, key }));
+        }
+        if (!prizes.length) throw new UserError("All the old keys were handed out or sent back to you, so add the new key(s) to repost it.");
+        const sameGame = !keys?.length || keys.every(k => db.listKeys(g.id).some(o => o.label === k.label));
+        let steps = null; try { steps = g.steps ? JSON.parse(g.steps) : null; } catch { /* old data */ }
+        const length = duration_ms || g.duration_ms || Math.max(3600_000, (g.ends_at ?? 0) - (g.starts_at ?? g.created_at ?? g.ends_at ?? 0));
+        const r = await createOne({
+            guild_id: g.guild_id, channel_id: channel_id || g.channel_id, host_id: host_id || g.host_id,
+            title: g.title.replace(/\s*\(round \d+ of \d+\)$/, ""), description: g.description, game_title: g.game_title,
+            // A different game gets fresh box art; the same game keeps its picture.
+            image_url: sameGame ? g.image_url : null, thumbnail_url: g.thumbnail_url, color: g.color, button_label: g.button_label,
+            ping_role_id: g.ping_role_id, require_role_id: g.require_role_id, bonus_role_id: g.bonus_role_id, override_role_id: g.override_role_id,
+            require_all: g.require_all, bonus_entries: g.bonus_entries, min_account_days: g.min_account_days, min_member_days: g.min_member_days,
+            claim_hours: g.claim_hours, regions: g.regions, region_link: g.region_link, vouch_channel_id: g.vouch_channel_id,
+            require_boost: g.require_boost, require_steam: g.require_steam, require_wishlist: g.require_wishlist, duration_ms: length,
+            host: { host_name: g.host_name, host_kind: g.host_kind, host_links: g.host_links, host_logo: g.host_logo }, steps,
+            video: db.getVideo?.(g.id) ?? null, keys: prizes
+        }, null);
+        // Carried-over keys now live in the new giveaway, so the old copies are dropped.
+        for (const k of carried) db.wipeKey(k.id, "reposted");
+        return { ...r, carried: carried.length, from: g.id };
+    }
+
     // ---------- change the entry rules of a running giveaway ----------
     /** patch: { clear, require_role_ids, require_all, override_role_ids, bonus_role_ids, bonus_entries, require_steam }. Only what is given changes. */
     async function updateRules(id, patch) {
@@ -749,5 +784,5 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         return done;
     }
 
-    return { spread, spreadStatus, create, launch, updateRules, enter, end, reroll, cancel, prepareClaim, delivered, confirm, awaitingProof, addProof, vouchLookup, reopenProof, unconfirmedPrize, confirmWithProof, setBlocked, blockedList, reportProblem, replaceKey, remind, tick, refresh };
+    return { spread, spreadStatus, create, repost, launch, updateRules, enter, end, reroll, cancel, prepareClaim, delivered, confirm, awaitingProof, addProof, vouchLookup, reopenProof, unconfirmedPrize, confirmWithProof, setBlocked, blockedList, reportProblem, replaceKey, remind, tick, refresh };
 }

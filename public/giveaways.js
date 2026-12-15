@@ -172,6 +172,22 @@
         h("label", { class: "check" }, steam, "Only Steam Verified members can enter"), h("div", { class: "row" }, save, wipe)));
     }
 
+    // Run a finished giveaway again: same look and rules, new keys if you have them.
+    function repostEditor(g, into) {
+      const keys = h("textarea", { rows: "5", maxlength: "20000", autocomplete: "off", spellcheck: "false", placeholder: "New keys, one per line (Game Name: XXXXX-XXXXX). Leave empty to reuse any keys nobody got last time." });
+      const len = h("input", { type: "text", maxlength: "20", placeholder: "Same length as last time (or 24h, 3d...)" });
+      const go = h("button", { class: "btn blue small", type: "button", text: "Repost it" });
+      go.addEventListener("click", () => busy(go, async () => {
+        const r = await api("/api/giveaways/repost", { guild_id: guild.value, id: g.id, keys: keys.value, length: len.value.trim() });
+        keys.value = "";
+        toast(`Reposted as #${r.id}${r.carried ? `, reusing ${r.carried} old key${r.carried === 1 ? "" : "s"}` : ""}.${r.duplicates ? ` ${r.duplicates} duplicate key${r.duplicates === 1 ? " was" : "s were"} skipped.` : ""}`, "ok");
+        into.replaceChildren(); load();
+      }));
+      into.replaceChildren(h("div", { class: "panel" }, h("h4", { text: `Repost #${g.id} ${g.title}` }),
+        h("p", { class: "muted small", text: "It goes back up in the same channel with the same picture, rules and claim window. Keys are encrypted the moment you send them." }),
+        field("Prize keys", keys), field("How long it runs", len), h("div", { class: "row" }, go)));
+    }
+
     function giveawayTable(rows, roles = []) {
       const detail = h("div");
       const act = (text, cls, path, bodyExtra, done) => {
@@ -189,7 +205,8 @@
             g.status === "active" && !g.is_global ? (() => { const r = h("button", { class: "btn gray small", type: "button", text: "Rules" }); r.addEventListener("click", () => rulesEditor(g, roles, detail)); return r; })() : null,
             g.status === "active" ? act("End now", "blue", "/api/giveaways/end", { id: g.id }, r => `Ended. ${r.winners} winner${r.winners === 1 ? "" : "s"} drawn.`) : null,
             g.status === "active" || g.status === "scheduled" ? act("Cancel", "red", "/api/giveaways/cancel", { id: g.id }, () => "Canceled. Unused keys were sent to you by DM.") : null,
-            g.status === "ended" ? act("Draw for open prizes", "gray", "/api/giveaways/reroll", { id: g.id }, r => `Drew ${r.winners} new winner${r.winners === 1 ? "" : "s"}.`) : null));
+            g.status === "ended" ? act("Draw for open prizes", "gray", "/api/giveaways/reroll", { id: g.id }, r => `Drew ${r.winners} new winner${r.winners === 1 ? "" : "s"}.`) : null,
+            g.status === "ended" || g.status === "cancelled" ? (() => { const b = h("button", { class: "btn green small", type: "button", text: "🔁 Repost" }); b.addEventListener("click", () => repostEditor(g, detail)); return b; })() : null));
       });
       return h("div", { class: "panel" }, h("h3", { text: "Giveaways" }),
         rows.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["", "Title", "Status", "Prizes", "Entries", "Redeemed", "Ends", ""].map((c, i) => h("th", { class: i === 4 || i === 5 ? "num" : "", text: c })))), h("tbody", {}, body)))
