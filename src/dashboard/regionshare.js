@@ -66,6 +66,12 @@ h1{margin:4px 0 8px;font-size:28px;line-height:1.2}
 .tile i{display:block;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .tile strong{font-size:26px}.good{color:var(--good)}.bad{color:var(--bad)}
 .meter{height:8px;margin-top:14px;border-radius:99px;background:var(--bad);overflow:hidden}.meter span{display:block;height:100%;background:var(--good)}
+.you{display:flex;gap:14px;align-items:center;margin-top:16px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel2)}
+.you .av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px}
+.you b{display:block;font-size:16px}.you span{color:var(--muted);font-size:13px}.you a.btn{margin-left:auto;flex:none;padding:8px 14px;border-radius:99px;font-size:13px;font-weight:700;text-decoration:none;color:#fff;background:#5865f2}
+.you.yes{border-color:rgba(61,220,151,.45);background:rgba(61,220,151,.1)}.you.yes .av{background:rgba(61,220,151,.2);color:var(--good)}.you.yes b{color:var(--good)}
+.you.no{border-color:rgba(255,107,107,.45);background:rgba(255,107,107,.1)}.you.no .av{background:rgba(255,107,107,.2);color:var(--bad)}.you.no b{color:var(--bad)}
+.you.ask .av{background:rgba(88,101,242,.2);color:#8f9bff}
 .find{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
 .find input{flex:1;min-width:200px;padding:11px 14px;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;outline:none}
 .find input:focus{border-color:var(--a)}
@@ -119,7 +125,21 @@ const ads = (s, origin) => {
 </aside>`;
 };
 
-function page({ share, origin }) {
+/** The "can you enter?" box for whoever is looking, worked out from the country on their linked Steam profile. */
+function youBox(share, viewer, origin) {
+    const loginUrl = `${origin}/auth/login?next=regions-${share.id}`;
+    if (!viewer) return `<div class="you ask"><div class="av">?</div><div><b>Can you enter?</b><span>Sign in with Discord and link Steam to find out at a glance, every time.</span></div><a class="btn" href="${esc(loginUrl)}">Sign in</a></div>`;
+    if (!viewer.steam) return `<div class="you ask"><div class="av">?</div><div><b>Link Steam to check yourself</b><span>Link your Steam account and this page tells you whether you can enter.</span></div><a class="btn" href="${origin}/connect">Link Steam</a></div>`;
+    if (!viewer.country) return `<div class="you ask"><div class="av">?</div><div><b>We can't see your country</b><span>Your Steam profile doesn't show a country. Set one on Steam (Edit Profile, then Location) or check your country in the box below.</span></div></div>`;
+    const name = nameOf(viewer.country), works = share.works.includes(viewer.country), blocked = share.blocked.includes(viewer.country);
+    // A country on neither list: the store's rule is "listed countries only" when there's a works list, else "everywhere but the blocked list"
+    const ok = works || (!blocked && !share.works.length);
+    return ok
+        ? `<div class="you yes"><div class="av">✓</div><div><b>You can enter</b><span>The key activates in ${esc(name)}, the country on your linked Steam account.</span></div></div>`
+        : `<div class="you no"><div class="av">✕</div><div><b>You can't enter</b><span>The key doesn't activate in ${esc(name)}, the country on your linked Steam account.</span></div></div>`;
+}
+
+function page({ share, origin, viewer }) {
     const s = STORES[share.store] ?? STORES.fanatical;
     const works = named(share.works), blocked = named(share.blocked), total = works.length + blocked.length;
     const global = blocked.length === 0, none = works.length === 0, pct = total ? (works.length / total) * 100 : 0;
@@ -153,6 +173,7 @@ ${share.image ? `<meta property="og:image" content="${esc(share.image)}"><meta n
     <div class="sub">Key from <a href="${esc(share.url)}" target="_blank" rel="noopener nofollow">${esc(s.name)}</a> · Region list from ${esc(s.name)}'s own store data</div></div>
   </section>
   <div class="verdict v-${mode}"><div class="ic">${verdict[0]}</div><div><b>${esc(verdict[1])}</b><span>${esc(verdict[2])}</span></div></div>
+  ${youBox(share, viewer, origin)}
   <div class="tiles"><div class="tile"><i>Can enter</i><strong class="good">${works.length}</strong></div><div class="tile"><i>Can't enter</i><strong class="${blocked.length ? "bad" : ""}">${blocked.length}</strong></div><div class="tile"><i>Countries checked</i><strong>${total}</strong></div></div>
   <div class="meter" title="${Math.round(pct)}% of countries"><span id="bar" data-pct="${pct.toFixed(2)}"></span></div>
   ${global || none ? "" : `<div class="find"><input id="q" type="text" placeholder="Check your country, like Germany or JP" spellcheck="false" autocomplete="off" aria-label="Check your country"><span id="ans" class="answer" aria-live="polite">Type your country to check it.</span></div>`}
@@ -177,7 +198,21 @@ function gonePage(origin) {
 }
 
 /** Handles POST /api/region-share (from the extension) and GET /regions/<id> (the page). Returns true when it answered. */
-export function createRegionShare({ db, readJson, send, json, clientIp, limiter, origin }) {
+export function createRegionShare({ db, readJson, send, json, clientIp, limiter, origin, session = null, countryLookup = null }) {
+    /** Who's looking: null when signed out, else whether they linked Steam and the country on that profile. */
+    async function viewerOf(req) {
+        let userId = null;
+        try { userId = session?.(req)?.userId ?? null; } catch { return null; }
+        if (!userId) return null;
+        let link = db.getSteamLink?.(userId);
+        if (!link?.steamid) return { steam: false };
+        if (!link.country && countryLookup) {
+            const cc = await countryLookup(link.steamid).catch(() => null);
+            if (cc) { db.setSteamCountry?.(userId, cc); link = { ...link, country: cc }; }
+        }
+        return { steam: true, country: link.country ?? null };
+    }
+
     return async function handle(req, res, url) {
         const path = url.pathname;
         if (req.method === "POST" && path === "/api/region-share") {
@@ -190,9 +225,9 @@ export function createRegionShare({ db, readJson, send, json, clientIp, limiter,
         const m = req.method === "GET" && path.match(/^\/regions\/([A-Za-z0-9_-]{6,16})\/?$/);
         if (m) {
             const share = db.regionShare(m[1]);
-            const html = share ? page({ share, origin }) : gonePage(origin);
+            const html = share ? page({ share, origin, viewer: await viewerOf(req) }) : gonePage(origin);
             if (share && !/bot|crawl|spider|preview|discord|slack|telegram|whatsapp|facebookexternalhit|twitter/i.test(String(req.headers["user-agent"] ?? ""))) db.countRegionShareView(share.id);
-            send(res, share ? 200 : 410, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "Content-Security-Policy": pageCsp(html) });
+            send(res, share ? 200 : 410, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-cache", "Vary": "Cookie", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin", "Content-Security-Policy": pageCsp(html) });
             return true;
         }
         return false;

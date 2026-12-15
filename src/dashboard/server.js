@@ -123,7 +123,7 @@ import { accountOldEnough } from "../giftstore.js";
 import { SALES, upcomingSales, salesBefore } from "../salescal.js";
 import { buyOrWait } from "../advice.js";
 import { cleanSpecs, compare as compareSpecs, fetchRequirements, VERDICT } from "../canirun.js";
-import { fetchProfileCard } from "../steamlib.js";
+import { fetchProfileCard, fetchSteamCountry } from "../steamlib.js";
 import { isDlc } from "../freemenu.js";
 import { freeArt } from "../render.js";
 import { isHidden } from "../hidden.js";
@@ -821,7 +821,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     };
     // Streamify's online side (the desktop music app's API and its public pages)
     const streamifyApi = createStreamifyApi({ db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin });
-    const regionShare = createRegionShare({ db, readJson, send, json, clientIp, limiter: regionShareLimit, origin });
+    const regionShare = createRegionShare({ db, readJson, send, json, clientIp, limiter: regionShareLimit, origin, session, countryLookup: id => fetchSteamCountry(id, config.steamApiKey ?? null) });
 
     const managedGuild = (req, guildId) => {
         const g = session(req).guilds.find(x => x.id === guildId);
@@ -1211,6 +1211,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         // Sent here from the admin panel: after signing in, go back there.
         const next = new URL(req.url, origin).searchParams.get("next");
         if (next === "admin" || next === "music" || next === "indie") setCookie(res, NEXT_COOKIE, next, 600);
+        else if (/^regions-[A-Za-z0-9_-]{6,16}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a giveaway region page
         const state = randomBytes(24).toString("hex");
         states.set(state, now() + 10 * 60_000);
         setCookie(res, STATE_COOKIE, state, 600);
@@ -1320,6 +1321,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         if (cookies(req)[NEXT_COOKIE] === "admin") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: adminHome }); }
         if (cookies(req)[NEXT_COOKIE] === "indie") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/indie/submit" }); }
         if (cookies(req)[NEXT_COOKIE] === "music") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: musicHome }); }
+        { const back = /^regions-([A-Za-z0-9_-]{6,16})$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: `/regions/${back[1]}` }); } }
         send(res, 302, "", { Location: "/#/mypage" });
     }
 
