@@ -134,6 +134,7 @@ import { mayChange } from "../paneluser.js";
 import { checkPassword, burnTime, matchTotp } from "../adminlogin.js";
 import { ORDER as I18N_ORDER, buildPack } from "../dashi18n.js";
 import { createStreamifyApi } from "./streamifyapi.js";
+import { createRegionShare } from "./regionshare.js";
 import { createStreamifyRoutes } from "./streamifyroutes.js";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../../public/", import.meta.url));
@@ -528,6 +529,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const cache = new Map();
     const overlayLimit = createLimiter({ windowMs: 60_000, max: 120, now });
     const streamifyLimit = createLimiter({ windowMs: 60_000, max: 240, now }); // the desktop app checks in every few seconds while music plays
+    const regionShareLimit = createLimiter({ windowMs: 3600_000, max: 30, now });
     const idFinderLimit = createLimiter({ windowMs: 60_000, max: 15, now });
     const indieApi = indieSvc ?? createIndie();
     const fortniteCall = async fn => { try { return await fn(); } catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message); throw e; } };
@@ -819,6 +821,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     };
     // Streamify's online side (the desktop music app's API and its public pages)
     const streamifyApi = createStreamifyApi({ db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin });
+    const regionShare = createRegionShare({ db, readJson, send, json, clientIp, limiter: regionShareLimit, origin });
 
     const managedGuild = (req, guildId) => {
         const g = session(req).guilds.find(x => x.id === guildId);
@@ -2206,6 +2209,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             if (key === "GET /api/music/viz") return vizStream(req, res, url);
             if (key === "GET /api/overlay/stream") return overlayStream(req, res, url);
             if (await streamifyApi.handle(req, res, url)) return;
+            if (await regionShare(req, res, url)) return;
             if (key === "POST /api/square/webhook") return await squareWebhook(req, res);
             if (key === "GET /api/streamcard/text") return await streamCardText(req, res, url);
             const handler = routes[key];

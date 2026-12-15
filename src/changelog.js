@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.249", date: "2026-12-14", title: "Giveaway region links", items: [
+        "FanaticalGrabber's region check has a new **Make giveaway link** button. It makes a public page here showing the game, which countries can enter and which can't, with a box to check your own country.",
+        "Links last 72 hours and show a proper preview (cover, game and region summary) when pasted in Discord or on social media."
+    ] },
     { version: "2026.12.248", date: "2026-12-14", title: "SoundCloud queue fixes in Streamify", items: [
         "Streamify's SoundCloud player now moves on to the next request reliably when a song ends, even while its window is minimized.",
         "The player window has **Add to queue** for your own tracks, an **Up next** list where you can remove songs, and play/pause and skip buttons.",

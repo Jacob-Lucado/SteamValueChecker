@@ -653,6 +653,7 @@ client.once(Events.ClientReady, c => {
     // Workshop follows: anything updated since the last look gets its followers a message
     sched(async () => { const r = await pollWorkshop({ db, discord, log: m => console.log(`[workshop] ${m}`) }); if (r.updated) console.log(`[workshop] ${r.updated} updated, ${r.sent} messages sent`); }, 15 * 60_000, { onError: err => { console.error(`[workshop] ${err.name}: ${err.message}`); } });
     // Values every saved inventory once a day (it's an upsert per day, so running every 6 hours just keeps today's number current)
+    sched(async () => { db.pruneRegionShares(); }, 6 * 3600_000, { onError: err => { console.error(`[region shares] ${err.name}: ${err.message}`); } });
     sched(async () => { db.pruneStreamify(); }, 12 * 3600_000, { onError: err => { console.error(`[streamify] ${err.name}: ${err.message}`); ops.error("streamify", err); } });
     sched(async () => { recordInventoryValues({ db }); }, 6 * 3600_000, { onError: err => { console.error(`[market] ${err.name}: ${err.message}`); ops.error("market", err); } });
     sched(async () => { await pact.tick(); }, 20 * 60_000, { onError: err => { console.error(`[pact] ${err.name}: ${err.message}`); ops.error("pact", err); } });
