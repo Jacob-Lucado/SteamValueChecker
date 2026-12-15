@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS stream_pinged (
 export function streamStore({ run, get, all, clean }) {
     const live = r => { const c = clean(r); if (c) { try { c.also = c.also ? JSON.parse(c.also) : []; } catch { c.also = []; } } return c; };
     const getStreamLive = (guildId, userId) => live(get("SELECT * FROM stream_live WHERE guild_id = ? AND user_id = ?", guildId, userId));
+    const streamLiveFor = userId => live(get("SELECT * FROM stream_live WHERE user_id = ? ORDER BY started LIMIT 1", String(userId)));
     const listStreamLive = guildId => all("SELECT * FROM stream_live WHERE guild_id = ? ORDER BY started", guildId).map(live);
     const setStreamLive = (guildId, userId, o) => run(
         "INSERT INTO stream_live (guild_id, user_id, title, url, game, started, channel_id, message_id, auto, also) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(guild_id, user_id) DO UPDATE SET title = excluded.title, url = excluded.url, game = excluded.game, channel_id = excluded.channel_id, message_id = excluded.message_id, auto = excluded.auto, also = excluded.also",
@@ -51,5 +52,5 @@ export function streamStore({ run, get, all, clean }) {
         : run("DELETE FROM stream_link WHERE guild_id = ? AND user_id = ?", guildId, userId).changes > 0;
     const allStreamLinks = () => all("SELECT * FROM stream_link ORDER BY added").map(clean);
     const listStreamLinks = guildId => all("SELECT * FROM stream_link WHERE guild_id = ? ORDER BY added", guildId).map(clean);
-    return { listStreamLinks, getStreamLink, getStreamLinks, setStreamLink, removeStreamLink, allStreamLinks, getStreamLive, listStreamLive, setStreamLive, endStreamLive, lastStreamPing, markStreamPing };
+    return { streamLiveFor, listStreamLinks, getStreamLink, getStreamLinks, setStreamLink, removeStreamLink, allStreamLinks, getStreamLive, listStreamLive, setStreamLive, endStreamLive, lastStreamPing, markStreamPing };
 }

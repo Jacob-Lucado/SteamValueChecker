@@ -325,6 +325,24 @@
     if (kind === "chatvote") { chatVote(c, card, timers); return card; }
     if (kind === "wheel") { wheel(c, card, timers); return card; }
     if (kind === "topchat") { topChatters(c, card, timers); return card; }
+    if (kind === "clock") {
+      card.classList.add("clockcard");
+      if (c.label) card.append(el("div", "label", c.label));
+      const t = el("div", "clock"), dt = el("div", "nums"); card.append(t); if (c.showDate !== false) card.append(dt);
+      const tz = c.tz || undefined;
+      const tick = () => { const now = new Date(Date.now() + offset); try { t.textContent = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: c.seconds ? "2-digit" : undefined, hour12: c.hour12 !== false, timeZone: tz }); dt.textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: tz }); } catch { t.textContent = now.toLocaleTimeString(); } };
+      tick(); timers.push(setInterval(tick, 1000)); return card;
+    }
+    if (kind === "uptime") {
+      card.classList.add("uptime");
+      if (!d.live) { if (c.offline === "hide") card.style.display = "none"; card.append(el("div", "label", c.offlineText || "Offline")); return card; }
+      const top = el("div", "bartop"); top.append(el("span", "livedot", "● LIVE"), el("span", "label", c.label || "Live for")); card.append(top);
+      const t = el("div", "clock"); card.append(t);
+      if (c.showGame !== false && d.game) card.append(el("div", "nums", d.game));
+      if (c.showTitle && d.title) card.append(el("div", "nums", d.title));
+      const tick = () => { t.textContent = clock(Math.max(0, Date.now() + offset - d.started)); };
+      tick(); timers.push(setInterval(tick, 1000)); return card;
+    }
     if (kind === "goal") {
       const head = el("div", "head"); head.append(el("div", "label", c.label || "Goal"));
       const nums = el("div", "nums"); const cur = el("b", "", n(d.current));
@@ -567,7 +585,7 @@
   if (demo) {
     // The studio preview: everything comes from the address, nothing is fetched.
     let c = {}, v = {}; try { c = JSON.parse(q.get("c") || "{}"); v = JSON.parse(q.get("v") || "{}"); } catch { /* an empty preview is fine */ }
-    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat"].includes(q.get("k")) ? q.get("k") : "goal";
+    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat", "clock", "uptime"].includes(q.get("k")) ? q.get("k") : "goal";
     const demoSongs = [["Midnight City", "M83", "alex"], ["Blinding Lights", "The Weeknd", "sam"], ["Levitating", "Dua Lipa", null], ["Mr. Brightside", "The Killers", "riley"], ["Take On Me", "a-ha", null], ["Dreams", "Fleetwood Mac", "jordan"], ["Sweater Weather", "The Neighbourhood", null], ["Electric Feel", "MGMT", "alex"], ["Heat Waves", "Glass Animals", null], ["Riptide", "Vance Joy", "sam"]];
     const target = Math.max(1, Number(c.target) || 100), current = Number(v.current) || 0;
     if (kind === "alerts") {
@@ -581,6 +599,7 @@
         : kind === "history" ? { rows: demoSongs.slice(0, c.limit || 5).map(([title, artist, requester], i) => ({ title, artist, requester, at: Date.now() - (i * 4 + 1) * 60000 })) }
         : kind === "topsongs" ? { rows: c.what === "artists" ? demoSongs.slice(0, c.limit || 5).map(([, artist], i) => ({ title: artist, artist: "", n: 9 - i })) : c.what === "requesters" ? ["alex", "sam", "riley", "jordan", "casey", "morgan", "taylor", "drew", "jamie", "kai"].slice(0, c.limit || 5).map((r, i) => ({ title: r, artist: "", n: 12 - i * 2 })) : demoSongs.slice(0, c.limit || 5).map(([title, artist], i) => ({ title, artist, n: 6 - Math.min(i, 5) })) }
         : kind === "counter" ? { value: Number(v.current) || 7 }
+        : kind === "uptime" ? { live: true, started: Date.now() - 5025000, title: "Chill stream, come hang out", game: "Stardew Valley" }
         : kind === "ticker" || kind === "screen" ? { song: { title: "Midnight City", artist: "M83" } }
         : kind === "stats" ? { members: v.members ?? null, boosts: v.boosts ?? null } : kind === "sale" ? sale : kind === "poll" ? { on: true, question: "What should we play next?", open: true, until: Date.now() + 240000, total: 24, options: [{ title: "Deep Rock Galactic", count: 11 }, { title: "Hades II", count: 8 }, { title: "Balatro", count: 5 }] } : kind === "song" ? { on: true, title: "Midnight City", artist: "M83", cover: null, requester: "Alex", next: { title: "Starboy", artist: "The Weeknd" } } : kind === "requests" ? { rows: [{ title: "Midnight City", artist: "M83", requester: "Alex" }, { title: "Starboy", artist: "The Weeknd", requester: "Sam" }, { title: "Dreams", artist: "Fleetwood Mac", requester: "Riley" }, { title: "Blinding Lights", artist: "The Weeknd", requester: "Jo" }, { title: "Feel Good Inc.", artist: "Gorillaz", requester: "Kai" }].slice(0, c.limit || 5) } : kind === "board" ? { rows: [["Alex", 12, 4210], ["Sam", 9, 2890], ["Riley", 7, 1760], ["Jo", 5, 940], ["Kai", 3, 410]].slice(0, Math.max(3, Number(c.limit) || 5)).map(([name, level, xp]) => ({ name, level, xp })) } : kind === "price" ? { game: { title: "Hades II", price: 17.99, currency: "USD", shop: "Steam", msrp: 29.99, atl: 14.99, verdict: "lean_buy" } } : kind === "deals" ? { deals: [{ title: "Hades II", cut: 40, price: 17.99, currency: "USD" }, { title: "Balatro", cut: 25, price: 10.49, currency: "USD" }, { title: "Elden Ring", cut: 35, price: 38.99, currency: "USD" }, { title: "Hollow Knight", cut: 50, price: 7.49, currency: "USD" }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "free" ? { games: [{ title: "Hades", shop: "Epic", expiry: new Date(Date.now() + 2 * 86400000).toISOString() }, { title: "Balatro", shop: "GOG", expiry: null }, { title: "Dead Cells", shop: "Steam", expiry: new Date(Date.now() + 5 * 3600000).toISOString() }].slice(0, Math.max(2, Number(c.limit) || 4)) } : kind === "playing" ? { games: [{ game: "Deep Rock Galactic", count: 4, names: ["Alex", "Sam", "Riley"] }, { game: "Hades II", count: 1, names: ["Jo"] }] } : kind === "scene" ? { children: Array.isArray(v.children) ? v.children : [] } : { at: c.at, mode: c.mode };
       state = { kind, config: c, data };

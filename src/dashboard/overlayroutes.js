@@ -51,6 +51,9 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
                     : { on: false, linked: Boolean(db.streamifyLink?.(o.user_id)) };
             } else if (o.kind === "requests") {
                 data = { rows: (db.streamifyQueue?.(o.user_id, o.config.limit) ?? []).map(r => ({ title: r.title, artist: r.artist, requester: r.requester ?? null })), linked: Boolean(db.streamifyLink?.(o.user_id)) };
+            } else if (o.kind === "uptime") {
+                const live = db.streamLiveFor?.(o.user_id);
+                data = live ? { live: true, started: live.started, title: live.title ?? "", game: live.game ?? "" } : { live: false };
             } else if (o.kind === "history") {
                 data = { rows: (db.streamifyRecent?.(o.user_id, o.config.limit) ?? []).map(r => ({ title: r.title, artist: r.artist, requester: r.requester ?? null, cover: r.cover ?? null, at: r.at })), linked: Boolean(db.streamifyLink?.(o.user_id)) };
             } else if (o.kind === "topsongs") {
@@ -96,6 +99,12 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
             const guildId = body.guild_id ? String((await streamAccess(s, body.guild_id)).id) : null;
             const wants = (kind, cfg) => kind === "stats" || kind === "alerts" || kind === "board" || kind === "playing" || kind === "poll" || (kind === "goal" && ["members", "boosts"].includes(cfg?.source));
             try {
+                if (action === "applylook") { // a look pack: the same colors, font and shape on every overlay at once
+                    const keys = ["accent", "text", "muted", "bg", "border", "bgOpacity", "font", "radius", "theme", "showBorder", "shadow"], look = {};
+                    for (const k of keys) if (body.look?.[k] !== undefined) look[k] = body.look[k];
+                    let n = 0; for (const o of db.listOvs(s.userId)) { db.updateOv(s.userId, o.token, { config: { ...o.config, ...look } }); n++; }
+                    return { ok: true, count: n };
+                }
                 if (action === "create") {
                     if (!OVERLAY_KINDS.includes(body.kind)) throw new HttpError(400, "Pick an overlay type.");
                     if (wants(body.kind, body.config) && !guildId) throw new HttpError(400, "Pick a server for this overlay.");

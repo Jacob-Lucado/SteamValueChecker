@@ -187,3 +187,8 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 .ov .wheel .wcv { width: 340px; height: 340px; }
 .ov .wheel .wwin { font-size: 26px; font-weight: 900; color: var(--accent); animation: socin .6s cubic-bezier(.2,1.5,.4,1); }
 .welcome-root { position: fixed; inset: 0; pointer-events: none; }
+
+/* clock and uptime */
+.ov .card.clockcard, .ov .card.uptime { text-align: center; align-items: center; }
+.ov .uptime .bartop { gap: 10px; justify-content: center; }
+.ov .uptime .livedot { color: #ff4d4f; font-weight: 900; font-size: 14px; letter-spacing: .06em; animation: scrpulse 1s ease-in-out infinite alternate; }

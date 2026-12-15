@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.262", date: "2026-12-15", title: "Overlay studio: clock, uptime and one look for everything", items: [
+        "**Uptime overlay.** A live \"● LIVE for 1:23:45\" timer with your game (and title if you like), using the stream the bot already watches for go-live posts. Hide it or show a message while you're offline.",
+        "**Clock overlay.** Your time and date in any time zone, 12 or 24 hour, with or without seconds.",
+        "**Use this look on all my overlays.** Style one overlay how you like, then copy its colors, font, corners, border and theme to every other overlay in one click.",
+        "**Better OBS export.** Full-screen overlays come in at canvas size, and each stream screen (Starting soon, Be right back, Ending) gets its own OBS scene, ready to switch to.",
+        "Clock and Uptime work in Scenes too."
+    ] },
     { version: "2026.12.261", date: "2026-12-15", title: "Overlay studio: stream screens, a wheel and more chat overlays", items: [
         "**Stream screens.** Full-screen Starting soon, Be right back and Ending screens with an animated background (aurora, stars, waves or a moving grid), your own title and lines, a one-click countdown (3, 5, 10 or 15 minutes) and the song Streamify is playing.",
         "**Wheel.** Viewers type !join (or any word you pick) to get on the wheel, then hit Spin in the studio for a winner with confetti. Or fill it with your own options, like which game to play next.",
