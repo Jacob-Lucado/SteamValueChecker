@@ -92,18 +92,23 @@
         ["Community feed", "Follow people, post, react and discover what other gamers are up to."],
         ["Server directory", "A directory of communities, with a feed for each server."],
         ["Public profiles", "A page with your games, achievements and a guestbook people can sign."],
+        ["Hometown", "A 3D town for each server: build plots, fish, garden, raise pets and throw snowballs with friends."],
         ["Friends and gifts", "Friends' birthdays a week ahead, what's on sale from their wishlists, and gift claims so two people don't buy the same game."],
         ["Leaderboards", "A savings leaderboard for people who opt in, and a backlog league."]]],
       ["Giveaways and streaming", "#fbbf24", [
         ["Giveaways", "Hand out keys, Nitro, gift cards or anything else. Winners claim with a button, confirm it worked and a vouch posts for you."],
+        ["Boss fights and crates", "A boss your server attacks together, supply crates the fastest member grabs, and crates that drop on a Twitch raid."],
+        ["Battle royale reveal", "Everyone who entered gets knocked out live, a few at a time, until only the winners are left."],
         ["Encrypted prize keys", "Keys are encrypted the moment they're saved, and only the winner ever sees one."],
         ["Twitch chat entry", "Viewers enter from Twitch chat. Winners are drawn and announced in Discord."],
-        ["Stream overlays", "Giveaway, now-playing and stream-card overlays for OBS."],
+        ["Streamify", "A free app for streamers: now playing, song requests from chat or channel points, a request page and public setlists."],
+        ["Overlay studio", "Now playing, song votes, chat walls, alerts, subathon timers, wheels and more, for OBS and every popular streaming app."],
         ["Streamer hub", "Link your channel, show who's live in your server and post go-live alerts."]]],
       ["Music and tools", "#a78bfa", [
         ["SoundCloud music", "Songs and playlists in a voice channel with /play. Queue, skip votes, loop and a live now-playing card."],
         ["Radio stations", "A radio mode and a full player on the dashboard."],
         ["FanaticalGrabber", "A Chrome extension that reveals and exports your Fanatical game keys, with batch redeem for Steam."],
+        ["Short links", "Make short svcl.ink links and see how many people clicked them."],
         ["Twelve languages", "The dashboard and bot speak twelve languages."],
         ["Installable dashboard", "Add the dashboard to your phone's home screen. It works like an app."],
         ["Support desk", "Report a bug or open a ticket. Replies show up on Discord and the dashboard."]]]
@@ -118,13 +123,12 @@
     showArea(0);
 
     const shipped = [
-      ["NEW", "Indie developer corner", "A free showcase for indie games and a toolbox for Steam developers. Browsing needs no sign-in."],
-      ["AI", "The AI companion", "Ask in plain words and get pictures back: price graphs, comparisons, library stats and play plans."],
-      ["NEW", "Buy or wait", "A verdict with the reasons and a year of price history."],
-      ["NEW", "How-to guides", "Ask \"how do I get Steam verified\" and the bot answers with a picture guide on its own."],
-      ["NEW", "Server guides", "Managers write their own answers for rules, roles and channels."],
-      ["NEW", "Group posts by chat", "Ask for a looking-for-group post or an event and it makes the real thing."],
-      ["NEW", "Notes it keeps", "It remembers what you like, a few short notes, and forgets whenever you say."]
+      ["NEW", "Streamify", "A free Windows app for streamers: now playing on stream and song requests from Twitch chat, channel points or your own request page."],
+      ["NEW", "Boss fight giveaways", "Your server beats a boss together to win the loot. Every hit is an entry, and it escapes if time runs out. Works from Twitch chat and Hometown too."],
+      ["NEW", "Supply crates", "Drop a prize anyone can grab, first come first served. Hide one in your Hometown, or arm it to drop on your next Twitch raid."],
+      ["NEW", "Battle royale reveal", "Winners get revealed live, with everyone who entered knocked out a few at a time until only they're left."],
+      ["NEW", "Overlay studio", "Song votes, chat walls, subathon timers, wheels and more for OBS and every popular streaming app."],
+      ["NEW", "Hometown", "A cozy 3D town for each server with fishing, gardening, pets and snowball fights."]
     ];
     const step = (num, title, text) => h("div", { class: "lp-step" }, h("div", { class: "lp-num", text: num }), h("h3", { text: title }), h("p", { text }));
     const indieShots = h("div", { class: "lx-indie-shots" }, [["fee-calculator", "Steam fee and tax calculator", "What you keep from each sale"], ["wishlist-calculator", "Wishlist calculator", "Wishlists into likely sales"], ["capsule-analyzer", "Capsule analyzer", "Does it read at thumbnail size?"], ["next-fest-score", "Next Fest readiness score", "What to fix before the festival"]]
@@ -143,7 +147,7 @@
         h("i", { class: "lx-aurora a1" }), h("i", { class: "lx-aurora a2" }),
         h("div", { class: "lx-hero-text" },
           failed && h("div", { class: "notice warn", text: "Sign-in didn't work. Give it another go." }),
-          h("a", { class: "lx-new", href: "/ai" }, h("b", { text: "NEW" }), "Meet the AI companion", h("span", { class: "lx-beta", text: "BETA" }), h("i", { text: "→" })),
+          h("a", { class: "lx-new", href: "/streamify" }, h("b", { text: "NEW" }), "Streamify: song requests for streamers", h("i", { text: "→" })),
           h("h1", {}, "Your whole gaming life,", h("br", {}), h("span", { class: "lx-grad", text: "worth every penny" }), "."),
           h("p", { class: "lp-sub", text: "I made this bot because I kept losing track of what I'd paid for games. Now it prices your library, watches your wishlist and runs your gaming server. Free, in Discord and on the web." }),
           cta(),
@@ -181,7 +185,7 @@
 
       sec("",
         head("Fresh from the workshop", "What's new", "Everything added in the last few days."),
-        h("div", { class: "lx-new-grid" }, ...shipped.slice(0, 3).map(([tag, t, d]) => h("div", { class: "lx-newcard" }, h("b", { class: "lx-tag" + (tag === "AI" ? " ai" : ""), text: tag }), h("h3", { text: t }), h("p", { text: d })))),
+        h("div", { class: "lx-new-grid" }, ...shipped.slice(0, 6).map(([tag, t, d]) => h("div", { class: "lx-newcard" }, h("b", { class: "lx-tag" + (tag === "AI" ? " ai" : ""), text: tag }), h("h3", { text: t }), h("p", { text: d })))),
         h("p", { class: "lx-more" }, h("a", { href: "#/changelog", text: "See the full changelog →" }))),
 
       sec("",

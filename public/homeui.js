@@ -61,7 +61,15 @@
         ...(next.length ? [h("div", { class: "hm-sched-head", text: "Scheduled to post" }), ...next] : []));
     });
 
-    app.replaceChildren(h("div", { class: "hm" }, head, sfyCard, stats, h("div", { class: "hm-cols" }, left, right), h("div", { class: "hm-cols even" }, servers, soonCard), studioCard));
+    // Newer things worth a look, so people find them without digging through the menu.
+    const fresh = (icon, title, text, href) => h("a", { class: "hm-try", href }, h("span", { class: "hm-try-ic", text: icon }), h("b", { text: title }), h("span", { text }));
+    const tryCard = card("Try something new", ["What's new", "#/changelog"], h("div", { class: "hm-try-grid" },
+      fresh("👹", "Boss fight giveaways", "Your server beats a boss together. Every hit is an entry.", "#/giveaways"),
+      fresh("🎁", "Supply crates", "First to grab it wins. Hide one in Hometown or drop it on a raid.", "#/giveaways"),
+      fresh("🧩", "Overlay studio", "Song votes, chat walls, timers and more for your stream.", "#/overlays"),
+      fresh("🏡", "Hometown", "A cozy 3D town for your server: fish, garden and build.", "/town"),
+      fresh("🔗", "Short links", "Make svcl.ink links and see who clicked.", "#/links")));
+    app.replaceChildren(h("div", { class: "hm" }, head, sfyCard, stats, h("div", { class: "hm-cols" }, left, right), tryCard, h("div", { class: "hm-cols even" }, servers, soonCard), studioCard));
 
     // Free games come from their own list, already cached for everyone.
     api("/api/free").then(d => {
