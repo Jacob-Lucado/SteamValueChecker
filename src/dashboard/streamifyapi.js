@@ -95,7 +95,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         } catch { rel = { at: now() - 4 * 60_000, data: rel.data }; } // try again in a minute, keep what we had
         return rel.data;
     }
-    let xmlCache = { at: 0, body: null };
+    let xmlCache = { at: 0, body: null }, lastPing = 0;
     async function updateXml() {
         if (xmlCache.body && now() - xmlCache.at < 5 * 60_000) return xmlCache.body;
         const r = await latestRelease();
@@ -152,6 +152,13 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             const buf = await readFile(join(publicDir, "streamify-logo.png")).catch(() => null);
             if (!buf) throw new HttpError(404, "Not found.");
             send(res, 200, buf, { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" }); return true;
+        }
+        // The release workflow pings this right after publishing, so the update feed switches to the new version at once.
+        // It only makes us re-read GitHub's public release info (at most every 20 seconds), so it needs no secret.
+        if (req.method === "POST" && path === "/streamify/release-published") {
+            if (now() - lastPing > 20_000) { lastPing = now(); rel = { at: 0, data: rel.data }; xmlCache = { at: 0, body: null }; }
+            const r = await latestRelease();
+            json(res, 200, { ok: true, tag: r?.tag ?? null }); return true;
         }
         if (req.method === "GET" && /^\/streamify\/update(-beta|-dev)?\.xml$/.test(path)) { send(res, 200, await updateXml(), { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=600" }); return true; }
         if (req.method === "GET" && path === "/streamify/download") {
