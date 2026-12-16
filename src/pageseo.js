@@ -6,6 +6,10 @@ export const PAGE_SEO = {
         title: "Streamify: free song requests and now playing overlay for Twitch",
         desc: "Let your chat pick the music. Streamify shows what you're playing on stream and takes song requests with !sr or channel points, from Spotify, YouTube Music or SoundCloud. Free for streamers.",
         alt: "Streamify: your chat picks the music. A now playing card and Twitch chat requesting songs",
+        ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Streamify", applicationCategory: "MultimediaApplication", operatingSystem: "Windows 10, Windows 11",
+            description: "Now playing overlays and Twitch song requests (!sr, channel points and a request page) for Spotify, YouTube Music and SoundCloud.",
+            url: "https://steamvaluechecker.com/streamify", image: "https://steamvaluechecker.com/page-streamify.jpg", downloadUrl: "https://steamvaluechecker.com/streamify",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, author: { "@type": "Person", name: "Jacob Lucado" } }],
         faq: [
             ["What is Streamify?", "A free Windows app for streamers. It shows the song you're playing on stream and lets your Twitch chat request songs with !sr, channel points or a request page."],
             ["Which music players does it work with?", "Spotify, YouTube Music (through Pear Desktop) and SoundCloud. With SoundCloud it can play your own likes or playlists between requests."],
