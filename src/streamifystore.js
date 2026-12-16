@@ -170,7 +170,7 @@ export function streamifyStore({ run, get, all, clean, now }) {
         takeWebRequests(userId, limit = 5) {
             const rows = all("SELECT id, track, by_name FROM streamify_webreq WHERE user_id = ? AND status = 'pending' ORDER BY id LIMIT ?", String(userId), limit);
             for (const r of rows) run("UPDATE streamify_webreq SET status = 'taken' WHERE id = ?", r.id);
-            run("UPDATE streamify_webreq SET status = 'failed', message = 'Streamify didn\'t answer in time.', done_at = ? WHERE user_id = ? AND status = 'taken' AND created < ?", now(), String(userId), now() - 10 * 60_000);
+            run("UPDATE streamify_webreq SET status = 'failed', message = ?, done_at = ? WHERE user_id = ? AND status = 'taken' AND created < ?", "Streamify didn't answer in time.", now(), String(userId), now() - 10 * 60_000);
             return rows;
         },
         reportWebRequest(userId, id, ok, message) { run("UPDATE streamify_webreq SET status = ?, message = ?, done_at = ? WHERE id = ? AND user_id = ?", ok ? "ok" : "failed", String(message ?? "").slice(0, 200), now(), Number(id), String(userId)); },
