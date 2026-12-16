@@ -2,6 +2,18 @@
 // preview in search and in link cards. Each one gets its own title, description, preview picture and short answers here.
 // The pictures are public/page-<slug>.jpg.
 export const PAGE_SEO = {
+    streamify: {
+        title: "Streamify: free song requests and now playing overlay for Twitch",
+        desc: "Let your chat pick the music. Streamify shows what you're playing on stream and takes song requests with !sr or channel points, from Spotify, YouTube Music or SoundCloud. Free for streamers.",
+        alt: "Streamify: your chat picks the music. A now playing card and Twitch chat requesting songs",
+        faq: [
+            ["What is Streamify?", "A free Windows app for streamers. It shows the song you're playing on stream and lets your Twitch chat request songs with !sr, channel points or a request page."],
+            ["Which music players does it work with?", "Spotify, YouTube Music (through Pear Desktop) and SoundCloud. With SoundCloud it can play your own likes or playlists between requests."],
+            ["Does it work with OBS?", "Yes. The overlays are browser sources, so they work in OBS, Streamlabs, XSplit, Meld, vMix, TikTok LIVE Studio and other streaming apps."],
+            ["Can I control what gets requested?", "Yes. You can block artists, songs or users, skip explicit songs, cap song length and set how many requests each viewer gets."],
+            ["Is Streamify free?", "Yes, it's free to download and use."]
+        ]
+    },
     support: {
         title: "Support and help | Steam Value Checker",
         desc: "Get help with the Steam Value Checker Discord bot: open a support ticket, report a bug or suggest a feature. A real person replies, and it's free.",
