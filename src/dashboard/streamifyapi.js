@@ -233,7 +233,9 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
                     requester: pick(q, "Requester", "requester"), albumcover: pick(q, "Albumcover", "albumcover"), player: pick(q, "PlayerType", "playerType"), streamId: pick(q, "StreamId", "streamId") ?? body?.streamId
                 });
                 const row = db.streamifyQueue(a.userId).find(r => r.id === id);
-                ok(res, row ? requestView(row, a.uuid) : {}); return true;
+                // Always hand back the full request, even if it already rolled out of the open queue.
+                ok(res, requestView(row ?? { id, trackid: pick(q, "Trackid", "trackid"), artist: pick(q, "Artist", "artist") ?? "", title: pick(q, "Title", "title") ?? "", length: pick(q, "Length", "length"),
+                    requester: pick(q, "Requester", "requester"), albumcover: pick(q, "Albumcover", "albumcover"), player: pick(q, "PlayerType", "playerType"), stream_id: pick(q, "StreamId", "streamId") }, a.uuid)); return true;
             }
             case "PATCH /queue": {
                 const a = who(req), id = Number(pick(body, "queueid", "Queueid"));
