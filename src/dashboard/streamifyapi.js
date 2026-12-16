@@ -24,7 +24,7 @@ const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&
 export const requestView = (r, uuid) => ({ queueid: r.id, uuid, trackid: r.trackid ?? "", artist: r.artist, title: r.title, length: r.length ?? "", requester: r.requester ?? "",
     albumcover: r.albumcover ?? "", playerType: r.player ?? "", streamId: r.stream_id ?? "" });
 
-export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter, now = () => Date.now(), publicDir, twitchClientId = process.env.TWITCH_CLIENT_ID ?? "", fetchImpl = globalThis.fetch, origin = "https://steamvaluechecker.com" }) {
+export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter, square = null, now = () => Date.now(), publicDir, twitchClientId = process.env.TWITCH_CLIENT_ID ?? "", fetchImpl = globalThis.fetch, origin = "https://steamvaluechecker.com" }) {
     // Short-lived access tokens handed out by /auth. Memory only: after a restart the app gets a 401 and signs in again by itself.
     const access = new Map();
     const help = createStreamifyHelp({ publicDir });
@@ -107,6 +107,19 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         } catch { notesCache.at = now() - 4 * 60_000; }
         return notesCache.list ?? [];
     }
+    const tipHits = new Map();
+    function supportPage(thanks, err) {
+        const amounts = [3, 5, 10, 25];
+        const body = thanks
+            ? `<h1>Thank you! 💙</h1><p>Your support keeps Streamify running and getting better. It means a lot.</p>`
+            : `<h1>Support Streamify</h1><p>Streamify is free and always will be. If it makes your streams better, you can chip in toward hosting and the time that goes into new features. Nothing gets unlocked; it's just a thank-you.</p>
+${err ? `<p class="err">${escHtml(err)}</p>` : ""}<div class="amts">${amounts.map(a => `<a class="amt" href="/streamify/support/go?amount=${a}">$${a}</a>`).join("")}</div>
+<form method="get" action="/streamify/support/go"><label for="a">Or pick your own</label><div class="row"><span>$</span><input id="a" name="amount" type="number" min="1" max="500" step="1" placeholder="15" required><button type="submit">Chip in</button></div></form>
+<p class="fine">Payments are handled by Square. This site never sees your card.</p>`;
+        return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Support Streamify</title><link rel="icon" href="/streamify/logo.png">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(1000px 520px at 20% -10%,#1d2a44 0,#0b0f17 60%);color:#e6edf6;font:15px/1.55 "Segoe UI",system-ui,sans-serif}main{width:min(480px,calc(100vw - 32px));background:#111826;border:1px solid #233049;border-radius:18px;padding:28px}img{width:56px;height:56px;border-radius:14px}h1{margin:12px 0 6px;font-size:22px}p{color:#a9b4c6;margin:0 0 14px}.amts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.amt{display:block;text-align:center;padding:14px 0;border-radius:12px;background:#1a2740;border:1px solid #2d4470;color:#fff;font-weight:800;font-size:18px;text-decoration:none}.amt:hover{background:#25385c;border-color:#6f9cf6}label{display:block;color:#a9b4c6;font-size:13px;margin-bottom:6px}.row{display:flex;gap:8px;align-items:center}.row span{color:#a9b4c6}input{flex:1;background:#0b111c;border:1px solid #233049;border-radius:10px;color:#fff;padding:10px;font:inherit}button{background:#6f9cf6;color:#06121e;border:0;border-radius:10px;padding:10px 16px;font-weight:800;font:inherit;font-weight:800;cursor:pointer}.err{background:#2a1d12;border:1px solid #5a3a1a;color:#f5c58a;border-radius:10px;padding:10px 12px}.fine{font-size:12px;color:#7f8ba0;margin:16px 0 0}</style></head>
+<body><main><img src="/streamify/logo.png" alt="">${body}</main></body></html>`;
+    }
     function notesPage(list) {
         const day = d => { try { return new Date(d).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); } catch { return ""; } };
         // Older releases were published with only a "Full Changelog" line; those just say there are small fixes.
@@ -178,6 +191,24 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         }
         // The release workflow pings this right after publishing, so the update feed switches to the new version at once.
         // It only makes us re-read GitHub's public release info (at most every 20 seconds), so it needs no secret.
+        // ----- tips: a small page with amounts, each one opens a Square checkout -----
+        if (req.method === "GET" && path === "/streamify/support") {
+            const html = supportPage(url.searchParams.get("thanks") === "1", url.searchParams.get("err") || "");
+            send(res, 200, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": pageCsp(html) + "; form-action 'self'" }); return true;
+        }
+        if (req.method === "GET" && path === "/streamify/support/go") {
+            const ip = clientIp(req) ?? "?", t = now(), hits = (tipHits.get(ip) ?? []).filter(x => t - x < 60_000);
+            const back = m => { res.writeHead(303, { Location: `/streamify/support?err=${encodeURIComponent(m)}` }); res.end(); };
+            if (hits.length >= 8) return back("Slow down a little and try again in a minute."), true;
+            hits.push(t); tipHits.set(ip, hits); if (tipHits.size > 5000) tipHits.clear();
+            const dollars = Number(String(url.searchParams.get("amount") ?? "").replace(/[^0-9.]/g, ""));
+            try {
+                if (!square?.enabled) throw new Error("Tips aren't switched on right now. Thanks for thinking of it!");
+                const go = await square.donate({ cents: dollars * 100, project: "Streamify", redirectUrl: `${origin}/streamify/support?thanks=1` });
+                res.writeHead(303, { Location: go }); res.end();
+            } catch (e) { back(String(e?.message ?? "Square couldn't start the checkout.").slice(0, 120)); }
+            return true;
+        }
         if (req.method === "GET" && path === "/streamify/notes") {
             const html = notesPage(await releaseNotes());
             send(res, 200, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": pageCsp(html) }); return true;

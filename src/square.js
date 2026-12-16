@@ -42,6 +42,25 @@ export function createSquare({ accessToken, locationId, signatureKey, sandbox = 
         return url;
     }
 
+    /**
+     * A one-off tip toward a project, any amount from $1 to $500. Nothing is unlocked by it, so the reference doesn't match a pass
+     * and the webhook leaves it alone.
+     */
+    async function donate({ cents, project = "Streamify", redirectUrl }) {
+        if (!enabled) throw new Error("Tips through Square aren't switched on yet.");
+        const amount = Math.round(Number(cents));
+        if (!Number.isFinite(amount) || amount < 100 || amount > 50_000) throw new Error("Pick an amount from $1 to $500.");
+        const r = await call("POST", "/v2/online-checkout/payment-links", {
+            idempotency_key: randomUUID(),
+            order: { location_id: locationId, reference_id: `tip:${String(project).toLowerCase().replace(/[^a-z0-9]/g, "")}`.slice(0, 40),
+                line_items: [{ name: `Support ${project}`, quantity: "1", base_price_money: { amount, currency: "USD" }, note: "A tip toward hosting and development. Thank you!" }] },
+            checkout_options: { redirect_url: redirectUrl, ask_for_shipping_address: false }
+        });
+        const url = r?.payment_link?.url;
+        if (!url) throw new Error("Square didn't give back a checkout page.");
+        return url;
+    }
+
     /** Square signs notificationUrl + body with the webhook key (HMAC-SHA256, base64). */
     function verify(rawBody, signature) {
         if (!signatureKey || !signature) return false;
@@ -72,5 +91,5 @@ export function createSquare({ accessToken, locationId, signatureKey, sandbox = 
         return { paymentId: String(r.payment_id), cents: Number(r.amount_money?.amount ?? 0) };
     }
 
-    return { enabled, checkout, verify, paidPass, refund, notificationUrl };
+    return { enabled, checkout, donate, verify, paidPass, refund, notificationUrl };
 }

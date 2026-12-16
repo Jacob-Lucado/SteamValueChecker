@@ -850,7 +850,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         return (config.trustProxy && fwd.length ? fwd[fwd.length - 1] : req.socket.remoteAddress) ?? "unknown";
     };
     // Streamify's online side (the desktop music app's API and its public pages)
-    const streamifyApi = createStreamifyApi({ db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin });
+    const streamifyApi = createStreamifyApi({ db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin, square });
     const shortLinks = createShortLinks({ db, session, send, origin, shortUrl: config.shortUrl ?? null, limiter: shortLinkLimit, clientIp, ownerId: config.ownerId, now });
     // ----- Hometown: who may walk into a server's town (members of that server, where the bot is too) -----
     let town = null;
