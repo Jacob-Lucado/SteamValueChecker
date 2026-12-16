@@ -163,6 +163,14 @@
           h("p", { class: "muted small", text: "It's in beta. It can be wrong, so check a price before you buy." })),
         h("div", { class: "lx-ai-shots", "aria-hidden": "true" }, ...aiShots)),
 
+      sec("lx-sfy",
+        h("div", { class: "lx-sfy-text" },
+          h("div", { class: "lx-ai-badges" }, h("span", { class: "lx-beta big lx-sfy-new", text: "NEW" }), h("span", { class: "lx-kick", text: "For streamers" })),
+          h("h2", {}, "Streamify: ", h("span", { class: "lx-sfy-g", text: "your chat picks the music" })),
+          h("p", { class: "lp-sub", text: "A free Windows app that shows what you're playing on stream and takes song requests from Twitch chat, channel points or your own request page. Spotify, YouTube Music and SoundCloud." }),
+          h("div", { class: "lp-cta" }, h("a", { class: "btn blue big", href: "/streamify", text: "Get Streamify" }), h("a", { class: "btn gray big", href: "/streamify/help/", text: "How it works" }))),
+        h("a", { class: "lx-sfy-shot", href: "/streamify", "aria-label": "Streamify" }, h("img", { src: "/page-streamify.jpg?v=1", alt: "Streamify: a now playing card and Twitch chat requesting songs", loading: "lazy" }))),
+
       sec("lx-indie",
         h("div", { class: "lx-indie-text" },
           h("span", { class: "lx-kick", text: "Indie corner" }),

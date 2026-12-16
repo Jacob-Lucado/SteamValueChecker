@@ -33,6 +33,11 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
         };
     }
     return {
+        /** For visitors who aren't signed in: just the latest release, for the download button. */
+        "GET /api/streamify/public": async () => {
+            const release = await latestRelease().catch(() => null);
+            return { release: release ? { tag: release.tag, name: release.name, published: release.published, download: release.exe || release.zip ? "/streamify/download" : null, exe: Boolean(release.exe), size: release.size ?? null } : null };
+        },
         "GET /api/streamify": async req => {
             const s = session(req);
             const release = await latestRelease().catch(() => null);

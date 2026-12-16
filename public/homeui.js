@@ -48,6 +48,11 @@
     // Creator Studio: your latest designs and what's scheduled to post
     const studioBox = h("div", { class: "hm-designs" }, h("p", { class: "hm-muted", text: "Loading…" }));
     const studioCard = card("Creator Studio", ["Open the studio", "/creator-studio"], studioBox);
+    // New: Streamify, the streamer music app. A banner that links to its page.
+    const sfyCard = h("a", { class: "hm-sfy", href: "/streamify" },
+      h("img", { src: "/streamify/logo.png", alt: "", width: "56", height: "56" }),
+      h("div", {}, h("b", {}, "Streamify ", h("span", { class: "hm-sfy-tag", text: "NEW" })), h("span", { text: "Now playing and Twitch song requests for your stream, with Spotify, YouTube Music or SoundCloud. Free." })),
+      h("span", { class: "hm-sfy-go", text: "Check it out →" }));
     Promise.all([api("/api/studio/projects").catch(() => ({ projects: [] })), api("/api/studio/schedule").catch(() => ({ posts: [] }))]).then(([{ projects }, { posts }]) => {
       const tiles = projects.slice(0, 4).map(p => h("a", { class: "hm-design", href: "/creator-studio?design=" + p.id, title: "Open " + p.name },
         p.thumb ? h("img", { src: p.thumb, alt: "" }) : h("span", { text: "✦" }), h("b", { text: p.name })));
@@ -56,7 +61,7 @@
         ...(next.length ? [h("div", { class: "hm-sched-head", text: "Scheduled to post" }), ...next] : []));
     });
 
-    app.replaceChildren(h("div", { class: "hm" }, head, stats, h("div", { class: "hm-cols" }, left, right), h("div", { class: "hm-cols even" }, servers, soonCard), studioCard));
+    app.replaceChildren(h("div", { class: "hm" }, head, sfyCard, stats, h("div", { class: "hm-cols" }, left, right), h("div", { class: "hm-cols even" }, servers, soonCard), studioCard));
 
     // Free games come from their own list, already cached for everyone.
     api("/api/free").then(d => {

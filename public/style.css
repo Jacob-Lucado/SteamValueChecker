@@ -3192,3 +3192,37 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .ovs-url { flex: 1; min-width: 0; font-size: 12px; }
 .sfy-setlist { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line, rgba(148,176,214,.14)); }
 .ovs-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; } .ovs-gname { width: 100%; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted, #8396ad); } .ovs-kits input { width: 100%; margin: 6px 0; }
+
+/* Streamify page for visitors who aren't signed in */
+.sfy-banner { display: block; width: 100%; max-width: 1200px; aspect-ratio: 1200 / 630; height: auto; border-radius: 18px; margin: 18px 0; border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.sfy-signbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px; border-radius: 16px; background: linear-gradient(90deg, rgba(79,166,255,.14), rgba(124,108,255,.14)); border: 1px solid rgba(124,108,255,.4); margin: 18px 0; }
+.sfy-signbar b { color: var(--white); font-size: 1.05rem; }
+.sfy-h { margin: 30px 0 12px; }
+.sfy-feats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 14px; }
+.sfy-feat { padding: 18px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.sfy-feat h3 { margin: 4px 0 0; color: var(--white); }
+.sfy-feat p { margin: 0; flex: 1; }
+.sfy-feat-ic { font-size: 1.8rem; line-height: 1; }
+.sfy-lock { align-self: flex-start; margin-top: 8px; font-size: .85rem; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: rgba(124,108,255,.16); border: 1px solid rgba(124,108,255,.4); color: #c7bfff; text-decoration: none; }
+.sfy-lock:hover { background: rgba(124,108,255,.28); }
+.sfy-steps-big li { margin: 8px 0; font-size: 1.02rem; }
+
+/* Streamify spotlight on the home page */
+.lx-sfy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 32px; align-items: center; padding: 30px; border-radius: 24px; background: radial-gradient(600px 300px at 90% 0%, rgba(124,108,255,.22), transparent 70%), radial-gradient(500px 260px at 0% 100%, rgba(79,166,255,.16), transparent 70%), var(--panel); border: 1px solid rgba(124,108,255,.35); }
+.lx-sfy h2 { margin: 10px 0; }
+.lx-sfy-g { background: linear-gradient(90deg, #86c8fb, #a596ff 60%, #ff8fb1); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lx-sfy-new { background: linear-gradient(90deg, #4fa6ff, #7c6cff) !important; color: #fff !important; }
+.lx-sfy-shot img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; border-radius: 16px; box-shadow: 0 24px 70px rgba(0,0,0,.45); transition: transform .25s; }
+.lx-sfy-shot:hover img { transform: translateY(-4px) rotate(-.4deg); }
+@media (max-width: 860px) { .lx-sfy { grid-template-columns: 1fr; padding: 20px; } }
+@media (prefers-reduced-motion: reduce) { .lx-sfy-shot img { transition: none; } }
+
+.hm-sfy { display: flex; align-items: center; gap: 16px; margin: 14px 0; padding: 14px 18px; border-radius: 16px; text-decoration: none; color: inherit; background: linear-gradient(90deg, rgba(79,166,255,.16), rgba(124,108,255,.18) 60%, rgba(255,143,177,.12)); border: 1px solid rgba(124,108,255,.4); transition: border-color .2s, transform .2s; }
+.hm-sfy:hover { border-color: #a596ff; transform: translateY(-1px); }
+.hm-sfy img { border-radius: 12px; flex: none; }
+.hm-sfy > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.hm-sfy b { color: var(--white); font-size: 1.1rem; }
+.hm-sfy > div > span { color: var(--muted); font-size: .92rem; }
+.hm-sfy-tag { font-size: 10px; font-weight: 900; letter-spacing: .14em; padding: 2px 8px; border-radius: 999px; background: linear-gradient(90deg, #4fa6ff, #7c6cff); color: #fff; vertical-align: middle; margin-left: 4px; }
+.hm-sfy-go { font-weight: 800; color: #a596ff; white-space: nowrap; }
+@media (max-width: 640px) { .hm-sfy-go { display: none; } }

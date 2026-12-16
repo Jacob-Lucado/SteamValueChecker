@@ -183,6 +183,39 @@
         h("p", { class: "muted small", text: "Your song history is kept for about a year so stats and the recap work. Delete it any time above; unlinking keeps it, deleting your account removes it." }));
     }
 
+    async function publicView() {
+      const SIGN = "/auth/login?next=streamify";
+      app.replaceChildren(pageHead("Streamify", "Now playing and song requests for your stream. Free."), h("div", { class: "muted", text: "Loading…" }));
+      try { d = await api("/api/streamify/public"); } catch { d = { release: null }; }
+      drawHero();
+      const lock = text => h("a", { class: "sfy-lock", href: SIGN }, "🔒 ", text);
+      const feat = (icon, title, text, locked) => h("div", { class: "sfy-feat" }, h("div", { class: "sfy-feat-ic", text: icon }), h("h3", { text: title }), h("p", { class: "muted", text }), locked ? lock(locked) : null);
+      const signBar = h("div", { class: "sfy-signbar" },
+        h("div", {}, h("b", { text: "Sign in to unlock the dashboard" }), h("div", { class: "muted small", text: "Link the app, get your request page and setlist, add overlays in one click and see your stats. Free, with your Discord account." })),
+        h("a", { class: "btn blue", href: SIGN, text: "Sign in with Discord" }));
+      app.replaceChildren(pageHead("Streamify", "Now playing and song requests for your stream. Free."), hero,
+        h("img", { class: "sfy-banner", src: "/page-streamify.jpg?v=1", alt: "Streamify: your chat picks the music", loading: "lazy" }),
+        signBar,
+        h("h2", { class: "sfy-h", text: "What it does" }),
+        h("div", { class: "sfy-feats" },
+          feat("🎵", "Now playing on stream", "Shows the song you're playing from Spotify, YouTube Music or SoundCloud, with the cover and a progress bar. Works in OBS, Streamlabs, Meld and other streaming apps.", "Sign in to add the overlay"),
+          feat("💬", "Song requests from chat", "Viewers type !sr with a song name or link, or spend channel points. Streamify finds it, checks your rules and lines it up.", null),
+          feat("🌐", "Your own request page", "A page on this site where viewers sign in with Discord and send songs straight to the app, even if they never open chat.", "Sign in to get your page"),
+          feat("📋", "Public setlists", "Every stream gets a page with each song you played, who asked for it, and chat's ratings.", "Sign in to turn it on"),
+          feat("📊", "Stats and recaps", "Your top songs, top requesters and a day-by-day recap of every stream.", "Sign in to see yours"),
+          feat("☁️", "SoundCloud between requests", "Play your own likes or playlists while nobody's requesting, with crossfade and shuffle.", null),
+          feat("🚫", "You stay in control", "Block artists, songs or users, skip explicit songs, cap song length and set limits per viewer.", null),
+          feat("🧩", "Overlay studio", "Song votes, recent songs, top requests, a request ticker and more, all styled your way.", "Sign in to open the studio")),
+        h("h2", { class: "sfy-h", text: "How it works" }),
+        h("ol", { class: "sfy-steps sfy-steps-big" },
+          h("li", {}, h("b", { text: "Download and open Streamify." }), " It walks you through connecting your music and Twitch."),
+          h("li", {}, h("b", { text: "Sign in here and link the app." }), " One token connects your song and queue to your account."),
+          h("li", {}, h("b", { text: "Add an overlay and go live." }), " Your chat starts picking the music.")),
+        h("div", { class: "sfy-signbar sfy-signbar-end" },
+          h("div", {}, h("b", { text: "Ready when you are" }), h("div", { class: "muted small", text: "Download the app, then sign in to link it." })),
+          h("div", { class: "row" }, d.release && d.release.download ? h("a", { class: "btn gray", href: d.release.download, text: "Download for Windows" }) : null, h("a", { class: "btn blue", href: SIGN, text: "Sign in with Discord" }))));
+    }
+
     function drawAll() { drawHero(); drawLink(); drawNow(); drawQueue(); drawStats(); drawChat(); drawWebReq(); drawOverlays(); drawAbout(); }
 
     async function load(first) {
@@ -194,6 +227,9 @@
       clearTimeout(poll);
       poll = setTimeout(() => { if (document.body.contains(nowBox)) load(false); }, 15_000); // keeps the song and queue fresh while the page is open
     }
+
+    // Not signed in: show what Streamify does, with the download, and a nudge to sign in on each part that needs an account.
+    if (!ctx.state || !ctx.state.me) return publicView();
 
     app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."), h("div", { class: "muted", text: "Loading…" }));
     await load(true);
