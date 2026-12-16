@@ -104,6 +104,8 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             try { const x = await fetchImpl(r.updateXml, { signal: AbortSignal.timeout(10_000) }); if (x.ok) body = (await x.text()).slice(0, 20_000); } catch { /* fall through */ }
             // The updater reads <version> as a plain 1.2.3(.4) number. Builds stamp "1.0.4+<commit>", which it can't read,
             // so it silently gave up and never offered the update. Keep only the numbers.
+            // Release notes open the Streamify page on our site, not the code host.
+            if (body) body = body.replace(/<changelog>[^<]*<\/changelog>/i, `<changelog>${origin}/streamify</changelog>`);
             if (body) body = body.replace(/<version>\s*v?([\d.]+)[^<]*<\/version>/i, (_, v) => `<version>${v.split(".").concat(["0", "0", "0"]).slice(0, Math.max(3, v.split(".").length)).join(".")}</version>`);
         }
         // No release yet: a version nobody is below, so the app never offers an update that isn't there
