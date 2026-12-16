@@ -25,9 +25,7 @@ import { viewRows } from "./wishlist.js";
 import { inventoryDigestLines, userCurrency } from "./market.js";
 import { libraryView } from "./library.js";
 
-const MAX_EMBEDS = 10; // Discord's limit per message
 const MAX_CARDS = 5; // alerts with their own button row: Discord allows 5 rows per message
-const EPS = 0.005;
 const GROUP_REPING_MS = 14 * 86400_000;
 
 const chunked = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));

@@ -42,7 +42,6 @@
       try { const n = new Notification(title, { body, tag }); n.onclick = () => { root.focus(); location.hash = "#/chat"; root.AdminOS?.open?.("chat"); n.close(); }; } catch { /* some browsers need a service worker */ }
     }
   }
-  const baseTitle = document.title;
   function setTitleCount(n) { live.total = n; if (!/^\(\d+\) /.test(document.title) && !n) return; document.title = (n ? `(${n}) ` : "") + document.title.replace(/^\(\d+\) /, ""); }
   /** Runs for the whole time the panel is open, even when the chat window is closed. */
   function watch({ api, toast }) {

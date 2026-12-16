@@ -6,7 +6,7 @@
   const ago = ms => { if (!ms) return ""; const d = Math.max(0, Date.now() - ms), m = Math.round(d / 60000); return m < 60 ? `${Math.max(1, m)} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} d ago`; };
 
   function view(ctx) {
-    const { h, api, app, state, navigate, pageHead, toast, busy } = ctx;
+    const { h, api, app, state, pageHead, toast, busy } = ctx;
     if (!state.me) { app.replaceChildren(pageHead("Dev panel", "Sign in to open the panel."), h("a", { class: "btn green", href: "/auth/login?next=devpanel", text: "Sign in with Discord" })); return; }
     let data = null, tab = (new URLSearchParams(location.search).get("tab") || "overview");
     const TABS = [["overview", "Overview"], ["requests", "Key requests"], ["keys", "Key pool"], ["news", "News"]];

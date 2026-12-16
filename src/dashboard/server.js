@@ -757,7 +757,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         const cache = new Map(), names = new Map(servers.map(g => [g.id, g.name])), shared = new Map();
         return items.map(i => {
             if (!cache.has(i.author)) { cache.set(i.author, authorCard(i.author)); shared.set(i.author, db.userGuildIds(i.author).filter(g => names.has(g)).map(g => ({ id: g, name: names.get(g) })).slice(0, 2)); }
-            const { author, slug, guild, ...rest } = i;
+            const { author, slug: _slug, guild: _guild, ...rest } = i;
             return { ...rest, own: author === viewerId, by: cache.get(i.author), art: i.appid ? steamArt(i.appid) : null, servers: shared.get(i.author) };
         });
     };

@@ -4,7 +4,7 @@ import { UserError } from "../errors.js";
 import { roleIsSafe } from "../servertools.js";
 
 export function createFormRoutes(ctx) {
-    const { cooldown, db, forms, guildFor, isManager, isOwner, rest, session } = ctx;
+    const { cooldown, forms, guildFor, isManager, isOwner, rest, session } = ctx;
     const need = () => { if (!forms) throw new HttpError(503, "Forms are not available right now."); };
     const must = (req, id) => {
         need();

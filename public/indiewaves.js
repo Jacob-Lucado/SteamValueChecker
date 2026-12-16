@@ -3,7 +3,7 @@
 // from one set to the next when you move. It stands still if you've asked your device for less motion, and pauses in a background tab.
 (function (root) {
   "use strict";
-  let bound = null, ro = null, canvas = null, ctx = null, raf = 0, t0 = 0, w = 0, h = 0, dpr = 1, still = false, last = 0, energy = 0;
+  let bound = null, ro = null, canvas = null, ctx = null, raf = 0, w = 0, h = 0, dpr = 1, still = false, last = 0, energy = 0;
   // Music: the radio tells us where the track is while it plays. We can't hear the audio (it plays inside SoundCloud's own frame), so the
   // lines pulse on a steady beat worked out from the track and its position, with louder and calmer stretches. No updates for a moment means it's stopped.
   let song = null;
@@ -69,7 +69,7 @@
     still = Boolean(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
     canvas = document.createElement("canvas"); canvas.id = "ix-waves"; canvas.setAttribute("aria-hidden", "true");
     document.body.prepend(canvas); ctx = canvas.getContext("2d"); if (!ctx) { stop(); return; } if (host) attach(host);
-    t0 = performance.now(); size(); root.addEventListener("resize", size); document.addEventListener("visibilitychange", onVis); raf = root.requestAnimationFrame(frame);
+    size(); root.addEventListener("resize", size); document.addEventListener("visibilitychange", onVis); raf = root.requestAnimationFrame(frame);
   }
   function onVis() { if (!canvas || still) return; if (document.hidden) root.cancelAnimationFrame(raf); else raf = root.requestAnimationFrame(frame); }
   function stop() {

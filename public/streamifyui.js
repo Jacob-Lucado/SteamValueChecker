@@ -4,9 +4,8 @@
 (function (root) {
   "use strict";
   async function view(ctx) {
-    const { api, app, busy, ext, h, pageHead, toast } = ctx;
+    const { api, app, busy, h, pageHead, toast } = ctx;
     const ago = ms => { const s = Math.round((Date.now() - ms) / 1000); if (s < 60) return "just now"; const m = Math.round(s / 60); if (m < 60) return m + " min ago"; const hr = Math.round(m / 60); if (hr < 48) return hr + " h ago"; return Math.round(hr / 24) + " days ago"; };
-    const when = ms => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const art = (src, cls) => src ? h("img", { src, alt: "", class: cls, loading: "lazy", referrerpolicy: "no-referrer" }) : h("div", { class: cls + " sfy-noart", text: "♪" });
     let d = null, poll = 0, recapDay = null;
 

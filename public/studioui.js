@@ -2658,7 +2658,7 @@
       const msg = el("textarea", { placeholder: "Say something about it", maxlength: "500", rows: "3" });
       msg.value = `Made this in the Creator Studio ✦`;
       form.append(el("label", { class: "cs-field" }, "Your post", msg), done,
-        go("Share it", async () => { const r = await S.api("/api/social/post", { body: msg.value.trim() || "✦", image: data }); done.replaceChildren(el("div", { class: "cs-done" }, "✓ Shared on your feed. ", el("a", { href: "/feed", text: "See it" }))); }));
+        go("Share it", async () => { await S.api("/api/social/post", { body: msg.value.trim() || "✦", image: data }); done.replaceChildren(el("div", { class: "cs-done" }, "✓ Shared on your feed. ", el("a", { href: "/feed", text: "See it" }))); }));
       return;
     }
     if (u.id === "background") {

@@ -3,7 +3,6 @@
 import { UserError } from "./errors.js";
 import { parseEmoji, parseOptions, getStarboard, cleanStarboard, getSuggestCfg, cleanSuggest, SUGGEST_STATUS, saveTagChecked, cleanTagName, roleIsSafe } from "./servertools.js";
 
-const EPH = 64n;
 const MANAGE = 0x20n, ADMIN = 0x8n;
 const eph = (i, p) => (i.deferred || i.replied ? i.editReply(p) : i.reply({ ...(typeof p === "string" ? { content: p } : p), flags: 64 }));
 const isManager = i => Boolean(i.memberPermissions?.has?.(MANAGE) || i.memberPermissions?.has?.(ADMIN));

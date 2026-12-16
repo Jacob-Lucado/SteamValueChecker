@@ -31,7 +31,7 @@
       target.style.setProperty(key, `rgb(${Math.round(A[0] * ka + B[0] * kb)},${Math.round(A[1] * ka + B[1] * kb)},${Math.round(A[2] * ka + B[2] * kb)})`);
     }
   }
-  let state = null, offset = 0, poll = 0, lastCount = null;
+  let state = null, offset = 0, poll = 0, lastCount = null; // poll: the pending refresh timer
   const ago = at => { const m = Math.max(0, Math.round((Date.now() + offset - at) / 60000)); return m < 1 ? "now" : m < 60 ? m + "m ago" : Math.round(m / 60) + "h ago"; };
   const SOC = { twitch: ["T", "#9146ff"], youtube: ["▶", "#ff0033"], x: ["𝕏", "#111111"], tiktok: ["♪", "#111111"], instagram: ["◎", "linear-gradient(45deg,#f58529,#dd2a7b,#8134af)"], discord: ["D", "#5865f2"], kick: ["K", "#53fc18"], bluesky: ["🦋", "#1185fe"], website: ["🌐", "#334155"] };
 

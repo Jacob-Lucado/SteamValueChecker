@@ -13,7 +13,7 @@
     return store.get(KEY) === "os" && root.innerWidth >= 900 && root.self === root.top;
   };
   const setMode = m => { store.set(KEY, m); root.location.reload(); };
-  let on = false, cfg = null, desk, layer, bar, tasks, startMenu, wins = new Map(), z = 10, cascade = 0, h;
+  let on = false, cfg = null, desk, layer, bar, tasks, startMenu, wins = new Map(), z = 10, cascade = 0;
 
 
 
@@ -59,7 +59,6 @@
   }
 
   let mountPage = null, pages = {}, nav = [], who = null, closeStart = () => {}, prefs = { wall: "default", waves: true }, logout = null;
-  const GLYPH = { "/": "🏠" };
   const pageMeta = id => pages[id] || { title: id.replace(/^\//, "").split("/")[0] || "Home", icon: "📄", sub: "" };
   const metaOf = id => wins.get(id)?.meta || pageMeta(id);
   const known = id => id === "os:personalize" || typeof id === "string" && /^\/(?!api\/|auth\/|admin)/.test(id) && !/^\/\//.test(id);
@@ -106,7 +105,6 @@
     }
     const rc = anchor.getBoundingClientRect(); fly.style.top = rc.bottom + 4 + "px"; fly.style.left = Math.max(8, rc.right - 190) + "px";
     document.body.append(fly);
-    const gone = ev => { if (!fly.contains(ev.target) && ev.target !== anchor) { fly.remove(); document.removeEventListener("pointermove", gone); } };
     fly.addEventListener("pointerleave", () => fly.remove()); setTimeout(() => document.addEventListener("pointermove", ev => { if (!fly.isConnected) return; const f = fly.getBoundingClientRect(), a = anchor.getBoundingClientRect(); const inside = (r, x, y) => x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6; if (!inside(f, ev.clientX, ev.clientY) && !inside(a, ev.clientX, ev.clientY)) fly.remove(); }), 0);
   }
 

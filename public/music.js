@@ -54,7 +54,7 @@
 
   // ---------- state ----------
   let me = null, guilds = [], gid = "", data = null, built = false, ui = {};
-  let pollTimer = 0, chatTimer = 0, tickTimer = 0, stamp = 0, lastSig = "", chatSince = 0, chatFirst = true, dragFrom = -1;
+  let pollTimer = 0, chatTimer = 0, tickTimer = 0, lastSig = "", chatSince = 0, chatFirst = true, dragFrom = -1;
 
   async function boot() {
     try { me = await api("/api/me"); } catch (e) { me = null; }
@@ -480,8 +480,7 @@
     requestAnimationFrame(vizFrame);
     if (!built) return;
     const now = performance.now();
-    let got = false;
-    while (vizQueue.length && vizQueue[0].at <= now) { const f = vizQueue.shift(); for (let b = 0; b < BANDS; b++) aim[b] = f.v[b] / 255; got = true; vizFresh = now; }
+    while (vizQueue.length && vizQueue[0].at <= now) { const f = vizQueue.shift(); for (let b = 0; b < BANDS; b++) aim[b] = f.v[b] / 255; vizFresh = now; }
     const live = now - vizFresh < 700 && data?.status?.playing;
     for (let b = 0; b < BANDS; b++) {
       const to = live ? aim[b] : 0;

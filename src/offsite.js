@@ -26,7 +26,7 @@ export function signV4({ method, url, region, accessKey, secretKey, body = "", n
     const toSign = ["AWS4-HMAC-SHA256", amz, scope, sha(canonical)].join("\n");
     const key = hmac(hmac(hmac(hmac("AWS4" + secretKey, day), region), "s3"), "aws4_request");
     const signature = createHmac("sha256", key).update(toSign).digest("hex");
-    const { host, ...rest } = headers;
+    const { host: _host, ...rest } = headers;
     return { ...rest, Authorization: `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${names.join(";")}, Signature=${signature}` };
 }
 

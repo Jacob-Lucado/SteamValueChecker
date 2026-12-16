@@ -129,7 +129,7 @@
         const exch = multi(a.channels.map(c => ({ id: c.id, name: "#" + c.name })), S.exemptChannels, c => c.name), exro = multi(a.roles, S.exemptRoles, r => r.name);
         const save = h("button", { class: "btn blue", text: "Save auto-moderator" });
         save.addEventListener("click", () => busy(save, async () => {
-          const r = await post("/api/mod/automod", { settings: S }); toast("Auto-moderator saved.", "ok");
+          await post("/api/mod/automod", { settings: S }); toast("Auto-moderator saved.", "ok");
         }));
         autoPanel.replaceChildren(
           h("h3", { text: "Auto-moderator" }),

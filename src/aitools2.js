@@ -25,7 +25,6 @@ import { renderPanel, renderSteps } from "./aipics.js";
 import { findGuide, GUIDES } from "./guides.js";
 
 const clip = (s, n = 80) => String(s ?? "").slice(0, n);
-const arr = v => (Array.isArray(v) ? v : []);
 const day = ms => new Date(ms).toISOString().slice(0, 10);
 const STATUS = ["backlog", "playing", "played", "finished", "dropped"];
 /**
@@ -75,7 +74,6 @@ export const MORE_DEFS = [
 
 export function createMoreTools({ db, itad, news = null, fx = null, nameOf = () => null, dashUrl = null, fetchImpl = globalThis.fetch }) {
     const userOf = id => db.getUser?.(id) ?? { discord_id: id, region: "US", stores: "all" };
-    const regionOf = id => userOf(id)?.region || "US";
     const cur = c => c ?? "USD";
     const needSteam = id => { const l = db.getSteamLink?.(id); return l ? null : { linked: false, note: "Their Steam account is not linked. They can link it with /me steam link or from the dashboard, and then this fills in." }; };
     const lookup = (rows, q) => { const f = findItem(rows, q); return f.item ? { item: f.item } : { error: f.ambiguous ? `More than one match: ${f.ambiguous.join(", ")}. Which one?` : "That game isn't there." }; };

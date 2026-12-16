@@ -3,7 +3,7 @@
 (function (root) {
   "use strict";
   async function view(ctx) {
-    const { api, app, field, h, pageHead, select, state } = ctx;
+    const { api, app, field, h, pageHead, select } = ctx;
     const thisYear = new Date().getFullYear();
     const years = [thisYear, thisYear - 1, thisYear - 2].map(String);
     const year = select(years.map(y => [y, y]), years[0]);

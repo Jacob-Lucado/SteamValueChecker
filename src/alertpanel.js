@@ -40,7 +40,6 @@ const skipSet = u => new Set(String(u.playtest_skip ?? "").split(",").filter(Boo
 const PLAYTEST = ["Off", "Only games on my wishlist", "Every playtest and demo the bot finds"];
 const MINS = [0, 10, 25, 40, 50, 60, 75, 90];
 const CAPS = [0, 5, 10, 15, 20, 30, 40, 60];
-const onOff = v => (v ? "On" : "Off");
 
 export function alertPanel({ db }) {
     const subs = u => db.getAlertSubs(u.discord_id);

@@ -113,7 +113,7 @@ export function createGiveawayService({ db, tickets = null, vault, discord, itad
         try { return { ...(await how(channelId, payload)), videoDropped: false }; }
         catch (e) {
             if (!payload.files?.length) throw e;
-            const { files, ...bare } = payload;
+            const { files: _files, ...bare } = payload;
             log(`giveaway video not attached in ${channelId}: ${e?.message ?? e}`);
             return { ...(await how(channelId, bare)), videoDropped: true };
         }

@@ -911,7 +911,6 @@ export function createHandlers({ ownerId = null, panels, db, itad, nowPlaying = 
     }
 
     // ---------- /games freegames ----------
-    const MAX_FREE_PLATFORMS = 6;
     async function handleFreeGames(i) {
         const store = (i.options.getString("store") ?? "").trim().toLowerCase();
         const share = i.options.getBoolean("public") === true;
