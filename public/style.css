@@ -3112,6 +3112,7 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .sfy-hero-text { flex: 1; min-width: 240px; display: grid; gap: 8px; }
 .sfy-hero-text h2 { margin: 0; font-size: 28px; }
 .sfy-hero-text p { margin: 0; max-width: 70ch; }
+.sfy-hero .row { justify-content: flex-start; align-items: center; gap: 12px; flex-wrap: wrap; } /* the download button and Setup guides sit together */
 .sfy-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .sfy-grid { grid-template-columns: 1fr; } }
 .sfy-head { justify-content: space-between; align-items: center; }
@@ -3194,7 +3195,6 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .ovs-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; } .ovs-gname { width: 100%; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted, #8396ad); } .ovs-kits input { width: 100%; margin: 6px 0; }
 
 /* Streamify page for visitors who aren't signed in */
-.sfy-banner { display: block; width: 100%; max-width: 1200px; aspect-ratio: 1200 / 630; height: auto; border-radius: 18px; margin: 18px 0; border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
 .sfy-signbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px; border-radius: 16px; background: linear-gradient(90deg, rgba(79,166,255,.14), rgba(124,108,255,.14)); border: 1px solid rgba(124,108,255,.4); margin: 18px 0; }
 .sfy-signbar b { color: var(--white); font-size: 1.05rem; }
 .sfy-h { margin: 30px 0 12px; }

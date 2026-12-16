@@ -194,7 +194,6 @@
         h("div", {}, h("b", { text: "Sign in to unlock the dashboard" }), h("div", { class: "muted small", text: "Link the app, get your request page and setlist, add overlays in one click and see your stats. Free, with your Discord account." })),
         h("a", { class: "btn blue", href: SIGN, text: "Sign in with Discord" }));
       app.replaceChildren(pageHead("Streamify", "Now playing and song requests for your stream. Free."), hero,
-        h("img", { class: "sfy-banner", src: "/page-streamify.jpg?v=1", alt: "Streamify: your chat picks the music", loading: "lazy" }),
         signBar,
         h("h2", { class: "sfy-h", text: "What it does" }),
         h("div", { class: "sfy-feats" },
