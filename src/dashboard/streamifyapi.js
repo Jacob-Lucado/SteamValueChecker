@@ -83,7 +83,8 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     // ----- the latest release on GitHub, for the update feed and the download button -----
     let rel = { at: 0, data: null };
     async function latestRelease() {
-        if (now() - rel.at < 30 * 60_000) return rel.data;
+        // Five minutes: a new release should reach the app's update check quickly, without asking GitHub on every request.
+        if (now() - rel.at < 5 * 60_000) return rel.data;
         try {
             const r = await fetchImpl(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "SteamValueChecker" }, signal: AbortSignal.timeout(10_000) });
             const d = r.ok ? await r.json() : null;
@@ -91,12 +92,12 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             const exe = find("Streamify.exe"), zip = find("Streamify.zip");
             rel = { at: now(), data: d ? { tag: d.tag_name, name: d.name, url: d.html_url, exe: exe?.browser_download_url ?? null, zip: zip?.browser_download_url ?? null,
                 size: (exe ?? zip)?.size ?? null, updateXml: find("update.xml")?.browser_download_url ?? null, published: d.published_at } : null };
-        } catch { rel = { at: now() - 25 * 60_000, data: rel.data }; } // try again in 5 minutes, keep what we had
+        } catch { rel = { at: now() - 4 * 60_000, data: rel.data }; } // try again in a minute, keep what we had
         return rel.data;
     }
     let xmlCache = { at: 0, body: null };
     async function updateXml() {
-        if (xmlCache.body && now() - xmlCache.at < 30 * 60_000) return xmlCache.body;
+        if (xmlCache.body && now() - xmlCache.at < 5 * 60_000) return xmlCache.body;
         const r = await latestRelease();
         let body = null;
         if (r?.updateXml) {
