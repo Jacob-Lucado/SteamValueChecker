@@ -96,6 +96,27 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         return rel.data;
     }
     let xmlCache = { at: 0, body: null }, lastPing = 0;
+    // The last few releases' notes, as GitHub renders them (already sanitized HTML), for the updater's "Release notes" box.
+    let notesCache = { at: 0, list: null };
+    async function releaseNotes() {
+        if (notesCache.list && now() - notesCache.at < 5 * 60_000) return notesCache.list;
+        try {
+            const r = await fetchImpl(`https://api.github.com/repos/${REPO}/releases?per_page=6`, { headers: { Accept: "application/vnd.github.html+json", "User-Agent": "SteamValueChecker" }, signal: AbortSignal.timeout(10_000) });
+            const d = r.ok ? await r.json() : null;
+            if (Array.isArray(d)) notesCache = { at: now(), list: d.filter(x => !x.draft).map(x => ({ tag: x.tag_name, date: x.published_at, html: String(x.body_html ?? "").slice(0, 40_000) })) };
+        } catch { notesCache.at = now() - 4 * 60_000; }
+        return notesCache.list ?? [];
+    }
+    function notesPage(list) {
+        const day = d => { try { return new Date(d).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); } catch { return ""; } };
+        // Older releases were published with only a "Full Changelog" line; those just say there are small fixes.
+        const body = h => (!h || /^\s*<p>\s*<strong>Full Changelog<\/strong>/i.test(h) || !h.replace(/<[^>]+>/g, "").trim()) ? "<p>Small fixes and improvements.</p>" : h.replace(/<a [^>]*href="https:\/\/github\.com[^"]*"[^>]*>(.*?)<\/a>/gi, "$1");
+        const items = list.length ? list.map((r, i) => `<section${i ? "" : ' class="new"'}><h2>${escHtml(r.tag)}${i ? "" : ' <span class="tag">Latest</span>'}</h2><div class="date">${escHtml(day(r.date))}</div>${body(r.html)}</section>`).join("")
+            : "<p>Release notes aren't available right now.</p>";
+        return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>What's new in Streamify</title>
+<style>body{margin:0;padding:18px 22px;background:#111826;color:#d7e0ee;font:14px/1.55 "Segoe UI",system-ui,sans-serif}h1{font-size:18px;margin:0 0 14px;color:#fff}section{border:1px solid #233049;border-radius:12px;padding:12px 16px;margin:0 0 12px;background:#0d1420}section.new{border-color:#4f7fd6}h2{font-size:16px;margin:0;color:#fff}.tag{font-size:11px;background:#4f7fd6;color:#fff;border-radius:999px;padding:2px 8px;vertical-align:middle;margin-left:6px}.date{color:#7f8ba0;font-size:12px;margin:2px 0 8px}h3{font-size:14px;color:#9fc7ff;margin:12px 0 4px}ul{margin:4px 0 8px;padding-left:20px}li{margin:3px 0}strong{color:#fff}a{color:#7cb7ff}code{background:#1b2638;border-radius:4px;padding:1px 5px}p{margin:6px 0}</style></head>
+<body><h1>What's new in Streamify</h1>${items}</body></html>`;
+    }
     async function updateXml() {
         if (xmlCache.body && now() - xmlCache.at < 5 * 60_000) return xmlCache.body;
         const r = await latestRelease();
@@ -105,7 +126,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             // The updater reads <version> as a plain 1.2.3(.4) number. Builds stamp "1.0.4+<commit>", which it can't read,
             // so it silently gave up and never offered the update. Keep only the numbers.
             // Release notes open the Streamify page on our site, not the code host.
-            if (body) body = body.replace(/<changelog>[^<]*<\/changelog>/i, `<changelog>${origin}/streamify</changelog>`);
+            if (body) body = body.replace(/<changelog>[^<]*<\/changelog>/i, `<changelog>${origin}/streamify/notes</changelog>`);
             if (body) body = body.replace(/<version>\s*v?([\d.]+)[^<]*<\/version>/i, (_, v) => `<version>${v.split(".").concat(["0", "0", "0"]).slice(0, Math.max(3, v.split(".").length)).join(".")}</version>`);
         }
         // No release yet: a version nobody is below, so the app never offers an update that isn't there
@@ -157,8 +178,12 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         }
         // The release workflow pings this right after publishing, so the update feed switches to the new version at once.
         // It only makes us re-read GitHub's public release info (at most every 20 seconds), so it needs no secret.
+        if (req.method === "GET" && path === "/streamify/notes") {
+            const html = notesPage(await releaseNotes());
+            send(res, 200, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": pageCsp(html) }); return true;
+        }
         if (req.method === "POST" && path === "/streamify/release-published") {
-            if (now() - lastPing > 20_000) { lastPing = now(); rel = { at: 0, data: rel.data }; xmlCache = { at: 0, body: null }; }
+            if (now() - lastPing > 20_000) { lastPing = now(); rel = { at: 0, data: rel.data }; xmlCache = { at: 0, body: null }; notesCache = { at: 0, list: notesCache.list }; }
             const r = await latestRelease();
             json(res, 200, { ok: true, tag: r?.tag ?? null }); return true;
         }
