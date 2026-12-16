@@ -55,10 +55,11 @@ export async function runBundleMatch({ db, notifier, now = Date.now, log = () =>
     if (!fresh.length) return stats;
     const byUser = new Map();
     for (const r of db.wishlistTitleRows()) { if (!byUser.has(r.discord_id)) byUser.set(r.discord_id, []); byUser.get(r.discord_id).push(r); }
+    const unreachable = new Set(); // DMs closed and nowhere else to send: don't try again for every other bundle this run
     for (const b of fresh) {
         stats.bundles++;
         for (const [id, rows] of byUser) {
-            if (db.hasBundleMatch(b.id, id)) continue;
+            if (unreachable.has(id) || db.hasBundleMatch(b.id, id)) continue;
             const m = matchesIn(b.games, rows);
             if (!m.length) continue;
             stats.matched++;
@@ -68,7 +69,12 @@ export async function runBundleMatch({ db, notifier, now = Date.now, log = () =>
             db.addBundleMatch(b.id, id, m.map(x => x.title)); // recorded first, so a slow send can never double up
             try {
                 const r = await notifier.deliver(user, bundleMatchEmbed(b, m, { owned: matchesIn(b.games, db.userLibraryRows(id)).length }), "bundle", { bundleId: b.id });
-                if (r?.ok) stats.sent++; else { stats.failed++; log(`bundle match for ${id}: ${r?.reason ?? "not delivered"}`); }
+                if (r?.ok) stats.sent++;
+                else {
+                    stats.failed++;
+                    if (r?.reason === "dm_failed_no_channel" || r?.permanent) unreachable.add(id);
+                    log(`bundle match for ${id}: ${r?.reason ?? "not delivered"}`);
+                }
             } catch (e) { stats.failed++; log(`bundle match for ${id}: ${e.message}`); }
         }
     }

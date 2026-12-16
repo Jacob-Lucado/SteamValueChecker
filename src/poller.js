@@ -445,11 +445,13 @@ export async function runGuildFeeds({ db, itad, notifier, now = () => Date.now()
         stats.guilds++;
         const byShop = new Map();
         for (const g of fresh) { if (!byShop.has(g.shop)) byShop.set(g.shop, []); byShop.get(g.shop).push(g); }
-        for (const [shop, games] of byShop) {
+        // One failed post means the channel is broken right now, so the rest of this server's posts wait for next time
+        // (before, every shop and chunk tried again and logged the same error over and over).
+        shops: for (const [shop, games] of byShop) {
             for (const part of chunked(games, 4)) {
                 const payload = freeGamesPayload(shop, part, { pager: db });
                 const ok = payload ? await notifier.postGuild(guild.guild_id, payload, "free") : true;
-                if (!ok) { await failedGuildPost({ db, notifier, log, health, now }, guild.guild_id, "feed", "feed"); continue; }
+                if (!ok) { await failedGuildPost({ db, notifier, log, health, now }, guild.guild_id, "feed", "feed"); break shops; }
                 guildPostOk(health, "feed", guild.guild_id);
                 for (const g of part) db.guildMarkSeen(guild.guild_id, `free:${g.id}`);
                 stats.posted += part.length;

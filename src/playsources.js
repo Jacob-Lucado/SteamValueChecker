@@ -263,13 +263,19 @@ export function createPlaytestSources({ fetchImpl = globalThis.fetch, now = () =
         } }),
         cached({ name: "Steam demos", ttlMs, now, load: async () => parseSteamDemos(await get(STEAM_DEMOS_URL, "json")) })
     ];
+    const quietLog = new Map();
     async function latest() {
         const settled = await Promise.allSettled(sources.map(s => s.get()));
         const items = [];
         let ok = 0, firstErr = null;
         settled.forEach((r, i) => {
-            if (r.status === "fulfilled") { ok++; items.push(...r.value); }
-            else { firstErr ??= r.reason; log(`playtest source ${sources[i].name}: ${r.reason?.code ?? r.reason?.name ?? r.reason?.message}`); }
+            if (r.status === "fulfilled") { ok++; items.push(...r.value); return; }
+            firstErr ??= r.reason;
+            // Say what actually went wrong (it used to print just "Error" or "23"), and only once an hour per source,
+            // since one flaky site would otherwise fill the log every cycle.
+            const name = sources[i].name, e = r.reason;
+            const why = e?.name === "TimeoutError" || e?.code === 23 ? "timed out" : (e?.message || e?.code || e?.name || "failed");
+            if (now() - (quietLog.get(name) ?? 0) > 3600_000) { quietLog.set(name, now()); log(`playtest source ${name}: ${String(why).slice(0, 120)}`); }
         });
         if (!ok) throw firstErr ?? new Error("no playtest source answered");
         return dedupeItems(items);
