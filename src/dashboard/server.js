@@ -2260,6 +2260,8 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             if (key === "POST /api/admin/login") { checkWrite(req); return json(res, 200, adminPasswordLogin(req, res, await readJson(req, 5_000))); }
             if (key === "GET /api/music/viz") return vizStream(req, res, url);
             if (key === "GET /api/overlay/stream") return overlayStream(req, res, url);
+            // Streamify v1.0.9 and older open /overlays<their id> (a slash was missing). Send them to the right place.
+            { const m = /^\/overlays([0-9a-f]{32})$/i.exec(url.pathname); if (m && req.method === "GET") { res.writeHead(301, { Location: `/overlays/${m[1]}` }); res.end(); return; } }
             if (await streamifyApi.handle(req, res, url)) return;
             if (await regionShare(req, res, url)) return;
             if (key === "POST /api/square/webhook") return await squareWebhook(req, res);
