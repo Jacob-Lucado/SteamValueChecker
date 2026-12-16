@@ -138,6 +138,9 @@ ${err ? `<p class="err">${escHtml(err)}</p>` : ""}<div class="amts">${amounts.ma
             try { const x = await fetchImpl(r.updateXml, { signal: AbortSignal.timeout(10_000) }); if (x.ok) body = (await x.text()).slice(0, 20_000); } catch { /* fall through */ }
             // The updater reads <version> as a plain 1.2.3(.4) number. Builds stamp "1.0.4+<commit>", which it can't read,
             // so it silently gave up and never offered the update. Keep only the numbers.
+            // Download that exact release's zip. "latest/download" can still hand out the previous zip for a few minutes
+            // after a release, and then the checksum (which belongs to the new one) fails.
+            if (body && r.zip) body = body.replace(/<url>[^<]*<\/url>/i, `<url>${r.zip}</url>`);
             // Release notes open the Streamify page on our site, not the code host.
             if (body) body = body.replace(/<changelog>[^<]*<\/changelog>/i, `<changelog>${origin}/streamify/notes</changelog>`);
             if (body) body = body.replace(/<version>\s*v?([\d.]+)[^<]*<\/version>/i, (_, v) => `<version>${v.split(".").concat(["0", "0", "0"]).slice(0, Math.max(3, v.split(".").length)).join(".")}</version>`);
