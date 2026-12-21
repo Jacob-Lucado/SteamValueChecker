@@ -42,3 +42,4 @@
 .ovp-tile:hover { border-color: var(--accent, #66c0f4); }
 .ovp-stage.ovp-wide { aspect-ratio: 16 / 9; height: auto; }
 .ovp-stage.ovp-pet { height: 220px; }
+.ovp-note.warn { color: #f2b84b; }

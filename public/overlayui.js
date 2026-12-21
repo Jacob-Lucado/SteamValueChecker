@@ -136,7 +136,15 @@
       else { frame.style.width = "100%"; frame.style.height = "100%"; frame.style.transform = "none"; stage.style.height = ""; }
     }
     function pushNp() {
-      if (streamify) { now.textContent = o.preview === "live" ? (S.sfy ? "Showing what Streamify is playing right now. Nothing shows while the app is quiet, so flip to the demo reel to see the looks." : "") : "Showing the demo reel: made-up songs so you can see the fades and the song swap."; return; }
+      if (streamify) {
+        // never pass the demo off as the real thing: say so when this account has no Streamify link
+        now.textContent = o.preview === "live"
+          ? (S.sfy ? "Showing what Streamify is playing right now. Nothing shows while the app is quiet, so flip to the demo reel to see the looks."
+            : S.loaded ? "This account isn't linked to the Streamify app, so you're seeing the demo reel. Signed in with a different account than usual? Sign in with the one you linked, or link the app on the Streamify page." : "")
+          : "Showing the demo reel: made-up songs so you can see the fades and the song swap.";
+        now.classList.toggle("warn", o.preview === "live" && S.loaded && !S.sfy);
+        return;
+      }
       const d = getData(), st = d?.status, t = st?.current; let np;
       if (!st?.active || !t) np = { on: false };
       else np = { on: true, playing: Boolean(st.playing), paused: Boolean(st.paused), id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? ""), artist: String(t.artist ?? ""), thumb: /^https:/.test(t.thumb ?? "") ? t.thumb : "", duration: t.duration || 0, live: Boolean(t.live || st.live), position: clockNow(), next: st.next?.[0]?.title ?? "", auto: Boolean(t.auto), volume: st.volume };
@@ -197,7 +205,7 @@
     async function load() {
       if (streamify) {
         S.loaded = true;
-        try { const r = await api("/api/streamify"); S.sfy = r.overlayId || null; drawLink(Boolean(S.sfy)); if (o.preview === "live") frame.src = src(); }
+        try { const r = await api("/api/streamify"); S.sfy = r.overlayId || null; drawLink(Boolean(S.sfy)); if (o.preview === "live") frame.src = src(); pushNp(); }
         catch (e) { linkBox.replaceChildren(h("p", { class: "ovp-note", text: e.message })); }
         return;
       }
