@@ -102,12 +102,14 @@
         ["Encrypted prize keys", "Keys are encrypted the moment they're saved, and only the winner ever sees one."],
         ["Twitch chat entry", "Viewers enter from Twitch chat. Winners are drawn and announced in Discord."],
         ["Streamify", "A free app for streamers: now playing, song requests from chat or channel points, a request page and public setlists."],
+        ["Music overlays", "Synced lyrics, a real-time visualizer, a camera frame that pulses with the beat, your chat as dancing characters, a hype meter and end-of-stream credits, with 13 theme packs."],
         ["Overlay studio", "Now playing, song votes, chat walls, alerts, subathon timers, wheels and more, for OBS and every popular streaming app."],
         ["Streamer hub", "Link your channel, show who's live in your server and post go-live alerts."]]],
       ["Music and tools", "#a78bfa", [
         ["SoundCloud music", "Songs and playlists in a voice channel with /play. Queue, skip votes, loop and a live now-playing card."],
         ["Radio stations", "A radio mode and a full player on the dashboard."],
         ["FanaticalGrabber", "A Chrome extension that reveals and exports your Fanatical game keys, with batch redeem for Steam."],
+        ["Lucado Booster", "A free Windows game booster: games are boosted the second they open and your PC goes back to normal when they close."],
         ["Short links", "Make short svcl.ink links and see how many people clicked them."],
         ["Twelve languages", "The dashboard and bot speak twelve languages."],
         ["Installable dashboard", "Add the dashboard to your phone's home screen. It works like an app."],
@@ -123,6 +125,8 @@
     showArea(0);
 
     const shipped = [
+      ["NEW", "Music overlays", "Synced lyrics, your chat as little dancing characters, a hype meter, a beat-reactive camera frame, end-of-stream credits and 13 theme packs, for Streamify and the music bot."],
+      ["NEW", "Lucado Booster", "A set-it-and-forget-it game booster for Windows. Start a game and it's boosted, close it and everything goes back."],
       ["NEW", "Streamify", "A free Windows app for streamers: now playing on stream and song requests from Twitch chat, channel points or your own request page."],
       ["NEW", "Boss fight giveaways", "Your server beats a boss together to win the loot. Every hit is an entry, and it escapes if time runs out. Works from Twitch chat and Hometown too."],
       ["NEW", "Supply crates", "Drop a prize anyone can grab, first come first served. Hide one in your Hometown, or arm it to drop on your next Twitch raid."],
@@ -171,7 +175,7 @@
         h("div", { class: "lx-sfy-text" },
           h("div", { class: "lx-ai-badges" }, h("span", { class: "lx-beta big lx-sfy-new", text: "NEW" }), h("span", { class: "lx-kick", text: "For streamers" })),
           h("h2", {}, "Streamify: ", h("span", { class: "lx-sfy-g", text: "your chat picks the music" })),
-          h("p", { class: "lp-sub", text: "A free Windows app that shows what you're playing on stream and takes song requests from Twitch chat, channel points or your own request page. Spotify, YouTube Music and SoundCloud." }),
+          h("p", { class: "lp-sub", text: "A free Windows app that shows what you're playing on stream and takes song requests from Twitch chat, channel points or your own request page. Add synced lyrics, a visualizer that's really in time, your chat as dancing characters and credits at the end. Spotify, YouTube Music and SoundCloud." }),
           h("div", { class: "lp-cta" }, h("a", { class: "btn blue big", href: "/streamify", text: "Get Streamify" }), h("a", { class: "btn gray big", href: "/streamify/help/", text: "How it works" }))),
         h("a", { class: "lx-sfy-shot", href: "/streamify", "aria-label": "Streamify" }, h("img", { src: "/page-streamify.jpg?v=1", alt: "Streamify: a now playing card and Twitch chat requesting songs", loading: "lazy" }))),
 
