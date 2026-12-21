@@ -15,13 +15,14 @@ export const PAGE_SEO = {
 <li>Network test for ping, jitter and packet loss, the fastest DNS, and an internet speed test</li>
 <li>Graphics, audio, network and controller driver updates with a restore point first</li>
 <li>Temp file and shader cache cleanup, duplicate finder and startup app manager</li></ul>
-<p><a href="/booster/download">Download Lucado Booster for Windows</a></p>`,
-        ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Lucado Booster", applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11",
+<p>There's a Mac version too (macOS 12 or newer) with a live monitor, an app closer, cleanup, network tests and one-click fixes.</p>
+<p><a href="/booster/download">Download Lucado Booster for Windows</a> · <a href="/booster/download/mac">Download for Mac</a></p>`,
+        ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Lucado Booster", applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11, macOS 12+",
             description: "A set-it-and-forget-it game booster for Windows that boosts games as they open and undoes everything when they close.",
             url: "https://steamvaluechecker.com/booster", image: "https://steamvaluechecker.com/page-booster.jpg", downloadUrl: "https://steamvaluechecker.com/booster/download",
             offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, author: { "@type": "Person", name: "Jacob Lucado" } }],
         faq: [
-            ["What is Lucado Booster?", "A free Windows app that boosts your games while they're open and puts your PC back to normal when they close. It runs in the tray and needs no setup."],
+            ["What is Lucado Booster?", "A free app (Windows, with a lighter Mac version) that boosts your games while they're open and puts your PC back to normal when they close. It runs in the tray and needs no setup."],
             ["Does it actually raise FPS?", "It removes the things that cause stutter and dips: background apps, power saving, slow timers and the wrong GPU. The built-in benchmark lets you test before and after on your own PC."],
             ["Is it safe?", "Every change it makes is written down and can be undone in one click, and driver installs make a restore point first."],
             ["Which games does it find?", "Steam, Epic, GOG, Xbox, Riot and Ubisoft games, plus anything you add yourself."],
@@ -32,15 +33,15 @@ export const PAGE_SEO = {
         title: "Streamify: free song requests and now playing overlay for Twitch",
         desc: "Let your chat pick the music. Streamify shows what you're playing on stream, takes song requests with !sr or channel points, and adds synced lyrics, a real-time visualizer, your chat as dancing characters, a hype meter and end-of-stream credits. Spotify, YouTube Music or SoundCloud. Free for streamers.",
         alt: "Streamify: your chat picks the music. A now playing card and Twitch chat requesting songs",
-        html: `<h2>Song requests and a now playing overlay for Twitch</h2><p>Streamify is a free Windows app for streamers. It shows what you're playing on stream and lets your Twitch chat request songs with !sr, channel points or a request page, from Spotify, YouTube Music, SoundCloud or anything in Windows' media controls.</p>
+        html: `<h2>Song requests and a now playing overlay for Twitch</h2><p>Streamify is a free app for streamers on Windows and Mac. It shows what you're playing on stream and lets your Twitch chat request songs with !sr, channel points or a request page, from Spotify, YouTube Music, SoundCloud or anything in Windows' media controls.</p>
 <h2>Music overlays for OBS and Streamlabs</h2><ul><li>Now playing widget in 23 looks with a live music visualizer</li><li>Synced lyrics overlay in seven styles, including karaoke</li><li>Full-screen music visualizer with 18 scenes, in time with the music you hear</li><li>Beat-reactive webcam frame</li><li>Your Twitch chat as dancing pixel characters, with emotes, raids and subs</li><li>Hype meter, song rating votes, song request alerts and an up next countdown</li><li>End-of-stream credits with every song you played</li><li>13 theme packs and one-click Add to OBS</li></ul>
 <p><a href="/streamify/help/music-overlays">Every music overlay</a> · <a href="/streamify/help/getting-started">Getting started</a> · <a href="/streamify/help/song-requests">Song requests</a> · <a href="/streamify/help/">Streamify help</a></p>`,
-        ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Streamify", applicationCategory: "MultimediaApplication", operatingSystem: "Windows 10, Windows 11",
+        ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Streamify", applicationCategory: "MultimediaApplication", operatingSystem: "Windows 10, Windows 11, macOS 12+",
             description: "Now playing overlays and Twitch song requests (!sr, channel points and a request page) for Spotify, YouTube Music and SoundCloud.",
             url: "https://steamvaluechecker.com/streamify", image: "https://steamvaluechecker.com/page-streamify.jpg", downloadUrl: "https://steamvaluechecker.com/streamify",
             offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, author: { "@type": "Person", name: "Jacob Lucado" } }],
         faq: [
-            ["What is Streamify?", "A free Windows app for streamers. It shows the song you're playing on stream and lets your Twitch chat request songs with !sr, channel points or a request page."],
+            ["What is Streamify?", "A free app for streamers, for Windows and Mac. It shows the song you're playing on stream and lets your Twitch chat request songs with !sr, channel points or a request page."],
             ["Which music players does it work with?", "Spotify, YouTube Music (through Pear Desktop) and SoundCloud. With SoundCloud it can play your own likes or playlists between requests."],
             ["Does it work with OBS?", "Yes. The overlays are browser sources, so they work in OBS, Streamlabs, XSplit, Meld, vMix, TikTok LIVE Studio and other streaming apps."],
             ["Can I control what gets requested?", "Yes. You can block artists, songs or users, skip explicit songs, cap song length and set how many requests each viewer gets."],

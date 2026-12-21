@@ -4,7 +4,7 @@
   "use strict";
   async function view(ctx) {
     const { app, h, pageHead } = ctx;
-    const TITLE = "Lucado Booster", SUB = "A set-it-and-forget-it game booster for Windows. Free.";
+    const TITLE = "Lucado Booster", SUB = "A set-it-and-forget-it game booster for Windows, now on Mac too. Free.";
     app.replaceChildren(pageHead(TITLE, SUB), h("div", { class: "muted", text: "Loading…" }));
     let r = null;
     try { const res = await fetch("/booster/latest", { cache: "no-store" }); if (res.ok) r = await res.json(); } catch { /* the page still works without the release info */ }
