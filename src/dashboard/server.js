@@ -1991,7 +1991,9 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             if (url.pathname.startsWith("/auth/")) {
                 const r = authLimit.hit(clientIp(req));
                 if (!r.ok) throw new HttpError(429, `Too many requests. Try again in ${r.retryAfterS}s.`);
-            } else if (url.pathname.startsWith("/api/")) {
+            } else if (url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/streamify/v1/") && !url.pathname.startsWith("/api/overlay/")) {
+                // the Streamify app and the stream overlays have their own allowances (per account and per overlay), so they're not
+                // counted here too: the app's sound levels alone used to use this up and get its song changes and sign-ins turned away
                 const sid = cookies(req)[COOKIE];
                 const r = sessions.get(sid)?.userId === config.ownerId && config.ownerId ? { ok: true } : apiLimit.hit(sessions.has(sid) ? `s:${sid}` : `ip:${clientIp(req)}`);
                 if (!r.ok) throw new HttpError(429, `Too many requests. Try again in ${r.retryAfterS}s.`);
