@@ -500,7 +500,18 @@ window.SVC_SITE = envIn => {
       h("div", { class: "osm-task" }, h("b", { text: "▦ Start" }), h("span", { text: "📚 Value Checker" }), h("span", { text: "💸 Deals" }), h("em", { text: "9:41 AM" })));
   }
 
-  function landing() { return window.LandingUI.view({ LOC, api, app, ext, fanaticalCard, h, newsBanner, osPreview, setupCard, state, steamLoginBtn }); }
+  // Inside the Streamify app, a signed-out visitor gets a short sign-in card instead of the marketing page
+  function appSignIn() {
+    const view = (location.pathname.split("/")[1] || "home").replace(/[^a-z-]/g, "");
+    const next = encodeURIComponent("page-" + (view || "home"));
+    app.replaceChildren(h("div", { class: "app-signin" },
+      h("img", { src: "/logo.png", alt: "", width: "72", height: "72" }),
+      h("h1", { text: "Sign in to use Studio" }),
+      h("p", { class: "muted", text: "Your overlays, song requests, alerts and giveaways live on your Steam Value Checker account. Sign in once and Streamify remembers you." }),
+      h("div", { class: "row center" }, h("a", { class: "btn blue", href: "/auth/login?next=" + next, text: "Sign in with Discord" }), steamLoginBtn("Sign in through Steam")),
+      h("p", { class: "muted small", text: "Never asks for a password or a game key." })));
+  }
+  function landing() { if (IN_APP) return appSignIn(); return window.LandingUI.view({ LOC, api, app, ext, fanaticalCard, h, newsBanner, osPreview, setupCard, state, steamLoginBtn }); }
 
   // ---------- for you: discounts ranked by your taste and wishlist ----------
   // Page scripts load the first time their page opens. index.html prefetches them quietly so they are usually cached by then.
