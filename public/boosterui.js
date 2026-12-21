@@ -1,0 +1,67 @@
+// The Lucado Booster page: what the Windows game booster does, the download, and what's new in the latest release.
+// Open to everyone, signed in or not. app.js hands over its helpers (ctx) and calls BoosterUI.view(ctx).
+(function (root) {
+  "use strict";
+  async function view(ctx) {
+    const { app, h, pageHead } = ctx;
+    const TITLE = "Lucado Booster", SUB = "A set-it-and-forget-it game booster for Windows. Free.";
+    app.replaceChildren(pageHead(TITLE, SUB), h("div", { class: "muted", text: "Loading…" }));
+    let r = null;
+    try { const res = await fetch("/booster/latest", { cache: "no-store" }); if (res.ok) r = await res.json(); } catch { /* the page still works without the release info */ }
+
+    function downloadButton() {
+      const NS = "http://www.w3.org/2000/svg";
+      const logo = document.createElementNS(NS, "svg"); logo.setAttribute("viewBox", "0 0 24 24"); logo.setAttribute("class", "sfy-dl-icon"); logo.setAttribute("aria-hidden", "true");
+      for (const [x, y] of [[2, 2], [13, 2], [2, 13], [13, 13]]) { const q = document.createElementNS(NS, "rect"); q.setAttribute("x", x); q.setAttribute("y", y); q.setAttribute("width", "9"); q.setAttribute("height", "9"); q.setAttribute("rx", "1.2"); logo.append(q); }
+      const mb = r.size ? (r.size / 1048576).toFixed(0) + " MB" : null;
+      const sub = ["v" + r.version, "64-bit", mb, r.published ? new Date(r.published).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : null].filter(Boolean).join(" · ");
+      return h("div", { class: "sfy-dl-wrap" },
+        h("a", { class: "sfy-dl", href: "/booster/download", "aria-label": "Download Lucado Booster for Windows" }, logo, h("span", { class: "sfy-dl-text" }, h("b", { text: "Download for Windows" }), h("small", { text: sub }))),
+        h("span", { class: "muted small", text: r.exe ? "One file, nothing to install. Just run it. It updates itself." : "Unzip it anywhere and run LucadoBooster.exe." }));
+    }
+
+    const hero = h("div", { class: "panel sfy-hero" },
+      h("img", { src: "/booster-logo.png", alt: "", class: "sfy-logo", width: "72", height: "72" }),
+      h("div", { class: "sfy-hero-text" },
+        h("h2", { text: TITLE }),
+        h("p", { class: "muted", text: "Start a game and it's boosted. Close it and your PC goes back to normal. No settings to babysit, and every change it makes can be undone." }),
+        h("div", { class: "row" }, r && (r.exe || r.zip) ? downloadButton() : h("span", { class: "chip dim", text: "Download back in a minute" }))));
+
+    const feat = (icon, title, text) => h("div", { class: "sfy-feat" }, h("div", { class: "sfy-feat-ic", text: icon }), h("h3", { text: title }), h("p", { class: "muted", text }));
+
+    // the latest release notes, as plain lines (they're short markdown bullet lists)
+    let notes = null;
+    if (r && r.notes) {
+      const lines = r.notes.split(/\r?\n/).map(l => l.trim()).filter(l => /^[-*] /.test(l)).slice(0, 8)
+        .map(l => l.replace(/^[-*] /, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"));
+      if (lines.length) notes = h("div", { class: "panel" }, h("h3", { text: `What's new in v${r.version}` }), h("ul", { class: "bst-notes" }, ...lines.map(t => {
+        const m = /^([^:]{2,40}):\s*(.+)$/.exec(t);
+        return h("li", {}, m ? h("b", { text: m[1] + ": " }) : null, m ? m[2] : t);
+      })));
+    }
+
+    app.replaceChildren(pageHead(TITLE, SUB), hero,
+      h("h2", { class: "sfy-h", text: "What it does" }),
+      h("div", { class: "sfy-feats" },
+        feat("🎮", "Boosts games by itself", "Finds your Steam, Epic, GOG, Xbox, Riot and Ubisoft games and boosts them the second they open: top power plan, high priority, your fast cores, the high performance GPU and a tighter timer."),
+        feat("↩️", "Puts it all back", "When the game closes, everything goes back the way it was, even after a crash. Every change is written down so you can undo it."),
+        feat("🧠", "Tames background apps", "Eases browsers, cloud sync and updaters while you play, and keeps the window you're using snappy. OBS, Discord and Streamify are left alone."),
+        feat("🛠️", "40+ Windows tweaks", "Game Mode, mouse acceleration, power throttling, Xbox Game Bar captures and more, grouped into one-click bundles. Each one says what it does and undoes cleanly."),
+        feat("🎯", "Per-game profiles", "Different settings for each game: priority, cores, fullscreen optimizations, notifications, GPU and more."),
+        feat("📈", "Session reports", "Every session gets a timeline of CPU, GPU and RAM, the peaks, and what was running, so you can see what slowed a game down."),
+        feat("⏱️", "Benchmarks", "Test your CPU, memory and disk, then run it again with the boost on to see the difference for yourself."),
+        feat("🌐", "Network and speed test", "Ping, jitter and packet loss to game services, the fastest DNS where you live, and a full download and upload speed test."),
+        feat("🧩", "Driver updates", "Checks for graphics, audio, network and controller driver updates and installs the ones you pick, with a restore point first."),
+        feat("🧹", "Cleanup and storage", "Clears temp files and shader caches to the Recycle Bin, finds duplicates and big old files, and manages what starts with Windows.")),
+      notes,
+      h("h2", { class: "sfy-h", text: "How it works" }),
+      h("ol", { class: "sfy-steps sfy-steps-big" },
+        h("li", {}, h("b", { text: "Download and run it." }), " It lives in the tray and starts with Windows."),
+        h("li", {}, h("b", { text: "Play like normal." }), " Autopilot spots the game and boosts it."),
+        h("li", {}, h("b", { text: "Quit the game." }), " Your PC goes back to normal and you get a report of the session.")),
+      h("div", { class: "sfy-signbar sfy-signbar-end" },
+        h("div", {}, h("b", { text: "Windows 10 and 11, 64-bit" }), h("div", { class: "muted small", text: "Run it as administrator for the tweaks and driver installs. Everything else works without it." })),
+        r && (r.exe || r.zip) ? h("a", { class: "btn blue", href: "/booster/download", text: "Download for Windows" }) : null));
+  }
+  root.BoosterUI = { view };
+})(window);

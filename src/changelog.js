@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.277", date: "2026-12-21", title: "Lucado Booster gets its own page", items: [
+        "**Lucado Booster** now has a page at */booster*, under Library → Game booster. It covers what the free Windows game booster does, has a one-click download of the latest version and shows what's new in it.",
+    ] },
     { version: "2026.12.276", date: "2026-12-20", title: "Streamify overlays that move to your music", items: [
         "**Real visualizers.** The Streamify app now sends the sound levels of what you're hearing while an overlay is open, so every visualizer moves to the actual music instead of a fake bounce. Only numbers are sent, never sound.",
         "**Six new looks** for the now-playing card: Blurred cover, Beat ring, Capsule, Split, Cassette and Island. That's 15 in all, and *Browse all looks* shows them running side by side.",

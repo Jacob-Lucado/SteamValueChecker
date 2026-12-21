@@ -2,6 +2,22 @@
 // preview in search and in link cards. Each one gets its own title, description, preview picture and short answers here.
 // The pictures are public/page-<slug>.jpg.
 export const PAGE_SEO = {
+    booster: {
+        title: "Lucado Booster: free set-it-and-forget-it game booster for Windows",
+        desc: "Start a game and it's boosted, close it and your PC goes back to normal. Per-game profiles, 40+ undoable Windows tweaks, session reports, benchmarks, a speed test and driver updates. Free for Windows 10 and 11.",
+        alt: "Lucado Booster: a free game booster for Windows",
+        ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Lucado Booster", applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11",
+            description: "A set-it-and-forget-it game booster for Windows that boosts games as they open and undoes everything when they close.",
+            url: "https://steamvaluechecker.com/booster", image: "https://steamvaluechecker.com/page-booster.jpg", downloadUrl: "https://steamvaluechecker.com/booster/download",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, author: { "@type": "Person", name: "Jacob Lucado" } }],
+        faq: [
+            ["What is Lucado Booster?", "A free Windows app that boosts your games while they're open and puts your PC back to normal when they close. It runs in the tray and needs no setup."],
+            ["Does it actually raise FPS?", "It removes the things that cause stutter and dips: background apps, power saving, slow timers and the wrong GPU. The built-in benchmark lets you test before and after on your own PC."],
+            ["Is it safe?", "Every change it makes is written down and can be undone in one click, and driver installs make a restore point first."],
+            ["Which games does it find?", "Steam, Epic, GOG, Xbox, Riot and Ubisoft games, plus anything you add yourself."],
+            ["Is Lucado Booster free?", "Yes, it's free to download and use, and it updates itself."]
+        ]
+    },
     streamify: {
         title: "Streamify: free song requests and now playing overlay for Twitch",
         desc: "Let your chat pick the music. Streamify shows what you're playing on stream and takes song requests with !sr or channel points, from Spotify, YouTube Music or SoundCloud. Free for streamers.",

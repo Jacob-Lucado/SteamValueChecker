@@ -146,7 +146,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             send(res, d ? 200 : 503, JSON.stringify(d ?? { error: "Couldn't check right now." }), { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }); return true;
         }
         if (path === "/booster/download") {
-            const d = await boosterRelease(), to = d?.zip ?? d?.exe;
+            const d = await boosterRelease(), to = d?.exe ?? d?.zip;
             if (!to) throw new HttpError(503, "The download isn't available right now. Try again in a minute.");
             res.writeHead(302, { Location: to, "Cache-Control": "no-store" }); res.end(); return true;
         }
