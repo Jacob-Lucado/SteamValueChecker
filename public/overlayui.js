@@ -71,7 +71,7 @@
     const pStage = h("div", { class: "ovp-stage ovp-pet", "data-bg": "game" }, pFrame);
     const pLink = linkRow(petUrl);
     const pPaint = () => { pFrame.src = petUrl(previewKind()); pLink.paint(); };
-    const previewSeg = () => {
+    function previewSeg() { // a function (not a const) so the panels above can use it before this line
       const wrap = h("div", { class: "ovp-seg", role: "radiogroup", "aria-label": "Preview" });
       for (const [v, t] of [[1, "What's playing now"], [0, "Demo reel"]]) wrap.append(h("button", { type: "button", role: "radio", class: st.live === v ? "on" : "", "aria-checked": String(st.live === v), text: t, onclick: () => { st.live = v; save(); for (const b of document.querySelectorAll(".sfy-prev .ovp-seg button")) { const on = b.textContent === t; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); } vPaint(); pPaint(); } }));
       return h("div", { class: "ovp-bar sfy-prev" }, h("div", { class: "ovp-seg-wrap" }, h("span", { class: "ovp-k", text: "Preview" }), wrap), h("span", { class: "ovp-note", text: "Nothing plays in the live preview while Streamify is quiet: start a song, or flip to the demo reel." }));
