@@ -13,7 +13,7 @@
     corner: { np: [[0, 0, 100, 100], { anchor: "br" }], lyrics: [[0, 0, 100, 100], { pos: "bottom", align: "left" }], crew: [[0, 70, 60, 30], {}], hype: [[2, 2, 30, 16], {}], vote: [[66, 2, 34, 32], { side: "right" }], alerts: [[0, 0, 100, 100], { toasts: "left" }], viz: [[0, 0, 100, 100], { bg: "clear" }] }
   };
   const L = LAYOUTS[q.get("layout")] || LAYOUTS.classic;
-  const PAGE = { np: "/overlay", lyrics: "/lyrics", crew: "/pet", hype: "/hype", vote: "/vote", alerts: "/alerts", viz: "/visualizer" };
+  const PAGE = { np: "/overlay", lyrics: "/lyrics", crew: "/pet", hype: "/hype", vote: "/vote", alerts: "/requestalerts", viz: "/visualizer" };
   const ORDER = ["viz", "crew", "lyrics", "np", "hype", "vote", "alerts"]; // back to front
   for (const key of ORDER) {
     if (!parts.has(key) || !L[key]) continue;
