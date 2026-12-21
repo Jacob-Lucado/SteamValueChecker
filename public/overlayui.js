@@ -329,8 +329,32 @@
         field("Colors", unSel("upal", PALS.filter(p => p[0] && p[0] !== "cover")))),
       nLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
-    const el = h("div", null, packs, scene, lyrics, viz, pet, hype, vote, alerts, upnext, cam, credits);
-    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); if (!bot) cPaint(); mPaint(); nPaint(); };
+    // the album art wall and the top requesters board (Streamify only: they're built from this stream's songs)
+    const ex = { wcols: "8", wnp: 1, wpal: "midnight", bn: "5", bpos: "tl", bpal: "midnight" };
+    try { Object.assign(ex, JSON.parse(localStorage.getItem("svc_sfy_extra") || "{}")); } catch { /* fresh */ }
+    const exSave = () => { try { localStorage.setItem("svc_sfy_extra", JSON.stringify(ex)); } catch { /* blocked */ } };
+    const exSel = (key, opts, after) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(ex[key]) === v })); s2.addEventListener("change", () => { ex[key] = s2.value; exSave(); after(); }); return s2; };
+    const wallUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("streamify", sid); else p.set("demo", "1"); p.set("cols", ex.wcols); p.set("pal", ex.wpal); if (!Number(ex.wnp)) p.set("np", "0"); return "/wall?" + p; };
+    const boardUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("streamify", sid); else p.set("demo", "1"); p.set("n", ex.bn); p.set("pos", ex.bpos); p.set("pal", ex.bpal); return "/board?" + p; };
+    const wFrame = h("iframe", { class: "ovp-frame", title: "Album art wall preview", loading: "lazy" }), wLink = linkRow(wallUrl, "Album art wall");
+    const bFrame = h("iframe", { class: "ovp-frame", title: "Top requesters preview", loading: "lazy" }), bLink = linkRow(boardUrl, "Top requesters");
+    const wPaint = () => { wFrame.src = wallUrl(previewKind()); wLink.paint(); }, bPaint = () => { bFrame.src = boardUrl(previewKind()); bLink.paint(); };
+    const palOpts = PALS.filter(p => p[0] && p[0] !== "cover");
+    const wall = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Album art wall" }),
+      h("p", { class: "ovp-note", text: "The covers of everything you've played this stream fill the screen, a tile flipping to a new cover every few seconds and the song that's on lit up, with a now-playing card in the middle. Made for BRB and starting-soon scenes." }),
+      previewSeg(), h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, wFrame),
+      h("div", { class: "ovp-grid" }, field("Covers across", exSel("wcols", [["5", "5 (big)"], ["8", "8"], ["11", "11 (small)"]], wPaint)), field("Colors", exSel("wpal", palOpts, wPaint)),
+        field("Now playing card in the middle", exSel("wnp", [["1", "Show it"], ["0", "Just the covers"]], wPaint))),
+      wLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
+    const board = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Top requesters" }),
+      h("p", { class: "ovp-note", text: "A live leaderboard of who's asked for the most songs this stream, rows sliding into place as it changes. A nice nudge for chat to keep requesting." }),
+      previewSeg(), h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, bFrame),
+      h("div", { class: "ovp-grid" }, field("How many", exSel("bn", [["3", "Top 3"], ["5", "Top 5"], ["10", "Top 10"]], bPaint)), field("Corner", exSel("bpos", [["tl", "Top left"], ["tr", "Top right"], ["bl", "Bottom left"], ["br", "Bottom right"]], bPaint)),
+        field("Colors", exSel("bpal", palOpts, bPaint))),
+      bLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
+
+    const el = h("div", null, packs, scene, lyrics, viz, pet, hype, vote, alerts, upnext, board, cam, wall, credits);
+    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); if (!bot) cPaint(); mPaint(); nPaint(); if (!bot) { wPaint(); bPaint(); } };
     all();
     const linked = id => { sid = id || null; all(); };
     // any change further down shows up in the scene preview and link

@@ -34,7 +34,7 @@
       row.append(art, t); roll.append(row);
     }
     const tops = (label, list) => { if (!list.length) return; const box = el("div", "tops"), r = el("div", "row"); box.append(el("div", "sec", label), r); list.forEach((x, i) => { const c = el("span", "chip" + (i === 0 ? " first" : ""), x.name); c.append(el("i", "", "×" + x.n)); r.append(c); }); roll.append(box); };
-    tops("Top requesters", d.requesters); tops("Most played artists", d.artists);
+    tops("Top requesters", d.requesters.slice(0, 3)); tops("Most played artists", d.artists.slice(0, 3));
     const end = el("div", "end"); end.append(el("h2", "", cfg.thanks), el("p", "", "See you next stream 💜")); roll.append(end);
     return true;
   }

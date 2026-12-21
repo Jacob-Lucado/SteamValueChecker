@@ -171,7 +171,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         for (let i = 0; i < recent.length; i++) { if (i && recent[i - 1].at - recent[i].at > 90 * 60_000) break; songs.push(recent[i]); }
         if (songs.length && now() - songs[0].at > 12 * 3600_000) songs.length = 0; // last stream was ages ago: nothing to roll
         songs.reverse();
-        const count = (key, f) => { const m = new Map(); for (const x of songs) { const k = f(x); if (k) m.set(k, (m.get(k) ?? 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, n]) => ({ name, n })); };
+        const count = (key, f) => { const m = new Map(); for (const x of songs) { const k = f(x); if (k) m.set(k, (m.get(k) ?? 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, n]) => ({ name, n })); };
         json(res, 200, {
             songs: songs.map(x => ({ title: String(x.title ?? "").slice(0, 150), artist: String(x.artist ?? "").slice(0, 80), requester: String(x.requester ?? "").slice(0, 40), cover: typeof x.cover === "string" && x.cover.startsWith("https://") ? x.cover : null, at: x.at })),
             requesters: count("r", x => x.requester), artists: count("a", x => x.artist), requested: songs.filter(x => x.requester).length,

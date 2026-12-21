@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.289", date: "2026-12-21", title: "Album art wall, top requesters and !lyrics", items: [
+        "**Album art wall overlay.** The covers of everything you've played this stream fill the screen, flipping to new ones as you go, with the song that's on lit up and a now-playing card in the middle. Made for BRB and starting-soon scenes.",
+        "**Top requesters overlay.** A live leaderboard of who's asked for the most songs this stream, with rows that slide into place.",
+        "**!lyrics in Twitch chat** (Streamify 1.0.29): anyone can ask for the line being sung right now.",
+    ] },
     { version: "2026.12.288", date: "2026-12-21", title: "Lyrics in the voice channel", items: [
         "**🎤 Lyrics button on the music player.** Shows the words around where the song is right now, with the line being sung in bold, just for you. Press it again to catch up. Songs without timed lyrics show the start of the words instead.",
     ] },
