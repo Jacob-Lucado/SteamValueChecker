@@ -1,6 +1,6 @@
 # Streamify help
 
-**Streamify** is a free Windows app for streamers. It shows what you're playing in OBS, takes song requests from Twitch chat and channel points, and works with Spotify, YouTube Music, SoundCloud and more.
+**Streamify** is a free app for streamers on Windows and Mac. It shows what you're playing in OBS, takes song requests from Twitch chat and channel points, and works with Spotify, YouTube Music, SoundCloud and more.
 
 **Download:** [Get Streamify](https://steamvaluechecker.com/streamify) · **Your Streamify page:** [steamvaluechecker.com/streamify](https://steamvaluechecker.com/streamify) · **Questions:** [Discord](https://discord.gg/uCqSXgwSCQ)
 

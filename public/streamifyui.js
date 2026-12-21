@@ -47,12 +47,12 @@
       hero.replaceChildren(
         h("img", { src: "/streamify/logo.png", alt: "", class: "sfy-logo", width: "72", height: "72" }),
         h("div", { class: "sfy-hero-text" },
-          h("h2", { text: "Streamify" }),
-          h("p", { class: "muted", text: "Your music on stream. Shows what's playing from Spotify, SoundCloud, YouTube Music and more, takes Twitch song requests from chat and channel points, and feeds your overlays here." }),
-          h("div", { class: "row" },
-            r && r.download ? downloadButton(r) : h("span", { class: "chip dim", text: "First release coming soon" }),
-            r && r.mac ? macButton(r.macSize) : null,
-            h("a", { class: "btn gray", href: "/streamify/help/", target: "_blank", rel: "noopener", text: "Setup guides" }))));
+          h("h2", { text: "Your music, on stream." }),
+          h("p", { class: "muted", text: "Shows what's playing from Spotify, Apple Music, SoundCloud, YouTube Music and more, takes Twitch song requests from chat and channel points, and feeds your overlays here." }),
+          h("div", { class: "row" }, h("a", { class: "btn gray", href: "/streamify/help/", target: "_blank", rel: "noopener", text: "Setup guides" }))),
+        h("div", { class: "dl-rail" },
+          r && r.download ? downloadButton(r) : h("span", { class: "chip dim", text: "Download back in a minute" }),
+          r && r.mac ? macButton(r.macSize) : null));
     }
 
     function steps() {

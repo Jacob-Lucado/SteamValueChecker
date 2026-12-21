@@ -34,9 +34,9 @@
     const hero = h("div", { class: "panel sfy-hero" },
       h("img", { src: "/booster-logo.png", alt: "", class: "sfy-logo", width: "72", height: "72" }),
       h("div", { class: "sfy-hero-text" },
-        h("h2", { text: TITLE }),
-        h("p", { class: "muted", text: "Start a game and it's boosted. Close it and your PC goes back to normal. No settings to babysit, and every change it makes can be undone." }),
-        h("div", { class: "row" }, r && (r.exe || r.zip) ? downloadButton() : h("span", { class: "chip dim", text: "Download back in a minute" }), r && r.mac_arm64 ? macButton(r.macSize) : null)));
+        h("h2", { text: "Start a game and it's boosted." }),
+        h("p", { class: "muted", text: "Close it and your PC goes back to normal. No settings to babysit, and every change it makes can be undone." })),
+      h("div", { class: "dl-rail" }, r && (r.exe || r.zip) ? downloadButton() : h("span", { class: "chip dim", text: "Download back in a minute" }), r && r.mac_arm64 ? macButton(r.macSize) : null));
 
     const feat = (icon, title, text) => h("div", { class: "sfy-feat" }, h("div", { class: "sfy-feat-ic", text: icon }), h("h3", { text: title }), h("p", { class: "muted", text }));
 

@@ -518,7 +518,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
 
 /** A tight policy for our own self-contained pages: only their exact inline script and style may run. */
 const hashes = (html, tag) => [...html.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g"))].map(m => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join(" ");
-export const pageCsp = html => `default-src 'none'; script-src ${hashes(html, "script") || "'none'"}; style-src ${hashes(html, "style") || "'none'"}; img-src 'self' https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+export const pageCsp = html => `default-src 'none'; script-src ${hashes(html, "script") || "'none'"}; style-src ${hashes(html, "style") || "'none'"}; img-src 'self' https:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
 /** A stream's setlist for viewers: every song played that day, with who asked for it and links to find it. Only when the streamer turned it on. */
 function setlistPage(db, link, dayParam, uuid) {

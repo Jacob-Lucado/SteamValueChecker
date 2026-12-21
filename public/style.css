@@ -3283,3 +3283,110 @@ html.in-app #sidetab { display: none !important; }
 
 .sfy-dl.sfy-dl-mac { background: linear-gradient(135deg, #2b3446, #151b28); box-shadow: 0 10px 28px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .12); }
 .sfy-dl.sfy-dl-mac .sfy-dl-icon { fill: #fff; }
+
+/* ======================================================================================================
+   Design refresh (Dec 2026). One layer over everything above: real fonts, a proper type scale, calmer
+   backgrounds, roomier panels and headers. Kept last so it wins without fighting specificity.
+   ====================================================================================================== */
+@font-face { font-family: "Inter Var"; src: url(/fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Bricolage"; src: url(/fonts/bricolage.woff2) format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+:root {
+  --font-body: "Inter Var", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: "Bricolage", "Inter Var", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg: #0b1320; --bg-glow: #142a45; --panel: #111b2b; --panel-2: #162338;
+  --line: rgba(150, 180, 220, .12); --line-strong: rgba(150, 180, 220, .22);
+  --text: #d3deea; --muted: #93a4b9;
+  --radius: 16px; --radius-sm: 10px;
+  --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 10px 30px rgba(2, 6, 14, .22);
+  --logo-opacity: .035;
+}
+:root[data-theme="light"] { --bg: #eef2f8; --panel: #ffffff; --panel-2: #f3f6fb; --line: rgba(20, 40, 80, .12); --line-strong: rgba(20, 40, 80, .2); --text: #1c2a40; --muted: #52637b; --shadow: 0 1px 2px rgba(20, 40, 80, .06), 0 8px 24px rgba(20, 40, 80, .06); --logo-opacity: .05; }
+
+body { font-family: var(--font-body); font-size: 15px; line-height: 1.6; font-feature-settings: "cv11", "ss03"; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+button, input, select, textarea { font-family: inherit; }
+h1, h2 { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -.022em; text-wrap: balance; }
+h1 { font-size: clamp(28px, 1.4vw + 18px, 38px); font-weight: 760; line-height: 1.08; }
+h2 { font-size: 20px; font-weight: 700; line-height: 1.25; }
+/* section headings inside panels: plain sentence case, readable, not shouty */
+h3 { font-size: 15.5px; font-weight: 650; text-transform: none; letter-spacing: -.005em; color: var(--white); line-height: 1.35; }
+p { text-wrap: pretty; }
+
+/* the moving lines and the big faded logo stay, but well behind the content */
+#ix-waves:not(.in) { opacity: .28; }
+:root[data-theme="light"] #ix-waves:not(.in) { opacity: .4; }
+
+/* page header */
+.page-head { margin: 4px 0 24px; align-items: flex-end; gap: 18px 24px; }
+.page-head h1 { margin: 0 0 8px; }
+.page-head p { color: var(--muted); font-size: 15.5px; line-height: 1.55; max-width: 66ch; }
+
+/* panels and tiles: one quiet surface, more room inside */
+.panel { padding: 20px 22px; border-radius: var(--radius); border-color: var(--line); box-shadow: var(--shadow); margin-bottom: 16px; }
+.panel > h3:first-child, .panel > h2:first-child { margin-bottom: 12px; }
+.grid { gap: 16px; margin-bottom: 16px; }
+.tile { border-radius: 14px; padding: 16px 18px; background: var(--panel); box-shadow: var(--shadow); }
+.tile .k { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.tile .v { font-family: var(--font-display); font-size: 30px; font-weight: 720; letter-spacing: -.03em; line-height: 1.15; margin: 4px 0 2px; }
+
+/* buttons: same shapes, crisper */
+.btn { height: 36px; padding: 0 18px; font-weight: 620; letter-spacing: -.005em; }
+.btn.small { height: 30px; padding: 0 13px; }
+.btn.gray { background: var(--soft); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.btn:focus-visible, a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* notices: slim one-line strips */
+.notice { border-radius: 12px; padding: 10px 14px; font-size: 14px; border-color: color-mix(in srgb, var(--accent) 22%, transparent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.notice.site-notice { display: flex; align-items: center; gap: 10px; }
+.notice.site-notice::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 18%, transparent); }
+.notice + .notice { margin-top: -2px; }
+
+/* sidebar: quieter group headings */
+.side-sub { font-size: 12px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--muted); margin: 14px 0 4px; padding-left: 10px; }
+.side-sub::before { display: none; }
+.side-sub::after { background: var(--line); }
+.side-page.active { box-shadow: inset 2px 0 0 var(--accent); }
+
+/* chips and small labels: sentence case everywhere */
+.chip { font-weight: 650; letter-spacing: 0; }
+
+/* the product heroes (Streamify, Lucado Booster): copy on the left, downloads stacked in a rail on the right */
+.sfy-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 22px 28px; align-items: center; padding: 28px 30px; border-radius: 20px;
+  background: radial-gradient(600px 260px at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), radial-gradient(520px 260px at 100% 100%, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent 70%), var(--panel); border-color: var(--line-strong); }
+.sfy-hero .sfy-logo { align-self: start; border-radius: 18px; }
+.sfy-hero-text { min-width: 0; gap: 10px; }
+.sfy-hero-text h2 { font-size: clamp(24px, 1.2vw + 16px, 32px); line-height: 1.12; }
+.sfy-hero-text > p { max-width: 58ch; font-size: 15.5px; }
+.sfy-hero-text > .row { gap: 10px; }
+.dl-rail { display: grid; gap: 14px; justify-items: stretch; min-width: 290px; }
+.dl-rail .sfy-dl-wrap { display: grid; gap: 6px; margin: 0; }
+.dl-rail .sfy-dl { width: 100%; }
+.dl-rail .muted.small { font-size: 12.5px; line-height: 1.45; max-width: 34ch; }
+@media (max-width: 1100px) { .sfy-hero { grid-template-columns: auto minmax(0, 1fr); } .dl-rail { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); min-width: 0; } }
+@media (max-width: 640px) { .sfy-hero { grid-template-columns: 1fr; padding: 22px 18px; } .sfy-hero .sfy-logo { width: 56px; height: 56px; } }
+
+/* feature cards: icon in a tinted square, sentence-case titles */
+.sfy-feats { gap: 16px; }
+.sfy-feat { padding: 20px; gap: 8px; box-shadow: var(--shadow); }
+.sfy-feat-ic { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; font-size: 22px; background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent); }
+.sfy-feat h3 { font-size: 16px; margin-top: 6px; }
+.sfy-feat p { font-size: 14px; line-height: 1.55; }
+
+/* footer */
+.footer { font-size: 13px; }
+.footer a { color: var(--muted); }
+.footer a:hover { color: var(--white); }
+
+@media (max-width: 640px) {
+  .panel { padding: 16px; }
+  .page-head { margin-bottom: 18px; }
+}
+
+/* small section labels across the site: sentence case and normal tracking instead of tracked-out caps */
+:is(.lp-kicker, .fy-lab, .wl-drawer-body h4, .sr-stat span, .wiz-kicker, .wiz-group h4, .wiz-tick, .lx-kick, .ix-eyebrow, .ix-label, .fn-eyebrow, .fn-d-items h4, .fn-h,
+  .chmap-head, .gv-eyebrow, .tn-eyebrow, .tn-col h4, .shop-eyebrow, .cir-table thead th, .lx-tile-k, .hm-h, .hm-sched-head, .ovs-gname) {
+  text-transform: none; letter-spacing: 0;
+}
+:is(.lx-kick, .ix-eyebrow, .fn-eyebrow, .wiz-kicker, .lp-kicker, .gv-eyebrow, .tn-eyebrow, .shop-eyebrow) { font-size: 13.5px; font-weight: 650; }
+:is(.hm-h, .fn-h, .chmap-head) { font-size: 15.5px; font-weight: 650; color: var(--white); }
+.lx-tile-k { font-size: 13px; font-weight: 650; }
+.dl-rail > .chip { justify-self: start; }
