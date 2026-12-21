@@ -177,6 +177,24 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         json(res, 200, await lyricsForNp(npFor(l.user_id)));
         return true;
     }
+    // ----- end-of-stream credits: every song from this stream (plays with no gap over 90 minutes), with the totals -----
+    function recapFor(req, res, url) {
+        const l = db.streamifyByUuid(url.searchParams.get("sid") ?? "");
+        if (!l) throw new HttpError(404, "This overlay link isn't valid any more.");
+        const lim = feedLimit.hit(clientIp(req));
+        if (!lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
+        const recent = db.streamifyRecent(l.user_id, 300), songs = [];
+        for (let i = 0; i < recent.length; i++) { if (i && recent[i - 1].at - recent[i].at > 90 * 60_000) break; songs.push(recent[i]); }
+        if (songs.length && now() - songs[0].at > 12 * 3600_000) songs.length = 0; // last stream was ages ago: nothing to roll
+        songs.reverse();
+        const count = (key, f) => { const m = new Map(); for (const x of songs) { const k = f(x); if (k) m.set(k, (m.get(k) ?? 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, n]) => ({ name, n })); };
+        json(res, 200, {
+            songs: songs.map(x => ({ title: String(x.title ?? "").slice(0, 150), artist: String(x.artist ?? "").slice(0, 80), requester: String(x.requester ?? "").slice(0, 40), cover: typeof x.cover === "string" && x.cover.startsWith("https://") ? x.cover : null, at: x.at })),
+            requesters: count("r", x => x.requester), artists: count("a", x => x.artist), requested: songs.filter(x => x.requester).length,
+            from: songs[0]?.at ?? null, to: songs.at(-1)?.at ?? null
+        });
+        return true;
+    }
     /** Lyrics for whatever a now-playing object says is on. The music bot's overlays use this too. */
     async function lyricsForNp(np) {
         if (!np?.on || !np.title) return { id: "", lines: [] };
@@ -352,6 +370,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         }
         if (req.method === "GET" && path === "/streamify/live") return overlayFeed(req, res, url);
         if (req.method === "GET" && path === "/streamify/lyrics") return lyricsFor(req, res, url);
+        if (req.method === "GET" && path === "/streamify/recap") return recapFor(req, res, url);
         // Help pages the app links to (public, no sign-in)
         const helpAt = path.match(/^\/streamify\/help(?:\/([a-z0-9-]*))?\/?$/i);
         if (req.method === "GET" && helpAt) {

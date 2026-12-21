@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.281", date: "2026-12-21", title: "Credits for the end of your stream", items: [
+        "**End-of-stream credits.** For your outro scene: every song from this stream rolls past like movie credits, with the covers and who asked for each, the song and request totals, the top requesters and artists, and a thank-you to finish. Set the title, the thank-you line, the colors and the speed. Streamify only, since it rolls what you actually played.",
+    ] },
     { version: "2026.12.280", date: "2026-12-21", title: "Your whole music scene in one link", items: [
         "**One-link music scene.** Now playing, lyrics, the pet and chat crew, the hype meter, song votes, request alerts and the visualizer, laid out together in a single browser source. Four layouts (Classic, Karaoke, Stage and Corner), pick what's in it, and it keeps the looks you've set for each piece.",
         "**Rate this song.** Chat rates each song by typing 1 to 5. The stars fill as votes land, and once enough people vote chat gets a verdict, from \"Chat loves this one\" to \"Chat wants a skip\".",

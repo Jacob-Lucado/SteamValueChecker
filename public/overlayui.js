@@ -263,8 +263,28 @@
         box("inc_vote", "Rate this song", sPaint), box("inc_alerts", "Request alerts", sPaint), box("inc_viz", "Visualizer", sPaint)),
       sLink.row);
 
-    const el = h("div", null, packs, scene, lyrics, viz, pet, hype, vote, alerts);
-    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); };
+    // end-of-stream credits (Streamify only: it rolls the songs this stream actually played)
+    const cr = { title: "Tonight's soundtrack", thanks: "Thanks for hanging out", speed: 55, cpal: "midnight", cclear: 0 };
+    try { Object.assign(cr, JSON.parse(localStorage.getItem("svc_sfy_credits") || "{}")); } catch { /* fresh */ }
+    const crSave = () => { try { localStorage.setItem("svc_sfy_credits", JSON.stringify(cr)); } catch { /* blocked */ } };
+    const credUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("streamify", sid); else p.set("demo", "1"); p.set("pal", cr.cpal); if (cr.title !== "Tonight's soundtrack") p.set("title", cr.title); if (cr.thanks !== "Thanks for hanging out") p.set("thanks", cr.thanks); if (Number(cr.speed) !== 55) p.set("speed", String(cr.speed)); if (cr.cclear) p.set("bg", "clear"); return "/credits?" + p; };
+    const cFrame = h("iframe", { class: "ovp-frame", title: "Credits preview", loading: "lazy" });
+    const cStage = h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, cFrame);
+    const cLink = linkRow(credUrl, "Stream credits");
+    const cPaint = () => { cFrame.src = credUrl(previewKind()); cLink.paint(); };
+    const crText = (key, ph) => { const i = h("input", { type: "text", maxlength: key === "title" ? "60" : "80", value: cr[key], placeholder: ph, "aria-label": ph }); i.addEventListener("change", () => { cr[key] = i.value.trim() || ph; i.value = cr[key]; crSave(); cPaint(); }); return i; };
+    const crSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(cr[key]) === v })); s2.addEventListener("change", () => { cr[key] = s2.value; crSave(); cPaint(); }); return s2; };
+    const crClear = h("input", { type: "checkbox", checked: Boolean(cr.cclear) }); crClear.addEventListener("change", () => { cr.cclear = crClear.checked ? 1 : 0; crSave(); cPaint(); });
+    const credits = bot ? null : h("div", { class: "panel" }, h("h3", { text: "End-of-stream credits" }),
+      h("p", { class: "ovp-note", text: "For your outro scene: every song from this stream rolls past like movie credits, with the covers and who requested them, how many songs and requests there were, the top requesters and artists, and a thank-you at the end. It loops and picks up new songs each time round." }),
+      previewSeg(), cStage,
+      h("div", { class: "ovp-grid" }, field("Title", crText("title", "Tonight's soundtrack")), field("Thank-you line", crText("thanks", "Thanks for hanging out")),
+        field("Colors", crSel("cpal", PALS.filter(p => p[0] && p[0] !== "cover"))), field("Speed", crSel("speed", [["30", "Slow"], ["55", "Normal"], ["90", "Fast"]])),
+        h("label", { class: "ovp-check" }, crClear, " See-through background")),
+      cLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene. A \"stream\" is every song with no gap of more than an hour and a half." }));
+
+    const el = h("div", null, packs, scene, lyrics, viz, pet, hype, vote, alerts, credits);
+    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); if (!bot) cPaint(); };
     all();
     const linked = id => { sid = id || null; all(); };
     // any change further down shows up in the scene preview and link
