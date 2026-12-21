@@ -426,8 +426,11 @@
     /** The now-playing card for OBS, with a server picker. Same panel the music page used to carry. */
     /** The Now playing tab: music from the Discord bot, or from the Streamify app. Same looks either way. */
     function nowPlayingOverlayPanel() {
-      let src = "bot"; try { src = localStorage.getItem("svc_np_src") === "streamify" ? "streamify" : "bot"; } catch { /* fine */ }
+      // Inside the Streamify app it's always Streamify. On the site, Streamify is the default unless someone picked the Discord bot before.
+      const inApp = document.documentElement.classList.contains("in-app");
+      let src = "streamify"; try { if (!inApp && localStorage.getItem("svc_np_src") === "bot") src = "bot"; } catch { /* fine */ }
       const pick = h("div", { class: "chips", role: "radiogroup", "aria-label": "Where the music comes from" }), body = h("div");
+      if (inApp) return h("div", null, streamifyNpPanel());
       const show = key => {
         src = key; try { localStorage.setItem("svc_np_src", key); } catch { /* fine */ }
         pick.replaceChildren(h("span", { class: "muted small", text: "Music from " }), ...[["bot", "Discord music bot"], ["streamify", "Streamify app"]].map(([k, label]) => h("button", { type: "button", role: "radio", class: "chip-btn" + (k === key ? " on" : ""), "aria-checked": String(k === key), text: label, onclick: () => show(k) })));
