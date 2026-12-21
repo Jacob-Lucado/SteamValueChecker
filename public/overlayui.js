@@ -301,8 +301,25 @@
         field("Corner roundness", cfSel("cradius", [["12", "A little"], ["28", "Normal"], ["60", "Very round"]]))),
       mLink.row);
 
-    const el = h("div", null, packs, scene, lyrics, viz, pet, hype, vote, alerts, cam, credits);
-    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); if (!bot) cPaint(); mPaint(); };
+    // up next
+    const un = { ulead: "15", upos: "br", upal: "midnight" };
+    try { Object.assign(un, JSON.parse(localStorage.getItem(KEY + "_next") || "{}")); } catch { /* fresh */ }
+    const nextUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("lead", un.ulead); p.set("pos", un.upos); p.set("pal", un.upal); return "/upnext?" + p; };
+    const nFrame = h("iframe", { class: "ovp-frame", title: "Up next preview", loading: "lazy" });
+    const nStage = h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, nFrame);
+    const nLink = linkRow(nextUrl, "Up next");
+    const nPaint = () => { nFrame.src = nextUrl(previewKind()); nLink.paint(); };
+    const unSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(un[key]) === v })); s2.addEventListener("change", () => { un[key] = s2.value; try { localStorage.setItem(KEY + "_next", JSON.stringify(un)); } catch { /* blocked */ } nPaint(); }); return s2; };
+    const upnext = h("div", { class: "panel" }, h("h3", { text: "Up next" }),
+      h("p", { class: "ovp-note", text: "In the last seconds of each song, a card slides in with what's coming next and counts down to it. It only shows when something's waiting in the queue. The demo uses 20-second songs so you don't have to wait." }),
+      previewSeg(), nStage,
+      h("div", { class: "ovp-grid" }, field("Show it for the last", unSel("ulead", [["10", "10 seconds"], ["15", "15 seconds"], ["30", "30 seconds"]])),
+        field("Where", unSel("upos", [["br", "Bottom right"], ["bl", "Bottom left"], ["bc", "Bottom middle"], ["tr", "Top right"], ["tl", "Top left"], ["tc", "Top middle"]])),
+        field("Colors", unSel("upal", PALS.filter(p => p[0] && p[0] !== "cover")))),
+      nLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
+
+    const el = h("div", null, packs, scene, lyrics, viz, pet, hype, vote, alerts, upnext, cam, credits);
+    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); if (!bot) cPaint(); mPaint(); nPaint(); };
     all();
     const linked = id => { sid = id || null; all(); };
     // any change further down shows up in the scene preview and link

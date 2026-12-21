@@ -347,6 +347,9 @@ const FILES = {
     "/camframe": ["camframe.html", "text/html; charset=utf-8"],
     "/camframe.js": ["camframe.js", "text/javascript; charset=utf-8"],
     "/camframe.css": ["camframe.css", "text/css; charset=utf-8"],
+    "/upnext": ["upnext.html", "text/html; charset=utf-8"],
+    "/upnext.js": ["upnext.js", "text/javascript; charset=utf-8"],
+    "/upnext.css": ["upnext.css", "text/css; charset=utf-8"],
     "/alerts": ["alerts.html", "text/html; charset=utf-8"],
     "/alerts.js": ["alerts.js", "text/javascript; charset=utf-8"],
     "/alerts.css": ["alerts.css", "text/css; charset=utf-8"],
@@ -710,9 +713,9 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             "Cross-Origin-Opener-Policy": "same-origin",
             ...(origin.startsWith("https://") ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
             // The data and sign-in endpoints never belong in a search result, even if something links to them.
-            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype|vote|alerts|scene|chatkit|credits|camframe)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
-            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|alerts|scene|credits|camframe)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
-            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|alerts|scene|credits|camframe)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
+            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype|vote|alerts|scene|chatkit|credits|camframe|upnext)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
+            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|alerts|scene|credits|camframe|upnext)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
+            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|alerts|scene|credits|camframe|upnext)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
             // The terms and privacy PDFs are shown in a frame on our own pages, so they may be framed by us and by no one else.
             ...(/^\/[a-z-]+\.pdf(\?|$)/.test(path) ? { "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'", "Content-Disposition": "inline" } : {}),
             ...headers

@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.283", date: "2026-12-21", title: "Up next, counting down", items: [
+        "**Up next overlay.** In the last seconds of each song a card slides in with what's coming next and counts down to the change. It only shows when something's waiting in the queue. Pick how early it shows, where it sits and its colors. Works with Streamify and the music bot.",
+    ] },
     { version: "2026.12.282", date: "2026-12-21", title: "A camera frame that moves to the music", items: [
         "**Camera frame overlay.** A border for your webcam that swells and glows with the bass. Five styles (glow, an equalizer running round the edge, spinning neon, rainbow and rings on the beat), four shapes (rounded, square, circle and hexagon), and colors from a palette or each song's cover. Theme packs color it too.",
     ] },
