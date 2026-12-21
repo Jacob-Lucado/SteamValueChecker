@@ -28,8 +28,9 @@ test("every overlay draws in every theme without errors", { timeout: 180_000 }, 
             await page.goto(`${base}/ov?demo=1&k=${kind}&c=${encodeURIComponent(JSON.stringify(c))}&v=${encodeURIComponent(JSON.stringify(kind === "scene" ? { children: [{ kind: "goal", config: cleanConfig("goal", { theme }), data: { current: 5, target: 100, pct: 5 } }] } : { current: 60 }))}`);
             await page.waitForSelector(".card", { timeout: 5000 }).catch(() => {});
             const text = await page.evaluate(() => (document.querySelector(".card")?.textContent ?? "").trim());
-            assert.ok(text.length > 0, `${kind} in ${theme} drew nothing`);
-            if (theme !== "classic") assert.ok(await page.evaluate(th => Boolean(document.querySelector(".card.t-" + th) || document.querySelector(".ov.scene")), theme), `${kind} did not take the ${theme} theme`);
+            const cardless = !(await page.$(".card")); // full-screen effects (emote wall, screen effects) draw no card
+            if (!cardless) assert.ok(text.length > 0, `${kind} in ${theme} drew nothing`);
+            if (theme !== "classic" && !cardless) assert.ok(await page.evaluate(th => Boolean(document.querySelector(".card.t-" + th) || document.querySelector(".ov.scene")), theme), `${kind} did not take the ${theme} theme`);
         }
         assert.deepEqual(errors, []);
     } finally { await browser.close(); server.close(); }

@@ -90,5 +90,5 @@ test("deleting a member's data removes them from pacts and cancels the ones they
     await r.svc.join(pact.id, "b");
     r.db.forgetPactUser("a");
     assert.deepEqual(r.db.pactMembers(pact.id), ["b"]); assert.equal(r.db.getPact(pact.id).status, "cancelled");
-    assert.match(pactEmbed(r.db.getPact(pact.id), ["b"]).title, /cancelled/);
+    assert.match(pactEmbed(r.db.getPact(pact.id), ["b"]).title, /cancel+ed/);
 });

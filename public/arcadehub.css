@@ -59,11 +59,11 @@
 .ah-h::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--ah-line), transparent); }
 .ah-h i { font-style: normal; color: var(--ah-cyan); }
 .ah-note { color: #8ea2c6; font-size: 13px; line-height: 1.5; margin: 8px 0 0; }
-.ah-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; }
+.ah-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 22px; }
 
 /* ---- game tiles ---- */
 .ah-group { margin: 6px 0 10px; font: 700 11px Inter, system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #7f93b8; }
-.ah-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.ah-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 12px; margin-bottom: 18px; }
 .ah-game { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 16px; overflow: hidden;
   background: linear-gradient(160deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)); border: 1px solid rgba(255, 255, 255, .07); transition: transform .2s, border-color .2s, box-shadow .2s; }
 .ah-game::before { content: ""; position: absolute; inset: 0; background: radial-gradient(240px 120px at var(--mx, 50%) var(--my, 0%), rgba(77, 216, 255, .18), transparent 70%); opacity: 0; transition: opacity .2s; }
@@ -87,7 +87,7 @@
 .ah-rowi em { font-style: normal; color: #7f93b8; margin-right: 8px; }
 
 /* ---- prize cards (up for grabs) ---- */
-.ah-prizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.ah-prizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 12px; }
 .ah-prize { position: relative; padding: 16px; border-radius: 16px; overflow: hidden; background: linear-gradient(150deg, rgba(251, 191, 36, .14), rgba(139, 108, 255, .1)); border: 1px solid rgba(251, 191, 36, .3); }
 .ah-prize::after { content: ""; position: absolute; top: -60%; left: -30%; width: 40%; height: 220%; transform: rotate(25deg); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .14), transparent); animation: ah-glint 5s ease-in-out infinite; }
 @keyframes ah-glint { 0%, 60% { left: -40%; } 100% { left: 130%; } }
@@ -98,7 +98,7 @@
 
 /* ---- the vault: prizes you won ---- */
 .ah-vault { border-color: rgba(77, 216, 255, .35); background: radial-gradient(700px 240px at 50% -10%, rgba(77, 216, 255, .16), transparent 70%), var(--ah-glass); }
-.ah-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.ah-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
 .ah-key { position: relative; padding: 18px; border-radius: 18px; overflow: hidden; min-height: 168px; display: flex; flex-direction: column; gap: 10px;
   background: linear-gradient(160deg, #0d1733, #0a0f22); border: 1px solid rgba(77, 216, 255, .28); }
 .ah-key::before { content: ""; position: absolute; inset: -2px; z-index: 0; border-radius: inherit; padding: 2px; opacity: 0;
@@ -129,7 +129,7 @@
 .ah-claimed { position: absolute; top: 14px; right: 14px; z-index: 1; font: 700 10.5px Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #3ddc97; }
 
 /* ---- forms, trivia and higher-or-lower ---- */
-.ah-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; }
+.ah-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; align-items: end; }
 .ah input, .ah select { width: 100%; background: rgba(4, 8, 20, .65); color: #e6eeff; border: 1px solid var(--ah-line); border-radius: 12px; padding: 11px 12px; font: 500 14px Inter, system-ui, sans-serif; transition: border-color .2s, box-shadow .2s; }
 .ah input:focus, .ah select:focus { outline: none; border-color: var(--ah-cyan); box-shadow: 0 0 0 3px rgba(77, 216, 255, .18); }
 .ah label.f { display: grid; gap: 6px; font: 700 11px Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #8ea2c6; }
@@ -148,7 +148,7 @@
 @media (max-width: 640px) { .ah-hero { padding: 24px 20px; } .ah-ring { width: 120px; height: 120px; } .ah-ring b { font-size: 42px; } .ah-hl { grid-template-columns: 1fr; } .ah-hl .vs { text-align: center; } }
 
 /* Blocklands guide */
-.ah-bl { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.ah-bl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 14px; }
 .ah-bl-col { padding: 14px 16px; border-radius: 16px; background: #ffffff08; border: 1px solid var(--ah-line); }
 .ah-bl-col h4 { margin: 0 0 10px; font: 800 13px Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #9fd8c4; }
 .ah-bl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
