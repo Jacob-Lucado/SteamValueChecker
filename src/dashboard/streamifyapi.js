@@ -102,6 +102,35 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         } catch { rel = { at: now() - 4 * 60_000, data: rel.data }; } // try again in a minute, keep what we had
         return rel.data;
     }
+    // ----- Lucado Booster: its update check and download, so the app never needs to know where releases live -----
+    let boost = { at: 0, data: null };
+    async function boosterRelease(force = false) {
+        if (!force && now() - boost.at < 5 * 60_000) return boost.data;
+        try {
+            const r = await fetchImpl("https://api.github.com/repos/Jacob-Lucado/LucadoBooster/releases/latest", { headers: { Accept: "application/vnd.github+json", "User-Agent": "SteamValueChecker" }, signal: AbortSignal.timeout(10_000) });
+            const d = r.ok ? await r.json() : null;
+            const find = test => d?.assets?.find(a => test.test(a.name)) ?? null;
+            const exe = find(/^LucadoBooster\.exe$/), sum = find(/^LucadoBooster\.exe\.sha256$/), zip = find(/\.zip$/);
+            boost = { at: now(), data: d ? { version: String(d.tag_name ?? "").replace(/^v/, ""), name: d.name ?? "", notes: String(d.body ?? "").slice(0, 4000), published: d.published_at,
+                exe: exe?.browser_download_url ?? null, sha256: sum?.browser_download_url ?? null, zip: zip?.browser_download_url ?? null, size: exe?.size ?? null } : boost.data };
+        } catch { boost = { at: now() - 4 * 60_000, data: boost.data }; }
+        return boost.data;
+    }
+    async function boosterRoute(req, res, path) {
+        if (req.method === "POST" && path === "/booster/release-published") { await boosterRelease(now() - boost.at > 30_000); ok(res, { version: boost.data?.version ?? null }); return true; }
+        if (req.method !== "GET") return false;
+        if (path === "/booster/latest") {
+            const d = await boosterRelease();
+            send(res, d ? 200 : 503, JSON.stringify(d ?? { error: "Couldn't check right now." }), { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }); return true;
+        }
+        if (path === "/booster/download") {
+            const d = await boosterRelease(), to = d?.zip ?? d?.exe;
+            if (!to) throw new HttpError(503, "The download isn't available right now. Try again in a minute.");
+            res.writeHead(302, { Location: to, "Cache-Control": "no-store" }); res.end(); return true;
+        }
+        return false;
+    }
+
     let xmlCache = { at: 0, body: null }, lastPing = 0;
     // The last few releases' notes, as GitHub renders them (already sanitized HTML), for the updater's "Release notes" box.
     let notesCache = { at: 0, list: null };
@@ -190,6 +219,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
     /** Handles Streamify's addresses. Returns true when it answered. */
     async function handle(req, res, url) {
         const path = url.pathname;
+        if (path.startsWith("/booster/")) return boosterRoute(req, res, path);
         if (!path.startsWith("/api/streamify/v1/") && !path.startsWith("/streamify/") && path !== "/api/premium-status") return false;
 
         // ----- public pages -----
