@@ -23,27 +23,78 @@
   // ---- Streamify extras: the full-screen visualizer and the music pet, each with live previews and its own link ----
   const SCENES = [["orbit", "Orbit (cover in the middle)"], ["cover", "Big cover"], ["horizon", "Synthwave horizon"], ["tunnel", "Tunnel"], ["warp", "Warp speed"], ["skyline", "Skyline"], ["aurora", "Aurora"], ["fountain", "Fountain"], ["fireworks", "Fireworks on the beat"], ["kaleido", "Kaleidoscope"], ["spiral", "Spiral"], ["scope", "Oscilloscope"], ["plasma", "Plasma"], ["hexes", "Hex grid"], ["lava", "Lava lamp"], ["rain", "Code rain"], ["bloom", "Bloom"], ["ribbons", "Ribbons"]];
   const PETS = [["cat", "Cat"], ["slime", "Slime"], ["ghost", "Ghost"], ["robot", "Robot"], ["frog", "Frog"], ["bunny", "Bunny"]];
-  window.SvcStagePanels = function stage({ api, toast }) {
-    const st = { scene: "orbit", pal: "cover", cycle: 0, text: 1, clear: 0, pet: "cat", ppal: "midnight", size: 7, name: "", walk: 1, talk: 1, live: 1 };
-    try { Object.assign(st, JSON.parse(localStorage.getItem("svc_sfy_stage") || "{}")); } catch { /* fresh */ }
-    const save = () => { try { localStorage.setItem("svc_sfy_stage", JSON.stringify(st)); } catch { /* blocked */ } };
+  // ---- one click into OBS: only inside the Streamify app, which talks to OBS for the page ----
+  const SvcObs = window.SvcObs = (() => {
+    const wv = window.chrome && window.chrome.webview, waiting = new Map();
+    const can = Boolean(wv) && /StreamifyApp\//.test(navigator.userAgent);
+    if (can) wv.addEventListener("message", e => { const d = e.data; const f = d && waiting.get(d.id); if (f) { waiting.delete(d.id); f(d); } });
+    return {
+      can,
+      add(name, url) {
+        return new Promise(resolve => {
+          if (!can) return resolve({ ok: false, message: "Open this page in the Streamify app to add overlays to OBS in one click." });
+          const id = Math.random().toString(36).slice(2);
+          waiting.set(id, resolve); setTimeout(() => { if (waiting.delete(id)) resolve({ ok: false, message: "Streamify didn't answer. Update the app and try again." }); }, 15000);
+          wv.postMessage({ type: "obs-add", id, name, url });
+        });
+      },
+      button(label, name, getUrl, toast) {
+        if (!can) return null;
+        const b = h("button", { class: "ovp-btn obs", type: "button", text: "Add to OBS", title: "Adds it to the scene that's live in OBS, sized to your canvas" });
+        b.addEventListener("click", async () => { const u = getUrl(); if (!u) return; b.disabled = true; b.textContent = "Adding…"; const r = await SvcObs.add(name, u); b.disabled = false; b.textContent = "Add to OBS"; toast(r.message || (r.ok ? "Added to OBS." : "Couldn't add it."), r.ok ? "ok" : "error"); });
+        return b;
+      }
+    };
+  })();
+
+  // ---- theme packs: one click styles every music overlay to match ----
+  const month = new Date().getMonth();
+  const SEASON = month === 11 ? "christmas" : month === 9 ? "halloween" : month <= 1 ? "winter" : month <= 4 ? "spring" : month <= 7 ? "summer" : "autumn";
+  const PACKS = [
+    { id: "cover", name: "Match my music", blurb: "Every overlay takes its colors from each song's cover", c: ["#ff7a59", "#22d3ee"], ov: { style: "card", pal: "cover", vs: "mirror" }, st: { scene: "orbit", pal: "cover", pet: "cat", ppal: "midnight", lstyle: "karaoke", lpal: "cover", lfont: "sans" } },
+    { id: "midnight", name: "Midnight Club", blurb: "Clean blues, glassy card, lyrics that scroll", c: ["#4da3ff", "#7c6cff"], ov: { style: "card", pal: "midnight", vs: "bars" }, st: { scene: "orbit", pal: "midnight", pet: "cat", ppal: "midnight", lstyle: "scroll", lpal: "midnight", lfont: "sans" } },
+    { id: "synth", name: "Synthwave Drive", blurb: "Neon tubes, a sunset horizon and glowing lyrics", c: ["#ff2fd1", "#22d3ee"], ov: { style: "neon", pal: "synthwave", vs: "glow" }, st: { scene: "horizon", pal: "synthwave", pet: "robot", ppal: "synthwave", lstyle: "neon", lpal: "synthwave", lfont: "display" } },
+    { id: "lofi", name: "Lo-fi Café", blurb: "Warm cassette, cozy colors, soft subtitles", c: ["#e8833a", "#b5482b"], ov: { style: "cassette", pal: "autumn", vs: "dots" }, st: { scene: "cover", pal: "autumn", pet: "slime", ppal: "autumn", lstyle: "single", lpal: "autumn", lfont: "serif" } },
+    { id: "vinyl", name: "Vinyl Lounge", blurb: "A spinning record in gold, karaoke lyrics", c: ["#f5c542", "#e08e0b"], ov: { style: "vinyl", pal: "gold", vs: "area" }, st: { scene: "orbit", pal: "gold", pet: "frog", ppal: "gold", lstyle: "karaoke", lpal: "gold", lfont: "serif" } },
+    { id: "arcade", name: "Arcade", blurb: "Candy colors, LED bars, fireworks and bouncing words", c: ["#ff8ad8", "#8ae3ff"], ov: { style: "island", pal: "candy", vs: "blocks" }, st: { scene: "fireworks", pal: "candy", pet: "bunny", ppal: "candy", lstyle: "bounce", lpal: "candy", lfont: "rounded" } },
+    { id: "ocean", name: "Deep Ocean", blurb: "Blurred cover, aurora and drifting waves", c: ["#1fb5c7", "#3b82f6"], ov: { style: "backdrop", pal: "ocean", vs: "wave" }, st: { scene: "aurora", pal: "ocean", pet: "ghost", ppal: "ocean", lstyle: "wave", lpal: "ocean", lfont: "rounded" } },
+    { id: "rave", name: "Forest Rave", blurb: "A beat ring, spikes and a tunnel to fall into", c: ["#4ade80", "#a3e635"], ov: { style: "ring", pal: "forest", vs: "spikes" }, st: { scene: "tunnel", pal: "forest", pet: "frog", ppal: "forest", lstyle: "bounce", lpal: "forest", lfont: "display" } },
+    { id: "mono", name: "Mono Minimal", blurb: "Black and white, a level meter and typed-out lyrics", c: ["#e5e7eb", "#9ca3af"], ov: { style: "capsule", pal: "mono", vs: "meter" }, st: { scene: "skyline", pal: "mono", pet: "robot", ppal: "mono", lstyle: "type", lpal: "mono", lfont: "mono" } },
+    { id: "season", name: "This season", blurb: "Colors for the time of year, changing on their own next season", c: ["#e63946", "#2a9d5c"], ov: { style: "split", pal: SEASON, vs: "peaks" }, st: { scene: "fountain", pal: SEASON, pet: "cat", ppal: SEASON, lstyle: "scroll", lpal: SEASON, lfont: "rounded" } }
+  ];
+
+  const LYRIC_STYLES = [["scroll", "Scrolling list"], ["karaoke", "Karaoke fill"], ["single", "Subtitles"], ["bounce", "Words pop in"], ["neon", "Neon sign"], ["type", "Typewriter"], ["wave", "Wave"]];
+  const FONTS = [["sans", "Clean"], ["rounded", "Rounded"], ["serif", "Classic serif"], ["mono", "Code"], ["display", "Big and bold"]];
+
+  window.SvcStagePanels = function stage({ api, toast, bot = null }) {
+    const st = { scene: "orbit", pal: "cover", cycle: 0, text: 1, clear: 0, pet: "cat", ppal: "midnight", size: 7, name: "", walk: 1, talk: 1, live: 1,
+      lstyle: "scroll", lpal: "cover", lpos: "bottom", lalign: "center", lsize: 6, llines: 5, lcard: 0, lfont: "sans", loff: 0,
+      crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0 };
+    const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage";
+    try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* fresh */ }
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* blocked */ } };
     let sid = null;
-    const vizUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("streamify", sid); else p.set("demo", "1"); p.set("scene", st.scene); p.set("pal", st.pal); if (st.cycle) p.set("cycle", String(st.cycle)); if (!st.text) p.set("text", "0"); if (st.clear) p.set("bg", "clear"); return "/visualizer?" + p; };
-    const petUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("streamify", sid); else p.set("demo", "1"); p.set("pet", st.pet); p.set("pal", st.ppal); p.set("size", String(st.size)); if (st.name) p.set("name", st.name); if (!st.walk) p.set("walk", "0"); if (!st.talk) p.set("talk", "0"); return "/pet?" + p; };
+    const CRED = bot ? "token" : "streamify";
+    const lyrUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("style", st.lstyle); p.set("pal", st.lpal); p.set("pos", st.lpos); if (st.lalign !== "center") p.set("align", st.lalign); p.set("size", String(st.lsize)); if (st.lstyle === "scroll") p.set("lines", String(st.llines)); if (st.lcard) p.set("card", "1"); if (st.lfont !== "sans") p.set("font", st.lfont); if (Number(st.loff)) p.set("offset", String(st.loff)); return "/lyrics?" + p; };
+    const vizUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("scene", st.scene); p.set("pal", st.pal); if (st.cycle) p.set("cycle", String(st.cycle)); if (!st.text) p.set("text", "0"); if (st.clear) p.set("bg", "clear"); return "/visualizer?" + p; };
+    const petUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pet", st.solo ? "none" : st.pet); p.set("pal", st.ppal); p.set("size", String(st.size)); if (st.name) p.set("name", st.name); if (!st.walk) p.set("walk", "0"); if (!st.talk) p.set("talk", "0");
+      if (st.crew) { p.set("crew", "1"); if (st.channel) p.set("channel", st.channel); if (Number(st.cmax) !== 12) p.set("max", String(st.cmax)); if (Number(st.cstay) !== 5) p.set("stay", String(st.cstay)); if (st.cmds) p.set("cmds", "1"); }
+      return "/pet?" + p; };
+    const sels = [];
     const field = (label, control) => h("div", { class: "ovp-field" }, h("label", { text: label }), control);
-    const sel = (key, opts, after) => { const s = h("select"); for (const [v, t] of opts) s.append(h("option", { value: v, text: t, selected: String(st[key]) === v })); s.addEventListener("change", () => { st[key] = s.value; save(); after(); }); return s; };
+    const sel = (key, opts, after) => { const s = h("select"); for (const [v, t] of opts) s.append(h("option", { value: v, text: t, selected: String(st[key]) === v })); s.addEventListener("change", () => { st[key] = s.value; save(); after(); }); sels.push([key, s]); return s; };
     const box = (key, label, after) => { const i = h("input", { type: "checkbox", checked: Boolean(st[key]) }); i.addEventListener("change", () => { st[key] = i.checked ? 1 : 0; save(); after(); }); return h("label", { class: "ovp-check" }, i, " " + label); };
-    const linkRow = make => {
+    const linkRow = (make, obsName) => {
       const url = h("input", { type: "password", readonly: true, class: "ovp-url", autocomplete: "off", spellcheck: "false", "aria-label": "Link" });
       const copy = h("button", { class: "ovp-btn", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(url.value); toast("Copied. Add it to OBS as a browser source.", "ok"); } catch { url.type = "text"; url.select(); } } });
-      const row = h("div", { class: "ovp-row" }, url, copy);
+      const row = h("div", { class: "ovp-row" }, url, copy, SvcObs.button("Add to OBS", obsName, () => sid && location.origin + make("link"), toast));
       return { row, paint: () => { row.hidden = !sid; if (sid) url.value = location.origin + make("link"); } };
     };
 
     // the visualizer
     const vFrame = h("iframe", { class: "ovp-frame", title: "Visualizer preview", loading: "lazy" });
     const vStage = h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, vFrame);
-    const vLink = linkRow(vizUrl);
+    const vLink = linkRow(vizUrl, "Music visualizer");
     // "What's playing now" runs the preview on your real Streamify feed (music and sound levels); the demo reel uses made-up songs
     const previewKind = () => (st.live && sid ? "link" : "demo");
     const vPaint = () => { vFrame.src = vizUrl(previewKind()); vLink.paint(); };
@@ -69,13 +120,15 @@
     // the pet
     const pFrame = h("iframe", { class: "ovp-frame", title: "Pet preview", loading: "lazy" });
     const pStage = h("div", { class: "ovp-stage ovp-pet", "data-bg": "game" }, pFrame);
-    const pLink = linkRow(petUrl);
+    const pLink = linkRow(petUrl, "Music pet and chat crew");
     const pPaint = () => { pFrame.src = petUrl(previewKind()); pLink.paint(); };
     function previewSeg() { // a function (not a const) so the panels above can use it before this line
       const wrap = h("div", { class: "ovp-seg", role: "radiogroup", "aria-label": "Preview" });
       for (const [v, t] of [[1, "What's playing now"], [0, "Demo reel"]]) wrap.append(h("button", { type: "button", role: "radio", class: st.live === v ? "on" : "", "aria-checked": String(st.live === v), text: t, onclick: () => { st.live = v; save(); for (const b of document.querySelectorAll(".sfy-prev .ovp-seg button")) { const on = b.textContent === t; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); } vPaint(); pPaint(); } }));
       return h("div", { class: "ovp-bar sfy-prev" }, h("div", { class: "ovp-seg-wrap" }, h("span", { class: "ovp-k", text: "Preview" }), wrap), h("span", { class: "ovp-note", text: "Nothing plays in the live preview while Streamify is quiet: start a song, or flip to the demo reel." }));
     };
+    const chanIn = h("input", { type: "text", maxlength: "25", value: st.channel, placeholder: "yourchannel", "aria-label": "Twitch channel name", spellcheck: "false" });
+    chanIn.addEventListener("change", () => { st.channel = chanIn.value.trim().replace(/^.*twitch\.tv\//i, "").replace(/[^a-z0-9_]/gi, "").toLowerCase(); chanIn.value = st.channel; if (st.channel && !st.crew) st.crew = 1; save(); pPaint(); });
     const nameIn = h("input", { type: "text", maxlength: "20", value: st.name, placeholder: "No name tag", "aria-label": "Pet name" });
     nameIn.addEventListener("change", () => { st.name = nameIn.value.trim(); save(); pPaint(); });
     const sizeIn = h("input", { type: "range", min: "3", max: "14", step: "1", value: String(st.size), "aria-label": "Pet size" });
@@ -84,11 +137,65 @@
       h("p", { class: "ovp-note", text: "A little pixel buddy for the bottom of your stream. It dances to the beat, naps when the music stops, cheers when a new song starts and gives a shout-out to whoever requested it. Add it as a browser source as wide as your scene and about 300 tall." }),
       previewSeg(), pStage, h("div", { class: "ovp-grid" }, field("Pet", sel("pet", PETS, pPaint)), field("Colors", sel("ppal", PALS.filter(p => p[0] && p[0] !== "cover"), pPaint)), field("Size", sizeIn), field("Name tag", nameIn),
         box("walk", "Walks around while it dances", pPaint), box("talk", "Speech bubbles for new songs and requests", pPaint)),
+      h("h4", { class: "ovp-h", text: "Chat crew" }),
+      h("p", { class: "ovp-note", text: "Your Twitch chat joins the party. Everyone who chats walks on as their own little character in their chat color, with their message popping up over their head. They dance to the beat, cheer when the song they requested comes on, and wander off after a few quiet minutes. It only reads your chat, it never posts." }),
+      h("div", { class: "ovp-grid" }, box("crew", "Show my chat as characters", pPaint), field("Your Twitch channel name", chanIn),
+        field("Most characters at once", sel("cmax", [["6", "6"], ["12", "12"], ["20", "20"], ["30", "30"]], () => { st.cmax = Number(st.cmax); save(); pPaint(); })),
+        field("Leave after going quiet for", sel("cstay", [["2", "2 minutes"], ["5", "5 minutes"], ["10", "10 minutes"], ["30", "30 minutes"]], () => { st.cstay = Number(st.cstay); save(); pPaint(); })),
+        box("cmds", "Show chat commands too (like !discord)", pPaint), box("solo", "Only the chat crew, no pet of my own", pPaint)),
       pLink.row);
 
-    const el = h("div", null, viz, pet);
-    vPaint(); pPaint();
-    api("/api/streamify").then(r => { sid = r.overlayId || null; vPaint(); pPaint(); if (!sid) el.prepend(h("div", { class: "notice", text: "Link the Streamify app to get your own links. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
+    // the lyrics
+    const lFrame = h("iframe", { class: "ovp-frame", title: "Lyrics preview", loading: "lazy" });
+    const lStage = h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, lFrame);
+    const lLink = linkRow(lyrUrl, "Song lyrics");
+    const lPaint = () => { lFrame.src = lyrUrl(previewKind()); lLink.paint(); };
+    const lStyleSel = sel("lstyle", LYRIC_STYLES, lPaint);
+    const lGallery = h("div", { class: "ovp-gallery", hidden: true });
+    const lBrowse = h("button", { class: "ovp-mini", type: "button", text: "Browse all styles", onclick: () => {
+      lGallery.hidden = !lGallery.hidden; lBrowse.textContent = lGallery.hidden ? "Browse all styles" : "Hide the styles";
+      if (lGallery.hidden || lGallery.childElementCount) return;
+      for (const [v, name] of LYRIC_STYLES) {
+        const tile = h("button", { type: "button", class: "ovp-tile" + (st.lstyle === v ? " on" : ""), "aria-label": name, onclick: () => { st.lstyle = v; lStyleSel.value = v; save(); for (const t of lGallery.children) t.classList.toggle("on", t === tile); lPaint(); } },
+          h("iframe", { src: `/lyrics?demo=1&bg=solid&credit=0&pos=middle&size=9&style=${v}&pal=${encodeURIComponent(st.lpal === "cover" ? "midnight" : st.lpal)}&lines=3`, loading: "lazy", tabindex: "-1", title: name }), h("span", { text: name }));
+        lGallery.append(tile);
+      }
+    } });
+    const offIn = h("input", { type: "range", min: "-2000", max: "2000", step: "100", value: String(st.loff), "aria-label": "Lyrics timing" });
+    const offOut = h("span", { class: "ovp-val", text: (st.loff > 0 ? "+" : "") + (st.loff / 1000).toFixed(1) + " s" });
+    offIn.addEventListener("input", () => { offOut.textContent = (offIn.value > 0 ? "+" : "") + (offIn.value / 1000).toFixed(1) + " s"; });
+    offIn.addEventListener("change", () => { st.loff = Number(offIn.value); save(); lPaint(); });
+    const lyrics = h("div", { class: "panel" }, h("h3", { text: "Synced lyrics" }),
+      h("p", { class: "ovp-note", text: "The words to whatever's playing, in time with the song. They follow pauses and skips, and fade away for instrumentals or songs without lyrics. Add it as a browser source the size of your scene." }),
+      previewSeg(), lStage, h("div", { class: "ovp-row" }, lBrowse), lGallery,
+      h("div", { class: "ovp-grid" }, field("Style", lStyleSel), field("Colors", sel("lpal", PALS.filter(p => p[0]), lPaint)), field("Font", sel("lfont", FONTS, lPaint)),
+        field("Where", sel("lpos", [["bottom", "Bottom"], ["middle", "Middle"], ["top", "Top"]], lPaint)), field("Line up", sel("lalign", [["center", "Center"], ["left", "Left"], ["right", "Right"]], lPaint)),
+        field("Text size", sel("lsize", [["4", "Small"], ["6", "Medium"], ["8", "Large"], ["11", "Huge"]], () => { st.lsize = Number(st.lsize); save(); lPaint(); })),
+        field("Lines showing (scrolling list)", sel("llines", [["3", "3"], ["5", "5"], ["7", "7"]], () => { st.llines = Number(st.llines); save(); lPaint(); })),
+        field("Timing (move earlier or later)", h("div", { class: "ovp-row" }, offIn, offOut)), box("lcard", "On a card", lPaint)),
+      lLink.row, h("p", { class: "ovp-note", text: "Lyrics come from LRCLIB, a free, open lyrics library. Remixes and flips use the original song's words when it can find them." }));
+
+    // the theme packs
+    const packRow = h("div", { class: "pk-grid" }, ...PACKS.map(pk => {
+      const sw = h("span", { class: "pk-sw" }); sw.style.background = `linear-gradient(135deg, ${pk.c[0]}, ${pk.c[1]})`;
+      return h("button", { type: "button", class: "pk", onclick: () => {
+        Object.assign(st, pk.st); save();
+        for (const [k, s2] of sels) s2.value = String(st[k]);
+        window.dispatchEvent(new CustomEvent("svc-theme", { detail: { ov: pk.ov, bot: Boolean(bot) } }));
+        vPaint(); pPaint(); lPaint(); toast(`${pk.name} is on. Your overlays already in OBS change too.`, "ok");
+      } }, sw, h("b", { text: pk.name }), h("small", { text: pk.blurb }));
+    }));
+    const packs = h("div", { class: "panel" }, h("h3", { text: "Theme packs" }),
+      h("p", { class: "ovp-note", text: "One click styles everything to match: the now-playing card, the visualizer, the lyrics and the pet. Your links stay the same, so whatever's already in OBS picks up the new look next time it loads." }), packRow);
+
+    const el = h("div", null, packs, lyrics, viz, pet);
+    vPaint(); pPaint(); lPaint();
+    const linked = id => { sid = id || null; vPaint(); pPaint(); lPaint(); };
+    if (bot) {
+      api("/api/music/overlay?guild=" + encodeURIComponent(bot.getGuild())).then(r => { linked(r.on ? r.token : null); if (!r.on) el.prepend(h("div", { class: "notice", text: "Create your overlay link above first. These get links of their own from it. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
+    } else {
+      api("/api/streamify").then(r => { linked(r.overlayId); if (!sid) el.prepend(h("div", { class: "notice", text: "Link the Streamify app to get your own links. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
+    }
     return el;
   };
 
@@ -168,7 +275,8 @@
       segs.push({ key, wrap }); return h("div", { class: "ovp-seg-wrap" }, h("span", { class: "ovp-k", text: label }), wrap);
     };
     const field = (label, control) => h("div", { class: "ovp-field" }, h("label", { text: label }), control);
-    const sel = (key, opts) => { const s = h("select"); for (const [v, text] of opts) s.append(h("option", { value: v, text, selected: String(o[key]) === v })); s.addEventListener("change", () => { o[key] = s.value; refresh(); }); return s; };
+    const oSels = [];
+    const sel = (key, opts) => { const s = h("select"); for (const [v, text] of opts) s.append(h("option", { value: v, text, selected: String(o[key]) === v })); s.addEventListener("change", () => { o[key] = s.value; refresh(); }); oSels.push([key, s]); return s; };
     const box = (key, label) => { const i = h("input", { type: "checkbox", checked: o[key] === 1 }); i.addEventListener("change", () => { o[key] = i.checked ? 1 : 0; refresh(); }); return h("label", { class: "ovp-check" }, i, " " + label); };
     const color = h("input", { type: "color", value: "#" + o.accent, "aria-label": "Accent color" });
     color.addEventListener("input", () => { o.accent = color.value.slice(1); refresh(); });
@@ -195,12 +303,12 @@
       if (streamify) {
         if (!on) { S.sfy = null; size.hidden = true; linkBox.replaceChildren(h("p", { class: "ovp-note", text: "Link the Streamify app to your account first. Your link shows up here as soon as it's connected." }), h("a", { class: "ovp-btn", href: "/streamify", text: "Set up Streamify" })); return; }
         size.hidden = false; paintUrl();
-        linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy), h("p", { class: "ovp-note", text: "Anyone with this link can see the song Streamify is playing, nothing else. It stays the same if you make a new app token, and stops working if you unlink the app." }));
+        linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy, SvcObs.button("Add to OBS", "Now playing", () => S.sfy && `${S.base}?${params("link")}`, toast)), h("p", { class: "ovp-note", text: "Anyone with this link can see the song Streamify is playing, nothing else. It stays the same if you make a new app token, and stops working if you unlink the app." }));
         return;
       }
       if (!on) { S.token = null; size.hidden = true; linkBox.replaceChildren(h("p", { class: "ovp-note", text: "No link yet for this server. This link is yours alone: it's made for your account, so nobody else shares it and resetting it only affects you. Anyone who has it can see the song that's playing here, nothing else." }), h("div", { class: "ovp-row" }, make)); return; }
       size.hidden = false; paintUrl();
-      linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy), h("div", { class: "ovp-row" }, reset, off), h("p", { class: "ovp-note", text: "Keep it private like a password. Make a new link any time and the old one stops working. It also stops working if you lose your streamer or moderator role." }));
+      linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy, SvcObs.button("Add to OBS", "Now playing", () => S.token && `${S.base}?${params("link")}`, toast)), h("div", { class: "ovp-row" }, reset, off), h("p", { class: "ovp-note", text: "Keep it private like a password. Make a new link any time and the old one stops working. It also stops working if you lose your streamer or moderator role." }));
     }
     async function load() {
       if (streamify) {
@@ -251,6 +359,8 @@
     frame.addEventListener("load", pushNp);
     window.addEventListener("message", e => { if (e.origin === location.origin && e.source === frame.contentWindow && e.data?.svc === "ready") pushNp(); });
     const feed = setInterval(() => { if (el.isConnected) pushNp(); }, 1000);
+    // a theme pack picked further down the page restyles this card too
+    window.addEventListener("svc-theme", e => { if (!el.isConnected || Boolean(e.detail?.bot) === streamify) return; Object.assign(o, e.detail.ov); for (const [k, s2] of oSels) s2.value = String(o[k]); if (e.detail.ov.style) lookSel.value = o.style; refresh(); });
 
     return {
       el,

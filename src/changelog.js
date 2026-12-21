@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.278", date: "2026-12-21", title: "Lyrics, theme packs and your chat on stream", items: [
+        "**Synced lyrics overlay.** The words to whatever's playing, in time with the song, in seven styles: scrolling list, karaoke fill, subtitles, words that pop in, a neon sign, a typewriter and a wave. Pick the colors, font, size and where it sits, and nudge the timing if it's early or late. Works with Streamify and the Discord music bot.",
+        "**Chat crew.** Your Twitch chat joins the music pet: everyone who chats walks on as their own little character in their chat color, with their message popping up over their head. They dance to the beat, cheer when their request comes on and wander off when they go quiet.",
+        "**Theme packs.** Ten looks, from Synthwave Drive to Lo-fi Café, that style the now-playing card, visualizer, lyrics and pet to match in one click. *This season* changes colors on its own through the year.",
+        "**Add to OBS in one click** from the Studio page in the Streamify app: each overlay drops into the scene that's live, already the size of your canvas.",
+        "**The music bot gets it all.** The visualizer, pet, chat crew and lyrics now work from the Discord music bot's overlay too, under Overlay studio → Now playing.",
+    ] },
     { version: "2026.12.277", date: "2026-12-21", title: "Lucado Booster gets its own page", items: [
         "**Lucado Booster** now has a page at */booster*, under Library → Game booster. It covers what the free Windows game booster does, has a one-click download of the latest version and shows what's new in it.",
     ] },

@@ -3264,3 +3264,11 @@ html.in-app #sidetab { display: none !important; }
 .app-signin .row.center { justify-content: center; gap: 10px; flex-wrap: wrap; }
 .bst-notes { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 8px; }
 .bst-notes li { line-height: 1.5; }
+/* theme packs */
+.pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:10px}
+.pk{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;padding:12px;border-radius:14px;border:1px solid var(--line,#2a3142);background:var(--panel2,rgba(255,255,255,.03));color:inherit;cursor:pointer;transition:transform .15s,border-color .15s}
+.pk:hover{transform:translateY(-2px);border-color:var(--blue,#4da3ff)}
+.pk-sw{grid-row:1/3;width:44px;height:44px;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.pk b{font-size:.95rem}
+.pk small{color:var(--muted,#8f98a0);font-size:.78rem;line-height:1.3}
+.ovp-btn.obs{background:linear-gradient(90deg,#4da3ff,#7c6cff);color:#fff}

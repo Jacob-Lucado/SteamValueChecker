@@ -1,0 +1,62 @@
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:var(--text);font-family:var(--font)}
+body.solid{background:#000}
+:root{--a:#4da3ff;--b:#7c6cff;--text:#fff;--muted:rgba(255,255,255,.45);--fs:6vh;--font:Inter,"Segoe UI",system-ui,sans-serif}
+#stage{position:fixed;left:6vw;right:6vw;display:flex;justify-content:center;pointer-events:none;transition:opacity .6s}
+body.pos-bottom #stage{bottom:7vh}
+body.pos-top #stage{top:7vh}
+body.pos-middle #stage{top:50%;transform:translateY(-50%)}
+body.left #stage{justify-content:flex-start}
+body.right #stage{justify-content:flex-end}
+body.gone #stage{opacity:0}
+body.paused #stage{opacity:.45}
+#box{font-size:var(--fs);font-weight:800;line-height:1.25;letter-spacing:-.01em;text-align:center;max-width:100%}
+body.left #box{text-align:left}
+body.right #box{text-align:right}
+body.card #box{background:color-mix(in srgb,var(--card) 82%,transparent);padding:2.2vh 3.2vh;border-radius:2.4vh;box-shadow:0 1.5vh 5vh rgba(0,0,0,.45);backdrop-filter:blur(10px)}
+.ln{text-shadow:0 .35vh 2vh rgba(0,0,0,.75)}
+body.card .ln{text-shadow:none}
+.ph{color:var(--muted);font-size:.6em;letter-spacing:.4em}
+
+/* scroll: the whole song as a list, gliding up, the line being sung lit and the rest soft */
+.s-scroll #box{height:calc(var(--fs) * 1.35 * var(--lines));overflow:hidden;position:relative;mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+.s-scroll .list{transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+.s-scroll .ln{height:calc(var(--fs) * 1.35);display:flex;align-items:center;justify-content:center;opacity:.28;transform:scale(.86);filter:blur(.12vh);transition:opacity .45s,transform .45s,filter .45s,color .45s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.left.s-scroll .ln{justify-content:flex-start;transform-origin:left center}
+.s-scroll .ln.on{opacity:1;transform:scale(1);filter:none;color:var(--text)}
+.s-scroll .ln.on::after{content:"";display:block}
+.s-scroll .ln.past{opacity:.18}
+
+/* karaoke: the line fills with color as it's sung, the next one waits underneath */
+.s-karaoke .cur{position:relative;display:inline-block;color:var(--muted)}
+.s-karaoke .cur .fill{position:absolute;left:0;top:0;white-space:nowrap;overflow:hidden;color:transparent;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;width:0}
+.s-karaoke .cur{white-space:nowrap}
+.s-karaoke .nx{font-size:.62em;color:var(--muted);margin-top:1vh;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-karaoke .ln.swap{animation:kin .45s ease}
+@keyframes kin{from{opacity:0;transform:translateY(1.4vh)}to{opacity:1;transform:none}}
+
+/* subtitle: one line at a time, crossfading like captions */
+.s-single .ln{animation:sin .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes sin{from{opacity:0;transform:translateY(1.6vh) scale(.97);filter:blur(.4vh)}to{opacity:1;transform:none;filter:none}}
+
+/* bounce: each word pops in on time */
+.s-bounce .w{display:inline-block;opacity:0;transform:translateY(1.2vh) scale(.6);margin:0 .14em}
+.s-bounce .w.on{animation:pop .42s cubic-bezier(.3,1.6,.5,1) forwards}
+.s-bounce .w.now{color:var(--a)}
+@keyframes pop{to{opacity:1;transform:none}}
+
+/* neon: glowing tube letters in the palette colors, with a flicker on each new line */
+.s-neon .ln{color:#fff;text-shadow:0 0 .4vh #fff,0 0 1.4vh var(--a),0 0 3.2vh var(--a),0 0 6vh var(--b);animation:flick .9s linear}
+@keyframes flick{0%{opacity:0}8%{opacity:1}12%{opacity:.25}18%{opacity:1}26%{opacity:.5}32%,100%{opacity:1}}
+
+/* typewriter: letters typed out with a blinking caret */
+.s-type .ln{font-family:Consolas,"Cascadia Mono","Courier New",monospace;font-weight:700;letter-spacing:0}
+.s-type .caret{display:inline-block;width:.08em;height:1em;background:var(--a);margin-left:.06em;vertical-align:-.12em;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* wave: the line rides a gentle wave, each letter lighting in turn */
+.s-wave .c{display:inline-block;animation:wv 1.6s ease-in-out infinite}
+.s-wave .c.lit{color:var(--a)}
+@keyframes wv{0%,100%{transform:translateY(0)}50%{transform:translateY(-.9vh)}}
+
+#credit{position:fixed;right:1.2vh;bottom:.8vh;font:600 1.2vh Inter,"Segoe UI",sans-serif;color:rgba(255,255,255,.35);opacity:0;transition:opacity .6s}
+#credit.in{opacity:1}

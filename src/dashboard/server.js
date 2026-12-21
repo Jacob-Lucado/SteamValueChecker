@@ -332,6 +332,9 @@ const FILES = {
     "/pet.js": ["pet.js", "text/javascript; charset=utf-8"],
     "/visualizer.css": ["visualizer.css", "text/css; charset=utf-8"],
     "/pet.css": ["pet.css", "text/css; charset=utf-8"],
+    "/lyrics": ["lyrics.html", "text/html; charset=utf-8"],
+    "/lyrics.js": ["lyrics.js", "text/javascript; charset=utf-8"],
+    "/lyrics.css": ["lyrics.css", "text/css; charset=utf-8"],
     "/music": ["music.html", "text/html; charset=utf-8"],
     "/music.css": ["music.css", "text/css; charset=utf-8"],
     "/music.js": ["music.js", "text/javascript; charset=utf-8"],
@@ -678,9 +681,9 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             "Cross-Origin-Opener-Policy": "same-origin",
             ...(origin.startsWith("https://") ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
             // The data and sign-in endpoints never belong in a search result, even if something links to them.
-            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
-            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
-            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
+            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
+            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
+            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
             // The terms and privacy PDFs are shown in a frame on our own pages, so they may be framed by us and by no one else.
             ...(/^\/[a-z-]+\.pdf(\?|$)/.test(path) ? { "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'", "Content-Disposition": "inline" } : {}),
             ...headers
@@ -2274,6 +2277,15 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             if (key === "POST /api/admin/login") { checkWrite(req); return json(res, 200, adminPasswordLogin(req, res, await readJson(req, 5_000))); }
             if (key === "GET /api/music/viz") return vizStream(req, res, url);
             if (key === "GET /api/overlay/stream") return overlayStream(req, res, url);
+            if (key === "GET /api/overlay/lyrics") { // synced lyrics for the music bot's lyrics overlay: only ever for what that server is playing
+                const ov = db.overlayByToken(url.searchParams.get("token") ?? ""), gid = ov?.guild_id;
+                if (!gid || !music) throw new HttpError(404, "This overlay link isn't valid.");
+                const lim = overlayLimit.hit(clientIp(req));
+                if (!lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
+                let st = null; try { st = music.status(gid); } catch { /* busy */ }
+                const t = st?.current;
+                return json(res, 200, await streamifyApi.lyricsForNp(t && !t.live ? { on: true, id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? ""), artist: String(t.artist ?? ""), duration: Number(t.duration) || 0 } : null));
+            }
             // Streamify v1.0.9 and older open /overlays<their id> (a slash was missing). Send them to the right place.
             { const m = /^\/overlays([0-9a-f]{32})$/i.exec(url.pathname); if (m && req.method === "GET") { res.writeHead(301, { Location: `/overlays/${m[1]}` }); res.end(); return; } }
             if (await streamifyApi.handle(req, res, url)) return;

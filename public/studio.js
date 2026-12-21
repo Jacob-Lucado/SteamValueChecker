@@ -474,7 +474,7 @@
         try { await overlayAssets(); } catch { box.replaceChildren(h("div", { class: "notice warn", text: "The overlay couldn't load. Refresh and try again." })); return; }
         ov = window.SvcOverlayPanel({ api, toast, getData: () => data, getGuild: () => guild.value, storeKey: "svc_music_ov" });
         ovBox = h("div", { class: "panel" }, h("h3", { text: "Now playing overlay" }), ov.el);
-        wrap.append(ovBox); poll();
+        wrap.append(ovBox, window.SvcStagePanels({ api, toast, bot: { getGuild: () => guild.value } })); poll();
       })();
       wrap.prepend(servers.length > 1 ? h("div", { class: "panel" }, field("Server", guild)) : null, box);
       return wrap;
