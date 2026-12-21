@@ -411,8 +411,10 @@
         refresh();
       }
       const mine = h("div", { class: "ovs" }, h("div", { class: "panel ovs-side" }, h("h3", { text: "Your overlays" }), list), editor);
-      const TABS = [["mine", "Goal bars, stats and timers", () => mine], ["np", "Now playing", nowPlayingOverlayPanel], ["gw", "Giveaway", giveawayOverlayPanel], ["cards", "Deals and cards", streamCardPanel]];
-      let tab = "mine"; try { tab = localStorage.getItem("svc_ovs_tab") || "mine"; } catch { /* fine */ }
+      // inside the Streamify app only the music overlays belong here
+      const inApp = document.documentElement.classList.contains("in-app");
+      const TABS = inApp ? [["np", "Now playing", nowPlayingOverlayPanel]] : [["mine", "Goal bars, stats and timers", () => mine], ["np", "Now playing", nowPlayingOverlayPanel], ["gw", "Giveaway", giveawayOverlayPanel], ["cards", "Deals and cards", streamCardPanel]];
+      let tab = inApp ? "np" : "mine"; try { if (!inApp) tab = localStorage.getItem("svc_ovs_tab") || "mine"; } catch { /* fine */ }
       if (!TABS.some(t => t[0] === tab)) tab = "mine";
       const tabs = h("div", { class: "chips ovs-tabs", role: "tablist" }), stage = h("div");
       const show = key => {
@@ -420,7 +422,7 @@
         tabs.replaceChildren(...TABS.map(([k, label]) => h("button", { type: "button", role: "tab", class: "chip-btn" + (k === key ? " on" : ""), "aria-selected": String(k === key), text: label, onclick: () => show(k) })));
         stage.replaceChildren(TABS.find(t => t[0] === key)[2]());
       };
-      app.replaceChildren(pageHead("Overlay studio", "Every overlay for your stream in one place, for OBS, Streamlabs, XSplit, Meld, vMix and more. Pick one, style it, and paste its link in as a browser source."), tabs, stage);
+      app.replaceChildren(inApp ? pageHead("Music overlays", "Your now-playing card, the full-screen visualizer and the music pet. Style them here, then paste the links into OBS as browser sources.") : pageHead("Overlay studio", "Every overlay for your stream in one place, for OBS, Streamlabs, XSplit, Meld, vMix and more. Pick one, style it, and paste its link in as a browser source."), inApp ? null : tabs, stage);
       paintList(); paintEditor(); show(tab);
 
     /** The now-playing card for OBS, with a server picker. Same panel the music page used to carry. */
