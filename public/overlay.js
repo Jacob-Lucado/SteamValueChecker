@@ -189,7 +189,9 @@
     es.addEventListener("np", e => { try { onNp(JSON.parse(e.data)); } catch { /* skip */ } });
     // The app sends real sound levels while this is open. They arrive in small batches, so they're played out a beat behind.
     let realAt = 0;
-    es.addEventListener("viz", e => { try { realAt = performance.now(); onViz(JSON.parse(e.data)); } catch { /* skip */ } });
+    // levels from Streamify on this PC arrive the moment they're measured; the website copy is only used when those aren't there
+    const local = cfg.viz ? VizKit.localLevels(v => { for (let b = 0; b < BANDS; b++) aim[b] = v[b] / 255; vFresh = performance.now(); realAt = vFresh; vq = []; }, q.get("lp")) : null;
+    es.addEventListener("viz", e => { if (local?.fresh()) return; try { realAt = performance.now(); onViz(JSON.parse(e.data)); } catch { /* skip */ } });
     if (!q.has("delay")) cfg.delay = 260;
     // An older app (or levels switched off) sends none, so the visualizer gets a soft bounce instead
     if (cfg.viz) setInterval(() => {

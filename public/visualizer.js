@@ -251,7 +251,8 @@
   } else if (cfg.sfy && window.EventSource) {
     const es = new EventSource(`/streamify/live?sid=${encodeURIComponent(cfg.sfy)}&viz=1`);
     es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } });
-    es.addEventListener("viz", ev => { try { realAt = performance.now(); onViz(JSON.parse(ev.data)); } catch { /* skip */ } });
+    const local = VizKit.localLevels(v => { for (let b = 0; b < BANDS; b++) aim[b] = v[b] / 255; vFresh = performance.now(); realAt = vFresh; vq = []; }, q.get("lp"));
+    es.addEventListener("viz", ev => { if (local.fresh()) return; try { realAt = performance.now(); onViz(JSON.parse(ev.data)); } catch { /* skip */ } });
     setInterval(() => { if (song.playing && performance.now() - realAt > 2500) { VizKit.fakeLevels(aim, performance.now() / 1000, 0.85); vFresh = performance.now(); } }, 50);
   } else if (cfg.token && window.EventSource) {
     const es = new EventSource(`/api/overlay/stream?token=${encodeURIComponent(cfg.token)}&viz=1`);

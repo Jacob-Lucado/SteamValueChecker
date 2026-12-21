@@ -158,5 +158,31 @@
     for (let b = 0; b < aim.length; b++) aim[b] = clamp(((0.32 + 0.22 * Math.sin(t * 4.2 + b * 0.6) + 0.12 * Math.sin(t * 9.1 + b * 1.7)) * (1 - b / (aim.length * 1.8)) + (b < 5 ? beat * 0.5 : 0)) * strength, 0, 1);
   }
 
-  root.VizKit = { PALETTES, SHAPES, draw, smooth, fakeLevels, coverColors, energy, alpha, sampleAt };
+  /**
+   * Sound levels straight from the Streamify app on this PC (its local server, ws://127.0.0.1:<port>/ws/levels), so the
+   * visualizer is in step with what you hear instead of a few hundred milliseconds behind it. Works whenever OBS runs on
+   * the same PC as Streamify. Quietly retries if the app isn't open; the overlay keeps using the website feed until then.
+   * onFrame gets a Uint8Array of 24 levels, 0-255.
+   */
+  function localLevels(onFrame, port) {
+    port = Number(port) > 0 && Number(port) < 65536 ? Number(port) : 65530;
+    let ws = null, wait = 2000, alive = 0;
+    const open = () => {
+      try { ws = new WebSocket(`ws://127.0.0.1:${port}/ws/levels`); } catch { setTimeout(open, wait); return; }
+      ws.binaryType = "arraybuffer";
+      ws.onopen = () => { wait = 2000; };
+      ws.onmessage = e => {
+        let v = null;
+        if (typeof e.data === "string") { try { const b = atob(JSON.parse(e.data).l); v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); } catch { return; } }
+        else v = new Uint8Array(e.data);
+        if (v.length >= 24) { alive = performance.now(); onFrame(v); }
+      };
+      ws.onclose = () => { ws = null; setTimeout(open, wait); wait = Math.min(15000, wait * 1.5); };
+      ws.onerror = () => { try { ws.close(); } catch { /* closing */ } };
+    };
+    open();
+    return { fresh: () => performance.now() - alive < 600 };
+  }
+
+  root.VizKit = { PALETTES, SHAPES, draw, smooth, fakeLevels, coverColors, energy, alpha, sampleAt, localLevels };
 })(window);
