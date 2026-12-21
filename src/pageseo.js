@@ -20,7 +20,7 @@ export const PAGE_SEO = {
     },
     streamify: {
         title: "Streamify: free song requests and now playing overlay for Twitch",
-        desc: "Let your chat pick the music. Streamify shows what you're playing on stream and takes song requests with !sr or channel points, from Spotify, YouTube Music or SoundCloud. Free for streamers.",
+        desc: "Let your chat pick the music. Streamify shows what you're playing on stream, takes song requests with !sr or channel points, and adds synced lyrics, a real-time visualizer, your chat as dancing characters, a hype meter and end-of-stream credits. Spotify, YouTube Music or SoundCloud. Free for streamers.",
         alt: "Streamify: your chat picks the music. A now playing card and Twitch chat requesting songs",
         ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Streamify", applicationCategory: "MultimediaApplication", operatingSystem: "Windows 10, Windows 11",
             description: "Now playing overlays and Twitch song requests (!sr, channel points and a request page) for Spotify, YouTube Music and SoundCloud.",
@@ -31,7 +31,9 @@ export const PAGE_SEO = {
             ["Which music players does it work with?", "Spotify, YouTube Music (through Pear Desktop) and SoundCloud. With SoundCloud it can play your own likes or playlists between requests."],
             ["Does it work with OBS?", "Yes. The overlays are browser sources, so they work in OBS, Streamlabs, XSplit, Meld, vMix, TikTok LIVE Studio and other streaming apps."],
             ["Can I control what gets requested?", "Yes. You can block artists, songs or users, skip explicit songs, cap song length and set how many requests each viewer gets."],
-            ["Is Streamify free?", "Yes, it's free to download and use."]
+            ["Can it show lyrics on stream?", "Yes. The lyrics overlay shows the words to whatever's playing, in time with the song, in seven styles."],
+            ["What else can I put on stream?", "A full-screen visualizer, a camera frame that pulses to the music, your Twitch chat as little dancing characters, a hype meter, song votes, request alerts, an up next countdown and end-of-stream credits, plus 13 theme packs that style them all to match."],
+            ["Is Streamify free?", "Yes, it's free to download and use. A supporter pass adds a few extra overlay looks."]
         ]
     },
     support: {

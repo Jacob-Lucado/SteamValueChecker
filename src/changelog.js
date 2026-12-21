@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.286", date: "2026-12-21", title: "The Streamify pages catch up", items: [
+        "**A Music overlays help page** that covers every music overlay in one place: the looks, lyrics, visualizer, pet and chat crew (with its chat commands), hype meter, song votes, request alerts, up next, camera frame, credits, theme packs and the supporter looks.",
+        "The Streamify page and its setup steps now cover signing in from the app, the new overlays and Add to OBS, and the supporter pass lists the stream looks and the bigger Streamify allowance.",
+    ] },
     { version: "2026.12.285", date: "2026-12-21", title: "Supporter looks for your stream", items: [
         "**Four supporter looks for the now-playing card:** Holo foil, Liquid chrome, Aurora and Gold record. Plus two lyric styles (Spotlight and Holo 3D), two camera frames (Plasma and Orbiting sparks) and four theme packs that put them together. They're marked ✦ in Overlay studio.",
         "Anyone can try them in the previews. They show on stream while you have a supporter pass, and if a pass ends the overlay switches to a free look by itself, so nothing breaks mid-stream.",

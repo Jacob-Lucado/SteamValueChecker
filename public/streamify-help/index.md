@@ -12,7 +12,7 @@
 - [Spotify setup](Spotify-setup): get your Client ID and link Spotify
 - [Twitch setup](Twitch-setup): link your channel
 - [Song requests](Song-requests): channel points and `!ssr`
-- [Linking Steam Value Checker](Steam-Value-Checker-link): your token, overlays and stats
+- [Linking Steam Value Checker](Steam-Value-Checker-link): sign in, overlays and stats
 
 ## Music players
 
@@ -25,6 +25,7 @@
 
 ## Overlays
 
+- [Music overlays](Music-overlays): lyrics, visualizer, chat crew, hype meter, credits and every look
 - [Widget and OBS](Widget-and-OBS)
 - [Web server and API](Web-server-and-API)
 - [WebSocket commands](WebSocket-commands)

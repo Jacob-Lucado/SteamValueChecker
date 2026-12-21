@@ -46,7 +46,7 @@
     function steps() {
       return h("ol", { class: "sfy-steps" },
         h("li", {}, "Download Streamify and open it. It walks you through Spotify and Twitch."),
-        h("li", {}, "Copy your token below and paste it in Streamify under Settings → Config → Streamify token."),
+        h("li", {}, "Click Sign in in Streamify (Settings → Config), check the code matches and click Link this PC. Or copy a token below and paste it under Settings → Config → Streamify token."),
         h("li", {}, "Turn on \"Upload song info\" under Settings → Output. Your song and queue show up here and in your overlays."));
     }
 
@@ -205,12 +205,17 @@
           feat("📊", "Stats and recaps", "Your top songs, top requesters and a day-by-day recap of every stream.", "Sign in to see yours"),
           feat("☁️", "SoundCloud between requests", "Play your own likes or playlists while nobody's requesting, with crossfade and shuffle.", null),
           feat("🚫", "You stay in control", "Block artists, songs or users, skip explicit songs, cap song length and set limits per viewer.", null),
-          feat("🧩", "Overlay studio", "Song votes, recent songs, top requests, a request ticker and more, all styled your way.", "Sign in to open the studio")),
+          feat("🎤", "Synced lyrics on stream", "The words to whatever's playing, in time with the song, in seven styles from karaoke fill to a neon sign.", "Sign in to add it"),
+          feat("👾", "Your chat, as characters", "Everyone who chats walks on as their own little character with their message over their head. They dance to the beat, cheer when their song comes on, and raids march a crowd on.", "Sign in to add it"),
+          feat("🔥", "Hype meter and song votes", "A meter that fills as chat gets louder and the music hits harder, and chat rating each song 1 to 5.", "Sign in to add them"),
+          feat("🌌", "A visualizer that's really in time", "18 full-screen scenes and a camera frame that pulse to the music you're hearing, straight from your PC.", "Sign in to add them"),
+          feat("🎬", "Credits at the end", "Every song from the stream rolls past like movie credits, with who asked for each and the top requesters.", "Sign in to add it"),
+          feat("🎨", "Theme packs and 23 looks", "One click styles every overlay to match, from Synthwave Drive to Lo-fi Café, and Add to OBS drops them straight into your scene.", "Sign in to open the studio")),
         h("h2", { class: "sfy-h", text: "How it works" }),
         h("ol", { class: "sfy-steps sfy-steps-big" },
           h("li", {}, h("b", { text: "Download and open Streamify." }), " It walks you through connecting your music and Twitch."),
-          h("li", {}, h("b", { text: "Sign in here and link the app." }), " One token connects your song and queue to your account."),
-          h("li", {}, h("b", { text: "Add an overlay and go live." }), " Your chat starts picking the music.")),
+          h("li", {}, h("b", { text: "Click Sign in in Streamify." }), " Approve the code here and the app links itself to your account."),
+          h("li", {}, h("b", { text: "Pick a theme pack and add your overlays." }), " In the app's Studio, Add to OBS puts each one in your scene. Your chat starts picking the music.")),
         h("div", { class: "sfy-signbar sfy-signbar-end" },
           h("div", {}, h("b", { text: "Ready when you are" }), h("div", { class: "muted small", text: "Download the app, then sign in to link it." })),
           h("div", { class: "row" }, d.release && d.release.download ? h("a", { class: "btn gray", href: d.release.download, text: "Download for Windows" }) : null, h("a", { class: "btn blue", href: SIGN, text: "Sign in with Discord" }))));

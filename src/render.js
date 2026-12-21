@@ -232,6 +232,8 @@ export function supporterThanks({ until, founding = false, giftFrom = null, role
         "✨ **Badge and glow** on your profile page",
         "🎨 **Three extra profile themes**",
         "🧩 **24 overlay slots** instead of 12",
+        "💿 **Supporter stream looks**: holo foil, liquid chrome, aurora and gold record, plus extra lyric styles, camera frames and theme packs",
+        "🎵 **Three times the Streamify allowance**",
         `⚡ **${Math.round((boost - 1) * 100)}% more XP**`,
         "🖌️ **Your own color** on your price-alert cards"
     ];
@@ -261,7 +263,7 @@ export function supporterThanks({ until, founding = false, giftFrom = null, role
 /** The one nudge before a pass ends. `lastDay` is the final-day version. */
 export function supporterReminder({ until, lastDay = false, founder = false, tipUrl = null }) {
     const ts = Math.floor(until / 1000);
-    const losing = ["🎖️ Supporter role", "✨ Badge and glow on your profile", "🎨 Three extra profile themes", "🧩 24 overlay slots", "⚡ Bonus XP", "🖌️ Your alert color"];
+    const losing = ["🎖️ Supporter role", "✨ Badge and glow on your profile", "🎨 Three extra profile themes", "🧩 24 overlay slots", "💿 Supporter stream looks", "⚡ Bonus XP", "🖌️ Your alert color"];
     const fields = [
         { name: lastDay ? "Ends" : "Ends on", value: `<t:${ts}:F>\n<t:${ts}:R>`, inline: true },
         { name: "Stacks on top", value: "Anything you add is tacked on after the time you have left, so nothing is wasted.", inline: true },

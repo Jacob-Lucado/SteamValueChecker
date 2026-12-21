@@ -1,0 +1,74 @@
+# Music overlays
+
+Everything in **Overlay studio → Now playing** on [steamvaluechecker.com/overlays](https://steamvaluechecker.com/overlays). Each overlay has a live preview (what's playing right now, or a demo reel with made-up songs), its own options and its own link. They all work with Streamify, and almost all of them with the Steam Value Checker music bot in Discord too.
+
+**Adding them to OBS:** in the Streamify app, open **Studio**, and every overlay has an **Add to OBS** button. It drops the overlay into the scene that's live in OBS, already the size of your canvas, using the OBS connection from the **Actions** page. In a browser, copy the link and add it as a **Browser** source the size of your scene.
+
+---
+
+## Theme packs
+
+One click styles everything to match: the now-playing card, visualizer, lyrics, pet, hype meter and camera frame. Packs include Midnight Club, Synthwave Drive, Lo-fi Café, Vinyl Lounge, Arcade, Deep Ocean, Forest Rave, Mono Minimal, Late Night TV, Glitchcore, Scrapbook, Match my music (colors from each song's cover) and This season (colors that change through the year). Your links stay the same, so overlays already in OBS pick up the new look the next time they load.
+
+## Your whole music scene in one link
+
+Now playing, lyrics, the pet and chat crew, the hype meter, song votes, request alerts and the visualizer, laid out together in a single browser source. Four layouts (Classic, Karaoke, Stage and Corner), and you pick what's in it.
+
+## Now playing card
+
+The song, artist and cover, with a progress bar and a live visualizer. **23 looks**, including Card, Spinning record, Neon, Poster, Blurred cover, Beat ring, Capsule, Split, Cassette, Island, Polaroid, Glitch, Old TV and Headline (big type, no card). 16 color palettes or colors from each song's cover, 13 visualizer shapes, any corner, and it can pop up for each new song or stay up.
+
+## Synced lyrics
+
+The words to whatever's playing, in time with the song. It follows pauses and skips, and fades away for instrumentals or songs without lyrics. Seven styles: scrolling list, karaoke fill, subtitles, words that pop in, neon sign, typewriter and wave. Pick the colors, font, size and position, and nudge the timing if it's early or late. Lyrics come from LRCLIB, a free, open lyrics library.
+
+## Full-screen visualizer
+
+A whole-screen visualizer for a "Just chatting" or BRB scene, with 18 scenes (orbit, synthwave horizon, tunnel, warp speed, aurora, fireworks on the beat and more). It moves to the music you actually hear: Streamify sends the sound levels straight from your PC, so it's in step with the song.
+
+## Music pet and chat crew
+
+A little pixel buddy that dances to the beat, naps when the music stops and cheers when a song starts. 12 characters: cat, dog, fox, penguin, duck, dino, alien, slime, ghost, robot, frog and bunny.
+
+Turn on the **chat crew** and type your Twitch channel name, and everyone who chats walks on as their own character in their chat color, with their message in a speech bubble:
+
+- Twitch emotes show in the bubbles, and subs, mods and VIPs wear a badge.
+- Whoever requested the song that's playing gets headphones and dances harder.
+- Chat can type `!jump`, `!dance`, `!wave`, `!hug` (or `!hug @name`) and `!color blue`.
+- Raids march a crowd on with a banner, and subs, gifted subs and bits set off confetti.
+- People wander off after a few quiet minutes. It only reads your chat, it never posts.
+
+## Hype meter
+
+Fills up as chat gets louder and the music hits harder. New voices, emotes and "LETS GO" push it up, bits, subs and raids push it way up, the bass keeps it warm, and it cools off when chat goes quiet. Five levels, with confetti at the top. As a big bar, a slim bar or a ring.
+
+## Rate this song
+
+Chat rates each song by typing 1 to 5. The stars fill as votes come in, and once enough people vote, chat gets a verdict, from "Chat loves this one" to "Chat wants a skip". Starts fresh with every song.
+
+## Request alerts
+
+A pop-up whenever someone asks for a song with `!sr`, and a big card with the cover when their song comes on, saying who it's for.
+
+## Up next
+
+In the last 10, 15 or 30 seconds of each song, a card slides in with what's coming next and counts down to it. It only shows when something's waiting in the queue.
+
+## Camera frame
+
+A border for your webcam that swells and glows with the bass. Five styles (glow, an equalizer round the edge, spinning neon, rainbow and rings on the beat), four shapes (rounded, square, circle and hexagon), and colors from a palette or each song's cover. Add it the same size as your camera and put it on top.
+
+## End-of-stream credits
+
+For your outro scene: every song from this stream rolls past like movie credits, with covers and who asked for each, the song and request totals, the top requesters and artists, and a thank-you to finish. Set the title, thank-you line, colors and speed. Streamify only.
+
+---
+
+## Supporter looks
+
+Marked ✦ in Overlay studio. Anyone can try them in the previews; they show on stream while you have a [supporter pass](https://steamvaluechecker.com/tip). If a pass ends, the overlay switches to a free look by itself, so nothing breaks mid-stream.
+
+- **Now playing:** Holo foil, Liquid chrome, Aurora and Gold record.
+- **Lyrics:** Spotlight and Holo 3D.
+- **Camera frame:** Plasma and Orbiting sparks.
+- **Theme packs:** Holo Dream, Chrome Night, Gold Standard and Northern Lights.
