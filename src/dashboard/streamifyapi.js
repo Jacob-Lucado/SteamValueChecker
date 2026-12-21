@@ -143,8 +143,9 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             const r = await fetchImpl(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "SteamValueChecker" }, signal: AbortSignal.timeout(10_000) });
             const d = r.ok ? await r.json() : null;
             const find = name => d?.assets?.find(a => a.name === name) ?? null;
-            const exe = find("Streamify.exe"), zip = find("Streamify.zip");
+            const exe = find("Streamify.exe"), zip = find("Streamify.zip"), macArm = find("Streamify-mac-arm64.dmg"), macIntel = find("Streamify-mac-intel.dmg");
             rel = { at: now(), data: d ? { tag: d.tag_name, name: d.name, url: d.html_url, exe: exe?.browser_download_url ?? null, zip: zip?.browser_download_url ?? null,
+                macArm: macArm?.browser_download_url ?? null, macIntel: macIntel?.browser_download_url ?? null, macSize: macArm?.size ?? null,
                 size: (exe ?? zip)?.size ?? null, updateXml: find("update.xml")?.browser_download_url ?? null, published: d.published_at } : null };
         } catch { rel = { at: now() - 4 * 60_000, data: rel.data }; } // try again in a minute, keep what we had
         return rel.data;
@@ -198,9 +199,11 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             const r = await fetchImpl("https://api.github.com/repos/Jacob-Lucado/LucadoBooster/releases/latest", { headers: { Accept: "application/vnd.github+json", "User-Agent": "SteamValueChecker" }, signal: AbortSignal.timeout(10_000) });
             const d = r.ok ? await r.json() : null;
             const find = test => d?.assets?.find(a => test.test(a.name)) ?? null;
-            const exe = find(/^LucadoBooster\.exe$/), sum = find(/^LucadoBooster\.exe\.sha256$/), zip = find(/\.zip$/);
+            const exe = find(/^LucadoBooster\.exe$/), sum = find(/^LucadoBooster\.exe\.sha256$/), zip = find(/win64\.zip$/) ?? find(/\.zip$/);
+            const macArm = find(/^LucadoBooster-mac-arm64\.dmg$/), macIntel = find(/^LucadoBooster-mac-intel\.dmg$/);
             boost = { at: now(), data: d ? { version: String(d.tag_name ?? "").replace(/^v/, ""), name: d.name ?? "", notes: String(d.body ?? "").slice(0, 4000), published: d.published_at,
-                exe: exe?.browser_download_url ?? null, sha256: sum?.browser_download_url ?? null, zip: zip?.browser_download_url ?? null, size: exe?.size ?? null } : boost.data };
+                exe: exe?.browser_download_url ?? null, sha256: sum?.browser_download_url ?? null, zip: zip?.browser_download_url ?? null, size: exe?.size ?? null,
+                mac_arm64: macArm?.browser_download_url ?? null, mac_intel: macIntel?.browser_download_url ?? null, macSize: macArm?.size ?? null } : boost.data };
         } catch { boost = { at: now() - 4 * 60_000, data: boost.data }; }
         return boost.data;
     }
@@ -210,6 +213,11 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         if (path === "/booster/latest") {
             const d = await boosterRelease();
             send(res, d ? 200 : 503, JSON.stringify(d ?? { error: "Couldn't check right now." }), { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }); return true;
+        }
+        if (path === "/booster/download/mac") { // Apple Silicon unless ?arch=intel
+            const d = await boosterRelease(), to = new URL(req.url, "http://x").searchParams.get("arch") === "intel" ? d?.mac_intel : d?.mac_arm64;
+            if (!to) throw new HttpError(503, "The Mac download isn't available right now. Try again in a minute.");
+            res.writeHead(302, { Location: to, "Cache-Control": "no-store" }); res.end(); return true;
         }
         if (path === "/booster/download") {
             const d = await boosterRelease(), to = d?.exe ?? d?.zip;
@@ -347,6 +355,16 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             json(res, 200, { ok: true, tag: r?.tag ?? null }); return true;
         }
         if (req.method === "GET" && /^\/streamify\/update(-beta|-dev)?\.xml$/.test(path)) { send(res, 200, await updateXml(), { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=600" }); return true; }
+        if (req.method === "GET" && path === "/streamify/latest.json") { // the Mac app's update check
+            const r = await latestRelease();
+            send(res, r ? 200 : 503, JSON.stringify(r ? { tag: r.tag, mac_arm64: r.macArm, mac_intel: r.macIntel, windows: r.exe ?? r.zip } : { error: "Couldn't check right now." }), { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+            return true;
+        }
+        if (req.method === "GET" && path === "/streamify/download/mac") { // Apple Silicon unless ?arch=intel
+            const r = await latestRelease(), to = url.searchParams.get("arch") === "intel" ? r?.macIntel : r?.macArm;
+            if (!to) throw new HttpError(503, "The Mac download isn't available right now. Try again in a minute.");
+            res.writeHead(302, { Location: to, "Cache-Control": "no-store" }); res.end(); return true;
+        }
         if (req.method === "GET" && path === "/streamify/download") {
             const r = await latestRelease();
             // The single Streamify.exe when the release has one; older releases only had the zip

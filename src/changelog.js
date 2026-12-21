@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.290", date: "2026-12-21", title: "Streamify and Lucado Booster on Mac", items: [
+        "**Streamify for Mac.** It reads the song from Spotify, Apple Music, and YouTube, YouTube Music or SoundCloud in your browser, keeps every overlay in sync and takes chat and web requests through Spotify. Download it from your Streamify page.",
+        "**Lucado Booster for Mac.** A live monitor, an app closer, cleanup, latency and speed tests, and one-click fixes. Download it from the Booster page.",
+        "Both pages now have a Download for Mac button next to the Windows one, and both apps check for updates by themselves.",
+    ] },
     { version: "2026.12.289", date: "2026-12-21", title: "Album art wall, top requesters and !lyrics", items: [
         "**Album art wall overlay.** The covers of everything you've played this stream fill the screen, flipping to new ones as you go, with the song that's on lit up and a now-playing card in the middle. Made for BRB and starting-soon scenes.",
         "**Top requesters overlay.** A live leaderboard of who's asked for the most songs this stream, with rows that slide into place.",

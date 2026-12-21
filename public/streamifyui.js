@@ -31,6 +31,17 @@
       return h("div", { class: "sfy-dl-wrap" }, a, h("span", { class: "muted small", text: r.exe ? "One file, nothing to install. Just run it." : "Unzip it anywhere and run Streamify.exe." }));
     }
 
+    // The Mac download: Apple Silicon by default, with a link for Intel Macs
+    function macButton(sizeBytes) {
+      const NS = "http://www.w3.org/2000/svg";
+      const logo = document.createElementNS(NS, "svg"); logo.setAttribute("viewBox", "0 0 24 24"); logo.setAttribute("class", "sfy-dl-icon"); logo.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS(NS, "path"); path.setAttribute("d", "M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.74-.78-2.87-.76-1.47.02-2.83.86-3.59 2.18-1.53 2.66-.39 6.6 1.1 8.76.73 1.06 1.6 2.24 2.73 2.2 1.1-.04 1.51-.71 2.84-.71 1.32 0 1.7.71 2.86.69 1.18-.02 1.93-1.07 2.65-2.13.84-1.22 1.18-2.41 1.2-2.47-.03-.01-2.27-.87-2.29-3.47zM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.64-1.05 1.68-.92 2.67.97.08 1.96-.49 2.56-1.22z"); logo.append(path);
+      const sub = ["macOS 12 or newer", sizeBytes ? (sizeBytes / 1048576).toFixed(0) + " MB" : null].filter(Boolean).join(" · ");
+      return h("div", { class: "sfy-dl-wrap" },
+        h("a", { class: "sfy-dl sfy-dl-mac", href: "/streamify/download/mac", "aria-label": "Download Streamify for Mac" }, logo, h("span", { class: "sfy-dl-text" }, h("b", { text: "Download for Mac" }), h("small", { text: sub }))),
+        h("span", { class: "muted small" }, "Apple Silicon (M1 and newer). ", h("a", { href: "/streamify/download/mac?arch=intel", text: "Intel Mac?" }), " First open: right-click the app and choose Open."));
+    }
+
     function drawHero() {
       const r = d.release;
       hero.replaceChildren(
@@ -40,6 +51,7 @@
           h("p", { class: "muted", text: "Your music on stream. Shows what's playing from Spotify, SoundCloud, YouTube Music and more, takes Twitch song requests from chat and channel points, and feeds your overlays here." }),
           h("div", { class: "row" },
             r && r.download ? downloadButton(r) : h("span", { class: "chip dim", text: "First release coming soon" }),
+            r && r.mac ? macButton(r.macSize) : null,
             h("a", { class: "btn gray", href: "/streamify/help/", target: "_blank", rel: "noopener", text: "Setup guides" }))));
     }
 
