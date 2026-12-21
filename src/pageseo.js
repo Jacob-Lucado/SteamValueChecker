@@ -11,7 +11,7 @@ export const PAGE_SEO = {
 <ul><li>Automatic game boost for Steam, Epic Games, GOG, Xbox, Riot and Ubisoft games: top power plan, high CPU priority, performance cores, the high performance GPU and a 0.5 ms timer</li>
 <li>Background apps eased while you play, with OBS, Discord and Streamify left alone</li>
 <li>40+ Windows gaming tweaks (Game Mode, mouse acceleration, power throttling, Game Bar captures) in one-click bundles, every one undoable</li>
-<li>Per-game profiles, session reports with CPU, GPU and RAM timelines, and FPS-focused benchmarks</li>
+<li>Per-game profiles, session reports with CPU, GPU and RAM timelines, and CPU, memory and disk benchmarks to compare boosted and unboosted</li>
 <li>Network test for ping, jitter and packet loss, the fastest DNS, and an internet speed test</li>
 <li>Graphics, audio, network and controller driver updates with a restore point first</li>
 <li>Temp file and shader cache cleanup, duplicate finder and startup app manager</li></ul>
