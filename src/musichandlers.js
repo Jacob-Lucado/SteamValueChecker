@@ -3,7 +3,8 @@ import { MessageFlags, PermissionFlagsBits, ChannelType } from "discord.js";
 import { UserError } from "./errors.js";
 import { fmtTime } from "./music.js";
 import { CATEGORIES } from "./stations.js";
-import { fancy, nowPlayingEmbed, queueEmbed, addedEmbed, searchPayload, playlistLine, playerLink } from "./musicrender.js";
+import { fancy, nowPlayingEmbed, queueEmbed, addedEmbed, searchPayload, playlistLine, playerLink, lyricsEmbed } from "./musicrender.js";
+import { findLyrics } from "./lyrics.js";
 
 const eph = (i, payload, bad = false) => i.reply({ ...fancy(payload, bad), flags: MessageFlags.Ephemeral });
 
@@ -238,6 +239,12 @@ export function createMusicHandlers({ db, music, adapter, stations = null, playe
                 case "voldown": music.setVolume(gid, uid, Math.max(1, st.volume - 10)); break;
                 case "volup": music.setVolume(gid, uid, Math.min(100, st.volume + 10)); break;
                 case "queue": return await eph(i, { embeds: [queueEmbed(st)] });
+                case "lyrics": {
+                    if (!st.current || st.current.live) return await eph(i, { ...fancy(st.current ? "Live radio doesn't come with lyrics." : "Nothing's playing right now.", true) });
+                    await i.deferReply({ flags: MessageFlags.Ephemeral });
+                    const found = await findLyrics(st.current.title, st.current.artist, st.current.duration || 0).catch(() => ({ lines: [] }));
+                    return await i.editReply({ embeds: [lyricsEmbed(music.status(gid), found)], allowedMentions: { parse: [] } });
+                }
                 default: return;
             }
             await i.deferUpdate().catch(() => {});

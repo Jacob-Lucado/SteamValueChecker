@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.288", date: "2026-12-21", title: "Lyrics in the voice channel", items: [
+        "**🎤 Lyrics button on the music player.** Shows the words around where the song is right now, with the line being sung in bold, just for you. Press it again to catch up. Songs without timed lyrics show the start of the words instead.",
+    ] },
     { version: "2026.12.287", date: "2026-12-21", title: "Sing along from the request page", items: [
         "**Your song request page follows the song live:** a progress bar with the time, and the lyrics line by line in time with the music, so viewers on their phones can sing along while they pick the next one.",
     ] },
