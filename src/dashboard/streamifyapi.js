@@ -2,7 +2,7 @@
 // public pages live under /streamify/* (Twitch login fallback, the update feed, the download, the logo).
 // Everything here is outside the dashboard's normal route table because the app isn't a browser: it sends PATCH requests,
 // a Bearer token instead of a cookie, and no dashboard headers.
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HttpError } from "./http.js";
@@ -27,6 +27,9 @@ export const requestView = (r, uuid) => ({ queueid: r.id, uuid, trackid: r.track
 export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter, square = null, now = () => Date.now(), publicDir, twitchClientId = process.env.TWITCH_CLIENT_ID ?? "", fetchImpl = globalThis.fetch, origin = "https://steamvaluechecker.com" }) {
     // Short-lived access tokens handed out by /auth. Memory only: after a restart the app gets a 401 and signs in again by itself.
     const access = new Map();
+    // sign-ins have their own allowance, so a burst of them can't use up the one song updates rely on
+    const authHits = new Map();
+    const authLimit = { hit(ip) { const t = now(), arr = (authHits.get(ip) ?? []).filter(x => t - x < 60_000); arr.push(t); authHits.set(ip, arr); if (authHits.size > 5000) authHits.clear(); return arr.length > 30 ? { ok: false, retryAfterS: 30 } : { ok: true }; } };
     const help = createStreamifyHelp({ publicDir });
     const sweep = () => { const t = now(); for (const [k, v] of access) if (v.exp < t) access.delete(k); };
 
@@ -80,9 +83,28 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         const m = /^Bearer\s+(\S{10,200})$/i.exec(String(req.headers.authorization ?? ""));
         return m ? m[1] : null;
     }
+    // Access tokens are signed rather than kept in memory, so a deploy or restart doesn't sign every app out at once
+    // (which used to make them all sign in again together and trip the rate limit).
+    let secret = db.getMeta?.("sfy_token_secret");
+    if (!secret) { secret = randomBytes(32).toString("base64url"); db.setMeta?.("sfy_token_secret", secret); }
+    const sign = data => createHmac("sha256", secret).update(data).digest("base64url");
+    function issue(l) {
+        const data = Buffer.from(JSON.stringify({ u: String(l.user_id), d: l.uuid, e: now() + ACCESS_TTL_S * 1000 })).toString("base64url");
+        return `${data}.${sign(data)}`;
+    }
+    function readToken(tok) {
+        const dot = tok?.indexOf(".") ?? -1;
+        if (dot > 0) {
+            const data = tok.slice(0, dot), mac = Buffer.from(tok.slice(dot + 1)), want = Buffer.from(sign(data));
+            if (mac.length !== want.length || !timingSafeEqual(mac, want)) return null;
+            try { const p = JSON.parse(Buffer.from(data, "base64url").toString()); return p.e > now() ? { userId: p.u, uuid: p.d, exp: p.e } : null; } catch { return null; }
+        }
+        const a = tok ? access.get(tok) : null; // tokens handed out before this change, until they run out
+        return a && a.exp > now() ? a : null;
+    }
     function who(req) {
-        const tok = bearer(req), a = tok ? access.get(tok) : null;
-        if (!a || a.exp < now()) throw new HttpError(401, "Sign in again.");
+        const a = readToken(bearer(req));
+        if (!a) throw new HttpError(401, "Sign in again.");
         return a;
     }
     const ok = (res, body = {}) => json(res, 200, body);
@@ -287,7 +309,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         // ----- the app's API -----
         const key = `${req.method} ${path.slice("/api/streamify/v1".length) || "/"}`;
         // sound levels come several times a second from a signed-in app, so they skip the per-address limit (they're checked against the token instead)
-        const lim = key === "POST /levels" ? null : limiter?.hit(clientIp(req));
+        const lim = key === "POST /levels" ? null : key === "POST /auth" ? authLimit.hit(clientIp(req)) : limiter?.hit(clientIp(req));
         if (lim && !lim.ok) throw new HttpError(429, `Slow down. Try again in ${lim.retryAfterS}s.`);
         const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readJson(req, path.endsWith("/user_settings") ? MAX_SETTINGS_CHARS + 10_000 : 64_000) : {};
 
@@ -307,8 +329,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
                 if (!l) throw new HttpError(401, "That Streamify token isn't valid. Make a new one on your Streamify page.");
                 db.noteStreamifySeen(l.user_id, body?.twitch_id ? String(body.twitch_id) : null);
                 sweep();
-                const t = randomBytes(32).toString("base64url");
-                access.set(t, { userId: l.user_id, uuid: l.uuid, exp: now() + ACCESS_TTL_S * 1000 });
+                const t = issue(l);
                 ok(res, { access_token: t, token_type: "Bearer", expires_in: ACCESS_TTL_S, uuid: l.uuid }); return true;
             }
             case "POST /webrequests/take": { // the app asks for new requests from the web request page every few seconds
@@ -333,7 +354,10 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
                 ok(res, {}); return true;
             }
             case "POST /levels": { // a batch of sound levels; the answer tells the app whether anyone wants them
-                const a = who(req), d = String(body?.d ?? ""), f = Number(body?.f), m = Number(body?.m);
+                // never answers "sign in again": sound levels are optional, and a 401 here made older apps re-sign-in several times a second
+                const a = readToken(bearer(req));
+                if (!a) { ok(res, { watch: false }); return true; }
+                const d = String(body?.d ?? ""), f = Number(body?.f), m = Number(body?.m);
                 const watching = (vizWatchers.get(a.userId)?.size ?? 0) > 0;
                 if (watching && d.length <= 1200 && /^[A-Za-z0-9+/=]*$/.test(d) && Number.isFinite(f) && Number.isFinite(m)) pushViz(a.userId, { d, f: Math.floor(f), m: Math.floor(m) });
                 ok(res, { watch: watching }); return true;
