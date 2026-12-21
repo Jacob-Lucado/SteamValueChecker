@@ -24,7 +24,7 @@
   const SCENES = [["orbit", "Orbit (cover in the middle)"], ["cover", "Big cover"], ["horizon", "Synthwave horizon"], ["tunnel", "Tunnel"], ["warp", "Warp speed"], ["skyline", "Skyline"], ["aurora", "Aurora"], ["fountain", "Fountain"], ["fireworks", "Fireworks on the beat"], ["kaleido", "Kaleidoscope"], ["spiral", "Spiral"], ["scope", "Oscilloscope"], ["plasma", "Plasma"], ["hexes", "Hex grid"], ["lava", "Lava lamp"], ["rain", "Code rain"], ["bloom", "Bloom"], ["ribbons", "Ribbons"]];
   const PETS = [["cat", "Cat"], ["slime", "Slime"], ["ghost", "Ghost"], ["robot", "Robot"], ["frog", "Frog"], ["bunny", "Bunny"]];
   window.SvcStagePanels = function stage({ api, toast }) {
-    const st = { scene: "orbit", pal: "cover", cycle: 0, text: 1, clear: 0, pet: "cat", ppal: "midnight", size: 7, name: "", walk: 1, talk: 1 };
+    const st = { scene: "orbit", pal: "cover", cycle: 0, text: 1, clear: 0, pet: "cat", ppal: "midnight", size: 7, name: "", walk: 1, talk: 1, live: 1 };
     try { Object.assign(st, JSON.parse(localStorage.getItem("svc_sfy_stage") || "{}")); } catch { /* fresh */ }
     const save = () => { try { localStorage.setItem("svc_sfy_stage", JSON.stringify(st)); } catch { /* blocked */ } };
     let sid = null;
@@ -44,7 +44,9 @@
     const vFrame = h("iframe", { class: "ovp-frame", title: "Visualizer preview", loading: "lazy" });
     const vStage = h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, vFrame);
     const vLink = linkRow(vizUrl);
-    const vPaint = () => { vFrame.src = vizUrl("demo"); vLink.paint(); };
+    // "What's playing now" runs the preview on your real Streamify feed (music and sound levels); the demo reel uses made-up songs
+    const previewKind = () => (st.live && sid ? "link" : "demo");
+    const vPaint = () => { vFrame.src = vizUrl(previewKind()); vLink.paint(); };
     const sceneSel = sel("scene", SCENES, vPaint);
     const scenes = h("div", { class: "ovp-gallery", hidden: true });
     const browse = h("button", { class: "ovp-mini", type: "button", text: "Browse all scenes", onclick: () => {
@@ -58,7 +60,7 @@
     } });
     const viz = h("div", { class: "panel" }, h("h3", { text: "Full-screen visualizer" }),
       h("p", { class: "ovp-note", text: "A whole-screen music visualizer for a \"Just chatting\" or BRB scene, or a second monitor. It moves to the music you hear (Streamify sends the sound levels while it's open) and shows the song in the corner. Add it to OBS as a 1920×1080 browser source." }),
-      vStage, h("div", { class: "ovp-row" }, browse), scenes,
+      previewSeg(), vStage, h("div", { class: "ovp-row" }, browse), scenes,
       h("div", { class: "ovp-grid" }, field("Scene", sceneSel), field("Colors", sel("pal", PALS.filter(p => p[0]), vPaint)),
         field("Change scene by itself", sel("cycle", [["0", "Never"], ["30", "Every 30 seconds"], ["60", "Every minute"], ["180", "Every 3 minutes"], ["600", "Every 10 minutes"]], () => { st.cycle = Number(st.cycle); save(); vPaint(); })),
         box("text", "Show the song", vPaint), box("clear", "See-through background (lay it over your camera)", vPaint)),
@@ -68,20 +70,25 @@
     const pFrame = h("iframe", { class: "ovp-frame", title: "Pet preview", loading: "lazy" });
     const pStage = h("div", { class: "ovp-stage ovp-pet", "data-bg": "game" }, pFrame);
     const pLink = linkRow(petUrl);
-    const pPaint = () => { pFrame.src = petUrl("demo"); pLink.paint(); };
+    const pPaint = () => { pFrame.src = petUrl(previewKind()); pLink.paint(); };
+    const previewSeg = () => {
+      const wrap = h("div", { class: "ovp-seg", role: "radiogroup", "aria-label": "Preview" });
+      for (const [v, t] of [[1, "What's playing now"], [0, "Demo reel"]]) wrap.append(h("button", { type: "button", role: "radio", class: st.live === v ? "on" : "", "aria-checked": String(st.live === v), text: t, onclick: () => { st.live = v; save(); for (const b of document.querySelectorAll(".sfy-prev .ovp-seg button")) { const on = b.textContent === t; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); } vPaint(); pPaint(); } }));
+      return h("div", { class: "ovp-bar sfy-prev" }, h("div", { class: "ovp-seg-wrap" }, h("span", { class: "ovp-k", text: "Preview" }), wrap), h("span", { class: "ovp-note", text: "Nothing plays in the live preview while Streamify is quiet: start a song, or flip to the demo reel." }));
+    };
     const nameIn = h("input", { type: "text", maxlength: "20", value: st.name, placeholder: "No name tag", "aria-label": "Pet name" });
     nameIn.addEventListener("change", () => { st.name = nameIn.value.trim(); save(); pPaint(); });
     const sizeIn = h("input", { type: "range", min: "3", max: "14", step: "1", value: String(st.size), "aria-label": "Pet size" });
     sizeIn.addEventListener("change", () => { st.size = Number(sizeIn.value); save(); pPaint(); });
     const pet = h("div", { class: "panel" }, h("h3", { text: "Music pet" }),
       h("p", { class: "ovp-note", text: "A little pixel buddy for the bottom of your stream. It dances to the beat, naps when the music stops, cheers when a new song starts and gives a shout-out to whoever requested it. Add it as a browser source as wide as your scene and about 300 tall." }),
-      pStage, h("div", { class: "ovp-grid" }, field("Pet", sel("pet", PETS, pPaint)), field("Colors", sel("ppal", PALS.filter(p => p[0] && p[0] !== "cover"), pPaint)), field("Size", sizeIn), field("Name tag", nameIn),
+      previewSeg(), pStage, h("div", { class: "ovp-grid" }, field("Pet", sel("pet", PETS, pPaint)), field("Colors", sel("ppal", PALS.filter(p => p[0] && p[0] !== "cover"), pPaint)), field("Size", sizeIn), field("Name tag", nameIn),
         box("walk", "Walks around while it dances", pPaint), box("talk", "Speech bubbles for new songs and requests", pPaint)),
       pLink.row);
 
     const el = h("div", null, viz, pet);
     vPaint(); pPaint();
-    api("/api/streamify").then(r => { sid = r.overlayId || null; vLink.paint(); pLink.paint(); if (!sid) el.prepend(h("div", { class: "notice", text: "Link the Streamify app to get your own links. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
+    api("/api/streamify").then(r => { sid = r.overlayId || null; vPaint(); pPaint(); if (!sid) el.prepend(h("div", { class: "notice", text: "Link the Streamify app to get your own links. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
     return el;
   };
 
