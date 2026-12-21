@@ -422,7 +422,7 @@
         tabs.replaceChildren(...TABS.map(([k, label]) => h("button", { type: "button", role: "tab", class: "chip-btn" + (k === key ? " on" : ""), "aria-selected": String(k === key), text: label, onclick: () => show(k) })));
         stage.replaceChildren(TABS.find(t => t[0] === key)[2]());
       };
-      app.replaceChildren(inApp ? pageHead("Music overlays", "Your now-playing card, the full-screen visualizer and the music pet. Style them here, then paste the links into OBS as browser sources.") : pageHead("Overlay studio", "Every overlay for your stream in one place, for OBS, Streamlabs, XSplit, Meld, vMix and more. Pick one, style it, and paste its link in as a browser source."), inApp ? null : tabs, stage);
+      app.replaceChildren(inApp ? pageHead("Music overlays", "Your now-playing card, the full-screen visualizer and the music pet. Style them here, then paste the links into OBS as browser sources.") : pageHead("Overlay studio", "Every overlay for your stream in one place, for OBS, Streamlabs, XSplit, Meld, vMix and more. Pick one, style it, and paste its link in as a browser source."), ...(inApp ? [] : [tabs]), stage);
       paintList(); paintEditor(); show(tab);
 
     /** The now-playing card for OBS, with a server picker. Same panel the music page used to carry. */
