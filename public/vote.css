@@ -1,0 +1,21 @@
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:Inter,"Segoe UI",system-ui,sans-serif;color:#fff}
+:root{--a:#4da3ff;--b:#7c6cff;--card:rgba(15,23,36,.9)}
+#root{position:fixed;inset:16px;display:flex;align-items:flex-start;justify-content:flex-end}
+body.left #root{justify-content:flex-start}
+body.bottom #root{align-items:flex-end}
+.v{width:340px;padding:14px 16px;border-radius:18px;background:var(--card);border:1px solid rgba(255,255,255,.1);box-shadow:0 14px 40px rgba(0,0,0,.45);opacity:0;transform:translateY(-10px);transition:opacity .5s,transform .5s}
+.v.in{opacity:1;transform:none}
+.v small{display:block;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--a)}
+.v .t{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 8px}
+.stars{position:relative;font-size:34px;letter-spacing:4px;line-height:1;color:rgba(255,255,255,.16);width:max-content}
+.stars i{position:absolute;inset:0;overflow:hidden;white-space:nowrap;font-style:normal;color:transparent;background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;width:0;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.row{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;font-weight:700}
+.row b{font-size:22px}
+.row span{font-size:13px;opacity:.75}
+.how{font-size:12px;opacity:.6;margin-top:6px}
+.verdict{margin-top:8px;font-size:15px;font-weight:900;height:20px;opacity:0;transition:opacity .4s}
+.verdict.in{opacity:1}
+.pop{position:absolute;font-size:22px;font-weight:900;pointer-events:none;animation:up 1.4s ease-out forwards;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+@keyframes up{to{transform:translateY(-60px);opacity:0}}
+.v.love{animation:love .6s ease}
+@keyframes love{40%{transform:scale(1.06)}}

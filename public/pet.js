@@ -50,6 +50,7 @@
   }
 
   // ----- state -----
+  let dj = ""; // the chatter whose request is playing wears the headphones
   let song = { id: "", playing: false }, x = innerWidth / 2, dir = 1, mood = "sleep", moodUntil = 0, hop = 0, hopV = 0, sayUntil = 0, notes = [];
   const say = (text, s = 4) => { if (!cfg.talk || !text || cfg.solo) return; bubble.textContent = text; bubble.classList.add("in"); sayUntil = performance.now() + s * 1000; };
   function onNp(n) {
@@ -60,6 +61,7 @@
       say(n.requester ? `🎵 This one's for ${n.requester}!` : `🎵 ${n.title}${n.artist ? " · " + n.artist : ""}`, 5);
     }
     song.playing = playing;
+    dj = on && n.requester ? String(n.requester).toLowerCase() : "";
   }
 
   const BANDS = 24, cur = new Float32Array(BANDS), aim = new Float32Array(BANDS);
@@ -219,6 +221,12 @@
       else if (dancing) { ctx.translate(m.x + size / 2, ground); ctx.rotate(Math.sin(t * 7 + m.phase) * 0.07 * (0.4 + bass)); ctx.translate(-(m.x + size / 2), -ground); }
       sprite(SPRITES[m.kind], m.x, y, px, { flip: m.dir < 0, squash, sleep: !song.playing && !m.said, blink: (t + m.phase) % 4 < 0.12, colors: m.cols });
       ctx.restore();
+      if (dj && (m.login === dj || m.name.toLowerCase() === dj)) { // headphones on whoever's song this is
+        const cx = m.x + size / 2, hy = y + px * 4.5, rr = size * 0.42;
+        ctx.lineWidth = px * 1.3; ctx.strokeStyle = "#141018"; ctx.beginPath(); ctx.arc(cx, hy, rr, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        ctx.fillStyle = A; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.roundRect(cx + sx * rr - px * 1.6, hy - px, px * 3.2, px * 4.4, px); ctx.fill(); ctx.stroke(); }
+        if (song.playing && dancing && m.hop === 0 && Math.random() < 0.08) m.hopV = -9;
+      }
       // name tag
       ctx.font = `800 ${Math.max(11, px * 2.1)}px Inter, sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.fillStyle = m.cols.l;
       const tag = (m.badge ? m.badge + " " : "") + m.name;

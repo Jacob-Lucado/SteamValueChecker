@@ -73,7 +73,9 @@
     const st = { scene: "orbit", pal: "cover", cycle: 0, text: 1, clear: 0, pet: "cat", ppal: "midnight", size: 7, name: "", walk: 1, talk: 1, live: 1,
       lstyle: "scroll", lpal: "cover", lpos: "bottom", lalign: "center", lsize: 6, llines: 5, lcard: 0, lfont: "sans", loff: 0,
       crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0,
-      hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0 };
+      hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0,
+      vpal: "midnight", vside: "right", vmin: 5, apal: "midnight", aasks: 1, aplays: 1, ahold: 7,
+      layout: "classic", inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
     const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage";
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* fresh */ }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* blocked */ } };
@@ -85,6 +87,17 @@
       if (st.crew) { p.set("crew", "1"); if (st.channel) p.set("channel", st.channel); if (Number(st.cmax) !== 12) p.set("max", String(st.cmax)); if (Number(st.cstay) !== 5) p.set("stay", String(st.cstay)); if (st.cmds) p.set("cmds", "1"); }
       return "/pet?" + p; };
     const hypeUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("style", st.hstyle); p.set("pal", st.hpal); if (st.hpos === "top") p.set("pos", "top"); if (Number(st.hcool) !== 4) p.set("cool", String(st.hcool)); if (st.hidle) p.set("idle", "hide"); return "/hype?" + p; };
+    const voteUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("pal", st.vpal); if (st.vside === "left") p.set("side", "left"); if (Number(st.vmin) !== 5) p.set("min", String(st.vmin)); return "/vote?" + p; };
+    const alertUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("pal", st.apal); if (!st.aasks) p.set("asks", "0"); if (!st.aplays) p.set("plays", "0"); if (Number(st.ahold) !== 7) p.set("hold", String(st.ahold)); return "/alerts?" + p; };
+    const qOf = make => { const p = new URLSearchParams(make("x").split("?")[1] || ""); for (const k of ["demo", "streamify", "token", "channel"]) p.delete(k); return p.toString(); };
+    const sceneUrl = kind => {
+      const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1");
+      p.set("layout", st.layout); if (st.channel) p.set("channel", st.channel);
+      const inc = ["np", "lyrics", "crew", "hype", "vote", "alerts", "viz"].filter(k => st["inc_" + k]); p.set("inc", inc.join(","));
+      const npq = window.SvcNpQuery && window.SvcNpQuery[bot ? "bot" : "sfy"]; if (npq) p.set("q_np", npq());
+      p.set("q_lyrics", qOf(lyrUrl)); p.set("q_crew", qOf(petUrl)); p.set("q_hype", qOf(hypeUrl)); p.set("q_vote", qOf(voteUrl)); p.set("q_alerts", qOf(alertUrl)); p.set("q_viz", qOf(vizUrl));
+      return "/scene?" + p;
+    };
     const sels = [];
     const field = (label, control) => h("div", { class: "ovp-field" }, h("label", { text: label }), control);
     const sel = (key, opts, after) => { const s = h("select"); for (const [v, t] of opts) s.append(h("option", { value: v, text: t, selected: String(st[key]) === v })); s.addEventListener("change", () => { st[key] = s.value; save(); after(); }); sels.push([key, s]); return s; };
@@ -188,7 +201,8 @@
         for (const [k, s2] of sels) s2.value = String(st[k]);
         window.dispatchEvent(new CustomEvent("svc-theme", { detail: { ov: pk.ov, bot: Boolean(bot) } }));
         st.hpal = pk.st.ppal; for (const [k, s2] of sels) s2.value = String(st[k]);
-        vPaint(); pPaint(); lPaint(); hPaint(); toast(`${pk.name} is on. Your overlays already in OBS change too.`, "ok");
+        st.vpal = st.apal = pk.st.ppal; for (const [k, s2] of sels) s2.value = String(st[k]);
+        vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); setTimeout(sPaint, 300); toast(`${pk.name} is on. Your overlays already in OBS change too.`, "ok");
       } }, sw, h("b", { text: pk.name }), h("small", { text: pk.blurb }));
     }));
     const packs = h("div", { class: "panel" }, h("h3", { text: "Theme packs" }),
@@ -211,9 +225,51 @@
         box("hidle", "Hide it when chat's quiet", hPaint)),
       hLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source as wide as you like and about 150 tall (250 by 300 for the ring). It reads your chat, it never posts." }));
 
-    const el = h("div", null, packs, lyrics, viz, pet, hype);
-    vPaint(); pPaint(); lPaint(); hPaint();
-    const linked = id => { sid = id || null; vPaint(); pPaint(); lPaint(); hPaint(); };
+    // song votes
+    const voFrame = h("iframe", { class: "ovp-frame", title: "Song vote preview", loading: "lazy" });
+    const voLink = linkRow(voteUrl, "Rate this song");
+    const voPaint = () => { voFrame.src = voteUrl("demo"); voLink.paint(); };
+    const vote = h("div", { class: "panel" }, h("h3", { text: "Rate this song" }),
+      h("p", { class: "ovp-note", text: "Chat rates each song as it plays by typing 1 to 5 (or +1 and -1). One vote each, the latest counts. The stars fill as votes land, and once enough people vote chat gets a verdict, from \"Chat loves this one\" to \"Chat wants a skip\". Uses your Twitch channel name from the chat crew." }),
+      h("div", { class: "ovp-stage ovp-pet", "data-bg": "game" }, voFrame),
+      h("div", { class: "ovp-grid" }, field("Colors", sel("vpal", PALS.filter(p => p[0] && p[0] !== "cover"), voPaint)), field("Side", sel("vside", [["right", "Right"], ["left", "Left"]], voPaint)),
+        field("Votes before the verdict", sel("vmin", [["3", "3"], ["5", "5"], ["10", "10"], ["20", "20"]], () => { st.vmin = Number(st.vmin); save(); voPaint(); }))),
+      voLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source about 400 wide and 260 tall." }));
+
+    // request alerts
+    const aFrame = h("iframe", { class: "ovp-frame", title: "Request alerts preview", loading: "lazy" });
+    const aLink = linkRow(alertUrl, "Song request alerts");
+    const aPaint = () => { aFrame.src = alertUrl("demo"); aLink.paint(); };
+    const alerts = h("div", { class: "panel" }, h("h3", { text: "Request alerts" }),
+      h("p", { class: "ovp-note", text: "A pop-up at the top whenever someone asks for a song with !sr, and a big card with the cover when a requested song comes on, saying who it's for. Uses your Twitch channel name from the chat crew for the pop-ups." }),
+      h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, aFrame),
+      h("div", { class: "ovp-grid" }, field("Colors", sel("apal", PALS.filter(p => p[0] && p[0] !== "cover"), aPaint)),
+        field("Big card stays for", sel("ahold", [["4", "4 seconds"], ["7", "7 seconds"], ["12", "12 seconds"]], () => { st.ahold = Number(st.ahold); save(); aPaint(); })),
+        box("aasks", "Pop up when someone requests", aPaint), box("aplays", "Big card when a request plays", aPaint)),
+      aLink.row);
+
+    // everything in one link
+    const sFrame = h("iframe", { class: "ovp-frame", title: "Music scene preview", loading: "lazy" });
+    const sStage = h("div", { class: "ovp-stage sc-stage", "data-bg": "game" }, sFrame);
+    const sLink = linkRow(sceneUrl, "Music scene");
+    const sPaint = () => { sFrame.src = sceneUrl("demo"); sLink.paint(); fitScene(); };
+    const fitScene = () => { const w = sStage.clientWidth || 800, k = w / 1920; sFrame.style.width = "1920px"; sFrame.style.height = "1080px"; sFrame.style.transform = `scale(${k})`; sFrame.style.transformOrigin = "0 0"; sStage.style.height = Math.round(1080 * k) + "px"; };
+    if (window.ResizeObserver) new ResizeObserver(fitScene).observe(sStage);
+    const scene = h("div", { class: "panel sc-panel" }, h("h3", { text: "Your whole music scene in one link" }),
+      h("p", { class: "ovp-note", text: "Everything below, laid out together in a single browser source the size of your scene. Pick a layout and what's in it. It uses the looks you've set for each piece, and updates as you change them." }),
+      sStage,
+      h("div", { class: "ovp-grid" }, field("Layout", sel("layout", [["classic", "Classic (card top left, lyrics bottom)"], ["karaoke", "Karaoke (big lyrics in the middle)"], ["stage", "Stage (visualizer behind everything)"], ["corner", "Corner (card bottom right)"]], sPaint)),
+        box("inc_np", "Now playing card", sPaint), box("inc_lyrics", "Lyrics", sPaint), box("inc_crew", "Pet and chat crew", sPaint), box("inc_hype", "Hype meter", sPaint),
+        box("inc_vote", "Rate this song", sPaint), box("inc_alerts", "Request alerts", sPaint), box("inc_viz", "Visualizer", sPaint)),
+      sLink.row);
+
+    const el = h("div", null, packs, scene, lyrics, viz, pet, hype, vote, alerts);
+    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); };
+    all();
+    const linked = id => { sid = id || null; all(); };
+    // any change further down shows up in the scene preview and link
+    el.addEventListener("change", e => { if (!scene.contains(e.target)) setTimeout(sPaint, 50); });
+    window.addEventListener("svc-np-changed", () => { if (el.isConnected) sPaint(); });
     if (bot) {
       api("/api/music/overlay?guild=" + encodeURIComponent(bot.getGuild())).then(r => { linked(r.on ? r.token : null); if (!r.on) el.prepend(h("div", { class: "notice", text: "Create your overlay link above first. These get links of their own from it. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
     } else {
@@ -251,6 +307,7 @@
       return p.toString();
     };
     // Streamify previews read the real feed straight away (it's the same thing OBS will see); the bot's preview gets fed from this page
+    (window.SvcNpQuery = window.SvcNpQuery || {})[streamify ? "sfy" : "bot"] = () => { const p = new URLSearchParams(params("demo")); p.delete("demo"); return p.toString(); };
     const src = () => "/overlay?" + params(o.preview === "demo" ? "demo" : streamify ? (S.sfy ? "link" : "demo") : "feed");
 
     // ---- the preview ----
@@ -284,7 +341,7 @@
       if (live && frame.contentWindow) { try { frame.contentWindow.postMessage({ svc: "np", np }, location.origin); } catch { /* not loaded yet */ } }
     }
     let timer = 0;
-    const refresh = () => { clearTimeout(timer); timer = setTimeout(() => { save(); frame.src = src(); paintUrl(); }, 250); };
+    const refresh = () => { clearTimeout(timer); timer = setTimeout(() => { save(); frame.src = src(); paintUrl(); window.dispatchEvent(new Event("svc-np-changed")); }, 250); };
     function setOpt(key, value) {
       o[key] = value; save(); paintSegs();
       if (key === "preview") { frame.src = src(); pushNp(); } else if (key === "backdrop" || key === "view") sizeStage(); else refresh();

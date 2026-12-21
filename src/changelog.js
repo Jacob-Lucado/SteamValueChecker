@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.280", date: "2026-12-21", title: "Your whole music scene in one link", items: [
+        "**One-link music scene.** Now playing, lyrics, the pet and chat crew, the hype meter, song votes, request alerts and the visualizer, laid out together in a single browser source. Four layouts (Classic, Karaoke, Stage and Corner), pick what's in it, and it keeps the looks you've set for each piece.",
+        "**Rate this song.** Chat rates each song by typing 1 to 5. The stars fill as votes land, and once enough people vote chat gets a verdict, from \"Chat loves this one\" to \"Chat wants a skip\".",
+        "**Request alerts.** A pop-up whenever someone asks for a song with !sr, and a big card with the cover when their song comes on, saying who it's for.",
+        "**The DJ wears headphones.** In the chat crew, whoever requested the song that's playing gets headphones and dances harder.",
+        "**Music bot requests** now carry who asked for them, so the alerts and the crew's DJ work with the Discord bot too.",
+    ] },
     { version: "2026.12.279", date: "2026-12-21", title: "Hype meter, a livelier chat crew and four new looks", items: [
         "**Hype meter overlay.** Fills up as chat gets louder and the music hits harder: new voices, emotes and \"LETS GO\" push it up, bits, subs and raids push it way up, the bass keeps it warm. Five levels, confetti at the top, as a big bar, a slim bar or a ring.",
         "**Chat crew upgrades.** Twitch emotes show in the bubbles, subs, mods and VIPs wear a badge, and chat can type !jump, !dance, !wave, !hug @name and !color blue. Raids march a whole crowd on with a banner, and subs, gifts and bits set off confetti.",

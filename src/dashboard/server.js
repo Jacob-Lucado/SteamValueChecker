@@ -338,6 +338,16 @@ const FILES = {
     "/hype": ["hype.html", "text/html; charset=utf-8"],
     "/hype.js": ["hype.js", "text/javascript; charset=utf-8"],
     "/hype.css": ["hype.css", "text/css; charset=utf-8"],
+    "/vote": ["vote.html", "text/html; charset=utf-8"],
+    "/vote.js": ["vote.js", "text/javascript; charset=utf-8"],
+    "/vote.css": ["vote.css", "text/css; charset=utf-8"],
+    "/alerts": ["alerts.html", "text/html; charset=utf-8"],
+    "/alerts.js": ["alerts.js", "text/javascript; charset=utf-8"],
+    "/alerts.css": ["alerts.css", "text/css; charset=utf-8"],
+    "/scene": ["scene.html", "text/html; charset=utf-8"],
+    "/scene.js": ["scene.js", "text/javascript; charset=utf-8"],
+    "/scene.css": ["scene.css", "text/css; charset=utf-8"],
+    "/chatkit.js": ["chatkit.js", "text/javascript; charset=utf-8"],
     "/music": ["music.html", "text/html; charset=utf-8"],
     "/music.css": ["music.css", "text/css; charset=utf-8"],
     "/music.js": ["music.js", "text/javascript; charset=utf-8"],
@@ -502,6 +512,15 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     }
     const overlayOpen = new Map();
     let overlayTotal = 0;
+    // Who asked for the bot's song, by their name in that server, for the request alerts and the chat crew's DJ.
+    // Looked up once in the background; the overlay gets it on its next update.
+    const reqNames = new Map();
+    function requesterName(gid, uid) {
+        const key = gid + ":" + uid, hit = reqNames.get(key);
+        if (hit && now() - hit.at < 30 * 60_000) return hit.name;
+        if (!hit || now() - hit.at > 60_000) { reqNames.set(key, { at: now(), name: hit?.name ?? "" }); Promise.resolve().then(() => rest.memberName(gid, uid)).then(n => { reqNames.set(key, { at: now(), name: String(n || "").slice(0, 40) }); if (reqNames.size > 2000) reqNames.delete(reqNames.keys().next().value); }).catch(() => { /* stays blank */ }); }
+        return hit?.name ?? "";
+    }
     function overlayStream(req, res, url) {
         const token = url.searchParams.get("token") ?? "";
         const ov = db.overlayByToken(token), gid = ov?.guild_id;
@@ -520,7 +539,8 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             let st = null;
             try { st = music.status(gid); } catch { /* busy */ }
             const t = st?.current;
-            const body = t ? { on: Boolean(st.active), playing: Boolean(st.playing), paused: Boolean(st.paused), id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? "").slice(0, 150), artist: String(t.artist ?? "").slice(0, 80), thumb: typeof t.thumb === "string" && t.thumb.startsWith("https://") ? t.thumb : null, duration: t.live ? 0 : Number(t.duration) || 0, live: Boolean(t.live), position: st.position ?? 0, next: st.next?.[0]?.title ? String(st.next[0].title).slice(0, 100) : null, auto: Boolean(t.auto), volume: st.volume ?? null }
+            const rq = t?.requestedBy && !t.auto ? requesterName(gid, t.requestedBy) : "";
+            const body = t ? { on: Boolean(st.active), playing: Boolean(st.playing), paused: Boolean(st.paused), id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? "").slice(0, 150), artist: String(t.artist ?? "").slice(0, 80), thumb: typeof t.thumb === "string" && t.thumb.startsWith("https://") ? t.thumb : null, duration: t.live ? 0 : Number(t.duration) || 0, live: Boolean(t.live), position: st.position ?? 0, next: st.next?.[0]?.title ? String(st.next[0].title).slice(0, 100) : null, auto: Boolean(t.auto), volume: st.volume ?? null, requester: rq }
                 : { on: false, playing: false };
             return body;
         };
@@ -684,9 +704,9 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             "Cross-Origin-Opener-Policy": "same-origin",
             ...(origin.startsWith("https://") ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
             // The data and sign-in endpoints never belong in a search result, even if something links to them.
-            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
-            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
-            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
+            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype|vote|alerts|scene|chatkit)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
+            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|alerts|scene)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
+            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|alerts|scene)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
             // The terms and privacy PDFs are shown in a frame on our own pages, so they may be framed by us and by no one else.
             ...(/^\/[a-z-]+\.pdf(\?|$)/.test(path) ? { "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'", "Content-Disposition": "inline" } : {}),
             ...headers
