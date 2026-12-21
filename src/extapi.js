@@ -63,8 +63,10 @@ export async function badgeFor({ db, itad, abg, userId, now = Date.now(), fetchI
     // Wishlist games that are on sale now: at or under their alert price, or at least half off.
     try {
         const user = db.getUser(userId);
-        if (user) hits = (await viewRows(db, itad, user)).rows.filter(r => !r.owned && r.best && (r.discount >= 50 || (r.trigger_type === "price" && r.best.price <= Number(r.trigger_value)))).slice(0, 6)
-            .map(r => ({ title: r.title, price: r.best.price, shop: r.best.shop, cut: Math.round(r.discount), currency: r.currency, appid: r.appid }));
+        // real deals only: half off or more, or at/under the member's own target AND actually on sale (a target at full price isn't news)
+        if (user) hits = (await viewRows(db, itad, user)).rows.filter(r => !r.owned && r.best && (r.discount >= 50 || (r.trigger_type === "price" && Number(r.trigger_value) > 0 && r.best.price <= Number(r.trigger_value) && r.discount >= 5)))
+            .sort((a, b) => b.discount - a.discount).slice(0, 6)
+            .map(r => ({ title: r.title, price: r.best.price, shop: r.best.shop, cut: Math.round(r.discount), currency: r.currency, appid: r.appid, target: r.trigger_type === "price" && r.discount < 50 }));
     } catch { /* none */ }
     return { free, playtests: tests, unread: db.unreadNotifications(userId), claimable, hits };
 }
