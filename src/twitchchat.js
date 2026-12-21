@@ -97,18 +97,26 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
         const ev = eventFrom(m); if (ev) recordTwitchEvent(m.channel, ev, now());
         if (m.command !== "PRIVMSG" || !m.channel) return;
         if (m.nick === botLogin) return;
-        const cmd = /^!(enter|attack|hit|song|lastsong|prevsong|queue|songlist|setlist|playlist|requestpage|srpage)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
+        const cmd = /^!(enter|attack|hit|song|lastsong|prevsong|queue|songlist|setlist|playlist|requestpage|srpage|mysongs|mytop)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
         if (!cmd) return;
         if (cmd === "attack" || cmd === "hit") { if (wanted.get(m.channel)?.giveawayId && db.getMeta?.(`gwboss:${wanted.get(m.channel).giveawayId}`)) handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`)); return; }
         if (cmd === "enter") { if (wanted.get(m.channel)?.giveawayId) handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`)); return; }
         const w = wanted.get(m.channel); if (!w?.sfy) return;
-        const key = `${m.channel}:${cmd}`; if (now() - (cool.get(key) ?? 0) < 10_000) return; cool.set(key, now());
+        const key = `${m.channel}:${cmd}${cmd === "mysongs" || cmd === "mytop" ? ":" + (m.tags?.["user-id"] ?? m.nick) : ""}`; if (now() - (cool.get(key) ?? 0) < 10_000) return; cool.set(key, now());
         const clip = (t, n = 80) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
         const song = r => `${clip(r.title)}${r.artist ? " by " + clip(r.artist, 60) : ""}`;
         if (cmd === "song") {
             const np = db.streamifyNow?.(w.sfy);
             if (!np?.title || now() - np.at > 10 * 60_000) return say(m.channel, "No music playing right now.");
             return say(m.channel, `🎵 Now playing: ${song(np)}${np.requester ? ` (requested by ${clip(np.requester, 30)})` : ""}`);
+        }
+        if (cmd === "mysongs" || cmd === "mytop") {
+            // Per viewer, so the cooldown above (per channel) is loosened: this answer only fits the person who asked.
+            const who = m.tags?.["display-name"] || m.nick || "";
+            const v = db.streamifyViewer?.(w.sfy, who);
+            if (!v) return say(m.channel, `@${clip(who, 30)} you haven't had a song played here yet. Request one!`);
+            const fav = v.top.slice(0, 3).map(song).join(", ");
+            return say(m.channel, `@${clip(who, 30)} ${v.n} song${v.n === 1 ? "" : "s"} played for you here since ${new Date(v.first).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. Your top picks: ${fav}`);
         }
         if (cmd === "lastsong" || cmd === "prevsong") {
             const last = (db.streamifyRecent?.(w.sfy, 2) ?? [])[1];

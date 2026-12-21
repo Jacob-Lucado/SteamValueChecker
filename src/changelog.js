@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.275", date: "2026-12-20", title: "Streamify remembers your viewers", items: [
+        "**Your viewers.** The Streamify page now lists everyone who's had a song played: how many, since when, their favorite artists, their most requested songs and what they asked for lately.",
+        "**Notes and tags.** Tag viewers (Regular, VIP, Mod, Friend, New) and keep private notes on them, so you remember who's who.",
+        "**!mysongs in chat.** Viewers can type `!mysongs` to see how many songs they've had played on your stream and their top picks."
+    ] },
     { version: "2026.12.274", date: "2026-12-15", title: "Twitch-armed crates and a boss fight overlay", items: [
         "**🧨 Armed crates.** `/server giveaway crate` has a new trigger: pick *Someone raids me*, *A sub or gift sub* or *Someone cheers 500+ bits*, and the crate sits hidden until it happens on your Twitch stream. Then it drops in Discord and names who set it off.",
         "**👹 Boss fight overlay.** A new overlay in the Stream studio shows your server's boss fight live on stream: a big health bar that shakes and drops with every hit, how many people are fighting, and the time left. Viewers can `!attack` from chat and watch the bar fall."

@@ -70,6 +70,15 @@ CREATE TABLE IF NOT EXISTS streamify_webreq (
 );
 CREATE INDEX IF NOT EXISTS streamify_webreq_user ON streamify_webreq(user_id, status, id);
 CREATE INDEX IF NOT EXISTS streamify_webreq_by ON streamify_webreq(by_id, created);
+CREATE TABLE IF NOT EXISTS streamify_viewers (
+    user_id  TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    note     TEXT,
+    tags     TEXT,
+    updated  INTEGER NOT NULL,
+    PRIMARY KEY (user_id, name_key)
+);
+CREATE INDEX IF NOT EXISTS streamify_plays_req ON streamify_plays(user_id, requester);
 `;
 
 export const STREAMIFY_MAX_QUEUE = 200;      // open requests kept per streamer
@@ -176,6 +185,33 @@ export function streamifyStore({ run, get, all, clean, now }) {
         reportWebRequest(userId, id, ok, message) { run("UPDATE streamify_webreq SET status = ?, message = ?, done_at = ? WHERE id = ? AND user_id = ?", ok ? "ok" : "failed", String(message ?? "").slice(0, 200), now(), Number(id), String(userId)); },
         webRequestsBy(userId, byId, limit = 6) { return all("SELECT id, track, status, message, created FROM streamify_webreq WHERE user_id = ? AND by_id = ? ORDER BY id DESC LIMIT ?", String(userId), String(byId), limit); },
         webRequestCountSince(userId, byId, since) { return Number(get("SELECT COUNT(*) AS n FROM streamify_webreq WHERE user_id = ? AND by_id = ? AND created >= ?", String(userId), String(byId), since).n); },
+        // ----- viewer memory: everyone who requested songs, what they like, and the streamer's own notes on them -----
+        streamifyViewers(userId, q = "", limit = 60) {
+            const like = `%${String(q).toLowerCase().replace(/[%_]/g, "")}%`;
+            const rows = all(`SELECT lower(requester) AS k, MAX(requester) AS name, COUNT(*) AS n, MIN(at) AS first, MAX(at) AS last FROM streamify_plays
+                WHERE user_id = ? AND requester IS NOT NULL AND requester <> '' AND lower(requester) LIKE ? GROUP BY lower(requester) ORDER BY n DESC, last DESC LIMIT ?`, String(userId), like, limit).map(clean);
+            const notes = new Map(all("SELECT name_key, note, tags FROM streamify_viewers WHERE user_id = ?", String(userId)).map(r => [r.name_key, r]));
+            return rows.map(r => ({ ...r, note: notes.get(r.k)?.note ?? "", tags: (notes.get(r.k)?.tags ?? "").split(",").filter(Boolean) }));
+        },
+        streamifyViewer(userId, name) {
+            const k = String(name ?? "").toLowerCase().trim().slice(0, 60);
+            if (!k) return null;
+            const stats = get(`SELECT MAX(requester) AS name, COUNT(*) AS n, MIN(at) AS first, MAX(at) AS last, COUNT(DISTINCT CAST(at / 86400000 AS INTEGER)) AS days, SUM(likes) AS likes
+                FROM streamify_plays WHERE user_id = ? AND lower(requester) = ?`, String(userId), k);
+            if (!stats?.n) return null;
+            const top = all(`SELECT title, artist, COUNT(*) AS n, MAX(cover) AS cover FROM streamify_plays WHERE user_id = ? AND lower(requester) = ? GROUP BY lower(title), lower(artist) ORDER BY n DESC, MAX(at) DESC LIMIT 5`, String(userId), k).map(clean);
+            const artists = all(`SELECT artist, COUNT(*) AS n FROM streamify_plays WHERE user_id = ? AND lower(requester) = ? AND artist <> '' GROUP BY lower(artist) ORDER BY n DESC LIMIT 3`, String(userId), k).map(clean);
+            const recent = all(`SELECT at, title, artist, cover FROM streamify_plays WHERE user_id = ? AND lower(requester) = ? ORDER BY at DESC LIMIT 15`, String(userId), k).map(clean);
+            const memo = get("SELECT note, tags FROM streamify_viewers WHERE user_id = ? AND name_key = ?", String(userId), k);
+            return { key: k, ...clean(stats), top, artists, recent, note: memo?.note ?? "", tags: (memo?.tags ?? "").split(",").filter(Boolean) };
+        },
+        setStreamifyViewerNote(userId, name, note, tags) {
+            const k = String(name ?? "").toLowerCase().trim().slice(0, 60);
+            if (!k) return;
+            const t = [...new Set((tags ?? []).map(x => String(x).trim().slice(0, 20)).filter(Boolean))].slice(0, 8).join(",");
+            run(`INSERT INTO streamify_viewers (user_id, name_key, note, tags, updated) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(user_id, name_key) DO UPDATE SET note = excluded.note, tags = excluded.tags, updated = excluded.updated`, String(userId), k, String(note ?? "").slice(0, 1000), t, now());
+        },
         pendingWebRequests(userId) { return Number(get("SELECT COUNT(*) AS n FROM streamify_webreq WHERE user_id = ? AND status IN ('pending', 'taken')", String(userId)).n); },
         clearWebRequests(userId) { run("DELETE FROM streamify_webreq WHERE user_id = ? AND status IN ('pending', 'taken')", String(userId)); },
         pruneStreamify(at = now()) {
@@ -192,7 +228,7 @@ export function streamifyStore({ run, get, all, clean, now }) {
         streamifySettings(userId) { return all("SELECT id, schema, settings, created FROM streamify_settings WHERE user_id = ? ORDER BY id DESC", String(userId)).map(clean); },
 
         forgetStreamifyUser(userId) {
-            for (const t of ["streamify_links", "streamify_now", "streamify_queue", "streamify_plays", "streamify_settings", "streamify_webreq"]) run(`DELETE FROM ${t} WHERE user_id = ?`, String(userId));
+            for (const t of ["streamify_links", "streamify_now", "streamify_queue", "streamify_plays", "streamify_settings", "streamify_webreq", "streamify_viewers"]) run(`DELETE FROM ${t} WHERE user_id = ?`, String(userId));
         }
     };
 }

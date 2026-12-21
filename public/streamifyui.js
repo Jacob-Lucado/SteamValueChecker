@@ -17,6 +17,7 @@
     const recapBox = h("div", { class: "panel" });
     const aboutBox = h("div", { class: "panel sfy-about" });
     const chatBox = h("div", { class: "panel" }), ovBox = h("div", { class: "panel" }), reqBox = h("div", { class: "panel" });
+    const viewersBox = h("div", { class: "panel" });
 
     // The big download button: Windows logo, "Download for Windows", and the version and size underneath
     function downloadButton(r) {
@@ -215,7 +216,53 @@
           h("div", { class: "row" }, d.release && d.release.download ? h("a", { class: "btn gray", href: d.release.download, text: "Download for Windows" }) : null, h("a", { class: "btn blue", href: SIGN, text: "Sign in with Discord" }))));
     }
 
-    function drawAll() { drawHero(); drawLink(); drawNow(); drawQueue(); drawStats(); drawChat(); drawWebReq(); drawOverlays(); drawAbout(); }
+    // Viewer memory: everyone who got a song played, what they like, and your own notes and tags on them.
+    const TAGS = ["Regular", "VIP", "Mod", "Friend", "New"];
+    function drawViewers(q = "") {
+      const search = h("input", { type: "search", placeholder: "Find a viewer", value: q, "aria-label": "Find a viewer" });
+      const list = h("div", { class: "sfy-viewers" }, h("div", { class: "muted small", text: "Loading…" }));
+      const detail = h("div", { class: "sfy-vdetail" });
+      let t = 0;
+      search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => fill(search.value.trim()), 250); });
+      viewersBox.replaceChildren(h("h3", { text: "Your viewers" }),
+        h("p", { class: "muted small" }, "Everyone who's had a song played, with what they like. Add notes and tags only you can see. In chat, viewers can type ", h("code", { text: "!mysongs" }), " to see their own top picks."),
+        search, list, detail);
+      async function fill(term) {
+        try {
+          const r = await api("/api/streamify/viewers?q=" + encodeURIComponent(term));
+          if (!r.viewers.length) { list.replaceChildren(h("div", { class: "muted small", text: term ? "Nobody by that name yet." : "When requested songs play, the people who asked show up here." })); return; }
+          list.replaceChildren(...r.viewers.map(v => {
+            const b = h("button", { type: "button", class: "sfy-vrow" }, h("b", { text: v.name }),
+              h("span", { class: "muted small", text: `${v.n} song${v.n === 1 ? "" : "s"} · last ${ago(v.last)}` }),
+              h("span", { class: "sfy-vtags" }, ...v.tags.map(x => h("i", { text: x }))));
+            b.addEventListener("click", () => open(v.name));
+            return b;
+          }));
+        } catch (e) { list.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
+      }
+      async function open(name) {
+        detail.replaceChildren(h("div", { class: "muted small", text: "Loading…" }));
+        try {
+          const v = (await api("/api/streamify/viewer?name=" + encodeURIComponent(name))).viewer;
+          const note = h("textarea", { rows: "3", maxlength: "1000", placeholder: "Notes only you can see, like \"loves synthwave\" or \"raided us in May\"" }); note.value = v.note || "";
+          const chosen = new Set(v.tags);
+          const tagRow = h("div", { class: "row wrap" }, ...TAGS.map(x => { const c = h("button", { type: "button", class: "chip" + (chosen.has(x) ? " on" : ""), text: x }); c.addEventListener("click", () => { chosen.has(x) ? chosen.delete(x) : chosen.add(x); c.classList.toggle("on"); }); return c; }));
+          const save = h("button", { type: "button", class: "btn small", text: "Save" });
+          save.addEventListener("click", () => busy(save, async () => { await api("/api/streamify/viewer", { name: v.name, note: note.value, tags: [...chosen] }); toast("Saved.", "ok"); fill(search.value.trim()); }));
+          const day = ms => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+          detail.replaceChildren(
+            h("div", { class: "sfy-vhead" }, h("h3", { text: v.name }), h("span", { class: "muted small", text: `First request ${day(v.first)} · ${v.n} songs over ${v.days} stream day${v.days === 1 ? "" : "s"}` })),
+            v.artists.length ? h("p", { class: "small" }, h("b", { text: "Favorite artists: " }), v.artists.map(a => a.artist).join(", ")) : null,
+            h("div", { class: "sfy-vcols" },
+              h("div", {}, h("h4", { text: "Most requested" }), ...v.top.map(x => h("div", { class: "sfy-vsong" }, art(x.cover, "sfy-vart"), h("span", { text: `${x.title}${x.artist ? " · " + x.artist : ""}` }), h("b", { class: "muted small", text: x.n > 1 ? `×${x.n}` : "" })))),
+              h("div", {}, h("h4", { text: "Recent" }), ...v.recent.slice(0, 6).map(x => h("div", { class: "sfy-vsong" }, art(x.cover, "sfy-vart"), h("span", { text: `${x.title}${x.artist ? " · " + x.artist : ""}` }), h("span", { class: "muted small", text: ago(x.at) }))))),
+            h("h4", { text: "Your notes" }), tagRow, note, h("div", { class: "row" }, save));
+        } catch (e) { detail.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
+      }
+      fill(q);
+    }
+
+    function drawAll() { drawViewers(); drawHero(); drawLink(); drawNow(); drawQueue(); drawStats(); drawChat(); drawWebReq(); drawOverlays(); drawAbout(); }
 
     async function load(first) {
       try {
@@ -233,7 +280,7 @@
     app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."), h("div", { class: "muted", text: "Loading…" }));
     await load(true);
     if (d) app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."),
-      hero, h("div", { class: "sfy-grid" }, h("div", {}, linkBox, nowBox, queueBox, reqBox, ovBox), h("div", {}, chatBox, statsBox, recapBox, aboutBox)));
+      hero, h("div", { class: "sfy-grid" }, h("div", {}, linkBox, nowBox, queueBox, reqBox, ovBox), h("div", {}, chatBox, viewersBox, statsBox, recapBox, aboutBox)));
   }
   root.StreamifyUI = { view };
 })(window);

@@ -33,6 +33,22 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
         };
     }
     return {
+        // ----- viewer memory -----
+        "GET /api/streamify/viewers": async (req, body, url) => {
+            const s = session(req);
+            return { viewers: db.streamifyViewers(s.userId, String(url.searchParams.get("q") ?? "").slice(0, 40)) };
+        },
+        "GET /api/streamify/viewer": async (req, body, url) => {
+            const s = session(req);
+            const v = db.streamifyViewer(s.userId, url.searchParams.get("name"));
+            if (!v) throw new HttpError(404, "No songs from that viewer yet.");
+            return { viewer: v };
+        },
+        "POST /api/streamify/viewer": async (req, body) => {
+            const s = session(req);
+            db.setStreamifyViewerNote(s.userId, body?.name, body?.note, Array.isArray(body?.tags) ? body.tags : []);
+            return { viewer: db.streamifyViewer(s.userId, body?.name) };
+        },
         /** For visitors who aren't signed in: just the latest release, for the download button. */
         "GET /api/streamify/public": async () => {
             const release = await latestRelease().catch(() => null);
