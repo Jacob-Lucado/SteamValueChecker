@@ -151,12 +151,16 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:9px 12px;
 
 const ORDER = HELP_GROUPS.flatMap(([, pages]) => pages);
 
-function page({ slug, title, body }) {
+function page({ slug, title, body, desc }) {
     const nav = HELP_GROUPS.map(([group, pages]) => `<h4>${esc(group)}</h4>${pages.map(([s, t]) => `<a href="/streamify/help/${s}"${s === slug ? ' class="on" aria-current="page"' : ""}>${esc(t)}</a>`).join("")}`).join("");
     const at = ORDER.findIndex(([s]) => s === slug), prev = at > 0 ? ORDER[at - 1] : slug === "index" ? null : at === 0 ? ["", "Help home"] : null, next = at >= 0 ? ORDER[at + 1] : slug === "index" ? ORDER[0] : null;
     const pager = prev || next ? `<nav class="pager" aria-label="More help">${prev ? `<a href="/streamify/help/${prev[0]}"><small>Previous</small>${esc(prev[1])}</a>` : "<span></span>"}${next ? `<a class="next" href="/streamify/help/${next[0]}"><small>Next</small>${esc(next[1])}</a>` : ""}</nav>` : "";
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · Streamify help</title><meta name="description" content="Streamify help: ${esc(title)}.">
+<title>${esc(title)} · Streamify help</title><meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="https://steamvaluechecker.com/streamify/help/${slug === "index" ? "" : slug}"><meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Streamify"><meta property="og:title" content="${esc(title)} · Streamify help"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="https://steamvaluechecker.com/streamify/help/${slug === "index" ? "" : slug}"><meta property="og:image" content="https://steamvaluechecker.com/page-streamify.jpg"><meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "TechArticle", headline: `${title} · Streamify help`, description: desc, url: `https://steamvaluechecker.com/streamify/help/${slug === "index" ? "" : slug}`, about: { "@type": "SoftwareApplication", name: "Streamify", operatingSystem: "Windows 10, Windows 11", applicationCategory: "MultimediaApplication" }, author: { "@type": "Person", name: "Jacob Lucado" } }).replace(/</g, "\\u003c")}</script>
 <link rel="icon" type="image/png" href="/streamify/logo.png"><style>${CSS}</style></head><body>
 <header><a class="brand" href="/streamify/help/"><img src="/streamify/logo.png" alt="">Streamify <span>Help</span></a>
 <nav><button class="btn" id="menu" type="button" aria-expanded="false" aria-controls="side">Pages</button><a class="btn" href="/streamify">Your Streamify page</a><a class="btn main" href="/streamify/download">Download</a></nav></header>
@@ -181,7 +185,11 @@ export function createStreamifyHelp({ publicDir }) {
             const md = await readFile(join(publicDir, "streamify-help", key + ".md"), "utf8").catch(() => null);
             if (md === null) return null;
             const title = md.match(/^﻿?#\s+(.+)$/m)?.[1]?.trim() ?? "Streamify help";
-            const html = page({ slug: key, title: title.replace(/[*`_]/g, ""), body: renderMarkdown(md) });
+            // the first real paragraph makes the search snippet: "Streamify help: X." told searchers nothing
+            const first = md.split(/\r?\n\s*\r?\n/).map(x => x.trim()).find(x => x && !/^(#|---|\||- |\* |\d+\.|!\[|<)/.test(x)) ?? "";
+            const plain = first.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
+            const desc = (plain.length > 158 ? plain.slice(0, 155).replace(/\s+\S*$/, "") + "…" : plain) || `Streamify help: ${title}.`;
+            const html = page({ slug: key, title: title.replace(/[*`_]/g, ""), body: renderMarkdown(md), desc });
             cache.set(key, html);
             return html;
         }

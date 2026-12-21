@@ -1,5 +1,7 @@
 # Music overlays
 
+Free music overlays for OBS, Streamlabs and other streaming apps: a now playing widget, synced lyrics, a music visualizer, a beat-reactive webcam frame, your Twitch chat as dancing characters, a hype meter, song request alerts and end-of-stream credits, all driven by Streamify.
+
 Everything in **Overlay studio → Now playing** on [steamvaluechecker.com/overlays](https://steamvaluechecker.com/overlays). Each overlay has a live preview (what's playing right now, or a demo reel with made-up songs), its own options and its own link. They all work with Streamify, and almost all of them with the Steam Value Checker music bot in Discord too.
 
 **Adding them to OBS:** in the Streamify app, open **Studio**, and every overlay has an **Add to OBS** button. It drops the overlay into the scene that's live in OBS, already the size of your canvas, using the OBS connection from the **Actions** page. In a browser, copy the link and add it as a **Browser** source the size of your scene.

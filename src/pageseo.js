@@ -6,6 +6,16 @@ export const PAGE_SEO = {
         title: "Lucado Booster: free set-it-and-forget-it game booster for Windows",
         desc: "Start a game and it's boosted, close it and your PC goes back to normal. Per-game profiles, 40+ undoable Windows tweaks, session reports, benchmarks, a speed test and driver updates. Free for Windows 10 and 11.",
         alt: "Lucado Booster: a free game booster for Windows",
+        // what search engines and link previews read without running the page
+        html: `<h2>A free game booster for Windows 10 and 11</h2><p>Lucado Booster boosts your games the moment they open and puts your PC back to normal when they close. It runs in the tray, starts with Windows and updates itself.</p>
+<ul><li>Automatic game boost for Steam, Epic Games, GOG, Xbox, Riot and Ubisoft games: top power plan, high CPU priority, performance cores, the high performance GPU and a 0.5 ms timer</li>
+<li>Background apps eased while you play, with OBS, Discord and Streamify left alone</li>
+<li>40+ Windows gaming tweaks (Game Mode, mouse acceleration, power throttling, Game Bar captures) in one-click bundles, every one undoable</li>
+<li>Per-game profiles, session reports with CPU, GPU and RAM timelines, and FPS-focused benchmarks</li>
+<li>Network test for ping, jitter and packet loss, the fastest DNS, and an internet speed test</li>
+<li>Graphics, audio, network and controller driver updates with a restore point first</li>
+<li>Temp file and shader cache cleanup, duplicate finder and startup app manager</li></ul>
+<p><a href="/booster/download">Download Lucado Booster for Windows</a></p>`,
         ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Lucado Booster", applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11",
             description: "A set-it-and-forget-it game booster for Windows that boosts games as they open and undoes everything when they close.",
             url: "https://steamvaluechecker.com/booster", image: "https://steamvaluechecker.com/page-booster.jpg", downloadUrl: "https://steamvaluechecker.com/booster/download",
@@ -22,6 +32,9 @@ export const PAGE_SEO = {
         title: "Streamify: free song requests and now playing overlay for Twitch",
         desc: "Let your chat pick the music. Streamify shows what you're playing on stream, takes song requests with !sr or channel points, and adds synced lyrics, a real-time visualizer, your chat as dancing characters, a hype meter and end-of-stream credits. Spotify, YouTube Music or SoundCloud. Free for streamers.",
         alt: "Streamify: your chat picks the music. A now playing card and Twitch chat requesting songs",
+        html: `<h2>Song requests and a now playing overlay for Twitch</h2><p>Streamify is a free Windows app for streamers. It shows what you're playing on stream and lets your Twitch chat request songs with !sr, channel points or a request page, from Spotify, YouTube Music, SoundCloud or anything in Windows' media controls.</p>
+<h2>Music overlays for OBS and Streamlabs</h2><ul><li>Now playing widget in 23 looks with a live music visualizer</li><li>Synced lyrics overlay in seven styles, including karaoke</li><li>Full-screen music visualizer with 18 scenes, in time with the music you hear</li><li>Beat-reactive webcam frame</li><li>Your Twitch chat as dancing pixel characters, with emotes, raids and subs</li><li>Hype meter, song rating votes, song request alerts and an up next countdown</li><li>End-of-stream credits with every song you played</li><li>13 theme packs and one-click Add to OBS</li></ul>
+<p><a href="/streamify/help/music-overlays">Every music overlay</a> · <a href="/streamify/help/getting-started">Getting started</a> · <a href="/streamify/help/song-requests">Song requests</a> · <a href="/streamify/help/">Streamify help</a></p>`,
         ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Streamify", applicationCategory: "MultimediaApplication", operatingSystem: "Windows 10, Windows 11",
             description: "Now playing overlays and Twitch song requests (!sr, channel points and a request page) for Spotify, YouTube Music and SoundCloud.",
             url: "https://steamvaluechecker.com/streamify", image: "https://steamvaluechecker.com/page-streamify.jpg", downloadUrl: "https://steamvaluechecker.com/streamify",
