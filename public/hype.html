@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hype meter</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="/hype.css">
+</head>
+<body>
+<div id="m">
+  <div class="head"><b id="lvl">Warming up</b><span id="pct">0%</span></div>
+  <div class="track"><i id="fill"></i><i id="ghost"></i><div class="ticks"><span></span><span></span><span></span><span></span></div></div>
+  <div class="ring"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle id="arc" cx="60" cy="60" r="50"/></svg><div class="mid"><b id="rl">0</b><small id="rn">Warming up</small></div></div>
+  <div id="feed"></div>
+</div>
+<canvas id="fx"></canvas>
+<script src="/vizkit.js"></script>
+<script src="/hype.js"></script>
+</body>
+</html>

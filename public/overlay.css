@@ -167,3 +167,48 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 
 @media (prefers-reduced-motion: reduce) { .card, .art { transition-duration: .01s !important; } .scroll > span, .eq i, .ov.shine .card::after { animation: none !important; } }
 .ov[data-style="ticker"] .title, .ov[data-style="bar"] .title { -webkit-mask-image: none; mask-image: none; padding-right: 2px; }
+
+/* polaroid: an instant photo of the cover with the song written underneath, tilted like it's pinned up */
+.ov[data-style="polaroid"] { --bg: #fbfaf6; --text: #1b1b1b; --muted: #5d5d5d; --line: rgba(0, 0, 0, .06); }
+.ov[data-style="polaroid"] .card { width: 280px; flex-direction: column; align-items: stretch; padding: 14px 14px 22px; border-radius: 3px; gap: 12px; rotate: -2.5deg; box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+.ov[data-style="polaroid"] .art-wrap { width: 100%; height: 250px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+.ov[data-style="polaroid"] .body { text-align: center; align-items: center; }
+.ov[data-style="polaroid"] .title, .ov[data-style="polaroid"] .artist { font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; mask-image: none; -webkit-mask-image: none; white-space: normal; }
+.ov[data-style="polaroid"] .title { font-size: 19px; line-height: 1.2; }
+.ov[data-style="polaroid"] .artist { font-size: 14px; }
+.ov[data-style="polaroid"] .label, .ov[data-style="polaroid"] .next, .ov[data-style="polaroid"] .viz { display: none; }
+.ov[data-style="polaroid"] .prog { left: 14px; right: 14px; bottom: 9px; height: 3px; border-radius: 3px; background: rgba(0, 0, 0, .08); }
+
+/* glitch: chromatic split, jitter and scanlines */
+.ov[data-style="glitch"] .card { width: 500px; border-radius: 6px; border-color: var(--accent); }
+.ov[data-style="glitch"] .reels { display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 3px); }
+.ov[data-style="glitch"] .reels i { display: none; }
+.ov[data-style="glitch"] .title { text-transform: uppercase; letter-spacing: .04em; animation: glt 3.2s steps(1) infinite; }
+.ov[data-style="glitch"] .art-wrap { border-radius: 4px; }
+.ov[data-style="glitch"] .art.on { animation: gla 4.4s steps(1) infinite; }
+.ov[data-style="glitch"] .label { font-family: Consolas, "Courier New", monospace; }
+@keyframes glt { 0%, 100% { text-shadow: 2px 0 var(--accent), -2px 0 var(--accent2); transform: none; } 4% { text-shadow: -4px 1px var(--accent), 4px -1px var(--accent2); transform: translateX(2px); } 6% { text-shadow: 3px 0 var(--accent), -3px 0 var(--accent2); transform: none; } 52% { clip-path: inset(0 0 55% 0); transform: translateX(-3px); } 54% { clip-path: none; transform: none; } }
+@keyframes gla { 0%, 100% { filter: none; transform: none; } 30% { filter: hue-rotate(90deg) saturate(2); } 31% { filter: none; } 70% { transform: translateX(-4px); } 71% { transform: none; } }
+
+/* old TV: green phosphor, rounded glass, scanlines, and it switches on like a tube */
+.ov[data-style="crt"] { --bg: #070b07; --text: #b7ff9a; --muted: #6fbf5a; }
+.ov[data-style="crt"] .card { width: 520px; border-radius: 26px / 22px; border: 6px solid #262626; box-shadow: inset 0 0 40px rgba(0, 0, 0, .9), 0 0 0 3px #111, var(--shadow); }
+.ov[data-style="crt"] .reels { display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .35) 0 2px, transparent 2px 4px), radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .55)); }
+.ov[data-style="crt"] .reels i { display: none; }
+.ov[data-style="crt"] .body, .ov[data-style="crt"] .label { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; }
+.ov[data-style="crt"] .title, .ov[data-style="crt"] .artist, .ov[data-style="crt"] .label { text-shadow: 0 0 6px currentColor; color: var(--text); }
+.ov[data-style="crt"] .artist { color: var(--muted); }
+.ov[data-style="crt"] .art { filter: sepia(1) hue-rotate(60deg) saturate(2.4) contrast(1.15); }
+.ov[data-style="crt"] .prog i { background: var(--text); box-shadow: 0 0 10px var(--text); }
+.ov[data-style="crt"] .eq i { background: var(--text); }
+.ov[data-style="crt"].in .card { animation: tube .7s ease-out; }
+@keyframes tube { 0% { transform: scale(1, .02); filter: brightness(4); } 55% { transform: scale(1, 1.04); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
+
+/* headline: no card, just the song in big bold type */
+.ov[data-style="headline"] .card { width: auto; max-width: 900px; flex-direction: column; align-items: flex-start; padding: 0; gap: 4px; border: 0; box-shadow: none; }
+.ov[data-style="headline"] .card::before, .ov[data-style="headline"] .art-wrap, .ov[data-style="headline"] .viz { display: none; }
+.ov[data-style="headline"] .label { font-size: 13px; background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #fff; padding: 5px 10px; border-radius: 4px; align-self: flex-start; }
+.ov[data-style="headline"] .title { font-size: 54px; font-weight: 900; line-height: 1.05; letter-spacing: -.02em; color: #fff; text-shadow: 0 4px 24px rgba(0, 0, 0, .75); max-width: 900px; }
+.ov[data-style="headline"] .artist { font-size: 24px; font-weight: 700; color: #fff; opacity: .85; text-shadow: 0 3px 16px rgba(0, 0, 0, .75); }
+.ov[data-style="headline"] .next { color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .8); }
+.ov[data-style="headline"] .prog { position: relative; width: 100%; margin-top: 10px; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, .18); }

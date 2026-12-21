@@ -2,8 +2,8 @@
 // It is used by the music studio's Stream tab and the dashboard's Music page, so both look and work the same.
 (() => {
   const DEFAULTS = { style: "card", theme: "dark", accent: "4da3ff", scale: 1, anchor: "bl", art: 1, progress: 1, viz: 1, label: 1, next: 0, bg: 100, opacity: 100, preview: "live", backdrop: "checker", view: "close", mode: "always", hold: 10, pause: 6, pal: "", vs: "bars", w: 0 };
-  const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100], capsule: [580, 120], split: [610, 190], backdrop: [570, 180], ring: [530, 160], cassette: [550, 190], island: [480, 110] };
-  const LOOKS = [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["backdrop", "Blurred cover"], ["ring", "Beat ring"], ["capsule", "Capsule"], ["split", "Split"], ["cassette", "Cassette"], ["island", "Island"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"]];
+  const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100], capsule: [580, 120], split: [610, 190], backdrop: [570, 180], ring: [530, 160], cassette: [550, 190], island: [480, 110] , polaroid: [330, 420], glitch: [540, 150], crt: [570, 170], headline: [940, 200] };
+  const LOOKS = [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["backdrop", "Blurred cover"], ["ring", "Beat ring"], ["capsule", "Capsule"], ["split", "Split"], ["cassette", "Cassette"], ["island", "Island"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"], ["polaroid", "Polaroid"], ["glitch", "Glitch"], ["crt", "Old TV"], ["headline", "Headline (no card)"]];
   const PALS = [["", "Use my accent color"], ["cover", "Match each song's cover"], ["midnight", "Midnight"], ["daylight", "Daylight"], ["mono", "Mono"], ["sunset", "Sunset"], ["synthwave", "Synthwave"], ["ocean", "Ocean"], ["forest", "Forest"], ["candy", "Candy"], ["gold", "Gold"], ["steam", "Steam"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"], ["christmas", "Christmas"], ["halloween", "Halloween"]];
   const SHAPES = [["bars", "Bars"], ["mirror", "Mirror"], ["peaks", "Bars with falling peaks"], ["blocks", "LED blocks"], ["dots", "Dot matrix"], ["wave", "Wave"], ["ribbon", "Ribbons"], ["area", "Mountain"], ["glow", "Glow line"], ["spikes", "Spikes"], ["circle", "Circle"], ["meter", "Level meter"], ["blast", "Bass blast (whole card)"]];
   const BOOLEAN_ATTRS = new Set(["hidden", "disabled", "checked", "selected", "readonly"]);
@@ -22,7 +22,7 @@
 
   // ---- Streamify extras: the full-screen visualizer and the music pet, each with live previews and its own link ----
   const SCENES = [["orbit", "Orbit (cover in the middle)"], ["cover", "Big cover"], ["horizon", "Synthwave horizon"], ["tunnel", "Tunnel"], ["warp", "Warp speed"], ["skyline", "Skyline"], ["aurora", "Aurora"], ["fountain", "Fountain"], ["fireworks", "Fireworks on the beat"], ["kaleido", "Kaleidoscope"], ["spiral", "Spiral"], ["scope", "Oscilloscope"], ["plasma", "Plasma"], ["hexes", "Hex grid"], ["lava", "Lava lamp"], ["rain", "Code rain"], ["bloom", "Bloom"], ["ribbons", "Ribbons"]];
-  const PETS = [["cat", "Cat"], ["slime", "Slime"], ["ghost", "Ghost"], ["robot", "Robot"], ["frog", "Frog"], ["bunny", "Bunny"]];
+  const PETS = [["cat", "Cat"], ["dog", "Dog"], ["fox", "Fox"], ["penguin", "Penguin"], ["duck", "Duck"], ["dino", "Dino"], ["alien", "Alien"], ["slime", "Slime"], ["ghost", "Ghost"], ["robot", "Robot"], ["frog", "Frog"], ["bunny", "Bunny"]];
   // ---- one click into OBS: only inside the Streamify app, which talks to OBS for the page ----
   const SvcObs = window.SvcObs = (() => {
     const wv = window.chrome && window.chrome.webview, waiting = new Map();
@@ -60,6 +60,9 @@
     { id: "ocean", name: "Deep Ocean", blurb: "Blurred cover, aurora and drifting waves", c: ["#1fb5c7", "#3b82f6"], ov: { style: "backdrop", pal: "ocean", vs: "wave" }, st: { scene: "aurora", pal: "ocean", pet: "ghost", ppal: "ocean", lstyle: "wave", lpal: "ocean", lfont: "rounded" } },
     { id: "rave", name: "Forest Rave", blurb: "A beat ring, spikes and a tunnel to fall into", c: ["#4ade80", "#a3e635"], ov: { style: "ring", pal: "forest", vs: "spikes" }, st: { scene: "tunnel", pal: "forest", pet: "frog", ppal: "forest", lstyle: "bounce", lpal: "forest", lfont: "display" } },
     { id: "mono", name: "Mono Minimal", blurb: "Black and white, a level meter and typed-out lyrics", c: ["#e5e7eb", "#9ca3af"], ov: { style: "capsule", pal: "mono", vs: "meter" }, st: { scene: "skyline", pal: "mono", pet: "robot", ppal: "mono", lstyle: "type", lpal: "mono", lfont: "mono" } },
+    { id: "crt", name: "Late Night TV", blurb: "A glowing green old TV, a meter and typed-out lyrics", c: ["#b7ff9a", "#4ade80"], ov: { style: "crt", pal: "forest", vs: "meter" }, st: { scene: "skyline", pal: "forest", pet: "robot", ppal: "forest", lstyle: "type", lpal: "forest", lfont: "mono" } },
+    { id: "glitch", name: "Glitchcore", blurb: "Chromatic split, warp speed and neon lyrics", c: ["#ff2fd1", "#8f3cff"], ov: { style: "glitch", pal: "synthwave", vs: "spikes" }, st: { scene: "warp", pal: "synthwave", pet: "alien", ppal: "synthwave", lstyle: "neon", lpal: "synthwave", lfont: "display" } },
+    { id: "polaroid", name: "Scrapbook", blurb: "A pinned-up polaroid, soft colors and words that pop in", c: ["#f6a6c1", "#7bd88f"], ov: { style: "polaroid", pal: "spring", vs: "bars" }, st: { scene: "cover", pal: "spring", pet: "bunny", ppal: "spring", lstyle: "bounce", lpal: "spring", lfont: "rounded" } },
     { id: "season", name: "This season", blurb: "Colors for the time of year, changing on their own next season", c: ["#e63946", "#2a9d5c"], ov: { style: "split", pal: SEASON, vs: "peaks" }, st: { scene: "fountain", pal: SEASON, pet: "cat", ppal: SEASON, lstyle: "scroll", lpal: SEASON, lfont: "rounded" } }
   ];
 
@@ -69,7 +72,8 @@
   window.SvcStagePanels = function stage({ api, toast, bot = null }) {
     const st = { scene: "orbit", pal: "cover", cycle: 0, text: 1, clear: 0, pet: "cat", ppal: "midnight", size: 7, name: "", walk: 1, talk: 1, live: 1,
       lstyle: "scroll", lpal: "cover", lpos: "bottom", lalign: "center", lsize: 6, llines: 5, lcard: 0, lfont: "sans", loff: 0,
-      crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0 };
+      crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0,
+      hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0 };
     const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage";
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* fresh */ }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* blocked */ } };
@@ -80,6 +84,7 @@
     const petUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pet", st.solo ? "none" : st.pet); p.set("pal", st.ppal); p.set("size", String(st.size)); if (st.name) p.set("name", st.name); if (!st.walk) p.set("walk", "0"); if (!st.talk) p.set("talk", "0");
       if (st.crew) { p.set("crew", "1"); if (st.channel) p.set("channel", st.channel); if (Number(st.cmax) !== 12) p.set("max", String(st.cmax)); if (Number(st.cstay) !== 5) p.set("stay", String(st.cstay)); if (st.cmds) p.set("cmds", "1"); }
       return "/pet?" + p; };
+    const hypeUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("style", st.hstyle); p.set("pal", st.hpal); if (st.hpos === "top") p.set("pos", "top"); if (Number(st.hcool) !== 4) p.set("cool", String(st.hcool)); if (st.hidle) p.set("idle", "hide"); return "/hype?" + p; };
     const sels = [];
     const field = (label, control) => h("div", { class: "ovp-field" }, h("label", { text: label }), control);
     const sel = (key, opts, after) => { const s = h("select"); for (const [v, t] of opts) s.append(h("option", { value: v, text: t, selected: String(st[key]) === v })); s.addEventListener("change", () => { st[key] = s.value; save(); after(); }); sels.push([key, s]); return s; };
@@ -138,7 +143,7 @@
       previewSeg(), pStage, h("div", { class: "ovp-grid" }, field("Pet", sel("pet", PETS, pPaint)), field("Colors", sel("ppal", PALS.filter(p => p[0] && p[0] !== "cover"), pPaint)), field("Size", sizeIn), field("Name tag", nameIn),
         box("walk", "Walks around while it dances", pPaint), box("talk", "Speech bubbles for new songs and requests", pPaint)),
       h("h4", { class: "ovp-h", text: "Chat crew" }),
-      h("p", { class: "ovp-note", text: "Your Twitch chat joins the party. Everyone who chats walks on as their own little character in their chat color, with their message popping up over their head. They dance to the beat, cheer when the song they requested comes on, and wander off after a few quiet minutes. It only reads your chat, it never posts." }),
+      h("p", { class: "ovp-note", text: "Your Twitch chat joins the party. Everyone who chats walks on as their own little character in their chat color, with their message popping up over their head. Twitch emotes show in their bubbles, and subs, mods and VIPs wear a badge. They dance to the beat, cheer when their request comes on and wander off after a few quiet minutes. Chat can type !jump, !dance, !wave, !hug (or !hug @name) and !color blue. Raids march a whole crowd on, and subs, gifts and bits set off confetti. It only reads your chat, it never posts." }),
       h("div", { class: "ovp-grid" }, box("crew", "Show my chat as characters", pPaint), field("Your Twitch channel name", chanIn),
         field("Most characters at once", sel("cmax", [["6", "6"], ["12", "12"], ["20", "20"], ["30", "30"]], () => { st.cmax = Number(st.cmax); save(); pPaint(); })),
         field("Leave after going quiet for", sel("cstay", [["2", "2 minutes"], ["5", "5 minutes"], ["10", "10 minutes"], ["30", "30 minutes"]], () => { st.cstay = Number(st.cstay); save(); pPaint(); })),
@@ -182,15 +187,33 @@
         Object.assign(st, pk.st); save();
         for (const [k, s2] of sels) s2.value = String(st[k]);
         window.dispatchEvent(new CustomEvent("svc-theme", { detail: { ov: pk.ov, bot: Boolean(bot) } }));
-        vPaint(); pPaint(); lPaint(); toast(`${pk.name} is on. Your overlays already in OBS change too.`, "ok");
+        st.hpal = pk.st.ppal; for (const [k, s2] of sels) s2.value = String(st[k]);
+        vPaint(); pPaint(); lPaint(); hPaint(); toast(`${pk.name} is on. Your overlays already in OBS change too.`, "ok");
       } }, sw, h("b", { text: pk.name }), h("small", { text: pk.blurb }));
     }));
     const packs = h("div", { class: "panel" }, h("h3", { text: "Theme packs" }),
       h("p", { class: "ovp-note", text: "One click styles everything to match: the now-playing card, the visualizer, the lyrics and the pet. Your links stay the same, so whatever's already in OBS picks up the new look next time it loads." }), packRow);
 
-    const el = h("div", null, packs, lyrics, viz, pet);
-    vPaint(); pPaint(); lPaint();
-    const linked = id => { sid = id || null; vPaint(); pPaint(); lPaint(); };
+    // the hype meter
+    const hFrame = h("iframe", { class: "ovp-frame", title: "Hype meter preview", loading: "lazy" });
+    const hStage = h("div", { class: "ovp-stage ovp-pet", "data-bg": "game" }, hFrame);
+    const hLink = linkRow(hypeUrl, "Hype meter");
+    const hPaint = () => { hFrame.src = hypeUrl(previewKind() === "link" && st.channel ? "link" : "demo"); hLink.paint(); };
+    const chan2 = h("input", { type: "text", maxlength: "25", value: st.channel, placeholder: "yourchannel", "aria-label": "Twitch channel name", spellcheck: "false" });
+    chan2.addEventListener("change", () => { st.channel = chan2.value.trim().replace(/^.*twitch\.tv\//i, "").replace(/[^a-z0-9_]/gi, "").toLowerCase(); chan2.value = st.channel; chanIn.value = st.channel; save(); hPaint(); pPaint(); });
+    chanIn.addEventListener("change", () => { chan2.value = st.channel; hPaint(); });
+    const hype = h("div", { class: "panel" }, h("h3", { text: "Hype meter" }),
+      h("p", { class: "ovp-note", text: "A meter that fills as your chat gets louder and the music hits harder. New voices, emotes and \"LETS GO\" push it up, bits, subs and raids push it way up, the bass keeps it warm, and it cools off when things go quiet. Five levels, and confetti when it maxes out." }),
+      hStage,
+      h("div", { class: "ovp-grid" }, field("Your Twitch channel name", chan2), field("Style", sel("hstyle", [["bar", "Big bar"], ["slim", "Slim bar"], ["ring", "Ring"]], hPaint)),
+        field("Colors", sel("hpal", PALS.filter(p => p[0] && p[0] !== "cover"), hPaint)), field("Where", sel("hpos", [["bottom", "Bottom"], ["top", "Top"]], hPaint)),
+        field("Cools off", sel("hcool", [["2", "Slowly"], ["4", "Normally"], ["7", "Quickly"]], () => { st.hcool = Number(st.hcool); save(); hPaint(); })),
+        box("hidle", "Hide it when chat's quiet", hPaint)),
+      hLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source as wide as you like and about 150 tall (250 by 300 for the ring). It reads your chat, it never posts." }));
+
+    const el = h("div", null, packs, lyrics, viz, pet, hype);
+    vPaint(); pPaint(); lPaint(); hPaint();
+    const linked = id => { sid = id || null; vPaint(); pPaint(); lPaint(); hPaint(); };
     if (bot) {
       api("/api/music/overlay?guild=" + encodeURIComponent(bot.getGuild())).then(r => { linked(r.on ? r.token : null); if (!r.on) el.prepend(h("div", { class: "notice", text: "Create your overlay link above first. These get links of their own from it. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
     } else {

@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.279", date: "2026-12-21", title: "Hype meter, a livelier chat crew and four new looks", items: [
+        "**Hype meter overlay.** Fills up as chat gets louder and the music hits harder: new voices, emotes and \"LETS GO\" push it up, bits, subs and raids push it way up, the bass keeps it warm. Five levels, confetti at the top, as a big bar, a slim bar or a ring.",
+        "**Chat crew upgrades.** Twitch emotes show in the bubbles, subs, mods and VIPs wear a badge, and chat can type !jump, !dance, !wave, !hug @name and !color blue. Raids march a whole crowd on with a banner, and subs, gifts and bits set off confetti.",
+        "**Six new characters** for the pet and the crew: dog, fox, penguin, duck, dino and alien.",
+        "**Four new now-playing looks:** Polaroid, Glitch, Old TV and Headline (big type, no card), plus three new theme packs to go with them.",
+    ] },
     { version: "2026.12.278", date: "2026-12-21", title: "Lyrics, theme packs and your chat on stream", items: [
         "**Synced lyrics overlay.** The words to whatever's playing, in time with the song, in seven styles: scrolling list, karaoke fill, subtitles, words that pop in, a neon sign, a typewriter and a wave. Pick the colors, font, size and where it sits, and nudge the timing if it's early or late. Works with Streamify and the Discord music bot.",
         "**Chat crew.** Your Twitch chat joins the music pet: everyone who chats walks on as their own little character in their chat color, with their message popping up over their head. They dance to the beat, cheer when their request comes on and wander off when they go quiet.",

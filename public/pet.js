@@ -7,7 +7,7 @@
   const pick = (k, list, d) => (list.includes(q.get(k)) ? q.get(k) : d);
   const cfg = {
     sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", demo: q.has("demo") && q.get("demo") !== "0",
-    pet: pick("pet", ["cat", "slime", "ghost", "robot", "frog", "bunny"], "cat"), pal: pick("pal", Object.keys(VizKit.PALETTES), "midnight"),
+    pet: pick("pet", ["cat", "slime", "ghost", "robot", "frog", "bunny", "dog", "fox", "penguin", "duck", "alien", "dino"], "cat"), pal: pick("pal", Object.keys(VizKit.PALETTES), "midnight"),
     size: Math.max(3, Math.min(14, Number(q.get("size")) || 7)), walk: q.get("walk") !== "0", talk: q.get("talk") !== "0", name: (q.get("name") || "").slice(0, 20),
     token: (q.get("token") || "").slice(0, 200), solo: q.get("pet") === "none",
     // the chat crew: everyone who chats walks on as their own little character with their message over their head
@@ -18,6 +18,12 @@
 
   // 16x16 sprites, one letter per pixel: . empty, o outline, b body, l light, e eye, p pink, a accent
   const SPRITES = {
+    dog: ["................", "................", "...oooooooooo...", "..obbbbbbbbbbo..", ".oaobbbbbbbboao.", ".oaobebbbbeboao.", ".oaobbbbbbbboao.", "...obbbooobbbo..", "...obbbbpbbbbo..", "....obbbbbbbo...", "...obllllllbo...", "..obbllllllbbo..", "..obbllllllbbo..", "..obbbbbbbbbbo..", "..obbo.oo.obbo..", "...oo......oo..."],
+    fox: ["..o..........o..", "..obo......obo..", "..obbo....obbo..", "..obbboooobbbo..", ".obbbbbbbbbbbbo.", ".obbebbbbbbebbo.", ".obbbllllllbbbo.", "..obllloollbbo..", "...oblllllbo....", "....obbbbbbo....", "...obbllllbbo...", "..obbllllllbbooo", "..obbllllllbboao", "..obbbbbbbbbboao", "..obbo..obbo.oo.", "...oo....oo....."],
+    penguin: ["................", ".....oooooo.....", "....obbbbbbo....", "...obbbbbbbbo...", "...obellllebo...", "...obllaallbo...", "...obllllllbo...", "..obbllllllbbo..", ".obbbllllllbbbo.", ".obbbllllllbbbo.", "..obbllllllbbo..", "..obbllllllbbo..", "...obllllllbo...", "....obbbbbbo....", "...oaao..oaao...", "................"],
+    duck: ["................", "......oooo......", ".....obbbbo.....", "....obbbbbbo....", "....obbebbbooo..", "....obbbbbbaaao.", "....obbbbbbooo..", ".....obbbbo.....", "..ooobbbbbbooo..", ".obbbbbbbbbbbbo.", ".obllbbbbbbbbbo.", ".obbllllbbbbbbo.", "..obbbbbbbbbbo..", "...oobbbbbboo...", ".....aao.aao....", "................"],
+    alien: ["......o..o......", ".....a....a.....", "......o..o......", "....oooooooo....", "...obbbbbbbbo...", "..obbbbbbbbbbo..", ".obeeebbbbeeebo.", ".obeeebbbbeeebo.", ".obbbbbbbbbbbbo.", "..obbbbppbbbbo..", "...obbbbbbbbo...", "....oobbbboo....", "...obllllllbo...", "..obbllllllbbo..", "..oboo....oobo..", "...o........o..."],
+    dino: ["................", "........oooooo..", ".......obbbbbbo.", ".......obebbbbo.", ".......obbbbbbo.", ".......obbbbooo.", ".......obbbbbbo.", "..a....obbbo....", ".oao..obbbbbo...", ".obaoobbbbbbbo..", "..obbbbbbbbbblo.", "...obbbbbbbbbo..", "....obbbbbbbo...", ".....obboobo....", ".....obo..obo...", ".....oo...oo...."],
     cat: ["....o......o....", "...obo....obo...", "...obbooooobbo..", "..obbbbbbbbbbo..", "..obbbbbbbbbbo..", "..obebbbbbbebo..", "..obbbbppbbbbo..", "..obbbbbbbbbbo..", "...obbbbbbbbo...", "..obllllllllbo..", "..obllllllllbo..", "..obbllllllbbo.o", "..obbbbbbbbbbobo", "..obbobbbbobbo.o", "..oo.oo..oo.oo..", "................"],
     slime: ["................", "................", "................", "......oooo......", "....oobbbboo....", "...obbllbbbbo...", "..obblllbbbbbo..", "..obbbbbbbbbbo..", ".obbbebbbbebbbo.", ".obbbbbbbbbbbbo.", ".obbbbbppbbbbbo.", ".obbbbbbbbbbbbo.", "obbbbbbbbbbbbbbo", "obbbbbbbbbbbbbbo", ".oooooooooooooo.", "................"],
     ghost: ["................", ".....oooooo.....", "....obbbbbbo....", "...obllbbbbbo...", "..obllbbbbbbbo..", "..obbebbbbebbo..", "..obbebbbbebbo..", "..obbbbbbbbbbo..", "..obbbbppbbbbo..", "..obbbbbbbbbbo..", "..obbbbbbbbbbo..", "..obbbbbbbbbbo..", "..obbbbbbbbbbo..", "..obobbobbobbo..", "..o.o..o..o.oo..", "................"],
@@ -92,7 +98,7 @@
     ctx.font = `800 ${px * 3.4}px Inter, sans-serif`;
     for (let i = notes.length - 1; i >= 0; i--) { const n = notes[i]; n.y -= 1.4; n.x += Math.sin(n.y / 20); n.life -= 0.012; if (n.life <= 0) { notes.splice(i, 1); continue; } ctx.globalAlpha = n.life; ctx.fillStyle = i % 2 ? A : B; ctx.fillText(n.ch, n.x, n.y); }
     ctx.globalAlpha = 1;
-    if (cfg.crew) drawCrew(now, t, bass, isBeat);
+    if (cfg.crew) { drawCrew(now, t, bass, isBeat); drawFx(now); }
     // speech bubble follows the pet
     bubble.style.left = (x + size / 2) + "px"; bubble.style.top = (y - px * (cfg.name ? 5 : 2)) + "px";
     if (now > sayUntil) bubble.classList.remove("in");
@@ -103,14 +109,46 @@
   const hash = str => { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const BOTS = new Set(["nightbot", "streamelements", "streamlabs", "moobot", "fossabot", "wizebot", "soundalerts", "sery_bot", "botrixoficial", "kofistreambot", "streamify"]);
   const hsl = (h, s, l) => `hsl(${h},${s}%,${l}%)`;
-  function colorsFor(login, hex) {
+  function colorsFor(login, hex, force) {
     let hue = hash(login) % 360;
     if (/^#[0-9a-f]{6}$/i.test(hex || "")) { const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d > 0.05) { hue = Math.round(60 * (mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4)); if (hue < 0) hue += 360; } }
+    if (force !== undefined) hue = force;
     return { o: "#141018", b: hsl(hue, 70, 58), l: hsl(hue, 80, 74), e: "#141018", p: "#ff8fb8", a: hsl((hue + 150) % 360, 75, 60) };
   }
-  function crewSay(login, display, color, text) {
+  // Twitch emotes come as positions in the message; turn the text into words and emote pictures
+  const emoteImg = new Map();
+  const emote = id => { let im = emoteImg.get(id); if (!im) { im = new Image(); im.src = `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/default/dark/2.0`; emoteImg.set(id, im); if (emoteImg.size > 400) emoteImg.delete(emoteImg.keys().next().value); } return im; };
+  function tokens(text, emotes) {
+    const chars = Array.from(text), marks = [];
+    for (const part of String(emotes || "").split("/")) { const [id, spots] = part.split(":"); if (!id || !spots) continue; for (const sp of spots.split(",")) { const [a, b] = sp.split("-").map(Number); if (b >= a) marks.push([a, b, id]); } }
+    marks.sort((x, y) => x[0] - y[0]);
+    const out = []; let at = 0;
+    const words = str => { for (const w of str.split(/\s+/)) if (w) out.push({ t: w }); };
+    for (const [a, b, id] of marks) { if (a < at) continue; words(chars.slice(at, a).join("")); out.push({ e: id }); at = b + 1; }
+    words(chars.slice(at).join(""));
+    return out.slice(0, 40);
+  }
+  const BADGE = { broadcaster: "🎙️", moderator: "⚔️", vip: "💎", subscriber: "⭐", founder: "⭐", artist: "🎨" };
+  const badgeFor = b => { const set = String(b || "").split(",").map(x => x.split("/")[0]); for (const k of ["broadcaster", "moderator", "vip", "subscriber", "founder", "artist"]) if (set.includes(k)) return BADGE[k]; return ""; };
+  const confetti = [];
+  const burst = (x, y, n = 40) => { for (let i = 0; i < n; i++) confetti.push({ x, y, vx: (Math.random() - 0.5) * 9, vy: -4 - Math.random() * 8, r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.3, c: `hsl(${Math.random() * 360},90%,62%)`, life: 1 }); if (confetti.length > 600) confetti.splice(0, confetti.length - 600); };
+  let banner = null; // { text, until }
+  // things chat can make their character do, without the command showing up as a message
+  function command(m, cmd, arg) {
+    const now = performance.now();
+    if (cmd === "jump") { m.hopV = -18; return true; }
+    if (cmd === "dance") { m.spinUntil = now + 2500; m.hopV = -8; return true; }
+    if (cmd === "wave") { m.said = "👋"; m.toks = [{ t: "👋" }]; m.sayUntil = now + 2500; return true; }
+    if (cmd === "hug") { const others = [...crew.values()].filter(o => o !== m && !o.leaving); const o = arg ? crew.get(arg.toLowerCase().replace(/^@/, "")) : others[Math.floor(Math.random() * others.length)]; if (o && o !== m) { m.target = o.login; m.hugUntil = now + 6000; } else { m.said = "🤗"; m.toks = [{ t: "🤗" }]; m.sayUntil = now + 2500; } return true; }
+    if (cmd === "color") { const hue = { red: 0, orange: 28, yellow: 52, green: 120, teal: 170, blue: 215, purple: 270, pink: 320 }[String(arg || "").toLowerCase()]; if (hue !== undefined) m.cols = colorsFor(m.login, null, hue); return true; }
+    if (cmd === "join") { m.hopV = -10; return true; }
+    return false;
+  }
+  function crewSay(login, display, color, text, tags = {}) {
     if (!cfg.crew || !login || BOTS.has(login)) return;
-    if (!cfg.cmds && /^!\w/.test(text)) { const m0 = crew.get(login); if (m0) { m0.last = performance.now(); m0.hopV = -10; } if (!/^!(sr|songrequest|ssr)\b/i.test(text)) return; }
+    const cm = /^!(\w+)(?:\s+(\S+))?/.exec(text);
+    const isCmd = cm && ["jump", "dance", "wave", "hug", "color", "join"].includes(cm[1].toLowerCase());
+    if (!isCmd && !cfg.cmds && cm) { const m0 = crew.get(login); if (m0) { m0.last = performance.now(); m0.hopV = -10; } if (!/^!(sr|songrequest|ssr)\b/i.test(text)) return; }
     let m = crew.get(login);
     if (!m) {
       if (crew.size >= cfg.crewMax) { let old = null; for (const c of crew.values()) if (!old || c.last < old.last) old = c; crew.delete(old.login); }
@@ -118,20 +156,47 @@
       m = { login, name: display || login, kind: KINDS[hash(login) % KINDS.length], cols: colorsFor(login, color), x: fromLeft ? -60 : W + 10, dir: fromLeft ? 1 : -1, speed: 0.5 + (hash(login + "s") % 100) / 120, hop: 0, hopV: -8, said: "", sayUntil: 0, last: 0, leaving: false, phase: (hash(login) % 628) / 100 };
       crew.set(login, m);
     }
-    m.name = display || m.name; m.last = performance.now(); m.leaving = false;
-    m.said = String(text).replace(/\s+/g, " ").trim().slice(0, 90); m.sayUntil = performance.now() + Math.min(9000, 3500 + m.said.length * 60); m.hopV = -9;
+    m.name = display || m.name; m.last = performance.now(); m.leaving = false; m.badge = badgeFor(tags.badges) || m.badge || "";
+    if (isCmd && command(m, cm[1].toLowerCase(), cm[2])) return;
+    m.said = String(text).replace(/\s+/g, " ").trim().slice(0, 200); m.toks = tokens(m.said, tags.emotes);
+    m.sayUntil = performance.now() + Math.min(9000, 3500 + m.said.length * 50); m.hopV = -9;
+    if (Number(tags.bits) > 0) { m.said = `cheered ${tags.bits} bits!`; m.toks = [{ t: "💎" }, ...tokens(m.said)]; m.hopV = -18; burst(m.x + 40, H - 120, 60); }
+  }
+  // subs, gifts and raids from chat's notices
+  function notice(tags) {
+    const kind = tags["msg-id"], who = (tags["display-name"] || tags.login || "").replace(/\\s/g, " "), login = (tags.login || "").toLowerCase(), now = performance.now();
+    if (kind === "raid") {
+      const from = (tags["msg-param-displayName"] || who), n = Number(tags["msg-param-viewerCount"]) || 1;
+      banner = { text: `⚔️ RAID! ${from} brought ${n} ${n === 1 ? "friend" : "friends"}`, until: now + 8000 };
+      crewSay(login || from.toLowerCase(), from, tags.color, "we're here!!", { badges: tags.badges });
+      for (let i = 0; i < Math.min(12, Math.max(0, n - 1)); i++) setTimeout(() => crewSay(`${login}_raider${i}`, `${from}'s raider`, tags.color, ["hi hi!", "raid hype", "👋", "we made it", "vibes!"][i % 5]), 300 + i * 350);
+      burst(W / 2, H - 140, 120); return;
+    }
+    if (["sub", "resub", "subgift", "submysterygift", "giftpaidupgrade", "primepaidupgrade"].includes(kind)) {
+      const line = kind === "subgift" ? `gifted a sub to ${tags["msg-param-recipient-display-name"] || "someone"}!` : kind === "submysterygift" ? `gifted ${tags["msg-param-mass-gift-count"] || "some"} subs!` : kind === "resub" ? `resubbed for ${tags["msg-param-cumulative-months"] || "more"} months!` : "just subscribed!";
+      crewSay(login, who, tags.color, line + " 🎉", { badges: tags.badges });
+      const m = crew.get(login); if (m) { m.hopV = -20; m.spinUntil = now + 2000; m.badge = "⭐"; burst(m.x + 40, H - 120, 80); }
+      banner = { text: `⭐ ${who} ${line}`, until: now + 6000 };
+    }
   }
   function crewCheer(requester) {
     const m = requester && crew.get(String(requester).toLowerCase());
-    if (m) { m.hopV = -16; m.said = "🎉 my song!"; m.sayUntil = performance.now() + 4000; m.last = performance.now(); }
+    if (m) { m.hopV = -16; m.toks = null; m.said = "🎉 my song!"; m.sayUntil = performance.now() + 4000; m.last = performance.now(); }
   }
-  function wrap(text, maxW) {
-    const words = text.split(" "), lines = []; let line = "";
-    for (const w of words) { const tryL = line ? line + " " + w : w; if (ctx.measureText(tryL).width > maxW && line) { lines.push(line); line = w; if (lines.length === 2) break; } else line = tryL; }
-    if (lines.length < 2 && line) lines.push(line);
-    if (lines.length === 2 && words.join(" ").length > lines.join(" ").length + 1) lines[1] = lines[1].replace(/.{0,2}$/, "…");
+  // lays words and emotes into at most three lines
+  function layout(toks, maxW, es) {
+    const lines = []; let cur = { items: [], w: 0 };
+    const sp = ctx.measureText(" ").width;
+    for (const tk of toks) {
+      const w = tk.e ? es + sp : ctx.measureText(tk.t).width + sp;
+      if (cur.w + w > maxW && cur.items.length) { lines.push(cur); cur = { items: [], w: 0 }; if (lines.length === 3) break; }
+      cur.items.push(tk); cur.w += w;
+    }
+    if (lines.length < 3 && cur.items.length) lines.push(cur);
+    for (const l of lines) l.w = Math.min(l.w, maxW);
     return lines;
   }
+
   function drawCrew(now, t, bass, isBeat) {
     const px = Math.max(2, Math.round(cfg.size * 0.62)), size = 16 * px, ground = H - 6;
     const list = [...crew.values()].sort((a, b) => a.last - b.last);
@@ -141,24 +206,28 @@
       if (m.leaving && (m.x < -size - 20 || m.x > W + 20)) { crew.delete(m.login); continue; }
       const dancing = song.playing && !m.leaving;
       if (isBeat && dancing && m.hop === 0 && Math.random() < 0.55) m.hopV = -4 - bass * 7;
-      const pace = m.leaving ? 2.2 : m.x < 0 || m.x > W - size ? 1.6 : (dancing ? 0.35 + bass * 0.9 : 0.25) * m.speed;
+      const tgt = m.target && now < (m.hugUntil || 0) ? crew.get(m.target) : null;
+      if (tgt) { const gap = tgt.x - m.x; if (Math.abs(gap) < size * 0.8) { m.target = null; m.said = "🤗"; m.toks = [{ t: "🤗" }]; m.sayUntil = now + 2500; tgt.said = "❤️"; tgt.toks = [{ t: "❤️" }]; tgt.sayUntil = now + 2500; m.hopV = -10; tgt.hopV = -10; } else m.dir = Math.sign(gap); }
+      const pace = tgt ? 2.4 : m.leaving ? 2.2 : m.x < 0 || m.x > W - size ? 1.6 : (dancing ? 0.35 + bass * 0.9 : 0.25) * m.speed;
       m.x += m.dir * pace;
       if (!m.leaving) { if (m.x > 0 && m.x < W - size && Math.random() < 0.003) m.dir *= -1; if (m.x > W - size && m.dir > 0 && m.x > W - size + 2) m.dir = -1; if (m.x < 0 && m.dir < 0 && m.x < -2) m.dir = 1; }
       m.hopV += 0.8; m.hop = Math.min(0, m.hop + m.hopV); if (m.hop === 0) m.hopV = 0;
       const squash = m.hop === 0 && dancing ? 1 - bass * 0.1 : 1, y = ground - size * squash + m.hop;
       ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(m.x + size / 2, ground, size * 0.36, size * 0.06, 0, 0, 7); ctx.fill();
       ctx.save();
-      if (dancing) { ctx.translate(m.x + size / 2, ground); ctx.rotate(Math.sin(t * 7 + m.phase) * 0.07 * (0.4 + bass)); ctx.translate(-(m.x + size / 2), -ground); }
+      if (now < (m.spinUntil || 0)) { ctx.translate(m.x + size / 2, y + size / 2); ctx.scale(Math.cos(t * 14), 1); ctx.translate(-(m.x + size / 2), -(y + size / 2)); }
+      else if (dancing) { ctx.translate(m.x + size / 2, ground); ctx.rotate(Math.sin(t * 7 + m.phase) * 0.07 * (0.4 + bass)); ctx.translate(-(m.x + size / 2), -ground); }
       sprite(SPRITES[m.kind], m.x, y, px, { flip: m.dir < 0, squash, sleep: !song.playing && !m.said, blink: (t + m.phase) % 4 < 0.12, colors: m.cols });
       ctx.restore();
       // name tag
       ctx.font = `800 ${Math.max(11, px * 2.1)}px Inter, sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.fillStyle = m.cols.l;
-      ctx.strokeText(m.name, m.x + size / 2, y - px); ctx.fillText(m.name, m.x + size / 2, y - px);
+      const tag = (m.badge ? m.badge + " " : "") + m.name;
+      ctx.strokeText(tag, m.x + size / 2, y - px); ctx.fillText(tag, m.x + size / 2, y - px);
       // their message
       if (now < m.sayUntil && m.said) {
         const fs = Math.max(13, px * 2.6), fade = Math.min(1, (m.sayUntil - now) / 400);
         ctx.font = `700 ${fs}px Inter, sans-serif`;
-        const lines = wrap(m.said, Math.min(320, W * 0.3)), bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + fs * 1.1, bh = lines.length * fs * 1.25 + fs * 0.7;
+        const es = fs * 1.35, lines = layout(m.toks || tokens(m.said), Math.min(340, W * 0.3), es), bw = Math.max(...lines.map(l => l.w)) + fs * 1.1, bh = lines.length * es * 1.05 + fs * 0.7;
         let bx = m.x + size / 2 - bw / 2; bx = Math.max(4, Math.min(W - bw - 4, bx));
         const by = y - px * 3.2 - bh - 8;
         ctx.globalAlpha = fade;
@@ -167,9 +236,22 @@
         ctx.beginPath(); const tx = Math.max(bx + 12, Math.min(bx + bw - 12, m.x + size / 2)); ctx.moveTo(tx - 7, by + bh - 1); ctx.lineTo(tx, by + bh + 9); ctx.lineTo(tx + 7, by + bh - 1); ctx.fill();
         ctx.beginPath(); ctx.moveTo(tx - 7, by + bh); ctx.lineTo(tx, by + bh + 9); ctx.lineTo(tx + 7, by + bh); ctx.stroke();
         ctx.fillStyle = "#141018"; ctx.textAlign = "left";
-        lines.forEach((l, i) => ctx.fillText(l, bx + fs * 0.55, by + fs * 0.35 + fs * 1.25 * (i + 0.8)));
+        lines.forEach((l, i) => { let cx = bx + fs * 0.55; const base = by + fs * 0.35 + es * 1.05 * i; for (const tk of l.items) { if (tk.e) { const im = emote(tk.e); if (im.complete && im.naturalWidth) ctx.drawImage(im, cx, base + (es * 1.05 - es) / 2 + 1, es, es); cx += es + fs * 0.25; } else { ctx.fillText(tk.t, cx, base + es * 0.78); cx += ctx.measureText(tk.t + " ").width; } } });
         ctx.globalAlpha = 1;
       }
+    }
+  }
+  function drawFx(now) {
+    for (let i = confetti.length - 1; i >= 0; i--) { const c = confetti[i]; c.vy += 0.25; c.x += c.vx; c.y += c.vy; c.r += c.vr; c.life -= 0.008; if (c.life <= 0 || c.y > H + 20) { confetti.splice(i, 1); continue; } ctx.save(); ctx.globalAlpha = Math.min(1, c.life * 2); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-5, -3, 10, 6); ctx.restore(); }
+    if (banner && now < banner.until) {
+      const k = Math.min(1, (banner.until - now) / 500);
+      ctx.font = `900 ${Math.max(22, H * 0.06)}px Inter, sans-serif`; ctx.textAlign = "center";
+      const w = ctx.measureText(banner.text).width + 60, bh = Math.max(44, H * 0.1), bx = W / 2 - w / 2, by = H * 0.18;
+      ctx.globalAlpha = Math.max(0, Math.min(1, k));
+      const g = ctx.createLinearGradient(bx, 0, bx + w, 0); g.addColorStop(0, A); g.addColorStop(1, B);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(bx, by, w, bh, bh / 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 4; ctx.strokeText(banner.text, W / 2, by + bh * 0.68); ctx.fillText(banner.text, W / 2, by + bh * 0.68);
+      ctx.globalAlpha = 1;
     }
   }
   // Twitch chat, read-only and signed out: nothing is ever sent to chat
@@ -182,11 +264,14 @@
       ws.onmessage = ev => {
         for (const line of String(ev.data).split("\r\n")) {
           if (line.startsWith("PING")) { ws.send("PONG :tmi.twitch.tv"); continue; }
+          const tagsOf = raw => Object.fromEntries((raw || "").split(";").map(kv => { const i = kv.indexOf("="); return [kv.slice(0, i), kv.slice(i + 1)]; }));
+          const un = /^@(\S+) :tmi\.twitch\.tv USERNOTICE #\w+/.exec(line);
+          if (un) { notice(tagsOf(un[1])); continue; }
           const m = /^(?:@(\S+) )?:(\w+)!\S+ PRIVMSG #\w+ :(.*)$/.exec(line);
           if (!m) continue;
-          const tags = Object.fromEntries((m[1] || "").split(";").map(kv => { const i = kv.indexOf("="); return [kv.slice(0, i), kv.slice(i + 1)]; }));
+          const tags = tagsOf(m[1]);
           let text = m[3]; if (text.startsWith("\u0001ACTION ")) text = text.slice(8, -1);
-          crewSay(m[2].toLowerCase(), (tags["display-name"] || m[2]).replace(/\\s/g, " "), tags.color, text);
+          crewSay(m[2].toLowerCase(), (tags["display-name"] || m[2]).replace(/\\s/g, " "), tags.color, text, tags);
         }
       };
       ws.onclose = () => { setTimeout(open, retry); retry = Math.min(60000, retry * 2); };
@@ -197,8 +282,11 @@
   if (cfg.crew && cfg.demo) {
     const folks = [["pixelpanda", "#ff7ab6"], ["Synthia", "#7c6cff"], ["bass_goblin", "#4ade80"], ["NightOwl77", "#ffd23f"], ["coffee_cat", "#ff8c1a"], ["Luma", "#22d3ee"]];
     const lines = ["this song goes hard", "!sr something with more bass", "LETS GOOO", "vibes are immaculate tonight", "who made this??", "turn it up 🔊", "my cat is dancing to this lol", "first time here, love the music", "ok this drop though", "same energy as last stream"];
-    let k = 0; const chat = () => { const [n, c] = folks[k % folks.length]; crewSay(n.toLowerCase(), n, c, lines[(k * 7) % lines.length]); k++; };
+    const extra = ["!jump", "!dance", "!hug", "!wave"];
+    let k = 0; const chat = () => { const [n, c] = folks[k % folks.length]; crewSay(n.toLowerCase(), n, c, k % 4 === 3 ? extra[(k / 4 | 0) % extra.length] : lines[(k * 7) % lines.length], { badges: k % 5 === 0 ? "subscriber/1" : k % 7 === 0 ? "moderator/1" : "" }); k++; };
     chat(); setInterval(chat, 2300);
+    setTimeout(() => notice({ "msg-id": "sub", login: "synthia", "display-name": "Synthia", color: "#7c6cff" }), 9000);
+    setTimeout(() => notice({ "msg-id": "raid", login: "neonharbor", "display-name": "NeonHarbor", "msg-param-displayName": "NeonHarbor", "msg-param-viewerCount": "8", color: "#22d3ee" }), 18000);
   }
 
   requestAnimationFrame(frame);
