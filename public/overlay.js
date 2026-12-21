@@ -1,3 +1,4 @@
+/* global VizKit */
 // Now-playing overlay. Everything about how it looks is in the address, so a streamer can paste one link into OBS and be done.
 (() => {
   "use strict";
@@ -8,21 +9,36 @@
   const pick = (k, list, d) => (list.includes(q.get(k)) ? q.get(k) : d);
   const cfg = {
     token: q.get("token") || "", sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", demo: q.has("demo") && q.get("demo") !== "0",
-    style: pick("style", ["card", "minimal", "bar", "square", "vinyl", "neon", "poster", "ticker", "compact"], "card"), theme: pick("theme", ["dark", "light", "glass", "clear"], "dark"),
+    style: pick("style", ["card", "minimal", "bar", "square", "vinyl", "neon", "poster", "ticker", "compact", "capsule", "split", "backdrop", "ring", "cassette", "island"], "card"), theme: pick("theme", ["dark", "light", "glass", "clear"], "dark"),
     accent: hex("accent", "#4da3ff"), accent2: hex("accent2", "#7c6cff"), scale: num("scale", 1, 0.5, 3),
     anchor: pick("anchor", ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"], "bl"),
     progress: flag("progress", true), viz: flag("viz", true), art: flag("art", true), label: flag("label", true), next: flag("next", false),
     feed: q.get("feed") === "parent", popup: q.get("mode") === "popup", hold: num("hold", 10, 3, 120), hideAfterPause: num("pause", 6, 0, 300), delay: num("delay", 200, 0, 1000),
-    bg: num("bg", 100, 0, 100), opacity: num("opacity", 100, 10, 100)
+    bg: num("bg", 100, 0, 100), opacity: num("opacity", 100, 10, 100),
+    pal: pick("pal", ["cover", ...Object.keys(VizKit.PALETTES)], ""), vs: pick("vs", VizKit.SHAPES, "bars"), width: num("w", 0, 0, 1600)
   };
+  // a palette picks the colors (and, for the dark ones, the card); "cover" follows each song's album art
+  if (cfg.pal && cfg.pal !== "cover") { const p = VizKit.PALETTES[cfg.pal]; cfg.accent = p[0]; cfg.accent2 = p[1]; }
   const root = document.getElementById("ov");
   root.style.setProperty("--bgop", String(cfg.bg / 100)); root.style.opacity = String(cfg.opacity / 100);
   root.dataset.style = cfg.style; root.dataset.theme = cfg.theme;
   root.dataset.anchor = [cfg.anchor[0] === "t" ? "t" : cfg.anchor[0] === "m" ? "m" : "b", cfg.anchor[1] === "l" ? "l" : cfg.anchor[1] === "r" ? "r" : "c"].join(" ");
   root.style.setProperty("--accent", cfg.accent); root.style.setProperty("--accent2", cfg.accent2);
+  if (cfg.pal && cfg.pal !== "cover" && cfg.theme !== "clear") {
+    const p = VizKit.PALETTES[cfg.pal], [r, g, b] = [1, 3, 5].map(i => parseInt(p[2].slice(i, i + 2), 16));
+    root.style.setProperty("--bg", cfg.theme === "glass" ? `rgba(${r},${g},${b},.55)` : `rgba(${r},${g},${b},.92)`); root.style.setProperty("--text", p[3]); root.style.setProperty("--muted", p[4]);
+  }
+  root.dataset.pal = cfg.pal || "";
+  const recolor = async src => {
+    if (cfg.pal !== "cover") return;
+    const c = await VizKit.coverColors(src); if (!c) return;
+    cfg.accent = c[0]; cfg.accent2 = c[1]; root.style.setProperty("--accent", c[0]); root.style.setProperty("--accent2", c[1]);
+  };
 
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const card = el("div", "card"); card.style.zoom = String(cfg.scale);
+  const card = el("div", "card"); card.style.zoom = String(cfg.scale); if (cfg.width) card.style.width = cfg.width + "px";
+  const glowBg = el("div", "cover-bg"); card.append(glowBg); // the blurred cover behind the "backdrop" and "island" looks
+  const reels = el("div", "reels"); reels.append(el("i"), el("i")); // the two spools of the "cassette" look
   const canvas = el("canvas", "viz"); if (!cfg.viz) canvas.hidden = true;
   const artWrap = el("div", "art-wrap", "♪"); const imgs = [el("img", "art"), el("img", "art")]; imgs.forEach(i => { i.alt = ""; i.referrerPolicy = "no-referrer"; artWrap.append(i); });
   if (!cfg.art) artWrap.hidden = true;
@@ -34,7 +50,7 @@
   const next = el("div", "next"); if (!cfg.next) next.hidden = true;
   body.append(label, title, artist, next);
   const prog = el("div", "prog"), fill = el("i"); prog.append(fill); if (!cfg.progress) prog.hidden = true;
-  card.append(canvas, artWrap, body, prog); root.append(card);
+  card.append(canvas, artWrap, body, prog, reels); root.append(card);
 
   // ---- showing and hiding ----
   let shown = false, hideTimer = 0, pausedTimer = 0, offTimer = 0;
@@ -60,7 +76,7 @@
       next.replaceChildren(...(n.next ? [document.createTextNode("Up next: "), Object.assign(document.createElement("b"), { textContent: n.next })] : [])); next.style.display = n.next ? "" : "none";
       fit(title, titleIn); fit(artist, artistIn);
       const img = imgs[artSlot ^= 1], old = imgs[artSlot ^ 1];
-      if (n.thumb) { img.onload = () => { img.classList.add("on"); old.classList.remove("on"); }; img.src = n.thumb; } else { img.classList.remove("on"); old.classList.remove("on"); }
+      if (n.thumb) { img.onload = () => { img.classList.add("on"); old.classList.remove("on"); }; img.src = n.thumb; glowBg.style.backgroundImage = `url("${String(n.thumb).replace(/["\\]/g, "")}")`; recolor(n.thumb); } else { img.classList.remove("on"); old.classList.remove("on"); glowBg.style.backgroundImage = ""; }
       for (const p of parts) { p.classList.remove("swap-out"); p.classList.add("swap-in"); }
       root.dataset.live = n.live ? "1" : "0";
     };
@@ -113,22 +129,19 @@
     if (cfg.progress && song.id) {
       const p = song.playing ? song.position + (now - song.at) / 1000 : song.position;
       fill.style.width = song.duration ? Math.min(100, (p / song.duration) * 100) + "%" : "0%";
+      if (cfg.style === "ring") artWrap.style.setProperty("--p", song.duration ? String(Math.min(100, (p / song.duration) * 100)) : "0");
     }
     if (!cfg.viz || !shown) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(card.clientWidth * dpr), h = Math.round(card.clientHeight * dpr);
+    const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round((canvas.clientWidth || card.clientWidth) * dpr), h = Math.round((canvas.clientHeight || card.clientHeight) * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     while (vq.length && vq[0].at <= now) { const f = vq.shift(); for (let b = 0; b < BANDS; b++) aim[b] = f.v[b] / 255; vFresh = now; }
     const live = now - vFresh < 700 && song.playing;
-    for (let b = 0; b < BANDS; b++) { const to = live ? aim[b] : 0; cur[b] += (to - cur[b]) * (to > cur[b] ? 0.65 : 0.12); }
+    VizKit.smooth(cur, aim, live);
     ctx.clearRect(0, 0, w, h);
+    // the "ring" look pulses its cover with the bass
+    if (cfg.style === "ring") artWrap.style.setProperty("--pulse", String(1 + VizKit.energy(cur, 0, 5) * 0.08));
     if (cur[0] < 0.01 && cur[8] < 0.01) return;
-    const N = 40, gap = w / N, bw = gap * 0.6, g = ctx.createLinearGradient(0, h * 0.3, 0, h);
-    g.addColorStop(0, cfg.accent2 + "00"); g.addColorStop(1, cfg.accent + "aa"); ctx.fillStyle = g;
-    for (let i = 0; i < N; i++) {
-      const pos = (i / (N - 1)) * (BANDS - 1), lo = Math.floor(pos), v = cur[lo] + (cur[Math.min(BANDS - 1, lo + 1)] - cur[lo]) * (pos - lo);
-      const bh = Math.max(2, v ** 1.3 * h * 0.75), r = Math.min(bw / 2, 8 * dpr);
-      ctx.beginPath(); ctx.roundRect(i * gap + (gap - bw) / 2, h - bh, bw, bh + r, [r, r, 0, 0]); ctx.fill();
-    }
+    VizKit.draw(ctx, cfg.vs, cur, w, h, { accent: cfg.accent, accent2: cfg.accent2, dpr, t: now / 1000 });
   }
   requestAnimationFrame(frame);
 
@@ -172,13 +185,16 @@
   // Music from the Streamify desktop app instead of the Discord bot. Same events, so every look works the same.
   function streamify() {
     if (!window.EventSource) return;
-    const es = new EventSource(`/streamify/live?sid=${encodeURIComponent(cfg.sfy)}`);
+    const es = new EventSource(`/streamify/live?sid=${encodeURIComponent(cfg.sfy)}${cfg.viz ? "&viz=1" : ""}`);
     es.addEventListener("np", e => { try { onNp(JSON.parse(e.data)); } catch { /* skip */ } });
-    // The app doesn't send sound levels, so the visualizer gets a soft bounce while a song plays
+    // The app sends real sound levels while this is open. They arrive in small batches, so they're played out a beat behind.
+    let realAt = 0;
+    es.addEventListener("viz", e => { try { realAt = performance.now(); onViz(JSON.parse(e.data)); } catch { /* skip */ } });
+    if (!q.has("delay")) cfg.delay = 260;
+    // An older app (or levels switched off) sends none, so the visualizer gets a soft bounce instead
     if (cfg.viz) setInterval(() => {
-      if (!song.playing) return;
-      const tt = performance.now() / 1000;
-      for (let b = 0; b < BANDS; b++) aim[b] = Math.max(0, Math.min(1, (0.3 + 0.25 * Math.sin(tt * 4.2 + b * 0.6) + 0.12 * Math.sin(tt * 9.1 + b * 1.7)) * (1 - b / 44)));
+      if (!song.playing || performance.now() - realAt < 2500) return;
+      VizKit.fakeLevels(aim, performance.now() / 1000, 0.9);
       vFresh = performance.now();
     }, 50);
   }

@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.276", date: "2026-12-20", title: "Streamify overlays that move to your music", items: [
+        "**Real visualizers.** The Streamify app now sends the sound levels of what you're hearing while an overlay is open, so every visualizer moves to the actual music instead of a fake bounce. Only numbers are sent, never sound.",
+        "**Six new looks** for the now-playing card: Blurred cover, Beat ring, Capsule, Split, Cassette and Island. That's 15 in all, and *Browse all looks* shows them running side by side.",
+        "**Colors.** 16 palettes (seasonal ones too), or *Match each song's cover*, which picks the colors from the album art every time the song changes.",
+        "**13 visualizer shapes**, from bars and LED blocks to a glow line, a circle and a bass blast that fills the whole card, plus a width slider so the card fits your scene.",
+        "**Full-screen visualizer** with 18 scenes (synthwave horizon, tunnel, warp speed, fireworks on the beat, big cover and more), live previews of each, and an option to change scene by itself.",
+        "**Music pet.** A pixel cat, slime, ghost, robot, frog or bunny that dances to the beat, naps when the music stops and gives requesters a shout-out.",
+        "**Discord status.** Streamify can show the song in your Discord status as *Listening to…*, with the cover and a progress bar."
+    ] },
     { version: "2026.12.275", date: "2026-12-20", title: "Streamify remembers your viewers", items: [
         "**Your viewers.** The Streamify page now lists everyone who's had a song played: how many, since when, their favorite artists, their most requested songs and what they asked for lately.",
         "**Notes and tags.** Tag viewers (Regular, VIP, Mod, Friend, New) and keep private notes on them, so you remember who's who.",

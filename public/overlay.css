@@ -109,5 +109,61 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 .ov[data-style="compact"] .label, .ov[data-style="compact"] .next, .ov[data-style="compact"] .viz { display: none; }
 .ov[data-style="compact"] .title { font-size: 16px; } .ov[data-style="compact"] .artist { font-size: 13px; } .ov[data-style="compact"] .prog { height: 3px; }
 
+/* extras the newer looks switch on */
+.cover-bg, .reels { display: none; }
+.cover-bg { position: absolute; inset: -30px; z-index: -1; background-size: cover; background-position: center; filter: blur(28px) saturate(1.5) brightness(.55); transform: scale(1.1); transition: background-image .8s ease; pointer-events: none; }
+
+/* a pill with the cover tucked in a round end and a thin glowing rim */
+.ov[data-style="capsule"] .card { width: 520px; min-height: 84px; border-radius: 99px; padding: 10px 34px 10px 10px; gap: 16px; border: 1.5px solid rgba(255, 255, 255, .14); box-shadow: var(--shadow), inset 0 0 0 1px rgba(255, 255, 255, .04), 0 0 30px -12px var(--accent); }
+.ov[data-style="capsule"] .art-wrap { width: 64px; height: 64px; border-radius: 50%; }
+.ov[data-style="capsule"] .label, .ov[data-style="capsule"] .next { display: none; }
+.ov[data-style="capsule"] .title { font-size: 19px; } .ov[data-style="capsule"] .artist { font-size: 14px; }
+.ov[data-style="capsule"] .prog { left: 90px; right: 34px; bottom: 10px; height: 3px; border-radius: 3px; }
+.ov[data-style="capsule"] .viz { opacity: .28; }
+
+/* cover on the left half in a solid color block, words on the right */
+.ov[data-style="split"] .card { width: 560px; min-height: 150px; padding: 0 22px 0 0; gap: 22px; border-radius: 18px; }
+.ov[data-style="split"] .art-wrap { width: 150px; height: 150px; border-radius: 0; box-shadow: 8px 0 30px -8px rgba(0, 0, 0, .55); align-self: stretch; height: auto; min-height: 150px; }
+.ov[data-style="split"] .title { font-size: 24px; }
+.ov[data-style="split"] .label { color: var(--accent2); }
+.ov[data-style="split"] .prog { left: 150px; }
+
+/* the cover, blurred, fills the whole card behind the words */
+.ov[data-style="backdrop"] .card { width: 520px; min-height: 140px; border-radius: 24px; color: #fff; border-color: rgba(255, 255, 255, .12); }
+.ov[data-style="backdrop"] .card::before { background: linear-gradient(90deg, rgba(0, 0, 0, .35), rgba(0, 0, 0, .1)); }
+.ov[data-style="backdrop"] .cover-bg { display: block; }
+.ov[data-style="backdrop"] .artist, .ov[data-style="backdrop"] .next { color: rgba(255, 255, 255, .78); }
+.ov[data-style="backdrop"] .label { color: #fff; opacity: .85; }
+.ov[data-style="backdrop"] .art-wrap { width: 110px; height: 110px; border-radius: 16px; box-shadow: 0 12px 30px rgba(0, 0, 0, .55); }
+.ov[data-style="backdrop"] .viz { opacity: .45; mix-blend-mode: screen; }
+
+/* a round cover inside a progress ring that beats with the bass */
+.ov[data-style="ring"] .card { width: 480px; min-height: 124px; border-radius: 99px 28px 28px 99px; padding: 12px 24px 12px 12px; }
+.ov[data-style="ring"] .art-wrap { width: 100px; height: 100px; border-radius: 50%; overflow: visible; background: none; box-shadow: none; transform: scale(var(--pulse, 1)); transition: transform .08s linear; }
+.ov[data-style="ring"] .art { border-radius: 50%; inset: 7px; width: calc(100% - 14px); height: calc(100% - 14px); }
+.ov[data-style="ring"] .art-wrap::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--accent) calc(var(--p, 0) * 1%), rgba(255, 255, 255, .1) 0); -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%); mask: radial-gradient(circle, transparent 62%, #000 63%); filter: drop-shadow(0 0 6px var(--accent)); }
+.ov[data-style="ring"] .prog { display: none; }
+
+/* a tape with two turning spools */
+.ov[data-style="cassette"] .card { width: 500px; min-height: 150px; border-radius: 14px; padding: 16px 18px 40px; gap: 14px; background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, .02) 0 2px, transparent 2px 4px); border: 2px solid rgba(255, 255, 255, .12); }
+.ov[data-style="cassette"] .art-wrap { width: 76px; height: 76px; border-radius: 6px; }
+.ov[data-style="cassette"] .body { background: rgba(255, 255, 255, .06); border-radius: 8px; padding: 8px 12px; border-left: 4px solid var(--accent); }
+.ov[data-style="cassette"] .reels { display: flex; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); gap: 120px; z-index: 2; }
+.ov[data-style="cassette"] .reels i { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--text); opacity: .75; background: repeating-conic-gradient(var(--text) 0 12deg, transparent 12deg 60deg); -webkit-mask: radial-gradient(circle, transparent 25%, #000 27%); mask: radial-gradient(circle, transparent 25%, #000 27%); animation: spin 2.4s linear infinite; animation-play-state: paused; }
+.ov.in:not(.paused)[data-style="cassette"] .reels i { animation-play-state: running; }
+.ov[data-style="cassette"] .prog { left: 18px; right: 18px; bottom: 20px; height: 3px; border-radius: 3px; }
+.ov[data-style="cassette"] .viz { opacity: .2; }
+
+/* a black pill that grows out of the top of the screen, like a phone's dynamic island */
+.ov[data-style="island"] { --bg: #000; --text: #fff; --muted: rgba(255, 255, 255, .65); }
+.ov[data-style="island"] .card { width: 430px; min-height: 70px; border-radius: 40px; padding: 10px 22px 10px 10px; gap: 14px; border: 0; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); transform: scale(.4, .5); transition: opacity .4s ease, transform .6s cubic-bezier(.3, 1.6, .4, 1); }
+.ov[data-style="island"].in .card { transform: none; }
+.ov[data-style="island"] .art-wrap { width: 50px; height: 50px; border-radius: 14px; }
+.ov[data-style="island"] .label, .ov[data-style="island"] .next { display: none; }
+.ov[data-style="island"] .title { font-size: 16px; } .ov[data-style="island"] .artist { font-size: 13px; }
+.ov[data-style="island"] .viz { left: auto; width: 70px; opacity: .9; }
+.ov[data-style="island"] .body { padding-right: 70px; }
+.ov[data-style="island"] .prog { left: 74px; right: 92px; bottom: 9px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, .12); }
+
 @media (prefers-reduced-motion: reduce) { .card, .art { transition-duration: .01s !important; } .scroll > span, .eq i, .ov.shine .card::after { animation: none !important; } }
 .ov[data-style="ticker"] .title, .ov[data-style="bar"] .title { -webkit-mask-image: none; mask-image: none; padding-right: 2px; }

@@ -176,7 +176,7 @@
       ovBox.replaceChildren(h("h3", { text: "Put it on stream" }),
         h("p", { class: "muted small", text: "One click adds an overlay to your Overlay studio, already hooked up to Streamify. Style it there and copy its link into OBS as a browser source." }),
         h("div", { class: "row wrap" }, add("requests", "Song requests"), add("history", "Recently played"), add("topsongs", "Top songs"), add("ticker", "Ticker with the song", { withSong: true, messages: ["Request a song with !sr"] })),
-        h("p", { class: "muted small" }, "For the animated now-playing card, use the Now playing section of the ", h("a", { href: "/overlays", text: "Overlay studio" }), " and pick Streamify as the music source."));
+        h("p", { class: "muted small" }, "For the animated now-playing card (15 looks, seasonal colors, colors that match each cover and 13 visualizer shapes), the full-screen visualizer with 18 scenes and the dancing music pet, open the Now playing section of the ", h("a", { href: "/overlays", text: "Overlay studio" }), " and pick Streamify as the music source."));
     }
 
     function drawAbout() {

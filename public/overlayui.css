@@ -32,3 +32,13 @@
 .ovp-btn { height: 42px; padding: 0 20px; border: 0; border-radius: 99px; background: linear-gradient(135deg, var(--accent), #7c6cff); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .ovp-mini { height: 32px; padding: 0 14px; border-radius: 99px; background: var(--soft); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .ovp-mini.bad { color: #ff8a8a; }
+
+/* every look side by side, running the demo reel */
+.ovp-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 12px 0 6px; }
+.ovp-tile { position: relative; display: block; padding: 0; border: 1px solid var(--line, #233049); border-radius: 12px; overflow: hidden; background: repeating-conic-gradient(#1a2233 0 25%, #121927 0 50%) 0 0 / 22px 22px; cursor: pointer; height: 150px; text-align: left; }
+.ovp-tile iframe { position: absolute; left: 0; top: 0; width: 200%; height: 200%; border: 0; transform: scale(.5); transform-origin: 0 0; pointer-events: none; background: transparent; }
+.ovp-tile span { position: absolute; left: 8px; bottom: 8px; font-size: 12px; font-weight: 700; background: rgba(0, 0, 0, .65); color: #fff; padding: 3px 8px; border-radius: 99px; }
+.ovp-tile.on { outline: 2px solid var(--accent, #66c0f4); outline-offset: -2px; }
+.ovp-tile:hover { border-color: var(--accent, #66c0f4); }
+.ovp-stage.ovp-wide { aspect-ratio: 16 / 9; height: auto; }
+.ovp-stage.ovp-pet { height: 220px; }

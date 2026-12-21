@@ -42,9 +42,13 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         if (quiet) return { on: false, playing: false };
         const next = r.next?.title ? (r.next.artist ? `${r.next.title} by ${r.next.artist}` : r.next.title) : "";
         return { on: true, playing, paused: !playing, id: `${r.title}|${r.artist}`, title: r.title.slice(0, 150), artist: r.artist.slice(0, 80), thumb: r.cover ?? "",
-            duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false };
+            duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false, requester: String(r.requester ?? "").slice(0, 40) };
     }
     const pushNow = userId => { for (const f of watchers.get(userId) ?? []) f(); };
+    // Sound levels from the app (24 bands, about 47 frames a second), passed straight on to overlays that draw a visualizer.
+    // The app only sends them while someone is watching, which it learns from the answer to each batch.
+    const vizWatchers = new Map(); // user id -> set of send functions
+    const pushViz = (userId, msg) => { const line = `event: viz\ndata: ${JSON.stringify(msg)}\n\n`; for (const f of vizWatchers.get(userId) ?? []) f(line); };
     function overlayFeed(req, res, url) {
         const sid = url.searchParams.get("sid") ?? "", l = db.streamifyByUuid(sid);
         if (!l) throw new HttpError(404, "This overlay link isn't valid any more. Copy it again from Overlay studio.");
@@ -57,12 +61,15 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         const born = now();
         let over = false, timer = 0;
         const push = () => { try { res.write(`event: np\ndata: ${JSON.stringify(npFor(l.user_id))}\n\n`); } catch { end(); } };
+        const wantsViz = url.searchParams.get("viz") === "1", vizSend = line => { try { res.write(line); } catch { end(); } };
         const end = () => {
             if (over) return; over = true; clearInterval(timer); openFeeds--;
             mine.delete(push); if (!mine.size && watchers.get(l.user_id) === mine) watchers.delete(l.user_id);
+            const vz = vizWatchers.get(l.user_id); if (vz) { vz.delete(vizSend); if (!vz.size) vizWatchers.delete(l.user_id); }
             try { res.end(); } catch { /* already gone */ }
         };
         openFeeds++; mine.add(push); watchers.set(l.user_id, mine);
+        if (wantsViz) { const vz = vizWatchers.get(l.user_id) ?? new Set(); vz.add(vizSend); vizWatchers.set(l.user_id, vz); }
         push();
         timer = setInterval(() => { if (now() - born > 12 * 3600_000 || db.streamifyByUuid(sid)?.user_id !== l.user_id) return end(); push(); }, 5000);
         req.on("close", end); res.on("error", end);
@@ -248,9 +255,10 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         if (path.startsWith("/streamify/")) return false; // anything else under /streamify is the dashboard page itself
 
         // ----- the app's API -----
-        const lim = limiter?.hit(clientIp(req));
-        if (lim && !lim.ok) throw new HttpError(429, `Slow down. Try again in ${lim.retryAfterS}s.`);
         const key = `${req.method} ${path.slice("/api/streamify/v1".length) || "/"}`;
+        // sound levels come several times a second from a signed-in app, so they skip the per-address limit (they're checked against the token instead)
+        const lim = key === "POST /levels" ? null : limiter?.hit(clientIp(req));
+        if (lim && !lim.ok) throw new HttpError(429, `Slow down. Try again in ${lim.retryAfterS}s.`);
         const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readJson(req, path.endsWith("/user_settings") ? MAX_SETTINGS_CHARS + 10_000 : 64_000) : {};
 
         if (path === "/api/premium-status") { // the app's "is my account linked" check, with the account token itself
@@ -293,6 +301,12 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
                 });
                 pushNow(a.userId);
                 ok(res, {}); return true;
+            }
+            case "POST /levels": { // a batch of sound levels; the answer tells the app whether anyone wants them
+                const a = who(req), d = String(body?.d ?? ""), f = Number(body?.f), m = Number(body?.m);
+                const watching = (vizWatchers.get(a.userId)?.size ?? 0) > 0;
+                if (watching && d.length <= 1200 && /^[A-Za-z0-9+/=]*$/.test(d) && Number.isFinite(f) && Number.isFinite(m)) pushViz(a.userId, { d, f: Math.floor(f), m: Math.floor(m) });
+                ok(res, { watch: watching }); return true;
             }
             case "GET /queue": { // public by the widget id, as it always was (overlays read it)
                 const l = db.streamifyByUuid(url.searchParams.get("uuid") ?? "");

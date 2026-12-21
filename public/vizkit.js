@@ -1,0 +1,162 @@
+// Shared drawing kit for the music overlays: color palettes, the cover-color picker and every visualizer shape.
+// The now-playing card, the full-screen visualizer and the pet all draw with this, so a shape looks the same everywhere.
+(function (root) {
+  "use strict";
+  // [accent, accent2, card background, text, muted]
+  const PALETTES = {
+    midnight: ["#4da3ff", "#7c6cff", "#0f1724", "#f4f8fd", "#a9bad2"], daylight: ["#2563eb", "#9333ea", "#ffffff", "#0a1424", "#4a5d78"],
+    mono: ["#e5e7eb", "#9ca3af", "#111111", "#ffffff", "#a3a3a3"], sunset: ["#ff7a59", "#ff3d81", "#24121c", "#fff3ee", "#e8b6a8"],
+    spring: ["#7bd88f", "#f6a6c1", "#13201a", "#f2fff4", "#b5d8c0"], summer: ["#ffd23f", "#2ec4b6", "#0c2230", "#fffbea", "#b3d6dc"],
+    autumn: ["#e8833a", "#b5482b", "#1f140d", "#fff1e3", "#d6b394"], winter: ["#a8dcff", "#e6f4ff", "#0d1a2a", "#f5fbff", "#a9c3da"],
+    christmas: ["#e63946", "#2a9d5c", "#12100f", "#fff8f0", "#d9c7b8"], halloween: ["#ff8c1a", "#8f3cff", "#120b16", "#fff4e6", "#c9b2d6"],
+    synthwave: ["#ff2fd1", "#22d3ee", "#160a2b", "#fdf2ff", "#c4a8e6"], ocean: ["#1fb5c7", "#3b82f6", "#061a26", "#e9fbff", "#9fc7d4"],
+    forest: ["#4ade80", "#a3e635", "#0b1a10", "#ecfdf0", "#a7c9b0"], candy: ["#ff8ad8", "#8ae3ff", "#2a1630", "#fff0fb", "#e3b8d8"],
+    steam: ["#66c0f4", "#1999ff", "#171a21", "#e6edf6", "#8f98a0"], gold: ["#f5c542", "#e08e0b", "#17130a", "#fffaf0", "#d8c59b"]
+  };
+  const SHAPES = ["bars", "mirror", "peaks", "blocks", "wave", "area", "dots", "ribbon", "spikes", "meter", "blast", "circle", "glow"];
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const hexToRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const rgbToHex = (r, g, b) => "#" + [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, "0")).join("");
+  const alpha = (h, a) => { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${a})`; };
+
+  // Two strong colors from a cover, for the "Match the cover" palette. Quietly gives up if the image won't share its pixels.
+  function coverColors(src) {
+    return new Promise(resolve => {
+      if (!src) return resolve(null);
+      const img = new Image(); img.crossOrigin = "anonymous"; img.referrerPolicy = "no-referrer";
+      img.onload = () => {
+        try {
+          const c = document.createElement("canvas"); c.width = c.height = 32;
+          const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, 32, 32);
+          const d = x.getImageData(0, 0, 32, 32).data, buckets = new Map();
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0;
+            if (mx < 40 || sat < 0.25) continue; // skip near-black and greys, they make dull accents
+            const key = (r >> 5) << 6 | (g >> 5) << 3 | (b >> 5), e = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0, s: 0 };
+            e.n++; e.r += r; e.g += g; e.b += b; e.s += sat; buckets.set(key, e);
+          }
+          const list = [...buckets.values()].map(e => ({ score: e.n * (0.5 + e.s / e.n), c: [e.r / e.n, e.g / e.n, e.b / e.n] })).sort((a, b) => b.score - a.score);
+          if (!list.length) return resolve(null);
+          const lift = c => { const m = Math.max(...c); const k = m < 170 ? 170 / Math.max(m, 1) : 1; return c.map(v => v * k); };
+          const a = lift(list[0].c), far = list.find(e => Math.hypot(e.c[0] - list[0].c[0], e.c[1] - list[0].c[1], e.c[2] - list[0].c[2]) > 90);
+          const b = far ? lift(far.c) : a.map((v, i) => v * [0.7, 0.8, 1.15][i]);
+          resolve([rgbToHex(...a), rgbToHex(...b)]);
+        } catch { resolve(null); }
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  // ----- visualizer shapes. v is a Float32Array of 0..1 levels, low notes first. -----
+  const sampleAt = (v, x) => { const p = x * (v.length - 1), i = Math.floor(p), f = p - i; return v[i] + ((v[Math.min(v.length - 1, i + 1)] ?? v[i]) - v[i]) * f; };
+  const energy = (v, from = 0, to = 4) => { let s = 0; for (let i = from; i < to; i++) s += v[i]; return s / (to - from); };
+  function grad(ctx, h, a, b, top = 0.2) { const g = ctx.createLinearGradient(0, h * top, 0, h); g.addColorStop(0, alpha(b, 0.15)); g.addColorStop(1, alpha(a, 0.85)); return g; }
+  const peaks = new WeakMap();
+
+  function draw(ctx, shape, v, w, h, o) {
+    const a = o.accent, b = o.accent2, dpr = o.dpr || 1, t = o.t || 0;
+    ctx.save();
+    switch (shape) {
+      case "mirror": {
+        const N = 48, gap = w / N, bw = gap * 0.55; ctx.fillStyle = grad(ctx, h, a, b, 0);
+        for (let i = 0; i < N; i++) { const val = sampleAt(v, Math.abs(i - N / 2) / (N / 2)) ** 1.2, bh = Math.max(2 * dpr, val * h * 0.42); ctx.fillRect(i * gap + (gap - bw) / 2, h / 2 - bh, bw, bh * 2); }
+        break;
+      }
+      case "peaks": {
+        const N = 32, gap = w / N, bw = gap * 0.62; let pk = peaks.get(ctx); if (!pk || pk.length !== N) { pk = new Float32Array(N); peaks.set(ctx, pk); }
+        ctx.fillStyle = grad(ctx, h, a, b);
+        for (let i = 0; i < N; i++) {
+          const val = sampleAt(v, i / (N - 1)) ** 1.25; pk[i] = Math.max(val, pk[i] - 0.012);
+          const bh = Math.max(2 * dpr, val * h * 0.8); ctx.fillRect(i * gap + (gap - bw) / 2, h - bh, bw, bh);
+          ctx.fillStyle = a; ctx.fillRect(i * gap + (gap - bw) / 2, h - pk[i] * h * 0.8 - 4 * dpr, bw, 3 * dpr); ctx.fillStyle = grad(ctx, h, a, b);
+        }
+        break;
+      }
+      case "blocks": {
+        const N = 24, rows = 12, gap = w / N, bw = gap * 0.7, rh = (h * 0.85) / rows;
+        for (let i = 0; i < N; i++) {
+          const lit = Math.round(sampleAt(v, i / (N - 1)) ** 1.1 * rows);
+          for (let r = 0; r < lit; r++) { ctx.fillStyle = r > rows * 0.75 ? b : alpha(a, 0.45 + 0.55 * (r / rows)); ctx.fillRect(i * gap + (gap - bw) / 2, h - (r + 1) * rh, bw, rh * 0.72); }
+        }
+        break;
+      }
+      case "wave": case "ribbon": {
+        const lines = shape === "ribbon" ? 3 : 1;
+        for (let L = 0; L < lines; L++) {
+          ctx.beginPath(); ctx.lineWidth = (shape === "ribbon" ? 2 : 3) * dpr; ctx.strokeStyle = L === 1 ? b : alpha(a, L === 2 ? 0.5 : 1);
+          for (let x = 0; x <= w; x += 4 * dpr) {
+            const k = x / w, amp = sampleAt(v, k) * h * 0.38, y = h / 2 + Math.sin(k * Math.PI * (4 + L * 2) + t * (2 + L)) * amp * (1 - Math.abs(k - 0.5));
+            x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+          }
+          ctx.shadowColor = a; ctx.shadowBlur = 10 * dpr; ctx.stroke();
+        }
+        break;
+      }
+      case "area": {
+        ctx.beginPath(); ctx.moveTo(0, h);
+        for (let x = 0; x <= w; x += 6 * dpr) ctx.lineTo(x, h - sampleAt(v, x / w) ** 1.2 * h * 0.8);
+        ctx.lineTo(w, h); ctx.closePath(); ctx.fillStyle = grad(ctx, h, a, b, 0.1); ctx.fill();
+        ctx.strokeStyle = a; ctx.lineWidth = 2 * dpr; ctx.stroke();
+        break;
+      }
+      case "dots": {
+        const N = 28, gap = w / N, rows = 8, rh = (h * 0.85) / rows;
+        for (let i = 0; i < N; i++) {
+          const lit = sampleAt(v, i / (N - 1)) * rows;
+          for (let r = 0; r < rows; r++) { const on = r < lit; ctx.fillStyle = on ? (r > rows * 0.7 ? b : a) : alpha(a, 0.08); ctx.beginPath(); ctx.arc(i * gap + gap / 2, h - (r + 0.5) * rh, Math.min(gap, rh) * 0.32, 0, 7); ctx.fill(); }
+        }
+        break;
+      }
+      case "spikes": {
+        const N = 64; ctx.fillStyle = grad(ctx, h, a, b, 0);
+        ctx.beginPath(); ctx.moveTo(0, h);
+        for (let i = 0; i <= N; i++) { const x = (i / N) * w, val = sampleAt(v, Math.abs(i / N - 0.5) * 2); ctx.lineTo(x, h - (i % 2 ? val ** 1.1 * h * 0.95 : val * h * 0.2)); }
+        ctx.lineTo(w, h); ctx.fill();
+        break;
+      }
+      case "meter": {
+        const lvl = clamp(energy(v, 0, v.length) * 1.4, 0, 1), lo = clamp(energy(v, 0, 6) * 1.3, 0, 1);
+        const g = ctx.createLinearGradient(0, 0, w, 0); g.addColorStop(0, a); g.addColorStop(0.75, b); g.addColorStop(1, "#ff4d4d");
+        ctx.fillStyle = alpha(a, 0.1); ctx.fillRect(0, h * 0.25, w, h * 0.2); ctx.fillRect(0, h * 0.55, w, h * 0.2);
+        ctx.fillStyle = g; ctx.fillRect(0, h * 0.25, w * lvl, h * 0.2); ctx.fillRect(0, h * 0.55, w * lo, h * 0.2);
+        break;
+      }
+      case "blast": {
+        const e = energy(v, 0, 5), r = Math.min(w, h) * (0.15 + e * 0.6), g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
+        g.addColorStop(0, alpha(a, 0.85 * e)); g.addColorStop(0.35, alpha(b, 0.45 * e)); g.addColorStop(1, alpha(b, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = alpha(a, 0.9); ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.arc(w / 2, h / 2, r, 0, 7); ctx.stroke();
+        break;
+      }
+      case "circle": {
+        const cx = w / 2, cy = h / 2, base = Math.min(w, h) * 0.22, N = 72;
+        ctx.strokeStyle = a; ctx.lineWidth = 2.5 * dpr; ctx.lineCap = "round";
+        for (let i = 0; i < N; i++) { const ang = (i / N) * Math.PI * 2 + t * 0.2, val = sampleAt(v, Math.abs(i / N - 0.5) * 2), len = base * 0.15 + val * base * 1.1;
+          ctx.strokeStyle = i % 2 ? a : b; ctx.beginPath(); ctx.moveTo(cx + Math.cos(ang) * base, cy + Math.sin(ang) * base); ctx.lineTo(cx + Math.cos(ang) * (base + len), cy + Math.sin(ang) * (base + len)); ctx.stroke(); }
+        break;
+      }
+      case "glow": {
+        ctx.beginPath(); ctx.lineWidth = 4 * dpr; ctx.strokeStyle = a; ctx.shadowColor = a; ctx.shadowBlur = 24 * dpr;
+        for (let x = 0; x <= w; x += 5 * dpr) { const y = h * 0.6 - sampleAt(v, x / w) ** 1.3 * h * 0.5; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke(); ctx.shadowColor = b; ctx.strokeStyle = alpha(b, 0.6); ctx.lineWidth = 2 * dpr; ctx.stroke();
+        break;
+      }
+      default: { // bars
+        const N = 40, gap = w / N, bw = gap * 0.6; ctx.fillStyle = grad(ctx, h, a, b, 0.3);
+        for (let i = 0; i < N; i++) { const bh = Math.max(2, sampleAt(v, i / (N - 1)) ** 1.3 * h * 0.75), r = Math.min(bw / 2, 8 * dpr); ctx.beginPath(); ctx.roundRect(i * gap + (gap - bw) / 2, h - bh, bw, bh + r, [r, r, 0, 0]); ctx.fill(); }
+      }
+    }
+    ctx.restore();
+  }
+
+  // Levels drift toward the newest frame: up fast, down slow, like a real meter.
+  function smooth(cur, aim, live) { for (let i = 0; i < cur.length; i++) { const to = live ? aim[i] : 0; cur[i] += (to - cur[i]) * (to > cur[i] ? 0.6 : 0.12); } }
+  // A believable bounce for previews and for older apps that don't send levels.
+  function fakeLevels(aim, t, strength = 1) {
+    const beat = Math.abs(Math.sin(t * 3.3)) ** 6;
+    for (let b = 0; b < aim.length; b++) aim[b] = clamp(((0.32 + 0.22 * Math.sin(t * 4.2 + b * 0.6) + 0.12 * Math.sin(t * 9.1 + b * 1.7)) * (1 - b / (aim.length * 1.8)) + (b < 5 ? beat * 0.5 : 0)) * strength, 0, 1);
+  }
+
+  root.VizKit = { PALETTES, SHAPES, draw, smooth, fakeLevels, coverColors, energy, alpha, sampleAt };
+})(window);

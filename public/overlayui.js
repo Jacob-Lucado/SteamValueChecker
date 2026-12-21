@@ -1,8 +1,11 @@
 // The stream overlay panel: a live preview of the compact now-playing card, its options, and each person's own OBS link.
 // It is used by the music studio's Stream tab and the dashboard's Music page, so both look and work the same.
 (() => {
-  const DEFAULTS = { style: "card", theme: "dark", accent: "4da3ff", scale: 1, anchor: "bl", art: 1, progress: 1, viz: 1, label: 1, next: 0, bg: 100, opacity: 100, preview: "live", backdrop: "checker", view: "close", mode: "always", hold: 10, pause: 6 };
-  const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100] };
+  const DEFAULTS = { style: "card", theme: "dark", accent: "4da3ff", scale: 1, anchor: "bl", art: 1, progress: 1, viz: 1, label: 1, next: 0, bg: 100, opacity: 100, preview: "live", backdrop: "checker", view: "close", mode: "always", hold: 10, pause: 6, pal: "", vs: "bars", w: 0 };
+  const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100], capsule: [580, 120], split: [610, 190], backdrop: [570, 180], ring: [530, 160], cassette: [550, 190], island: [480, 110] };
+  const LOOKS = [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["backdrop", "Blurred cover"], ["ring", "Beat ring"], ["capsule", "Capsule"], ["split", "Split"], ["cassette", "Cassette"], ["island", "Island"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"]];
+  const PALS = [["", "Use my accent color"], ["cover", "Match each song's cover"], ["midnight", "Midnight"], ["daylight", "Daylight"], ["mono", "Mono"], ["sunset", "Sunset"], ["synthwave", "Synthwave"], ["ocean", "Ocean"], ["forest", "Forest"], ["candy", "Candy"], ["gold", "Gold"], ["steam", "Steam"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"], ["christmas", "Christmas"], ["halloween", "Halloween"]];
+  const SHAPES = [["bars", "Bars"], ["mirror", "Mirror"], ["peaks", "Bars with falling peaks"], ["blocks", "LED blocks"], ["dots", "Dot matrix"], ["wave", "Wave"], ["ribbon", "Ribbons"], ["area", "Mountain"], ["glow", "Glow line"], ["spikes", "Spikes"], ["circle", "Circle"], ["meter", "Level meter"], ["blast", "Bass blast (whole card)"]];
   const BOOLEAN_ATTRS = new Set(["hidden", "disabled", "checked", "selected", "readonly"]);
 
   function h(tag, attrs, ...kids) {
@@ -16,6 +19,71 @@
     for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
     return e;
   }
+
+  // ---- Streamify extras: the full-screen visualizer and the music pet, each with live previews and its own link ----
+  const SCENES = [["orbit", "Orbit (cover in the middle)"], ["cover", "Big cover"], ["horizon", "Synthwave horizon"], ["tunnel", "Tunnel"], ["warp", "Warp speed"], ["skyline", "Skyline"], ["aurora", "Aurora"], ["fountain", "Fountain"], ["fireworks", "Fireworks on the beat"], ["kaleido", "Kaleidoscope"], ["spiral", "Spiral"], ["scope", "Oscilloscope"], ["plasma", "Plasma"], ["hexes", "Hex grid"], ["lava", "Lava lamp"], ["rain", "Code rain"], ["bloom", "Bloom"], ["ribbons", "Ribbons"]];
+  const PETS = [["cat", "Cat"], ["slime", "Slime"], ["ghost", "Ghost"], ["robot", "Robot"], ["frog", "Frog"], ["bunny", "Bunny"]];
+  window.SvcStagePanels = function stage({ api, toast }) {
+    const st = { scene: "orbit", pal: "cover", cycle: 0, text: 1, clear: 0, pet: "cat", ppal: "midnight", size: 7, name: "", walk: 1, talk: 1 };
+    try { Object.assign(st, JSON.parse(localStorage.getItem("svc_sfy_stage") || "{}")); } catch { /* fresh */ }
+    const save = () => { try { localStorage.setItem("svc_sfy_stage", JSON.stringify(st)); } catch { /* blocked */ } };
+    let sid = null;
+    const vizUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("streamify", sid); else p.set("demo", "1"); p.set("scene", st.scene); p.set("pal", st.pal); if (st.cycle) p.set("cycle", String(st.cycle)); if (!st.text) p.set("text", "0"); if (st.clear) p.set("bg", "clear"); return "/visualizer?" + p; };
+    const petUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("streamify", sid); else p.set("demo", "1"); p.set("pet", st.pet); p.set("pal", st.ppal); p.set("size", String(st.size)); if (st.name) p.set("name", st.name); if (!st.walk) p.set("walk", "0"); if (!st.talk) p.set("talk", "0"); return "/pet?" + p; };
+    const field = (label, control) => h("div", { class: "ovp-field" }, h("label", { text: label }), control);
+    const sel = (key, opts, after) => { const s = h("select"); for (const [v, t] of opts) s.append(h("option", { value: v, text: t, selected: String(st[key]) === v })); s.addEventListener("change", () => { st[key] = s.value; save(); after(); }); return s; };
+    const box = (key, label, after) => { const i = h("input", { type: "checkbox", checked: Boolean(st[key]) }); i.addEventListener("change", () => { st[key] = i.checked ? 1 : 0; save(); after(); }); return h("label", { class: "ovp-check" }, i, " " + label); };
+    const linkRow = make => {
+      const url = h("input", { type: "password", readonly: true, class: "ovp-url", autocomplete: "off", spellcheck: "false", "aria-label": "Link" });
+      const copy = h("button", { class: "ovp-btn", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(url.value); toast("Copied. Add it to OBS as a browser source.", "ok"); } catch { url.type = "text"; url.select(); } } });
+      const row = h("div", { class: "ovp-row" }, url, copy);
+      return { row, paint: () => { row.hidden = !sid; if (sid) url.value = location.origin + make("link"); } };
+    };
+
+    // the visualizer
+    const vFrame = h("iframe", { class: "ovp-frame", title: "Visualizer preview", loading: "lazy" });
+    const vStage = h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, vFrame);
+    const vLink = linkRow(vizUrl);
+    const vPaint = () => { vFrame.src = vizUrl("demo"); vLink.paint(); };
+    const sceneSel = sel("scene", SCENES, vPaint);
+    const scenes = h("div", { class: "ovp-gallery", hidden: true });
+    const browse = h("button", { class: "ovp-mini", type: "button", text: "Browse all scenes", onclick: () => {
+      scenes.hidden = !scenes.hidden; browse.textContent = scenes.hidden ? "Browse all scenes" : "Hide the scenes";
+      if (scenes.hidden || scenes.childElementCount) return;
+      for (const [v, name] of SCENES) {
+        const tile = h("button", { type: "button", class: "ovp-tile" + (st.scene === v ? " on" : ""), "aria-label": name, onclick: () => { st.scene = v; sceneSel.value = v; save(); for (const t of scenes.children) t.classList.toggle("on", t === tile); vPaint(); } },
+          h("iframe", { src: `/visualizer?demo=1&preview=1&lite=1&scene=${v}&pal=${encodeURIComponent(st.pal)}`, loading: "lazy", tabindex: "-1", title: name }), h("span", { text: name }));
+        scenes.append(tile);
+      }
+    } });
+    const viz = h("div", { class: "panel" }, h("h3", { text: "Full-screen visualizer" }),
+      h("p", { class: "ovp-note", text: "A whole-screen music visualizer for a \"Just chatting\" or BRB scene, or a second monitor. It moves to the music you hear (Streamify sends the sound levels while it's open) and shows the song in the corner. Add it to OBS as a 1920×1080 browser source." }),
+      vStage, h("div", { class: "ovp-row" }, browse), scenes,
+      h("div", { class: "ovp-grid" }, field("Scene", sceneSel), field("Colors", sel("pal", PALS.filter(p => p[0]), vPaint)),
+        field("Change scene by itself", sel("cycle", [["0", "Never"], ["30", "Every 30 seconds"], ["60", "Every minute"], ["180", "Every 3 minutes"], ["600", "Every 10 minutes"]], () => { st.cycle = Number(st.cycle); save(); vPaint(); })),
+        box("text", "Show the song", vPaint), box("clear", "See-through background (lay it over your camera)", vPaint)),
+      vLink.row, h("p", { class: "ovp-note", text: "Opened in a normal browser window: ← and → change the scene, H hides the song, F goes full screen." }));
+
+    // the pet
+    const pFrame = h("iframe", { class: "ovp-frame", title: "Pet preview", loading: "lazy" });
+    const pStage = h("div", { class: "ovp-stage ovp-pet", "data-bg": "game" }, pFrame);
+    const pLink = linkRow(petUrl);
+    const pPaint = () => { pFrame.src = petUrl("demo"); pLink.paint(); };
+    const nameIn = h("input", { type: "text", maxlength: "20", value: st.name, placeholder: "No name tag", "aria-label": "Pet name" });
+    nameIn.addEventListener("change", () => { st.name = nameIn.value.trim(); save(); pPaint(); });
+    const sizeIn = h("input", { type: "range", min: "3", max: "14", step: "1", value: String(st.size), "aria-label": "Pet size" });
+    sizeIn.addEventListener("change", () => { st.size = Number(sizeIn.value); save(); pPaint(); });
+    const pet = h("div", { class: "panel" }, h("h3", { text: "Music pet" }),
+      h("p", { class: "ovp-note", text: "A little pixel buddy for the bottom of your stream. It dances to the beat, naps when the music stops, cheers when a new song starts and gives a shout-out to whoever requested it. Add it as a browser source as wide as your scene and about 300 tall." }),
+      pStage, h("div", { class: "ovp-grid" }, field("Pet", sel("pet", PETS, pPaint)), field("Colors", sel("ppal", PALS.filter(p => p[0] && p[0] !== "cover"), pPaint)), field("Size", sizeIn), field("Name tag", nameIn),
+        box("walk", "Walks around while it dances", pPaint), box("talk", "Speech bubbles for new songs and requests", pPaint)),
+      pLink.row);
+
+    const el = h("div", null, viz, pet);
+    vPaint(); pPaint();
+    api("/api/streamify").then(r => { sid = r.overlayId || null; vLink.paint(); pLink.paint(); if (!sid) el.prepend(h("div", { class: "notice", text: "Link the Streamify app to get your own links. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
+    return el;
+  };
 
   window.SvcOverlayPanel = function create({ api, toast, getData = () => null, getGuild = () => "", storeKey = "svc_overlay_opts", streamify = false }) {
     const o = { ...DEFAULTS };
@@ -42,6 +110,7 @@
       for (const k of ["art", "progress", "viz", "label", "next", "bg", "opacity"]) if (o[k] !== DEFAULTS[k]) p.set(k, String(o[k]));
       if (o.mode === "popup") { p.set("mode", "popup"); p.set("hold", String(o.hold)); }
       if (o.pause !== DEFAULTS.pause) p.set("pause", String(o.pause));
+      if (o.pal) p.set("pal", o.pal); if (o.vs !== "bars") p.set("vs", o.vs); if (o.w) p.set("w", String(o.w));
       return p.toString();
     };
     // Streamify previews read the real feed straight away (it's the same thing OBS will see); the bot's preview gets fed from this page
@@ -103,7 +172,7 @@
     const linkBox = h("div", { class: "ovp-link" });
     const size = h("p", { class: "ovp-note" });
     function paintUrl() {
-      const [w, hh] = SIZES[o.style].map(n => Math.round(n * o.scale));
+      const [w0, hh] = (SIZES[o.style] || SIZES.card).map(n => Math.round(n * o.scale)), w = o.w ? Math.round((o.w + 60) * o.scale) : w0;
       size.textContent = `In OBS, Streamlabs, XSplit, Meld, vMix or any streaming app: add a browser source, paste the link, set the width to ${w} and the height to ${hh} (or the size of your whole scene and pick where it sits above). In OBS, leave "Shutdown source when not visible" off for the smoothest fades.`;
       if (streamify ? S.sfy : S.token) url.value = `${S.base}?${params("link")}`;
     }
@@ -134,8 +203,22 @@
       catch (e) { toast(e.message, "error"); }
     }
 
+    // every look running side by side on the demo reel; clicking one picks it
+    const lookSel = sel("style", LOOKS);
+    const gallery = h("div", { class: "ovp-gallery", hidden: true });
+    const openGallery = h("button", { class: "ovp-mini", type: "button", text: "Browse all looks", onclick: () => {
+      gallery.hidden = !gallery.hidden; openGallery.textContent = gallery.hidden ? "Browse all looks" : "Hide the looks";
+      if (gallery.hidden || gallery.childElementCount) return;
+      for (const [v, name] of LOOKS) {
+        const p = new URLSearchParams(params("demo")); p.set("style", v); p.set("anchor", "mc"); p.delete("scale"); p.delete("w");
+        const tile = h("button", { type: "button", class: "ovp-tile" + (o.style === v ? " on" : ""), "aria-label": name, onclick: () => { o.style = v; lookSel.value = v; for (const t of gallery.children) t.classList.toggle("on", t === tile); refresh(); } },
+          h("iframe", { src: "/overlay?" + p.toString(), loading: "lazy", tabindex: "-1", title: name }), h("span", { text: name }));
+        gallery.append(tile);
+      }
+    } });
     const options = h("div", { class: "ovp-grid" },
-      field("Look", sel("style", [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"]])),
+      field("Look", lookSel), field("Colors", sel("pal", PALS)), field("Visualizer shape", sel("vs", SHAPES)),
+      field("Card width (0 = the look's own)", range("w", 0, 1200, 20, v => (v ? v + "px" : "auto"), "Card width")),
       field("Theme", sel("theme", [["dark", "Dark"], ["light", "Light"], ["glass", "Frosted glass"], ["clear", "Clear (no background)"]])),
       field("Accent color", color), field("Size", range("scale", 0.6, 2, 0.1, v => v + "×", "Size")),
       field("Card background opacity", range("bg", 0, 100, 5, v => v + "%", "Card background opacity")), field("Whole overlay opacity", range("opacity", 10, 100, 5, v => v + "%", "Whole overlay opacity")),
@@ -147,7 +230,7 @@
       h("p", { class: "ovp-note", text: streamify ? "The same now-playing card, fed by the Streamify app on your PC instead of the Discord bot. It fades in when a song starts, swaps with a shine when it changes, and fades out when the music stops. Pick a look, then paste your link into OBS." : "A compact now-playing card for your stream. It fades in when a song starts, swaps with a shine when it changes, and fades out when the music stops. The preview below shows what is playing right now. Pick a look, then paste your link into OBS." }),
       h("div", { class: "ovp-bar" }, seg("preview", "Preview", [["live", "What's playing now"], ["demo", "Demo reel"]]), seg("backdrop", "Behind it", [["checker", "Transparent"], ["game", "Game scene"], ["bright", "Bright"]]), seg("view", "View", [["close", "Close-up"], ["scene", "Full 1080p scene"]]),
         h("button", { class: "ovp-mini", type: "button", text: "↻ Replay", onclick: () => { frame.src = src() + "&r=" + Date.now(); } })),
-      stage, now, options, h("h3", { class: "ovp-h", text: streamify ? "Your own link" : "Your own link for this server" }), linkBox, size);
+      stage, now, h("div", { class: "ovp-row" }, openGallery), gallery, options, h("h3", { class: "ovp-h", text: streamify ? "Your own link" : "Your own link for this server" }), linkBox, size);
     paintSegs(); frame.src = src(); sizeStage();
     if (window.ResizeObserver) new ResizeObserver(sizeStage).observe(stage);
     frame.addEventListener("load", pushNp);
