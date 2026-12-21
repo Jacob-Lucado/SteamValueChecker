@@ -417,7 +417,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
                 db.noteStreamifySeen(l.user_id, body?.twitch_id ? String(body.twitch_id) : null);
                 sweep();
                 const t = issue(l);
-                ok(res, { access_token: t, token_type: "Bearer", expires_in: ACCESS_TTL_S, uuid: l.uuid, name: db.getMeta?.(`sfyname:${l.user_id}`) ?? "" }); return true;
+                ok(res, { access_token: t, token_type: "Bearer", expires_in: ACCESS_TTL_S, uuid: l.uuid, name: db.getMeta?.(`sfyname:${l.user_id}`) ?? "", supporter: isPro(l.user_id) }); return true;
             }
             case "POST /webrequests/take": { // the app asks for new requests from the web request page every few seconds
                 const a = who(req);
