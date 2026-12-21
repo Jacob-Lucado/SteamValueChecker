@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.282", date: "2026-12-21", title: "A camera frame that moves to the music", items: [
+        "**Camera frame overlay.** A border for your webcam that swells and glows with the bass. Five styles (glow, an equalizer running round the edge, spinning neon, rainbow and rings on the beat), four shapes (rounded, square, circle and hexagon), and colors from a palette or each song's cover. Theme packs color it too.",
+    ] },
     { version: "2026.12.281", date: "2026-12-21", title: "Credits for the end of your stream", items: [
         "**End-of-stream credits.** For your outro scene: every song from this stream rolls past like movie credits, with the covers and who asked for each, the song and request totals, the top requesters and artists, and a thank-you to finish. Set the title, the thank-you line, the colors and the speed. Streamify only, since it rolls what you actually played.",
     ] },

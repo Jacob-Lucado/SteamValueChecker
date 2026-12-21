@@ -3274,3 +3274,4 @@ html.in-app #sidetab { display: none !important; }
 .ovp-btn.obs{background:linear-gradient(90deg,#4da3ff,#7c6cff);color:#fff}
 .sc-stage{position:relative;overflow:hidden;border-radius:12px}
 .sc-stage .ovp-frame{position:absolute;left:0;top:0;border:0}
+.cf-stage{aspect-ratio:16/9;height:auto}

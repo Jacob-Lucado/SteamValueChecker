@@ -200,7 +200,7 @@
         Object.assign(st, pk.st); save();
         for (const [k, s2] of sels) s2.value = String(st[k]);
         window.dispatchEvent(new CustomEvent("svc-theme", { detail: { ov: pk.ov, bot: Boolean(bot) } }));
-        st.hpal = pk.st.ppal; for (const [k, s2] of sels) s2.value = String(st[k]);
+        st.hpal = pk.st.ppal; cf.cpal2 = pk.st.pal; try { localStorage.setItem(KEY + "_cam", JSON.stringify(cf)); } catch { /* blocked */ } setTimeout(mPaint, 0); for (const [k, s2] of sels) s2.value = String(st[k]);
         st.vpal = st.apal = pk.st.ppal; for (const [k, s2] of sels) s2.value = String(st[k]);
         vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); setTimeout(sPaint, 300); toast(`${pk.name} is on. Your overlays already in OBS change too.`, "ok");
       } }, sw, h("b", { text: pk.name }), h("small", { text: pk.blurb }));
@@ -283,8 +283,26 @@
         h("label", { class: "ovp-check" }, crClear, " See-through background")),
       cLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene. A \"stream\" is every song with no gap of more than an hour and a half." }));
 
-    const el = h("div", null, packs, scene, lyrics, viz, pet, hype, vote, alerts, credits);
-    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); if (!bot) cPaint(); };
+    // the camera frame
+    const cf = { cshape: "round", cstyle: "glow", cpal2: "cover", cthick: 8, cradius: 28 };
+    try { Object.assign(cf, JSON.parse(localStorage.getItem(KEY + "_cam") || "{}")); } catch { /* fresh */ }
+    const camUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("shape", cf.cshape); p.set("style", cf.cstyle); p.set("pal", cf.cpal2); if (Number(cf.cthick) !== 8) p.set("thick", String(cf.cthick)); if (cf.cshape === "round" && Number(cf.cradius) !== 28) p.set("radius", String(cf.cradius)); return "/camframe?" + p; };
+    const mFrame = h("iframe", { class: "ovp-frame", title: "Camera frame preview", loading: "lazy" });
+    const mStage = h("div", { class: "ovp-stage cf-stage", "data-bg": "game" }, mFrame);
+    const mLink = linkRow(camUrl, "Camera frame");
+    const mPaint = () => { mFrame.src = camUrl(previewKind()); mLink.paint(); };
+    const cfSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(cf[key]) === v })); s2.addEventListener("change", () => { cf[key] = s2.value; try { localStorage.setItem(KEY + "_cam", JSON.stringify(cf)); } catch { /* blocked */ } mPaint(); }); return s2; };
+    const cam = h("div", { class: "panel" }, h("h3", { text: "Camera frame" }),
+      h("p", { class: "ovp-note", text: "A border for your webcam that moves to the music: it swells and glows with the bass and can take its colors from each song's cover. Add it as a browser source the same size as your camera and put it on top." }),
+      previewSeg(), mStage,
+      h("div", { class: "ovp-grid" }, field("Style", cfSel("cstyle", [["glow", "Glow"], ["eq", "Equalizer around the edge"], ["neon", "Spinning neon"], ["rainbow", "Rainbow"], ["rings", "Rings on the beat"]])),
+        field("Shape", cfSel("cshape", [["round", "Rounded"], ["rect", "Square corners"], ["circle", "Circle"], ["hex", "Hexagon"]])),
+        field("Colors", cfSel("cpal2", PALS.filter(p => p[0]))), field("Thickness", cfSel("cthick", [["4", "Thin"], ["8", "Normal"], ["14", "Thick"], ["22", "Chunky"]])),
+        field("Corner roundness", cfSel("cradius", [["12", "A little"], ["28", "Normal"], ["60", "Very round"]]))),
+      mLink.row);
+
+    const el = h("div", null, packs, scene, lyrics, viz, pet, hype, vote, alerts, cam, credits);
+    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); if (!bot) cPaint(); mPaint(); };
     all();
     const linked = id => { sid = id || null; all(); };
     // any change further down shows up in the scene preview and link
