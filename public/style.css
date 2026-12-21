@@ -3275,3 +3275,6 @@ html.in-app #sidetab { display: none !important; }
 .sc-stage{position:relative;overflow:hidden;border-radius:12px}
 .sc-stage .ovp-frame{position:absolute;left:0;top:0;border:0}
 .cf-stage{aspect-ratio:16/9;height:auto}
+.sfy-link{max-width:520px;margin:20px auto;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px}
+.sfy-code{font:800 2.4rem/1 Consolas,"Cascadia Mono",monospace;letter-spacing:.18em;padding:14px 22px;border-radius:14px;background:rgba(77,163,255,.1);border:1px dashed rgba(77,163,255,.5);color:var(--white,#fff);margin:6px 0}
+.sfy-done{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:2rem;font-weight:900;color:#fff;background:linear-gradient(135deg,#22c55e,#4da3ff)}

@@ -1250,7 +1250,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const profileRoutes = createProfileRoutes({ authorCard, bgLimit, config, cooldown, db, guildFor, isManager, isOwner, itad, mayPost, notifySocial, now, nowPlaying, profileEditorPayload, rest, session, slugOwner, socialRoutes, socialWrite, steamFetch, userRow });
     const playRoutes = createPlayRoutes({ arcadeRewards, guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow });
     const steamExtraRoutes = createSteamExtraRoutes({ db, session, managedGuild, cooldown, now });
-    const streamifyRoutes = createStreamifyRoutes({ db, session, cooldown, now, latestRelease: () => streamifyApi.latestRelease() });
+    const streamifyRoutes = createStreamifyRoutes({ db, session, cooldown, now, latestRelease: () => streamifyApi.latestRelease(), appLogin: streamifyApi.appLogin });
     const redeemRoutes = createRedeemRoutes({ adminExtraRoutes, botGuilds, codes, cooldown, db, dm, fortniteRoutes, indieRoutes, isOwner, itad, musicRoutes, now, overlayRoutes, serverRoutes, session, userRow, wishlistRoutes });
     const modRoutes = createModRoutes({ MOD_ACTION_PERM, MOD_PERMS, appealLimit, botIn, clientIp, config, cooldown, db, dm, hasGuildPerm, isManager, isOwner, md, modGuild, mod: moderation, modr, now, session, shield, guildFor });
     const miscRoutes = createMiscRoutes({ dm, PAGES, checkoutLimit, config, cooldown, db, isOwner, log, now, origin, publicSettings, referrals, remember, rest, session, square, supporters, topgg, userRow });
@@ -1299,6 +1299,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         else if (/^regions-[A-Za-z0-9_-]{6,16}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a giveaway region page
         else if (/^(town-\d{5,25}|towns)$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a Hometown
         else if (/^sfyreq-[A-Za-z0-9-]{8,64}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a streamer's song request page
+        else if (/^sfylink-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to approving the Streamify app's sign-in
         else if (next === "dock" || next === "streamify") setCookie(res, NEXT_COOKIE, next, 600); // back to the stream control panel or the Streamify page
         else if (/^page-[a-z][a-z-]{1,24}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to the page the Streamify app's Studio was on
         const state = randomBytes(24).toString("hex");
@@ -1414,6 +1415,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         { const pg = /^page-([a-z][a-z-]{1,24})$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (pg) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: `/${pg[1]}` }); } }
         if (cookies(req)[NEXT_COOKIE] === "dock") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/dock" }); }
         if (cookies(req)[NEXT_COOKIE] === "streamify") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/streamify" }); }
+        { const back = /^sfylink-([A-Z0-9]{4}-[A-Z0-9]{4})$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: `/link-app?code=${back[1]}` }); } }
         { const back = /^sfyreq-([A-Za-z0-9-]{8,64})$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: `/streamify/request/${back[1]}` }); } }
         { const back = /^town-(\d{5,25})$|^towns$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: back[1] ? `/town/${back[1]}` : "/town" }); } }
         send(res, 302, "", { Location: "/#/mypage" });

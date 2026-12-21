@@ -282,5 +282,35 @@
     if (d) app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."),
       hero, h("div", { class: "sfy-grid" }, h("div", {}, linkBox, nowBox, queueBox, reqBox, ovBox), h("div", {}, chatBox, viewersBox, statsBox, recapBox, aboutBox)));
   }
-  root.StreamifyUI = { view };
+  // Approving the Streamify app's sign-in: the app shows a code and opens this page; you check the code matches and link it.
+  async function linkView(ctx) {
+    const { api, app, busy, h, pageHead, state } = ctx;
+    const code = String(new URLSearchParams(location.search).get("code") || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 9);
+    const head = pageHead("Sign in to Streamify", "Link the Streamify app on your PC to your account.");
+    const card = h("div", { class: "panel sfy-link" });
+    app.replaceChildren(head, card);
+    const big = h("div", { class: "sfy-code", text: code || "????-????" });
+    if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) { card.replaceChildren(h("h3", { text: "No code here" }), h("p", { class: "muted", text: "Click Sign in in the Streamify app and it opens this page with your code." })); return; }
+    if (!state.me) {
+      card.replaceChildren(h("img", { src: "/streamify/logo.png", alt: "", class: "sfy-logo", width: "64", height: "64" }), h("h3", { text: "Sign in to link Streamify" }), big,
+        h("p", { class: "muted", text: "Make sure this code matches the one in Streamify, then sign in with Discord to link it." }),
+        h("a", { class: "btn blue", href: "/auth/login?next=sfylink-" + code, text: "Sign in with Discord" }));
+      return;
+    }
+    let info;
+    try { info = await api("/api/streamify/link-app?code=" + encodeURIComponent(code)); }
+    catch (e) { card.replaceChildren(h("h3", { text: "This code didn't work" }), h("p", { class: "muted", text: e.message })); return; }
+    const go = h("button", { class: "btn blue", type: "button", text: "Link this PC" });
+    const who = state.me.globalName || state.me.username || state.me.name || "your account";
+    go.addEventListener("click", () => busy(go, async () => {
+      await api("/api/streamify/link-app", { code });
+      card.replaceChildren(h("div", { class: "sfy-done", text: "✓" }), h("h3", { text: "Streamify is signed in" }),
+        h("p", { class: "muted", text: `${info.device} is linked to ${who}. Head back to Streamify, it picks this up by itself in a second or two. You can close this page.` }));
+    }));
+    card.replaceChildren(h("img", { src: "/streamify/logo.png", alt: "", class: "sfy-logo", width: "64", height: "64" }), h("h3", { text: `Link ${info.device} to ${who}?` }), big,
+      h("p", { class: "muted", text: "Check this code matches the one showing in Streamify. If you didn't just click Sign in in Streamify, close this page." }),
+      h("div", { class: "row" }, go),
+      h("p", { class: "muted small", text: "Signing in a new PC signs out any other PC using your Streamify account. Your history, overlays and links stay the same." }));
+  }
+  root.StreamifyUI = { view, linkView };
 })(window);

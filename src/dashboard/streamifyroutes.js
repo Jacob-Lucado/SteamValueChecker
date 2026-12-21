@@ -5,7 +5,7 @@ import { HttpError } from "./http.js";
 const DAY = 86400_000;
 const dayStart = ms => Math.floor(ms / DAY) * DAY;
 
-export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.now(), latestRelease }) {
+export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.now(), latestRelease, appLogin = null }) {
     const top = (userId, field, since, limit) => db.streamifyTop(userId, field, since, limit).map(r => {
         if (field === "requester") return { name: r.k, plays: r.n };
         const [title, artist] = String(r.k).split("\u001f");
@@ -64,6 +64,19 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
             const s = session(req);
             const undo = cooldown?.(s.userId, "streamifytoken");
             try { const { token } = db.createStreamifyToken(s.userId); return { token, ...overview(s.userId) }; }
+            catch (e) { undo?.(); throw e; }
+        },
+        // signing the Streamify app in from the site (it shows a code, you approve it here)
+        "GET /api/streamify/link-app": async (req, _b, url) => {
+            session(req);
+            const i = appLogin?.info(url.searchParams.get("code"));
+            if (!i) throw new HttpError(404, "That code has run out or was already used. Click Sign in in Streamify again for a new one.");
+            return i;
+        },
+        "POST /api/streamify/link-app": async (req, body) => {
+            const s = session(req);
+            const undo = cooldown?.(s.userId, "streamifytoken");
+            try { const r = appLogin.approve(body?.code, s.userId, s.globalName || s.username || "", () => db.createStreamifyToken(s.userId).token); return { ...r, ...overview(s.userId) }; }
             catch (e) { undo?.(); throw e; }
         },
         "POST /api/streamify/unlink": async req => {

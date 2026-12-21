@@ -113,6 +113,24 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     }
     const ok = (res, body = {}) => json(res, 200, body);
 
+    // ----- signing the app in: it gets a short code, you approve it on the site, it picks up its own token -----
+    // (like signing a TV or console into an account). Codes last ten minutes and work once.
+    const logins = new Map(); // code -> { device, name, at, token, who }
+    const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const newCode = () => { let c = ""; const b = randomBytes(8); for (let i = 0; i < 8; i++) c += LETTERS[b[i] % LETTERS.length]; return c.slice(0, 4) + "-" + c.slice(4); };
+    const sweepLogins = () => { const t = now(); for (const [k, v] of logins) if (t - v.at > 10 * 60_000) logins.delete(k); };
+    const appLogin = {
+        info(code) { sweepLogins(); const l = logins.get(String(code ?? "").toUpperCase()); return l && !l.token ? { device: l.name } : null; },
+        approve(code, userId, who, makeToken) {
+            sweepLogins();
+            const l = logins.get(String(code ?? "").toUpperCase());
+            if (!l || l.token) throw new HttpError(404, "That code has run out or was already used. Click Sign in in Streamify again for a new one.");
+            l.token = makeToken(); l.who = String(who || "").slice(0, 60);
+            if (l.who) db.setMeta?.(`sfyname:${userId}`, l.who);
+            return { device: l.name };
+        }
+    };
+
     // ----- the latest release on GitHub, for the update feed and the download button -----
     let rel = { at: 0, data: null };
     async function latestRelease() {
@@ -410,13 +428,30 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             case "GET /status": ok(res, { maintenance: false, message: "", until: null }); return true;
             case "GET /motd": ok(res, []); return true;
             case "POST /telemetry": ok(res, {}); return true;
+            case "POST /login/start": { // the app asks for a sign-in code
+                sweepLogins();
+                if (logins.size > 5000) throw new HttpError(503, "Too many sign-ins at once. Try again in a minute.");
+                let code = newCode(); while (logins.has(code)) code = newCode();
+                const device = randomBytes(24).toString("base64url");
+                logins.set(code, { device, name: String(body?.device_name ?? "Streamify").replace(/[\u0000-\u001f]/g, "").slice(0, 60) || "Streamify", at: now(), token: null, who: "" });
+                ok(res, { code, device, url: `${origin}/link-app?code=${encodeURIComponent(code)}`, interval: 2, expires_in: 600 }); return true;
+            }
+            case "POST /login/poll": { // and checks every couple of seconds whether you've approved it
+                sweepLogins();
+                const dev = String(body?.device ?? "");
+                const hit = [...logins].find(([, v]) => v.device === dev && dev.length > 20);
+                if (!hit) throw new HttpError(410, "This sign-in ran out. Start again.");
+                if (!hit[1].token) { ok(res, { pending: true }); return true; }
+                logins.delete(hit[0]);
+                ok(res, { token: hit[1].token, name: hit[1].who }); return true;
+            }
             case "POST /auth": {
                 const l = db.streamifyByToken(String(body?.token ?? ""));
                 if (!l) throw new HttpError(401, "That Streamify token isn't valid. Make a new one on your Streamify page.");
                 db.noteStreamifySeen(l.user_id, body?.twitch_id ? String(body.twitch_id) : null);
                 sweep();
                 const t = issue(l);
-                ok(res, { access_token: t, token_type: "Bearer", expires_in: ACCESS_TTL_S, uuid: l.uuid }); return true;
+                ok(res, { access_token: t, token_type: "Bearer", expires_in: ACCESS_TTL_S, uuid: l.uuid, name: db.getMeta?.(`sfyname:${l.user_id}`) ?? "" }); return true;
             }
             case "POST /webrequests/take": { // the app asks for new requests from the web request page every few seconds
                 const a = who(req);
@@ -494,7 +529,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         throw new HttpError(404, "Not found.");
     }
 
-    return { handle, latestRelease, lyricsForNp };
+    return { handle, latestRelease, lyricsForNp, appLogin };
 }
 
 /** A tight policy for our own self-contained pages: only their exact inline script and style may run. */

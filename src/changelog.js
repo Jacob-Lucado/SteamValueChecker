@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.284", date: "2026-12-21", title: "Sign in to Streamify with your account", items: [
+        "**No more copying tokens.** Click Sign in in the Streamify app, check the code matches on the page it opens, sign in with Discord and click Link this PC. Streamify picks it up by itself and shows who it's signed in as.",
+        "**Song changes stopped getting turned away.** The site-wide request limit was counting the app's sound levels, which used it up and blocked song updates and sign-ins. The app and overlays now only count against their own limits.",
+    ] },
     { version: "2026.12.283", date: "2026-12-21", title: "Up next, counting down", items: [
         "**Up next overlay.** In the last seconds of each song a card slides in with what's coming next and counts down to the change. It only shows when something's waiting in the queue. Pick how early it shows, where it sits and its colors. Works with Streamify and the music bot.",
     ] },
