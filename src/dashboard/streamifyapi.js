@@ -30,6 +30,10 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     // sign-ins have their own allowance, so a burst of them can't use up the one song updates rely on
     const authHits = new Map();
     const authLimit = { hit(ip) { const t = now(), arr = (authHits.get(ip) ?? []).filter(x => t - x < 60_000); arr.push(t); authHits.set(ip, arr); if (authHits.size > 5000) authHits.clear(); return arr.length > 30 ? { ok: false, retryAfterS: 30 } : { ok: true }; } };
+    // A signed-in app is counted per account, not per address: the streamer's OBS overlays and the app share one address,
+    // and overlay reconnects used to use up the allowance song changes need. Overlay feeds get their own per-address one.
+    const windowed = (max, retryS) => { const hits = new Map(); return { hit(k) { const t = now(), arr = (hits.get(k) ?? []).filter(x => t - x < 60_000); arr.push(t); hits.set(k, arr); if (hits.size > 5000) hits.clear(); return arr.length > max ? { ok: false, retryAfterS: retryS } : { ok: true }; } }; };
+    const appLimit = windowed(600, 10), feedLimit = windowed(120, 10);
     const help = createStreamifyHelp({ publicDir });
     const sweep = () => { const t = now(); for (const [k, v] of access) if (v.exp < t) access.delete(k); };
 
@@ -55,8 +59,8 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     function overlayFeed(req, res, url) {
         const sid = url.searchParams.get("sid") ?? "", l = db.streamifyByUuid(sid);
         if (!l) throw new HttpError(404, "This overlay link isn't valid any more. Copy it again from Overlay studio.");
-        const lim = limiter?.hit(clientIp(req));
-        if (lim && !lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
+        const lim = feedLimit.hit(clientIp(req));
+        if (!lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
         const mine = watchers.get(l.user_id) ?? new Set();
         if (openFeeds >= 300 || mine.size >= 6) throw new HttpError(429, "This overlay is open in too many places.");
         res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });
@@ -309,7 +313,9 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         // ----- the app's API -----
         const key = `${req.method} ${path.slice("/api/streamify/v1".length) || "/"}`;
         // sound levels come several times a second from a signed-in app, so they skip the per-address limit (they're checked against the token instead)
-        const lim = key === "POST /levels" ? null : key === "POST /auth" ? authLimit.hit(clientIp(req)) : limiter?.hit(clientIp(req));
+        const signedIn = key === "POST /levels" || key === "POST /auth" ? null : readToken(bearer(req));
+        // song changes never wait: a signed-in app's song upload isn't counted at all
+        const lim = key === "POST /levels" || (key === "POST /song" && signedIn) ? null : key === "POST /auth" ? authLimit.hit(clientIp(req)) : signedIn ? appLimit.hit(signedIn.userId) : limiter?.hit(clientIp(req));
         if (lim && !lim.ok) throw new HttpError(429, `Slow down. Try again in ${lim.retryAfterS}s.`);
         const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readJson(req, path.endsWith("/user_settings") ? MAX_SETTINGS_CHARS + 10_000 : 64_000) : {};
 
