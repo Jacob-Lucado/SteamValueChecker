@@ -3251,3 +3251,10 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .sfy-vart { width: 32px; height: 32px; border-radius: 6px; object-fit: cover; display: grid; place-items: center; background: var(--panel-2, #1b2638); }
 .sfy-vdetail textarea { width: 100%; margin: 8px 0; }
 .chip.on { background: rgba(124,108,255,.3); border-color: #a596ff; color: #fff; }
+
+/* inside the Streamify app's Studio page: the app supplies the menu */
+html.in-app .topbar, html.in-app .sidenav, html.in-app .sidescrim, html.in-app .footer, html.in-app .hubbar, html.in-app .site-notice { display: none !important; }
+html.in-app body > main, html.in-app body.has-side > main { margin-left: 0 !important; margin-top: 0; }
+html.in-app body.has-side > main.page { padding-left: 24px; padding-right: 24px; max-width: none; }
+html.in-app body { --tbh: 0px; }
+html.in-app .page { padding-top: 16px; }
