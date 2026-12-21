@@ -551,6 +551,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             const rq = t?.requestedBy && !t.auto ? requesterName(gid, t.requestedBy) : "";
             const body = t ? { on: Boolean(st.active), playing: Boolean(st.playing), paused: Boolean(st.paused), id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? "").slice(0, 150), artist: String(t.artist ?? "").slice(0, 80), thumb: typeof t.thumb === "string" && t.thumb.startsWith("https://") ? t.thumb : null, duration: t.live ? 0 : Number(t.duration) || 0, live: Boolean(t.live), position: st.position ?? 0, next: st.next?.[0]?.title ? String(st.next[0].title).slice(0, 100) : null, auto: Boolean(t.auto), volume: st.volume ?? null, requester: rq }
                 : { on: false, playing: false };
+            body.pro = Number(db.getMeta("supporter:" + ov.user_id)) > now(); // supporter looks show while the pass is on
             return body;
         };
         // A link made through the streamer role stops working soon after the role is taken away. (Managers and the bot owner keep theirs until they reset it.)

@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.285", date: "2026-12-21", title: "Supporter looks for your stream", items: [
+        "**Four supporter looks for the now-playing card:** Holo foil, Liquid chrome, Aurora and Gold record. Plus two lyric styles (Spotlight and Holo 3D), two camera frames (Plasma and Orbiting sparks) and four theme packs that put them together. They're marked ✦ in Overlay studio.",
+        "Anyone can try them in the previews. They show on stream while you have a supporter pass, and if a pass ends the overlay switches to a free look by itself, so nothing breaks mid-stream.",
+        "**Streamify allowances:** a signed-in app gets 600 calls a minute (it normally uses well under 100), and supporters get three times that. Song changes are never limited.",
+    ] },
     { version: "2026.12.284", date: "2026-12-21", title: "Sign in to Streamify with your account", items: [
         "**No more copying tokens.** Click Sign in in the Streamify app, check the code matches on the page it opens, sign in with Discord and click Link this PC. Streamify picks it up by itself and shows who it's signed in as.",
         "**Song changes stopped getting turned away.** The site-wide request limit was counting the app's sound levels, which used it up and blocked song updates and sign-ins. The app and overlays now only count against their own limits.",

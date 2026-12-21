@@ -56,7 +56,7 @@ export function createMusicRoutes(ctx) {
         "GET /api/music/overlay": async (req, _b, url) => {
             const s = session(req), g = await streamAccess(s, url.searchParams.get("guild"));
             const o = db.getOverlay(g.id, s.userId);
-            return { on: Boolean(o), token: o?.token ?? null, base: musicOrigin ? musicOrigin + "/overlay" : origin + "/overlay" };
+            return { on: Boolean(o), token: o?.token ?? null, base: musicOrigin ? musicOrigin + "/overlay" : origin + "/overlay", supporter: Number(db.getMeta("supporter:" + s.userId)) > Date.now() };
         },
         "POST /api/music/overlay": async (req, body) => {
             const s = session(req), g = await streamAccess(s, body.guild_id);

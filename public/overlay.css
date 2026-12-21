@@ -212,3 +212,50 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 .ov[data-style="headline"] .artist { font-size: 24px; font-weight: 700; color: #fff; opacity: .85; text-shadow: 0 3px 16px rgba(0, 0, 0, .75); }
 .ov[data-style="headline"] .next { color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .8); }
 .ov[data-style="headline"] .prog { position: relative; width: 100%; margin-top: 10px; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, .18); }
+
+/* ===== Supporter looks: they show on stream while a supporter pass is active (everyone can preview them) ===== */
+
+/* holo foil: an iridescent card with a sheen that keeps sweeping across */
+.ov[data-style="holo"] { --text: #1a1030; --muted: #4a3a66; }
+.ov[data-style="holo"] .card { width: 500px; border: 0; border-radius: 22px; box-shadow: 0 14px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .6) inset; }
+.ov[data-style="holo"] .card::before { background: linear-gradient(115deg, #ff9de6, #9ad7ff 25%, #b6ffcf 50%, #ffe59a 75%, #ff9de6); background-size: 300% 300%; animation: holo 7s linear infinite; opacity: .95; }
+.ov[data-style="holo"] .reels { display: block; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .7) 45%, transparent 60%); background-size: 260% 100%; animation: sheen 3.6s ease-in-out infinite; mix-blend-mode: soft-light; }
+.ov[data-style="holo"] .reels i { display: none; }
+.ov[data-style="holo"] .label { color: #7a2fd6; }
+.ov[data-style="holo"] .art-wrap { box-shadow: 0 0 0 3px rgba(255, 255, 255, .85), 0 8px 22px rgba(60, 20, 110, .35); }
+.ov[data-style="holo"] .viz { mix-blend-mode: multiply; opacity: .35; }
+.ov[data-style="holo"] .prog { background: rgba(60, 20, 110, .12); }
+@keyframes holo { to { background-position: 300% 0; } }
+@keyframes sheen { 0% { background-position: 130% 0; } 60%, 100% { background-position: -130% 0; } }
+
+/* liquid chrome: brushed metal, a chrome ring round the cover and metallic type */
+.ov[data-style="chrome"] { --text: #12161c; --muted: #39424d; }
+.ov[data-style="chrome"] .card { width: 500px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .8); box-shadow: 0 16px 40px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .9); }
+.ov[data-style="chrome"] .card::before { background: linear-gradient(180deg, #f6f8fa 0%, #c3cad2 38%, #eef1f4 50%, #9ba4ae 62%, #dde2e7 100%); opacity: 1; }
+.ov[data-style="chrome"] .reels { display: block; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .08) 0 1px, transparent 1px 3px), linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .8) 48%, transparent 58%); background-size: auto, 260% 100%; animation: sheen 5s ease-in-out infinite; mix-blend-mode: overlay; }
+.ov[data-style="chrome"] .reels i { display: none; }
+.ov[data-style="chrome"] .art-wrap { box-shadow: 0 0 0 4px #e9edf1, 0 0 0 6px #8c96a1, 0 10px 24px rgba(0, 0, 0, .45); }
+.ov[data-style="chrome"] .title { background: linear-gradient(180deg, #2b323b, #0b0e12 60%, #4b5560); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ov[data-style="chrome"] .label { color: #2b323b; }
+.ov[data-style="chrome"] .viz { opacity: .22; mix-blend-mode: multiply; }
+
+/* aurora: a dark card with northern lights drifting behind the song in the palette's colors */
+.ov[data-style="aurora"] .card { width: 520px; min-height: 130px; border-radius: 24px; border-color: rgba(255, 255, 255, .14); overflow: hidden; }
+.ov[data-style="aurora"] .card::before { background: #05070d; opacity: .92; }
+.ov[data-style="aurora"] .reels { display: block; position: absolute; inset: -40%; z-index: 0; pointer-events: none; background: radial-gradient(40% 50% at 30% 40%, var(--accent), transparent 70%), radial-gradient(35% 45% at 70% 60%, var(--accent2), transparent 70%), radial-gradient(30% 40% at 50% 30%, #2ef2b5, transparent 70%); filter: blur(28px); opacity: .55; animation: aur 12s ease-in-out infinite alternate; }
+.ov[data-style="aurora"] .reels i { display: none; }
+.ov[data-style="aurora"] .art-wrap { border-radius: 18px; box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 60%, transparent); }
+.ov[data-style="aurora"] .viz { opacity: .35; mix-blend-mode: screen; }
+@keyframes aur { 0% { transform: rotate(0) translate(0, 0); } 50% { transform: rotate(20deg) translate(4%, -3%); } 100% { transform: rotate(-12deg) translate(-4%, 3%); } }
+
+/* gold record: a spinning gold disc on black with gold lettering */
+.ov[data-style="goldrecord"] { --text: #fff4d6; --muted: #cdb27a; }
+.ov[data-style="goldrecord"] .card { width: 500px; min-height: 140px; padding: 14px 22px 14px 14px; border-radius: 26px; border: 1px solid rgba(245, 197, 66, .55); box-shadow: 0 14px 40px rgba(0, 0, 0, .55), 0 0 24px rgba(245, 197, 66, .15); }
+.ov[data-style="goldrecord"] .card::before { background: linear-gradient(135deg, #0e0b05, #1d1606); opacity: .96; }
+.ov[data-style="goldrecord"] .art-wrap { width: 112px; height: 112px; border-radius: 50%; box-shadow: 0 0 0 6px #b8860b, 0 0 0 8px #f5c542, 0 0 26px rgba(245, 197, 66, .55); animation: spin 6s linear infinite; animation-play-state: paused; }
+.ov.in:not(.paused)[data-style="goldrecord"] .art-wrap { animation-play-state: running; }
+.ov[data-style="goldrecord"] .art-wrap::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: 50%; background: radial-gradient(circle, #0e0b05 0 7%, #f5c542 7.5% 12%, transparent 12.5%), repeating-radial-gradient(circle, rgba(245, 197, 66, .12) 0 1px, transparent 1px 4px), conic-gradient(from 0deg, transparent 0 40deg, rgba(255, 236, 170, .35) 60deg, transparent 80deg 220deg, rgba(255, 236, 170, .25) 240deg, transparent 260deg); }
+.ov[data-style="goldrecord"] .title { background: linear-gradient(180deg, #fff1b8, #f5c542 55%, #b8860b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ov[data-style="goldrecord"] .label { color: #f5c542; }
+.ov[data-style="goldrecord"] .prog i { background: linear-gradient(90deg, #b8860b, #f5c542, #fff1b8); box-shadow: 0 0 12px #f5c542; }
+.ov[data-style="goldrecord"] .eq i { background: linear-gradient(180deg, #fff1b8, #f5c542); }

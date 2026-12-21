@@ -2,8 +2,8 @@
 // It is used by the music studio's Stream tab and the dashboard's Music page, so both look and work the same.
 (() => {
   const DEFAULTS = { style: "card", theme: "dark", accent: "4da3ff", scale: 1, anchor: "bl", art: 1, progress: 1, viz: 1, label: 1, next: 0, bg: 100, opacity: 100, preview: "live", backdrop: "checker", view: "close", mode: "always", hold: 10, pause: 6, pal: "", vs: "bars", w: 0 };
-  const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100], capsule: [580, 120], split: [610, 190], backdrop: [570, 180], ring: [530, 160], cassette: [550, 190], island: [480, 110] , polaroid: [330, 420], glitch: [540, 150], crt: [570, 170], headline: [940, 200] };
-  const LOOKS = [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["backdrop", "Blurred cover"], ["ring", "Beat ring"], ["capsule", "Capsule"], ["split", "Split"], ["cassette", "Cassette"], ["island", "Island"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"], ["polaroid", "Polaroid"], ["glitch", "Glitch"], ["crt", "Old TV"], ["headline", "Headline (no card)"]];
+  const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100], capsule: [580, 120], split: [610, 190], backdrop: [570, 180], ring: [530, 160], cassette: [550, 190], island: [480, 110] , polaroid: [330, 420], glitch: [540, 150], crt: [570, 170], headline: [940, 200] , holo: [540, 150], chrome: [540, 150], aurora: [560, 170], goldrecord: [540, 180] };
+  const LOOKS = [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["backdrop", "Blurred cover"], ["ring", "Beat ring"], ["capsule", "Capsule"], ["split", "Split"], ["cassette", "Cassette"], ["island", "Island"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"], ["polaroid", "Polaroid"], ["glitch", "Glitch"], ["crt", "Old TV"], ["headline", "Headline (no card)"], ["holo", "✦ Holo foil (Supporter)"], ["chrome", "✦ Liquid chrome (Supporter)"], ["aurora", "✦ Aurora (Supporter)"], ["goldrecord", "✦ Gold record (Supporter)"]];
   const PALS = [["", "Use my accent color"], ["cover", "Match each song's cover"], ["midnight", "Midnight"], ["daylight", "Daylight"], ["mono", "Mono"], ["sunset", "Sunset"], ["synthwave", "Synthwave"], ["ocean", "Ocean"], ["forest", "Forest"], ["candy", "Candy"], ["gold", "Gold"], ["steam", "Steam"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"], ["christmas", "Christmas"], ["halloween", "Halloween"]];
   const SHAPES = [["bars", "Bars"], ["mirror", "Mirror"], ["peaks", "Bars with falling peaks"], ["blocks", "LED blocks"], ["dots", "Dot matrix"], ["wave", "Wave"], ["ribbon", "Ribbons"], ["area", "Mountain"], ["glow", "Glow line"], ["spikes", "Spikes"], ["circle", "Circle"], ["meter", "Level meter"], ["blast", "Bass blast (whole card)"]];
   const BOOLEAN_ATTRS = new Set(["hidden", "disabled", "checked", "selected", "readonly"]);
@@ -63,10 +63,14 @@
     { id: "crt", name: "Late Night TV", blurb: "A glowing green old TV, a meter and typed-out lyrics", c: ["#b7ff9a", "#4ade80"], ov: { style: "crt", pal: "forest", vs: "meter" }, st: { scene: "skyline", pal: "forest", pet: "robot", ppal: "forest", lstyle: "type", lpal: "forest", lfont: "mono" } },
     { id: "glitch", name: "Glitchcore", blurb: "Chromatic split, warp speed and neon lyrics", c: ["#ff2fd1", "#8f3cff"], ov: { style: "glitch", pal: "synthwave", vs: "spikes" }, st: { scene: "warp", pal: "synthwave", pet: "alien", ppal: "synthwave", lstyle: "neon", lpal: "synthwave", lfont: "display" } },
     { id: "polaroid", name: "Scrapbook", blurb: "A pinned-up polaroid, soft colors and words that pop in", c: ["#f6a6c1", "#7bd88f"], ov: { style: "polaroid", pal: "spring", vs: "bars" }, st: { scene: "cover", pal: "spring", pet: "bunny", ppal: "spring", lstyle: "bounce", lpal: "spring", lfont: "rounded" } },
+    { id: "holodream", pro: true, name: "✦ Holo Dream", blurb: "Iridescent foil, holographic 3D lyrics and a plasma camera frame", c: ["#ff9de6", "#9ad7ff"], ov: { style: "holo", pal: "candy", vs: "glow" }, cam: "plasma", st: { scene: "kaleido", pal: "candy", pet: "bunny", ppal: "candy", lstyle: "chroma", lpal: "candy", lfont: "rounded" } },
+    { id: "chrome", pro: true, name: "✦ Chrome Night", blurb: "Liquid chrome, a stage spotlight on the lyrics, sparks round your camera", c: ["#e9edf1", "#6b737c"], ov: { style: "chrome", pal: "mono", vs: "mirror" }, cam: "orbit", st: { scene: "skyline", pal: "mono", pet: "robot", ppal: "mono", lstyle: "spotlight", lpal: "mono", lfont: "display" } },
+    { id: "goldstd", pro: true, name: "✦ Gold Standard", blurb: "A spinning gold record, gold lyrics in the spotlight", c: ["#f5c542", "#b8860b"], ov: { style: "goldrecord", pal: "gold", vs: "area" }, cam: "orbit", st: { scene: "orbit", pal: "gold", pet: "fox", ppal: "gold", lstyle: "spotlight", lpal: "gold", lfont: "serif" } },
+    { id: "northern", pro: true, name: "✦ Northern Lights", blurb: "Aurora card and scene, holo lyrics, a plasma frame", c: ["#2ef2b5", "#3b82f6"], ov: { style: "aurora", pal: "ocean", vs: "wave" }, cam: "plasma", st: { scene: "aurora", pal: "ocean", pet: "penguin", ppal: "ocean", lstyle: "chroma", lpal: "ocean", lfont: "sans" } },
     { id: "season", name: "This season", blurb: "Colors for the time of year, changing on their own next season", c: ["#e63946", "#2a9d5c"], ov: { style: "split", pal: SEASON, vs: "peaks" }, st: { scene: "fountain", pal: SEASON, pet: "cat", ppal: SEASON, lstyle: "scroll", lpal: SEASON, lfont: "rounded" } }
   ];
 
-  const LYRIC_STYLES = [["scroll", "Scrolling list"], ["karaoke", "Karaoke fill"], ["single", "Subtitles"], ["bounce", "Words pop in"], ["neon", "Neon sign"], ["type", "Typewriter"], ["wave", "Wave"]];
+  const LYRIC_STYLES = [["scroll", "Scrolling list"], ["karaoke", "Karaoke fill"], ["single", "Subtitles"], ["bounce", "Words pop in"], ["neon", "Neon sign"], ["type", "Typewriter"], ["wave", "Wave"], ["spotlight", "✦ Spotlight (Supporter)"], ["chroma", "✦ Holo 3D (Supporter)"]];
   const FONTS = [["sans", "Clean"], ["rounded", "Rounded"], ["serif", "Classic serif"], ["mono", "Code"], ["display", "Big and bold"]];
 
   window.SvcStagePanels = function stage({ api, toast, bot = null }) {
@@ -200,13 +204,20 @@
         Object.assign(st, pk.st); save();
         for (const [k, s2] of sels) s2.value = String(st[k]);
         window.dispatchEvent(new CustomEvent("svc-theme", { detail: { ov: pk.ov, bot: Boolean(bot) } }));
-        st.hpal = pk.st.ppal; cf.cpal2 = pk.st.pal; try { localStorage.setItem(KEY + "_cam", JSON.stringify(cf)); } catch { /* blocked */ } setTimeout(mPaint, 0); for (const [k, s2] of sels) s2.value = String(st[k]);
+        st.hpal = pk.st.ppal; cf.cpal2 = pk.st.pal; if (pk.cam) cf.cstyle = pk.cam; try { localStorage.setItem(KEY + "_cam", JSON.stringify(cf)); } catch { /* blocked */ } setTimeout(mPaint, 0); for (const [k, s2] of sels) s2.value = String(st[k]);
         st.vpal = st.apal = pk.st.ppal; for (const [k, s2] of sels) s2.value = String(st[k]);
         vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); setTimeout(sPaint, 300); toast(`${pk.name} is on. Your overlays already in OBS change too.`, "ok");
       } }, sw, h("b", { text: pk.name }), h("small", { text: pk.blurb }));
     }));
+    // supporter looks: everyone can try them in the previews, they show on stream while a supporter pass is active
+    const proNote = h("div", { class: "notice pk-pro", hidden: true });
+    const paintPro = on => {
+      proNote.hidden = false; proNote.classList.toggle("on", on);
+      proNote.replaceChildren(on ? h("span", { text: "✦ Supporter looks are unlocked on your stream. Thanks for supporting!" })
+        : h("span", null, "✦ marks Supporter looks: the holo, chrome, aurora and gold designs, two lyric styles, two camera frames and four theme packs. Try them all in the previews; they show on stream while you have a supporter pass. ", h("a", { href: "/tip", text: "Get a pass" })));
+    };
     const packs = h("div", { class: "panel" }, h("h3", { text: "Theme packs" }),
-      h("p", { class: "ovp-note", text: "One click styles everything to match: the now-playing card, the visualizer, the lyrics and the pet. Your links stay the same, so whatever's already in OBS picks up the new look next time it loads." }), packRow);
+      h("p", { class: "ovp-note", text: "One click styles everything to match: the now-playing card, the visualizer, the lyrics and the pet. Your links stay the same, so whatever's already in OBS picks up the new look next time it loads." }), proNote, packRow);
 
     // the hype meter
     const hFrame = h("iframe", { class: "ovp-frame", title: "Hype meter preview", loading: "lazy" });
@@ -295,7 +306,7 @@
     const cam = h("div", { class: "panel" }, h("h3", { text: "Camera frame" }),
       h("p", { class: "ovp-note", text: "A border for your webcam that moves to the music: it swells and glows with the bass and can take its colors from each song's cover. Add it as a browser source the same size as your camera and put it on top." }),
       previewSeg(), mStage,
-      h("div", { class: "ovp-grid" }, field("Style", cfSel("cstyle", [["glow", "Glow"], ["eq", "Equalizer around the edge"], ["neon", "Spinning neon"], ["rainbow", "Rainbow"], ["rings", "Rings on the beat"]])),
+      h("div", { class: "ovp-grid" }, field("Style", cfSel("cstyle", [["glow", "Glow"], ["eq", "Equalizer around the edge"], ["neon", "Spinning neon"], ["rainbow", "Rainbow"], ["rings", "Rings on the beat"], ["plasma", "✦ Plasma (Supporter)"], ["orbit", "✦ Orbiting sparks (Supporter)"]])),
         field("Shape", cfSel("cshape", [["round", "Rounded"], ["rect", "Square corners"], ["circle", "Circle"], ["hex", "Hexagon"]])),
         field("Colors", cfSel("cpal2", PALS.filter(p => p[0]))), field("Thickness", cfSel("cthick", [["4", "Thin"], ["8", "Normal"], ["14", "Thick"], ["22", "Chunky"]])),
         field("Corner roundness", cfSel("cradius", [["12", "A little"], ["28", "Normal"], ["60", "Very round"]]))),
@@ -326,9 +337,9 @@
     el.addEventListener("change", e => { if (!scene.contains(e.target)) setTimeout(sPaint, 50); });
     window.addEventListener("svc-np-changed", () => { if (el.isConnected) sPaint(); });
     if (bot) {
-      api("/api/music/overlay?guild=" + encodeURIComponent(bot.getGuild())).then(r => { linked(r.on ? r.token : null); if (!r.on) el.prepend(h("div", { class: "notice", text: "Create your overlay link above first. These get links of their own from it. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
+      api("/api/music/overlay?guild=" + encodeURIComponent(bot.getGuild())).then(r => { linked(r.on ? r.token : null); paintPro(Boolean(r.supporter)); if (!r.on) el.prepend(h("div", { class: "notice", text: "Create your overlay link above first. These get links of their own from it. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
     } else {
-      api("/api/streamify").then(r => { linked(r.overlayId); if (!sid) el.prepend(h("div", { class: "notice", text: "Link the Streamify app to get your own links. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
+      api("/api/streamify").then(r => { linked(r.overlayId); paintPro(Boolean(r.supporter)); if (!sid) el.prepend(h("div", { class: "notice", text: "Link the Streamify app to get your own links. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
     }
     return el;
   };

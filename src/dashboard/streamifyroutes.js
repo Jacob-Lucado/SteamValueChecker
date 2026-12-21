@@ -15,6 +15,7 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
         const l = db.streamifyLink(userId), t = now();
         const np = db.streamifyNow(userId);
         return {
+            supporter: Number(db.getMeta("supporter:" + userId)) > t,
             linked: Boolean(l),
             link: l ? { hint: l.token_hint, created: l.created, lastSeen: l.last_seen ?? null, twitch: Boolean(l.twitch_id) } : null,
             // Ties the now-playing overlay to this account. It's the same id the app's song request widget has always used.

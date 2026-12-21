@@ -9,7 +9,7 @@
   const pick = (k, list, d) => (list.includes(q.get(k)) ? q.get(k) : d);
   const cfg = {
     token: q.get("token") || "", sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", demo: q.has("demo") && q.get("demo") !== "0",
-    style: pick("style", ["card", "minimal", "bar", "square", "vinyl", "neon", "poster", "ticker", "compact", "capsule", "split", "backdrop", "ring", "cassette", "island", "polaroid", "glitch", "crt", "headline"], "card"), theme: pick("theme", ["dark", "light", "glass", "clear"], "dark"),
+    style: pick("style", ["card", "minimal", "bar", "square", "vinyl", "neon", "poster", "ticker", "compact", "capsule", "split", "backdrop", "ring", "cassette", "island", "polaroid", "glitch", "crt", "headline", "holo", "chrome", "aurora", "goldrecord"], "card"), theme: pick("theme", ["dark", "light", "glass", "clear"], "dark"),
     accent: hex("accent", "#4da3ff"), accent2: hex("accent2", "#7c6cff"), scale: num("scale", 1, 0.5, 3),
     anchor: pick("anchor", ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"], "bl"),
     progress: flag("progress", true), viz: flag("viz", true), art: flag("art", true), label: flag("label", true), next: flag("next", false),
@@ -85,7 +85,11 @@
     root.classList.remove("shine"); void root.offsetWidth; root.classList.add("shine");
     setTimeout(apply, 280);
   }
+  // Supporter looks show while the streamer's supporter pass is active; otherwise the card quietly uses the plain look.
+  // (Previews and the demo always show them, so anyone can try them on.)
+  const PRO = ["holo", "chrome", "aurora", "goldrecord"];
   function onNp(n) {
+    if (PRO.includes(cfg.style) && n && n.pro !== undefined && !cfg.demo) root.dataset.style = n.pro ? cfg.style : "card";
     const wasId = song.id;
     if (!n.on || !n.id) { // nothing playing: let the card go
       song.playing = false; clearTimeout(pausedTimer); if (!offTimer) offTimer = later(() => { offTimer = 0; hide(); }, 1.2); return;

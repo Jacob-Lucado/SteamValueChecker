@@ -5,7 +5,7 @@
   "use strict";
   const q = new URLSearchParams(location.search);
   const pick = (k, list, d) => (list.includes(q.get(k)) ? q.get(k) : d);
-  const STYLES = ["scroll", "karaoke", "single", "bounce", "neon", "type", "wave"];
+  const STYLES = ["scroll", "karaoke", "single", "bounce", "neon", "type", "wave", "spotlight", "chroma"], PRO = ["spotlight", "chroma"];
   const cfg = {
     sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", token: (q.get("token") || "").slice(0, 200), demo: q.has("demo") && q.get("demo") !== "0",
     style: pick("style", STYLES, "scroll"), pal: q.get("pal") === "cover" ? "cover" : pick("pal", Object.keys(VizKit.PALETTES), "midnight"),
@@ -45,7 +45,11 @@
       built = ""; frame();
     } catch { /* stays quiet until the next song */ }
   }
+  // supporter styles show while the streamer's pass is active; otherwise the lyrics use the plain subtitles
+  let shownStyle = cfg.style;
+  const useStyle = st => { if (st === shownStyle) return; body.classList.remove("s-" + shownStyle); body.classList.add("s-" + st); shownStyle = st; built = ""; lastIdx = -2; };
   function onNp(n) {
+    if (PRO.includes(cfg.style) && n.pro !== undefined && !cfg.demo) useStyle(n.pro ? cfg.style : "single");
     const on = Boolean(n.on && n.id);
     clock.pos = (Number(n.position) || 0) * 1000; clock.at = performance.now(); clock.playing = on && Boolean(n.playing) && !n.paused;
     body.classList.toggle("paused", on && !clock.playing);
@@ -66,7 +70,7 @@
     body.classList.toggle("gone", !has);
     if (!has) { if (built !== "none") { box.innerHTML = ""; built = "none"; } return; }
     const t = nowMs(), i = lineAt(t), into = i >= 0 ? t - song.lines[i][0] : 0, k = Math.max(0, Math.min(1, into / lenOf(i)));
-    const st = cfg.style;
+    const st = shownStyle;
     if (st === "scroll") {
       if (built !== song.id) { box.innerHTML = `<div class="list">${song.lines.map(l => `<div class="ln">${esc(l[1] || "♪")}</div>`).join("")}</div>`; listEl = box.firstChild; built = song.id; lastIdx = -2; }
       if (i !== lastIdx) {
@@ -89,6 +93,7 @@
     }
     if (i < 0) return;
     const text = shown(i);
+    if (st === "spotlight") { const l = box.querySelector(".ln"); if (l) l.style.setProperty("--k", (k * 100).toFixed(1) + "%"); }
     if (st === "karaoke") { const f = box.querySelector(".fill"); if (f) f.style.width = (k * 100).toFixed(1) + "%"; }
     else if (st === "bounce") { const ws = box.querySelectorAll(".w"), n = ws.length; ws.forEach((w, j) => { const on = k * 1.15 >= j / n; w.classList.toggle("on", on); w.classList.toggle("now", on && k * 1.15 < (j + 1) / n); }); }
     else if (st === "type") { const tx = box.querySelector(".tx"); if (tx) tx.textContent = text.slice(0, Math.ceil(text.length * Math.min(1, k / 0.6))); }

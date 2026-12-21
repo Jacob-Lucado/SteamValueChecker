@@ -1,5 +1,5 @@
 // Supporters: a pass from the Square checkout, or one the owner hands out, gives a Supporter role in the home server,
-// a badge on the profile page and a bit more XP, for as long as the pass lasts. Nothing in the bot is locked behind it.
+// a badge on the profile page, a bit more XP, the supporter stream overlay looks and a higher Streamify app allowance, for as long as the pass lasts.
 import { pushEvent, readEvents } from "./adminlog.js";
 import { PLANS, SUPPORTER_XP_BOOST } from "./square.js";
 import { supporterThanks, supporterReminder, giftSentEmbed } from "./render.js";

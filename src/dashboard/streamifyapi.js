@@ -33,7 +33,9 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     // A signed-in app is counted per account, not per address: the streamer's OBS overlays and the app share one address,
     // and overlay reconnects used to use up the allowance song changes need. Overlay feeds get their own per-address one.
     const windowed = (max, retryS) => { const hits = new Map(); return { hit(k) { const t = now(), arr = (hits.get(k) ?? []).filter(x => t - x < 60_000); arr.push(t); hits.set(k, arr); if (hits.size > 5000) hits.clear(); return arr.length > max ? { ok: false, retryAfterS: retryS } : { ok: true }; } }; };
-    const appLimit = windowed(600, 10), feedLimit = windowed(120, 10);
+    // a signed-in app gets 600 calls a minute (it normally uses well under 100); supporters get three times that. Song changes are never counted.
+    const appLimit = windowed(600, 10), proLimit = windowed(1800, 10), feedLimit = windowed(120, 10);
+    const isPro = uid => Number(db.getMeta?.("supporter:" + uid)) > now();
     const help = createStreamifyHelp({ publicDir });
     const sweep = () => { const t = now(); for (const [k, v] of access) if (v.exp < t) access.delete(k); };
 
@@ -42,14 +44,14 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     let openFeeds = 0;
     function npFor(userId) {
         const r = db.streamifyNow(userId);
-        if (!r?.title) return { on: false, playing: false };
+        if (!r?.title) return { on: false, playing: false, pro: isPro(userId) };
         const t = now(), dur = (Number(r.duration_ms) || 0) / 1000, from = (Number(r.progress_ms) || 0) / 1000, playing = r.playing !== 0;
         // The app only checks in when the song changes, so once a song should have ended a good while ago, the music has stopped
         const quiet = dur ? t - r.at > Math.max(0, dur - from) * 1000 + 90_000 : t - r.at > 10 * 60_000;
-        if (quiet) return { on: false, playing: false };
+        if (quiet) return { on: false, playing: false, pro: isPro(userId) };
         const next = r.next?.title ? (r.next.artist ? `${r.next.title} by ${r.next.artist}` : r.next.title) : "";
         return { on: true, playing, paused: !playing, id: `${r.title}|${r.artist}`, title: r.title.slice(0, 150), artist: r.artist.slice(0, 80), thumb: r.cover ?? "",
-            duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false, requester: String(r.requester ?? "").slice(0, 40) };
+            pro: isPro(userId), duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false, requester: String(r.requester ?? "").slice(0, 40) };
     }
     const pushNow = userId => { for (const f of watchers.get(userId) ?? []) f(); };
     // Sound levels from the app (24 bands, about 47 frames a second), passed straight on to overlays that draw a visualizer.
@@ -413,7 +415,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         // sound levels come several times a second from a signed-in app, so they skip the per-address limit (they're checked against the token instead)
         const signedIn = key === "POST /levels" || key === "POST /auth" ? null : readToken(bearer(req));
         // song changes never wait: a signed-in app's song upload isn't counted at all
-        const lim = key === "POST /levels" || (key === "POST /song" && signedIn) ? null : key === "POST /auth" ? authLimit.hit(clientIp(req)) : signedIn ? appLimit.hit(signedIn.userId) : limiter?.hit(clientIp(req));
+        const lim = key === "POST /levels" || (key === "POST /song" && signedIn) ? null : key === "POST /auth" ? authLimit.hit(clientIp(req)) : signedIn ? (isPro(signedIn.userId) ? proLimit : appLimit).hit(signedIn.userId) : limiter?.hit(clientIp(req));
         if (lim && !lim.ok) throw new HttpError(429, `Slow down. Try again in ${lim.retryAfterS}s.`);
         const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readJson(req, path.endsWith("/user_settings") ? MAX_SETTINGS_CHARS + 10_000 : 64_000) : {};
 

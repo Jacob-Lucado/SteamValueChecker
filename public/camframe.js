@@ -7,7 +7,7 @@
   const pick = (k, list, d) => (list.includes(q.get(k)) ? q.get(k) : d);
   const cfg = {
     sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", token: (q.get("token") || "").slice(0, 200), demo: q.has("demo") && q.get("demo") !== "0",
-    shape: pick("shape", ["round", "rect", "circle", "hex"], "round"), style: pick("style", ["glow", "eq", "neon", "rainbow", "rings"], "glow"),
+    shape: pick("shape", ["round", "rect", "circle", "hex"], "round"), style: pick("style", ["glow", "eq", "neon", "rainbow", "rings", "plasma", "orbit"], "glow"),
     pal: q.get("pal") === "cover" ? "cover" : pick("pal", Object.keys(VizKit.PALETTES), "midnight"),
     thick: Math.max(2, Math.min(30, Number(q.get("thick")) || 8)), radius: Math.max(0, Math.min(200, Number(q.get("radius")) || 28)), react: Math.max(0, Math.min(2, q.has("react") ? Number(q.get("react")) : 1))
   };
@@ -46,7 +46,10 @@
   // ----- the music -----
   const BANDS = 24, cur = new Float32Array(BANDS), aim = new Float32Array(BANDS);
   let playing = cfg.demo, vAt = 0, bassAvg = 0, lastBeat = 0;
-  const rings = [];
+  const rings = [], sparks = [];
+  // supporter styles show while the streamer's pass is active; otherwise the frame glows
+  const PRO = ["plasma", "orbit"];
+  let shownStyle = cfg.style;
   function frame(ms) {
     requestAnimationFrame(frame);
     const t = ms / 1000;
@@ -60,15 +63,16 @@
     const g = ctx.createLinearGradient(0, 0, W, H), turn = (Math.sin(t * 0.4) + 1) / 2;
     g.addColorStop(0, A); g.addColorStop(0.5 + 0.4 * (turn - 0.5), B); g.addColorStop(1, A);
     ctx.lineJoin = "round"; ctx.lineCap = "round";
-    if (cfg.style === "glow" || cfg.style === "rings") {
+    const style = shownStyle;
+    if (style === "glow" || style === "rings") {
       ctx.save(); ctx.shadowColor = A; ctx.shadowBlur = (14 + bass * 50) * dpr; ctx.strokeStyle = g; ctx.lineWidth = th; trace(); ctx.stroke(); ctx.restore();
       ctx.strokeStyle = VizKit.alpha("#ffffff", 0.35 + bass * 0.4); ctx.lineWidth = Math.max(1, th * 0.25); trace(); ctx.stroke();
-      if (cfg.style === "rings") for (let i = rings.length - 1; i >= 0; i--) {
+      if (style === "rings") for (let i = rings.length - 1; i >= 0; i--) {
         const r = rings[i]; r.k += 0.025; if (r.k >= 1) { rings.splice(i, 1); continue; }
         const off = r.k * 34 * dpr; ctx.globalAlpha = (1 - r.k) * 0.8; ctx.strokeStyle = r.k < 0.5 ? A : B; ctx.lineWidth = Math.max(1, th * (1 - r.k) * 0.6);
         ctx.beginPath(); pts.forEach((p, j) => { const x = p.x + p.nx * off, y = p.y + p.ny * off; j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); ctx.stroke(); ctx.globalAlpha = 1;
       }
-    } else if (cfg.style === "eq") {
+    } else if (style === "eq") {
       ctx.strokeStyle = g; ctx.lineWidth = Math.max(2, th * 0.5); trace(); ctx.stroke();
       const step = Math.max(1, Math.round(pts.length / 160)), maxL = 42 * dpr;
       for (let i = 0; i < pts.length; i += step) {
@@ -77,12 +81,34 @@
         ctx.beginPath(); ctx.moveTo(p.x + p.nx * th * 0.4, p.y + p.ny * th * 0.4); ctx.lineTo(p.x + p.nx * (th * 0.4 + L), p.y + p.ny * (th * 0.4 + L)); ctx.stroke();
       }
       ctx.globalAlpha = 1;
-    } else if (cfg.style === "neon") {
+    } else if (style === "neon") {
       ctx.save(); ctx.setLineDash([22 * dpr, 14 * dpr]); ctx.lineDashOffset = -t * (60 + all * 240) * dpr;
       ctx.shadowColor = B; ctx.shadowBlur = (10 + bass * 40) * dpr; ctx.strokeStyle = B; ctx.lineWidth = th; trace(); ctx.stroke();
       ctx.lineDashOffset = t * (40 + all * 200) * dpr; ctx.shadowColor = A; ctx.strokeStyle = A; ctx.lineWidth = th * 0.55; trace(); ctx.stroke(); ctx.restore();
       ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = Math.max(1, th * 0.18); trace(); ctx.stroke();
-    } else if (cfg.style === "rainbow") {
+    } else if (style === "plasma") {
+      // flowing color along the frame, each stretch lit by its own part of the music
+      const step = Math.max(1, Math.round(pts.length / 220));
+      for (let i = 0; i < pts.length; i += step) {
+        const p = pts[i], n = pts[(i + step) % pts.length], f = (p.t + t * 0.08) % 1, v = VizKit.sampleAt(cur, Math.abs(f * 2 - 1));
+        ctx.strokeStyle = `hsl(${(f * 360 + t * 40) % 360},90%,${55 + v * 20}%)`; ctx.lineWidth = th * (0.7 + v * 0.9); ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = (8 + v * 30) * dpr;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(n.x, n.y); ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+    } else if (style === "orbit") {
+      // a thin rail with sparks racing round it, faster and brighter on the beat
+      ctx.strokeStyle = VizKit.alpha(A, 0.5); ctx.lineWidth = Math.max(1, th * 0.35); trace(); ctx.stroke();
+      if (!sparks.length) for (let i = 0; i < 26; i++) sparks.push({ p: Math.random(), v: 0.0006 + Math.random() * 0.0012, s: 0.5 + Math.random(), c: i % 2 });
+      for (const k of sparks) {
+        k.p = (k.p + k.v * (1 + bass * 6)) % 1;
+        for (let tail = 0; tail < 8; tail++) {
+          const q2 = pts[Math.floor(((k.p - tail * 0.002 + 1) % 1) * pts.length)];
+          ctx.globalAlpha = (1 - tail / 8) * (0.5 + bass * 0.5); ctx.fillStyle = k.c ? A : B;
+          ctx.beginPath(); ctx.arc(q2.x, q2.y, (th * 0.45 + bass * th * 0.6) * k.s * (1 - tail / 10), 0, 7); ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    } else if (style === "rainbow") {
       const cg = ctx.createConicGradient ? ctx.createConicGradient(t * (0.6 + all * 2), W / 2, H / 2) : null;
       if (cg) for (let i = 0; i <= 6; i++) cg.addColorStop(i / 6, `hsl(${i * 60},95%,62%)`);
       ctx.save(); ctx.shadowColor = `hsl(${(t * 80) % 360},95%,60%)`; ctx.shadowBlur = (12 + bass * 45) * dpr; ctx.strokeStyle = cg || g; ctx.lineWidth = th; trace(); ctx.stroke(); ctx.restore();
@@ -93,6 +119,7 @@
   // ----- feeds -----
   const onNp = n => {
     playing = Boolean(n.on && n.playing && !n.paused);
+    if (PRO.includes(cfg.style) && n.pro !== undefined) shownStyle = n.pro ? cfg.style : "glow";
     if (cfg.pal === "cover" && n.thumb && n.thumb !== onNp.last) { onNp.last = n.thumb; VizKit.coverColors(n.thumb).then(c => { if (c) { A = c[0]; B = c[1]; } }); }
   };
   const onViz = m => { try { const bin = atob(m.d), n = Math.floor(bin.length / BANDS); if (!n) return; const o = (n - 1) * BANDS; for (let b = 0; b < BANDS; b++) aim[b] = bin.charCodeAt(o + b) / 255; vAt = performance.now(); } catch { /* skip */ } };
