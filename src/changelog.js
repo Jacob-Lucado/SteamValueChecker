@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.287", date: "2026-12-21", title: "Sing along from the request page", items: [
+        "**Your song request page follows the song live:** a progress bar with the time, and the lyrics line by line in time with the music, so viewers on their phones can sing along while they pick the next one.",
+    ] },
     { version: "2026.12.286", date: "2026-12-21", title: "The Streamify pages catch up", items: [
         "**A Music overlays help page** that covers every music overlay in one place: the looks, lyrics, visualizer, pet and chat crew (with its chat commands), hype meter, song votes, request alerts, up next, camera frame, credits, theme packs and the supporter looks.",
         "The Streamify page and its setup steps now cover signing in from the app, the new overlays and Add to OBS, and the supporter pass lists the stream looks and the bigger Streamify allowance.",

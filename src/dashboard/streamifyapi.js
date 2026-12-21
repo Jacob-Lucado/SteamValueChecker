@@ -630,10 +630,14 @@ ol,ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.q{display:grid;gr
 .s.ok{color:var(--ok)}.s.failed{color:var(--bad)}.s.pending,.s.taken{color:var(--muted)}.why{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
 .fhint{margin:-4px 0 10px}.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.fav{display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;text-align:left;padding:8px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
 .fav:hover:not(:disabled){border-color:var(--accent)}.fav:disabled{cursor:default;opacity:.55}.fav img,.fav .ph{width:40px;height:40px;border-radius:8px;object-fit:cover}.fav>div{min-width:0}.fav b{display:block;color:var(--head);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fav span{color:var(--muted);font-size:12.5px}
+.bar{height:5px;border-radius:5px;background:var(--panel2);margin:12px 0 0;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s linear}
+.times{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:4px;font-variant-numeric:tabular-nums}
+.lyr{margin:14px 0 0;padding:14px;border-radius:12px;background:var(--panel2);text-align:center}.lyr p{margin:0;transition:all .35s}.lyr .p,.lyr .n{color:var(--muted);font-size:14px}.lyr .c{color:var(--head);font-size:19px;font-weight:800;margin:6px 0}
+.lyr small{display:block;margin-top:8px;color:var(--muted);font-size:11px}
 .empty{color:var(--muted);text-align:center;padding:10px}footer{margin-top:22px;color:var(--muted);font-size:13px;text-align:center}footer a{color:var(--accent)}
 </style></head><body><main>
 <h1><img src="/streamify/logo.png" alt="">Request a song <span id="state"></span></h1><p class="sub" id="sub">Loading…</p>
-<div class="card" id="nowcard" hidden><h2>Now playing</h2><div class="np" id="now"></div></div>
+<div class="card" id="nowcard" hidden><h2>Now playing</h2><div class="np" id="now"></div><div class="bar"><i id="pbar"></i></div><div class="times"><span id="tpos"></span><span id="tdur"></span></div><div class="lyr" id="lyr" hidden><p class="p" id="lp"></p><p class="c" id="lc"></p><p class="n" id="ln"></p><small>Sing along · lyrics from LRCLIB</small></div></div>
 <div class="card"><h2>Your request</h2><div id="ask"></div></div>
 <div class="card" id="minecard" hidden><h2>Your requests</h2><ul class="mine" id="mine"></ul></div>
 <div class="card"><h2>Up next</h2><ol id="queue"></ol></div>
@@ -668,6 +672,15 @@ function draw(d){
 }
 function load(){fetch("/api/streamify/request?id="+encodeURIComponent(id),{cache:"no-store"}).then(function(r){if(!r.ok)throw r;return r.json()}).then(draw).catch(function(){$("sub").textContent="This request page doesn't exist."})}
 load();setInterval(function(){if(!document.hidden&&!busy)load()},6000);
+// the song's progress and the lyrics, live from the same feed the stream overlays use
+var song=null,at=0,lines=[],lid="";
+function fmt(x){x=Math.max(0,Math.floor(x));return Math.floor(x/60)+":"+("0"+x%60).slice(-2)}
+function lyrics(sid){lid=sid;lines=[];$("lyr").hidden=true;fetch("/streamify/lyrics?sid="+encodeURIComponent(id),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||lid!==sid)return;lines=d.lines||[];$("lyr").hidden=!lines.length}).catch(function(){})}
+if(window.EventSource){var es=new EventSource("/streamify/live?sid="+encodeURIComponent(id));es.addEventListener("np",function(ev){try{var n=JSON.parse(ev.data);song=n.on?n:null;at=performance.now();if(song&&song.id!==lid)lyrics(song.id);if(!song){lid="";lines=[];$("lyr").hidden=true}}catch(e){}})}
+setInterval(function(){if(!song||!song.duration)return;var pos=(Number(song.position)||0)+(song.playing&&!song.paused?(performance.now()-at)/1000:0);pos=Math.min(pos,song.duration);
+  $("pbar").style.width=(pos/song.duration*100).toFixed(1)+"%";$("tpos").textContent=fmt(pos);$("tdur").textContent=fmt(song.duration);
+  if(lines.length){var ms=pos*1000,i=-1;for(var k=0;k<lines.length;k++){if(lines[k][0]<=ms)i=k;else break}
+    $("lp").textContent=i>0?lines[i-1][1]:"";$("lc").textContent=i>=0?(lines[i][1]||"♪"):"♪";$("ln").textContent=lines[i+1]?lines[i+1][1]:""}},250);
 })();
 </script></body></html>`;
 }
