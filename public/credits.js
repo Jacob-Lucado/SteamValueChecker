@@ -29,6 +29,7 @@
     roll.append(hd, stats, el("div", "sec", "The setlist"));
     for (const s of d.songs) {
       const row = el("div", "song"), art = s.cover ? Object.assign(el("img"), { src: s.cover, alt: "", referrerPolicy: "no-referrer" }) : el("div", "ph"), t = el("div");
+      if (s.cover) art.onerror = () => art.replaceWith(el("div", "ph"));
       t.append(el("b", "", s.title), el("span", "", s.artist || " "));
       if (s.requester) t.append(el("em", "", "requested by " + s.requester));
       row.append(art, t); roll.append(row);

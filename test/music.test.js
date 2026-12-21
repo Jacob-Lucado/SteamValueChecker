@@ -6,7 +6,7 @@ import { createQueue } from "../src/musicqueue.js";
 import { isSoundcloudUrl, parseEntry, cleanQuery, createSource } from "../src/musicsource.js";
 import { createMusic, isDj, fmtTime } from "../src/music.js";
 import { parseTime, settingsSummary } from "../src/musichandlers.js";
-import { nowPlayingEmbed, queueEmbed, addedEmbed, searchPayload, controls, progressBar, playerLink, nowPlayingPayload } from "../src/musicrender.js";
+import { nowPlayingEmbed, queueEmbed, addedEmbed, searchPayload, controls, progressBar, playerLink, nowPlayingPayload, lyricsEmbed } from "../src/musicrender.js";
 import { UserError } from "../src/errors.js";
 
 const T = (n, extra = {}) => ({ url: `https://soundcloud.com/a/t${n}`, title: `Track ${n}`, artist: "Artist", duration: 100 + n, thumb: null, ...extra });
@@ -254,14 +254,21 @@ test("the now-playing post, queue and search menu are well formed", () => {
     const st = { active: true, playing: true, paused: false, current: { ...T(1), requestedBy: "5" }, position: 30, next: [T(2), T(3)], total: 3, loop: "queue", volume: 50, totalSeconds: 400 };
     const e = nowPlayingEmbed(st);
     assert.match(e.description, /<@5>/); assert.match(e.description, /0:30 \/ 1:41/); assert.equal(e.url, T(1).url);
-    assert.equal(controls(st).length, 2);
+    assert.equal(controls(st).length, 3, "transport, extras, and the lyrics row");
     assert.ok(controls(st).every(r => r.components.every(c => c.custom_id.startsWith("mu:") && c.custom_id.length <= 100)));
     assert.equal(controls({ ...st, paused: true })[0].components[1].custom_id, "mu:resume");
     const link = playerLink("https://music.bot.example/", "123"); assert.equal(link, "https://music.bot.example/?guild=123");
     assert.equal(playerLink(null, "1"), null);
     const rows = controls({ ...st, channelId: "77" }, link, "9"); assert.equal(rows.length, 3);
-    assert.deepEqual(rows[2].components.map(c => [c.label, c.style, c.url, c.custom_id]), [["🎧 Listen here", 5, "https://discord.com/channels/9/77", undefined], ["🎛 Big player", 5, link, undefined]], "link buttons need no handler");
-    assert.equal(controls(st, null, "9").length, 2, "no voice channel, no dashboard: no link row");
+    assert.equal(rows[2].components[0].custom_id, "mu:lyrics");
+    assert.deepEqual(rows[2].components.slice(1).map(c => [c.label, c.style, c.url, c.custom_id]), [["🎧 Listen here", 5, "https://discord.com/channels/9/77", undefined], ["🎛 Big player", 5, link, undefined]], "link buttons need no handler");
+    assert.deepEqual(controls(st, null, "9")[2].components.map(c => c.custom_id), ["mu:lyrics"], "no voice channel, no dashboard: just the lyrics button");
+    // lyrics: the line being sung is bold, earlier lines are dimmed, and the odd cases read sensibly
+    const ly = lyricsEmbed({ ...st, position: 12 }, { lines: [[0, "first"], [10000, "second"], [20000, "third"]] });
+    assert.match(ly.description, /▶ \*\*second\*\*/); assert.match(ly.description, /-# first/); assert.match(ly.description, /third/);
+    assert.match(lyricsEmbed(st, { instrumental: true, lines: [] }).description, /instrumental/);
+    assert.match(lyricsEmbed(st, { lines: [] }).description, /couldn't find/);
+    assert.match(lyricsEmbed(st, { lines: [], plain: ["a", "b"] }).description, /^a\nb/);
     assert.equal(nowPlayingPayload({ ...st, current: null }, link).components.length, 0);
     assert.match(queueEmbed(st).description, /\*\*1\.\*\*/);
     assert.match(queueEmbed({ ...st, next: [] }).description, /empty/);

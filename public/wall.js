@@ -14,6 +14,7 @@
   css.setProperty("--a", P[0]); css.setProperty("--b", P[1]); css.setProperty("--gap", cfg.gap + "px"); css.setProperty("--r", cfg.round + "px"); css.setProperty("--dim", String(cfg.dim));
   if (cfg.clear) body.classList.add("clear"); if (!cfg.np) body.classList.add("nonp");
   const grid = document.getElementById("grid"), $ = id => document.getElementById(id);
+  $("npart").onerror = () => $("npart").removeAttribute("src"); // a dead cover shows the gradient behind it instead of a broken picture
   let covers = [], tiles = [], nowCover = "";
 
   function layout() {
@@ -26,7 +27,10 @@
   const pick = i => (covers.length ? covers[i % covers.length] : null);
   function paint(t, c) {
     t.dataset.c = c || "";
-    t.replaceChildren(c ? Object.assign(document.createElement("img"), { src: c, alt: "", referrerPolicy: "no-referrer", loading: "lazy" }) : Object.assign(document.createElement("div"), { className: "ph", textContent: "♪" }));
+    const ph = () => Object.assign(document.createElement("div"), { className: "ph", textContent: "♪" });
+    const img = c ? Object.assign(document.createElement("img"), { src: c, alt: "", referrerPolicy: "no-referrer", loading: "lazy" }) : null;
+    if (img) img.onerror = () => { img.replaceWith(ph()); covers = covers.filter(x => x !== c); }; // a dead cover leaves the rotation
+    t.replaceChildren(img || ph());
     t.classList.toggle("hot", Boolean(c) && c === nowCover);
   }
   function flip(t, c) { if (!t) return; t.classList.remove("flip"); requestAnimationFrame(() => t.classList.add("flip")); setTimeout(() => paint(t, c), 450); }
@@ -41,8 +45,10 @@
     const added = fresh.filter(c => !covers.includes(c));
     covers = fresh.length ? fresh : covers;
     if (!tiles.length) layout();
-    added.slice(0, 6).forEach((c, k) => setTimeout(() => flip(tiles[Math.floor(Math.random() * tiles.length)], c), k * 400));
-    if (!added.length && tiles.every(t => !t.dataset.c)) tiles.forEach((t, i) => paint(t, pick(i)));
+    // empty tiles fill straight away (in a quick ripple), then the newest covers flip in over the top
+    const empty = tiles.filter(t => !t.dataset.c);
+    empty.forEach((t, k) => setTimeout(() => flip(t, pick(tiles.indexOf(t) + k)), Math.min(1600, k * 35)));
+    if (empty.length < tiles.length) added.slice(0, 6).forEach((c, k) => setTimeout(() => flip(tiles[Math.floor(Math.random() * tiles.length)], c), 400 + k * 400));
   }
   function onNp(n) {
     const on = Boolean(n.on && n.title);

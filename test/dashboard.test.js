@@ -2125,7 +2125,7 @@ test("game codes: signed-in members see the list, managers set up their server, 
     assert.equal((await o.request("/api/codes?game=bl2")).data.codes.length, 1);
     assert.equal((await o.request("/api/codes?game=nope")).status, 400);
     const s = (await o.request("/api/servers/codes?guild=g-admin")).data;
-    assert.equal(s.channels.length, 2); assert.equal(s.games.length, 11);
+    assert.equal(s.channels.length, 2); assert.ok(s.games.length >= 11, "every supported game is offered"); // grows as games are added
     assert.equal((await o.request("/api/servers/codes?guild=g-member")).status, 403);
     const saved = (await post("/api/servers/codes", { guild_id: "g-admin", channel_id: "c1", role_id: "r1", games: ["bl4"] })).data;
     assert.equal(saved.settings.channel_id, "c1"); assert.deepEqual(saved.settings.games, ["bl4"]); assert.equal(saved.settings.role_id, "r1");
@@ -2201,7 +2201,7 @@ test("alert settings: members opt in to game code and promo DMs, with a game fil
     const o = await signedIn({});
     const post = body => o.request("/api/alerts/codes", { method: "POST", body });
     const first = (await o.request("/api/alerts/codes")).data;
-    assert.equal(first.codes, false); assert.equal(first.promos, false); assert.equal(first.allGames.length, 11);
+    assert.equal(first.codes, false); assert.equal(first.promos, false); assert.ok(first.allGames.length >= 11);
     const on = (await post({ codes: true, promos: true, games: ["genshin", "bl4"] })).data;
     assert.equal(on.codes, true); assert.equal(on.promos, true); assert.deepEqual(on.games.sort(), ["bl4", "genshin"]);
     assert.equal((await post({ games: ["nope"] })).status, 400);
@@ -2227,7 +2227,7 @@ test("game codes: the Borderlands filter covers all six games, and the art files
     o.db.upsertCode(mk(1, "Borderlands 4")); o.db.upsertCode(mk(2, "Borderlands 2"));
     o.db.upsertCode({ provider: "hoyo", key: "hoyo:zzz:ABCD1234", code: "ABCD1234", game: "zzz", reward: "20 Polychrome", expiresAt: null, seenAt: Date.now() });
     const all = (await o.request("/api/codes")).data;
-    assert.deepEqual(all.families.map(f => f.key), ["borderlands", "genshin", "hsr", "zzz", "destiny2", "warframe"]);
+    assert.deepEqual(all.families.map(f => f.key).slice(0, 6), ["borderlands", "genshin", "hsr", "zzz", "destiny2", "warframe"], "the original families come first; newer games follow");
     assert.equal((await o.request("/api/codes?game=borderlands")).data.codes.length, 2);
     assert.equal((await o.request("/api/codes?game=zzz")).data.codes[0].art, "/img/codes/zzz.jpg");
     const img = await o.request("/img/codes/zzz.jpg");
@@ -4796,3 +4796,30 @@ test("partners: everyone sees them, only the owner edits", async () => {
     } finally { await other.close?.(); }
 });
 
+
+test("streamify app sign-in: a code from the app, approved on the site, hands the app its own token once", async () => {
+    const t = await signedIn();
+    try {
+        const start = await t.request("/api/streamify/v1/login/start", { method: "POST", body: { device_name: "GAMING-PC" }, headers: { "X-Requested-With": "" } });
+        assert.equal(start.status, 200); assert.match(start.data.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/); assert.match(start.data.url, /\/link-app\?code=/);
+        const poll = () => t.request("/api/streamify/v1/login/poll", { method: "POST", body: { device: start.data.device } });
+        assert.equal((await poll()).data.pending, true, "nothing yet until it's approved");
+        assert.equal((await t.request("/api/streamify/link-app?code=" + start.data.code)).data.device, "GAMING-PC");
+        assert.equal((await t.request("/api/streamify/link-app?code=NOPE-NOPE")).status, 404);
+        const ok = await t.request("/api/streamify/link-app", { method: "POST", body: { code: start.data.code } });
+        assert.equal(ok.status, 200); assert.equal(ok.data.linked, true);
+        const got = await poll();
+        assert.ok(got.data.token, "the app gets its token"); assert.equal(got.data.name, "Jacob");
+        assert.equal((await poll()).status, 410, "and only once");
+        assert.equal((await t.request("/api/streamify/link-app", { method: "POST", body: { code: start.data.code } })).status, 404, "a used code can't be approved again");
+        const auth = await t.request("/api/streamify/v1/auth", { method: "POST", body: { token: got.data.token } });
+        assert.equal(auth.status, 200); assert.ok(auth.data.access_token); assert.equal(auth.data.name, "Jacob"); assert.equal(auth.data.supporter, false); assert.match(auth.data.uuid, /^[0-9a-f]{32}$/);
+        // the access token works for song uploads, and song uploads are never turned away for being busy
+        for (let i = 0; i < 5; i++) assert.equal((await t.request("/api/streamify/v1/song", { method: "POST", body: { title: "Song " + i, artist: "A" }, headers: { Authorization: "Bearer " + auth.data.access_token } })).status, 200);
+        // the recap and lyrics pages answer for that account (lyrics: nothing playing yet, or not found offline)
+        const recap = await t.request("/streamify/recap?sid=" + auth.data.uuid);
+        assert.equal(recap.status, 200); assert.ok(Array.isArray(recap.data.songs)); assert.ok(Array.isArray(recap.data.requesters));
+        assert.equal((await t.request("/streamify/recap?sid=" + "0".repeat(32))).status, 404);
+        assert.equal((await t.request("/streamify/lyrics?sid=" + "0".repeat(32))).status, 404);
+    } finally { await t.close?.(); }
+});

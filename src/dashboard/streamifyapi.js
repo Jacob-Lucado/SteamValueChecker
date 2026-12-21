@@ -612,7 +612,7 @@ ol,ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.q{display:grid;gr
 (function(){
 var id=location.pathname.split("/").pop(),$=function(i){return document.getElementById(i)},busy=false,last=null;
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
-function art(u,c){if(u&&/^https:\\/\\//.test(u)){var i=el("img",c);i.src=u;i.alt="";i.loading="lazy";i.referrerPolicy="no-referrer";return i}return el("div","ph")}
+function art(u,c){if(u&&/^https:\\/\\//.test(u)){var i=el("img",c);i.src=u;i.alt="";i.loading="lazy";i.referrerPolicy="no-referrer";i.onerror=function(){i.replaceWith(el("div","ph"))};return i}return el("div","ph")}
 var STATUS={pending:"Waiting",taken:"Sending…",ok:"Added ✓",failed:"Didn't make it"};
 function hint(p){p=String(p||"").toLowerCase();if(p.indexOf("soundcloud")>=0)return "Paste a SoundCloud track link.";if(p.indexOf("youtube")>=0||p.indexOf("pear")>=0||p.indexOf("ytm")>=0)return "Paste a YouTube link, or type the song and artist.";return "Paste a Spotify link, or type the song and artist."}
 function draw(d){

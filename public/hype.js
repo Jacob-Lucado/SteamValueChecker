@@ -32,10 +32,11 @@
   }
   function chat(login, text, tags = {}) {
     const now = performance.now(), seen = recent.get(login);
-    let n = seen && now - seen < 15000 ? 1 : 3; recent.set(login, now); if (recent.size > 500) recent.delete(recent.keys().next().value);
+    // a new voice counts for more than the same person again; a busy chat should take a while to max it out
+    let n = seen && now - seen < 15000 ? 0.5 : 1.6; recent.set(login, now); if (recent.size > 500) recent.delete(recent.keys().next().value);
     const emotes = String(tags.emotes || "").split("/").filter(Boolean).reduce((s, e) => s + e.split(",").length, 0);
-    n += Math.min(3, emotes);
-    if (/(lets\s*go+|pog|hype|🔥|fire|banger|w+\b|insane|goated|!{3,})/i.test(text)) n += 2;
+    n += Math.min(1.5, emotes * 0.5);
+    if (/(lets\s*go+|pog|hype|🔥|fire|banger|\bw+\b|insane|goated|!{3,})/i.test(text)) n += 1;
     if (Number(tags.bits) > 0) { n += Math.min(30, Number(tags.bits) / 20); add(n, `💎 ${tags["display-name"] || login} cheered ${tags.bits}`); return; }
     add(n);
   }
@@ -50,11 +51,12 @@
   function paint() {
     const now = performance.now(), dt = 1 / 60;
     // the music keeps it warm, quiet lets it cool
-    hype = Math.min(100, hype + bass * 2.2 * dt);
+    hype = Math.min(100, hype + bass * (hype < 40 ? 1.2 : 0.3) * dt); // the music keeps it warm but can't max it alone
     const quiet = (now - lastAdd) / 1000;
-    if (quiet > 1.5) hype = Math.max(0, hype - (cfg.cool * 0.6 + hype * 0.012 * cfg.cool) * dt);
+    // cools all the time, faster the higher it is, so only a really busy chat holds it near the top
+    hype = Math.max(0, hype - (cfg.cool * (quiet > 1.5 ? 0.7 : 0.25) + hype * 0.01 * cfg.cool) * dt);
     peak = Math.max(hype, peak - 4 * dt);
-    const k = hype / 100, L = Math.max(0, Math.min(4, Math.floor(k * 5)));
+    const k = hype / 100, L = hype >= 97 ? 4 : Math.max(0, Math.min(3, Math.floor(hype / 25)));
     css.setProperty("--heat", k.toFixed(3));
     fill.style.width = hype.toFixed(1) + "%"; ghost.style.width = peak.toFixed(1) + "%"; pct.textContent = Math.round(hype) + "%";
     arc.style.strokeDashoffset = String(314.16 * (1 - k)); rl.textContent = String(Math.round(hype));
