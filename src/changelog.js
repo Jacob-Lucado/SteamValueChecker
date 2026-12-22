@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.296", date: "2026-12-22", title: "3D visualizers stay sharp, and match everywhere", items: [
+        "**The 3D scenes keep their detail all stream long.** After a few minutes, cave walls, mountains, clouds and other textures slowly went smooth.",
+        "**OBS and your browser show the same moment.** The scenes run on a shared clock now, so the overlay on your stream matches the one in Overlay studio.",
+    ] },
     { version: "2026.12.295", date: "2026-12-21", title: "Overlays that never lose the music", items: [
         "**Music overlays reconnect by themselves.** When the site updated, an overlay already open in OBS could lose its connection and sit there as if nothing was playing until you refreshed it. Now every one of them keeps trying until it's back.",
         "You can have a lot more music overlays open at the same time.",

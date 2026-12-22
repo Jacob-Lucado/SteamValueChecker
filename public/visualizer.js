@@ -237,7 +237,7 @@
   let scene = cfg.scene, longAvg = 0, dropAt = 0;
   function frame() {
     requestAnimationFrame(frame);
-    const now = performance.now(), t = now / 1000;
+    const now = performance.now(), t = (Date.now() / 1000) % 86400; // time of day, so OBS and a browser show the same moment
     while (vq.length && vq[0].at <= now) { const f = vq.shift(); for (let b = 0; b < BANDS; b++) aim[b] = f.v[b] / 255; vFresh = now; }
     VizKit.smooth(cur, aim, now - vFresh < 700 && song.playing);
     const e = VizKit.energy(cur, 0, BANDS), bass = VizKit.energy(cur, 0, 4);

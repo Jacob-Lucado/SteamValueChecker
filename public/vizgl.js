@@ -7,11 +7,13 @@
   "use strict";
   const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
-out vec4 outc; uniform vec2 r; uniform float t, m, beat, e, bass, hasCv, clr; uniform vec3 A, B; uniform sampler2D au, cv, fb;
+out vec4 outc; uniform vec2 r; uniform float t, m, beat, e, bass, hasCv, clr, dim; uniform vec3 A, B; uniform sampler2D au, cv, fb;
 #define PI 3.14159265
 float s(float x){ return texture(au, vec2(clamp(x, 0., 1.) * .958 + .021, .5)).r; }
-float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
-float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+// random numbers from whole-number math: the usual fract(sin()) kind turns flat once the camera has flown a long way
+uint mixu(uint x){ x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); }
+float h1(float n){ return float(mixu(floatBitsToUint(n + 1000.5)) >> 8) / 16777216.; }
+float h2(vec2 p){ uvec2 q = floatBitsToUint(p + 1000.5); return float(mixu(q.x ^ mixu(q.y + 0x9e3779b9u)) >> 8) / 16777216.; }
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 q = i.xy + i.z * vec2(37., 17.); return mix(mix(mix(h2(q), h2(q + vec2(1, 0)), f.x), mix(h2(q + vec2(0, 1)), h2(q + 1.), f.x), f.y), mix(mix(h2(q + vec2(37, 17)), h2(q + vec2(38, 17)), f.x), mix(h2(q + vec2(37, 18)), h2(q + vec2(38, 18)), f.x), f.y), f.z); }
 float fbm(vec2 p){ float a = .5, v = 0.; for (int i = 0; i < 5; i++) { v += a * n2(p); p = p * 2.03 + 11.7; a *= .5; } return v; }
@@ -21,7 +23,7 @@ vec3 pal(float k){ return mix(A, B, .5 + .5 * cos(6.2831 * k)); }
 vec3 stars(vec2 u, float n){ vec2 g = floor(u * n), f = fract(u * n) - .5; float h = h2(g); return vec3(smoothstep(.09, 0., length(f - (vec2(h1(h * 91.), h1(h * 47.)) - .5) * .7)) * step(.86, h) * (.5 + .5 * sin(t * 3. + h * 60.))); }
 `;
   const TAIL = `
-void main(){ vec2 u = (gl_FragCoord.xy - .5 * r) / r.y; vec3 c = max(scene(u), 0.); c = 1. - exp(-c * 1.25); c = pow(c, vec3(.92)); outc = vec4(c, mix(1., clamp(max(c.r, max(c.g, c.b)) * 1.6, 0., 1.), clr)); }`;
+void main(){ vec2 u = (gl_FragCoord.xy - .5 * r) / r.y; vec3 c = max(scene(u), 0.); c = (1. - exp(-c * 1.25)) * dim; c = pow(c, vec3(.92)); outc = vec4(c, mix(1., clamp(max(c.r, max(c.g, c.b)) * 1.6, 0., 1.), clr)); }`;
 
   // the scenes that feed their last frame back in stay in plain color, or every pass would push them toward white
   const TAIL_KEEP = `
@@ -35,7 +37,7 @@ vec3 scene(vec2 u){ u += vec2(sin(t * .31), cos(t * .23)) * .14; float d = lengt
     blackhole: ["Black hole", `
 vec3 scene(vec2 u){ vec3 p = vec3(0, 1.5 + sin(t * .13) * .9, -11.), d = normalize(vec3(u * rot(.25 + sin(t * .07) * .2), 1.25)); d.yz *= rot(atan(p.y, 11.)); vec3 c = vec3(0); float h2_ = dot(cross(p, d), cross(p, d)), a = 1.; bool in_ = false;
   for (int i = 0; i < 110; i++) { float q = dot(p, p); if (q < 1.) { in_ = true; break; } if (q > 260.) break; float st = .07 + .13 * sqrt(q) * .55; vec3 o = p; d += -1.5 * h2_ * p / (q * q * sqrt(q)) * st; p += d * st;
-    if (o.y * p.y < 0.) { vec3 x = mix(o, p, o.y / (o.y - p.y)); float R = length(x.xz); if (R > 2.5 && R < 9.) { float k = (R - 2.5) / 6.5, an = atan(x.z, x.x), sw = fbm(vec2(R * 2.2 - m * .25, an * 2. + 9. / R + m * (1.6 / R)) * vec2(1., 1.4)); float g = (.25 + sw * 1.5) * (1. - k) * smoothstep(0., .1, k) * (.55 + s(k) * 2.6 + beat * .5); float dop = 1. + .65 * x.x / R; vec3 q3 = mix(vec3(1., .95, .85), mix(A, B, k), smoothstep(0., .45, k)); c += a * q3 * g * dop * dop; a *= clamp(1. - g * .55, 0., 1.); } } }
+    if (o.y * p.y < 0.) { vec3 x = mix(o, p, o.y / (o.y - p.y)); float R = length(x.xz); if (R > 2.5 && R < 9.) { float k = (R - 2.5) / 6.5, an = atan(x.z, x.x), f1 = fract(m / 24.), f2 = fract(m / 24. + .5), sw = mix(fbm(vec2(R * 2.2 - m * .25, an * 2. + 9. / R + f1 * 38. / R) * vec2(1., 1.4)), fbm(vec2(R * 2.2 - m * .25 + 40., an * 2. + 9. / R + f2 * 38. / R) * vec2(1., 1.4)), abs(f1 * 2. - 1.)); float g = (.25 + sw * 1.5) * (1. - k) * smoothstep(0., .1, k) * (.55 + s(k) * 2.6 + beat * .5); float dop = 1. + .65 * x.x / R; vec3 q3 = mix(vec3(1., .95, .85), mix(A, B, k), smoothstep(0., .45, k)); c += a * q3 * g * dop * dop; a *= clamp(1. - g * .55, 0., 1.); } } }
   if (!in_) { d = normalize(d); c += a * (stars(d.xy / (abs(d.z) + .3) + 5., 22.) + pal(d.x) * .07 * fbm(d.xy * 3. + 4.)); } return c; }`],
     terrain: ["Neon mountains", `
 float ht(vec2 p){ float k = abs(p.x); return (n2(p * .55) * .7 + n2(p * 1.4) * .25) * smoothstep(.5, 3.2, k) * (.7 + s(clamp(k * .075, 0., 1.)) * 3.4); }
@@ -134,6 +136,7 @@ vec3 scene(vec2 u){ vec2 p = u; float d = length(p); p *= (.985 - bass * .03 - b
 vec3 scene(vec2 u){ vec2 q = u * r.y / r + .5; vec2 f = vec2(fbm(u * 2.6 + vec2(0, t * .13)), fbm(u * 2.6 + vec2(5.2, -t * .11))) - .47; vec3 c = texture(fb, q - f * (.007 + e * .02)).rgb; c = max(c * .991 - .0022, 0.); for (float i = 0.; i < 7.; i++) { float v = s(i / 7.); vec2 p = vec2(sin(t * (.23 + i * .05) + i * 2.4) * .72, cos(t * (.19 + i * .04) + i * 1.9) * .38); c = max(c, pal(i / 7. + t * .03) * smoothstep(.03 + v * .1, 0., length(u - p)) * smoothstep(.1, .5, v) * 1.05); } return c + mix(A, B, .5) * beat * smoothstep(.12, 0., abs(length(u) - .12)) * .12; }`, true]
   };
 
+  const PACE = .95, LAP = 600; // how fast the music clock runs on average, and when it starts over
   const VS = "#version 300 es\nin vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }";
   const COPY = "#version 300 es\nprecision highp float; uniform sampler2D fb; uniform vec2 r; out vec4 o; void main(){ o = texture(fb, gl_FragCoord.xy / r); }";
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -142,7 +145,7 @@ vec3 scene(vec2 u){ vec2 q = u * r.y / r + .5; vec2 f = vec2(fbm(u * 2.6 + vec2(
   function create(canvas, { quality = 1, max = 1920 } = {}) {
     const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: false, antialias: false, powerPreference: "high-performance" });
     if (!gl) return null;
-    const progs = new Map(); let lost = false, scale = Math.min(1, quality), slow = 0, fast = 0, last = 0, m = 0, w = 0, h = 0, coverSrc = null, hasCover = 0, fbo = null, prev = "";
+    const progs = new Map(); let lost = false, scale = Math.min(1, quality), slow = 0, fast = 0, last = 0, ahead = 0, w = 0, h = 0, coverSrc = null, hasCover = 0, fbo = null, prev = "";
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const tex = (filter = gl.LINEAR) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return x; };
     const audio = tex(), cover = tex(), levels = new Uint8Array(24);
@@ -154,7 +157,7 @@ vec3 scene(vec2 u){ vec2 q = u * r.y / r + .5; vec2 f = vec2(fbm(u * 2.6 + vec2(
       for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.warn("visualizer:", gl.getShaderInfoLog(x)); return null; } gl.attachShader(p, x); }
       gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
-      const loc = {}; for (const n of ["r", "t", "m", "beat", "e", "bass", "hasCv", "clr", "A", "B", "au", "cv", "fb"]) loc[n] = gl.getUniformLocation(p, n);
+      const loc = {}; for (const n of ["r", "t", "m", "beat", "e", "bass", "hasCv", "clr", "dim", "A", "B", "au", "cv", "fb"]) loc[n] = gl.getUniformLocation(p, n);
       return { p, loc };
     }
     const prog = id => { if (!progs.has(id)) progs.set(id, build(id === "copy" ? COPY : HEAD + SCENES[id][1] + (SCENES[id][2] ? TAIL_KEEP : TAIL))); return progs.get(id); };
@@ -179,7 +182,12 @@ vec3 scene(vec2 u){ vec2 q = u * r.y / r + .5; vec2 f = vec2(fbm(u * 2.6 + vec2(
       // too slow for half a second: draw fewer pixels. Comfortable for a good while: try a few more.
       if (dt < 400) { if (dt > 24) { slow++; fast = 0; } else { slow = Math.max(0, slow - .5); fast = dt < 18.5 ? fast + 1 : 0; } }
       if (slow > 25 && scale > .3) { scale = Math.max(.3, scale * .82); slow = 0; } else if (fast > 900 && scale < quality) { scale = Math.min(quality, scale * 1.12); fast = 0; }
-      m += Math.min(.1, dt / 1000) * (.35 + e * 1.7 + beat * .8);
+      // The clocks come from the time of day, so the same scene looks the same in OBS and in a browser. Loud parts push the
+      // music clock ahead and it eases back, which also brings two copies together whenever each was opened.
+      const day = Date.now() / 1000, step = Math.min(.1, dt / 1000);
+      ahead += step * (.35 + e * 1.7 + beat * .8 - PACE - ahead * .15);
+      const t = day % 3600, m = (day * PACE + ahead) % LAP;
+      const dim = Math.min(1, m / .8, (LAP - m) / .8, t / .8, (3600 - t) / .8); // a short dip to black where a clock starts over
       size();
       for (let i = 0; i < 24; i++) levels[i] = Math.max(0, Math.min(255, cur[i] * 255));
       bind(0, audio); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 24, 1, 0, gl.RED, gl.UNSIGNED_BYTE, levels);
@@ -189,7 +197,7 @@ vec3 scene(vec2 u){ vec2 q = u * r.y / r + .5; vec2 f = vec2(fbm(u * 2.6 + vec2(
       if (keeps) { buffers(); if (prev !== id) for (const f of fbo) { gl.bindFramebuffer(gl.FRAMEBUFFER, f.f); gl.clear(gl.COLOR_BUFFER_BIT); } bind(2, fbo[0].x); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[1].f); } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       prev = id;
       gl.viewport(0, 0, w, h); gl.useProgram(P.p); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      const L = P.loc; gl.uniform2f(L.r, w, h); gl.uniform1f(L.t, now / 1000 % 3600); gl.uniform1f(L.m, m % 2000); gl.uniform1f(L.beat, beat); gl.uniform1f(L.e, e); gl.uniform1f(L.bass, bass); gl.uniform1f(L.hasCv, hasCover); gl.uniform1f(L.clr, clear ? 1 : 0);
+      const L = P.loc; gl.uniform2f(L.r, w, h); gl.uniform1f(L.t, t); gl.uniform1f(L.m, m); gl.uniform1f(L.dim, dim); gl.uniform1f(L.beat, beat); gl.uniform1f(L.e, e); gl.uniform1f(L.bass, bass); gl.uniform1f(L.hasCv, hasCover); gl.uniform1f(L.clr, clear ? 1 : 0);
       gl.uniform3fv(L.A, rgb(a)); gl.uniform3fv(L.B, rgb(b)); gl.uniform1i(L.au, 0); gl.uniform1i(L.cv, 1); gl.uniform1i(L.fb, 2);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (keeps) { const C = prog("copy"); fbo.reverse(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); bind(2, fbo[0].x); gl.useProgram(C.p); gl.uniform2f(C.loc.r, w, h); gl.uniform1i(C.loc.fb, 2); gl.drawArrays(gl.TRIANGLES, 0, 3); }
