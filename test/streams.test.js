@@ -67,8 +67,8 @@ test("every person gets their own overlay link, and resetting yours leaves every
     const db = openDb(":memory:");
     const a = db.resetOverlay("g", "alice", "manager"), b = db.resetOverlay("g", "bob", "role"), other = db.resetOverlay("g2", "alice", "manager");
     assert.equal(new Set([a, b, other]).size, 3, "no shared tokens");
-    assert.deepEqual({ ...db.overlayByToken(a) }, { guild_id: "g", user_id: "alice", via: "manager" });
-    assert.deepEqual({ ...db.overlayByToken(b) }, { guild_id: "g", user_id: "bob", via: "role" });
+    assert.deepEqual({ ...db.overlayByToken(a) }, { guild_id: "g", user_id: "alice", via: "manager", crew: 0 });
+    assert.deepEqual({ ...db.overlayByToken(b) }, { guild_id: "g", user_id: "bob", via: "role", crew: 0 });
     const a2 = db.resetOverlay("g", "alice", "manager");
     assert.equal(db.overlayByToken(a), null, "alice's old link is dead");
     assert.ok(db.overlayByToken(a2) && db.overlayByToken(b), "bob's still works");
