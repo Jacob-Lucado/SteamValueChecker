@@ -288,6 +288,7 @@
           feat("🔊", "Soundboard", "Search for sounds in the app, paste a link, upload or record your own, and trim them. Every pad gets a color and a shortcut, the music gets quieter while one plays, and chat can set them off with !sound or channel points. On Windows.", null),
           feat("✅", "Approve requests first", "Let every request wait until you say yes, right from your game. Decline one and the viewer gets their channel points back, if you made the reward in Streamify. On Windows.", null),
           feat("❤️", "Favorites and history", "Keep songs from any source with one press, search everything you've played, and put any of it back in the queue. On Windows.", null),
+          feat("🔢", "Counters and timers", "Deaths, wins, countdowns and stopwatches in OBS, run from the app, a shortcut, chat or an Action. On Windows.", null),
           feat("🔖", "Picks up where you left off", "Your page, searches, open windows and waiting requests are still there after a restart. On Windows.", null),
           feat("🛟", "Help inside the app", "Report a problem or ask a question without leaving Streamify, and read the answer right there. On Windows.", null),
           feat("🚫", "You stay in control", "Block artists, songs or users, skip explicit songs, cap song length and set limits per viewer.", null),

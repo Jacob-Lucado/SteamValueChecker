@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.306", date: "2026-12-22", title: "Counters for your stream, and play time in Lucado Booster", items: [
+        "**Streamify 1.0.41, Counters and timers:** count deaths or wins and run countdowns, right in OBS. Change them with a button, a shortcut, chat or an Action.",
+        "**Favorites can be sorted into lists,** and a whole list goes in the queue with one press.",
+        "**Lucado Booster 1.2.0, Play time:** see how long you've played each game, with break reminders and a daily limit if you want them.",
+        "**Lucado Booster has a Help page now** too. Report a problem or ask a question, and the answer comes back in the app.",
+    ] },
     { version: "2026.12.305", date: "2026-12-22", title: "Streamify 1.0.40: picks up where you left off", items: [
         "**It remembers your session:** the page, tabs, searches and tool windows you had open, anything you were typing, and your spot in a SoundCloud song.",
         "**Get help in the app:** report a problem, ask a question or send an idea from the Help page, signed in or not. The answer comes back in the app.",

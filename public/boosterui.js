@@ -63,6 +63,7 @@
         feat("🛠️", "50 Windows tweaks", "Game Mode, mouse acceleration, power throttling, Xbox Game Bar captures and more, grouped into one-click bundles. Each one says what it does and undoes cleanly."),
         feat("🎯", "Per-game profiles", "Different settings for each game: priority, cores, fullscreen optimizations, notifications, GPU and more."),
         feat("📈", "Session reports", "Every session gets a timeline of CPU, GPU and RAM, the peaks, and what was running, plus your average FPS and 1% lows, so you can see what slowed a game down."),
+        feat("🕹️", "Play time", "How long you've played, by day and by game, with break reminders, a daily limit and a heads-up when your graphics card runs hot. All of it optional."),
         feat("⏱️", "Benchmarks", "Test your CPU, memory and disk, then run it again with the boost on to see the difference for yourself."),
         feat("🌐", "Network and speed test", "Ping, jitter and packet loss to game services, the fastest DNS where you live, a live ping graph, and a full download and upload speed test."),
         feat("🧩", "Driver updates", "Checks for graphics, audio, network and controller driver updates and installs the ones you pick, with a restore point first."),
