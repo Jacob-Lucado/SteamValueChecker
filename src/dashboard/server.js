@@ -134,6 +134,7 @@ import { mayChange } from "../paneluser.js";
 import { checkPassword, burnTime, matchTotp } from "../adminlogin.js";
 import { ORDER as I18N_ORDER, buildPack } from "../dashi18n.js";
 import { createStreamifyApi } from "./streamifyapi.js";
+import { createStreamifyPage } from "./streamifypage.js";
 import { HELP_GROUPS } from "../streamifyhelp.js";
 import { createRegionShare } from "./regionshare.js";
 import { createShortLinks } from "./shortlinks.js";
@@ -356,6 +357,9 @@ const FILES = {
     "/camframe": ["camframe.html", "text/html; charset=utf-8"],
     "/camframe.js": ["camframe.js", "text/javascript; charset=utf-8"],
     "/camframe.css": ["camframe.css", "text/css; charset=utf-8"],
+    "/scan": ["scan.html", "text/html; charset=utf-8"],
+    "/scan.js": ["scan.js", "text/javascript; charset=utf-8"],
+    "/scan.css": ["scan.css", "text/css; charset=utf-8"],
     "/upnext": ["upnext.html", "text/html; charset=utf-8"],
     "/upnext.js": ["upnext.js", "text/javascript; charset=utf-8"],
     "/upnext.css": ["upnext.css", "text/css; charset=utf-8"],
@@ -754,9 +758,9 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             "Cross-Origin-Opener-Policy": "same-origin",
             ...(origin.startsWith("https://") ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
             // The data and sign-in endpoints never belong in a search result, even if something links to them.
-            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|alerts|requestalerts|scene|chatkit|credits|camframe|upnext|wall|board|voicecrew|queueboard)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
-            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|upnext|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
-            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|upnext|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
+            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|alerts|requestalerts|scene|chatkit|credits|camframe|upnext|scan|wall|board|voicecrew|queueboard)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
+            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|upnext|scan|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
+            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|upnext|scan|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
             // The terms and privacy PDFs are shown in a frame on our own pages, so they may be framed by us and by no one else.
             ...(/^\/[a-z-]+\.pdf(\?|$)/.test(path) ? { "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'", "Content-Disposition": "inline" } : {}),
             ...headers
@@ -937,7 +941,8 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         return (config.trustProxy && fwd.length ? fwd[fwd.length - 1] : req.socket.remoteAddress) ?? "unknown";
     };
     // Streamify's online side (the desktop music app's API and its public pages)
-    const streamifyApi = createStreamifyApi({ db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin, square, tickets });
+    const streamifyPage = createStreamifyPage({ db, now });
+    const streamifyApi = createStreamifyApi({ page: streamifyPage, db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin, square, tickets });
     const shortLinks = createShortLinks({ db, session, send, origin, shortUrl: config.shortUrl ?? null, limiter: shortLinkLimit, clientIp, ownerId: config.ownerId, now });
     // ----- Hometown: who may walk into a server's town (members of that server, where the bot is too) -----
     let town = null;
@@ -1291,7 +1296,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     const profileRoutes = createProfileRoutes({ authorCard, bgLimit, config, cooldown, db, guildFor, isManager, isOwner, itad, mayPost, notifySocial, now, nowPlaying, profileEditorPayload, rest, session, slugOwner, socialRoutes, socialWrite, steamFetch, userRow });
     const playRoutes = createPlayRoutes({ arcadeRewards, guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow });
     const steamExtraRoutes = createSteamExtraRoutes({ db, session, managedGuild, cooldown, now });
-    const streamifyRoutes = createStreamifyRoutes({ db, session, cooldown, now, latestRelease: () => streamifyApi.latestRelease(), appLogin: streamifyApi.appLogin });
+    const streamifyRoutes = createStreamifyRoutes({ db, session, cooldown, now, latestRelease: () => streamifyApi.latestRelease(), appLogin: streamifyApi.appLogin, page: streamifyPage, playing: id => streamifyApi.crowdOn(id) });
     const redeemRoutes = createRedeemRoutes({ adminExtraRoutes, botGuilds, codes, cooldown, db, dm, fortniteRoutes, indieRoutes, isOwner, itad, musicRoutes, now, overlayRoutes, serverRoutes, session, userRow, wishlistRoutes });
     const modRoutes = createModRoutes({ MOD_ACTION_PERM, MOD_PERMS, appealLimit, botIn, clientIp, config, cooldown, db, dm, hasGuildPerm, isManager, isOwner, md, modGuild, mod: moderation, modr, now, session, shield, guildFor });
     const miscRoutes = createMiscRoutes({ dm, PAGES, checkoutLimit, config, cooldown, db, isOwner, log, now, origin, publicSettings, referrals, remember, rest, session, square, supporters, topgg, userRow });

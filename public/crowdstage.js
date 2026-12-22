@@ -102,6 +102,30 @@
     [k.a, k.b].forEach((s, i) => { const e = duel.querySelectorAll(".side")[i]; e.querySelector(".fill").style.transform = `scaleX(${total ? s.n / total : 0})`; e.querySelector("em").textContent = total ? Math.round(s.n / total * 100) + "%" : ""; e.classList.toggle("won", k.won === i); e.classList.toggle("lost", k.won >= 0 && k.won !== i); });
   }
 
+  // ----- karaoke -----
+  const sing = $("div", "sing"), sHead = $("div", "shead"), sTitle = $("span"), sScore = $("b"), sWord = $("em"), sNow = $("div", "snow"), sText = $("span", "base"), sOver = $("span", "over"), sNext = $("div", "snext"), sEnd = $("div", "send card"); sHead.append(sTitle, sScore, sWord); sNow.append(sText, sOver); sing.append(sHead, sNow, sNext); root.append(sing, sEnd);
+  let sLine = "", sStart = 0, sLong = 1, sWordKey = "", sDone = "";
+  function onSing(k, age) {
+    const over = Boolean(k?.stars); sing.classList.toggle("in", Boolean(k) && !over && !k?.wait); sEnd.classList.toggle("in", over); root.classList.toggle("singing", Boolean(k) && !over); if (!k) { sLine = ""; sDone = ""; return; }
+    if (over) {
+      const key = k.id + k.score + k.title; if (key === sDone) return; sDone = key; const st = $("div", "stars"); for (let i = 0; i < 5; i++) { const e = $("i", i < k.stars ? "on" : "", "★"); e.style.animationDelay = (0.25 + i * 0.22) + "s"; st.append(e); }
+      sEnd.replaceChildren(st, $("b", "", `${k.score} points`), $("span", "", k.word || k.title)); if (k.stars > 3 && age < 6000) setTimeout(() => party(sEnd, sEnd.offsetWidth / 2, 60), 1300); return;
+    }
+    const key = k.id + "|" + k.n + "|" + k.line; sTitle.textContent = [k.title, k.artist].filter(Boolean).join(", "); sScore.textContent = `${k.score}`; sNext.textContent = k.next;
+    if (key !== sLine) {
+      sLine = key; sText.textContent = sOver.textContent = k.line || "♪"; sNow.classList.toggle("long", k.line.length > 42); sStart = Date.now() - k.from - age; sLong = k.n < 0 ? k.until || 1 : k.length || 1; sNow.classList.remove("fresh"); void sNow.offsetWidth; sNow.classList.add("fresh");
+      const wk = k.word + "|" + k.n; if (k.word && k.n > 0 && wk !== sWordKey) { sWordKey = wk; sWord.textContent = k.streak > 2 && k.word !== "Missed" ? `${k.word} ${k.streak} in a row` : k.word; sWord.className = k.word === "Missed" ? "bad" : k.word === "Perfect!" ? "best" : ""; void sWord.offsetWidth; sWord.classList.add("pop"); }
+    }
+  }
+
+  // ----- hit or miss -----
+  const bet = $("div", "bet card"), eHead = $("div", "head"), eName = $("b"), eLeft = $("span"), eBar = $("div", "tug"), eHit = $("i"), eNums = $("div", "tnums"); eHead.append(eName, eLeft); eBar.append(eHit); bet.append(eHead, eBar, eNums); root.append(bet); let eEnd = 0, eOpen = false;
+  function onBet(t, age) {
+    bet.classList.toggle("in", Boolean(t)); eOpen = Boolean(t) && !t.over; if (!t) return; bet.classList.toggle("done", Boolean(t.over)); bet.classList.toggle("washit", t.over === "hit"); eBar.hidden = Boolean(t.over);
+    if (t.over) { eName.textContent = t.over === "hit" ? "It's a hit!" : "It's a miss"; eLeft.textContent = ""; eNums.replaceChildren($("span", "", t.title), $("span", "", `${t.score} of 100`)); return; }
+    const all = t.hit + t.miss; eName.textContent = "Hit or miss?"; eEnd = Date.now() + t.left - age; eHit.style.width = (all ? Math.round(t.hit / all * 100) : 50) + "%"; eNums.replaceChildren($("span", "", all ? `!hit ${t.hit}` : "Type !hit 50"), $("span", "", all ? `!miss ${t.miss}` : "or !miss 50"));
+  }
+
   // ----- dedications, and the theme -----
   let noteId = "", noteT = 0;
   function onNote(n, age) {
@@ -173,11 +197,12 @@
   function tick() {
     const t = Date.now(); bar.style.transform = `scaleX(${Math.max(0, Math.min(1, (qEnd - t) / qAll))})`;
     const s = Math.max(0, Math.ceil((bEnd - t) / 1000)); vLeft.textContent = vLeft.dataset.on ? Math.max(0, Math.ceil((vEnd - t) / 1000)) + " s" : ""; bLeft.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    sOver.style.clipPath = `inset(-10% ${100 - Math.max(0, Math.min(1, (t - sStart) / (sLong * 0.92))) * 100}% -10% 0)`; if (eOpen) eLeft.textContent = Math.max(0, Math.ceil((eEnd - t) / 1000)) + " s";
     aFill.style.transform = `scaleX(${Math.max(0, Math.min(1, (aEnd - t) / aAll))})`; kFill.style.transform = `scaleX(${Math.max(0, Math.min(1, (kEnd - t) / kAll))})`;
     requestAnimationFrame(tick);
   }
   tick();
-  const show = d => { const age = d.age || 0; onQuiz(d.quiz, age); onWalk(d.walk, age); onBoss(d.boss, age); onVote(d.vote, age); onBingo(d.bingo); onAux(d.aux, age); onCup(d.cup, age); onNote(d.note, age); onTheme(d.theme); root.classList.toggle("voting", Boolean(d.vote)); };
+  const show = d => { const age = d.age || 0; onQuiz(d.quiz, age); onWalk(d.walk, age); onBoss(d.boss, age); onVote(d.vote, age); onBingo(d.bingo); onAux(d.aux, age); onCup(d.cup, age); onNote(d.note, age); onTheme(d.theme); onSing(d.sing, age); onBet(d.bet, age); root.classList.toggle("voting", Boolean(d.vote)); };
 
   if (q.has("demo")) {
     const only = q.get("demo"), names = ["NightOwl", "PixelPete", "Kira", "Moss", "Juno"]; let step = 0;
@@ -190,6 +215,8 @@
       if (only === "bingo") { const n = vs++ % 17, done = [5, 2, 0, 11, 7, 10, 15], words = ["Blames the lag", "A raid", "Gets lost", "Says \"one more try\"", "Falls off something", "Dies to the same boss", "A new sub", "Sings along", "Forgets they're muted", "Reads chat instead of playing", "Wins on the first try", "Jumps at a noise", "Chat goes wild", "Takes a wrong turn", "Talks to an enemy", "Drinks something"], on = new Set(done.slice(0, Math.floor(n / 1.5))), line = on.size > 6 ? [0, 5, 10, 15] : []; show({ quiz: null, walk: null, boss: null, bingo: n > 14 ? null : { id: "g" + Math.floor(vs / 17), size: 4, cells: words.map((t, i) => ({ t, on: on.has(i), n: (i * 7) % 5 })), line, won: line.length ? ["Kira", "Moss"] : [] } }); return; }
       if (only === "aux") { const n = vs++ % 16; show({ aux: n < 3 ? { step: "hat", who: "", hat: 2 + n * 3, all: 30000, left: 30000 - n * 9000 } : n < 5 ? { step: "pick", who: "Kira", hat: 8, all: 90000, left: 90000 - n * 9000 } : n < 13 ? { step: "play", who: "Kira", title: "Midnight Run", streak: 1, keep: 3 + n * 2, pass: 2 + (n % 4), hat: 8 } : { step: "said", who: "Kira", title: "Midnight Run", streak: 2, word: "Kira keeps the aux!" } }); return; }
       if (only === "bracket") { const n = vs++ % 18, A = { title: "Midnight Run", artist: "Neon Harbor", n: 3 + n * 2 }, B = { title: "Glass Hearts", artist: "Luma", n: 2 + n }; show({ cup: n > 13 ? { id: "c", champ: A, size: 8 } : { id: "c", round: n < 7 ? "Semifinals" : "The final", match: n < 7 ? 2 : 1, of: n < 7 ? 2 : 1, a: A, b: B, won: n === 6 || n === 13 ? 0 : -1, left: 30000 - (n % 7) * 4000, all: 30000, size: 8, tree: n < 7 ? [[0, 1, 1, 0], [0]] : [[0, 1, 1, 0], [0, 0], []] } }); return; }
+      if (only === "karaoke") { const L = ["City lights are calling out", "And I'm already halfway there", "Hold the wheel and hold it steady", "We were never meant to stay", "Midnight run, midnight run"], n = vs++ % 26, i = Math.floor(n / 3); show({ sing: n > 18 ? { id: "k", stars: 4, score: 86, title: "Midnight Run", word: "New record!" } : { id: "k", title: "Midnight Run", artist: "Neon Harbor", line: L[i % 5], next: L[(i + 1) % 5], n: i + 1, from: (n % 3) * 1300, length: 3900, score: 60 + i * 4, streak: i + 1, word: ["Great", "Perfect!", "Good"][i % 3], claps: 3 } }); return; }
+      if (only === "bets") { const n = vs++ % 14; show({ bet: n > 9 ? { over: "hit", title: "Midnight Run", score: 78 } : { over: "", title: "Midnight Run", hit: 200 + n * 130, miss: 150 + n * 60, n: 4 + n, left: 45000 - n * 1300, all: 45000 } }); return; }
       if (only === "note") { const n = vs++; if (n % 11 === 0) show({ note: { id: "n" + n, who: "Moss", text: "Happy birthday Mom, this one's for you", title: "Slow Burn", cover: "" }, theme: { name: "80s rock" } }); return; }
       if (only === "vote") { const n = vs++ % 15; show({ quiz: null, walk: null, boss: null, vote: n > 12 ? null : voteAt(n) }); return; }
       if (only === "quiz" || (only !== "boss" && only !== "walk" && s < 7)) show({ quiz: quizAt(step % 7), walk: null, boss: null });

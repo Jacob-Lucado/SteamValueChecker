@@ -271,7 +271,7 @@
     const crowd = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Crowd stage" }),
       h("p", { class: "ovp-note", text: "The show from Streamify's Crowd page, on your stream: name that tune with letter boxes and a scoreboard, walk-ups for your regulars, boss fights where every chat message is a hit, chat voting on the next song, and stream bingo. It's empty until something happens, so it can stay in your scene. Needs Streamify 1.3 or newer on Windows, signed in." }),
       gStage,
-      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"], ["vote", "Next song vote"], ["bingo", "Stream bingo"], ["aux", "Pass the aux"], ["bracket", "Song bracket"], ["note", "Dedications and the theme"]], gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
+      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"], ["vote", "Next song vote"], ["bingo", "Stream bingo"], ["aux", "Pass the aux"], ["bracket", "Song bracket"], ["karaoke", "Karaoke"], ["bets", "Hit or miss"], ["note", "Dedications and the theme"]], gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
         field("Boss on the (votes and bingo go on the other side)", sel("gside", [["right", "Right"], ["left", "Left"]], gPaint)), field("Quiz at the", sel("gquiz", [["top", "Top"], ["bottom", "Bottom"]], gPaint)),
         field("Bingo board", sel("gbingo", [["stay", "Always up during a game"], ["pop", "Only when something happens"]], gPaint))),
       gLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
@@ -358,6 +358,19 @@
         field("Colors", unSel("upal", PALS.filter(p => p[0] && p[0] !== "cover")))),
       nLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
+    // the code that opens the request page
+    const sc = { spos: "br", spal: "midnight", severy: "0", swords: "1" };
+    try { Object.assign(sc, JSON.parse(localStorage.getItem(KEY + "_scan") || "{}")); } catch { /* fresh */ }
+    const scanUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pos", sc.spos); p.set("pal", sc.spal); if (sc.severy === "games") p.set("games", "1"); else if (sc.severy !== "0" && kind === "link") p.set("every", sc.severy); if (sc.swords === "0") p.set("words", "0"); return "/scan?" + p; };
+    const scFrame = h("iframe", { class: "ovp-frame", title: "Scan to join preview", loading: "lazy" }), scLink = linkRow(scanUrl, "Scan to join"), scPaint = () => { scFrame.src = scanUrl("demo"); scLink.paint(); };
+    const scSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(sc[key]) === v })); s2.addEventListener("change", () => { sc[key] = s2.value; try { localStorage.setItem(KEY + "_scan", JSON.stringify(sc)); } catch { /* blocked */ } scPaint(); }); return s2; };
+    const scan = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Scan to join" }),
+      h("p", { class: "ovp-note", text: "A code viewers scan to open your request page, where they pick songs, vote and play along. The words change with what's going on. Turn on your request page first." }),
+      h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, scFrame),
+      h("div", { class: "ovp-grid" }, field("When it shows", scSel("severy", [["0", "Always"], ["5", "Every 5 minutes, and during games"], ["10", "Every 10 minutes, and during games"], ["games", "Only during votes and games"]])),
+        field("Where", scSel("spos", [["br", "Bottom right"], ["bl", "Bottom left"], ["tr", "Top right"], ["tl", "Top left"]])), field("Words", scSel("swords", [["1", "Show them"], ["0", "Only the code"]])), field("Colors", scSel("spal", PALS.filter(p => p[0] && p[0] !== "cover")))),
+      scLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
+
     // the album art wall and the top requesters board, built from this stream's songs
     const ex = { wcols: "8", wnp: 1, wpal: "midnight", bn: "5", bpos: "tl", bpal: "midnight" };
     try { Object.assign(ex, JSON.parse(localStorage.getItem("svc_sfy_extra") || "{}")); } catch { /* fresh */ }
@@ -414,12 +427,12 @@
       h("div", { class: "ovp-grid" }, field("Shows", sel("vsshow", [["all", "Requests and song videos"], ["asked", "Only requests"], ["music", "Only song videos"]], vsPaint)), field("Frame", sel("vsframe", [["1", "Frame with the title"], ["0", "Just the video"]], vsPaint)), field("Colors", sel("vspal", PALS.filter(p => p[0] && p[0] !== "cover"), vsPaint))),
       vsLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source as big as you want the video, like 960 by 640, and put it anywhere." }));
 
-    const el = h("div", null, packs, scene, crowd, vscreen, voice, queue, lyrics, viz, pet, hype, vote, alerts, upnext, board, cam, wall, credits);
-    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); gPaint(); vsPaint(); aPaint(); sPaint(); cPaint(); mPaint(); nPaint(); wPaint(); bPaint(); if (bot) { kPaint(); quPaint(); } };
+    const el = h("div", null, packs, scene, crowd, vscreen, voice, queue, lyrics, viz, pet, hype, vote, alerts, scan, upnext, board, cam, wall, credits);
+    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); gPaint(); vsPaint(); aPaint(); sPaint(); cPaint(); mPaint(); nPaint(); wPaint(); bPaint(); if (!bot) scPaint(); if (bot) { kPaint(); quPaint(); } };
     all();
     const linked = id => { sid = id || null; all(); };
     // "Put it on my stream" in the app opens this page right at the Crowd stage or the Video screen
-    const goTo = { crowd, videoscreen: vscreen }[new URLSearchParams(location.search).get("show")];
+    const goTo = { crowd, videoscreen: vscreen, scan }[new URLSearchParams(location.search).get("show")];
     if (goTo) { let n = 0; const go = setInterval(() => { if (el.isConnected) goTo.scrollIntoView({ block: "start" }); if (++n > 6) clearInterval(go); }, 400); el.addEventListener("pointerdown", () => clearInterval(go), { once: true }); }
     // any change further down shows up in the scene preview and link
     el.addEventListener("change", e => { if (!scene.contains(e.target)) setTimeout(sPaint, 50); });

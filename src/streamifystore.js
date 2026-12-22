@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS streamify_webreq (
     by_id     TEXT NOT NULL,
     by_name   TEXT NOT NULL,
     track     TEXT NOT NULL,
+    label     TEXT,
     status    TEXT NOT NULL DEFAULT 'pending',
     message   TEXT,
     created   INTEGER NOT NULL,
@@ -189,7 +190,7 @@ export function streamifyStore({ run, get, all, clean, now }) {
         streamifyPlayCount(userId, sinceMs = 0) { return Number(get("SELECT COUNT(*) AS n FROM streamify_plays WHERE user_id = ? AND at >= ?", String(userId), sinceMs)?.n ?? 0); },
         clearStreamifyHistory(userId) { run("DELETE FROM streamify_plays WHERE user_id = ?", String(userId)); },
         // ----- song requests from the web request page: the app takes them, adds them, and reports back -----
-        addWebRequest(userId, byId, byName, track) { return Number(run("INSERT INTO streamify_webreq (user_id, by_id, by_name, track, created) VALUES (?,?,?,?,?)", String(userId), String(byId), String(byName).slice(0, 40), String(track).slice(0, 300), now()).lastInsertRowid); },
+        addWebRequest(userId, byId, byName, track, label = "") { return Number(run("INSERT INTO streamify_webreq (user_id, by_id, by_name, track, label, created) VALUES (?,?,?,?,?,?)", String(userId), String(byId), String(byName).slice(0, 40), String(track).slice(0, 300), label || null, now()).lastInsertRowid); },
         takeWebRequests(userId, limit = 5) {
             const rows = all("SELECT id, track, by_name FROM streamify_webreq WHERE user_id = ? AND status = 'pending' ORDER BY id LIMIT ?", String(userId), limit);
             for (const r of rows) run("UPDATE streamify_webreq SET status = 'taken' WHERE id = ?", r.id);
@@ -197,7 +198,7 @@ export function streamifyStore({ run, get, all, clean, now }) {
             return rows;
         },
         reportWebRequest(userId, id, ok, message) { run("UPDATE streamify_webreq SET status = ?, message = ?, done_at = ? WHERE id = ? AND user_id = ?", ok ? "ok" : "failed", String(message ?? "").slice(0, 200), now(), Number(id), String(userId)); },
-        webRequestsBy(userId, byId, limit = 6) { return all("SELECT id, track, status, message, created FROM streamify_webreq WHERE user_id = ? AND by_id = ? ORDER BY id DESC LIMIT ?", String(userId), String(byId), limit); },
+        webRequestsBy(userId, byId, limit = 6) { return all("SELECT id, track, label, status, message, created FROM streamify_webreq WHERE user_id = ? AND by_id = ? ORDER BY id DESC LIMIT ?", String(userId), String(byId), limit); },
         webRequestCountSince(userId, byId, since) { return Number(get("SELECT COUNT(*) AS n FROM streamify_webreq WHERE user_id = ? AND by_id = ? AND created >= ?", String(userId), String(byId), since).n); },
         // ----- viewer memory: everyone who requested songs, what they like, and the streamer's own notes on them -----
         streamifyViewers(userId, q = "", limit = 60) {
@@ -227,7 +228,7 @@ export function streamifyStore({ run, get, all, clean, now }) {
                 ON CONFLICT(user_id, name_key) DO UPDATE SET note = excluded.note, tags = excluded.tags, updated = excluded.updated`, String(userId), k, String(note ?? "").slice(0, 1000), t, now());
         },
         /** The latest requests from the web page, for the streamer, with whether each one made it. */
-        webRequestLog(userId, limit = 25) { return all("SELECT id, by_id, by_name, track, status, message, created FROM streamify_webreq WHERE user_id = ? ORDER BY id DESC LIMIT ?", String(userId), limit).map(clean); },
+        webRequestLog(userId, limit = 25) { return all("SELECT id, by_id, by_name, COALESCE(label, track) AS track, status, message, created FROM streamify_webreq WHERE user_id = ? ORDER BY id DESC LIMIT ?", String(userId), limit).map(clean); },
         dropWebRequestsBy(userId, byId) { run("DELETE FROM streamify_webreq WHERE user_id = ? AND by_id = ? AND status = 'pending'", String(userId), String(byId)); },
         pendingWebRequests(userId) { return Number(get("SELECT COUNT(*) AS n FROM streamify_webreq WHERE user_id = ? AND status IN ('pending', 'taken')", String(userId)).n); },
         clearWebRequests(userId) { run("DELETE FROM streamify_webreq WHERE user_id = ? AND status IN ('pending', 'taken')", String(userId)); },

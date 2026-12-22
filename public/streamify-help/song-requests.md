@@ -57,12 +57,14 @@ External tools can add to the queue via the local WebSocket API. See [WebSocket 
 
 ---
 
-## Request page (from the browser)
+## Put songs in the order you want
 
-Viewers can also send requests from a web page, on their phone or computer, no chat needed.
+On the **Queue** page, drag a song up or down. You can also right-click it for **Play next**, **Move up** and **Move down**. Songs that are already in Spotify's own queue can't be moved, because Spotify doesn't allow it.
 
-1. On your [Streamify page](https://steamvaluechecker.com/streamify), turn on **Take requests from my request page** and copy your link.
-2. Share it in your panels, Discord or chat. With chat commands on, `!requestpage` posts it for you.
-3. Viewers sign in with Discord, paste a song link (or type the song and artist) and hit **Request**.
+The top of the page says how long the queue will take.
 
-Streamify picks requests up within a few seconds and adds them exactly like `!sr`, with the same rules you set in the app (length limits, blocked songs and artists, and so on). The viewer sees whether it was added or why it wasn't. Requests only go through while Streamify is open and playing, and you choose how many each viewer can send per hour.
+## Your music page (from the browser)
+
+Viewers can find and send songs from a web page on their phone, with no chat needed. They see the queue and their place in it, and can vote in your games there too.
+
+Turn it on at your [Streamify page](https://steamvaluechecker.com/streamify), then share the link or put the **Scan to join** code on your stream. [Your music page](Request-page) has the steps.

@@ -180,8 +180,8 @@
       tog.addEventListener("change", () => busy(tog, async () => { await save({ on: tog.checked }); toast(tog.checked ? "Your request page is open." : "Your request page is closed.", "ok"); }));
       const lim = h("select", {}, ...[1, 2, 3, 5, 10].map(n => h("option", { value: String(n), text: n + " an hour", selected: n === (w.limit || 3) })));
       lim.addEventListener("change", () => save({ limit: Number(lim.value) }));
-      reqBox.replaceChildren(h("h3", { text: "Song request page" }),
-        h("p", { class: "muted small", text: "A page where viewers send you requests from their browser or phone. They go straight into Streamify's queue, the same as !sr, with the same rules you set in the app." }),
+      reqBox.replaceChildren(h("h3", { text: "Your music page" }),
+        h("p", { class: "muted small", text: "Viewers open it on their phone to find a song, see the queue, and join your votes and games. Requests follow the same rules as chat. Put the Scan to join code from Overlay studio on your stream, so they can get here fast." }),
         h("label", { class: "ovs-check" }, tog, " Take requests from my request page"),
         url ? h("div", { class: "row" }, h("input", { type: "text", readonly: true, value: url, class: "ovs-url" }), h("button", { type: "button", class: "btn gray small", text: "Copy", onclick: async () => { try { await navigator.clipboard.writeText(url); toast("Copied", "ok"); } catch { toast("Copy it from the box", "warn"); } } }), h("a", { class: "btn gray small", href: url, target: "_blank", rel: "noopener", text: "Open" })) : h("p", { class: "muted small", text: "Link the app first to get your page." }),
         h("label", { class: "ovs-row" }, h("span", { text: "Each viewer can send" }), lim),
@@ -283,7 +283,10 @@
           feat("🔎", "Find any song", "One search over your SoundCloud likes, favorites, history, YouTube Music and Spotify. Viewers can ask for your SoundCloud songs by name too. On Windows.", null),
           feat("🔗", "Any music link", "Apple Music, Deezer, TIDAL, Shazam or Bandcamp: viewers send what they have, and the same song plays on your Spotify or YouTube Music. They can take turns, and songs don't have to repeat. On Windows.", null),
           feat("📺", "Video requests", "Viewers send a YouTube video with !video, you say yes, and it plays on your stream. It can show the video of your YouTube Music songs too. On Windows.", "Sign in to show it on stream"),
-          feat("🌐", "Your own request page", "A page on this site where viewers sign in with Discord and send songs straight to the app, even if they never open chat.", "Sign in to get your page"),
+          feat("🌐", "A music page for your viewers", "They open it on their phone, search for a song, see their place in line, and vote and bet with buttons. Put its code on your stream so they can scan it.", "Sign in to get your page"),
+          feat("🎤", "Karaoke night", "Big lyrics on stream while you sing, chat claps, and you earn up to five stars. It only measures how loud your mic is. On Windows.", "Sign in to show it on stream"),
+          feat("🎲", "Hit or miss", "Chat bets play coins on whether the room will love each song. How lively it gets decides. On Windows.", "Sign in to show it on stream"),
+          feat("🎬", "Stream plan", "Starting soon, main show, be right back. One press changes the music, the scene, the timer and the requests. On Windows.", null),
           feat("📋", "Public setlists", "Every stream gets a page with each song you played, who asked for it, and chat's ratings.", "Sign in to turn it on"),
           feat("📊", "Stats and recaps", "Your top songs, top requesters and a day-by-day recap of every stream.", "Sign in to see yours"),
           feat("☁️", "SoundCloud between requests", "Play your own likes or playlists while nobody's requesting, with crossfade and shuffle.", null),

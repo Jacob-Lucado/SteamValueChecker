@@ -62,6 +62,28 @@ Your songs go head to head, and chat types `1` or `2` until one is left. Pick 4,
 
 Songs can come from your favorites, one of your lists, what chat loves, or all your own music, SoundCloud likes included.
 
+## Hit or miss
+
+At the start of each song, chat bets play coins on whether the room will love it. How lively chat gets while it plays decides.
+
+1. Turn on **Hit or miss** on the Crowd page.
+2. Viewers type `!hit 100` or `!miss 100`, or `all` for everything they have.
+3. When the song ends, the right side gets double their bet back.
+
+Everyone starts with 500 coins and never runs out completely. Coins can't be bought and aren't worth anything. `!coins` shows yours, and `!rich` shows the top five. If chat was too quiet to tell, all bets go back.
+
+## Karaoke
+
+Sing over your music and earn stars while chat claps. See [Karaoke night](Karaoke).
+
+## Taste match
+
+After three requests, viewers can type `!taste` to see how close their music is to yours, or `!twin` to find the viewer with the most similar taste.
+
+## Play from a phone
+
+Votes, brackets, the aux, bets, bingo and claps are buttons on [your music page](Request-page) too. Put the **Scan to join** code on your stream, and viewers can join without typing.
+
 ## Walk-up music
 
 Like a fighter coming to the ring: the first time a viewer chats in a stream, their own sound plays.

@@ -35,6 +35,11 @@ These work once the feature is set up on its own page in the app.
 | `1` or `2` | Votes in a song bracket match | [Crowd](Crowd) |
 | `!ssr` with a song, a line and a message | Dedicates a song, and the message shows on stream | [Queue rules](Queue-rules) |
 | `!theme` | What the theme is right now | [Queue rules](Queue-rules) |
+| `!hit` or `!miss` | Bets play coins on the song. Add a number, or `all` | [Crowd](Crowd#hit-or-miss) |
+| `!coins` | How many coins you have. `!rich` shows the top five | [Crowd](Crowd#hit-or-miss) |
+| `clap` | Bonus points while the streamer sings | [Karaoke](Karaoke) |
+| `!taste` | How close your music is to the streamer's. `!twin` finds the viewer most like you | [Crowd](Crowd#taste-match) |
+| `!memory` | What happened the last time this song played | [Co-host](Co-host#song-memories) |
 | `!fact` | When the song came out, its genre and album | [Queue rules](Queue-rules) |
 | `!video` and a YouTube link | Asks for a video on stream. Mods type `!video skip` | [Videos](Videos) |
 | `!walkup` and a sound | A viewer picks their walk-up sound | [Crowd](Crowd) |

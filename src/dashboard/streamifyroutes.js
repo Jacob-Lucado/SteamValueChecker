@@ -1,13 +1,14 @@
 // The dashboard's Streamify page: link the desktop app (a token), see what's playing and the request queue,
 // top songs and requesters, and a day-by-day recap of what was played on stream.
 import { HttpError } from "./http.js";
+import { TAP } from "./streamifypage.js";
 
 const DAY = 86400_000;
 const dayStart = ms => Math.floor(ms / DAY) * DAY;
 
 const MAX_BLOCKED = 200;
 
-export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.now(), latestRelease, appLogin = null }) {
+export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.now(), latestRelease, appLogin = null, page = null, playing = () => false }) {
     // viewers kept off the web request page: [{ id, name }]
     const blocked = userId => { try { const v = JSON.parse(db.getMeta(`sfyreqblock:${userId}`) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
     const requestNote = userId => db.getMeta(`sfyreqnote:${userId}`) || "";
@@ -143,19 +144,38 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
             const link = db.streamifyByUuid(String(url.searchParams.get("id") ?? ""));
             if (!link) throw new HttpError(404, "This request page doesn't exist.");
             let s = null; try { s = session(req); } catch { s = null; }
+            const visitor = String(url.searchParams.get("v") ?? "").replace(/[^a-z0-9]/gi, "").slice(0, 24); if (visitor) page?.look(link.user_id, visitor);
+            // the app knows the real order: what's in the database is only the order requests came in
+            const line = page?.queue(link.user_id) ?? db.streamifyQueue(link.user_id, 30).map(r => ({ title: r.title, artist: r.artist, requester: r.requester, cover: r.albumcover, length: r.length ?? "" }));
             const t = now(), np = db.streamifyNow(link.user_id), live = Boolean(np && np.title && t - np.at < 15 * 60_000);
             const channel = (db.allStreamLinks?.() ?? []).find(x => x.user_id === link.user_id && x.platform === "twitch")?.handle ?? null;
             return {
                 open: db.getMeta(`sfyreq:${link.user_id}`) === "1", note: requestNote(link.user_id), live, channel, player: np?.player ?? null,
                 limit: Number(db.getMeta(`sfyreqlim:${link.user_id}`)) || 3,
                 now: live ? { title: np.title, artist: np.artist, cover: np.cover ?? null, requester: np.requester ?? null } : null,
-                queue: db.streamifyQueue(link.user_id, 10).map(r => ({ title: r.title, artist: r.artist, requester: r.requester, cover: r.albumcover })),
+                queue: line, here: page?.watching(link.user_id) ?? 0, lookup: page?.book(link.user_id).lookup ?? true, songs: page?.book(link.user_id).songs.length ?? 0,
                 // The songs this stream plays most, so viewers can ask for a crowd favorite in one tap.
                 favorites: (db.streamifyTop?.(link.user_id, "song", t - 30 * 86400_000, 6) ?? []).filter(r => r.n > 1).map(r => { const [title, artist] = String(r.k ?? "").split("\u001f"); return { title, artist: artist || "", cover: r.cover ?? null, plays: r.n }; }).filter(r => r.title),
                 recent: (db.streamifyRecent?.(link.user_id, 6) ?? []).filter(r => !live || r.title !== np.title).slice(0, 5).map(r => ({ title: r.title, artist: r.artist, cover: r.cover ?? null, at: r.at })),
                 signedIn: Boolean(s), me: s ? s.username : null,
-                mine: s ? db.webRequestsBy(link.user_id, s.userId).map(r => ({ track: r.track, status: r.status, message: r.message, at: r.created })) : []
+                mine: s ? db.webRequestsBy(link.user_id, s.userId).map(r => ({ track: r.label || r.track, status: r.status, message: r.message, at: r.created })) : []
             };
+        },
+        /** The streamer's own songs, for viewers to look through. It rarely changes, so it's asked for once. */
+        "GET /api/streamify/request/songs": async (req, _b, url) => {
+            const link = db.streamifyByUuid(String(url.searchParams.get("id") ?? ""));
+            if (!link || db.getMeta(`sfyreq:${link.user_id}`) !== "1") throw new HttpError(404, "This request page doesn't exist.");
+            return { songs: page?.book(link.user_id).songs ?? [] };
+        },
+        /** A vote or a bet from the page. The app treats it like that viewer typed it in chat. */
+        "POST /api/streamify/request/tap": async (req, body) => {
+            const s = session(req), link = db.streamifyByUuid(String(body.id ?? "")), say = String(body.say ?? "");
+            if (!link || db.getMeta(`sfyreq:${link.user_id}`) !== "1") throw new HttpError(404, "This request page doesn't exist.");
+            if (!TAP.test(say)) throw new HttpError(400, "That button doesn't do anything here.");
+            if (blocked(link.user_id).some(b => b.id === s.userId)) throw new HttpError(403, "This streamer turned this off for you.");
+            if (!playing(link.user_id)) throw new HttpError(400, "That game just ended.");
+            if (!page?.tap(link.user_id, s.userId, `${String(s.username || "viewer").slice(0, 24)} (web)`, say)) throw new HttpError(429, "Not so fast.");
+            return { ok: true };
         },
         "POST /api/streamify/request": async (req, body) => {
             const s = session(req);
@@ -170,7 +190,8 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
             const limit = Number(db.getMeta(`sfyreqlim:${link.user_id}`)) || 3;
             if (link.user_id !== s.userId && db.webRequestCountSince(link.user_id, s.userId, now() - 3600_000) >= limit) throw new HttpError(429, `That's ${limit} request${limit === 1 ? "" : "s"} this hour. Try again a bit later.`);
             if (db.pendingWebRequests(link.user_id) >= 25) throw new HttpError(429, "Lots of requests are waiting. Try again in a minute.");
-            db.addWebRequest(link.user_id, s.userId, `${String(s.username || "viewer").slice(0, 32)} (web)`, track);
+            const label = String(body.label ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+            db.addWebRequest(link.user_id, s.userId, `${String(s.username || "viewer").slice(0, 24)} (web)`, track, label);
             return { ok: true };
         },
         "POST /api/streamify/setlist": async (req, body) => {

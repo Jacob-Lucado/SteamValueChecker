@@ -6,6 +6,7 @@ import { findLyrics } from "../lyrics.js";
 import { UserError } from "../errors.js";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HttpError } from "./http.js";
 import { createStreamifyHelp } from "../streamifyhelp.js";
@@ -26,7 +27,7 @@ const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&
 export const requestView = (r, uuid) => ({ queueid: r.id, uuid, trackid: r.trackid ?? "", artist: r.artist, title: r.title, length: r.length ?? "", requester: r.requester ?? "",
     albumcover: r.albumcover ?? "", playerType: r.player ?? "", streamId: r.stream_id ?? "" });
 
-export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter, square = null, tickets = null, now = () => Date.now(), publicDir, twitchClientId = process.env.TWITCH_CLIENT_ID ?? "", fetchImpl = globalThis.fetch, origin = "https://steamvaluechecker.com" }) {
+export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter, square = null, tickets = null, page = null, now = () => Date.now(), publicDir, twitchClientId = process.env.TWITCH_CLIENT_ID ?? "", fetchImpl = globalThis.fetch, origin = "https://steamvaluechecker.com" }) {
     // Short-lived access tokens handed out by /auth. Memory only: after a restart the app gets a 401 and signs in again by itself.
     const access = new Map();
     // sign-ins have their own allowance, so a burst of them can't use up the one song updates rely on
@@ -73,7 +74,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     const cut = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, n), whole = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
     const ranks = v => (Array.isArray(v) ? v.slice(0, 5).map(x => [cut(x?.[0], 30), whole(x?.[1], 1e7)]) : []);
     function cleanCrowd(b) {
-        const s = { quiz: null, walk: null, boss: null, vote: null, bingo: null, video: null, aux: null, cup: null, note: null, theme: null }, x = b?.aux, k = b?.cup, m = b?.note, vid = b?.video, g = b?.bingo, q = b?.quiz, w = b?.walk, o = b?.boss, v = b?.vote;
+        const s = { quiz: null, walk: null, boss: null, vote: null, bingo: null, video: null, aux: null, cup: null, note: null, theme: null, sing: null, bet: null }, sg = b?.sing, bt = b?.bet, x = b?.aux, k = b?.cup, m = b?.note, vid = b?.video, g = b?.bingo, q = b?.quiz, w = b?.walk, o = b?.boss, v = b?.vote;
         const pic = u => (/^https:\/\//.test(u ?? "") ? cut(u, 400) : "");
         if (v && Array.isArray(v.opts)) s.vote = { left: whole(v.left, 600_000), all: whole(v.all, 600_000), won: Math.max(-1, Math.min(2, Math.round(Number(v.won ?? -1)))), opts: v.opts.slice(0, 3).map(x => ({ title: cut(x?.title, 120), artist: cut(x?.artist, 80), cover: pic(x?.cover), n: whole(x?.n, 1e6) })) };
         if (g && Array.isArray(g.cells)) { const size = g.size === 3 ? 3 : 4; s.bingo = { id: cut(g.id, 40), size, cells: g.cells.slice(0, size * size).map(c => ({ t: cut(c?.t, 40), on: c?.on === true, n: whole(c?.n, 1e5) })), line: (Array.isArray(g.line) ? g.line.slice(0, 4) : []).map(n => whole(n, 15)), won: (Array.isArray(g.won) ? g.won.slice(0, 4) : []).map(n => cut(n, 30)) }; }
@@ -84,6 +85,8 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             s.cup = k.champ ? { id: cut(k.id, 20), champ: song(k.champ), size: whole(k.size, 16) } : { id: cut(k.id, 20), round: cut(k.round, 30), match: whole(k.match, 8), of: whole(k.of, 8), a: song(k.a), b: song(k.b), won: Math.max(-1, Math.min(1, Math.round(Number(k.won ?? -1)) || 0)), left: whole(k.left, 600_000), all: whole(k.all, 600_000), size: whole(k.size, 16), tree: (Array.isArray(k.tree) ? k.tree.slice(0, 4) : []).map(r => (Array.isArray(r) ? r.slice(0, 8) : []).map(v => (v === 1 ? 1 : 0))) };
         }
         if (m && m.text) s.note = { id: cut(m.id, 40), who: cut(m.who, 30), text: cut(m.text, 130), title: cut(m.title, 120), cover: pic(m.cover) };
+        if (sg) s.sing = { id: cut(sg.id, 20), title: cut(sg.title, 120), artist: cut(sg.artist, 80), wait: sg.wait === true, line: cut(sg.line, 200), next: cut(sg.next, 200), n: Math.max(-1, Math.min(2000, Math.round(Number(sg.n ?? -1)) || 0)), from: whole(sg.from, 60_000), length: whole(sg.length, 60_000), until: whole(sg.until, 600_000), score: whole(sg.score, 100), streak: whole(sg.streak, 999), word: cut(sg.word, 30), claps: whole(sg.claps, 1e5), stars: whole(sg.stars, 5) };
+        if (bt) s.bet = bt.over ? { over: bt.over === "hit" ? "hit" : "miss", title: cut(bt.title, 120), score: whole(bt.score, 100) } : { over: "", title: cut(bt.title, 120), cover: pic(bt.cover), hit: whole(bt.hit, 1e9), miss: whole(bt.miss, 1e9), n: whole(bt.n, 1e5), left: whole(bt.left, 600_000), all: whole(bt.all, 600_000) };
         if (b?.theme?.name) s.theme = { name: cut(b.theme.name, 60) };
         if (q) s.quiz = { round: whole(q.round, 99), of: whole(q.of, 99), blanks: cut(q.blanks, 160), hint: cut(q.hint, 80), left: whole(q.left, 600_000), all: whole(q.all, 600_000), board: ranks(q.board),
             said: q.said ? { who: cut(q.said.who, 30), title: cut(q.said.title, 120), artist: cut(q.said.artist, 80), points: whole(q.said.points, 99), cover: pic(q.said.cover) } : null };
@@ -91,7 +94,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         if (o) s.boss = { id: cut(o.id, 40), kind: whole(o.kind, 9), name: cut(o.name, 40), hp: whole(o.hp, 1e7), max: Math.max(1, whole(o.max, 1e7)), left: whole(o.left, 1_200_000), top: ranks(o.top), hits: (Array.isArray(o.hits) ? o.hits.slice(0, 8) : []).map(x => [cut(x?.[0], 30), whole(x?.[1], 1e6), whole(x?.[2], 1)]), end: ["won", "lost"].includes(o.end) ? o.end : "", hero: cut(o.hero, 30) };
         return s;
     }
-    const crowdLine = userId => { const c = crowds.get(userId), s = c && now() - c.at < 10 * 60_000 ? c.s : { quiz: null, walk: null, boss: null, vote: null, bingo: null, video: null, aux: null, cup: null, note: null, theme: null }; return `event: crowd\ndata: ${JSON.stringify({ ...s, age: c ? now() - c.at : 0 })}\n\n`; };
+    const crowdLine = userId => { const c = crowds.get(userId), s = c && now() - c.at < 10 * 60_000 ? c.s : { quiz: null, walk: null, boss: null, vote: null, bingo: null, video: null, aux: null, cup: null, note: null, theme: null, sing: null, bet: null }; return `event: crowd\ndata: ${JSON.stringify({ ...s, age: c ? now() - c.at : 0 })}\n\n`; };
     function setCrowd(userId, body) {
         const was = crowds.get(userId);
         if (was && now() - was.at < 150) return false; // the app sends the latest a moment later
@@ -438,7 +441,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             send(res, 200, html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=600", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": pageCsp(html) }); return true;
         }
         if (req.method === "GET" && path === "/streamify/queue") { send(res, 200, QUEUE_PAGE, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": QUEUE_CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" }); return true; }
-        if (req.method === "GET" && /^\/streamify\/request\/[A-Za-z0-9-]{8,64}$/.test(path)) { send(res, 200, REQUEST_PAGE, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": REQUEST_CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" }); return true; }
+        if (req.method === "GET" && /^\/streamify\/request\/[A-Za-z0-9-]{8,64}$/.test(path)) { const [REQUEST_PAGE, REQUEST_CSP] = requestPage(publicDir); send(res, 200, REQUEST_PAGE, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": REQUEST_CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" }); return true; }
         const setAt = path.match(/^\/streamify\/setlist\/([A-Za-z0-9-]{8,64})$/);
         if (req.method === "GET" && setAt) {
             const link = db.streamifyByUuid(setAt[1]);
@@ -456,7 +459,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         // song changes never wait: a signed-in app's song upload isn't counted at all
         const lim = key === "POST /levels" || key === "POST /crowd" || (key === "POST /song" && signedIn) ? null : key === "POST /auth" ? authLimit.hit(clientIp(req)) : signedIn ? (isPro(signedIn.userId) ? proLimit : appLimit).hit(signedIn.userId) : limiter?.hit(clientIp(req));
         if (lim && !lim.ok) throw new HttpError(429, `Slow down. Try again in ${lim.retryAfterS}s.`);
-        const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readJson(req, path.endsWith("/user_settings") ? MAX_SETTINGS_CHARS + 10_000 : 64_000) : {};
+        const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readJson(req, path.endsWith("/user_settings") ? MAX_SETTINGS_CHARS + 10_000 : path.endsWith("/v1/page") ? 260_000 : 64_000) : {};
 
         if (path === "/api/premium-status") { // the app's "is my account linked" check, with the account token itself
             const l = db.streamifyByToken(bearer(req));
@@ -530,9 +533,13 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             }
             case "POST /webrequests/take": { // the app asks for new requests from the web request page every few seconds
                 const a = who(req);
-                if (db.getMeta?.(`sfyreq:${a.userId}`) !== "1") { ok(res, { requests: [] }); return true; }
-                ok(res, { requests: db.takeWebRequests(a.userId, 5).map(r => ({ id: r.id, track: r.track, requester: r.by_name })) }); return true;
+                // "page" asks the app to share its queue and songs, and "soon" to look again in a second or two because someone has the page open
+                const open = db.getMeta?.(`sfyreq:${a.userId}`) === "1", more = { page: open, soon: (page?.watching(a.userId) ?? 0) > 0, taps: page?.takeTaps(a.userId) ?? [], path: `/streamify/request/${a.uuid}` };
+                if (!open) { ok(res, { requests: [], ...more }); return true; }
+                ok(res, { requests: db.takeWebRequests(a.userId, 5).map(r => ({ id: r.id, track: r.track, requester: r.by_name })), ...more }); return true;
             }
+            case "POST /page/open": { const a = who(req); db.setMeta?.(`sfyreq:${a.userId}`, body?.on ? "1" : "0"); ok(res, { page: Boolean(body?.on) }); return true; }
+            case "POST /page": { const a = who(req); page?.share(a.userId, body); ok(res, {}); return true; }
             case "POST /webrequests/result": {
                 const a = who(req);
                 db.reportWebRequest(a.userId, Number(body?.id) || 0, Boolean(body?.ok), body?.message);
@@ -609,7 +616,9 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         throw new HttpError(404, "Not found.");
     }
 
-    return { handle, latestRelease, lyricsForNp, appLogin };
+    /** Whether a game is on that viewers can play along with from the page. */
+    const crowdOn = userId => { const c = crowds.get(String(userId)) ?? crowds.get(userId); return Boolean(c && now() - c.at < 10 * 60_000 && ["boss", "vote", "bingo", "aux", "cup", "sing", "bet"].some(k => c.s[k])); };
+    return { handle, latestRelease, lyricsForNp, appLogin, crowdOn };
 }
 
 /** A tight policy for our own self-contained pages: only their exact inline script and style may run. */
@@ -686,80 +695,12 @@ load();setInterval(load,8000);
 }
 const QUEUE_PAGE = queuePage(), QUEUE_CSP = pageCsp(QUEUE_PAGE);
 
-/** The page viewers use to send the streamer a song request. Everything on it comes from /api/streamify/request. */
-function requestPage() {
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Request a song · Streamify</title><meta name="robots" content="noindex">
-<link rel="icon" type="image/png" href="/streamify/logo.png"><style>
-:root{--bg:#0f1724;--panel:#162134;--panel2:#1b2a40;--line:rgba(148,176,214,.14);--text:#cdd9e8;--muted:#8396ad;--accent:#4da3ff;--accent2:#7c6cff;--head:#eef4fb;--ok:#34d399;--bad:#f87171}
-@media (prefers-color-scheme:light){:root{--bg:#e4eaf3;--panel:#f4f7fb;--panel2:#e6edf6;--line:rgba(20,40,80,.2);--text:#1f2d44;--muted:#4a5c75;--accent:#165fc0;--accent2:#6a55ec;--head:#0f1b2d;--ok:#047857;--bad:#b91c1c}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:640px;margin:0 auto;padding:28px 18px 40px}h1{display:flex;align-items:center;gap:12px;margin:0 0 4px;color:var(--head);font-size:26px}h1 img{width:36px;height:36px;border-radius:10px}
-.sub{margin:0 0 18px;color:var(--muted)}.sub a{color:var(--accent)}.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:700;margin-left:6px;vertical-align:middle}
-.chip.on{background:rgba(52,211,153,.15);color:var(--ok)}.chip.off{background:rgba(248,113,113,.15);color:var(--bad)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}.card h2{margin:0 0 10px;font-size:15px;color:var(--head)}
-.np{display:flex;gap:14px;align-items:center}.np img,.np .ph{width:72px;height:72px;border-radius:12px;object-fit:cover;flex:none;background:linear-gradient(135deg,var(--accent),var(--accent2))}
-.np b{display:block;color:var(--head);font-size:17px}.np span{color:var(--muted)}.np .req{color:var(--accent);font-size:13px}
-form{display:flex;gap:8px}input{flex:1;min-width:0;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--head);font:inherit}input:focus{outline:2px solid var(--accent);border-color:transparent}
-button,.btn{padding:12px 18px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font:700 15px/1 inherit;cursor:pointer;text-decoration:none;display:inline-block}button:disabled{opacity:.6;cursor:wait}
-.hint{color:var(--muted);font-size:13px;margin:8px 0 0}.msg{margin:10px 0 0;font-size:14px}.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
-ol,ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.q{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center}.q img,.q .ph{width:44px;height:44px;border-radius:8px;object-fit:cover;background:linear-gradient(135deg,var(--accent),var(--accent2))}
-.q b{display:block;color:var(--head);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.q span{color:var(--muted);font-size:13px}.q>div{min-width:0}
-.mine li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:var(--panel2)}.mine .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.mine .s{flex:none;font-size:13px;font-weight:700}
-.s.ok{color:var(--ok)}.s.failed{color:var(--bad)}.s.pending,.s.taken{color:var(--muted)}.why{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
-.fhint{margin:-4px 0 10px}.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.fav{display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;text-align:left;padding:8px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
-.fav:hover:not(:disabled){border-color:var(--accent)}.fav:disabled{cursor:default;opacity:.55}.fav img,.fav .ph{width:40px;height:40px;border-radius:8px;object-fit:cover}.fav>div{min-width:0}.fav b{display:block;color:var(--head);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fav span{color:var(--muted);font-size:12.5px}
-.bar{height:5px;border-radius:5px;background:var(--panel2);margin:12px 0 0;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s linear}
-.times{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:4px;font-variant-numeric:tabular-nums}
-.lyr{margin:14px 0 0;padding:14px;border-radius:12px;background:var(--panel2);text-align:center}.lyr p{margin:0;transition:all .35s}.lyr .p,.lyr .n{color:var(--muted);font-size:14px}.lyr .c{color:var(--head);font-size:19px;font-weight:800;margin:6px 0}
-.lyr small{display:block;margin-top:8px;color:var(--muted);font-size:11px}
-.empty{color:var(--muted);text-align:center;padding:10px}footer{margin-top:22px;color:var(--muted);font-size:13px;text-align:center}footer a{color:var(--accent)}
-</style></head><body><main>
-<h1><img src="/streamify/logo.png" alt="">Request a song <span id="state"></span></h1><p class="sub" id="sub">Loading…</p>
-<div class="card" id="nowcard" hidden><h2>Now playing</h2><div class="np" id="now"></div><div class="bar"><i id="pbar"></i></div><div class="times"><span id="tpos"></span><span id="tdur"></span></div><div class="lyr" id="lyr" hidden><p class="p" id="lp"></p><p class="c" id="lc"></p><p class="n" id="ln"></p><small>Sing along · lyrics from LRCLIB</small></div></div>
-<div class="card"><h2>Your request</h2><div id="ask"></div></div>
-<div class="card" id="minecard" hidden><h2>Your requests</h2><ul class="mine" id="mine"></ul></div>
-<div class="card"><h2>Up next</h2><ol id="queue"></ol></div>
-<div class="card" id="favcard" hidden><h2>Crowd favorites</h2><p class="hint fhint">The songs played most here lately. Tap one to request it.</p><div class="favs" id="favs"></div></div>
-<div class="card" id="recentcard" hidden><h2>Just played</h2><ol id="recent"></ol></div>
-<footer>Requests go straight to the streamer's <a href="https://steamvaluechecker.com/streamify">Streamify</a> app.</footer>
-</main><script>
-(function(){
-var id=location.pathname.split("/").pop(),$=function(i){return document.getElementById(i)},busy=false,last=null;
-function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
-function art(u,c){if(u&&/^https:\\/\\//.test(u)){var i=el("img",c);i.src=u;i.alt="";i.loading="lazy";i.referrerPolicy="no-referrer";i.onerror=function(){i.replaceWith(el("div","ph"))};return i}return el("div","ph")}
-var STATUS={pending:"Waiting",taken:"Sending…",ok:"Added ✓",failed:"Didn't make it"};
-function hint(p){p=String(p||"").toLowerCase();if(p.indexOf("soundcloud")>=0)return "Paste a SoundCloud link. Spotify and YouTube Music links can work too.";if(p.indexOf("youtube")>=0||p.indexOf("pear")>=0||p.indexOf("ytm")>=0)return "Paste a YouTube link, or type the song and artist. Spotify and SoundCloud links can work too.";return "Paste a Spotify link, or type the song and artist. YouTube Music and SoundCloud links can work too."}
-function draw(d){
-  last=d;$("state").replaceChildren();var st=el("span","chip "+(d.open&&d.live?"on":"off"),d.open?(d.live?"Open":"Paused"):"Closed");$("state").append(st);
-  $("sub").textContent="";
-  if(d.channel){var a=el("a",null,"twitch.tv/"+d.channel);a.href="https://twitch.tv/"+d.channel;a.target="_blank";a.rel="noopener";$("sub").append("Send a song to ",a,". ")}
-  $("sub").append(d.open?(d.live?(d.note||"Pick something good!"):"Requests open again when the streamer starts playing music."):"The streamer has requests turned off right now.");
-  if(d.now){$("nowcard").hidden=false;var w=el("div");w.append(el("b",null,d.now.title),el("span",null,d.now.artist||""));if(d.now.requester)w.append(el("div","req","requested by "+d.now.requester));$("now").replaceChildren(art(d.now.cover),w)}else $("nowcard").hidden=true;
-  if(!busy){var ask=$("ask");ask.replaceChildren();
-    if(!d.signedIn){var p=el("p","hint","Sign in with Discord so the streamer knows who asked (and to keep spam out).");var b=el("a","btn","Sign in with Discord");b.href="/auth/login?next=sfyreq-"+id;ask.append(b,p)}
-    else{var f=el("form"),i=el("input");i.type="text";i.maxLength=300;i.placeholder="Song link, or song and artist";i.required=true;var s=el("button",null,"Request");s.type="submit";if(!(d.open&&d.live)){i.disabled=true;s.disabled=true}f.append(i,s);
-      var m=el("p","msg");var h=el("p","hint",hint(d.player)+" Up to "+d.limit+" an hour. Signed in as "+d.me+".");
-      f.addEventListener("submit",function(e){e.preventDefault();busy=true;s.disabled=true;m.className="msg";m.textContent="Sending…";
-        fetch("/api/streamify/request",{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"dashboard"},body:JSON.stringify({id:id,track:i.value})}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){if(x.ok){m.className="msg ok";m.textContent="Sent! Streamify picks it up in a few seconds.";i.value=""}else{m.className="msg bad";m.textContent=(x.j&&x.j.error)||"That didn't go through."}}).catch(function(){m.className="msg bad";m.textContent="Couldn't reach the server."}).then(function(){busy=false;s.disabled=false;load()})});
-      ask.append(f,h,m)}}
-  var mine=$("mine");mine.replaceChildren();(d.mine||[]).forEach(function(r){var li=el("li"),t=el("span","t",r.track),s=el("span","s "+r.status,STATUS[r.status]||r.status);if(r.status==="failed"&&r.message)s.append(el("span","why",r.message));li.append(t,s);mine.append(li)});$("minecard").hidden=!(d.mine||[]).length;
-  var can=d.signedIn&&d.open&&d.live,fv=$("favs");fv.replaceChildren();(d.favorites||[]).forEach(function(r){var b=el("button","fav"),w=el("div");b.type="button";w.append(el("b",null,r.title),el("span",null,(r.artist||"")+" · played "+r.plays+"×"));b.append(art(r.cover),w);b.disabled=!can;b.title=can?"Request this":(d.signedIn?"Requests are paused right now":"Sign in to request");
-    b.addEventListener("click",function(){var i=document.querySelector("#ask input");if(!i||busy)return;i.value=r.title+(r.artist?" "+r.artist:"");i.form.requestSubmit()});fv.append(b)});$("favcard").hidden=!(d.favorites||[]).length;
-  var rc=$("recent");rc.replaceChildren();(d.recent||[]).forEach(function(r){var li=el("li","q"),w=el("div");w.append(el("b",null,r.title),el("span",null,r.artist||""));li.append(art(r.cover),w);rc.append(li)});$("recentcard").hidden=!(d.recent||[]).length;
-  var q=$("queue");q.replaceChildren();(d.queue||[]).forEach(function(r){var li=el("li","q"),w=el("div");w.append(el("b",null,r.title),el("span",null,(r.artist||"")+(r.requester?" · "+r.requester:"")));li.append(art(r.cover),w);q.append(li)});if(!(d.queue||[]).length)q.append(el("li","empty","Nothing waiting. Yours could be next!"));
+/** The live music page. Its files are in public/songpage.*, put together here so the browser needs one request. */
+let songPage = null;
+function requestPage(publicDir) {
+    if (songPage) return songPage;
+    const read = f => readFileSync(join(publicDir, f), "utf8");
+    const html = read("songpage.html").replace("<!--css-->", () => `<style>${read("songpage.css")}</style>`).replace("<!--js-->", () => `<script>${read("songpage.js")}</script>`);
+    // viewers' browsers ask Apple's open song search themselves
+    return songPage = [html, pageCsp(html).replace("connect-src 'self'", "connect-src 'self' https://itunes.apple.com")];
 }
-function load(){fetch("/api/streamify/request?id="+encodeURIComponent(id),{cache:"no-store"}).then(function(r){if(!r.ok)throw r;return r.json()}).then(draw).catch(function(){$("sub").textContent="This request page doesn't exist."})}
-load();setInterval(function(){if(!document.hidden&&!busy)load()},6000);
-// the song's progress and the lyrics, live from the same feed the stream overlays use
-var song=null,at=0,lines=[],lid="";
-function fmt(x){x=Math.max(0,Math.floor(x));return Math.floor(x/60)+":"+("0"+x%60).slice(-2)}
-function lyrics(sid){lid=sid;lines=[];$("lyr").hidden=true;fetch("/streamify/lyrics?sid="+encodeURIComponent(id),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||lid!==sid)return;lines=d.lines||[];$("lyr").hidden=!lines.length}).catch(function(){})}
-if(window.EventSource){var es=new EventSource("/streamify/live?sid="+encodeURIComponent(id));es.addEventListener("np",function(ev){try{var n=JSON.parse(ev.data);song=n.on?n:null;at=performance.now();if(song&&song.id!==lid)lyrics(song.id);if(!song){lid="";lines=[];$("lyr").hidden=true}}catch(e){}})}
-setInterval(function(){if(!song||!song.duration)return;var pos=(Number(song.position)||0)+(song.playing&&!song.paused?(performance.now()-at)/1000:0);pos=Math.min(pos,song.duration);
-  $("pbar").style.width=(pos/song.duration*100).toFixed(1)+"%";$("tpos").textContent=fmt(pos);$("tdur").textContent=fmt(song.duration);
-  if(lines.length){var ms=pos*1000,i=-1;for(var k=0;k<lines.length;k++){if(lines[k][0]<=ms)i=k;else break}
-    $("lp").textContent=i>0?lines[i-1][1]:"";$("lc").textContent=i>=0?(lines[i][1]||"♪"):"♪";$("ln").textContent=lines[i+1]?lines[i+1][1]:""}},250);
-})();
-</script></body></html>`;
-}
-const REQUEST_PAGE = requestPage(), REQUEST_CSP = pageCsp(REQUEST_PAGE);

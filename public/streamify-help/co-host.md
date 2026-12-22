@@ -47,12 +47,20 @@ While it's on, that list goes before the mood. A scene wins over a game. Turn on
 
 A game you added also becomes a chapter in your moments when you open it while live.
 
+## Stream plan
+
+Write down the parts of your stream, and one press changes the music, the scene, the timer and the requests. See [Stream plan](Stream-plan).
+
 ## Moments
 
 Every song and highlight of your stream, with the time it happened. It starts by itself when you go live, and marks a moment when chat goes wild. You can mark one too, with the button, a shortcut, your voice, or `!moment` and a name in chat (you, and mods if you allow it).
 
 - **YouTube chapters:** after the stream, copy the list and paste it into your video's description.
 - **OBS replay:** with OBS connected on the Actions page and the replay buffer running, it saves the clip for each moment.
+
+## Song memories
+
+When a song comes back that was on during a big moment, viewers can type `!memory` and Streamify tells them what happened the last time it played.
 
 ## A poster for each stream
 

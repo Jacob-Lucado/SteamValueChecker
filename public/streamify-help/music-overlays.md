@@ -48,6 +48,12 @@ Fills up as chat gets louder and the music hits harder. New voices, emotes and "
 
 Games with your viewers, run from the [Crowd](Crowd) page in Streamify: letter boxes and a scoreboard for name that tune, a big entrance for walk-ups, boss fights where every chat message is a hit, live bars while chat votes for the next song, a bingo board, pass the aux, song brackets, dedications and the theme. It's empty until something happens, so it can stay in your scene.
 
+It also shows the lyrics and stars of your [karaoke](Karaoke), and the bets in [hit or miss](Crowd#hit-or-miss).
+
+## Scan to join
+
+A code viewers scan with their phone to open [your music page](Request-page), where they pick songs and join your games. The words change with what's going on. Show it always, every few minutes, or only during votes and games.
+
 ## Video screen
 
 The YouTube video a viewer asked for on the [Videos](Videos) page, in a frame with its title and who it's for. It can also show the video of the YouTube Music song that's on. It has no sound of its own, so nothing is heard twice.

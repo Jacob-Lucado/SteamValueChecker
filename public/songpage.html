@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Request a song · Streamify</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0d1420">
+<link rel="icon" type="image/png" href="/streamify/logo.png"><!--css--></head><body>
+<div id="mood" aria-hidden="true"></div>
+<main>
+<header>
+  <p id="who">Loading…</p>
+  <div id="now" hidden>
+    <div id="art"></div>
+    <div class="t"><h1 id="title"></h1><p id="artist"></p><p id="req" class="for"></p></div>
+    <div class="bar"><i id="bar"></i></div><p class="times"><span id="tpos"></span><span id="tdur"></span></p>
+    <p id="lyric" aria-hidden="true"></p>
+  </div>
+  <p id="note" hidden></p>
+</header>
+<section id="live" aria-live="polite" hidden></section>
+<div class="col">
+<section id="ask">
+  <h2>Request a song</h2>
+  <div id="signin" hidden><a class="btn" id="login">Sign in with Discord</a><p class="dim">So the streamer knows who asked. You can look around without it.</p></div>
+  <div class="box"><input id="q" type="search" autocomplete="off" enterkeyhint="search" maxlength="300" placeholder="Song, artist or a link" aria-label="Find a song"></div>
+  <p id="say" role="status"></p>
+  <div id="found"></div>
+</section>
+<section id="musicBox" hidden><h2>From their own music <span id="songCount"></span></h2><p class="dim">Tap one to request it.</p><div id="music"></div><button id="more" class="quiet" type="button">Show more</button></section>
+</div>
+<div class="col">
+<section id="mineBox" hidden><h2>Your requests</h2><ul id="mine"></ul></section>
+<section id="lineBox"><h2>Up next <span id="count"></span></h2><ol id="line"></ol></section>
+<section id="favBox" hidden><h2>Played most here</h2><div id="favs"></div></section>
+<section id="oldBox" hidden><h2>Just played</h2><ol id="old"></ol></section>
+</div>
+<footer>This page is part of <a href="https://steamvaluechecker.com/streamify">Streamify</a>, a free app for streamers.</footer>
+</main><!--js--></body></html>
