@@ -143,6 +143,7 @@ If this policy changes, the date above will be updated.
 - **Notification center:** a copy of the title and short text of each alert sent to you, kept 60 days, only visible to you.
 - **Settings:** muted alert types, language and the last "what's new" you saw.
 - **Voice channels:** for `/server gamenight` and the optional game night nudges the bot checks who is in a voice channel at that moment. It never records voice, audio or how long anyone was there, and only members who opted in with `/alerts share` are used.
+- **Music bot overlays:** the songs played in a server and who asked for them are kept until 12 hours after the music stops, for the credits, art wall and top requesters overlays. If a streamer turns on the Voice crew overlay, the names and pictures of people in the voice channel with the bot, and what they write in the player's chat, are shown on that streamer's stream while they're there; none of that is saved. The player says when it's on, and anyone can hide themselves there.
 
 ## AI companion (only in servers that turn it on)
 - Until the full AI is switched on (it is coming soon), the bot answers the common questions itself and sends nothing to anyone. The points below apply once it is on.

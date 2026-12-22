@@ -5,7 +5,7 @@
   "use strict";
   const q = new URLSearchParams(location.search);
   const cfg = {
-    sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", demo: q.has("demo") && q.get("demo") !== "0",
+    sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", token: (q.get("token") || "").slice(0, 200), demo: q.has("demo") && q.get("demo") !== "0",
     cols: Math.max(3, Math.min(14, Number(q.get("cols")) || 8)), gap: Math.max(0, Math.min(20, Number(q.get("gap")) || 6)), round: Math.max(0, Math.min(40, Number(q.get("round")) || 10)),
     dim: Math.max(0, Math.min(0.8, q.has("dim") ? Number(q.get("dim")) : 0.35)), np: q.get("np") !== "0", clear: q.get("bg") === "clear",
     pal: q.get("pal") in VizKit.PALETTES ? q.get("pal") : "midnight"
@@ -68,9 +68,9 @@
     const names = [["Midnight Run", "Neon Harbor"], ["Glass Hearts", "Luma"], ["Pixel Rain", "8bit Ghost"]]; let k = 0;
     const np = () => { const [t, a] = names[k % 3]; onNp({ on: true, title: t, artist: a, thumb: covers[k % covers.length] }); k++; };
     np(); setInterval(np, 9000);
-  } else if (cfg.sfy) {
-    const load = async () => { try { const r = await fetch(`/streamify/recap?sid=${encodeURIComponent(cfg.sfy)}`, { cache: "no-store" }); if (r.ok) setSongs((await r.json()).songs || []); } catch { /* next time */ } };
+  } else if (cfg.sfy || cfg.token) {
+    const load = async () => { try { const r = await fetch(cfg.token ? `/api/overlay/recap?token=${encodeURIComponent(cfg.token)}` : `/streamify/recap?sid=${encodeURIComponent(cfg.sfy)}`, { cache: "no-store" }); if (r.ok) setSongs((await r.json()).songs || []); } catch { /* next time */ } };
     load(); setInterval(load, 30000);
-    if (window.EventSource) { const es = VizKit.live(`/streamify/live?sid=${encodeURIComponent(cfg.sfy)}`); es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } }); }
+    if (window.EventSource) { const es = VizKit.live(cfg.token ? `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}` : `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}`); es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } }); }
   }
 })();

@@ -56,6 +56,9 @@ export function createMusicChat({ now = () => Date.now() } = {}) {
             for (const [k, v] of r.here) if (t - v.at > HERE_MS) r.here.delete(k);
             return { messages: r.msgs.filter(m => m.id > since), last: r.msgs.length ? r.msgs[r.msgs.length - 1].id : since, here: [...r.here].map(([id, v]) => ({ id, name: v.name, avatar: v.avatar })).slice(0, 40) };
         },
+        /** For the voice crew overlay: what was said after `after`, without counting as being here. */
+        since(gid, after = 0) { const r = rooms.get(gid); return { messages: r ? r.msgs.filter(m => m.id > after) : [], last: r?.msgs.length ? Math.max(after, r.msgs[r.msgs.length - 1].id) : after }; },
+        latest: gid => rooms.get(gid)?.msgs.at(-1)?.id ?? 0,
         remove(gid, id, { by, mod }) {
             const r = rooms.get(gid), i = r ? r.msgs.findIndex(m => m.id === Number(id)) : -1;
             if (i < 0) return false;

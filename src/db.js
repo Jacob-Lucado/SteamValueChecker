@@ -302,6 +302,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     for (const [col, def] of MUSIC_EXTRA_COLUMNS) addColumn("music_settings", col, def);
     addColumn("drop_news", "video", "TEXT");
     addColumn("alert_subs", "owned_only", "INTEGER NOT NULL DEFAULT 0");
+    addColumn("stream_overlay", "crew", "INTEGER NOT NULL DEFAULT 0");
     addColumn("streamify_now", "duration_ms", "INTEGER NOT NULL DEFAULT 0");
     addColumn("streamify_now", "progress_ms", "INTEGER NOT NULL DEFAULT 0");
     addColumn("streamify_now", "playing", "INTEGER NOT NULL DEFAULT 1");
@@ -1055,6 +1056,8 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
             giveaways.forgetGiveawayUser(discordId);
             calendar.forgetCalendarUser(discordId);
             music.forgetMusicUser(discordId);
+            run("DELETE FROM status_meta WHERE key = ?", `crewhide:${discordId}`);
+            for (const r of all("SELECT key, value FROM status_meta WHERE key LIKE 'mrecap:%'")) if (r.value.includes(`"${discordId}"`)) run("UPDATE status_meta SET value = ? WHERE key = ?", r.value.replaceAll(`"by":"${discordId}"`, '"by":null'), r.key);
             lfg.forgetLfgUser(discordId);
             pacts.forgetPactUser(discordId);
             pledges.forgetPledgeUser(discordId);
@@ -1116,6 +1119,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     };
     const getMeta = key => get("SELECT value FROM status_meta WHERE key = ?", key)?.value ?? null;
     const bumpMeta = key => run("INSERT INTO status_meta (key, value) VALUES (?, '1') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1", key);
+    const delMeta = key => run("DELETE FROM status_meta WHERE key = ?", key);
     const listMetaPrefix = prefix => all("SELECT key, value FROM status_meta WHERE key LIKE ? ESCAPE '\\'", prefix.replace(/[%_\\]/g, c => "\\" + c) + "%");
     const priceLog = priceLogStore({ db, run, get, all, now });
     const family = familyStore({ db, run, get, all, now });
@@ -1172,7 +1176,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     }
 
     return {
-        uptimeAdd, uptimeDays, addStatusEvent, statusEvents, getMeta, bumpMeta, listMetaPrefix, setMeta, ...priceLog, ...family, saveSession, dropSession, loadSessions, setTitleFix, removeTitleFix, listTitleFixes,
+        uptimeAdd, uptimeDays, addStatusEvent, statusEvents, getMeta, bumpMeta, listMetaPrefix, delMeta, setMeta, ...priceLog, ...family, saveSession, dropSession, loadSessions, setTitleFix, removeTitleFix, listTitleFixes,
         siteHit, siteCounts, snoozeItem, addNotification, listNotifications, unreadNotifications, readNotifications, pruneNotifications, ensureUser, getUser, updateUser, wishSyncDue, countItems, listItems, addItems, getItemById, setAppId, removeItem, ownedWishlist, removeOwnedWishlist, setPriority, removeSteamNotIn, setTrigger,
         markAlerted, clearAlerted, popularApps, funnelMark, funnelStats, activeItems, itemsNeedingRelease, upcomingItems, seenWith, setRelease, releasedItems, digestUsers, freeUsers, playtestUsers, nowPlayingMembers, squadGuilds, indieGuilds, indieDevGuilds, guildsWithPlaytest, guildWatchedApps, newsUsers, setGuildChannel, getGuild, clearGuildChannel,
         logAlert, listAlerts, alertWinRows, recordWin, listWins, winUsers, pruneAlertLog, hasSeen, markSeen, pruneSeen, removeWatch, pruneWatches,

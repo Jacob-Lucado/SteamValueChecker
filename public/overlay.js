@@ -9,7 +9,7 @@
   const pick = (k, list, d) => (list.includes(q.get(k)) ? q.get(k) : d);
   const cfg = {
     token: q.get("token") || "", sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", demo: q.has("demo") && q.get("demo") !== "0",
-    style: pick("style", ["card", "minimal", "bar", "square", "vinyl", "neon", "poster", "ticker", "compact", "capsule", "split", "backdrop", "ring", "cassette", "island", "polaroid", "glitch", "crt", "headline", "holo", "chrome", "aurora", "goldrecord"], "card"), theme: pick("theme", ["dark", "light", "glass", "clear"], "dark"),
+    style: pick("style", ["card", "minimal", "bar", "square", "vinyl", "neon", "poster", "ticker", "compact", "capsule", "split", "backdrop", "ring", "cassette", "island", "polaroid", "glitch", "crt", "headline", "ticket", "led", "comic", "handheld", "holo", "chrome", "aurora", "goldrecord"], "card"), theme: pick("theme", ["dark", "light", "glass", "clear"], "dark"),
     accent: hex("accent", "#4da3ff"), accent2: hex("accent2", "#7c6cff"), scale: num("scale", 1, 0.5, 3),
     anchor: pick("anchor", ["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"], "bl"),
     progress: flag("progress", true), viz: flag("viz", true), art: flag("art", true), label: flag("label", true), next: flag("next", false),

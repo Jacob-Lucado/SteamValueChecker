@@ -48,7 +48,7 @@ export function tuneEncoder(resource, channelBitrate) {
     const target = Math.max(32_000, Math.min(MAX_BITRATE, Number(channelBitrate) || 64_000));
     try { enc.setBitrate(target); enc.setFEC?.(false); enc.setPLP?.(0); } catch { /* an encoder without these controls keeps its defaults */ }
 }
-export function createMusic({ db, source, voice, getGuild, api = null, panel = null, log = () => {}, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function createMusic({ db, source, voice, getGuild, api = null, panel = null, recap = null, log = () => {}, setTimer = setTimeout, clearTimer = clearTimeout }) {
     const guilds = new Map();
 
     const get = gid => guilds.get(String(gid)) ?? null;
@@ -184,7 +184,7 @@ export function createMusic({ db, source, voice, getGuild, api = null, panel = n
         g.resource = resource; g.playing = true; g.swapping = true;
         g.player.play(resource);
         g.swapping = false;
-        if (seek === 0) announce(g, track);
+        if (seek === 0) { announce(g, track); if (!resume) { try { recap?.note(g.guildId, track); } catch { /* only the overlays miss it */ } } }
         voiceStatus(g, track);
         return track;
     }

@@ -169,7 +169,7 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 .ov[data-style="ticker"] .title, .ov[data-style="bar"] .title { -webkit-mask-image: none; mask-image: none; padding-right: 2px; }
 
 /* polaroid: an instant photo of the cover with the song written underneath, tilted like it's pinned up */
-.ov[data-style="polaroid"] { --bg: #fbfaf6; --text: #1b1b1b; --muted: #5d5d5d; --line: rgba(0, 0, 0, .06); }
+.ov[data-style="polaroid"] { --bg: #fbfaf6 !important; --text: #1b1b1b !important; --muted: #5d5d5d !important; --line: rgba(0, 0, 0, .06); }
 .ov[data-style="polaroid"] .card { width: 280px; flex-direction: column; align-items: stretch; padding: 14px 14px 22px; border-radius: 3px; gap: 12px; rotate: -2.5deg; box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
 .ov[data-style="polaroid"] .art-wrap { width: 100%; height: 250px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
 .ov[data-style="polaroid"] .body { text-align: center; align-items: center; }
@@ -191,7 +191,7 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 @keyframes gla { 0%, 100% { filter: none; transform: none; } 30% { filter: hue-rotate(90deg) saturate(2); } 31% { filter: none; } 70% { transform: translateX(-4px); } 71% { transform: none; } }
 
 /* old TV: green phosphor, rounded glass, scanlines, and it switches on like a tube */
-.ov[data-style="crt"] { --bg: #070b07; --text: #b7ff9a; --muted: #6fbf5a; }
+.ov[data-style="crt"] { --bg: #070b07 !important; --text: #b7ff9a !important; --muted: #6fbf5a !important; }
 .ov[data-style="crt"] .card { width: 520px; border-radius: 26px / 22px; border: 6px solid #262626; box-shadow: inset 0 0 40px rgba(0, 0, 0, .9), 0 0 0 3px #111, var(--shadow); }
 .ov[data-style="crt"] .reels { display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .35) 0 2px, transparent 2px 4px), radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .55)); }
 .ov[data-style="crt"] .reels i { display: none; }
@@ -216,7 +216,7 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 /* ===== Supporter looks: they show on stream while a supporter pass is active (everyone can preview them) ===== */
 
 /* holo foil: an iridescent card with a sheen that keeps sweeping across */
-.ov[data-style="holo"] { --text: #1a1030; --muted: #4a3a66; }
+.ov[data-style="holo"] { --text: #1a1030 !important; --muted: #4a3a66 !important; }
 .ov[data-style="holo"] .card { width: 500px; border: 0; border-radius: 22px; box-shadow: 0 14px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .6) inset; }
 .ov[data-style="holo"] .card::before { background: linear-gradient(115deg, #ff9de6, #9ad7ff 25%, #b6ffcf 50%, #ffe59a 75%, #ff9de6); background-size: 300% 300%; animation: holo 7s linear infinite; opacity: .95; }
 .ov[data-style="holo"] .reels { display: block; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .7) 45%, transparent 60%); background-size: 260% 100%; animation: sheen 3.6s ease-in-out infinite; mix-blend-mode: soft-light; }
@@ -229,7 +229,7 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 @keyframes sheen { 0% { background-position: 130% 0; } 60%, 100% { background-position: -130% 0; } }
 
 /* liquid chrome: brushed metal, a chrome ring round the cover and metallic type */
-.ov[data-style="chrome"] { --text: #12161c; --muted: #39424d; }
+.ov[data-style="chrome"] { --text: #12161c !important; --muted: #39424d !important; }
 .ov[data-style="chrome"] .card { width: 500px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .8); box-shadow: 0 16px 40px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .9); }
 .ov[data-style="chrome"] .card::before { background: linear-gradient(180deg, #f6f8fa 0%, #c3cad2 38%, #eef1f4 50%, #9ba4ae 62%, #dde2e7 100%); opacity: 1; }
 .ov[data-style="chrome"] .reels { display: block; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .08) 0 1px, transparent 1px 3px), linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .8) 48%, transparent 58%); background-size: auto, 260% 100%; animation: sheen 5s ease-in-out infinite; mix-blend-mode: overlay; }
@@ -249,7 +249,7 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 @keyframes aur { 0% { transform: rotate(0) translate(0, 0); } 50% { transform: rotate(20deg) translate(4%, -3%); } 100% { transform: rotate(-12deg) translate(-4%, 3%); } }
 
 /* gold record: a spinning gold disc on black with gold lettering */
-.ov[data-style="goldrecord"] { --text: #fff4d6; --muted: #cdb27a; }
+.ov[data-style="goldrecord"] { --text: #fff4d6 !important; --muted: #cdb27a !important; }
 .ov[data-style="goldrecord"] .card { width: 500px; min-height: 140px; padding: 14px 22px 14px 14px; border-radius: 26px; border: 1px solid rgba(245, 197, 66, .55); box-shadow: 0 14px 40px rgba(0, 0, 0, .55), 0 0 24px rgba(245, 197, 66, .15); }
 .ov[data-style="goldrecord"] .card::before { background: linear-gradient(135deg, #0e0b05, #1d1606); opacity: .96; }
 .ov[data-style="goldrecord"] .art-wrap { width: 112px; height: 112px; border-radius: 50%; box-shadow: 0 0 0 6px #b8860b, 0 0 0 8px #f5c542, 0 0 26px rgba(245, 197, 66, .55); animation: spin 6s linear infinite; animation-play-state: paused; }
@@ -259,3 +259,58 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 .ov[data-style="goldrecord"] .label { color: #f5c542; }
 .ov[data-style="goldrecord"] .prog i { background: linear-gradient(90deg, #b8860b, #f5c542, #fff1b8); box-shadow: 0 0 12px #f5c542; }
 .ov[data-style="goldrecord"] .eq i { background: linear-gradient(180deg, #fff1b8, #f5c542); }
+
+/* ticket: a concert ticket with a torn stub, notches in the edges and a barcode */
+.ov[data-style="ticket"] { --bg: #f6efe0 !important; --text: #201a12 !important; --muted: #6d5f4b !important; --line: transparent; }
+.ov[data-style="ticket"] .card { width: 520px; min-height: 134px; border-radius: 10px; padding: 14px 92px 20px 14px; border: 0; box-shadow: none; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .45)); -webkit-mask: radial-gradient(circle 13px at calc(100% - 78px) 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 13px at calc(100% - 78px) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat; mask: radial-gradient(circle 13px at calc(100% - 78px) 0, transparent 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 13px at calc(100% - 78px) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat; }
+.ov[data-style="ticket"] .card::before { background: linear-gradient(90deg, var(--accent), var(--accent2)) top / 100% 7px no-repeat, #f6efe0; opacity: 1; }
+.ov[data-style="ticket"] .reels { display: block; position: absolute; right: 0; top: 0; bottom: 0; width: 78px; z-index: 2; border-left: 2px dashed rgba(32, 26, 18, .35); }
+.ov[data-style="ticket"] .reels i { display: none; }
+.ov[data-style="ticket"] .reels::after { content: ""; position: absolute; inset: 24px 20px 20px; background: repeating-linear-gradient(0deg, #201a12 0 2px, transparent 2px 5px, #201a12 5px 9px, transparent 9px 11px, #201a12 11px 12px, transparent 12px 16px); opacity: .85; }
+.ov[data-style="ticket"] .art-wrap { border-radius: 6px; box-shadow: none; }
+.ov[data-style="ticket"] .title { font-family: Georgia, "Times New Roman", serif; font-weight: 900; }
+.ov[data-style="ticket"] .label { color: var(--accent2); }
+.ov[data-style="ticket"] .viz { right: 78px; width: calc(100% - 78px); opacity: .28; mix-blend-mode: multiply; }
+.ov[data-style="ticket"] .prog { left: 14px; right: 92px; bottom: 9px; height: 4px; border-radius: 4px; background: rgba(32, 26, 18, .14); }
+
+/* led: a scrolling dot-matrix sign, like the ones over a venue's door */
+.ov[data-style="led"] { --bg: #0a0705 !important; --text: var(--accent) !important; --muted: var(--accent2) !important; }
+.ov[data-style="led"] .card { width: 620px; min-height: 96px; border-radius: 10px; border: 5px solid #26221f; padding: 12px 16px 16px; box-shadow: inset 0 0 26px #000, 0 0 0 2px #0c0b0a, var(--shadow); }
+.ov[data-style="led"] .card::before { opacity: 1; }
+.ov[data-style="led"] .reels { display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(circle, transparent 38%, rgba(6, 4, 3, .82) 62%) 0 0 / 4px 4px; }
+.ov[data-style="led"] .reels i { display: none; }
+.ov[data-style="led"] .art-wrap { width: 62px; height: 62px; border-radius: 4px; box-shadow: none; }
+.ov[data-style="led"] .title, .ov[data-style="led"] .artist, .ov[data-style="led"] .label, .ov[data-style="led"] .next { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; text-shadow: 0 0 9px currentColor; }
+.ov[data-style="led"] .title { font-size: 27px; line-height: 1.15; }
+.ov[data-style="led"] .artist { font-size: 17px; }
+.ov[data-style="led"] .viz { opacity: .3; }
+.ov[data-style="led"] .prog { left: 16px; right: 16px; bottom: 7px; height: 4px; background: rgba(255, 255, 255, .08); }
+.ov[data-style="led"] .prog i { box-shadow: 0 0 10px var(--accent); }
+
+/* comic: ink outlines, halftone dots and a shout */
+.ov[data-style="comic"] { --bg: #fff7d6 !important; --text: #14110d !important; --muted: #433b2c !important; }
+.ov[data-style="comic"] .card { width: 500px; border-radius: 6px; border: 4px solid #14110d; box-shadow: 9px 9px 0 #14110d; rotate: -1.4deg; }
+.ov[data-style="comic"] .card::before { background: radial-gradient(circle, color-mix(in srgb, var(--accent) 55%, transparent) 28%, transparent 32%) 0 0 / 11px 11px, linear-gradient(100deg, #fff7d6 30%, color-mix(in srgb, var(--accent2) 38%, #fff7d6)); opacity: 1; }
+.ov[data-style="comic"] .art-wrap { border-radius: 4px; box-shadow: 0 0 0 4px #14110d; rotate: 2deg; }
+.ov[data-style="comic"] .body { background: #fff; border: 3px solid #14110d; border-radius: 14px; padding: 9px 13px; margin: 4px 0 8px; }
+.ov[data-style="comic"] .title { font-family: Impact, "Arial Black", Inter, sans-serif; font-weight: 900; letter-spacing: .02em; text-transform: uppercase; }
+.ov[data-style="comic"] .label { background: var(--accent); color: #14110d; border: 2px solid #14110d; padding: 2px 8px; border-radius: 4px; align-self: flex-start; }
+.ov[data-style="comic"] .eq i { background: #14110d; }
+.ov[data-style="comic"] .viz { opacity: .3; mix-blend-mode: multiply; }
+.ov[data-style="comic"] .prog { height: 7px; background: #fff; border-top: 3px solid #14110d; }
+
+/* handheld: a chunky pocket game console with the song on its little green screen */
+.ov[data-style="handheld"] { --text: #14301a !important; --muted: #2c5434 !important; }
+.ov[data-style="handheld"] .card { width: 560px; min-height: 176px; padding: 26px 116px 26px 116px; border-radius: 26px 26px 26px 60px; border: 0; box-shadow: inset 0 -7px 0 rgba(0, 0, 0, .22), inset 0 3px 0 rgba(255, 255, 255, .4), var(--shadow); }
+.ov[data-style="handheld"] .card::before { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 38%, #d9d6e0), color-mix(in srgb, var(--accent2) 48%, #b9b4c6)); opacity: 1; }
+.ov[data-style="handheld"] .card > .viz { inset: 24px 106px; width: calc(100% - 212px); height: calc(100% - 48px); border-radius: 8px; background: #a9c46a; box-shadow: 0 0 0 9px #3a3a48, inset 0 0 14px rgba(0, 0, 0, .4); opacity: 1; filter: none; }
+.ov[data-style="handheld"] .art-wrap { width: 74px; height: 74px; border-radius: 4px; box-shadow: 0 0 0 2px #14301a; margin-left: 4px; }
+.ov[data-style="handheld"] .art { filter: grayscale(1) sepia(1) hue-rotate(45deg) saturate(2.2) contrast(1.2); }
+.ov[data-style="handheld"] .body { background: rgba(169, 196, 106, .82); border-radius: 4px; padding: 3px 5px; }
+.ov[data-style="handheld"] .title, .ov[data-style="handheld"] .artist, .ov[data-style="handheld"] .label { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-weight: 900; }
+.ov[data-style="handheld"] .title { font-size: 18px; } .ov[data-style="handheld"] .label { color: #14301a; font-size: 10px; } .ov[data-style="handheld"] .eq i { background: #14301a; }
+.ov[data-style="handheld"] .reels { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.ov[data-style="handheld"] .reels i:first-child { position: absolute; left: 20px; top: 50%; width: 66px; height: 66px; margin-top: -33px; background: linear-gradient(#26262f, #26262f) center / 100% 34% no-repeat, linear-gradient(#26262f, #26262f) center / 34% 100% no-repeat; }
+.ov[data-style="handheld"] .reels i:last-child { position: absolute; right: 18px; top: 50%; width: 70px; height: 70px; margin-top: -35px; background: radial-gradient(circle at 74% 26%, #c2274f 0 15px, transparent 16px), radial-gradient(circle at 26% 74%, #c2274f 0 15px, transparent 16px); }
+.ov[data-style="handheld"] .prog { left: 116px; right: 116px; bottom: 30px; height: 4px; background: rgba(20, 48, 26, .25); z-index: 2; } .ov[data-style="handheld"] .prog i { background: #14301a; }
+.ov[data-style="handheld"] .next { display: none; }

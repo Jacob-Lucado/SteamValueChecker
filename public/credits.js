@@ -5,7 +5,7 @@
   "use strict";
   const q = new URLSearchParams(location.search);
   const cfg = {
-    sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", demo: q.has("demo") && q.get("demo") !== "0",
+    sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", token: (q.get("token") || "").slice(0, 200), demo: q.has("demo") && q.get("demo") !== "0",
     pal: q.get("pal") in VizKit.PALETTES ? q.get("pal") : "midnight", speed: Math.max(10, Math.min(200, Number(q.get("speed")) || 55)),
     title: (q.get("title") || "Tonight's soundtrack").slice(0, 60), thanks: (q.get("thanks") || "Thanks for hanging out").slice(0, 80), sub: (q.get("sub") || "").slice(0, 120),
     clear: q.get("bg") === "clear", loop: q.get("loop") !== "0"
@@ -51,7 +51,7 @@
   async function start() {
     let d;
     if (cfg.demo) d = demo();
-    else { try { const r = await fetch(`/streamify/recap?sid=${encodeURIComponent(cfg.sfy)}`, { cache: "no-store" }); d = r.ok ? await r.json() : null; } catch { d = null; } }
+    else { try { const r = await fetch(cfg.token ? `/api/overlay/recap?token=${encodeURIComponent(cfg.token)}` : `/streamify/recap?sid=${encodeURIComponent(cfg.sfy)}`, { cache: "no-store" }); d = r.ok ? await r.json() : null; } catch { d = null; } }
     if (!d || !build(d)) { setTimeout(start, 30000); return; }
     h = roll.offsetHeight; y = 0; last = 0;
     if (!running) { running = true; requestAnimationFrame(step); }

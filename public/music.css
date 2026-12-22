@@ -273,3 +273,6 @@ html:has(.mu-body) { overflow: clip; }
 .mu-big u { display: block; width: 0; height: 100%; background: #fff; border-radius: 1vh; }
 .mu.show .mu-float .msg { font-size: 2.2vh; bottom: 26vh; }
 .mu.show .mu-float .msg b { color: #9ccbff; }
+
+.mu-onstage { display: flex; align-items: center; gap: 10px; justify-content: space-between; font-size: 12.5px; color: var(--muted, #a9bad2); margin-top: 8px; }
+.mu-onstage[hidden] { display: none; }

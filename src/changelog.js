@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.299", date: "2026-12-22", title: "Your voice channel, on stream", items: [
+        "**Voice crew overlay for the music bot.** Everyone in the voice channel shows up on your stream, bobbing to the song, with what they type in the player's chat popping up over their head. Whoever's song is on wears the headphones. Four layouts: a bouncing row, circling the album cover, floating around, or a list down the side.",
+        "It's off until you turn it on in the music studio's Stream tab. The player tells everyone when it's on, and anyone can press Hide me.",
+        "**Queue board:** what's playing and everything coming up, with covers, lengths and who asked for each song. As a panel in a corner or one long strip.",
+        "**The album art wall, top requesters and end-of-stream credits now work with the music bot too,** not only Streamify.",
+        "Four new looks for the now-playing card: concert ticket, LED sign, comic book and handheld console.",
+    ] },
     { version: "2026.12.298", date: "2026-12-22", title: "Another 12 visualizers, ready for New Year's", items: [
         "**New scenes:** fireworks over a harbor, a koi pond, sky lanterns, clockwork gears, desert pyramids, falling piano notes, a stained glass window, a boombox with your album cover on the tape, an infinity mirror, a volcano, cherry blossoms and a UFO that's after somebody's cow.",
         "That makes 69 full-screen scenes, 51 of them in 3D.",

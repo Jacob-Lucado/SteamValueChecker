@@ -2575,6 +2575,30 @@ test("music studio: the live visualizer stream needs a sign-in and a server you 
     try { assert.equal((await anon.request("/api/music/viz?guild=g-admin")).status, 401); } finally { await anon.close(); }
 });
 
+test("voice crew: nobody shows until it's turned on, people can hide, ids are scrambled, and the queue and session come along", async () => {
+    const music = { status: () => ({ active: true, playing: true, paused: false, channelId: "vc", channelName: "Lounge", total: 2, current: { title: "Song", artist: "Band", requestedBy: "900" }, position: 1, next: [{ title: "Next one", artist: "B", duration: 90, requestedBy: "900" }] }), access: () => ({}), sessions: () => [], viz: () => null };
+    const humans = [{ id: "900", name: "Sam", avatar: null, muted: false, deaf: false, live: false }, { id: "901", name: "Shy", avatar: null, muted: true, deaf: false, live: false }];
+    const musicRecap = { get: (gid, nameOf) => ({ songs: [{ title: "Song", requester: nameOf("900") }] }) };
+    const o = await signedIn({ extra: { music, musicRecap, botGuilds: () => true, musicGuild: () => ({ listHumans: () => humans }) } });
+    try {
+        const post = body => o.request("/api/music/overlay", { method: "POST", body: { guild_id: "g-admin", ...body } });
+        assert.equal((await post({ action: "crew", on: true })).status, 400, "needs a link first");
+        const token = (await post({ action: "create" })).data.token;
+        const until = async (path, want) => { const ac = new AbortController(), res = await fetch(o.base + path, { signal: ac.signal }), rd = res.body.getReader(); let text = ""; while (!want.test(text)) { const { value, done } = await rd.read(); if (done) break; text += Buffer.from(value).toString(); } ac.abort(); return text; };
+        const crew = async () => JSON.parse((await until(`/api/overlay/stream?crew=1&token=${token}`, /event: crew\ndata: .*\n\n/)).split("event: crew\ndata: ")[1].split("\n")[0]);
+        assert.deepEqual(await crew(), { on: false, channel: null, total: 0, people: [] });
+        assert.equal((await post({ action: "crew", on: true })).data.crew, true);
+        o.db.setMeta("crewhide:901", "1");
+        const c = await crew(); assert.equal(c.total, 1); assert.equal(c.people[0].name, "Sam"); assert.equal(c.people[0].dj, true); assert.ok(!JSON.stringify(c).includes("900"));
+        const plain = await until(`/api/overlay/stream?token=${token}`, /event: np\ndata: .*\n\n/); assert.ok(!plain.includes("queue") && !plain.includes("event: crew"));
+        const np = JSON.parse((await until(`/api/overlay/stream?queue=1&token=${token}`, /event: np\ndata: .*\n\n/)).split("data: ")[1].split("\n")[0]);
+        assert.equal(np.queue.total, 1); assert.equal(np.queue.list[0].title, "Next one"); assert.ok(!JSON.stringify(np).includes("900"));
+        assert.equal((await o.request("/api/overlay/recap?token=" + token)).data.songs[0].title, "Song"); assert.equal((await o.request("/api/overlay/recap?token=nope")).status, 404);
+        assert.equal((await o.request("/api/music/onstream", { method: "POST", body: { hide: true } })).data.hidden, true);
+        assert.equal((await o.request("/voicecrew")).status, 200); assert.equal((await o.request("/queueboard")).status, 200);
+    } finally { await o.close(); }
+});
+
 test("stream overlay: managers make the private link, the stream needs only that link, and a new link kills the old one", async () => {
     const music = { status: () => ({ active: true, playing: true, paused: false, current: { url: "https://soundcloud.com/a/b", title: "Song", artist: "Band", duration: 200, thumb: "https://i1.sndcdn.com/x.jpg" }, position: 12, next: [], volume: 50 }), access: () => ({}), sessions: () => [], viz: () => ({ paused: true }) };
     const o = await signedIn({ extra: { music, botGuilds: () => true } });

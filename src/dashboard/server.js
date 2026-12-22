@@ -359,6 +359,12 @@ const FILES = {
     "/board": ["board.html", "text/html; charset=utf-8"],
     "/board.js": ["board.js", "text/javascript; charset=utf-8"],
     "/board.css": ["board.css", "text/css; charset=utf-8"],
+    "/voicecrew": ["voicecrew.html", "text/html; charset=utf-8"],
+    "/voicecrew.js": ["voicecrew.js", "text/javascript; charset=utf-8"],
+    "/voicecrew.css": ["voicecrew.css", "text/css; charset=utf-8"],
+    "/queueboard": ["queueboard.html", "text/html; charset=utf-8"],
+    "/queueboard.js": ["queueboard.js", "text/javascript; charset=utf-8"],
+    "/queueboard.css": ["queueboard.css", "text/css; charset=utf-8"],
     "/requestalerts": ["alerts.html", "text/html; charset=utf-8"],
     "/alerts.js": ["alerts.js", "text/javascript; charset=utf-8"],
     "/alerts.css": ["alerts.css", "text/css; charset=utf-8"],
@@ -459,7 +465,7 @@ const isManager = g => {
     } catch { return false; }
 };
 
-export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
+export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, musicRecap = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
     const origin = new URL(config.publicUrl).origin;
     // The admin panel can live on its own subdomain. It shares the sign-in with the main site through a cookie for the whole domain.
     const adminOrigin = config.adminUrl ? new URL(config.adminUrl).origin : null;
@@ -548,7 +554,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         if (!lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
         if (overlayTotal >= 500 || (overlayOpen.get(token) ?? 0) >= 16) throw new HttpError(429, "This overlay is open in too many places.");
         overlayTotal++; overlayOpen.set(token, (overlayOpen.get(token) ?? 0) + 1);
-        const wantViz = url.searchParams.get("viz") === "1" && Boolean(music.viz);
+        const wantViz = url.searchParams.get("viz") === "1" && Boolean(music.viz), wantQueue = url.searchParams.get("queue") === "1", wantCrew = url.searchParams.get("crew") === "1";
         res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });
         res.write("retry: 2000\n\n");
         const born = now();
@@ -561,6 +567,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             const rq = t?.requestedBy && !t.auto ? requesterName(gid, t.requestedBy) : "";
             const body = t ? { on: Boolean(st.active), playing: Boolean(st.playing), paused: Boolean(st.paused), id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? "").slice(0, 150), artist: String(t.artist ?? "").slice(0, 80), thumb: typeof t.thumb === "string" && t.thumb.startsWith("https://") ? t.thumb : null, duration: t.live ? 0 : Number(t.duration) || 0, live: Boolean(t.live), position: st.position ?? 0, next: st.next?.[0]?.title ? String(st.next[0].title).slice(0, 100) : null, auto: Boolean(t.auto), volume: st.volume ?? null, requester: rq }
                 : { on: false, playing: false };
+            if (wantQueue) body.queue = { total: Math.max(0, (Number(st?.total) || 0) - (t ? 1 : 0)), loop: st?.loop ?? "off", list: (st?.next ?? []).slice(0, 12).map(x => ({ title: String(x.title ?? "").slice(0, 120), artist: String(x.artist ?? "").slice(0, 80), thumb: typeof x.thumb === "string" && x.thumb.startsWith("https://") ? x.thumb : null, duration: x.live ? 0 : Number(x.duration) || 0, live: Boolean(x.live), requester: x.requestedBy && !x.auto ? requesterName(gid, x.requestedBy) : "" })) };
             body.pro = Number(db.getMeta("supporter:" + ov.user_id)) > now(); // supporter looks show while the pass is on
             return body;
         };
@@ -568,9 +575,25 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         const recheck = ov.via === "role" ? setInterval(async () => {
             try { if (!canStreamIn(db.getCommunity(gid), { roleIds: await rolesIn(gid, ov.user_id) })) db.removeOverlay(gid, ov.user_id); } catch { /* keep going */ }
         }, 60_000) : 0;
+        // The voice crew: who's in the channel with the bot and what they say in the player's chat. Only when the streamer turned
+        // it on for this link, and never anyone who asked not to be on stream. Ids are scrambled so the page can't be used to look people up.
+        const alias = id => createHash("sha256").update(token + id).digest("base64url").slice(0, 10);
+        const shown = id => db.getMeta("crewhide:" + id) !== "1";
+        let lastCrew = "", saidUpTo = wantCrew ? chat.latest(gid) : 0;
+        const crew = () => {
+            const on = Boolean(db.overlayByToken(token)?.crew);
+            let st = null; try { st = music.status(gid); } catch { /* busy */ }
+            const by = st?.current && !st.current.auto ? st.current.requestedBy : null;
+            const all = on && st?.active && st.channelId ? (musicGuild?.(gid)?.listHumans?.(st.channelId) ?? []).filter(m => shown(m.id)) : [];
+            const s = JSON.stringify({ on, channel: on ? st?.channelName ?? null : null, total: all.length, people: all.slice(0, 30).map(m => ({ id: alias(m.id), name: String(m.name ?? "").slice(0, 32), avatar: m.avatar ?? null, muted: m.muted, deaf: m.deaf, live: m.live, dj: m.id === by })) });
+            if (s !== lastCrew || n % 100 === 0) { lastCrew = s; res.write(`event: crew\ndata: ${s}\n\n`); }
+            const news = chat.since(gid, saidUpTo); saidUpTo = news.last;
+            if (on) for (const m of news.messages) if ((m.kind === "msg" || m.kind === "react") && shown(m.userId)) res.write(`event: say\ndata: ${JSON.stringify({ id: alias(m.userId), name: m.name, avatar: m.avatar ?? null, kind: m.kind, text: m.text })}\n\n`);
+        };
         const tick = () => {
             if (db.overlayByToken(token)?.user_id !== ov.user_id || now() - born > 12 * 3600_000) return end(); // reset or removed: the old link stops at once
             if (n % 10 === 0) { const b = np(); const s = JSON.stringify(b); res.write(`event: np\ndata: ${s}\n\n`); lastNp = s; }
+            if (wantCrew && n % 5 === 0) crew();
             if (wantViz) {
                 let v = null;
                 try { v = music.viz(gid, 200); } catch { /* skip a beat */ }
@@ -724,9 +747,9 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             "Cross-Origin-Opener-Policy": "same-origin",
             ...(origin.startsWith("https://") ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
             // The data and sign-in endpoints never belong in a search result, even if something links to them.
-            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype|vote|alerts|requestalerts|scene|chatkit|credits|camframe|upnext|wall|board)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
-            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|requestalerts|scene|credits|camframe|upnext|wall|board)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
-            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|requestalerts|scene|credits|camframe|upnext|wall|board)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
+            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype|vote|alerts|requestalerts|scene|chatkit|credits|camframe|upnext|wall|board|voicecrew|queueboard)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
+            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|requestalerts|scene|credits|camframe|upnext|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
+            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|requestalerts|scene|credits|camframe|upnext|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
             // The terms and privacy PDFs are shown in a frame on our own pages, so they may be framed by us and by no one else.
             ...(/^\/[a-z-]+\.pdf(\?|$)/.test(path) ? { "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'", "Content-Disposition": "inline" } : {}),
             ...headers
@@ -2324,6 +2347,15 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
             if (key === "POST /api/admin/login") { checkWrite(req); return json(res, 200, adminPasswordLogin(req, res, await readJson(req, 5_000))); }
             if (key === "GET /api/music/viz") return vizStream(req, res, url);
             if (key === "GET /api/overlay/stream") return overlayStream(req, res, url);
+            if (key === "GET /api/overlay/recap") { // the songs from this session, for the credits, art wall and top requesters overlays
+                const ov = db.overlayByToken(url.searchParams.get("token") ?? ""), gid = ov?.guild_id;
+                if (!gid || !musicRecap) throw new HttpError(404, "This overlay link isn't valid.");
+                const lim = overlayLimit.hit(clientIp(req));
+                if (!lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
+                const ids = new Set(); musicRecap.get(gid, id => { ids.add(id); return ""; });
+                const names = Object.fromEntries(await Promise.all([...ids].slice(0, 60).map(async id => [id, String(await remember("name:" + gid + ":" + id, 10 * 60_000, () => rest.memberName(gid, id)).catch(() => "") || "").slice(0, 40)])));
+                return json(res, 200, musicRecap.get(gid, id => names[id] ?? ""));
+            }
             if (key === "GET /api/overlay/lyrics") { // synced lyrics for the music bot's lyrics overlay: only ever for what that server is playing
                 const ov = db.overlayByToken(url.searchParams.get("token") ?? ""), gid = ov?.guild_id;
                 if (!gid || !music) throw new HttpError(404, "This overlay link isn't valid.");

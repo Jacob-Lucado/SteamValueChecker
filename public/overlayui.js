@@ -2,8 +2,8 @@
 // It is used by the music studio's Stream tab and the dashboard's Music page, so both look and work the same.
 (() => {
   const DEFAULTS = { style: "card", theme: "dark", accent: "4da3ff", scale: 1, anchor: "bl", art: 1, progress: 1, viz: 1, label: 1, next: 0, bg: 100, opacity: 100, preview: "live", backdrop: "checker", view: "close", mode: "always", hold: 10, pause: 6, pal: "", vs: "bars", w: 0 };
-  const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100], capsule: [580, 120], split: [610, 190], backdrop: [570, 180], ring: [530, 160], cassette: [550, 190], island: [480, 110] , polaroid: [330, 420], glitch: [540, 150], crt: [570, 170], headline: [940, 200] , holo: [540, 150], chrome: [540, 150], aurora: [560, 170], goldrecord: [540, 180] };
-  const LOOKS = [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["backdrop", "Blurred cover"], ["ring", "Beat ring"], ["capsule", "Capsule"], ["split", "Split"], ["cassette", "Cassette"], ["island", "Island"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"], ["polaroid", "Polaroid"], ["glitch", "Glitch"], ["crt", "Old TV"], ["headline", "Headline (no card)"], ["holo", "✦ Holo foil (Supporter)"], ["chrome", "✦ Liquid chrome (Supporter)"], ["aurora", "✦ Aurora (Supporter)"], ["goldrecord", "✦ Gold record (Supporter)"]];
+  const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100], capsule: [580, 120], split: [610, 190], backdrop: [570, 180], ring: [530, 160], cassette: [550, 190], island: [480, 110] , polaroid: [330, 420], glitch: [540, 150], crt: [570, 170], headline: [940, 200], ticket: [560, 180], led: [660, 150], comic: [550, 180], handheld: [600, 220], holo: [540, 150], chrome: [540, 150], aurora: [560, 170], goldrecord: [540, 180] };
+  const LOOKS = [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["backdrop", "Blurred cover"], ["ring", "Beat ring"], ["capsule", "Capsule"], ["split", "Split"], ["cassette", "Cassette"], ["island", "Island"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"], ["polaroid", "Polaroid"], ["glitch", "Glitch"], ["crt", "Old TV"], ["headline", "Headline (no card)"], ["ticket", "Concert ticket"], ["led", "LED sign"], ["comic", "Comic book"], ["handheld", "Handheld console"], ["holo", "✦ Holo foil (Supporter)"], ["chrome", "✦ Liquid chrome (Supporter)"], ["aurora", "✦ Aurora (Supporter)"], ["goldrecord", "✦ Gold record (Supporter)"]];
   const PALS = [["", "Use my accent color"], ["cover", "Match each song's cover"], ["midnight", "Midnight"], ["daylight", "Daylight"], ["mono", "Mono"], ["sunset", "Sunset"], ["synthwave", "Synthwave"], ["ocean", "Ocean"], ["forest", "Forest"], ["candy", "Candy"], ["gold", "Gold"], ["steam", "Steam"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"], ["christmas", "Christmas"], ["halloween", "Halloween"]];
   const SHAPES = [["bars", "Bars"], ["mirror", "Mirror"], ["peaks", "Bars with falling peaks"], ["blocks", "LED blocks"], ["dots", "Dot matrix"], ["wave", "Wave"], ["ribbon", "Ribbons"], ["area", "Mountain"], ["glow", "Glow line"], ["spikes", "Spikes"], ["circle", "Circle"], ["meter", "Level meter"], ["blast", "Bass blast (whole card)"], ["towers", "3D towers"], ["flames", "Flames"], ["galaxy", "Galaxy"], ["strings", "Guitar strings"], ["rings", "Spinning rings"]];
   const BOOLEAN_ATTRS = new Set(["hidden", "disabled", "checked", "selected", "readonly"]);
@@ -84,7 +84,7 @@
       crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0,
       hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0,
       vpal: "midnight", vside: "right", vmin: 5, apal: "midnight", aasks: 1, aplays: 1, ahold: 7,
-      layout: "classic", inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
+      layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
     const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage";
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* fresh */ }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* blocked */ } };
@@ -102,11 +102,16 @@
     const sceneUrl = kind => {
       const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1");
       p.set("layout", st.layout); if (st.channel) p.set("channel", st.channel);
-      const inc = ["np", "lyrics", "crew", "hype", "vote", "alerts", "viz"].filter(k => st["inc_" + k]); p.set("inc", inc.join(","));
+      const inc = ["np", "lyrics", "crew", "hype", "vote", "alerts", "viz", ...(bot ? ["voice", "queue"] : [])].filter(k => st["inc_" + k]); p.set("inc", inc.join(","));
       const npq = window.SvcNpQuery && window.SvcNpQuery[bot ? "bot" : "sfy"]; if (npq) p.set("q_np", npq());
-      p.set("q_lyrics", qOf(lyrUrl)); p.set("q_crew", qOf(petUrl)); p.set("q_hype", qOf(hypeUrl)); p.set("q_vote", qOf(voteUrl)); p.set("q_alerts", qOf(alertUrl)); p.set("q_viz", qOf(vizUrl));
+      p.set("q_lyrics", qOf(lyrUrl)); p.set("q_crew", qOf(petUrl)); p.set("q_hype", qOf(hypeUrl)); p.set("q_vote", qOf(voteUrl)); p.set("q_alerts", qOf(alertUrl)); p.set("q_viz", qOf(vizUrl)); if (bot) { p.set("q_voice", qOf(crewUrl)); p.set("q_queue", qOf(queueUrl)); }
       return "/scene?" + p;
     };
+    // the music bot's own two: who's in the voice channel, and the queue
+    const vc = { look: "row", size: "96", max: "12", names: "1", chat: "1", pos: "bottom", side: "left", pal: "midnight", qlook: "panel", qn: "5", qpos: "tl", qnow: "1", qpal: "midnight", qbg: "card" };
+    try { Object.assign(vc, JSON.parse(localStorage.getItem("svc_bot_voice") || "{}")); } catch { /* fresh */ }
+    const crewUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("token", sid); else p.set("demo", "1"); p.set("look", vc.look); p.set("size", vc.size); p.set("max", vc.max); p.set("pal", vc.pal); if (vc.names === "0") p.set("names", "0"); if (vc.chat === "0") p.set("chat", "0"); if (vc.look === "row" && vc.pos === "top") p.set("pos", "top"); if (vc.look === "list" && vc.side === "right") p.set("side", "right"); return "/voicecrew?" + p; };
+    const queueUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("token", sid); else p.set("demo", "1"); p.set("look", vc.qlook); p.set("n", vc.qn); p.set("pos", vc.qpos); p.set("pal", vc.qpal); if (vc.qnow === "0") p.set("now", "0"); if (vc.qbg === "clear") p.set("bg", "clear"); return "/queueboard?" + p; };
     const sels = [];
     const field = (label, control) => h("div", { class: "ovp-field" }, h("label", { text: label }), control);
     const sel = (key, opts, after) => { const s = h("select"); for (const [v, t] of opts) s.append(h("option", { value: v, text: t, selected: String(st[key]) === v })); s.addEventListener("change", () => { st[key] = s.value; save(); after(); }); sels.push([key, s]); return s; };
@@ -279,14 +284,14 @@
       sStage,
       h("div", { class: "ovp-grid" }, field("Layout", sel("layout", [["classic", "Classic (card top left, lyrics bottom)"], ["karaoke", "Karaoke (big lyrics in the middle)"], ["stage", "Stage (visualizer behind everything)"], ["corner", "Corner (card bottom right)"]], sPaint)),
         box("inc_np", "Now playing card", sPaint), box("inc_lyrics", "Lyrics", sPaint), box("inc_crew", "Pet and chat crew", sPaint), box("inc_hype", "Hype meter", sPaint),
-        box("inc_vote", "Rate this song", sPaint), box("inc_alerts", "Request alerts", sPaint), box("inc_viz", "Visualizer", sPaint)),
+        box("inc_vote", "Rate this song", sPaint), box("inc_alerts", "Request alerts", sPaint), box("inc_viz", "Visualizer", sPaint), ...(bot ? [box("inc_voice", "Voice crew", sPaint), box("inc_queue", "Queue board", sPaint)] : [])),
       sLink.row);
 
-    // end-of-stream credits (Streamify only: it rolls the songs this stream actually played)
+    // end-of-stream credits: they roll the songs this stream actually played
     const cr = { title: "Tonight's soundtrack", thanks: "Thanks for hanging out", speed: 55, cpal: "midnight", cclear: 0 };
     try { Object.assign(cr, JSON.parse(localStorage.getItem("svc_sfy_credits") || "{}")); } catch { /* fresh */ }
     const crSave = () => { try { localStorage.setItem("svc_sfy_credits", JSON.stringify(cr)); } catch { /* blocked */ } };
-    const credUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("streamify", sid); else p.set("demo", "1"); p.set("pal", cr.cpal); if (cr.title !== "Tonight's soundtrack") p.set("title", cr.title); if (cr.thanks !== "Thanks for hanging out") p.set("thanks", cr.thanks); if (Number(cr.speed) !== 55) p.set("speed", String(cr.speed)); if (cr.cclear) p.set("bg", "clear"); return "/credits?" + p; };
+    const credUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pal", cr.cpal); if (cr.title !== "Tonight's soundtrack") p.set("title", cr.title); if (cr.thanks !== "Thanks for hanging out") p.set("thanks", cr.thanks); if (Number(cr.speed) !== 55) p.set("speed", String(cr.speed)); if (cr.cclear) p.set("bg", "clear"); return "/credits?" + p; };
     const cFrame = h("iframe", { class: "ovp-frame", title: "Credits preview", loading: "lazy" });
     const cStage = h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, cFrame);
     const cLink = linkRow(credUrl, "Stream credits");
@@ -294,7 +299,7 @@
     const crText = (key, ph) => { const i = h("input", { type: "text", maxlength: key === "title" ? "60" : "80", value: cr[key], placeholder: ph, "aria-label": ph }); i.addEventListener("change", () => { cr[key] = i.value.trim() || ph; i.value = cr[key]; crSave(); cPaint(); }); return i; };
     const crSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(cr[key]) === v })); s2.addEventListener("change", () => { cr[key] = s2.value; crSave(); cPaint(); }); return s2; };
     const crClear = h("input", { type: "checkbox", checked: Boolean(cr.cclear) }); crClear.addEventListener("change", () => { cr.cclear = crClear.checked ? 1 : 0; crSave(); cPaint(); });
-    const credits = bot ? null : h("div", { class: "panel" }, h("h3", { text: "End-of-stream credits" }),
+    const credits = h("div", { class: "panel" }, h("h3", { text: "End-of-stream credits" }),
       h("p", { class: "ovp-note", text: "For your outro scene: every song from this stream rolls past like movie credits, with the covers and who requested them, how many songs and requests there were, the top requesters and artists, and a thank-you at the end. It loops and picks up new songs each time round." }),
       previewSeg(), cStage,
       h("div", { class: "ovp-grid" }, field("Title", crText("title", "Tonight's soundtrack")), field("Thank-you line", crText("thanks", "Thanks for hanging out")),
@@ -337,39 +342,61 @@
         field("Colors", unSel("upal", PALS.filter(p => p[0] && p[0] !== "cover")))),
       nLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
-    // the album art wall and the top requesters board (Streamify only: they're built from this stream's songs)
+    // the album art wall and the top requesters board, built from this stream's songs
     const ex = { wcols: "8", wnp: 1, wpal: "midnight", bn: "5", bpos: "tl", bpal: "midnight" };
     try { Object.assign(ex, JSON.parse(localStorage.getItem("svc_sfy_extra") || "{}")); } catch { /* fresh */ }
     const exSave = () => { try { localStorage.setItem("svc_sfy_extra", JSON.stringify(ex)); } catch { /* blocked */ } };
     const exSel = (key, opts, after) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(ex[key]) === v })); s2.addEventListener("change", () => { ex[key] = s2.value; exSave(); after(); }); return s2; };
-    const wallUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("streamify", sid); else p.set("demo", "1"); p.set("cols", ex.wcols); p.set("pal", ex.wpal); if (!Number(ex.wnp)) p.set("np", "0"); return "/wall?" + p; };
-    const boardUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("streamify", sid); else p.set("demo", "1"); p.set("n", ex.bn); p.set("pos", ex.bpos); p.set("pal", ex.bpal); return "/board?" + p; };
+    const wallUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("cols", ex.wcols); p.set("pal", ex.wpal); if (!Number(ex.wnp)) p.set("np", "0"); return "/wall?" + p; };
+    const boardUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("n", ex.bn); p.set("pos", ex.bpos); p.set("pal", ex.bpal); return "/board?" + p; };
     const wFrame = h("iframe", { class: "ovp-frame", title: "Album art wall preview", loading: "lazy" }), wLink = linkRow(wallUrl, "Album art wall");
     const bFrame = h("iframe", { class: "ovp-frame", title: "Top requesters preview", loading: "lazy" }), bLink = linkRow(boardUrl, "Top requesters");
     const wPaint = () => { wFrame.src = wallUrl(previewKind()); wLink.paint(); }, bPaint = () => { bFrame.src = boardUrl(previewKind()); bLink.paint(); };
     const palOpts = PALS.filter(p => p[0] && p[0] !== "cover");
-    const wall = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Album art wall" }),
+    const wall = h("div", { class: "panel" }, h("h3", { text: "Album art wall" }),
       h("p", { class: "ovp-note", text: "The covers of everything you've played this stream fill the screen, a tile flipping to a new cover every few seconds and the song that's on lit up, with a now-playing card in the middle. Made for BRB and starting-soon scenes." }),
       previewSeg(), h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, wFrame),
       h("div", { class: "ovp-grid" }, field("Covers across", exSel("wcols", [["5", "5 (big)"], ["8", "8"], ["11", "11 (small)"]], wPaint)), field("Colors", exSel("wpal", palOpts, wPaint)),
         field("Now playing card in the middle", exSel("wnp", [["1", "Show it"], ["0", "Just the covers"]], wPaint))),
       wLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
-    const board = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Top requesters" }),
+    const board = h("div", { class: "panel" }, h("h3", { text: "Top requesters" }),
       h("p", { class: "ovp-note", text: "A live leaderboard of who's asked for the most songs this stream, rows sliding into place as it changes. A nice nudge for chat to keep requesting." }),
       previewSeg(), h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, bFrame),
       h("div", { class: "ovp-grid" }, field("How many", exSel("bn", [["3", "Top 3"], ["5", "Top 5"], ["10", "Top 10"]], bPaint)), field("Corner", exSel("bpos", [["tl", "Top left"], ["tr", "Top right"], ["bl", "Bottom left"], ["br", "Bottom right"]], bPaint)),
         field("Colors", exSel("bpal", palOpts, bPaint))),
       bLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
-    const el = h("div", null, packs, scene, lyrics, viz, pet, hype, vote, alerts, upnext, board, cam, wall, credits);
-    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); if (!bot) cPaint(); mPaint(); nPaint(); if (!bot) { wPaint(); bPaint(); } };
+    const vcSel = (key, opts, after) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(vc[key]) === v })); s2.addEventListener("change", () => { vc[key] = s2.value; try { localStorage.setItem("svc_bot_voice", JSON.stringify(vc)); } catch { /* blocked */ } after(); }); return s2; };
+    const kFrame = h("iframe", { class: "ovp-frame", title: "Voice crew preview", loading: "lazy" }), kLink = linkRow(crewUrl, "Voice crew"), kPaint = () => { kFrame.src = crewUrl("demo"); kLink.paint(); };
+    const quFrame = h("iframe", { class: "ovp-frame", title: "Queue preview", loading: "lazy" }), quLink = linkRow(queueUrl, "Music queue"), quPaint = () => { quFrame.src = queueUrl("demo"); quFrame.parentElement?.style.setProperty("height", vc.qlook === "strip" ? "130px" : 172 + Number(vc.qn) * 58 + "px"); quLink.paint(); };
+    const vcOn = h("input", { type: "checkbox", disabled: true }); vcOn.addEventListener("change", async () => { try { const r = await api("/api/music/overlay", { guild_id: bot.getGuild(), action: "crew", on: vcOn.checked }); vcOn.checked = r.crew; toast(r.crew ? "Voice crew is on. People in the channel show up on your stream." : "Voice crew is off.", "ok"); } catch (e) { vcOn.checked = !vcOn.checked; toast(e.message, "error"); } });
+    const voice = !bot ? null : h("div", { class: "panel" }, h("h3", { text: "Voice crew" }),
+      h("p", { class: "ovp-note", text: "Everyone in the voice channel with the music bot, bobbing to the song. What they type in the player's chat pops up over their head, reactions float away, and whoever's song is playing wears the headphones." }),
+      h("label", { class: "ovp-check" }, vcOn, " Show the people in my voice channel on stream"),
+      h("p", { class: "ovp-note", text: "This puts names, pictures and the player's chat on your stream, so tell your friends first. The player says when it's on, and anyone can hide themselves there. Until you turn it on, this overlay stays empty." }),
+      h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, kFrame),
+      h("div", { class: "ovp-grid" }, field("Layout", vcSel("look", [["row", "A row, bouncing"], ["orbit", "Circling the album cover"], ["float", "Floating around"], ["list", "A list down the side"]], kPaint)), field("Size", vcSel("size", [["64", "Small"], ["96", "Normal"], ["130", "Big"], ["170", "Huge"]], kPaint)),
+        field("Row sits at the", vcSel("pos", [["bottom", "Bottom"], ["top", "Top"]], kPaint)), field("List sits on the", vcSel("side", [["left", "Left"], ["right", "Right"]], kPaint)),
+        field("Show up to", vcSel("max", [["6", "6 people"], ["12", "12 people"], ["20", "20 people"], ["30", "30 people"]], kPaint)), field("Names", vcSel("names", [["1", "Show"], ["0", "Hide"]], kPaint)),
+        field("Chat bubbles", vcSel("chat", [["1", "Show"], ["0", "Hide"]], kPaint)), field("Colors", vcSel("pal", palOpts, kPaint))),
+      kLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
+    const queue = !bot ? null : h("div", { class: "panel" }, h("h3", { text: "Queue board" }),
+      h("p", { class: "ovp-note", text: "The song that's on, then everything coming up with its cover, length and who asked for it. Songs slide up a place as the queue moves." }),
+      h("div", { class: "ovp-stage sc-stage", "data-bg": "game" }, quFrame),
+      h("div", { class: "ovp-grid" }, field("Shape", vcSel("qlook", [["panel", "Panel in a corner"], ["strip", "One long strip"]], quPaint)), field("Corner", vcSel("qpos", [["tl", "Top left"], ["tr", "Top right"], ["bl", "Bottom left"], ["br", "Bottom right"]], quPaint)),
+        field("Songs to show", vcSel("qn", [["3", "3"], ["5", "5"], ["8", "8"], ["12", "12"]], quPaint)), field("The song that's on", vcSel("qnow", [["1", "Show it"], ["0", "Only what's next"]], quPaint)),
+        field("Colors", vcSel("qpal", palOpts, quPaint)), field("Background", vcSel("qbg", [["card", "Dark card"], ["clear", "See-through"]], quPaint))),
+      quLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
+
+    const el = h("div", null, packs, scene, voice, queue, lyrics, viz, pet, hype, vote, alerts, upnext, board, cam, wall, credits);
+    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); cPaint(); mPaint(); nPaint(); wPaint(); bPaint(); if (bot) { kPaint(); quPaint(); } };
     all();
     const linked = id => { sid = id || null; all(); };
     // any change further down shows up in the scene preview and link
     el.addEventListener("change", e => { if (!scene.contains(e.target)) setTimeout(sPaint, 50); });
     window.addEventListener("svc-np-changed", () => { if (el.isConnected) sPaint(); });
     if (bot) {
-      api("/api/music/overlay?guild=" + encodeURIComponent(bot.getGuild())).then(r => { linked(r.on ? r.token : null); paintPro(Boolean(r.supporter)); if (!r.on) el.prepend(h("div", { class: "notice", text: "Create your overlay link above first. These get links of their own from it. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
+      api("/api/music/overlay?guild=" + encodeURIComponent(bot.getGuild())).then(r => { linked(r.on ? r.token : null); vcOn.checked = Boolean(r.crew); vcOn.disabled = !r.on; paintPro(Boolean(r.supporter)); if (!r.on) el.prepend(h("div", { class: "notice", text: "Create your overlay link above first. These get links of their own from it. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
     } else {
       api("/api/streamify").then(r => { linked(r.overlayId); paintPro(Boolean(r.supporter)); if (!sid) el.prepend(h("div", { class: "notice", text: "Link the Streamify app to get your own links. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
     }
@@ -484,7 +511,7 @@
         linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy, SvcObs.button("Add to OBS", "Now playing", () => S.sfy && `${S.base}?${params("link")}`, toast)), h("p", { class: "ovp-note", text: "Anyone with this link can see the song Streamify is playing, nothing else. It stays the same if you make a new app token, and stops working if you unlink the app." }));
         return;
       }
-      if (!on) { S.token = null; size.hidden = true; linkBox.replaceChildren(h("p", { class: "ovp-note", text: "No link yet for this server. This link is yours alone: it's made for your account, so nobody else shares it and resetting it only affects you. Anyone who has it can see the song that's playing here, nothing else." }), h("div", { class: "ovp-row" }, make)); return; }
+      if (!on) { S.token = null; size.hidden = true; linkBox.replaceChildren(h("p", { class: "ovp-note", text: "No link yet for this server. This link is yours alone: it's made for your account, so nobody else shares it and resetting it only affects you. Anyone who has it can see what's playing here, plus who's in the voice channel if you turn on Voice crew below." }), h("div", { class: "ovp-row" }, make)); return; }
       size.hidden = false; paintUrl();
       linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy, SvcObs.button("Add to OBS", "Now playing", () => S.token && `${S.base}?${params("link")}`, toast)), h("div", { class: "ovp-row" }, reset, off), h("p", { class: "ovp-note", text: "Keep it private like a password. Make a new link any time and the old one stops working. It also stops working if you lose your streamer or moderator role." }));
     }

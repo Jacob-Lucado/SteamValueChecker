@@ -143,6 +143,9 @@
 
     // chat
     ui.here = h("div", { class: "mu-here" });
+    // when a streamer has the voice crew overlay on, everyone here gets told and can opt out
+    ui.stageHide = h("button", { class: "mu-mini", type: "button", onclick: async () => { try { const r = await api("/api/music/onstream", { hide: !data?.stage?.hidden }); if (data?.stage) data.stage.hidden = r.hidden; paintStage(); toast(r.hidden ? "You won't show on stream." : "You can show on stream again.", "ok"); } catch (e) { toast(e.message, "error"); } } });
+    ui.stageText = h("span"); ui.onStage = h("div", { class: "mu-onstage", hidden: true }, ui.stageText, ui.stageHide);
     ui.clear = h("button", { class: "mu-mini", type: "button", text: "Clear", hidden: true, onclick: async () => { try { await api("/api/music/chat/delete", { guild_id: gid, clear: true }); } catch (e) { toast(e.message, "error"); } } });
     ui.msgs = h("div", { class: "mu-msgs", "aria-live": "polite" });
     ui.msgInput = h("input", { type: "text", placeholder: "Say something…", maxlength: "300", autocomplete: "off", "aria-label": "Message" });
@@ -150,7 +153,7 @@
     const form = h("form", { class: "mu-compose" }, ui.msgInput, ui.send);
     form.addEventListener("submit", e => { e.preventDefault(); sendChat(); });
     const react = h("div", { class: "mu-react" }, ...REACTIONS.map(r => h("button", { type: "button", "aria-label": "React " + r, text: r, onclick: () => sendChat(r) })));
-    const chat = h("aside", { class: "mu-chat" }, h("div", { class: "mu-chat-head" }, h("h2", {}, "Session chat", h("span", { class: "sp" }), ui.clear), ui.here), ui.msgs, react, form);
+    const chat = h("aside", { class: "mu-chat" }, h("div", { class: "mu-chat-head" }, h("h2", {}, "Session chat", h("span", { class: "sp" }), ui.clear), ui.here, ui.onStage), ui.msgs, react, form);
 
     ui.float = h("div", { class: "mu-float" });
     const bottom = h("div", { class: "mu-bottom" },
@@ -301,6 +304,7 @@
     ui.listen.hidden = !(st.active && st.channelId);
     if (!ui.listen.hidden) ui.listen.href = `https://discord.com/channels/${encodeURIComponent(gid)}/${encodeURIComponent(st.channelId)}`;
     ui.note.hidden = ok;
+    paintStage();
     ui.note.textContent = !a.present ? "I'm not in that server." : !a.enabled ? "Music is turned off in this server. A manager can turn it on from the dashboard." : !a.inVoice ? "Join a voice channel in this server and the controls unlock. You can already browse, chat and react." : `I'm playing in another voice channel (${st.channelName || "elsewhere"}). Join it to use the controls.`;
 
     const sig = JSON.stringify([t?.url, t?.title, t?.thumb, st.paused, st.playing, st.loop, st.total]);
@@ -559,6 +563,7 @@
   let floatChatOn = store.get("svc_music_floatchat") !== "0";
   const floatQueue = []; let floatTimer = 0;
   const FLOAT_MAX_ON_SCREEN = 4, FLOAT_MAX_QUEUE = 5, FLOAT_GAP_MS = 900, FLOAT_MAX_CHARS = 90;
+  function paintStage() { const g = data?.stage; ui.onStage.hidden = !g?.on; if (!g?.on) return; ui.stageText.textContent = g.hidden ? "🎥 A streamer is showing this channel and chat. You're hidden." : "🎥 A streamer can show this channel and chat on stream."; ui.stageHide.textContent = g.hidden ? "Show me" : "Hide me"; }
   function paintChatBtn() { ui.chatBtn.textContent = floatChatOn ? "💬 On screen" : "💬 Off"; ui.chatBtn.setAttribute("aria-pressed", String(floatChatOn)); }
   /** What is safe and short enough to put on screen, or "" to skip the message. */
   function screenText(raw) {
