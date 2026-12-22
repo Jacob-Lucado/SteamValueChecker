@@ -1,6 +1,6 @@
 # Song requests
 
-Viewers can request songs via **Twitch channel points** and/or **chat commands** (depending on your settings). They can send Spotify, YouTube Music and SoundCloud links, whichever player you use. See [Requests from every source](Every-source).
+Viewers can request songs via **Twitch channel points** and/or **chat commands** (depending on your settings). They can send Spotify, YouTube Music and SoundCloud links, whichever player you use. See [Requests from every source](Every-source). Links from Apple Music, Deezer and TIDAL work too, and you can let viewers take turns: see [Queue rules](Queue-rules).
 
 **Getting started** (first launch, Home, or Help) asks whether you want channel points, commands, or both, lets you **create or select** song-request rewards, and sets who can redeem plus a queue limit.
 
@@ -12,8 +12,8 @@ User levels, per-badge queue limits, and cooldowns live under **Settings → Son
 
 ## Requirements
 
-1. **[Spotify setup](Spotify-setup)** completed and account linked.  
-2. **Spotify Premium** on the account used for playback.  
+1. A player that takes requests: Spotify, [Pear (YouTube Music)](Pear-YouTube-Music) or [SoundCloud](SoundCloud).  
+2. For Spotify, **[Spotify setup](Spotify-setup)** completed, and **Premium** on the account that plays.  
 3. **[Twitch setup](Twitch-setup)** — API login, bot connected, correct channel.  
 4. In **Settings → Song requests**, enable the sources you want (channel points, commands).
 

@@ -46,6 +46,7 @@ export const PAGE_SEO = {
             ["What is Streamify?", "A free app for streamers, for Windows and Mac. It shows the song you're playing on stream and lets your Twitch chat request songs with !sr, channel points or a request page."],
             ["Which music players does it work with?", "Spotify, YouTube Music (through Pear Desktop) and SoundCloud. With SoundCloud it can play your own likes or playlists between requests."],
             ["Can viewers request from Spotify, YouTube Music and SoundCloud at the same time?", "Yes, with the Windows app. Whichever player you use, songs from the other places play in between and your music carries on after. They share one queue."],
+            ["Can viewers request songs with an Apple Music link?", "Yes, in the Windows app. Streamify reads the song's name from Apple Music, Deezer, TIDAL, Shazam and Bandcamp links and plays the same song on your Spotify or YouTube Music."],
             ["Can viewers show YouTube videos on my stream?", "Yes, with video requests in the Windows app. Viewers type !video and a link, you approve it, and the Video screen overlay plays it in OBS."],
             ["Does it work with OBS?", "Yes. The overlays are browser sources, so they work in OBS, Streamlabs, XSplit, Meld, vMix, TikTok LIVE Studio and other streaming apps."],
             ["Can I control what gets requested?", "Yes. You can block artists, songs or users, skip explicit songs, cap song length and set how many requests each viewer gets."],

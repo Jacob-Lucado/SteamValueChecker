@@ -8,7 +8,7 @@ Viewers can send a Spotify, YouTube Music or SoundCloud link, whichever player y
 
 Your own player is still the one you picked on **Home**. A song from somewhere else is a **guest**:
 
-1. Your music pauses at the end of its song.
+1. Your music fades out at the end of its song.
 2. The guest plays.
 3. Your music carries on with its next song.
 
@@ -35,7 +35,7 @@ The browser companion can't be paused, so it can't take guests.
 
 ## What viewers send
 
-A link always goes to where it's from. A song's name, without a link, goes to your own player. If your player can't look up names (SoundCloud, VLC and so on), it goes to Spotify when that's linked, or to YouTube Music when Pear is open.
+A link goes to where it's from. If that source is off, or it's a link from Apple Music, Deezer or TIDAL, the same song plays on Spotify or YouTube Music: see [Queue rules](Queue-rules). A song's name, without a link, goes to your own player. If your player can't look up names (SoundCloud, VLC and so on), it goes to Spotify when that's linked, or to YouTube Music when Pear is open.
 
 Streamify tells the viewer in chat when a song can't play. Some SoundCloud songs are only 30-second previews, for example. Another upload of the same song often works. If a player gets closed, its requests wait in the queue until it's open again.
 
