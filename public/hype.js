@@ -116,7 +116,7 @@
     setTimeout(() => notice({ "msg-id": "sub", "display-name": "Synthia" }), 6000);
     setTimeout(() => notice({ "msg-id": "raid", "msg-param-displayName": "NeonHarbor" }), 14000);
   } else if ((cfg.sfy || cfg.token) && window.EventSource) {
-    const es = new EventSource(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}&viz=1` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}&viz=1`);
+    const es = VizKit.live(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}&viz=1` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}&viz=1`);
     es.addEventListener("np", ev => { try { const n = JSON.parse(ev.data); playing = Boolean(n.on && n.playing && !n.paused); } catch { /* skip */ } });
     es.addEventListener("viz", ev => { try { onViz(JSON.parse(ev.data)); } catch { /* skip */ } });
     if (cfg.sfy) VizKit.localLevels(v => { for (let b = 0; b < BANDS; b++) aim[b] = v[b] / 255; vAt = performance.now(); }, q.get("lp"));

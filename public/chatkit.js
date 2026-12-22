@@ -25,7 +25,7 @@
   function feed(q, onNp) {
     const sid = /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", token = (q.get("token") || "").slice(0, 200);
     if (!(sid || token) || !root.EventSource) return false;
-    const es = new EventSource(sid ? `/streamify/live?sid=${encodeURIComponent(sid)}` : `/api/overlay/stream?token=${encodeURIComponent(token)}`);
+    const es = VizKit.live(sid ? `/streamify/live?sid=${encodeURIComponent(sid)}` : `/api/overlay/stream?token=${encodeURIComponent(token)}`);
     es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } });
     return true;
   }

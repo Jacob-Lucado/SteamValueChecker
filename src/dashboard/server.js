@@ -546,7 +546,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         if (!gid || !music) throw new HttpError(404, "This overlay link isn't valid. Make a new one in the music studio's Settings.");
         const lim = overlayLimit.hit(clientIp(req));
         if (!lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
-        if (overlayTotal >= 100 || (overlayOpen.get(token) ?? 0) >= 4) throw new HttpError(429, "This overlay is open in too many places.");
+        if (overlayTotal >= 500 || (overlayOpen.get(token) ?? 0) >= 16) throw new HttpError(429, "This overlay is open in too many places.");
         overlayTotal++; overlayOpen.set(token, (overlayOpen.get(token) ?? 0) + 1);
         const wantViz = url.searchParams.get("viz") === "1" && Boolean(music.viz);
         res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });

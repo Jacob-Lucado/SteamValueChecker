@@ -124,7 +124,7 @@
   };
   const onViz = m => { try { const bin = atob(m.d), n = Math.floor(bin.length / BANDS); if (!n) return; const o = (n - 1) * BANDS; for (let b = 0; b < BANDS; b++) aim[b] = bin.charCodeAt(o + b) / 255; vAt = performance.now(); } catch { /* skip */ } };
   if (!cfg.demo && (cfg.sfy || cfg.token) && window.EventSource) {
-    const es = new EventSource(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}&viz=1` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}&viz=1`);
+    const es = VizKit.live(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}&viz=1` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}&viz=1`);
     es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } });
     es.addEventListener("viz", ev => { try { onViz(JSON.parse(ev.data)); } catch { /* skip */ } });
     if (cfg.sfy) VizKit.localLevels(v => { for (let b = 0; b < BANDS; b++) aim[b] = v[b] / 255; vAt = performance.now(); }, q.get("lp"));

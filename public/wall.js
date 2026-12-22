@@ -71,6 +71,6 @@
   } else if (cfg.sfy) {
     const load = async () => { try { const r = await fetch(`/streamify/recap?sid=${encodeURIComponent(cfg.sfy)}`, { cache: "no-store" }); if (r.ok) setSongs((await r.json()).songs || []); } catch { /* next time */ } };
     load(); setInterval(load, 30000);
-    if (window.EventSource) { const es = new EventSource(`/streamify/live?sid=${encodeURIComponent(cfg.sfy)}`); es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } }); }
+    if (window.EventSource) { const es = VizKit.live(`/streamify/live?sid=${encodeURIComponent(cfg.sfy)}`); es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } }); }
   }
 })();

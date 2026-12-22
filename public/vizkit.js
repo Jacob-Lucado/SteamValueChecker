@@ -233,5 +233,26 @@
     return { fresh: () => performance.now() - alive < 600 };
   }
 
-  root.VizKit = { PALETTES, SHAPES, draw, smooth, fakeLevels, coverColors, energy, alpha, sampleAt, localLevels };
+  /**
+   * The live feed, for overlays that have to run for hours in OBS. A browser quits for good if the site answers with an error
+   * even once (like in the few seconds of an update), so this opens a new connection whenever that happens, or when nothing
+   * has come in for a while.
+   */
+  function live(url) {
+    const subs = []; let es = null, heard = 0, wait = 2000, timer = 0, done = false;
+    const again = () => { if (done || timer) return; es?.close(); es = null; timer = setTimeout(() => { timer = 0; open(); }, wait * (0.8 + Math.random() * 0.4)); wait = Math.min(30000, wait * 1.6); };
+    const hear = () => { heard = Date.now(); wait = 2000; };
+    function open() {
+      heard = Date.now();
+      const e = es = new EventSource(url);
+      e.onerror = () => { if (e === es && e.readyState === 2) again(); };
+      for (const name of new Set(subs.map(x => x[0]))) e.addEventListener(name, hear);
+      for (const [name, fn] of subs) e.addEventListener(name, fn);
+    }
+    open();
+    const watch = setInterval(() => { if (es && Date.now() - heard > 45000) again(); }, 5000);
+    return { addEventListener(name, fn) { subs.push([name, fn]); if (es) { es.addEventListener(name, hear); es.addEventListener(name, fn); } }, close() { done = true; clearInterval(watch); clearTimeout(timer); es?.close(); es = null; } };
+  }
+
+  root.VizKit = { live, PALETTES, SHAPES, draw, smooth, fakeLevels, coverColors, energy, alpha, sampleAt, localLevels };
 })(window);

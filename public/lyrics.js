@@ -118,7 +118,7 @@
     };
     next();
   } else if ((cfg.sfy || cfg.token) && window.EventSource) {
-    const es = new EventSource(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}`);
+    const es = VizKit.live(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}`);
     es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } });
   }
 })();

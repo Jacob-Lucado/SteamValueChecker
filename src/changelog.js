@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.295", date: "2026-12-21", title: "Overlays that never lose the music", items: [
+        "**Music overlays reconnect by themselves.** When the site updated, an overlay already open in OBS could lose its connection and sit there as if nothing was playing until you refreshed it. Now every one of them keeps trying until it's back.",
+        "You can have a lot more music overlays open at the same time.",
+        "**Streamify 1.0.34:** quick pauses and plays always reach your overlays.",
+    ] },
     { version: "2026.12.294", date: "2026-12-21", title: "13 more 3D visualizers, and a temple that never ends", items: [
         "**13 new 3D scenes:** plasma globe, midnight ocean, northern lights, spiral galaxy, a wall of speakers, hyperspace, cube wave, jellyfish, inferno, disco ball, code tunnel, crystal cave and a giant record with your album cover on the label. That makes 45 scenes, 27 of them in 3D.",
         "**Infinite temple is rebuilt.** It used to drift into a wall. Now it's a hall of columns and arches that runs on forever, with a mirror floor and lamps that light up with the song.",

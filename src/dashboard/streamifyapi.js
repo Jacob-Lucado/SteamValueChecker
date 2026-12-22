@@ -65,7 +65,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         const lim = feedLimit.hit(clientIp(req));
         if (!lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
         const mine = watchers.get(l.user_id) ?? new Set();
-        if (openFeeds >= 300 || mine.size >= 6) throw new HttpError(429, "This overlay is open in too many places.");
+        if (openFeeds >= 1500 || mine.size >= 24) throw new HttpError(429, "This overlay is open in too many places.");
         res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });
         res.write("retry: 3000\n\n");
         const born = now();

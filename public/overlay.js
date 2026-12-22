@@ -173,7 +173,7 @@
   }
   function live() {
     if (!window.EventSource) return;
-    const es = new EventSource(`/api/overlay/stream?token=${encodeURIComponent(cfg.token)}${cfg.viz ? "&viz=1" : ""}`);
+    const es = VizKit.live(`/api/overlay/stream?token=${encodeURIComponent(cfg.token)}${cfg.viz ? "&viz=1" : ""}`);
     es.addEventListener("np", e => { try { onNp(JSON.parse(e.data)); } catch { /* skip */ } });
     es.addEventListener("viz", e => { try { onViz(JSON.parse(e.data)); } catch { /* skip */ } });
   }
@@ -189,7 +189,7 @@
   // Music from the Streamify desktop app instead of the Discord bot. Same events, so every look works the same.
   function streamify() {
     if (!window.EventSource) return;
-    const es = new EventSource(`/streamify/live?sid=${encodeURIComponent(cfg.sfy)}${cfg.viz ? "&viz=1" : ""}`);
+    const es = VizKit.live(`/streamify/live?sid=${encodeURIComponent(cfg.sfy)}${cfg.viz ? "&viz=1" : ""}`);
     es.addEventListener("np", e => { try { onNp(JSON.parse(e.data)); } catch { /* skip */ } });
     // The app sends real sound levels while this is open. They arrive in small batches, so they're played out a beat behind.
     let realAt = 0;

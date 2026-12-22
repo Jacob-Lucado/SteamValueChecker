@@ -32,7 +32,7 @@
     const next = () => { const [title, nxt] = list[i++ % 3]; onNp({ on: true, playing: true, id: title + i, title, duration: 20, position: 0, next: nxt }); };
     next(); setInterval(next, 20000);
   } else if ((cfg.sfy || cfg.token) && window.EventSource) {
-    const es = new EventSource(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}`);
+    const es = VizKit.live(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}`);
     es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } });
   }
 })();
