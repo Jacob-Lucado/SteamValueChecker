@@ -18,7 +18,7 @@ Now playing, lyrics, the pet and chat crew, the hype meter, song votes, request 
 
 ## Now playing card
 
-The song, artist and cover, with a progress bar and a live visualizer. **23 looks**, including Card, Spinning record, Neon, Poster, Blurred cover, Beat ring, Capsule, Split, Cassette, Island, Polaroid, Glitch, Old TV and Headline (big type, no card). 16 color palettes or colors from each song's cover, 13 visualizer shapes, any corner, and it can pop up for each new song or stay up.
+The song, artist and cover, with a progress bar and a live visualizer. **23 looks**, including Card, Spinning record, Neon, Poster, Blurred cover, Beat ring, Capsule, Split, Cassette, Island, Polaroid, Glitch, Old TV and Headline (big type, no card). 16 color palettes or colors from each song's cover, 13 visualizer shapes, a small box that says where the song is from, any corner, and it can pop up for each new song or stay up.
 
 ## Synced lyrics
 

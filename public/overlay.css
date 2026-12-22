@@ -19,6 +19,10 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 .ov.in.paused .card { filter: saturate(.55); }
 .ov.in.paused .art { filter: grayscale(.7) brightness(.8); }
 
+/* where the song plays */
+.from.on-card { position: absolute !important; z-index: 6; opacity: 0 !important; transform: translateY(6px); transition: opacity .35s ease, transform .35s ease; }
+.ov.in .from.on-card.up { opacity: 1 !important; transform: none; }
+
 /* the card color is its own layer so its opacity can be turned down without fading the words */
 .card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bg); opacity: var(--bgop, 1); pointer-events: none; }
 

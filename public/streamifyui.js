@@ -279,6 +279,7 @@
         h("div", { class: "sfy-feats" },
           feat("🎵", "Now playing on stream", "Shows the song you're playing from Spotify, YouTube Music or SoundCloud, with the cover and a progress bar. Works in OBS, Streamlabs, Meld and other streaming apps.", "Sign in to add the overlay"),
           feat("💬", "Song requests from chat", "Viewers type !sr with a song name or link, or spend channel points. Streamify finds it, checks your rules and lines it up.", null),
+          feat("🔀", "Every source, one queue", "Viewers send Spotify, YouTube or SoundCloud links, whichever player you use. Your music pauses for their song and carries on after, and the overlay says where it's from. On Windows.", null),
           feat("🌐", "Your own request page", "A page on this site where viewers sign in with Discord and send songs straight to the app, even if they never open chat.", "Sign in to get your page"),
           feat("📋", "Public setlists", "Every stream gets a page with each song you played, who asked for it, and chat's ratings.", "Sign in to turn it on"),
           feat("📊", "Stats and recaps", "Your top songs, top requesters and a day-by-day recap of every stream.", "Sign in to see yours"),

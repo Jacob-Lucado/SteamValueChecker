@@ -20,6 +20,17 @@
   const rgbToHex = (r, g, b) => "#" + [r, g, b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, "0")).join("");
   const alpha = (h, a) => { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${a})`; };
 
+  // Where a song plays, as a little box with that place's color. Hidden when it isn't known or "src=0" is in the address.
+  const FROM = { Spotify: "#1ed760", YouTube: "#ff3b3b", SoundCloud: "#ff6a1a", "Apple Music": "#fa4f6b", TIDAL: "#e6e6e6", Deezer: "#a855f7", "Amazon Music": "#33c9dc", Qobuz: "#6aa9ff", VLC: "#ff9a2e" };
+  function fromBox() {
+    const box = document.createElement("span"), dot = document.createElement("i"), name = document.createElement("span"); box.className = "from"; box.append(dot, name); box.hidden = true;
+    Object.assign(box.style, { display: "none", alignItems: "center", gap: ".45em", padding: ".28em .7em .3em .6em", borderRadius: ".6em", background: "rgba(10,14,22,.92)", border: "1px solid rgba(255,255,255,.18)", color: "#fff", font: "700 13px/1.2 Inter, 'Segoe UI', system-ui, sans-serif", letterSpacing: "0", textTransform: "none", whiteSpace: "nowrap", textShadow: "none", boxShadow: "0 4px 14px rgba(0,0,0,.35)", opacity: "1", width: "max-content" });
+    Object.assign(dot.style, { width: ".62em", height: ".62em", borderRadius: "50%", flex: "none", display: "block" }); Object.assign(name.style, { all: "unset" });
+    const off = new URLSearchParams(location.search).get("src") === "0";
+    box.set = from => { const on = !off && Boolean(from); box.hidden = !on; box.style.display = on ? "inline-flex" : "none"; name.textContent = from || ""; dot.style.background = FROM[from] || "#9fb3c8"; return on; };
+    return box;
+  }
+
   // Two strong colors from a cover, for the "Match the cover" palette. Quietly gives up if the image won't share its pixels.
   function coverColors(src) {
     return new Promise(resolve => {
@@ -254,5 +265,5 @@
     return { addEventListener(name, fn) { subs.push([name, fn]); if (es) { es.addEventListener(name, hear); es.addEventListener(name, fn); } }, close() { done = true; clearInterval(watch); clearTimeout(timer); es?.close(); es = null; } };
   }
 
-  root.VizKit = { live, PALETTES, SHAPES, draw, smooth, fakeLevels, coverColors, energy, alpha, sampleAt, localLevels };
+  root.VizKit = { live, PALETTES, SHAPES, draw, smooth, fakeLevels, fromBox, coverColors, energy, alpha, sampleAt, localLevels };
 })(window);

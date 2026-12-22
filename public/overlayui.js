@@ -1,7 +1,7 @@
 // The stream overlay panel: a live preview of the compact now-playing card, its options, and each person's own OBS link.
 // It is used by the music studio's Stream tab and the dashboard's Music page, so both look and work the same.
 (() => {
-  const DEFAULTS = { style: "card", theme: "dark", accent: "4da3ff", scale: 1, anchor: "bl", art: 1, progress: 1, viz: 1, label: 1, next: 0, bg: 100, opacity: 100, preview: "live", backdrop: "checker", view: "close", mode: "always", hold: 10, pause: 6, pal: "", vs: "bars", w: 0 };
+  const DEFAULTS = { style: "card", theme: "dark", accent: "4da3ff", scale: 1, anchor: "bl", art: 1, progress: 1, viz: 1, label: 1, src: 1, next: 0, bg: 100, opacity: 100, preview: "live", backdrop: "checker", view: "close", mode: "always", hold: 10, pause: 6, pal: "", vs: "bars", w: 0 };
   const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100], capsule: [580, 120], split: [610, 190], backdrop: [570, 180], ring: [530, 160], cassette: [550, 190], island: [480, 110] , polaroid: [330, 420], glitch: [540, 150], crt: [570, 170], headline: [940, 200], ticket: [560, 180], led: [660, 150], comic: [550, 180], handheld: [600, 220], holo: [540, 150], chrome: [540, 150], aurora: [560, 170], goldrecord: [540, 180] };
   const LOOKS = [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["backdrop", "Blurred cover"], ["ring", "Beat ring"], ["capsule", "Capsule"], ["split", "Split"], ["cassette", "Cassette"], ["island", "Island"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"], ["polaroid", "Polaroid"], ["glitch", "Glitch"], ["crt", "Old TV"], ["headline", "Headline (no card)"], ["ticket", "Concert ticket"], ["led", "LED sign"], ["comic", "Comic book"], ["handheld", "Handheld console"], ["holo", "✦ Holo foil (Supporter)"], ["chrome", "✦ Liquid chrome (Supporter)"], ["aurora", "✦ Aurora (Supporter)"], ["goldrecord", "✦ Gold record (Supporter)"]];
   const PALS = [["", "Use my accent color"], ["cover", "Match each song's cover"], ["midnight", "Midnight"], ["daylight", "Daylight"], ["mono", "Mono"], ["sunset", "Sunset"], ["synthwave", "Synthwave"], ["ocean", "Ocean"], ["forest", "Forest"], ["candy", "Candy"], ["gold", "Gold"], ["steam", "Steam"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"], ["christmas", "Christmas"], ["halloween", "Halloween"]];
@@ -443,7 +443,7 @@
       const p = new URLSearchParams();
       if (kind === "link") { if (streamify) p.set("streamify", S.sfy); else p.set("token", S.token); } else if (kind === "feed") p.set("feed", "parent"); else p.set("demo", "1");
       p.set("style", o.style); p.set("theme", o.theme); p.set("accent", o.accent); if (o.scale !== 1) p.set("scale", String(o.scale)); p.set("anchor", o.anchor);
-      for (const k of ["art", "progress", "viz", "label", "next", "bg", "opacity"]) if (o[k] !== DEFAULTS[k]) p.set(k, String(o[k]));
+      for (const k of ["art", "progress", "viz", "label", "src", "next", "bg", "opacity"]) if (o[k] !== DEFAULTS[k]) p.set(k, String(o[k]));
       if (o.mode === "popup") { p.set("mode", "popup"); p.set("hold", String(o.hold)); }
       if (o.pause !== DEFAULTS.pause) p.set("pause", String(o.pause));
       if (o.pal) p.set("pal", o.pal); if (o.vs !== "bars") p.set("vs", o.vs); if (o.w) p.set("w", String(o.w));
@@ -570,7 +570,7 @@
       field("Card background opacity", range("bg", 0, 100, 5, v => v + "%", "Card background opacity")), field("Whole overlay opacity", range("opacity", 10, 100, 5, v => v + "%", "Whole overlay opacity")),
       field("Where it sits", anchors), field("When it shows", sel("mode", [["always", "Whenever music is playing"], ["popup", "Pop up for each new song"]])),
       field("Seconds to show each new song", num("hold", 3, 120, 10, "Seconds to show each new song")), field("Hide after pausing (seconds, 0 = stay)", num("pause", 0, 300, 0, "Seconds before it hides when paused")),
-      box("art", "Cover art"), box("progress", "Progress bar"), box("viz", "Live visualizer"), box("label", "“Now playing” label"), box("next", "Up next"));
+      box("art", "Cover art"), box("progress", "Progress bar"), box("viz", "Live visualizer"), box("label", "“Now playing” label"), box("src", "Where it's from"), box("next", "Up next"));
 
     const el = h("div", { class: "ovp" },
       h("p", { class: "ovp-note", text: streamify ? "The same now-playing card, fed by the Streamify app on your PC instead of the Discord bot. It fades in when a song starts, swaps with a shine when it changes, and fades out when the music stops. Pick a look, then paste your link into OBS." : "A compact now-playing card for your stream. It fades in when a song starts, swaps with a shine when it changes, and fades out when the music stops. The preview below shows what is playing right now. Pick a look, then paste your link into OBS." }),

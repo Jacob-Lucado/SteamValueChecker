@@ -50,11 +50,12 @@
     empty.forEach((t, k) => setTimeout(() => flip(t, pick(tiles.indexOf(t) + k)), Math.min(1600, k * 35)));
     if (empty.length < tiles.length) added.slice(0, 6).forEach((c, k) => setTimeout(() => flip(tiles[Math.floor(Math.random() * tiles.length)], c), 400 + k * 400));
   }
+  const from = VizKit.fromBox(); from.style.marginTop = "6px"; $("npa").after(from);
   function onNp(n) {
     const on = Boolean(n.on && n.title);
     body.classList.toggle("np", on && cfg.np);
     if (!on) return;
-    $("npt").textContent = n.title; $("npa").textContent = n.artist || ""; if (n.thumb) $("npart").src = n.thumb;
+    $("npt").textContent = n.title; $("npa").textContent = n.artist || ""; from.set(n.source); if (n.thumb) $("npart").src = n.thumb;
     nowCover = n.thumb || "";
     if (nowCover && !covers.includes(nowCover)) { covers.unshift(nowCover); flip(tiles[Math.floor(Math.random() * tiles.length)], nowCover); }
     tiles.forEach(t => t.classList.toggle("hot", Boolean(nowCover) && t.dataset.c === nowCover));

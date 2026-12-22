@@ -47,6 +47,8 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     // ----- the now-playing overlay feed: the same "np" events the music bot's overlay reads, so every overlay look works with it -----
     const watchers = new Map(); // user id -> set of push functions, one per open overlay
     let openFeeds = 0;
+    // the names the little "from" box can show; anything else stays off the overlays
+    const SOURCES = ["Spotify", "YouTube", "SoundCloud", "Apple Music", "TIDAL", "Deezer", "Amazon Music", "Qobuz", "VLC", "foobar2000", "MusicBee", "AIMP", "Winamp"];
     function npFor(userId) {
         const r = db.streamifyNow(userId);
         if (!r?.title) return { on: false, playing: false, pro: isPro(userId) };
@@ -56,7 +58,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         if (quiet) return { on: false, playing: false, pro: isPro(userId) };
         const next = r.next?.title ? (r.next.artist ? `${r.next.title} by ${r.next.artist}` : r.next.title) : "";
         return { on: true, playing, paused: !playing, id: `${r.title}|${r.artist}`, title: r.title.slice(0, 150), artist: r.artist.slice(0, 80), thumb: r.cover ?? "",
-            pro: isPro(userId), duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false, requester: String(r.requester ?? "").slice(0, 40) };
+            pro: isPro(userId), duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false, requester: String(r.requester ?? "").slice(0, 40), source: SOURCES.find(s => s.toLowerCase() === String(r.player ?? "").toLowerCase()) ?? "" };
     }
     const pushNow = userId => { for (const f of watchers.get(userId) ?? []) f(); };
     // Sound levels from the app (24 bands, about 47 frames a second), passed straight on to overlays that draw a visualizer.
@@ -716,7 +718,7 @@ var id=location.pathname.split("/").pop(),$=function(i){return document.getEleme
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function art(u,c){if(u&&/^https:\\/\\//.test(u)){var i=el("img",c);i.src=u;i.alt="";i.loading="lazy";i.referrerPolicy="no-referrer";i.onerror=function(){i.replaceWith(el("div","ph"))};return i}return el("div","ph")}
 var STATUS={pending:"Waiting",taken:"Sending…",ok:"Added ✓",failed:"Didn't make it"};
-function hint(p){p=String(p||"").toLowerCase();if(p.indexOf("soundcloud")>=0)return "Paste a SoundCloud track link.";if(p.indexOf("youtube")>=0||p.indexOf("pear")>=0||p.indexOf("ytm")>=0)return "Paste a YouTube link, or type the song and artist.";return "Paste a Spotify link, or type the song and artist."}
+function hint(p){p=String(p||"").toLowerCase();if(p.indexOf("soundcloud")>=0)return "Paste a SoundCloud link. Spotify and YouTube links can work too.";if(p.indexOf("youtube")>=0||p.indexOf("pear")>=0||p.indexOf("ytm")>=0)return "Paste a YouTube link, or type the song and artist. Spotify and SoundCloud links can work too.";return "Paste a Spotify link, or type the song and artist. YouTube and SoundCloud links can work too."}
 function draw(d){
   last=d;$("state").replaceChildren();var st=el("span","chip "+(d.open&&d.live?"on":"off"),d.open?(d.live?"Open":"Paused"):"Closed");$("state").append(st);
   $("sub").textContent="";

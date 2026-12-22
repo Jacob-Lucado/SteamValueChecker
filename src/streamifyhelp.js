@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 /** Sidebar order. The slug is the file name without .md. */
 export const HELP_GROUPS = [
-    ["Start here", [["getting-started", "Getting started"], ["spotify-setup", "Spotify setup"], ["twitch-setup", "Twitch setup"], ["song-requests", "Song requests"], ["steam-value-checker-link", "Linking Steam Value Checker"]]],
+    ["Start here", [["getting-started", "Getting started"], ["spotify-setup", "Spotify setup"], ["twitch-setup", "Twitch setup"], ["song-requests", "Song requests"], ["every-source", "Requests from every source"], ["steam-value-checker-link", "Linking Steam Value Checker"]]],
     ["Music players", [["music-sources", "Music sources"], ["soundcloud", "SoundCloud"], ["pear-youtube-music", "Pear (YouTube Music)"], ["ytm-desktop", "YTM Desktop"], ["youtube-data-api-key", "YouTube Data API key"], ["spotify-fetching-test-mode-and-live-gating", "Spotify fetching and Test Mode"]]],
     ["Features", [["player-and-library", "Player, favorites and shortcuts"], ["soundboard", "Soundboard"], ["counters", "Counters and timers"], ["co-host", "Co-host: voice, DJ and moments"], ["crowd", "Crowd games"], ["actions", "Actions"]]],
     ["Overlays", [["music-overlays", "Music overlays"], ["widget-and-obs", "Widget and OBS"], ["streaming-apps", "Streamlabs, XSplit and more"], ["web-server-and-api", "Web server and API"], ["websocket-commands", "WebSocket commands"], ["websocket-data", "WebSocket data stream"]]],

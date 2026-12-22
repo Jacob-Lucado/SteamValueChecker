@@ -6,7 +6,7 @@ canvas[hidden]{display:none}
 #np.in{opacity:1;transform:none}
 #np img{width:11vh;height:11vh;border-radius:1.6vh;object-fit:cover;box-shadow:0 1vh 4vh rgba(0,0,0,.6);background:#222}
 #np b{display:block;font-size:3.6vh;font-weight:800;letter-spacing:-.01em;text-shadow:0 .3vh 2vh rgba(0,0,0,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#np span{display:block;font-size:2.4vh;opacity:.8;text-shadow:0 .3vh 2vh rgba(0,0,0,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#np #ar{display:block;font-size:2.4vh;opacity:.8;text-shadow:0 .3vh 2vh rgba(0,0,0,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #np small{display:block;font-size:1.6vh;letter-spacing:.2em;text-transform:uppercase;font-weight:800;margin-bottom:.6vh;color:var(--a,#66c0f4)}
 #hint{position:fixed;right:2vh;top:2vh;font-size:1.5vh;opacity:0;background:rgba(0,0,0,.6);padding:1vh 1.4vh;border-radius:1vh;transition:opacity .4s}
 #hint.in{opacity:.9}

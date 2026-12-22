@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.313", date: "2026-12-22", title: "Streamify 1.7.0: requests from every source", items: [
+        "**One queue for Spotify, YouTube and SoundCloud.** Viewers send whichever link they have, the streamer's music pauses for it, and carries on after.",
+        "**VLC, foobar2000, Qobuz and Windows Playback** can take requests now too.",
+        "**A small box on the overlays** says where a song is from.",
+    ] },
     { version: "2026.12.312", date: "2026-12-22", title: "Streamify 1.6.0: stream bingo", items: [
         "**Stream bingo:** a board of things that could happen on your stream. Chat calls the squares with !bingo, and everyone in the first full line wins.",
         "**Squares that tick themselves** when you get a raid, a sub or a cheer, when chat goes wild, or when a counter like your deaths goes up.",

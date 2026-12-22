@@ -25,7 +25,7 @@
   addEventListener("resize", resize); resize();
 
   // ----- now playing -----
-  const np = document.getElementById("np"), artEl = document.getElementById("art"), tEl = document.getElementById("t"), arEl = document.getElementById("ar"), labEl = document.getElementById("lab");
+  const np = document.getElementById("np"), artEl = document.getElementById("art"), tEl = document.getElementById("t"), arEl = document.getElementById("ar"), labEl = document.getElementById("lab"), fromEl = VizKit.fromBox(); fromEl.style.marginTop = "1vh"; fromEl.style.fontSize = "1.7vh"; arEl.after(fromEl);
   let song = { id: "", playing: false, thumb: "" }, coverImg = null;
   function onNp(n) {
     const on = n.on && n.id;
@@ -33,7 +33,7 @@
     np.classList.toggle("in", Boolean(on) && cfg.text);
     if (!on || n.id === song.id) { if (on) labEl.textContent = n.paused ? "Paused" : "Now playing"; return; }
     song.id = n.id; song.thumb = n.thumb || "";
-    tEl.textContent = n.title || ""; arEl.textContent = n.artist || ""; labEl.textContent = n.paused ? "Paused" : "Now playing";
+    tEl.textContent = n.title || ""; arEl.textContent = n.artist || ""; fromEl.set(n.source); labEl.textContent = n.paused ? "Paused" : "Now playing";
     if (n.thumb) { artEl.src = n.thumb; artEl.hidden = false; const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; im.onload = () => { coverImg = im; }; im.onerror = () => { const plain = new Image(); plain.referrerPolicy = "no-referrer"; plain.onload = () => { coverImg = plain; }; plain.src = n.thumb; }; im.src = n.thumb; } else { artEl.hidden = true; coverImg = null; }
     if (cfg.pal === "cover") VizKit.coverColors(n.thumb).then(c => { if (c) setColors(c[0], c[1]); });
     flash = 1;

@@ -12,6 +12,7 @@
 - [Spotify setup](Spotify-setup): get your Client ID and link Spotify
 - [Twitch setup](Twitch-setup): link your channel
 - [Song requests](Song-requests): channel points and `!ssr`
+- [Requests from every source](Every-source): Spotify, YouTube and SoundCloud links in one queue
 - [Linking Steam Value Checker](Steam-Value-Checker-link): sign in, overlays and stats
 
 ## Music players

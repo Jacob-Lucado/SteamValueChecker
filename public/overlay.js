@@ -51,6 +51,10 @@
   body.append(label, title, artist, next);
   const prog = el("div", "prog"), fill = el("i"); prog.append(fill); if (!cfg.progress) prog.hidden = true;
   card.append(canvas, artWrap, body, prog, reels); root.append(card);
+  // where it plays sits on the card's top edge, so it fits every look
+  const from = VizKit.fromBox(); from.classList.add("on-card"); from.style.fontSize = 13 * cfg.scale + "px"; root.append(from);
+  const putFrom = () => { const r = card.getBoundingClientRect(), h = from.offsetHeight; from.style.top = Math.max(2, r.top - h * 0.55) + "px"; from.style.left = Math.min(innerWidth - from.offsetWidth - 2, r.right - from.offsetWidth - 16 * cfg.scale) + "px"; };
+  addEventListener("resize", putFrom);
 
   // ---- showing and hiding ----
   let shown = false, hideTimer = 0, pausedTimer = 0, offTimer = 0;
@@ -61,7 +65,7 @@
   // ---- the current song ----
   let song = { id: "", position: 0, duration: 0, live: false, at: 0, playing: false, n: null };
   const labelFor = n => (n.paused ? "Paused" : n.live ? "Live radio" : n.auto ? "Auto DJ" : "Now playing");
-  let artSlot = 0;
+  let artSlot = 0, fromT = 0;
   function fit(box, inner) {
     box.classList.remove("scroll"); inner.style.removeProperty("--shift");
     requestAnimationFrame(() => {
@@ -79,6 +83,8 @@
       if (n.thumb) { img.onload = () => { img.classList.add("on"); old.classList.remove("on"); }; img.src = n.thumb; glowBg.style.backgroundImage = `url("${String(n.thumb).replace(/["\\]/g, "")}")`; recolor(n.thumb); } else { img.classList.remove("on"); old.classList.remove("on"); glowBg.style.backgroundImage = ""; }
       for (const p of parts) { p.classList.remove("swap-out"); p.classList.add("swap-in"); }
       root.dataset.live = n.live ? "1" : "0";
+      // once the card has settled into its new size
+      from.classList.remove("up"); clearTimeout(fromT); if (from.set(n.source)) fromT = setTimeout(() => { putFrom(); from.classList.add("up"); }, 900);
     };
     if (!animate) return apply();
     for (const p of parts) { p.classList.remove("swap-in"); p.classList.add("swap-out"); }
@@ -160,7 +166,7 @@
     const tick = () => {
       const ph = ((performance.now() - t0) / 1000) % 42, paused = ph >= 22 && ph < 30, idx = ph < 11 ? 0 : ph < 30 ? 1 : 2;
       const into = idx === 0 ? ph : idx === 1 ? Math.min(ph, 22) - 11 : ph - 30, s = SAMPLES[idx];
-      onNp({ on: true, playing: !paused, paused, id: s.title, title: s.title, artist: s.artist, thumb: s.thumb, duration: s.duration, live: false, position: 40 + into, next: s.next, auto: false });
+      onNp({ on: true, playing: !paused, paused, id: s.title, title: s.title, artist: s.artist, thumb: s.thumb, duration: s.duration, live: false, position: 40 + into, next: s.next, auto: false, source: ["Spotify", "SoundCloud", "YouTube"][idx] });
     };
     // made-up levels, so the visualizer has something to show
     setInterval(() => {

@@ -25,7 +25,7 @@
       const s = queue.shift(); if (!s) { busy = false; return; } busy = true;
       const c = el("div", "big"), art = s.thumb ? el("img") : el("div", "ph");
       if (s.thumb) { art.src = s.thumb; art.referrerPolicy = "no-referrer"; art.alt = ""; }
-      const text = el("div"); const who = el("div", "who", "for "); who.append(el("b", "", s.requester));
+      const text = el("div"); const who = el("div", "who", "for "); who.append(el("b", "", s.requester)); const from = VizKit.fromBox(); if (from.set(s.source)) { from.style.marginLeft = "12px"; from.style.verticalAlign = "middle"; who.append(from); }
       text.append(el("small", "", "Requested song"), el("h1", "", s.title), el("p", "", s.artist || ""), who);
       c.append(art, text); root.append(c);
       setTimeout(() => { c.classList.add("out"); setTimeout(() => { c.remove(); next(); }, 600); }, hold);
@@ -39,6 +39,6 @@
     const asks = [["pixelpanda", "something with more bass"], ["Synthia", "Glass Hearts by Luma"], ["NightOwl77", "anything by Neon Harbor"]]; let k = 0;
     setInterval(() => { const [w, s] = asks[k++ % asks.length]; toast(w, s); }, 3500);
     let i = 0; const songs = [["Midnight Run", "Neon Harbor", "pixelpanda"], ["Glass Hearts", "Luma", "Synthia"]];
-    const play = () => { const [title, artist, requester] = songs[i++ % 2]; onNp({ on: true, id: "d" + i, title, artist, requester }); }; play(); setInterval(play, 12000);
+    const play = () => { const [title, artist, requester] = songs[i++ % 2]; onNp({ on: true, id: "d" + i, title, artist, requester, source: i % 2 ? "YouTube" : "SoundCloud" }); }; play(); setInterval(play, 12000);
   } else ChatKit.feed(q, onNp);
 })();
