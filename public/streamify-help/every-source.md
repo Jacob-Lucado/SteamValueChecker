@@ -1,6 +1,6 @@
 # Requests from every source
 
-Viewers can send a Spotify, YouTube or SoundCloud link, whichever player you use. They all go in one queue and play in the order they came in. It's part of the Windows app.
+Viewers can send a Spotify, YouTube Music or SoundCloud link, whichever player you use. They all go in one queue and play in the order they came in. It's part of the Windows app.
 
 ---
 
@@ -16,28 +16,28 @@ Song requests, channel points, your request page, `!skip`, `!song`, `!queue`, `!
 
 ## Choose which sources you take
 
-Open **Queue** and press **Request sources**. Switch YouTube, SoundCloud and Spotify on or off, and set how loud guests are.
+Open **Queue** and press **Request sources**. Switch YouTube Music, SoundCloud and Spotify on or off, and set how loud guests from SoundCloud are.
 
 | Your player | Guests it can take |
 |------|------|
-| Spotify | YouTube and SoundCloud |
+| Spotify | YouTube Music and SoundCloud |
 | YouTube Music (Pear) | SoundCloud and Spotify |
-| SoundCloud | YouTube and Spotify |
-| VLC, foobar2000, Qobuz, Windows Playback | YouTube, SoundCloud and Spotify |
+| SoundCloud | YouTube Music and Spotify |
+| VLC, foobar2000, Qobuz, Windows Playback | YouTube Music, SoundCloud and Spotify |
 
 The browser companion can't be paused, so it can't take guests.
 
 ## What each one needs
 
-- **YouTube:** nothing. It plays in a small window in the corner of your screen, because YouTube wants its videos to be seen. Drag it where you like, and it remembers the spot. Closing it skips the song. YouTube's own ads can play in it.
+- **YouTube Music:** Pear Desktop, open, with its **API Server** plugin on. Press **Request sources**, switch YouTube Music off and on, and allow Streamify in Pear. See [Pear (YouTube Music)](Pear-YouTube-Music). A normal YouTube link works too and plays as a song. To show videos on stream, use [Video requests](Videos).
 - **SoundCloud:** nothing. It plays out of sight inside Streamify.
 - **Spotify:** link it in Settings, keep the Spotify app open, and have Premium. Spotify only lets Premium accounts be controlled by other apps.
 
 ## What viewers send
 
-A link always goes to where it's from. A song's name, without a link, goes to your own player. If your player can't look up names (SoundCloud, VLC and so on), it goes to Spotify when that's linked.
+A link always goes to where it's from. A song's name, without a link, goes to your own player. If your player can't look up names (SoundCloud, VLC and so on), it goes to Spotify when that's linked, or to YouTube Music when Pear is open.
 
-Streamify tells the viewer in chat when a song can't play. Some uploaders don't allow their videos outside YouTube, and some SoundCloud songs are only 30-second previews. Another upload of the same song often works.
+Streamify tells the viewer in chat when a song can't play. Some SoundCloud songs are only 30-second previews, for example. Another upload of the same song often works. If a player gets closed, its requests wait in the queue until it's open again.
 
 ## Show where a song is from
 

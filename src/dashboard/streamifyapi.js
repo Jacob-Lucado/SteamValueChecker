@@ -48,7 +48,9 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     const watchers = new Map(); // user id -> set of push functions, one per open overlay
     let openFeeds = 0;
     // the names the little "from" box can show; anything else stays off the overlays
-    const SOURCES = ["Spotify", "YouTube", "SoundCloud", "Apple Music", "TIDAL", "Deezer", "Amazon Music", "Qobuz", "VLC", "foobar2000", "MusicBee", "AIMP", "Winamp"];
+    const SOURCES = ["Spotify", "YouTube Music", "YouTube", "SoundCloud", "Apple Music", "TIDAL", "Deezer", "Amazon Music", "Qobuz", "VLC", "foobar2000", "MusicBee", "AIMP", "Winamp"];
+    // the app has always called YouTube Music "YouTube"; a video somebody asked to see is "Video"
+    const fromOf = p => { const v = String(p ?? ""), k = v === "YouTube" ? "YouTube Music" : v === "Video" ? "YouTube" : v; return SOURCES.find(s => s.toLowerCase() === k.toLowerCase()) ?? ""; };
     function npFor(userId) {
         const r = db.streamifyNow(userId);
         if (!r?.title) return { on: false, playing: false, pro: isPro(userId) };
@@ -58,7 +60,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         if (quiet) return { on: false, playing: false, pro: isPro(userId) };
         const next = r.next?.title ? (r.next.artist ? `${r.next.title} by ${r.next.artist}` : r.next.title) : "";
         return { on: true, playing, paused: !playing, id: `${r.title}|${r.artist}`, title: r.title.slice(0, 150), artist: r.artist.slice(0, 80), thumb: r.cover ?? "",
-            pro: isPro(userId), duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false, requester: String(r.requester ?? "").slice(0, 40), source: SOURCES.find(s => s.toLowerCase() === String(r.player ?? "").toLowerCase()) ?? "" };
+            pro: isPro(userId), duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false, requester: String(r.requester ?? "").slice(0, 40), source: fromOf(r.player) };
     }
     const pushNow = userId => { for (const f of watchers.get(userId) ?? []) f(); };
     // Sound levels from the app (24 bands, about 47 frames a second), passed straight on to overlays that draw a visualizer.
@@ -71,17 +73,18 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     const cut = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, n), whole = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
     const ranks = v => (Array.isArray(v) ? v.slice(0, 5).map(x => [cut(x?.[0], 30), whole(x?.[1], 1e7)]) : []);
     function cleanCrowd(b) {
-        const s = { quiz: null, walk: null, boss: null, vote: null, bingo: null }, g = b?.bingo, q = b?.quiz, w = b?.walk, o = b?.boss, v = b?.vote;
+        const s = { quiz: null, walk: null, boss: null, vote: null, bingo: null, video: null }, vid = b?.video, g = b?.bingo, q = b?.quiz, w = b?.walk, o = b?.boss, v = b?.vote;
         const pic = u => (/^https:\/\//.test(u ?? "") ? cut(u, 400) : "");
         if (v && Array.isArray(v.opts)) s.vote = { left: whole(v.left, 600_000), all: whole(v.all, 600_000), won: Math.max(-1, Math.min(2, Math.round(Number(v.won ?? -1)))), opts: v.opts.slice(0, 3).map(x => ({ title: cut(x?.title, 120), artist: cut(x?.artist, 80), cover: pic(x?.cover), n: whole(x?.n, 1e6) })) };
         if (g && Array.isArray(g.cells)) { const size = g.size === 3 ? 3 : 4; s.bingo = { id: cut(g.id, 40), size, cells: g.cells.slice(0, size * size).map(c => ({ t: cut(c?.t, 40), on: c?.on === true, n: whole(c?.n, 1e5) })), line: (Array.isArray(g.line) ? g.line.slice(0, 4) : []).map(n => whole(n, 15)), won: (Array.isArray(g.won) ? g.won.slice(0, 4) : []).map(n => cut(n, 30)) }; }
+        if (vid && /^[A-Za-z0-9_-]{11}$/.test(vid.id ?? "")) s.video = { id: vid.id, at: whole(vid.at, 6 * 3600_000), playing: vid.playing === true, title: cut(vid.title, 120), who: cut(vid.who, 30), song: vid.song === true };
         if (q) s.quiz = { round: whole(q.round, 99), of: whole(q.of, 99), blanks: cut(q.blanks, 160), hint: cut(q.hint, 80), left: whole(q.left, 600_000), all: whole(q.all, 600_000), board: ranks(q.board),
             said: q.said ? { who: cut(q.said.who, 30), title: cut(q.said.title, 120), artist: cut(q.said.artist, 80), points: whole(q.said.points, 99), cover: pic(q.said.cover) } : null };
         if (w) s.walk = { id: cut(w.id, 40), name: cut(w.name, 30), hello: cut(w.hello, 120), seconds: Math.max(3, whole(w.seconds, 30)) };
         if (o) s.boss = { id: cut(o.id, 40), kind: whole(o.kind, 9), name: cut(o.name, 40), hp: whole(o.hp, 1e7), max: Math.max(1, whole(o.max, 1e7)), left: whole(o.left, 1_200_000), top: ranks(o.top), hits: (Array.isArray(o.hits) ? o.hits.slice(0, 8) : []).map(x => [cut(x?.[0], 30), whole(x?.[1], 1e6), whole(x?.[2], 1)]), end: ["won", "lost"].includes(o.end) ? o.end : "", hero: cut(o.hero, 30) };
         return s;
     }
-    const crowdLine = userId => { const c = crowds.get(userId), s = c && now() - c.at < 10 * 60_000 ? c.s : { quiz: null, walk: null, boss: null, vote: null, bingo: null }; return `event: crowd\ndata: ${JSON.stringify({ ...s, age: c ? now() - c.at : 0 })}\n\n`; };
+    const crowdLine = userId => { const c = crowds.get(userId), s = c && now() - c.at < 10 * 60_000 ? c.s : { quiz: null, walk: null, boss: null, vote: null, bingo: null, video: null }; return `event: crowd\ndata: ${JSON.stringify({ ...s, age: c ? now() - c.at : 0 })}\n\n`; };
     function setCrowd(userId, body) {
         const was = crowds.get(userId);
         if (was && now() - was.at < 150) return false; // the app sends the latest a moment later
@@ -718,7 +721,7 @@ var id=location.pathname.split("/").pop(),$=function(i){return document.getEleme
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function art(u,c){if(u&&/^https:\\/\\//.test(u)){var i=el("img",c);i.src=u;i.alt="";i.loading="lazy";i.referrerPolicy="no-referrer";i.onerror=function(){i.replaceWith(el("div","ph"))};return i}return el("div","ph")}
 var STATUS={pending:"Waiting",taken:"Sending…",ok:"Added ✓",failed:"Didn't make it"};
-function hint(p){p=String(p||"").toLowerCase();if(p.indexOf("soundcloud")>=0)return "Paste a SoundCloud link. Spotify and YouTube links can work too.";if(p.indexOf("youtube")>=0||p.indexOf("pear")>=0||p.indexOf("ytm")>=0)return "Paste a YouTube link, or type the song and artist. Spotify and SoundCloud links can work too.";return "Paste a Spotify link, or type the song and artist. YouTube and SoundCloud links can work too."}
+function hint(p){p=String(p||"").toLowerCase();if(p.indexOf("soundcloud")>=0)return "Paste a SoundCloud link. Spotify and YouTube Music links can work too.";if(p.indexOf("youtube")>=0||p.indexOf("pear")>=0||p.indexOf("ytm")>=0)return "Paste a YouTube link, or type the song and artist. Spotify and SoundCloud links can work too.";return "Paste a Spotify link, or type the song and artist. YouTube Music and SoundCloud links can work too."}
 function draw(d){
   last=d;$("state").replaceChildren();var st=el("span","chip "+(d.open&&d.live?"on":"off"),d.open?(d.live?"Open":"Paused"):"Closed");$("state").append(st);
   $("sub").textContent="";

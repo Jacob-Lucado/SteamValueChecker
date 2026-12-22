@@ -84,7 +84,7 @@
       crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0,
       hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0,
       vpal: "midnight", vside: "right", vmin: 5, apal: "midnight", aasks: 1, aplays: 1, ahold: 7,
-      gpal: "midnight", gside: "right", gquiz: "top", gbingo: "stay", gdemo: "1", layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
+      gpal: "midnight", gside: "right", gquiz: "top", gbingo: "stay", vspal: "midnight", vsframe: "1", vsshow: "all", gdemo: "1", layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
     const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage";
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* fresh */ }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* blocked */ } };
@@ -404,12 +404,23 @@
         field("Colors", vcSel("qpal", palOpts, quPaint)), field("Background", vcSel("qbg", [["card", "Dark card"], ["clear", "See-through"]], quPaint))),
       quLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
-    const el = h("div", null, packs, scene, crowd, voice, queue, lyrics, viz, pet, hype, vote, alerts, upnext, board, cam, wall, credits);
-    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); gPaint(); aPaint(); sPaint(); cPaint(); mPaint(); nPaint(); wPaint(); bPaint(); if (bot) { kPaint(); quPaint(); } };
+    // the Video screen: videos viewers asked for, and the video of the song that's on
+    const vsUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pal", st.vspal || "midnight"); if (st.vsframe === "0") p.set("frame", "0"); if (st.vsshow && st.vsshow !== "all") p.set("show", st.vsshow); return `${location.origin}/videoscreen?${p}`; };
+    const vsFrame = h("iframe", { class: "ovp-frame", title: "Video screen preview", loading: "lazy" }), vsLink = linkRow(vsUrl, "Video screen");
+    const vsPaint = () => { if (bot) return; vsFrame.src = vsUrl("demo"); vsLink.paint(); };
+    const vscreen = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Video screen" }),
+      h("p", { class: "ovp-note", text: "The YouTube video a viewer asked for on Streamify's Videos page, up on your stream. It can also show the video of the YouTube Music song that's on. The picture has no sound of its own: that comes from your PC, like the rest of your music." }),
+      h("div", { class: "ovp-stage sc-stage", "data-bg": "game" }, vsFrame),
+      h("div", { class: "ovp-grid" }, field("Shows", sel("vsshow", [["all", "Requests and song videos"], ["asked", "Only requests"], ["music", "Only song videos"]], vsPaint)), field("Frame", sel("vsframe", [["1", "Frame with the title"], ["0", "Just the video"]], vsPaint)), field("Colors", sel("vspal", PALS.filter(p => p[0] && p[0] !== "cover"), vsPaint))),
+      vsLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source as big as you want the video, like 960 by 640, and put it anywhere." }));
+
+    const el = h("div", null, packs, scene, crowd, vscreen, voice, queue, lyrics, viz, pet, hype, vote, alerts, upnext, board, cam, wall, credits);
+    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); gPaint(); vsPaint(); aPaint(); sPaint(); cPaint(); mPaint(); nPaint(); wPaint(); bPaint(); if (bot) { kPaint(); quPaint(); } };
     all();
     const linked = id => { sid = id || null; all(); };
-    // "Put it on my stream" in the app opens this page right at the Crowd stage
-    if (crowd && new URLSearchParams(location.search).get("show") === "crowd") { let n = 0; const go = setInterval(() => { if (el.isConnected) crowd.scrollIntoView({ block: "start" }); if (++n > 6) clearInterval(go); }, 400); el.addEventListener("pointerdown", () => clearInterval(go), { once: true }); }
+    // "Put it on my stream" in the app opens this page right at the Crowd stage or the Video screen
+    const goTo = { crowd, videoscreen: vscreen }[new URLSearchParams(location.search).get("show")];
+    if (goTo) { let n = 0; const go = setInterval(() => { if (el.isConnected) goTo.scrollIntoView({ block: "start" }); if (++n > 6) clearInterval(go); }, 400); el.addEventListener("pointerdown", () => clearInterval(go), { once: true }); }
     // any change further down shows up in the scene preview and link
     el.addEventListener("change", e => { if (!scene.contains(e.target)) setTimeout(sPaint, 50); });
     window.addEventListener("svc-np-changed", () => { if (el.isConnected) sPaint(); });

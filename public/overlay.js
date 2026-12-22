@@ -166,7 +166,7 @@
     const tick = () => {
       const ph = ((performance.now() - t0) / 1000) % 42, paused = ph >= 22 && ph < 30, idx = ph < 11 ? 0 : ph < 30 ? 1 : 2;
       const into = idx === 0 ? ph : idx === 1 ? Math.min(ph, 22) - 11 : ph - 30, s = SAMPLES[idx];
-      onNp({ on: true, playing: !paused, paused, id: s.title, title: s.title, artist: s.artist, thumb: s.thumb, duration: s.duration, live: false, position: 40 + into, next: s.next, auto: false, source: ["Spotify", "SoundCloud", "YouTube"][idx] });
+      onNp({ on: true, playing: !paused, paused, id: s.title, title: s.title, artist: s.artist, thumb: s.thumb, duration: s.duration, live: false, position: 40 + into, next: s.next, auto: false, source: ["Spotify", "SoundCloud", "YouTube Music"][idx] });
     };
     // made-up levels, so the visualizer has something to show
     setInterval(() => {

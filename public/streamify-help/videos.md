@@ -1,0 +1,41 @@
+# Video requests
+
+Viewers send a YouTube video, you say yes, and it goes up on your stream. It's separate from song requests, with its own command and its own list. Open **Videos** in the app's menu. It's part of the Windows app.
+
+---
+
+## Turn it on
+
+1. On **Videos**, turn on **Viewers can ask for videos**.
+2. Pick who can, how long a video can be, and how many each viewer can have waiting.
+3. Press **Put the screen on my stream**. It opens the Video screen overlay in Studio, where **Add to OBS** drops it into your scene. Make it as big as you want the video.
+
+Viewers type `!video` and a YouTube link. You can change the command.
+
+## You decide what goes on screen
+
+**Ask me before anything goes on screen** is on from the start. New videos wait in the list with **Watch first**, **Approve**, **Play now** and **Remove**. Only turn it off if you trust everyone in your chat, because anything they send would go straight to your stream.
+
+Mods can type `!video skip` to take one down.
+
+## What happens when one plays
+
+Your music pauses at the end of its song, the video plays, and your music carries on. Turn on **Play them right away** if you don't want to wait for the song. When songs and videos are both waiting, they take turns.
+
+The video plays with sound in a small window on your PC, because YouTube wants its videos to be seen. Drag it where you like, and it remembers the spot. The overlay shows the same video in step with it, without sound, so nothing is heard twice.
+
+## Show the video of the song that's on
+
+Turn on **Show the video of YouTube Music songs**, and the Video screen shows the video of each song while it plays in YouTube Music, without sound. It works when YouTube Music is your player, and for YouTube Music [guests](Every-source).
+
+## From a channel point reward
+
+Make an [Action](Actions) with the reward as its trigger and the step **Show a YouTube video**, with `%input%` as the link.
+
+---
+
+## Good to know
+
+- Some uploaders don't let their videos play outside YouTube. Streamify checks first and tells the viewer.
+- YouTube's own ads can play in the window and on the overlay.
+- Showing somebody else's video on stream can get it muted or claimed, so pick with care.

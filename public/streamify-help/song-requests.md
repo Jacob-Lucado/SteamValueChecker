@@ -1,6 +1,6 @@
 # Song requests
 
-Viewers can request songs via **Twitch channel points** and/or **chat commands** (depending on your settings). They can send Spotify, YouTube and SoundCloud links, whichever player you use. See [Requests from every source](Every-source).
+Viewers can request songs via **Twitch channel points** and/or **chat commands** (depending on your settings). They can send Spotify, YouTube Music and SoundCloud links, whichever player you use. See [Requests from every source](Every-source).
 
 **Getting started** (first launch, Home, or Help) asks whether you want channel points, commands, or both, lets you **create or select** song-request rewards, and sets who can redeem plus a queue limit.
 

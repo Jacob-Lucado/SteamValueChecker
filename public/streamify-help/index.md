@@ -12,7 +12,7 @@
 - [Spotify setup](Spotify-setup): get your Client ID and link Spotify
 - [Twitch setup](Twitch-setup): link your channel
 - [Song requests](Song-requests): channel points and `!ssr`
-- [Requests from every source](Every-source): Spotify, YouTube and SoundCloud links in one queue
+- [Requests from every source](Every-source): Spotify, YouTube Music and SoundCloud links in one queue
 - [Linking Steam Value Checker](Steam-Value-Checker-link): sign in, overlays and stats
 
 ## Music players
@@ -27,6 +27,7 @@
 ## Features
 
 - [Player, favorites and shortcuts](Player-and-library): mini player, lists, music tools and approving requests
+- [Video requests](Videos): put YouTube videos from chat on your stream
 - [Soundboard](Soundboard): sound effects by click, shortcut, voice or chat
 - [Counters and timers](Counters): deaths, wins and "Starting in 4:59"
 - [Co-host](Co-host): voice control, a DJ that reads the room, moments and stream posters

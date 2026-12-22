@@ -1,7 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.314", date: "2026-12-22", title: "Streamify 1.8.0: video requests", items: [
+        "**Video requests:** viewers send a YouTube video with !video, the streamer says yes, and it goes up on stream with the new Video screen overlay.",
+        "**Song videos:** the same overlay can show the video of the YouTube Music song that's on.",
+        "**YouTube links in song requests** play in YouTube Music, through Pear, whichever player you use.",
+    ] },
     { version: "2026.12.313", date: "2026-12-22", title: "Streamify 1.7.0: requests from every source", items: [
-        "**One queue for Spotify, YouTube and SoundCloud.** Viewers send whichever link they have, the streamer's music pauses for it, and carries on after.",
+        "**One queue for Spotify, YouTube Music and SoundCloud.** Viewers send whichever link they have, the streamer's music pauses for it, and carries on after.",
         "**VLC, foobar2000, Qobuz and Windows Playback** can take requests now too.",
         "**A small box on the overlays** says where a song is from.",
     ] },

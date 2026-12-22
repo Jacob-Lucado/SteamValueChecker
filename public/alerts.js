@@ -39,6 +39,6 @@
     const asks = [["pixelpanda", "something with more bass"], ["Synthia", "Glass Hearts by Luma"], ["NightOwl77", "anything by Neon Harbor"]]; let k = 0;
     setInterval(() => { const [w, s] = asks[k++ % asks.length]; toast(w, s); }, 3500);
     let i = 0; const songs = [["Midnight Run", "Neon Harbor", "pixelpanda"], ["Glass Hearts", "Luma", "Synthia"]];
-    const play = () => { const [title, artist, requester] = songs[i++ % 2]; onNp({ on: true, id: "d" + i, title, artist, requester, source: i % 2 ? "YouTube" : "SoundCloud" }); }; play(); setInterval(play, 12000);
+    const play = () => { const [title, artist, requester] = songs[i++ % 2]; onNp({ on: true, id: "d" + i, title, artist, requester, source: i % 2 ? "YouTube Music" : "SoundCloud" }); }; play(); setInterval(play, 12000);
   } else ChatKit.feed(q, onNp);
 })();

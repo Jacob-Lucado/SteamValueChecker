@@ -26,7 +26,7 @@ Make things happen by themselves. An Action has something that starts it and a l
 - **Chat:** send messages, announcements and shoutouts
 - **OBS:** switch scenes, show or hide sources, change text, mute, turn filters on or off, record, and save a replay
 - **Music:** skip, pause, volume, fade, queue a song, open or close requests, and start a song vote
-- **Fun:** play sounds, read text out loud, start a boss fight, bingo or name that tune
+- **Fun:** play sounds, show a YouTube video, read text out loud, start a boss fight, bingo or name that tune
 - **Counters:** change a counter, start a timer, mark a moment
 - **More:** post to Discord, open a program, wait, run another Action, or only continue some of the time
 

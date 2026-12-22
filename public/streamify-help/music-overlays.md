@@ -48,6 +48,10 @@ Fills up as chat gets louder and the music hits harder. New voices, emotes and "
 
 Games with your viewers, run from the [Crowd](Crowd) page in Streamify: letter boxes and a scoreboard for name that tune, a big entrance for walk-ups, boss fights where every chat message is a hit, live bars while chat votes for the next song, and a bingo board. It's empty until something happens, so it can stay in your scene.
 
+## Video screen
+
+The YouTube video a viewer asked for on the [Videos](Videos) page, in a frame with its title and who it's for. It can also show the video of the YouTube Music song that's on. It has no sound of its own, so nothing is heard twice.
+
 ## Rate this song
 
 Chat rates each song by typing 1 to 5. The stars fill as votes come in, and once enough people vote, chat gets a verdict, from "Chat loves this one" to "Chat wants a skip". Starts fresh with every song.

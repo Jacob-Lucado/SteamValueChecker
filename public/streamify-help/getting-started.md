@@ -28,7 +28,7 @@ The wizard asks, in order:
 7. **Streamify API token** — Needed to upload now playing and the queue to web widgets.
 8. **Song output file** — `Streamify.txt` for an OBS Text source.
 9. **Stream widget** — Optional browser overlay. **Browse widgets** opens Overlay studio on Steam Value Checker, where you add *Now playing (Streamify)* and paste its link into OBS.
-10. **The fun part** — Take songs from every source, and switch on voice control, moments, quieter music while you talk, pop-ups, chat sounds and boss fights. All of it can be changed later.
+10. **The fun part** — Take songs from every source, take video requests, and switch on voice control, moments, quieter music while you talk, pop-ups, chat sounds and boss fights. All of it can be changed later.
 
 Home keeps a **Getting started** checklist until the important items are done (or you dismiss it), plus a **Stream widget** card so overlays are easy to find. **Things to try** on Home shows features you haven't used yet, with a button to open each one and a link to its guide.
 
