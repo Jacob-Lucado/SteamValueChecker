@@ -46,7 +46,7 @@ Fills up as chat gets louder and the music hits harder. New voices, emotes and "
 
 ## Crowd stage
 
-Games with your viewers, run from the [Crowd](Crowd) page in Streamify: letter boxes and a scoreboard for name that tune, a big entrance for walk-ups, boss fights where every chat message is a hit, and live bars while chat votes for the next song. It's empty until something happens, so it can stay in your scene.
+Games with your viewers, run from the [Crowd](Crowd) page in Streamify: letter boxes and a scoreboard for name that tune, a big entrance for walk-ups, boss fights where every chat message is a hit, live bars while chat votes for the next song, and a bingo board. It's empty until something happens, so it can stay in your scene.
 
 ## Rate this song
 

@@ -29,6 +29,7 @@ These work once the feature is set up on its own page in the app.
 | `!tune` | The name that tune score | [Crowd](Crowd) |
 | `!pick` and a song | The boss winner picks the next song | [Crowd](Crowd) |
 | `1`, `2` or `3` | Votes for the next song | [Crowd](Crowd) |
+| `!bingo` and a number | Calls a square on the bingo board. Mods type `!bingo mark 7` when it happens | [Crowd](Crowd) |
 | `!walkup` and a sound | A viewer picks their walk-up sound | [Crowd](Crowd) |
 | `!me` | A viewer's own card: streams, streak and rank | [Crowd](Crowd) |
 | `!regulars` | The five who come by the most | [Crowd](Crowd) |

@@ -1,4 +1,4 @@
-# Crowd: quizzes, boss fights and walk-ups
+# Crowd: quizzes, boss fights, bingo and walk-ups
 
 Ways to make your viewers part of the show. Open **Crowd** in the app's menu. It works in Twitch chat, and the **Crowd stage** overlay puts it on stream. It's part of the Windows app.
 
@@ -24,6 +24,20 @@ Your music player still shows the cover and name, so keep it off the stream.
 A monster shows up and chat beats it together. Every message is a hit, and subs, cheers and raids hit harder. Whoever did the most damage types `!pick` and a song to choose what plays next. It gets tougher the more people are chatting.
 
 There are six bosses. Start one with the button, your voice or an [Action](Actions), or let one show up by itself when chat's been calm for a while.
+
+## Stream bingo
+
+A board of things that could happen on your stream, like "Blames the lag" or "A raid".
+
+1. On the Crowd page, pick 3 by 3 or 4 by 4 and press **Start a board**.
+2. Viewers type `!bingo` and a number to call what happens next. They can change it until it happens.
+3. When something happens, click its square. Mods can type `!bingo mark 7`.
+
+Everyone who called a square in the first full line wins. After your square happens, you can call another one, so the more you get right, the better.
+
+Press **Edit squares** to write your own. Each one can wait for your click, or tick itself when somebody raids, subs, cheers or follows, a song gets requested, chat goes wild or beats a boss, or one of your [counters](Counters) goes up. With voice on, say "Streamify, bingo square seven".
+
+On stream the board can stay up the whole game, or show only when something happens. Pick that in the Crowd stage options in Overlay studio.
 
 ## Chat picks the next song
 

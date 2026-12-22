@@ -25,5 +25,7 @@ test("crowd stage: a signed-in app's boss fight shows up on that person's overla
     assert.equal(JSON.parse(lines.at(-1).split("data: ")[1]).quiz.said.cover, "");
     t += 400; await post("/crowd", { vote: { left: 5000, all: 30000, won: 9, opts: [{ title: "A", n: 2, cover: "https://i.test/a.jpg" }, { title: "B", n: -4 }, { title: "C" }, { title: "D" }] } }, tok);
     const v = JSON.parse(lines.at(-1).split("data: ")[1]).vote; assert.deepEqual([v.won, v.opts.length, v.opts[0].n, v.opts[1].n, v.opts[0].cover], [2, 3, 2, 0, "https://i.test/a.jpg"]);
+    t += 400; await post("/crowd", { bingo: { id: "g", size: 3, cells: Array.from({ length: 20 }, (_, i) => ({ t: "x".repeat(90), on: i === 1, n: 2 })), line: [0, 99], won: ["Kira"] } }, tok);
+    const g = JSON.parse(lines.at(-1).split("data: ")[1]).bingo; assert.deepEqual([g.cells.length, g.cells[1].on, g.cells[0].t.length <= 41, g.line[1], g.won[0]], [9, true, true, 15, "Kira"]);
     hooks.close();
 });

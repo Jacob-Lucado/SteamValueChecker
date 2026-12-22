@@ -291,6 +291,7 @@
           feat("🎙️", "Do it by voice", "Say \"Streamify, skip this song\" and your hands stay on the game. It knows your sounds, counters and Actions by name, works offline and never records you. English, on Windows.", null),
           feat("🎧", "A DJ that reads the room", "Give it a list for calm, steady and hype. It feels how lively chat is and picks the next song to match, and learns which ones your chat loves. On Windows.", null),
           feat("⚔️", "Boss fights", "A monster shows up on stream and chat takes it down together. Every message is a hit, subs and cheers hit harder, and the top fighter picks the next song. On Windows.", "Sign in to show it on stream"),
+          feat("🔲", "Stream bingo", "Chat calls what happens next on a board of your own running jokes. Raids, subs and your death counter tick squares by themselves. On Windows.", "Sign in to show it on stream"),
           feat("🎯", "Name that tune", "A music quiz with your own music. The song hides on your overlays until someone in chat gets it, with points, hints and a scoreboard. On Windows.", null),
           feat("🥊", "Walk-up music", "Your regulars get an entrance on stream: their name in lights and their own sound the first time they chat. On Windows.", null),
           feat("🕹️", "Music that follows your game", "Give each game or OBS scene its own list, and the music switches when it opens or goes live. On Windows.", null),

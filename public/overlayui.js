@@ -84,7 +84,7 @@
       crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0,
       hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0,
       vpal: "midnight", vside: "right", vmin: 5, apal: "midnight", aasks: 1, aplays: 1, ahold: 7,
-      gpal: "midnight", gside: "right", gquiz: "top", gdemo: "1", layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
+      gpal: "midnight", gside: "right", gquiz: "top", gbingo: "stay", gdemo: "1", layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
     const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage";
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* fresh */ }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* blocked */ } };
@@ -97,7 +97,7 @@
       return "/pet?" + p; };
     const hypeUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("style", st.hstyle); p.set("pal", st.hpal); if (st.hpos === "top") p.set("pos", "top"); if (Number(st.hcool) !== 4) p.set("cool", String(st.hcool)); if (st.hidle) p.set("idle", "hide"); return "/hype?" + p; };
     const voteUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("pal", st.vpal); if (st.vside === "left") p.set("side", "left"); if (Number(st.vmin) !== 5) p.set("min", String(st.vmin)); return "/vote?" + p; };
-    const crowdUrl = (kind, what) => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", what || "1"); p.set("pal", st.gpal); if (st.gside === "left") p.set("side", "left"); if (st.gquiz === "bottom") p.set("quiz", "bottom"); return "/crowdstage?" + p; };
+    const crowdUrl = (kind, what) => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", what || "1"); p.set("pal", st.gpal); if (st.gside === "left") p.set("side", "left"); if (st.gbingo === "pop") p.set("bingo", "pop"); if (st.gquiz === "bottom") p.set("quiz", "bottom"); return "/crowdstage?" + p; };
     const alertUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("pal", st.apal); if (!st.aasks) p.set("asks", "0"); if (!st.aplays) p.set("plays", "0"); if (Number(st.ahold) !== 7) p.set("hold", String(st.ahold)); return "/requestalerts?" + p; };
     const qOf = make => { const p = new URLSearchParams(make("x").split("?")[1] || ""); for (const k of ["demo", "streamify", "token", "channel"]) p.delete(k); return p.toString(); };
     const sceneUrl = kind => {
@@ -269,10 +269,11 @@
     if (window.ResizeObserver) new ResizeObserver(fitCrowd).observe(gStage);
     const gPaint = () => { if (bot) return; gFrame.src = crowdUrl("demo", st.gdemo); gLink.paint(); fitCrowd(); };
     const crowd = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Crowd stage" }),
-      h("p", { class: "ovp-note", text: "The show from Streamify's Crowd page, on your stream: name that tune with letter boxes and a scoreboard, walk-ups for your regulars, boss fights where every chat message is a hit, and chat voting on the next song. It's empty until something happens, so it can stay in your scene. Needs Streamify 1.3 or newer on Windows, signed in." }),
+      h("p", { class: "ovp-note", text: "The show from Streamify's Crowd page, on your stream: name that tune with letter boxes and a scoreboard, walk-ups for your regulars, boss fights where every chat message is a hit, chat voting on the next song, and stream bingo. It's empty until something happens, so it can stay in your scene. Needs Streamify 1.3 or newer on Windows, signed in." }),
       gStage,
-      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"], ["vote", "Next song vote"]], gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
-        field("Boss on the (votes go on the other side)", sel("gside", [["right", "Right"], ["left", "Left"]], gPaint)), field("Quiz at the", sel("gquiz", [["top", "Top"], ["bottom", "Bottom"]], gPaint))),
+      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"], ["vote", "Next song vote"], ["bingo", "Stream bingo"]], gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
+        field("Boss on the (votes and bingo go on the other side)", sel("gside", [["right", "Right"], ["left", "Left"]], gPaint)), field("Quiz at the", sel("gquiz", [["top", "Top"], ["bottom", "Bottom"]], gPaint)),
+        field("Bingo board", sel("gbingo", [["stay", "Always up during a game"], ["pop", "Only when something happens"]], gPaint))),
       gLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
     // request alerts

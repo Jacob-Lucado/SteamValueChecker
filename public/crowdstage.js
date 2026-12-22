@@ -48,6 +48,22 @@
     vName.textContent = v.won >= 0 ? "Up next" : "What plays next?"; vLeft.dataset.on = v.won < 0 ? "1" : "";
   }
 
+  // ----- stream bingo -----
+  const bingo = $("div", "bingo card"), gh = $("div", "head"), gName = $("b", "", "Stream bingo"), gHow = $("span"), cells = $("div", "cells"), gWon = $("div", "gwon"); gh.append(gName, gHow); bingo.append(gh, cells, gWon); root.append(bingo);
+  const pops = q.get("bingo") === "pop"; let gId = "", gSeen = "", gHide = 0;
+  function onBingo(g) {
+    if (!g) { bingo.classList.remove("in"); gId = ""; return; }
+    const fresh = g.id !== gId, key = g.cells.map(c => (c.on ? 1 : 0)).join("") + g.line.length;
+    if (fresh) { gId = g.id; bingo.classList.toggle("three", g.size === 3); cells.replaceChildren(...g.cells.map((c, i) => { const e = $("div", "cell"); e.append($("i", "", String(i + 1)), $("b", "", c.t), $("em")); return e; })); }
+    g.cells.forEach((c, i) => { const e = cells.children[i]; e.classList.toggle("on", c.on); e.classList.toggle("line", g.line.includes(i)); e.classList.toggle("off", g.line.length > 0 && !g.line.includes(i)); e.querySelector("em").textContent = !c.on && c.n ? `${c.n} called` : ""; });
+    const over = g.line.length > 0; gName.textContent = over ? "Bingo!" : "Stream bingo"; gHow.textContent = over ? "" : "Type !bingo and a number";
+    gWon.textContent = !over ? "" : g.won.length ? `${g.won.join(", ")} called it` : "Nobody saw it coming"; gWon.hidden = !over;
+    // "only when something happens" shows it for a while after each change
+    if (!pops) bingo.classList.add("in"); else if (fresh || key !== gSeen) { bingo.classList.add("in"); clearTimeout(gHide); if (!over) gHide = setTimeout(() => bingo.classList.remove("in"), 15_000); }
+    if (over && key !== gSeen && !fresh) party(bingo, bingo.offsetWidth / 2, bingo.offsetHeight / 2);
+    gSeen = key;
+  }
+
   // ----- walk-ups -----
   let walkId = "", walkT = 0;
   function onWalk(w, age) {
@@ -86,9 +102,9 @@
     if (boss.querySelectorAll(".dmg").length > 14) return;
     const e = $("div", "dmg" + (big ? " big" : ""), big ? `${name} -${d}` : `-${d}`); e.style.left = (70 + Math.random() * 240) + "px"; e.style.top = (110 + Math.random() * 170) + "px"; boss.append(e); setTimeout(() => e.remove(), 1300);
   }
-  function confetti() {
+  function party(box, x, y) {
     for (let i = 0; i < 70; i++) {
-      const b = $("div", "bit"); b.style.background = [P[0], P[1], "#ffe27a", "#ff5d8f", "#7dffb8"][i % 5]; b.style.left = "210px"; b.style.top = "200px"; boss.append(b);
+      const b = $("div", "bit"); b.style.background = [P[0], P[1], "#ffe27a", "#ff5d8f", "#7dffb8"][i % 5]; b.style.left = x + "px"; b.style.top = y + "px"; box.append(b);
       const a = Math.random() * 6.28, d = 140 + Math.random() * 330;
       b.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d - 90}px) rotate(${Math.random() * 720}deg)`, opacity: 1, offset: 0.6 }, { transform: `translate(${Math.cos(a) * d * 1.1}px,${Math.sin(a) * d + 330}px) rotate(900deg)`, opacity: 0 }], { duration: 2300 + Math.random() * 900, easing: "cubic-bezier(.15,.7,.4,1)" }).onfinish = () => b.remove();
     }
@@ -102,7 +118,7 @@
     lastHp = b.hp;
     if (b.end && !bossOver) {
       bossOver = true; endBox.replaceChildren(document.createTextNode(b.end === "won" ? "Chat wins!" : `${b.name} got away`), $("small", "", b.end === "won" ? (b.hero ? `${b.hero} picks the next song` : "") : "Better luck next time")); endBox.classList.add("in"); bb.hidden = true;
-      if (b.end === "won") { boss.classList.add("won"); confetti(); }
+      if (b.end === "won") { boss.classList.add("won"); party(boss, 210, 200); }
     }
   }
 
@@ -112,7 +128,7 @@
     requestAnimationFrame(tick);
   }
   tick();
-  const show = d => { const age = d.age || 0; onQuiz(d.quiz, age); onWalk(d.walk, age); onBoss(d.boss, age); onVote(d.vote, age); };
+  const show = d => { const age = d.age || 0; onQuiz(d.quiz, age); onWalk(d.walk, age); onBoss(d.boss, age); onVote(d.vote, age); onBingo(d.bingo); root.classList.toggle("voting", Boolean(d.vote)); };
 
   if (q.has("demo")) {
     const only = q.get("demo"), names = ["NightOwl", "PixelPete", "Kira", "Moss", "Juno"]; let step = 0;
@@ -122,6 +138,7 @@
     let vs = 0; const voteAt = n => ({ left: Math.max(0, 28000 - n * 2600), all: 30000, won: n > 9 ? 1 : -1, opts: [["Midnight Run", "Neon Harbor", 2 + n], ["Glass Hearts", "Luma", 1 + n * 3], ["Slow Burn", "The Night Shift", n]].map(([title, artist, x]) => ({ title, artist, cover: "", n: x })) });
     const run = () => {
       const s = step++ % 34;
+      if (only === "bingo") { const n = vs++ % 17, done = [5, 2, 0, 11, 7, 10, 15], words = ["Blames the lag", "A raid", "Gets lost", "Says \"one more try\"", "Falls off something", "Dies to the same boss", "A new sub", "Sings along", "Forgets they're muted", "Reads chat instead of playing", "Wins on the first try", "Jumps at a noise", "Chat goes wild", "Takes a wrong turn", "Talks to an enemy", "Drinks something"], on = new Set(done.slice(0, Math.floor(n / 1.5))), line = on.size > 6 ? [0, 5, 10, 15] : []; show({ quiz: null, walk: null, boss: null, bingo: n > 14 ? null : { id: "g" + Math.floor(vs / 17), size: 4, cells: words.map((t, i) => ({ t, on: on.has(i), n: (i * 7) % 5 })), line, won: line.length ? ["Kira", "Moss"] : [] } }); return; }
       if (only === "vote") { const n = vs++ % 15; show({ quiz: null, walk: null, boss: null, vote: n > 12 ? null : voteAt(n) }); return; }
       if (only === "quiz" || (only !== "boss" && only !== "walk" && s < 7)) show({ quiz: quizAt(step % 7), walk: null, boss: null });
       else if (only === "walk" || (only !== "boss" && s < 11)) { if (s % 5 === 2 || s === 7) { walkId = ""; show({ quiz: null, walk: { id: "w" + step, name: names[step % 5], hello: "Making their entrance", seconds: 5 }, boss: null }); } else show({ quiz: null, walk: null, boss: null }); }

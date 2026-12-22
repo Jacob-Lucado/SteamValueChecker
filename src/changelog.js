@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.312", date: "2026-12-22", title: "Streamify 1.6.0: stream bingo", items: [
+        "**Stream bingo:** a board of things that could happen on your stream. Chat calls the squares with !bingo, and everyone in the first full line wins.",
+        "**Squares that tick themselves** when you get a raid, a sub or a cheer, when chat goes wild, or when a counter like your deaths goes up.",
+        "The board shows on the Crowd stage overlay, all game or only when something happens.",
+    ] },
     { version: "2026.12.311", date: "2026-12-22", title: "Streamify 1.5.0: music that follows your game", items: [
         "**A list for every game and scene:** the co-host switches the music when a game opens or your OBS scene changes.",
         "**Game chapters:** games you open while live show up in your YouTube chapters by themselves.",

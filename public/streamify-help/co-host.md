@@ -17,6 +17,7 @@ An extra pair of hands while you're live. It does what you say, picks music that
 | "Streamify, play airhorn" | The Airhorn pad plays |
 | "Streamify, play something from Chill" | Queues a song from that list |
 | "Streamify, mark that" | Marks the moment |
+| "Streamify, bingo square seven" | Ticks number 7 on the bingo board |
 | "Streamify, let chat pick" | Starts a song vote |
 
 Your own sounds, counters, timers, lists and Actions show up in the list by themselves. You can change the wake word, and give any [Action](Actions) its own sentence with the **I say something** trigger.
