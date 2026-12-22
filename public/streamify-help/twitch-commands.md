@@ -30,6 +30,12 @@ These work once the feature is set up on its own page in the app.
 | `!pick` and a song | The boss winner picks the next song | [Crowd](Crowd) |
 | `1`, `2` or `3` | Votes for the next song | [Crowd](Crowd) |
 | `!bingo` and a number | Calls a square on the bingo board. Mods type `!bingo mark 7` when it happens | [Crowd](Crowd) |
+| `!aux` | Puts your name in the hat for the aux. Mods add `start`, `next`, `give name` or `stop` | [Crowd](Crowd) |
+| `keep` or `pass` | Says if the viewer with the aux gets another song | [Crowd](Crowd) |
+| `1` or `2` | Votes in a song bracket match | [Crowd](Crowd) |
+| `!ssr` with a song, a line and a message | Dedicates a song, and the message shows on stream | [Queue rules](Queue-rules) |
+| `!theme` | What the theme is right now | [Queue rules](Queue-rules) |
+| `!fact` | When the song came out, its genre and album | [Queue rules](Queue-rules) |
 | `!video` and a YouTube link | Asks for a video on stream. Mods type `!video skip` | [Videos](Videos) |
 | `!walkup` and a sound | A viewer picks their walk-up sound | [Crowd](Crowd) |
 | `!me` | A viewer's own card: streams, streak and rank | [Crowd](Crowd) |

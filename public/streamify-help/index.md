@@ -14,7 +14,7 @@
 - [Song requests](Song-requests): channel points and `!ssr`
 - [Requests from every source](Every-source): Spotify, YouTube Music and SoundCloud links in one queue
 - [Find a song](Find-a-song): search your own music and online, and requests by name with SoundCloud
-- [Queue rules](Queue-rules): take turns, no repeats, and Apple Music or Deezer links
+- [Queue rules](Queue-rules): theme hours, take turns, dedications, skip the line, and Apple Music or Deezer links
 - [Linking Steam Value Checker](Steam-Value-Checker-link): sign in, overlays and stats
 
 ## Music players
@@ -33,7 +33,9 @@
 - [Soundboard](Soundboard): sound effects by click, shortcut, voice or chat
 - [Counters and timers](Counters): deaths, wins and "Starting in 4:59"
 - [Co-host](Co-host): voice control, a DJ that reads the room, moments and stream posters
-- [Crowd](Crowd): name that tune, boss fights, bingo, song votes, walk-ups and regulars
+- [Crowd](Crowd): name that tune, boss fights, pass the aux, song brackets, bingo, votes, walk-ups and regulars
+- [Lights](Lights): your room follows the music, with WLED, Philips Hue and Govee
+- [Your year in music](Recap): top songs and artists as a picture
 - [Actions](Actions): make things happen by themselves
 
 ## Overlays

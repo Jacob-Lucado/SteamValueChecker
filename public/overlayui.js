@@ -271,7 +271,7 @@
     const crowd = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Crowd stage" }),
       h("p", { class: "ovp-note", text: "The show from Streamify's Crowd page, on your stream: name that tune with letter boxes and a scoreboard, walk-ups for your regulars, boss fights where every chat message is a hit, chat voting on the next song, and stream bingo. It's empty until something happens, so it can stay in your scene. Needs Streamify 1.3 or newer on Windows, signed in." }),
       gStage,
-      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"], ["vote", "Next song vote"], ["bingo", "Stream bingo"]], gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
+      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"], ["vote", "Next song vote"], ["bingo", "Stream bingo"], ["aux", "Pass the aux"], ["bracket", "Song bracket"], ["note", "Dedications and the theme"]], gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
         field("Boss on the (votes and bingo go on the other side)", sel("gside", [["right", "Right"], ["left", "Left"]], gPaint)), field("Quiz at the", sel("gquiz", [["top", "Top"], ["bottom", "Bottom"]], gPaint)),
         field("Bingo board", sel("gbingo", [["stay", "Always up during a game"], ["pop", "Only when something happens"]], gPaint))),
       gLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));

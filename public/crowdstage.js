@@ -64,6 +64,54 @@
     gSeen = key;
   }
 
+  const art = (u, c = "") => { if (!u) return $("div", "ph " + c, "♪"); const p = $("img", c); p.src = u; p.alt = ""; p.referrerPolicy = "no-referrer"; return p; };
+
+  // ----- pass the aux -----
+  const aux = $("div", "aux card"), aTop = $("div", "head"), aName = $("b"), aHow = $("span"), aBody = $("div", "abody"), aBar = $("div", "tug"), aKeep = $("i"), aNums = $("div", "tnums"), aTime = $("div", "time"), aFill = $("i"); aTop.append(aName, aHow); aBar.append(aKeep); aTime.append(aFill); aux.append(aTop, aBody, aBar, aNums, aTime); root.append(aux);
+  let aKey = "", aEnd = 0, aAll = 1;
+  function onAux(a, age) {
+    aux.classList.toggle("in", Boolean(a)); if (!a) { aKey = ""; return; }
+    const play = a.step === "play", timed = (a.step === "pick" || a.step === "hat") && a.all > 0, key = [a.step, a.who, a.title, a.word].join("|");
+    aName.textContent = a.word || (a.who ? `${a.who} has the aux` : "Who wants the aux?"); aHow.textContent = a.streak > 0 && a.who ? `${a.streak} in a row` : a.hat ? `${a.hat} in the hat` : "";
+    if (key !== aKey) {
+      aKey = key; aBody.replaceChildren();
+      if (a.title && a.step !== "hat") { const t = $("div", "t"); t.append($("b", "", a.title), $("span", "", play ? "Type keep or pass" : a.step === "queued" ? "Up next" : "")); aBody.append(art(a.cover), t); }
+      else aBody.append($("p", "", a.step === "pick" ? "Picking a song with !ssr" : a.step === "said" ? "" : "Type !aux to get in the hat"));
+    }
+    const all = a.keep + a.pass; aBar.hidden = aNums.hidden = !play; aKeep.style.width = (all ? Math.round(a.keep / all * 100) : 50) + "%"; aNums.replaceChildren($("span", "", `Keep ${a.keep}`), $("span", "", `Pass ${a.pass}`));
+    aTime.hidden = !timed; aEnd = Date.now() + a.left - age; aAll = a.all || 1;
+  }
+
+  // ----- the song bracket -----
+  const cup = $("div", "cup card"), kh = $("div", "head"), kName = $("b"), kHow = $("span"), duel = $("div", "duel"), kTime = $("div", "time"), kFill = $("i"), tree = $("div", "tree"); kh.append(kName, kHow); kTime.append(kFill); cup.append(kh, duel, kTime, tree); root.append(cup);
+  let kKey = "", kEnd = 0, kAll = 1;
+  function onCup(k, age) {
+    cup.classList.toggle("in", Boolean(k)); if (!k) { kKey = ""; return; }
+    cup.classList.toggle("champ", Boolean(k.champ)); kTime.hidden = Boolean(k.champ) || k.won >= 0;
+    if (k.champ) {
+      if (kKey === "champ" + k.id) return; kKey = "champ" + k.id; kName.textContent = "Champion"; kHow.textContent = `out of ${k.size} songs`; tree.replaceChildren();
+      const t = $("div", "t"); t.append($("b", "", k.champ.title), $("span", "", k.champ.artist)); duel.replaceChildren(art(k.champ.cover, "big"), t); if (age < 8000) party(cup, cup.offsetWidth / 2, cup.offsetHeight / 2); return;
+    }
+    const key = [k.id, k.round, k.match].join("|"), total = k.a.n + k.b.n; kName.textContent = k.round; kHow.textContent = k.of > 1 ? `Match ${k.match} of ${k.of}` : "Winner takes it all"; kEnd = Date.now() + k.left - age; kAll = k.all || 1;
+    if (key !== kKey) {
+      kKey = key; const side = (s, n) => { const e = $("div", "side"), t = $("div", "t"); t.append($("b", "", s.title), $("span", "", s.artist)); e.append($("i", "fill"), $("div", "num", String(n)), art(s.cover), t, $("em")); return e; };
+      duel.replaceChildren(side(k.a, 1), $("div", "vs", "VS"), side(k.b, 2)); duel.classList.remove("go"); void duel.offsetWidth; duel.classList.add("go");
+      // one dot per match: filled when it's decided, ringed when it's on
+      const rounds = []; for (let n = k.size / 2; n >= 1; n /= 2) rounds.push(n); tree.replaceChildren(...rounds.map((n, r) => { const g = $("span"); for (let i = 0; i < n; i++) g.append($("i", (k.tree[r]?.length ?? 0) > i ? "done" : r === k.tree.length - 1 + (k.tree[k.tree.length - 1]?.length === rounds[k.tree.length - 1] ? 1 : 0) && i === k.match - 1 ? "now" : "")); return g; }));
+    }
+    [k.a, k.b].forEach((s, i) => { const e = duel.querySelectorAll(".side")[i]; e.querySelector(".fill").style.transform = `scaleX(${total ? s.n / total : 0})`; e.querySelector("em").textContent = total ? Math.round(s.n / total * 100) + "%" : ""; e.classList.toggle("won", k.won === i); e.classList.toggle("lost", k.won >= 0 && k.won !== i); });
+  }
+
+  // ----- dedications, and the theme -----
+  let noteId = "", noteT = 0;
+  function onNote(n, age) {
+    if (!n || n.id === noteId || age > 8000) return; noteId = n.id; clearTimeout(noteT); document.querySelector(".note")?.remove();
+    const e = $("div", "note card"), t = $("div", "t"); t.append($("small", "", `${n.who} sends this one with`), $("b", "", n.text), $("span", "", n.title)); e.append(art(n.cover), t); root.append(e); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add("in")));
+    noteT = setTimeout(() => { e.classList.remove("in"); setTimeout(() => e.remove(), 700); }, 10_500);
+  }
+  const theme = $("div", "theme card"), thText = $("b"); theme.append($("span", "", "Theme"), thText); root.append(theme); const noTheme = q.get("theme") === "0";
+  function onTheme(t) { theme.classList.toggle("in", Boolean(t) && !noTheme); if (t) thText.textContent = t.name; }
+
   // ----- walk-ups -----
   let walkId = "", walkT = 0;
   function onWalk(w, age) {
@@ -125,10 +173,11 @@
   function tick() {
     const t = Date.now(); bar.style.transform = `scaleX(${Math.max(0, Math.min(1, (qEnd - t) / qAll))})`;
     const s = Math.max(0, Math.ceil((bEnd - t) / 1000)); vLeft.textContent = vLeft.dataset.on ? Math.max(0, Math.ceil((vEnd - t) / 1000)) + " s" : ""; bLeft.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    aFill.style.transform = `scaleX(${Math.max(0, Math.min(1, (aEnd - t) / aAll))})`; kFill.style.transform = `scaleX(${Math.max(0, Math.min(1, (kEnd - t) / kAll))})`;
     requestAnimationFrame(tick);
   }
   tick();
-  const show = d => { const age = d.age || 0; onQuiz(d.quiz, age); onWalk(d.walk, age); onBoss(d.boss, age); onVote(d.vote, age); onBingo(d.bingo); root.classList.toggle("voting", Boolean(d.vote)); };
+  const show = d => { const age = d.age || 0; onQuiz(d.quiz, age); onWalk(d.walk, age); onBoss(d.boss, age); onVote(d.vote, age); onBingo(d.bingo); onAux(d.aux, age); onCup(d.cup, age); onNote(d.note, age); onTheme(d.theme); root.classList.toggle("voting", Boolean(d.vote)); };
 
   if (q.has("demo")) {
     const only = q.get("demo"), names = ["NightOwl", "PixelPete", "Kira", "Moss", "Juno"]; let step = 0;
@@ -139,6 +188,9 @@
     const run = () => {
       const s = step++ % 34;
       if (only === "bingo") { const n = vs++ % 17, done = [5, 2, 0, 11, 7, 10, 15], words = ["Blames the lag", "A raid", "Gets lost", "Says \"one more try\"", "Falls off something", "Dies to the same boss", "A new sub", "Sings along", "Forgets they're muted", "Reads chat instead of playing", "Wins on the first try", "Jumps at a noise", "Chat goes wild", "Takes a wrong turn", "Talks to an enemy", "Drinks something"], on = new Set(done.slice(0, Math.floor(n / 1.5))), line = on.size > 6 ? [0, 5, 10, 15] : []; show({ quiz: null, walk: null, boss: null, bingo: n > 14 ? null : { id: "g" + Math.floor(vs / 17), size: 4, cells: words.map((t, i) => ({ t, on: on.has(i), n: (i * 7) % 5 })), line, won: line.length ? ["Kira", "Moss"] : [] } }); return; }
+      if (only === "aux") { const n = vs++ % 16; show({ aux: n < 3 ? { step: "hat", who: "", hat: 2 + n * 3, all: 30000, left: 30000 - n * 9000 } : n < 5 ? { step: "pick", who: "Kira", hat: 8, all: 90000, left: 90000 - n * 9000 } : n < 13 ? { step: "play", who: "Kira", title: "Midnight Run", streak: 1, keep: 3 + n * 2, pass: 2 + (n % 4), hat: 8 } : { step: "said", who: "Kira", title: "Midnight Run", streak: 2, word: "Kira keeps the aux!" } }); return; }
+      if (only === "bracket") { const n = vs++ % 18, A = { title: "Midnight Run", artist: "Neon Harbor", n: 3 + n * 2 }, B = { title: "Glass Hearts", artist: "Luma", n: 2 + n }; show({ cup: n > 13 ? { id: "c", champ: A, size: 8 } : { id: "c", round: n < 7 ? "Semifinals" : "The final", match: n < 7 ? 2 : 1, of: n < 7 ? 2 : 1, a: A, b: B, won: n === 6 || n === 13 ? 0 : -1, left: 30000 - (n % 7) * 4000, all: 30000, size: 8, tree: n < 7 ? [[0, 1, 1, 0], [0]] : [[0, 1, 1, 0], [0, 0], []] } }); return; }
+      if (only === "note") { const n = vs++; if (n % 11 === 0) show({ note: { id: "n" + n, who: "Moss", text: "Happy birthday Mom, this one's for you", title: "Slow Burn", cover: "" }, theme: { name: "80s rock" } }); return; }
       if (only === "vote") { const n = vs++ % 15; show({ quiz: null, walk: null, boss: null, vote: n > 12 ? null : voteAt(n) }); return; }
       if (only === "quiz" || (only !== "boss" && only !== "walk" && s < 7)) show({ quiz: quizAt(step % 7), walk: null, boss: null });
       else if (only === "walk" || (only !== "boss" && s < 11)) { if (s % 5 === 2 || s === 7) { walkId = ""; show({ quiz: null, walk: { id: "w" + step, name: names[step % 5], hello: "Making their entrance", seconds: 5 }, boss: null }); } else show({ quiz: null, walk: null, boss: null }); }

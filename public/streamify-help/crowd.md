@@ -1,4 +1,4 @@
-# Crowd: quizzes, boss fights, bingo and walk-ups
+# Crowd: quizzes, boss fights, pass the aux, song brackets and more
 
 Ways to make your viewers part of the show. Open **Crowd** in the app's menu. It works in Twitch chat, and the **Crowd stage** overlay puts it on stream. It's part of the Windows app.
 
@@ -42,6 +42,25 @@ On stream the board can stay up the whole game, or show only when something happ
 ## Chat picks the next song
 
 Three songs from your favorites, and chat types 1, 2 or 3. The winner goes in the queue. Start a vote on the Crowd page, or let the [co-host's DJ](Co-host#a-dj-that-reads-the-room) run one near the end of every song.
+
+## Pass the aux
+
+One viewer at a time picks the music, until chat says pass.
+
+1. Press **Start** on the Crowd page. Viewers type `!aux` to put their name in the hat.
+2. After 30 seconds a name comes out. That viewer has the aux, and sends a song with `!ssr`. It goes to the front of the queue.
+3. While it plays, chat types `keep` or `pass`.
+4. If chat likes it, they get another song, up to the number you pick. If not, the aux goes to someone else in the hat.
+
+With **Chat can end a song early** on, a song that gets booed is skipped after 30 seconds. Mods can type `!aux start`, `!aux next`, `!aux give name` and `!aux stop`.
+
+With Spotify as your player, the song can't jump ahead of ones already in Spotify's queue, so clear the queue first.
+
+## Song bracket
+
+Your songs go head to head, and chat types `1` or `2` until one is left. Pick 4, 8 or 16 songs, where they come from, and how long each match lasts. The winner goes in the queue, and the Crowd page remembers your champions.
+
+Songs can come from your favorites, one of your lists, what chat loves, or all your own music, SoundCloud likes included.
 
 ## Walk-up music
 

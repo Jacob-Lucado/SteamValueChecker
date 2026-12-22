@@ -15,7 +15,7 @@ Make things happen by themselves. An Action has something that starts it and a l
 
 - **Chat:** a command, a word in a message, a viewer's first message, a growing streak, chat's mood, a bingo, or beating a boss
 - **Twitch:** channel point rewards, follows, subs, gift subs, cheers, raids, going live and going offline
-- **Music:** a new song, or a song request
+- **Music:** a new song, a song request, or a song that wins a bracket
 - **You:** a keyboard shortcut, something you say, or a Stream Deck
 - **Time:** every few minutes, or when a countdown ends
 - **Games:** a game or program opens or closes
@@ -25,8 +25,8 @@ Make things happen by themselves. An Action has something that starts it and a l
 
 - **Chat:** send messages, announcements and shoutouts
 - **OBS:** switch scenes, show or hide sources, change text, mute, turn filters on or off, record, and save a replay
-- **Music:** skip, pause, volume, fade, queue a song, open or close requests, and start a song vote
-- **Fun:** play sounds, show a YouTube video, read text out loud, start a boss fight, bingo or name that tune
+- **Music:** skip, pause, volume, fade, queue a song, open or close requests, move a viewer's song to the front, and start a song vote, a bracket or pass the aux
+- **Fun:** play sounds, make your [lights](Lights) glow, show a YouTube video, read text out loud, start a boss fight, bingo or name that tune
 - **Counters:** change a counter, start a timer, mark a moment
 - **More:** post to Discord, open a program, wait, run another Action, or only continue some of the time
 
