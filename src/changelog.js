@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.303", date: "2026-12-22", title: "Streamify 1.0.38: a soundboard, and requests on your terms", items: [
+        "**Soundboard:** drag in your sound effects, give each one a color and a shortcut, and the music gets quieter while they play. Actions and the Stream Deck can play them too.",
+        "**Approve requests first:** requests wait until you say yes, from the Queue page, the mini player or a shortcut. Declined channel point requests get their points back.",
+        "Backups now include your soundboard and its sounds.",
+    ] },
     { version: "2026.12.302", date: "2026-12-22", title: "Streamify 1.0.37: music that gets out of your way", items: [
         "**Quieter while you talk:** the music turns itself down when you speak and comes back when you stop. Off until you turn it on, and your voice is never recorded or sent.",
         "**Pop-ups** in the corner of your screen for new songs and requests, over windowed and borderless games.",

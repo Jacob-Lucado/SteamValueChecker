@@ -285,6 +285,8 @@
           feat("☁️", "SoundCloud between requests", "Play your own likes or playlists while nobody's requesting, with crossfade and shuffle.", null),
           feat("🎙️", "Quieter while you talk", "The music turns itself down when you speak and comes back when you stop. On Windows. It only measures how loud your mic is, and never records it.", null),
           feat("🎮", "Made for gaming", "A mini player that stays on top of your game, keyboard shortcuts for play, skip and volume, and pop-ups for new songs and requests. On Windows, with the mini player on Mac too.", null),
+          feat("🔊", "Soundboard", "Your sound effects on colorful pads with their own shortcuts. The music gets quieter while one plays, and chat can set them off with channel points. On Windows.", null),
+          feat("✅", "Approve requests first", "Let every request wait until you say yes, right from your game. Decline one and the viewer gets their channel points back. On Windows.", null),
           feat("❤️", "Favorites and history", "Keep songs from any source with one press, search everything you've played, and put any of it back in the queue. On Windows.", null),
           feat("🚫", "You stay in control", "Block artists, songs or users, skip explicit songs, cap song length and set limits per viewer.", null),
           feat("🎤", "Synced lyrics on stream", "The words to whatever's playing, in time with the song, in seven styles from karaoke fill to a neon sign.", "Sign in to add it"),
