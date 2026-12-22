@@ -63,6 +63,28 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     // The app only sends them while someone is watching, which it learns from the answer to each batch.
     const vizWatchers = new Map(); // user id -> set of send functions
     const pushViz = (userId, msg) => { const line = `event: viz\ndata: ${JSON.stringify(msg)}\n\n`; for (const f of vizWatchers.get(userId) ?? []) f(line); };
+    // What the Crowd page in the app is up to (the music quiz, a walk-up, a boss fight), for the Crowd stage overlay. Kept in memory only.
+    const crowds = new Map(); // user id -> { at, s }
+    const crowdWatchers = new Map(); // user id -> set of send functions
+    const cut = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, n), whole = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+    const ranks = v => (Array.isArray(v) ? v.slice(0, 5).map(x => [cut(x?.[0], 30), whole(x?.[1], 1e7)]) : []);
+    function cleanCrowd(b) {
+        const s = { quiz: null, walk: null, boss: null }, q = b?.quiz, w = b?.walk, o = b?.boss;
+        if (q) s.quiz = { round: whole(q.round, 99), of: whole(q.of, 99), blanks: cut(q.blanks, 160), hint: cut(q.hint, 80), left: whole(q.left, 600_000), all: whole(q.all, 600_000), board: ranks(q.board),
+            said: q.said ? { who: cut(q.said.who, 30), title: cut(q.said.title, 120), artist: cut(q.said.artist, 80), points: whole(q.said.points, 99), cover: /^https:\/\//.test(q.said.cover ?? "") ? cut(q.said.cover, 400) : "" } : null };
+        if (w) s.walk = { id: cut(w.id, 40), name: cut(w.name, 30), hello: cut(w.hello, 120), seconds: Math.max(3, whole(w.seconds, 30)) };
+        if (o) s.boss = { id: cut(o.id, 40), kind: whole(o.kind, 9), name: cut(o.name, 40), hp: whole(o.hp, 1e7), max: Math.max(1, whole(o.max, 1e7)), left: whole(o.left, 1_200_000), top: ranks(o.top), hits: (Array.isArray(o.hits) ? o.hits.slice(0, 8) : []).map(x => [cut(x?.[0], 30), whole(x?.[1], 1e6), whole(x?.[2], 1)]), end: ["won", "lost"].includes(o.end) ? o.end : "", hero: cut(o.hero, 30) };
+        return s;
+    }
+    const crowdLine = userId => { const c = crowds.get(userId), s = c && now() - c.at < 10 * 60_000 ? c.s : { quiz: null, walk: null, boss: null }; return `event: crowd\ndata: ${JSON.stringify({ ...s, age: c ? now() - c.at : 0 })}\n\n`; };
+    function setCrowd(userId, body) {
+        const was = crowds.get(userId);
+        if (was && now() - was.at < 150) return false; // the app sends the latest a moment later
+        crowds.set(userId, { at: now(), s: cleanCrowd(body) });
+        if (crowds.size > 5000) for (const [k, v] of crowds) if (now() - v.at > 10 * 60_000) crowds.delete(k);
+        const line = crowdLine(userId); for (const f of crowdWatchers.get(userId) ?? []) f(line);
+        return true;
+    }
     function overlayFeed(req, res, url) {
         const sid = url.searchParams.get("sid") ?? "", l = db.streamifyByUuid(sid);
         if (!l) throw new HttpError(404, "This overlay link isn't valid any more. Copy it again from Overlay studio.");
@@ -80,11 +102,13 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             if (over) return; over = true; clearInterval(timer); openFeeds--;
             mine.delete(push); if (!mine.size && watchers.get(l.user_id) === mine) watchers.delete(l.user_id);
             const vz = vizWatchers.get(l.user_id); if (vz) { vz.delete(vizSend); if (!vz.size) vizWatchers.delete(l.user_id); }
+            const cw = crowdWatchers.get(l.user_id); if (cw) { cw.delete(vizSend); if (!cw.size) crowdWatchers.delete(l.user_id); }
             try { res.end(); } catch { /* already gone */ }
         };
         openFeeds++; mine.add(push); watchers.set(l.user_id, mine);
         if (wantsViz) { const vz = vizWatchers.get(l.user_id) ?? new Set(); vz.add(vizSend); vizWatchers.set(l.user_id, vz); }
         push();
+        if (url.searchParams.get("crowd") === "1") { const cw = crowdWatchers.get(l.user_id) ?? new Set(); cw.add(vizSend); crowdWatchers.set(l.user_id, cw); vizSend(crowdLine(l.user_id)); }
         timer = setInterval(() => { if (now() - born > 12 * 3600_000 || db.streamifyByUuid(sid)?.user_id !== l.user_id) return end(); push(); }, 5000);
         req.on("close", end); res.on("error", end);
         return true;
@@ -413,9 +437,9 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         // ----- the app's API -----
         const key = `${req.method} ${path.slice("/api/streamify/v1".length) || "/"}`;
         // sound levels come several times a second from a signed-in app, so they skip the per-address limit (they're checked against the token instead)
-        const signedIn = key === "POST /levels" || key === "POST /auth" ? null : readToken(bearer(req));
+        const signedIn = key === "POST /levels" || key === "POST /crowd" || key === "POST /auth" ? null : readToken(bearer(req));
         // song changes never wait: a signed-in app's song upload isn't counted at all
-        const lim = key === "POST /levels" || (key === "POST /song" && signedIn) ? null : key === "POST /auth" ? authLimit.hit(clientIp(req)) : signedIn ? (isPro(signedIn.userId) ? proLimit : appLimit).hit(signedIn.userId) : limiter?.hit(clientIp(req));
+        const lim = key === "POST /levels" || key === "POST /crowd" || (key === "POST /song" && signedIn) ? null : key === "POST /auth" ? authLimit.hit(clientIp(req)) : signedIn ? (isPro(signedIn.userId) ? proLimit : appLimit).hit(signedIn.userId) : limiter?.hit(clientIp(req));
         if (lim && !lim.ok) throw new HttpError(429, `Slow down. Try again in ${lim.retryAfterS}s.`);
         const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readJson(req, path.endsWith("/user_settings") ? MAX_SETTINGS_CHARS + 10_000 : 64_000) : {};
 
@@ -518,6 +542,11 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
                 const watching = (vizWatchers.get(a.userId)?.size ?? 0) > 0;
                 if (watching && d.length <= 1200 && /^[A-Za-z0-9+/=]*$/.test(d) && Number.isFinite(f) && Number.isFinite(m)) pushViz(a.userId, { d, f: Math.floor(f), m: Math.floor(m) });
                 ok(res, { watch: watching }); return true;
+            }
+            case "POST /crowd": { // what's happening on the Crowd page; says whether the overlay is open anywhere
+                const a = readToken(bearer(req));
+                if (!a) { ok(res, { watch: false }); return true; }
+                ok(res, { taken: setCrowd(a.userId, body), watch: (crowdWatchers.get(a.userId)?.size ?? 0) > 0 }); return true;
             }
             case "GET /queue": { // public by the widget id, as it always was (overlays read it)
                 const l = db.streamifyByUuid(url.searchParams.get("uuid") ?? "");

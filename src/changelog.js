@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.309", date: "2026-12-22", title: "Streamify 1.3.0: boss fights on your stream", items: [
+        "**Boss fights:** a monster shows up on stream and chat beats it together. Every message is a hit, and whoever did the most damage picks the next song.",
+        "**Crowd stage,** a new overlay in Overlay studio: boss fights, walk-ups, and name that tune with letter boxes and a scoreboard. It stays empty until something happens.",
+    ] },
     { version: "2026.12.308", date: "2026-12-22", title: "Streamify 1.2.0: name that tune, and walk-up music", items: [
         "**Name that tune** with the music you're already playing. The song stays hidden on your overlays until someone in chat types its name, with points and hints.",
         "**Walk-up music:** a viewer's own sound plays the first time they chat in a stream, like a fighter coming to the ring.",

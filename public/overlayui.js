@@ -84,7 +84,7 @@
       crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0,
       hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0,
       vpal: "midnight", vside: "right", vmin: 5, apal: "midnight", aasks: 1, aplays: 1, ahold: 7,
-      layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
+      gpal: "midnight", gside: "right", gquiz: "top", gdemo: "1", layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
     const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage";
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* fresh */ }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* blocked */ } };
@@ -97,6 +97,7 @@
       return "/pet?" + p; };
     const hypeUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("style", st.hstyle); p.set("pal", st.hpal); if (st.hpos === "top") p.set("pos", "top"); if (Number(st.hcool) !== 4) p.set("cool", String(st.hcool)); if (st.hidle) p.set("idle", "hide"); return "/hype?" + p; };
     const voteUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("pal", st.vpal); if (st.vside === "left") p.set("side", "left"); if (Number(st.vmin) !== 5) p.set("min", String(st.vmin)); return "/vote?" + p; };
+    const crowdUrl = (kind, what) => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", what || "1"); p.set("pal", st.gpal); if (st.gside === "left") p.set("side", "left"); if (st.gquiz === "bottom") p.set("quiz", "bottom"); return "/crowdstage?" + p; };
     const alertUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("pal", st.apal); if (!st.aasks) p.set("asks", "0"); if (!st.aplays) p.set("plays", "0"); if (Number(st.ahold) !== 7) p.set("hold", String(st.ahold)); return "/requestalerts?" + p; };
     const qOf = make => { const p = new URLSearchParams(make("x").split("?")[1] || ""); for (const k of ["demo", "streamify", "token", "channel"]) p.delete(k); return p.toString(); };
     const sceneUrl = kind => {
@@ -260,6 +261,20 @@
         field("Votes before the verdict", sel("vmin", [["3", "3"], ["5", "5"], ["10", "10"], ["20", "20"]], () => { st.vmin = Number(st.vmin); save(); voPaint(); }))),
       voLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source about 400 wide and 260 tall." }));
 
+    // the Crowd stage: the app's music quiz, walk-ups and boss fights
+    const gFrame = h("iframe", { class: "ovp-frame", title: "Crowd stage preview", loading: "lazy" });
+    const gStage = h("div", { class: "ovp-stage sc-stage", "data-bg": "game" }, gFrame);
+    const gLink = linkRow(crowdUrl, "Crowd stage");
+    const fitCrowd = () => { const w = gStage.clientWidth || 800, k = w / 1920; Object.assign(gFrame.style, { width: "1920px", height: "1080px", transform: `scale(${k})`, transformOrigin: "0 0" }); gStage.style.height = Math.round(1080 * k) + "px"; };
+    if (window.ResizeObserver) new ResizeObserver(fitCrowd).observe(gStage);
+    const gPaint = () => { if (bot) return; gFrame.src = crowdUrl("demo", st.gdemo); gLink.paint(); fitCrowd(); };
+    const crowd = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Crowd stage" }),
+      h("p", { class: "ovp-note", text: "The show from Streamify's Crowd page, on your stream: name that tune with letter boxes and a scoreboard, walk-ups for your regulars, and boss fights where every chat message is a hit. It's empty until something happens, so it can stay in your scene. Needs Streamify 1.3 or newer on Windows, signed in." }),
+      gStage,
+      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"]], gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
+        field("Boss on the", sel("gside", [["right", "Right"], ["left", "Left"]], gPaint)), field("Quiz at the", sel("gquiz", [["top", "Top"], ["bottom", "Bottom"]], gPaint))),
+      gLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
+
     // request alerts
     const aFrame = h("iframe", { class: "ovp-frame", title: "Request alerts preview", loading: "lazy" });
     const aLink = linkRow(alertUrl, "Song request alerts");
@@ -388,10 +403,12 @@
         field("Colors", vcSel("qpal", palOpts, quPaint)), field("Background", vcSel("qbg", [["card", "Dark card"], ["clear", "See-through"]], quPaint))),
       quLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
-    const el = h("div", null, packs, scene, voice, queue, lyrics, viz, pet, hype, vote, alerts, upnext, board, cam, wall, credits);
-    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); sPaint(); cPaint(); mPaint(); nPaint(); wPaint(); bPaint(); if (bot) { kPaint(); quPaint(); } };
+    const el = h("div", null, packs, scene, crowd, voice, queue, lyrics, viz, pet, hype, vote, alerts, upnext, board, cam, wall, credits);
+    const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); gPaint(); aPaint(); sPaint(); cPaint(); mPaint(); nPaint(); wPaint(); bPaint(); if (bot) { kPaint(); quPaint(); } };
     all();
     const linked = id => { sid = id || null; all(); };
+    // "Put it on my stream" in the app opens this page right at the Crowd stage
+    if (crowd && new URLSearchParams(location.search).get("show") === "crowd") { let n = 0; const go = setInterval(() => { if (el.isConnected) crowd.scrollIntoView({ block: "start" }); if (++n > 6) clearInterval(go); }, 400); el.addEventListener("pointerdown", () => clearInterval(go), { once: true }); }
     // any change further down shows up in the scene preview and link
     el.addEventListener("change", e => { if (!scene.contains(e.target)) setTimeout(sPaint, 50); });
     window.addEventListener("svc-np-changed", () => { if (el.isConnected) sPaint(); });
