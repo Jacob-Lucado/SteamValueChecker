@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.298", date: "2026-12-22", title: "Another 12 visualizers, ready for New Year's", items: [
+        "**New scenes:** fireworks over a harbor, a koi pond, sky lanterns, clockwork gears, desert pyramids, falling piano notes, a stained glass window, a boombox with your album cover on the tape, an infinity mirror, a volcano, cherry blossoms and a UFO that's after somebody's cow.",
+        "That makes 69 full-screen scenes, 51 of them in 3D.",
+    ] },
     { version: "2026.12.297", date: "2026-12-22", title: "12 more 3D visualizers", items: [
         "**New scenes:** a laser show with a crowd that jumps to the bass, rain on a window, a tornado, a lava planet, a mandelbulb fractal, a DNA helix, a firefly forest, a ringed planet, a gyroscope, a night drive, circuit city and a snowy winter village with lights that blink to the music.",
         "That makes 57 full-screen scenes, 39 of them in 3D. They're in Overlay studio and the music player's visualizer list.",
