@@ -58,12 +58,12 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
         /** For visitors who aren't signed in: just the latest release, for the download button. */
         "GET /api/streamify/public": async () => {
             const release = await latestRelease().catch(() => null);
-            return { release: release ? { tag: release.tag, name: release.name, published: release.published, download: release.exe || release.zip ? "/streamify/download" : null, exe: Boolean(release.exe), size: release.size ?? null, mac: Boolean(release.macArm), macSize: release.macSize ?? null } : null };
+            return { release: release ? { tag: release.tag, name: release.name, published: release.published, download: release.exe || release.zip ? "/streamify/download" : null, exe: Boolean(release.exe), size: release.size ?? null, mac: Boolean(release.macArm ?? release.oldMac), macSize: release.macSize ?? release.oldMac?.size ?? null } : null };
         },
         "GET /api/streamify": async req => {
             const s = session(req);
             const release = await latestRelease().catch(() => null);
-            return { ...overview(s.userId), release: release ? { tag: release.tag, name: release.name, url: release.url, published: release.published, download: release.exe || release.zip ? "/streamify/download" : null, size: release.size ?? null, exe: Boolean(release.exe), mac: Boolean(release.macArm), macSize: release.macSize ?? null } : null };
+            return { ...overview(s.userId), release: release ? { tag: release.tag, name: release.name, url: release.url, published: release.published, download: release.exe || release.zip ? "/streamify/download" : null, size: release.size ?? null, exe: Boolean(release.exe), mac: Boolean(release.macArm ?? release.oldMac), macSize: release.macSize ?? release.oldMac?.size ?? null } : null };
         },
         /** A new token for the app. The old one stops working at once. Shown only in this answer. */
         "POST /api/streamify/token": async req => {

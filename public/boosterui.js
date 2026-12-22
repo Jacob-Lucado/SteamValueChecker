@@ -36,7 +36,7 @@
       h("div", { class: "sfy-hero-text" },
         h("h2", { text: "Start a game and it's boosted." }),
         h("p", { class: "muted", text: "Close it and your PC goes back to normal. No settings to babysit, and every change it makes can be undone." })),
-      h("div", { class: "dl-rail" }, r && (r.exe || r.zip) ? downloadButton() : h("span", { class: "chip dim", text: "Download back in a minute" }), r && r.mac_arm64 ? macButton(r.macSize) : null));
+      h("div", { class: "dl-rail" }, r && (r.exe || r.zip) ? downloadButton() : h("span", { class: "chip dim", text: "Download back in a minute" }), r && (r.mac_arm64 || r.oldMac) ? macButton(r.macSize || r.oldMac?.size) : null));
 
     const feat = (icon, title, text) => h("div", { class: "sfy-feat" }, h("div", { class: "sfy-feat-ic", text: icon }), h("h3", { text: title }), h("p", { class: "muted", text }));
 
@@ -74,7 +74,7 @@
         h("li", {}, h("b", { text: "Play like normal." }), " Autopilot spots the game and boosts it."),
         h("li", {}, h("b", { text: "Quit the game." }), " Your PC goes back to normal and you get a report of the session.")),
       h("div", { class: "sfy-signbar sfy-signbar-end" },
-        h("div", {}, h("b", { text: "Windows 10 and 11, 64-bit" + (r && r.mac_arm64 ? ", and macOS 12 or newer" : "") }), h("div", { class: "muted small", text: "On Windows, run it as administrator for the tweaks and driver installs. On a Mac you get the monitor, cleanup, app closer, network tests and one-click fixes." })),
+        h("div", {}, h("b", { text: "Windows 10 and 11, 64-bit" + (r && (r.mac_arm64 || r.oldMac) ? ", and macOS 12 or newer" : "") }), h("div", { class: "muted small", text: "On Windows, run it as administrator for the tweaks and driver installs. On a Mac you get the monitor, cleanup, app closer, network tests and one-click fixes." })),
         r && (r.exe || r.zip) ? h("a", { class: "btn blue", href: "/booster/download", text: "Download for Windows" }) : null));
   }
   root.BoosterUI = { view };

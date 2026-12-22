@@ -136,6 +136,18 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
 
     // ----- the latest release on GitHub, for the update feed and the download button -----
     let rel = { at: 0, data: null };
+    // Mac builds finish a few minutes after Windows. Until then the Mac button hands out the newest release that has one.
+    async function olderMac(repo, app) {
+        try {
+            const r = await fetchImpl(`https://api.github.com/repos/${repo}/releases?per_page=8`, { headers: { Accept: "application/vnd.github+json", "User-Agent": "SteamValueChecker" }, signal: AbortSignal.timeout(10_000) });
+            const list = r.ok ? await r.json() : [];
+            for (const d of Array.isArray(list) ? list : []) {
+                const find = arch => d.assets?.find(a => a.name === `${app}-mac-${arch}.dmg`) ?? null, arm = find("arm64"), intel = find("intel");
+                if (!d.draft && !d.prerelease && arm && intel) return { arm: arm.browser_download_url, intel: intel.browser_download_url, size: arm.size ?? null };
+            }
+        } catch { /* the button says to try again */ }
+        return null;
+    }
     async function latestRelease() {
         // Five minutes: a new release should reach the app's update check quickly, without asking GitHub on every request.
         if (now() - rel.at < 5 * 60_000) return rel.data;
@@ -146,7 +158,8 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             const exe = find("Streamify.exe"), zip = find("Streamify.zip"), macArm = find("Streamify-mac-arm64.dmg"), macIntel = find("Streamify-mac-intel.dmg");
             rel = { at: now(), data: d ? { tag: d.tag_name, name: d.name, url: d.html_url, exe: exe?.browser_download_url ?? null, zip: zip?.browser_download_url ?? null,
                 macArm: macArm?.browser_download_url ?? null, macIntel: macIntel?.browser_download_url ?? null, macSize: macArm?.size ?? null,
-                size: (exe ?? zip)?.size ?? null, updateXml: find("update.xml")?.browser_download_url ?? null, published: d.published_at } : null };
+                size: (exe ?? zip)?.size ?? null, updateXml: find("update.xml")?.browser_download_url ?? null, published: d.published_at } : rel.data };
+            if (d && !macArm) { rel.data.oldMac = await olderMac(REPO, "Streamify"); rel.at -= 4 * 60_000; } // look again in a minute
         } catch { rel = { at: now() - 4 * 60_000, data: rel.data }; } // try again in a minute, keep what we had
         return rel.data;
     }
@@ -204,6 +217,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             boost = { at: now(), data: d ? { version: String(d.tag_name ?? "").replace(/^v/, ""), name: d.name ?? "", notes: String(d.body ?? "").slice(0, 4000), published: d.published_at,
                 exe: exe?.browser_download_url ?? null, sha256: sum?.browser_download_url ?? null, zip: zip?.browser_download_url ?? null, size: exe?.size ?? null,
                 mac_arm64: macArm?.browser_download_url ?? null, mac_intel: macIntel?.browser_download_url ?? null, macSize: macArm?.size ?? null } : boost.data };
+            if (d && !macArm) { boost.data.oldMac = await olderMac("Jacob-Lucado/LucadoBooster", "LucadoBooster"); boost.at -= 4 * 60_000; }
         } catch { boost = { at: now() - 4 * 60_000, data: boost.data }; }
         return boost.data;
     }
@@ -215,7 +229,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             send(res, d ? 200 : 503, JSON.stringify(d ?? { error: "Couldn't check right now." }), { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }); return true;
         }
         if (path === "/booster/download/mac") { // Apple Silicon unless ?arch=intel
-            const d = await boosterRelease(), to = new URL(req.url, "http://x").searchParams.get("arch") === "intel" ? d?.mac_intel : d?.mac_arm64;
+            const d = await boosterRelease(), to = new URL(req.url, "http://x").searchParams.get("arch") === "intel" ? d?.mac_intel ?? d?.oldMac?.intel : d?.mac_arm64 ?? d?.oldMac?.arm;
             if (!to) throw new HttpError(503, "The Mac download isn't available right now. Try again in a minute.");
             res.writeHead(302, { Location: to, "Cache-Control": "no-store" }); res.end(); return true;
         }
@@ -361,7 +375,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             return true;
         }
         if (req.method === "GET" && path === "/streamify/download/mac") { // Apple Silicon unless ?arch=intel
-            const r = await latestRelease(), to = url.searchParams.get("arch") === "intel" ? r?.macIntel : r?.macArm;
+            const r = await latestRelease(), to = url.searchParams.get("arch") === "intel" ? r?.macIntel ?? r?.oldMac?.intel : r?.macArm ?? r?.oldMac?.arm;
             if (!to) throw new HttpError(503, "The Mac download isn't available right now. Try again in a minute.");
             res.writeHead(302, { Location: to, "Cache-Control": "no-store" }); res.end(); return true;
         }
