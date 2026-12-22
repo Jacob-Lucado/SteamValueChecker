@@ -159,7 +159,7 @@
       const inp = (ph, max, type = "text", value = "") => h("input", { type, placeholder: ph, maxlength: String(max), value });
       let kind = "boss";
       const ch = select(channels.map(c => [c.id, "#" + c.name]), channels[0] && channels[0].id);
-      const keys = h("textarea", { placeholder: "Hades | AAAAA-BBBBB-CCCCC\nother: Signed poster", maxlength: "20000", autocomplete: "off", spellcheck: "false" });
+      const keys = h("textarea", { placeholder: "Stardew Valley | AAAAA-BBBBB-CCCCC\nother: Signed poster", maxlength: "20000", autocomplete: "off", spellcheck: "false" });
       const title = inp("Optional", 80), hp = inp("50", 4, "number", "50"), name = inp("A random one if blank", 60), length = inp("1h, 6h, 1d", 20, "text", "1h");
       hp.min = "5"; hp.max = "5000";
       const when = select([["", "Right now"], ["1h", "A surprise within 1 hour"], ["6h", "A surprise within 6 hours"], ["1d", "A surprise within a day"], ["3d", "A surprise within 3 days"], ["raid", "When someone raids my stream"], ["sub", "On the next sub or gift sub"], ["bits", "When someone cheers 500+ bits"]], "");
