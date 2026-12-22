@@ -10,8 +10,8 @@ const fake = (commandName, target, { user = "me", guildId = "g1" } = {}) => {
     return { out, commandName, targetUser: target, user: { id: user }, guildId, deferReply: async () => {}, reply: async p => { out.push(p); }, editReply: async p => { out.push(p); } };
 };
 
-test("right-click commands: four user and three message commands, named for what they do, kept apart from the slash commands", () => {
-    assert.deepEqual(contextCommands.map(c => [c.name, c.type]), [[CONTEXT_COMPARE, 2], [CONTEXT_WISHLIST, 2], [CONTEXT_GIFTS, 2], [CONTEXT_TOGETHER, 2], [CONTEXT_PRICE, 3], [CONTEXT_ADD, 3], [CONTEXT_OWNERS, 3]]);
+test("right-click commands: four user and four message commands, named for what they do, kept apart from the slash commands", () => {
+    assert.deepEqual(contextCommands.map(c => [c.name, c.type]), [[CONTEXT_COMPARE, 2], [CONTEXT_WISHLIST, 2], [CONTEXT_GIFTS, 2], [CONTEXT_TOGETHER, 2], [CONTEXT_PRICE, 3], [CONTEXT_ADD, 3], [CONTEXT_OWNERS, 3], ["Shorten link", 3]]);
     assert.ok(contextCommands.every(c => c.description === undefined || c.description === ""));
     assert.ok(!hubCommands.some(c => c.type === 2), "they are registered separately");
 });

@@ -9,6 +9,7 @@ import { autoImage } from "../giveaway.js";
 import { giveawayInput } from "../gwinput.js";
 import { roleIds } from "../gwroles.js";
 import { parseKeys, parseDuration } from "../gwparse.js";
+import { bossDraft, crateDraft } from "../gwspecial.js";
 
 export function createGiveawayRoutes(ctx) {
     const { cooldown, db, giveawayOf, giveaways, itad, managerGuild, needGiveaways, outcomeOf, pendingClaimsFor, rest, session } = ctx;
@@ -76,6 +77,27 @@ export function createGiveawayRoutes(ctx) {
             const r = await giveaways.create({ ...input, guild_id: g.id, channel_id: body.channel_id, host_id: s.userId });
             return { ...r, duplicates };
             } catch (err) { undo(); throw err; }
+        },
+        // Boss fights and supply crates, the same ones /server giveaway boss and crate start.
+        "POST /api/giveaways/special": async (req, body) => {
+            const s = session(req);
+            const g = managerGuild(s, body.guild_id); needGiveaways();
+            const undo = cooldown(s.userId, "add");
+            try {
+                const channels = await rest.listChannels(g.id).catch(err => {
+                    if (err instanceof DiscordApiError && [403, 404].includes(err.status)) throw new HttpError(400, "The bot is not in that server yet. Invite it first.");
+                    throw err;
+                });
+                if (!channels.some(c => c.id === body.channel_id)) throw new HttpError(400, "Pick a text channel from the list.");
+                const str = (v, n) => String(v ?? "").trim().slice(0, n);
+                const base = { guildId: g.id, channelId: body.channel_id, hostId: s.userId, title: str(body.title, 80) };
+                const draft = body.kind === "boss" ? bossDraft({ ...base, hp: body.hp, name: str(body.name, 60), length: str(body.length, 20) })
+                    : body.kind === "crate" ? crateDraft({ ...base, db, within: str(body.within, 20), trigger: str(body.trigger, 10) || null, where: str(body.where, 10) }) : null;
+                if (!draft) throw new HttpError(400, "Pick a boss fight or a supply crate.");
+                const { keys, duplicates } = parseKeys(String(body.keys ?? "").slice(0, 20_000), draft.title);
+                const r = await giveaways.create({ ...draft, keys });
+                return { id: r.id, prizes: keys.length, duplicates, scheduled: Boolean(r.scheduled), armed: Boolean(draft.trigger) };
+            } catch (err) { undo(); if (err instanceof UserError) throw new HttpError(400, err.message.replace("(`/server stream`)", "on the Streamer page")); throw err; }
         },
         // Run a finished giveaway again. Keys are optional; without them the ones nobody got are reused.
         "POST /api/giveaways/repost": async (req, body) => {

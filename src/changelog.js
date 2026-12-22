@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.291", date: "2026-12-21", title: "Boss fights and crates on the dashboard, and the Arcade menu fixed", items: [
+        "**Boss fights and supply crates on the dashboard.** Start either one from the Giveaways page, with the same options as `/server giveaway boss` and `crate`, surprise drops and Twitch triggers included.",
+        "**`/together arcade` works again.** The Arcade grew past what fits in one Discord message. Now you pick a kind of game from a dropdown and tap one to launch it.",
+        "A server's posts no longer pause for a month when Discord just had a hiccup. That only happens when the bot was really removed.",
+        "The Welcome overlay's preview plays every time you open it, and `/help` now covers short links, Hometown, boss fights, crates and reposts.",
+    ] },
     { version: "2026.12.290", date: "2026-12-21", title: "Streamify and Lucado Booster on Mac", items: [
         "**Streamify for Mac.** It reads the song from Spotify, Apple Music, and YouTube, YouTube Music or SoundCloud in your browser, keeps every overlay in sync and takes chat and web requests through Spotify. Download it from your Streamify page.",
         "**Lucado Booster for Mac.** A live monitor, an app closer, cleanup, latency and speed tests, and one-click fixes. Download it from the Booster page.",

@@ -28,7 +28,7 @@
       const sub = ["macOS 12 or newer", sizeBytes ? (sizeBytes / 1048576).toFixed(0) + " MB" : null].filter(Boolean).join(" · ");
       return h("div", { class: "sfy-dl-wrap" },
         h("a", { class: "sfy-dl sfy-dl-mac", href: "/booster/download/mac", "aria-label": "Download Lucado Booster for Mac" }, logo, h("span", { class: "sfy-dl-text" }, h("b", { text: "Download for Mac" }), h("small", { text: sub }))),
-        h("span", { class: "muted small" }, "Apple Silicon (M1 and newer). ", h("a", { href: "/booster/download/mac?arch=intel", text: "Intel Mac?" }), " First open: right-click the app and choose Open."));
+        h("span", { class: "muted small" }, "Apple Silicon (M1 and newer). ", h("a", { href: "/booster/download/mac?arch=intel", text: "Intel Mac?" }), " First open: macOS blocks it once. Go to System Settings, Privacy & Security, and click Open Anyway."));
     }
 
     const hero = h("div", { class: "panel sfy-hero" },

@@ -106,14 +106,22 @@ test("players who close the Activity drop out, and the host role moves on", () =
     assert.throws(() => a.state({ instance: "nope", userId: "b" }), /closed/);
 });
 
-test("the /together arcade menu lists every game, grouped, with a launch button for each", () => {
+test("the /together arcade menu names every game, has a launch button for each across its groups, and stays inside Discord's limits", () => {
     const m = arcadeMenu({ publicUrl: "https://svc.test/" });
+    const pick = m.components[0].components[0];
+    assert.equal(pick.type, 3); assert.equal(pick.custom_id, "arcadegroup"); assert.ok(pick.options.length <= 25);
+    const pages = pick.options.map(o => arcadeMenu({ publicUrl: "https://svc.test/", group: o.value }));
     assert.match(m.embeds[0].title, /Game Night Arcade/);
-    const all = m.components.flatMap(r => r.components);
-    assert.equal(all.length, Object.keys(GAMES).length); assert.ok(m.components.every(r => r.components.length <= 5) && m.components.length <= 5);
+    const all = pages.flatMap(p => p.components.slice(1).flatMap(r => r.components));
+    assert.equal(all.length, Object.keys(GAMES).length);
+    for (const p of pages) {
+        assert.ok(p.components.length <= 5 && p.components.every(r => r.components.length <= 5));
+        assert.ok(JSON.stringify(p.embeds[0]).length < 6000 && p.embeds[0].fields.length <= 25 && p.embeds[0].fields.every(f => f.value.length <= 1024));
+        for (const g of Object.values(GAMES)) assert.ok(JSON.stringify(p.embeds[0]).includes(g.name), g.name);
+    }
     assert.ok(all.every(b => b.style === 3 && b.custom_id === "arcade:" + Object.keys(GAMES).find(k => GAMES[k].name === b.label)));
     assert.ok(m.embeds[0].fields.every(f => f.value.length <= 1024));
-    assert.ok(all.every(b => /^\d{17,20}$/.test(b.emoji.id) && /^arcade_\w+$/.test(b.emoji.name)), "every game has its own app emoji");
+    assert.ok(all.every(b => (b.emoji.id ? /^\d{17,20}$/.test(b.emoji.id) && /^arcade_\w+$/.test(b.emoji.name) : b.emoji.name && b.emoji.name !== "🎮")), "every game has an emoji of its own");
     assert.ok(JSON.stringify(m.embeds[0]).length < 6000 && m.embeds[0].fields.length <= 25);
     assert.match(m.embeds[0].fields.find(f => f.name.includes("Share")).value, /discord\.com\/activities\/\d+\?link_id=/);
     assert.equal(m.embeds[0].thumbnail.url, "https://svc.test/logo.png");

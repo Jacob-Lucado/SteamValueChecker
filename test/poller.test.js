@@ -241,6 +241,7 @@ test("the hourly alert summary says why deliveries failed and which servers' ale
     t.db.updateUser("u1", { delivery: "channel" });        // the alert channel refuses the post
     t.db.updateUser("u2", { guild_id: null });              // DMs closed, no alert channel at all
     const s = await runCycle(t);
-    assert.equal(describeFailures(s), "the server's alert channel refused the post: 1; DMs closed and no alert channel to fall back on: 1. Alert channels failing: server g1 (1, 403 Missing Access)");
+    assert.equal(describeFailures(s), "the server's alert channel refused the post: 1. Alert channels failing: server g1 (1, 403 Missing Access)");
+    assert.equal(s.unreachable, 1, "closed DMs with nowhere else to go are counted apart: that's the member's choice, not an outage");
     assert.equal(describeFailures({}), "", "nothing failed, nothing to say");
 });

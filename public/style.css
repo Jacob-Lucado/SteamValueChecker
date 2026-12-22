@@ -3390,3 +3390,7 @@ p { text-wrap: pretty; }
 :is(.hm-h, .fn-h, .chmap-head) { font-size: 15.5px; font-weight: 650; color: var(--white); }
 .lx-tile-k { font-size: 13px; font-weight: 650; }
 .dl-rail > .chip { justify-self: start; }
+
+/* text boxes and dropdowns the same height, so fields side by side line up */
+.panel :is(select:not([multiple]):not([size]), input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])) { min-height: 42px; }
+.panel :is(.small, .tab) { min-height: 0; }

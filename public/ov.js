@@ -308,7 +308,8 @@
   function chatWelcome(c, root2) {
     const wrap = el("div", "alertwrap " + (c.position === "bottom" ? "bottom" : "top")); root2.append(wrap);
     const day = new Date().toISOString().slice(0, 10), key = "svcwel:" + (c.channel || "demo") + ":" + day;
-    let seen; try { seen = new Set(JSON.parse(localStorage.getItem(key) || "[]")); } catch { seen = new Set(); }
+    const sample = demo || !c.channel; // a preview greets its sample chatters every time
+    let seen; try { seen = new Set(sample ? [] : JSON.parse(localStorage.getItem(key) || "[]")); } catch { seen = new Set(); }
     const bots = new Set(String(c.hideBots || "").toLowerCase().split(/[\s,]+/).filter(Boolean)), q2 = [];
     let busy2 = false;
     const pumpW = () => {
@@ -322,7 +323,7 @@
     };
     liveChat(c.channel, m => {
       if (seen.has(m.login) || bots.has(m.login)) return;
-      seen.add(m.login); try { localStorage.setItem(key, JSON.stringify([...seen].slice(-3000))); } catch { /* fine */ }
+      seen.add(m.login); if (!sample) try { localStorage.setItem(key, JSON.stringify([...seen].slice(-3000))); } catch { /* fine */ }
       if (q2.length < 6) q2.push(m.name || m.login); pumpW();
     });
   }

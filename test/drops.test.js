@@ -47,7 +47,8 @@ test("promos: one blog being down does not hide the other, both down is an error
     const good = rss([["Giveaway time", "https://steelseries.com/blog/g", ""]]);
     const fetchImpl = async url => (url.includes("nvidia") || url.includes("steampowered") ? { ok: false, status: 503 } : { ok: true, text: async () => good });
     const r = await fetchNews({ fetchImpl });
-    assert.equal(r.items.length, 1); assert.equal(r.errors.length, NEWS_FEEDS.length - 1);
+    const down = NEWS_FEEDS.filter(f => /nvidia|steampowered/.test(f.url)).length;
+    assert.ok(r.items.length >= 1); assert.equal(r.errors.length, down); assert.ok(r.items.length <= NEWS_FEEDS.length - down);
     await assert.rejects(fetchNews({ fetchImpl: async () => ({ ok: false, status: 500 }) }), /NVIDIA.*SteelSeries.*Dead by Daylight/);
     assert.ok(NEWS_FEEDS.every(f => f.url.startsWith("https://")));
 });

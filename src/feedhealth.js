@@ -64,7 +64,7 @@ export function ownerNotice({ feature, serverName, channelId, channelName, info,
  * `guildInfo(id)` returns { name, ownerId, channelName(channelId) } for the log and the owner DM (or null when the bot can't see it).
  * `sendDm(userId, payload)` sends the owner notice.
  */
-export function createFeedHealth({ db, guildInfo = async () => null, sendDm = async () => { throw new Error("no dm"); }, log = () => {}, now = () => Date.now() }) {
+export function createFeedHealth({ db, guildInfo = async () => undefined, sendDm = async () => { throw new Error("no dm"); }, log = () => {}, now = () => Date.now() }) {
     const recKey = (feature, gid) => `feedfail:${feature}:${gid}`;
     const blockKey = (feature, gid) => `feedblock:${feature}:${gid}`;
     const read = (feature, gid) => { try { const v = db.getMeta(recKey(feature, gid)); return v ? JSON.parse(v) : null; } catch { return null; } };
@@ -77,12 +77,12 @@ export function createFeedHealth({ db, guildInfo = async () => null, sendDm = as
         const t = now();
         const prev = read(feature, guildId);
         const rec = { feature, guildId: String(guildId), channelId: channelId ? String(channelId) : null, count: (prev?.count ?? 0) + 1, since: prev?.since ?? t, last: t, short: info.short, why: info.why, permanent: info.permanent, notifiedAt: prev?.notifiedAt ?? null, owner: prev?.owner ?? null, name: prev?.name ?? null };
-        let gi = null;
+        let gi; // null: the bot isn't in that server; undefined: couldn't tell right now
         try { gi = await guildInfo(guildId, channelId); } catch { /* names are a nicety */ }
         if (gi?.name) rec.name = gi.name;
         // The bot can't see the server at all: it was removed. Nothing will ever post there, so rest for a month and say so once.
         // (If the bot is added back, unblockGuild lifts this straight away.)
-        if (info.permanent && !gi) {
+        if (info.permanent && gi === null) {
             db.setMeta(blockKey(feature, guildId), String(t + 30 * 24 * 3_600_000));
             const first = !prev?.gone; rec.gone = true; rec.why = "The bot isn't in that server anymore. Paused for a month, or until it's added back."; write(feature, guildId, rec);
             const line = `${FEATURES[feature]?.label ?? feature} for server ${guildId} paused for a month: the bot isn't in that server anymore. It picks back up if the bot is added again.`;

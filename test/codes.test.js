@@ -161,10 +161,11 @@ test("codes: a channel that vanished is skipped without stopping the other serve
     assert.ok(!db.codePost(1, "g1"), "it will be tried again next poll");
 });
 
+import { GAME_FAMILIES as ALL_FAMILIES, expandGames as allGames } from "../src/codesource.js";
 test("codes: settings are validated", () => {
     const db = openDb(":memory:");
     assert.throws(() => applyCodeSettings(db, "g1", { games: ["nope"] }), /not a game/);
-    assert.deepEqual(applyCodeSettings(db, "g1", { games: ["bl4", "bl3", "wonderlands", "blgoty", "bltps", "bl2", "genshin", "hsr", "zzz", "destiny2", "warframe"] }).games, [], "every game selected means no filter");
+    assert.deepEqual(applyCodeSettings(db, "g1", { games: ALL_FAMILIES.map(f => f.key) }).games, [], "every game selected means no filter");
     assert.deepEqual(applyCodeSettings(db, "g1", { games: ["bl2"], channel_id: "c9" }).games, ["bl2"]);
     assert.equal(db.getCodeSettings("g1").channel_id, "c9");
 });
@@ -199,7 +200,7 @@ test("codes: /codes latest lists working codes for anyone, settings need Manage 
     assert.match(cantPost.replies[0].content, /can't post/);
     assert.equal(db.getCodeSettings("g1").channel_id, "c1");
     await ui.handleCommand(interaction({ sub: "games", options: { game: "bl4", on: false } }));
-    assert.ok(!db.getCodeSettings("g1").games.includes("bl4") && db.getCodeSettings("g1").games.length === 10);
+    assert.ok(!db.getCodeSettings("g1").games.includes("bl4") && db.getCodeSettings("g1").games.length === allGames(ALL_FAMILIES.map(f => f.key)).length - 1);
     await ui.handleCommand(interaction({ sub: "ping", options: { role: { id: "r5" } } }));
     assert.equal(db.getCodeSettings("g1").role_id, "r5");
 });
@@ -292,12 +293,13 @@ test("hoyo: codes without an end date do not age out like old SHiFT codes", () =
 test("codes: the Borderlands games are one entry, and the HoYoverse games have their own art", async () => {
     const { GAME_FAMILIES, expandGames, gameByKey, gameArt } = await import("../src/codesource.js");
     const { describeGames, codeFamilies, codeView } = await import("../src/codes.js");
-    assert.deepEqual(GAME_FAMILIES.map(f => f.key), ["borderlands", "genshin", "hsr", "zzz", "destiny2", "warframe"]);
+    assert.deepEqual(GAME_FAMILIES.map(f => f.key).slice(0, 6), ["borderlands", "genshin", "hsr", "zzz", "destiny2", "warframe"]);
+    assert.equal(new Set(GAME_FAMILIES.map(f => f.key)).size, GAME_FAMILIES.length);
     assert.equal(expandGames(["borderlands"]).length, 6);
     assert.deepEqual(expandGames(["zzz", "bl4", "zzz"]), ["zzz", "bl4"]);
     assert.equal(describeGames(["bl4", "bl2", "genshin"]), "Borderlands, Genshin Impact");
     assert.equal(describeGames([]), "every game");
-    assert.equal(codeFamilies().length, 6);
+    assert.equal(codeFamilies().length, GAME_FAMILIES.length);
     // HoYoverse art is our own copy: a relative path for the site, the full address for Discord, nothing when there is no address
     for (const k of ["genshin", "hsr", "zzz"]) {
         assert.equal(gameArt(gameByKey(k), ""), `/img/codes/${k}.jpg`);
@@ -317,7 +319,7 @@ test("codes: picking Borderlands for a server turns on all six games", () => {
     const s = applyCodeSettings(db, "g1", { games: ["borderlands", "zzz"] });
     assert.equal(s.games.length, 7);
     assert.ok(!s.games.includes("genshin"));
-    assert.deepEqual(applyCodeSettings(db, "g1", { games: ["borderlands", "genshin", "hsr", "zzz", "destiny2", "warframe"] }).games, [], "everything is no filter");
+    assert.deepEqual(applyCodeSettings(db, "g1", { games: ALL_FAMILIES.map(f => f.key) }).games, [], "everything is no filter");
 });
 
 // ---------- Destiny 2 and Warframe ----------

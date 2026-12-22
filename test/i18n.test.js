@@ -40,7 +40,7 @@ test("command descriptions are localized for Discord without touching names, opt
             for (const [loc, text] of Object.entries(d.description_localizations ?? {})) assert.ok(text.length >= 1 && text.length <= 100, `${c.name} ${loc}`);
         }
     }
-    assert.ok(out.find(c => c.name === "language").description_localizations.ja);
+    assert.ok(out.find(c => c.name === "alerts").options.find(o => o.name === "language").description_localizations.ja);
     assert.ok(games.options.find(o => o.name === "menu").description_localizations.ko);
 });
 

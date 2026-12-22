@@ -29,7 +29,7 @@
           api("/api/servers/channels?guild=" + encodeURIComponent(guild.value)).catch(() => ({ channels: [] })),
           api("/api/servers/roles?guild=" + encodeURIComponent(guild.value)).catch(() => ({ roles: [] }))
         ]);
-        holder.replaceChildren(statsStrip(list.stats), pendingPanel(list.pending, id => api("/api/giveaways/remind", { guild_id: guild.value, key_id: id }), load), giveawayForm(ch.channels, ro.roles, list.settings, list.stepKinds || []), giveawayTable(list.giveaways, ro.roles), setupPanel(ch.channels, ro.roles, list.settings, list.blocked));
+        holder.replaceChildren(statsStrip(list.stats), pendingPanel(list.pending, id => api("/api/giveaways/remind", { guild_id: guild.value, key_id: id }), load), giveawayForm(ch.channels, ro.roles, list.settings, list.stepKinds || []), specialForm(ch.channels), giveawayTable(list.giveaways, ro.roles), setupPanel(ch.channels, ro.roles, list.settings, list.blocked));
       } catch (e) { holder.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
     }
 
@@ -152,6 +152,35 @@
         setTimeout(() => { panel.scrollIntoView({ behavior: "smooth", block: "start" }); toast("Your Creator Studio picture is set as the giveaway's image. Add any rules you want, then start it.", "ok"); }, 300);
       }
       return panel;
+    }
+
+    // Boss fights and supply crates: the quick, loud kinds of giveaway. Same prizes box as above, far fewer settings.
+    function specialForm(channels) {
+      const inp = (ph, max, type = "text", value = "") => h("input", { type, placeholder: ph, maxlength: String(max), value });
+      let kind = "boss";
+      const ch = select(channels.map(c => [c.id, "#" + c.name]), channels[0] && channels[0].id);
+      const keys = h("textarea", { placeholder: "Hades | AAAAA-BBBBB-CCCCC\nother: Signed poster", maxlength: "20000", autocomplete: "off", spellcheck: "false" });
+      const title = inp("Optional", 80), hp = inp("50", 4, "number", "50"), name = inp("A random one if blank", 60), length = inp("1h, 6h, 1d", 20, "text", "1h");
+      hp.min = "5"; hp.max = "5000";
+      const when = select([["", "Right now"], ["1h", "A surprise within 1 hour"], ["6h", "A surprise within 6 hours"], ["1d", "A surprise within a day"], ["3d", "A surprise within 3 days"], ["raid", "When someone raids my stream"], ["sub", "On the next sub or gift sub"], ["bits", "When someone cheers 500+ bits"]], "");
+      const where = select([["chat", "In the channel, with a Grab button"], ["town", "Hidden in the server's 3D Hometown"]], "chat");
+      const bossBox = h("div", {}, h("p", { class: "muted", text: "Everyone attacks the boss together. Every hit is an entry and crits count triple. Beat it before time runs out and the prizes are drawn; if it escapes, your keys come back to you." }),
+        h("div", { class: "row" }, field("Boss health (hits to beat it)", hp), field("Time to beat it", length), field("Boss name", name)));
+      const crateBox = h("div", { hidden: true }, h("p", { class: "muted", text: "A crate drops and the first people to grab it win. No raffle and no waiting. One prize per person." }),
+        h("div", { class: "row" }, field("When it drops", when), field("Where", where)));
+      const tabs = [["boss", "👹 Boss fight"], ["crate", "🎁 Supply crate"]].map(([k, label]) => h("button", { type: "button", class: "tab small" + (k === kind ? " active" : ""), "aria-pressed": String(k === kind), text: label, onclick: e => {
+        kind = k; bossBox.hidden = k !== "boss"; crateBox.hidden = k !== "crate"; go.textContent = k === "boss" ? "Start the fight" : "Drop the crate";
+        for (const t of tabs) { const on = t === e.currentTarget; t.classList.toggle("active", on); t.setAttribute("aria-pressed", String(on)); }
+      } }));
+      const go = h("button", { class: "btn green", type: "button", text: "Start the fight", onclick: () => busy(go, async () => {
+        const trig = ["raid", "sub", "bits"].includes(when.value);
+        const r = await api("/api/giveaways/special", { kind, guild_id: guild.value, channel_id: ch.value, keys: keys.value, title: title.value, hp: hp.value, name: name.value, length: length.value, within: trig ? "" : when.value, trigger: trig ? when.value : "", where: where.value });
+        keys.value = "";
+        toast(kind === "boss" ? `The boss has spawned (#${r.id}).` : r.armed ? `Crate #${r.id} is armed. It drops when that happens on your stream.` : r.scheduled ? `Crate #${r.id} is loaded. It drops at a surprise moment.` : `Crate #${r.id} just dropped.`, "ok");
+        load();
+      }) });
+      return h("details", { class: "panel" }, h("summary", {}, h("b", { text: "Boss fights and supply crates" }), h("span", { class: "muted small", text: "  Quick giveaways with a bit of chaos" })),
+        h("div", { class: "chips" }, tabs), bossBox, crateBox, field("Prizes (one per line)", keys), h("div", { class: "row" }, field("Channel", ch), field("Title", title)), h("p"), go);
     }
 
     // Change who can enter a giveaway that is already running. Blank pickers keep what is set; "Remove all rules" wipes them.

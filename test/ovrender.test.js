@@ -11,7 +11,10 @@ import { OVERLAY_KINDS, OVERLAY_THEMES, cleanConfig } from "../src/overlays.js";
 const PUBLIC = new URL("../public/", import.meta.url).pathname;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 
-test("every overlay draws in every theme without errors", { timeout: 180_000 }, async t => {
+// full-screen effects draw over the whole stream instead of in a card
+const CARDLESS = new Set(["emotes", "effects", "screen"]);
+
+test("every overlay draws in every theme without errors", { timeout: 400_000 }, async t => {
     const browser = await launchBrowser();
     if (!browser) return t.skip("no Chromium here");
     const server = createServer(async (req, res) => {
@@ -26,11 +29,12 @@ test("every overlay draws in every theme without errors", { timeout: 180_000 }, 
         for (const kind of OVERLAY_KINDS) for (const theme of OVERLAY_THEMES) {
             const c = cleanConfig(kind, { theme, target: 100, label: "Test" });
             await page.goto(`${base}/ov?demo=1&k=${kind}&c=${encodeURIComponent(JSON.stringify(c))}&v=${encodeURIComponent(JSON.stringify(kind === "scene" ? { children: [{ kind: "goal", config: cleanConfig("goal", { theme }), data: { current: 5, target: 100, pct: 5 } }] } : { current: 60 }))}`);
+            if (CARDLESS.has(kind)) { await page.waitForTimeout(250); continue; } // script errors still count
             await page.waitForSelector(".card", { timeout: 5000 }).catch(() => {});
+            await page.waitForFunction(() => (document.querySelector(".card")?.textContent ?? "").trim().length > 0, null, { timeout: 4000 }).catch(() => {}); // some fade in
             const text = await page.evaluate(() => (document.querySelector(".card")?.textContent ?? "").trim());
-            const cardless = !(await page.$(".card")); // full-screen effects (emote wall, screen effects) draw no card
-            if (!cardless) assert.ok(text.length > 0, `${kind} in ${theme} drew nothing`);
-            if (theme !== "classic" && !cardless) assert.ok(await page.evaluate(th => Boolean(document.querySelector(".card.t-" + th) || document.querySelector(".ov.scene")), theme), `${kind} did not take the ${theme} theme`);
+            assert.ok(text.length > 0, `${kind} in ${theme} drew nothing`);
+            if (theme !== "classic") assert.ok(await page.evaluate(th => Boolean(document.querySelector(".card.t-" + th) || document.querySelector(".ov.scene")), theme), `${kind} did not take the ${theme} theme`);
         }
         assert.deepEqual(errors, []);
     } finally { await browser.close(); server.close(); }

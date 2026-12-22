@@ -30,25 +30,32 @@ function fieldsFor(name, lines) {
     return out;
 }
 
-export function arcadeMenu({ publicUrl = null } = {}) {
+const inGroup = gid => Object.entries(GAMES).filter(([, g]) => g.group === gid);
+
+/**
+ * The /together arcade message. Discord allows 5 rows of 5 buttons and 6,000 characters of embed, and there are more games than that,
+ * so it shows one group at a time: the dropdown switches group, and each game in it has its launch button.
+ */
+export function arcadeMenu({ publicUrl = null, group = null } = {}) {
     const base = publicUrl ? String(publicUrl).replace(/\/$/, "") : null;
+    const groups = Object.keys(GROUPS).filter(g => inGroup(g).length);
+    const cur = groups.includes(group) ? group : groups[0];
     const embed = {
         color: 0x3ddc97,
         author: { name: "Steam Value Checker · Activities" },
         title: `${emojiText("arcade")} Game Night Arcade`,
-        description: "Party games you play together right inside a voice channel. Join a voice channel, then tap a game below to launch it or the 🚀 **Activities** button in the call. Everyone in the channel can jump in.",
+        description: `${Object.keys(GAMES).length} party games you play together right inside a voice channel. Join one, pick a kind of game from the dropdown, then tap a game to launch it. Everyone in the channel can jump in.`,
         fields: [
-            ...Object.entries(GROUPS).flatMap(([gid, label]) => fieldsFor(label, Object.entries(GAMES).filter(([, g]) => g.group === gid).map(([id, g]) => `${emojiText(id)} **${g.name}**: ${g.blurb}`))),
+            ...fieldsFor(GROUPS[cur], inGroup(cur).map(([id, g]) => `${emojiText(id)} **${g.name}**: ${g.blurb}`)),
+            { name: "Also in the Arcade", value: groups.filter(g => g !== cur).map(g => `**${GROUPS[g]}:** ${inGroup(g).map(([, x]) => x.name).join(", ")}`).join("\n").slice(0, 1024), inline: false },
             { name: "🔗 Share a game", value: Object.entries(LAUNCH_LINKS).map(([id, link]) => `${emojiText(id)} [${GAMES[id]?.name ?? "Whole Arcade"}](${ACTIVITY_LINK}${link})`).join(" · "), inline: false },
-            { name: "🤖 No crowd? No problem", value: "Add up to 5 bots from the lobby to try any game, even on your own.", inline: false },
-            { name: "❓ Trivia in a text channel", value: "Not in a call? `/together trivia` starts Arcade trivia right in this channel. It earns Arcade XP and counts toward prizes too.", inline: false },
-            { name: "🏆 Bragging rights", value: "Every game counts toward this server's Arcade leaderboard. Up to 16 players, with real games and prices from Steam.", inline: false }
+            { name: "Good to know", value: "🤖 On your own? Add up to 5 bots from the lobby.\n❓ Not in a call? `/together trivia` runs trivia in this channel.\n🏆 Every game counts toward this server's Arcade leaderboard.", inline: false }
         ],
         ...(base ? { thumbnail: { url: `${base}/logo.png` } } : {}),
         footer: { text: "Game Night Arcade · a Discord Activity by Steam Value Checker" }
     };
-    const buttons = Object.entries(GAMES).map(([id, g]) => ({ type: 2, style: 3, label: g.name, emoji: emojiObj(id), custom_id: `arcade:${id}` }));
-    const rows = [];
+    const buttons = inGroup(cur).slice(0, 20).map(([id, g]) => ({ type: 2, style: 3, label: g.name, emoji: emojiObj(id), custom_id: `arcade:${id}` }));
+    const rows = [{ type: 1, components: [{ type: 3, custom_id: "arcadegroup", placeholder: "Pick a kind of game", options: groups.map(g => ({ label: GROUPS[g].slice(0, 100), value: g, description: inGroup(g).map(([, x]) => x.name).join(", ").slice(0, 100), default: g === cur })) }] }];
     for (let i = 0; i < buttons.length; i += 5) rows.push({ type: 1, components: buttons.slice(i, i + 5) });
     return { embeds: [embed], components: rows };
 }
@@ -69,6 +76,10 @@ export function createArcadeHandlers({ publicUrl = null, log = () => {} } = {}) 
         /** /together arcade: the menu, posted in the channel for everyone. */
         async handleCommand(i) {
             await i.reply(arcadeMenu({ publicUrl }));
+        },
+        /** The group dropdown: the same message, showing that group's games. */
+        async handleGroup(i) {
+            await i.update(arcadeMenu({ publicUrl, group: i.values?.[0] }));
         },
         /** A Quick Launch button: the Activity opens for whoever pressed it. Its custom id tells the Activity which game to pick. */
         async handleButton(i) {

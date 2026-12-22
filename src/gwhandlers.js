@@ -8,6 +8,7 @@ import { UserError } from "./errors.js";
 import { parseRegions, describeRegions } from "./gwregion.js";
 import { fetchDiscordFile, VIDEO_TYPES, MEDIA_MAX_BYTES } from "./gwmedia.js";
 import { parseKeys, parseDuration, parseColor, parseImageUrl, cleanText } from "./gwparse.js";
+import { bossDraft, crateDraft } from "./gwspecial.js";
 import { ID, keyMessage, infoPayload } from "./gwrender.js";
 
 const DRAFT_MS = 15 * 60_000;
@@ -111,13 +112,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         needManager(i);
         const o = i.options, ch = o.getChannel("channel") ?? i.channel;
         if (!ch || ![0, 5].includes(ch.type)) throw new UserError("Pick a text channel for the fight.");
-        const name = cleanText(o.getString("name"), 60);
-        const draft = {
-            boss: { max: o.getInteger("hp") ?? 50, name }, guild_id: i.guildId, channel_id: ch.id, host_id: i.user.id,
-            title: cleanText(o.getString("title"), 80) ?? "👹 Boss fight", button_label: "Attack",
-            description: "A boss is guarding the loot. **Hit Attack to fight it.** Every hit is an entry, and crits count triple. Take it down together before the timer runs out, or it escapes with everything.",
-            duration_ms: parseDuration(o.getString("length") ?? "1h"), claim_hours: 48
-        };
+        const draft = bossDraft({ guildId: i.guildId, channelId: ch.id, hostId: i.user.id, hp: o.getInteger("hp"), name: o.getString("name"), title: o.getString("title"), length: o.getString("length") });
         const nonce = stash({ draft, userId: i.user.id, guildId: i.guildId });
         await i.showModal({
             custom_id: `${ID.keysModal}:${nonce}`, title: "The boss's loot",
@@ -133,29 +128,7 @@ export function createGiveawayHandlers({ db, giveaways, now = () => Date.now() }
         needManager(i);
         const o = i.options, ch = o.getChannel("channel") ?? i.channel;
         if (!ch || ![0, 5].includes(ch.type)) throw new UserError("Pick a text channel for the crate to drop in.");
-        const within = o.getString("within");
-        const windowMs = within ? parseDuration(within, { min: 0 }) : 0;
-        if (windowMs > 7 * 86400_000) throw new UserError("Keep the drop window to a week or less.");
-        const inTown = o.getString("where") === "town";
-        // Armed: it waits, hidden, until something happens on the host's Twitch stream.
-        const trig = o.getString("trigger");
-        let trigger = null;
-        if (trig) {
-            const tw = (db.allStreamLinks?.() ?? []).find(l => l.platform === "twitch" && l.user_id === i.user.id && l.guild_id === i.guildId) ?? (db.allStreamLinks?.() ?? []).find(l => l.platform === "twitch" && l.user_id === i.user.id);
-            if (!tw) throw new UserError("Link your Twitch channel first (`/server stream`), so I know whose stream to watch.");
-            trigger = { type: trig, channel: String(tw.handle).toLowerCase(), min: trig === "bits" ? 500 : 0 };
-        }
-        const draft = {
-            crate: inTown ? "town" : true, guild_id: i.guildId, channel_id: ch.id, host_id: i.user.id,
-            title: cleanText(o.getString("title"), 80) ?? (inTown ? "🗺️ Hidden crate" : "🎁 Supply crate"), button_label: inTown ? "Find it in Hometown" : "Grab it!",
-            description: inTown
-                ? `A supply crate dropped somewhere in this server's **Hometown**. Follow the beam of light and walk right into it. **First to reach it wins.**\n[Open Hometown](https://steamvaluechecker.com/town/${i.guildId})`
-                : "A supply crate just dropped. **First to grab it wins.** No raffle, no waiting, just be quick.",
-            duration_ms: 24 * 3600_000, claim_hours: 48, color: 0xffb02e,
-            // A surprise: somewhere inside the window, nobody knows when. Not even the host.
-            start_in_ms: trigger ? 30 * 86400_000 : windowMs ? Math.floor(Math.random() * windowMs) : 0,
-            ...(trigger ? { trigger } : {})
-        };
+        const draft = crateDraft({ db, guildId: i.guildId, channelId: ch.id, hostId: i.user.id, title: o.getString("title"), within: o.getString("within"), trigger: o.getString("trigger"), where: o.getString("where") });
         const nonce = stash({ draft, userId: i.user.id, guildId: i.guildId });
         await i.showModal({
             custom_id: `${ID.keysModal}:${nonce}`, title: "What's in the crate?",

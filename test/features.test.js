@@ -443,11 +443,11 @@ test("the alert wins board ranks opted-in members by games caught on sale", asyn
 
 test("every slash command has a dashboard counterpart", async () => {
     const { readFileSync } = await import("node:fs");
-    const server = readdirSync(new URL("../src/dashboard/", import.meta.url)).filter(f => f === "server.js" || f.endsWith("routes.js")).map(f => readFileSync(new URL(`../src/dashboard/${f}`, import.meta.url), "utf8")).join("\n");
+    const server = readdirSync(new URL("../src/dashboard/", import.meta.url)).filter(f => f === "server.js" || f === "shortlinks.js" || f.endsWith("routes.js")).map(f => readFileSync(new URL(`../src/dashboard/${f}`, import.meta.url), "utf8")).join("\n");
     const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
     // command or command/subcommand -> a dashboard route (or page) that does the same job
     const MAP = {
-        "steam/wrapped": "GET /api/steam/wrapped", "community/links": "POST /api/community/places", "community/milestones": "POST /api/community/places", "mod/stats": "GET /api/mod/stats", "mod/appeals": "POST /api/mod/appeals/decide", "mod/settings": "POST /api/mod/settings",
+        "steam/wrapped": "GET /api/steam/wrapped", "steam/inventory": "GET /api/inventory", "steam/pricealert": "POST /api/pricealerts", "giveaway/repost": "POST /api/giveaways/repost", "giveaway/boss": "POST /api/giveaways/special", "giveaway/crate": "POST /api/giveaways/special", town: "/api/towns", "workshop/follow": "POST /api/workshop/follow", "workshop/unfollow": "POST /api/workshop/unfollow", "workshop/list": "GET /api/workshop", "workshop/games": "GET /api/workshop/games", "links/shorten": "POST /api/shortlinks", "links/list": "GET /api/shortlinks", "community/links": "POST /api/community/places", "community/milestones": "POST /api/community/places", "mod/stats": "GET /api/mod/stats", "mod/appeals": "POST /api/mod/appeals/decide", "mod/settings": "POST /api/mod/settings",
         "rolemenu/create": "POST /api/tools/rolemenu", "rolemenu/add": "POST /api/tools/rolemenu", "rolemenu/remove": "POST /api/tools/rolemenu", "rolemenu/delete": "POST /api/tools/rolemenu", "rolemenu/list": "GET /api/tools",
         "starboard/setup": "POST /api/tools/starboard", "starboard/off": "POST /api/tools/starboard", "starboard/status": "GET /api/tools",
         "suggestions/setup": "POST /api/tools/suggest", "suggestions/decide": "POST /api/tools/suggest", "suggestions/list": "GET /api/tools",
@@ -597,7 +597,7 @@ test("commands: personal ones can be installed on an account, server ones stay i
     const block = src.slice(src.indexOf("export const commands"));
     const personal = block.match(/\.\.\.\[([^\]]*)\]\.map\(everywhere\)/)?.[1].split(",").map(s => s.trim());
     const server = block.match(/\.\.\.\[([^\]]*)\]\.map\(serverOnly\)/)?.[1].split(",").map(s => s.trim());
-    assert.deepEqual(personal.sort(), ["about", "alerts", "bug", "bundle", "canirunCmd", "changelog", "codes", "currency", "dashCmd(\"dash\")", "dashCmd(\"dashboard\")", "feature", "fixmatch", "freegames", "friendCmd", "grabberAd", "guidesCmd", "help", "languageCmd", "library", "linksCmd", "mydata", "privacy", "profileCmd", "profilecard", "publicpage", "redeem", "regions", "remindCmd", "saleprep", "sales", "status", "steam", "support", "supporterCmd", "value", "vote", "watch", "wishlist"]);
+    assert.deepEqual(personal.sort(), ["about", "alerts", "bug", "bundle", "canirunCmd", "changelog", "codes", "currency", "dashCmd(\"dash\")", "dashCmd(\"dashboard\")", "feature", "fixmatch", "freegames", "friendCmd", "grabberAd", "guidesCmd", "help", "languageCmd", "library", "linksCmd", "mydata", "privacy", "profileCmd", "profilecard", "publicpage", "redeem", "regions", "remindCmd", "saleprep", "sales", "status", "steam", "support", "supporterCmd", "value", "vote", "watch", "wishlist", "workshopCmd"]);
     assert.deepEqual(server.sort(), ["alertchannel", "arcadeCmd", "bumpCmd", "clubCmd", "community", "compare", "coop", "emojiCmd", "features", "gamenight", "giveaway", "insightsCmd", "invitesCmd", "lbRefresh", "levels", "lfgCmd", "memesCmd", "modCmd", "musicCmd", "nowplayingCmd", "pactCmd", "playCmd", "playerCmd", "pledgeCmd", "pollCmd", "promos", "rank", "rolemenuCmd", "santaCmd", "setup", "shopCmd", "splitCmd", "starboardCmd", "streamCmd", "suggestCmd", "suggestionsCmd", "tagCmd", "tagsCmd", "tempvoiceCmd", "tournamentCmd", "townCmd", "triviaCmd"]);
     const dmToo = block.match(/\.\.\.\[([^\]]*)\]\.map\(serverOrDm\)/)?.[1].split(",").map(s => s.trim());
     assert.deepEqual(dmToo.sort(), ["calendarCmd", "leaderboard", "serverlist", "serverstats"]);
@@ -845,8 +845,8 @@ test("help is a set of pages that name every command, and the registered command
         }
     }
     // folding must not lose anything: every old command is reachable
-    const reach = new Set(hubCommands.flatMap(j => ["games", "me", "together", "server", "manage", "bot"].includes(j.name) ? j.options.map(o => o.name) : [j.name]));
-    for (const c of commands) if (c.name !== "dash") assert.ok(reach.has(c.name), `/${c.name} fell out of the grouped commands`);
+    const reach = new Set(hubCommands.flatMap(j => ["games", "me", "tools", "together", "server", "manage", "bot"].includes(j.name) ? j.options.map(o => o.name) : [j.name]));
+    for (const c of commands) if (!["dash", "language"].includes(c.name)) assert.ok(reach.has(c.name), `/${c.name} fell out of the grouped commands`);
 });
 
 test("the currency list fits a Discord choice menu (25 max) with unique codes", async () => {

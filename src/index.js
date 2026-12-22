@@ -313,7 +313,9 @@ const notifier = createNotifier({ db, discord, push });
 const feedHealth = createFeedHealth({
     db, log: m => console.warn(`[feeds] ${m}`), sendDm: (id, p) => discord.sendDm(id, p),
     guildInfo: async (gid, cid) => {
-        const g = client.guilds.cache.get(String(gid)) ?? await client.guilds.fetch(String(gid)).catch(() => null);
+        // null means the bot really was removed; undefined means Discord just didn't answer, which must not pause a server's posts for a month
+        const g = client.guilds.cache.get(String(gid)) ?? await client.guilds.fetch(String(gid)).catch(e => ([10004, 50001].includes(Number(e?.code)) ? null : undefined));
+        if (g === undefined) return undefined;
         return g ? { name: g.name, ownerId: g.ownerId, channelName: cid ? (g.channels.cache.get(String(cid))?.name ?? null) : null } : null;
     }
 });
@@ -1297,6 +1299,7 @@ async function onInteraction(i, again = false) {
     if (i.isButton() && i.customId.startsWith("trivia:")) return triviaUi.handleButton(i);
     if (i.isButton() && i.customId.startsWith("hilo:")) return hiloUi.handleButton(i);
     if (i.isButton() && i.customId.startsWith("arcade:")) return arcadeUi.handleButton(i);
+    if (i.isStringSelectMenu?.() && i.customId === "arcadegroup") return arcadeUi.handleGroup(i);
     if (i.isButton() && i.customId.startsWith("gw_")) return gw.handleButton(i);
     if (i.isModalSubmit() && i.customId.startsWith("gw_")) return gw.handleModal(i);
     if (i.isButton() && i.customId.startsWith(`${STOP_ID}:`)) {
