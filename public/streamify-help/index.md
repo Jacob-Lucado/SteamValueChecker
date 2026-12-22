@@ -13,6 +13,7 @@
 - [Twitch setup](Twitch-setup): link your channel
 - [Song requests](Song-requests): channel points and `!ssr`
 - [Requests from every source](Every-source): Spotify, YouTube Music and SoundCloud links in one queue
+- [Find a song](Find-a-song): search your own music and online, and requests by name with SoundCloud
 - [Queue rules](Queue-rules): take turns, no repeats, and Apple Music or Deezer links
 - [Linking Steam Value Checker](Steam-Value-Checker-link): sign in, overlays and stats
 

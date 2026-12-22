@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.316", date: "2026-12-22", title: "Streamify 1.10.0: find any song", items: [
+        "**Find a song:** one search over your own music, YouTube Music and Spotify, with an Add button on each song.",
+        "**Requests by name with SoundCloud:** viewers can type a song's name, and it's found in the streamer's likes, favorites and history.",
+    ] },
     { version: "2026.12.315", date: "2026-12-22", title: "Streamify 1.9.0: any music link, and taking turns", items: [
         "**Any music link works:** viewers can send Apple Music, Deezer, TIDAL, Shazam or Bandcamp links, and the same song plays on Spotify or YouTube Music.",
         "**Take turns:** someone's second song waits until everyone else's first has played.",

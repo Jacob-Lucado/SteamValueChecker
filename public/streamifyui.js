@@ -280,6 +280,7 @@
           feat("🎵", "Now playing on stream", "Shows the song you're playing from Spotify, YouTube Music or SoundCloud, with the cover and a progress bar. Works in OBS, Streamlabs, Meld and other streaming apps.", "Sign in to add the overlay"),
           feat("💬", "Song requests from chat", "Viewers type !sr with a song name or link, or spend channel points. Streamify finds it, checks your rules and lines it up.", null),
           feat("🔀", "Every source, one queue", "Viewers send Spotify, YouTube Music or SoundCloud links, whichever player you use. Your music pauses for their song and carries on after, and the overlay says where it's from. On Windows.", null),
+          feat("🔎", "Find any song", "One search over your SoundCloud likes, favorites, history, YouTube Music and Spotify. Viewers can ask for your SoundCloud songs by name too. On Windows.", null),
           feat("🔗", "Any music link", "Apple Music, Deezer, TIDAL, Shazam or Bandcamp: viewers send what they have, and the same song plays on your Spotify or YouTube Music. They can take turns, and songs don't have to repeat. On Windows.", null),
           feat("📺", "Video requests", "Viewers send a YouTube video with !video, you say yes, and it plays on your stream. It can show the video of your YouTube Music songs too. On Windows.", "Sign in to show it on stream"),
           feat("🌐", "Your own request page", "A page on this site where viewers sign in with Discord and send songs straight to the app, even if they never open chat.", "Sign in to get your page"),

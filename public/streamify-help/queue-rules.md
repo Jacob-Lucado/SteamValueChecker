@@ -34,7 +34,7 @@ Viewers don't need the same music app as you. Streamify reads the song's name fr
 
 A link to an album, a playlist or an artist gets a reply asking for one song.
 
-This needs Spotify or YouTube Music, as your player or as a [request source](Every-source), because SoundCloud can't look songs up by name. Now and then the name finds another version of the song. To stop looking songs up, switch off **Any music link works**.
+This works best with Spotify or YouTube Music on, as your player or as a [request source](Every-source). With only SoundCloud, the song has to be in [your own music](Find-a-song). Now and then the name finds another version of the song. To stop looking songs up, switch off **Any music link works**.
 
 ---
 

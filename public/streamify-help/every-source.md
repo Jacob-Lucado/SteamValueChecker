@@ -35,7 +35,7 @@ The browser companion can't be paused, so it can't take guests.
 
 ## What viewers send
 
-A link goes to where it's from. If that source is off, or it's a link from Apple Music, Deezer or TIDAL, the same song plays on Spotify or YouTube Music: see [Queue rules](Queue-rules). A song's name, without a link, goes to your own player. If your player can't look up names (SoundCloud, VLC and so on), it goes to Spotify when that's linked, or to YouTube Music when Pear is open.
+A link goes to where it's from. If that source is off, or it's a link from Apple Music, Deezer or TIDAL, the same song plays on Spotify or YouTube Music: see [Queue rules](Queue-rules). A song's name, without a link, goes to your own player. If your player can't look up names (SoundCloud, VLC and so on), [your own music](Find-a-song) is tried first, then Spotify when that's linked, or YouTube Music when Pear is open.
 
 Streamify tells the viewer in chat when a song can't play. Some SoundCloud songs are only 30-second previews, for example. Another upload of the same song often works. If a player gets closed, its requests wait in the queue until it's open again.
 
