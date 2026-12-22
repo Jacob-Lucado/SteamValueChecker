@@ -34,6 +34,18 @@ It watches how lively chat is compared to your usual, and counts subs, cheers an
 
 Near the end of a song it adds one that fits. Song requests always go first. Turn on **Let chat vote between three** and [chat picks the song](Crowd#chat-picks-the-next-song) instead.
 
+## Music for a game or a scene
+
+Boss music for one game, quiet songs on your starting screen. With the DJ on:
+
+1. On **Co-host**, press **Add a game or scene**.
+2. Pick a game that's open right now, or one of your OBS scenes. Scenes need OBS connected on the Actions page.
+3. Pick the favorites list to play from.
+
+While it's on, that list goes before the mood. A scene wins over a game. Turn on **Change the song right away** if you don't want to wait for the current song to finish. Song requests are never skipped for it.
+
+A game you added also becomes a chapter in your moments when you open it while live.
+
 ## Moments
 
 Every song and highlight of your stream, with the time it happened. It starts by itself when you go live, and marks a moment when chat goes wild. You can mark one too, with the button, a shortcut, your voice, or `!moment` and a name in chat (you, and mods if you allow it).

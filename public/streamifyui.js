@@ -293,6 +293,7 @@
           feat("⚔️", "Boss fights", "A monster shows up on stream and chat takes it down together. Every message is a hit, subs and cheers hit harder, and the top fighter picks the next song. On Windows.", "Sign in to show it on stream"),
           feat("🎯", "Name that tune", "A music quiz with your own music. The song hides on your overlays until someone in chat gets it, with points, hints and a scoreboard. On Windows.", null),
           feat("🥊", "Walk-up music", "Your regulars get an entrance on stream: their name in lights and their own sound the first time they chat. On Windows.", null),
+          feat("🕹️", "Music that follows your game", "Give each game or OBS scene its own list, and the music switches when it opens or goes live. On Windows.", null),
           feat("🗳️", "Chat picks what's next", "Three songs from your favorites with covers and live bars on stream, and chat votes 1, 2 or 3. On Windows.", "Sign in to show it on stream"),
           feat("💜", "Know your regulars", "Streaks, ranks and a card for every viewer with !me, so the people who always show up get noticed. On Windows.", null),
           feat("🖼️", "A poster for every stream", "A picture of the night with the top songs, the hype and who won the games, ready for your Discord. On Windows.", null),

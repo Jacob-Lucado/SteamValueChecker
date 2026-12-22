@@ -18,6 +18,7 @@ Make things happen by themselves. An Action has something that starts it and a l
 - **Music:** a new song, or a song request
 - **You:** a keyboard shortcut, something you say, or a Stream Deck
 - **Time:** every few minutes, or when a countdown ends
+- **Games:** a game or program opens or closes
 - **OBS:** when the scene changes
 
 ## What it can do
@@ -37,6 +38,7 @@ Make things happen by themselves. An Action has something that starts it and a l
 | `%input%` | What they typed after the command |
 | `%song%` and `%artist%` | What's playing |
 | `%raider%` and `%viewers%` | Who raided, and with how many |
+| `%game%` | The game that opened or closed |
 | `%counter:Deaths%` | A counter's number |
 | `%timer:Break%` | A timer's time |
 
