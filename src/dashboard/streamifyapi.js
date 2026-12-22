@@ -637,7 +637,7 @@ function draw(d){
   last=d;$("state").replaceChildren();var st=el("span","chip "+(d.open&&d.live?"on":"off"),d.open?(d.live?"Open":"Paused"):"Closed");$("state").append(st);
   $("sub").textContent="";
   if(d.channel){var a=el("a",null,"twitch.tv/"+d.channel);a.href="https://twitch.tv/"+d.channel;a.target="_blank";a.rel="noopener";$("sub").append("Send a song to ",a,". ")}
-  $("sub").append(d.open?(d.live?"Pick something good!":"Requests open again when the streamer starts playing music."):"The streamer has requests turned off right now.");
+  $("sub").append(d.open?(d.live?(d.note||"Pick something good!"):"Requests open again when the streamer starts playing music."):"The streamer has requests turned off right now.");
   if(d.now){$("nowcard").hidden=false;var w=el("div");w.append(el("b",null,d.now.title),el("span",null,d.now.artist||""));if(d.now.requester)w.append(el("div","req","requested by "+d.now.requester));$("now").replaceChildren(art(d.now.cover),w)}else $("nowcard").hidden=true;
   if(!busy){var ask=$("ask");ask.replaceChildren();
     if(!d.signedIn){var p=el("p","hint","Sign in with Discord so the streamer knows who asked (and to keep spam out).");var b=el("a","btn","Sign in with Discord");b.href="/auth/login?next=sfyreq-"+id;ask.append(b,p)}

@@ -172,6 +172,19 @@ export function streamifyStore({ run, get, all, clean, now }) {
         /** Saves chat's votes on the most recent play of a song. */
         rateStreamifyPlay(userId, title, likes, dislikes) { run("UPDATE streamify_plays SET likes = ?, dislikes = ? WHERE rowid = (SELECT rowid FROM streamify_plays WHERE user_id = ? AND title = ? ORDER BY at DESC LIMIT 1)", Math.max(0, Math.min(100000, likes | 0)), Math.max(0, Math.min(100000, dislikes | 0)), String(userId), String(title).slice(0, 300)); },
         streamifyRecent(userId, limit = 5) { return all("SELECT at, title, artist, requester, cover FROM streamify_plays WHERE user_id = ? ORDER BY at DESC LIMIT ?", String(userId), limit).map(clean); },
+        /** Numbers for the Stats tab. offsetMin is the streamer's own clock, so "busiest hour" means their hour. */
+        streamifyInsights(userId, sinceMs, offsetMin = 0) {
+            const u = String(userId), shift = Math.max(-840, Math.min(840, offsetMin | 0)) * 60_000;
+            const t = get("SELECT COUNT(*) AS plays, COUNT(NULLIF(requester, '')) AS requests, COUNT(DISTINCT lower(title) || char(31) || lower(artist)) AS songs, COUNT(DISTINCT lower(NULLIF(requester, ''))) AS people, COUNT(DISTINCT CAST((at + ?) / 86400000 AS INTEGER)) AS days FROM streamify_plays WHERE user_id = ? AND at >= ?", shift, u, sinceMs);
+            const hours = new Array(24).fill(0), weekdays = new Array(7).fill(0);
+            for (const r of all("SELECT CAST((at + ?) / 3600000 AS INTEGER) % 24 AS h, COUNT(*) AS n FROM streamify_plays WHERE user_id = ? AND at >= ? GROUP BY h", shift, u, sinceMs)) hours[r.h] = r.n;
+            for (const r of all("SELECT (CAST((at + ?) / 86400000 AS INTEGER) + 4) % 7 AS d, COUNT(*) AS n FROM streamify_plays WHERE user_id = ? AND at >= ? GROUP BY d", shift, u, sinceMs)) weekdays[r.d] = r.n; // day 0 was a Thursday
+            return {
+                ...clean(t), hours, weekdays,
+                artists: all("SELECT MAX(artist) AS name, COUNT(*) AS plays FROM streamify_plays WHERE user_id = ? AND at >= ? AND artist <> '' GROUP BY lower(artist) ORDER BY plays DESC LIMIT 10", u, sinceMs).map(clean),
+                loved: all("SELECT MAX(title) AS title, MAX(artist) AS artist, MAX(cover) AS cover, SUM(likes) AS likes, SUM(dislikes) AS dislikes FROM streamify_plays WHERE user_id = ? AND at >= ? GROUP BY lower(title), lower(artist) HAVING SUM(likes) > 0 ORDER BY SUM(likes) - SUM(dislikes) DESC LIMIT 5", u, sinceMs).map(clean)
+            };
+        },
         streamifyPlayCount(userId, sinceMs = 0) { return Number(get("SELECT COUNT(*) AS n FROM streamify_plays WHERE user_id = ? AND at >= ?", String(userId), sinceMs)?.n ?? 0); },
         clearStreamifyHistory(userId) { run("DELETE FROM streamify_plays WHERE user_id = ?", String(userId)); },
         // ----- song requests from the web request page: the app takes them, adds them, and reports back -----
@@ -212,6 +225,9 @@ export function streamifyStore({ run, get, all, clean, now }) {
             run(`INSERT INTO streamify_viewers (user_id, name_key, note, tags, updated) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(user_id, name_key) DO UPDATE SET note = excluded.note, tags = excluded.tags, updated = excluded.updated`, String(userId), k, String(note ?? "").slice(0, 1000), t, now());
         },
+        /** The latest requests from the web page, for the streamer, with whether each one made it. */
+        webRequestLog(userId, limit = 25) { return all("SELECT id, by_id, by_name, track, status, message, created FROM streamify_webreq WHERE user_id = ? ORDER BY id DESC LIMIT ?", String(userId), limit).map(clean); },
+        dropWebRequestsBy(userId, byId) { run("DELETE FROM streamify_webreq WHERE user_id = ? AND by_id = ? AND status = 'pending'", String(userId), String(byId)); },
         pendingWebRequests(userId) { return Number(get("SELECT COUNT(*) AS n FROM streamify_webreq WHERE user_id = ? AND status IN ('pending', 'taken')", String(userId)).n); },
         clearWebRequests(userId) { run("DELETE FROM streamify_webreq WHERE user_id = ? AND status IN ('pending', 'taken')", String(userId)); },
         pruneStreamify(at = now()) {

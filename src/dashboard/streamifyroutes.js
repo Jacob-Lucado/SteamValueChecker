@@ -5,7 +5,12 @@ import { HttpError } from "./http.js";
 const DAY = 86400_000;
 const dayStart = ms => Math.floor(ms / DAY) * DAY;
 
+const MAX_BLOCKED = 200;
+
 export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.now(), latestRelease, appLogin = null }) {
+    // viewers kept off the web request page: [{ id, name }]
+    const blocked = userId => { try { const v = JSON.parse(db.getMeta(`sfyreqblock:${userId}`) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+    const requestNote = userId => db.getMeta(`sfyreqnote:${userId}`) || "";
     const top = (userId, field, since, limit) => db.streamifyTop(userId, field, since, limit).map(r => {
         if (field === "requester") return { name: r.k, plays: r.n };
         const [title, artist] = String(r.k).split("\u001f");
@@ -27,7 +32,7 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
                 plays30: db.streamifyPlayCount(userId, t - 30 * DAY), playsAll: db.streamifyPlayCount(userId, 0),
                 songs: top(userId, "song", t - 30 * DAY, 10), requesters: top(userId, "requester", t - 30 * DAY, 10)
             },
-            webreq: { on: db.getMeta(`sfyreq:${userId}`) === "1", limit: Number(db.getMeta(`sfyreqlim:${userId}`)) || 3, path: l?.uuid ? `/streamify/request/${l.uuid}` : null, pending: db.pendingWebRequests(userId) },
+            webreq: { on: db.getMeta(`sfyreq:${userId}`) === "1", limit: Number(db.getMeta(`sfyreqlim:${userId}`)) || 3, path: l?.uuid ? `/streamify/request/${l.uuid}` : null, pending: db.pendingWebRequests(userId), note: requestNote(userId), log: db.webRequestLog(userId, 25).map(r => ({ id: r.id, by: r.by_id, name: r.by_name.replace(/ \(web\)$/, ""), track: r.track, status: r.status, message: r.message, at: r.created })), blocked: blocked(userId) },
             setlist: { on: db.getMeta(`sfyset:${userId}`) === "1", path: l?.uuid ? `/streamify/setlist/${l.uuid}` : null },
             chat: { on: db.getMeta(`sfychat:${userId}`) === "1", channel: (db.allStreamLinks?.() ?? []).find(x => x.user_id === String(userId) && x.platform === "twitch")?.handle ?? null },
             days: db.streamifyDays(userId, dayStart(t) - 89 * DAY).map(d => ({ day: new Date(d.day * DAY).toISOString().slice(0, 10), plays: d.plays, requests: d.requests }))
@@ -98,6 +103,11 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
             for (const p of plays) if (p.requester) people.set(p.requester, (people.get(p.requester) ?? 0) + 1);
             return { day: d, plays, requesters: [...people].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, n]) => ({ name, plays: n })) };
         },
+        "GET /api/streamify/stats": async (req, _b, url) => {
+            const s = session(req), days = Number(url.searchParams.get("days"));
+            const since = [7, 30, 90].includes(days) ? now() - days * DAY : 0;
+            return { ...db.streamifyInsights(s.userId, since, Number(url.searchParams.get("tz")) || 0), top: top(s.userId, "song", since, 15), requesters: top(s.userId, "requester", since, 15) };
+        },
         "POST /api/streamify/history/clear": async req => {
             const s = session(req);
             db.clearStreamifyHistory(s.userId);
@@ -114,6 +124,18 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
             if (body.on !== undefined) db.setMeta(`sfyreq:${s.userId}`, body.on ? "1" : "0");
             if (body.limit !== undefined) db.setMeta(`sfyreqlim:${s.userId}`, String([1, 2, 3, 5, 10].includes(Number(body.limit)) ? Number(body.limit) : 3));
             if (body.clear) db.clearWebRequests(s.userId);
+            if (body.note !== undefined) db.setMeta(`sfyreqnote:${s.userId}`, String(body.note ?? "").replace(/\s+/g, " ").trim().slice(0, 200));
+            if (body.block !== undefined) {
+                // only someone who has actually sent a request here can be blocked, so the name comes from us and not the browser
+                const who = db.webRequestLog(s.userId, 200).find(r => r.by_id === String(body.block));
+                if (!who) throw new HttpError(404, "That viewer hasn't sent a request lately.");
+                const list = blocked(s.userId).filter(b => b.id !== who.by_id);
+                if (list.length >= MAX_BLOCKED) throw new HttpError(400, `You can block up to ${MAX_BLOCKED} viewers. Unblock someone first.`);
+                list.push({ id: who.by_id, name: who.by_name.replace(/ \(web\)$/, "") });
+                db.setMeta(`sfyreqblock:${s.userId}`, JSON.stringify(list));
+                db.dropWebRequestsBy(s.userId, who.by_id);
+            }
+            if (body.unblock !== undefined) db.setMeta(`sfyreqblock:${s.userId}`, JSON.stringify(blocked(s.userId).filter(b => b.id !== String(body.unblock))));
             return overview(s.userId);
         },
         /** The public request page: what's playing, the queue, and (signed in) the viewer's own requests and whether they made it. */
@@ -124,7 +146,7 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
             const t = now(), np = db.streamifyNow(link.user_id), live = Boolean(np && np.title && t - np.at < 15 * 60_000);
             const channel = (db.allStreamLinks?.() ?? []).find(x => x.user_id === link.user_id && x.platform === "twitch")?.handle ?? null;
             return {
-                open: db.getMeta(`sfyreq:${link.user_id}`) === "1", live, channel, player: np?.player ?? null,
+                open: db.getMeta(`sfyreq:${link.user_id}`) === "1", note: requestNote(link.user_id), live, channel, player: np?.player ?? null,
                 limit: Number(db.getMeta(`sfyreqlim:${link.user_id}`)) || 3,
                 now: live ? { title: np.title, artist: np.artist, cover: np.cover ?? null, requester: np.requester ?? null } : null,
                 queue: db.streamifyQueue(link.user_id, 10).map(r => ({ title: r.title, artist: r.artist, requester: r.requester, cover: r.albumcover })),
@@ -140,6 +162,7 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
             const link = db.streamifyByUuid(String(body.id ?? ""));
             if (!link) throw new HttpError(404, "This request page doesn't exist.");
             if (db.getMeta(`sfyreq:${link.user_id}`) !== "1") throw new HttpError(400, "Song requests are closed right now.");
+            if (blocked(link.user_id).some(b => b.id === s.userId)) throw new HttpError(403, "This streamer isn't taking requests from you.");
             const np = db.streamifyNow(link.user_id);
             if (!np || now() - np.at > 15 * 60_000) throw new HttpError(400, "The streamer isn't playing music right now, so requests are paused.");
             const track = String(body.track ?? "").replace(/\s+/g, " ").trim();

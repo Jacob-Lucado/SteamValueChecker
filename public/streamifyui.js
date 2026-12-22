@@ -17,7 +17,13 @@
     const recapBox = h("div", { class: "panel" });
     const aboutBox = h("div", { class: "panel sfy-about" });
     const chatBox = h("div", { class: "panel" }), ovBox = h("div", { class: "panel" }), reqBox = h("div", { class: "panel" });
-    const viewersBox = h("div", { class: "panel" });
+    const viewersBox = h("div", { class: "panel" }), logBox = h("div", { class: "panel" }), setBox = h("div", { class: "panel" }), statsBig = h("div");
+    const IN_APP = document.documentElement.classList.contains("in-app"); // open inside the Streamify app
+    // one thing per tab. The app's Studio page opens these by name, so keep the names in step with it.
+    const TABS = [["", "Now playing"], ["requests", "Song requests"], ["chat", "Chat commands"], ["viewers", "Viewers"], ["stats", "Stats"], ["setlists", "Setlists"], ["account", "App link"]];
+    const wanted = new URLSearchParams(location.search).get("tab") || "";
+    let tab = TABS.some(t => t[0] === wanted) ? wanted : "", statDays = 30;
+    const copyText = async (text, said) => { try { await navigator.clipboard.writeText(text); toast(said, "ok"); } catch { toast("Your browser didn't allow copying.", "error"); } };
 
     // The big download button: Windows logo, "Download for Windows", and the version and size underneath
     function downloadButton(r) {
@@ -130,9 +136,19 @@
       const body = h("div", { class: "muted", text: "Loading…" });
       const wipe = h("button", { class: "btn gray small", type: "button", text: "Delete my history" });
       wipe.addEventListener("click", () => busy(wipe, async () => { if (!confirm("Delete every song in your Streamify history? Stats and the recap start over.")) return; d = { ...d, ...(await api("/api/streamify/history/clear", {})) }; drawStats(); drawRecap(); toast("History deleted.", "ok"); }));
-      recapBox.replaceChildren(h("div", { class: "row sfy-head" }, h("h3", { text: "Stream recap" }), wipe), chips, body);
+      const tools = h("div", { class: "row" });
+      recapBox.replaceChildren(h("div", { class: "row sfy-head" }, h("h3", { text: "Stream recap" }), wipe), chips, tools, body);
       try {
         const r = await api("/api/streamify/recap?day=" + encodeURIComponent(recapDay));
+        const line = p => `${p.artist ? p.artist + " - " : ""}${p.title}`;
+        const copy = h("button", { type: "button", class: "btn gray small", text: "Copy setlist" });
+        copy.addEventListener("click", () => copyText(r.plays.map((p, i) => `${i + 1}. ${line(p)}${p.requester ? ` (${p.requester})` : ""}`).join("\n"), "Setlist copied."));
+        const stamps = h("button", { type: "button", class: "btn gray small", text: "Copy with timestamps", title: "Times from the first song, ready for a YouTube description" });
+        const at = ms => { const t = Math.round((ms - r.plays[0].at) / 1000), p2 = n => String(n).padStart(2, "0"); return `${Math.floor(t / 3600)}:${p2(Math.floor(t / 60) % 60)}:${p2(t % 60)}`; };
+        stamps.addEventListener("click", () => copyText(r.plays.map(p => `${at(p.at)} ${line(p)}`).join("\n"), "Copied. The times count from your first song."));
+        const cell = v => { const t = String(v ?? ""); return `"${(/^[=+\-@]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
+        const csv = h("a", { class: "btn gray small", download: `setlist-${recapDay}.csv`, href: URL.createObjectURL(new Blob(["Time,Title,Artist,Requested by\n" + r.plays.map(p => [new Date(p.at).toLocaleString(), p.title, p.artist, p.requester].map(cell).join(",")).join("\n")], { type: "text/csv" })), text: "Download as a spreadsheet" });
+        if (r.plays.length) tools.replaceChildren(copy, stamps, csv);
         body.className = "";
         body.replaceChildren(
           r.requesters.length ? h("p", { class: "muted small", text: "Most requests: " + r.requesters.slice(0, 5).map(p => `${p.name} (${p.plays})`).join(", ") }) : null,
@@ -153,7 +169,8 @@
           h("li", {}, h("code", { text: "!queue" }), " the next few requests"), h("li", {}, h("code", { text: "!setlist" }), " a link to today's setlist (if it's public)"), h("li", {}, h("code", { text: "!requestpage" }), " a link to your song request page (if it's open)")),
         c.channel ? h("p", { class: "muted small", text: `The bot joins twitch.tv/${c.channel} while Streamify is playing music and leaves when you stop. Each command has a short cooldown so it can't be spammed.` })
           : h("p", { class: "muted small" }, "Link your Twitch channel first with ", h("code", { text: "/stream link" }), " in your Discord server, so the bot knows which chat is yours."),
-        setlistPart());
+      );
+      setBox.replaceChildren(setlistPart());
     }
 
     function drawWebReq() {
@@ -168,8 +185,58 @@
         h("label", { class: "ovs-check" }, tog, " Take requests from my request page"),
         url ? h("div", { class: "row" }, h("input", { type: "text", readonly: true, value: url, class: "ovs-url" }), h("button", { type: "button", class: "btn gray small", text: "Copy", onclick: async () => { try { await navigator.clipboard.writeText(url); toast("Copied", "ok"); } catch { toast("Copy it from the box", "warn"); } } }), h("a", { class: "btn gray small", href: url, target: "_blank", rel: "noopener", text: "Open" })) : h("p", { class: "muted small", text: "Link the app first to get your page." }),
         h("label", { class: "ovs-row" }, h("span", { text: "Each viewer can send" }), lim),
+        noteRow(w),
         w.pending ? h("div", { class: "row" }, h("span", { class: "muted small", text: `${w.pending} waiting for Streamify` }), h("button", { type: "button", class: "btn gray small", text: "Clear them", onclick: () => save({ clear: true }) })) : null,
         h("p", { class: "muted small" }, "Viewers sign in with Discord to request, so you can see who asked and spam stays out. Requests only go through while Streamify is open and playing. Needs the latest Streamify release. With chat commands on, ", h("code", { text: "!requestpage" }), " posts the link."));
+    }
+
+    // A line viewers see at the top of the request page
+    function noteRow(w) {
+      const note = h("input", { type: "text", maxlength: "200", value: w.note || "", placeholder: "Pick something good!" });
+      const save = h("button", { type: "button", class: "btn gray small", text: "Save" });
+      save.addEventListener("click", () => busy(save, async () => { d = { ...d, ...(await api("/api/streamify/requests", { note: note.value })) }; toast("Saved.", "ok"); }));
+      return h("label", { class: "sfy-note" }, h("span", { text: "Message to viewers" }), h("div", { class: "row" }, note, save));
+    }
+
+    const STATUS = { pending: "Waiting", taken: "Adding", ok: "In the queue", failed: "Didn't make it" };
+    function drawLog() {
+      const w = d.webreq || {}, log = w.log || [], out = new Set((w.blocked || []).map(b => b.id));
+      const act = (b, body, said) => b.addEventListener("click", () => busy(b, async () => { d = { ...d, ...(await api("/api/streamify/requests", body)) }; drawLog(); toast(said, "ok"); }));
+      logBox.replaceChildren(h("h3", { text: "From your request page" }),
+        log.length ? h("ul", { class: "sfy-log" }, ...log.map(r => {
+          const b = h("button", { type: "button", class: "btn gray small", text: out.has(r.by) ? "Unblock" : "Block" });
+          act(b, out.has(r.by) ? { unblock: r.by } : { block: r.by }, out.has(r.by) ? `${r.name} can request again.` : `${r.name} can't use your request page.`);
+          return h("li", {}, h("div", {}, h("strong", { text: r.track }), h("span", { class: "muted small", text: `${r.name}, ${ago(r.at)}${r.message && r.status === "failed" ? ": " + r.message : ""}` })), h("span", { class: "chip sfy-st-" + r.status, text: STATUS[r.status] || r.status }), b);
+        })) : h("p", { class: "muted", text: "Requests viewers send from the web page land here, with whether each one made it into your queue." }),
+        (w.blocked || []).length ? h("details", {}, h("summary", { text: `Blocked viewers (${w.blocked.length})` }), h("ul", { class: "sfy-log" }, ...w.blocked.map(v => {
+          const b = h("button", { type: "button", class: "btn gray small", text: "Unblock" }); act(b, { unblock: v.id }, `${v.name} can request again.`);
+          return h("li", {}, h("div", {}, h("strong", { text: v.name })), b);
+        }))) : null);
+    }
+
+    // The Stats tab: pick a stretch of time and see what got played, when, and who asked
+    async function drawBigStats() {
+      const pick = h("div", { class: "chips" }, ...[[7, "7 days"], [30, "30 days"], [90, "90 days"], [0, "All time"]].map(([n, label]) => h("button", { type: "button", class: "tab small" + (n === statDays ? " active" : ""), text: label, onclick: () => { statDays = n; drawBigStats(); } })));
+      const body = h("div", { class: "muted", text: "Loading…" });
+      statsBig.replaceChildren(pick, body);
+      let s;
+      try { s = await api(`/api/streamify/stats?days=${statDays}&tz=${-new Date().getTimezoneOffset()}`); }
+      catch (e) { body.className = ""; body.replaceChildren(h("div", { class: "notice warn", text: e.message })); return; }
+      body.className = "sfy-stats";
+      if (!s.plays) { body.replaceChildren(h("div", { class: "panel" }, h("p", { class: "muted", text: "Nothing played in this stretch yet. Leave Streamify open while you stream and it fills in by itself." }))); return; }
+      const tile = (n, label) => h("div", { class: "sfy-tile" }, h("b", { text: typeof n === "number" ? n.toLocaleString() : n }), h("span", { class: "muted small", text: label }));
+      const hourName = x => new Date(2020, 0, 1, x).toLocaleTimeString(undefined, { hour: "numeric" });
+      const bars = (vals, name, every) => { const max = Math.max(1, ...vals); return h("div", { class: "sfy-bars", role: "img", "aria-label": "Busiest: " + name(vals.indexOf(max)) }, ...vals.map((v, i) => h("div", { class: "sfy-bar" + (v === max ? " top" : ""), title: `${name(i)}: ${v} song${v === 1 ? "" : "s"}` }, h("i", { style: `height:${Math.max(2, Math.round(v / max * 100))}%` }), h("small", { text: i % every ? "" : name(i) })))); };
+      const ranked = (rows, main, sub, n) => { const max = Math.max(1, ...rows.map(n)); return rows.length ? h("ol", { class: "sfy-rank" }, ...rows.map(r => h("li", { style: `--w:${Math.round(n(r) / max * 100)}%` }, h("strong", { text: main(r) }), sub(r) ? h("span", { class: "muted small", text: sub(r) }) : null, h("b", { text: n(r).toLocaleString() })))) : h("p", { class: "muted small", text: "Nothing yet." }); };
+      const card = (title, ...kids) => h("div", { class: "panel" }, h("h3", { text: title }), ...kids);
+      const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      body.replaceChildren(
+        h("div", { class: "sfy-tiles" }, tile(s.plays, "songs played"), tile(s.songs, "different songs"), tile(Math.round(s.requests / s.plays * 100) + "%", "picked by viewers"), tile(s.people, "viewers who asked"), tile(s.days, "days with music")),
+        h("div", { class: "sfy-grid even" },
+          card("What time you play music", bars(s.hours, hourName, 6)), card("Which days", bars(s.weekdays, i => DAYS[i].slice(0, 3), 1)),
+          card("Top songs", ranked(s.top, r => r.title, r => r.artist, r => r.plays)), card("Top artists", ranked(s.artists, r => r.name, () => "", r => r.plays)),
+          card("Who asks the most", ranked(s.requesters, r => r.name, () => "", r => r.plays)),
+          card("Chat's favorites", s.loved.length ? ranked(s.loved, r => r.title, r => r.artist, r => r.likes) : h("p", { class: "muted small" }, "Put the song vote overlay on stream and the songs chat likes most show up here."))));
     }
 
     function setlistPart() {
@@ -279,16 +346,34 @@
       fill(q);
     }
 
-    function drawAll() { drawViewers(); drawHero(); drawLink(); drawNow(); drawQueue(); drawStats(); drawChat(); drawWebReq(); drawOverlays(); drawAbout(); }
+    function drawAll() { drawViewers(); drawHero(); drawLink(); drawNow(); drawQueue(); drawStats(); drawChat(); drawWebReq(); drawLog(); drawOverlays(); drawAbout(); }
+
+    const pageBody = h("div", { class: "sfy-page" });
+    const tabRow = h("div", { class: "tabs sfy-tabs", role: "tablist" }, ...TABS.map(([id, label]) => h("button", { type: "button", role: "tab", class: "tab", "data-tab": id, text: label, onclick: () => show(id, true) })));
+    function show(id, push) {
+      tab = id;
+      for (const b of tabRow.children) { const on = b.dataset.tab === id; b.classList.toggle("active", on); b.setAttribute("aria-selected", String(on)); }
+      if (push) { const u = new URL(location.href); if (id) u.searchParams.set("tab", id); else u.searchParams.delete("tab"); history.replaceState(history.state, "", u); }
+      const two = (l, r) => h("div", { class: "sfy-grid" }, h("div", {}, ...l), h("div", {}, ...r));
+      pageBody.replaceChildren(...({
+        "": () => [IN_APP ? null : hero, d.linked ? null : linkBox, two([nowBox, ovBox], [queueBox, statsBox])].filter(Boolean),
+        requests: () => [two([queueBox, logBox], [reqBox])],
+        chat: () => [chatBox],
+        viewers: () => [viewersBox],
+        stats: () => { drawBigStats(); return [statsBig]; },
+        setlists: () => [two([recapBox], [setBox])],
+        account: () => [two([linkBox], [aboutBox])]
+      })[id]());
+    }
 
     async function load(first) {
       try {
         d = await api("/api/streamify");
         if (first) { drawAll(); drawRecap(); }
-        else { drawNow(); drawQueue(); }
+        else { drawNow(); drawQueue(); if (tab === "requests" && !logBox.contains(document.activeElement)) drawLog(); }
       } catch (e) { if (first) app.replaceChildren(pageHead("Streamify", ""), h("div", { class: "notice warn", text: e.message })); }
       clearTimeout(poll);
-      poll = setTimeout(() => { if (document.body.contains(nowBox)) load(false); }, 15_000); // keeps the song and queue fresh while the page is open
+      poll = setTimeout(() => { if (document.body.contains(pageBody)) load(false); }, 15_000); // keeps the song and queue fresh while the page is open
     }
 
     // Not signed in: show what Streamify does, with the download, and a nudge to sign in on each part that needs an account.
@@ -296,8 +381,8 @@
 
     app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."), h("div", { class: "muted", text: "Loading…" }));
     await load(true);
-    if (d) app.replaceChildren(pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."),
-      hero, h("div", { class: "sfy-grid" }, h("div", {}, linkBox, nowBox, queueBox, reqBox, ovBox), h("div", {}, chatBox, viewersBox, statsBox, recapBox, aboutBox)));
+    if (d) app.replaceChildren(...(IN_APP ? [] : [pageHead("Streamify", "Now playing and Twitch song requests for your stream, with overlays and stats here."), tabRow]), pageBody);
+    if (d) show(tab, false);
   }
   // Approving the Streamify app's sign-in: the app shows a code and opens this page; you check the code matches and link it.
   async function linkView(ctx) {

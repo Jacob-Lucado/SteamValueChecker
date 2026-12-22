@@ -3141,6 +3141,31 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .sfy-recap li { grid-template-columns: 64px 1fr; grid-template-areas: "t s" "t a"; column-gap: 10px; }
 .sfy-recap .sfy-time { grid-area: t; align-self: center; }
 .sfy-about p { margin: 6px 0; }
+.sfy-tabs { margin-bottom: 16px; flex-wrap: wrap; }
+.sfy-page > .panel, .sfy-stats { margin-bottom: 16px; }
+.sfy-grid.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sfy-grid.even .panel { height: 100%; }
+@media (max-width: 900px) { .sfy-grid.even { grid-template-columns: 1fr; } }
+.sfy-page .sfy-tiles { flex-wrap: wrap; }
+.sfy-page .sfy-tile { min-width: 130px; }
+.sfy-stats { margin-top: 14px; }
+.sfy-log { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.sfy-log li { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
+.sfy-log li > div { flex: 1; min-width: 0; display: grid; }
+.sfy-log strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfy-st-ok { background: color-mix(in srgb, #4fd1a5 20%, transparent); color: #4fd1a5; }
+.sfy-st-failed { background: color-mix(in srgb, #ff7a7a 18%, transparent); color: #ff9c9c; }
+.sfy-note { display: grid; gap: 6px; margin: 12px 0; }
+.sfy-note input { flex: 1; min-width: 0; }
+.sfy-bars { display: flex; align-items: flex-end; gap: 3px; height: 150px; }
+.sfy-bar { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.sfy-bar i { display: block; border-radius: 4px 4px 0 0; background: color-mix(in srgb, #4da3ff 45%, var(--panel-2)); }
+.sfy-bar.top i { background: #4da3ff; }
+.sfy-bar small { height: 16px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.sfy-rank { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.sfy-rank li { position: relative; display: flex; gap: 8px; align-items: baseline; padding: 7px 10px; border-radius: 8px; overflow: hidden; background: linear-gradient(90deg, color-mix(in srgb, #4da3ff 20%, transparent) var(--w), transparent var(--w)); }
+.sfy-rank strong, .sfy-rank span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sfy-rank b { margin-left: auto; }
 /* Streamify download button */
 .sfy-dl-wrap { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
 .sfy-dl { position: relative; display: inline-flex; align-items: center; gap: 14px; padding: 14px 26px 14px 20px; border-radius: 16px; text-decoration: none; color: #fff;
@@ -3253,7 +3278,7 @@ a.lib-st:hover { color: var(--white); text-decoration: none; }
 .chip.on { background: rgba(124,108,255,.3); border-color: #a596ff; color: #fff; }
 
 /* inside the Streamify app's Studio page: the app supplies the menu */
-html.in-app .topbar, html.in-app .sidenav, html.in-app .sidescrim, html.in-app .footer, html.in-app .hubbar, html.in-app .site-notice { display: none !important; }
+html.in-app .topbar, html.in-app .sidenav, html.in-app .sidescrim, html.in-app .footer, html.in-app .hubbar, html.in-app .site-notice, html.in-app .notice.news { display: none !important; }
 html.in-app body > main, html.in-app body.has-side > main { margin-left: 0 !important; margin-top: 0; }
 html.in-app body.has-side > main.page { padding-left: 24px; padding-right: 24px; max-width: none; }
 html.in-app body { --tbh: 0px; }
