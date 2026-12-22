@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.294", date: "2026-12-21", title: "13 more 3D visualizers, and a temple that never ends", items: [
+        "**13 new 3D scenes:** plasma globe, midnight ocean, northern lights, spiral galaxy, a wall of speakers, hyperspace, cube wave, jellyfish, inferno, disco ball, code tunnel, crystal cave and a giant record with your album cover on the label. That makes 45 scenes, 27 of them in 3D.",
+        "**Infinite temple is rebuilt.** It used to drift into a wall. Now it's a hall of columns and arches that runs on forever, with a mirror floor and lamps that light up with the song.",
+        "Nebula no longer washes out to one color, and the camera in Neon city and Endless lattice keeps clear of whatever it's flying past.",
+        "**Streamify 1.0.33:** SoundCloud likes play all the way through again. They were stopping after a second or two.",
+    ] },
     { version: "2026.12.293", date: "2026-12-21", title: "Lucado Booster gets an FPS overlay, and SoundCloud moves into Streamify", items: [
         "**Lucado Booster 1.1.5:** an FPS overlay with 1% lows, a crosshair you can design, frame rates in every session report, shortcut keys, programs that close before a game and come back after, paused Windows services, a live ping graph and 14 more tweaks. It also fixes the Tweaks page, which closed the app in 1.1.4.",
         "**Streamify 1.0.32:** SoundCloud plays on its own page inside the app instead of a separate window, and the Studio tabs all belong to Streamify now.",

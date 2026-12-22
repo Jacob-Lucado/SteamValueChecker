@@ -22,7 +22,7 @@
 
   // ---- Streamify extras: the full-screen visualizer and the music pet, each with live previews and its own link ----
   // the 3D ones come first; they match vizgl.js, and their pictures are in viz-scenes.jpg in the same order, three to a row
-  const DEEP = [["wormhole", "Wormhole (3D)"], ["blackhole", "Black hole (3D)"], ["terrain", "Neon mountains (3D)"], ["fractal", "Fractal bloom (3D)"], ["liquid", "Liquid metal (3D)"], ["nebula", "Nebula (3D)"], ["city", "Neon city (3D)"], ["temple", "Infinite temple (3D)"], ["storm", "Lightning storm (3D)"], ["lattice", "Endless lattice (3D)"], ["supernova", "Supernova (3D)"], ["shatter", "Shattered cover (3D)"], ["trip", "Feedback trip (3D)"], ["ink", "Ink in water (3D)"]];
+  const DEEP = [["wormhole", "Wormhole (3D)"], ["blackhole", "Black hole (3D)"], ["terrain", "Neon mountains (3D)"], ["fractal", "Fractal bloom (3D)"], ["liquid", "Liquid metal (3D)"], ["nebula", "Nebula (3D)"], ["city", "Neon city (3D)"], ["temple", "Infinite temple (3D)"], ["storm", "Lightning storm (3D)"], ["lattice", "Endless lattice (3D)"], ["supernova", "Supernova (3D)"], ["shatter", "Shattered cover (3D)"], ["orb", "Plasma globe (3D)"], ["ocean", "Midnight ocean (3D)"], ["borealis", "Northern lights (3D)"], ["galaxy", "Spiral galaxy (3D)"], ["speakers", "Speaker wall (3D)"], ["hyper", "Hyperspace (3D)"], ["cubes", "Cube wave (3D)"], ["jelly", "Jellyfish (3D)"], ["inferno", "Inferno (3D)"], ["disco", "Disco ball (3D)"], ["rainfall", "Code tunnel (3D)"], ["crystal", "Crystal cave (3D)"], ["vinyl", "Giant record (3D)"], ["trip", "Feedback trip (3D)"], ["ink", "Ink in water (3D)"]];
   const SCENES = [...DEEP, ["orbit", "Orbit (cover in the middle)"], ["cover", "Big cover"], ["horizon", "Synthwave horizon"], ["tunnel", "Tunnel"], ["warp", "Warp speed"], ["skyline", "Skyline"], ["aurora", "Aurora"], ["fountain", "Fountain"], ["fireworks", "Fireworks on the beat"], ["kaleido", "Kaleidoscope"], ["spiral", "Spiral"], ["scope", "Oscilloscope"], ["plasma", "Plasma"], ["hexes", "Hex grid"], ["lava", "Lava lamp"], ["rain", "Code rain"], ["bloom", "Bloom"], ["ribbons", "Ribbons"]];
   const PETS = [["cat", "Cat"], ["dog", "Dog"], ["fox", "Fox"], ["penguin", "Penguin"], ["duck", "Duck"], ["dino", "Dino"], ["alien", "Alien"], ["slime", "Slime"], ["ghost", "Ghost"], ["robot", "Robot"], ["frog", "Frog"], ["bunny", "Bunny"]];
   // ---- one click into OBS: only inside the Streamify app, which talks to OBS for the page ----
@@ -128,7 +128,7 @@
     const sceneSel = sel("scene", SCENES, vPaint);
     const scenes = h("div", { class: "ovp-gallery", hidden: true });
     // a page can only run so many 3D scenes at once, so the gallery shows a picture of those and a live preview of the rest
-    const i3 = v => { const n = DEEP.findIndex(x => x[0] === v); if (n < 0) return null; const d = h("div", { class: "ovp-pic" }); d.style.backgroundPosition = `${(n % 3) * 50}% ${Math.floor(n / 3) * 25}%`; return d; };
+    const i3 = v => { const n = DEEP.findIndex(x => x[0] === v); if (n < 0) return null; const d = h("div", { class: "ovp-pic" }); d.style.backgroundPosition = `${(n % 3) * 50}% ${Math.floor(n / 3) * 100 / (Math.ceil(DEEP.length / 3) - 1)}%`; return d; };
     const browse = h("button", { class: "ovp-mini", type: "button", text: "Browse all scenes", onclick: () => {
       scenes.hidden = !scenes.hidden; browse.textContent = scenes.hidden ? "Browse all scenes" : "Hide the scenes";
       if (scenes.hidden || scenes.childElementCount) return;
