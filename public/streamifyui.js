@@ -255,7 +255,7 @@
       ovBox.replaceChildren(h("h3", { text: "Put it on stream" }),
         h("p", { class: "muted small", text: "One click adds an overlay to your Overlay studio, already hooked up to Streamify. Style it there and copy its link into OBS as a browser source." }),
         h("div", { class: "row wrap" }, add("requests", "Song requests"), add("history", "Recently played"), add("topsongs", "Top songs"), add("ticker", "Ticker with the song", { withSong: true, messages: ["Request a song with !sr"] })),
-        h("p", { class: "muted small" }, "For the animated now-playing card (15 looks, seasonal colors, colors that match each cover and 18 visualizer shapes), the full-screen visualizer with 69 scenes, 51 of them 3D, and the dancing music pet, open the Now playing section of the ", h("a", { href: "/overlays", text: "Overlay studio" }), " and pick Streamify as the music source."));
+        h("p", { class: "muted small" }, "For the animated now-playing card (23 looks, seasonal colors, colors that match each cover and 18 visualizer shapes), the full-screen visualizer with 69 scenes, 51 of them 3D, and the dancing music pet, open the Now playing section of the ", h("a", { href: "/overlays", text: "Overlay studio" }), " and pick Streamify as the music source."));
     }
 
     function drawAbout() {
@@ -293,6 +293,9 @@
           feat("⚔️", "Boss fights", "A monster shows up on stream and chat takes it down together. Every message is a hit, subs and cheers hit harder, and the top fighter picks the next song. On Windows.", "Sign in to show it on stream"),
           feat("🎯", "Name that tune", "A music quiz with your own music. The song hides on your overlays until someone in chat gets it, with points, hints and a scoreboard. On Windows.", null),
           feat("🥊", "Walk-up music", "Your regulars get an entrance on stream: their name in lights and their own sound the first time they chat. On Windows.", null),
+          feat("🗳️", "Chat picks what's next", "Three songs from your favorites with covers and live bars on stream, and chat votes 1, 2 or 3. On Windows.", "Sign in to show it on stream"),
+          feat("💜", "Know your regulars", "Streaks, ranks and a card for every viewer with !me, so the people who always show up get noticed. On Windows.", null),
+          feat("🖼️", "A poster for every stream", "A picture of the night with the top songs, the hype and who won the games, ready for your Discord. On Windows.", null),
           feat("📌", "Chapters that write themselves", "Every song and highlight with its time, marked when chat goes wild and ready to paste under your video. On Windows.", null),
           feat("🔢", "Counters and timers", "Deaths, wins, countdowns and stopwatches in OBS, run from the app, a shortcut, chat or an Action. On Windows.", null),
           feat("🔖", "Picks up where you left off", "Your page, searches, open windows and waiting requests are still there after a restart. On Windows.", null),

@@ -269,10 +269,10 @@
     if (window.ResizeObserver) new ResizeObserver(fitCrowd).observe(gStage);
     const gPaint = () => { if (bot) return; gFrame.src = crowdUrl("demo", st.gdemo); gLink.paint(); fitCrowd(); };
     const crowd = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Crowd stage" }),
-      h("p", { class: "ovp-note", text: "The show from Streamify's Crowd page, on your stream: name that tune with letter boxes and a scoreboard, walk-ups for your regulars, and boss fights where every chat message is a hit. It's empty until something happens, so it can stay in your scene. Needs Streamify 1.3 or newer on Windows, signed in." }),
+      h("p", { class: "ovp-note", text: "The show from Streamify's Crowd page, on your stream: name that tune with letter boxes and a scoreboard, walk-ups for your regulars, boss fights where every chat message is a hit, and chat voting on the next song. It's empty until something happens, so it can stay in your scene. Needs Streamify 1.3 or newer on Windows, signed in." }),
       gStage,
-      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"]], gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
-        field("Boss on the", sel("gside", [["right", "Right"], ["left", "Left"]], gPaint)), field("Quiz at the", sel("gquiz", [["top", "Top"], ["bottom", "Bottom"]], gPaint))),
+      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"], ["vote", "Next song vote"]], gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
+        field("Boss on the (votes go on the other side)", sel("gside", [["right", "Right"], ["left", "Left"]], gPaint)), field("Quiz at the", sel("gquiz", [["top", "Top"], ["bottom", "Bottom"]], gPaint))),
       gLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
     // request alerts

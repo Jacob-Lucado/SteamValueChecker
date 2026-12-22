@@ -23,5 +23,7 @@ test("crowd stage: a signed-in app's boss fight shows up on that person's overla
     assert.equal((await post("/crowd", {}, tok)).taken, false); // too soon, the app tries again
     t += 400; assert.equal((await post("/crowd", { quiz: { round: 1, of: 5, blanks: "____", said: { cover: "javascript:1", title: "Hey" } } }, tok)).taken, true);
     assert.equal(JSON.parse(lines.at(-1).split("data: ")[1]).quiz.said.cover, "");
+    t += 400; await post("/crowd", { vote: { left: 5000, all: 30000, won: 9, opts: [{ title: "A", n: 2, cover: "https://i.test/a.jpg" }, { title: "B", n: -4 }, { title: "C" }, { title: "D" }] } }, tok);
+    const v = JSON.parse(lines.at(-1).split("data: ")[1]).vote; assert.deepEqual([v.won, v.opts.length, v.opts[0].n, v.opts[1].n, v.opts[0].cover], [2, 3, 2, 0, "https://i.test/a.jpg"]);
     hooks.close();
 });

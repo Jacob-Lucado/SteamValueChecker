@@ -23,6 +23,15 @@
 - [YouTube Data API key](YouTube-Data-API-Key)
 - [Spotify fetching, Test Mode, and live gating](Spotify-fetching-Test-Mode-and-live-gating)
 
+## Features
+
+- [Player, favorites and shortcuts](Player-and-library): mini player, lists, music tools and approving requests
+- [Soundboard](Soundboard): sound effects by click, shortcut, voice or chat
+- [Counters and timers](Counters): deaths, wins and "Starting in 4:59"
+- [Co-host](Co-host): voice control, a DJ that reads the room, moments and stream posters
+- [Crowd](Crowd): name that tune, boss fights, song votes, walk-ups and regulars
+- [Actions](Actions): make things happen by themselves
+
 ## Overlays
 
 - [Music overlays](Music-overlays): lyrics, visualizer, chat crew, hype meter, credits and every look

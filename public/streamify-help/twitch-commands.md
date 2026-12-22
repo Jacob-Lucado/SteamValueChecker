@@ -18,6 +18,24 @@ Each command uses a **`!trigger`** in Twitch chat. Commands support **responses*
 
 ---
 
+## Commands from the feature pages
+
+These work once the feature is set up on its own page in the app.
+
+| Command | What it does | Set up on |
+|------|------|------|
+| `!sound airhorn` | Plays a sound. `!sounds` lists them | [Soundboard](Soundboard) |
+| `!deaths` | Says a counter's number. Mods add `+`, `-`, a number or `reset` | [Counters](Counters) |
+| `!tune` | The name that tune score | [Crowd](Crowd) |
+| `!pick` and a song | The boss winner picks the next song | [Crowd](Crowd) |
+| `1`, `2` or `3` | Votes for the next song | [Crowd](Crowd) |
+| `!walkup` and a sound | A viewer picks their walk-up sound | [Crowd](Crowd) |
+| `!me` | A viewer's own card: streams, streak and rank | [Crowd](Crowd) |
+| `!regulars` | The five who come by the most | [Crowd](Crowd) |
+| `!moment` and a name | Marks this moment (you, and mods if you allow it) | [Co-host](Co-host) |
+
+---
+
 ## Commands
 
 ### `!ssr` — Song request

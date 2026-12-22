@@ -34,6 +34,20 @@
     board.replaceChildren(...s.board.map(([n, p], i) => $("span", "", `${i + 1}. ${n}  ${p}`)));
   }
 
+  // ----- what plays next -----
+  const vote = $("div", "vote card"), vh = $("div", "head"), vName = $("b", "", "What plays next?"), vLeft = $("span"), vList = $("div", "opts"); vh.append(vName, vLeft); vote.append(vh, vList); root.append(vote);
+  let vEnd = 0, vKey = "";
+  function onVote(v, age) {
+    vote.classList.toggle("in", Boolean(v)); if (!v) { vKey = ""; return; }
+    const key = v.opts.map(o => o.title).join("|"), total = v.opts.reduce((a, o) => a + o.n, 0); vEnd = Date.now() + v.left - age;
+    if (key !== vKey) {
+      vKey = key;
+      vList.replaceChildren(...v.opts.map((o, i) => { const e = $("div", "opt"), f = $("i", "fill"), num = $("div", "num", String(i + 1)), t = $("div", "t"); t.append($("b", "", o.title), $("span", "", o.artist)); e.append(f, num); if (o.cover) { const p = $("img"); p.src = o.cover; p.alt = ""; p.referrerPolicy = "no-referrer"; e.append(p); } e.append(t, $("em")); return e; }));
+    }
+    [...vList.children].forEach((e, i) => { const n = v.opts[i].n; e.querySelector(".fill").style.transform = `scaleX(${total ? n / total : 0})`; e.querySelector("em").textContent = total ? Math.round(n / total * 100) + "%" : ""; e.classList.toggle("won", v.won === i); e.classList.toggle("lost", v.won >= 0 && v.won !== i); });
+    vName.textContent = v.won >= 0 ? "Up next" : "What plays next?"; vLeft.dataset.on = v.won < 0 ? "1" : "";
+  }
+
   // ----- walk-ups -----
   let walkId = "", walkT = 0;
   function onWalk(w, age) {
@@ -59,6 +73,11 @@
     () => [...Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2; return C(200 + Math.cos(a) * 146, 200 + Math.sin(a) * 146, 10 + i * 2.3, "#35d0ff", { opacity: 0.25 + i * 0.075 }); }), C(200, 200, 100, "#122b57"), C(200, 200, 100, "none", { stroke: "#35d0ff", "stroke-width": 7 }), C(200, 184, 47, "#fff"), C(207, 192, 26, "#ff8a1f"), C(207, 192, 12, "#1b1206"), C(216, 180, 7, "#fff"), line("M138 128 Q200 100 262 128", "#35d0ff", 13), line("M154 258 Q200 236 246 258", "#fff", 9)],
     // a speaker that swallowed the bass
     () => [D("M110 70 Q98 26 60 22 Q74 58 84 96 Z M290 70 Q302 26 340 22 Q326 58 316 96 Z", "#ffe27a"), R(76, 58, 248, 282, 34, "#1f8f5f"), R(94, 76, 212, 246, 24, "#0e3b2a"), eye(152, 128, 29, "#0e3b2a"), eye(248, 128, 29, "#0e3b2a"), line("M118 92 L178 110 M282 92 L222 110", "#7dffb8", 11), C(200, 236, 74, "#07221a"), C(200, 236, 74, "none", { stroke: "#7dffb8", "stroke-width": 8 }), D("M140 214 l15 22 l15 -22 l15 22 l15 -22 l15 22 l15 -22 l15 22 l15 -22", "none", { stroke: "#fff", "stroke-width": 7, "stroke-linejoin": "round" }), C(200, 264, 21, "#ff3d6e"), line("M76 210 L30 250 M324 210 L370 250", "#1f8f5f", 24)]
+    ,
+    // a record that only comes out at night
+    () => [D("M60 330 Q40 180 128 92 L200 150 L272 92 Q360 180 340 330 Q300 300 270 330 Q236 300 200 330 Q164 300 130 330 Q100 300 60 330 Z", "#7a1230"), D("M128 92 L98 48 L176 118 Z M272 92 L302 48 L224 118 Z", "#a3193f"), C(200, 196, 108, "#17131f"), ...[92, 78, 64].map(r => C(200, 196, r, "none", { stroke: "#3a3148", "stroke-width": 3 })), C(200, 196, 50, "#e8dcc8"), eye(158, 160, 25, "#c2183f"), eye(242, 160, 25, "#c2183f"), line("M124 124 L180 146 M276 124 L220 146", "#e8dcc8", 10), D("M150 226 Q200 262 250 226 L240 236 L232 262 L222 243 Q200 250 178 243 L168 262 L160 236 Z", "#fff"), C(200, 200, 6, "#17131f")],
+    // a microphone cable that bites
+    () => [D("M96 330 Q40 300 86 262 Q150 226 232 268 Q318 312 330 246 Q336 190 262 196", "none", { stroke: "#2c3a4d", "stroke-width": 42, "stroke-linecap": "round" }), D("M96 330 Q40 300 86 262 Q150 226 232 268 Q318 312 330 246 Q336 190 262 196", "none", { stroke: "#4a617c", "stroke-width": 12, "stroke-linecap": "round", "stroke-dasharray": "2 26" }), S("g", { transform: "rotate(-14 190 130)" }, R(128, 168, 124, 60, 20, "#39495e"), C(190, 116, 88, "#aebfd2"), ...[-54, -27, 0, 27, 54].map(x => line(`M${190 + x} ${116 - Math.sqrt(80 * 80 - x * x)} V${116 + Math.sqrt(80 * 80 - x * x)}`, "#7f93aa", 4)), ...[-50, -25, 0].map(y => line(`M${190 - Math.sqrt(80 * 80 - y * y)} ${116 + y} H${190 + Math.sqrt(80 * 80 - y * y)}`, "#7f93aa", 4)), eye(156, 90, 25, "#1a7a3e"), eye(226, 90, 25, "#1a7a3e"), line("M122 60 L178 76 M260 60 L204 76", "#1b2532", 11), D("M118 138 Q190 176 262 138 Q246 206 190 206 Q134 206 118 138 Z", "#3a0d1c"), D("M136 148 L148 186 L164 157 Z M244 148 L232 186 L216 157 Z", "#fff"), D("M190 188 q-7 34 -18 44 m18 -44 q7 34 18 44", "none", { stroke: "#ff4d6d", "stroke-width": 8, "stroke-linecap": "round" }))]
   ];
   const boss = $("div", "boss"), pic = S("svg", { viewBox: "0 0 400 400", "aria-hidden": "true" }), bb = $("div", "bar card"), bName = $("b"), hp = $("div", "hp"), slow = $("i", "slow"), nowBar = $("i", "now"), row = $("div", "row"), bLeft = $("span"), bTop = $("span"), how = $("div", "how", "Every message in chat is a hit"), endBox = $("div", "end");
   hp.append(slow, nowBar); row.append(bLeft, bTop); bb.append(bName, hp, row, how); boss.append(pic, bb, endBox); root.append(boss);
@@ -89,19 +108,21 @@
 
   function tick() {
     const t = Date.now(); bar.style.transform = `scaleX(${Math.max(0, Math.min(1, (qEnd - t) / qAll))})`;
-    const s = Math.max(0, Math.ceil((bEnd - t) / 1000)); bLeft.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    const s = Math.max(0, Math.ceil((bEnd - t) / 1000)); vLeft.textContent = vLeft.dataset.on ? Math.max(0, Math.ceil((vEnd - t) / 1000)) + " s" : ""; bLeft.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     requestAnimationFrame(tick);
   }
   tick();
-  const show = d => { const age = d.age || 0; onQuiz(d.quiz, age); onWalk(d.walk, age); onBoss(d.boss, age); };
+  const show = d => { const age = d.age || 0; onQuiz(d.quiz, age); onWalk(d.walk, age); onBoss(d.boss, age); onVote(d.vote, age); };
 
   if (q.has("demo")) {
     const only = q.get("demo"), names = ["NightOwl", "PixelPete", "Kira", "Moss", "Juno"]; let step = 0;
     const quizAt = n => ({ round: 3, of: 10, blanks: n < 2 ? "________ ___" : "M_______ R__", hint: n < 2 ? "" : "First letters are in", left: 90000 - n * 9000, all: 90000, board: [["Kira", 13], ["Moss", 8], ["NightOwl", 5]], said: n > 3 ? { who: "Kira", title: "Midnight Run", artist: "Neon Harbor", points: 5, cover: "" } : null });
     let hpNow = 900, id = 1;
-    const fight = () => { hpNow = Math.max(0, hpNow - 45 - Math.random() * 60); const e = hpNow <= 0 ? "won" : ""; show({ quiz: null, walk: null, boss: { id: "b" + id, kind: Number(q.get("boss")) || id - 1, name: ["Tape Tantrum", "Static Stan", "The Endless Load", "Gulpwoofer"][(Number(q.get("boss")) || id - 1) % 4], hp: Math.round(hpNow), max: 900, left: 100000, top: [["Juno", 210]], hits: names.slice(0, 3).map((n, i) => [n, 1 + Math.round(Math.random() * 9), 0]).concat(Math.random() < 0.3 ? [["Moss", 40, 1]] : []), end: e, hero: "Juno" } }); };
+    const fight = () => { hpNow = Math.max(0, hpNow - 45 - Math.random() * 60); const e = hpNow <= 0 ? "won" : ""; show({ quiz: null, walk: null, boss: { id: "b" + id, kind: Number(q.get("boss")) || id - 1, name: ["Tape Tantrum", "Static Stan", "The Endless Load", "Gulpwoofer", "Count Crackle", "Feedback Fang"][(Number(q.get("boss")) || id - 1) % 6], hp: Math.round(hpNow), max: 900, left: 100000, top: [["Juno", 210]], hits: names.slice(0, 3).map((n, i) => [n, 1 + Math.round(Math.random() * 9), 0]).concat(Math.random() < 0.3 ? [["Moss", 40, 1]] : []), end: e, hero: "Juno" } }); };
+    let vs = 0; const voteAt = n => ({ left: Math.max(0, 28000 - n * 2600), all: 30000, won: n > 9 ? 1 : -1, opts: [["Midnight Run", "Neon Harbor", 2 + n], ["Glass Hearts", "Luma", 1 + n * 3], ["Slow Burn", "The Night Shift", n]].map(([title, artist, x]) => ({ title, artist, cover: "", n: x })) });
     const run = () => {
       const s = step++ % 34;
+      if (only === "vote") { const n = vs++ % 15; show({ quiz: null, walk: null, boss: null, vote: n > 12 ? null : voteAt(n) }); return; }
       if (only === "quiz" || (only !== "boss" && only !== "walk" && s < 7)) show({ quiz: quizAt(step % 7), walk: null, boss: null });
       else if (only === "walk" || (only !== "boss" && s < 11)) { if (s % 5 === 2 || s === 7) { walkId = ""; show({ quiz: null, walk: { id: "w" + step, name: names[step % 5], hello: "Making their entrance", seconds: 5 }, boss: null }); } else show({ quiz: null, walk: null, boss: null }); }
       else { if (hpNow <= 0 && s % 6 === 0) { hpNow = 900; id++; } if (hpNow > 0) fight(); }

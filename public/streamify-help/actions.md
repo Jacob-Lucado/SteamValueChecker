@@ -1,0 +1,45 @@
+# Actions
+
+Make things happen by themselves. An Action has something that starts it and a list of things to do: "when someone raids, switch the scene, play a sound and thank them." Open **Actions** in the app's menu. It's part of the Windows app.
+
+---
+
+## Make your first one
+
+1. Open **Actions** and make a new one.
+2. Add a **trigger**, the thing that starts it.
+3. Add **steps**, the things it does, in order.
+4. Press **Test** to try it.
+
+## What can start one
+
+- **Chat:** a command, a word in a message, a viewer's first message, a growing streak, chat's mood, or beating a boss
+- **Twitch:** channel point rewards, follows, subs, gift subs, cheers, raids, going live and going offline
+- **Music:** a new song, or a song request
+- **You:** a keyboard shortcut, something you say, or a Stream Deck
+- **Time:** every few minutes, or when a countdown ends
+- **OBS:** when the scene changes
+
+## What it can do
+
+- **Chat:** send messages, announcements and shoutouts
+- **OBS:** switch scenes, show or hide sources, change text, mute, turn filters on or off, record, and save a replay
+- **Music:** skip, pause, volume, fade, queue a song, open or close requests, and start a song vote
+- **Fun:** play sounds, read text out loud, start a boss fight or name that tune
+- **Counters:** change a counter, start a timer, mark a moment
+- **More:** post to Discord, open a program, wait, run another Action, or only continue some of the time
+
+## Put names and songs in messages
+
+| Write | You get |
+|------|------|
+| `%user%` | Who did it |
+| `%input%` | What they typed after the command |
+| `%song%` and `%artist%` | What's playing |
+| `%raider%` and `%viewers%` | Who raided, and with how many |
+| `%counter:Deaths%` | A counter's number |
+| `%timer:Break%` | A timer's time |
+
+## Connect OBS
+
+In OBS, open **Tools → WebSocket Server Settings** and turn the server on. Then put the port and password into the OBS part of the Actions page. The same connection is used for **Add to OBS**, counters and replays.

@@ -69,14 +69,16 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     const cut = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, n), whole = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
     const ranks = v => (Array.isArray(v) ? v.slice(0, 5).map(x => [cut(x?.[0], 30), whole(x?.[1], 1e7)]) : []);
     function cleanCrowd(b) {
-        const s = { quiz: null, walk: null, boss: null }, q = b?.quiz, w = b?.walk, o = b?.boss;
+        const s = { quiz: null, walk: null, boss: null, vote: null }, q = b?.quiz, w = b?.walk, o = b?.boss, v = b?.vote;
+        const pic = u => (/^https:\/\//.test(u ?? "") ? cut(u, 400) : "");
+        if (v && Array.isArray(v.opts)) s.vote = { left: whole(v.left, 600_000), all: whole(v.all, 600_000), won: Math.max(-1, Math.min(2, Math.round(Number(v.won ?? -1)))), opts: v.opts.slice(0, 3).map(x => ({ title: cut(x?.title, 120), artist: cut(x?.artist, 80), cover: pic(x?.cover), n: whole(x?.n, 1e6) })) };
         if (q) s.quiz = { round: whole(q.round, 99), of: whole(q.of, 99), blanks: cut(q.blanks, 160), hint: cut(q.hint, 80), left: whole(q.left, 600_000), all: whole(q.all, 600_000), board: ranks(q.board),
-            said: q.said ? { who: cut(q.said.who, 30), title: cut(q.said.title, 120), artist: cut(q.said.artist, 80), points: whole(q.said.points, 99), cover: /^https:\/\//.test(q.said.cover ?? "") ? cut(q.said.cover, 400) : "" } : null };
+            said: q.said ? { who: cut(q.said.who, 30), title: cut(q.said.title, 120), artist: cut(q.said.artist, 80), points: whole(q.said.points, 99), cover: pic(q.said.cover) } : null };
         if (w) s.walk = { id: cut(w.id, 40), name: cut(w.name, 30), hello: cut(w.hello, 120), seconds: Math.max(3, whole(w.seconds, 30)) };
         if (o) s.boss = { id: cut(o.id, 40), kind: whole(o.kind, 9), name: cut(o.name, 40), hp: whole(o.hp, 1e7), max: Math.max(1, whole(o.max, 1e7)), left: whole(o.left, 1_200_000), top: ranks(o.top), hits: (Array.isArray(o.hits) ? o.hits.slice(0, 8) : []).map(x => [cut(x?.[0], 30), whole(x?.[1], 1e6), whole(x?.[2], 1)]), end: ["won", "lost"].includes(o.end) ? o.end : "", hero: cut(o.hero, 30) };
         return s;
     }
-    const crowdLine = userId => { const c = crowds.get(userId), s = c && now() - c.at < 10 * 60_000 ? c.s : { quiz: null, walk: null, boss: null }; return `event: crowd\ndata: ${JSON.stringify({ ...s, age: c ? now() - c.at : 0 })}\n\n`; };
+    const crowdLine = userId => { const c = crowds.get(userId), s = c && now() - c.at < 10 * 60_000 ? c.s : { quiz: null, walk: null, boss: null, vote: null }; return `event: crowd\ndata: ${JSON.stringify({ ...s, age: c ? now() - c.at : 0 })}\n\n`; };
     function setCrowd(userId, body) {
         const was = crowds.get(userId);
         if (was && now() - was.at < 150) return false; // the app sends the latest a moment later
