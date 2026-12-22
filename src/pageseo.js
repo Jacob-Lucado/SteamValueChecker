@@ -4,14 +4,15 @@
 export const PAGE_SEO = {
     booster: {
         title: "Lucado Booster: free set-it-and-forget-it game booster for Windows",
-        desc: "Start a game and it's boosted, close it and your PC goes back to normal. Per-game profiles, 40+ undoable Windows tweaks, session reports, benchmarks, a speed test and driver updates. Free for Windows 10 and 11.",
+        desc: "Start a game and it's boosted, close it and your PC goes back to normal. FPS overlay, per-game profiles, 50 undoable Windows tweaks, session reports, benchmarks, a speed test and driver updates. Free for Windows 10 and 11.",
         alt: "Lucado Booster: a free game booster for Windows",
         // what search engines and link previews read without running the page
         html: `<h2>A free game booster for Windows 10 and 11</h2><p>Lucado Booster boosts your games the moment they open and puts your PC back to normal when they close. It runs in the tray, starts with Windows and updates itself.</p>
 <ul><li>Automatic game boost for Steam, Epic Games, GOG, Xbox, Riot and Ubisoft games: top power plan, high CPU priority, performance cores, the high performance GPU and a 0.5 ms timer</li>
 <li>Background apps eased while you play, with OBS, Discord and Streamify left alone</li>
-<li>40+ Windows gaming tweaks (Game Mode, mouse acceleration, power throttling, Game Bar captures) in one-click bundles, every one undoable</li>
-<li>Per-game profiles, session reports with CPU, GPU and RAM timelines, and CPU, memory and disk benchmarks to compare boosted and unboosted</li>
+<li>FPS overlay with 1% lows, a frame time graph, CPU and GPU load, GPU temperature and ping, plus a custom crosshair overlay</li>
+<li>50 Windows gaming tweaks (Game Mode, mouse acceleration, power throttling, Game Bar captures) in one-click bundles, every one undoable</li>
+<li>Per-game profiles, session reports with average FPS, 1% lows and CPU, GPU and RAM timelines, and CPU, memory and disk benchmarks to compare boosted and unboosted</li>
 <li>Network test for ping, jitter and packet loss, the fastest DNS, and an internet speed test</li>
 <li>Graphics, audio, network and controller driver updates with a restore point first</li>
 <li>Temp file and shader cache cleanup, duplicate finder and startup app manager</li></ul>

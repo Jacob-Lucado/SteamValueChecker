@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.293", date: "2026-12-21", title: "Lucado Booster gets an FPS overlay, and SoundCloud moves into Streamify", items: [
+        "**Lucado Booster 1.1.5:** an FPS overlay with 1% lows, a crosshair you can design, frame rates in every session report, shortcut keys, programs that close before a game and come back after, paused Windows services, a live ping graph and 14 more tweaks. It also fixes the Tweaks page, which closed the app in 1.1.4.",
+        "**Streamify 1.0.32:** SoundCloud plays on its own page inside the app instead of a separate window, and the Studio tabs all belong to Streamify now.",
+    ] },
     { version: "2026.12.292", date: "2026-12-21", title: "14 3D visualizers, show mode, and real tabs for Streamify", items: [
         "**14 new 3D visualizer scenes** that move with the music: a wormhole, a black hole, neon mountains, a city where the buildings are the song, a lightning storm, liquid metal, an endless temple, your album cover shattering into tiles and more. They're in Overlay studio, and they turn themselves down on a slower PC so your game doesn't suffer.",
         "**Show mode in the music player.** Press S (or Show mode) and the visualizer fills the screen with the song and your chat popping up over it. Every scene is in the player's visualizer list too.",
