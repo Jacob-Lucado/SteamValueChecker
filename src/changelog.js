@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.297", date: "2026-12-22", title: "12 more 3D visualizers", items: [
+        "**New scenes:** a laser show with a crowd that jumps to the bass, rain on a window, a tornado, a lava planet, a mandelbulb fractal, a DNA helix, a firefly forest, a ringed planet, a gyroscope, a night drive, circuit city and a snowy winter village with lights that blink to the music.",
+        "That makes 57 full-screen scenes, 39 of them in 3D. They're in Overlay studio and the music player's visualizer list.",
+    ] },
     { version: "2026.12.296", date: "2026-12-22", title: "3D visualizers stay sharp, and match everywhere", items: [
         "**The 3D scenes keep their detail all stream long.** After a few minutes, cave walls, mountains, clouds and other textures slowly went smooth.",
         "**OBS and your browser show the same moment.** The scenes run on a shared clock now, so the overlay on your stream matches the one in Overlay studio.",
