@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.302", date: "2026-12-22", title: "Streamify 1.0.37: music that gets out of your way", items: [
+        "**Quieter while you talk:** the music turns itself down when you speak and comes back when you stop. Off until you turn it on, and your voice is never recorded or sent.",
+        "**Pop-ups** in the corner of your screen for new songs and requests, over windowed and borderless games.",
+        "**Fade out for a break,** or stop the music after this song or in 15, 30 or 60 minutes.",
+        "Backups from Streamify now include your Actions, favorites, shortcuts, SoundCloud playlists and history.",
+    ] },
     { version: "2026.12.301", date: "2026-12-22", title: "Streamify 1.0.36: favorites, and a better queue", items: [
         "**Favorites:** press the heart to keep a song from any source, then queue it again whenever you like.",
         "**Queue:** add songs right in the app, and move SoundCloud requests up with Play next.",
