@@ -328,6 +328,8 @@ const FILES = {
     "/overlay.js": ["overlay.js", "text/javascript; charset=utf-8"],
     "/vizkit.js": ["vizkit.js", "text/javascript; charset=utf-8"],
     "/visualizer": ["visualizer.html", "text/html; charset=utf-8"],
+    "/viz-scenes.jpg": ["viz-scenes.jpg", "image/jpeg"],
+    "/vizgl.js": ["vizgl.js", "text/javascript; charset=utf-8"],
     "/visualizer.js": ["visualizer.js", "text/javascript; charset=utf-8"],
     "/pet": ["pet.html", "text/html; charset=utf-8"],
     "/pet.js": ["pet.js", "text/javascript; charset=utf-8"],

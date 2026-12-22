@@ -5,11 +5,14 @@
   "use strict";
   const q = new URLSearchParams(location.search);
   const pick = (k, list, d) => (list.includes(q.get(k)) ? q.get(k) : d);
-  const SCENES = ["tunnel", "warp", "orbit", "skyline", "aurora", "fountain", "horizon", "kaleido", "rain", "lava", "cover", "spiral", "scope", "plasma", "hexes", "fireworks", "bloom", "ribbons"];
+  const SCENES = ["tunnel", "warp", "orbit", "skyline", "aurora", "fountain", "horizon", "kaleido", "rain", "lava", "cover", "spiral", "scope", "plasma", "hexes", "fireworks", "bloom", "ribbons"], DEEP = VizGL.SCENES.map(s => s[0]);
+  const ALL = [...DEEP, ...SCENES];
   const cfg = {
     sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", token: q.get("token") || "", demo: q.has("demo") && q.get("demo") !== "0",
-    scene: pick("scene", SCENES, "orbit"), pal: pick("pal", ["cover", ...Object.keys(VizKit.PALETTES)], "cover"), text: q.get("text") !== "0",
-    cycle: Math.max(0, Math.min(3600, Number(q.get("cycle")) || 0)), clear: q.get("bg") === "clear", lite: q.get("lite") === "1"
+    scene: pick("scene", ALL, "orbit"), pal: pick("pal", ["cover", ...Object.keys(VizKit.PALETTES)], "cover"), text: q.get("text") !== "0",
+    cycle: Math.max(0, Math.min(3600, Number(q.get("cycle")) || 0)), clear: q.get("bg") === "clear", lite: q.get("lite") === "1",
+    // which scenes the slideshow and the arrow keys go through: everything, only the 3D ones, or only the flat ones
+    mix: pick("mix", ["all", "deep", "flat"], "all"), order: q.get("order") === "shuffle" ? "shuffle" : "list", drop: q.get("drop") !== "0"
   };
   if (cfg.clear) document.body.classList.add("clear");
   let [A, B] = VizKit.PALETTES[cfg.pal === "cover" ? "midnight" : cfg.pal];
@@ -31,7 +34,7 @@
     if (!on || n.id === song.id) { if (on) labEl.textContent = n.paused ? "Paused" : "Now playing"; return; }
     song.id = n.id; song.thumb = n.thumb || "";
     tEl.textContent = n.title || ""; arEl.textContent = n.artist || ""; labEl.textContent = n.paused ? "Paused" : "Now playing";
-    if (n.thumb) { artEl.src = n.thumb; artEl.hidden = false; const im = new Image(); im.referrerPolicy = "no-referrer"; im.onload = () => { coverImg = im; }; im.src = n.thumb; } else { artEl.hidden = true; coverImg = null; }
+    if (n.thumb) { artEl.src = n.thumb; artEl.hidden = false; const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; im.onload = () => { coverImg = im; }; im.onerror = () => { const plain = new Image(); plain.referrerPolicy = "no-referrer"; plain.onload = () => { coverImg = plain; }; plain.src = n.thumb; }; im.src = n.thumb; } else { artEl.hidden = true; coverImg = null; }
     if (cfg.pal === "cover") VizKit.coverColors(n.thumb).then(c => { if (c) setColors(c[0], c[1]); });
     flash = 1;
   }
@@ -215,7 +218,23 @@
     }
   };
 
-  let scene = cfg.scene;
+  // the 3D scenes have their own canvas; without WebGL they quietly become a flat one
+  const glEl = document.getElementById("g"); let deep = null, deepTried = false, deepDead = false;
+  const isDeep = id => DEEP.includes(id);
+  function drawDeep(id, e, bass) {
+    if (!deepTried) { deepTried = true; deep = VizGL.create(glEl, { quality: cfg.lite ? 0.5 : 0.85 }); }
+    if (!deep || deepDead) return false;
+    glEl.hidden = false; // it has to be on the page to know its size
+    if (deep.render(id, { cur, e, bass, beat, a: A, b: B, img: coverImg, clear: cfg.clear })) { cv.hidden = true; return true; }
+    deepDead = true; glEl.hidden = true; return false;
+  }
+  const pool = () => (cfg.mix === "deep" ? DEEP : cfg.mix === "flat" ? SCENES : ALL);
+  function nextScene(step) {
+    const p = pool();
+    if (cfg.order === "shuffle" && step > 0) { let n = scene; while (n === scene && p.length > 1) n = p[Math.floor(Math.random() * p.length)]; return n; }
+    return p[(Math.max(0, p.indexOf(scene)) + step + p.length) % p.length];
+  }
+  let scene = cfg.scene, longAvg = 0, dropAt = 0;
   function frame() {
     requestAnimationFrame(frame);
     const now = performance.now(), t = now / 1000;
@@ -225,8 +244,12 @@
     bassAvg += (bass - bassAvg) * 0.04;
     if (bass > bassAvg * 1.35 && bass > 0.3 && now - lastBeat > 250) { beat = 1; lastBeat = now; }
     beat *= 0.9; flash *= 0.95;
-    if (cfg.cycle && now - sceneAt > cfg.cycle * 1000) { scene = SCENES[(SCENES.indexOf(scene) + 1) % SCENES.length]; sceneAt = now; parts.length = 0; }
-    draw[scene](t, e);
+    // a drop: the whole mix gets much louder than it's been for the last few seconds
+    longAvg += (e - longAvg) * 0.006;
+    const dropped = cfg.drop && e > 0.32 && e > longAvg * 1.9 && now - dropAt > 12000;
+    if (dropped) { dropAt = now; flash = 1; }
+    if (cfg.cycle && (now - sceneAt > cfg.cycle * 1000 || (dropped && now - sceneAt > 8000))) { scene = nextScene(1); sceneAt = now; parts.length = 0; }
+    if (!isDeep(scene) || !drawDeep(scene, e, bass)) { if (cv.hidden) { cv.hidden = false; ctx.clearRect(0, 0, W, H); } glEl.hidden = true; draw[isDeep(scene) ? "orbit" : scene](t, e); }
     if (flash > 0.02 && !cfg.clear) { ctx.fillStyle = al(A, flash * 0.15); ctx.fillRect(0, 0, W, H); }
   }
   requestAnimationFrame(frame);
@@ -235,7 +258,7 @@
   const hint = document.getElementById("hint"); let hintT = 0;
   const say = s => { hint.textContent = s; hint.classList.add("in"); clearTimeout(hintT); hintT = setTimeout(() => hint.classList.remove("in"), 1500); };
   addEventListener("keydown", ev => {
-    if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { scene = SCENES[(SCENES.indexOf(scene) + (ev.key === "ArrowRight" ? 1 : SCENES.length - 1)) % SCENES.length]; parts.length = 0; say(scene); }
+    if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { scene = nextScene(ev.key === "ArrowRight" ? 1 : -1); sceneAt = performance.now(); parts.length = 0; say((VizGL.SCENES.find(s => s[0] === scene) || [0, scene])[1]); }
     else if (ev.key.toLowerCase() === "h") { cfg.text = !cfg.text; np.classList.toggle("in", cfg.text && Boolean(song.id)); }
     else if (ev.key.toLowerCase() === "f") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
   });

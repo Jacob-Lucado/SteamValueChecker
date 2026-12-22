@@ -5,7 +5,7 @@
   const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100], capsule: [580, 120], split: [610, 190], backdrop: [570, 180], ring: [530, 160], cassette: [550, 190], island: [480, 110] , polaroid: [330, 420], glitch: [540, 150], crt: [570, 170], headline: [940, 200] , holo: [540, 150], chrome: [540, 150], aurora: [560, 170], goldrecord: [540, 180] };
   const LOOKS = [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["backdrop", "Blurred cover"], ["ring", "Beat ring"], ["capsule", "Capsule"], ["split", "Split"], ["cassette", "Cassette"], ["island", "Island"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"], ["polaroid", "Polaroid"], ["glitch", "Glitch"], ["crt", "Old TV"], ["headline", "Headline (no card)"], ["holo", "✦ Holo foil (Supporter)"], ["chrome", "✦ Liquid chrome (Supporter)"], ["aurora", "✦ Aurora (Supporter)"], ["goldrecord", "✦ Gold record (Supporter)"]];
   const PALS = [["", "Use my accent color"], ["cover", "Match each song's cover"], ["midnight", "Midnight"], ["daylight", "Daylight"], ["mono", "Mono"], ["sunset", "Sunset"], ["synthwave", "Synthwave"], ["ocean", "Ocean"], ["forest", "Forest"], ["candy", "Candy"], ["gold", "Gold"], ["steam", "Steam"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"], ["christmas", "Christmas"], ["halloween", "Halloween"]];
-  const SHAPES = [["bars", "Bars"], ["mirror", "Mirror"], ["peaks", "Bars with falling peaks"], ["blocks", "LED blocks"], ["dots", "Dot matrix"], ["wave", "Wave"], ["ribbon", "Ribbons"], ["area", "Mountain"], ["glow", "Glow line"], ["spikes", "Spikes"], ["circle", "Circle"], ["meter", "Level meter"], ["blast", "Bass blast (whole card)"]];
+  const SHAPES = [["bars", "Bars"], ["mirror", "Mirror"], ["peaks", "Bars with falling peaks"], ["blocks", "LED blocks"], ["dots", "Dot matrix"], ["wave", "Wave"], ["ribbon", "Ribbons"], ["area", "Mountain"], ["glow", "Glow line"], ["spikes", "Spikes"], ["circle", "Circle"], ["meter", "Level meter"], ["blast", "Bass blast (whole card)"], ["towers", "3D towers"], ["flames", "Flames"], ["galaxy", "Galaxy"], ["strings", "Guitar strings"], ["rings", "Spinning rings"]];
   const BOOLEAN_ATTRS = new Set(["hidden", "disabled", "checked", "selected", "readonly"]);
 
   function h(tag, attrs, ...kids) {
@@ -21,7 +21,9 @@
   }
 
   // ---- Streamify extras: the full-screen visualizer and the music pet, each with live previews and its own link ----
-  const SCENES = [["orbit", "Orbit (cover in the middle)"], ["cover", "Big cover"], ["horizon", "Synthwave horizon"], ["tunnel", "Tunnel"], ["warp", "Warp speed"], ["skyline", "Skyline"], ["aurora", "Aurora"], ["fountain", "Fountain"], ["fireworks", "Fireworks on the beat"], ["kaleido", "Kaleidoscope"], ["spiral", "Spiral"], ["scope", "Oscilloscope"], ["plasma", "Plasma"], ["hexes", "Hex grid"], ["lava", "Lava lamp"], ["rain", "Code rain"], ["bloom", "Bloom"], ["ribbons", "Ribbons"]];
+  // the 3D ones come first; they match vizgl.js, and their pictures are in viz-scenes.jpg in the same order, three to a row
+  const DEEP = [["wormhole", "Wormhole (3D)"], ["blackhole", "Black hole (3D)"], ["terrain", "Neon mountains (3D)"], ["fractal", "Fractal bloom (3D)"], ["liquid", "Liquid metal (3D)"], ["nebula", "Nebula (3D)"], ["city", "Neon city (3D)"], ["temple", "Infinite temple (3D)"], ["storm", "Lightning storm (3D)"], ["lattice", "Endless lattice (3D)"], ["supernova", "Supernova (3D)"], ["shatter", "Shattered cover (3D)"], ["trip", "Feedback trip (3D)"], ["ink", "Ink in water (3D)"]];
+  const SCENES = [...DEEP, ["orbit", "Orbit (cover in the middle)"], ["cover", "Big cover"], ["horizon", "Synthwave horizon"], ["tunnel", "Tunnel"], ["warp", "Warp speed"], ["skyline", "Skyline"], ["aurora", "Aurora"], ["fountain", "Fountain"], ["fireworks", "Fireworks on the beat"], ["kaleido", "Kaleidoscope"], ["spiral", "Spiral"], ["scope", "Oscilloscope"], ["plasma", "Plasma"], ["hexes", "Hex grid"], ["lava", "Lava lamp"], ["rain", "Code rain"], ["bloom", "Bloom"], ["ribbons", "Ribbons"]];
   const PETS = [["cat", "Cat"], ["dog", "Dog"], ["fox", "Fox"], ["penguin", "Penguin"], ["duck", "Duck"], ["dino", "Dino"], ["alien", "Alien"], ["slime", "Slime"], ["ghost", "Ghost"], ["robot", "Robot"], ["frog", "Frog"], ["bunny", "Bunny"]];
   // ---- one click into OBS: only inside the Streamify app, which talks to OBS for the page ----
   const SvcObs = window.SvcObs = (() => {
@@ -67,6 +69,9 @@
     { id: "chrome", pro: true, name: "✦ Chrome Night", blurb: "Liquid chrome, a stage spotlight on the lyrics, sparks round your camera", c: ["#e9edf1", "#6b737c"], ov: { style: "chrome", pal: "mono", vs: "mirror" }, cam: "orbit", st: { scene: "skyline", pal: "mono", pet: "robot", ppal: "mono", lstyle: "spotlight", lpal: "mono", lfont: "display" } },
     { id: "goldstd", pro: true, name: "✦ Gold Standard", blurb: "A spinning gold record, gold lyrics in the spotlight", c: ["#f5c542", "#b8860b"], ov: { style: "goldrecord", pal: "gold", vs: "area" }, cam: "orbit", st: { scene: "orbit", pal: "gold", pet: "fox", ppal: "gold", lstyle: "spotlight", lpal: "gold", lfont: "serif" } },
     { id: "northern", pro: true, name: "✦ Northern Lights", blurb: "Aurora card and scene, holo lyrics, a plasma frame", c: ["#2ef2b5", "#3b82f6"], ov: { style: "aurora", pal: "ocean", vs: "wave" }, cam: "plasma", st: { scene: "aurora", pal: "ocean", pet: "penguin", ppal: "ocean", lstyle: "chroma", lpal: "ocean", lfont: "sans" } },
+    { id: "horizon", name: "Event Horizon", blurb: "A black hole that swallows the song, with a galaxy on the card", c: ["#a8dcff", "#e6f4ff"], ov: { style: "glass", pal: "winter", vs: "galaxy" }, st: { scene: "blackhole", pal: "winter", pet: "alien", ppal: "winter", lstyle: "single", lpal: "winter", lfont: "display" } },
+    { id: "metro", name: "Neon Metropolis", blurb: "Fly through a city where every building is part of the song", c: ["#ff2fd1", "#22d3ee"], ov: { style: "neon", pal: "synthwave", vs: "towers" }, st: { scene: "city", pal: "synthwave", pet: "robot", ppal: "synthwave", lstyle: "neon", lpal: "synthwave", lfont: "display" } },
+    { id: "tempest", name: "Tempest", blurb: "Lightning on the loud parts, rain in between, strings on the card", c: ["#4da3ff", "#7c6cff"], ov: { style: "backdrop", pal: "midnight", vs: "strings" }, st: { scene: "storm", pal: "midnight", pet: "ghost", ppal: "midnight", lstyle: "wave", lpal: "midnight", lfont: "sans" } },
     { id: "season", name: "This season", blurb: "Colors for the time of year, changing on their own next season", c: ["#e63946", "#2a9d5c"], ov: { style: "split", pal: SEASON, vs: "peaks" }, st: { scene: "fountain", pal: SEASON, pet: "cat", ppal: SEASON, lstyle: "scroll", lpal: SEASON, lfont: "rounded" } }
   ];
 
@@ -74,7 +79,7 @@
   const FONTS = [["sans", "Clean"], ["rounded", "Rounded"], ["serif", "Classic serif"], ["mono", "Code"], ["display", "Big and bold"]];
 
   window.SvcStagePanels = function stage({ api, toast, bot = null }) {
-    const st = { scene: "orbit", pal: "cover", cycle: 0, text: 1, clear: 0, pet: "cat", ppal: "midnight", size: 7, name: "", walk: 1, talk: 1, live: 1,
+    const st = { scene: "orbit", mix: "all", order: "list", drop: 1, pal: "cover", cycle: 0, text: 1, clear: 0, pet: "cat", ppal: "midnight", size: 7, name: "", walk: 1, talk: 1, live: 1,
       lstyle: "scroll", lpal: "cover", lpos: "bottom", lalign: "center", lsize: 6, llines: 5, lcard: 0, lfont: "sans", loff: 0,
       crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0,
       hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0,
@@ -86,7 +91,7 @@
     let sid = null;
     const CRED = bot ? "token" : "streamify";
     const lyrUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("style", st.lstyle); p.set("pal", st.lpal); p.set("pos", st.lpos); if (st.lalign !== "center") p.set("align", st.lalign); p.set("size", String(st.lsize)); if (st.lstyle === "scroll") p.set("lines", String(st.llines)); if (st.lcard) p.set("card", "1"); if (st.lfont !== "sans") p.set("font", st.lfont); if (Number(st.loff)) p.set("offset", String(st.loff)); return "/lyrics?" + p; };
-    const vizUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("scene", st.scene); p.set("pal", st.pal); if (st.cycle) p.set("cycle", String(st.cycle)); if (!st.text) p.set("text", "0"); if (st.clear) p.set("bg", "clear"); return "/visualizer?" + p; };
+    const vizUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("scene", st.scene); p.set("pal", st.pal); if (st.cycle) p.set("cycle", String(st.cycle)); if (st.mix !== "all") p.set("mix", st.mix); if (st.order !== "list") p.set("order", st.order); if (!st.drop) p.set("drop", "0"); if (!st.text) p.set("text", "0"); if (st.clear) p.set("bg", "clear"); return "/visualizer?" + p; };
     const petUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pet", st.solo ? "none" : st.pet); p.set("pal", st.ppal); p.set("size", String(st.size)); if (st.name) p.set("name", st.name); if (!st.walk) p.set("walk", "0"); if (!st.talk) p.set("talk", "0");
       if (st.crew) { p.set("crew", "1"); if (st.channel) p.set("channel", st.channel); if (Number(st.cmax) !== 12) p.set("max", String(st.cmax)); if (Number(st.cstay) !== 5) p.set("stay", String(st.cstay)); if (st.cmds) p.set("cmds", "1"); }
       return "/pet?" + p; };
@@ -122,12 +127,14 @@
     const vPaint = () => { vFrame.src = vizUrl(previewKind()); vLink.paint(); };
     const sceneSel = sel("scene", SCENES, vPaint);
     const scenes = h("div", { class: "ovp-gallery", hidden: true });
+    // a page can only run so many 3D scenes at once, so the gallery shows a picture of those and a live preview of the rest
+    const i3 = v => { const n = DEEP.findIndex(x => x[0] === v); if (n < 0) return null; const d = h("div", { class: "ovp-pic" }); d.style.backgroundPosition = `${(n % 3) * 50}% ${Math.floor(n / 3) * 25}%`; return d; };
     const browse = h("button", { class: "ovp-mini", type: "button", text: "Browse all scenes", onclick: () => {
       scenes.hidden = !scenes.hidden; browse.textContent = scenes.hidden ? "Browse all scenes" : "Hide the scenes";
       if (scenes.hidden || scenes.childElementCount) return;
       for (const [v, name] of SCENES) {
         const tile = h("button", { type: "button", class: "ovp-tile" + (st.scene === v ? " on" : ""), "aria-label": name, onclick: () => { st.scene = v; sceneSel.value = v; save(); for (const t of scenes.children) t.classList.toggle("on", t === tile); vPaint(); } },
-          h("iframe", { src: `/visualizer?demo=1&preview=1&lite=1&scene=${v}&pal=${encodeURIComponent(st.pal)}`, loading: "lazy", tabindex: "-1", title: name }), h("span", { text: name }));
+          i3(v) ?? h("iframe", { src: `/visualizer?demo=1&preview=1&lite=1&scene=${v}&pal=${encodeURIComponent(st.pal)}`, loading: "lazy", tabindex: "-1", title: name }), h("span", { text: name }));
         scenes.append(tile);
       }
     } });
@@ -136,7 +143,8 @@
       previewSeg(), vStage, h("div", { class: "ovp-row" }, browse), scenes,
       h("div", { class: "ovp-grid" }, field("Scene", sceneSel), field("Colors", sel("pal", PALS.filter(p => p[0]), vPaint)),
         field("Change scene by itself", sel("cycle", [["0", "Never"], ["30", "Every 30 seconds"], ["60", "Every minute"], ["180", "Every 3 minutes"], ["600", "Every 10 minutes"]], () => { st.cycle = Number(st.cycle); save(); vPaint(); })),
-        box("text", "Show the song", vPaint), box("clear", "See-through background (lay it over your camera)", vPaint)),
+        field("Which scenes", sel("mix", [["all", "All of them"], ["deep", "Only the 3D ones"], ["flat", "Only the flat ones"]], vPaint)), field("Order", sel("order", [["list", "One after another"], ["shuffle", "Shuffled"]], vPaint)),
+        box("text", "Show the song", vPaint), box("drop", "Flash on big drops, and change scene there when it changes by itself", vPaint), box("clear", "See-through background (lay it over your camera)", vPaint)),
       vLink.row, h("p", { class: "ovp-note", text: "Opened in a normal browser window: ← and → change the scene, H hides the song, F goes full screen." }));
 
     // the pet

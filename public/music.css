@@ -249,3 +249,27 @@ html:has(.mu-body) { overflow: clip; }
 .mu-float .msg span { font-size: inherit; position: static; animation: none; filter: none; }
 @keyframes mu-drift { 0% { transform: translate(0, 24px) scale(.94); opacity: 0; } 8% { opacity: 1; transform: translate(0, 0) scale(1); } 80% { opacity: 1; } 100% { transform: translate(var(--dx, 0), -62vh); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .mu-float .msg { animation-duration: 4s; } }
+
+/* visualizer picker, 3D scenes and show mode */
+.mu-vizpick { max-width: 170px; }
+.mu-viz[hidden] { display: none; }
+.mu-deep { z-index: -1; opacity: .34; }
+:root[data-theme="light"] .mu:not(.show) .mu-deep { opacity: .13; }
+.mu.deep:not(.show) .mu-veil { opacity: .6; }
+.mu.on-stream .mu-deep { display: none; }
+.mu-big, .mu-exit { display: none; }
+.mu.show { position: fixed; inset: 0; z-index: 60; grid-template-columns: minmax(0, 1fr); background: #000; }
+.mu.show > .mu-rail, .mu.show > .mu-stage, .mu.show > .mu-chat, .mu.show > .mu-bottom, .mu.show > .mu-veil { display: none; }
+.mu.show .mu-viz { left: 0; right: 0; width: 100%; z-index: 0; opacity: 1; }
+.mu.show.still { cursor: none; }
+.mu.show .mu-exit { display: block; position: absolute; top: 18px; right: 18px; z-index: 5; transition: opacity .4s; }
+.mu.show.still .mu-exit { opacity: 0; }
+.mu.show .mu-big { display: flex; align-items: center; gap: 2.4vh; position: absolute; left: 4vh; bottom: 5vh; z-index: 4; max-width: 70vw; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, .85); }
+.mu-big img { width: 15vh; height: 15vh; border-radius: 1.8vh; object-fit: cover; box-shadow: 0 1vh 5vh rgba(0, 0, 0, .6); }
+.mu-big > div { min-width: 0; display: grid; gap: .5vh; }
+.mu-big b { font-size: 5vh; line-height: 1.1; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: .4vh; }
+.mu-big span { font-size: 2.8vh; opacity: .85; }
+.mu-big i { display: block; width: min(44vw, 60vh); height: .7vh; margin-top: 1vh; border-radius: 1vh; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.mu-big u { display: block; width: 0; height: 100%; background: #fff; border-radius: 1vh; }
+.mu.show .mu-float .msg { font-size: 2.2vh; bottom: 26vh; }
+.mu.show .mu-float .msg b { color: #9ccbff; }

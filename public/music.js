@@ -133,11 +133,13 @@
     ui.reqForm = h("div");
     panes.requests.append(ui.reqForm, ui.reqList);
 
-    ui.vizBtn = h("button", { class: "mu-mini", type: "button", onclick: cycleViz });
+    ui.vizBtn = h("select", { class: "mu-mini mu-vizpick", "aria-label": "Visualizer" }, h("optgroup", { label: "Behind the player" }, ...FLAT.map(([v, t]) => h("option", { value: v, text: t }))), h("optgroup", { label: "3D" }, ...VizGL.SCENES.map(([v, t]) => h("option", { value: v, text: t }))));
+    ui.vizBtn.addEventListener("change", () => setViz(ui.vizBtn.value));
+    ui.showBtn = h("button", { class: "mu-mini", type: "button", text: "⛶ Show mode", title: "Fill the screen with the visualizer, the song and the chat. Press S or Esc to leave.", onclick: () => setShow(!root.classList.contains("show")) });
     ui.chatBtn = h("button", { class: "mu-mini", type: "button", title: "Show new chat messages floating over the player", onclick: () => { floatChatOn = !floatChatOn; store.set("svc_music_floatchat", floatChatOn ? "1" : "0"); paintChatBtn(); if (!floatChatOn) { floatQueue.length = 0; ui.float.querySelectorAll(".msg").forEach(n => n.remove()); } } });
     paintChatBtn();
     paintVizBtn();
-    const stage = h("main", { class: "mu-stage" }, h("div", { class: "mu-top" }, ui.name, ui.pill, ui.listen, h("span", { class: "sp" }), ui.chatBtn, ui.vizBtn), ui.note, hero, tabBar, ...Object.values(panes));
+    const stage = h("main", { class: "mu-stage" }, h("div", { class: "mu-top" }, ui.name, ui.pill, ui.listen, h("span", { class: "sp" }), ui.chatBtn, ui.vizBtn, ui.showBtn), ui.note, hero, tabBar, ...Object.values(panes));
 
     // chat
     ui.here = h("div", { class: "mu-here" });
@@ -157,12 +159,17 @@
     ui.bottom = bottom;
     ui.art = h("div", { class: "mu-art" });
     ui.viz = h("canvas", { class: "mu-viz", "aria-hidden": "true" });
-    root.replaceChildren(ui.art, h("div", { class: "mu-veil" }), ui.viz, rail, stage, chat, bottom, ui.float);
+    ui.deep = h("canvas", { class: "mu-viz mu-deep", "aria-hidden": "true", hidden: true });
+    ui.bigTitle = h("b"); ui.bigArtist = h("span"); ui.bigArt = h("img", { alt: "", referrerpolicy: "no-referrer", hidden: true });
+    ui.bigFill = h("u");
+    ui.big = h("div", { class: "mu-big" }, ui.bigArt, h("div", {}, ui.bigTitle, ui.bigArtist, h("i", {}, ui.bigFill)));
+    ui.exit = h("button", { class: "mu-mini mu-exit", type: "button", text: "✕ Leave show mode", onclick: () => setShow(false) });
+    root.replaceChildren(ui.art, h("div", { class: "mu-veil" }), ui.viz, ui.deep, ui.big, ui.exit, rail, stage, chat, bottom, ui.float);
     const wantTab = new URLSearchParams(location.search).get("tab");
     showTab(ui.panes[wantTab] ? wantTab : (store.get("svc_music_tab") || "queue"));
     document.addEventListener("keydown", onKey);
     document.addEventListener("visibilitychange", () => { if (document.hidden) vizClose(); else vizOpen(); });
-    window.addEventListener("resize", sizeViz); window.addEventListener("svc-theme", () => { vizColors = null; });
+    window.addEventListener("resize", sizeViz); window.addEventListener("svc-theme", () => { if (!coverImg) vizColors = null; });
     sizeViz(); requestAnimationFrame(vizFrame);
     built = true;
   }
@@ -182,6 +189,8 @@
     else if (e.key === "/") { e.preventDefault(); showTab("search"); ui.q.focus(); }
     else if (e.key === "[" || e.key === "]") { vizDelay = Math.max(0, Math.min(800, vizDelay + (e.key === "]" ? 20 : -20))); store.set("svc_music_viz_delay", String(vizDelay)); toast(`Visualizer delay ${vizDelay} ms. [ and ] line it up with what you hear.`); }
     else if (e.key.toLowerCase() === "v") cycleViz();
+    else if (e.key.toLowerCase() === "s") setShow(!root.classList.contains("show"));
+    else if (e.key === "Escape") setShow(false);
   }
 
   // ---------- actions ----------
@@ -302,6 +311,8 @@
       ui.artist.textContent = t ? (t.artist || "") : st.active ? (st.auto?.waiting ? "Waiting for someone to join the voice channel." : st.auto?.on ? "The Auto DJ will start in a moment." : "The queue is empty. Add something below.") : "Add a song below and I'll hop into your voice channel.";
       const cover = t?.thumb ? h("img", { class: "mu-cover", src: t.thumb.replace("-large", "-t500x500"), alt: "", referrerpolicy: "no-referrer" }) : h("div", { class: "mu-nocover", text: t?.live ? "📻" : "♪" });
       ui.cover.replaceChildren(h("div", { class: "mu-vinyl" }), cover);
+      paintCover(t);
+      ui.bigTitle.textContent = t?.title || "Nothing playing"; ui.bigArtist.textContent = t?.artist || ""; ui.bigArt.hidden = !t?.thumb; if (t?.thumb) ui.bigArt.src = t.thumb.replace("-large", "-t500x500");
       ui.art.style.setProperty("--art", t?.thumb ? `url("${t.thumb}")` : "none");
       document.title = t ? `${st.playing ? "▶" : "⏸"} ${t.title} · Music` : "Music · Steam Value Checker";
       ui.play.textContent = st.paused ? "▶" : "⏸";
@@ -417,6 +428,7 @@
     if (!t || t.live) { ui.fill.style.width = "0%"; ui.pos.textContent = t?.live ? "LIVE" : "0:00"; ui.dur.textContent = ""; return; }
     const p = clockNow(), q = Math.min(p, t.duration || p);
     ui.fill.style.width = t.duration ? Math.min(100, (q / t.duration) * 100) + "%" : "0%";
+    ui.bigFill.style.width = ui.fill.style.width;
     ui.pos.textContent = fmt(q); ui.dur.textContent = t.duration ? fmt(t.duration) : "";
   }
   function setCount(tab, n) { const b = ui.tabs[tab].querySelector("b"); b.hidden = !n; b.textContent = String(n); }
@@ -448,9 +460,34 @@
   let vizMode = store.get("svc_music_viz") || (reduced ? "off" : "bars"), vizDelay = Number(store.get("svc_music_viz_delay")) || 200;
   let es = null, vizQueue = [], vizLast = -1, vizLastM = 0, vizFresh = 0, vizColors = null;
   const cur = new Float32Array(BANDS), aim = new Float32Array(BANDS);
-  const MODES = { bars: "Visualizer: bars", mirror: "Visualizer: mirror", off: "Visualizer: off" };
-  function paintVizBtn() { ui.vizBtn.textContent = "✦ " + MODES[vizMode].replace("Visualizer: ", ""); ui.vizBtn.title = `${MODES[vizMode]}. Press V to change it, [ and ] to line it up with the sound.`; }
-  function cycleViz() { vizMode = vizMode === "bars" ? "mirror" : vizMode === "mirror" ? "off" : "bars"; store.set("svc_music_viz", vizMode); paintVizBtn(); if (vizMode === "off") vizClose(); else vizOpen(); }
+  const FLAT = [["bars", "Bars"], ["mirror", "Mirror"], ["peaks", "Falling peaks"], ["towers", "3D towers"], ["flames", "Flames"], ["galaxy", "Galaxy"], ["strings", "Guitar strings"], ["rings", "Spinning rings"], ["wave", "Wave"], ["blast", "Bass blast"], ["off", "Off"]];
+  const MODES = [...FLAT.map(x => x[0]), ...VizGL.SCENES.map(x => x[0])], isDeep = m => VizGL.SCENES.some(x => x[0] === m);
+  if (!MODES.includes(vizMode)) vizMode = "bars";
+  let deep = null, deepDead = false, coverImg = null, coverFor = "", bassAvg = 0, beat = 0, lastBeat = 0;
+  // the song's own colors and picture, for the 3D scenes
+  function paintCover(t) {
+    const src = t?.thumb ? t.thumb.replace("-large", "-t500x500") : "";
+    if (src === coverFor) return;
+    coverFor = src; coverImg = null; vizColors = null;
+    if (!src) return;
+    const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; im.onload = () => { if (coverFor === src) coverImg = im; }; im.src = src;
+    VizKit.coverColors(src).then(c => { if (c && coverFor === src) vizColors = c; });
+  }
+  let cursorTimer = 0;
+  function setShow(on) {
+    root.classList.toggle("show", on);
+    if (on && vizMode === "off") setViz("wormhole");
+    if (on) document.documentElement.requestFullscreen?.().catch(() => { /* fine without it */ });
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => { /* already out */ });
+    wake(); sizeViz();
+  }
+  // in show mode the pointer and the exit button hide after a moment of stillness
+  function wake() { root.classList.remove("still"); clearTimeout(cursorTimer); if (root.classList.contains("show")) cursorTimer = setTimeout(() => root.classList.add("still"), 2500); }
+  document.addEventListener("pointermove", wake);
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && root.classList.contains("show")) setShow(false); });
+  function paintVizBtn() { ui.vizBtn.value = vizMode; ui.vizBtn.title = "Visualizer. Press V for the next one, [ and ] to line it up with the sound."; }
+  function setViz(m) { vizMode = MODES.includes(m) ? m : "bars"; store.set("svc_music_viz", vizMode); paintVizBtn(); if (vizMode === "off") vizClose(); else vizOpen(); }
+  function cycleViz() { setViz(MODES[(MODES.indexOf(vizMode) + 1) % MODES.length]); toast(ui.vizBtn.selectedOptions[0]?.text || vizMode); }
   function vizClose() { if (es) { es.close(); es = null; } }
   function vizOpen(fresh) {
     if (fresh) { vizClose(); vizQueue = []; vizLast = -1; vizLastM = 0; }
@@ -493,19 +530,21 @@
     ui.art.style.setProperty("--pulse", (1.1 + bass * 0.07).toFixed(3));
     const c = ui.viz.getContext("2d"), W = ui.viz.width, H = ui.viz.height;
     c.clearRect(0, 0, W, H);
-    if (vizMode === "off" || (!live && cur[0] < 0.01 && cur[8] < 0.01)) return;
-    if (!vizColors) { const cs = getComputedStyle(document.documentElement); vizColors = [cs.getPropertyValue("--accent").trim() || "#4da3ff", cs.getPropertyValue("--accent-2").trim() || "#7c6cff"]; }
-    const N = 56, gap = W / N, bw = gap * 0.64, lift = vizMode === "mirror" ? H / 2 : H;
-    const grad = c.createLinearGradient(0, vizMode === "mirror" ? H * 0.2 : H * 0.35, 0, lift);
-    grad.addColorStop(0, vizColors[1] + "00"); grad.addColorStop(1, vizColors[0] + (vizMode === "mirror" ? "55" : "66"));
-    c.fillStyle = grad;
-    for (let i = 0; i < N; i++) {
-      const pos = (i / (N - 1)) * (BANDS - 1), lo = Math.floor(pos), v = cur[lo] + (cur[Math.min(BANDS - 1, lo + 1)] - cur[lo]) * (pos - lo);
-      const h2 = Math.max(2, (v ** 1.35) * H * (vizMode === "mirror" ? 0.3 : 0.5)), x = i * gap + (gap - bw) / 2, r = Math.min(bw / 2, 10);
-      c.beginPath();
-      if (vizMode === "mirror") { c.roundRect(x, lift - h2, bw, h2 * 2, r); } else { c.roundRect(x, lift - h2, bw, h2 + r, [r, r, 0, 0]); }
-      c.fill();
+    const e = VizKit.energy(cur, 0, BANDS);
+    bassAvg += (bass - bassAvg) * 0.04; if (bass > bassAvg * 1.35 && bass > 0.3 && now - lastBeat > 250) { beat = 1; lastBeat = now; } beat *= 0.9;
+    const want3d = isDeep(vizMode) && !deepDead && data?.status?.current && !document.hidden;
+    ui.deep.hidden = !want3d; root.classList.toggle("deep", Boolean(want3d));
+    if (!vizColors) { const cs = getComputedStyle(document.documentElement); vizColors = [cs.getPropertyValue("--accent").trim(), cs.getPropertyValue("--accent-2").trim()].map((x, i) => (/^#[0-9a-f]{6}$/i.test(x) ? x : ["#4da3ff", "#7c6cff"][i])); }
+    if (want3d) {
+      deep ??= VizGL.create(ui.deep, { quality: 0.75, max: 1600 });
+      if (deep?.render(vizMode, { cur, e, bass, beat, a: vizColors[0], b: vizColors[1], img: coverImg })) return;
+      deepDead = true; toast("This device can't draw the 3D scenes, so you get bars.");
     }
+    if (vizMode === "off" || (!live && cur[0] < 0.01 && cur[8] < 0.01)) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.globalAlpha = root.classList.contains("show") ? 1 : 0.4;
+    VizKit.draw(c, isDeep(vizMode) ? "bars" : vizMode, cur, W, H, { accent: vizColors[0], accent2: vizColors[1], dpr, t: now / 1000 });
+    c.globalAlpha = 1;
   }
 
   // ---------- chat ----------

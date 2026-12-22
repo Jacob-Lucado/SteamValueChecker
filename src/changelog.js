@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.292", date: "2026-12-21", title: "14 3D visualizers, show mode, and real tabs for Streamify", items: [
+        "**14 new 3D visualizer scenes** that move with the music: a wormhole, a black hole, neon mountains, a city where the buildings are the song, a lightning storm, liquid metal, an endless temple, your album cover shattering into tiles and more. They're in Overlay studio, and they turn themselves down on a slower PC so your game doesn't suffer.",
+        "**Show mode in the music player.** Press S (or Show mode) and the visualizer fills the screen with the song and your chat popping up over it. Every scene is in the player's visualizer list too.",
+        "**Slideshows got smarter:** shuffle the scenes, stick to just the 3D ones, and let a big drop change the scene.",
+        "Five new shapes for the now-playing card (3D towers, flames, galaxy, guitar strings and spinning rings) and three theme packs: Event Horizon, Neon Metropolis and Tempest.",
+        "**The Streamify page has tabs:** now playing, song requests, chat commands, viewers, stats, setlists and the app link. New in there: every request from your web page with a Block button, a message for viewers, stats for any stretch of time, and setlists you can copy with timestamps or download.",
+    ] },
     { version: "2026.12.291", date: "2026-12-21", title: "Boss fights and crates on the dashboard, and the Arcade menu fixed", items: [
         "**Boss fights and supply crates on the dashboard.** Start either one from the Giveaways page, with the same options as `/server giveaway boss` and `crate`, surprise drops and Twitch triggers included.",
         "**`/together arcade` works again.** The Arcade grew past what fits in one Discord message. Now you pick a kind of game from a dropdown and tap one to launch it.",

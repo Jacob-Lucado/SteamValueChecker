@@ -13,7 +13,7 @@
     forest: ["#4ade80", "#a3e635", "#0b1a10", "#ecfdf0", "#a7c9b0"], candy: ["#ff8ad8", "#8ae3ff", "#2a1630", "#fff0fb", "#e3b8d8"],
     steam: ["#66c0f4", "#1999ff", "#171a21", "#e6edf6", "#8f98a0"], gold: ["#f5c542", "#e08e0b", "#17130a", "#fffaf0", "#d8c59b"]
   };
-  const SHAPES = ["bars", "mirror", "peaks", "blocks", "wave", "area", "dots", "ribbon", "spikes", "meter", "blast", "circle", "glow"];
+  const SHAPES = ["bars", "mirror", "peaks", "blocks", "wave", "area", "dots", "ribbon", "spikes", "meter", "blast", "circle", "glow", "towers", "flames", "galaxy", "strings", "rings"];
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const hexToRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -140,6 +140,55 @@
         ctx.beginPath(); ctx.lineWidth = 4 * dpr; ctx.strokeStyle = a; ctx.shadowColor = a; ctx.shadowBlur = 24 * dpr;
         for (let x = 0; x <= w; x += 5 * dpr) { const y = h * 0.6 - sampleAt(v, x / w) ** 1.3 * h * 0.5; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
         ctx.stroke(); ctx.shadowColor = b; ctx.strokeStyle = alpha(b, 0.6); ctx.lineWidth = 2 * dpr; ctx.stroke();
+        break;
+      }
+      case "towers": { // little 3D blocks, seen from the corner
+        const N = 18, gap = w / (N + 1), bw = gap * 0.62, dx = bw * 0.42, dy = bw * 0.26;
+        for (let i = 0; i < N; i++) {
+          const val = sampleAt(v, i / (N - 1)) ** 1.15, bh = Math.max(3 * dpr, val * h * 0.76), x = gap * 0.5 + i * gap, y = h - bh;
+          const g = ctx.createLinearGradient(0, y, 0, h); g.addColorStop(0, a); g.addColorStop(1, alpha(b, 0.55)); ctx.fillStyle = g; ctx.fillRect(x, y, bw, bh);
+          ctx.fillStyle = alpha(b, 0.75); ctx.beginPath(); ctx.moveTo(x + bw, y); ctx.lineTo(x + bw + dx, y - dy); ctx.lineTo(x + bw + dx, h); ctx.lineTo(x + bw, h); ctx.fill();
+          ctx.fillStyle = alpha("#ffffff", 0.35 + val * 0.5); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx, y - dy); ctx.lineTo(x + bw + dx, y - dy); ctx.lineTo(x + bw, y); ctx.fill();
+        }
+        break;
+      }
+      case "flames": {
+        ctx.globalCompositeOperation = "lighter";
+        for (let L = 0; L < 4; L++) {
+          const top = ctx.createLinearGradient(0, h * 0.1, 0, h); top.addColorStop(0, alpha(L % 2 ? b : a, 0)); top.addColorStop(1, alpha(L % 2 ? b : a, 0.42)); ctx.fillStyle = top;
+          ctx.beginPath(); ctx.moveTo(0, h);
+          for (let x = 0; x <= w; x += 6 * dpr) { const k = x / w, lick = Math.sin(k * (17 + L * 6) + t * (5 + L)) * 0.5 + Math.sin(k * (41 + L * 9) - t * (8 + L * 2)) * 0.3; ctx.lineTo(x, h - (sampleAt(v, (k + L * 0.11) % 1) ** 1.1 * h * (0.8 - L * 0.1)) * (0.85 + lick * 0.35)); }
+          ctx.lineTo(w, h); ctx.fill();
+        }
+        break;
+      }
+      case "galaxy": {
+        const cx = w / 2, cy = h / 2, R = Math.min(w * 0.48, h * 0.95);
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < 260; i++) {
+          const k = i / 260, arm = (i % 3) * (Math.PI * 2 / 3), wob = Math.sin(i * 12.9898) * 43758.5453, j = wob - Math.floor(wob), val = sampleAt(v, k), ang = arm + k * 5.2 + t * (0.9 - k * 0.55) + (j - 0.5) * 0.7, d = R * k * (0.75 + val * 0.45);
+          ctx.fillStyle = alpha(j > 0.5 ? a : b, 0.25 + val * 0.75); ctx.beginPath(); ctx.arc(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d * 0.45, (0.8 + j * 1.4 + val * 2.8) * dpr, 0, 7); ctx.fill();
+        }
+        const c = ctx.createRadialGradient(cx, cy, 0, cx, cy, h * 0.4); c.addColorStop(0, alpha("#ffffff", 0.35 + energy(v) * 0.6)); c.addColorStop(0.3, alpha(a, 0.35)); c.addColorStop(1, alpha(b, 0)); ctx.fillStyle = c; ctx.fillRect(0, 0, w, h);
+        break;
+      }
+      case "strings": { // plucked guitar strings, low notes at the bottom
+        const N = 7; ctx.lineCap = "round";
+        for (let i = 0; i < N; i++) {
+          const val = v[Math.round((i / (N - 1)) * (v.length - 1))], y0 = h * (0.9 - (i / (N - 1)) * 0.8), modes = 2 + i;
+          ctx.strokeStyle = alpha(i % 2 ? a : b, 0.45 + val * 0.55); ctx.lineWidth = (3.4 - i * 0.35) * dpr; ctx.shadowColor = i % 2 ? a : b; ctx.shadowBlur = (4 + val * 18) * dpr; ctx.beginPath();
+          for (let x = 0; x <= w; x += 5 * dpr) { const k = x / w, y = y0 + Math.sin(k * Math.PI) * Math.sin(k * Math.PI * modes) * Math.cos(t * (14 + i * 4)) * val * h * 0.13; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+          ctx.stroke();
+        }
+        break;
+      }
+      case "rings": {
+        const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.48;
+        for (let i = 0; i < 8; i++) {
+          const val = v[i * 3], d = R * (0.16 + i * 0.12) * (1 + val * 0.12), from = t * (i % 2 ? -0.9 : 0.7) * (1 + i * 0.1) + i;
+          ctx.strokeStyle = alpha(i % 2 ? b : a, 0.35 + val * 0.65); ctx.lineWidth = (2 + val * 6) * dpr; ctx.lineCap = "round"; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = val * 16 * dpr;
+          for (let q = 0; q < 2; q++) { ctx.beginPath(); ctx.arc(cx, cy, d, from + q * Math.PI, from + q * Math.PI + 0.5 + val * 2.3); ctx.stroke(); }
+        }
         break;
       }
       default: { // bars

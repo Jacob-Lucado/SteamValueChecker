@@ -26,7 +26,7 @@ The words to whatever's playing, in time with the song. It follows pauses and sk
 
 ## Full-screen visualizer
 
-A whole-screen visualizer for a "Just chatting" or BRB scene, with 18 scenes (orbit, synthwave horizon, tunnel, warp speed, aurora, fireworks on the beat and more). It moves to the music you actually hear: Streamify sends the sound levels straight from your PC, so it's in step with the song.
+A whole-screen visualizer for a "Just chatting" or BRB scene, with 32 scenes. Fourteen are 3D (wormhole, black hole, neon city, lightning storm, liquid metal, your cover shattering into tiles and more), and the rest are flat and light on the PC (orbit, synthwave horizon, tunnel, warp speed, aurora, fireworks on the beat and more). It moves to the music you actually hear: Streamify sends the sound levels straight from your PC, so it's in step with the song.
 
 ## Music pet and chat crew
 
