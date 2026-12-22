@@ -121,12 +121,16 @@ window.SVC_SITE = envIn => {
     setTimeout(() => t.remove(), 6000);
   }
 
-  async function api(path, body) {
+  async function api(path, body, timeoutMs) {
     const opts = body === undefined
       ? { headers: { Accept: "application/json" } }
       : { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "dashboard" }, body: JSON.stringify(body) };
+    // a request that never answers would otherwise leave the page waiting forever
+    const ctl = timeoutMs ? new AbortController() : null, timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : 0;
+    if (ctl) opts.signal = ctl.signal;
     let res;
-    try { res = await fetch(path, opts); } catch { throw new Error("Could not reach the dashboard server."); }
+    try { res = await fetch(path, opts); } catch (e) { clearTimeout(timer); throw new Error(e?.name === "AbortError" ? "The dashboard server took too long to answer." : "Could not reach the dashboard server."); }
+    clearTimeout(timer);
     let data = {};
     try { data = await res.json(); } catch { /* not JSON */ }
     if (res.status === 401) { state.me = null; if (!ADMIN_MODE) renderChrome(); }
@@ -2283,15 +2287,29 @@ window.SVC_SITE = envIn => {
   }
 
   let routeSeq = 0;
+  // Startup asks for three things in turn. Each gets a time limit and one retry, so one stuck request can't leave the page
+  // on the loading screen; if the account itself can't load, the page still opens (signed out) and says so.
+  let bootStep = "starting";
+  const bootGet = async (path, ms = 9000) => {
+    try { return await api(path, undefined, ms); }
+    catch (e) { if (/too long|reach/.test(e.message)) { await new Promise(r => setTimeout(r, 600)); return api(path, undefined, ms + 6000); } throw e; }
+  };
+  setTimeout(() => {
+    if (!app.querySelector(".pre")) return;
+    console.warn("[svc] still loading after 25s, stuck on:", bootStep);
+    const tip = document.getElementById("pre-tip");
+    if (tip) tip.textContent = `This is taking longer than it should (stuck on ${bootStep}). Reload, and if it keeps happening, try a private window or turn off other extensions for this site.`;
+  }, 25000);
   async function boot() {
-    await I18N.load(LANG); // the reader's language file was already requested by i18n.js, so this is usually instant
+    bootStep = "the language file";
+    await Promise.race([I18N.load(LANG), new Promise(r => setTimeout(r, 4000))]); // the reader's language file was already requested by i18n.js, so this is usually instant
     if (NATIVE) { route(); return; } // the desktop already loaded the settings and the account
     try {
       const shared = EMBED ? (() => { try { return window.parent.__svcState || null; } catch { return null; } })() : null; // a window reuses what the desktop already loaded
       if (shared && shared.cfg && !shared.restricted) { state.cfg = shared.cfg; state.about = shared.about; state.creator = shared.creator; state.freeNow = shared.freeNow ?? null; state.me = shared.me; }
-      else { if (!state.cfg) state.cfg = await api("/api/config");
-      try { const x = await api("/api/about"); state.about = x.about; state.creator = x.creator; state.freeNow = x.freeNow ?? null; } catch { state.about = null; state.creator = null; }
-      try { state.me = await api("/api/me?soft=1"); if (state.me?.adminOnly || state.me?.signedOut) state.me = null; } catch { state.me = null; } } // a password sign-in opens the admin panel only
+      else { bootStep = "the site settings"; if (!state.cfg) state.cfg = await bootGet("/api/config");
+      bootStep = "the site info"; try { const x = await bootGet("/api/about"); state.about = x.about; state.creator = x.creator; state.freeNow = x.freeNow ?? null; } catch { state.about = null; state.creator = null; }
+      bootStep = "your account"; try { state.me = await bootGet("/api/me?soft=1", 12000); if (state.me?.adminOnly || state.me?.signedOut) state.me = null; } catch (e) { state.me = null; if (/too long|reach/.test(e.message)) setTimeout(() => toast("Your account took too long to load, so you're seeing the site signed out. Reload to try again."), 400); } } // a password sign-in opens the admin panel only
       // No choice made in this browser yet: follow the language already set for the bot on this account.
       const mine = state.me?.settings?.lang;
       if (!I18N.hasChoice() && mine && mine !== "en" && I18N.valid(mine)) { await I18N.load(mine); LANG = mine; I18N.remember(mine); document.documentElement.lang = mine; }
@@ -2299,7 +2317,13 @@ window.SVC_SITE = envIn => {
       app.replaceChildren(h("div", { class: "notice warn", text: e.message }));
       return;
     }
-    route();
+    bootStep = "drawing the page";
+    try { route(); }
+    catch (e) {
+      console.error("[svc] the page failed to draw", e);
+      app.replaceChildren(h("div", { class: "panel" }, h("h3", { text: "This page hit a problem" }), h("p", { class: "muted", text: "Something on it didn't load right. Reloading usually fixes it." }), h("a", { class: "btn", href: location.href, onclick: () => location.reload(), text: "Reload" })));
+    }
+    bootStep = "done";
     if (state.me && state.me.tour && !EMBED && !IN_APP && !window.LucadoOS?.active()) setTimeout(() => { if (state.me && state.me.tour && !document.getElementById("tour")) startTour(); }, 700);
   }
 
