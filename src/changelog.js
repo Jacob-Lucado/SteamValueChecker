@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.300", date: "2026-12-22", title: "Streamify 1.0.35: a real player, right on Home", items: [
+        "**Control your music from Home:** play, skip, volume, synced lyrics and a switch for song requests, whichever source you use.",
+        "**Mini player** that stays on top of your game, with lyrics if you want them.",
+        "**Keyboard shortcuts** for play, skip, volume and requests that work while you're in a game, and **Ctrl+K** to jump anywhere in the app.",
+        "Skip, pause and volume from Actions and the Stream Deck now control the player you picked. With SoundCloud and a few others they used to go to Spotify.",
+    ] },
     { version: "2026.12.299", date: "2026-12-22", title: "Your voice channel, on stream", items: [
         "**Voice crew overlay for the music bot.** Everyone in the voice channel shows up on your stream, bobbing to the song, with what they type in the player's chat popping up over their head. Whoever's song is on wears the headphones. Four layouts: a bouncing row, circling the album cover, floating around, or a list down the side.",
         "It's off until you turn it on in the music studio's Stream tab. The player tells everyone when it's on, and anyone can press Hide me.",
