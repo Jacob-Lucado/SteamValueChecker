@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.308", date: "2026-12-22", title: "Streamify 1.2.0: name that tune, and walk-up music", items: [
+        "**Name that tune** with the music you're already playing. The song stays hidden on your overlays until someone in chat types its name, with points and hints.",
+        "**Walk-up music:** a viewer's own sound plays the first time they chat in a stream, like a fighter coming to the ring.",
+        "**It learns what your chat loves,** and plays those songs more often.",
+    ] },
+    { version: "2026.12.307", date: "2026-12-22", title: "Streamify 1.1.0: meet your co-host", items: [
+        "**Voice control:** \"Streamify, skip this song.\" It works without the internet, and never records or sends your voice.",
+        "**A DJ that reads the room:** it picks calm, steady or hype songs from your lists by how lively chat is.",
+        "**Moments:** the highlights of your stream are marked by themselves, ready to paste as YouTube chapters, with an OBS replay for each one if you like.",
+    ] },
     { version: "2026.12.306", date: "2026-12-22", title: "Counters for your stream, and play time in Lucado Booster", items: [
         "**Streamify 1.0.41, Counters and timers:** count deaths or wins and run countdowns, right in OBS. Change them with a button, a shortcut, chat or an Action.",
         "**Favorites can be sorted into lists,** and a whole list goes in the queue with one press.",

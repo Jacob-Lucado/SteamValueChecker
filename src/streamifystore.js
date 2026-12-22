@@ -132,7 +132,8 @@ export function streamifyStore({ run, get, all, clean, now }) {
             s.next ? JSON.stringify({ title: clip(s.next.title, 200) ?? "", artist: clip(s.next.artist, 200) ?? "", requester: clip(s.next.requester, 60), cover: httpsOrNull(s.next.cover) }) : null, now(),
             ms(s.durationMs), ms(s.progressMs), s.playing === false ? 0 : 1);
             const changed = Boolean(title) && (!was || was.title !== title || was.artist !== artist);
-            if (changed) run("INSERT INTO streamify_plays (user_id, at, title, artist, requester, cover, player) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            // while a round of name that tune is on, the app sends a stand-in, which isn't a song anyone played
+            if (changed && s.songId !== "guess") run("INSERT INTO streamify_plays (user_id, at, title, artist, requester, cover, player) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 String(userId), now(), title, artist, clip(s.requester, 60), httpsOrNull(s.cover), clip(s.player, 20));
             return changed;
         },
