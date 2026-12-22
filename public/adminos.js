@@ -182,6 +182,7 @@
     };
     drawIcons = () => {
       grid.replaceChildren();
+      add("🛟", "Help desk", () => open("help"));
       const chatIcon = add("💬", "Staff chat", () => open("chat")); chatIcon.append(el("i", "adm-icon-badge", { "data-badge": "chat", hidden: "" }));
       for (const [group] of cfg.nav) add(GROUP_ICON[group] || "📁", group, () => open("f:" + group));
       if (cfg.pages.radio) add("📻", "Radio", () => open("radio"));
@@ -203,7 +204,7 @@
   const saveShortcuts = () => { store.set(SHORTS, JSON.stringify(shortcuts)); drawIcons(); repaintStart(); };
   let repaintStart = () => {};
   const WINLOGO = () => el("span", "adm-winlogo", { "aria-hidden": "true" }, el("i"), el("i"), el("i"), el("i"));
-  const TILES = [["overview", "Overview", "#0a64c8"], ["chat", "Staff chat", "#c4392b"], ["supporters", "Supporters", "#8a3ffc"], ["system", "System health", "#1a8f5a"], ["announce", "Announcements", "#d4741a"], ["indie", "Indie showcase", "#c0287a"]];
+  const TILES = [["overview", "Overview", "#0a64c8"], ["help", "Help desk", "#0f8b8d"], ["chat", "Staff chat", "#c4392b"], ["supporters", "Supporters", "#8a3ffc"], ["system", "System health", "#1a8f5a"], ["announce", "Announcements", "#d4741a"], ["indie", "Indie showcase", "#c0287a"]];
 
   /** Start button, the Windows-style menu, and the "Type here to search" box. Returns both for the taskbar. */
   function start() {

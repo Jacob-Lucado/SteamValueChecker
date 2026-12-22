@@ -84,7 +84,7 @@ export function createCoreRoutes(ctx) {
                 giveaways: Boolean(giveaways),
                 library: db.countLibrary(s.userId),
                 unread: db.unreadNotifications(s.userId),
-                bugsNew: isOwner(s) ? db.countNewBugs(Number(db.getMeta("bugs_seen") ?? 0)) : 0,
+                bugsNew: isOwner(s) ? db.countNewHelp(Number(db.getMeta("bugs_seen") ?? 0)) : 0,
                 news: u.seen_version === LATEST ? null : LATEST,
                 newsTitle: CHANGELOG[0]?.title ?? null,
                 tour: !u.welcomed,

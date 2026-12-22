@@ -15,7 +15,7 @@ const clip = (s, n) => String(s ?? "").trim().slice(0, n);
 export function staffEmbed(t, messages) {
     const last = messages.filter(m => m.role !== "system").at(-1);
     const fields = [
-        { name: "From", value: `<@${t.user_id}>`, inline: true },
+        { name: "From", value: String(t.user_id).startsWith("app:") ? `${t.user_name ?? "Someone"} (not signed in)` : `<@${t.user_id}>`, inline: true },
         { name: "Status", value: `${ICON[t.status]} ${t.status}`, inline: true },
         { name: "Assigned", value: t.assignee_id ? `<@${t.assignee_id}>` : "Nobody yet", inline: true }
     ];
@@ -68,12 +68,13 @@ export function createTicketService({ db, discord, ownerId = null, publicUrl = n
     });
 
     async function dmUser(t, payload) {
+        if (String(t.user_id).startsWith("app:")) return true; // someone who isn't signed in: they read replies in the app
         try { await discord.dm(t.user_id, payload); return true; }
         catch { db.addTicketMessage(t.id, null, "system", "The bot could not send you a DM. Open the dashboard to read replies."); return false; }
     }
 
     // ---------- open ----------
-    async function open({ userId, userName = null, guildId = null, subject, body, giveawayId = null, context = null, kind = "help" }) {
+    async function open({ userId, userName = null, guildId = null, subject, body, giveawayId = null, context = null, kind = "help", source = null }) {
         const sub = clip(subject, MAX_SUBJECT), text = clip(body, MAX_BODY);
         if (!sub) throw new UserError("Give the ticket a short subject.");
         if (!text) throw new UserError("Describe what you need help with.");
@@ -82,7 +83,7 @@ export function createTicketService({ db, discord, ownerId = null, publicUrl = n
         // Bug reports always go to the bot owner (and show on the Admin page), never to a server's own queue.
         const bug = kind === "bug";
         const routed = !bug && guildId && db.getTicketSettings(guildId).channel_id ? guildId : null;
-        const id = db.createTicket({ user_id: userId, user_name: userName, guild_id: routed, subject: sub, giveaway_id: giveawayId, context: bug ? { ...(context ?? {}), from_server: guildId ?? null } : context, tags: bug ? ["bug"] : [] });
+        const id = db.createTicket({ user_id: userId, user_name: userName, guild_id: routed, subject: sub, giveaway_id: giveawayId, context: bug ? { ...(context ?? {}), from_server: guildId ?? null } : context, tags: [...(bug ? ["bug"] : kind === "idea" ? ["idea"] : []), ...(source ? ["app-" + source] : [])] });
         if (bug) log(`[bug #${id}] ${sub} (from ${userName ?? userId})`);
         db.addTicketMessage(id, userId, "user", text);
         const t = db.getTicket(id);
@@ -106,7 +107,7 @@ export function createTicketService({ db, discord, ownerId = null, publicUrl = n
         } else {
             db.setTicketStatus(t.id, "open");
             t = db.getTicket(t.id);
-            await notifyStaff(t, `💬 New message from <@${t.user_id}> on #${t.id}: ${text}`);
+            await notifyStaff(t, `💬 New message from ${String(t.user_id).startsWith("app:") ? t.user_name ?? "someone" : `<@${t.user_id}>`} on #${t.id}: ${text}`);
         }
         await syncStaffMessage(t);
         return db.getTicket(t.id);
@@ -136,6 +137,15 @@ export function createTicketService({ db, discord, ownerId = null, publicUrl = n
         const n = db.getTicket(t.id);
         await syncStaffMessage(n);
         return n;
+    }
+
+    async function reopen(id, { by = null } = {}) {
+        const t = must(id);
+        if (["open", "waiting"].includes(t.status)) return t;
+        db.addTicketMessage(t.id, by, "system", "Reopened.");
+        db.setTicketStatus(t.id, "open");
+        await syncStaffMessage(db.getTicket(t.id));
+        return db.getTicket(t.id);
     }
 
     async function assign(id, staffId) {
@@ -181,5 +191,5 @@ export function createTicketService({ db, discord, ownerId = null, publicUrl = n
         return done;
     }
 
-    return { open, reply, resolve, close, assign, setTags, rate, transcript, tick, isOwner, link, syncStaffMessage };
+    return { open, reply, resolve, close, reopen, assign, setTags, rate, transcript, tick, isOwner, link, syncStaffMessage };
 }

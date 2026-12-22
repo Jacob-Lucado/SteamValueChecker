@@ -575,6 +575,41 @@ export function createAdminRoutes(ctx) {
             catch (e) { throw new HttpError(400, e.message || "Could not make an invite."); }
         },
 
+        // ----- the help desk: every report and question from Discord, the site and the apps -----
+        "GET /api/admin/help": async (req, _b, url) => {
+            if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can see this.");
+            needTickets();
+            const p = k => String(url.searchParams.get(k) ?? "").slice(0, 60), one = (v, ok) => (ok.includes(v) ? v : null), seen = Number(db.getMeta("bugs_seen") ?? 0);
+            const list = db.listHelp({ status: one(p("status"), ["active", "open", "waiting", "resolved", "closed", "all"]) ?? "active", kind: one(p("kind"), ["bug", "help", "idea"]), source: /^[a-z]{2,20}$/.test(p("source")) ? p("source") : null, q: p("q").trim() });
+            return { tickets: list.map(t => ({ id: t.id, subject: t.subject, status: t.status, tags: t.tags, user_id: t.user_id, user_name: t.user_name, assignee_id: t.assignee_id, rating: t.rating, created_at: t.created_at, updated_at: t.updated_at,
+                last: String(t.last_body ?? "").slice(0, 160), lastRole: t.last_role, version: t.context?.version ?? null, isNew: t.created_at > seen && ["open", "waiting"].includes(t.status) })), counts: db.helpCounts(), canned: db.listCanned("*") };
+        },
+        "GET /api/admin/help/one": async (req, _b, url) => {
+            const s = session(req);
+            if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can see this.");
+            needTickets();
+            const { t } = ticketAccess(s, url.searchParams.get("id"));
+            const others = db.listTickets({ userId: t.user_id, limit: 12 }).filter(x => x.id !== t.id).map(x => ({ id: x.id, subject: x.subject, status: x.status, created_at: x.created_at }));
+            return { ticket: t, messages: db.listTicketMessages(t.id), others, canned: db.listCanned("*"), me: s.userId };
+        },
+        "POST /api/admin/help/tags": async (req, body) => {
+            const s = session(req);
+            if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can do this.");
+            needTickets();
+            const { t } = ticketAccess(s, body.id);
+            return { tags: await tickets.setTags(t.id, Array.isArray(body.tags) ? body.tags.map(String) : []) };
+        },
+        "POST /api/admin/help/canned": async (req, body) => {
+            if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can do this.");
+            if (body.remove) db.removeCanned("*", Number(body.remove));
+            else {
+                const title = String(body.title ?? "").trim().slice(0, 60), text = String(body.body ?? "").trim().slice(0, 1500);
+                if (!title || !text) throw new HttpError(400, "Give the reply a name and some text.");
+                db.addCanned("*", title, text);
+            }
+            return { canned: db.listCanned("*") };
+        },
+
         "GET /api/admin/bugs": async (req) => {
             const s = session(req);
             if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can see this.");
@@ -617,6 +652,7 @@ export function createAdminRoutes(ctx) {
             const { t } = ticketAccess(s, body.id);
             if (body.status === "resolved") await tickets.resolve(t.id, { by: s.userId, note: body.note ? String(body.note).slice(0, 500) : null });
             else if (body.status === "closed") await tickets.close(t.id, { by: s.userId });
+            else if (body.status === "open") await tickets.reopen(t.id, { by: s.userId });
             else throw new HttpError(400, "Unknown status.");
             return { ok: true };
         },

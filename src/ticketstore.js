@@ -87,6 +87,24 @@ export function ticketStore({ run, get, all, clean, now }) {
     const listBugs = ({ limit = 100 } = {}) => all(`SELECT * FROM tickets WHERE ${BUG} ORDER BY created_at DESC LIMIT ?`, limit).map(row)
         .map(t => ({ ...t, first: get("SELECT body FROM ticket_messages WHERE ticket_id = ? ORDER BY id LIMIT 1", t.id)?.body ?? "", replies: get("SELECT COUNT(*) AS n FROM ticket_messages WHERE ticket_id = ? AND role = 'staff'", t.id).n }));
     const countNewBugs = since => get(`SELECT COUNT(*) AS n FROM tickets WHERE ${BUG} AND created_at > ? AND status IN ('open','waiting')`, since ?? 0).n;
+    // The bot owner's own desk: everything that isn't in a server's queue, from Discord, the site and the apps
+    const HELP = "(guild_id IS NULL OR (',' || tags || ',') LIKE '%,bug,%')", hasTag = "(',' || tags || ',') LIKE ?";
+    function listHelp({ status = "active", kind = null, source = null, q = "", limit = 150 } = {}) {
+        const where = [HELP], args = [];
+        if (status === "active") where.push("status IN ('open','waiting')"); else if (status !== "all") { where.push("status = ?"); args.push(status); }
+        if (kind === "help") where.push("(',' || tags || ',') NOT LIKE '%,bug,%' AND (',' || tags || ',') NOT LIKE '%,idea,%'"); else if (kind) { where.push(hasTag); args.push(`%,${kind},%`); }
+        if (source === "discord") where.push("(',' || tags || ',') NOT LIKE '%,app-%'"); else if (source) { where.push(hasTag); args.push(`%,app-${source},%`); }
+        if (q) { where.push("(subject LIKE ? OR user_name LIKE ? OR tags LIKE ? OR CAST(id AS TEXT) = ? OR id IN (SELECT ticket_id FROM ticket_messages WHERE body LIKE ?))"); const like = `%${q}%`; args.push(like, like, like, q.replace("#", ""), like); }
+        return all(`SELECT *, (SELECT body FROM ticket_messages m WHERE m.ticket_id = tickets.id AND m.role != 'system' ORDER BY m.id DESC LIMIT 1) AS last_body,
+            (SELECT role FROM ticket_messages m WHERE m.ticket_id = tickets.id AND m.role != 'system' ORDER BY m.id DESC LIMIT 1) AS last_role
+            FROM tickets WHERE ${where.join(" AND ")} ORDER BY (status = 'open') DESC, (',' || tags || ',') LIKE '%,urgent,%' DESC, updated_at DESC LIMIT ?`, ...args, limit).map(row);
+    }
+    const helpCounts = () => {
+        const n = sql => get(`SELECT COUNT(*) AS n FROM tickets WHERE ${HELP} AND ${sql}`).n;
+        return { open: n("status = 'open'"), waiting: n("status = 'waiting'"), resolved: n("status = 'resolved'"), closed: n("status = 'closed'"), bugs: n("status IN ('open','waiting') AND (',' || tags || ',') LIKE '%,bug,%'"),
+            week: get(`SELECT COUNT(*) AS n FROM tickets WHERE ${HELP} AND created_at > ?`, now() - 7 * 86400_000).n, rating: get(`SELECT AVG(rating) AS a FROM tickets WHERE ${HELP} AND rating IS NOT NULL`).a };
+    };
+    const countNewHelp = since => get(`SELECT COUNT(*) AS n FROM tickets WHERE ${HELP} AND created_at > ? AND status IN ('open','waiting')`, since ?? 0).n;
     const staleWaiting = cutoff => all("SELECT * FROM tickets WHERE status = 'waiting' AND updated_at < ?", cutoff).map(row);
     const countOpenTickets = userId => get("SELECT COUNT(*) AS n FROM tickets WHERE user_id = ? AND status IN ('open','waiting')", userId).n;
     const purgeTickets = (olderThanMs = 180 * 86400_000) => run("DELETE FROM tickets WHERE status IN ('closed','resolved') AND closed_at < ?", now() - olderThanMs).changes;
@@ -102,7 +120,7 @@ export function ticketStore({ run, get, all, clean, now }) {
     const removeCanned = (scope, id) => run("DELETE FROM canned_replies WHERE scope = ? AND id = ?", scope, id).changes > 0;
 
     return {
-        createTicket, listBugs, countNewBugs, getTicket, addTicketMessage, listTicketMessages, setTicketStatus, setTicketAssignee, setTicketTags, setTicketMessage, setTicketRating,
+        createTicket, listHelp, helpCounts, countNewHelp, listBugs, countNewBugs, getTicket, addTicketMessage, listTicketMessages, setTicketStatus, setTicketAssignee, setTicketTags, setTicketMessage, setTicketRating,
         listTickets, staleWaiting, countOpenTickets, purgeTickets, deleteUserTickets, getTicketSettings, setTicketSettings, listCanned, addCanned, removeCanned
     };
 }

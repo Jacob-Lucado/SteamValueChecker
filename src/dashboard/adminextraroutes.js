@@ -78,8 +78,8 @@ export function createAdminExtraRoutes(ctx) {
             if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can see this.");
             const items = [];
             const add = (level, text, href) => items.push({ level, text, href });
-            const newBugs = db.countNewBugs(Number(db.getMeta("bugs_seen") ?? 0));
-            if (newBugs) add("warn", `${newBugs} new bug report${newBugs === 1 ? "" : "s"}`, "#/bugs");
+            const newBugs = db.countNewHelp(Number(db.getMeta("bugs_seen") ?? 0));
+            if (newBugs) add("warn", `${newBugs} new report${newBugs === 1 ? "" : "s"} or question${newBugs === 1 ? "" : "s"} on the help desk`, "#/help");
             const prof = db.listProfileReports();
             if (prof.length) add("warn", `${prof.length} reported profile${prof.length === 1 ? "" : "s"} to look at`, "#/profiles");
             const gifts = db.listGiftReports?.() ?? [];

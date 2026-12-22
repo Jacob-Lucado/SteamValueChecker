@@ -657,7 +657,7 @@
 
     // ---------- the admin panel (admin.html): a sidebar app around the same pages as adminView ----------
     const ADMIN_NAV = [
-      ["Overview", [["overview", "Overview", "◧", "How the bot is doing right now."], ["system", "System health", "♥", "The bot's process, memory and sign-ins, refreshed live."]]],
+      ["Overview", [["overview", "Overview", "◧", "How the bot is doing right now."], ["help", "Help desk", "🛟", "Bug reports, questions and ideas from Discord, the site and the apps. Answer them all here."], ["system", "System health", "♥", "The bot's process, memory and sign-ins, refreshed live."]]],
       ["Insights", [["growth", "Growth", "↗", "New members and alerts over the last 30 days."], ["features", "Usage", "▦", "Who uses what, and the most watched games."], ["community", "Server features", "◎", "Community features across every server."], ["votes", "Top.gg votes", "▲", "Who voted for the bot and the XP it paid out."], ["panels", "Panel runs", "▤", "Which commands people run from menus and panels."], ["traffic", "Link traffic", "↗", "How many people open the bot's links and click through to the stores."]]],
       ["People and moderation", [["servers", "Servers", "▣", "Every server the bot is in."], ["members", "People and restrictions", "☺", "Find anyone, see who is active, restrict or restore."], ["supporters", "Supporters", "★", "Who has a supporter pass, and a way to hand one out."], ["profiles", "Profile pages", "▭", "Reported profile pages, and a way to hide or restore one."], ["gifts", "Gift marks", "🎁", "Reported gift marks and who is blocked from making them."], ["social", "Feed posts", "💬", "Reported feed posts and who is blocked from posting."]]],
       ["Publish and promote", [["announce", "Announcements", "✉", "Tell members and servers something."], ["giveaway", "Giveaways", "★", "Network-wide key giveaways."], ["xposts", "X posting", "✕", "Post to the project's X account: ads, scheduled posts and the automatic free-game posts."], ["indie", "Indie showcase", "◈", "Review submissions, feature games and pause the form."]]],
@@ -1002,6 +1002,7 @@
       host.replaceChildren(h("div", { class: "adm-head" }, h("div", {}, h("h1", { text: meta.title }), h("p", { text: meta.sub })), h("div", { class: "adm-actions" }, refresh)), body);
       if (classic) scrollTop0();
       if (page === "radio") { host.classList.add("adm-chat-host"); host.replaceChildren(); if (window.AdminRadio) window.AdminRadio.mount(host, { h, api, toast }); else host.append(h("div", { class: "notice warn", text: "The radio didn't load. Refresh the page." })); return; }
+      if (page === "help") { const pmh = state.me.panel; if (window.AdminHelp) window.AdminHelp.mount(body, { h, api, toast, readOnly: Boolean(pmh && !pmh.edit.includes("*") && !pmh.edit.includes("tickets")) }); else body.append(h("div", { class: "notice warn", text: "The help desk didn't load. Refresh the page." })); return; }
       if (page === "chat") { host.classList.add("adm-chat-host"); host.replaceChildren(); if (window.AdminChat) window.AdminChat.mount(host, { h, api, toast }); else host.append(h("div", { class: "notice warn", text: "The chat didn't load. Refresh the page." })); return; }
       const pm = state.me.panel;
       if (pm && pm.areas.includes(page) && !pm.edit.includes("*") && !pm.edit.includes(page)) host.insertBefore(h("div", { class: "notice", text: "You can look at this page, but you can't change anything on it. Ask the owner if you need edit access." }), body);
@@ -1037,7 +1038,7 @@
       clearTimeout(adminTimer);
       admEl("adm").classList.remove("open");
       const id = (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0]) || "overview";
-      const page = ({ bugs: "chat", requests: "chat" })[id] || (ADMIN_PAGES[id] ? id : "overview");
+      const page = ({ bugs: "help", requests: "chat" })[id] || (ADMIN_PAGES[id] ? id : "overview");
       if (window.AdminOS?.active()) { window.AdminOS.open(page); return; } // on the desktop, a link opens that page's window
       document.querySelectorAll(".adm-link").forEach(a => { const on = a.dataset.page === page; a.classList.toggle("active", on); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
       const meta = ADMIN_PAGES[page];
@@ -1062,7 +1063,7 @@
       return h("div", { class: "adm-quick" },
         q("#/announce", "Announce something", "Message members and servers"),
         q("#/giveaway", "Start a giveaway", "Network-wide, all servers"),
-        q("#/chat", ctx.bugData.newCount ? `${ctx.bugData.newCount} new bug report${ctx.bugData.newCount === 1 ? "" : "s"}` : "Tickets and bugs", `${ctx.bugData.open} open`),
+        q("#/help", "Help desk", ctx.bugData.newCount ? `${ctx.bugData.newCount} new bug report${ctx.bugData.newCount === 1 ? "" : "s"}` : "Bug reports and questions"),
         q("/api/admin/backup", "Download the backup", "The latest database copy", { download: "" }));
     }
     function adminTrends(ctx) {

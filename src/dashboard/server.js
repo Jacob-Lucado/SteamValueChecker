@@ -380,6 +380,7 @@ const FILES = {
     "/admin": ["admin.html", "text/html; charset=utf-8"],
     "/adminradio.js": ["adminradio.js", "text/javascript; charset=utf-8"],
     "/adminchat.js": ["adminchat.js", "text/javascript; charset=utf-8"],
+    "/adminhelp.js": ["adminhelp.js", "text/javascript; charset=utf-8"],
     "/adminos.js": ["adminos.js", "text/javascript; charset=utf-8"],
     "/admin.css": ["admin.css", "text/css; charset=utf-8"],
     "/BingSiteAuth.xml": ["BingSiteAuth.xml", "application/xml; charset=utf-8"],
@@ -930,7 +931,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         return (config.trustProxy && fwd.length ? fwd[fwd.length - 1] : req.socket.remoteAddress) ?? "unknown";
     };
     // Streamify's online side (the desktop music app's API and its public pages)
-    const streamifyApi = createStreamifyApi({ db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin, square });
+    const streamifyApi = createStreamifyApi({ db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin, square, tickets });
     const shortLinks = createShortLinks({ db, session, send, origin, shortUrl: config.shortUrl ?? null, limiter: shortLinkLimit, clientIp, ownerId: config.ownerId, now });
     // ----- Hometown: who may walk into a server's town (members of that server, where the bot is too) -----
     let town = null;

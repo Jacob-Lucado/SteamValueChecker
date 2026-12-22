@@ -11,7 +11,7 @@ export const PANEL_AREAS = [
     { id: "social", label: "Community", re: /^\/api\/admin\/(social|codes\/poll|bundles\/poll)/ },
     { id: "indie", label: "Indie showcase", re: /^\/api\/admin\/indie\// },
     { id: "xposts", label: "X posting", re: /^\/api\/admin\/xposter/ },
-    { id: "tickets", label: "Support tickets and bug reports", re: /^\/api\/admin\/tickets\// },
+    { id: "tickets", label: "Support tickets and bug reports", re: /^\/api\/admin\/(tickets|help)\// },
     { id: "requests", label: "Feature requests", re: /^\/api\/admin\/requests\// },
     { id: "ai", label: "AI companion", re: /^\/api\/admin\/ai\// },
     { id: "settings", label: "Bot settings", re: /^\/api\/admin\/settings/ },

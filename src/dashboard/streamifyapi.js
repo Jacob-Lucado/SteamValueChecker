@@ -3,6 +3,7 @@
 // Everything here is outside the dashboard's normal route table because the app isn't a browser: it sends PATCH requests,
 // a Bearer token instead of a cookie, and no dashboard headers.
 import { findLyrics } from "../lyrics.js";
+import { UserError } from "../errors.js";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -25,11 +26,14 @@ const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&
 export const requestView = (r, uuid) => ({ queueid: r.id, uuid, trackid: r.trackid ?? "", artist: r.artist, title: r.title, length: r.length ?? "", requester: r.requester ?? "",
     albumcover: r.albumcover ?? "", playerType: r.player ?? "", streamId: r.stream_id ?? "" });
 
-export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter, square = null, now = () => Date.now(), publicDir, twitchClientId = process.env.TWITCH_CLIENT_ID ?? "", fetchImpl = globalThis.fetch, origin = "https://steamvaluechecker.com" }) {
+export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter, square = null, tickets = null, now = () => Date.now(), publicDir, twitchClientId = process.env.TWITCH_CLIENT_ID ?? "", fetchImpl = globalThis.fetch, origin = "https://steamvaluechecker.com" }) {
     // Short-lived access tokens handed out by /auth. Memory only: after a restart the app gets a 401 and signs in again by itself.
     const access = new Map();
     // sign-ins have their own allowance, so a burst of them can't use up the one song updates rely on
     const authHits = new Map();
+    // new reports: 5 in ten minutes for one person (or one address when they aren't signed in)
+    const helpHits = new Map();
+    const helpLimit = { hit(who) { const k = who ?? "?", t = now(), arr = (helpHits.get(k) ?? []).filter(x => t - x < 600_000); if (arr.length >= 5) return { ok: false }; arr.push(t); helpHits.set(k, arr); if (helpHits.size > 5000) helpHits.clear(); return { ok: true }; } };
     const authLimit = { hit(ip) { const t = now(), arr = (authHits.get(ip) ?? []).filter(x => t - x < 60_000); arr.push(t); authHits.set(ip, arr); if (authHits.size > 5000) authHits.clear(); return arr.length > 30 ? { ok: false, retryAfterS: 30 } : { ok: true }; } };
     // A signed-in app is counted per account, not per address: the streamer's OBS overlays and the app share one address,
     // and overlay reconnects used to use up the allowance song changes need. Overlay feeds get their own per-address one.
@@ -419,6 +423,40 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             const l = db.streamifyByToken(bearer(req));
             if (!l) throw new HttpError(401, "That Streamify token isn't valid. Make a new one on your Streamify page.");
             ok(res, { isPremium: true }); return true;
+        }
+
+        // ----- help from inside the apps: reports, questions and the answers to them -----
+        if (key.endsWith(" /help") || key.endsWith(" /help/reply") || key.endsWith(" /help/close")) {
+            if (!tickets) throw new HttpError(503, "The help desk isn't available right now.");
+            // Signed in, it's their account. Otherwise a secret only that copy of the app knows, so a broken sign-in can still be reported.
+            const secret = String(req.headers["x-help-key"] ?? "");
+            const me = signedIn ? { id: signedIn.userId, name: db.getMeta?.(`sfyname:${signedIn.userId}`) || null }
+                : /^[a-f0-9]{32,64}$/.test(secret) ? { id: "app:" + createHash("sha256").update(secret).digest("hex").slice(0, 24), name: null } : null;
+            if (!me) throw new HttpError(401, "Update the app and try again.");
+            // what they sent before signing in still belongs to them
+            const ids = [me.id, ...(signedIn && /^[a-f0-9]{32,64}$/.test(secret) ? ["app:" + createHash("sha256").update(secret).digest("hex").slice(0, 24)] : [])];
+            const own = id => { const t = db.getTicket(Number(id) || 0); if (!t || !ids.includes(t.user_id)) throw new HttpError(404, "I can't find that one."); return t; };
+            const line = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").slice(0, n);
+            const lines = (v, n, w) => (Array.isArray(v) ? v.slice(-n).map(x => line(x, w)) : []);
+            try {
+                if (key === "GET /help") {
+                    const mine = ids.flatMap(id => db.listTickets({ userId: id, limit: 30 })).sort((a, b) => b.updated_at - a.updated_at).slice(0, 30);
+                    ok(res, { tickets: mine.map(t => ({ id: t.id, subject: t.subject, status: t.status, kind: t.tags.includes("bug") ? "bug" : t.tags.includes("idea") ? "idea" : "help", updated_at: t.updated_at,
+                        messages: db.listTicketMessages(t.id).filter(m => m.role !== "system").slice(-60).map(m => ({ id: m.id, staff: m.role === "staff", body: m.body, at: m.at })) })) }); return true;
+                }
+                if (key === "POST /help") {
+                    const l = helpLimit.hit(signedIn ? me.id : clientIp(req));
+                    if (!l.ok) throw new HttpError(429, "That's a lot of reports in a row. Try again in a few minutes.");
+                    const app = ["streamify", "booster"].includes(body?.app) ? body.app : "streamify", i = body?.info ?? {};
+                    const context = body?.details === false ? { version: line(i.version, 30) } : {
+                        version: line(i.version, 30), system: line(i.system, 120), player: line(i.player, 60), page: line(i.page, 60), uptime: line(i.uptime, 40), signedIn: signedIn ? "Yes" : "No",
+                        trail: lines(body?.trail, 60, 200), log: lines(body?.log, 120, 300) };
+                    const r = await tickets.open({ userId: me.id, userName: me.name ?? (line(body?.name, 40).trim() || "App user"), subject: body?.subject, body: body?.body, kind: ["bug", "idea"].includes(body?.kind) ? body.kind : "help", source: app, context });
+                    ok(res, { id: r.id }); return true;
+                }
+                if (key === "POST /help/reply") { const t = own(body?.id); await tickets.reply(t.id, { authorId: t.user_id, role: "user", body: body?.body }); ok(res, {}); return true; }
+                if (key === "POST /help/close") { const t = own(body?.id); await tickets.close(t.id, { by: t.user_id }); ok(res, {}); return true; }
+            } catch (e) { throw e instanceof UserError ? new HttpError(400, e.message) : e; }
         }
 
         switch (key) {
