@@ -28,14 +28,14 @@ Press **Save** to keep what's in the address box in **My playlists**: a playlist
 
 ## Song requests
 
-Viewers request with a SoundCloud link: `!sr https://soundcloud.com/artist/song` (short `on.soundcloud.com` links work too).
+Viewers request with a SoundCloud link: `!sr https://soundcloud.com/artist/song` (short `on.soundcloud.com` links work too). A song's name works too when it's in your own music: see [Find a song](Find-a-song).
 Channel point rewards and Bits requests work the same way.
 
 - The next request is loaded and waiting before your current song ends, so it starts right away (with the crossfade, if you turned it on). Several requests play in order, back to back.
 - Your playlist stays loaded the whole time, so when the requests run out it picks up on the next song, never from the top. With shuffle on, it picks a random song instead. If your music was a single track that already played, the player waits instead of repeating it.
 - Because each request is loaded early, Streamify can tell when SoundCloud would only play a 30-second preview (Go+ tracks) or a track is blocked in your region. Those are skipped before their turn, and the bot tells the viewer why in chat.
 - `!skip`, vote skip, `!pause`, `!play` and `!vol` work as with other players.
-- Playlists, private tracks and removed tracks can't be requested. Text search isn't available for SoundCloud, so a link is needed.
+- Playlists, private tracks and removed tracks can't be requested. SoundCloud doesn't let apps search it, so a song that isn't in your own music needs a link, unless [Spotify or YouTube Music](Every-source) is on.
 
 The usual checks apply: already in the queue, per-user limits and refunds for channel points.
 
