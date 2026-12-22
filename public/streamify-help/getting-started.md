@@ -59,7 +59,7 @@ Home keeps a **Getting started** checklist until the important items are done (o
 
 **Help → Log folder** opens the log directory. Logs are stored under:
 
-`%LocalAppData%\Streamify.Rocks\Logs`
+`%AppData%\Streamify.Rocks\Logs`
 
 Useful when reporting bugs or diagnosing connection issues.
 

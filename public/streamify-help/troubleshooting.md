@@ -4,7 +4,7 @@
 
 - Install the [latest version](https://steamvaluechecker.com/streamify/download).
 - As a last resort, reset local data (this removes settings): delete the folder  
-  `%LocalAppData%\Streamify.Rocks`  
+  `%AppData%\Streamify.Rocks`  
   **Warning:** Backup/export config first if you use **Settings → Config → Export**.
 
 ---
@@ -69,13 +69,15 @@ See [Spotify setup](Spotify-setup).
 
 ### Logs
 
-Logs: `%LocalAppData%\Streamify.Rocks\Logs` — attach the newest log when you ask for help (see below).
+Logs: `%AppData%\Streamify.Rocks\Logs` — attach the newest log when you ask for help (see below).
 
 ---
 
 ## Still stuck?
 
-Ask in the [Steam Value Checker Discord](https://discord.gg/uCqSXgwSCQ). Say which music player you use, what you tried, and attach your newest log file from `%LocalAppData%\Streamify.Rocks\Logs`.
+On Windows, open **Help → Report a problem or ask for help** in Streamify. It can send the details we need along with your message, shows you exactly what they are first, and the answer comes back in the app. You don't have to be signed in.
+
+You can also ask in the [Steam Value Checker Discord](https://discord.gg/uCqSXgwSCQ). Say which music player you use and what you tried, and attach your newest log file from `%AppData%\Streamify.Rocks\Logs`.
 
 ---
 

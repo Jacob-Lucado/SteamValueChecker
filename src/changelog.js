@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.305", date: "2026-12-22", title: "Streamify 1.0.40: picks up where you left off", items: [
+        "**It remembers your session:** the page, tabs, searches and tool windows you had open, anything you were typing, and your spot in a SoundCloud song.",
+        "**Get help in the app:** report a problem, ask a question or send an idea from the Help page, signed in or not. The answer comes back in the app.",
+        "**Chat can play your soundboard** with !sound, with your rules on who, how often and which sounds. Sounds also play at an even loudness now, and you can group and loop them.",
+        "Requests waiting for your yes are still there after a restart.",
+    ] },
     { version: "2026.12.304", date: "2026-12-22", title: "Streamify 1.0.39: fill your soundboard in minutes", items: [
         "**Search for sounds inside Streamify,** from MyInstants or a library of sounds that are free to use. Listen first, then add with one click.",
         "**Paste a link** to a sound or a page with sounds on it, from MyInstants, Voicemod Tuna, SoundBible and more.",
