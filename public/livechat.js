@@ -12,6 +12,16 @@
   const clock = at => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   function words(node, body) { for (const p of String(body).split(/(https?:\/\/[^\s<>"']+)/g)) { if (/^https?:\/\//.test(p)) { const u = p.replace(/[.,;:!?)\]]+$/, ""); node.append(el("a", { href: u, target: "_blank", rel: "noopener noreferrer", text: u }), p.slice(u.length)); } else for (const [i, x] of p.split(/`([^`\n]+)`|\*\*([^*\n]+)\*\*/g).entries()) { if (x) node.append(i % 3 === 1 ? el("code", { text: x }) : i % 3 === 2 ? el("b", { text: x }) : x); } } return node; }
 
+  /** Makes a picture small enough to send. Drawing it again also leaves out where it was taken. */
+  async function shrink(file) {
+    if (!/^image\//.test(file?.type || "")) throw new Error("Only pictures can go in the chat."); if (file.size > 25e6) throw new Error("That picture is too big.");
+    const url = URL.createObjectURL(file); try {
+      const img = new Image(); img.src = url; await img.decode().catch(() => { throw new Error("I can't open that picture. Use PNG, JPG or WebP."); });
+      for (const [max, q] of [[2000, .86], [1400, .8], [1000, .7]]) { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); const b = await new Promise(r => c.toBlob(r, "image/jpeg", q)); if (b && b.size < 1.6e6) return b; }
+      throw new Error("That picture is too big. Try a smaller one.");
+    } finally { URL.revokeObjectURL(url); }
+  }
+
   /** The conversation itself. `onNews` hears about answers that arrive while it's closed. */
   function build(box, { page = "", popped = false, onNews = () => {}, onClose = null } = {}) {
     let last = 0, chat = null, timer = 0, dead = false, visible = true, typedAt = 0, first = true, st = null, sending = false;
@@ -20,12 +30,27 @@
     const input = el("textarea", { rows: "1", maxlength: "1000", placeholder: "Write a message", "aria-label": "Message" }), send = el("button", { type: "submit", class: "lc-send", "aria-label": "Send", text: "➤" });
     const err = el("p", { class: "lc-err", role: "alert", hidden: true }), end = el("button", { type: "button", class: "lc-link", text: "End chat", hidden: true });
     const chips = el("div", { class: "lc-chips" }), human = el("button", { type: "button", class: "lc-human", text: "Talk to a person", hidden: true });
-    const form = el("form", { class: "lc-form" }, name, el("div", { class: "lc-row" }, input, send));
+    const fileIn = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", hidden: true }), clip = el("button", { type: "button", class: "lc-ic lc-clip", title: "Send a picture", "aria-label": "Send a picture", onclick: () => fileIn.click() }, el("span", { "aria-hidden": "true", text: "📎" }));
+    const form = el("form", { class: "lc-form" }, name, el("div", { class: "lc-row" }, clip, input, send), fileIn);
     const pop = popped ? null : el("button", { type: "button", class: "lc-ic", title: "Open in its own window", "aria-label": "Open the chat in its own window", text: "⧉", onclick: () => { const w = window.open("/livechat?from=" + encodeURIComponent(page), "svc-livechat", "popup,width=420,height=640"); if (w) { w.focus(); onClose?.(); } } });
     box.replaceChildren(el("header", { class: "lc-head" }, el("div", {}, el("b", { text: "Live chat" }), status), el("span", { class: "lc-tools" }, end, pop, onClose ? el("button", { type: "button", class: "lc-ic", "aria-label": "Close the chat", text: "✕", onclick: onClose }) : null)), log, typing, chips, human, err, form);
     const oops = m => { err.textContent = m; err.hidden = !m; };
     const hello = () => el("p", { class: "lc-hello", text: st?.bot ? `Hi! Ask away. You get a quick answer${st.ai ? " or our AI helper" : ""} first, and a person whenever you want one.${st.online ? " Someone's here right now." : ""}` : st?.online ? "Hi! Someone's here right now. What can we help with?" : st?.signedIn ? "Hi! Nobody's at the desk right now. Leave a message and we'll answer here, and in your Discord DMs." : "Hi! Nobody's at the desk right now. Leave a message and check back here for the answer. Sign in with Discord first and we can DM you too." });
-    function add(m) { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 90; log.append(m.role === "system" ? el("p", { class: "lc-sys", text: m.body }) : el("div", { class: "lc-msg " + (m.role === "user" ? "mine" : "") }, el("small", { text: `${m.role === "user" ? "You" : m.name || "Support"}, ${clock(m.at)}` }), words(el("div", { class: "lc-bub" }), m.body))); if (near || m.role === "user") log.scrollTop = log.scrollHeight; }
+    // the picture needs the chat's own token, so it's fetched rather than linked
+    function picture(m) {
+      const b = el("button", { type: "button", class: "lc-pic", "aria-label": "Open the picture" }, el("span", { text: "Loading picture…" }));
+      fetch("/api/public/live/pic?id=" + m.pic, { headers: { "X-Chat": token }, credentials: "same-origin" }).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(x => { const u = URL.createObjectURL(x), low = log.scrollHeight - log.scrollTop - log.clientHeight < 120, img = el("img", { src: u, alt: m.role === "user" ? "Your picture" : "Picture from " + (m.name || "support") }); img.onload = () => { if (low) log.scrollTop = log.scrollHeight; }; b.replaceChildren(img); b.onclick = () => { const back = el("div", { class: "lc-big", role: "dialog", "aria-label": "Picture", tabindex: "-1" }, el("img", { src: u, alt: "" })), shut = () => { back.remove(); b.focus(); }; back.onclick = shut; back.onkeydown = e => { e.stopPropagation(); shut(); }; document.body.append(back); back.focus(); }; }).catch(() => b.replaceChildren(el("span", { text: "This picture is gone." })));
+      return b;
+    }
+    async function sendPic(file) {
+      if (!file || sending) return; sending = true; clip.disabled = true; oops(""); status.textContent = "Sending the picture…"; store.set("lc-name", name.value.trim());
+      try { const b = await shrink(file), r = await fetch(`/api/public/live/pic?page=${encodeURIComponent(page)}&name=${encodeURIComponent(name.value.trim())}`, { method: "POST", credentials: "same-origin", headers: { "X-Chat": token, "X-Requested-With": "dashboard", "Content-Type": "image/jpeg" }, body: b }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "That didn't upload. Try again."); await poll(); } catch (x) { oops(x.message); }
+      sending = false; clip.disabled = false;
+    }
+    fileIn.addEventListener("change", () => { sendPic(fileIn.files[0]); fileIn.value = ""; });
+    const dropped = l => [...(l || [])].find(f => /^image\//.test(f.type)); input.addEventListener("paste", e => { const f = dropped(e.clipboardData?.files); if (f) { e.preventDefault(); sendPic(f); } });
+    box.addEventListener("dragover", e => { if (e.dataTransfer?.types?.includes("Files")) e.preventDefault(); }); box.addEventListener("drop", e => { e.preventDefault(); sendPic(dropped(e.dataTransfer?.files)); });
+    function add(m) { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 90; log.append(m.role === "system" ? el("p", { class: "lc-sys", text: m.body }) : el("div", { class: "lc-msg " + (m.role === "user" ? "mine" : "") }, el("small", { text: `${m.role === "user" ? "You" : m.name || "Support"}, ${clock(m.at)}` }), m.pic ? picture(m) : null, m.body ? words(el("div", { class: "lc-bub" }), m.body) : null)); if (near || m.role === "user") log.scrollTop = log.scrollHeight; }
     async function poll() {
       clearTimeout(timer); if (dead) return;
       try {
@@ -62,7 +87,7 @@
     btn.addEventListener("click", () => set(true)); panel.addEventListener("keydown", e => { if (e.key === "Escape") set(false); }); document.body.append(dock.root); dock.set = set;
     if (location.hash === "#chat" || /[?&]chat=1/.test(location.search)) set(true);
   }
-  root.LiveChat = { show, hide: () => { if (dock) dock.root.hidden = true; }, open: page => { show(page); dock.set(true); }, ask: (page, q) => { show(page); dock.set(true); dock.chat.ask(q); } };
+  root.LiveChat = { shrink, show, hide: () => { if (dock) dock.root.hidden = true; }, open: page => { show(page); dock.set(true); }, ask: (page, q) => { show(page); dock.set(true); dock.chat.ask(q); } };
   const own = document.getElementById("livechat"); if (own) build(own, { page: (new URLSearchParams(location.search).get("from") || "Chat window").slice(0, 60), popped: true, onNews: () => { if (document.hidden) document.title = "New message · Live chat"; } }).focus();
   if (own) document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "Live chat · Steam Value Checker"; });
 })(window);
