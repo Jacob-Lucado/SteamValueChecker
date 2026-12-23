@@ -2307,12 +2307,15 @@ window.SVC_SITE = envIn => {
     bootStep = "the language file";
     await Promise.race([I18N.load(LANG), new Promise(r => setTimeout(r, 4000))]); // the reader's language file was already requested by i18n.js, so this is usually instant
     if (NATIVE) { route(); return; } // the desktop already loaded the settings and the account
+    let info = null;
     try {
       const shared = EMBED ? (() => { try { return window.parent.__svcState || null; } catch { return null; } })() : null; // a window reuses what the desktop already loaded
       if (shared && shared.cfg && !shared.restricted) { state.cfg = shared.cfg; state.about = shared.about; state.creator = shared.creator; state.freeNow = shared.freeNow ?? null; state.me = shared.me; }
       else { bootStep = "the site settings"; if (!state.cfg) state.cfg = await bootGet("/api/config");
-      bootStep = "the site info"; try { const x = await bootGet("/api/about"); state.about = x.about; state.creator = x.creator; state.freeNow = x.freeNow ?? null; } catch { state.about = null; state.creator = null; }
+      // the site info is asked for alongside the account and given a moment at most: a page can do without it
+      info = api("/api/about", undefined, 2500).then(x => { state.about = x.about; state.creator = x.creator; state.freeNow = x.freeNow ?? null; }).catch(() => { state.about = null; state.creator = null; });
       bootStep = "your account"; try { state.me = await bootGet("/api/me?soft=1", 12000); if (state.me?.adminOnly || state.me?.signedOut) state.me = null; } catch (e) { state.me = null; if (/too long|reach/.test(e.message)) setTimeout(() => toast("Your account took too long to load, so you're seeing the site signed out. Reload to try again."), 400); } } // a password sign-in opens the admin panel only
+      if (info) await info;
       // No choice made in this browser yet: follow the language already set for the bot on this account.
       const mine = state.me?.settings?.lang;
       if (!I18N.hasChoice() && mine && mine !== "en" && I18N.valid(mine)) { await I18N.load(mine); LANG = mine; I18N.remember(mine); document.documentElement.lang = mine; }

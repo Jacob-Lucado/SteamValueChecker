@@ -249,8 +249,11 @@ export function createCoreRoutes(ctx) {
         // ----- free games right now, grouped by platform -----
         // Live numbers for the About panel. Aggregate only, so it is open to everyone like the Help page.
         "GET /api/about": async () => {
-            let freeNow = null; // a count only: shown on the home page as "N free offers live right now"
-            try { freeNow = (await itad.getGiveawayList()).filter(g => /^https:\/\//i.test(g.url ?? "")).length; } catch { /* the page just leaves it out */ }
+            // A count only: shown on the home page as "N free offers live right now". Every page asks for this before it draws,
+            // so it never waits on another site: a slow answer is kept for the next visitor, and this one gets the last count.
+            const fresh = Promise.resolve().then(() => itad.getGiveawayList()).then(l => { const n = l.filter(g => /^https:\/\//i.test(g.url ?? "")).length; if (String(n) !== db.getMeta("free_now")) db.setMeta("free_now", String(n)); return n; }).catch(() => null);
+            let timer; const quick = await Promise.race([fresh, new Promise(r => { timer = setTimeout(r, 300, null); })]); clearTimeout(timer);
+            const freeNow = quick ?? (db.getMeta("free_now") === null ? null : Number(db.getMeta("free_now")));
             return { about: botInfo ? botInfo() : null, creator: config.creator ?? null, freeNow };
         },
 
