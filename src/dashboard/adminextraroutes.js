@@ -168,6 +168,18 @@ export function createAdminExtraRoutes(ctx) {
             setAffiliate(db, Boolean(body.on));
             return { on: affiliateOn(db) };
         },
+        // Key shops (Key4Games through Awin): kept apart from the official prices, and off until the owner turns it on.
+        "GET /api/admin/keyshops": async (req) => {
+            if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can do this.");
+            return ctx.keyShops?.state() ?? { ready: false, on: false, info: null, clicks: { site: 0, bot: 0 } };
+        },
+        "POST /api/admin/keyshops": async (req, body) => {
+            if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can do this.");
+            if (!ctx.keyShops) throw new HttpError(503, "Key shops aren't set up here.");
+            if (body.on && !ctx.keyShops.state().ready) throw new HttpError(400, "Add the AWIN_FEED_KEY secret in Fly first.");
+            if (body.refresh) void ctx.keyShops.refresh({ force: true }); else ctx.keyShops.set(Boolean(body.on));
+            return ctx.keyShops.state();
+        },
         "POST /api/admin/feedhealth/retry": async (req, body) => {
             if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can do this.");
             if (!ctx.feedHealth || !FEATURE_LABELS[body.feature]) throw new HttpError(400, "Unknown feed.");

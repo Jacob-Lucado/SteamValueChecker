@@ -13,6 +13,7 @@ import { requestSchema, requestStore } from "./requeststore.js";
 import { codeSchema, codeStore } from "./codestore.js";
 import { marketSchema, marketStore } from "./marketstore.js";
 import { workshopSchema, workshopStore } from "./workshopstore.js";
+import { keyshopSchema, keyshopStore } from "./keyshops.js";
 import { streamifySchema, streamifyStore } from "./streamifystore.js";
 import { regionShareSchema, regionShareStore } from "./regionsharestore.js";
 import { shortLinkSchema, shortLinkStore } from "./shortlinkstore.js";
@@ -226,6 +227,7 @@ ${codeSchema}
 ${marketSchema}
 ${workshopSchema}
 ${streamifySchema}
+${keyshopSchema}
 ${regionShareSchema}
 ${shortLinkSchema}
 ${bundleFeedSchema}
@@ -489,6 +491,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     const promoCodes = codeStore({ run, get, all, clean, now });
     const market = marketStore({ run, get, all, clean, now });
     const workshop = workshopStore({ run, get, all, clean, now });
+    const keyshop = keyshopStore({ db, run, get, getMeta: k => getMeta(k) });
     const streamify = streamifyStore({ run, get, all, clean, now });
     const regionShares = regionShareStore({ run, get, now });
     const shortLinks = shortLinkStore({ run, get, all, now });
@@ -1185,6 +1188,6 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
         countLibrary, listLibrary, upsertLibrary, setLibraryPaid, removeLibrary, setLibraryStatus, setProfile, publicProfileIds, getProfileBySlug, upsertSnapshot, listSnapshots, hasSnapshotToday, usersWithLibrary, sharedLeaderboard, sharedFinished, sharedUsers, sharedHours, sharedHoursBetween, sharedGameHours,
         purgeHiddenGuilds, prunePolls, ownersOf, sharingMembers, setGameNight, gameNightOn, guildsWithGameNight, setGroupMin, setWeeklyDigest, guildsWithDigest, markGuildDigest, sharedWatchedItems, setFreeFeed, guildsWithFreeFeed, setHotMin, guildsWithHot, setSaleFeed, guildsWithSaleFeed, guildHasSeen, guildMarkSeen, pruneGuildSeen, guildStats, guildsWithGroupPings, getGuildDeal, setGuildDeal,
         addServerGame, listServerGames, getServerGame, toggleVote, removeServerGame,
-        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, userFootprint, userRecords, clearUserTables, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...arcadeDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...market, ...workshop, ...streamify, ...regionShares, ...shortLinks, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, ...embedsDb, ...formsDb, ...guidesDb, ...studioDb, ...partnersDb, addXp: addXpAndPoints
+        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, userFootprint, userRecords, clearUserTables, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...arcadeDb, ...giveaways, ...tickets, ...requests, ...promoCodes, ...market, ...workshop, ...streamify, ...keyshop, ...regionShares, ...shortLinks, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, ...embedsDb, ...formsDb, ...guidesDb, ...studioDb, ...partnersDb, addXp: addXpAndPoints
     };
 }

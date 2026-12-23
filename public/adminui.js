@@ -1358,6 +1358,7 @@
         const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: String(v) }), sub && h("div", { class: "s", text: sub }));
         const lagBad = p.lagMs > 100;
         const st = await api("/api/admin/storage").catch(() => null);
+        const ks = await api("/api/admin/keyshops").catch(() => null);
         const [eg, se, cw, pb, fh, ca, af, sc, ap] = await Promise.all([api("/api/admin/errors").catch(() => null), api("/api/admin/serverevents").catch(() => null), api("/api/admin/commandwatch").catch(() => null), api("/api/admin/problems").catch(() => null), api("/api/admin/feedhealth").catch(() => null), api("/api/admin/channelaudit").catch(() => null), api("/api/admin/affiliate").catch(() => null), api("/api/admin/scammers").catch(() => null), api("/api/admin/appeals").catch(() => null)]);
         const ago = at => { const d = Math.round((Date.now() - at) / 1000); return d < 90 ? "just now" : up(d) + " ago"; };
         const lf = await api("/api/admin/logfeed").catch(() => null);
@@ -1391,6 +1392,26 @@
             h("tbody", {}, ca.list.map(r => h("tr", {}, h("td", {}, h("b", { text: r.name }), h("div", { class: "muted small", text: r.guildId })),
               h("td", {}, r.items.map(p => h("div", {}, h("b", { text: p.what }), h("div", { class: "muted small", text: p.why + " (" + ago(p.at) + ")" })))))))))
             : h("p", { class: "muted", text: "Every channel I checked is fine." }));
+        // Key shops: what the store's feed held the last time, and what was left out of it
+        const ksPanel = ks && (() => {
+          const box = h("div", { class: "panel" });
+          const draw = k => {
+            const i = k.info, no = i?.skipped ?? {}, n = v => Number(v || 0).toLocaleString();
+            const send = (btn, body, said) => busy(btn, async () => { draw(await api("/api/admin/keyshops", body)); toast(said); });
+            const sw = h("button", { class: "btn small" + (k.on ? " gray" : ""), type: "button", text: k.on ? "Turn off" : "Turn on" }); sw.addEventListener("click", () => send(sw, { on: !k.on }, k.on ? "Key shops are off." : "Key shops are on. The first list takes a few minutes."));
+            const re = h("button", { class: "btn gray small", type: "button", text: "Read the feed now" }); re.addEventListener("click", () => send(re, { refresh: true }, "Reading it. Open this page again in a few minutes."));
+            box.replaceChildren(h("h3", { text: "Key shops (Key4Games)" }),
+              h("p", { class: "muted", text: "Shows a cheaper Steam key in its own section on game pages and private price checks, marked as an affiliate link from a store that isn't official. It never counts as the best price and is never in alerts or deal posts. Accounts, gifts and region-locked keys are left out." }),
+              k.ready ? null : h("p", {}, h("b", { text: "One step left: " }), "add your Awin feed key in Fly as a secret named ", h("code", { text: "AWIN_FEED_KEY" }), ". You'll find it in Awin under Toolbox, Create-a-Feed: it's the long code after \"apikey/\" in the address."),
+              h("p", {}, "Status: ", h("b", { text: k.on ? "On" : "Off" }), k.busy ? ", reading the feed" : ""),
+              i?.error ? h("p", { text: "Last problem: " + i.error }) : null,
+              i?.rows ? h("p", { class: "muted", text: `${n(i.keys)} Steam keys from ${n(i.rows)} products, read ${ago(i.feedAt)}. Left out: ${n(no.account)} accounts and gifts, ${n(no.unsure)} without a clear type, ${n(no.stock)} out of stock, ${n(no.other)} for other platforms or regions.` }) : null,
+              i?.rows && !i.keys ? h("p", { class: "muted small", text: "Nothing was clearly marked as a key, so nothing shows. Columns in the feed: " + (i.columns ?? []).join(", ") }) : null,
+              h("p", { class: "muted", text: `Clicks: ${n(k.clicks.site)} from the site, ${n(k.clicks.bot)} from the bot.` }),
+              h("div", { class: "row" }, sw, k.ready ? re : null));
+          };
+          draw(ks); return box;
+        })();
         const afPanel = af && (() => {
           const state = h("b", { text: af.on ? "On" : "Off" });
           const btn = h("button", { class: "btn small" + (af.on ? " gray" : ""), type: "button", text: af.on ? "Turn off" : "Turn on" });
@@ -1448,7 +1469,7 @@
           storagePanel,
           pbPanel,
           lfPanel,
-          fhPanel, caPanel, apPanel, scPanel, afPanel,
+          fhPanel, caPanel, apPanel, scPanel, afPanel, ksPanel,
           errPanel,
           cwPanel,
           srvPanel,

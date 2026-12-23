@@ -2,6 +2,7 @@
 // Plain HTML with the facts in the markup (and JSON-LD), so search engines and link previews can read it without running a script.
 
 import { upcomingSales } from "./salescal.js";
+import { KEYSHOP_NOTE } from "./keyshops.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n, cur = "USD") => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur }).format(n); } catch { return `$${Number(n).toFixed(2)}`; } };
@@ -81,6 +82,9 @@ img{width:96px;border-radius:8px;flex:none}.t{font-weight:700;font-size:15px;lin
 </style></head><body><a class="w" href="${esc(link)}" target="_blank" rel="noopener">${data.image ? `<img src="${esc(data.image)}" alt="">` : ""}<div><div class="t">${esc(data.title)}</div>${price ? `<div class="p">${esc(price)}${cut ? `<span>-${cut}%</span>` : ""}</div>` : ""}<div class="s">${data.shop ? `at ${esc(data.shop)}` : ""}${Number.isFinite(data.low1y) ? ` · 12-month low ${esc(money(data.low1y, cur))}` : ""}</div>${verdict}<div class="s">Steam Value Checker</div></div></a></body></html>`;
 }
 
+/** The key shop box, added when the page is sent so it's never older than the price in it. */
+export const keyshopBox = k => `<div class="card"><h2>Key shops</h2><p style="margin:0;color:#c9d4e4"><b style="color:#fff">${esc(k.store)}</b> has a Steam key for about <b style="color:#fff">${esc(money(k.price, k.currency))}</b>, before any checkout fees.</p><p style="margin:8px 0 0;color:#a9b8d4;font-size:14px">${esc(KEYSHOP_NOTE)}</p><div class="cta"><a class="btn" style="background:#3a4560" href="${esc(k.url)}" rel="sponsored nofollow noopener" target="_blank">See it at ${esc(k.store)}</a></div><p style="margin:10px 0 0;color:#a9b8d4;font-size:14px">Affiliate link: I may earn a commission if you buy. It doesn't change your price.</p></div>`;
+
 export function renderGamePage(data, { origin, nonce = "" } = {}) {
     const cur = data.currency || "USD";
     const slug = slugify(data.title), canonical = `${origin}/game/${data.appid}-${slug}`;
@@ -123,6 +127,7 @@ ${data.advice ? `<div class="verdict"><b>${esc(data.advice.label)}</b><ul>${data
 ${compatBadges(data.compat)}
 <div class="stats">${stat("12-month low", Number.isFinite(data.low1y) ? money(data.low1y, cur) : "")}${stat("All-time low", Number.isFinite(data.atl) ? money(data.atl, cur) : "")}${stat("Usual price", Number.isFinite(data.msrp) ? money(data.msrp, cur) : "")}</div>
 ${data.points?.length > 1 ? `<div class="card"><h2>Price over the last year</h2>${chartSvg(data.points, cur)}<div style="color:#8e9bb3;font-size:13px;margin-top:6px">Green dot marks the lowest price in this period.</div></div>` : ""}
+<!--keyshop-->
 <div class="card"><h2>Get an alert when it drops</h2><p style="margin:0 0 6px;color:#c9d4e4">Set the price you want and Steam Value Checker messages you on Discord the moment it hits.</p>
 <div class="cta"><a class="btn" href="${esc(invite)}">Add the bot to Discord</a><a class="btn o" href="${esc(wish)}">Add to my wishlist alerts</a></div></div>
 <div class="card"><h2>Show this price on your stream or site</h2><p style="margin:0 0 8px;color:#c9d4e4">Add it as an OBS browser source or paste it into a page. It updates on its own. Add <b>?theme=light</b> or <b>?theme=transparent</b> to change the look.</p><code class="embed">${esc(`<iframe src="${origin}/widget/${data.appid}" width="420" height="130" style="border:0" loading="lazy"></iframe>`)}</code></div>

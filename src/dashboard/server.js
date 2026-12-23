@@ -112,7 +112,7 @@ import { PARTNER_KINDS } from "../partners.js";
 import { svgToPng, fetchImageDataUri } from "../imgrender.js";
 import { steamArt } from "../render.js";
 import { summarize } from "../report.js";
-import { renderGamePage, renderWidget, slugify } from "../gamepage.js";
+import { keyshopBox, renderGamePage, renderWidget, slugify } from "../gamepage.js";
 import { protonTier, deckStatus } from "../proton.js";
 import { steamReviews } from "../reviews.js";
 import { renderStats } from "../statspage.js";
@@ -476,7 +476,7 @@ const isManager = g => {
     } catch { return false; }
 };
 
-export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, musicRecap = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
+export function createDashboard({ keyShops = null, arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, musicRecap = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
     const origin = new URL(config.publicUrl).origin;
     // The admin panel can live on its own subdomain. It shares the sign-in with the main site through a cookie for the whole domain.
     const adminOrigin = config.adminUrl ? new URL(config.adminUrl).origin : null;
@@ -727,7 +727,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
         let page = null;
         const [data, proton, deck, reviews] = await Promise.all([loadGameData(itad, appid), protonTier(Number(appid)).catch(() => null), deckStatus(Number(appid)).catch(() => null), steamReviews(Number(appid)).catch(() => null)]);
         if (data) data.compat = { proton, deck, critic: data.facts?.critic ?? null, hours: data.facts?.hours ?? null, earlyAccess: Boolean(data.facts?.store?.earlyAccess), controller: data.facts?.store?.controller ?? null, vr: data.facts?.store?.vr ?? null, modes: data.facts?.store?.modes ?? null, dip: reviews?.dip ?? null };
-        if (data) page = { path: `/game/${appid}-${slugify(data.title)}`, html: renderGamePage(data, { origin }) };
+        if (data) page = { path: `/game/${appid}-${slugify(data.title)}`, html: renderGamePage(data, { origin }), title: data.title, price: data.price, currency: data.currency };
         if (page) { if (gamePages.size >= 400) gamePages.delete(gamePages.keys().next().value); gamePages.set(appid, { at: Date.now(), page }); }
         return page;
     }
@@ -1291,7 +1291,7 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
     };
     const dayKey = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date()); // YYYY-MM-DD, Eastern
 
-    const adminExtraRoutes = createAdminExtraRoutes({ feedHealth, logFeed, ai, authorCard, bundleFeed, codes, config, dayKey, db, dm, guildList, health, inviteReport, isOwner, itad, logs, music, musicCall, now, ops, origin, rest, rt, session, square, storage, supporters, topgg, weekly, xposter });
+    const adminExtraRoutes = createAdminExtraRoutes({ keyShops, feedHealth, logFeed, ai, authorCard, bundleFeed, codes, config, dayKey, db, dm, guildList, health, inviteReport, isOwner, itad, logs, music, musicCall, now, ops, origin, rest, rt, session, square, storage, supporters, topgg, weekly, xposter });
     const toolsRoutes = createToolsRoutes({ db, guildFor, isManager, isOwner, rest, session, now, push, tempVoice });
     const profileRoutes = createProfileRoutes({ authorCard, bgLimit, config, cooldown, db, guildFor, isManager, isOwner, itad, mayPost, notifySocial, now, nowPlaying, profileEditorPayload, rest, session, slugOwner, socialRoutes, socialWrite, steamFetch, userRow });
     const playRoutes = createPlayRoutes({ arcadeRewards, guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow });
@@ -1969,13 +1969,20 @@ export function createDashboard({ arcade = null, canIRunFetch = globalThis.fetch
                 const theme = ["light", "transparent"].includes(url.searchParams.get("theme")) ? url.searchParams.get("theme") : "dark";
                 return send(res, 200, renderWidget(data, { origin, theme }), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; frame-ancestors *; base-uri 'none'; form-action 'none'" });
             }
+            if (req.method === "GET" && /^\/out\/key\/\d{1,20}$/.test(url.pathname)) {
+                if (!shareLimit.hit(clientIp(req)).ok) return send(res, 429, "Slow down a little.", { "Content-Type": "text/plain" });
+                const to = keyShops?.go(url.pathname.split("/")[3], url.searchParams.get("from"));
+                if (!to) return send(res, 404, "That key isn't listed anymore.", { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex" });
+                return send(res, 302, "", { Location: to, "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "origin" });
+            }
             if (req.method === "GET" && /^\/game\/\d{1,9}(-[a-z0-9-]{0,80})?$/.test(url.pathname)) {
                 if (!shareLimit.hit(clientIp(req)).ok) return send(res, 429, "Slow down a little.", { "Content-Type": "text/plain" });
                 const appid = url.pathname.split("/")[2].split("-")[0];
                 const page = await publicGamePage(appid);
                 if (!page) return send(res, 404, "That game was not found.", { "Content-Type": "text/plain; charset=utf-8" });
                 if (url.pathname !== page.path) return send(res, 301, "", { Location: page.path });
-                return send(res, 200, page.html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=1800", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src https: data: 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
+                const shop = await keyShops?.find(page.title, page.price, page.currency ?? "USD", "site");
+                return send(res, 200, page.html.replace("<!--keyshop-->", () => shop ? keyshopBox(shop) : ""), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=1800", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src https: data: 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
             }
             if (req.method === "GET" && /^\/indie\/game\/\d{1,9}\/badge\.svg$/.test(url.pathname)) {
                 if (!shareLimit.hit(clientIp(req)).ok) return send(res, 429, "Slow down a little.", { "Content-Type": "text/plain" });
