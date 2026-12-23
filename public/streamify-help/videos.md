@@ -24,9 +24,17 @@ Your music pauses at the end of its song, the video plays, and your music carrie
 
 The video plays with sound in a small window on your PC, because YouTube wants its videos to be seen. Drag it where you like, and it remembers the spot. The overlay shows the same video in step with it, without sound, so nothing is heard twice.
 
-## Show the video of the song that's on
+## The music video of every song
 
-Turn on **Show the video of YouTube Music songs**, and the Video screen shows the video of each song while it plays in YouTube Music, without sound. It works when YouTube Music is your player, and for YouTube Music [guests](Every-source).
+**Show the music video of every song** is on from the start. When a song comes on, Streamify looks for its official video on YouTube Music and puts it on the Video screen without sound. That goes for:
+
+- the songs you play yourself in Pear
+- song requests from chat, with the viewer's name on it
+- songs from Spotify and SoundCloud too, as long as Pear is open, because it does the searching
+
+A song without a video shows its cover. The video starts where the song is, but some music videos have an extra intro or are cut differently, so the lips can be a little off.
+
+Only want the videos viewers send? Turn it off on **Videos**.
 
 ## From a channel point reward
 

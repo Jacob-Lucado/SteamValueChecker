@@ -7,7 +7,7 @@
   const P = VizKit.PALETTES[q.get("pal")] || VizKit.PALETTES.midnight; css.setProperty("--a", P[0]); css.setProperty("--b", P[1]); css.setProperty("--card", P[2]);
   if (q.get("frame") === "0") document.body.classList.add("plain");
   const want = q.get("show") === "asked" ? v => !v.song : q.get("show") === "music" ? v => v.song : () => true;
-  let id = "", frame = null, now = null, at = 0, there = null, thereAt = 0, off = 0;
+  let id = "", frame = null, now = null, at = 0, there = null, thereAt = 0, off = 0, over = ""; // over: this one ended early or YouTube won't show it here
   const YT = "https://www.youtube-nocookie.com", say = (func, ...args) => frame?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), YT);
   const should = () => now ? now.at + (now.playing ? performance.now() - at : 0) : 0; // ms
 
@@ -20,7 +20,8 @@
     $("pic").append(frame);
   }
   function show(v) {
-    if (!v || !want(v)) { $("screen").classList.remove("in"); now = null; clearTimeout(off); off = setTimeout(() => { if (!now) { $("pic").replaceChildren(); frame = null; id = ""; } }, 700); return; }
+    if (v && v.id !== over) over = "";
+    if (!v || !want(v) || over) { $("screen").classList.remove("in"); now = null; clearTimeout(off); off = setTimeout(() => { if (!now) { $("pic").replaceChildren(); frame = null; id = ""; } }, 700); return; }
     const was = now; now = v; at = performance.now(); clearTimeout(off);
     if (v.id !== id) open(v); else if (was && was.playing !== v.playing) say(v.playing ? "playVideo" : "pauseVideo");
     $("title").textContent = v.title; $("who").textContent = v.who ? `for ${v.who}` : ""; $("screen").classList.add("in");
@@ -28,7 +29,7 @@
   addEventListener("message", e => {
     if (e.origin !== YT || !frame || e.source !== frame.contentWindow) return;
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.event === "onError") { $("screen").classList.remove("in"); return; }
+    if (m.event === "onError" || m.info?.playerState === 0 && now?.song) { over = id; show(null); return; }
     if (typeof m.info?.currentTime === "number") { there = m.info.currentTime * 1000; thereAt = performance.now(); }
   });
   // YouTube tells the time a few times a second. More than a second apart gets put right.

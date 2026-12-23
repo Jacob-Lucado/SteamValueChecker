@@ -423,9 +423,9 @@
     const vsFrame = h("iframe", { class: "ovp-frame", title: "Video screen preview", loading: "lazy" }), vsLink = linkRow(vsUrl, "Video screen");
     const vsPaint = () => { if (bot) return; vsFrame.src = vsUrl("demo"); vsLink.paint(); };
     const vscreen = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Video screen" }),
-      h("p", { class: "ovp-note", text: "The YouTube video a viewer asked for on Streamify's Videos page, up on your stream. It can also show the video of the YouTube Music song that's on. The picture has no sound of its own: that comes from your PC, like the rest of your music." }),
+      h("p", { class: "ovp-note", text: "The music video of every song you play, found for you, and the YouTube videos your viewers ask for. Song requests show who asked. The picture has no sound of its own: that comes from your PC, like the rest of your music. Needs Streamify 2.3 with Pear open." }),
       h("div", { class: "ovp-stage sc-stage", "data-bg": "game" }, vsFrame),
-      h("div", { class: "ovp-grid" }, field("Shows", sel("vsshow", [["all", "Requests and song videos"], ["asked", "Only requests"], ["music", "Only song videos"]], vsPaint)), field("Frame", sel("vsframe", [["1", "Frame with the title"], ["0", "Just the video"]], vsPaint)), field("Colors", sel("vspal", PALS.filter(p => p[0] && p[0] !== "cover"), vsPaint))),
+      h("div", { class: "ovp-grid" }, field("Shows", sel("vsshow", [["all", "Song videos and !video requests"], ["asked", "Only !video requests"], ["music", "Only song videos"]], vsPaint)), field("Frame", sel("vsframe", [["1", "Frame with the title"], ["0", "Just the video"]], vsPaint)), field("Colors", sel("vspal", PALS.filter(p => p[0] && p[0] !== "cover"), vsPaint))),
       vsLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source as big as you want the video, like 960 by 640, and put it anywhere." }));
 
     const el = h("div", null, packs, scene, crowd, vscreen, voice, queue, lyrics, viz, pet, hype, vote, alerts, scan, upnext, board, cam, wall, credits);
