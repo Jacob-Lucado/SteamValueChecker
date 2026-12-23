@@ -25,7 +25,7 @@ Make things happen by themselves. An Action has something that starts it and a l
 
 - **Chat:** send messages, announcements and shoutouts
 - **OBS:** switch scenes, show or hide sources, change text, mute, turn filters on or off, record, and save a replay
-- **Music:** skip, pause, volume, fade, queue a song, open or close requests, move a viewer's song to the front, and start a song vote, a bracket or pass the aux
+- **Music:** play a radio station, skip, pause, volume, fade, queue a song, open or close requests, move a viewer's song to the front, and start a song vote, a bracket or pass the aux
 - **Shows:** start [karaoke](Karaoke) or hit or miss, or go to the next part of your [stream plan](Stream-plan)
 - **Fun:** play sounds, make your [lights](Lights) glow, show a YouTube video, read text out loud, start a boss fight, bingo or name that tune
 - **Counters:** change a counter, start a timer, mark a moment

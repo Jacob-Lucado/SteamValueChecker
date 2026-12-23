@@ -47,6 +47,10 @@ export function gamePost(info, st, { stage = null } = {}) {
         if (a.hat && a.step !== "hat") lines.push(`${a.hat} waiting in the hat`);
         rows.push(row(a.step === "pick" ? btn("pick", "Pick what plays", 3) : null, ...(a.step === "play" ? [btn("vote:0", "Keep", 3), btn("vote:1", "Pass", 4)] : []), btn("join", "Join the hat", 1), btn("stop", "Stop")));
     }
+    if (game === "sing") {
+        const k = st.sing; if (k?.votes) lines.push(`⭐ **${k.avg}** from ${k.votes} vote${k.votes === 1 ? "" : "s"}`); if (k?.line_up?.length) lines.push("", "**In line**", ...k.line_up.map((n, i) => `${i + 1}. ${md(n)}`)); else if (!k?.stars) lines.push("", "Nobody's in line yet.");
+        rows.push(row(...[1, 2, 3, 4, 5].map(n => btn(`rate:${n}`, "⭐".repeat(n), 2, { disabled: !k || Boolean(k.wait || k.stars) }))), row(btn("join", "Get in line", 1, { emoji: { name: "🎤" } }), btn("stop", "Stop", 4)));
+    }
     if (game === "bingo") {
         const b = st.bingo, s = b.size; b.cells.forEach((c, i) => lines.push(`${c.on ? "✅" : `\`${String(i + 1).padStart(2)}\``} ${md(c.t)}${!c.on && c.n ? ` (${c.n} called it)` : ""}`));
         if (!b.line.length) { lines.push("", "Press a number to call it. The host's press ticks it off."); for (let r = 0; r < s; r++) rows.push(row(...Array.from({ length: s }, (_, k) => r * s + k).map(i => btn(`cell:${i}`, b.cells[i].on ? "✓" : i + 1, b.cells[i].on ? 3 : 2)))); rows.push(row(btn("stop", "Stop", 4))); }
@@ -81,7 +85,7 @@ export function createCrowdUi({ db, games, music, api, site = null, twitchSync =
             components: [
                 row({ type: 3, custom_id: "cg:start", placeholder: "Pick a game to start", options: Object.entries(GAMES).map(([value, g]) => ({ value, label: g.name, description: g.blurb.slice(0, 100), emoji: { name: g.icon } })) }),
                 row({ type: 3, custom_id: "cg:style", placeholder: "Kind of music", options: [{ value: "any", label: "Any kind of music", default: !style }, ...CATEGORIES.map(([value, label]) => ({ value, label, default: value === style }))].slice(0, 25) }),
-                ...(site ? [row({ type: 2, style: 5, label: "Show it on stream", url: `${site}/overlays` })] : [])
+                row(btn("walks", `Walk-ups: ${{ "": "off", 1: "on", 2: "on, own lines" }[games.walks(gid)]}`, games.walks(gid) ? 3 : 2, { emoji: { name: "🚪" } }), games.walks(gid) === "2" ? btn("hello", "Write my entrance line") : null, site ? { type: 2, style: 5, label: "Show it on stream", url: `${site}/overlays` } : null)
             ], allowed_mentions: { parse: [] }
         };
     }
@@ -107,8 +111,11 @@ export function createCrowdUi({ db, games, music, api, site = null, twitchSync =
                 const text = i.fields.getTextInputValue("text");
                 if (action === "guess") { if (!games.secret(gid)) throw new UserError("That one's over. Get the next one!"); const r = games.said(gid, who(i), text.replace(/^!+/, "")); return eph(i, r === "title" ? "🎉 That's it!" : r === "artist" ? "👏 That's the artist. What's the song?" : "Not that one. Try again."); }
                 if (action === "pick") { await i.deferReply({ flags: MessageFlags.Ephemeral }); const t = await games.pick(gid, who(i), text); return i.editReply({ ...fancy(`🎧 Putting on **${t.title}**.`), allowedMentions: { parse: [] } }); }
+                if (action === "hello") { const t = games.setHello(gid, i.user.id, text); return eph(i, t ? `When you come in, the overlay says "${t}" above your name.` : "Back to the usual line."); }
                 return;
             }
+            if (action === "walks") { if (!games.mayRun(gid, i.user.id)) throw new UserError("Only DJs and managers can change this."); games.setWalks(gid, { "": "1", 1: "2", 2: "" }[games.walks(gid)]); return i.update(toJs(menu(gid))); }
+            if (action === "hello") return ask(i, "hello", "Your entrance", "Shown above your name when you come in", "The legend returns", 40);
             if (action === "menu") return i.reply({ ...toJs(menu(gid)), flags: MessageFlags.Ephemeral });
             if (action === "start") return await start(i, i.values[0]);
             if (action === "again") return await start(i, arg);

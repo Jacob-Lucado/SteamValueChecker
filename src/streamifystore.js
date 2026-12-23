@@ -135,12 +135,12 @@ export function streamifyStore({ run, get, all, clean, now }) {
                  ON CONFLICT(user_id) DO UPDATE SET title = excluded.title, artist = excluded.artist, cover = excluded.cover, song_id = excluded.song_id,
                  player = excluded.player, requester = excluded.requester, next = excluded.next, at = excluded.at,
                  duration_ms = excluded.duration_ms, progress_ms = excluded.progress_ms, playing = excluded.playing`,
-            String(userId), title, artist, httpsOrNull(s.cover), clip(s.songId, 200), clip(s.player, 20), clip(s.requester, 60),
+            String(userId), title, artist, httpsOrNull(s.cover), clip(s.songId, 200), clip(s.player, 60), clip(s.requester, 60),
             s.next ? JSON.stringify({ title: clip(s.next.title, 200) ?? "", artist: clip(s.next.artist, 200) ?? "", requester: clip(s.next.requester, 60), cover: httpsOrNull(s.next.cover) }) : null, now(),
             ms(s.durationMs), ms(s.progressMs), s.playing === false ? 0 : 1);
             const changed = Boolean(title) && (!was || was.title !== title || was.artist !== artist);
-            // while a round of name that tune is on, the app sends a stand-in, which isn't a song anyone played
-            if (changed && s.songId !== "guess") run("INSERT INTO streamify_plays (user_id, at, title, artist, requester, cover, player) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            // while a round of name that tune is on, the app sends a stand-in, which isn't a song anyone played. Neither is a radio station's own name
+            if (changed && s.songId !== "guess" && !String(s.songId ?? "").startsWith("radio:")) run("INSERT INTO streamify_plays (user_id, at, title, artist, requester, cover, player) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 String(userId), now(), title, artist, clip(s.requester, 60), httpsOrNull(s.cover), clip(s.player, 20));
             return changed;
         },

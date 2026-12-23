@@ -72,7 +72,7 @@ export function createMusicRoutes(ctx) {
             const s = session(req), g = musicMember(s, url.searchParams.get("guild")); if (!crowdGames) throw new HttpError(503, "Crowd games aren't available on this bot right now.");
             const top = await Promise.all(db.topCrowd(g.id, 10).map(async t => ({ name: (await remember("name:" + g.id + ":" + t.user_id, 10 * 60_000, () => rest.memberName(g.id, t.user_id)).catch(() => null)) || "Someone", me: t.user_id === s.userId, quiz: t.quiz, damage: t.damage, wins: t.wins })));
             const run = crowdGames.mayRun(g.id, s.userId);
-            return { ...crowdGames.info(g.id), state: crowdGames.state(g.id), run, pick: crowdGames.mayPick(g.id, s.userId), top, style: crowdGames.style(g.id), styles: CATEGORIES.map(([id, name]) => ({ id, name })), games: Object.entries(GAMES).map(([id, x]) => ({ id, ...x })), ...(run ? { squares: crowdGames.squares(g.id) } : {}) };
+            return { ...crowdGames.info(g.id), state: crowdGames.state(g.id), run, pick: crowdGames.mayPick(g.id, s.userId), top, style: crowdGames.style(g.id), styles: CATEGORIES.map(([id, name]) => ({ id, name })), games: Object.entries(GAMES).map(([id, x]) => ({ id, ...x })), walks: crowdGames.walks(g.id), hello: crowdGames.hello(g.id, s.userId), ...(run ? { squares: crowdGames.squares(g.id) } : {}) };
         },
         "POST /api/music/games": async (req, body) => {
             const s = session(req), g = musicMember(s, body.guild_id), me = { id: s.userId, name: s.username }; if (!crowdGames) throw new HttpError(503, "Crowd games aren't available on this bot right now.");
@@ -81,6 +81,8 @@ export function createMusicRoutes(ctx) {
                 if (body.action === "start") { cooldown(s.userId, "music"); await crowdGames.start(g.id, me, String(body.game), { size: Number(body.size) || null, rounds: Number(body.rounds) || null }); crowdSync(); return { ok: true }; }
                 if (body.action === "pick") { await crowdGames.pick(g.id, me, String(body.text ?? "").slice(0, 200)); return { ok: true }; }
                 if (body.action === "guess") return { right: crowdGames.said(g.id, me, String(body.text ?? "").replace(/^!+/, "")) || "" };
+                if (body.action === "hello") { const t = crowdGames.setHello(g.id, s.userId, String(body.text ?? "")); return { ok: true, said: t ? "Saved. You'll see it next time you come in." : "Back to the usual line." }; }
+                if (body.action === "walks") { if (!run) throw new HttpError(403, "Only DJs and managers can change this."); crowdGames.setWalks(g.id, String(body.value ?? "")); return { ok: true }; }
                 if (body.action === "style" || body.action === "squares") { if (!run) throw new HttpError(403, "Only DJs and managers can change this."); if (body.action === "style") crowdGames.setStyle(g.id, String(body.value ?? "")); else return { squares: crowdGames.setSquares(g.id, body.squares) }; return { ok: true }; }
                 return { said: crowdGames.press(g.id, me, String(body.action), String(body.arg ?? "")) };
             });

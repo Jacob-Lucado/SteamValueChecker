@@ -22,6 +22,7 @@
 
 - [Music sources](Music-sources)
 - [SoundCloud](SoundCloud)
+- [Live radio](radio): put on a station, with songs on your overlays and requests that fade in and out
 - [Pear (YouTube Music)](Pear-YouTube-Music)
 - [YTM Desktop](YTM-Desktop)
 - [YouTube Data API key](YouTube-Data-API-Key)

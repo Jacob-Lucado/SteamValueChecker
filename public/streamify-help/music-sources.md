@@ -11,6 +11,7 @@ Use the **player dropdown** on the main window to choose where Streamify reads â
 | **Browser Companion** | Reads from supported browser tabs (can use more CPU at high refresh ratesâ€”adjust **Chrome fetch rate** under **Settings â†’ System**). |
 | **Pear Desktop** | YouTube Music via [Pear Desktop](https://github.com/pear-devs/pear-desktop); supports Pear-backed requests. See [Pear (YouTube Music)](Pear-YouTube-Music). |
 | **SoundCloud** | Plays in Streamify's own SoundCloud player, with song requests by link. See [SoundCloud](SoundCloud). |
+| **Live radio** | Plays radio stations inside Streamify. Requests from other sources fade it out and back in. See [Live radio](radio). |
 
 ---
 
@@ -22,7 +23,7 @@ Use the **player dropdown** on the main window to choose where Streamify reads â
 
 ## Song requests
 
-**Spotify**, **Pear** and **SoundCloud** modes integrate with Twitch song requests according to your settings. Other sources are for **now playing** / display unless your build adds more.
+**Spotify**, **Pear** and **SoundCloud** take song requests themselves. With **Live radio** and most other sources, requests play from [another source](every-source) and your music carries on after.
 
 ---
 

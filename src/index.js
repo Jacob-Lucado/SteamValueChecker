@@ -185,6 +185,7 @@ import { createMusic } from "./music.js";
 import { createSongFinder } from "./onair.js";
 import { createCrowdGames } from "./crowdgames.js";
 import { createCrowdUi } from "./crowdui.js";
+import { findLyrics } from "./lyrics.js";
 import { createMusicRecap } from "./musicrecap.js";
 import { createSource } from "./musicsource.js";
 import { createStations } from "./stations.js";
@@ -482,7 +483,7 @@ try {
     const voice = await import("@discordjs/voice");
     music = createMusic({ db, findSong: createSongFinder(), recap: musicRecap, source: createSource(), voice, getGuild: musicGuild, api: botRest, panel: (gid, st) => nowPlayingPayload(st, playerLink(playerBase, gid), gid), log: m => console.log(`[music] ${m}`) });
     musicUi = createMusicHandlers({ db, music, adapter: musicGuild, stations, playerBase });
-    crowdGames = createCrowdGames({ db, music, stations, log: m => console.error(`[crowd games] ${m}`), show: (gid, r) => crowdUi.show(gid, r), humans: gid => { const ch = music.status(gid).channelId; return ch ? musicGuild(gid)?.humansIn(ch) ?? 0 : 0; } });
+    crowdGames = createCrowdGames({ db, music, stations, log: m => console.error(`[crowd games] ${m}`), show: (gid, r) => crowdUi.show(gid, r), humans: gid => { const ch = music.status(gid).channelId; return ch ? musicGuild(gid)?.humansIn(ch) ?? 0 : 0; }, lyrics: (t, a, s) => findLyrics(t, a, s) });
     crowdUi = createCrowdUi({ db, games: crowdGames, music, api: botRest, site: publicBase || null, twitchSync: () => twitchChat.sync() });
     setInterval(() => crowdGames.tick(), 1000).unref?.();
 } catch (err) { console.error(`[music] turned off: ${err.message}`); }
@@ -559,6 +560,7 @@ const guidesUi = createGuideHandlers({ db, itad, publicUrl: cfg.dashboard?.publi
 const canIRunUi = createCanIRunHandler({ db, itad, publicUrl: cfg.dashboard?.publicUrl ?? null });
 client.on(Events.VoiceStateUpdate, (oldS, newS) => {
     if (newS.member?.user?.bot || oldS.channelId === newS.channelId) return;
+    try { if (crowdGames && newS.channelId && newS.channelId === music.status(newS.guild.id).channelId) crowdGames.enter(newS.guild.id, { id: newS.id, name: newS.member?.displayName ?? newS.member?.user?.username ?? "Someone" }); } catch (err) { console.error(`[crowd games] ${err.message}`); }
     tempVoice.onVoice({ guildId: newS.guild.id, userId: newS.id, userName: newS.member?.displayName ?? newS.member?.user?.username, from: oldS.channelId, to: newS.channelId })
         .catch(err => console.error(`[tempvoice] ${err.message}`));
 });

@@ -11,6 +11,7 @@ export const GAMES = {
     vote: { icon: "🗳️", name: "What plays next", blurb: "Three stations, thirty seconds. The one with the most votes goes on." },
     cup: { icon: "🏆", name: "Station bracket", blurb: "Eight stations go head to head until one is left, and it plays." },
     aux: { icon: "🎧", name: "Pass the aux", blurb: "Join the hat, get drawn, pick what plays. Everyone says keep or pass." },
+    sing: { icon: "🎤", name: "Karaoke", blurb: "Line up for the mic. New songs on the station bring up their lyrics, and the room rates the singer." },
     bingo: { icon: "🎱", name: "Bingo", blurb: "A board of things that might happen tonight. Call them, tick them off, get a line." }
 };
 export const BOSSES = ["Tape Tantrum", "Static Stan", "The Endless Load", "Gulpwoofer", "Count Crackle", "Feedback Fang"]; // the overlay draws them in this order
@@ -36,18 +37,18 @@ export const slots = (t, firsts) => { let start = true; return [...t].map(c => {
 const mostlyLatin = s => { const l = s.match(/\p{L}/gu) ?? []; return l.length > 0 && l.filter(c => /\p{Script=Latin}/u.test(c)).length / l.length > 0.8; };
 const clean = s => ({ url: s.url, title: s.title, artist: s.artist ?? "", genre: s.genre ?? null, cat: s.cat ?? null, thumb: s.thumb ?? null, duration: s.duration ?? null, live: true, radio: true });
 
-const ROUND_MS = 75_000, HOP_MS = 12_000, SAID_MS = 9_000, VOTE_MS = 30_000, MATCH_MS = 20_000, WON_MS = 4_500, HAT_MS = 25_000, PICK_MS = 75_000, KEEP_MS = 90_000, BOSS_MS = 180_000;
+const ROUND_MS = 75_000, HOP_MS = 12_000, SAID_MS = 9_000, VOTE_MS = 30_000, MATCH_MS = 20_000, WON_MS = 4_500, HAT_MS = 25_000, PICK_MS = 75_000, KEEP_MS = 90_000, BOSS_MS = 180_000, STARS_MS = 9_000, WALK_MS = 6_000, WALK_AGAIN = 20 * 60_000;
 const BOTTOM = { min: 1, max: 5 };
 
 /**
  * music: the player. stations: { pick(cat) }. show(gid, state, words): keeps the game's Discord post up to date.
  * Everything runs on tick(), once a second.
  */
-export function createCrowdGames({ db, music, stations, show = () => {}, humans = () => 0, now = () => Date.now(), random = Math.random, log = () => {} }) {
+export function createCrowdGames({ db, music, stations, show = () => {}, humans = () => 0, lyrics = async () => ({ lines: [] }), now = () => Date.now(), random = Math.random, log = () => {} }) {
     const rooms = new Map(), feeds = new Map();
     const pickOne = a => a[Math.floor(random() * a.length)];
     const mix = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
-    const room = gid => { gid = String(gid); let r = rooms.get(gid); if (!r) rooms.set(gid, r = { gid, game: null, g: null, by: null, channelId: null, voiceId: null, chat: new Map(), hero: null, note: "", names: new Map(), last: 0, dirty: false }); return r; };
+    const room = gid => { gid = String(gid); let r = rooms.get(gid); if (!r) rooms.set(gid, r = { gid, game: null, g: null, by: null, channelId: null, voiceId: null, chat: new Map(), hero: null, note: "", walks: [], walk: null, walked: new Map(), names: new Map(), last: 0, dirty: false }); return r; };
     // someone who asked not to be on stream still plays, without their name
     const dress = who => (db.getMeta?.(`crewhide:${who.id}`) === "1" ? { ...who, name: "Someone" } : who);
     const on = gid => rooms.get(String(gid))?.game ?? null;
@@ -60,6 +61,23 @@ export function createCrowdGames({ db, music, stations, show = () => {}, humans 
         if (l.length < 9) throw new UserError("Bingo needs at least 9 squares.");
         db.setMeta(`crowdbingo:${gid}`, JSON.stringify(l)); return l;
     }
+    // ---------- walk-ups ----------
+    /** "" is off, "1" on, "2" on with lines people write themselves. */
+    const walks = gid => { const v = db.getMeta?.(`crowdwalk:${gid}`) ?? ""; return v === "1" || v === "2" ? v : ""; };
+    const setWalks = (gid, v) => (v === "1" || v === "2" ? db.setMeta(`crowdwalk:${gid}`, v) : db.delMeta(`crowdwalk:${gid}`));
+    const hello = (gid, id) => cut(db.getMeta?.(`crowdhello:${gid}:${id}`) ?? "", 40);
+    function setHello(gid, id, text) {
+        if (walks(gid) !== "2") throw new UserError("People can't write their own line in this server.");
+        const t = cut(text, 40); if (/https?:|www\.|discord\.gg|@(everyone|here)/i.test(t)) throw new UserError("No links or pings in your line, please.");
+        if (t) db.setMeta(`crowdhello:${gid}:${id}`, t); else db.delMeta(`crowdhello:${gid}:${id}`); return t;
+    }
+    /** Somebody came into the channel the bot plays in. */
+    function enter(gid, who) {
+        gid = String(gid); if (!walks(gid) || !feeds.has(gid) || db.getMeta?.(`crewhide:${who.id}`) === "1") return false; const r = room(gid), t = now();
+        if (t - (r.walked.get(who.id) ?? -Infinity) < WALK_AGAIN || r.walks.length > 5) return false; r.walked.set(who.id, t); if (r.walked.size > 300) r.walked.delete(r.walked.keys().next().value);
+        r.last = t; r.walks.push({ id: randomUUID().slice(0, 12), name: cut(who.name, 30), hello: (walks(gid) === "2" && hello(gid, who.id)) || "Making their entrance", seconds: 5 }); return true;
+    }
+
     const points = (gid, who, p) => { if (/^\d{15,21}$/.test(who)) try { db.addCrowd(gid, who, p); } catch (e) { log(`points: ${e.message}`); } }; // Twitch viewers only score inside the game
 
     // ---------- telling everyone ----------
@@ -73,7 +91,9 @@ export function createCrowdGames({ db, music, stations, show = () => {}, humans 
     /** What the overlay draws. */
     function state(gid) {
         const r = rooms.get(String(gid)), t = now(), left = x => Math.max(0, Math.round(x - t)), out = { quiz: null, walk: null, boss: null, vote: null, bingo: null, aux: null, cup: null, note: null, theme: null, sing: null, bet: null, age: 0 };
+        if (r?.walk && t - r.walk.at < WALK_MS) { const { at: _at, ...w } = r.walk; out.walk = w; }
         const g = r?.g; if (!g) return out;
+        if (r.game === "sing") out.sing = singing(g, t);
         if (r.game === "quiz") {
             if (g.step === "hop") out.quiz = { round: g.round, of: g.of, blanks: "? ? ?", hint: "Finding a song…", left: 0, all: 1, board: board(g.score), said: null };
             else if (g.song) out.quiz = { round: g.round, of: g.of, blanks: slots(g.title, g.hints > 0), hint: g.hints > 1 || g.artistBy ? `${g.artistBy ? "And the title? " : ""}It's by ${g.artist}` : g.hints ? "First letters are in" : "", left: left(g.until), all: ROUND_MS, board: board(g.score), said: g.step === "said" ? { who: g.by, title: g.title, artist: g.artist, points: g.pts, cover: g.song.cover ?? "" } : null };
@@ -88,6 +108,41 @@ export function createCrowdGames({ db, music, stations, show = () => {}, humans 
         if (r.game === "bingo") out.bingo = { id: g.id, size: g.size, cells: g.cells.map(c => ({ t: c.t, on: c.on, n: c.called.size })), line: g.line, won: g.won };
         return out;
     }
+    // ---------- karaoke ----------
+    const AHEAD = 300; // the overlay is a moment behind
+    const rated = m => { const l = [...m.values()]; return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0; };
+    function singing(g, t) {
+        if (g.done && t < g.done.until) { const { until: _u, ...d } = g.done; return { id: g.id, ...d }; }
+        const title = g.song?.title ?? "", out = { id: g.id, title, artist: g.song?.artist ?? "", who: g.who?.name ?? "", votes: g.marks.size, avg: Math.round(rated(g.marks) * 10) / 10, line_up: [...g.hat.values()].slice(0, 10) };
+        if (!g.lines.length) return { ...out, wait: true };
+        const at = t - g.since + AHEAD, i = g.lines.findLastIndex(l => l[0] <= at), next = g.lines[i + 1]?.[0] ?? (i >= 0 ? g.lines[i][0] + 6000 : 0), stops = i >= 0 ? Math.min(next, g.lines[i][0] + 8000) : 0;
+        return { ...out, title: g.who ? `${cut(g.who.name, 30)} sings ${title}` : title, line: i >= 0 ? g.lines[i][1] : "", next: g.lines[i + 1]?.[1] ?? "", n: i, from: i >= 0 ? Math.max(0, at - g.lines[i][0]) : 0, length: i >= 0 ? Math.max(1, stops - g.lines[i][0]) : 1, until: i < 0 ? Math.max(1, next - at) : 0, score: g.marks.size ? `★ ${out.avg}` : "", word: "", streak: 0 };
+    }
+    /** Sends each line right when it's sung. */
+    function follow(r, g) {
+        clearTimeout(g.timer); if (r.g !== g || !g.lines.length) return; push(r); const at = now() - g.since + AHEAD, next = g.lines.find(l => l[0] > at); if (!next) return;
+        g.timer = setTimeout(() => follow(r, g), Math.max(20, next[0] - at)); g.timer.unref?.();
+    }
+    /** The song is over: the stars, if anyone gave some. */
+    function bow(r) {
+        const g = r.g, { who, song } = g, n = g.marks.size, avg = rated(g.marks); let words = null; clearTimeout(g.timer);
+        if (g.lines.length && n) {
+            const stars = Math.max(1, Math.min(5, Math.round(avg))); g.done = { stars, score: Math.round(avg * 20), title: song.title, word: who ? `${cut(who.name, 30)}, ${song.title}` : song.title, until: now() + STARS_MS };
+            words = `${who ? `**${cut(who.name, 30)}**` : "The room"} sang **${cut(song.title, 60)}** and got ${"⭐".repeat(stars)} from ${n} vote${n === 1 ? "" : "s"}.`; if (who && avg >= 4 && n > 1) points(r.gid, who.id, { wins: 1 });
+        }
+        Object.assign(g, { lines: [], song: null, who: null, marks: new Map() }); return words;
+    }
+    async function stage(r, song, track) {
+        const g = r.g, before = bow(r), say = w => changed(r, [before, w].filter(Boolean).join("\n") || null); g.url = track.url; g.song = song ? { title: plain(song.title), artist: song.artist } : null; const mine = g.song;
+        if (!song) { say(null); return; } if (!song.since) { say(`**${cut(song.title, 60)}** is already going. The lyrics start with the next song.`); return; }
+        const l = await Promise.resolve(lyrics(song.title, song.artist, song.seconds)).catch(() => null); if (r.g !== g || g.song !== mine) return;
+        const lines = (l?.lines ?? []).filter(x => x[1] && x[1] !== "♪"); if (lines.length < 4) { say(`No lyrics to follow for **${cut(song.title, 60)}**. Waiting for the next song.`); return; }
+        const id = [...g.hat.keys()][0]; if (id) { g.who = { id, name: g.hat.get(id) }; g.hat.delete(id); } Object.assign(g, { lines, since: song.since, marks: new Map() }); r.last = now();
+        const what = `**${cut(g.song.title, 60)}** by **${cut(song.artist, 40)}**`; say(g.who ? `**${cut(g.who.name, 30)}**, you're up! ${what}. Everyone else, give them stars.` : `${what}. Nobody's in line, so this one's for everyone!`); follow(r, g);
+    }
+    const starsIn = m => { const e = [...m.matchAll(/⭐|★/g)].length; if (e) return Math.min(5, e); const n = /^!?([1-5])(\s*(stars?|\/\s*5))?$/i.exec(m); return n ? Number(n[1]) : 0; };
+    function rate(r, who, n) { const g = r.g; if (!g.lines.length || !(n >= 1 && n <= 5) || who.id === g.who?.id) return false; if (g.marks.get(who.id) !== n) { g.marks.set(who.id, n); changed(r); } return true; }
+
     const roundName = g => (g.line.length === 2 ? "The final" : g.line.length === 4 ? "Semifinals" : g.line.length === 8 ? "Quarterfinals" : `Round of ${g.line.length}`);
 
     // ---------- starting and stopping ----------
@@ -112,17 +167,26 @@ export function createCrowdGames({ db, music, stations, show = () => {}, humans 
             if (game === "vote") r.g = { ...base, opts: spread(list, 3).map(clean), votes: new Map(), won: -1, until: t + VOTE_MS };
             if (game === "cup") { const n = list.length >= 8 && size !== 4 ? 8 : 4; r.g = { ...base, size: n, line: spread(list, n).map(clean), match: 0, next: [], votes: new Map(), won: -1, tree: [[]], champ: null, until: t + MATCH_MS }; }
             if (game === "aux") r.g = { ...base, step: "hat", who: null, title: "", hat: new Map(), votes: new Map(), streak: 0, word: "", until: t + HAT_MS };
+            if (game === "sing") r.g = { ...base, hat: new Map(), who: null, song: null, lines: [], since: 0, marks: new Map(), done: null, url: "" };
             if (game === "bingo") { const n = size === 3 ? 3 : 4, all = mix(squares(gid)).slice(0, n * n); const m = all.length < 16 ? 3 : n; r.g = { ...base, size: m, cells: all.slice(0, m * m).map(x => ({ t: x, on: false, called: new Map() })), line: [], won: [] }; }
             r.game = game; r.by = who; r.hero = null; r.channelId = channelId; r.last = t; r.fresh = true;
             changed(r, `${GAMES[game].blurb}`);
             if (game === "quiz") { music.veilChanged(gid); await hop(r); }
+            if (game === "sing") {
+                const cur = music.tracks?.(gid)[0], had = music.song?.(gid), wait = "Line up for the mic. The lyrics start with the station's next song.";
+                if (cur?.live) { r.g.url = cur.url; if (had) await stage(r, had, cur); else changed(r, wait); }
+                else {
+                    let ok = false; for (const s of list.slice(0, 6)) try { const c = clean(s); r.g.url = c.url; await put(r, c); ok = true; break; } catch (e) { if (e instanceof UserError && !music.status(gid).active) throw e; }
+                    if (!ok) throw new UserError("None of the stations answered just now. Try again in a minute."); changed(r, wait);
+                }
+            }
             return state(gid);
         } catch (e) { r.game = r.g = null; throw e; } finally { r.starting = false; }
     }
     /** Different kinds of music first, so a vote isn't three of the same. */
     function spread(list, n) { const out = [], seen = new Set(); for (const s of list) if (out.length < n && !seen.has(s.cat)) { seen.add(s.cat); out.push(s); } for (const s of list) if (out.length < n && !out.includes(s)) out.push(s); return out; }
     function end(r, words) {
-        const was = r.game; if (!was) return; r.ended = { game: was, words, at: now() }; r.game = r.g = null; changed(r, words); if (was === "quiz") music.veilChanged(r.gid);
+        const was = r.game; if (!was) return; clearTimeout(r.g?.timer); r.ended = { game: was, words, at: now() }; r.game = r.g = null; changed(r, words); if (was === "quiz") music.veilChanged(r.gid);
     }
     function stop(gid, who) {
         const r = rooms.get(String(gid)); if (!r?.game) throw new UserError("No game is running.");
@@ -146,7 +210,7 @@ export function createCrowdGames({ db, music, stations, show = () => {}, humans 
         if (r.g === g) end(r, `I couldn't find a station that says what it's playing. ${finalScore(g)}`);
     }
     function heard(gid, song, track) {
-        const r = rooms.get(String(gid)), g = r?.g; if (r?.game !== "quiz" || track.url !== g.station?.url) return;
+        const r = rooms.get(String(gid)), g = r?.g; if (r?.game === "sing") { stage(r, song, track).catch(e => log(`karaoke: ${e.message}`)); return; } if (r?.game !== "quiz" || track.url !== g.station?.url) return;
         if (g.step === "guess") { if (g.song && song && song.title !== g.song.title) reveal(r, "", `The song ended. It was **${g.title}** by **${g.artist}**.`); return; }
         if (g.step !== "hop") return;
         const title = song && plain(song.title), key = song && norm(`${lead(song.artist)} ${title}`);
@@ -219,11 +283,12 @@ export function createCrowdGames({ db, music, stations, show = () => {}, humans 
         const cmd = /^!(\w+)\s*(.*)$/.exec(m);
         if (r.game === "quiz") return cmd ? null : guess(r, who, m);
         if (r.game === "boss") { if (!cmd) strike(r, who, false); return null; }
+        if (r.game === "sing") { if (/^!(sing|mic)$/i.test(m)) join(r, who); else { const n = starsIn(m); if (n) rate(r, who, n); } return null; }
         if (r.game === "bingo") { const n = /^!bingo\s+(\d{1,2})$/i.exec(m); if (n) call(r, who, Number(n[1]) - 1); return null; }
         if (r.game === "aux") { if (cmd?.[1].toLowerCase() === "aux") join(r, who); else if (/^(keep|pass)$/i.test(m)) vote(r, who, /^k/i.test(m) ? 0 : 1); else if (cmd && /^(pick|ssr)$/i.test(cmd[1]) && cmd[2] && mayPick(gid, who.id)) pick(gid, who, cmd[2]).catch(() => {}); return null; }
         const n = /^!?(?:vote\s+)?([1-3])$/i.exec(m); if (n) vote(r, who, Number(n[1]) - 1); return null;
     }
-    function join(r, who) { const g = r.g; if (r.game !== "aux" || g.who?.id === who.id || g.hat.has(who.id)) return false; g.hat.set(who.id, who.name); changed(r); return true; }
+    function join(r, who) { const g = r.g; if (!["aux", "sing"].includes(r.game) || g.who?.id === who.id || g.hat.has(who.id) || g.hat.size >= 100) return false; g.hat.set(who.id, who.name); changed(r); return true; }
     /** A button. Returns a short answer only that person sees, or "" for nothing. */
     function press(gid, who, action, arg = "") {
         who = dress(who);
@@ -232,7 +297,8 @@ export function createCrowdGames({ db, music, stations, show = () => {}, humans 
         switch (action) {
             case "vote": if (!vote(r, who, n)) throw new UserError(r.game === "aux" && who.id === r.g.who?.id ? "Everyone else decides about your pick." : "Voting is closed."); return "";
             case "hit": { if (r.game !== "boss") throw new UserError("There's no boss here."); const h = strike(r, who, true); return h ? "" : "You need a second to swing again."; }
-            case "join": if (r.game !== "aux") throw new UserError("That game is over."); return join(r, who) ? "You're in the hat." : r.g.who?.id === who.id ? "You already have the aux." : "You're in the hat already.";
+            case "join": if (r.game === "sing") { if (r.g.hat.has(who.id)) { r.g.hat.delete(who.id); changed(r); return "You left the line."; } return join(r, who) ? `You're number ${r.g.hat.size} in line. Press it again to leave.` : "It's your turn right now!"; } if (r.game !== "aux") throw new UserError("That game is over."); return join(r, who) ? "You're in the hat." : r.g.who?.id === who.id ? "You already have the aux." : "You're in the hat already.";
+            case "rate": if (r.game !== "sing") throw new UserError("Karaoke is over."); if (!rate(r, who, n)) throw new UserError(who.id === r.g.who?.id ? "Everyone else rates you." : "Nobody's singing right now."); return "";
             case "cell": if (r.game !== "bingo") throw new UserError("That game is over."); if (mayRun(gid, who.id) || who.id === r.by?.id) { tickSquare(r, n); return ""; } return call(r, who, n) ? `You called "${r.g.cells[n].t}". The host ticks it off when it happens.` : "You called that one already.";
             case "skip": if (r.game !== "quiz") return ""; if (who.id !== r.by?.id && !mayRun(gid, who.id)) throw new UserError("Only DJs and whoever started the game can skip a song."); if (r.g.step === "guess") reveal(r, "", `Skipped. It was **${r.g.title}** by **${r.g.artist}**.`); return "";
             default: return "";
@@ -245,8 +311,12 @@ export function createCrowdGames({ db, music, stations, show = () => {}, humans 
         for (const r of rooms.values()) {
             const g = r.g;
             try {
+                if (r.walks.length && t - (r.walk?.at ?? 0) >= WALK_MS) { r.walk = { ...r.walks.shift(), at: t }; push(r); }
                 if (g) {
-                    if (r.game === "quiz") {
+                    if (r.game === "sing") {
+                        if (g.done && t >= g.done.until) { g.done = null; push(r); }
+                        const cur = music.tracks?.(r.gid)[0]; if (g.song && cur && cur.url !== g.url) changed(r, bow(r) ?? "The station changed. The lyrics start with its next song.");
+                    } else if (r.game === "quiz") {
                         if (g.step === "hop" && t >= g.until && !g.hopping) { g.hopping = true; hop(r).catch(e => log(`quiz: ${e.message}`)).finally(() => { g.hopping = false; }); }
                         else if (g.step === "guess") { const s = t - g.since; if (t >= g.until) reveal(r, "", `Nobody got it. It was **${g.title}** by **${g.artist}**.`); else if (!g.hints && s > ROUND_MS / 3) { g.hints = 1; changed(r, "Here are the first letters."); } else if (g.hints === 1 && s > ROUND_MS * 2 / 3) { g.hints = 2; changed(r, `It's by **${g.artist}**.`); } }
                         else if (g.step === "said" && t >= g.until) { if (g.round >= g.of) { const best = [...g.score].sort((a, b) => b[1].n - a[1].n)[0]; if (best) points(r.gid, best[0], { wins: 1 }); end(r, `That's the game! ${finalScore(g)}`); } else { g.round++; g.tried = 0; music.veilChanged(r.gid); hop(r).catch(e => log(`quiz: ${e.message}`)); } }
@@ -276,7 +346,7 @@ export function createCrowdGames({ db, music, stations, show = () => {}, humans 
         }
     }
     music.setVeil(secret); music.onSong(heard);
-    return { start, stop, said, press, pick, mayPick, mayRun, tick, state, watch, on, style, setStyle, squares, setSquares, secret,
+    return { start, stop, said, press, pick, mayPick, mayRun, tick, state, watch, on, style, setStyle, squares, setSquares, secret, walks, setWalks, hello, setHello, enter,
         info: gid => { const r = rooms.get(String(gid)); return { game: r?.game ?? null, note: r?.note ?? "", by: r?.by?.name ?? "", hero: r?.hero && now() < r.hero.until ? r.hero : null }; },
         room: gid => rooms.get(String(gid)) ?? null, active: () => [...rooms.values()].filter(r => r.game).map(r => ({ guildId: r.gid, game: r.game, by: r.by?.id })), watched: gid => feeds.has(String(gid)) };
 }

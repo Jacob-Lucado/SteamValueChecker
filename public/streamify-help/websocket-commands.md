@@ -135,6 +135,16 @@ Changes volume by 5%.
 
 ---
 
+## `radio`
+
+Plays one of your radio stations by name, and makes the radio your music source. Without a name it plays the last one.
+
+```json
+{ "action": "radio", "data": { "name": "Nightride FM" } }
+```
+
+---
+
 ## `play_playlist`
 
 Starts Spotify playback from a playlist URI or ID.

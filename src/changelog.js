@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.332", date: "2026-12-23", title: "Live radio in Streamify, karaoke in voice channels", items: [
+        "**Live radio in Streamify 2.6:** put on a station and let it run. Your overlays show its songs and move to the music. Search thousands of stations, or paste a link.",
+        "**Requests still work:** the radio fades out, the viewer's song plays, and the radio fades back in.",
+        "**Karaoke with the music bot:** get in line for the mic, sing along to the lyrics on stream, and let the room give you stars. Start it from **`/together crowdgames`**.",
+        "**Walk-ups for voice channels:** names make an entrance on your Crowd stage overlay when people join. Off until a manager turns it on, and people can write their own line if you let them.",
+        "**Fixed:** the Crowd stage preview stayed empty for the music bot in Overlay studio.",
+    ] },
     { version: "2026.12.331", date: "2026-12-23", title: "Crowd games for voice channels, and the real song on the radio", items: [
         "**Six crowd games:** name that tune, boss fight, what plays next, station bracket, pass the aux and bingo. Start one with **`/together crowdgames`**, the Games button under the now-playing post, or the Games tab in the music player.",
         "**Everyone can play:** type next to the game, press its buttons, use the web player's chat, or play from a linked Twitch chat. Each server keeps its best players.",

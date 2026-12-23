@@ -33,11 +33,11 @@ test("guesses forgive typos but not wrong songs", () => {
 
 const G = "900000000000000001", kira = { id: "100000000000000001", name: "Kira" }, moss = { id: "100000000000000002", name: "Moss" }, juno = { id: "tw:7", name: "Juno" };
 function rig({ songs = {}, dj = [kira.id] } = {}) {
-    const db = openDb(":memory:"); let t = 1_000_000, veil, ear, current = null; const tuned = [], shown = [];
+    const db = openDb(":memory:"); let t = 1_000_000, veil, ear, current = null, words = []; const tuned = [], shown = [];
     const list = Array.from({ length: 12 }, (_, i) => ({ url: "https://s.test/" + i, title: "Station " + i, genre: "G" + i, cat: ["rock", "jazz", "lofi", "pop"][i % 4] }));
     const music = { setVeil: f => { veil = f; }, onSong: f => { ear = f; }, veilChanged() {}, access: (_g, u) => ({ dj: dj.includes(u) }), who() {}, status: () => ({ active: true, channelId: "vc" }), tune: async (_g, s) => { current = s; tuned.push(s.title); }, find: async q => ({ tracks: [{ url: "https://s.test/pick", title: "Pick " + q, live: true }] }) };
-    const games = createCrowdGames({ db, music, stations: { pick: async () => list }, now: () => t, random: () => 0.5, show: (_g, r) => shown.push(r), log: m => assert.fail(m) });
-    return { db, games, tuned, shown, veil: () => veil(G), air: (artist, title, more = {}) => ear(G, { artist, title, cover: "https://x.test/c.jpg", found: true, ...more }, current), go: async s => { for (let i = 0; i < s; i++) { t += 1000; games.tick(); await new Promise(r => setImmediate(r)); } } };
+    const games = createCrowdGames({ db, music, stations: { pick: async () => list }, now: () => t, random: () => 0.5, show: (_g, r) => shown.push(r), log: m => assert.fail(m), lyrics: async () => ({ lines: words }) });
+    return { now: () => t, words: w => { words = w; }, db, games, tuned, shown, veil: () => veil(G), air: (artist, title, more = {}) => ear(G, { artist, title, cover: "https://x.test/c.jpg", found: true, ...more }, current), go: async s => { for (let i = 0; i < s; i++) { t += 1000; games.tick(); await new Promise(r => setImmediate(r)); } } };
 }
 
 test("name that tune: hidden until someone gets it, then the next song", async () => {
@@ -81,4 +81,23 @@ test("every game's Discord post is one Discord accepts", async () => {
 
 test("someone who doesn't want to be on stream plays without their name", async () => {
     const r = rig(); r.db.setMeta("crewhide:" + moss.id, "1"); await r.games.start(G, kira, "boss"); r.games.said(G, moss, "hi"); assert.ok(!JSON.stringify(r.games.state(G)).includes("Moss"));
+});
+
+test("karaoke: a line for the mic, lyrics on a fresh song, and stars from the room", async () => {
+    const r = rig(), { games } = r; await assert.rejects(games.start(G, moss, "sing"), /Only DJs/); await games.start(G, kira, "sing"); assert.equal(games.state(G).sing.wait, true);
+    assert.match(games.press(G, moss, "join"), /number 1/); games.said(G, juno, "!sing"); assert.deepEqual(games.state(G).sing.line_up, ["Moss", "Juno"]);
+    const lines = [[1000, "one"], [4000, "two"], [8000, "three"], [12000, "four"]]; r.words(lines);
+    r.air("Queen", "Hot", { since: 0 }); await r.go(1); assert.equal(games.state(G).sing.wait, true, "halfway through a song nobody knows which line it's on"); assert.match(games.info(G).note, /already going/);
+    r.air("Queen", "Under Pressure", { since: r.now() }); await r.go(5); let k = games.state(G).sing; assert.equal(k.title, "Moss sings Under Pressure"); assert.equal(k.line, "two"); assert.equal(k.next, "three");
+    assert.throws(() => games.press(G, moss, "rate", "5"), /Everyone else/); games.press(G, kira, "rate", "4"); games.said(G, juno, "⭐⭐⭐⭐⭐"); assert.equal(games.state(G).sing.avg, 4.5); assert.ok(gamePost(games.info(G), games.state(G)).components.every(x => x.components.length <= 5));
+    r.words([]); r.air("Abba", "Waterloo", { since: r.now() }); await r.go(1); k = games.state(G).sing; assert.equal(k.stars, 5); assert.equal(k.score, 90); assert.equal(r.db.topCrowd(G)[0].wins, 1); await r.go(10); assert.equal(games.state(G).sing.wait, true); assert.match(games.info(G).note, /No lyrics/);
+    games.stop(G, kira); assert.equal(games.on(G), null);
+});
+
+test("walk-ups: only when they're on, once in a while, and never for someone who hides", async () => {
+    const r = rig(), { games } = r, sent = []; assert.equal(games.enter(G, moss), false); games.setWalks(G, "1"); assert.equal(games.enter(G, moss), false, "no overlay is open"); const off = games.watch(G, x => sent.push(x));
+    assert.throws(() => games.setHello(G, moss.id, "hi"), /own line/); games.setWalks(G, "2"); assert.throws(() => games.setHello(G, moss.id, "https://x.test"), /links/); games.setHello(G, moss.id, "The legend returns");
+    assert.equal(games.enter(G, moss), true); assert.equal(games.enter(G, moss), false); assert.equal(games.enter(G, kira), true); await r.go(1); let w = games.state(G).walk; assert.equal(w.name, "Moss"); assert.equal(w.hello, "The legend returns");
+    await r.go(6); assert.equal(games.state(G).walk.name, "Kira"); await r.go(7); assert.equal(games.state(G).walk, null); r.db.setMeta("crewhide:9", "1"); assert.equal(games.enter(G, { id: "9", name: "Shy" }), false); off();
+    r.db.deleteUser(moss.id); assert.equal(games.hello(G, moss.id), "");
 });

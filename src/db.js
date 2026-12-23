@@ -1075,7 +1075,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
             giveaways.forgetGiveawayUser(discordId);
             calendar.forgetCalendarUser(discordId);
             music.forgetMusicUser(discordId);
-            run("DELETE FROM status_meta WHERE key = ?", `crewhide:${discordId}`);
+            run("DELETE FROM status_meta WHERE key = ? OR key GLOB ?", `crewhide:${discordId}`, `crowdhello:*:${String(discordId).replace(/\D/g, "")}`);
             for (const r of all("SELECT key, value FROM status_meta WHERE key LIKE 'mrecap:%'")) if (r.value.includes(`"${discordId}"`)) run("UPDATE status_meta SET value = ? WHERE key = ?", r.value.replaceAll(`"by":"${discordId}"`, '"by":null'), r.key);
             lfg.forgetLfgUser(discordId);
             pacts.forgetPactUser(discordId);

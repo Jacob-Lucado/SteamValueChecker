@@ -52,7 +52,8 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     // the names the little "from" box can show; anything else stays off the overlays
     const SOURCES = ["Spotify", "YouTube Music", "YouTube", "SoundCloud", "Apple Music", "TIDAL", "Deezer", "Amazon Music", "Qobuz", "VLC", "foobar2000", "MusicBee", "AIMP", "Winamp"];
     // the app has always called YouTube Music "YouTube"; a video somebody asked to see is "Video"
-    const fromOf = p => { const v = String(p ?? ""), k = v === "YouTube" ? "YouTube Music" : v === "Video" ? "YouTube" : v; return SOURCES.find(s => s.toLowerCase() === k.toLowerCase()) ?? ""; };
+    // on the radio it's the station's name ("Radio: Nightride FM")
+    const fromOf = p => { const v = String(p ?? ""); if (/^Radio: ./.test(v)) return v.slice(7).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 40); const k = v === "YouTube" ? "YouTube Music" : v === "Video" ? "YouTube" : v; return SOURCES.find(s => s.toLowerCase() === k.toLowerCase()) ?? ""; };
     function npFor(userId) {
         const r = db.streamifyNow(userId);
         if (!r?.title) return { on: false, playing: false, pro: isPro(userId) };
@@ -62,7 +63,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         if (quiet) return { on: false, playing: false, pro: isPro(userId) };
         const next = r.next?.title ? (r.next.artist ? `${r.next.title} by ${r.next.artist}` : r.next.title) : "";
         return { on: true, playing, paused: !playing, id: `${r.title}|${r.artist}`, title: r.title.slice(0, 150), artist: r.artist.slice(0, 80), thumb: r.cover ?? "",
-            pro: isPro(userId), duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false, requester: String(r.requester ?? "").slice(0, 40), source: fromOf(r.player) };
+            pro: isPro(userId), duration: dur, live: false, position: dur ? Math.min(dur, from + (playing ? (t - r.at) / 1000 : 0)) : 0, next: next.slice(0, 200), auto: false, requester: String(r.requester ?? "").slice(0, 40), source: fromOf(r.player) === r.title ? "" : fromOf(r.player), ...(/^Radio: /.test(r.player ?? "") ? { radio: true } : {}) };
     }
     const pushNow = userId => { for (const f of watchers.get(userId) ?? []) f(); };
     // Sound levels from the app (24 bands, about 47 frames a second), passed straight on to overlays that draw a visualizer.
@@ -276,6 +277,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     /** Lyrics for whatever a now-playing object says is on. The music bot's overlays use this too. */
     async function lyricsForNp(np) {
         if (!np?.on || !np.title) return { id: "", lines: [] };
+        if (np.radio && !np.duration) return { id: np.id, lines: [] }; // tuned in partway, so nobody knows which line it's on
         let c = lyricCache.get(np.id);
         if (!c || now() - c.at > 6 * 3600_000) {
             c = { at: now(), data: await lrclib(np.title, np.artist, np.duration) };

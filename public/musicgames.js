@@ -3,7 +3,7 @@
   "use strict";
   window.MusicGames = ({ api, h, toast }) => {
     let gid = "", timer = 0, open = false, d = null, sig = "", busy = false;
-    const live = h("section", { class: "mg-live", "aria-live": "polite" }), pick = h("div"), best = h("div"), extra = h("div"), el = h("div", { class: "mg" }, live, pick, best, extra);
+    const live = h("section", { class: "mg-live", "aria-live": "polite" }), pick = h("div"), best = h("div"), extra = h("div"), walk = h("div"), el = h("div", { class: "mg" }, live, pick, best, walk, extra);
     const post = async (action, more = {}, quiet = false) => { try { const r = await api("/api/music/games", { guild_id: gid, action, ...more }); if (r.said && !quiet) toast(r.said); await load(); return r; } catch (e) { toast(e.message, "error"); return null; } };
     const btn = (text, fn, cls = "mu-mini", off = false) => h("button", { type: "button", class: cls, text, disabled: off, onclick: async e => { const b = e.currentTarget; b.disabled = true; await fn(); b.disabled = off; } });
     const bar = (n, all) => { const e = h("i"); e.style.width = (all ? Math.round(n / all * 100) : 0) + "%"; return h("div", { class: "mg-bar" }, e); };
@@ -33,12 +33,20 @@
         if (a.step === "play") out.push(h("div", { class: "mg-said" }, h("div", {}, h("b", { text: a.title }), h("span", { text: "picked by " + a.who }))), h("div", { class: "mu-actions" }, btn("👍 Keep", () => post("vote", { arg: "0" }), "mu-mini go"), btn("👎 Pass", () => post("vote", { arg: "1" }), "mu-mini bad")));
         out.push(btn("Join the hat", () => post("join")));
       }
+      if (d.game === "sing" && s.sing) {
+        const k = s.sing; if (k.stars) out.push(h("div", { class: "mg-said" }, h("div", {}, h("b", { text: "★".repeat(k.stars) }), h("span", { text: k.word }))));
+        else {
+          if (!k.wait) out.push(h("div", { class: "mg-stars" }, ...[1, 2, 3, 4, 5].map(n => h("button", { type: "button", "aria-label": n + (n === 1 ? " star" : " stars"), class: k.votes && n <= Math.round(k.avg) ? "on" : "", text: "★", onclick: () => post("rate", { arg: String(n) }) })), h("span", { class: "mu-hint", text: k.votes ? `${k.avg} from ${k.votes} vote${k.votes === 1 ? "" : "s"}` : "How are they doing?" })));
+          if (k.line_up.length) out.push(h("p", { class: "mu-hint", text: "In line: " + k.line_up.join(", ") }));
+        }
+        out.push(btn("🎤 Get in line, or leave it", () => post("join")));
+      }
       if (d.game === "bingo" && s.bingo) { const b = s.bingo, g = h("div", { class: "mg-cells" + (b.size === 3 ? " three" : "") }, ...b.cells.map((c, i) => h("button", { type: "button", class: (c.on ? "on" : "") + (b.line.includes(i) ? " line" : ""), disabled: b.line.length > 0, "aria-pressed": String(c.on), onclick: () => post("cell", { arg: String(i) }) }, c.t, c.n && !c.on ? h("small", { text: `${c.n} called it` }) : null))); out.push(h("p", { class: "mu-hint", text: d.run ? "Press a square to tick it off when it happens." : "Press the squares you think will happen. You win if they make the line." }), g); }
       return out.filter(Boolean);
     }
     function paint() {
       const typing = document.activeElement && live.contains(document.activeElement) && document.activeElement.tagName === "INPUT" ? document.activeElement : null, had = typing?.value;
-      const key = JSON.stringify([d.game, d.note, d.pick, d.state, d.run], (k, v) => (k === "left" ? (v ? 1 : 0) : v));
+      const key = JSON.stringify([d.game, d.note, d.pick, d.state, d.run], (k, v) => (k === "left" ? (v ? 1 : 0) : k === "sing" && v ? { ...v, line: 0, next: 0, n: 0, from: 0, length: 0, until: 0 } : v));
       if (key !== sig) {
         sig = key; const g = d.games.find(x => x.id === d.game);
         live.hidden = !d.game && !d.note && !d.pick; live.replaceChildren(...[g ? h("div", { class: "mg-head" }, h("h3", { text: `${g.icon} ${g.name}` }), d.run ? btn("Stop", () => post("stop"), "mu-mini bad") : null) : null, d.note ? say(d.note) : null, ...(d.game ? game() : []), d.pick ? ask("pick", "A station or a kind of music, like lofi or jazz", "Put it on") : null].filter(Boolean));
@@ -51,6 +59,12 @@
           h("div", { class: "mg-games" }, ...d.games.map(g => h("button", { type: "button", class: "mg-game" + (g.id === d.game ? " on" : ""), disabled: !d.run || Boolean(d.game), onclick: async e => { const b = e.currentTarget; b.disabled = true; if (!(await post("start", { game: g.id }))) b.disabled = false; } }, h("i", { text: g.icon }), h("b", { text: g.name }), h("span", { text: g.blurb })))));
       }
       best.replaceChildren(...(d.top.length ? [h("h3", { class: "mu-h", text: "Best players here" }), h("ol", { class: "mg-top" }, ...d.top.map(t => h("li", { class: t.me ? "me" : "" }, h("b", { text: t.name }), h("span", { text: [t.quiz && `${t.quiz} quiz points`, t.wins && `${t.wins} won`, t.damage && `${t.damage} damage`].filter(Boolean).join(" · ") }))))] : []));
+      const wk = JSON.stringify([d.run, d.walks, d.hello]);
+      if (walk.dataset.k !== wk && !walk.contains(document.activeElement)) {
+        walk.dataset.k = wk; const sel = h("select", { "aria-label": "Walk-ups" }, ...[["", "Off"], ["1", "On"], ["2", "On, and people write their own line"]].map(([v, t]) => h("option", { value: v, text: t }))); sel.value = d.walks; sel.addEventListener("change", async () => { sel.blur(); await post("walks", { value: sel.value }); });
+        walk.replaceChildren(...(d.run || d.walks ? [h("h3", { class: "mu-h", text: "Walk-ups" }), h("p", { class: "mu-hint", text: "When someone joins the voice channel, their name makes an entrance on the Crowd stage overlay." }), d.run ? sel : null] : []).filter(Boolean));
+        if (d.walks === "2") { const i = h("input", { type: "text", maxlength: "40", value: d.hello, placeholder: "The legend returns", "aria-label": "Your entrance line", autocomplete: "off" }); walk.append(h("form", { class: "mu-form", onsubmit: async e => { e.preventDefault(); i.blur(); e.submitter?.blur(); await post("hello", { text: i.value.trim() }); } }, i, h("button", { class: "mu-go", type: "submit", text: "Save my line" }))); }
+      }
       if (d.run && !extra.childElementCount) {
         const box = h("textarea", { rows: "8", maxlength: "3000", "aria-label": "Bingo squares, one per line" }); box.value = d.squares.join("\n");
         extra.replaceChildren(h("details", { class: "mg-squares" }, h("summary", { text: "Bingo squares" }), h("p", { class: "mu-hint", text: "One per line, at least 9. Each board picks some at random. Clear the box to go back to the starter set." }), box, btn("Save squares", async () => { const r = await post("squares", { squares: box.value.split("\n") }); if (r) { box.value = r.squares.join("\n"); toast("Saved. The next board uses them."); } }, "mu-go")));
@@ -60,7 +74,7 @@
     setInterval(() => { if (open) for (const c of live.querySelectorAll(".mg-clock")) c.textContent = Math.max(0, Math.ceil((Number(c.dataset.end) - Date.now()) / 1000)) + " s"; }, 250);
     return {
       el,
-      show(id) { if (id !== gid) { gid = id; d = null; sig = ""; delete pick.dataset.k; for (const x of [live, pick, best, extra]) x.replaceChildren(); } open = true; clearInterval(timer); load(); timer = setInterval(() => { if (!document.hidden) load(); }, 1500); },
+      show(id) { if (id !== gid) { gid = id; d = null; sig = ""; delete pick.dataset.k; delete walk.dataset.k; for (const x of [live, pick, best, walk, extra]) x.replaceChildren(); } open = true; clearInterval(timer); load(); timer = setInterval(() => { if (!document.hidden) load(); }, 1500); },
       hide() { open = false; clearInterval(timer); }
     };
   };

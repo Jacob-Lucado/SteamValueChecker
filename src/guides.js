@@ -137,8 +137,8 @@ export const GUIDES = [
         ],
         tips: ["`/play next` puts a song at the front of the queue."], buttons: [] },
 
-    { id: "crowdgames", title: "Play a game in voice chat", color: COLOR.social, topic: /crowd ?games?|name that tune|music (quiz|game)|pass the aux|(games?|something) .{0,25}(in|for) (the |our |my )?(voice|vc|call)\b/, loose: null,
-        intro: "Six games for everyone in the call: name that tune, a boss fight, votes, a station bracket, pass the aux and bingo.",
+    { id: "crowdgames", title: "Play a game in voice chat", color: COLOR.social, topic: /crowd ?games?|name that tune|karaoke|music (quiz|game)|pass the aux|(games?|something) .{0,25}(in|for) (the |our |my )?(voice|vc|call)\b/, loose: null,
+        intro: "Games for everyone in the call: name that tune, a boss fight, votes, a station bracket, pass the aux, karaoke and bingo.",
         steps: [
             { text: "Join a voice channel and open the menu. A DJ or manager starts the game.", cmd: "/together crowdgames" },
             { text: "Play by typing next to the game's post, or press its buttons." },
