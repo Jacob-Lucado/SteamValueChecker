@@ -28,11 +28,17 @@ export function createJunkiesRoutes(ctx) {
         const t = flat(text); if (settings().words.some(w => new RegExp(`(^|[^\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "u").test(t))) throw new HttpError(400, "That has a word we don't allow here.");
     };
 
+    // Steam libraries hold software and soundtracks too. Once Steam has told us what something is, only games count.
+    const kinds = new Map(), asking = new Set();
+    const isGame = appid => { let t = kinds.get(appid); if (t === undefined) { t = db.gjGameGet(appid)?.type; if (t !== undefined) { if (kinds.size > 20000) kinds.clear(); kinds.set(appid, t); } } return t !== 6 && t !== 11; };
+    const sortOut = ids => { const need = ids.filter(a => !kinds.has(a) && !asking.has(a) && !db.gjGameGet(a)).slice(0, 200); if (!need.length) return; need.forEach(a => asking.add(a)); cat.games(need).catch(() => {}).finally(() => need.forEach(a => asking.delete(a))); };
+    const gamesOf = who => { const l = db.listLibrary(who).filter(g => g.appid); sortOut(l.sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0)).map(g => g.appid)); return l.filter(g => isGame(g.appid)); };
+
     /** Everything we know about someone's games, sorted into shelves. */
     function shelfOf(who) {
         const picks = db.gjPicks(who), out = Object.fromEntries(SHELVES.map(s => [s, []])), seen = new Set(), rated = new Map(db.gjRatings(who).map(r => [r.appid, r.score]));
-        for (const g of db.listLibrary(who)) {
-            if (!g.appid || seen.has(g.appid)) continue; seen.add(g.appid);
+        for (const g of gamesOf(who)) {
+            if (seen.has(g.appid)) continue; seen.add(g.appid);
             const a = autoShelf(g, { now: now(), picked: picks.get(g.appid)?.shelf ?? null, mainHours: mainHours(g.appid) });
             out[a.shelf].push({ appid: g.appid, title: g.title, minutes: g.minutes ?? 0, recent: g.min_2w ?? 0, last: g.last_played ?? null, done: g.ach_done ?? null, total: g.ach_total ?? null, why: a.why, auto: a.auto, ask: a.ask, score: rated.get(g.appid) ?? null });
         }
@@ -42,6 +48,7 @@ export function createJunkiesRoutes(ctx) {
         for (const s of SHELVES) out[s].sort(by[s] ?? ((a, b) => b.minutes - a.minutes || a.title.localeCompare(b.title)));
         return out;
     }
+    const busy = n => { const l = db.gjPlaying(n + 12); sortOut(l.map(g => g.appid)); return l.filter(g => isGame(g.appid)).slice(0, n); };
     // How long the paused games take, a few at a time in the background, so "did you finish this?" gets smarter with every visit.
     const learning = new Set();
     function learn(list) { for (const g of list.filter(g => g.minutes >= 240 && db.getMeta(`igdb:${g.appid}`) === null && !learning.has(g.appid)).slice(0, 4)) { learning.add(g.appid); Promise.resolve(gameFacts(g.appid)).catch(() => {}).finally(() => learning.delete(g.appid)); } }
@@ -139,7 +146,7 @@ export function createJunkiesRoutes(ctx) {
             },
 
             // ---- your page
-            "GET /api/junkies/page": async req => { const s = session(req); return { skins: SKINS, moods: MOODS, page: pageOf(s.userId, s.userId, true), games: db.listLibrary(s.userId).filter(g => g.appid).sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0)).slice(0, 40).map(g => ({ appid: g.appid, title: g.title })), friends: peopleList(db.listFollowing(s.userId).filter(f => f.slug && f.open), s.userId) }; },
+            "GET /api/junkies/page": async req => { const s = session(req); return { skins: SKINS, moods: MOODS, page: pageOf(s.userId, s.userId, true), games: gamesOf(s.userId).sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0)).slice(0, 40).map(g => ({ appid: g.appid, title: g.title })), friends: peopleList(db.listFollowing(s.userId).filter(f => f.slug && f.open), s.userId) }; },
             "POST /api/junkies/page": async (req, body) => {
                 const s = write(req); if (!db.gjPerson(s.userId)) throw new HttpError(403, "Pick a name first."); mayPost(s);
                 const p = db.gjPage(s.userId), words = (k, max) => { if (body[k] === undefined) return; const t = String(body[k] ?? "").trim(); if (!t) { delete p[k]; return; } const c = cleanPostText(t, max); if (c.error) throw new HttpError(400, c.error); allowed(s, c.text); p[k] = c.text; };
@@ -232,7 +239,7 @@ export function createJunkiesRoutes(ctx) {
                     const have = new Set(people.map(p => p.slug)), mine = me ? db.getUser(me)?.profile_slug : null;
                     for (const it of db.gjTimeline(me, { limit: 40 }).items) { const c = authorCard(it.author); if (people.length >= 4) break; if (!c.slug || have.has(c.slug) || c.slug === mine || (me && db.isFollowing(me, it.author))) continue; have.add(c.slug); people.push({ ...c, following: false, why: "Active lately" }); }
                 }
-                const playing = db.gjPlaying(6), runs = db.gjRunsLive(3).map(r => ({ by: card(r.discord_id), title: r.title, appid: r.appid, goalText: GOALS[r.goal], due: r.due }));
+                const playing = busy(6), runs = db.gjRunsLive(3).map(r => ({ by: card(r.discord_id), title: r.title, appid: r.appid, goalText: GOALS[r.goal], due: r.due }));
                 return { tags: db.gjTrends(6), games: db.trendingGames(now() - 7 * DAY, 6).map(g => ({ appid: g.appid, title: g.game, posts: g.posts, people: g.people })), playing: playing.map(g => ({ appid: g.appid, title: g.title, people: g.people })), people: people.slice(0, 4), runs };
             },
 
@@ -295,7 +302,7 @@ export function createJunkiesRoutes(ctx) {
             "GET /api/junkies/discover": async req => {
                 read(req); const q = p => p.catch(() => []);
                 const [charts, soon, fresh] = await Promise.all([q(cat.charts()), q(cat.soon()), q(cat.fresh())]);
-                return { charts: charts ?? [], soon: soon ?? [], fresh: fresh ?? [], playing: db.gjPlaying(14), wanted: db.gjWanted(14), loved: db.gjLoved(14).map(g => ({ ...g, score: Math.round(g.score * 10) / 10 })), talked: db.trendingGames(now() - 14 * DAY, 14).map(g => ({ appid: g.appid, title: g.game, people: g.people, posts: g.posts })) };
+                return { charts: charts ?? [], soon: soon ?? [], fresh: fresh ?? [], playing: busy(14), wanted: db.gjWanted(14), loved: db.gjLoved(14).map(g => ({ ...g, score: Math.round(g.score * 10) / 10 })), talked: db.trendingGames(now() - 14 * DAY, 14).map(g => ({ appid: g.appid, title: g.game, people: g.people, posts: g.posts })) };
             },
             "GET /api/junkies/game": async (req, _b, url) => {
                 const me = read(req), appid = id(url.searchParams.get("id")), g = appid ? await cat.game(appid) : null; if (!g) throw new HttpError(404, "I couldn't find that game on Steam.");
@@ -326,7 +333,7 @@ export function createJunkiesRoutes(ctx) {
             // Games you've really played and haven't rated, most recent first. No searching for them.
             "GET /api/junkies/torate": async req => {
                 const s = session(req), rated = new Set(db.gjRatings(s.userId).map(r => r.appid));
-                const list = db.listLibrary(s.userId).filter(g => g.appid && (g.minutes ?? 0) >= 120 && !rated.has(g.appid)).sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0) || b.minutes - a.minutes);
+                const list = gamesOf(s.userId).filter(g => (g.minutes ?? 0) >= 120 && !rated.has(g.appid)).sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0) || b.minutes - a.minutes);
                 return { games: list.slice(0, 60).map(g => ({ appid: g.appid, title: g.title, minutes: g.minutes, last: g.last_played, done: g.ach_done, total: g.ach_total })), left: list.length, rated: rated.size, mine: db.gjRatings(s.userId), scores: SCORES };
             },
 
@@ -355,7 +362,7 @@ export function createJunkiesRoutes(ctx) {
             // ---- arcade
             "GET /api/junkies/match": async (req, _b, url) => {
                 const s = session(req), { who, mine } = owner(req, url.searchParams.get("slug")); if (mine) throw new HttpError(400, "That's you.");
-                const a = new Map(db.listLibrary(s.userId).filter(g => g.appid).map(g => [g.appid, g])), b = new Map(db.listLibrary(who).filter(g => g.appid).map(g => [g.appid, g]));
+                const a = new Map(gamesOf(s.userId).map(g => [g.appid, g])), b = new Map(gamesOf(who).map(g => [g.appid, g]));
                 const w = g => Math.log1p((g?.minutes ?? 0) / 60), dot = [...a].reduce((t, [k, g]) => t + w(g) * w(b.get(k)), 0), len = m => Math.sqrt([...m.values()].reduce((t, g) => t + w(g) ** 2, 0));
                 const cos = dot / ((len(a) * len(b)) || 1), pick = g => ({ appid: g.appid, title: g.title });
                 const both = [...a.values()].filter(g => b.has(g.appid) && g.minutes >= 60 && b.get(g.appid).minutes >= 60).map(g => ({ ...pick(g), you: g.minutes, them: b.get(g.appid).minutes })).sort((x, y) => Math.min(y.you, y.them) - Math.min(x.you, x.them));
@@ -363,7 +370,7 @@ export function createJunkiesRoutes(ctx) {
                 return { them: card(who), pct: Math.round(Math.min(1, Math.pow(cos, 0.6)) * 100), shared: [...a.keys()].filter(k => b.has(k)).length, both: both.slice(0, 8), forYou: rec(b, a), forThem: rec(a, b) };
             },
             "GET /api/junkies/rapsheet": async (req, _b, url) => {
-                const { who, mine } = owner(req, url.searchParams.get("slug")), l = db.listLibrary(who).filter(g => g.appid), c = db.gjCounts(who); if (!l.length) throw new HttpError(404, "Link Steam first, so there's evidence.");
+                const { who, mine } = owner(req, url.searchParams.get("slug")), l = gamesOf(who), c = db.gjCounts(who); if (!l.length) throw new HttpError(404, "Link Steam first, so there's evidence.");
                 const top = [...l].sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0)), out = [], add = (charge, evidence) => out.push({ charge, evidence }), p = n => n.toLocaleString("en-US");
                 const cold = l.filter(g => !(g.minutes > 0)), bail = l.filter(g => g.minutes > 0 && g.minutes < 60), one = top[0], near = db.gjTrophies(who).close[0], old = l.filter(g => g.minutes >= 1200 && g.last_played && now() - g.last_played > 730 * DAY).sort((a, b) => b.minutes - a.minutes)[0];
                 if (cold.length > 4) add("Grand theft backlog", `${p(cold.length)} games owned and never opened`);
@@ -386,7 +393,7 @@ export function createJunkiesRoutes(ctx) {
             },
 
             // ---- the admin panel. The host's own rules for /api/admin/ apply on top: who may open it, what they may change, and the log.
-            "GET /api/admin/junkies": async req => { boss(req); return { stats: db.gjAdminStats(), settings: settings(), playing: db.gjPlaying(8), tags: db.gjTrends(8), log: (db.listAudit?.({ limit: 40, q: "junkies" }) ?? []).map(a => ({ at: a.at, what: a.action.replace(/^junkies\/?/, ""), target: a.target, detail: a.detail })) }; },
+            "GET /api/admin/junkies": async req => { boss(req); return { stats: db.gjAdminStats(), settings: settings(), playing: busy(8), tags: db.gjTrends(8), log: (db.listAudit?.({ limit: 40, q: "junkies" }) ?? []).map(a => ({ at: a.at, what: a.action.replace(/^junkies\/?/, ""), target: a.target, detail: a.detail })) }; },
             "POST /api/admin/junkies/settings": async (req, body) => {
                 boss(req); const v = {};
                 for (const k of ["posting", "joining", "images", "clips", "polls"]) if (typeof body[k] === "boolean") v[k] = body[k];

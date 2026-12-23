@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 
 const WEB = new URL("../web/", import.meta.url);
-const FILES = { "app.js": "text/javascript; charset=utf-8", "admin.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8", "mark.svg": "image/svg+xml", "share.jpg": "image/jpeg" };
+const FILES = { "app.js": "text/javascript; charset=utf-8", "admin.js": "text/javascript; charset=utf-8", "dark.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8", "mark.svg": "image/svg+xml", "share.jpg": "image/jpeg" };
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 export function createJunkiesPages({ api, db, origin, resolveArt, authorCard }) {
@@ -45,7 +45,7 @@ export function createJunkiesPages({ api, db, origin, resolveArt, authorCard }) 
         }
         const m = await describe(path.split("/")).catch(() => BASE), full = `${origin}/junkies${path ? "/" + path : ""}`, img = origin + m.img;
         let html = (await file("index.html")).body.toString("utf8");
-        for (const n of ["app.js", "app.css", "mark.svg"]) html = html.replaceAll(`/junkies/_/${n}`, `/junkies/_/${n}?v=${(await file(n)).tag}`);
+        for (const n of ["app.js", "app.css", "mark.svg", "dark.js"]) html = html.replaceAll(`/junkies/_/${n}`, `/junkies/_/${n}?v=${(await file(n)).tag}`);
         html = html.replace("<!--meta-->", () => `<title>${esc(m.title)}</title>
 <meta name="description" content="${esc(m.desc)}">
 <meta name="robots" content="${m.noindex ? "noindex,nofollow" : "index,follow,max-image-preview:large"}">

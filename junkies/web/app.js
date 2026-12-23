@@ -75,7 +75,7 @@
     const d = dialog(edit ? "Edit your page" : "Pick your name", h("form", { on: { submit: async e => { e.preventDefault(); try { await api("join", { slug: name.value.trim().toLowerCase(), bio: bio.value, open: open.checked, auto: auto.checked }); d.close(); await boot(); toast(edit ? "Saved." : "You're in."); go(edit ? `${B}/u/${S.me.slug}` : B, true); } catch (err) { fail(err); } } } },
       h("label", {}, "Name", h("div", { class: "gj-atbox" }, "@", name)), h("label", {}, "About you", bio),
       h("label", { class: "check" }, open, h("span", {}, "Show my games, playtime and trophies on my page")), h("label", { class: "check" }, auto, h("span", {}, "Post my rare trophies and finished games for me")), h("p", { class: "muted small", text: "Your page and posts are public. Turn the box off and only you see your games. It's the same page name you use on Steam Value Checker." }),
-      h("div", { class: "gj-end" }, h("button", { class: "btn green", text: edit ? "Save" : "Join" }))));
+      h("div", { class: "gj-end" }, h("button", { class: "btn green", text: edit ? "Save" : "Join" })))); name.focus(); name.select();
   }
 
   // ---- finding a game
