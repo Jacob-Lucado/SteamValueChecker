@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="wishlist" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/s_wishlist"><intent android:action="open" android:targetPackage="com.lucado.svc" android:targetClass="com.lucado.svc.MainActivity" android:data="svc:wishlist" /></shortcut>
+    <shortcut android:shortcutId="free" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/s_free"><intent android:action="open" android:targetPackage="com.lucado.svc" android:targetClass="com.lucado.svc.MainActivity" android:data="svc:free" /></shortcut>
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/s_search"><intent android:action="open" android:targetPackage="com.lucado.svc" android:targetClass="com.lucado.svc.MainActivity" android:data="svc:search" /></shortcut>
+</shortcuts>

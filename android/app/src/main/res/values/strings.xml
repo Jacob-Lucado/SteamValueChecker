@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Steam Value Checker</string>
+    <string name="widget_name">Wishlist at your price</string>
+    <string name="s_wishlist">Wishlist</string>
+    <string name="s_free">Free games</string>
+    <string name="s_search">Find a game</string>
+</resources>
