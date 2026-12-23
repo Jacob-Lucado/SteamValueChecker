@@ -322,7 +322,13 @@ export function poolStep(g, { now = Date.now(), rand = Math.random, present = ()
         if (now < g.botAt) return false;
         g.botAt = 0;
         const m = botShot(g, { rand });
-        shoot(g, p.id, m, { now, rand });
+        if (shoot(g, p.id, m, { now, rand })) {
+            // the spot it wanted is taken: use the first open one, and hit something from there
+            const kitchen = g.inHand === "kitchen", spots = [];
+            for (let x = L * 0.06; x < L * (kitchen ? 0.25 : 0.95); x += L * 0.03) for (let y = W * 0.1; y < W * 0.95; y += W * 0.08) if (fits(g, x, y, kitchen)) spots.push([x, y]);
+            const [x, y] = spots[Math.floor(rand() * spots.length)] ?? [m.x, m.y], tb = g.balls.find(b => b.n === targets(g, g.turn)[0] && !b.in) ?? onTable(g)[0];
+            if (shoot(g, p.id, { angle: Math.atan2(tb.y - y, tb.x - x) || 0, power: 0.6, spin: 0, x, y }, { now, rand })) { g.turn = 1 - g.turn; g.inHand = "anywhere"; g.deadline = now + SHOT_MS; }
+        }
         return true;
     }
     if (!present(p.id)) { win(g, 1 - g.turn, `${p.name} left the table.`); return true; }

@@ -84,6 +84,13 @@ test("whole games against the bot finish, and players only get the last shot's f
     }
 });
 
+test("a bot whose favorite spots are all taken finds another one", () => {
+    const g = newPool("pool9", [{ id: "a", name: "A", bot: true, skill: 0.8 }, { id: "b", name: "B", bot: true, skill: 0.5 }], { now: 0 }); let now = 0;
+    g.breakShot = false; g.inHand = "anywhere"; g.balls[0].in = true; const W = 50, L = 100, big = Math.max(...g.balls.map(b => b.x)) > 60; assert.ok(big);
+    const shots = g.shot; const real = g.balls.map(b => ({ ...b })); g.balls.forEach((b, i) => { if (i) Object.assign(b, [[20, 25], [15, 15], [15, 35]][i - 1] ? { x: L * [0.2, 0.15, 0.15][i - 1], y: W * [0.5, 0.3, 0.7][i - 1] } : real[i]); });
+    for (let i = 0; i < 40 && g.shot === shots && !g.over; i++) { now += 500; poolStep(g, { now }); } assert.ok(g.shot > shots || g.over);
+});
+
 test("a player who walks away loses, and running out of time hands over ball in hand", () => {
     let now = 0;
     const g = newPool("pool9", [{ id: "a", name: "A" }, { id: "b", name: "B" }], { now });
