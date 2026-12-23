@@ -117,11 +117,12 @@
     const field = (label, control) => h("div", { class: "ovp-field" }, h("label", { text: label }), control);
     const sel = (key, opts, after) => { const s = h("select"); for (const [v, t] of opts) s.append(h("option", { value: v, text: t, selected: String(st[key]) === v })); s.addEventListener("change", () => { st[key] = s.value; save(); after(); }); sels.push([key, s]); return s; };
     const box = (key, label, after) => { const i = h("input", { type: "checkbox", checked: Boolean(st[key]) }); i.addEventListener("change", () => { st[key] = i.checked ? 1 : 0; save(); after(); }); return h("label", { class: "ovp-check" }, i, " " + label); };
+    const full = link => new URL(link, location.origin).href; // works for a path and for a whole address
     const linkRow = (make, obsName) => {
       const url = h("input", { type: "password", readonly: true, class: "ovp-url", autocomplete: "off", spellcheck: "false", "aria-label": "Link" });
       const copy = h("button", { class: "ovp-btn", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(url.value); toast("Copied. Add it to OBS as a browser source.", "ok"); } catch { url.type = "text"; url.select(); } } });
-      const row = h("div", { class: "ovp-row" }, url, copy, SvcObs.button("Add to OBS", obsName, () => sid && location.origin + make("link"), toast));
-      return { row, paint: () => { row.hidden = !sid; if (sid) url.value = location.origin + make("link"); } };
+      const row = h("div", { class: "ovp-row" }, url, copy, SvcObs.button("Add to OBS", obsName, () => sid && full(make("link")), toast));
+      return { row, paint: () => { row.hidden = !sid; if (sid) url.value = full(make("link")); } };
     };
 
     // the visualizer
@@ -418,7 +419,7 @@
       quLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
     // the Video screen: videos viewers asked for, and the video of the song that's on
-    const vsUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pal", st.vspal || "midnight"); if (st.vsframe === "0") p.set("frame", "0"); if (st.vsshow && st.vsshow !== "all") p.set("show", st.vsshow); return `${location.origin}/videoscreen?${p}`; };
+    const vsUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pal", st.vspal || "midnight"); if (st.vsframe === "0") p.set("frame", "0"); if (st.vsshow && st.vsshow !== "all") p.set("show", st.vsshow); return `/videoscreen?${p}`; };
     const vsFrame = h("iframe", { class: "ovp-frame", title: "Video screen preview", loading: "lazy" }), vsLink = linkRow(vsUrl, "Video screen");
     const vsPaint = () => { if (bot) return; vsFrame.src = vsUrl("demo"); vsLink.paint(); };
     const vscreen = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Video screen" }),
