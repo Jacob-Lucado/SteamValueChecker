@@ -1,0 +1,425 @@
+// Game Junkies' API. The host site passes in the helpers it already has (ctx) and merges these routes into its table.
+import { SKINS, MOODS, SHELVES, SCORES, LIB_FOR, autoShelf, xpOf, levelOf, mentionsIn, youtubeId, createCatalog, hrs } from "./store.js";
+
+const DAY = 86400_000, GOALS = { beat: "Beat it", perfect: "Every achievement", ten: "10 more hours" };
+const id = v => { const n = Number(v); return Number.isInteger(n) && n > 0 && n < 1e10 ? n : null; };
+
+export function createJunkiesRoutes(ctx) {
+    const { HttpError, REACTIONS, authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts = async () => null, isOwner, isSupporter = () => false, itad, log = () => {}, mayPost, notifySocial, now, peopleList, session, setPageName, slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow } = ctx;
+    const cat = createCatalog({ db, fetchImpl: steamFetch ?? globalThis.fetch, now });
+    const read = req => { if (!socialRead.hit(clientIp(req)).ok) throw new HttpError(429, "Slow down a little."); return softSession(req)?.userId ?? null; };
+    const write = req => { const s = session(req); userRow(s); if (!socialWrite.hit("u" + s.userId).ok) throw new HttpError(429, "Slow down a little."); return s; };
+    const mainHours = appid => { try { return JSON.parse(db.getMeta(`igdb:${appid}`) ?? "null")?.v?.hours?.main ?? null; } catch { return null; } };
+    const levels = new Map(); // worked out again every few minutes at most
+    const level = who => { const hit = levels.get(who); if (hit && now() - hit.at < 5 * 60_000) return hit.v; const v = levelOf(xpOf(db.gjCounts(who))); levels.set(who, { v, at: now() }); if (levels.size > 5000) levels.clear(); return v; };
+    const card = who => { const c = authorCard(who); return { ...c, level: db.gjIsOpen(who) ? level(who).level : null, badge: db.gjPerson(who)?.badge || null, supporter: Boolean(isSupporter(who)) }; };
+    const shape = (items, viewer) => items.map(i => { const { author, slug: _s, guild: _g, via, quote, ...rest } = i; return { ...rest, own: author === viewer, by: card(author), via: via ? { ...authorCard(via), me: via === viewer } : null, ...(quote !== undefined ? { quote: quote ? shape([quote], viewer)[0] : null } : {}) }; });
+    const link = p => `/junkies/post/${p}`;
+
+    // ---- the owner's switches, kept in one place
+    const DEFAULTS = { posting: true, joining: true, images: true, clips: true, polls: true, notice: "", featured: null, words: [] };
+    let kept = null;
+    const settings = () => kept ??= { ...DEFAULTS, ...(() => { try { return JSON.parse(db.getMeta("gjsettings") ?? "{}"); } catch { return {}; } })() };
+    const saveSettings = v => { kept = { ...settings(), ...v }; db.setMeta("gjsettings", JSON.stringify(kept)); return kept; };
+    const flat = t => String(t ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+    const allowed = (s, text) => {
+        if (isOwner(s)) return;
+        if (!settings().posting) throw new HttpError(403, "Posting is paused right now. Reading still works.");
+        const t = flat(text); if (settings().words.some(w => new RegExp(`(^|[^\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "u").test(t))) throw new HttpError(400, "That has a word we don't allow here.");
+    };
+
+    /** Everything we know about someone's games, sorted into shelves. */
+    function shelfOf(who) {
+        const picks = db.gjPicks(who), out = Object.fromEntries(SHELVES.map(s => [s, []])), seen = new Set(), rated = new Map(db.gjRatings(who).map(r => [r.appid, r.score]));
+        for (const g of db.listLibrary(who)) {
+            if (!g.appid || seen.has(g.appid)) continue; seen.add(g.appid);
+            const a = autoShelf(g, { now: now(), picked: picks.get(g.appid)?.shelf ?? null, mainHours: mainHours(g.appid) });
+            out[a.shelf].push({ appid: g.appid, title: g.title, minutes: g.minutes ?? 0, recent: g.min_2w ?? 0, last: g.last_played ?? null, done: g.ach_done ?? null, total: g.ach_total ?? null, why: a.why, auto: a.auto, ask: a.ask, score: rated.get(g.appid) ?? null });
+        }
+        for (const p of picks.values()) if (!seen.has(p.appid)) { seen.add(p.appid); out[p.shelf].push({ appid: p.appid, title: p.title, minutes: 0, why: "Not on your Steam", auto: false, score: rated.get(p.appid) ?? null }); }
+        for (const w of db.listItems(who)) if (w.appid && !seen.has(w.appid)) { seen.add(w.appid); out.wishlist.push({ appid: w.appid, title: w.title, minutes: 0, why: w.source === "manual" ? "You added it" : "From your Steam wishlist", auto: w.source !== "manual", score: null }); }
+        const by = { playing: (a, b) => b.recent - a.recent || (b.last ?? 0) - (a.last ?? 0), paused: (a, b) => (b.ask ? 1 : 0) - (a.ask ? 1 : 0) || (b.last ?? 0) - (a.last ?? 0) };
+        for (const s of SHELVES) out[s].sort(by[s] ?? ((a, b) => b.minutes - a.minutes || a.title.localeCompare(b.title)));
+        return out;
+    }
+    // How long the paused games take, a few at a time in the background, so "did you finish this?" gets smarter with every visit.
+    const learning = new Set();
+    function learn(list) { for (const g of list.filter(g => g.minutes >= 240 && db.getMeta(`igdb:${g.appid}`) === null && !learning.has(g.appid)).slice(0, 4)) { learning.add(g.appid); Promise.resolve(gameFacts(g.appid)).catch(() => {}).finally(() => learning.delete(g.appid)); } }
+
+    /** What someone chose for their page, plus the parts we can fill in when they haven't: their Top 8 and what they're into. */
+    const viewed = new Map();
+    function pageOf(who, me, open) {
+        const p = db.gjPage(who), pub = i => { const c = authorCard(i); return c.slug && !db.isSocialBanned(i) && !(me && db.blockedEither(me, i)) ? { ...c, level: db.gjIsOpen(i) ? level(i).level : null } : null; };
+        let top = (p.top ?? []).map(s => db.getProfileBySlug(s)).filter(o => o?.profile_public).map(o => pub(o.discord_id)).filter(Boolean);
+        const own = top.length > 0; if (!own) { const shared = new Map(open ? db.similarPeople(who, 40).map(x => [x.discord_id, x.shared]) : []); top = db.listFollowing(who).filter(f => f.slug && f.open).sort((a, b) => (shared.get(b.discord_id) ?? 0) - (shared.get(a.discord_id) ?? 0)).slice(0, 8).map(f => pub(f.discord_id)).filter(Boolean); }
+        let into = [];
+        if (open) { const lib = db.listLibrary(who).filter(g => g.appid && g.minutes > 60), tags = db.getAppTags(lib.map(g => g.appid)), n = new Map(); for (const g of lib) for (const t of tags.get(g.appid)?.genres ?? []) if (!/free to play|early access/i.test(t)) n.set(t, (n.get(t) ?? 0) + Math.sqrt(g.minutes)); into = [...n].sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]); }
+        if (me !== who) { const k = `${who}:${me ?? ""}`; if (me && now() - (viewed.get(k) ?? 0) > 3600_000) { viewed.set(k, now()); if (viewed.size > 20000) viewed.clear(); db.gjView(who); } }
+        const row = db.gjPerson(who);
+        return { skin: p.skin ?? "midnight", game: p.game ?? null, colors: p.colors ?? null, mood: p.mood ? { emoji: MOODS[p.mood - 1]?.[0], text: MOODS[p.mood - 1]?.[1], n: p.mood } : null, song: p.song ?? null, songName: p.songName ?? "", about: p.about ?? "", meet: p.meet ?? "", top, ownTop: own, into, views: row?.views ?? 0, online: open && now() - (row?.seen ?? 0) < 6 * 60_000, seen: open ? row?.seen || null : null };
+    }
+
+    /** Whose games to show: your own always, anyone else's only if they show theirs. */
+    function owner(req, slug) {
+        const me = read(req);
+        if (!slug) { if (!me) throw new HttpError(401, "Please sign in."); return { who: me, me, mine: true }; }
+        const o = slugOwner(slug), mine = o.discord_id === me;
+        if (!mine && !db.gjIsOpen(o.discord_id)) throw new HttpError(403, "This person keeps their games to themselves.");
+        return { who: o.discord_id, me, mine };
+    }
+
+    // ---- runs
+    const rowOf = (who, appid) => !appid ? null : db.listLibrary(who).find(g => g.appid === appid) ?? null;
+    function runView(r, lib) {
+        const g = lib.get(r.appid), m = Math.max(0, (g?.minutes ?? 0) - r.minutes), a = Math.max(0, (g?.ach_done ?? 0) - r.ach), all = g?.ach_total > 0 && g.ach_done === g.ach_total;
+        const pct = r.goal === "ten" ? Math.min(100, Math.round(m / 6)) : g?.ach_total ? Math.round(g.ach_done / g.ach_total * 100) : null;
+        const won = r.goal === "ten" ? m >= 600 : r.goal === "perfect" ? all : all || g?.status === "finished";
+        return { id: r.id, appid: r.appid, title: r.title, goal: r.goal, goalText: GOALS[r.goal], started: r.started, due: r.due, done: r.done, played: m, gotAch: a, pct, won, hours: Math.round(m / 6) / 10 };
+    }
+    /** Closes runs Steam says are won, or whose time is up. `done` is when it was won, or 0 when it ran out. */
+    function settle(who) {
+        const list = db.gjRuns(who); if (!list.length) return [];
+        const lib = new Map(db.listLibrary(who).filter(g => g.appid).map(g => [g.appid, g]));
+        return list.map(r => {
+            const v = runView(r, lib); if (r.done !== null && r.done !== undefined) return v;
+            if (v.won) { db.gjRunEnd(r.id, now()); db.gjRunPost(who, { ...r, hours: v.hours, gotAch: v.gotAch }, "gjrunwon"); notifySocial(who, { title: `Run complete: ${r.title}`, url: "/junkies/runs" }); return { ...v, done: now() }; }
+            if (now() > r.due) { db.gjRunEnd(r.id, 0); return { ...v, done: 0 }; }
+            return v;
+        });
+    }
+    const sweep = setInterval(() => { try { for (const who of new Set(db.gjRunsLive(500).map(r => r.discord_id))) settle(who); db.gjPrune(); } catch (e) { log(`[junkies] ${e.message}`); } }, 60 * 60_000); sweep.unref?.();
+
+    // ---- the daily: one game a day, the same for everyone
+    const dayNo = () => Math.floor((now() - 5 * 3600_000) / DAY); // turns over at midnight Eastern
+    async function daily() {
+        const pool = (await cat.charts()).map(g => g.appid).sort((a, b) => a - b), n = dayNo();
+        const kept = db.getMeta(`gjdaily:${n}`); if (kept) return { n, appid: Number(kept) };
+        const last = new Set(Array.from({ length: 25 }, (_, i) => Number(db.getMeta(`gjdaily:${n - 1 - i}`)))), left = pool.filter(a => !last.has(a));
+        if (!left.length) throw new HttpError(503, "Today's game isn't ready yet. Try again in a minute.");
+        const pick = left[(Math.imul(n, 2654435761) >>> 0) % left.length];
+        db.setMeta(`gjdaily:${n}`, String(pick)); return { n, appid: pick };
+    }
+
+    /** All of a game's achievements, with yours marked. */
+    const trophyList = (appid, steamid) => cat.kept(`ach:${appid}:${steamid ?? ""}`, 10 * 60_000, async () => {
+        const key = config.steamApiKey, f = steamFetch ?? globalThis.fetch, get = async u => { const r = await f(u, { signal: AbortSignal.timeout(9000) }); return r.ok || r.status === 400 ? r.json().catch(() => null) : null; };
+        if (!key) return null;
+        const [schema, pct, mine] = await Promise.all([
+            get(`https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/?key=${encodeURIComponent(key)}&appid=${appid}&l=english`),
+            get(`https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v0002/?gameid=${appid}`).catch(() => null),
+            steamid ? get(`https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/?appid=${appid}&key=${encodeURIComponent(key)}&steamid=${steamid}&l=english`).catch(() => null) : null]);
+        const rare = new Map((pct?.achievementpercentages?.achievements ?? []).map(a => [a.name, Math.round(Number(a.percent) * 10) / 10])), got = new Map((mine?.playerstats?.achievements ?? []).filter(a => a.achieved).map(a => [a.apiname, a.unlocktime * 1000]));
+        return (schema?.game?.availableGameStats?.achievements ?? []).map(a => ({ name: a.displayName || a.name, about: a.hidden && !got.has(a.name) ? "" : a.description ?? "", hidden: Boolean(a.hidden) && !got.has(a.name), icon: ctx.achIcon?.(a.icon, appid) ?? a.icon, pct: rare.get(a.name) ?? null, got: got.get(a.name) ?? null }))
+            .sort((a, b) => (b.got ?? 0) - (a.got ?? 0) || (b.pct ?? 0) - (a.pct ?? 0));
+    });
+
+    const boss = req => { if (!isOwner(session(req))) throw new HttpError(403, "Only the owner can open this."); };
+    /** A review's post and the review itself go together. */
+    const remove = it => { if (it.kind === "gjreview") db.gjUnrate(it.discord_id, Number(it.ref)); db.deleteItem(it.id); if (settings().featured === it.id) saveSettings({ featured: null }); };
+    return {
+        cat, daily, // the page server uses these for the picture of the day and the link previews
+        routes: {
+            "GET /api/junkies/me": async req => {
+                const s = softSession(req);
+                if (!s) return { signedIn: false, notice: settings().notice };
+                const u = userRow(s), p = db.gjPerson(s.userId); if (p) db.gjSeen(s.userId);
+                const l = db.getSteamLink(s.userId), c = db.gjCounts(s.userId);
+                return { signedIn: true, steamOnly: Boolean(s.steamOnly), joined: Boolean(p && u.profile_public && u.profile_slug), slug: u.profile_slug ?? null, public: Boolean(u.profile_public), open: p ? Boolean(p.open) : true, bio: p?.bio ?? "", by: card(s.userId),
+                    steam: l ? { synced: l.synced_at ?? null, games: l.games ?? 0 } : null, level: levelOf(xpOf(c)), counts: c, ...db.followCounts(s.userId), unread: db.unreadNotifications(s.userId), dms: db.gjDmUnread(s.userId), auto: db.getPrefs(s.userId).events, mood: db.gjPage(s.userId).mood ?? null, moods: MOODS, reactions: REACTIONS, admin: isOwner(s), notice: settings().notice, can: { post: settings().posting, images: settings().images, clips: settings().clips, polls: settings().polls } };
+            },
+            "POST /api/junkies/join": async (req, body) => {
+                const s = write(req), u = db.getUser(s.userId);
+                if (!settings().joining && !db.gjPerson(s.userId) && !isOwner(s)) throw new HttpError(403, "We're not taking new people right now. Try again soon.");
+                if (!u.profile_slug || !u.profile_public || (body.slug && body.slug !== u.profile_slug)) setPageName(s.userId, body.slug || u.profile_slug);
+                db.gjJoin(s.userId, { open: body.open !== false, bio: body.bio ?? db.gjPerson(s.userId)?.bio ?? "" });
+                if (body.bio) allowed(s, body.bio);
+                if (typeof body.auto === "boolean") db.setPrefs(s.userId, { events: body.auto });
+                levels.delete(s.userId);
+                return { slug: db.getUser(s.userId).profile_slug };
+            },
+
+            // ---- your page
+            "GET /api/junkies/page": async req => { const s = session(req); return { skins: SKINS, moods: MOODS, page: pageOf(s.userId, s.userId, true), games: db.listLibrary(s.userId).filter(g => g.appid).sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0)).slice(0, 40).map(g => ({ appid: g.appid, title: g.title })), friends: peopleList(db.listFollowing(s.userId).filter(f => f.slug && f.open), s.userId) }; },
+            "POST /api/junkies/page": async (req, body) => {
+                const s = write(req); if (!db.gjPerson(s.userId)) throw new HttpError(403, "Pick a name first."); mayPost(s);
+                const p = db.gjPage(s.userId), words = (k, max) => { if (body[k] === undefined) return; const t = String(body[k] ?? "").trim(); if (!t) { delete p[k]; return; } const c = cleanPostText(t, max); if (c.error) throw new HttpError(400, c.error); allowed(s, c.text); p[k] = c.text; };
+                words("about", 800); words("meet", 400); words("songName", 60);
+                if (body.mood !== undefined) { const m = Number(body.mood); if (m && !MOODS[m - 1]) throw new HttpError(400, "Pick a mood from the list."); if (m) p.mood = m; else delete p.mood; }
+                if (body.song !== undefined) { if (!body.song) { delete p.song; delete p.songName; } else { p.song = youtubeId(body.song) ?? (/^[\w-]{11}$/.test(body.song) ? body.song : null); if (!p.song) throw new HttpError(400, "Your song needs a YouTube address."); } }
+                if (body.skin !== undefined) {
+                    if (!SKINS.includes(body.skin)) throw new HttpError(400, "Pick a skin from the list."); p.skin = body.skin; delete p.game; delete p.colors;
+                    if (body.skin === "game") { const g = rowOf(s.userId, id(body.game)), c = (body.colors ?? []).slice(0, 2); if (!g) throw new HttpError(400, "Pick a game you own."); if (c.length !== 2 || c.some(x => !/^#[0-9a-f]{6}$/i.test(x))) throw new HttpError(400, "That game's colors didn't come through. Try again."); p.game = g.appid; p.colors = c; }
+                }
+                if (Array.isArray(body.top)) { p.top = [...new Set(body.top.map(x => String(x).toLowerCase()))].slice(0, 8).filter(x => { const o = db.getProfileBySlug(x); return o && db.isFollowing(s.userId, o.discord_id); }); if (!p.top.length) delete p.top; }
+                db.gjSetPage(s.userId, p); return { page: pageOf(s.userId, s.userId, true) };
+            },
+
+            "POST /api/junkies/wall": async (req, body) => {
+                const s = write(req); mayPost(s); allowed(s, body.body); const o = slugOwner(body.slug), r = db.guestbookPost(o.discord_id, s.userId, body.body, { staff: isOwner(s) }); if (r.error) throw new HttpError(r.status ?? 400, r.error);
+                notifySocial(o.discord_id, { title: `${authorCard(s.userId).name} wrote on your wall`, body: String(body.body ?? "").trim().slice(0, 140), url: `/junkies/u/${o.profile_slug}` }); return { id: r.id };
+            },
+
+            // ---- timeline
+            "GET /api/junkies/timeline": async (req, _b, url) => {
+                const me = read(req), g = k => url.searchParams.get(k), asked = g("scope") ?? "all";
+                if (["following", "saved"].includes(asked) && !me) throw new HttpError(401, "Please sign in.");
+                if (asked === "hot") return { items: shape(db.gjHot(me), me), more: false };
+                const scope = ["all", "following", "user", "replies", "media", "saved", "trophies"].includes(asked) ? asked : "all", author = g("author") ? slugOwner(g("author")).discord_id : null;
+                const r = db.gjTimeline(me, { scope, author, appid: id(g("game")), tag: g("tag")?.slice(0, 30) || null, q: g("q")?.trim().slice(0, 60) || null, before: Number(g("before")) || null });
+                const pin = author && scope === "user" && !g("before") ? db.gjPerson(author)?.pinned : null, pinned = pin ? db.gjItem(pin, me) : null, f = scope === "all" && !author && !g("before") && !g("q") && !g("tag") && !g("game") && settings().featured ? db.gjItem(settings().featured, me) : null;
+                return { items: shape(f ? r.items.filter(i => i.id !== f.id) : r.items, me), more: r.more, next: r.next, featured: f ? shape([f], me)[0] : null, pinned: pinned ? shape([pinned], me)[0] : null };
+            },
+            "GET /api/junkies/new": async (req, _b, url) => ({ n: db.gjNewSince(read(req), Number(url.searchParams.get("since")) || now()) }),
+            "GET /api/junkies/post": async (req, _b, url) => {
+                const me = read(req), it = db.gjItem(id(url.searchParams.get("id")), me);
+                if (!it) throw new HttpError(404, "That post is gone.");
+                const top = it.parentId ? db.gjItem(it.parentId, me) : it, t = top ? db.thread(top.id, me) : null;
+                const replies = (t?.replies ?? []).map(r => db.gjItem(r.id, me)).filter(Boolean);
+                return { item: shape([top ?? it], me)[0], replies: shape(replies, me), focus: it.id };
+            },
+            "POST /api/junkies/post": async (req, body) => {
+                const s = write(req); mayPost(s);
+                if (!db.gjPerson(s.userId) || !db.getUser(s.userId).profile_public) throw new HttpError(403, "Pick a name first, then you can post.");
+                allowed(s, [body.body, ...(Array.isArray(body.poll) ? body.poll : [])].join(" "));
+                for (const [k, on] of [["images", body.image], ["clips", body.clip], ["polls", body.poll]]) if (on && !settings()[k] && !isOwner(s)) throw new HttpError(403, `${k[0].toUpperCase() + k.slice(1)} are turned off right now.`);
+                const parent = id(body.parent), appid = parent ? null : id(body.appid), game = appid ? await cat.game(appid) : null;
+                if (appid && !game) throw new HttpError(400, "I couldn't find that game on Steam.");
+                const data = {};
+                if (body.clip) { data.yt = youtubeId(body.clip); if (!data.yt) throw new HttpError(400, "Clips need a YouTube address."); }
+                if (Array.isArray(body.poll) && !parent) {
+                    data.poll = body.poll.map(o => { const t = String(o ?? "").trim(); if (!t) return ""; const c = cleanPostText(t); if (c.error) throw new HttpError(400, c.error); return [...c.text].slice(0, 30).join(""); }).filter(Boolean).slice(0, 4);
+                    if (data.poll.length < 2) throw new HttpError(400, "A poll needs at least two answers.");
+                }
+                if (id(body.quote)) { const q = db.gjItem(id(body.quote), s.userId); if (!q) throw new HttpError(404, "That post is gone."); data.quote = q.id; }
+                let img = null; if (body.image) { if (parent) throw new HttpError(400, "Pictures go on posts, not replies."); try { img = decodeUpload(body.image); } catch (e) { throw new HttpError(400, e.message); } }
+                const r = db.createPost(s.userId, { body: body.body, appid, game: game?.title ?? null, parentId: parent, hasImage: Boolean(img) || (Boolean(data.yt || data.quote) && !parent) }, { staff: s.userId === config.ownerId });
+                if (r.error) throw new HttpError(r.status ?? 400, r.error);
+                if (img) db.addPostImage(r.id, s.userId, img.mime, img.buf);
+                if (Object.keys(data).length) db.gjSetData(r.id, data);
+                const me = authorCard(s.userId).name, said = String(body.body ?? "").trim().slice(0, 140), told = new Set([s.userId]);
+                const tell = (who, title) => { if (!who || told.has(who) || db.blockedEither(who, s.userId)) return; told.add(who); notifySocial(who, { title, body: said || null, url: link(r.id) }); };
+                tell(r.parentAuthor, `${me} replied to you`);
+                if (data.quote) tell(db.getItem(data.quote)?.discord_id, `${me} quoted your post`);
+                for (const m of mentionsIn(body.body)) tell(db.getProfileBySlug(m)?.discord_id, `${me} mentioned you`);
+                return { item: shape([db.gjItem(r.id, s.userId)], s.userId)[0] };
+            },
+            "POST /api/junkies/repost": async (req, body) => {
+                const s = write(req); mayPost(s);
+                const it = db.gjItem(id(body.id), s.userId); if (!it || it.hidden) throw new HttpError(404, "That post is gone.");
+                const on = db.gjRepost(it.id, s.userId);
+                if (on && it.author !== s.userId) notifySocial(it.author, { title: `${authorCard(s.userId).name} reposted you`, body: String(it.body ?? "").slice(0, 100) || null, url: link(it.id) });
+                return { on };
+            },
+            "POST /api/junkies/like": async (req, body) => {
+                const s = write(req), it = db.gjItem(id(body.id), s.userId); if (!it) throw new HttpError(404, "That post is gone.");
+                const emoji = REACTIONS.includes(body.emoji) ? body.emoji : "❤️", mine = db.react(it.id, s.userId, it.mine && !body.emoji ? null : emoji);
+                if (mine && it.author !== s.userId && !ctx.reactSeen.has(`${s.userId}:${it.id}`)) { ctx.reactSeen.add(`${s.userId}:${it.id}`); notifySocial(it.author, { title: `${authorCard(s.userId).name} reacted ${mine} to you`, body: String(it.body ?? "").slice(0, 100) || null, url: link(it.id) }); }
+                return { mine, reactions: db.gjItem(it.id, s.userId).reactions };
+            },
+            "POST /api/junkies/save": async (req, body) => { const s = write(req), it = db.gjItem(id(body.id), s.userId); if (!it) throw new HttpError(404, "That post is gone."); return { on: db.gjSave(it.id, s.userId) }; },
+            "POST /api/junkies/pin": async (req, body) => { const s = write(req), it = body.id ? db.gjItem(id(body.id), s.userId) : null; if (body.id && it?.author !== s.userId) throw new HttpError(403, "You can only pin your own posts."); db.gjPin(s.userId, it?.id ?? null); return { pinned: it?.id ?? null }; },
+            "POST /api/junkies/vote": async (req, body) => {
+                const s = write(req), it = db.gjItem(id(body.id), s.userId), n = Number(body.pick);
+                if (!it?.poll || !Number.isInteger(n) || n < 0 || n >= it.poll.options.length) throw new HttpError(404, "That poll is gone.");
+                if (it.poll.over) throw new HttpError(400, "That poll is over.");
+                if (!db.gjVote(it.id, s.userId, n)) throw new HttpError(409, "You already voted.");
+                return { poll: db.gjItem(it.id, s.userId).poll };
+            },
+            "GET /api/junkies/side": async req => {
+                const me = read(req);
+                let people = me ? peopleList(db.similarPeople(me, 6), me).map(p => ({ ...p, why: p.shared ? `${p.shared} games in common` : null })) : [];
+                if (people.length < 4) {
+                    const have = new Set(people.map(p => p.slug)), mine = me ? db.getUser(me)?.profile_slug : null;
+                    for (const it of db.gjTimeline(me, { limit: 40 }).items) { const c = authorCard(it.author); if (people.length >= 4) break; if (!c.slug || have.has(c.slug) || c.slug === mine || (me && db.isFollowing(me, it.author))) continue; have.add(c.slug); people.push({ ...c, following: false, why: "Active lately" }); }
+                }
+                const playing = db.gjPlaying(6), runs = db.gjRunsLive(3).map(r => ({ by: card(r.discord_id), title: r.title, appid: r.appid, goalText: GOALS[r.goal], due: r.due }));
+                return { tags: db.gjTrends(6), games: db.trendingGames(now() - 7 * DAY, 6).map(g => ({ appid: g.appid, title: g.game, posts: g.posts, people: g.people })), playing: playing.map(g => ({ appid: g.appid, title: g.title, people: g.people })), people: people.slice(0, 4), runs };
+            },
+
+            // ---- a person
+            "GET /api/junkies/person": async (req, _b, url) => {
+                const me = read(req), o = slugOwner(url.searchParams.get("slug")), who = o.discord_id, open = db.gjIsOpen(who) || who === me, c = open ? db.gjCounts(who) : null;
+                const s = open ? shelfOf(who) : null; if (s && who === me) learn(s.paused);
+                const t = open ? db.gjTrophies(who) : null;
+                return { by: card(who), mine: who === me, open, bio: db.gjPerson(who)?.bio ?? "", followCount: db.followCounts(who), following: me ? db.isFollowing(me, who) : false, followsYou: me ? db.isFollowing(who, me) : false,
+                    mayDm: me ? db.gjMayDm(me, who) : false, page: pageOf(who, me, open), shared: me && me !== who && open ? (() => { const a = new Set(db.listLibrary(me).map(g => g.appid).filter(Boolean)); return db.listLibrary(who).filter(g => a.has(g.appid)).length; })() : 0, counts: c, level: open ? level(who) : null, playing: s?.playing.slice(0, 6) ?? [], shelves: s ? Object.fromEntries(SHELVES.map(k => [k, s[k].length])) : null, rare: t?.rare.slice(0, 8) ?? [], days: open ? db.gjDays(who) : [], since: db.gjPerson(who)?.joined ?? null };
+            },
+            "GET /api/junkies/shelf": async (req, _b, url) => {
+                const { who, mine } = owner(req, url.searchParams.get("slug")), s = shelfOf(who); if (mine) learn(s.paused);
+                return { mine, by: authorCard(who), shelves: Object.fromEntries(SHELVES.map(k => [k, { n: s[k].length, games: s[k].slice(0, 240) }])), synced: db.getSteamLink(who)?.synced_at ?? null };
+            },
+            "POST /api/junkies/shelf": async (req, body) => {
+                const s = write(req), appid = id(body.appid), shelf = body.shelf ?? null;
+                if (!appid || (shelf !== null && !SHELVES.includes(shelf))) throw new HttpError(400, "Pick a shelf.");
+                const g = rowOf(s.userId, appid), title = g?.title ?? (await cat.game(appid))?.title; if (!title) throw new HttpError(404, "I couldn't find that game on Steam.");
+                db.gjPick(s.userId, appid, title, shelf);
+                if (g && LIB_FOR[shelf]) db.setLibraryStatus(s.userId, g.itad_id, LIB_FOR[shelf]);
+                let alert = false;
+                if (shelf === "wishlist" && !g) try { const itadId = (await itad.lookupShopIds(61, [`app/${appid}`])).get(`app/${appid}`); if (itadId) alert = db.addItems(s.userId, [{ itad_id: itadId, title, appid }]).added > 0; } catch { /* still on the shelf here, just without a price alert */ }
+                levels.delete(s.userId); settle(s.userId);
+                return { shelf, alert };
+            },
+            "GET /api/junkies/trophies": async (req, _b, url) => { const { who, mine } = owner(req, url.searchParams.get("slug")); return { mine, by: authorCard(who), counts: db.gjCounts(who), ...db.gjTrophies(who) }; },
+
+            "GET /api/junkies/follows": async (req, _b, url) => { const me = read(req), o = slugOwner(url.searchParams.get("slug")).discord_id; return { by: authorCard(o), people: peopleList(url.searchParams.get("way") === "following" ? db.listFollowing(o).filter(p => p.slug && p.open) : db.listFollowers(o), me) }; },
+
+            // ---- messages
+            "GET /api/junkies/dms": async req => { const s = session(req); return { chats: db.gjDmList(s.userId).map(m => ({ with: card(m.other), body: m.body || (m.game ? "Sent a game" : ""), mine: m.from_id === s.userId, at: m.at, unread: m.unread })).filter(c => c.with.slug) }; },
+            "GET /api/junkies/dm": async (req, _b, url) => {
+                const s = session(req), o = slugOwner(url.searchParams.get("slug")).discord_id, after = Number(url.searchParams.get("after")) || 0;
+                if (db.blockedEither(s.userId, o)) throw new HttpError(403, "You can't message this person.");
+                const list = db.gjDmThread(s.userId, o, { after, before: id(url.searchParams.get("before")) }); if (list.some(m => m.to_id === s.userId && !m.seen)) db.gjDmSeen(s.userId, o);
+                return { with: card(o), may: db.gjMayDm(s.userId, o), seen: db.gjDmLastSeen(s.userId, o), messages: list.map(m => ({ id: m.id, mine: m.from_id === s.userId, body: m.body, appid: m.appid, game: m.game, at: m.at })) };
+            },
+            "POST /api/junkies/dm": async (req, body) => {
+                const s = write(req); mayPost(s); const o = slugOwner(body.slug).discord_id;
+                if (db.isSocialBanned(s.userId)) throw new HttpError(403, "Posting is turned off for your account.");
+                if (!db.gjMayDm(s.userId, o)) throw new HttpError(403, "You can message each other once you both follow each other.");
+                if (db.gjDmRecent(s.userId) >= 20) throw new HttpError(429, "Slow down a little.");
+                const g = id(body.appid) ? await cat.game(id(body.appid)) : null, c = g && !String(body.body ?? "").trim() ? { text: "" } : cleanPostText(body.body, 1000); if (c.error) throw new HttpError(400, c.error); allowed(s, c.text);
+                const first = !db.gjDmThread(s.userId, o).some(m => m.from_id === s.userId && now() - m.at < 3600_000), mid = db.gjDmSend(s.userId, o, c.text, g);
+                if (first) notifySocial(o, { title: `${authorCard(s.userId).name} sent you a message`, url: `/junkies/messages/${authorCard(s.userId).slug}` });
+                return { id: mid, at: now() };
+            },
+            "POST /api/junkies/dm/delete": async (req, body) => { const s = write(req); if (!db.gjDmDelete(s.userId, id(body.id))) throw new HttpError(404, "That message is gone."); return { deleted: true }; },
+            "POST /api/junkies/dm/report": async (req, body) => { const s = write(req); if (!db.gjDmReport(s.userId, id(body.id), body.reason)) throw new HttpError(404, "That message is gone."); return { reported: true }; },
+
+            // ---- games
+            "GET /api/junkies/search": async (req, _b, url) => {
+                const me = read(req), q = String(url.searchParams.get("q") ?? "").trim().slice(0, 60); if (q.length < 2) return { games: [], people: [] };
+                const l = q.toLowerCase().replace(/^@/, ""), people = url.searchParams.get("games") ? [] : db.publicProfileIds().map(p => ({ id: p, ...authorCard(p) })).filter(p => p.slug && (p.slug.includes(l) || p.name.toLowerCase().includes(l))).slice(0, 8).map(({ id: p, ...c }) => ({ ...c, following: me ? db.isFollowing(me, p) : false }));
+                const own = me ? db.listLibrary(me).filter(g => g.appid && g.title.toLowerCase().includes(l)).sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0)).slice(0, 5).map(g => ({ appid: g.appid, title: g.title, own: true })) : [];
+                const found = await cat.search(q).catch(() => []), have = new Set(own.map(g => g.appid));
+                return { games: [...own, ...(found ?? []).filter(g => !have.has(g.appid))].slice(0, 12), people };
+            },
+            "GET /api/junkies/discover": async req => {
+                read(req); const q = p => p.catch(() => []);
+                const [charts, soon, fresh] = await Promise.all([q(cat.charts()), q(cat.soon()), q(cat.fresh())]);
+                return { charts: charts ?? [], soon: soon ?? [], fresh: fresh ?? [], playing: db.gjPlaying(14), wanted: db.gjWanted(14), loved: db.gjLoved(14).map(g => ({ ...g, score: Math.round(g.score * 10) / 10 })), talked: db.trendingGames(now() - 14 * DAY, 14).map(g => ({ appid: g.appid, title: g.game, people: g.people, posts: g.posts })) };
+            },
+            "GET /api/junkies/game": async (req, _b, url) => {
+                const me = read(req), appid = id(url.searchParams.get("id")), g = appid ? await cat.game(appid) : null; if (!g) throw new HttpError(404, "I couldn't find that game on Steam.");
+                const facts = await Promise.race([Promise.resolve(gameFacts(appid)).catch(() => null), new Promise(r => { const t = setTimeout(() => r(null), 2500); t.unref?.(); })]);
+                const row = me ? rowOf(me, appid) : null, pick = me ? db.gjPicks(me).get(appid) : null;
+                const mine = me ? { own: Boolean(row), ...(row ? { minutes: row.minutes ?? 0, last: row.last_played, done: row.ach_done, total: row.ach_total, ...autoShelf(row, { now: now(), picked: pick?.shelf ?? null, mainHours: facts?.hours?.main ?? null }) } : { shelf: pick?.shelf ?? (db.listItems(me).some(i => i.appid === appid) ? "wishlist" : null) }), rating: db.gjRating(me, appid) } : null;
+                return { game: { appid, title: g.title, about: g.about, devs: g.devs, released: g.released, soon: g.soon, when: g.when, steam: g.steam, price: g.price, shots: g.adult ? [] : g.shots }, hours: facts?.hours ?? null, critic: facts?.critic ?? null, players: facts?.players ?? null, mine, stats: db.gjGameStats(appid),
+                    reviews: db.gjReviews(appid, me).map(({ discord_id, ...r }) => ({ ...r, by: card(discord_id), own: discord_id === me, label: SCORES[r.score] })), people: db.gjGamePeople(appid, me).map(({ discord_id, fol: _f, ...p }) => ({ ...p, by: card(discord_id) })), scores: SCORES };
+            },
+            "GET /api/junkies/achievements": async (req, _b, url) => {
+                const me = read(req), appid = id(url.searchParams.get("id")); if (!appid) throw new HttpError(400, "Which game?");
+                const l = me && rowOf(me, appid) ? db.getSteamLink(me) : null;
+                return { list: (await trophyList(appid, l?.steamid ?? null).catch(() => null)) ?? [], mine: Boolean(l) };
+            },
+            "POST /api/junkies/rate": async (req, body) => {
+                const s = write(req), appid = id(body.appid), score = Number(body.score);
+                if (body.score === null) { db.gjUnrate(s.userId, appid); return { rating: null }; }
+                if (!appid || !SCORES[score]) throw new HttpError(400, "Pick a rating.");
+                const g = rowOf(s.userId, appid), title = g?.title ?? (await cat.game(appid))?.title; if (!title) throw new HttpError(404, "I couldn't find that game on Steam.");
+                let text = String(body.body ?? "").trim();
+                if (text) { mayPost(s); allowed(s, text); const c = cleanPostText(text, 1000); if (c.error) throw new HttpError(400, c.error); if (db.isSocialBanned(s.userId)) throw new HttpError(403, "Posting is turned off for your account."); text = c.text; }
+                db.gjRate(s.userId, appid, title, score, text, g?.minutes ?? null);
+                if (text && db.gjPerson(s.userId)) db.gjReviewPost(s.userId, { appid, title, score, body: text });
+                levels.delete(s.userId);
+                return { rating: db.gjRating(s.userId, appid) };
+            },
+            "POST /api/junkies/helpful": async (req, body) => { const s = write(req), o = slugOwner(body.slug); if (o.discord_id === s.userId) throw new HttpError(400, "That's your own review."); if (!db.gjRating(o.discord_id, id(body.appid))) throw new HttpError(404, "That review is gone."); return { on: db.gjHelpful(o.discord_id, id(body.appid), s.userId) }; },
+            // Games you've really played and haven't rated, most recent first. No searching for them.
+            "GET /api/junkies/torate": async req => {
+                const s = session(req), rated = new Set(db.gjRatings(s.userId).map(r => r.appid));
+                const list = db.listLibrary(s.userId).filter(g => g.appid && (g.minutes ?? 0) >= 120 && !rated.has(g.appid)).sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0) || b.minutes - a.minutes);
+                return { games: list.slice(0, 60).map(g => ({ appid: g.appid, title: g.title, minutes: g.minutes, last: g.last_played, done: g.ach_done, total: g.ach_total })), left: list.length, rated: rated.size, mine: db.gjRatings(s.userId), scores: SCORES };
+            },
+
+            // ---- runs
+            "GET /api/junkies/runs": async req => {
+                const me = read(req), mine = me ? settle(me) : [], libs = new Map();
+                const live = db.gjRunsLive(20).filter(r => r.discord_id !== me).map(r => { if (!libs.has(r.discord_id)) libs.set(r.discord_id, new Map(db.listLibrary(r.discord_id).filter(g => g.appid).map(g => [g.appid, g]))); return { ...runView(r, libs.get(r.discord_id)), by: card(r.discord_id) }; });
+                const ideas = me ? db.gjTrophies(me).close.slice(0, 6).map(g => ({ appid: g.appid, title: g.title, left: g.ach_total - g.ach_done, minutes: g.minutes })) : [];
+                return { mine, live, ideas, goals: GOALS };
+            },
+            "POST /api/junkies/run": async (req, body) => {
+                const s = write(req), appid = id(body.appid), days = Math.round(Number(body.days)), g = rowOf(s.userId, appid);
+                if (!g) throw new HttpError(400, "Pick a game from your Steam library, so it can keep score.");
+                if (!GOALS[body.goal] || !(days >= 1 && days <= 90)) throw new HttpError(400, "Pick a goal and up to 90 days.");
+                if (body.goal === "perfect" && !(g.ach_total > 0)) throw new HttpError(400, "That game has no achievements, or they haven't been read yet.");
+                if (runView({ appid, goal: body.goal, minutes: g.minutes ?? 0, ach: g.ach_done ?? 0 }, new Map([[appid, g]])).won) throw new HttpError(400, "You've already done that one.");
+                const open = db.gjRuns(s.userId).filter(r => r.done === null); if (open.length >= 3) throw new HttpError(400, "Three runs at a time. Finish one first."); if (open.some(r => r.appid === appid)) throw new HttpError(400, "You already have a run going on that game.");
+                const r = { appid, title: g.title, goal: body.goal, minutes: g.minutes ?? 0, ach: g.ach_done ?? 0, due: now() + days * DAY }, runId = db.gjRunStart(s.userId, r);
+                if (db.gjPerson(s.userId)) db.gjRunPost(s.userId, { ...r, id: runId }, "gjrun");
+                return { id: runId };
+            },
+            "POST /api/junkies/run/stop": async (req, body) => { const s = write(req), r = db.gjRuns(s.userId).find(x => x.id === Number(body.id)); if (!r || r.done !== null) throw new HttpError(404, "That run is over."); db.gjRunEnd(r.id, 0); return { stopped: true }; },
+
+            "GET /api/junkies/boards": async req => { read(req); const b = db.gjBoard(10), f = l => l.map(r => ({ by: card(r.discord_id), n: r.n })); return { rare: f(b.rare), perfect: f(b.perfect), week: f(b.week) }; },
+
+            // ---- arcade
+            "GET /api/junkies/match": async (req, _b, url) => {
+                const s = session(req), { who, mine } = owner(req, url.searchParams.get("slug")); if (mine) throw new HttpError(400, "That's you.");
+                const a = new Map(db.listLibrary(s.userId).filter(g => g.appid).map(g => [g.appid, g])), b = new Map(db.listLibrary(who).filter(g => g.appid).map(g => [g.appid, g]));
+                const w = g => Math.log1p((g?.minutes ?? 0) / 60), dot = [...a].reduce((t, [k, g]) => t + w(g) * w(b.get(k)), 0), len = m => Math.sqrt([...m.values()].reduce((t, g) => t + w(g) ** 2, 0));
+                const cos = dot / ((len(a) * len(b)) || 1), pick = g => ({ appid: g.appid, title: g.title });
+                const both = [...a.values()].filter(g => b.has(g.appid) && g.minutes >= 60 && b.get(g.appid).minutes >= 60).map(g => ({ ...pick(g), you: g.minutes, them: b.get(g.appid).minutes })).sort((x, y) => Math.min(y.you, y.them) - Math.min(x.you, x.them));
+                const rec = (from, to) => [...from.values()].filter(g => (g.minutes ?? 0) >= 600 && (to.get(g.appid)?.minutes ?? 0) < 60).sort((x, y) => y.minutes - x.minutes).slice(0, 6).map(g => ({ ...pick(g), minutes: g.minutes, own: to.has(g.appid) }));
+                return { them: card(who), pct: Math.round(Math.min(1, Math.pow(cos, 0.6)) * 100), shared: [...a.keys()].filter(k => b.has(k)).length, both: both.slice(0, 8), forYou: rec(b, a), forThem: rec(a, b) };
+            },
+            "GET /api/junkies/rapsheet": async (req, _b, url) => {
+                const { who, mine } = owner(req, url.searchParams.get("slug")), l = db.listLibrary(who).filter(g => g.appid), c = db.gjCounts(who); if (!l.length) throw new HttpError(404, "Link Steam first, so there's evidence.");
+                const top = [...l].sort((a, b) => (b.minutes ?? 0) - (a.minutes ?? 0)), out = [], add = (charge, evidence) => out.push({ charge, evidence }), p = n => n.toLocaleString("en-US");
+                const cold = l.filter(g => !(g.minutes > 0)), bail = l.filter(g => g.minutes > 0 && g.minutes < 60), one = top[0], near = db.gjTrophies(who).close[0], old = l.filter(g => g.minutes >= 1200 && g.last_played && now() - g.last_played > 730 * DAY).sort((a, b) => b.minutes - a.minutes)[0];
+                if (cold.length > 4) add("Grand theft backlog", `${p(cold.length)} games owned and never opened`);
+                if (one?.minutes >= 6000) add(`Living in ${one.title} without paying rent`, `${hrs(one.minutes)} on the clock`);
+                if (bail.length > 4) add("Leaving the scene", `${p(bail.length)} games abandoned inside the first hour`);
+                if (near) add("Attempted completion", `${near.ach_total - near.ach_done} short of every achievement in ${near.title}`);
+                if (old) add("Desertion", `${hrs(old.minutes)} in ${old.title}, then not a word since ${new Date(old.last_played).getUTCFullYear()}`);
+                if (c.rare >= 5) add("Possession of rare goods", `${p(c.rare)} achievements almost nobody has`);
+                if (c.perfect) add("Compulsive cleaning", `${p(c.perfect)} ${c.perfect === 1 ? "game" : "games"} taken to 100%`);
+                if (c.hours >= 1000) add("Repeat offender", `${p(c.hours)} hours in total, or ${p(Math.round(c.hours / 24))} straight days`);
+                if (!out.length) add("Suspiciously clean", "Nothing on file. We're watching.");
+                return { mine, by: authorCard(who), number: String(100000 + [...who].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 899999, 7)), charges: out.slice(0, 6), top: top.slice(0, 10).map(g => ({ appid: g.appid, title: g.title, minutes: g.minutes })), sentence: `${Math.max(1, Math.round(cold.length / 26))} ${Math.round(cold.length / 26) > 1 ? "years" : "year"} of backlog, one game every two weeks` };
+            },
+            "GET /api/junkies/daily": async req => { read(req); const d = await daily(); return { day: d.n, tries: 5 }; },
+            "POST /api/junkies/daily": async (req, body) => {
+                read(req); const d = await daily(), t = Number(body.try) || 1, g = await cat.game(d.appid), right = id(body.appid) === d.appid, done = right || t >= 5;
+                if (Number(body.day) !== d.n) throw new HttpError(409, "There's a new game today. Reload the page.");
+                const y = g?.released ? new Date(g.released).getUTCFullYear() : null, hints = [y ? `Came out in ${y}` : "No release date on file", g?.devs?.[0] ? `Made by ${g.devs[0]}` : null, g?.steam ? `${g.steam.pct}% of Steam reviews are positive` : null, g ? `Starts with ${g.title[0]}` : null];
+                return { right, done, answer: done ? { appid: d.appid, title: g?.title ?? "" } : null, hint: done ? null : hints[t - 1] ?? null };
+            },
+
+            // ---- the admin panel. The host's own rules for /api/admin/ apply on top: who may open it, what they may change, and the log.
+            "GET /api/admin/junkies": async req => { boss(req); return { stats: db.gjAdminStats(), settings: settings(), playing: db.gjPlaying(8), tags: db.gjTrends(8), log: (db.listAudit?.({ limit: 40, q: "junkies" }) ?? []).map(a => ({ at: a.at, what: a.action.replace(/^junkies\/?/, ""), target: a.target, detail: a.detail })) }; },
+            "POST /api/admin/junkies/settings": async (req, body) => {
+                boss(req); const v = {};
+                for (const k of ["posting", "joining", "images", "clips", "polls"]) if (typeof body[k] === "boolean") v[k] = body[k];
+                if (typeof body.notice === "string") v.notice = body.notice.replace(/\s+/g, " ").trim().slice(0, 200);
+                if (Array.isArray(body.words)) v.words = [...new Set(body.words.map(w => flat(w).trim()).filter(w => w.length > 1 && w.length < 40))].slice(0, 300);
+                if (body.featured !== undefined) { if (body.featured && !db.gjItem(id(body.featured), null)) throw new HttpError(404, "That post is gone or isn't public."); v.featured = body.featured ? id(body.featured) : null; }
+                return { settings: saveSettings(v) };
+            },
+            "GET /api/admin/junkies/reports": async req => { boss(req); return { dms: db.gjDmReports().map(m => ({ id: m.id, by: card(m.author_id), from: card(m.reporter_id), body: m.body, reason: m.reason, at: m.at })), reports: db.listReports().map(({ author_id, ...r }) => ({ ...r, by: card(author_id), banned: db.isSocialBanned(author_id), item: db.getItem(r.feed_id) ? { image: db.gjItem(r.feed_id, author_id)?.image ?? null, game: db.getItem(r.feed_id).game } : null })) }; },
+            "POST /api/admin/junkies/report": async (req, body) => {
+                boss(req);
+                if (body.dm) { const m = db.gjDmReports().find(x => x.id === Number(body.dm)); if (m && body.action === "ban") db.banPoster(m.author_id, "Reported messages"); db.gjDmReportDone(body.dm); return { done: true }; }
+                const it = db.getItem(id(body.id));
+                if (body.action === "keep") db.dismissReports(id(body.id));
+                else if (body.action === "delete" || body.action === "ban") { if (it) { if (body.action === "ban") db.banPoster(it.discord_id, String(body.reason ?? "Reported posts")); remove(it); } else db.dismissReports(id(body.id)); }
+                else throw new HttpError(400, "Pick what to do.");
+                return { done: true };
+            },
+            "GET /api/admin/junkies/people": async (req, _b, url) => { boss(req); return { people: db.gjAdminPeople({ q: String(url.searchParams.get("q") ?? "").toLowerCase().slice(0, 30), sort: url.searchParams.get("sort") ?? "seen" }).map(({ discord_id, ...p }) => ({ ...p, by: card(discord_id), id: discord_id })) }; },
+            "POST /api/admin/junkies/person": async (req, body) => {
+                boss(req); const who = String(body.id ?? ""), p = db.gjPerson(who); if (!p) throw new HttpError(404, "They haven't joined.");
+                if (body.ban !== undefined) { if (who === config.ownerId) throw new HttpError(400, "That's you."); if (body.ban) db.banPoster(who, String(body.reason ?? "").slice(0, 200)); else db.unbanPoster(who); }
+                if (body.badge !== undefined) db.gjBadge(who, body.badge);
+                return { banned: db.isSocialBanned(who), badge: db.gjPerson(who).badge };
+            },
+            "GET /api/admin/junkies/posts": async (req, _b, url) => { boss(req); const g = k => url.searchParams.get(k), a = g("author") ? db.getProfileBySlug(g("author").toLowerCase()) : null; if (g("author") && !a) return { posts: [] }; return { posts: db.gjAdminPosts({ q: (g("q") ?? "").slice(0, 60), author: a?.discord_id ?? null, hidden: g("hidden") === "1", before: id(g("before")) }).map(({ discord_id, ...p }) => ({ ...p, by: card(discord_id) })), featured: settings().featured }; },
+            "POST /api/admin/junkies/post": async (req, body) => {
+                boss(req); const it = db.getItem(id(body.id)); if (!it) throw new HttpError(404, "That post is gone.");
+                if (body.action === "delete") remove(it); else if (body.action === "hide" || body.action === "show") db.gjHide(it.id, body.action === "hide"); else throw new HttpError(400, "Pick what to do.");
+                return { done: true };
+            },
+            "GET /api/admin/junkies/daily": async req => { boss(req); const d = await daily(), ids = [-2, -1, 0, 1, 2, 3].map(o => ({ day: d.n + o, appid: Number(db.getMeta(`gjdaily:${d.n + o}`)) || null })), g = await cat.games(ids.map(x => x.appid).filter(Boolean)); return { today: d.n, days: ids.map(x => ({ ...x, title: x.appid ? g.get(x.appid)?.title ?? `App ${x.appid}` : null, date: (x.day * DAY) + 12 * 3600_000 })) }; },
+            "POST /api/admin/junkies/daily": async (req, body) => { boss(req); const n = Number(body.day), g = await cat.game(id(body.appid)); if (!(n > dayNo())) throw new HttpError(400, "Only days that haven't started yet."); if (!g) throw new HttpError(404, "I couldn't find that game on Steam."); db.setMeta(`gjdaily:${n}`, String(g.appid)); return { title: g.title }; }
+        }
+    };
+}

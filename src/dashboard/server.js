@@ -80,6 +80,13 @@ import { valueBadgeSvg } from "../valuebadge.js";
 
 
 import { isSupporter } from "../supporters.js";
+import { createJunkiesRoutes } from "../../junkies/server/routes.js";
+import { createJunkiesPages } from "../../junkies/server/pages.js";
+import { cleanPostText, REACTIONS } from "../socialstore.js";
+import { achDirect } from "../art.js";
+import { decodeUpload } from "../profilebg.js";
+import { setProfile } from "../profile.js";
+import { gameFacts } from "../gamefacts.js";
 import { buildProfile, withDefaults, PROFILE_TAGS, PROFILE_THEMES, PROFILE_STYLES, BG_STYLES, LAYOUTS, SECTIONS, LINK_KIND_NAMES } from "../profilepage.js";
 import { enrichFree } from "../freeinfo.js";
 import { steamLoginUrl, verifySteamLogin } from "../steamopenid.js";
@@ -1306,6 +1313,9 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
     const giveawayRoutes = createGiveawayRoutes({ cooldown, db, giveawayOf, giveaways, itad, managerGuild, needGiveaways, outcomeOf, pendingClaimsFor, rest, session });
     const communityRoutes = createCommunityRoutes({ channelCheck, feedHealth, db, botGuilds, botIn, cd, comm, cooldown, guildFor, guildList, isManager, managerGuild, playtests, session });
     const indieRoutes = createIndieRoutes({ CRAWLER, adminRoutes, clientIp, config, db, decideKeyRequest, devSession, indieApi, indieHerald, indieKeyLimit, indieLookupLimit, indiePublic, indieReportLimit, indieSyncLimit, indieUpdateLimit, indieVerifyLimit, indieWriteLimit, isOwner, now, origin, session, socialWrite, softSession, syncIndieDev });
+    const junkies = createJunkiesRoutes({ HttpError, REACTIONS, achIcon: (icon, appid) => achDirect(icon, appid), authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts, isOwner, isSupporter: id => isSupporter(db, id, now()), itad, log, mayPost, notifySocial, now, peopleList, reactSeen, session,
+        setPageName: (id, slug) => setProfile(db, id, { enabled: true, slug }), slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow });
+    const junkiesPages = createJunkiesPages({ api: junkies, db, origin, resolveArt, authorCard });
     const socialRoutes = createSocialRoutes({ bumps, cooldown, authorCard, clientIp, config, db, directory, guildList, isManager, isOwner, mayPost, notifySocial, now, peopleList, reactSeen, serverFilter, session, shapeItems, slugOwner, socialRead, socialWrite, softSession, userRow });
     const serverRoutes = createServerRoutes({ channelCheck, botGuilds, bundleFeed, cd, codes, comm, communityRoutes, config, cooldown, db, drops, guildChoices, guildFor, isManager, itad, managedGuild, managerGuild, names, now, rest, session, userRow });
     const streamRoutes = createStreamRoutes({ cardsFor, clientIp, cooldown, db, guildChoices, gwOverlayPicks, isManager, isOwner, musicCall, musicMember, now, origin, overlayLimit, remember, rest, rolesIn, session, streamAccess, streamGw, streams, twitchReply, userRow });
@@ -1356,6 +1366,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
         ...communityRoutes,
         ...indieRoutes,
         ...socialRoutes,
+        ...junkies.routes,
         ...serverRoutes,
         ...streamRoutes,
         ...musicRoutes,
@@ -1384,6 +1395,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
         else if (/^sfyreq-[A-Za-z0-9-]{8,64}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a streamer's song request page
         else if (/^sfylink-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to approving the Streamify app's sign-in
         else if (next === "dock" || next === "streamify") setCookie(res, NEXT_COOKIE, next, 600); // back to the stream control panel or the Streamify page
+        else if (next === "junkies") setCookie(res, NEXT_COOKIE, next, 600); // back to Game Junkies
         else if (/^page-[a-z][a-z-]{1,24}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to the page the Streamify app's Studio was on
         const state = randomBytes(24).toString("hex");
         states.set(state, now() + 10 * 60_000);
@@ -1483,6 +1495,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
         if (pend && pend.exp > now()) {
             db.setSteamLink(who.user.id, pend.steamid, { verified: true });
             db.setSteamWho(who.user.id, name, avatar);
+            if (!linked && cookies(req)[NEXT_COOKIE] === "junkies") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/junkies?linked=1" }); }
             if (!linked) return backToApp(req, res) || send(res, 302, "", { Location: "/#/steam?linked=1" });
         }
         if (db.getSteamLink(who.user.id)?.verified) db.setSteamWho(who.user.id, name, avatar); // keep the Steam sign-in's name and picture fresh
@@ -1496,6 +1509,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
             return send(res, 302, "", { Location: "/#/steam?roles=1" });
         }
         if (backToApp(req, res)) return;
+        if (cookies(req)[NEXT_COOKIE] === "junkies") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/junkies" }); }
         if (cookies(req)[NEXT_COOKIE] === "admin") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: adminHome }); }
         if (cookies(req)[NEXT_COOKIE] === "indie") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/indie/submit" }); }
         if (cookies(req)[NEXT_COOKIE] === "music") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: musicHome }); }
@@ -1523,6 +1537,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
     // ---- Sign in through Steam (OpenID). Steam proves the account; a Discord account is what the bot's alerts attach to. ----
     async function steamLogin(req, res) {
         sweep();
+        if (new URL(req.url, origin).searchParams.get("next") === "junkies") setCookie(res, NEXT_COOKIE, "junkies", 600);
         const state = randomBytes(24).toString("hex");
         states.set("steam:" + state, now() + 10 * 60_000);
         setCookie(res, STEAM_STATE_COOKIE, state, 600);
@@ -1545,6 +1560,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
             db.setSteamLink(s.userId, steamid, { verified: true });
             db.setSteamWho(s.userId, s.username, s.avatar);
             if (cookies(req)[NEXT_COOKIE] === "linked") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/auth/linked" }); } // back to finish connecting Linked Roles
+            if (cookies(req)[NEXT_COOKIE] === "junkies") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/junkies?linked=1" }); }
             return send(res, 302, "", { Location: "/#/steam?linked=1" });
         }
         const known = db.findVerifiedSteamUser(steamid);
@@ -2037,6 +2053,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
                 if (referrals.ownerOf(url.pathname.slice(3))) setCookie(res, REF_COOKIE, url.pathname.slice(3), 30 * 86400);
                 return send(res, 302, "", { Location: "/" });
             }
+            if (req.method === "GET" && (url.pathname === "/junkies" || url.pathname.startsWith("/junkies/")) && !onMusicHost(req)) { const r = await junkiesPages(url, req); return send(res, r.status, r.body, r.headers); }
             { if (req.method === "GET" && url.pathname === "/fortnite" && !onAdminHost(req) && !onMusicHost(req)) {
                 // Its own title and answers, and today's shop written out as plain text with the creator code up front, for search and link cards.
                 const code = fnSvc.creatorCode || "", buy = code ? `https://www.fortnite.com/item-shop?creator-code=${encodeURIComponent(code)}` : "https://www.fortnite.com/item-shop";
@@ -2070,7 +2087,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
                 return send(res, 302, "", { Location: botInviteUrl(config.clientId), "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
             }
             if (req.method === "GET" && url.pathname === "/robots.txt") {
-                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /guides\nAllow: /can-i-run\nAllow: /partners\nAllow: /help\nAllow: /faq\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nAllow: /streamify\nAllow: /booster\nAllow: /android\nAllow: /owner\nDisallow: /link-app\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /guides\nAllow: /can-i-run\nAllow: /partners\nAllow: /help\nAllow: /faq\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nAllow: /streamify\nAllow: /booster\nAllow: /android\nAllow: /owner\nAllow: /junkies\nDisallow: /junkies/admin\nDisallow: /junkies/messages\nDisallow: /link-app\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
             }
             if (req.method === "GET" && url.pathname === "/.well-known/security.txt") {
                 const expires = new Date(now() + 365 * 86400_000).toISOString();
@@ -2078,7 +2095,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
             }
             if (req.method === "GET" && url.pathname === "/sitemap.xml") {
                 // Public pages only. The date is when the file behind each page last changed, so crawlers know what to revisit.
-                const PAGES = [["/stats", null, "daily", "0.5"], ["/", "index.html", "weekly", "1.0"], ["/grabber", "grabber.html", "monthly", "0.8"], ["/ai", "ai.html", "monthly", "0.8"], ...Object.keys(PAGE_SEO).map(k => [`/${k}`, `page-${k}.jpg`, "monthly", k === "streamify" ? "0.8" : k === "support" || k === "help" ? "0.6" : k === "fortnite" ? "0.7" : "0.5"]), ["/indie", "page-indie.jpg", "daily", "0.7"], ["/winter-sale", "index.html", "weekly", "0.7"], ["/indie/tools", "page-indie-tools.jpg", "monthly", "0.7"], ...["", ...HELP_GROUPS.flatMap(([, pages]) => pages.map(([slug]) => slug))].map(slug => [`/streamify/help/${slug}`, `streamify-help/${slug || "index"}.md`, slug === "music-overlays" || slug === "" ? "weekly" : "monthly", slug === "music-overlays" || slug === "" ? "0.7" : "0.5"]), ...INDIE_TOOLS.map(t => [`/indie/tools/${t.id}`, "page-indie-tools.jpg", "monthly", "0.6"]), ...db.indieList({ limit: 60, sort: "new" }).games.map(g => [`/indie/game/${g.id}`, "page-indie.jpg", "weekly", "0.5"]), ...seoSlugs().map(slug => [`/${slug}`, `seo/${slug}.html`, slug === "steam-deals-this-week" ? "daily" : "monthly", "0.7"]), ["/terms.html", "terms.pdf", "yearly", "0.3"], ["/privacy.html", "privacy.pdf", "yearly", "0.3"], ["/licenses.html", "licenses.pdf", "yearly", "0.2"]];
+                const PAGES = [["/junkies", null, "daily", "0.9"], ["/junkies/discover", null, "daily", "0.7"], ["/junkies/arcade", null, "weekly", "0.6"], ["/junkies/runs", null, "daily", "0.5"], ["/junkies/boards", null, "daily", "0.5"], ["/stats", null, "daily", "0.5"], ["/", "index.html", "weekly", "1.0"], ["/grabber", "grabber.html", "monthly", "0.8"], ["/ai", "ai.html", "monthly", "0.8"], ...Object.keys(PAGE_SEO).map(k => [`/${k}`, `page-${k}.jpg`, "monthly", k === "streamify" ? "0.8" : k === "support" || k === "help" ? "0.6" : k === "fortnite" ? "0.7" : "0.5"]), ["/indie", "page-indie.jpg", "daily", "0.7"], ["/winter-sale", "index.html", "weekly", "0.7"], ["/indie/tools", "page-indie-tools.jpg", "monthly", "0.7"], ...["", ...HELP_GROUPS.flatMap(([, pages]) => pages.map(([slug]) => slug))].map(slug => [`/streamify/help/${slug}`, `streamify-help/${slug || "index"}.md`, slug === "music-overlays" || slug === "" ? "weekly" : "monthly", slug === "music-overlays" || slug === "" ? "0.7" : "0.5"]), ...INDIE_TOOLS.map(t => [`/indie/tools/${t.id}`, "page-indie-tools.jpg", "monthly", "0.6"]), ...db.indieList({ limit: 60, sort: "new" }).games.map(g => [`/indie/game/${g.id}`, "page-indie.jpg", "weekly", "0.5"]), ...seoSlugs().map(slug => [`/${slug}`, `seo/${slug}.html`, slug === "steam-deals-this-week" ? "daily" : "monthly", "0.7"]), ["/terms.html", "terms.pdf", "yearly", "0.3"], ["/privacy.html", "privacy.pdf", "yearly", "0.3"], ["/licenses.html", "licenses.pdf", "yearly", "0.2"]];
                 const day = f => { try { return statSync(f.startsWith("seo/") ? SEO_SRC : join(PUBLIC_DIR, f)).mtime.toISOString().slice(0, 10); } catch { return null; } };
                 const rows = PAGES.map(([p, f, freq, prio]) => `<url><loc>${origin}${p}</loc>${day(f) ? `<lastmod>${day(f)}</lastmod>` : ""}<changefreq>${freq}</changefreq><priority>${prio}</priority></url>`).join("\n");
                 let games = ""; try {
@@ -2460,7 +2477,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
                     if (uploadsOpen >= 8) throw new HttpError(503, "Busy right now. Try again in a moment.");
                 }
                 if (big) uploadsOpen++;
-                try { body = await readJson(req, key === "POST /api/value" ? MAX_UPLOAD_CHARS * 2 + 50_000 : key === "POST /api/giveaways/create" || key === "POST /api/streams/giveaway" || key === "POST /api/admin/giveaways/create" ? 14_500_000 : key === "POST /api/admin/xposter/post" ? 7_200_000 : key === "POST /api/profile/background" || key === "POST /api/social/post" ? 1_700_000 : key === "POST /api/community/emoji" ? 400_000 : key === "POST /api/studio/project" || key === "POST /api/studio/gallery/publish" ? 4_400_000 : key === "POST /api/studio/brand" ? 6_200_000 : key === "POST /api/studio/schedule" ? 11_000_000 : key === "POST /api/studio/host" ? 11_000_000 : key === "POST /api/studio/use" ? 13_000_000 : 20_000); }
+                try { body = await readJson(req, key === "POST /api/value" ? MAX_UPLOAD_CHARS * 2 + 50_000 : key === "POST /api/giveaways/create" || key === "POST /api/streams/giveaway" || key === "POST /api/admin/giveaways/create" ? 14_500_000 : key === "POST /api/admin/xposter/post" ? 7_200_000 : key === "POST /api/profile/background" || key === "POST /api/social/post" || key === "POST /api/junkies/post" ? 1_700_000 : key === "POST /api/community/emoji" ? 400_000 : key === "POST /api/studio/project" || key === "POST /api/studio/gallery/publish" ? 4_400_000 : key === "POST /api/studio/brand" ? 6_200_000 : key === "POST /api/studio/schedule" ? 11_000_000 : key === "POST /api/studio/host" ? 11_000_000 : key === "POST /api/studio/use" ? 13_000_000 : 20_000); }
                 finally { if (big) uploadsOpen--; }
             }
             const out = await handler(req, body, url);

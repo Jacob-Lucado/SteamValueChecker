@@ -1,0 +1,60 @@
+// Serves the site itself: one page for every address, with its own title and picture so links look right when they're shared.
+import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+
+const WEB = new URL("../web/", import.meta.url);
+const FILES = { "app.js": "text/javascript; charset=utf-8", "admin.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8", "mark.svg": "image/svg+xml", "share.jpg": "image/jpeg" };
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+export function createJunkiesPages({ api, db, origin, resolveArt, authorCard }) {
+    const files = new Map();
+    async function file(name) {
+        if (!files.has(name)) { const body = await readFile(new URL(name, WEB)); files.set(name, { body, tag: createHash("sha1").update(body).digest("hex").slice(0, 10) }); }
+        return files.get(name);
+    }
+    const text = (status, body) => ({ status, body, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    const BASE = { title: "Game Junkies: the social network for people who can't stop playing", desc: "Post, share and argue about games. Your shelves, trophies, playtime and 100% clears fill themselves in from Steam.", img: "/junkies/_/share.jpg" };
+    const PAGES = { discover: ["Discover games", "What everyone here is playing, wanting and rating, next to Steam's own charts."], arcade: ["The arcade", "Your rap sheet, your top nine, a taste match with a friend and a new game to guess every day."], runs: ["Runs", "Pick a game, pick a date, and let Steam keep score."], boards: ["Leaderboards", "The rarest trophies, the most 100% clears and the busiest week."] };
+
+    async function describe(parts) {
+        const [a, b] = parts;
+        if (!a) return BASE;
+        if (a === "post" && /^\d{1,12}$/.test(b ?? "")) {
+            const it = db.gjItem(Number(b), null); if (!it) return { ...BASE, noindex: true };
+            const by = authorCard(it.author), body = it.body || (it.game ? `About ${it.game}` : "On Game Junkies");
+            return { title: `${by.name} on Game Junkies: "${body.slice(0, 60)}${body.length > 60 ? "..." : ""}"`, desc: body.slice(0, 200), img: it.image ? `/fimg/${it.image}` : it.appid ? `/art/header/${it.appid}.jpg` : BASE.img };
+        }
+        if (a === "game" && /^\d{1,10}$/.test(b ?? "")) { const g = await api.cat.game(Number(b)).catch(() => null); return g ? { title: `${g.title}: reviews, trophies and who's playing | Game Junkies`, desc: g.about || BASE.desc, img: `/art/header/${g.appid}.jpg` } : { ...BASE, noindex: true }; }
+        if (a === "u" && /^[a-z0-9_-]{3,24}$/i.test(b ?? "")) { const o = db.getProfileBySlug(b.toLowerCase()); if (!o?.profile_public || db.getProfileData(o.discord_id).blocked) return { ...BASE, noindex: true }; const c = authorCard(o.discord_id); return { title: `${c.name} (@${c.slug}) | Game Junkies`, desc: db.gjPerson(o.discord_id)?.bio || `${c.name}'s posts, shelves and trophies.`, img: BASE.img }; }
+        if (PAGES[a]) return { title: `${PAGES[a][0]} | Game Junkies`, desc: PAGES[a][1], img: BASE.img };
+        return { ...BASE, noindex: true };
+    }
+
+    return async function page(url, req) {
+        const path = url.pathname.replace(/^\/junkies\/?/, "").replace(/\/+$/, "");
+        if (path.startsWith("_/")) {
+            const name = path.slice(2); if (!FILES[name]) return text(404, "Not found");
+            const f = await file(name).catch(() => null); if (!f) return text(404, "Not found");
+            const same = req.headers["if-none-match"] === `"${f.tag}"`;
+            return { status: same ? 304 : 200, body: same ? "" : f.body, headers: { "Content-Type": FILES[name], ETag: `"${f.tag}"`, "Cache-Control": url.searchParams.get("v") === f.tag ? "public, max-age=31536000, immutable" : "no-cache" } };
+        }
+        // Today's puzzle picture, under a name that gives nothing away.
+        if (path === "daily.jpg") {
+            const d = await api.daily().catch(() => null), art = d ? await resolveArt(d.appid, "portrait") : null;
+            return art ? { status: 200, body: art.buf, headers: { "Content-Type": art.type, "Cache-Control": "no-store" } } : text(404, "Not ready");
+        }
+        const m = await describe(path.split("/")).catch(() => BASE), full = `${origin}/junkies${path ? "/" + path : ""}`, img = origin + m.img;
+        let html = (await file("index.html")).body.toString("utf8");
+        for (const n of ["app.js", "app.css", "mark.svg"]) html = html.replaceAll(`/junkies/_/${n}`, `/junkies/_/${n}?v=${(await file(n)).tag}`);
+        html = html.replace("<!--meta-->", () => `<title>${esc(m.title)}</title>
+<meta name="description" content="${esc(m.desc)}">
+<meta name="robots" content="${m.noindex ? "noindex,nofollow" : "index,follow,max-image-preview:large"}">
+<link rel="canonical" href="${esc(full)}">
+<meta property="og:site_name" content="Game Junkies"><meta property="og:type" content="website"><meta property="og:url" content="${esc(full)}">
+<meta property="og:title" content="${esc(m.title)}"><meta property="og:description" content="${esc(m.desc)}"><meta property="og:image" content="${esc(img)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:creator" content="@twit_user69"><meta name="twitter:title" content="${esc(m.title)}"><meta name="twitter:description" content="${esc(m.desc)}"><meta name="twitter:image" content="${esc(img)}">`)
+            .replace("<!--admin-->", () => `/junkies/_/admin.js`)
+            .replace("<!--plain-->", () => `<h1>${esc(m.title)}</h1><p>${esc(m.desc)}</p>`);
+        return { status: 200, body: html, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } };
+    };
+}

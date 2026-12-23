@@ -66,6 +66,9 @@ import { partnerSchema, partnerStore } from "./partners.js";
 import { hiddenGuilds, isHidden } from "./hidden.js";
 import { giftSchema, giftStore } from "./giftstore.js";
 import { socialSchema, socialStore } from "./socialstore.js";
+import { junkiesSchema, junkiesStore } from "../junkies/server/store.js";
+import { achDirect } from "./art.js";
+import { LIVE, NOT_BLOCKED } from "./socialstore.js";
 import { friendSchema, friendStore } from "./friendstore.js";
 import { challengeSchema, challengeStore } from "./challengestore.js";
 import { aiSchema, aiStore } from "./aistore.js";
@@ -263,6 +266,7 @@ ${calendarSchema}
 ${toolsSchema}
 ${giftSchema}
 ${socialSchema}
+${junkiesSchema}
 ${friendSchema}
 ${challengeSchema}
 ${aiSchema}
@@ -554,6 +558,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     const memes = memeStore({ run, all });
     const gifts = giftStore({ run, get, all, now });
     const social = socialStore({ run, get, all, now, clean });
+    const junkies = junkiesStore({ run, get, all, now, clean, decorateFeed: social.decorateFeed, blockedEither: social.blockedEither, LIVE, NOT_BLOCKED, achDirect });
     const friends = friendStore({ run, get, all, now });
     const challenges = challengeStore({ run, all });
     const aiData = aiStore({ run, get, all, now });
@@ -998,7 +1003,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
         const u = getUser(discordId);
         if (!u) return null;
         const support = tickets.listTickets({ userId: discordId, limit: 200 }).map(t => ({ id: t.id, subject: t.subject, status: t.status, created_at: t.created_at, messages: tickets.listTicketMessages(t.id).map(m => ({ role: m.role, body: m.body, at: m.at })) }));
-        return { user: u, ...liveDb.liveExport(discordId), match_fixes: listTitleFixes(discordId), steam_family: family.listFamily(discordId), indie: indie.indieExport(discordId), community: community.communityExport(discordId), friends: friends.listFriends(discordId), birthday: friends.getBirthday(discordId), challenges: challenges.challengeRows(discordId), ai_notes: aiData.getAiNotes(discordId).map(x => x.note), bundles: bundles.listBundles(discordId).map(b => ({ name: b.name, paid: b.paid, bought_at: b.bought_at, games: b.ids.length })), items: listItems(discordId), library: listLibrary(discordId), steam_link: steam.getSteamLink(discordId), playtime_log: steam.playtimeLog(discordId), grabber_link: grabber.getGrabberLink(discordId), calendar_feed: calendar.getCalFeed(discordId), redeem_history: redeem.redeemHistory(discordId, 500), lfg_posts: lfg.lfgForUser(discordId), alerts: listAlerts(discordId, 500), support_tickets: support, profile_card: getCardPrefs(discordId), overlays: streamOverlays.listOvs(discordId).map(o => ({ name: o.name, kind: o.kind, created: o.created })), supporter: supporterExport(discordId) };
+        return { user: u, ...liveDb.liveExport(discordId), game_junkies: junkies.gjExport(discordId), match_fixes: listTitleFixes(discordId), steam_family: family.listFamily(discordId), indie: indie.indieExport(discordId), community: community.communityExport(discordId), friends: friends.listFriends(discordId), birthday: friends.getBirthday(discordId), challenges: challenges.challengeRows(discordId), ai_notes: aiData.getAiNotes(discordId).map(x => x.note), bundles: bundles.listBundles(discordId).map(b => ({ name: b.name, paid: b.paid, bought_at: b.bought_at, games: b.ids.length })), items: listItems(discordId), library: listLibrary(discordId), steam_link: steam.getSteamLink(discordId), playtime_log: steam.playtimeLog(discordId), grabber_link: grabber.getGrabberLink(discordId), calendar_feed: calendar.getCalFeed(discordId), redeem_history: redeem.redeemHistory(discordId, 500), lfg_posts: lfg.lfgForUser(discordId), alerts: listAlerts(discordId, 500), support_tickets: support, profile_card: getCardPrefs(discordId), overlays: streamOverlays.listOvs(discordId).map(o => ({ name: o.name, kind: o.kind, created: o.created })), supporter: supporterExport(discordId) };
     }
 
     /** Pass, founder mark, wall name and what was paid, for the data export. Payment records are kept as accounting entries without a name after deletion. */
@@ -1090,6 +1095,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
             delMeta(`sfysongs:${discordId}`);
             shortLinks.forgetShortLinkUser(discordId);
             tickets.deleteUserTickets(discordId);
+            junkies.gjForget(discordId);
             social.forgetSocialUser(discordId);
             requests.forgetRequestUser(discordId);
             community.forgetCommunityUser(discordId);
@@ -1196,6 +1202,6 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
         countLibrary, listLibrary, upsertLibrary, setLibraryPaid, removeLibrary, setLibraryStatus, setProfile, publicProfileIds, getProfileBySlug, upsertSnapshot, listSnapshots, hasSnapshotToday, usersWithLibrary, sharedLeaderboard, sharedFinished, sharedUsers, sharedHours, sharedHoursBetween, sharedGameHours,
         purgeHiddenGuilds, prunePolls, ownersOf, sharingMembers, setGameNight, gameNightOn, guildsWithGameNight, setGroupMin, setWeeklyDigest, guildsWithDigest, markGuildDigest, sharedWatchedItems, setFreeFeed, guildsWithFreeFeed, setHotMin, guildsWithHot, setSaleFeed, guildsWithSaleFeed, guildHasSeen, guildMarkSeen, pruneGuildSeen, guildStats, guildsWithGroupPings, getGuildDeal, setGuildDeal,
         addServerGame, listServerGames, getServerGame, toggleVote, removeServerGame,
-        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, userFootprint, userRecords, clearUserTables, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...arcadeDb, ...giveaways, ...tickets, ...liveDb, ...requests, ...promoCodes, ...market, ...workshop, ...streamify, ...keyshop, ...regionShares, ...shortLinks, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, ...embedsDb, ...formsDb, ...guidesDb, ...studioDb, ...partnersDb, addXp: addXpAndPoints
+        blockGuild, unblockGuild, isGuildBlocked, blockedGuilds, tableSizes, stats, adminInsights, adminUser, clearAllDmFailures, backupTo, exportUser, deleteUser, userFootprint, userRecords, clearUserTables, getCardPrefs, setCardPrefs, ...pledges, ...tourneys, ...shields, ...rsvps, ...splitsDb, ...insightsDb, ...tools, ...aiData, ...santa, ...trivia, ...hiloDb, ...arcadeDb, ...giveaways, ...tickets, ...liveDb, ...requests, ...promoCodes, ...market, ...workshop, ...streamify, ...keyshop, ...regionShares, ...shortLinks, ...bundleFeed, ...deals, ...indie, ...promoDrops, ...bans, ...music, ...pager, ...audit, ...adminLogin, ...staffChat, ...overlay, ...streamCard, ...streamOverlays, ...twitchLink, ...club, ...prof, ...streamLive, ...memes, ...community, ...steam, ...grabber, ...redeem, ...calendar, ...gifts, ...social, ...junkies, ...friends, ...challenges, ...bundles, ...broadcasts, ...lfg, ...pacts, close: () => db.close(), ...shopDb, ...fnVideos, ...bumpsDb, ...remindersDb, ...tempVoiceDb, ...embedsDb, ...formsDb, ...guidesDb, ...studioDb, ...partnersDb, addXp: addXpAndPoints
     };
 }

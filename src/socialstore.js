@@ -109,16 +109,16 @@ export const IMAGE_KEEP_MS = 180 * 86400_000; // post text stays, but the pictur
 const HOUR = 3600_000, DAY = 86400_000;
 
 /** Visible authors only: a page that is on, not blocked, and not set to keep its activity to itself (posts are always the author's choice). */
-const LIVE = `EXISTS (SELECT 1 FROM users au WHERE au.discord_id = f.discord_id AND au.profile_public = 1 AND au.profile_slug IS NOT NULL)
+export const LIVE = `EXISTS (SELECT 1 FROM users au WHERE au.discord_id = f.discord_id AND au.profile_public = 1 AND au.profile_slug IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM profile_ext pb WHERE pb.discord_id = f.discord_id AND pb.blocked = 1)
     AND NOT (f.kind <> 'post' AND EXISTS (SELECT 1 FROM social_prefs sp WHERE sp.discord_id = f.discord_id AND sp.events = 0))`;
-const NOT_BLOCKED = viewer => `NOT EXISTS (SELECT 1 FROM social_blocks b WHERE (b.discord_id = ? AND b.blocked_id = f.discord_id) OR (b.discord_id = f.discord_id AND b.blocked_id = ?))`;
+export const NOT_BLOCKED = viewer => `NOT EXISTS (SELECT 1 FROM social_blocks b WHERE (b.discord_id = ? AND b.blocked_id = f.discord_id) OR (b.discord_id = f.discord_id AND b.blocked_id = ?))`;
 
 /** A post's text, tidied. Links are not allowed: this is a place to talk about games, not to advertise. */
-export function cleanPostText(input) {
+export function cleanPostText(input, max = MAX_POST_CHARS) {
     const text = String(input ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f​-‏‪-‮⁦-⁩]/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
     if (!text) return { error: "Write something first." };
-    if ([...text].length > MAX_POST_CHARS) return { error: `Keep it to ${MAX_POST_CHARS} characters.` };
+    if ([...text].length > max) return { error: `Keep it to ${max} characters.` };
     if (/(https?:\/\/|www\.|discord\.gg\/|discord(app)?\.com\/invite|\b[a-z0-9-]+\.(com|net|org|io|gg|tv|ru|xyz|ly|co)\b\/)/i.test(text)) return { error: "Links are not allowed here." };
     return { text };
 }
@@ -317,7 +317,7 @@ export function socialStore({ run, get, all, now, clean = x => x }) {
 
     /** One page of the feed, newest first. scope: "following" (people you follow and you), "everyone", "mine" or a single author. */
     function feed(viewer, { scope = "everyone", before = null, limit = 20, appid = null, author = null, guilds = null } = {}) {
-        const where = ["f.parent_id IS NULL", "(f.hidden = 0 OR (f.hidden = 1 AND f.discord_id = ?))", `(${LIVE} OR f.discord_id = ?)`], args = [viewer ?? "", viewer ?? ""];
+        const where = ["f.parent_id IS NULL", "f.kind NOT LIKE 'gj%'", "(f.hidden = 0 OR (f.hidden = 1 AND f.discord_id = ?))", `(${LIVE} OR f.discord_id = ?)`], args = [viewer ?? "", viewer ?? ""];
         if (viewer) { where.push(NOT_BLOCKED(viewer)); args.push(viewer, viewer); }
         if (scope === "following" && viewer) { where.push("(f.discord_id = ? OR f.discord_id IN (SELECT followee FROM follows WHERE follower = ?))"); args.push(viewer, viewer); }
         if (scope === "mine" && viewer) { where.push("f.discord_id = ?"); args.push(viewer); }
@@ -447,5 +447,5 @@ export function socialStore({ run, get, all, now, clean = x => x }) {
         for (const [t, c] of [["guestbook", "owner_id"], ["guestbook", "author_id"], ["follows", "follower"], ["follows", "followee"], ["feed_reactions", "discord_id"], ["social_blocks", "discord_id"], ["social_blocks", "blocked_id"], ["feed_reports", "reporter_id"], ["feed_reports", "author_id"], ["social_prefs", "discord_id"], ["user_guilds", "discord_id"]]) run(`DELETE FROM ${t} WHERE ${c} = ?`, id);
     }
 
-    return { guildSocial, setGuildSocial, socialGuildStats, guildMembers, rememberGuilds, userGuildIds, getPrefs, setPrefs, leaderboards, guestbookList, guestbookPost, guestbookEntry, guestbookDelete, markDigest, isSocialBanned, blockedEither, setBlock, listBlocks, follow, isFollowing, followCounts, listFollowers, listFollowing, addEvent, trophyEvents, createPost, addPostImage, getPostImage, deleteItem, getItem, react, feed, thread, report, listReports, dismissReports, listSocialBans, banPoster, unbanPoster, trendingGames, rareBoard, similarPeople, gameOwners, ownerCount, compareLibraries, digestFor, socialDigestUsers, pruneFeed: prune, forgetSocialUser };
+    return { decorateFeed: decorate, guildSocial, setGuildSocial, socialGuildStats, guildMembers, rememberGuilds, userGuildIds, getPrefs, setPrefs, leaderboards, guestbookList, guestbookPost, guestbookEntry, guestbookDelete, markDigest, isSocialBanned, blockedEither, setBlock, listBlocks, follow, isFollowing, followCounts, listFollowers, listFollowing, addEvent, trophyEvents, createPost, addPostImage, getPostImage, deleteItem, getItem, react, feed, thread, report, listReports, dismissReports, listSocialBans, banPoster, unbanPoster, trendingGames, rareBoard, similarPeople, gameOwners, ownerCount, compareLibraries, digestFor, socialDigestUsers, pruneFeed: prune, forgetSocialUser };
 }

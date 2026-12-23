@@ -1,0 +1,53 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { openDb } from "../src/db.js";
+import { createDashboard } from "../src/dashboard/server.js";
+import { autoShelf, mentionsIn, tagsIn, youtubeId } from "../junkies/server/store.js";
+
+const ID = n => String(200000000000000000n + BigInt(n)), DAY = 86400_000;
+
+test("Steam decides the shelf until the person does", () => {
+    const now = Date.now(), at = (g, o) => autoShelf({ minutes: 600, last_played: now - 100 * DAY, ...g }, { now, ...o });
+    assert.equal(at({ min_2w: 90 }).shelf, "playing"); assert.equal(at({ minutes: 0 }).why, "Never opened"); assert.equal(at({ ach_total: 5, ach_done: 5 }).shelf, "beaten");
+    assert.deepEqual([at({}).shelf, at({}).ask], ["paused", undefined]); assert.equal(at({}, { mainHours: 9 }).ask, true, "past the story and stopped: ask, don't assume");
+    assert.equal(at({ min_2w: 90 }, { picked: "dropped" }).shelf, "dropped");
+    assert.deepEqual(tagsIn("#Hades and #hades, not a#b"), ["hades"]); assert.deepEqual(mentionsIn("hi @Moth_wing mail@x.com"), ["moth_wing"]);
+    assert.equal(youtubeId("https://youtu.be/dQw4w9WgXcQ?t=3"), "dQw4w9WgXcQ"); assert.equal(youtubeId("https://evil.example/watch?v=dQw4w9WgXcQ"), null);
+});
+
+test("Game Junkies: joining, posting, privacy, messages, runs and the admin panel", async () => {
+    const db = openDb(":memory:"); let who = 1;
+    const steamFetch = async u => ({ ok: true, status: 200, json: async () => (/GetItems/.test(u) ? { response: { store_items: [{ success: 1, appid: 10, id: 10, name: "Hades", type: 0 }] } } : {}) });
+    const dash = createDashboard({ db, steamFetch, itad: { getGiveawayList: async () => [], lookupShopIds: async () => new Map() }, rest: { authorizeUrl: s => "https://d.example/?state=" + s, login: async () => ({ user: { id: ID(who), username: "u" + who, avatar: null }, guilds: [] }) }, config: { publicUrl: "http://localhost:3000", port: 0, host: "127.0.0.1", clientId: "1", ownerId: ID(1) } });
+    const { port } = await dash.listen(0, "127.0.0.1"), base = `http://127.0.0.1:${port}`;
+    const enter = async n => {
+        who = n; const a = await fetch(base + "/auth/login?next=junkies", { redirect: "manual" }), ck = a.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+        const b = await fetch(`${base}/auth/callback?code=x&state=${new URL(a.headers.get("location")).searchParams.get("state")}`, { redirect: "manual", headers: { Cookie: ck } }); assert.equal(b.headers.get("location"), "/junkies");
+        const Cookie = b.headers.getSetCookie().map(c => c.split(";")[0]).filter(c => !c.endsWith("=")).join("; ");
+        return async (p, body) => { const r = await fetch(base + p, body ? { method: "POST", headers: { Cookie, "Content-Type": "application/json", "X-Requested-With": "dashboard" }, body: JSON.stringify(body) } : { headers: { Cookie } }); return [r.status, await r.json()]; };
+    };
+    try {
+        const A = await enter(1), B = await enter(2), J = "/api/junkies/", out = async p => (await fetch(base + p)).status;
+        assert.equal((await A(J + "post", { body: "hi" }))[0], 403, "no posting without a name");
+        assert.equal((await A(J + "join", { slug: "jacob", open: true }))[0], 200); assert.equal((await B(J + "join", { slug: "moth", open: false }))[0], 200);
+        const [st, r] = await A(J + "post", { body: "hello @moth #first", appid: 10, poll: ["yes", "no"] }); assert.equal(st, 200); assert.equal(r.item.game, "Hades"); assert.ok(db.listNotifications(ID(2), 5).some(n => /mentioned/.test(n.title)));
+        assert.equal((await B(J + "vote", { id: r.item.id, pick: 0 }))[1].poll.options[0].n, 1); assert.equal((await B(J + "vote", { id: r.item.id, pick: 1 }))[0], 409);
+        assert.equal((await B(J + "timeline?tag=first"))[1].items.length, 1); assert.equal((await A("/api/social/feed"))[1].items.length, 1, "posts reach the older feed too");
+        // games stay private unless their owner shows them
+        db.syncSteamGames(ID(2), [{ itad_id: "a", title: "Hades", appid: 10, minutes: 300, lastPlayed: 0, recent: 0 }]);
+        assert.equal((await A(J + "shelf?slug=moth"))[0], 403); assert.equal((await A(J + "person?slug=moth"))[1].counts, null); assert.equal((await A(J + "game?id=10"))[1].people.length, 0);
+        // messages need both sides to follow
+        assert.equal((await A(J + "dm", { slug: "moth", body: "yo" }))[0], 403); db.follow(ID(1), ID(2), true); db.follow(ID(2), ID(1), true); assert.equal((await A(J + "dm", { slug: "moth", body: "yo" }))[0], 200); assert.equal((await B(J + "dms"))[1].chats[0].unread, 1);
+        assert.equal(await out("/api/junkies/dms"), 401); assert.equal(db.exportUser(ID(2)).game_junkies.messages[0].way, "received");
+        // a run ends when Steam says so
+        assert.equal((await B(J + "run", { appid: 10, goal: "ten", days: 7 }))[0], 200); db.syncSteamGames(ID(2), [{ itad_id: "a", title: "Hades", appid: 10, minutes: 900, lastPlayed: 0, recent: 600 }]); assert.ok((await B(J + "runs"))[1].mine[0].done > 0);
+        // a page only takes looks and links from the list
+        assert.equal((await A(J + "page", { skin: "<b>" }))[0], 400); assert.equal((await A(J + "page", { skin: "game", game: 10, colors: ["#fff000", "#000fff"] }))[0], 400, "only a game you own"); assert.equal((await A(J + "page", { skin: "classic", mood: 2, song: "https://evil.example/x" }))[0], 400); assert.equal((await A(J + "page", { skin: "classic", mood: 2 }))[1].page.skin, "classic");
+        // the admin panel is the owner's
+        assert.equal((await B("/api/admin/junkies"))[0], 403); assert.equal(await out("/api/admin/junkies"), 401); assert.equal((await A("/api/admin/junkies"))[1].stats.people, 2);
+        await A("/api/admin/junkies/settings", { words: ["Slurp"], posting: true }); assert.equal((await B(J + "post", { body: "what a slurp" }))[0], 400); assert.equal((await B(J + "post", { body: "slurping is fine" }))[0], 200);
+        await A("/api/admin/junkies/settings", { posting: false }); assert.equal((await B(J + "post", { body: "still here" }))[0], 403);
+        const page = await (await fetch(`${base}/junkies/post/${r.item.id}`)).text(); assert.match(page, /<title>jacob on Game Junkies/); assert.match(await (await fetch(base + "/junkies/admin")).text(), /noindex/); assert.equal(await out("/junkies/_/routes.js"), 404);
+        db.deleteUser(ID(2)); assert.equal((await A(J + "dm?slug=jacob"))[1].messages?.length ?? 0, 0); assert.equal(db.gjPerson(ID(2)), null);
+    } finally { await dash.close(); }
+});
