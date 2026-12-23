@@ -42,7 +42,7 @@
       pageHead("Value Checker", "Price a game library: MSRP, Steam, cheapest right now, and what you saved."),
       h("div", { class: "panel" },
         field("Game titles", titles),
-        h("div", { class: "row" }, field("Or upload a FanaticalGrabber export (.csv .json .txt .md)", file), field("Total paid", paid)),
+        h("div", { class: "row" }, field("Or upload a FanaticalGrabber export (.csv, .json, .txt, .md)", file), field("Total paid", paid)),
         h("div", { class: "row" }, field("Region", region), field("Stores for “cheapest”", stores), field("Sort", sort)),
         h("p", { class: "muted small", text: "Never paste game keys. Anything that looks like a key is ignored." }),
         run),

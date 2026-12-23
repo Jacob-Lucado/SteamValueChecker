@@ -44,6 +44,7 @@ import { createSteamExtraRoutes } from "./steamextraroutes.js";
 import { createPlayRoutes } from "./playroutes.js";
 import { createProfileRoutes } from "./profileroutes.js";
 import { createToolsRoutes } from "./toolsroutes.js";
+import { REGIONS } from "../constants.js";
 import { createKeyshopRoutes } from "./keyshoproutes.js";
 import { createAdminExtraRoutes } from "./adminextraroutes.js";
 import { createFortniteRoutes } from "./fortniteroutes.js";
@@ -1974,7 +1975,7 @@ export function createDashboard({ keyShops = null, arcade = null, canIRunFetch =
             }
             if (req.method === "GET" && /^\/out\/key\/[a-z0-9]{1,12}-[a-z0-9]{1,40}$/i.test(url.pathname)) {
                 if (!shareLimit.hit(clientIp(req)).ok) return send(res, 429, "Slow down a little.", { "Content-Type": "text/plain" });
-                const to = keyShops?.go(url.pathname.split("/")[3]);
+                const who = softSession(req), r = url.searchParams.get("r"), to = keyShops?.go(url.pathname.split("/")[3], REGIONS.some(x => x.value === r) ? r : (who && userRow(who)?.region) || "US");
                 if (!to) return send(res, 404, "That key isn't listed anymore.", { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex" });
                 return send(res, 302, "", { Location: to, "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "origin" });
             }

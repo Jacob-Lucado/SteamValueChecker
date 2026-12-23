@@ -470,3 +470,7 @@ video.sc-media { cursor: default; }
 .hd-canned { border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; } .hd-canned p { white-space: pre-wrap; margin: 5px 0 9px; }
 .hd-none { padding: 26px 10px; text-align: center; }
 @media (max-width: 900px) { .hd-cols { grid-template-columns: minmax(0, 1fr); } .hd-list, .hd-view { max-height: none; } .hd-view { display: none; } .hd.reading .hd-view { display: grid; } .hd.reading .hd-list, .hd.reading .hd-top { display: none; } .hd-back { display: inline-block; } }
+
+/* Smaller screens: open windows become icons you can swipe through, and the clock and long labels make room. */
+.adm-task i { flex: none; }
+@media (max-width: 900px) { .adm-taskbar .adm-searchbox, .adm-taskbar .adm-clock, .adm-taskbar .adm-status { display: none; } .adm-orig .adm-startbtn::after { content: ""; } .adm-orig .adm-startbtn { gap: 0; } .adm-taskbar .adm-task { flex: 0 0 42px; justify-content: center; padding: 0; } .adm-taskbar .adm-task span { display: none; } .adm-taskbar .adm-tray { gap: 6px; } }

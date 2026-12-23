@@ -10,7 +10,7 @@
       try { [d, ins, bugData] = await Promise.all([api("/api/admin/stats"), api("/api/admin/insights"), api("/api/admin/bugs")]); }
       catch (e) { throw e; }
       const st = d.stats, hl = d.health || {}, bot = ins.bot || {};
-      const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: String(v) }), sub && h("div", { class: "s", text: sub }));
+      const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v" + (String(v).length > 16 ? " long" : ""), text: String(v) }), sub && h("div", { class: "s", text: sub }));
       const when = t => (t ? new Date(t).toLocaleString() : "never");
       const n0 = v => (v === null || v === undefined ? "–" : Number(v).toLocaleString());
       const table = (head, rows) => {
@@ -71,7 +71,7 @@
         const f = ins.funnel || { joined: 0, started: 0, setup: 0, recent: [] };
         const pct = n => (f.joined ? Math.round((n / f.joined) * 100) + "%" : "-");
         const when = t => (t ? new Date(t).toLocaleString() : "-");
-        const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: String(v) }), h("div", { class: "s", text: sub }));
+        const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v" + (String(v).length > 16 ? " long" : ""), text: String(v) }), h("div", { class: "s", text: sub }));
         return h("div", { class: "panel" }, h("h3", { text: "Setup funnel, last 30 days" }),
           h("p", { class: "muted small", text: "Servers that added the bot, got the start-here channel, and then ran a setup command. Counted from when this started being tracked." }),
           h("div", { class: "tiles" }, tile("Added the bot", f.joined, "new servers"), tile("Got the start channel", f.started, pct(f.started)), tile("Ran setup", f.setup, pct(f.setup))),
@@ -1074,7 +1074,7 @@
 
     /** Every link the bot posts goes through a page on the site first. This shows how many people opened them and how many went on to the store. */
     async function adminIndie(body, fail) {
-      const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: String(v) }), sub && h("div", { class: "s", text: sub }));
+      const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v" + (String(v).length > 16 ? " long" : ""), text: String(v) }), sub && h("div", { class: "s", text: sub }));
       let status = "pending";
       const draw = async () => {
         let d;
@@ -1127,7 +1127,7 @@
     }
 
     async function adminTraffic(body, fail) {
-      const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: String(v) }), sub && h("div", { class: "s", text: sub }));
+      const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v" + (String(v).length > 16 ? " long" : ""), text: String(v) }), sub && h("div", { class: "s", text: sub }));
       let t;
       try { t = await api("/api/admin/traffic"); } catch (e) { return fail(e); }
       if (!document.body.contains(body)) return;
@@ -1158,7 +1158,7 @@
 
     /** The project's X account: automatic free-game posts, a composer for ads and announcements, a schedule and the recent posts. */
     async function adminXPosts(body, fail) {
-      const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: String(v) }), sub && h("div", { class: "s", text: sub }));
+      const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v" + (String(v).length > 16 ? " long" : ""), text: String(v) }), sub && h("div", { class: "s", text: sub }));
       const money = n => (n > 0 && n < 0.1 ? (n * 100).toFixed(1).replace(/\.0$/, "") + " cents" : "$" + n.toFixed(2));
       // what X counts: a link is 23, and emoji and most non-Latin characters count double
       const LINK = /https?:\/\/\S+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|gg|tv|me|co|app|dev|xyz)\b(?:\/\S*)?/gi;
@@ -1355,7 +1355,7 @@
         if (!document.body.contains(body)) return;
         const p = sys.process, b = sys.bot || {};
         const up = s => { const d = Math.floor(s / 86400), hr = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${hr}h` : hr ? `${hr}h ${m}m` : `${m}m`; };
-        const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: String(v) }), sub && h("div", { class: "s", text: sub }));
+        const tile = (k, v, sub) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v" + (String(v).length > 16 ? " long" : ""), text: String(v) }), sub && h("div", { class: "s", text: sub }));
         const lagBad = p.lagMs > 100;
         const st = await api("/api/admin/storage").catch(() => null);
         const ks = await api("/api/admin/keyshops").catch(() => null);
@@ -1407,12 +1407,12 @@
               h("p", { class: "muted", text: "Your partner stores on Awin, on the Key shop page under Deals. People can search, see today's deals and check their wishlist. It never touches your prices, alerts or deal posts, and accounts and gifts are left out." }),
               k.ready ? null : keyBox(send),
               ...k.stores.map(st => {
-                const i = st.info, no = i?.skipped ?? {}, wait = !st.on && i && i.joined === false;
+                const i = st.info, wait = !st.on && i && i.joined === false;
                 const sw = h("button", { class: "btn small" + (st.on ? " gray" : ""), type: "button", text: st.on ? "Turn off" : "Turn on" }); sw.disabled = !k.ready || wait; sw.addEventListener("click", () => send(sw, { store: st.id, on: !st.on }, st.on ? st.name + " is off." : st.name + " is on. The first list takes a few minutes."));
                 return h("div", { class: "row-line" }, h("div", {}, h("b", { text: st.name }), h("span", { class: "muted small", text: (st.official ? " · official store" : " · not an official store") + (wait ? " · waiting for them to accept you" : st.on ? st.live ? " · on" : k.busy ? " · reading the feed" : " · on, nothing to show yet" : " · off") }),
                   i?.error && st.on ? h("div", { class: "small", text: "Last problem: " + i.error }) : null,
-                  i?.rows ? h("div", { class: "muted small", text: `${n(i.keys)} keys from ${n(i.rows)} products, read ${ago(i.feedAt)}. Left out: ${n(no.account)} accounts and gifts, ${n(no.unsure)} without a clear type, ${n(no.stock)} out of stock, ${n(no.other)} other products. ${n(st.clicks)} clicks.` }) : null,
-                  i?.rows && !i.keys ? h("div", { class: "muted small", text: "Nothing was clearly marked as a key, so nothing shows. Columns in the feed: " + (i.columns ?? []).join(", ") }) : null), sw);
+                  ...(st.feeds ?? []).map(f => h("div", { class: "muted small", text: `${f.name || f.currency} (${f.regions.join(", ") || "unused"}): ${n(f.keys)} keys from ${n(f.rows)} products, read ${ago(f.at)}. Left out: ${n(f.skipped.account)} accounts and gifts, ${n(f.skipped.unsure)} without a clear type, ${n(f.skipped.stock)} out of stock, ${n(f.skipped.other)} other products.` + (f.keys ? "" : " Columns: " + (f.columns ?? []).join(", ")) })),
+                  st.on ? h("div", { class: "muted small", text: `${n(st.clicks)} clicks to the store.` }) : null), sw);
               }), k.ready ? h("p", {}, re) : null);
           };
           draw(ks); return box;
@@ -1701,7 +1701,7 @@
           else { const r = prompt("Why are you restricting this person? (optional, only you see it)"); if (r === null) return; await api("/api/admin/ban", { id: u.id, ban: true, reason: r }); }
           u.banned = !u.banned; draw(u);
         }) });
-        const t = (k, v) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: String(v) }));
+        const t = (k, v) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v" + (String(v).length > 16 ? " long" : ""), text: String(v) }));
         card.replaceChildren(h("h3", { text: "Member " + u.id }), u.banned ? h("div", { class: "notice warn", text: "This person is restricted." }) : null,
           h("div", { class: "grid four" }, t("Wishlist", u.wishlist), t("Library", u.library), t("Alerts", u.alerts), t("Failed DMs", u.dmFailures)),
           h("p", { class: "muted small", text: `Region ${u.region} · ${u.delivery} · language ${u.lang} · ${u.paused ? "alerts paused" : "alerts on"} · joined ${new Date(u.joined).toLocaleDateString()}` }),

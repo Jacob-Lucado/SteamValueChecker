@@ -122,6 +122,7 @@ import { createRedeemHandlers } from "./redeemhandlers.js";
 import { createDealHandlers } from "./dealhandlers.js";
 import { fx as sharedFx } from "./fx.js";
 import { createKeyShops } from "./keyshops.js";
+import { openKeyshopFile } from "./keyshopfile.js";
 import { createLfgService } from "./lfg.js";
 import { createCalendarService } from "./calendar.js";
 import { createCalendarHandlers } from "./calendarhandlers.js";
@@ -278,7 +279,7 @@ for (const json of hubCommands.filter(c => HUB_MENUS.includes(c.name))) {
     panels.register("strm", { ...streamPanel({ db, replay: runFromPanel }), back: back("server", srvJson, "stream") });
 }
 setGamePageOrigin(cfg.dashboard?.publicUrl ?? null);
-const keyShops = createKeyShops({ db, itad, fx: sharedFx, key: process.env.AWIN_FEED_KEY || "", vault: cfg.keySecret ? createVault(cfg.keySecret) : null, log: m => console.log(`[keyshops] ${m}`) });
+const keyShops = createKeyShops({ db, file: openKeyshopFile(cfg.dbPath === ":memory:" ? ":memory:" : cfg.dbPath.replace(/[^/\\]*$/, "keyshop.db")), itad, fx: sharedFx, key: process.env.AWIN_FEED_KEY || "", vault: cfg.keySecret ? createVault(cfg.keySecret) : null, log: m => console.log(`[keyshops] ${m}`) });
 setInterval(() => { Promise.resolve(keyShops.tick()).catch(() => {}); }, 10 * 60_000).unref();
 const handlers = createHandlers({ ownerId: cfg.ownerId, panels, db, itad, nowPlaying, publicUrl: cfg.dashboard?.publicUrl ?? null, getStatus: () => status, getAbout: () => aboutInfo(), news });
 const unfurl = createUnfurl({ db, itad, origin: cfg.dashboard?.publicUrl ?? null });

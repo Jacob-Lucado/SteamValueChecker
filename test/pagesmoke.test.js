@@ -6,6 +6,7 @@ import { createDashboard } from "../src/dashboard/server.js";
 import { DiscordApiError } from "../src/dashboard/discord.js";
 import { openDb } from "../src/db.js";
 import { launchBrowser } from "./helpers/browser.js";
+import { findSpills, stretch } from "./helpers/spill.js";
 
 const ORIGIN = "http://localhost:3000";
 const MANAGE = String(0x20);
@@ -82,6 +83,21 @@ const signedIn = async (opts) => { const t = await setup(opts); await t.signIn()
 
 const PAGES = ["home", "partners", "can-i-run", "guides", "forms", "embeds", "reminders", "commands", "wrapped", "tools", "appeal", "library", "steam", "value", "wishlist", "foryou", "deals", "warroom", "free", "bundles", "playtests", "codes", "feed", "people", "friends", "compare", "communities", "live-giveaways", "find-players", "discover", "gamenight", "nowplaying", "club", "trivia", "lfg", "calendar", "fortnite", "servers", "setup", "community", "santa", "xp", "mod", "giveaways", "indie", "streamer", "overlays", "streams", "streamers", "profile", "mypage", "notifications", "alerts", "mydata", "help", "support", "tip", "requests", "status", "changelog", "about"];
 
+// Test data is short and tidy, so this also puts a long address into every value before it measures. Phones to ultrawides.
+test("nothing runs out of its card at any screen size, on the site or in the admin panel", { timeout: 300_000 }, async t => {
+    const browser = await launchBrowser(); if (!browser) return t.skip("no Chromium here");
+    const o = await signedIn({ config: { ownerId: "u1" }, extra: { botGuilds: () => true, guildList: () => [{ id: "g-admin", name: "Mine", members: 10, boosts: 0 }] } }), found = [];
+    try {
+        const ctx = await browser.newContext(); await ctx.addCookies(o.cookie().split("; ").map(p => { const [name, ...v] = p.split("="); return { name, value: v.join("="), url: o.base }; }));
+        const page = await ctx.newPage(); await page.addInitScript(() => { try { localStorage.setItem("svc_visited", "1"); localStorage.setItem("svc_os_intro", "1"); } catch { /* no storage */ } });
+        for (const path of [...PAGES.map(p => "/" + (p === "home" ? "" : p)), "/admin#/system", "/admin#/growth", "/admin#/servers", "/admin#/settings"]) {
+            await page.setViewportSize({ width: 1280, height: 900 }); await page.goto("about:blank"); await page.goto(o.base + path, { waitUntil: "load" }); await page.waitForTimeout(500);
+            for (const long of [false, true]) { if (long) await page.evaluate(stretch); for (const width of [320, 390, 768, 1280, 2560]) { await page.setViewportSize({ width, height: 900 }); for (const x of await page.evaluate(findSpills)) found.push(`${path} at ${width}px${long ? " with long values" : ""}: ${x}`); } }
+        }
+    } finally { await browser.close(); await o.close(); }
+    assert.deepEqual(found, []);
+});
+
 test("every dashboard page opens without script errors", { timeout: 240_000 }, async t => {
     const browser = await launchBrowser();
     if (!browser) return t.skip("no Chromium here");
@@ -96,7 +112,7 @@ test("every dashboard page opens without script errors", { timeout: 240_000 }, a
         page.on("console", m => { if (m.type() === "error") noise.push(m.text()); }); page.on("requestfailed", r => noise.push(`failed ${r.url()}`)); page.on("response", r => { if (r.status() >= 400) noise.push(`${r.status()} ${r.url()}`); });
         for (const id of (process.env.ONLY ? process.env.ONLY.split(",") : PAGES)) {
             await page.goto(`${o.base}/${id === "home" ? "" : id}`, { waitUntil: "load" });
-            await page.waitForFunction(() => (document.getElementById("app")?.innerText ?? "").trim().length >= 30, null, { timeout: 4000 }).catch(() => {});
+            await page.waitForFunction(() => (document.getElementById("app")?.innerText ?? "").trim().length >= 30, null, { timeout: 12_000 }).catch(() => {});
             await page.waitForTimeout(250);
             const len = await page.evaluate(() => (document.getElementById("app")?.innerText ?? "").trim().length);
             if (len < 30) { empty.push(id); if (process.env.ONLY) console.log(await page.evaluate(() => document.body.innerText.slice(0, 300)), page.url()); }

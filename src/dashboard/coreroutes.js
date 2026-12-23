@@ -175,13 +175,16 @@ export function createCoreRoutes(ctx) {
             const cur = sum.currency || "USD";
             const fmt = n => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur }).format(n); } catch { return String(n); } };
             const nowPrice = sum.best?.price ?? null;
-            const step = Math.max(1, Math.ceil(history.length / MAX_HISTORY_POINTS));
+            const step = Math.max(1, Math.ceil(history.length / MAX_HISTORY_POINTS)), keys = await ctx.keyShops?.offers(info.title, { region: u.region, currency: cur }) ?? [];
+            const points = history.filter((_, i) => i % step === 0 || i === history.length - 1).map(p => ({ t: p.t, price: p.price }));
+            if (points.length && nowPrice !== null && Date.now() - points.at(-1).t > 3600_000) points.push({ t: Date.now(), price: nowPrice }); // the line runs up to today, even when the price never moved
+            const stores = (prices.get(id)?.deals ?? []).filter(d => Number.isFinite(d?.price?.amount) && /^https:\/\//i.test(d.url ?? "")).sort((a, b) => a.price.amount - b.price.amount).slice(0, 12).map(d => ({ shop: d.shop?.name ?? "Store", price: d.price.amount, regular: d.regular?.amount ?? null, url: d.url }));
             const watchers = u.guild_id ? db.sharedWatchedItems(u.guild_id).find(w => w.itad_id === id)?.watchers ?? 0 : 0;
             return {
                 id, title: info.title, appid: info.appid ?? null, release: info.release ?? null, currency: cur,
                 price: nowPrice, shop: sum.best?.shop ?? null, url: /^https:\/\//i.test(sum.best?.url ?? "") ? sum.best.url : null,
                 steam: sum.steam, msrp: sum.msrp, atl: sum.atl, low1y: sum.low1y, low3m: sum.low3m,
-                points: history.filter((_, i) => i % step === 0 || i === history.length - 1).map(p => ({ t: p.t, price: p.price })),
+                points, stores, keys: keys.map(k => ({ store: k.store, official: k.official, price: k.price, about: k.about, url: k.url })),
                 advice: nowPrice !== null ? buyOrWait(history, nowPrice, { sales: upcomingSales(Date.now()), past: salesBefore(), money: fmt }) : null,
                 bundles: (bundles.get(id) ?? []).slice(0, 5).map(b => ({ title: b.title, shop: b.shop, price: b.price, currency: b.currency, expiry: b.expiry, url: /^https:\/\//i.test(b.url ?? "") ? b.url : null })),
                 free: (giveaways.get(id) ?? []).slice(0, 3).map(g => ({ title: g.title, shop: g.shop, expiry: g.expiry, url: /^https:\/\//i.test(g.url ?? "") ? g.url : null })),

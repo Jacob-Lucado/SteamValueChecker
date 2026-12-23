@@ -3433,3 +3433,19 @@ p { text-wrap: pretty; }
 .ks-vs { font-size: 13px; line-height: 1.35; } .ks-win { color: var(--good); font-weight: 600; }
 .ks-buy { text-align: right; display: grid; gap: 8px; justify-items: end; } .ks-off { font-size: 12.5px; font-weight: 700; color: var(--good); } .ks-buy b { font-size: 19px; color: var(--white); }
 @media (max-width: 460px) { .ks-card { grid-template-columns: 56px minmax(0, 1fr); } .ks-card img, .ks-ph { width: 56px; height: 72px; } .ks-buy { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; } }
+
+/* Long names, addresses and numbers wrap inside their card, whatever the screen size. */
+.tile, .panel, .notice, .stat, .row-line > *, .game-line > * { min-width: 0; }
+.tile .k, .tile .v, .tile .s, .tile .big, .tile b, .panel, .notice, .stat b { overflow-wrap: anywhere; }
+.tile .v.long { font-size: 17px; letter-spacing: 0; line-height: 1.3; }
+.panel td, .panel th { overflow-wrap: break-word; }
+.panel:has(> table), .panel > div:has(> table), .panel details:has(table) { overflow-x: auto; }
+.row > *, .sv-grid > *, .sv-card > * { min-width: 0; max-width: 100%; }
+label { overflow-wrap: anywhere; }
+svg.chart { max-height: 340px; }
+/* Compare stores on a game's page */
+.cmp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); } .cmp-row:first-child { border-top: 0; }
+.cmp-row > div:first-child b { margin-right: 8px; } .cmp-price { text-align: right; } .cmp-price b { font-size: 17px; color: var(--white); } .cmp-row.best .cmp-price b { color: var(--good); } .cmp-price s { color: var(--muted); font-size: 13px; margin-right: 7px; }
+@media (max-width: 420px) { .cmp-row { gap: 8px; } .cmp-price s { display: block; margin: 0; } }
+.sv-name { min-width: 0; overflow-wrap: anywhere; } .sv-badges { flex-wrap: wrap; }
+@media (max-width: 640px) { .ks-bar { display: grid; grid-template-columns: 1fr 1fr; } .ks-bar .wl-search { grid-column: 1 / -1; } .ks-bar select { width: 100%; min-width: 0; } .ks-bar .btn { justify-self: stretch; } }
