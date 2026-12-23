@@ -55,11 +55,6 @@ import org.json.JSONObject
     }
 }
 
-@Composable fun <X> Strip(list: List<X>, card: @Composable (X) -> Unit) = LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(list) { card(it) } }
-@Composable fun Cover(title: String, appid: Int, itad: String?, onClick: () -> Unit, url: String? = null, below: @Composable ColumnScope.() -> Unit) = Column(Modifier.width(210.dp).clip(RoundedCornerShape(16.dp)).background(P.panel).border(1.dp, P.line, RoundedCornerShape(16.dp)).clickable(onClick = onClick)) {
-    Art(appid, title, Modifier.fillMaxWidth(), url, itad, 0.dp); Column(Modifier.padding(12.dp), Arrangement.spacedBy(4.dp)) { T(title, bold = true, lines = 1); below() }
-}
-
 @Composable fun SearchScreen(start: String) {
     var q by rememberSaveable { mutableStateOf(start) }; var asked by rememberSaveable { mutableStateOf(start) }
     LaunchedEffect(q) { if (q.trim() != asked) { delay(450); asked = q.trim() } }

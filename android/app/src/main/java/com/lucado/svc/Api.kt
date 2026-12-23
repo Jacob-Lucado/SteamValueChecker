@@ -49,7 +49,7 @@ object Api {
 
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder().cookieJar(jar).connectTimeout(15, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).addInterceptor { c ->
-            c.proceed(c.request().newBuilder().header("User-Agent", "SteamValueChecker-Android/${BuildConfig.VERSION_NAME} (${Build.MODEL.filter { it.code in 32..126 && it !in "();" }}; Android ${Build.VERSION.RELEASE})").build())
+            c.proceed(c.request().newBuilder().header("User-Agent", "${Flavor.agent}/${BuildConfig.VERSION_NAME} (${Build.MODEL.filter { it.code in 32..126 && it !in "();" }}; Android ${Build.VERSION.RELEASE})").build())
         }.build()
     }
 
@@ -93,7 +93,7 @@ object Api {
     fun signInUrl(discord: Boolean): String {
         val verifier = b64(ByteArray(48).also { SecureRandom().nextBytes(it) })
         prefs.edit().putString("verifier", verifier).apply()
-        return "$base/auth/app?c=" + b64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())) + if (discord) "&m=discord" else ""
+        return "$base/auth/app?c=" + b64(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray())) + Flavor.app + if (discord) "&m=discord" else ""
     }
 
     suspend fun finishSignIn(code: String) {

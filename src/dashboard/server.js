@@ -1447,7 +1447,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
 
     // Signing in for the phone app: the last stop is the page that hands the sign-in over.
     const appAuth = createAppAuth({ json, live: softSession, now, origin, readJson, send, setNext: (res, v) => setCookie(res, NEXT_COOKIE, v, 900), startSession });
-    const backToApp = (req, res) => { const m = APP_NEXT.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (!m) return false; setCookie(res, NEXT_COOKIE, "", 0); send(res, 302, "", { Location: `/auth/app?c=${m[1]}` }); return true; };
+    const backToApp = (req, res) => { const m = APP_NEXT.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (!m) return false; setCookie(res, NEXT_COOKIE, "", 0); send(res, 302, "", { Location: `/auth/app?c=${m[1]}${m[2] ? "&app=gj" : ""}` }); return true; };
 
     async function callback(req, res, url) {
         const state = url.searchParams.get("state");

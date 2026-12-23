@@ -136,7 +136,7 @@ fun Context.web(url: String?) {
     try { CustomTabsIntent.Builder().setDefaultColorSchemeParams(c).setShowTitle(true).build().launchUrl(this, Uri.parse(full)) } catch (_: Exception) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(full)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { Say("There's no browser to open that with.") } }
 }
 fun Context.share(text: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-fun Context.copy(text: String, label: String = "Copied.") { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Steam Value Checker", text)); Say(label) }
+fun Context.copy(text: String, label: String = "Copied.") { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(Flavor.name, text)); Say(label) }
 
 // ---------- pieces ----------
 @Composable fun T(text: String, modifier: Modifier = Modifier, size: TextUnit = 14.5.sp, color: Color = P.text, bold: Boolean = false, lines: Int = Int.MAX_VALUE, align: TextAlign? = null, strike: Boolean = false) =
@@ -148,7 +148,7 @@ fun Context.copy(text: String, label: String = "Copied.") { getSystemService(Cli
 }
 
 @Composable fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, pad: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(P.panel).border(1.dp, P.line, RoundedCornerShape(18.dp)).let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(pad), content = content)
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Flavor.corner)).background(P.panel).border(1.dp, P.line, RoundedCornerShape(Flavor.corner)).let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(pad), content = content)
 
 @Composable fun Primary(text: String, modifier: Modifier = Modifier, busy: Boolean = false, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
     val on = enabled && !busy

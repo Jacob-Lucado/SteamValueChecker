@@ -15,8 +15,12 @@ android {
         applicationId = "com.lucado.svc"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.2.0"
+    }
+    // two apps from one project: what they share is in src/main, their own screens are in src/svc and src/junkies
+    flavorDimensions += "app"
+    productFlavors {
+        create("svc") { versionCode = 6; versionName = "1.2.1"; manifestPlaceholders["scheme"] = "svcapp" }
+        create("junkies") { applicationId = "com.lucado.gamejunkies"; versionCode = 1; versionName = "1.0.0"; manifestPlaceholders["scheme"] = "gjapp" }
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {

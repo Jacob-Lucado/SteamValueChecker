@@ -169,7 +169,7 @@ object Radio {
 /** The strip above the tabs while the radio's on. */
 @Composable fun RadioBar() {
     if (Radio.station == null) return
-    Row(Modifier.fillMaxWidth().background(P.panel).clickable { Nav.simple("radio", "Radio") }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(P.panel).clickable { Flavor.radio() }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(Radio.art, 40.dp); Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { T(Radio.title ?: Radio.station ?: "", bold = true, lines = 1); Small(Radio.problem ?: if (Radio.waiting) "Tuning in…" else listOfNotNull(Radio.artist, Radio.station.takeIf { it != Radio.title }).joinToString(", "), lines = 1) }
         IconButton({ Radio.stop() }) { Icon(Icons.Filled.Stop, "Stop the radio", tint = P.text) }
     }

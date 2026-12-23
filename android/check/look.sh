@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installs the app on the running emulator, walks through every screen and keeps a picture of each. Fails if the app crashes.
 set -u; mkdir -p shots; A=com.lucado.svc; M=$A/.MainActivity
-adb install -r -g app/build/outputs/apk/debug/app-debug.apk >/dev/null
+adb install -r -g app/build/outputs/apk/svc/debug/app-svc-debug.apk >/dev/null
 adb shell settings put global window_animation_scale 0; adb logcat -c
 adb shell am start -W -n $M >/dev/null; sleep 5; adb exec-out screencap -p > shots/00-welcome.png; adb shell am force-stop $A
 # the sign-in from the app's side: press the button, then come back from the browser with a code
@@ -21,6 +21,6 @@ adb exec-out screencap -p > shots/50-small-home.png; for x in Deals/wishlist Dea
 adb shell settings put system font_scale 1.0; adb shell wm size 2560x1600; adb shell wm density 320; adb shell am force-stop $A; start 7
 adb exec-out screencap -p > shots/60-tablet-home.png; for x in Deals/wishlist Library/stats; do go "$x" "61-tablet-${x//\//-}"; done; go game/01900000-aaaa-bbbb-cccc-000000000000 62-tablet-game 4
 # the shrunken build people install: does it open, sign in as far as the browser, and stay up?
-adb shell wm size reset; adb shell wm density reset; adb uninstall $A >/dev/null; adb install -r -g app/build/outputs/apk/release/app-release.apk >/dev/null
+adb shell wm size reset; adb shell wm density reset; adb uninstall $A >/dev/null; adb install -r -g app/build/outputs/apk/svc/release/app-svc-release.apk >/dev/null
 adb shell am start -W -n $M >/dev/null; sleep 6; adb exec-out screencap -p > shots/70-release.png; adb shell am start -W -a android.intent.action.VIEW -d "svcapp://signed-in?code=not-a-real-code" >/dev/null; sleep 3; adb exec-out screencap -p > shots/71-release-badcode.png; adb shell pidof $A > shots/release-pid.txt
 adb logcat -d -s AndroidRuntime:E | tee shots/crashes.txt; ! grep -q "$A" shots/crashes.txt

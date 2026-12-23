@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "code": 1,
+  "size": 3117887,
+  "sha256": "fff142830f6d4ee6a65f540402df6b34e65e18d8a2167c434f3da541e806119c",
+  "published": "2026-12-23",
+  "android": 8,
+  "notes": [
+    "The first version: your timeline, posts with pictures, polls and clips, messages, squads with voice, crews, shelves, trophies, ratings and runs.",
+    "Notifications for replies, messages and squads that are about to start.",
+    "Over 100 radio stations that keep playing with your screen off."
+  ]
+}

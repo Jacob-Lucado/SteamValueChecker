@@ -1,15 +1,17 @@
 name: Android app
 
-# Builds the app and looks at every screen on an emulator. Run by hand, or by pushing to the android-check branch.
+# Builds both apps (Steam Value Checker and Game Junkies) and looks at every screen on an emulator. Run by hand, or by pushing to the android-check branch.
 on:
   workflow_dispatch:
+    inputs:
+      app: { description: Which app to look at, type: choice, options: [svc, junkies], default: svc }
   push:
     branches: [android-check]
 
 jobs:
   look:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -21,6 +23,7 @@ jobs:
       - name: Build
         working-directory: android
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" >/dev/null; gradle assembleDebug assembleRelease -q
+      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
       - name: Let the emulator use the hardware
         run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -30,7 +33,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: android
-          script: (node check/standin.mjs >/dev/null 2>&1 & echo $! > /tmp/standin.pid); sleep 2; bash check/look.sh; r=$?; kill $(cat /tmp/standin.pid); exit $r
+          script: (node check/standin.mjs >/dev/null 2>&1 & echo $! > /tmp/standin.pid); (node check/junkies.mjs >/tmp/gj.log 2>&1 & echo $! > /tmp/gj.pid); sleep 9; tail -3 /tmp/gj.log; if [ "${{ inputs.app }}" = "junkies" ]; then bash check/look-junkies.sh; else bash check/look.sh; fi; r=$?; kill $(cat /tmp/standin.pid) $(cat /tmp/gj.pid); exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: android/shots }

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 const WEB = new URL("../web/", import.meta.url);
 const FILES = { "app.js": "text/javascript; charset=utf-8", "admin.js": "text/javascript; charset=utf-8", "dark.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8", "mark.svg": "image/svg+xml", "share.jpg": "image/jpeg" };
+const APP = new URL("../app/", import.meta.url);
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 export function createJunkiesPages({ api, db, origin, resolveArt, authorCard }) {
@@ -14,7 +15,7 @@ export function createJunkiesPages({ api, db, origin, resolveArt, authorCard }) 
     }
     const text = (status, body) => ({ status, body, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     const BASE = { title: "Game Junkies: the social network for people who can't stop playing", desc: "Post, share and argue about games. Your shelves, trophies, playtime and 100% clears fill themselves in from Steam.", img: "/junkies/_/share.jpg" };
-    const PAGES = { discover: ["Discover games", "What everyone here is playing, wanting and rating, next to Steam's own charts."], arcade: ["The arcade", "Your rap sheet, your top nine, a taste match with a friend and a new game to guess every day."], squads: ["Squads", "Find people to play with tonight, or start a squad and fill the spots."], crews: ["Crews", "Your people, your games and a place to talk."], deals: ["Deals", "Your wishlist on sale, free games, bundles and keys, checked against every store."], runs: ["Runs", "Pick a game, pick a date, and let Steam keep score."], boards: ["Leaderboards", "The rarest trophies, the most 100% clears and the busiest week."] };
+    const PAGES = { discover: ["Discover games", "What everyone here is playing, wanting and rating, next to Steam's own charts."], arcade: ["The arcade", "Your rap sheet, your top nine, a taste match with a friend and a new game to guess every day."], app: ["The Android app", "Game Junkies on your phone: your timeline, messages, squads with voice, shelves and trophies. Free, straight from the site."], squads: ["Squads", "Find people to play with tonight, or start a squad and fill the spots."], crews: ["Crews", "Your people, your games and a place to talk."], deals: ["Deals", "Your wishlist on sale, free games, bundles and keys, checked against every store."], runs: ["Runs", "Pick a game, pick a date, and let Steam keep score."], boards: ["Leaderboards", "The rarest trophies, the most 100% clears and the busiest week."] };
 
     async function describe(parts) {
         const [a, b] = parts;
@@ -38,6 +39,11 @@ export function createJunkiesPages({ api, db, origin, resolveArt, authorCard }) 
             const f = await file(name).catch(() => null); if (!f) return text(404, "Not found");
             const same = req.headers["if-none-match"] === `"${f.tag}"`;
             return { status: same ? 304 : 200, body: same ? "" : f.body, headers: { "Content-Type": FILES[name], ETag: `"${f.tag}"`, "Cache-Control": url.searchParams.get("v") === f.tag ? "public, max-age=31536000, immutable" : "no-cache" } };
+        }
+        // the Android app comes straight from here
+        if (path === "app/latest" || path === "app/download") {
+            const f = await readFile(new URL(path === "app/latest" ? "latest.json" : "gamejunkies.apk", APP)).catch(() => null); if (!f) return text(404, "Not here yet");
+            return { status: 200, body: f, headers: path === "app/latest" ? { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-cache" } : { "Content-Type": "application/vnd.android.package-archive", "Cache-Control": "no-cache", "Content-Disposition": 'attachment; filename="GameJunkies.apk"' } };
         }
         // Today's puzzle picture, under a name that gives nothing away.
         if (path === "daily.jpg") {

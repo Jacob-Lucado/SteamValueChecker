@@ -54,11 +54,6 @@ import coil3.request.crossfade
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-class SvcApp : Application(), SingletonImageLoader.Factory {
-    override fun onCreate() { super.onCreate(); Api.start(this); themeChoice = Api.theme; Alerts.channel(this); if (Api.signedIn) Alerts.schedule(this) }
-    override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context).components { add(OkHttpNetworkFetcherFactory(callFactory = { Api.http })) }.crossfade(true).build()
-}
-
 class MainActivity : ComponentActivity() {
     private val inbox = MutableStateFlow<Intent?>(null)
 

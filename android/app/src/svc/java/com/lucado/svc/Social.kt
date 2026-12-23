@@ -59,12 +59,6 @@ private val reacts = listOf("👍", "🔥", "😂", "🎮", "❤️", "😮")
         Composer(text, { text = it.take(500) }, "Write a reply", busy) { go.act(null, { busy = it }) { Api.post("/api/social/post", obj("body" to text, "parent" to id)); text = ""; l.reload() } }
     } }
 
-/** The box at the bottom of a conversation. */
-@Composable fun Composer(text: String, set: (String) -> Unit, hint: String, busy: Boolean, send: () -> Unit) = Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
-    OutlinedTextField(text, set, Modifier.weight(1f), placeholder = { Text(hint, color = P.muted) }, maxLines = 5, shape = RoundedCornerShape(16.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = P.line, focusedBorderColor = P.accent, unfocusedContainerColor = P.panel, focusedContainerColor = P.panel))
-    Spacer(Modifier.width(8.dp)); Primary("Send", busy = busy, enabled = text.isNotBlank(), onClick = send)
-}
-
 @Composable private fun Servers() { val l = rememberLoad("/api/social/servers"); val ctx = LocalContext.current; val go = rememberCoroutineScope()
     Feed(l) { d -> many(d.list("servers"), { it.s("id") ?: it.hashCode() }) { s -> Panel { T(s.s("name") ?: "", bold = true, size = 16.sp); Small(listOfNotNull(s.i("members").takeIf { it > 0 }?.let { plural(it, "member") }, s.i("active").takeIf { it > 0 }?.let { "$it active this week" }).joinToString(", ")); s.s("about")?.let { T(it, Modifier.padding(top = 6.dp), lines = 4) }
         if (s.b("member") || s.s("invite") != null) FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp)) { if (s.b("member")) { Pill("You're in", P.good, Modifier.align(Alignment.CenterVertically)); val ready = (s.l("nextBump") ?: 0) <= System.currentTimeMillis(); Second("Bump", enabled = ready) { go.act("Bumped to the top.") { Api.post("/api/social/bump", obj("guild" to s.s("id"))); l.reload() } } } else if (s.s("invite") != null) Primary("Join on Discord") { ctx.web(s.s("invite")) } } } } }

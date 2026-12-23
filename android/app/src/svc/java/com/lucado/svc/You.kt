@@ -28,11 +28,6 @@ import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.util.TimeZone
 
-@Composable private fun Item(icon: ImageVector, title: String, sub: String? = null, badge: Int = 0, web: Boolean = false, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-    Icon(icon, null, tint = P.accent); Column(Modifier.weight(1f).padding(horizontal = 14.dp)) { T(title, size = 15.5.sp); if (sub != null) Small(sub, lines = 2) }
-    if (badge > 0) Badge(Modifier.padding(end = 8.dp)) { Text("$badge") }; Icon(if (web) Icons.AutoMirrored.Outlined.OpenInNew else Icons.AutoMirrored.Filled.KeyboardArrowRight, if (web) "Opens the site" else null, Modifier.size(if (web) 17.dp else 24.dp), P.muted)
-}
-
 @Composable fun YouScreen(me: Loader) { val ctx = LocalContext.current; val go = rememberCoroutineScope(); val prof = rememberLoad("/api/profile"); var ask by remember { mutableStateOf(false) }; val o = Nav::simple
     Feed(me) { d -> val u = d.o("user")
         one { Panel { Row(verticalAlignment = Alignment.CenterVertically) { Face(u?.s("avatar"), u?.s("username") ?: "?", 60.dp); Column(Modifier.weight(1f).padding(start = 14.dp)) { T(u?.s("username") ?: "", size = 20.sp, bold = true, lines = 1); Small("${plural(d.i("library"), "game")}, ${count(d.i("games"))} on the wishlist") } }
@@ -55,9 +50,6 @@ import java.util.TimeZone
     LaunchedEffect(l.data) { val top = l.data?.list("items")?.maxOfOrNull { it.l("id") ?: 0 }; if (top != null) Api.seen = maxOf(Api.seen, top); if ((l.data?.i("unread") ?: 0) > 0) try { Api.post("/api/notifications/read"); Api.get("/api/me") } catch (_: ApiError) { } }
     Feed(l) { d -> val list = d.list("items"); if (list.isEmpty()) one { Empty("Nothing yet", "Sale alerts, free games and replies all land here, even when a Discord message doesn't get through.") }
         many(list, { it.i("id") }) { n -> Panel(onClick = n.s("url")?.let { u -> { openLink(ctx, u) } }) { Row { Column(Modifier.weight(1f)) { T(n.s("title") ?: "", bold = !n.b("read"), size = 15.5.sp); n.s("body")?.let { Small(plain(it), Modifier.padding(top = 3.dp), lines = 5) } }; Small(ago(n.l("at")), Modifier.padding(start = 12.dp)) } } } } }
-
-/** Discord's own marks (**bold**, links) mean nothing here. */
-fun plain(s: String) = s.replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1").replace(Regex("\\*\\*|__|`|~~"), "").replace(Regex("<t:(\\d+)(:\\w)?>")) { day(it.groupValues[1].toLong() * 1000) }.replace(Regex("<[@#&!:][^>]*>"), "").trim()
 
 /** Links inside the site open the matching screen when the app has one. */
 fun openLink(ctx: android.content.Context, url: String) {
@@ -95,8 +87,6 @@ fun openLink(ctx: android.content.Context, url: String) {
         if (hit.isEmpty()) one { Empty("No answer for that yet", "Ask in live chat and someone will help.", "Open live chat") { Nav.simple("chat", "Live chat") } }
         for ((id, name) in named) { val g = hit.filter { it.s("group") == id }; if (g.isEmpty()) continue; one { Head(name) }; many(g) { f -> val on = open == f.s("id"); Panel(onClick = { open = if (on) "" else f.s("id") ?: "" }) { T(f.s("q") ?: "", bold = true); if (on) { T(f.s("a") ?: "", Modifier.padding(top = 8.dp)); f.optJSONArray("link")?.let { k -> TextButton({ openLink(ctx, k.optString(1)) }) { Text(k.optString(0)) } }; Row(verticalAlignment = Alignment.CenterVertically) { Small("Did that help?"); for ((t, yes) in listOf("Yes" to true, "No" to false)) TextButton({ open = ""; go.act("Thanks.") { Api.post("/api/public/faq/vote", obj("id" to f.s("id"), "yes" to yes)) } }) { Text(t) } } } } } }
     } }
-
-@Composable private fun Bubble(mine: Boolean, who: String?, text: String, at: Long?) = Row(Modifier.fillMaxWidth(), if (mine) Arrangement.End else Arrangement.Start) { Column(Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(if (mine) P.accent.copy(alpha = .22f) else P.panel).padding(horizontal = 14.dp, vertical = 10.dp)) { if (!mine && who != null) T(who, size = 12.5.sp, bold = true, color = P.accent); androidx.compose.foundation.text.selection.SelectionContainer { T(text, size = 15.sp) }; if (at != null) Small(ago(at)) } }
 
 @Composable private fun LiveChat() { val go = rememberCoroutineScope(); val msgs = remember { mutableStateListOf<JSONObject>() }; var st by remember { mutableStateOf<JSONObject?>(null) }; var text by rememberSaveable { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }; var tick by remember { mutableIntStateOf(0) }; var err by remember { mutableStateOf<String?>(null) }; var rated by remember { mutableIntStateOf(0) }; val list = rememberLazyListState(); val owner = LocalLifecycleOwner.current
     LaunchedEffect(tick) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { try { val r = Api.get("/api/public/live?page=app&after=" + (msgs.lastOrNull()?.i("id") ?: 0), false); st = r; err = null; val have = msgs.map { it.i("id") }.toSet(); msgs.addAll(r.list("messages").filter { it.i("id") !in have }) } catch (e: ApiError) { err = e.message }; delay(if (msgs.isEmpty()) 8000 else 3000) } } }

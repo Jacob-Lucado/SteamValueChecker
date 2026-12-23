@@ -36,7 +36,7 @@ var themeChoice by mutableStateOf("dark")
     val t = Typography()
     CompositionLocalProvider(LocalPaint provides p) {
         MaterialTheme(colorScheme = c, typography = t.copy(
-            headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold), titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold), titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+            headlineMedium = TextStyle(fontFamily = Flavor.display, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold), titleLarge = TextStyle(fontFamily = Flavor.display, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold), titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
             bodyMedium = TextStyle(fontSize = 14.5.sp, lineHeight = 21.sp), bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp), labelLarge = TextStyle(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)), content = content)
     }
 }
