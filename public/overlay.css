@@ -321,3 +321,15 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 .ov[data-style="handheld"] .reels i:last-child { position: absolute; right: 18px; top: 50%; width: 70px; height: 70px; margin-top: -35px; background: radial-gradient(circle at 74% 26%, #c2274f 0 15px, transparent 16px), radial-gradient(circle at 26% 74%, #c2274f 0 15px, transparent 16px); }
 .ov[data-style="handheld"] .prog { left: 116px; right: 116px; bottom: 30px; height: 4px; background: rgba(20, 48, 26, .25); z-index: 2; } .ov[data-style="handheld"] .prog i { background: #14301a; }
 .ov[data-style="handheld"] .next { display: none; }
+
+/* ===== On the beat ===== */
+/* --beat goes from 1 to 0 after every kick (vizkit.js). "scale" and "rotate" are separate from transform, so they don't fight the entrances */
+.art-wrap { scale: calc(1 + var(--beat, 0) * .05); }
+.ov[data-style="ring"] .art-wrap, .ov[data-style="poster"] .art-wrap, .ov[data-style="square"] .art-wrap, .ov[data-style="polaroid"] .art-wrap { scale: none; }
+.ov[data-style="poster"] .art, .ov[data-style="square"] .art, .ov[data-style="polaroid"] .art { scale: calc(1 + var(--beat, 0) * .06); }
+.ov[data-style="compact"] .card, .ov[data-style="poster"] .card, .ov[data-style="ticker"] .card { box-shadow: var(--shadow), 0 0 calc(4px + var(--beat, 0) * 26px) calc(var(--beat, 0) * 2px) color-mix(in srgb, var(--accent) calc(var(--beat, 0) * 75%), transparent); }
+.ov[data-style="ticker"] .card { border-left-color: color-mix(in srgb, var(--accent), #fff calc(var(--beat, 0) * 70%)); }
+.ov[data-style="polaroid"] .card { rotate: calc(-2.5deg + var(--beat, 0) * 1.6deg); }
+.ov[data-style="minimal"] .art-wrap { box-shadow: 0 8px 22px rgba(0, 0, 0, .35), 0 0 0 calc(var(--bass, 0) * 5px) color-mix(in srgb, var(--accent) 55%, transparent), 0 0 calc(var(--beat, 0) * 30px) var(--accent); }
+.ov[data-style="headline"] .title { scale: calc(1 + var(--beat, 0) * .03); transform-origin: left center; }
+.ov[data-style="headline"] .label { filter: brightness(calc(1 + var(--beat, 0) * .45)); }

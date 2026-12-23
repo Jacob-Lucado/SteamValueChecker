@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.327", date: "2026-12-23", title: "Everything moves on the beat", items: [
+        "**Four new 3D scenes:** a beating heart, a solar eclipse, a honeycomb that fills with honey, and a laser harp. That makes 73.",
+        "**Now playing cards feel the kick:** covers bounce, borders glow and the Polaroid tilts, even on looks with no visualizer.",
+        "**Lyrics too:** the line being sung bounces with the song. You can turn it off with Move with the beat.",
+    ] },
     { version: "2026.12.326", date: "2026-12-23", title: "Overlays that really feel the music", items: [
         "**Stronger reactions:** every music overlay moves more with the song, and picks up kicks in loud songs it used to miss.",
         "**Your call:** set Reaction to the music to Gentle, Normal or Strong for the now playing card, visualizer, pet and camera frame.",

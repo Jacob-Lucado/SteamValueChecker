@@ -149,7 +149,7 @@
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     while (vq.length && vq[0].at <= now) { const f = vq.shift(); for (let b = 0; b < BANDS; b++) aim[b] = f.v[b] / 255; vFresh = now; }
     const live = now - vFresh < 700 && song.playing;
-    VizKit.smooth(cur, aim, live);
+    VizKit.smooth(cur, aim, live, now); VizKit.pulse(root, cur, now); // every look moves on the beat, even the ones with no visualizer
     // the three little bars by "Now playing" follow the song too
     root.classList.toggle("hear", live); if (live) [1, 6, 13].forEach((b, i) => { eq.children[i].style.transform = `scaleY(${(0.16 + Math.max(cur[b], cur[b + 2]) * 0.84).toFixed(2)})`; });
     ctx.clearRect(0, 0, w, h);

@@ -18,17 +18,19 @@ Now playing, lyrics, the pet and chat crew, the hype meter, song votes, request 
 
 ## Now playing card
 
-The song, artist and cover, with a progress bar and a live visualizer. **23 looks**, including Card, Spinning record, Neon, Poster, Blurred cover, Beat ring, Capsule, Split, Cassette, Island, Polaroid, Glitch, Old TV and Headline (big type, no card). 16 color palettes or colors from each song's cover, 13 visualizer shapes, a small box that says where the song is from, any corner, and it can pop up for each new song or stay up.
+The song, artist and cover, with a progress bar and a live visualizer. **27 looks**, including Card, Spinning record, Neon, Poster, Blurred cover, Beat ring, Capsule, Split, Cassette, Island, Polaroid, Glitch, Old TV and Headline (big type, no card). 16 color palettes or colors from each song's cover, 18 visualizer shapes, a small box that says where the song is from, any corner, and it can pop up for each new song or stay up. Every look moves on the beat: covers bounce, borders glow and the Polaroid tilts. Turn the visualizer off to keep it still.
 
 ## Synced lyrics
 
 The words to whatever's playing, in time with the song. It follows pauses and skips, and fades away for instrumentals or songs without lyrics. Seven styles: scrolling list, karaoke fill, subtitles, words that pop in, neon sign, typewriter and wave. Pick the colors, font, size and position, and nudge the timing if it's early or late. Lyrics come from LRCLIB, a free, open lyrics library.
 
+The line being sung bounces on the beat. Untick **Move with the beat** if you'd rather it sat still, then copy the link again.
+
 ## Full-screen visualizer
 
-A whole-screen visualizer for a "Just chatting" or BRB scene, with 69 scenes. Fifty-one are 3D (wormhole, black hole, neon city, lightning storm, liquid metal, your cover shattering into tiles and more), and the rest are flat and light on the PC (orbit, synthwave horizon, tunnel, warp speed, aurora, fireworks on the beat and more). It moves to the music you actually hear: Streamify sends the sound levels straight from your PC, so it's in step with the song.
+A whole-screen visualizer for a "Just chatting" or BRB scene, with 73 scenes. Fifty-five are 3D (wormhole, black hole, neon city, lightning storm, liquid metal, your cover shattering into tiles and more), and the rest are flat and light on the PC (orbit, synthwave horizon, tunnel, warp speed, aurora, fireworks on the beat and more). It moves to the music you actually hear: Streamify sends the sound levels straight from your PC, so it's in step with the song.
 
-**Too calm or too wild?** Set **Reaction to the music** to Gentle, Normal or Strong. The visualizer, pet and camera frame share it, and the now playing card has its own. Copy the link again after you change it.
+**Too calm or too wild?** Set **Reaction to the music** to Gentle, Normal or Strong. The visualizer, lyrics, pet and camera frame share it, and the now playing card has its own. Copy the link again after you change it.
 
 ## Music pet and chat crew
 

@@ -12,7 +12,7 @@
     pos: pick("pos", ["bottom", "middle", "top"], "bottom"), align: pick("align", ["center", "left", "right"], "center"),
     size: Math.max(2, Math.min(14, Number(q.get("size")) || 6)), lines: Math.max(3, Math.min(9, Number(q.get("lines")) || 5)),
     card: q.get("card") === "1", solid: q.get("bg") === "solid", offset: Math.max(-5000, Math.min(5000, Number(q.get("offset")) || 0)),
-    font: pick("font", ["sans", "rounded", "serif", "mono", "display"], "sans"), credit: q.get("credit") !== "0"
+    font: pick("font", ["sans", "rounded", "serif", "mono", "display"], "sans"), credit: q.get("credit") !== "0", beat: q.get("beat") !== "0"
   };
   const FONTS = { sans: 'Inter,"Segoe UI",system-ui,sans-serif', rounded: 'Nunito,"Arial Rounded MT Bold","Segoe UI",system-ui,sans-serif', serif: 'Georgia,"Times New Roman",serif',
     mono: 'Consolas,"Cascadia Mono","Courier New",monospace', display: 'Impact,"Arial Black","Segoe UI Black",sans-serif' };
@@ -109,6 +109,7 @@
       { id: "demo1", title: "City Lights", artist: "Demo Reel", words: ["Headlights paint the avenue", "Every color running through", "Turn it up and let it ride", "We don't need a place to hide", "Neon rain on window glass", "Hold the moment, let it last", "Turn it up and let it ride", "Sing it loud with me tonight"] },
       { id: "demo2", title: "Paper Planes", artist: "Demo Reel", words: ["Folded wishes in my hand", "Throw them high and watch them land", "Over rooftops, over trees", "Carried off on summer breeze", "One for you and one for me", "Fly as far as you can see"] }
     ];
+    if (cfg.beat) VizKit.listen(body, null, { demo: true, playing: () => clock.playing });
     let n = 0;
     const next = () => {
       const s = SONGS[n++ % SONGS.length], step = 2600;
@@ -118,7 +119,9 @@
     };
     next();
   } else if ((cfg.sfy || cfg.token) && window.EventSource) {
-    const es = VizKit.live(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}`);
+    const es = VizKit.live(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}${cfg.beat ? "&viz=1" : ""}` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}${cfg.beat ? "&viz=1" : ""}`);
+    // the words move with the music
+    if (cfg.beat) VizKit.listen(body, es, { local: Boolean(cfg.sfy), port: q.get("lp"), delay: cfg.sfy ? 260 : 200, playing: () => clock.playing });
     es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } });
   }
 })();

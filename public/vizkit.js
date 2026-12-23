@@ -245,6 +245,33 @@
     if (m.hit) { m.last = now; m.ready = false; }
   }
   const beat = cur => Boolean(ears.get(cur)?.hit);
+  /** Hands the song's pulse to the stylesheet: --beat jumps to 1 on a kick and fades, --bass follows the low end. */
+  function pulse(el, cur, now = performance.now()) {
+    const p = el._pulse ||= { v: 0, to: 0, at: now, a: "", b: "" }, n = clamp((now - p.at) / 16.667, 0.05, 6); p.at = now;
+    p.to = beat(cur) ? 1 : p.to * 0.9 ** n; p.v += (p.to - p.v) * ease(0.55, n);
+    const a = (p.v < 0.02 ? 0 : p.v).toFixed(2), b = energy(cur, 0, 4).toFixed(2);
+    if (a !== p.a) el.style.setProperty("--beat", p.a = a); if (b !== p.b) el.style.setProperty("--bass", p.b = b);
+  }
+  /** Ears for an overlay with no visualizer of its own: takes the same live feed and keeps the pulse going on el. */
+  function listen(el, es, { local = false, port, delay = 200, playing = () => true, demo = false } = {}) {
+    const cur = new Float32Array(24), aim = new Float32Array(24); let q = [], last = -1, lastM = 0, fresh = 0, realAt = 0;
+    const near = local ? localLevels(v => { for (let b = 0; b < 24; b++) aim[b] = v[b] / 255; fresh = realAt = performance.now(); q = []; }, port) : null;
+    es?.addEventListener("viz", ev => {
+      if (near?.fresh()) return;
+      try {
+        const m = JSON.parse(ev.data), bin = atob(m.d), at = realAt = performance.now(); if (m.m < lastM - 500 || m.f < last - 100) { q = []; last = m.f - 1; } lastM = m.m;
+        for (let i = 0; i < Math.floor(bin.length / 24); i++) { const idx = m.f + i; if (idx <= last) continue; last = idx; q.push({ at: at + idx * 1024 / 48 - m.m + delay, v: Array.from({ length: 24 }, (_, b) => bin.charCodeAt(i * 24 + b) / 255) }); }
+        if (q.length > 200) q.splice(0, q.length - 200);
+      } catch { /* skip */ }
+    });
+    const tick = () => {
+      requestAnimationFrame(tick); const now = performance.now();
+      while (q.length && q[0].at <= now) { aim.set(q.shift().v); fresh = now; }
+      if (demo && playing()) { fakeLevels(aim, now / 1000); fresh = now; }
+      smooth(cur, aim, now - fresh < 700 && playing(), now); pulse(el, cur, now);
+    };
+    requestAnimationFrame(tick);
+  }
   // A believable bounce for previews and for older apps that don't send levels.
   function fakeLevels(aim, t, strength = 1) {
     const beat = Math.abs(Math.sin(t * 3.3)) ** 6;
@@ -298,5 +325,5 @@
     return { addEventListener(name, fn) { subs.push([name, fn]); if (es) { es.addEventListener(name, hear); es.addEventListener(name, fn); } }, close() { done = true; clearInterval(watch); clearTimeout(timer); es?.close(); es = null; } };
   }
 
-  root.VizKit = { live, PALETTES, SHAPES, draw, smooth, beat, fold, fakeLevels, fromBox, coverColors, energy, alpha, sampleAt, localLevels };
+  root.VizKit = { live, PALETTES, SHAPES, draw, smooth, beat, pulse, listen, fold, fakeLevels, fromBox, coverColors, energy, alpha, sampleAt, localLevels };
 })(window);

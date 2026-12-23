@@ -56,7 +56,7 @@ body.left.s-scroll .ln{justify-content:flex-start;transform-origin:left center}
 /* wave: the line rides a gentle wave, each letter lighting in turn */
 .s-wave .c{display:inline-block;animation:wv 1.6s ease-in-out infinite}
 .s-wave .c.lit{color:var(--a)}
-@keyframes wv{0%,100%{transform:translateY(0)}50%{transform:translateY(-.9vh)}}
+@keyframes wv{0%,100%{transform:translateY(0)}50%{transform:translateY(calc(-.7vh - var(--bass,0)*1.5vh))}}
 
 #credit{position:fixed;right:1.2vh;bottom:.8vh;font:600 1.2vh Inter,"Segoe UI",sans-serif;color:rgba(255,255,255,.35);opacity:0;transition:opacity .6s}
 #credit.in{opacity:1}
@@ -69,3 +69,12 @@ body.left.s-scroll .ln{justify-content:flex-start;transform-origin:left center}
 /* chroma: holographic letters with a deep 3D edge */
 .s-chroma .ln{background:linear-gradient(90deg,#ff9de6,#9ad7ff,#b6ffcf,#ffe59a,#ff9de6);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holoText 4s linear infinite,sin .5s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(.25vh .25vh 0 color-mix(in srgb,var(--b) 80%,#000)) drop-shadow(.5vh .5vh 0 color-mix(in srgb,var(--a) 60%,#000)) drop-shadow(0 1vh 2vh rgba(0,0,0,.6))}
 @keyframes holoText{to{background-position:300% 0}}
+
+/* ===== On the beat ===== */
+/* --beat goes from 1 to 0 after every kick (vizkit.js) */
+.s-scroll .ln.on,.s-single .ln,.s-karaoke .cur,.s-type .ln,.s-wave .ln,.s-chroma .ln{scale:calc(1 + var(--beat,0)*.045)}
+.s-bounce .w.now{scale:calc(1 + var(--beat,0)*.14)}
+.s-neon .ln{filter:brightness(calc(1 + var(--beat,0)*.6));scale:calc(1 + var(--beat,0)*.02)}
+.s-spotlight #stage::before{opacity:calc(.7 + var(--beat,0)*.3);scale:calc(1 + var(--bass,0)*.2)}
+body.left .ln,body.left .cur{transform-origin:left center}
+body.right .ln,body.right .cur{transform-origin:right center}
