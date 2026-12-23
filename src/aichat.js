@@ -97,7 +97,7 @@ function addStat(db, now, add) {
  */
 export function createAiChat({ db, key, rt, tools = null, keyFor = () => null, lite = null, isMain = () => false, isPlus = () => false, ownerId = null, fetchFn = fetch, now = Date.now, log = () => {} }) {
     const lastAt = new Map(); // user -> when they last asked
-    const available = Boolean(key);
+    const keyNow = () => (typeof key === "function" ? key() : key); // the owner can swap it while the bot runs
 
     /** Counts one answer against the server's day. False when the day's limit is used up. */
     function spend(guildId, ownKey) {
@@ -118,7 +118,7 @@ export function createAiChat({ db, key, rt, tools = null, keyFor = () => null, l
     const asOwn = v => (!v ? null : typeof v === "string" ? { key: v, provider: "anthropic", model: null } : v);
     /** The key, service and model to use: the server's own, or the bot's. */
     const credFor = own => (own ? { apiKey: own.key, provider: own.provider || "anthropic", model: own.model || PROVIDERS[own.provider || "anthropic"]?.defaultModel || rt.get("ai_model") }
-        : { apiKey: key, provider: rt.get("ai_provider"), model: rt.get("ai_model") });
+        : { apiKey: keyNow(), provider: rt.get("ai_provider"), model: rt.get("ai_model") });
 
     /** One question, letting the model call tools (up to a few rounds). Returns { r, model, provider, ms, used, usage } where r is the last reply. */
     async function call({ name, question, history, ctx = {}, own = null }) {
@@ -143,6 +143,7 @@ export function createAiChat({ db, key, rt, tools = null, keyFor = () => null, l
     /** { ok: true, text } or { ok: false, reason: "off" | "paused" | "blocked" | "cooldown" | "cap" | "busy" | "error" }. */
     async function answer({ guildId, userId, name = "", question, history = [], scope = {} }) {
         const own = asOwn(keyFor(guildId));
+        const available = Boolean(keyNow());
         if (!available && !own && !lite) return { ok: false, reason: "off" };
         if (!rt.get("ai_enabled")) return { ok: false, reason: "paused" };
         const boss = Boolean(ownerId) && String(userId) === String(ownerId); // the bot owner is never held back by blocks, cooldowns or caps
@@ -177,6 +178,7 @@ export function createAiChat({ db, key, rt, tools = null, keyFor = () => null, l
 
     /** For the admin page: asks one question with the current settings, ignoring limits. Says what went wrong. */
     async function test(question, ownerId = null) {
+        const available = Boolean(keyNow());
         if (!available && lite) { const t0 = now(); try { return { ok: true, text: await lite({ question, userId: String(ownerId ?? "0"), guildId: null }), model: "no AI key: the bot's own answers", ms: now() - t0, inTok: 0, outTok: 0, tools: [] }; } catch (e) { return { ok: false, error: String(e?.message ?? e).slice(0, 200) }; } }
         if (!available) return { ok: false, error: "There is no AI key on this bot." };
         try {
@@ -199,7 +201,7 @@ export function createAiChat({ db, key, rt, tools = null, keyFor = () => null, l
         } catch { return { ok: false, error: `Could not reach ${name} to check the key. Try again in a moment.` }; }
     }
 
-    return { available, lite: Boolean(lite), answer, test, checkKey };
+    return { get available() { return Boolean(keyNow()); }, lite: Boolean(lite), answer, test, checkKey };
 }
 
 /** What to say when an answer could not be given. Missing means say nothing. */

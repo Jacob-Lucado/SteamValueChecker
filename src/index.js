@@ -156,6 +156,7 @@ import { createTicketService } from "./tickets.js";
 import { createTicketInfo } from "./ticketinfo.js";
 import { faqList } from "./faq.js";
 import { createSupportAi } from "./supportai.js";
+import { createBotKey } from "./botkey.js";
 import { SA, createLiveChat, createStaffApps } from "./livechat.js";
 import { createSetupHandlers } from "./setup.js";
 import { createTicketHandlers } from "./tickethandlers.js";
@@ -820,6 +821,7 @@ client.on(Events.GuildDelete, guild => { if (guild.available !== false && !isHid
 // The AI companion. Only answers in servers where a manager turned it on, in the channel they picked (or any channel).
 const rt = createRuntimeCfg(db, { ...(cfg.aiModel ? { ai_model: cfg.aiModel } : {}), ...(PROVIDER_IDS.includes(cfg.aiProvider) ? { ai_provider: cfg.aiProvider } : {}), ai_daily_cap: cfg.aiDailyCap });
 const keyVault = cfg.keySecret ? createVault(cfg.keySecret) : null;
+const botKey = createBotKey({ db, vault: keyVault, envKey: cfg.anthropicKey, rt, check: (k, o) => ai.checkKey(k, o) });
 /** A server's own API key, decrypted, or null. */
 const serverKey = gid => {
     const c = gid ? db.getCommunity(gid) : null;
@@ -858,8 +860,8 @@ setTimeout(() => setInterval(() => {
     if (xposter.status().enabled) ops.job("x posts", async () => xposter.tick(await itad.getGiveawayList())).catch(() => {});
 }, 3 * 60_000).unref?.(), 2 * 60_000).unref?.();
 const square = createSquare({ ...squareConfig(), publicUrl: publicBase ?? "" });
-const ai = createAiChat({ db, key: cfg.anthropicKey, rt, tools: aiTools, keyFor: serverKey, lite: q => liteAnswer({ ...q, tools: aiTools }), isMain: g => mainGuild.isMain(g), isPlus: g => Boolean(db.getCommunity(g)?.ai_plus), ownerId: cfg.ownerId, log: t => console.error(`[ai] ${t}`) });
-supportAi = createSupportAi({ db, key: cfg.anthropicKey, rt, tools: aiTools, list: () => faqList(x => x !== "keyshop" || Boolean(keyShops?.open())), base: publicBase ?? "", log: t => console.error(`[live chat] ${t}`) });
+const ai = createAiChat({ db, key: () => botKey.key(), rt, tools: aiTools, keyFor: serverKey, lite: q => liteAnswer({ ...q, tools: aiTools }), isMain: g => mainGuild.isMain(g), isPlus: g => Boolean(db.getCommunity(g)?.ai_plus), ownerId: cfg.ownerId, log: t => console.error(`[ai] ${t}`) });
+supportAi = createSupportAi({ db, key: () => botKey.key(), rt, tools: aiTools, list: () => faqList(x => x !== "keyshop" || Boolean(keyShops?.open())), base: publicBase ?? "", log: t => console.error(`[live chat] ${t}`) });
 const guideThrottle = createGuideThrottle();
 /** A how-to question gets a step by step guide from the bot itself. Returns true when it answered. */
 async function guideReply(m, c) {
@@ -1507,7 +1509,7 @@ const dashboard = createDashboard({ keyShops, ticketInfo, live, staffApps, forms
         const inv = await ch.createInvite({ maxAge: 3600, maxUses: 1, unique: true, reason: "Bot owner asked for an invite from the dashboard" });
         return inv.url;
     },
-    guildList: () => client.guilds.cache.map(g => ({ id: g.id, name: g.name, icon: g.icon ?? null, members: humanCount(g), boosts: g.premiumSubscriptionCount ?? 0 })), lfg, pact, pledge, calendar, community, moderation, automod, membersIntent: () => MEMBERS_INTENT, rt, ai, config: { ...d, steamApiKey: cfg.steamApiKey, backupDir: cfg.backupDir, creator: cfg.creator, clientId: cfg.clientId, ownerId: cfg.ownerId, trustProxy: cfg.trustProxy, aiAvailable: Boolean(cfg.anthropicKey), aiKey: cfg.anthropicKey, aiLite: true, aiKeyVault: keyVault, mainGuild, aiCheckKey: (k, o) => ai.checkKey(k, o), aiPhrase: CONTENT_INTENT, aiDailyCap: cfg.aiDailyCap }, log: (m, level = "activity") => (level === "error" ? console.error(`[dashboard] ${m}`) : level === "warn" ? console.warn(`[dashboard] ${m}`) : console.log(`${ACTIVITY}[dashboard] ${m}`)) });
+    guildList: () => client.guilds.cache.map(g => ({ id: g.id, name: g.name, icon: g.icon ?? null, members: humanCount(g), boosts: g.premiumSubscriptionCount ?? 0 })), lfg, pact, pledge, calendar, community, moderation, automod, membersIntent: () => MEMBERS_INTENT, rt, ai, config: { ...d, steamApiKey: cfg.steamApiKey, backupDir: cfg.backupDir, creator: cfg.creator, clientId: cfg.clientId, ownerId: cfg.ownerId, trustProxy: cfg.trustProxy, get aiAvailable() { return Boolean(botKey.key()); }, get aiKey() { return botKey.key(); }, botKey, aiLite: true, aiKeyVault: keyVault, mainGuild, aiCheckKey: (k, o) => ai.checkKey(k, o), aiPhrase: CONTENT_INTENT, aiDailyCap: cfg.aiDailyCap }, log: (m, level = "activity") => (level === "error" ? console.error(`[dashboard] ${m}`) : level === "warn" ? console.warn(`[dashboard] ${m}`) : console.log(`${ACTIVITY}[dashboard] ${m}`)) });
     arcadeFinish = dashboard.arcadeFinish;
     dashboard.listen().then(a => { console.log(`Dashboard listening on ${a.address}:${a.port} (public address ${d.publicUrl})`); setTimeout(() => pingIndexNow({ origin: new URL(d.publicUrl).origin, db }), 30_000).unref(); })
         .catch(err => console.error(`[dashboard] could not start: ${err.message}`));

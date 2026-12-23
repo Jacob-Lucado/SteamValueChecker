@@ -11,7 +11,8 @@ import { endOfDayEastern, supporterUntil } from "../supporters.js";
 import { freeArt, ideaStatusEmbed } from "../render.js";
 import { groupErrors, readEvents } from "../adminlog.js";
 import { isHidden } from "../hidden.js";
-import { listModels } from "../aiproviders.js";
+import { listModels, providerList, PROVIDERS } from "../aiproviders.js";
+import { UserError as KeyError } from "../errors.js";
 import { randomUUID } from "node:crypto";
 import { refreshRequest, removeRequestPosts } from "../requestsync.js";
 import * as xposterText from "../xposter.js";
@@ -334,7 +335,7 @@ export function createAdminExtraRoutes(ctx) {
             for (const id of view.blockedServers) row(id);
             for (const m of db.listMetaPrefix("aiday:")) row(m.key.slice(6));
             const servers = [...rows.values()].map(r => ({ ...r, on: Boolean(r.on), ownKey: Boolean(r.ownKey), plus: Boolean(r.plus), interested: Boolean(r.interested), main: Boolean(r.main), used: aiUsedToday(db, r.id), cap: rt.serverCap(r.id), blocked: rt.isServerBlocked(r.id) })).sort((a, b) => b.used - a.used || String(a.name).localeCompare(String(b.name)));
-            return { ...view, lite: config.aiLite !== false, available: Boolean(config.aiAvailable), phrase: Boolean(config.aiPhrase), stats: aiStats(db, 14), servers, lastError: db.getMeta("ai:lasterr") ?? null };
+            return { ...view, lite: config.aiLite !== false, available: Boolean(config.aiAvailable), key: config.botKey ? { ...config.botKey.info(), providers: providerList() } : null, phrase: Boolean(config.aiPhrase), stats: aiStats(db, 14), servers, lastError: db.getMeta("ai:lasterr") ?? null };
         },
         "POST /api/admin/ai/block": async (req, body) => {
             if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can do this.");
@@ -353,8 +354,20 @@ export function createAdminExtraRoutes(ctx) {
             if (body.plus !== undefined) db.setCommunity(id, { ai_plus: body.plus ? 1 : 0 });
             return { ok: true };
         },
-        "POST /api/admin/ai/models": async (req) => {
+        // The key goes in and never comes back out: the panel only ever shows its last four characters.
+        "POST /api/admin/ai/key": async (req, body) => {
+            const s = session(req); if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can do this.");
+            if (!config.botKey || !rt) throw new HttpError(503, "Keys can't be saved here.");
+            const provider = PROVIDERS[body.provider] ? String(body.provider) : "anthropic";
+            try {
+                if (body.clear) { db.logAudit({ actor: s.userId, action: "ai key", target: null, detail: "removed" }); return config.botKey.clear(); }
+                const r = await config.botKey.save({ provider, value: body.key, model: body.model });
+                db.logAudit({ actor: s.userId, action: "ai key", target: null, detail: `set for ${PROVIDERS[provider].label}, ${r.model}` }); return r;
+            } catch (e) { if (e instanceof KeyError) throw new HttpError(400, e.message); throw e; }
+        },
+        "POST /api/admin/ai/models": async (req, body) => {
             if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can do this.");
+            if (body?.key && config.botKey) { const provider = PROVIDERS[body.provider] ? String(body.provider) : "anthropic"; try { return { provider, models: await config.botKey.models(provider, String(body.key).trim()) }; } catch (e) { if (e instanceof KeyError) throw new HttpError(400, e.message); throw e; } }
             if (!rt || !config.aiKey) throw new HttpError(400, "The bot has no AI key yet.");
             const provider = rt.get("ai_provider");
             const r = await listModels({ provider, apiKey: config.aiKey }).catch(() => ({ ok: false, status: 0, error: "could not be reached" }));

@@ -118,5 +118,11 @@ export function faqTop(page, list = FAQ) {
     return [...near, ...rest].slice(0, 4).map(f => f.q);
 }
 
+/** The entries closest to what someone wrote, so the AI gets a short list. All of them when nothing stands out, as in another language. */
+export function faqNear(text, list, n = 9) {
+    const mine = words(text), by = list.map(f => { const q = words(f.q), a = words(f.a); let s = f.match.test(plain(text)) ? 3 : 0; for (const w of mine) s += q.has(w) ? 2 : a.has(w) ? 1 : 0; return [f, s]; }).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+    return by.length < 2 ? list : by.slice(0, n).map(x => x[0]);
+}
+
 /** The list as plain text for the AI helper. */
 export const faqText = (list, base = "") => list.map(f => `Q: ${f.q}\nA: ${f.a.replace(/\n+/g, " ")}${f.link ? ` (${f.link[0]}: ${base}${f.link[1]})` : ""}`).join("\n\n");

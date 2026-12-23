@@ -1177,7 +1177,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
         return g;
     }
 
-    const cd = community ? createCommunityDash({ db, rest, community, membersIntent, rt, ai: { available: Boolean(config.aiAvailable), phrase: Boolean(config.aiPhrase), vault: config.aiKeyVault ?? null, lite: config.aiLite !== false, listModels: config.aiListModels ?? null, isMain: g => Boolean(config.mainGuild?.isMain(g)), checkKey: config.aiCheckKey ?? null }, botId: config.clientId, publicUrl: config.publicUrl, ...(emojigg ? { emojigg, fetchImpl: emojigg.fetchImpl ?? globalThis.fetch } : {}) }) : null;
+    const cd = community ? createCommunityDash({ db, rest, community, membersIntent, rt, ai: { get available() { return Boolean(config.aiAvailable); }, phrase: Boolean(config.aiPhrase), vault: config.aiKeyVault ?? null, lite: config.aiLite !== false, listModels: config.aiListModels ?? null, isMain: g => Boolean(config.mainGuild?.isMain(g)), checkKey: config.aiCheckKey ?? null }, botId: config.clientId, publicUrl: config.publicUrl, ...(emojigg ? { emojigg, fetchImpl: emojigg.fetchImpl ?? globalThis.fetch } : {}) }) : null;
     /** Community actions: the same Discord permissions as the commands. Errors from the helper become normal dashboard errors. */
     const comm = async fn => {
         if (!cd) throw new HttpError(503, "Community features are not available on this bot.");
@@ -2448,7 +2448,8 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
     hotel.attach(server);
     // Hometown: the live side of every server's town, signed in with the website's own session cookie
     // The Forge's auto-build asks the bot's own AI to design the build; without a key it uses its built-in designs.
-    const townDesigner = config.aiKey ? async prompt => {
+    const townDesigner = config.aiKey || config.botKey ? async prompt => {
+        if (!config.aiKey) return null;
         const provider = rt?.get("ai_provider") || "anthropic", model = rt?.get("ai_model") || AI_PROVIDERS[provider]?.defaultModel;
         const r = await aiChat({ provider, apiKey: config.aiKey, model, maxTokens: 3500, timeoutMs: 40_000, system: townAiPrompt(TOWN_PLOT, TOWN_PLOT, TOWN_PLOT_H),
             messages: [{ role: "user", content: `Build this: ${prompt}` }] });

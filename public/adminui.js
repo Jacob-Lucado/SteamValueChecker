@@ -585,12 +585,26 @@
           const t = r.stats[0] || {};
           const week = r.stats.slice(0, 7).reduce((a, d) => ({ answers: a.answers + d.answers, errors: a.errors + d.errors, inTok: a.inTok + d.inTok, outTok: a.outTok + d.outTok }), { answers: 0, errors: 0, inTok: 0, outTok: 0 });
           const status = h("div", { class: "grid" },
-            tile("API key", r.available ? "Set" : "Coming soon", r.available ? "The bot can reach the AI provider." : "No key yet, so servers get the bot's own answers for prices, free games, wishlist and library. Add the AI_API_KEY secret to switch the full AI on."),
+            tile("API key", r.available ? "Set" : "Coming soon", r.available ? "The bot can reach the AI provider." : "No key yet, so servers get the bot's own answers for prices, free games, wishlist and library. Paste one below to switch the full AI on."),
             tile("“Hey AI” text", r.phrase ? "Works" : "Mentions only", r.phrase ? "Message Content intent is on." : "Turn on Message Content intent in the Developer Portal."),
             tile("Answers today", n0(t.answers), `${n0(t.errors)} failed · ${t.ms ? t.ms + " ms average" : "no timing yet"}`),
             tile("Last 7 days", n0(week.answers), `${n0(week.inTok + week.outTok)} tokens`),
             tile("Servers using it", n0(r.servers.filter(x => x.on).length), `${n0(r.blockedServers.length)} blocked · ${n0(r.blockedUsers.length)} people blocked`));
           const lastErr = r.lastError ? h("p", { class: "muted small", text: "Last problem: " + r.lastError }) : null;
+
+          // the bot's own key: paste it, pick a model or let it choose, and it's live
+          const keyPanel = () => {
+            if (!r.key) return null;
+            const who = select(r.key.providers.map(p => [p.id, p.label]), r.key.saved ? r.key.provider : "groq"), k = h("input", { type: "password", autocomplete: "off", spellcheck: "false", maxlength: "400", placeholder: "Paste the key", "aria-label": "API key" }), m = h("input", { type: "text", maxlength: "100", placeholder: "Leave empty and I'll pick a good one", "aria-label": "Model", list: "ai-key-models", autocomplete: "off" }), dl = h("datalist", { id: "ai-key-models" }), where = h("p", { class: "muted small" });
+            const tell = () => { const p = r.key.providers.find(x => x.id === who.value); where.textContent = p ? `Get a key at ${p.keyHelp}.` : ""; }; who.addEventListener("change", () => { tell(); m.value = ""; dl.replaceChildren(); }); tell();
+            const list = h("button", { class: "btn gray", type: "button", text: "Show models" }); list.addEventListener("click", () => busy(list, async () => { const x = await api("/api/admin/ai/models", { provider: who.value, key: k.value.trim() }); dl.replaceChildren(...x.models.map(v => h("option", { value: v }))); toast(`${x.models.length} models. Click the model box to pick one.`, "ok"); m.focus(); }));
+            const save = h("button", { class: "btn green", type: "button", text: "Save and switch on" }); save.addEventListener("click", () => busy(save, async () => { if (!k.value.trim()) { toast("Paste the key first.", "error"); return; } const x = await api("/api/admin/ai/key", { provider: who.value, key: k.value.trim(), model: m.value.trim() }); k.value = ""; toast(x.note || `It works. Using ${x.model}.`, "ok"); load(); }));
+            const gone = r.key.saved ? h("button", { class: "btn gray", type: "button", text: "Remove this key" }) : null; gone?.addEventListener("click", () => busy(gone, async () => { await api("/api/admin/ai/key", { clear: true }); toast("Key removed.", "ok"); load(); }));
+            const label = (r.key.providers.find(p => p.id === r.key.provider) || {}).label || r.key.provider;
+            return h("div", { class: "panel" }, h("h3", { text: "Your AI key" }), h("p", { text: r.key.saved ? `Using your ${label} key ending in ${r.key.last4}, with ${r.key.model}.` : r.key.fromServer ? "Using the key from the server's settings. Paste one here to use that instead." : "No key yet." }),
+              h("p", { class: "muted small", text: "Runs the live chat helper, Hey AI on Discord and the town designer. It's stored encrypted and never shown again. It gets tried before it's saved, and it works right away." }),
+              r.key.canSave ? h("div", {}, h("label", { text: "Service" }), who, h("label", { text: "Key" }), k, where, h("label", { text: "Model" }), m, dl, h("div", { class: "row" }, save, list, gone)) : h("div", { class: "notice warn", text: "Keys can't be stored yet: KEY_ENCRYPTION_SECRET isn't set." }));
+          };
 
           // try it
           const q = h("input", { type: "text", maxlength: "500", placeholder: "Ask it something, like a member would", value: "What should I play after Hades?" });
@@ -639,7 +653,7 @@
           const blocked = [listPanel("Blocked people", "user", r.blockedUsers, "These people get no answers anywhere. Right-click a member in Discord with Developer Mode on to copy their ID."),
             listPanel("Blocked servers", "server", r.blockedServers, "These servers get no answers, whatever their managers choose.")];
 
-          box.replaceChildren(status, lastErr, ...settingsPanels(r, ["ai"], load), tryIt, usage, servers, ...blocked);
+          box.replaceChildren(...[status, lastErr, keyPanel(), ...settingsPanels(r, ["ai"], load), tryIt, usage, servers, ...blocked].filter(Boolean));
         }).catch(e => { box.className = ""; box.replaceChildren(h("div", { class: "notice warn", text: e.message })); });
         load();
         return [box];
