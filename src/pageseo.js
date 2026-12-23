@@ -11,9 +11,30 @@ export const PAGE_SEO = {
         alt: "Jacob Lucado, maker of Steam Value Checker, Streamify and Lucado Booster",
         html: `<h2>Projects by Jacob Lucado</h2><ul><li><a href="/">Steam Value Checker</a>: a Discord bot and site that prices your Steam library and sends sale alerts</li>
 <li><a href="/streamify">Streamify</a>: song requests and now playing overlays for Twitch streamers</li><li><a href="/booster">Lucado Booster</a>: a free game booster for Windows and Mac</li>
+<li><a href="/android">The Android app</a>: your wishlist, library and alerts on your phone</li>
 <li><a href="https://retro.steamvaluechecker.com/">Lucado Hotel</a>: a pixel hotel in your browser</li><li><a href="/creator-studio">Creator Studio</a>: server art, posts and animations</li><li><a href="/grabber">FanaticalGrabber</a>: exports your Fanatical keys</li></ul>
 <p>Everything is free. You can <a href="/tip">chip in</a> or <a href="https://x.com/twit_user69">follow Jacob on X</a>.</p>`,
         ld: [{ "@context": "https://schema.org", "@type": "Person", name: "Jacob Lucado", url: "https://steamvaluechecker.com/owner", image: "https://steamvaluechecker.com/creator.png", jobTitle: "Developer", sameAs: ["https://x.com/twit_user69", "https://www.twitch.tv/jacoblucado"] }]
+    },
+    android: {
+        title: "Steam Value Checker for Android: wishlist alerts and game prices on your phone",
+        desc: "Download the free Android app (APK). Steam wishlist price alerts, price history, free games, a key shop, what your library is worth, and a home screen widget. With simple steps to install it.",
+        alt: "Steam Value Checker for Android",
+        html: `<h2>Steam wishlist alerts and game prices on Android</h2><p>The Steam Value Checker app is free and uses the same account as the site. It isn't on the Play Store, so you download the APK here.</p>
+<ul><li>Your wishlist with today's prices, the lowest price ever and an alert for each game</li><li>Price history charts with advice on whether to buy or wait</li><li>Free games, game codes, bundles, giveaways and a key shop</li>
+<li>What your Steam library is worth, what you've spent and what to play next</li><li>Notifications and a home screen widget</li></ul>
+<h2>How to install the APK</h2><ol><li>Download the file on your phone</li><li>Open it from your notifications or the Files app</li><li>Press Settings and turn on Allow from this source</li><li>Go back and press Install</li><li>Open the app and sign in with Steam or Discord</li></ol>
+<p>On a Samsung Galaxy phone, turn off Auto Blocker first: Settings, Security and privacy, Auto Blocker.</p>
+<p><a href="/android/download">Download the Android app</a></p>`,
+        ld: [{ "@context": "https://schema.org", "@type": "MobileApplication", name: "Steam Value Checker", applicationCategory: "UtilitiesApplication", operatingSystem: "Android 8.0 or newer",
+            description: "Steam wishlist price alerts, price history, free games and your library's value on Android.", url: "https://steamvaluechecker.com/android", image: "https://steamvaluechecker.com/page-android.jpg", downloadUrl: "https://steamvaluechecker.com/android/download",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, author: { "@type": "Person", name: "Jacob Lucado" } }],
+        faq: [
+            ["Is the Android app free?", "Yes. It uses the same free account as the site and the Discord bot."],
+            ["Why isn't it on the Play Store?", "It comes straight from this site for now, so your phone asks you to allow it the first time you install it."],
+            ["How do I allow apps from outside the Play Store?", "Open the downloaded file, press Settings, turn on Allow from this source, go back and press Install. On Samsung phones, turn off Auto Blocker first."],
+            ["Is it safe to install?", "It only asks for internet access and notifications. You sign in through your browser, so the app never sees your password. Only download it from steamvaluechecker.com."]
+        ]
     },
     booster: {
         title: "Lucado Booster: free set-it-and-forget-it game booster for Windows",

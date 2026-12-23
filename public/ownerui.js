@@ -43,7 +43,7 @@
       h("img", { src: img, alt, width: "1200", height: "630", loading: "lazy" }));
     const work = h("section", { class: "own-work", "aria-label": "My projects" },
       poster("ice", "Steam Value Checker", "Tells you what your Steam library is worth and pings you the second a wishlist game drops. A Discord bot and the site you're on right now.", "/preview.jpg", "Steam Value Checker: price your library and get sale alerts",
-        [cfg.inviteUrl ? out(cfg.inviteUrl, "Add it to Discord", "own-btn hot") : null, inn("/#/home", "Look around", "own-btn")], live),
+        [cfg.inviteUrl ? out(cfg.inviteUrl, "Add it to Discord", "own-btn hot") : null, inn("/#/home", "Look around", "own-btn"), inn("/android", "Get the Android app", "own-btn")], live),
       poster("violet", "Streamify", "Your chat picks the music. Song requests, now playing overlays and full-screen visuals for Twitch streamers, from the app you already listen in.", "/page-streamify.jpg", "Streamify: your chat picks the music",
         [inn("/streamify", "Get Streamify", "own-btn hot"), inn("/streamify/help/", "How it works", "own-btn")]),
       poster("ember", "Lucado Booster", "Open a game and it's boosted. Close it and your PC goes back to normal. No menus to babysit, and everything it changes can be undone.", "/page-booster.jpg", "Lucado Booster: start a game and it's boosted",

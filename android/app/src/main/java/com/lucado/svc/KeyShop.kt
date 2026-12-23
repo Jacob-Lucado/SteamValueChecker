@@ -26,7 +26,7 @@ private fun asGame(k: JSONObject) = k.d("was")?.let { Official(k.s("game"), it, 
     val home = me.data?.o("settings")?.s("region") ?: "US"; val regions = cfg.data?.list("regions").orEmpty().map { (it.s("value") ?: "") to (it.s("name") ?: "") }
     var q by rememberSaveable { mutableStateOf("") }; var asked by rememberSaveable { mutableStateOf("") }; var mine by rememberSaveable { mutableStateOf(false) }; var open by rememberSaveable { mutableStateOf(false) }
     var platform by rememberSaveable { mutableStateOf("steam") }; var picked by rememberSaveable { mutableStateOf("") }; var everywhere by rememberSaveable { mutableStateOf(false) }; var store by rememberSaveable { mutableStateOf("") }; var sort by rememberSaveable { mutableStateOf("best") }
-    val region = picked.ifEmpty { home }; val searching = asked.length >= 2; val place = regions.firstOrNull { it.first == region }?.second?.replace(Regex(" \\([A-Z]{3}\\)$"), "")?.removePrefix("Europe - ") ?: region
+    val region = picked.ifEmpty { home }; val searching = asked.length >= 2; val place = regions.firstOrNull { it.first == region }?.second?.replace(Regex(" \\([A-Z]{3}\\)$"), "")?.removePrefix("Europe - ")?.replace(Regex("^(?=United)"), "the ") ?: region
     LaunchedEffect(q) { delay(450); asked = q.trim() }
     val filters = "region=$region&platform=$platform&everywhere=${if (everywhere) "1" else ""}&store=$store"
     val path = when { searching -> "/api/public/keyshop?q=${android.net.Uri.encode(asked)}&page=0&$filters"; mine -> "/api/keyshop/mine?$filters"; else -> "/api/public/keyshop/deals?$filters" }
@@ -43,7 +43,8 @@ private fun asGame(k: JSONObject) = k.d("was")?.let { Official(k.s("game"), it, 
     val stores = l.data?.list("stores").orEmpty()
     Feed(l, top = {
         Find(q, { q = it.take(80) }, "Search for a game, like Hades II") { asked = q.trim() }
-        Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Choices(listOf(false to "Today's deals", true to "My wishlist"), mine && !searching) { mine = it; q = ""; asked = "" } }; Second(if (open) "Done" else "Filters", icon = Icons.Filled.Tune) { open = !open } }
+        Choices(listOf("deals" to "Today's deals", "mine" to "My wishlist"), if (searching) "" else if (mine) "mine" else "deals") { mine = it == "mine"; q = ""; asked = "" }
+        Second(if (open) "Hide filters" else "Filters", Modifier.fillMaxWidth(), icon = Icons.Filled.Tune) { open = !open }
         if (open) Panel {
             T("Platform", bold = true); Choices(platforms, platform, Modifier.padding(top = 8.dp, bottom = 14.dp)) { platform = it }
             if (regions.isNotEmpty()) { T("Region", bold = true); Choices(regions.sortedBy { it.first != home }, region, Modifier.padding(top = 8.dp, bottom = 10.dp)) { picked = it } }
@@ -57,7 +58,7 @@ private fun asGame(k: JSONObject) = k.d("was")?.let { Official(k.s("game"), it, 
         if (d.b("preparing")) { one("wait") { Empty("Getting today's deals ready", "They'll show up here by themselves. You can search in the meantime.") }; return@Feed }
         if (list.isEmpty()) { one("none") { if (searching) Empty("No keys for “$asked”", "Try fewer words, another platform or another region.") else if (mine) Empty("Nothing cheaper here", if (d.i("games") == 0) "Your wishlist is empty. Add some games first." else "Official stores already have the best price for everything on your wishlist.") else Empty("No deals right now", "Nothing beats the official stores with these filters. Try another platform or region.") }; return@Feed }
         val deals = !searching && !mine; val beats = list[0].d("was") != null
-        if (mine && !searching) one("count") { Small("${list.size} of your ${d.i("games")} wishlist games have a cheaper key here.") } else if (deals) one("count") { Head(if (beats) "Today's deals" else "Popular games"); Small(if (beats) "Each one costs less than every official PC store there right now." else "There are no official console prices to compare with, so these are the cheapest keys for games people want most.") }
+        if (mine && !searching) one("count") { Small("${list.size} of your ${d.i("games")} wishlist games have a cheaper key here.") } else if (deals) one("count") { Head(if (beats) "Today's deals" else "Popular games"); Small(if (beats) "Each one costs less than at every official PC store right now." else "There are no official console prices to compare with, so these are the cheapest keys for games people want most.") }
         val shown = if (!deals) list else when (sort) { "off" -> list.sortedByDescending { it.i("off") }; "price" -> list.sortedBy { it.d("price") ?: 1e9 }; "name" -> list.sortedBy { it.s("title")?.lowercase() }; else -> list }
         many(shown, { it.s("id") ?: it.hashCode() }) { k -> KeyCard(k, k.s("currency") ?: cur, if (searching) official[k.s("id")] else asGame(k)) }
         if (searching && (more ?: d.b("more"))) one("more") { Second(if (busy) "Loading…" else "Show more", Modifier.fillMaxWidth(), !busy) { go.act(null, { busy = it }) { val r = Api.get("/api/public/keyshop?q=${android.net.Uri.encode(asked)}&page=${page + 1}&$filters", false); page++; val have = list.map { it.s("id") }.toSet(); val new = r.list("items").filter { it.s("id") !in have }; extra.addAll(new); more = r.b("more"); compare(new) } } }

@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.323", date: "2026-12-23", title: "There's an Android app now", items: [
+        "**Your wishlist in your pocket:** prices, alerts, free games, the Key shop and your library in a real Android app. Get it at /android.",
+        "**Hear about it on your phone:** notifications for price drops and free games, and a widget with the games at your price.",
+        "**Share from Steam:** send a game from the Steam app to ours and see if it's cheaper somewhere else.",
+        "**Never installed an app from a site before?** The page walks you through it, with separate steps for Samsung and Pixel.",
+    ] },
     { version: "2026.12.322", date: "2026-12-22", title: "Live chat with the team", items: [
         "**Talk to us right on the site:** a chat button now sits on the help pages. Pop it out into its own window if you like.",
         "**An answer right away:** the chat fixes common problems by itself and an AI helper takes the rest. Press Talk to a person whenever you want one.",

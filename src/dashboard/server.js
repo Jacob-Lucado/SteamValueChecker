@@ -201,6 +201,11 @@ const FILES = {
     "/page-tip.jpg": ["page-tip.jpg", "image/jpeg"],
     "/page-streamify.jpg": ["page-streamify.jpg", "image/jpeg"],
     "/page-booster.jpg": ["page-booster.jpg", "image/jpeg"],
+    "/page-android.jpg": ["page-android.jpg", "image/jpeg"],
+    ...Object.fromEntries(["home", "wishlist", "game", "history", "keyshop", "stats"].map(n => [`/android/${n}.jpg`, [`android/${n}.jpg`, "image/jpeg"]])),
+    "/android/qr.svg": ["android/qr.svg", "image/svg+xml"],
+    "/android/latest": ["android/latest.json", "application/json; charset=utf-8"],
+    "/android/download": ["android/app.apk", "application/vnd.android.package-archive"],
     "/booster-logo.png": ["booster-logo.png", "image/png"],
     "/page-fortnite.jpg": ["page-fortnite.jpg", "image/jpeg"],
     "/page-feed.jpg": ["page-feed.jpg", "image/jpeg"],
@@ -260,6 +265,7 @@ const FILES = {
     "/inventoryui.js": ["inventoryui.js", "text/javascript; charset=utf-8"],
     "/streamifyui.js": ["streamifyui.js", "text/javascript; charset=utf-8"],
     "/boosterui.js": ["boosterui.js", "text/javascript; charset=utf-8"],
+    "/androidui.js": ["androidui.js", "text/javascript; charset=utf-8"],
     "/linksui.js": ["linksui.js", "text/javascript; charset=utf-8"],
     "/workshopui.js": ["workshopui.js", "text/javascript; charset=utf-8"],
     "/playtestsui.js": ["playtestsui.js", "text/javascript; charset=utf-8"],
@@ -2044,13 +2050,16 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
                 return await servePageShell(res, "fortnite", false, { seo, html, ld });
             } }
             if (req.method === "GET" && /^\/(team|jacob|maker)$/.test(url.pathname) && !onAdminHost(req) && !onMusicHost(req)) return send(res, 301, "", { Location: "/owner" });
-            { const m = req.method === "GET" && /^\/(support|help|faq|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners|creator-studio|streamify|booster|owner|apply)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
+            { const m = req.method === "GET" && /^\/(support|help|faq|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners|creator-studio|streamify|booster|android|owner|apply)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
             { const m = req.method === "GET" && /^\/indie(\/[a-z0-9\/-]*)?$/.exec(url.pathname); if (m && !onAdminHost(req) && !onMusicHost(req)) {
                 const path = url.pathname.replace(/\/+$/, ""), gm = /^\/indie\/game\/(\d{1,9})$/.exec(path), game = gm ? db.indieGet(gm[1]) : null;
                 const seo = indieSeo(path, game && game.status === "approved" ? game : null);
                 if (seo) return await servePageShell(res, "indie", false, { seo, url: `${origin}${path}`, img: seo.image ?? `${origin}/page-${seo.slug}.jpg?v=1` });
                 return await servePageShell(res, "indie", true, { seo: indieSeo("/indie/mine"), url: `${origin}${path}`, img: `${origin}/page-indie.jpg?v=1` }); // unknown or not public yet: the app shows the right message and search skips it
             } }
+            // the app itself: always the newest, and saved under a name people recognize
+            if (key === "GET /android/latest") return await serveFile(res, url.pathname, { "Cache-Control": "no-cache" });
+            if (key === "GET /android/download") { db.bumpUsage?.("android_download"); return await serveFile(res, url.pathname, { "Cache-Control": "no-cache", "Content-Disposition": 'attachment; filename="SteamValueChecker.apk"' }); }
             if (req.method === "GET" && FILES[url.pathname]) return await serveFile(res, url.pathname);
             if (req.method === "GET" && url.pathname === `/${indexNowKey(origin)}.txt`) return send(res, 200, indexNowKey(origin), { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
             if (req.method === "GET" && url.pathname === "/invite") {
@@ -2061,7 +2070,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
                 return send(res, 302, "", { Location: botInviteUrl(config.clientId), "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
             }
             if (req.method === "GET" && url.pathname === "/robots.txt") {
-                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /guides\nAllow: /can-i-run\nAllow: /partners\nAllow: /help\nAllow: /faq\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nAllow: /streamify\nAllow: /booster\nAllow: /owner\nDisallow: /link-app\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /guides\nAllow: /can-i-run\nAllow: /partners\nAllow: /help\nAllow: /faq\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nAllow: /streamify\nAllow: /booster\nAllow: /android\nAllow: /owner\nDisallow: /link-app\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
             }
             if (req.method === "GET" && url.pathname === "/.well-known/security.txt") {
                 const expires = new Date(now() + 365 * 86400_000).toISOString();

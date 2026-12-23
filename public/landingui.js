@@ -112,6 +112,7 @@
         ["Lucado Booster", "A free Windows game booster: games are boosted the second they open and your PC goes back to normal when they close."],
         ["Short links", "Make short svcl.ink links and see how many people clicked them."],
         ["Twelve languages", "The dashboard and bot speak twelve languages."],
+        ["Android app", "Your wishlist, alerts and library on your phone, with notifications and a widget."],
         ["Installable dashboard", "Add the dashboard to your phone's home screen. It works like an app."],
         ["Support desk", "Report a bug or open a ticket. Replies show up on Discord and the dashboard."]]]
     ];
@@ -125,6 +126,7 @@
     showArea(0);
 
     const shipped = [
+      ["NEW", "Android app", "Your wishlist, price alerts, the Key shop and your library on your phone, with a home screen widget."],
       ["NEW", "Music overlays", "Synced lyrics, your chat as little dancing characters, a hype meter, a beat-reactive camera frame, end-of-stream credits and 13 theme packs, for Streamify and the music bot."],
       ["NEW", "Lucado Booster", "A set-it-and-forget-it game booster for Windows. Start a game and it's boosted, close it and everything goes back."],
       ["NEW", "Streamify", "A free Windows app for streamers: now playing on stream and song requests from Twitch chat, channel points or your own request page."],
@@ -151,7 +153,7 @@
         h("i", { class: "lx-aurora a1" }), h("i", { class: "lx-aurora a2" }),
         h("div", { class: "lx-hero-text" },
           failed && h("div", { class: "notice warn", text: "Sign-in didn't work. Give it another go." }),
-          h("a", { class: "lx-new", href: "/streamify" }, h("b", { text: "NEW" }), "Streamify: song requests for streamers", h("i", { text: "→" })),
+          h("a", { class: "lx-new", href: "/android" }, h("b", { text: "NEW" }), "The Android app is here", h("i", { text: "→" })),
           h("h1", {}, "Your whole gaming life,", h("br", {}), h("span", { class: "lx-grad", text: "worth every penny" }), "."),
           h("p", { class: "lp-sub", text: "I made this bot because I kept losing track of what I'd paid for games. Now it prices your library, watches your wishlist and runs your gaming server. Free, in Discord and on the web." }),
           cta(),
