@@ -8,6 +8,10 @@ Link Steam and your shelves, trophies, playtime and 100% clears fill themselves 
 - **Your page:** skins (or wear a game you own), a mood, a song, a Top 8, blurbs and a comment wall
 - **From Steam:** shelves that sort themselves, a trophy case, levels, a year of playing, and games to rate
 - **Runs:** pick a game and a date, and Steam keeps score
+- **Deals:** your wishlist, picks for you, free games, bundles, keys and what your library is worth, plus a Prices tab on every game
+- **Squads:** find people for a game, now or at a set time
+- **Crews:** groups with their own timeline, mods, and the games members share
+- **Your week and stickers:** a Sunday recap to share, and badges you earn by playing
 - **Arcade:** a rap sheet, your top nine, a taste match and a daily guessing game
 - **Admin panel:** reports, people, posts, the daily game, switches and blocked words
 

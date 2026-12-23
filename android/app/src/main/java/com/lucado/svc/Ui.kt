@@ -200,7 +200,9 @@ fun Context.copy(text: String, label: String = "Copied.") { getSystemService(Cli
 @Composable fun Empty(title: String, text: String, action: String? = null, onClick: () -> Unit = {}) = Panel { Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) { Text(title, style = MaterialTheme.typography.titleMedium, color = P.text, textAlign = TextAlign.Center); T(text, Modifier.widthIn(max = 420.dp), 13.5.sp, P.muted, align = TextAlign.Center); if (action != null) { Spacer(Modifier.height(6.dp)); Primary(action, onClick = onClick) } } }
 
 /** A price the way the site shows it: now, before, and how much is off. */
-@Composable fun Price(now: Double?, was: Double?, cur: String?, off: Int = 0, big: Boolean = false, modifier: Modifier = Modifier) = FlowRow(modifier, Arrangement.spacedBy(7.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+@Composable fun Price(now: Double?, was: Double?, cur: String?, cut: Int = 0, big: Boolean = false, modifier: Modifier = Modifier) = FlowRow(modifier, Arrangement.spacedBy(7.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+    // worked out from the two prices when both are known, so the badge always matches what's next to it
+    val off = if (was != null && now != null && was > now + .004) Math.round((1 - now / was) * 100).toInt() else cut
     T(if (now == null) "No price" else money(now, cur), size = if (big) 26.sp else 15.5.sp, bold = true, color = if (off > 0) P.good else P.text, lines = 1)
     if (was != null && now != null && was > now + .004) T(money(was, cur), size = if (big) 16.sp else 13.sp, color = P.muted, strike = true, lines = 1)
     if (off > 0) Pill("-$off%", P.good)

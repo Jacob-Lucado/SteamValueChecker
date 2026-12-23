@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.325", date: "2026-12-23", title: "Game Junkies got a lot bigger", items: [
+        "**Every price, right there:** a Prices tab on every game with its history, every store, and whether to buy now or wait. The new Deals page has your wishlist, free games, bundles, keys and what your library is worth.",
+        "**Squads:** need three more for tonight? Start one, and people join with a tap. You get a nudge 15 minutes before.",
+        "**Crews:** a home for your group, with its own timeline and the games you can all play together.",
+        "**Your week:** what you played, finished and unlocked, as a picture you can share. A new one every Sunday.",
+        "**Stickers:** 21 to earn for your page. See who's online while you're at it.",
+        "**Android app 1.0.2:** sales on your wishlist now show the right percent off.",
+    ] },
     { version: "2026.12.324", date: "2026-12-23", title: "Meet Game Junkies", items: [
         "**A social network for people who can't stop playing:** posts, reposts, quotes, polls, clips, hashtags and messages, at /junkies. Same account as here.",
         "**It fills itself in:** shelves, trophies, playtime and 100% clears come straight from Steam. You only fix what it got wrong.",

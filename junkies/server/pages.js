@@ -14,7 +14,7 @@ export function createJunkiesPages({ api, db, origin, resolveArt, authorCard }) 
     }
     const text = (status, body) => ({ status, body, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     const BASE = { title: "Game Junkies: the social network for people who can't stop playing", desc: "Post, share and argue about games. Your shelves, trophies, playtime and 100% clears fill themselves in from Steam.", img: "/junkies/_/share.jpg" };
-    const PAGES = { discover: ["Discover games", "What everyone here is playing, wanting and rating, next to Steam's own charts."], arcade: ["The arcade", "Your rap sheet, your top nine, a taste match with a friend and a new game to guess every day."], runs: ["Runs", "Pick a game, pick a date, and let Steam keep score."], boards: ["Leaderboards", "The rarest trophies, the most 100% clears and the busiest week."] };
+    const PAGES = { discover: ["Discover games", "What everyone here is playing, wanting and rating, next to Steam's own charts."], arcade: ["The arcade", "Your rap sheet, your top nine, a taste match with a friend and a new game to guess every day."], squads: ["Squads", "Find people to play with tonight, or start a squad and fill the spots."], crews: ["Crews", "Your people, your games and a place to talk."], deals: ["Deals", "Your wishlist on sale, free games, bundles and keys, checked against every store."], runs: ["Runs", "Pick a game, pick a date, and let Steam keep score."], boards: ["Leaderboards", "The rarest trophies, the most 100% clears and the busiest week."] };
 
     async function describe(parts) {
         const [a, b] = parts;
@@ -26,6 +26,7 @@ export function createJunkiesPages({ api, db, origin, resolveArt, authorCard }) 
         }
         if (a === "game" && /^\d{1,10}$/.test(b ?? "")) { const g = await api.cat.game(Number(b)).catch(() => null); return g ? { title: `${g.title}: reviews, trophies and who's playing | Game Junkies`, desc: g.about || BASE.desc, img: `/art/header/${g.appid}.jpg` } : { ...BASE, noindex: true }; }
         if (a === "u" && /^[a-z0-9_-]{3,24}$/i.test(b ?? "")) { const o = db.getProfileBySlug(b.toLowerCase()); if (!o?.profile_public || db.getProfileData(o.discord_id).blocked) return { ...BASE, noindex: true }; const c = authorCard(o.discord_id); return { title: `${c.name} (@${c.slug}) | Game Junkies`, desc: db.gjPerson(o.discord_id)?.bio || `${c.name}'s posts, shelves and trophies.`, img: BASE.img }; }
+        if (a === "crews" && b) { const c = db.gjCrew(b.toLowerCase()); return c ? { title: `${c.name} | Game Junkies`, desc: c.about || `A crew of ${c.members} on Game Junkies.`, img: c.appid ? `/art/header/${c.appid}.jpg` : BASE.img } : { ...BASE, noindex: true }; }
         if (PAGES[a]) return { title: `${PAGES[a][0]} | Game Junkies`, desc: PAGES[a][1], img: BASE.img };
         return { ...BASE, noindex: true };
     }

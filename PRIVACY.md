@@ -1,6 +1,6 @@
 # Privacy Policy: Steam Value Checker
 
-Last updated: December 23, 2026 (Game Junkies added)
+Last updated: December 23, 2026 (Game Junkies added, with crews and squads)
 
 Steam Value Checker is a Discord bot that prices a list of games and, if you choose, watches your wishlist and tells you when a game goes on sale. This page explains what it does with your data.
 
@@ -52,6 +52,7 @@ Steam Value Checker is a Discord bot that prices a list of games and, if you cho
 - If you wishlist a game that is not out yet: its release date, so you can be told on launch.
 - If you use `/server compare`: only members who opted in with `/alerts share` can be compared, and the other person sees nothing. Only game titles and hours are shown.
 - If you join Game Junkies: when you joined and were last there, your bio, what you put on your page (skin, mood, song link, blurbs, Top 8), a count of page views, games you move between shelves, ratings and reviews, runs, reposts, saved posts and poll votes. Your page and posts are public. Your games, playtime and achievements only show there while you leave that switched on.
+- Crews and squads on Game Junkies: crews you start or join and your role there, and squads you host or join (the game, time and note). Both are public.
 - Messages on Game Junkies: the text, the game if you attach one, who sent it to whom, when, and when it was read. Only the two of you can open them. If someone reports a message, a copy of that one message goes to the site's admins. Either person can delete what they sent. All of this is in `/me mydata export` and removed by `/me mydata delete`.
 - If you use the calendar: server events a manager adds (title, notes, time, channel and who added it) are visible to that server's members and removed 30 days after they happen. If you make a calendar link, a SHA-256 hash of it, which servers it covers and when it was last used are stored. The link itself is never stored. `/server calendar feed action:off` deletes it.
 - If you post with `/server lfg`: the post (game, time, slots), who joined, and the Discord event ID if one was made. Posts are removed shortly after they close.

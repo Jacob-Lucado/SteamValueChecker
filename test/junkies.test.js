@@ -39,6 +39,14 @@ test("Game Junkies: joining, posting, privacy, messages, runs and the admin pane
         // messages need both sides to follow
         assert.equal((await A(J + "dm", { slug: "moth", body: "yo" }))[0], 403); db.follow(ID(1), ID(2), true); db.follow(ID(2), ID(1), true); assert.equal((await A(J + "dm", { slug: "moth", body: "yo" }))[0], 200); assert.equal((await B(J + "dms"))[1].chats[0].unread, 1);
         assert.equal(await out("/api/junkies/dms"), 401); assert.equal(db.exportUser(ID(2)).game_junkies.messages[0].way, "received");
+        // squads fill up, and nobody gets a seat that isn't there
+        const [q1, q2] = await A(J + "squad", { appid: 10, size: 2, note: "chill" }); assert.equal(q1, 200); assert.equal((await B(J + "squad/join", { id: q2.squad.id }))[1].squad.people.length, 2); assert.equal(db.gjSquadJoin(q2.squad.id, ID(9)), false); assert.equal((await A(J + "squad", { appid: 10, size: 99 }))[0], 400);
+        assert.equal((await A(J + "timeline"))[1].items[0].squad.people.length, 2); await A(J + "squad/join", { id: q2.squad.id, on: false }); assert.equal((await A(J + "squads"))[1].squads.length, 0);
+        // crews: ask, get let in, then post
+        const slug = (await A(J + "crew", { name: "Backlog Boys", icon: "🔥", closed: true }))[1].slug; assert.equal(slug, "backlog-boys"); assert.equal((await B(J + "crew/join", { slug }))[1].role, "asked"); assert.equal((await B(J + "post", { body: "let me in", crew: slug }))[0], 403);
+        assert.equal((await B(J + "crew/member", { slug, who: "moth", action: "let" }))[0], 403); await A(J + "crew/member", { slug, who: "moth", action: "let" }); assert.equal((await B(J + "post", { body: "made it", crew: slug }))[1].item.crew.slug, slug); assert.equal((await A(J + "timeline?crew=" + slug))[1].items.length, 1);
+        assert.equal((await A("/api/social/feed"))[1].items.some(i => /^gj/.test(i.kind)), false, "new kinds stay out of the older feed");
+        assert.ok((await A(J + "stickers"))[1].stickers.find(x => x.id === "crew").got);
         // a run ends when Steam says so
         assert.equal((await B(J + "run", { appid: 10, goal: "ten", days: 7 }))[0], 200); db.syncSteamGames(ID(2), [{ itad_id: "a", title: "Hades", appid: 10, minutes: 900, lastPlayed: 0, recent: 600 }]); assert.ok((await B(J + "runs"))[1].mine[0].done > 0);
         // a page only takes looks and links from the list
@@ -48,6 +56,6 @@ test("Game Junkies: joining, posting, privacy, messages, runs and the admin pane
         await A("/api/admin/junkies/settings", { words: ["Slurp"], posting: true }); assert.equal((await B(J + "post", { body: "what a slurp" }))[0], 400); assert.equal((await B(J + "post", { body: "slurping is fine" }))[0], 200);
         await A("/api/admin/junkies/settings", { posting: false }); assert.equal((await B(J + "post", { body: "still here" }))[0], 403);
         const page = await (await fetch(`${base}/junkies/post/${r.item.id}`)).text(); assert.match(page, /<title>jacob on Game Junkies/); assert.match(await (await fetch(base + "/junkies/admin")).text(), /noindex/); assert.equal(await out("/junkies/_/routes.js"), 404);
-        db.deleteUser(ID(2)); assert.equal((await A(J + "dm?slug=jacob"))[1].messages?.length ?? 0, 0); assert.equal(db.gjPerson(ID(2)), null);
+        db.deleteUser(ID(2)); assert.equal((await A(J + "dm?slug=jacob"))[1].messages?.length ?? 0, 0); assert.equal(db.gjPerson(ID(2)), null); assert.equal(db.gjCrew("backlog-boys").members, 1); db.deleteUser(ID(1)); assert.equal(db.gjCrew("backlog-boys"), null);
     } finally { await dash.close(); }
 });

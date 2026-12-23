@@ -71,6 +71,51 @@ CREATE TABLE IF NOT EXISTS gj_runs (
     done       INTEGER
 );
 CREATE INDEX IF NOT EXISTS gj_runs_user ON gj_runs (discord_id, done);
+CREATE TABLE IF NOT EXISTS gj_squads (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    host_id TEXT NOT NULL REFERENCES users(discord_id) ON DELETE CASCADE,
+    appid   INTEGER NOT NULL,
+    title   TEXT NOT NULL,
+    size    INTEGER NOT NULL,
+    note    TEXT NOT NULL DEFAULT '',
+    mic     INTEGER NOT NULL DEFAULT 0,
+    crew_id INTEGER,
+    starts  INTEGER NOT NULL,
+    at      INTEGER NOT NULL,
+    told    INTEGER NOT NULL DEFAULT 0,
+    closed  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS gj_squads_open ON gj_squads (closed, starts);
+CREATE TABLE IF NOT EXISTS gj_squad_members (
+    squad_id   INTEGER NOT NULL,
+    discord_id TEXT NOT NULL REFERENCES users(discord_id) ON DELETE CASCADE,
+    at         INTEGER NOT NULL,
+    PRIMARY KEY (squad_id, discord_id)
+);
+CREATE TABLE IF NOT EXISTS gj_crews (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug     TEXT NOT NULL UNIQUE,
+    name     TEXT NOT NULL,
+    about    TEXT NOT NULL DEFAULT '',
+    icon     TEXT NOT NULL DEFAULT '',
+    appid    INTEGER,
+    game     TEXT,
+    owner_id TEXT NOT NULL REFERENCES users(discord_id) ON DELETE CASCADE,
+    closed   INTEGER NOT NULL DEFAULT 0,
+    at       INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS gj_crew_members (
+    crew_id    INTEGER NOT NULL,
+    discord_id TEXT NOT NULL REFERENCES users(discord_id) ON DELETE CASCADE,
+    role       TEXT NOT NULL DEFAULT 'member',
+    at         INTEGER NOT NULL,
+    PRIMARY KEY (crew_id, discord_id)
+);
+CREATE TABLE IF NOT EXISTS gj_crew_posts (
+    feed_id INTEGER PRIMARY KEY,
+    crew_id INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS gj_crew_posts_crew ON gj_crew_posts (crew_id);
 CREATE TABLE IF NOT EXISTS gj_dms (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
     from_id TEXT NOT NULL REFERENCES users(discord_id) ON DELETE CASCADE,
@@ -133,6 +178,15 @@ export function levelOf(xp) {
 /** How a page can look. "game" takes its picture and colors from a game the person owns. */
 export const SKINS = ["midnight", "classic", "bubblegum", "vapor", "terminal", "sunset", "toxic", "arctic", "bloodmoon", "arcade", "game"];
 export const MOODS = [["🎮", "locked in"], ["🔥", "on a streak"], ["😴", "one more turn"], ["💀", "stuck on a boss"], ["😌", "cozy"], ["😤", "tilted"], ["🤝", "looking for a squad"], ["🛒", "sale broke me"], ["👻", "ghosting my backlog"], ["🏆", "chasing 100%"], ["☕", "just browsing"], ["🫠", "should be asleep"]];
+export const CREW_ICONS = ["🎮", "🔥", "🐉", "👾", "💀", "🚀", "⚔️", "🛡️", "🍄", "🦆", "👑", "🌙", "🎯", "🧱", "🐺", "☕"];
+/** Things you can earn, worked out from Steam and from being here. `at` is what it takes, `v` is how far along someone is. */
+export function stickersOf(c, x = {}) {
+    const S = [["first", "🎉", "Moved in", "Join Game Junkies", 1, 1], ["hours1k", "⏰", "Four digits", "1,000 hours played", 1000, c.hours], ["hours5k", "🕰️", "Send help", "5,000 hours played", 5000, c.hours], ["ach500", "🏅", "Collector", "500 achievements", 500, c.ach], ["ach5k", "🏆", "Obsessed", "5,000 achievements", 5000, c.ach],
+        ["rare10", "💎", "Rare taste", "10 rare achievements", 10, c.rare], ["rare100", "🦄", "One percenter", "100 rare achievements", 100, c.rare], ["perfect1", "💯", "Clean plate", "Take a game to 100%", 1, c.perfect], ["perfect25", "🧹", "Spotless", "25 games at 100%", 25, c.perfect], ["perfect75", "🫧", "Unwell", "75 games at 100%", 75, c.perfect],
+        ["backlog100", "📚", "Pile of shame", "100 games never opened", 100, c.untouched], ["backlog500", "🗻", "Mount Backlog", "500 games never opened", 500, c.untouched], ["beaten25", "🏁", "Closer", "Beat 25 games", 25, c.beaten], ["post10", "💬", "Chatty", "10 posts", 10, c.posts], ["review5", "✍️", "Critic", "Write or rate 5 games", 5, c.reviews],
+        ["run1", "🏃", "Kept a promise", "Finish a run", 1, c.runs], ["run10", "⚡", "Unstoppable", "Finish 10 runs", 10, c.runs], ["friends8", "🫂", "Full Top 8", "8 followers", 8, x.followers ?? 0], ["crew", "🏴", "Crewed up", "Join a crew", 1, x.crews ?? 0], ["squad5", "🤝", "Team player", "Join 5 squads", 5, x.squads ?? 0], ["wall10", "🧱", "Popular", "10 comments on your wall", 10, x.wall ?? 0]];
+    return S.map(([id, icon, name, how, at, v]) => ({ id, icon, name, how, at, v: Math.min(at, v ?? 0), got: (v ?? 0) >= at }));
+}
 export const tagsIn = t => [...new Set([...String(t ?? "").matchAll(/(?:^|[^\w&])#([\p{L}\p{N}_]{2,30})/gu)].map(m => m[1].toLowerCase()))];
 export const mentionsIn = t => [...new Set([...String(t ?? "").matchAll(/(?:^|[^\w@])@([a-z0-9_-]{3,24})/gi)].map(m => m[1].toLowerCase()))].slice(0, 5);
 /** The 11-character id in a YouTube address, or null. */
@@ -179,6 +233,7 @@ export function junkiesStore({ run, get, all, now, clean = x => x, decorateFeed,
                 const over = now() > i.at + DAY, show = over || mine !== null || i.author === viewer;
                 out.poll = { options: d.poll.map((t, n) => ({ text: t, n: show ? votes[n] : null })), total: votes.reduce((a, b) => a + b, 0), mine, over, ends: i.at + DAY };
             }
+            const cp = get("SELECT c.slug, c.name, c.icon FROM gj_crew_posts p JOIN gj_crews c ON c.id = p.crew_id WHERE p.feed_id = ?", i.id); if (cp) out.crew = clean(cp);
             if (d.quote && deep) out.quote = gjItem(d.quote, viewer, false);
             return out;
         });
@@ -191,7 +246,7 @@ export function junkiesStore({ run, get, all, now, clean = x => x, decorateFeed,
      * One page of the timeline, newest first. scope: all, following (with their reposts), user (someone's posts and reposts), replies, media,
      * saved, trophies. `before` is the time of the last thing seen.
      */
-    function gjTimeline(viewer, { scope = "all", author = null, appid = null, tag = null, q = null, before = null, limit = 20 } = {}) {
+    function gjTimeline(viewer, { scope = "all", author = null, appid = null, tag = null, q = null, crew = null, before = null, limit = 20 } = {}) {
         const withReposts = scope === "following" || scope === "user", lim = Math.min(40, limit);
         const src = scope === "saved" ? "SELECT feed_id AS id, at, NULL AS who FROM gj_saves WHERE discord_id = ?"
             : withReposts ? "SELECT id, at, NULL AS who FROM feed UNION ALL SELECT feed_id, at, discord_id FROM gj_reposts" : "SELECT id, at, NULL AS who FROM feed";
@@ -204,6 +259,7 @@ export function junkiesStore({ run, get, all, now, clean = x => x, decorateFeed,
         if (scope === "media") where.push("(EXISTS (SELECT 1 FROM feed_images fi WHERE fi.feed_id = f.id) OR f.data LIKE '%\"yt\"%')");
         if (author) { where.push("COALESCE(x.who, f.discord_id) = ?"); args.push(author); }
         if (appid) { where.push("f.appid = ?"); args.push(Number(appid)); }
+        if (crew) { where.push("f.id IN (SELECT feed_id FROM gj_crew_posts WHERE crew_id = ?)"); args.push(crew); }
         if (tag) { where.push("f.body LIKE ? ESCAPE '\\'"); args.push(`%#${String(tag).replace(/[\\%_]/g, "\\$&")}%`); }
         if (q) { where.push("(f.body LIKE ? ESCAPE '\\' OR f.game LIKE ? ESCAPE '\\')"); const l = `%${String(q).replace(/[\\%_]/g, "\\$&")}%`; args.push(l, l); }
         if (before) { where.push("x.at < ?"); args.push(Number(before)); }
@@ -302,6 +358,51 @@ export function junkiesStore({ run, get, all, now, clean = x => x, decorateFeed,
     const gjRunEnd = (runId, done) => run("UPDATE gj_runs SET done = ? WHERE id = ?", done, runId);
     const gjRunsLive = (limit = 12) => rows(`SELECT r.* FROM gj_runs r WHERE r.done IS NULL AND r.due > ? AND ${OPEN("r.discord_id")} ORDER BY r.started DESC LIMIT ?`, now(), limit);
 
+    // ---- squads: a game, a time and some open spots
+    const SQUAD_OPEN = "s.closed = 0 AND s.starts > ?", over = () => now() - 3 * HOUR;
+    const gjSquadMembers = sid => all("SELECT discord_id FROM gj_squad_members WHERE squad_id = ? ORDER BY at", sid).map(r => r.discord_id);
+    const gjSquad = sid => { const s = clean(get("SELECT * FROM gj_squads WHERE id = ?", Number(sid))); return s ? { ...s, members: gjSquadMembers(s.id), over: Boolean(s.closed) || s.starts <= over() } : null; };
+    const gjSquads = ({ crew = null, appid = null, member = null, limit = 40 } = {}) => rows(`SELECT s.* FROM gj_squads s WHERE ${SQUAD_OPEN} AND (? IS NULL OR s.crew_id = ?) AND (? IS NULL OR s.appid = ?) AND (? IS NULL OR EXISTS (SELECT 1 FROM gj_squad_members m WHERE m.squad_id = s.id AND m.discord_id = ?))
+        AND NOT EXISTS (SELECT 1 FROM social_bans b WHERE b.discord_id = s.host_id) ORDER BY s.starts LIMIT ?`, over(), crew, crew, appid, appid, member, member, limit).map(s => ({ ...s, members: gjSquadMembers(s.id) }));
+    function gjSquadMake(id, q) { const sid = Number(run("INSERT INTO gj_squads (host_id, appid, title, size, note, mic, crew_id, starts, at) VALUES (?,?,?,?,?,?,?,?,?)", id, q.appid, q.title, q.size, q.note, q.mic ? 1 : 0, q.crew ?? null, q.starts, now()).lastInsertRowid); run("INSERT INTO gj_squad_members (squad_id, discord_id, at) VALUES (?,?,?)", sid, id, now()); return sid; }
+    /** Joins if there's still room. The count and the insert are one statement, so two people can't take the last spot. */
+    const gjSquadJoin = (sid, id) => run(`INSERT OR IGNORE INTO gj_squad_members (squad_id, discord_id, at) SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM gj_squad_members WHERE squad_id = ?) < (SELECT size FROM gj_squads WHERE id = ? AND closed = 0)`, sid, id, now(), sid, sid).changes > 0;
+    const gjSquadLeave = (sid, id) => run("DELETE FROM gj_squad_members WHERE squad_id = ? AND discord_id = ?", sid, id);
+    const gjSquadClose = sid => { run("UPDATE gj_squads SET closed = 1 WHERE id = ?", sid); run("DELETE FROM feed WHERE kind = 'gjsquad' AND ref = ?", String(sid)); };
+    const gjSquadsSoon = () => rows("SELECT * FROM gj_squads WHERE closed = 0 AND told = 0 AND starts > at + 900000 AND starts BETWEEN ? AND ?", now(), now() + 15 * 60_000).map(s => { run("UPDATE gj_squads SET told = 1 WHERE id = ?", s.id); return { ...s, members: gjSquadMembers(s.id) }; });
+    const gjSquadPost = (id, s) => run("INSERT INTO feed (discord_id, kind, appid, game, body, ref, data, at) VALUES (?,?,?,?,?,?,?,?)", id, "gjsquad", s.appid, s.title, s.note, String(s.id), JSON.stringify({ squad: s.id }), now());
+
+    // ---- crews: a name, some people and a place to talk
+    const gjCrew = slug => clean(get("SELECT c.*, (SELECT COUNT(*) FROM gj_crew_members m WHERE m.crew_id = c.id) AS members FROM gj_crews c WHERE c.slug = ? OR c.id = ?", String(slug), Number(slug) || 0)) ?? null;
+    const gjCrews = ({ member = null, q = "", limit = 40 } = {}) => rows(`SELECT c.*, (SELECT COUNT(*) FROM gj_crew_members m WHERE m.crew_id = c.id) AS members, (SELECT MAX(f.at) FROM gj_crew_posts p JOIN feed f ON f.id = p.feed_id WHERE p.crew_id = c.id) AS talked FROM gj_crews c
+        WHERE (? IS NULL OR EXISTS (SELECT 1 FROM gj_crew_members m WHERE m.crew_id = c.id AND m.discord_id = ?)) AND (? = '' OR c.name LIKE ? OR c.game LIKE ?) ORDER BY members DESC, talked DESC LIMIT ?`, member, member, q, `%${q}%`, `%${q}%`, limit);
+    function gjCrewMake(id, c) { const cid = Number(run("INSERT INTO gj_crews (slug, name, about, icon, appid, game, owner_id, closed, at) VALUES (?,?,?,?,?,?,?,?,?)", c.slug, c.name, c.about, c.icon, c.appid ?? null, c.game ?? null, id, c.closed ? 1 : 0, now()).lastInsertRowid); run("INSERT INTO gj_crew_members (crew_id, discord_id, role, at) VALUES (?,?,'owner',?)", cid, id, now()); return cid; }
+    const gjCrewEdit = (cid, c) => run("UPDATE gj_crews SET name = ?, about = ?, icon = ?, appid = ?, game = ?, closed = ? WHERE id = ?", c.name, c.about, c.icon, c.appid ?? null, c.game ?? null, c.closed ? 1 : 0, cid);
+    const gjCrewRole = (cid, id) => get("SELECT role FROM gj_crew_members WHERE crew_id = ? AND discord_id = ?", cid, id)?.role ?? null;
+    const gjCrewJoin = (cid, id, role = "member") => run("INSERT INTO gj_crew_members (crew_id, discord_id, role, at) VALUES (?,?,?,?) ON CONFLICT(crew_id, discord_id) DO UPDATE SET role = excluded.role", cid, id, role, now());
+    const gjCrewLeave = (cid, id) => run("DELETE FROM gj_crew_members WHERE crew_id = ? AND discord_id = ? AND role <> 'owner'", cid, id).changes > 0;
+    const gjCrewPeople = cid => rows("SELECT m.discord_id, m.role, m.at FROM gj_crew_members m JOIN users u ON u.discord_id = m.discord_id WHERE m.crew_id = ? AND u.profile_public = 1 AND u.profile_slug IS NOT NULL ORDER BY m.role = 'owner' DESC, m.role = 'mod' DESC, m.role = 'asked', m.at LIMIT 200", cid);
+    const gjCrewDrop = cid => { run("DELETE FROM gj_crew_members WHERE crew_id = ?", cid); run("DELETE FROM gj_crew_posts WHERE crew_id = ?", cid); run("UPDATE gj_squads SET crew_id = NULL WHERE crew_id = ?", cid); run("DELETE FROM gj_crews WHERE id = ?", cid); };
+    const gjCrewPost = (cid, feedId) => run("INSERT OR REPLACE INTO gj_crew_posts (feed_id, crew_id) VALUES (?,?)", feedId, cid);
+    /** Games most of the crew owns, most in common first, and who has put in the hours lately. Only from people who show their games. */
+    const gjCrewGames = cid => rows(`SELECT l.appid, MAX(l.title) AS title, COUNT(DISTINCT l.discord_id) AS people, SUM(l.min_2w > 0) AS now FROM library l JOIN gj_crew_members m ON m.discord_id = l.discord_id AND m.crew_id = ? AND m.role <> 'asked' JOIN app_tags t ON t.appid = l.appid AND (t.cats LIKE '%co-op%' OR t.cats LIKE '%multi-player%' OR t.cats LIKE '%pvp%')
+        WHERE ${OPEN("l.discord_id")} GROUP BY l.appid HAVING people >= 2 ORDER BY people DESC, now DESC, SUM(l.minutes) DESC LIMIT 14`, cid);
+    const gjCrewWeek = cid => rows(`SELECT p.discord_id, SUM(p.minutes) AS n FROM playtime_log p JOIN gj_crew_members m ON m.discord_id = p.discord_id AND m.crew_id = ? AND m.role <> 'asked' WHERE p.day >= ? AND ${OPEN("p.discord_id")} GROUP BY p.discord_id ORDER BY n DESC LIMIT 5`, cid, new Date(now() - 7 * DAY).toISOString().slice(0, 10));
+
+    // ---- your week, from Steam
+    function gjWeek(id, end = now()) {
+        const day = t => new Date(t).toISOString().slice(0, 10), from = day(end - 6 * DAY), prev = day(end - 13 * DAY);
+        const games = rows("SELECT p.itad_id, MAX(p.title) AS title, SUM(p.minutes) AS minutes, (SELECT appid FROM library l WHERE l.discord_id = p.discord_id AND l.itad_id = p.itad_id) AS appid FROM playtime_log p WHERE p.discord_id = ? AND p.day >= ? AND p.day <= ? GROUP BY p.itad_id ORDER BY minutes DESC LIMIT 20", id, from, day(end));
+        const days = new Map(all("SELECT day, SUM(minutes) AS m FROM playtime_log WHERE discord_id = ? AND day >= ? GROUP BY day", id, from).map(r => [r.day, r.m])), since = end - 7 * DAY;
+        return { from, to: day(end), minutes: games.reduce((a, g) => a + g.minutes, 0), before: get("SELECT COALESCE(SUM(minutes),0) AS m FROM playtime_log WHERE discord_id = ? AND day >= ? AND day < ?", id, prev, from).m, games: games.filter(g => g.appid), days: Array.from({ length: 7 }, (_, i) => { const d = day(end - (6 - i) * DAY); return { day: d, m: days.get(d) ?? 0 }; }),
+            unlocked: rows("SELECT appid, name, icon, at FROM ach_recent WHERE discord_id = ? AND at > ? ORDER BY at DESC LIMIT 12", id, Math.floor(since / 1000)).map(a => ({ ...a, icon: achDirect(a.icon, a.appid) ?? a.icon })), finished: rows("SELECT appid, game AS title FROM feed WHERE discord_id = ? AND kind = 'finished' AND at > ?", id, since),
+            followers: get("SELECT COUNT(*) AS n FROM follows WHERE followee = ? AND at > ?", id, since).n, posts: get("SELECT COUNT(*) AS n FROM feed WHERE discord_id = ? AND kind = 'post' AND at > ?", id, since).n };
+    }
+    const gjJoined = () => all("SELECT discord_id FROM gj_people").map(r => r.discord_id);
+    const gjExtras = id => ({ followers: get("SELECT COUNT(*) AS n FROM follows WHERE followee = ?", id).n, crews: get("SELECT COUNT(*) AS n FROM gj_crew_members WHERE discord_id = ? AND role <> 'asked'", id).n, squads: get("SELECT COUNT(*) AS n FROM gj_squad_members WHERE discord_id = ?", id).n, wall: get("SELECT COUNT(*) AS n FROM guestbook WHERE owner_id = ?", id).n });
+    /** People you follow who are here right now. */
+    const gjOnline = id => all(`SELECT f.followee AS id FROM follows f JOIN gj_people p ON p.discord_id = f.followee WHERE f.follower = ? AND p.seen > ? AND ${OPEN("f.followee")} ORDER BY p.seen DESC LIMIT 12`, id, now() - 7 * 60_000).map(r => r.id);
+
     // ---- direct messages, between people who follow each other
     const PAIR = "((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))";
     const gjMayDm = (a, b) => a !== b && !blockedEither(a, b) && Boolean(get("SELECT 1 FROM follows x JOIN follows y ON y.follower = x.followee AND y.followee = x.follower WHERE x.follower = ? AND x.followee = ?", a, b));
@@ -348,16 +449,21 @@ export function junkiesStore({ run, get, all, now, clean = x => x, decorateFeed,
     const gjGameSet = (appid, title, data) => run("INSERT INTO gj_games (appid, title, data, at) VALUES (?,?,?,?) ON CONFLICT(appid) DO UPDATE SET title = excluded.title, data = excluded.data, at = excluded.at", appid, title, JSON.stringify(data), now());
 
     function gjPrune() {
-        for (const t of ["gj_reposts", "gj_saves", "gj_votes"]) run(`DELETE FROM ${t} WHERE feed_id NOT IN (SELECT id FROM feed)`);
+        run("DELETE FROM gj_squad_members WHERE squad_id IN (SELECT id FROM gj_squads WHERE starts < ?)", now() - 60 * DAY); run("DELETE FROM gj_squads WHERE starts < ?", now() - 60 * DAY);
+        for (const t of ["gj_reposts", "gj_saves", "gj_votes", "gj_crew_posts"]) run(`DELETE FROM ${t} WHERE feed_id NOT IN (SELECT id FROM feed)`);
         run("DELETE FROM gj_games WHERE at < ?", now() - 120 * DAY);
     }
     function gjForget(id) {
+        // a crew outlives whoever started it, as long as someone's left to run it
+        for (const c of all("SELECT crew_id AS id FROM gj_crew_members WHERE discord_id = ? AND role = 'owner'", id)) { const next = get("SELECT discord_id FROM gj_crew_members WHERE crew_id = ? AND discord_id <> ? AND role <> 'asked' ORDER BY role = 'mod' DESC, at LIMIT 1", c.id, id)?.discord_id; if (next) { run("UPDATE gj_crews SET owner_id = ? WHERE id = ?", next, c.id); gjCrewJoin(c.id, next, "owner"); } else gjCrewDrop(c.id); }
+        for (const q of all("SELECT id FROM gj_squads WHERE host_id = ?", id)) { run("DELETE FROM gj_squad_members WHERE squad_id = ?", q.id); run("DELETE FROM gj_squads WHERE id = ?", q.id); }
+        run("DELETE FROM gj_squad_members WHERE discord_id = ?", id); run("DELETE FROM gj_crew_members WHERE discord_id = ?", id);
         for (const t of ["gj_people", "gj_shelf", "gj_ratings", "gj_reposts", "gj_saves", "gj_votes", "gj_runs"]) run(`DELETE FROM ${t} WHERE discord_id = ?`, id);
         run("DELETE FROM gj_helpful WHERE author_id = ? OR voter_id = ?", id, id);
         run("DELETE FROM gj_dms WHERE from_id = ? OR to_id = ?", id, id); run("DELETE FROM gj_dm_reports WHERE author_id = ? OR reporter_id = ?", id, id);
     }
-    const gjExport = id => ({ page: gjPerson(id), shelves: rows("SELECT appid, title, shelf, at FROM gj_shelf WHERE discord_id = ?", id), ratings: gjRatings(id), runs: gjRuns(id), messages: rows("SELECT CASE WHEN from_id = ? THEN 'sent' ELSE 'received' END AS way, body, at FROM gj_dms WHERE from_id = ? OR to_id = ? ORDER BY id", id, id, id), reposts: rows("SELECT feed_id, at FROM gj_reposts WHERE discord_id = ?", id), saved: rows("SELECT feed_id, at FROM gj_saves WHERE discord_id = ?", id) });
-    return { gjMayDm, gjDmSend, gjDmRecent, gjDmUnread, gjDmList, gjDmThread, gjDmSeen, gjDmLastSeen, gjDmDelete, gjDmReport, gjDmReports, gjDmReportDone, gjSeen, gjBadge, gjAdminStats, gjAdminPeople, gjAdminPosts, gjHide, gjPage, gjSetPage, gjView, gjPerson, gjJoin, gjPin, gjIsOpen, gjCounts, gjItem, gjTimeline, gjHot, gjNewSince, gjSetData, gjReviewPost, gjRunPost, gjRepost, gjSave, gjVote, gjTrends, gjPicks, gjPick, gjRate, gjUnrate, gjRatings, gjRating, gjReviews, gjHelpful,
+    const gjExport = id => ({ page: gjPerson(id), shelves: rows("SELECT appid, title, shelf, at FROM gj_shelf WHERE discord_id = ?", id), ratings: gjRatings(id), runs: gjRuns(id), crews: rows("SELECT c.name, m.role, m.at FROM gj_crew_members m JOIN gj_crews c ON c.id = m.crew_id WHERE m.discord_id = ?", id), squads: rows("SELECT s.title, s.starts, s.note FROM gj_squad_members m JOIN gj_squads s ON s.id = m.squad_id WHERE m.discord_id = ?", id), messages: rows("SELECT CASE WHEN from_id = ? THEN 'sent' ELSE 'received' END AS way, body, at FROM gj_dms WHERE from_id = ? OR to_id = ? ORDER BY id", id, id, id), reposts: rows("SELECT feed_id, at FROM gj_reposts WHERE discord_id = ?", id), saved: rows("SELECT feed_id, at FROM gj_saves WHERE discord_id = ?", id) });
+    return { gjSquad, gjSquads, gjSquadMake, gjSquadJoin, gjSquadLeave, gjSquadClose, gjSquadsSoon, gjSquadPost, gjCrew, gjCrews, gjCrewMake, gjCrewEdit, gjCrewRole, gjCrewJoin, gjCrewLeave, gjCrewPeople, gjCrewDrop, gjCrewPost, gjCrewGames, gjCrewWeek, gjWeek, gjJoined, gjExtras, gjOnline, gjMayDm, gjDmSend, gjDmRecent, gjDmUnread, gjDmList, gjDmThread, gjDmSeen, gjDmLastSeen, gjDmDelete, gjDmReport, gjDmReports, gjDmReportDone, gjSeen, gjBadge, gjAdminStats, gjAdminPeople, gjAdminPosts, gjHide, gjPage, gjSetPage, gjView, gjPerson, gjJoin, gjPin, gjIsOpen, gjCounts, gjItem, gjTimeline, gjHot, gjNewSince, gjSetData, gjReviewPost, gjRunPost, gjRepost, gjSave, gjVote, gjTrends, gjPicks, gjPick, gjRate, gjUnrate, gjRatings, gjRating, gjReviews, gjHelpful,
         gjGameStats, gjGamePeople, gjPlaying, gjWanted, gjLoved, gjBoard, gjTrophies, gjDays, gjRuns, gjRunStart, gjRunEnd, gjRunsLive, gjGameGet, gjGameSet, gjPrune, gjForget, gjExport };
 }
 
