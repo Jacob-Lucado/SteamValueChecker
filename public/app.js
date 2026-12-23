@@ -1526,7 +1526,7 @@ window.SVC_SITE = envIn => {
   async function applyView() { return (await lazy("ApplyUI")).view({ api, app, busy, h, pageHead, toast }); }
   // Live chat sits on the help pages only, and keeps going while you move between them.
   const CHAT_PAGES = { help: "Help", faq: "FAQ", support: "Support", commands: "Commands", guides: "Guides", status: "Status", streamify: "Streamify", booster: "Lucado Booster", android: "Android app", about: "About" };
-  function chatButton(view) { if (NATIVE || EMBED || ADMIN_MODE) return; if (CHAT_PAGES[view]) lazy("LiveChat").then(l => { if (currentView() === view) l.show(CHAT_PAGES[view]); }).catch(() => {}); else window.LiveChat?.hide(); }
+  function chatButton(view) { if (NATIVE || EMBED || ADMIN_MODE || IN_APP) return; if (CHAT_PAGES[view]) lazy("LiveChat").then(l => { if (currentView() === view) l.show(CHAT_PAGES[view]); }).catch(() => {}); else window.LiveChat?.hide(); }
   /** Asked once, at the top of the page, while applications are open. */
   function staffAsk() {
     if (!state.me || !state.me.staffAsk) return null;
