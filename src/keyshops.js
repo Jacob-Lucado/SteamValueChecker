@@ -7,9 +7,9 @@ import { pipeline } from "node:stream/promises";
 import { summarize } from "./report.js";
 
 const PUBLISHER = "3164574";
-/** official: the publisher sells through them. keysOnly: everything in their feed is a key, so it doesn't have to say so on each product. */
+/** feeds: the ones to use, best first (US dollars, then pounds). official: the publisher sells through them. keysOnly: everything in their feed is a key, so it doesn't have to say so on each product. */
 export const STORES = {
-    k4g: { name: "Key4Games", advertiser: "131686", feed: "118916", host: /^(www\.)?key4games\.com$/i, official: false },
+    k4g: { name: "Key4Games", advertiser: "131686", feeds: ["119195", "118916"], host: /^(www\.)?key4games\.com$/i, official: false },
     cjs: { name: "CJS CD Keys", advertiser: "30149", host: /^(www\.)?cjs-cdkeys\.(com|net)$/i, official: false, keysOnly: true },
     fanatical: { name: "Fanatical", advertiser: "118821", host: /^(www\.)?fanatical\.com$/i, official: true, keysOnly: true }
 };
@@ -178,7 +178,7 @@ export function createKeyShops({ db, fx, itad = null, key: envKey = "", vault = 
             const feeds = await feedList(key);
             for (const id of ids) {
                 const st = STORES[id], mine = feeds.filter(f => f.advertiser_id === st.advertiser), joined = mine.filter(f => !f.membership_status || /^(active|joined)$/i.test(f.membership_status));
-                const feed = joined.find(f => f.feed_id === st.feed) ?? joined.filter(f => /^(en|english)?$/i.test(f.language ?? "")).sort((a, b) => (Number(b.no_of_products) || 0) - (Number(a.no_of_products) || 0))[0] ?? joined[0]; note(id, { joined: joined.length > 0 });
+                const feed = (st.feeds ?? []).map(x => joined.find(f => f.feed_id === x)).find(Boolean) ?? joined.filter(f => /^(en|english)?$/i.test(f.language ?? "")).sort((a, b) => (Number(b.no_of_products) || 0) - (Number(a.no_of_products) || 0))[0] ?? joined[0]; note(id, { joined: joined.length > 0 });
                 if (!on(id)) continue;
                 try { if (!feed) throw new Error("Awin doesn't list a feed from this store for you yet."); const last = info(id); if (!force && last?.feedAt && last.imported && last.imported === feed.last_imported) note(id, { at: now(), error: "" }); else await read(id, feed); }
                 catch (err) { const e = hide(err.message); db.keyshopKeep(id, gen(id)); note(id, { at: now(), error: e }); log(`${st.name}: ${e}`); }
