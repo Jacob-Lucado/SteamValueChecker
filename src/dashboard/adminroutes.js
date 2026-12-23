@@ -650,7 +650,7 @@ export function createAdminRoutes(ctx) {
             if (!g || k?.status !== "problem") throw new HttpError(400, "There's no broken key on this ticket.");
             if (now() - Number(db.getMeta(`tknudge:${t.id}`) ?? 0) < 86400_000) throw new HttpError(429, "They were already reminded today.");
             if (!dm) throw new HttpError(503, "The bot can't send DMs right now.");
-            try { await dm(g.host_id, { embeds: [{ color: 0xf2b84b, title: "A winner is waiting on you", description: `<@${t.user_id}> won **${k.label}** in your giveaway **${g.title}** (#${g.id}) and says the key doesn't work.\n\nSend them a new one with \`/giveaway replace\`: pick giveaway #${g.id}, then the winner.` }] }); }
+            try { await dm(g.host_id, { embeds: [{ color: 0xf2b84b, title: "A winner is waiting on you", description: `<@${t.user_id}> won **${k.label}** in your giveaway **${g.title}** (#${g.id}) and says the key doesn't work.\n\nSend them a new one with \`/server giveaway replace\`: pick giveaway #${g.id}, then the winner.` }] }); }
             catch { throw new HttpError(502, "Discord wouldn't deliver it. They may have DMs turned off."); }
             db.setMeta(`tknudge:${t.id}`, String(now())); db.addTicketMessage(t.id, s.userId, "system", "The giveaway's host was reminded to send a new key.");
             return { ok: true };
