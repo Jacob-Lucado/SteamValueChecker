@@ -9,6 +9,8 @@ A page for your viewers' phones. They see what's playing, find a song, send it, 
 1. On your [Streamify page](https://steamvaluechecker.com/streamify), turn on **Take requests from my request page**.
 2. Copy the link into your panels, Discord or chat. With chat commands on, `!requestpage` posts it for you.
 
+You can also switch it on in the app: press **Viewers' page** on the **Queue** page. The link is there too.
+
 Anyone can look at the page. Viewers sign in with Discord to send songs or vote.
 
 ## What viewers can do
@@ -29,6 +31,12 @@ The **Scan to join** overlay shows a code that opens your page on a phone. The w
 3. Copy the link into OBS as a browser source the size of your scene.
 
 Keep the code big enough. A phone should read it from the couch.
+
+## Your setlist
+
+Turn on **Public setlist** on your [Streamify page](https://steamvaluechecker.com/streamify), and every stream gets a page with its songs, who picked them and chat's favorite. A stream that runs past midnight stays in one list. `!setlist` posts the link.
+
+While your music page is on, each song there has a **Request** link, so viewers can ask for it again.
 
 ## What gets shared
 

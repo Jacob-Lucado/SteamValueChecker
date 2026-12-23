@@ -38,6 +38,8 @@
   $("q").addEventListener("input", () => {
     term = $("q").value.trim(); clearTimeout(wait); say(""); if (!isLink(term) && term.length > 1 && d?.lookup !== false) wait = setTimeout(() => search(term), 380); else online = []; paint();
   });
+  // a link from a setlist brings its song along
+  const brought = new URLSearchParams(location.search).get("q"); if (brought) setTimeout(() => { if ($("q").value) return; $("q").value = brought.slice(0, 120); $("q").dispatchEvent(new Event("input")); }, 900);
   // Apple's open song search, straight from this browser
   async function search(t) {
     try {

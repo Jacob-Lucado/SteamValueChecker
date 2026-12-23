@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.319", date: "2026-12-22", title: "New setlist pages for Streamify", items: [
+        "**Setlists have a new look:** chat's favorite up front, who picked the music, and a link to request a song again.",
+        "**One stream, one setlist:** streams that run past midnight are no longer split in two.",
+        "**Links look better on Discord:** a shared setlist shows the songs and a cover.",
+    ] },
     { version: "2026.12.318", date: "2026-12-22", title: "Streamify 2.1: a music page for your viewers", items: [
         "**The request page is now a music page:** viewers search for songs, browse the streamer's own music, see their place in line, and vote and bet with buttons.",
         "**Scan to join:** a new overlay with a code that opens the page on a phone. Its words change with what's going on.",
