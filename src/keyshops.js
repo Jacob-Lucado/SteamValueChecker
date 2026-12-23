@@ -179,7 +179,7 @@ export function createKeyShops({ db, file, fx, itad = null, key: envKey = "", va
         } catch (err) { const e = hide(err.message); for (const id of ids) if (on(id)) note(id, { at: now(), error: e }); log(e); }
         finally { busy = false; }
         // have the lists ready for the regions members use, so nobody waits for the first one
-        if (warm) for (const region of db.keyshopUsed().filter(x => Object.hasOwn(MONEY, x))) await deals({ region, currency: MONEY[region] }).catch(() => {});
+        if (warm) for (const region of db.keyshopUsed().filter(x => Object.hasOwn(MONEY, x))) await rebuild({ region, currency: MONEY[region] }).catch(() => {});
     }
     // the list to use for a region: its own, or US dollars when the store has none for it. Old ones don't count
     const listOf = (id, region) => { if (!on(id)) return null; const l = lists(id), ok = f => f && f.keys > 0 && now() - f.seen < FRESH ? f : null; return ok(l.feeds[l.use[region]]) ?? ok(l.feeds[l.use.US]) ?? Object.values(l.feeds).find(ok) ?? null; };
@@ -208,17 +208,36 @@ export function createKeyShops({ db, file, fx, itad = null, key: envKey = "", va
     }
     /** Real savings: popular games whose key costs less than every official store does today. Checked against the official prices, not the
      *  store's own "was" price. Kept for three hours for each region. */
-    const best = new Map();
-    async function deals({ region = "US", currency = "USD", store = "", platform = "steam", everywhere = false } = {}) {
-        const console = CONSOLES.has(platform), name = [region, store, platform, everywhere].join(":"), hit = best.get(name); if (hit && now() - hit.at < 3 * 3600_000) return hit.list; if (!itad) return [];
+    const best = new Map(), making = new Map();
+    let round = 0;
+    const breathe = () => new Promise(r => setImmediate(r)), nameOf = ({ region = "US", store = "", platform = "steam", everywhere = false }) => [region, store, platform, everywhere].join(":");
+    // the plain list for each region is kept through restarts, so the first visitor after one doesn't wait
+    const saved = name => { try { const x = JSON.parse(db.getMeta(`keyshops:deals:${name}`) || "null"); return x?.list?.length ? x : null; } catch { return null; } };
+    const plain = o => !o.store && !o.everywhere && (o.platform ?? "steam") === "steam";
+    function rebuild(o) {
+        const name = nameOf(o); if (making.has(name)) return making.get(name); const mine = round;
+        const job = build(o).then(list => { if (mine === round) { if (best.size > 150) best.clear(); const x = { at: now(), list }; best.set(name, x); if (plain(o) && list.length) db.setMeta(`keyshops:deals:${name}`, JSON.stringify(x)); } return list; }).finally(() => { if (making.get(name) === job) making.delete(name); });
+        making.set(name, job); return job;
+    }
+    /** Today's deals. An older list is shown while a new one is made. */
+    async function deals(o = {}) {
+        if (!itad) return []; const name = nameOf(o); let hit = best.get(name); if (!hit && plain(o) && (hit = saved(name))) best.set(name, hit);
+        if (hit && now() - hit.at < (hit.list.length ? 24 * 3600_000 : 10 * 60_000)) { if (now() - hit.at > 3 * 3600_000) rebuild(o).catch(() => {}); return hit.list; }
+        return rebuild(o);
+    }
+    // turning a store on or off starts every list over
+    const forget = () => { round++; best.clear(); making.clear(); for (const x of Object.keys(MONEY)) if (db.getMeta(`keyshops:deals:${nameOf({ region: x })}`)) db.setMeta(`keyshops:deals:${nameOf({ region: x })}`, ""); };
+    async function build({ region = "US", currency = "USD", store = "", platform = "steam", everywhere = false } = {}) {
+        const console = CONSOLES.has(platform);
         const games = new Map(), want = new Map(); for (const g of db.keyshopWanted(1500)) { games.set(g.id, g.title); want.set(g.id, g.n); } for (const g of await itad.getDealsPool({ country: region, pages: 3 }).catch(() => [])) games.set(g.id, g.title);
-        const g = [...here(region, store).keys()], opt = { platform, regions: worksIn(region, everywhere) }, has = [...games].filter(([, t]) => file.find(g, nameKey(t), opt).length).slice(0, 400); if (!has.length) return [];
+        const g = [...here(region, store).keys()], opt = { platform, regions: worksIn(region, everywhere) }, has = []; let n = 0;
+        for (const x of games) { if (++n % 20 === 0) await breathe(); if (file.find(g, nameKey(x[1]), opt).length && has.push(x) >= 400) break; } if (!has.length) return [];
         // nobody we ask knows console prices, so there's nothing to beat: the most wanted games, as they are
-        if (console) { const list = []; for (const [id, title] of has.slice(0, 120)) { const k = await find(title, Infinity, { region, currency, store, platform, everywhere }); if (k) list.push({ ...k, was: null, title, game: id, currency }); } best.set(name, { at: now(), list }); return list; }
+        if (console) { const list = []; for (const [id, title] of has.slice(0, 120)) { const k = await find(title, Infinity, { region, currency, store, platform, everywhere }); if (k) list.push({ ...k, was: null, title, game: id, currency }); if (++n % 20 === 0) await breathe(); } return list; }
         const prices = await itad.getPrices(has.map(([id]) => id), region), list = [];
-        for (const [id, title] of has) { const s = summarize(prices.get(id), {}); if (!(s?.best?.price > 0)) continue; const k = await find(title, s.best.price, { region, currency: s.currency || currency, store, platform, everywhere }); if (k && k.was - k.price >= 1) list.push({ ...k, title, game: id, shop: s.best.shop, currency: s.currency || currency, off: Math.round((1 - k.price / k.was) * 100) }); }
+        for (const [id, title] of has) { if (++n % 20 === 0) await breathe(); const s = summarize(prices.get(id), {}); if (!(s?.best?.price > 0)) continue; const k = await find(title, s.best.price, { region, currency: s.currency || currency, store, platform, everywhere }); if (k && k.was - k.price >= 1) list.push({ ...k, title, game: id, shop: s.best.shop, currency: s.currency || currency, off: Math.round((1 - k.price / k.was) * 100) }); }
         // money saved counts most, then how many people want the game, so a 40 cent key nobody asked for isn't on top
-        const score = k => (k.was - k.price) * (1 + Math.log2(1 + (want.get(k.game) ?? 0))) * (0.5 + k.off / 200); list.sort((a, b) => score(b) - score(a)); if (best.size > 150) best.clear(); best.set(name, { at: now(), list: list.slice(0, 120) }); return best.get(name).list;
+        const score = k => (k.was - k.price) * (1 + Math.log2(1 + (want.get(k.game) ?? 0))) * (0.5 + k.off / 200); list.sort((a, b) => score(b) - score(a)); return list.slice(0, 120);
     }
     /** Where a click goes: the store's page for that key, through Awin. */
     const byId = (id, region = "US") => file.byId([...here(region).keys()], id);
@@ -234,7 +253,7 @@ export function createKeyShops({ db, file, fx, itad = null, key: envKey = "", va
         stores: () => ids.filter(live).map(id => ({ id, name: STORES[id].name, official: STORES[id].official })),
         // with nothing on, it still looks at Awin's list now and then, to see who has said yes
         tick: () => { if (now() - tried > EVERY || (now() - tried > 9 * 60_000 && ids.some(id => on(id) && wanted().some(x => !lists(id).use[x])))) return refresh(); }, // a region someone just picked doesn't wait
-        set(id, v) { if (!Object.hasOwn(STORES, id)) return; db.setMeta(`keyshops:on:${id}`, v ? "1" : "0"); best.clear(); if (v) void refresh(); },
+        set(id, v) { if (!Object.hasOwn(STORES, id)) return; db.setMeta(`keyshops:on:${id}`, v ? "1" : "0"); forget(); if (v) void refresh(); },
         state: () => ({ ready: Boolean(key), busy, stores: ids.map(id => ({ id, name: STORES[id].name, official: STORES[id].official, on: on(id), live: live(id), info: info(id), feeds: Object.values(lists(id).feeds).map(f => ({ name: f.name, currency: f.currency, at: f.at, rows: f.rows, keys: f.keys, skipped: f.skipped, columns: f.columns, regions: Object.entries(lists(id).use).filter(([, v]) => lists(id).feeds[v] === undefined ? false : lists(id).feeds[v].gen === f.gen).map(([k]) => k) })), clicks: Number(db.getMeta(`keyshops:go:${id}`)) || 0 })) })
     };
 }

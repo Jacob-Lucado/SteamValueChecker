@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.320", date: "2026-12-22", title: "The Key shop is open", items: [
+        "**Game keys from partner stores:** search any game, check your whole wishlist, or browse today's deals, in your region and your currency.",
+        "**Store comparisons include them:** a game's page now lists partner stores next to the official ones, clearly labeled.",
+        "**Good to know:** partner links can earn us a small commission. You pay the same price either way.",
+        "**Fits your screen:** pages no longer run out of their boxes on small phones or very wide monitors.",
+    ] },
     { version: "2026.12.319", date: "2026-12-22", title: "New setlist pages for Streamify", items: [
         "**Setlists have a new look:** chat's favorite up front, who picked the music, and a link to request a song again.",
         "**One stream, one setlist:** streams that run past midnight are no longer split in two.",
