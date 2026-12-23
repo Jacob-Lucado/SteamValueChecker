@@ -435,7 +435,7 @@ async function whoIs(id, near = null) {
 const ticketInfo = createTicketInfo({ db, who: whoIs, guild: id => { const g = client.guilds.cache.get(id); return g ? { name: g.name, icon: g.icon ?? null, members: g.memberCount, owner: g.ownerId, since: g.joinedTimestamp ?? null } : null; } });
 const tickets = createTicketService({ db, info: ticketInfo, discord: gwDiscord, ownerId: cfg.ownerId, publicUrl: publicBase, log: m => (m.startsWith("[bug") ? console.error(m) : console.log(`[tickets] ${m}`)) });
 let supportAi = null; // set once the AI and its look-ups are ready, further down
-const live = createLiveChat({ db, tickets, ai: { get available() { return Boolean(supportAi?.available); }, answer: q => supportAi.answer(q) }, has: x => x !== "keyshop" || Boolean(keyShops?.open()), dm: (id, p) => discord.sendDm(id, p), ownerId: cfg.ownerId, publicUrl: publicBase, adminUrl: cfg.dashboard?.adminUrl ? `${cfg.dashboard.adminUrl.replace(/\/$/, "")}/#/chat` : "" });
+const live = createLiveChat({ db, tickets, ai: { get available() { return Boolean(supportAi?.available); }, get badKey() { return Boolean(supportAi?.badKey); }, answer: q => supportAi.answer(q) }, has: x => x !== "keyshop" || Boolean(keyShops?.open()), dm: (id, p) => discord.sendDm(id, p), ownerId: cfg.ownerId, publicUrl: publicBase, adminUrl: cfg.dashboard?.adminUrl ? `${cfg.dashboard.adminUrl.replace(/\/$/, "")}/#/chat` : "" });
 const staffApps = createStaffApps({ db, tickets, publicUrl: publicBase });
 let codesBusy = false;
 const pollCodes = async () => {

@@ -20,7 +20,8 @@ const prompt = ({ faq, page, signedIn, online }) => [
 ].join("\n");
 
 export function createSupportAi({ db, key, rt, tools = null, list = () => [], base = "", fetchFn = fetch, now = Date.now, log = () => {} }) {
-    const available = Boolean(key), day = () => new Date(now()).toISOString().slice(0, 10), people = new Map(); let peopleDay = "";
+    let badAt = 0; // when the service last refused the key; tried again after ten minutes
+    const bad = () => badAt > now() - 600_000, day = () => new Date(now()).toISOString().slice(0, 10), people = new Map(); let peopleDay = "";
     function spend(who) {
         const d = day(); if (peopleDay !== d) { people.clear(); peopleDay = d; }
         const [on, n] = String(db.getMeta("live:ai:day") ?? "").split(":"), used = on === d ? Number(n) || 0 : 0, mine = people.get(who) ?? 0;
@@ -29,19 +30,19 @@ export function createSupportAi({ db, key, rt, tools = null, list = () => [], ba
     }
     /** { text, person } or null when it can't answer (no key, switched off, a limit, or the service is down). */
     async function answer({ who, userId = null, page = "", messages, online = false }) {
-        if (!available || !rt.get("ai_enabled") || (userId && rt.isUserBlocked(userId)) || !spend(who)) return null;
+        if (!key || bad() || !rt.get("ai_enabled") || (userId && rt.isUserBlocked(userId)) || !spend(who)) return null;
         const system = prompt({ faq: faqText(list(), base), page, signedIn: Boolean(userId), online }), cred = { apiKey: key, provider: rt.get("ai_provider"), model: rt.get("ai_model") };
         const allowed = new Set([...ANYONE, ...(userId ? MEMBERS : [])]), defs = tools ? tools.defs.filter(t => allowed.has(t.name)) : [];
         let talk = tidyHistory(messages.filter(m => m.role !== "system").slice(-12).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.body })));
         try {
             for (let round = 0; ; round++) {
                 const r = await chat({ ...cred, fetchFn, system, messages: talk, tools: defs.length && round < 3 ? defs : null, maxTokens: 450 });
-                if (!r.ok) { log(`the AI service answered ${r.status}${r.error ? ` (${r.error})` : ""}`); return null; }
+                if (!r.ok) { if (r.status === 401 || r.status === 403) badAt = now(); log(`the AI service answered ${r.status}${r.error ? ` (${r.error})` : ""}`); return null; }
                 if (!r.calls.length || round >= 3) { const person = r.text.includes(HAND_OVER), text = r.text.replaceAll(HAND_OVER, "").replace(/\s*—\s*/g, ", ").trim().slice(0, 1500); return text || person ? { text, person } : null; }
                 const results = []; for (const c of r.calls) results.push({ id: c.id, name: c.name, output: allowed.has(c.name) ? JSON.stringify(await tools.run(c.name, c.input, { userId: userId ?? "0", guildId: null })).slice(0, 5000) : '{"error":"not available here"}' });
                 talk = [...talk, { role: "assistant", raw: r.raw, calls: r.calls }, { role: "tool", results }];
             }
         } catch (e) { log(`could not answer: ${e?.message}`); return null; }
     }
-    return { available, answer };
+    return { get available() { return Boolean(key) && !bad() && rt.get("ai_enabled"); }, get badKey() { return bad(); }, answer };
 }

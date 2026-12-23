@@ -58,7 +58,7 @@ export function createLiveChat({ db, online: isOnline = () => false, tickets = n
         const who = whoOf(me); if (!who) return { on: isOn(), online: online(), chat: null, messages: [] };
         const c = db.liveOpen(who) ?? db.liveLast(who), recent = c && (c.status === "open" || now() - c.last_at < 3600_000) ? c : null;
         if (recent) { seen.set(recent.id, now()); if (seen.size > 5000) seen.clear(); }
-        return { on: isOn(), online: online(), chat: recent ? { id: recent.id, status: recent.status, ticket: recent.ticket_id } : null, messages: recent ? db.liveMessages(recent.id, after) : [], typing: Boolean(recent && (typingFor(recent.id, "staff") || thinking.has(recent.id))), bot: botOn(), waiting: Boolean(recent?.needs), agent: Boolean(recent?.agent), suggest: botOn() && !recent?.agent ? faqTop(me.page, list_()) : [] };
+        return { on: isOn(), online: online(), chat: recent ? { id: recent.id, status: recent.status, ticket: recent.ticket_id } : null, messages: recent ? db.liveMessages(recent.id, after) : [], typing: Boolean(recent && (typingFor(recent.id, "staff") || thinking.has(recent.id))), bot: botOn(), ai: Boolean(ai?.available), waiting: Boolean(recent?.needs), agent: Boolean(recent?.agent), suggest: botOn() && !recent?.agent ? faqTop(me.page, list_()) : [] };
     }
     // ---- the first answer, before a person steps in ----
     const answered = (id, f) => db.liveMessages(id).some(m => m.role === "bot" && m.body.startsWith(f.a.slice(0, 60)));
@@ -114,7 +114,7 @@ export function createLiveChat({ db, online: isOnline = () => false, tickets = n
     // ---- the staff side ----
     const must = id => { const c = db.liveGet(id); if (!c) throw new UserError("That chat is gone."); return c; };
     const here = c => (seen.get(c.id) ?? 0) > now() - 25_000;
-    function list(status = "open") { db.liveTidy(); return { on: isOn(), bot: botOn(), ai: Boolean(ai?.available), waiting: db.liveUnread(), chats: db.liveList(status === "ended" ? "ended" : "open").map(c => ({ id: c.id, name: c.name, user_id: c.user_id, page: c.page, status: c.status, started: c.started, last_at: c.last_at, last: String(c.last_body ?? "").slice(0, 140), last_by: c.last_by, unread: c.unread, here: here(c), ticket: c.ticket_id, needs: Boolean(c.needs), helped: !c.agent })) }; }
+    function list(status = "open") { db.liveTidy(); return { on: isOn(), bot: botOn(), ai: Boolean(ai?.available), badKey: Boolean(ai?.badKey), waiting: db.liveUnread(), chats: db.liveList(status === "ended" ? "ended" : "open").map(c => ({ id: c.id, name: c.name, user_id: c.user_id, page: c.page, status: c.status, started: c.started, last_at: c.last_at, last: String(c.last_body ?? "").slice(0, 140), last_by: c.last_by, unread: c.unread, here: here(c), ticket: c.ticket_id, needs: Boolean(c.needs), helped: !c.agent })) }; }
     function read(id, after = 0) { const c = must(id), messages = db.liveMessages(c.id, after); if (messages.length) db.liveSet(c.id, { staff_seen: messages.at(-1).id }); return { chat: { ...c, here: here(c) }, messages, typing: typingFor(c.id, "user") }; }
     async function answer(id, { key, name, body }) {
         const c = must(id), text = tidy(body, 1000); if (!text) throw new UserError("Type a message first."); if (c.status !== "open") db.liveSet(c.id, { status: "open" });
