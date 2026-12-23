@@ -67,7 +67,7 @@
 
   // ---- the current song ----
   let song = { id: "", position: 0, duration: 0, live: false, at: 0, playing: false, n: null };
-  const labelFor = n => (n.paused ? "Paused" : n.live ? "Live radio" : n.auto ? "Auto DJ" : "Now playing");
+  const labelFor = n => (n.paused ? "Paused" : n.station ? n.station : n.live ? "Live radio" : n.auto ? "Auto DJ" : "Now playing");
   let artSlot = 0, fromT = 0;
   function fit(box, inner) {
     box.classList.remove("scroll"); inner.style.removeProperty("--shift");

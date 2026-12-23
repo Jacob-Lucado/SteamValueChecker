@@ -255,14 +255,14 @@ test("the now-playing post, queue and search menu are well formed", () => {
     const e = nowPlayingEmbed(st);
     assert.match(e.description, /<@5>/); assert.match(e.description, /0:30 \/ 1:41/); assert.equal(e.url, T(1).url);
     assert.equal(controls(st).length, 3, "transport, extras, and the lyrics row");
-    assert.ok(controls(st).every(r => r.components.every(c => c.custom_id.startsWith("mu:") && c.custom_id.length <= 100)));
+    assert.ok(controls(st).every(r => r.components.every(c => /^(mu:|cg:menu$)/.test(c.custom_id) && c.custom_id.length <= 100)));
     assert.equal(controls({ ...st, paused: true })[0].components[1].custom_id, "mu:resume");
     const link = playerLink("https://music.bot.example/", "123"); assert.equal(link, "https://music.bot.example/?guild=123");
     assert.equal(playerLink(null, "1"), null);
     const rows = controls({ ...st, channelId: "77" }, link, "9"); assert.equal(rows.length, 3);
     assert.equal(rows[2].components[0].custom_id, "mu:lyrics");
-    assert.deepEqual(rows[2].components.slice(1).map(c => [c.label, c.style, c.url, c.custom_id]), [["🎧 Listen here", 5, "https://discord.com/channels/9/77", undefined], ["🎛 Big player", 5, link, undefined]], "link buttons need no handler");
-    assert.deepEqual(controls(st, null, "9")[2].components.map(c => c.custom_id), ["mu:lyrics"], "no voice channel, no dashboard: just the lyrics button");
+    assert.deepEqual(rows[2].components.slice(2).map(c => [c.label, c.style, c.url, c.custom_id]), [["🎧 Listen here", 5, "https://discord.com/channels/9/77", undefined], ["🎛 Big player", 5, link, undefined]], "link buttons need no handler");
+    assert.deepEqual(controls(st, null, "9")[2].components.map(c => c.custom_id), ["mu:lyrics", "cg:menu"], "no voice channel, no dashboard: just lyrics and games");
     // lyrics: the line being sung is bold, earlier lines are dimmed, and the odd cases read sensibly
     const ly = lyricsEmbed({ ...st, position: 12 }, { lines: [[0, "first"], [10000, "second"], [20000, "third"]] });
     assert.match(ly.description, /▶ \*\*second\*\*/); assert.match(ly.description, /-# first/); assert.match(ly.description, /third/);

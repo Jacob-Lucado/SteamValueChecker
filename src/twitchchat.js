@@ -24,13 +24,14 @@ export function parseIrc(line) {
     return { tags, nick, command: m[1], channel: m[2]?.startsWith("#") ? m[2].slice(1).toLowerCase() : null, text: m[3] ?? m[4] ?? "", raw: rest };
 }
 
-export function createTwitchChat({ db, giveaways, streamGw, member, site = "", env = {}, log = () => {}, WS = globalThis.WebSocket, now = () => Date.now(), sayEveryMs = 1_600 }) {
+export function createTwitchChat({ db, giveaways, streamGw, crowd = () => null, member, site = "", env = {}, log = () => {}, WS = globalThis.WebSocket, now = () => Date.now(), sayEveryMs = 1_600 }) {
     const botLogin = String(env.TWITCH_BOT_LOGIN ?? "").trim().toLowerCase(), botToken = String(env.TWITCH_BOT_TOKEN ?? "").trim().replace(/^oauth:/i, "");
     const canSay = Boolean(botLogin && botToken);
     let ws = null, ready = false, backoff = 5_000, retryAt = 0, timer = null;
     const joined = new Set(), wanted = new Map(), cool = new Map(), told = new Map(), refreshed = new Map(), queue = [];
     let sayTimer = null;
 
+    const crowdSeen = l => Boolean(db.getOverlay?.(l.guild_id, l.user_id) && crowd()?.watched(l.guild_id));
     /** Channels to sit in right now: streamers with a running giveaway that allows chat entry and a Twitch channel linked in the same server. */
     function wantedNow() {
         const out = new Map();
@@ -43,6 +44,9 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
         }
         // Channels with an overlay open that follows subs, raids and cheers (read only, no login needed)
         for (const ch of wantedChannels(now())) if (!out.has(ch)) out.set(ch, { events: true }); else out.get(ch).events = true;
+        // A crowd game from the music bot: viewers of whoever started it, or has its overlay up, can play along from Twitch chat
+        const playing = crowd()?.active() ?? [];
+        if (playing.length) for (const l of db.allStreamLinks()) { if (l.platform !== "twitch") continue; const g = playing.find(x => x.guildId === l.guild_id && (x.by === l.user_id || crowdSeen(l))); if (g) { const key = String(l.handle).toLowerCase(); out.set(key, { ...(out.get(key) ?? {}), crowd: g.guildId }); } }
         // Streamers who turned on song commands, while Streamify is actually reporting music (the last two hours)
         if (canSay) for (const l of db.allStreamLinks()) {
             if (l.platform !== "twitch" || db.getMeta?.(`sfychat:${l.user_id}`) !== "1") continue;
@@ -97,6 +101,7 @@ export function createTwitchChat({ db, giveaways, streamGw, member, site = "", e
         const ev = eventFrom(m); if (ev) recordTwitchEvent(m.channel, ev, now());
         if (m.command !== "PRIVMSG" || !m.channel) return;
         if (m.nick === botLogin) return;
+        const inGame = wanted.get(m.channel)?.crowd; if (inGame && m.text) crowd()?.said(inGame, { id: `tw:${m.tags?.["user-id"] ?? m.nick}`, name: m.tags?.["display-name"] || m.nick || "viewer" }, m.text);
         const cmd = /^!(enter|attack|hit|song|lastsong|prevsong|queue|songlist|setlist|playlist|requestpage|srpage|mysongs|mytop)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
         if (!cmd) return;
         if (cmd === "attack" || cmd === "hit") { if (wanted.get(m.channel)?.giveawayId && db.getMeta?.(`gwboss:${wanted.get(m.channel).giveawayId}`)) handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`)); return; }

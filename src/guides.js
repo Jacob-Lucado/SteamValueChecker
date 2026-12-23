@@ -137,6 +137,15 @@ export const GUIDES = [
         ],
         tips: ["`/play next` puts a song at the front of the queue."], buttons: [] },
 
+    { id: "crowdgames", title: "Play a game in voice chat", color: COLOR.social, topic: /crowd ?games?|name that tune|music (quiz|game)|pass the aux|(games?|something) .{0,25}(in|for) (the |our |my )?(voice|vc|call)\b/, loose: null,
+        intro: "Six games for everyone in the call: name that tune, a boss fight, votes, a station bracket, pass the aux and bingo.",
+        steps: [
+            { text: "Join a voice channel and open the menu. A DJ or manager starts the game.", cmd: "/together crowdgames" },
+            { text: "Play by typing next to the game's post, or press its buttons." },
+            { text: "Streaming? Add the Crowd stage overlay from Overlay studio. Viewers can play from your Twitch chat once your channel is linked." }
+        ],
+        tips: ["The menu also picks what kind of music the games use.", "Managers can write their own bingo squares in the Games tab of the music player."], buttons: [] },
+
     { id: "lfg", title: "Find people to play with", color: COLOR.social, topic: /(find|looking for|need|get|make|post).{0,20}(a )?(group|party|team|squad|players?|teammates?|people to play)|\blfg\b|play together|game ?night/, loose: null,
         intro: "Post a game and a time. Others join with one press, and everyone gets a reminder.",
         steps: [

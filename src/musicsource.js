@@ -1,5 +1,6 @@
 // SoundCloud for the music feature. It leans on yt-dlp to search and find the real audio address (SoundCloud has no
 // open API for new apps) and ffmpeg to turn that into raw sound Discord can play. Only SoundCloud links are accepted.
+import { splitNotes } from "./onair.js";
 import { probeRadio, openRadio } from "./musicradio.js";
 import { spawn } from "node:child_process";
 
@@ -110,18 +111,23 @@ export function createSource({ exec = run, spawnImpl = spawn, radio = { probe: p
         /** Checks a pasted address is a working live audio stream (an Icecast or Shoutcast station, say). */
         radioProbe: url => radio.probe(url),
 
-        async stream(track, { seek = 0 } = {}) {
+        async stream(track, { seek = 0, onNote = null } = {}) {
             if (!track.radio && !soundcloud) throw paused();
             if (track.radio) {
                 // A live station: fetch it here (so the address checks stay in force) and hand the audio to ffmpeg to decode.
-                const r = await radio.open(track.url);
+                const r = await radio.open(track.url, { notes: Boolean(onNote) });
                 const p = spawnImpl(FFMPEG, ["-hide_banner", "-loglevel", "error", "-protocol_whitelist", "pipe", "-i", "pipe:0", "-vn", "-f", "s16le", "-ar", "48000", "-ac", "2", "pipe:1"], { stdio: ["pipe", "pipe", "pipe"] });
                 let err = "";
                 p.stderr.on("data", d => { err = (err + d).slice(-500); });
                 p.stdin.on("error", () => {}); p.on("error", () => {});
                 r.res.on("error", () => { try { p.stdin.end(); } catch { /* */ } });
                 r.res.on("end", () => { try { p.stdin.end(); } catch { /* */ } });
-                r.res.pipe(p.stdin);
+                if (r.every) {
+                    // The note arrives before the sound around it is heard, so it's passed on with how far ahead it is.
+                    let bytes = 0; const began = Date.now(); r.res.on("data", d => { bytes += d.length; });
+                    const split = splitNotes(r.every, note => onNote(note, r.bitrate ? Math.max(0, Math.min(20_000, bytes * 8 / r.bitrate - (Date.now() - began))) : 0));
+                    split.on("error", () => {}); r.res.pipe(split).pipe(p.stdin);
+                } else r.res.pipe(p.stdin);
                 const kill = () => { r.close(); try { p.kill("SIGKILL"); } catch { /* already gone */ } };
                 p.on("close", () => r.close());
                 return { stream: p.stdout, process: p, lastError: () => err.trim(), kill, name: r.name };

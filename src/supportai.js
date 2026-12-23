@@ -15,7 +15,8 @@ const FACTS = [
     "Streamify: free app for Windows and Mac. Shows the song on stream and lets Twitch chat request songs from Spotify, YouTube Music and SoundCloud. Song links from Apple Music, Deezer, TIDAL, Shazam and Bandcamp also work: it finds the same song on one of those three. Overlays work in OBS and similar apps.",
     "Lucado Booster: free app for Windows, with a lighter Mac version, that tunes the PC while a game runs and undoes it after.",
     "Profile page: private until its owner turns it on with /me publicpage. /me profile show, or the editor on the website, sets for each section whether everyone, only the server or nobody sees it. Sharing with a server is off until someone opts in with /alerts share.",
-    "Music in Discord voice is the bot's own thing and has nothing to do with Streamify: right now it plays live radio stations with /play or /music live. SoundCloud is paused. It doesn't play from Spotify or YouTube.",
+    "Music in Discord voice is the bot's own thing and has nothing to do with Streamify: right now it plays live radio stations with /play or /music live. SoundCloud is paused. It doesn't play from Spotify or YouTube. When a station says which song is on, the player, the now-playing post and the overlays show it, and the Lyrics button works.",
+    "Crowd games with the music bot: /together crowdgames, the Games button on the now-playing post or the Games tab of the music player. Name that tune, boss fight, what plays next, station bracket, pass the aux and bingo. A DJ or manager starts one. People play from Discord, the web player's chat and a linked Twitch chat, and the Crowd stage overlay shows it on stream. Streamify has its own, bigger set on its Crowd page.",
     "FanaticalGrabber: browser extension that lists your Fanatical keys and what you paid."
 ].join("\n");
 

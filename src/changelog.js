@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.331", date: "2026-12-23", title: "Crowd games for voice channels, and the real song on the radio", items: [
+        "**Six crowd games:** name that tune, boss fight, what plays next, station bracket, pass the aux and bingo. Start one with **`/together crowdgames`**, the Games button under the now-playing post, or the Games tab in the music player.",
+        "**Everyone can play:** type next to the game, press its buttons, use the web player's chat, or play from a linked Twitch chat. Each server keeps its best players.",
+        "**On stream:** the Crowd stage overlay works with the music bot now. Find it in Overlay studio.",
+        "**The real song on live radio:** stations that say what they're playing now show the song, artist and cover instead of just the station. In Discord, the player and your overlays.",
+        "**Lyrics on live radio:** the Lyrics button and the lyrics overlay work when the station names the song.",
+        "**Your bingo:** managers can write their own squares.",
+    ] },
     { version: "2026.12.330", date: "2026-12-23", title: "Music bot overlays follow the studio too", items: [
         "**Discord music bot:** its overlays now change on stream by themselves when you edit them or pick a theme pack, same as Streamify's.",
         "**One look, every server:** your music bot looks carry over to all your servers and devices.",

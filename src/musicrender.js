@@ -3,7 +3,7 @@ import { fmtTime } from "./music.js";
 
 const COLOR = 0xff5500; // SoundCloud orange
 const short = (s, n) => (String(s).length > n ? String(s).slice(0, n - 1) + "…" : String(s));
-const link = t => `[${short(t.title, 70).replace(/[\[\]]/g, "")}](${t.url})`;
+const link = t => !t.url ? `**${short(t.title, 70)}**` : `[${short(t.title, 70).replace(/[\[\]]/g, "")}](${t.url})`;
 const LOOP_LABEL = { off: "Off", track: "This track", queue: "Whole queue" };
 
 export function progressBar(pos, dur, width = 14) {
@@ -18,15 +18,15 @@ export function nowPlayingEmbed(st) {
     const bar = t.live ? "\n\n🔴 **LIVE**" : t.duration ? `\n\n${progressBar(st.position, t.duration)}\n\`${fmtTime(st.position)} / ${fmtTime(t.duration)}\`` : "";
     return {
         color: COLOR, author: { name: st.paused ? "⏸️ Paused" : t.live ? "📻 Live radio" : t.auto ? "🎧 Auto DJ" : "🎶 Now playing" },
-        title: short(t.title, 200), url: t.url,
-        description: `${t.artist ? `by **${short(t.artist, 60)}**\n` : ""}${t.auto ? "Playing from the **Auto DJ**" : `Requested by ${t.requestedBy ? `<@${t.requestedBy}>` : "someone"}`}${bar}`,
+        title: short(t.title, 200), ...(t.url ? { url: t.url } : {}),
+        description: `${t.secret ? "" : t.artist ? `by **${short(t.artist, 60)}**\n` : ""}${t.station ? `on **${short(t.station, 60)}**\n` : ""}${t.auto ? "Playing from the **Auto DJ**" : `Requested by ${t.requestedBy ? `<@${t.requestedBy}>` : "someone"}`}${bar}`,
         ...(t.thumb ? { thumbnail: { url: t.thumb } } : {}),
         fields: [
             { name: "Up next", value: st.next[0] ? short(st.next[0].title, 60) : "Nothing yet", inline: true },
             { name: "Queue", value: `${st.total} track${st.total === 1 ? "" : "s"}${st.totalSeconds ? ` · ${fmtTime(st.totalSeconds)}` : ""}`, inline: true },
             { name: "Loop · Volume", value: `${LOOP_LABEL[st.loop]} · ${st.volume}%`, inline: true }
         ],
-        footer: { text: "SoundCloud" }
+        footer: { text: t.live ? "Live radio" : "SoundCloud" }
     };
 }
 
@@ -39,7 +39,7 @@ export function controls(st, playerUrl = null, guildId = null) {
     return [
         { type: 1, components: [btn("prev", "⏮"), btn(st.paused ? "resume" : "pause", st.paused ? "▶ Resume" : "⏸ Pause", st.paused ? 3 : 1), btn("skip", "⏭ Skip"), btn("stop", "⏹ Stop", 4), btn("loop", `🔁 ${LOOP_LABEL[st.loop]}`)] },
         { type: 1, components: [btn("shuffle", "🔀 Shuffle"), btn("voldown", "🔉 -10"), btn("volup", "🔊 +10"), btn("queue", "📜 Queue"), btn("cmds", "🎛 All commands")] },
-        { type: 1, components: [btn("lyrics", "🎤 Lyrics"), ...links] }
+        { type: 1, components: [btn("lyrics", "🎤 Lyrics"), { type: 2, style: 2, label: "🎮 Games", custom_id: "cg:menu" }, ...links] }
     ];
 }
 
@@ -58,11 +58,13 @@ export function playerLink(base, guildId) {
 export function lyricsEmbed(st, found) {
     const t = st.current, head = `🎤 ${short(t.title, 200)}${t.artist ? " · " + short(t.artist, 80) : ""}`;
     if (found.instrumental) return { color: COLOR, title: head, description: "This one's an instrumental. Nothing to sing, just vibe. 🎶" };
-    if (found.lines?.length) {
-        const L = found.lines.filter(([, x]) => x), ms = (st.position || 0) * 1000;
+    const live = Boolean(t.station), at0 = live ? t.songAt : st.position || 0;
+    if (live && t.songAt == null && found.lines?.length && !found.plain?.length) found = { ...found, lines: [], plain: found.lines.map(([, x]) => x).filter(Boolean) };
+    if (found.lines?.length && at0 != null) {
+        const L = found.lines.filter(([, x]) => x), ms = at0 * 1000;
         let at = -1; for (let k = 0; k < L.length; k++) { if (L[k][0] <= ms) at = k; else break; }
         const from = Math.max(0, at - 3), rows = L.slice(from, from + 14).map(([, x], k) => (from + k === at ? `▶ **${x}**` : from + k < at ? `-# ${x}` : x));
-        return { color: COLOR, title: head, description: rows.join("\n").slice(0, 4000), footer: { text: `${fmtTime(st.position || 0)} / ${fmtTime(t.duration || 0)} · press Lyrics again to catch up · lyrics from LRCLIB` } };
+        return { color: COLOR, title: head, description: rows.join("\n").slice(0, 4000), footer: { text: `${fmtTime(at0)}${t.duration || t.songSeconds ? ` / ${fmtTime(t.duration || t.songSeconds)}` : ""} · press Lyrics again to catch up · lyrics from LRCLIB` } };
     }
     if (found.plain?.length) return { color: COLOR, title: head, description: found.plain.slice(0, 24).join("\n").slice(0, 4000) + (found.plain.length > 24 ? "\n…" : ""), footer: { text: "No timed lyrics for this one, so here's the start · lyrics from LRCLIB" } };
     return { color: COLOR, title: head, description: "I couldn't find the lyrics for this one. Remixes and uploads with unusual titles are hard to match." };

@@ -7,6 +7,7 @@ import { parseRadioUrl } from "./musicradio.js";
 import { findStation } from "./stations.js";
 import { MAX_PENDING_PER_USER } from "./musicstore.js";
 import { createAnalyser } from "./musicviz.js";
+import { readSong } from "./onair.js";
 import { pipeline } from "node:stream";
 
 export const MAX_STREAMS = Number(process.env.MUSIC_MAX_STREAMS) || 6;
@@ -48,7 +49,7 @@ export function tuneEncoder(resource, channelBitrate) {
     const target = Math.max(32_000, Math.min(MAX_BITRATE, Number(channelBitrate) || 64_000));
     try { enc.setBitrate(target); enc.setFEC?.(false); enc.setPLP?.(0); } catch { /* an encoder without these controls keeps its defaults */ }
 }
-export function createMusic({ db, source, voice, getGuild, api = null, panel = null, recap = null, log = () => {}, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function createMusic({ db, source, voice, getGuild, api = null, panel = null, recap = null, findSong = null, log = () => {}, setTimer = setTimeout, clearTimer = clearTimeout }) {
     const guilds = new Map();
 
     const get = gid => guilds.get(String(gid)) ?? null;
@@ -60,6 +61,16 @@ export function createMusic({ db, source, voice, getGuild, api = null, panel = n
     const activeStreams = () => [...guilds.values()].filter(g => g.playing).length;
 
     // ---------- reading ----------
+    let veil = () => false; const songEars = new Set();
+    /** Only for saving songs: the real queue, with the station's own name and nothing hidden. */
+    const tracks = gid => { const g = get(gid); return [g?.queue.current, ...(g?.queue.next ?? [])].filter(Boolean); };
+    /** What's on, as people should see it: the song on the air for a station, or a riddle while a music quiz hides it. */
+    function shown(g) {
+        const t = g.queue.current; if (!t) return t;
+        if (veil(g.guildId)) return { ...t, title: "Name that tune!", artist: "Guess it in chat", thumb: null, url: t.live ? t.url : null, duration: t.live ? null : t.duration, secret: true, ...(t.live ? { station: t.title } : {}) };
+        const s = t.live ? g.song : null; if (!s) return t;
+        return { ...t, title: s.title, artist: s.artist, thumb: s.cover ?? t.thumb ?? null, station: t.title, songSeconds: s.seconds || 0, songAt: s.since ? Math.max(0, Math.round((Date.now() - s.since) / 100) / 10) : null };
+    }
     function status(gid) {
         const g = get(gid);
         const waiting = Boolean(db.getMusicSettings(gid).stay && g?.connection && !g.playing && !g.queue.current);
@@ -68,7 +79,7 @@ export function createMusic({ db, source, voice, getGuild, api = null, panel = n
         const paused = g.player?.state?.status === "paused" || g.player?.state?.status === "autopaused";
         return {
             active: true, playing: g.playing && !paused, paused, channelId: g.voiceChannelId, channelName: getGuild(gid)?.channelName?.(g.voiceChannelId) ?? null,
-            current: g.queue.current, position: position(g), next: g.queue.next.slice(0, 50), total: g.queue.size, loop: g.queue.loop, volume: g.volume, totalSeconds: g.queue.totalSeconds(), live: Boolean(g.queue.current?.live), auto
+            current: shown(g), position: position(g), next: veil(g.guildId) ? [] : g.queue.next.slice(0, 50), total: g.queue.size, loop: g.queue.loop, volume: g.volume, totalSeconds: g.queue.totalSeconds(), live: Boolean(g.queue.current?.live), auto
         };
     }
     /** What the music page needs to draw the visualizer: the next stretch of pictures, lined up with what is playing now. */
@@ -169,8 +180,8 @@ export function createMusic({ db, source, voice, getGuild, api = null, panel = n
         }
         const cap = db.getMusicSettings(g.guildId).max_minutes * 60;
         if (cap && track.duration && track.duration > cap) return failTrack(g, track, new Error(`longer than the ${cap / 60}-minute limit`), { quiet: false });
-        let s;
-        try { s = await source.stream(track, { seek }); }
+        let s; g.song = null; g.lastNote = undefined;
+        try { s = await source.stream(track, { seek, onNote: track.live ? (note, ahead) => heard(g, track, note, ahead) : null }); }
         catch (err) { return failTrack(g, track, err); }
         // Someone may have stopped everything while we were fetching.
         if (!g.connection || g.queue.current !== track) { try { s.kill(); } catch { /* */ } return null; }
@@ -187,6 +198,30 @@ export function createMusic({ db, source, voice, getGuild, api = null, panel = n
         if (seek === 0) { announce(g, track); if (!resume) { try { recap?.note(g.guildId, track); } catch { /* only the overlays miss it */ } } }
         voiceStatus(g, track);
         return track;
+    }
+    /** The station said what it's playing. */
+    function heard(g, track, note, ahead) {
+        if (g.queue.current !== track || note === g.lastNote) return;
+        const first = g.lastNote === undefined; g.lastNote = note; clearTimer(g.songTimer);
+        const song = readSong(note, track.title);
+        g.songTimer = setTimer(async () => {
+            if (g.queue.current !== track || g.lastNote !== note || !guilds.has(g.guildId)) return;
+            // the first name after tuning in belongs to a song that's already halfway
+            const mine = song ? { ...song, cover: null, seconds: 0, since: first ? 0 : Date.now(), found: null } : null;
+            if (mine && findSong) { const more = await findSong(song); if (g.queue.current !== track || g.lastNote !== note) return; if (more) { mine.cover = more.cover; mine.seconds = more.seconds; mine.found = more.found; } }
+            g.song = mine; // with its cover, so the overlays change once
+            refreshPanel(g); voiceStatus(g, track);
+            for (const f of songEars) try { f(g.guildId, mine, track); } catch (err) { log(`song: ${err?.message}`); }
+            if (mine) try { recap?.note(g.guildId, { title: mine.title, artist: mine.artist, thumb: mine.cover, requestedBy: null, auto: true }); } catch { /* only the overlays miss it */ }
+        }, Math.round(ahead) || 0);
+        g.songTimer?.unref?.();
+    }
+    /** Puts on a station or song right away, for the crowd games. The bot has to be in the channel already. */
+    async function tune(gid, track) {
+        const g = get(gid); if (!g?.connection) throw new UserError("I'm not in a voice channel.");
+        if (g.queue.current) { g.queue.add([{ ...track, requestedBy: null }], { first: true }); if (g.queue.loop === "track") g.queue.setLoop("off"); await advance(g, { force: true }); }
+        else { g.queue.add([{ ...track, requestedBy: null }], { first: true }); g.queue.start(); await playCurrent(g); }
+        if (g.queue.current?.url !== track.url || !g.playing) throw new UserError(`${track.title} isn't answering right now.`);
     }
     const withoutEmpty = o => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== ""));
 
@@ -262,7 +297,7 @@ export function createMusic({ db, source, voice, getGuild, api = null, panel = n
         const ch = g.voiceChannelId;
         if (!api?.setVoiceStatus || !ch) return;
         const on = db.getMusicSettings(g.guildId).vc_status;
-        const text = track && on ? `${track.live ? "📻" : "🎵"} ${[track.title, track.artist && !track.live ? track.artist : null].filter(Boolean).join(" — ")}`.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+        const seen = track && shown(g), text = seen && on ? `${track.live ? "📻" : "🎵"} ${[seen.title, seen.artist && (!track.live || seen.station) ? seen.artist : null].filter(Boolean).join(" - ")}`.replace(/\s+/g, " ").trim().slice(0, 120) : "";
         if (text === (g.vcText ?? "") || (!text && !g.vcText)) return;
         if (g.vcDenied === ch) return;
         g.vcText = text;
@@ -593,5 +628,5 @@ export function createMusic({ db, source, voice, getGuild, api = null, panel = n
     /** The bot was kicked from the channel, or the server removed it. */
     function onBotDisconnected(guildId) { const g = get(guildId); if (g?.connection) teardown(g); }
 
-    return { viz, submit, listSubmissions, removeSubmission, clearSubmissions, setAutoPlaylist, clearAutoPlaylist, autoBoot, autoJoin, sessions, adminForce, status, access, who, enqueue, search, lookup, pause, resume, skip, skipTo, previous, seek, stop, leave, setVolume, setLoop, shuffle, remove, move, clear, onVoiceChange, onBotDisconnected, refreshPanel, get: gid => get(gid), shutdown: () => { for (const g of [...guilds.values()]) teardown(g); } };
+    return { who, find: q => lookup(q), tracks, tune, setVeil: f => { veil = f; }, onSong: f => { songEars.add(f); }, song: gid => get(gid)?.song ?? null, veilChanged: gid => { const g = get(gid); if (g) { refreshPanel(g); if (g.queue.current) voiceStatus(g, g.queue.current); } }, viz, submit, listSubmissions, removeSubmission, clearSubmissions, setAutoPlaylist, clearAutoPlaylist, autoBoot, autoJoin, sessions, adminForce, status, access, who, enqueue, search, lookup, pause, resume, skip, skipTo, previous, seek, stop, leave, setVolume, setLoop, shuffle, remove, move, clear, onVoiceChange, onBotDisconnected, refreshPanel, get: gid => get(gid), shutdown: () => { for (const g of [...guilds.values()]) teardown(g); } };
 }

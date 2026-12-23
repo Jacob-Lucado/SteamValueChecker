@@ -131,7 +131,7 @@
       crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0,
       hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0,
       sens: 1, vpal: "midnight", vside: "right", vmin: 5, apal: "midnight", aasks: 1, aplays: 1, ahold: 7,
-      gpal: "midnight", gside: "right", gquiz: "top", gbingo: "stay", vspal: "midnight", vsframe: "1", vsshow: "all", gdemo: "1", layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
+      gpal: "midnight", gside: "right", gquiz: "top", gbingo: "stay", vspal: "midnight", vsframe: "1", vsshow: "all", gdemo: bot ? "quiz" : "1", layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
     const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage", CRK = bot ? "svc_bot_credits" : "svc_sfy_credits", EXK = bot ? "svc_bot_extra" : "svc_sfy_extra";
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* fresh */ }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* blocked */ } };
@@ -342,10 +342,10 @@
     const fitCrowd = () => { const w = gStage.clientWidth || 800, k = w / 1920; Object.assign(gFrame.style, { width: "1920px", height: "1080px", transform: `scale(${k})`, transformOrigin: "0 0" }); gStage.style.height = Math.round(1080 * k) + "px"; };
     if (window.ResizeObserver) new ResizeObserver(fitCrowd).observe(gStage);
     const gPaint = () => { if (bot) return; gFrame.src = crowdUrl("demo", st.gdemo); gLink.paint(); fitCrowd(); };
-    const crowd = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Crowd stage" }),
-      h("p", { class: "ovp-note", text: "The show from Streamify's Crowd page, on your stream: name that tune with letter boxes and a scoreboard, walk-ups for your regulars, boss fights where every chat message is a hit, chat voting on the next song, and stream bingo. It's empty until something happens, so it can stay in your scene. Needs Streamify 1.3 or newer on Windows, signed in." }),
+    const crowd = h("div", { class: "panel" }, h("h3", { text: "Crowd stage" }),
+      h("p", { class: "ovp-note", text: bot ? "The bot's crowd games on your stream: name that tune with letter boxes and a scoreboard, boss fights, votes on what plays next, the station bracket, pass the aux and bingo. Start one with /together crowdgames or in the Games tab of the music player. Viewers can play from your Twitch chat if your channel is linked. It's empty until a game starts, so it can stay in your scene." : "The show from Streamify's Crowd page, on your stream: name that tune with letter boxes and a scoreboard, walk-ups for your regulars, boss fights where every chat message is a hit, chat voting on the next song, and stream bingo. It's empty until something happens, so it can stay in your scene. Needs Streamify 1.3 or newer on Windows, signed in." }),
       gStage,
-      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"], ["vote", "Next song vote"], ["bingo", "Stream bingo"], ["aux", "Pass the aux"], ["bracket", "Song bracket"], ["karaoke", "Karaoke"], ["bets", "Hit or miss"], ["note", "Dedications and the theme"]], gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
+      h("div", { class: "ovp-grid" }, field("Preview", sel("gdemo", [["1", "A bit of everything"], ["quiz", "Name that tune"], ["walk", "Walk-ups"], ["boss", "Boss fight"], ["vote", "Next song vote"], ["bingo", "Stream bingo"], ["aux", "Pass the aux"], ["bracket", "Song bracket"], ["karaoke", "Karaoke"], ["bets", "Hit or miss"], ["note", "Dedications and the theme"]].filter(x => !bot || ["quiz", "boss", "vote", "bingo", "aux", "bracket"].includes(x[0])), gPaint)), field("Colors", sel("gpal", PALS.filter(p => p[0] && p[0] !== "cover"), gPaint)),
         field("Boss on the (votes and bingo go on the other side)", sel("gside", [["right", "Right"], ["left", "Left"]], gPaint)), field("Quiz at the", sel("gquiz", [["top", "Top"], ["bottom", "Bottom"]], gPaint)),
         field("Bingo board", sel("gbingo", [["stay", "Always up during a game"], ["pop", "Only when something happens"]], gPaint))),
       gLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));

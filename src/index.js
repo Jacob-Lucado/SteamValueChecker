@@ -182,6 +182,9 @@ import { createBundleFeedHandlers } from "./bundlefeedhandlers.js";
 import { createDropHandlers } from "./dropshandlers.js";
 import { runDrops } from "./drops.js";
 import { createMusic } from "./music.js";
+import { createSongFinder } from "./onair.js";
+import { createCrowdGames } from "./crowdgames.js";
+import { createCrowdUi } from "./crowdui.js";
 import { createMusicRecap } from "./musicrecap.js";
 import { createSource } from "./musicsource.js";
 import { createStations } from "./stations.js";
@@ -472,13 +475,16 @@ const dropUi = createDropHandlers({ db, runNow: pollDrops });
 // Music needs Discord's voice library. If it ever fails to load the rest of the bot still runs.
 const musicGuild = guildAdapter(client);
 const playerBase = cfg.dashboard ? (cfg.dashboard.musicUrl ? cfg.dashboard.musicUrl.replace(/\/$/, "") + "/" : publicBase + "/music") : null;
-let music = null, musicUi = null;
+let music = null, musicUi = null, crowdGames = null, crowdUi = null;
 const musicRecap = createMusicRecap({ db });
 const stations = createStations({ probe: probeRadio });
 try {
     const voice = await import("@discordjs/voice");
-    music = createMusic({ db, recap: musicRecap, source: createSource(), voice, getGuild: musicGuild, api: botRest, panel: (gid, st) => nowPlayingPayload(st, playerLink(playerBase, gid), gid), log: m => console.log(`[music] ${m}`) });
+    music = createMusic({ db, findSong: createSongFinder(), recap: musicRecap, source: createSource(), voice, getGuild: musicGuild, api: botRest, panel: (gid, st) => nowPlayingPayload(st, playerLink(playerBase, gid), gid), log: m => console.log(`[music] ${m}`) });
     musicUi = createMusicHandlers({ db, music, adapter: musicGuild, stations, playerBase });
+    crowdGames = createCrowdGames({ db, music, stations, log: m => console.error(`[crowd games] ${m}`), show: (gid, r) => crowdUi.show(gid, r), humans: gid => { const ch = music.status(gid).channelId; return ch ? musicGuild(gid)?.humansIn(ch) ?? 0 : 0; } });
+    crowdUi = createCrowdUi({ db, games: crowdGames, music, api: botRest, site: publicBase || null, twitchSync: () => twitchChat.sync() });
+    setInterval(() => crowdGames.tick(), 1000).unref?.();
 } catch (err) { console.error(`[music] turned off: ${err.message}`); }
 const musicOff = i => (i.isRepliable?.() ? i.reply({ content: "Music isn't available on this bot right now.", flags: MessageFlags.Ephemeral }).catch(() => {}) : null);
 const requestUi = createRequestHandlers({ db, publicUrl: publicBase, publish: id => publishRequest({ db, api: botRest, id, base: publicBase }) });
@@ -488,7 +494,7 @@ const giveaways = cfg.keySecret
     ? createGiveawayService({ db, tickets, vault: createVault(cfg.keySecret), discord: gwDiscord, itad, countryLookup: id => fetchSteamCountry(id, cfg.steamApiKey), multiBannerUrl: cfg.dashboard?.publicUrl ? `${cfg.dashboard.publicUrl.replace(/\/$/, "")}/multikey.png` : null, log: m => console.log(`[giveaway] ${m}`) })
     : null;
 const gw = createGiveawayHandlers({ db, giveaways });
-const twitchChat = createTwitchChat({ db, giveaways, streamGw, member: (g, u) => discord.memberInfo(g, u), site: publicBase ?? "", env: process.env, log: m => console.log(`[twitch chat] ${m}`) });
+const twitchChat = createTwitchChat({ db, giveaways, streamGw, crowd: () => crowdGames, member: (g, u) => discord.memberInfo(g, u), site: publicBase ?? "", env: process.env, log: m => console.log(`[twitch chat] ${m}`) });
 client.once(Events.ClientReady, () => { if (giveaways && process.env.TWITCH_CHAT !== "off") twitchChat.start(); });
 const lfg = createLfgService({ db, discord: gwDiscord, guildName: id => client.guilds.cache.get(id)?.name ?? null, log: m => console.log(`[lfg] ${m}`) });
 const pact = createPactService({ db, itad, discord: gwDiscord, log: m => console.log(`[pact] ${m}`) });
@@ -1016,6 +1022,8 @@ client.on(Events.MessageCreate, async m => {
             if (hit) return;
         }
         if (m.content) await chatVote(m);
+        // playing a crowd game: next to its post, or in the voice channel's own chat
+        if (m.content && crowdGames?.on(m.guildId)) { const r = crowdGames.room(m.guildId); if (m.channelId === r.postIn || m.channelId === music.status(m.guildId).channelId) crowdGames.said(m.guildId, { id: m.author.id, name: m.member?.displayName ?? m.author.username }, m.content); }
         let guided = false;
         {
             const c = db.getCommunity(m.guildId);
@@ -1299,6 +1307,7 @@ async function onInteraction(i, again = false) {
     if ((i.isButton() && i.customId === `${GUIDE_BUTTON}list`) || (i.isStringSelectMenu() && i.customId === `${GUIDE_BUTTON}pick`)) return handleGuideInteraction(i, { publicUrl: cfg.dashboard?.publicUrl ?? null });
     if (i.isButton() && i.customId.startsWith(AI_PREFIX)) return handleAiButton(i, { db, itad });
     if ((i.isButton() && i.customId.startsWith(PAGE_PREFIX)) || (i.isStringSelectMenu() && i.customId.startsWith(JUMP_PREFIX))) return handlePager(i, db);
+    if ((i.isButton() || i.isStringSelectMenu() || i.isModalSubmit()) && i.customId.startsWith("cg:")) return crowdUi ? crowdUi.handle(i) : musicOff(i);
     if (i.isButton() && i.customId === "mu:cmds") return panels.open(i, "hub-music");
     if (i.isButton() && i.customId.startsWith("mu:")) return musicUi ? musicUi.handleButton(i) : musicOff(i);
     if (i.isStringSelectMenu() && i.customId.startsWith("mu_pick:")) return musicUi ? musicUi.handleSelect(i) : musicOff(i);
@@ -1438,6 +1447,7 @@ async function onInteraction(i, again = false) {
             case "serverstats": return await handlers.handleServerStats(i);
             case "nowplaying": return await handlers.handleNowPlaying(i);
             case "arcade": return await arcadeUi.handleCommand(i);
+            case "crowdgames": return crowdUi ? await crowdUi.handleCommand(i) : await musicOff(i);
             case "town": {
                 const base = cfg.dashboard?.publicUrl?.replace(/\/$/, "");
                 if (!base || !i.guildId) return await i.reply({ content: "Hometown opens from a server, once the dashboard is set up.", flags: MessageFlags.Ephemeral });
@@ -1508,7 +1518,7 @@ broadcaster = createBroadcaster({ publicUrl: publicBase, db, ownerId: cfg.ownerI
         return { attachment: Buffer.from(toPng(guildBannerSvg({ name: info.name, art: art(info.icon), logo: brandLogo() }))), name: "for-your-server.png", description: `Steam Value Checker message for ${info.name}` };
     },
     promoPayload: kind => (kind === "arcade" ? arcadePromo({ base: publicBase }) : kind === "studio" ? studioPromo({ base: publicBase, video: studioVideo() }) : grabberPromo({ base: publicBase, url: process.env.EXTENSION_STORE_URL || EXTENSION_STORE_URL, dashboardUrl: publicBase })) });
-const dashboard = createDashboard({ keyShops, ticketInfo, live, staffApps, forms, tempVoice, reminders, bumps, tourney, shield, splits, insights, shop, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, musicRecap, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
+const dashboard = createDashboard({ crowdGames, crowdSync: () => twitchChat.sync(), keyShops, ticketInfo, live, staffApps, forms, tempVoice, reminders, bumps, tourney, shield, splits, insights, shop, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, musicRecap, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
         const g = client.guilds.cache.get(id);
         if (!g) throw new Error("The bot isn't in that server.");
         const me = g.members.me;

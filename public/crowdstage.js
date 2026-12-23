@@ -7,7 +7,7 @@
   css.setProperty("--a", P[0]); css.setProperty("--b", P[1]); css.setProperty("--card", VizKit.alpha(P[2], 0.93));
   if (q.get("side") === "left") document.body.classList.add("left");
   if (q.get("quiz") === "bottom") document.body.classList.add("qbottom");
-  const root = document.getElementById("root");
+  const root = document.getElementById("root"), byBot = q.has("token");
 
   // ----- the quiz -----
   const quiz = $("div", "quiz card"), qh = $("div", "head"), qName = $("b", "", "Name that tune"), qRound = $("span"), slots = $("div", "slots"), time = $("div", "time"), bar = $("i"), hint = $("div", "hint"), got = $("div", "got"), board = $("div", "board");
@@ -76,7 +76,7 @@
     if (key !== aKey) {
       aKey = key; aBody.replaceChildren();
       if (a.title && a.step !== "hat") { const t = $("div", "t"); t.append($("b", "", a.title), $("span", "", play ? "Type keep or pass" : a.step === "queued" ? "Up next" : "")); aBody.append(art(a.cover), t); }
-      else aBody.append($("p", "", a.step === "pick" ? "Picking a song with !ssr" : a.step === "said" ? "" : "Type !aux to get in the hat"));
+      else aBody.append($("p", "", a.step === "pick" ? byBot ? "Picking what plays" : "Picking a song with !ssr" : a.step === "said" ? "" : byBot ? "Join the hat in Discord, or type !aux" : "Type !aux to get in the hat"));
     }
     const all = a.keep + a.pass; aBar.hidden = aNums.hidden = !play; aKeep.style.width = (all ? Math.round(a.keep / all * 100) : 50) + "%"; aNums.replaceChildren($("span", "", `Keep ${a.keep}`), $("span", "", `Pass ${a.pass}`));
     aTime.hidden = !timed; aEnd = Date.now() + a.left - age; aAll = a.all || 1;
@@ -226,10 +226,10 @@
     };
     run(); setInterval(run, only === "boss" ? 900 : 1300); return;
   }
-  const sid = /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "";
-  if (!sid || !window.EventSource) return;
-  const es = VizKit.live(`/streamify/live?crowd=1&viz=1&sid=${encodeURIComponent(sid)}`); let on = false;
+  const sid = /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", token = sid ? "" : q.get("token") || "";
+  if (!(sid || token) || !window.EventSource) return;
+  const es = VizKit.live(sid ? `/streamify/live?crowd=1&viz=1&sid=${encodeURIComponent(sid)}` : `/api/overlay/stream?crowd=1&viz=1&token=${encodeURIComponent(token)}`); let on = false;
   es.addEventListener("np", ev => { try { const n = JSON.parse(ev.data); on = Boolean(n.on && n.playing) && !n.paused; } catch { /* skip */ } });
-  VizKit.listen(document.body, es, { local: true, port: q.get("lp"), delay: 260, playing: () => on }); // bosses, clocks and winners move on the beat
+  VizKit.listen(document.body, es, { local: Boolean(sid), port: q.get("lp"), delay: 260, playing: () => on }); // bosses, clocks and winners move on the beat
   es.addEventListener("crowd", ev => { try { show(JSON.parse(ev.data)); } catch { /* skip */ } });
 })();

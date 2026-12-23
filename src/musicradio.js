@@ -55,13 +55,13 @@ const OK_TYPES = /^(audio\/|application\/ogg|application\/octet-stream|video\/(m
  * Opens the stream and returns its response so the caller can read audio from it.
  * Rejects (with a plain sentence) when it isn't reachable, isn't audio, or points somewhere it shouldn't.
  */
-export function openRadio(address, { allowPrivate = false, maxRedirects = 3, timeoutMs = 10_000, mods = { "http:": http, "https:": https }, lookupImpl = dns.lookup } = {}) {
+export function openRadio(address, { allowPrivate = false, maxRedirects = 3, timeoutMs = 10_000, mods = { "http:": http, "https:": https }, lookupImpl = dns.lookup, notes = false } = {}) {
     return new Promise((resolve, reject) => {
         const fail = msg => reject(new UserError(msg));
         const go = (target, left) => {
             const u = allowPrivate ? (() => { try { return new URL(target); } catch { return null; } })() : parseRadioUrl(target);
             if (!u || !(u.protocol === "http:" || u.protocol === "https:")) return fail("That doesn't look like a stream address I can open.");
-            const req = mods[u.protocol].get(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; SteamValueChecker Discord bot)", Accept: "*/*", Connection: "close" }, lookup: safeLookup(allowPrivate, lookupImpl), timeout: timeoutMs }, res => {
+            const req = mods[u.protocol].get(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; SteamValueChecker Discord bot)", Accept: "*/*", Connection: "close", ...(notes ? { "Icy-MetaData": "1" } : {}) }, lookup: safeLookup(allowPrivate, lookupImpl), timeout: timeoutMs }, res => {
                 const code = res.statusCode ?? 0;
                 if (code >= 300 && code < 400 && res.headers.location) {
                     res.resume(); req.destroy();
@@ -74,7 +74,7 @@ export function openRadio(address, { allowPrivate = false, maxRedirects = 3, tim
                 if (PLAYLIST_TYPES.test(type) || /\.(m3u8?|pls)(\?|$)/i.test(u.pathname)) { res.resume(); req.destroy(); return fail("That's a playlist file, not the stream itself. Paste the direct stream address (the one the playlist points to)."); }
                 if (type && !OK_TYPES.test(type)) { res.resume(); req.destroy(); return fail("That link isn't an audio stream."); }
                 const name = String(res.headers["icy-name"] ?? "").trim().slice(0, 100);
-                resolve({ res, name, genre: String(res.headers["icy-genre"] ?? "").slice(0, 60), bitrate: Number(res.headers["icy-br"]) || null, url: u.toString(), close: () => { try { res.destroy(); req.destroy(); } catch { /* gone */ } } });
+                resolve({ res, name, genre: String(res.headers["icy-genre"] ?? "").slice(0, 60), bitrate: Number(String(res.headers["icy-br"] ?? "").split(",")[0]) || null, every: notes ? Math.min(1 << 20, Number(res.headers["icy-metaint"]) || 0) : 0, url: u.toString(), close: () => { try { res.destroy(); req.destroy(); } catch { /* gone */ } } });
             });
             req.on("timeout", () => { req.destroy(); fail("The stream didn't answer in time."); });
             req.on("error", e => fail(e?.code === "EPRIVATE" ? "That address isn't a public stream." : "I couldn't reach that stream."));

@@ -22,7 +22,7 @@ Add each overlay to OBS once. After that, anything you change in Overlay studio,
 - **Want two of the same overlay with different looks?** Untick **My links follow the studio** under Theme packs. Each link then keeps the look it had when you copied it.
 - **Size:** make the browser source as big as your scene, so any look fits.
 
-The Discord music bot's overlays do the same. They keep their own looks, separate from Streamify's, and share them across all your servers.
+The Discord music bot's overlays do the same. They keep their own looks, separate from Streamify's, and share them across all your servers. On live radio they show the song that's on when the station gives its name, with the station's name as the small label.
 
 ## Your whole music scene in one link
 

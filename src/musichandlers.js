@@ -180,8 +180,7 @@ export function createMusicHandlers({ db, music, adapter, stations = null, playe
                 case "move": { const t = music.move(gid, uid, i.options.getInteger("from"), i.options.getInteger("to")); return await reply(`↕️ Moved **${t.title}** to ${i.options.getInteger("to")}.`); }
                 case "clear": { const n = music.clear(gid, uid); return await reply(`🧹 Cleared ${n} song${n === 1 ? "" : "s"} from the queue.`); }
                 case "saveplaylist": {
-                    const st = music.status(gid);
-                    const tracks = [st.current, ...st.next].filter(Boolean);
+                    const tracks = music.tracks(gid);
                     if (!tracks.length) throw new UserError("Nothing is playing or queued to save.");
                     let r; try { r = db.savePlaylist(uid, i.options.getString("name"), tracks); } catch (e) { throw new UserError(e.message); }
                     return await reply({ content: `💾 Saved **${r.name}** with ${r.count} song${r.count === 1 ? "" : "s"}. Load it any time with \`/music loadplaylist\`.`, flags: MessageFlags.Ephemeral });
@@ -245,9 +244,9 @@ export function createMusicHandlers({ db, music, adapter, stations = null, playe
                 case "volup": music.setVolume(gid, uid, Math.min(100, st.volume + 10)); break;
                 case "queue": return await eph(i, { embeds: [queueEmbed(st)] });
                 case "lyrics": {
-                    if (!st.current || st.current.live) return await eph(i, { ...fancy(st.current ? "Live radio doesn't come with lyrics." : "Nothing's playing right now.", true) });
+                    if (!st.current || st.current.secret || (st.current.live && !st.current.station)) return await eph(i, { ...fancy(!st.current ? "Nothing's playing right now." : st.current.secret ? "Nice try. The song is a secret until someone guesses it." : "This station doesn't say which song is on, so I can't find the words.", true) });
                     await i.deferReply({ flags: MessageFlags.Ephemeral });
-                    const found = await findLyrics(st.current.title, st.current.artist, st.current.duration || 0).catch(() => ({ lines: [] }));
+                    const found = await findLyrics(st.current.title, st.current.artist, st.current.duration || st.current.songSeconds || 0).catch(() => ({ lines: [] }));
                     return await i.editReply({ embeds: [lyricsEmbed(music.status(gid), found)], allowedMentions: { parse: [] } });
                 }
                 default: return;

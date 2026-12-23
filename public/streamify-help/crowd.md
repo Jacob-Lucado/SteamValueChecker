@@ -2,6 +2,9 @@
 
 Ways to make your viewers part of the show. Open **Crowd** in the app's menu. It works in Twitch chat, and the **Crowd stage** overlay puts it on stream. It's part of the Windows app.
 
+
+**No Streamify?** The Discord music bot has six of these for your voice channel: name that tune, boss fights, votes, a bracket, pass the aux and bingo. Run `/together crowdgames` in your server, and add its Crowd stage overlay from Overlay studio.
+
 ---
 
 ## Put it on your stream

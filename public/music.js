@@ -115,7 +115,7 @@
 
     // tabs
     const panes = {}, tabs = {};
-    const tabDefs = [["queue", "Queue"], ["search", "Add music"], ["radio", "Radio"], ["requests", "Requests"], ["playlists", "Playlists"], ["stream", "Stream"], ["autodj", "Auto DJ"], ["settings", "Settings"]];
+    const tabDefs = [["queue", "Queue"], ["search", "Add music"], ["radio", "Radio"], ["games", "Games"], ["requests", "Requests"], ["playlists", "Playlists"], ["stream", "Stream"], ["autodj", "Auto DJ"], ["settings", "Settings"]];
     const tabBar = h("div", { class: "mu-tabs", role: "tablist" });
     for (const [id, label] of tabDefs) {
       tabs[id] = h("button", { class: "mu-tab", type: "button", role: "tab", onclick: () => showTab(id) }, label, h("b", { hidden: true }));
@@ -126,6 +126,7 @@
     buildSearch(); buildRadio(); buildPlaylists();
     ui.autoBox = h("div"); ui.setBox = h("div");
     buildStream();
+    ui.games = window.MusicGames({ api, h, toast }); panes.games.append(ui.games.el);
     panes.autodj.append(ui.autoBox); panes.settings.append(ui.setBox);
     ui.queueList = h("div", { class: "mu-list" });
     panes.queue.append(ui.queueList);
@@ -184,6 +185,7 @@
     root.classList.toggle("on-stream", id === "stream");
     if (id === "radio" && !ui.radioLoaded) loadRadio();
     if (id === "stream") streamOpen();
+    if (id === "games") ui.games?.show(gid); else ui.games?.hide();
   }
   function onKey(e) {
     if (e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -307,12 +309,12 @@
     paintStage();
     ui.note.textContent = !a.present ? "I'm not in that server." : !a.enabled ? "Music is turned off in this server. A manager can turn it on from the dashboard." : !a.inVoice ? "Join a voice channel in this server and the controls unlock. You can already browse, chat and react." : `I'm playing in another voice channel (${st.channelName || "elsewhere"}). Join it to use the controls.`;
 
-    const sig = JSON.stringify([t?.url, t?.title, t?.thumb, st.paused, st.playing, st.loop, st.total]);
+    const sig = JSON.stringify([t?.url, t?.title, t?.thumb, t?.station, st.paused, st.playing, st.loop, st.total]);
     if (!light || sig !== lastSig) {
       lastSig = sig;
       ui.tags.replaceChildren(...[t?.live && h("span", { class: "mu-tag live", text: "● Live" }), t?.auto && h("span", { class: "mu-tag auto", text: "Auto DJ" }), t?.submitted && h("span", { class: "mu-tag", text: "Member request" }), st.paused && t && h("span", { class: "mu-tag", text: "Paused" })].filter(Boolean));
       ui.title.replaceChildren(t ? (t.live || !t.url ? t.title : h("a", { href: t.url, target: "_blank", rel: "noopener noreferrer", text: t.title })) : "Nothing playing");
-      ui.artist.textContent = t ? (t.artist || "") : st.active ? (st.auto?.waiting ? "Waiting for someone to join the voice channel." : st.auto?.on ? "The Auto DJ will start in a moment." : "The queue is empty. Add something below.") : "Add a song below and I'll hop into your voice channel.";
+      ui.artist.textContent = t ? [t.artist, t.station && "on " + t.station].filter(Boolean).join(" · ") : st.active ? (st.auto?.waiting ? "Waiting for someone to join the voice channel." : st.auto?.on ? "The Auto DJ will start in a moment." : "The queue is empty. Add something below.") : "Add a song below and I'll hop into your voice channel.";
       const cover = t?.thumb ? h("img", { class: "mu-cover", src: t.thumb.replace("-large", "-t500x500"), alt: "", referrerpolicy: "no-referrer" }) : h("div", { class: "mu-nocover", text: t?.live ? "📻" : "♪" });
       ui.cover.replaceChildren(h("div", { class: "mu-vinyl" }), cover);
       paintCover(t);
@@ -456,6 +458,7 @@
     data = null; chatSince = 0; chatFirst = true; ui.msgs.replaceChildren();
     for (const [k, srv] of Object.entries(ui.srv)) srv.classList.toggle("on", k === id);
     refresh().then(() => { if (ui.panes.radio.classList.contains("on")) loadRadio(); });
+    if (ui.panes.games.classList.contains("on")) ui.games?.show(gid);
     loop(); chatLoop();
   }
 

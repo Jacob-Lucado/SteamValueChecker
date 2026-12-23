@@ -4,7 +4,7 @@
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
 
 export const AREAS = [
-    { id: "music", name: "Music", emoji: "🎵", about: "/music, /play and the music studio", commands: ["music", "play", "player"] },
+    { id: "music", name: "Music", emoji: "🎵", about: "/music, /play and the music studio", commands: ["music", "play", "player", "crowdgames"] },
     { id: "moderation", name: "Moderation", emoji: "🛡️", about: "/mod and the auto-moderator's commands", commands: ["mod"] },
     { id: "giveaways", name: "Giveaways", emoji: "🎁", about: "/server giveaway", commands: ["giveaway"] },
     { id: "levels", name: "Levels and XP", emoji: "⭐", about: "/server rank, /server levels and earning XP", commands: ["rank", "levels", "leaderboardrefresh"] },

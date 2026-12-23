@@ -1,12 +1,13 @@
 // The music player's API: the queue, controls, radio stations and the overlay link.
 // server.js passes in the helpers it already has (ctx) and merges these routes into its table.
 import { CATEGORIES } from "../stations.js";
+import { GAMES } from "../crowdgames.js";
 import { HttpError } from "./http.js";
 import { isHidden } from "../hidden.js";
 import { isSoundcloudUrl } from "../musicsource.js";
 
 export function createMusicRoutes(ctx) {
-    const { botGuilds, chat, cooldown, db, guildChoices, isManager, isOwner, managedGuild, mayStream, music, musicCall, musicGuild, musicMember, musicOrigin, origin, remember, rest, session, stations, streamAccess } = ctx;
+    const { botGuilds, chat, crowdGames, crowdSync, cooldown, db, guildChoices, isManager, isOwner, managedGuild, mayStream, music, musicCall, musicGuild, musicMember, musicOrigin, origin, remember, rest, session, stations, streamAccess } = ctx;
     return {
         // ----- music (SoundCloud in voice channels) -----
         "GET /api/music": async (req, _b, url) => {
@@ -42,6 +43,7 @@ export function createMusicRoutes(ctx) {
             const who = { id: s.userId, name: s.username, avatar: s.avatar };
             const r = body.react ? chat.react(g.id, who, String(body.react)) : chat.say(g.id, who, body.text);
             if (r.error) throw new HttpError(r.wait ? 429 : 400, r.error);
+            if (!body.react) crowdGames?.said(g.id, { id: s.userId, name: s.username }, String(body.text ?? ""));
             return { message: r.msg };
         },
         "POST /api/music/chat/delete": async (req, body) => {
@@ -64,6 +66,24 @@ export function createMusicRoutes(ctx) {
             if (body.action === "crew") { if (!db.getOverlay(g.id, s.userId)) throw new HttpError(400, "Make your overlay link first."); db.setOverlayCrew(g.id, s.userId, Boolean(body.on)); return { crew: Boolean(body.on) }; }
             if (body.action !== "create" && body.action !== "reset") throw new HttpError(400, "Unknown action.");
             return { on: true, token: db.resetOverlay(g.id, s.userId, isOwner(s) ? "owner" : isManager(g) ? "manager" : "role") };
+        },
+        // The crowd games: what's on, who's best, and starting, playing and stopping one from the web player
+        "GET /api/music/games": async (req, _b, url) => {
+            const s = session(req), g = musicMember(s, url.searchParams.get("guild")); if (!crowdGames) throw new HttpError(503, "Crowd games aren't available on this bot right now.");
+            const top = await Promise.all(db.topCrowd(g.id, 10).map(async t => ({ name: (await remember("name:" + g.id + ":" + t.user_id, 10 * 60_000, () => rest.memberName(g.id, t.user_id)).catch(() => null)) || "Someone", me: t.user_id === s.userId, quiz: t.quiz, damage: t.damage, wins: t.wins })));
+            const run = crowdGames.mayRun(g.id, s.userId);
+            return { ...crowdGames.info(g.id), state: crowdGames.state(g.id), run, pick: crowdGames.mayPick(g.id, s.userId), top, style: crowdGames.style(g.id), styles: CATEGORIES.map(([id, name]) => ({ id, name })), games: Object.entries(GAMES).map(([id, x]) => ({ id, ...x })), ...(run ? { squares: crowdGames.squares(g.id) } : {}) };
+        },
+        "POST /api/music/games": async (req, body) => {
+            const s = session(req), g = musicMember(s, body.guild_id), me = { id: s.userId, name: s.username }; if (!crowdGames) throw new HttpError(503, "Crowd games aren't available on this bot right now.");
+            await musicGuild?.(g.id)?.warm?.(s.userId); const run = crowdGames.mayRun(g.id, s.userId);
+            return await musicCall(async () => {
+                if (body.action === "start") { cooldown(s.userId, "music"); await crowdGames.start(g.id, me, String(body.game), { size: Number(body.size) || null, rounds: Number(body.rounds) || null }); crowdSync(); return { ok: true }; }
+                if (body.action === "pick") { await crowdGames.pick(g.id, me, String(body.text ?? "").slice(0, 200)); return { ok: true }; }
+                if (body.action === "guess") return { right: crowdGames.said(g.id, me, String(body.text ?? "").replace(/^!+/, "")) || "" };
+                if (body.action === "style" || body.action === "squares") { if (!run) throw new HttpError(403, "Only DJs and managers can change this."); if (body.action === "style") crowdGames.setStyle(g.id, String(body.value ?? "")); else return { squares: crowdGames.setSquares(g.id, body.squares) }; return { ok: true }; }
+                return { said: crowdGames.press(g.id, me, String(body.action), String(body.arg ?? "")) };
+            });
         },
         // Anyone can keep themselves out of every voice crew overlay
         "POST /api/music/onstream": async (req, body) => { const s = session(req); if (body.hide) db.setMeta("crewhide:" + s.userId, "1"); else db.delMeta("crewhide:" + s.userId); return { hidden: Boolean(body.hide) }; },
@@ -107,7 +127,7 @@ export function createMusicRoutes(ctx) {
             const g = musicMember(s, body.guild_id);
             const name = String(body.name ?? "").trim();
             if (body.action === "save") {
-                const st = music.status(g.id); const tracks = [st.current, ...st.next].filter(Boolean);
+                const tracks = music.tracks(g.id);
                 if (!tracks.length) throw new HttpError(400, "Nothing is playing or queued to save.");
                 try { var saved = db.savePlaylist(s.userId, name, tracks); } catch (e) { throw new HttpError(400, e.message); }
                 return { saved, playlists: db.listPlaylists(s.userId).map(p => ({ name: p.name, count: p.tracks.length })) };

@@ -417,6 +417,7 @@ const FILES = {
     "/music": ["music.html", "text/html; charset=utf-8"],
     "/music.css": ["music.css", "text/css; charset=utf-8"],
     "/music.js": ["music.js", "text/javascript; charset=utf-8"],
+    "/musicgames.js": ["musicgames.js", "text/javascript; charset=utf-8"],
     "/overlayui.css": ["overlayui.css", "text/css; charset=utf-8"],
     "/overlayui.js": ["overlayui.js", "text/javascript; charset=utf-8"],
     "/admin": ["admin.html", "text/html; charset=utf-8"],
@@ -511,7 +512,7 @@ const isManager = g => {
 };
 
 let buildId = null; // worked out once per start
-export function createDashboard({ keyShops = null, ticketInfo = null, live = null, staffApps = null, arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, musicRecap = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
+export function createDashboard({ crowdGames = null, crowdSync = () => {}, keyShops = null, ticketInfo = null, live = null, staffApps = null, arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, musicRecap = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
     const origin = new URL(config.publicUrl).origin;
     // The admin panel can live on its own subdomain. It shares the sign-in with the main site through a cookie for the whole domain.
     const adminOrigin = config.adminUrl ? new URL(config.adminUrl).origin : null;
@@ -611,7 +612,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
             try { st = music.status(gid); } catch { /* busy */ }
             const t = st?.current;
             const rq = t?.requestedBy && !t.auto ? requesterName(gid, t.requestedBy) : "";
-            const body = t ? { on: Boolean(st.active), playing: Boolean(st.playing), paused: Boolean(st.paused), id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? "").slice(0, 150), artist: String(t.artist ?? "").slice(0, 80), thumb: typeof t.thumb === "string" && t.thumb.startsWith("https://") ? t.thumb : null, duration: t.live ? 0 : Number(t.duration) || 0, live: Boolean(t.live), position: st.position ?? 0, next: st.next?.[0]?.title ? String(st.next[0].title).slice(0, 100) : null, auto: Boolean(t.auto), volume: st.volume ?? null, requester: rq }
+            const body = t ? { on: Boolean(st.active), playing: Boolean(st.playing), paused: Boolean(st.paused), id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? "").slice(0, 150), artist: String(t.artist ?? "").slice(0, 80), thumb: typeof t.thumb === "string" && t.thumb.startsWith("https://") ? t.thumb : null, ...(t.station && t.songAt != null && t.songSeconds > t.songAt ? { duration: t.songSeconds, live: false, position: t.songAt } : { duration: t.live ? 0 : Number(t.duration) || 0, live: Boolean(t.live), position: st.position ?? 0 }), ...(t.station ? { station: String(t.station).slice(0, 60) } : {}), next: st.next?.[0]?.title ? String(st.next[0].title).slice(0, 100) : null, auto: Boolean(t.auto), volume: st.volume ?? null, requester: rq }
                 : { on: false, playing: false };
             if (wantQueue) body.queue = { total: Math.max(0, (Number(st?.total) || 0) - (t ? 1 : 0)), loop: st?.loop ?? "off", list: (st?.next ?? []).slice(0, 12).map(x => ({ title: String(x.title ?? "").slice(0, 120), artist: String(x.artist ?? "").slice(0, 80), thumb: typeof x.thumb === "string" && x.thumb.startsWith("https://") ? x.thumb : null, duration: x.live ? 0 : Number(x.duration) || 0, live: Boolean(x.live), requester: x.requestedBy && !x.auto ? requesterName(gid, x.requestedBy) : "" })) };
             body.pro = Number(db.getMeta("supporter:" + ov.user_id)) > now(); // supporter looks show while the pass is on
@@ -648,7 +649,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
             n++;
         };
         timer = setInterval(tick, 100); tick();
-        if (!over) unwatch = streamifyApi.watchLooks(ov.user_id, true, line => { try { res.write(line); } catch { end(); } });
+        if (!over) { const offLook = streamifyApi.watchLooks(ov.user_id, true, line => { try { res.write(line); } catch { end(); } }); const offCrowd = url.searchParams.get("crowd") === "1" && crowdGames ? crowdGames.watch(gid, line => { try { res.write(line); } catch { end(); } }) : () => {}; unwatch = () => { offLook(); offCrowd(); }; }
         req.on("close", end); res.on("error", end);
     }
     const musicHome = musicOrigin ? musicOrigin + "/" : "/music";
@@ -1320,7 +1321,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
     const socialRoutes = createSocialRoutes({ bumps, cooldown, authorCard, clientIp, config, db, directory, guildList, isManager, isOwner, mayPost, notifySocial, now, peopleList, reactSeen, serverFilter, session, shapeItems, slugOwner, socialRead, socialWrite, softSession, userRow });
     const serverRoutes = createServerRoutes({ channelCheck, botGuilds, bundleFeed, cd, codes, comm, communityRoutes, config, cooldown, db, drops, guildChoices, guildFor, isManager, itad, managedGuild, managerGuild, names, now, rest, session, userRow });
     const streamRoutes = createStreamRoutes({ cardsFor, clientIp, cooldown, db, guildChoices, gwOverlayPicks, isManager, isOwner, musicCall, musicMember, now, origin, overlayLimit, remember, rest, rolesIn, session, streamAccess, streamGw, streams, twitchReply, userRow });
-    const musicRoutes = createMusicRoutes({ botGuilds, chat, cooldown, db, guildChoices, isManager, isOwner, managedGuild, mayStream, music, musicCall, musicGuild, musicMember, musicOrigin, origin, remember, rest, session, stations, streamAccess, streamRoutes });
+    const musicRoutes = createMusicRoutes({ botGuilds, chat, crowdGames, crowdSync, cooldown, db, guildChoices, isManager, isOwner, managedGuild, mayStream, music, musicCall, musicGuild, musicMember, musicOrigin, origin, remember, rest, session, stations, streamAccess, streamRoutes });
     // news and the playtest sources are built the first time they're needed
     const getNews = () => news ?? (news = createNews());
     const getAbg = () => abg ?? (abg = createPlaytestSources());
@@ -2453,7 +2454,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
                 if (!lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
                 let st = null; try { st = music.status(gid); } catch { /* busy */ }
                 const t = st?.current;
-                return json(res, 200, await streamifyApi.lyricsForNp(t && !t.live ? { on: true, id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? ""), artist: String(t.artist ?? ""), duration: Number(t.duration) || 0 } : null));
+                return json(res, 200, await streamifyApi.lyricsForNp(t && !t.secret && (!t.live || t.songAt != null) ? { on: true, id: `${t.url ?? ""}|${t.title}`, title: String(t.title ?? ""), artist: String(t.artist ?? ""), duration: Number(t.duration || t.songSeconds) || 0 } : null));
             }
             // The request alerts overlay first lived at /alerts, which is the dashboard's Alert settings page. Links made then still work.
             if (req.method === "GET" && url.pathname === "/alerts" && /(^|&)(streamify|token|demo|channel)=/.test(url.search.slice(1))) { res.writeHead(302, { Location: "/requestalerts" + url.search }); res.end(); return; }
