@@ -41,6 +41,14 @@
           wv.postMessage({ type: "obs-add", id, name, url });
         });
       },
+      /** Swaps old links already in OBS for these ones. */
+      refresh(urls) {
+        return new Promise(resolve => {
+          const id = Math.random().toString(36).slice(2);
+          waiting.set(id, resolve); setTimeout(() => { if (waiting.delete(id)) resolve({ ok: false, message: "Update Streamify to 2.5.0 or newer, then try again." }); }, 15000);
+          wv.postMessage({ type: "obs-refresh", id, urls });
+        });
+      },
       button(label, name, getUrl, toast) {
         if (!can) return null;
         const b = h("button", { class: "ovp-btn obs", type: "button", text: "Add to OBS", title: "Adds it to the scene that's live in OBS, sized to your canvas" });
@@ -152,7 +160,9 @@
     const box = (key, label, after) => { const i = h("input", { type: "checkbox", checked: Boolean(st[key]) }); i.addEventListener("change", () => { st[key] = i.checked ? 1 : 0; save(); after(); }); return h("label", { class: "ovp-check" }, i, " " + label); };
     const full = link => new URL(link, location.origin).href; // works for a path and for a whole address
     const others = []; // [settings, key, its menu] for the panels that keep their settings to themselves
+    const makers = [];
     const linkRow = (make, obsName) => {
+      makers.push(make);
       const url = h("input", { type: "password", readonly: true, class: "ovp-url", autocomplete: "off", spellcheck: "false", "aria-label": "Link" });
       const copy = h("button", { class: "ovp-btn", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(url.value); toast("Copied. Add it to OBS as a browser source.", "ok"); } catch { url.type = "text"; url.select(); } } });
       const row = h("div", { class: "ovp-row" }, url, copy, SvcObs.button("Add to OBS", obsName, () => { if (!sid) return null; Looks.flush(); return shown(); }, toast));
@@ -275,6 +285,17 @@
     const followBox = bot ? h("p", { class: "ovp-note", text: "Your settings are part of each link, so copy the links again after a change." }) : h("div", null,
       h("label", { class: "ovp-check" }, followOn, " My links follow the studio"),
       h("p", { class: "ovp-note", text: "Add each link to OBS once. After that, anything you change here shows up on stream by itself, right away. Links you copied before December 23, 2026 don't do this yet, so copy those one more time. Turn it off if you want two of the same overlay with different looks." }));
+    if (!bot && SvcObs.can) {
+      const b = h("button", { class: "ovp-btn obs", type: "button", text: "Update the ones in OBS" });
+      b.addEventListener("click", async () => {
+        if (!sid) return toast("Link Streamify to your account first.", "error");
+        if (!confirm("Swap the links of the Streamify overlays already in OBS for ones that follow the studio? They stay where they are, and take on the looks picked on this page.")) return;
+        if (!Looks.on()) Looks.turn(true); b.disabled = true; await Looks.flush();
+        const urls = ["/overlay", ...makers.map(m => m("link"))].map(l => location.origin + (l === "/overlay" ? `/overlay?streamify=${sid}&studio=1` : Looks.short(l)));
+        const r = await SvcObs.refresh(urls); b.disabled = false; toast(r.message, r.ok ? "ok" : "error");
+      });
+      followBox.append(h("div", { class: "ovp-row" }, b));
+    }
     window.addEventListener("svc-follow", () => { if (el.isConnected) { followOn.checked = Looks.on(); all(); } });
     const packs = h("div", { class: "panel" }, h("h3", { text: "Theme packs" }),
       h("p", { class: "ovp-note", text: "One click styles every overlay on this page to match." }), followBox, proNote, packRow);
