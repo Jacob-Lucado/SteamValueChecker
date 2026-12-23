@@ -1,13 +1,11 @@
 {
-  "version": "1.2.0",
-  "code": 5,
-  "size": 3214479,
-  "sha256": "cfd14dbc2c6daa3a493e7e34769f87930567305674c1a74822304b68be421a6b",
+  "version": "1.2.1",
+  "code": 6,
+  "size": 3214535,
+  "sha256": "c4d98996cb781fbb6e511e1bf944d4ee20e896949f0f96af1b9a666478afd35d",
   "published": "2026-12-23",
   "android": 8,
   "notes": [
-    "Game Junkies squads: join one, or start your own in a few taps.",
-    "Open your squad's Discord voice channel from the app.",
-    "See who's playing right now and what they're listening to."
+    "Works alongside the new Game Junkies app: with both installed, squad and message notifications come from Game Junkies only."
   ]
 }

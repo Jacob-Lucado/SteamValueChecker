@@ -44,7 +44,7 @@ import org.json.JSONObject
                 Column(Modifier.offset(y = (-22).dp), Arrangement.spacedBy(6.dp)) {
                     FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(name, color = P.text, fontFamily = Flavor.display, fontSize = 25.sp); lv?.let { Pill("Level ${it.i("level")}", P.accent2) }; by?.s("badge")?.let { Pill(it, P.good) }; if (pg?.b("online") == true) Pill("Online", P.good) }
                     Small("@$slug" + if (r.b("followsYou")) ", follows you" else ""); r.s("bio")?.let { T(it, size = 15.5.sp) }; pg?.o("mood")?.let { Small("Mood: ${it.s("text")} ${it.s("emoji")}") }
-                    val f = r.o("followCount"); Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { T("${count(f?.i("followers") ?: 0)} followers", Modifier.clickable { Nav.open(Page.Follows(slug, "followers")) }, bold = true); T("${count(f?.i("following") ?: 0)} following", Modifier.clickable { Nav.open(Page.Follows(slug, "following")) }, bold = true) }
+                    val f = r.o("followCount"); Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { T("${count(f?.i("followers") ?: 0)} ${if (f?.i("followers") == 1) "follower" else "followers"}", Modifier.clickable { Nav.open(Page.Follows(slug, "followers")) }, bold = true); T("${count(f?.i("following") ?: 0)} following", Modifier.clickable { Nav.open(Page.Follows(slug, "following")) }, bold = true) }
                     if (lv != null) Meter((lv.i("xp") - lv.i("from")).toFloat() / maxOf(1, lv.i("next") - lv.i("from")), P.accent2)
                     if (!mine && r.i("shared") > 0) Small("You both own ${count(r.i("shared"))} of the same games", color = P.accent)
                 } } } }

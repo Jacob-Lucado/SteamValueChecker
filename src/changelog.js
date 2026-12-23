@@ -7,6 +7,7 @@ export const CHANGELOG = [
         "**Squad reminders over your game:** Lucado Booster tells you ten minutes before a squad starts.",
         "**A station for each game:** in Streamify 2.7, the radio changes when a game or an OBS scene comes on, and changes back after.",
         "**Streamify and Lucado Booster work together:** your game, FPS and PC parts go straight into chat messages and Actions, like !fps.",
+        "**Game Junkies for Android:** its own app, with your timeline, messages, squads, shelves and trophies. Get it from the banner on Game Junkies.",
         "**Squads in the Android app 1.2:** join or start one, open its voice channel, and see who's playing right now.",
     ] },
     { version: "2026.12.333", date: "2026-12-23", title: "Right now on Game Junkies, and radio everywhere", items: [

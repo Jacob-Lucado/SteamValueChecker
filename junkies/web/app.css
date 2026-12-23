@@ -242,6 +242,7 @@ html:has(body.gj) { scrollbar-gutter: auto; } body:has(#gj-wall) .gj-top { backg
 
 /* the app */
 .gj-appbar { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent-2) 14%, transparent)); } .gj-appbar img { flex: none; } .gj-appbar > div { flex: 1; min-width: 0; } .gj-appbar b, .gj-appbar small { display: block; } .gj-appbar .btn { flex: none; }
+.gj-under { display: block; margin-top: 12px; }
 .gj-steps { display: grid; gap: 14px; margin: 14px 0 0; padding: 0; list-style: none; counter-reset: s; } .gj-steps li { counter-increment: s; position: relative; padding-left: 44px; min-height: 30px; } .gj-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; color: var(--white); background: var(--soft-2); } .gj-steps b, .gj-steps span { display: block; } .gj-steps span { color: var(--muted); margin-top: 2px; }
 .gj-steps.plain { gap: 7px; } .gj-steps.plain li { padding-left: 18px; min-height: 0; } .gj-steps.plain li::before { content: ""; width: 6px; height: 6px; top: 9px; border-radius: 50%; background: var(--accent); } .gj-sum { display: block; padding: 10px 12px; border-radius: 8px; background: var(--soft); font-size: 12.5px; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .gj-appbar { gap: 9px; padding-inline: 11px; } .gj-appbar small { font-size: 12.5px; } }
