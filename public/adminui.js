@@ -15,8 +15,10 @@
       const n0 = v => (v === null || v === undefined ? "–" : Number(v).toLocaleString());
       const table = (head, rows) => {
         if (!rows.length) return h("p", { class: "muted", text: "Nothing yet." });
-        const th = head.map((c, i) => h("th", { class: i ? "num" : "", text: c }));
-        const trs = rows.map(r => h("tr", {}, r.map((c, i) => h("td", { class: i ? "num" : "", text: String(c) }))));
+        // only columns that are all numbers line up on the right; words read from the left
+        const num = head.map((_, i) => i > 0 && rows.every(r => /^[-–\s$€£%+.,\d]*$/.test(String(r[i] ?? "")))), cls = i => (num[i] ? "num" : "");
+        const th = head.map((c, i) => h("th", { class: cls(i), text: c }));
+        const trs = rows.map(r => h("tr", {}, r.map((c, i) => h("td", { class: cls(i), text: String(c) }))));
         return h("div", { class: "scroll-y" }, h("table", {}, h("thead", {}, h("tr", {}, th)), h("tbody", {}, trs)));
       };
       const daily = (rows, name, cls) => lineChart([{ name, cls, points: rows.map(r => ({ x: Date.parse(r.day + "T00:00:00Z"), y: r.n })) }], { format: v => (Number.isInteger(v) ? String(v) : ""), label: name + " per day, last 30 days" });
@@ -444,7 +446,7 @@
               h("div", { class: "row" }, field("Runs for", length), field("Hours to claim a key", claim)),
               h("div", { class: "row" }, field("Send to", who), field("Type SEND to confirm", confirm)),
               go),
-            h("div", { class: "panel" }, h("h3", { text: "Your network-wide giveaways" }), list));
+            h("div", { class: "panel" }, h("h3", { text: "Your network-wide giveaways" }), list), h("p", { class: "muted small" }, "Only the ones you sent out yourself. ", h("a", { href: "#/giveaways", text: "See every server's giveaways" })));
         }).catch(e => box.replaceChildren(h("div", { class: "notice warn", text: e.message })));
         return [box];
       };
@@ -660,7 +662,7 @@
       ["Overview", [["overview", "Overview", "◧", "How the bot is doing right now."], ["help", "Help desk", "🛟", "Bug reports, questions and ideas from Discord, the site and the apps. Answer them all here."], ["system", "System health", "♥", "The bot's process, memory and sign-ins, refreshed live."]]],
       ["Insights", [["growth", "Growth", "↗", "New members and alerts over the last 30 days."], ["features", "Usage", "▦", "Who uses what, and the most watched games."], ["community", "Server features", "◎", "Community features across every server."], ["votes", "Top.gg votes", "▲", "Who voted for the bot and the XP it paid out."], ["panels", "Panel runs", "▤", "Which commands people run from menus and panels."], ["traffic", "Link traffic", "↗", "How many people open the bot's links and click through to the stores."]]],
       ["People and moderation", [["servers", "Servers", "▣", "Every server the bot is in."], ["members", "People and restrictions", "☺", "Find anyone, see who is active, restrict or restore."], ["supporters", "Supporters", "★", "Who has a supporter pass, and a way to hand one out."], ["profiles", "Profile pages", "▭", "Reported profile pages, and a way to hide or restore one."], ["gifts", "Gift marks", "🎁", "Reported gift marks and who is blocked from making them."], ["social", "Feed posts", "💬", "Reported feed posts and who is blocked from posting."]]],
-      ["Publish and promote", [["announce", "Announcements", "✉", "Tell members and servers something."], ["giveaway", "Giveaways", "★", "Network-wide key giveaways."], ["xposts", "X posting", "✕", "Post to the project's X account: ads, scheduled posts and the automatic free-game posts."], ["indie", "Indie showcase", "◈", "Review submissions, feature games and pause the form."]]],
+      ["Publish and promote", [["announce", "Announcements", "✉", "Tell members and servers something."], ["giveaway", "New giveaway", "★", "Send a key giveaway to every server."], ["giveaways", "All giveaways", "🎁", "Every giveaway in every server: what's running, who won and what got claimed."], ["xposts", "X posting", "✕", "Post to the project's X account: ads, scheduled posts and the automatic free-game posts."], ["indie", "Indie showcase", "◈", "Review submissions, feature games and pause the form."]]],
       ["Bot", [["settings", "Bot settings", "☰", "Switches and numbers you can change without a restart."], ["ai", "AI companion", "✦", "Turn it on or off, tune it, see who uses it, try it."], ["music", "Music sessions", "♫", "Voice sessions running right now."], ["radio", "Radio", "📻", "Add SoundCloud links and play them together."], ["fnvideos", "Fortnite videos", "▶", "Add the turntable video for Fortnite items fortnite.com plays."]]],
       ["Team and safety", [["chat", "Staff chat", "💬", "Chat with the team, and answer tickets and bug reports without leaving."], ["admins", "Admin users", "👤", "Give other people their own login to this admin panel."], ["audit", "Audit log", "☰", "What you did in this panel, newest first."], ["datareq", "Data requests", "⌫", "Who asked to export or delete their data, and when."], ["tools", "Backups and logs", "⚙", "Download a backup, reset failed DMs, read the log."], ["account", "Account and security", "⚿", "A username and password as a second way in, and a two-step code."], ["personalize", "Personalize", "🎨", "Pick the look and the wallpaper of your desktop. Only you see it."]]]
     ];
@@ -1003,6 +1005,7 @@
       if (classic) scrollTop0();
       if (page === "radio") { host.classList.add("adm-chat-host"); host.replaceChildren(); if (window.AdminRadio) window.AdminRadio.mount(host, { h, api, toast }); else host.append(h("div", { class: "notice warn", text: "The radio didn't load. Refresh the page." })); return; }
       if (page === "help") { const pmh = state.me.panel; if (window.AdminHelp) window.AdminHelp.mount(body, { h, api, toast, readOnly: Boolean(pmh && !pmh.edit.includes("*") && !pmh.edit.includes("tickets")) }); else body.append(h("div", { class: "notice warn", text: "The help desk didn't load. Refresh the page." })); return; }
+      if (page === "giveaways") { const pg = state.me.panel; if (window.AdminGiveaways) window.AdminGiveaways.mount(body, { h, api, toast, canEdit: !pg || pg.edit.includes("*") || pg.edit.includes("giveaway") }); else body.append(h("div", { class: "notice warn", text: "This page didn't load. Refresh it." })); return; }
       if (page === "chat") { host.classList.add("adm-chat-host"); host.replaceChildren(); if (window.AdminChat) window.AdminChat.mount(host, { h, api, toast }); else host.append(h("div", { class: "notice warn", text: "The chat didn't load. Refresh the page." })); return; }
       const pm = state.me.panel;
       if (pm && pm.areas.includes(page) && !pm.edit.includes("*") && !pm.edit.includes(page)) host.insertBefore(h("div", { class: "notice", text: "You can look at this page, but you can't change anything on it. Ask the owner if you need edit access." }), body);

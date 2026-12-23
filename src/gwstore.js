@@ -160,6 +160,11 @@ export function giveawayStore({ db, run, get, all, clean, now }) {
     const markGlobal = id => run("UPDATE giveaways SET is_global = 1 WHERE id = ?", id);
     const addMirror = (id, kind, channelId, messageId) => run("INSERT OR IGNORE INTO giveaway_mirrors (giveaway_id, kind, channel_id, message_id) VALUES (?,?,?,?)", id, kind, String(channelId), String(messageId));
     const listMirrors = id => all("SELECT kind, channel_id, message_id FROM giveaway_mirrors WHERE giveaway_id = ?", id).map(clean);
+    /** Every giveaway in every server, newest first, and everyone who entered one. For the admin page. */
+    const listAllGiveaways = (limit = 500) => all("SELECT * FROM giveaways ORDER BY id DESC LIMIT ?", limit).map(clean);
+    const listGiveawayEntries = id => all("SELECT discord_id, entries, entered_at FROM giveaway_entries WHERE giveaway_id = ? ORDER BY entered_at", id).map(clean);
+    /** How someone has done in giveaways: a long list of broken keys is worth a second look. */
+    const giveawayRecord = userId => ({ entered: get("SELECT COUNT(*) AS n FROM giveaway_entries WHERE discord_id = ?", userId).n, won: get("SELECT COUNT(*) AS n FROM giveaway_keys WHERE winner_id = ?", userId).n, broken: get("SELECT COUNT(*) AS n FROM giveaway_keys WHERE winner_id = ? AND status = 'problem'", userId).n });
     const listGlobalGiveaways = (limit = 20) => all("SELECT * FROM giveaways WHERE is_global = 1 ORDER BY id DESC LIMIT ?", limit).map(clean);
     /** Every server that can take a global giveaway: its giveaway channel, or the alert channel when none is set. */
     // The bot's own start-here channel in each server also gets every global giveaway. Each server's giveaway channel, else its alert channel, else its announcements channel, so no server that has any channel set up is skipped.
@@ -343,7 +348,7 @@ export function giveawayStore({ db, run, get, all, clean, now }) {
     return {
         markSoon, unmarkSoon, soonIds, listSoon,
         listTemplates, saveTemplate, removeTemplate, prizesFor, recentRedeemed, redeemedCount, giveawayStats, lastWinAt, blockUser, unblockUser, isBlocked, listBlocked,
-        setGiveawayRules, getGiveaway, listGiveaways, listPublicGiveaways, markGlobal, addMirror, listMirrors, listGlobalGiveaways, giveawayDestinations, countActiveGiveaways, dueScheduled, startGiveaway, dueGiveaways, giveawayByMessage, createGiveaway, setGiveawayMessage, setAnnounceMessage,
+        setGiveawayRules, getGiveaway, listGiveaways, listPublicGiveaways, markGlobal, addMirror, listMirrors, listAllGiveaways, listGiveawayEntries, giveawayRecord, listGlobalGiveaways, giveawayDestinations, countActiveGiveaways, dueScheduled, startGiveaway, dueGiveaways, giveawayByMessage, createGiveaway, setGiveawayMessage, setAnnounceMessage,
         setGiveawayStatus, markLeftoverNotified, deleteGiveaway, getEntry, addEntry, entryChannel, setNotifyState, removeEntry, listEntries, countEntries,
         saveVideo, getVideo, hasVideo, dropVideo, openProof, reopenProof, keyAwaitingProof, setProof, listKeys, getKey, getKeyEnc, setRemindStage, pendingClaims, keyForWinner, assignKey, releaseKey, bumpRedraw, markDelivered, markConfirmed, markProblem, replaceKeyEnc,
         wipeKey, setConfirmAt, excludeFor, excludedFor, expiredClaims, duePrompts, purgeKeys, purgeGiveaways,

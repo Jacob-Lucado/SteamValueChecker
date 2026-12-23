@@ -1648,9 +1648,11 @@ window.SVC_SITE = envIn => {
       }) });
       const stars = t.status === "resolved" || t.status === "closed" ? h("div", { class: "row" }, h("span", { class: "muted", text: t.rating ? `Rated ${"⭐".repeat(t.rating)}` : "Was this helpful?" }),
         ...(!t.rating && !d.staff ? [1, 2, 3, 4, 5].map(n => { const b = h("button", { class: "btn gray small shrink", text: "⭐".repeat(n), onclick: () => busy(b, async () => { await api("/api/tickets/rate", { id: t.id, rating: n }); await load(); }) }); return b; }) : [])) : null;
+      const card = d.about ? (await lazy("TicketCard")).make(h, d.about) : null;
       app.replaceChildren(
         pageHead(`#${t.id} ${t.subject}`, `${STATUS_ICON[t.status]} ${t.status}${t.tags.length ? " · " + t.tags.join(", ") : ""}`),
         h("p", {}, h("a", { href: "#/support", text: "← All tickets" })),
+        card,
         h("div", { class: "panel" }, thread),
         t.status !== "closed" && h("div", { class: "panel" }, canned, box, h("div", { class: "row" }, send,
           d.staff && act("Resolve", "blue", "/api/tickets/status", { status: "resolved" }),

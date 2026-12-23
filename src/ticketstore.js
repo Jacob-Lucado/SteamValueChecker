@@ -64,6 +64,8 @@ export function ticketStore({ run, get, all, clean, now }) {
     const listTicketMessages = ticketId => all("SELECT * FROM ticket_messages WHERE ticket_id = ? ORDER BY id", ticketId).map(clean);
     const setTicketStatus = (id, status) => run("UPDATE tickets SET status = ?, updated_at = ?, closed_at = ? WHERE id = ?", status, now(), status === "closed" || status === "resolved" ? now() : null, id);
     const setTicketAssignee = (id, userId) => run("UPDATE tickets SET assignee_id = ?, updated_at = ? WHERE id = ?", userId, now(), id);
+    const ticketsForGiveaway = id => all("SELECT id, subject, status FROM tickets WHERE giveaway_id = ? ORDER BY id DESC", id).map(clean);
+    const setTicketName = (id, name) => run("UPDATE tickets SET user_name = ? WHERE id = ?", String(name).slice(0, 80), id);
     const setTicketTags = (id, tags) => run("UPDATE tickets SET tags = ? WHERE id = ?", tags.join(","), id);
     const setTicketMessage = (id, channelId, messageId) => run("UPDATE tickets SET channel_id = ?, message_id = ? WHERE id = ?", channelId, messageId, id);
     const setTicketRating = (id, rating) => run("UPDATE tickets SET rating = ? WHERE id = ?", rating, id);
@@ -120,7 +122,7 @@ export function ticketStore({ run, get, all, clean, now }) {
     const removeCanned = (scope, id) => run("DELETE FROM canned_replies WHERE scope = ? AND id = ?", scope, id).changes > 0;
 
     return {
-        createTicket, listHelp, helpCounts, countNewHelp, listBugs, countNewBugs, getTicket, addTicketMessage, listTicketMessages, setTicketStatus, setTicketAssignee, setTicketTags, setTicketMessage, setTicketRating,
+        createTicket, listHelp, helpCounts, countNewHelp, listBugs, countNewBugs, getTicket, addTicketMessage, listTicketMessages, setTicketStatus, setTicketAssignee, setTicketTags, setTicketName, ticketsForGiveaway, setTicketMessage, setTicketRating,
         listTickets, staleWaiting, countOpenTickets, purgeTickets, deleteUserTickets, getTicketSettings, setTicketSettings, listCanned, addCanned, removeCanned
     };
 }

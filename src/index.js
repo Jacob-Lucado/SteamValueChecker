@@ -153,6 +153,7 @@ import { createDiscordRest } from "./dashboard/discord.js";
 import { createVault } from "./vault.js";
 import { createGiveawayService } from "./giveaway.js";
 import { createTicketService } from "./tickets.js";
+import { createTicketInfo } from "./ticketinfo.js";
 import { createSetupHandlers } from "./setup.js";
 import { createTicketHandlers } from "./tickethandlers.js";
 import { createCodeHandlers } from "./codeshandlers.js";
@@ -419,7 +420,17 @@ configureArt({ base: publicBase, dir: join(dirname(cfg.dbPath), "art") });
 const brandOpts = { logo: publicBase ? `${publicBase}/logo.png` : null };
 brandRest(botRest, brandOpts); brandRest(discord, brandOpts);
 configureHelp({ base: publicBase, supportUrl: cfg.creator?.url ?? null, inviteUrl: cfg.clientId ? botInviteUrl(cfg.clientId) : null });
-const tickets = createTicketService({ db, discord: gwDiscord, ownerId: cfg.ownerId, publicUrl: publicBase, log: m => (m.startsWith("[bug") ? console.error(m) : console.log(`[tickets] ${m}`)) });
+/** Who someone is on Discord, and which servers they share with the bot. `near` is a server worth asking directly. */
+async function whoIs(id, near = null) {
+    const u = await client.users.fetch(id).catch(() => null); if (!u) return null;
+    const at = near ? client.guilds.cache.get(near) : null; if (at && !at.members.cache.has(id)) await at.members.fetch(id).catch(() => null);
+    const servers = [...client.guilds.cache.values()].filter(g => g.members.cache.has(id)).map(g => {
+        const m = g.members.cache.get(id); return { id: g.id, name: g.name, icon: g.icon ?? null, joined: m.joinedTimestamp ?? null, role: g.ownerId === id ? "Server owner" : m.permissions.has(PermissionFlagsBits.ManageGuild) ? "Runs the server" : null };
+    });
+    return { name: u.globalName ?? u.username, handle: u.username, avatar: u.displayAvatarURL({ size: 128 }), made: u.createdTimestamp, servers };
+}
+const ticketInfo = createTicketInfo({ db, who: whoIs, guild: id => { const g = client.guilds.cache.get(id); return g ? { name: g.name, icon: g.icon ?? null, members: g.memberCount, owner: g.ownerId, since: g.joinedTimestamp ?? null } : null; } });
+const tickets = createTicketService({ db, info: ticketInfo, discord: gwDiscord, ownerId: cfg.ownerId, publicUrl: publicBase, log: m => (m.startsWith("[bug") ? console.error(m) : console.log(`[tickets] ${m}`)) });
 let codesBusy = false;
 const pollCodes = async () => {
     if (codesBusy) return null;
@@ -1475,7 +1486,7 @@ broadcaster = createBroadcaster({ publicUrl: publicBase, db, ownerId: cfg.ownerI
         return { attachment: Buffer.from(toPng(guildBannerSvg({ name: info.name, art: art(info.icon), logo: brandLogo() }))), name: "for-your-server.png", description: `Steam Value Checker message for ${info.name}` };
     },
     promoPayload: kind => (kind === "arcade" ? arcadePromo({ base: publicBase }) : kind === "studio" ? studioPromo({ base: publicBase, video: studioVideo() }) : grabberPromo({ base: publicBase, url: process.env.EXTENSION_STORE_URL || EXTENSION_STORE_URL, dashboardUrl: publicBase })) });
-const dashboard = createDashboard({ keyShops, forms, tempVoice, reminders, bumps, tourney, shield, splits, insights, shop, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, musicRecap, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
+const dashboard = createDashboard({ keyShops, ticketInfo, forms, tempVoice, reminders, bumps, tourney, shield, splits, insights, shop, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, musicRecap, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
         const g = client.guilds.cache.get(id);
         if (!g) throw new Error("The bot isn't in that server.");
         const me = g.members.me;

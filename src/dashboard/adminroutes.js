@@ -19,7 +19,7 @@ import { readEvents } from "../adminlog.js";
 import v8 from "node:v8";
 
 export function createAdminRoutes(ctx) {
-    const { indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter } = ctx;
+    const { ticketInfo, indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter } = ctx;
     return {
         "GET /api/admin/indie": async (req, _b, url) => {
             if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can see this.");
@@ -581,7 +581,8 @@ export function createAdminRoutes(ctx) {
             needTickets();
             const p = k => String(url.searchParams.get(k) ?? "").slice(0, 60), one = (v, ok) => (ok.includes(v) ? v : null), seen = Number(db.getMeta("bugs_seen") ?? 0);
             const list = db.listHelp({ status: one(p("status"), ["active", "open", "waiting", "resolved", "closed", "all"]) ?? "active", kind: one(p("kind"), ["bug", "help", "idea"]), source: /^[a-z]{2,20}$/.test(p("source")) ? p("source") : null, q: p("q").trim() });
-            return { tickets: list.map(t => ({ id: t.id, subject: t.subject, status: t.status, tags: t.tags, user_id: t.user_id, user_name: t.user_name, assignee_id: t.assignee_id, rating: t.rating, created_at: t.created_at, updated_at: t.updated_at,
+            const more = new Map((await ticketInfo?.names(list) ?? []).map(x => [x.id, x]));
+            return { tickets: list.map(t => ({ id: t.id, subject: t.subject, status: t.status, tags: t.tags, user_id: t.user_id, user_name: more.get(t.id)?.name ?? t.user_name, server: more.get(t.id)?.server ?? null, assignee_id: t.assignee_id, rating: t.rating, created_at: t.created_at, updated_at: t.updated_at,
                 last: String(t.last_body ?? "").slice(0, 160), lastRole: t.last_role, version: t.context?.version ?? null, isNew: t.created_at > seen && ["open", "waiting"].includes(t.status) })), counts: db.helpCounts(), canned: db.listCanned("*") };
         },
         "GET /api/admin/help/one": async (req, _b, url) => {
@@ -590,7 +591,8 @@ export function createAdminRoutes(ctx) {
             needTickets();
             const { t } = ticketAccess(s, url.searchParams.get("id"));
             const others = db.listTickets({ userId: t.user_id, limit: 12 }).filter(x => x.id !== t.id).map(x => ({ id: x.id, subject: x.subject, status: x.status, created_at: x.created_at }));
-            return { ticket: t, messages: db.listTicketMessages(t.id), others, canned: db.listCanned("*"), me: s.userId };
+            const about = await ticketInfo?.about(t, { full: true }).catch(() => null) ?? null; if (about?.person.name) t.user_name = about.person.name;
+            return { about, ticket: t, messages: db.listTicketMessages(t.id), others, canned: db.listCanned("*"), me: s.userId };
         },
         "POST /api/admin/help/tags": async (req, body) => {
             const s = session(req);
@@ -625,7 +627,8 @@ export function createAdminRoutes(ctx) {
             if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can see this.");
             const status = ["active", "resolved", "closed"].includes(url.searchParams.get("status")) ? url.searchParams.get("status") : "active";
             const seen = Number(db.getMeta("bugs_seen") ?? 0);
-            const list = db.listTickets({ all: true, status, limit: 60 }).map(t => ({ id: t.id, subject: t.subject, status: t.status, user_name: t.user_name, updated_at: t.updated_at, created_at: t.created_at,
+            const rows = db.listTickets({ all: true, status, limit: 60 }), more = new Map((await ticketInfo?.names(rows) ?? []).map(x => [x.id, x]));
+            const list = rows.map(t => ({ id: t.id, subject: t.subject, status: t.status, user_name: more.get(t.id)?.name ?? t.user_name, server: more.get(t.id)?.server ?? null, updated_at: t.updated_at, created_at: t.created_at,
                 bug: String(t.tags ?? "").split(",").includes("bug"), assigned: Boolean(t.assignee_id), isNew: t.created_at > seen && ["open", "waiting"].includes(t.status) }));
             return { tickets: list, open: db.listTickets({ all: true, status: "active", limit: 200 }).length };
         },
@@ -634,8 +637,23 @@ export function createAdminRoutes(ctx) {
             if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can see this.");
             needTickets();
             const { t } = ticketAccess(s, url.searchParams.get("id"));
-            return { ticket: { id: t.id, subject: t.subject, status: t.status, user_id: t.user_id, user_name: t.user_name, assignee_id: t.assignee_id, tags: t.tags, created_at: t.created_at },
+            const about = await ticketInfo?.about(t, { full: true }).catch(() => null) ?? null;
+            return { about, ticket: { id: t.id, subject: t.subject, status: t.status, user_id: t.user_id, user_name: about?.person.name ?? t.user_name, assignee_id: t.assignee_id, tags: t.tags, created_at: t.created_at },
                 messages: db.listTicketMessages(t.id), canned: db.listCanned(t.guild_id ?? "*"), errors: logs && String(t.tags ?? "").includes("bug") ? logs.recent({ level: "error", limit: 8 }) : [] };
+        },
+        // A nudge to the person who ran the giveaway: only they have a spare key. Once a day per ticket.
+        "POST /api/admin/tickets/nudge": async (req, body) => {
+            const s = session(req);
+            if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can do this.");
+            needTickets();
+            const { t } = ticketAccess(s, body.id), g = t.giveaway_id ? db.getGiveaway(t.giveaway_id) : null, k = g ? db.listKeys(g.id).find(x => x.winner_id === t.user_id) : null;
+            if (!g || k?.status !== "problem") throw new HttpError(400, "There's no broken key on this ticket.");
+            if (now() - Number(db.getMeta(`tknudge:${t.id}`) ?? 0) < 86400_000) throw new HttpError(429, "They were already reminded today.");
+            if (!dm) throw new HttpError(503, "The bot can't send DMs right now.");
+            try { await dm(g.host_id, { embeds: [{ color: 0xf2b84b, title: "A winner is waiting on you", description: `<@${t.user_id}> won **${k.label}** in your giveaway **${g.title}** (#${g.id}) and says the key doesn't work.\n\nSend them a new one with \`/giveaway replace\`: pick giveaway #${g.id}, then the winner.` }] }); }
+            catch { throw new HttpError(502, "Discord wouldn't deliver it. They may have DMs turned off."); }
+            db.setMeta(`tknudge:${t.id}`, String(now())); db.addTicketMessage(t.id, s.userId, "system", "The giveaway's host was reminded to send a new key.");
+            return { ok: true };
         },
         "POST /api/admin/tickets/reply": async (req, body) => {
             const s = session(req);

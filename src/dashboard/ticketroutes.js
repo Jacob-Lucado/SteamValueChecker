@@ -3,7 +3,7 @@
 import { HttpError } from "./http.js";
 
 export function createTicketRoutes(ctx) {
-    const { db, isManager, isOwner, logs, managerGuild, needTickets, session, settingsView, ticketAccess, tickets } = ctx;
+    const { db, isManager, isOwner, logs, managerGuild, needTickets, session, settingsView, ticketAccess, ticketInfo, tickets } = ctx;
     return {
         // ----- support tickets (same thread as the Discord side) -----
         "GET /api/tickets": async (req, _b, url) => {
@@ -21,6 +21,7 @@ export function createTicketRoutes(ctx) {
             const s = session(req); needTickets();
             const { t, staff } = ticketAccess(s, url.searchParams.get("id"));
             const out = { ticket: t, messages: db.listTicketMessages(t.id), staff, canned: staff ? db.listCanned(t.guild_id ?? "*") : [] };
+            if (staff && ticketInfo) out.about = await ticketInfo.about(t, { full: isOwner(s) }).catch(() => null);
             // Recent errors help the owner debug a problem report. Staff of other servers never see them.
             if (isOwner(s) && logs) out.errors = logs.recent({ level: "error", limit: 15 });
             return out;

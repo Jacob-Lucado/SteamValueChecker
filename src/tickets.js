@@ -12,14 +12,19 @@ const ICON = { open: "🟢", waiting: "🟡", resolved: "✅", closed: "⚫" };
 const COLOR = { open: 0x57f287, waiting: 0xf2b84b, resolved: 0x5865f2, closed: 0x747f8d };
 const clip = (s, n) => String(s ?? "").trim().slice(0, n);
 
-export function staffEmbed(t, messages) {
+export function staffEmbed(t, messages, info = null) {
     const last = messages.filter(m => m.role !== "system").at(-1);
     const fields = [
-        { name: "From", value: String(t.user_id).startsWith("app:") ? `${t.user_name ?? "Someone"} (not signed in)` : `<@${t.user_id}>`, inline: true },
+        { name: "From", value: String(t.user_id).startsWith("app:") ? `${t.user_name ?? "Someone"} (not signed in)` : `<@${t.user_id}>${info?.person.name ? `\n${info.person.name}${info.person.handle ? ` (@${info.person.handle})` : ""}` : ""}`, inline: true },
         { name: "Status", value: `${ICON[t.status]} ${t.status}`, inline: true },
         { name: "Assigned", value: t.assignee_id ? `<@${t.assignee_id}>` : "Nobody yet", inline: true }
     ];
-    if (t.giveaway_id) fields.push({ name: "Giveaway", value: `#${t.giveaway_id}`, inline: true });
+    const p = info?.person, g = info?.giveaway, at = ms => `<t:${Math.floor(ms / 1000)}:R>`;
+    if (info?.server) fields.push({ name: "Server", value: clip(info.server.name ?? "A server the bot has left", 200), inline: true });
+    if (p?.made) fields.push({ name: "Account", value: `Made ${at(p.made)}${p.joined ? `\nJoined the server ${at(p.joined)}` : ""}`, inline: true });
+    if (info && info.tickets.total > 1) fields.push({ name: "Tickets", value: `${info.tickets.total} from this person`, inline: true });
+    if (g) fields.push({ name: `Giveaway #${g.id}`, value: clip([`**${g.link ? `[${g.title}](${g.link})` : g.title}**`, `Run by <@${g.host_id}>${g.network ? " in every server" : g.server?.name ? ` in ${g.server.name}` : ""}`, g.prize ? `Key: ${g.prize.state}` : null].filter(Boolean).join("\n"), 1000) });
+    else if (t.giveaway_id) fields.push({ name: "Giveaway", value: `#${t.giveaway_id}`, inline: true });
     if (t.tags.length) fields.push({ name: "Tags", value: t.tags.join(", "), inline: true });
     if (last) fields.push({ name: last.role === "staff" ? "Last reply (staff)" : "Latest message", value: clip(last.body, 900) });
     return { color: COLOR[t.status] ?? COLOR.open, title: `Ticket #${t.id}: ${clip(t.subject, 200)}`, fields, footer: { text: `Opened` }, timestamp: new Date(t.created_at).toISOString() };
@@ -34,7 +39,7 @@ export function staffButtons(t) {
     ] }];
 }
 
-export function createTicketService({ db, discord, ownerId = null, publicUrl = null, now = () => Date.now(), log = () => {} }) {
+export function createTicketService({ db, discord, ownerId = null, publicUrl = null, info = null, now = () => Date.now(), log = () => {} }) {
     const must = id => { const t = db.getTicket(Number(id)); if (!t) throw new UserError("That ticket does not exist."); return t; };
     const link = id => (publicUrl ? `${publicUrl}/#/support/${id}` : null);
     const scopeOf = t => t.guild_id ?? "*";
@@ -45,7 +50,8 @@ export function createTicketService({ db, discord, ownerId = null, publicUrl = n
     async function syncStaffMessage(t) {
         const ch = db.getTicketSettings(scopeOf(t)).channel_id;
         if (!ch) return;
-        const payload = { embeds: [staffEmbed(t, db.listTicketMessages(t.id))], components: staffButtons(t) };
+        const about = info ? await info.about(t, { full: !t.guild_id }).catch(() => null) : null;
+        const payload = { embeds: [staffEmbed(t, db.listTicketMessages(t.id), about)], components: staffButtons(t) };
         try {
             if (t.message_id && t.channel_id === ch) await discord.edit(ch, t.message_id, payload);
             else { const m = await discord.post(ch, payload); db.setTicketMessage(t.id, ch, m.id); }
@@ -83,7 +89,7 @@ export function createTicketService({ db, discord, ownerId = null, publicUrl = n
         // Bug reports always go to the bot owner (and show on the Admin page), never to a server's own queue.
         const bug = kind === "bug";
         const routed = !bug && guildId && db.getTicketSettings(guildId).channel_id ? guildId : null;
-        const id = db.createTicket({ user_id: userId, user_name: userName, guild_id: routed, subject: sub, giveaway_id: giveawayId, context: bug ? { ...(context ?? {}), from_server: guildId ?? null } : context, tags: [...(bug ? ["bug"] : kind === "idea" ? ["idea"] : []), ...(source ? ["app-" + source] : [])] });
+        const id = db.createTicket({ user_id: userId, user_name: userName, guild_id: routed, subject: sub, giveaway_id: giveawayId, context: bug || guildId ? { ...(context ?? {}), from_server: guildId ?? null } : context, tags: [...(bug ? ["bug"] : kind === "idea" ? ["idea"] : []), ...(source ? ["app-" + source] : [])] });
         if (bug) log(`[bug #${id}] ${sub} (from ${userName ?? userId})`);
         db.addTicketMessage(id, userId, "user", text);
         const t = db.getTicket(id);

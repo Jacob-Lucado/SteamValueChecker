@@ -37,7 +37,7 @@
         return h("button", { type: "button", class: "hd-row" + (t.id === openId ? " on" : "") + (t.status === "open" ? " todo" : ""), "data-id": String(t.id), onclick: () => show(t.id).catch(oops) },
           h("span", { class: "hd-ic", text: icon, title: kind }),
           h("span", { class: "hd-main" }, h("b", {}, t.tags.includes("urgent") ? h("em", { class: "hd-urgent", text: "Urgent" }) : null, t.subject), h("span", { class: "hd-last", text: (t.lastRole === "staff" ? "You: " : "") + t.last }),
-            h("small", { class: "muted", text: `#${t.id}, ${t.user_name || "someone"}, ${from(t)}${t.version ? " " + t.version : ""}, ${ago(t.updated_at)}` })),
+            h("small", { class: "muted", text: `#${t.id}, ${t.user_name || "someone"}${t.server ? ` in ${t.server}` : ""}, ${from(t)}${t.version ? " " + t.version : ""}, ${ago(t.updated_at)}` })),
           t.isNew ? h("i", { class: "hd-new", text: "New" }) : null);
       }));
     }
@@ -54,7 +54,7 @@
       const send = async done => { const body = box.value.trim(); if (!body) { box.focus(); return; } await api("/api/admin/tickets/reply", { id, body }); drafts[id] = ""; if (done) await api("/api/admin/tickets/status", { id, status: "resolved" }); toast(done ? "Sent and resolved." : "Sent."); await again(); };
       box.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(false).catch(oops); } });
       const tag = (name, text) => btn(t.tags.includes(name) ? `Not ${text}` : `Mark ${text}`, async () => { await api("/api/admin/help/tags", { id, tags: t.tags.includes(name) ? t.tags.filter(x => x !== name) : [...t.tags, name] }); await again(); });
-      const facts = [["App", appOf(t) ? from(t) : null], ["Version", c.version], ["System", c.system], ["Music from", c.player], ["Page they were on", c.page], ["Running for", c.uptime], ["Signed in", c.signedIn], ["Server", c.from_server]].filter(x => x[1]);
+      const facts = [["App", appOf(t) ? from(t) : null], ["Version", c.version], ["System", c.system], ["Music from", c.player], ["Page they were on", c.page], ["Running for", c.uptime], ["Signed in", c.signedIn]].filter(x => x[1]);
       const lines = (title, arr, open) => arr && arr.length ? h("details", { class: "hd-more", ...(open ? { open: "" } : {}) }, h("summary", { text: `${title} (${arr.length})` }), h("pre", { text: arr.join("\n") }), btn("Copy", async () => { await navigator.clipboard.writeText(arr.join("\n")); toast("Copied."); })) : null;
       const thread = h("div", { class: "hd-thread" }, ...r.messages.map(m => m.role === "system" ? h("p", { class: "hd-sys muted small", text: `${m.body} ${new Date(m.at).toLocaleString()}` })
         : h("div", { class: "hd-msg " + (m.role === "staff" ? "mine" : "") }, h("small", { class: "muted", text: `${m.role === "staff" ? "Support" : t.user_name || "Them"}, ${new Date(m.at).toLocaleString()}` }), h("div", { class: "hd-bubble", text: m.body }))));
@@ -66,13 +66,14 @@
             live ? btn("Resolve", async () => { await api("/api/admin/tickets/status", { id, status: "resolved" }); toast("Resolved. They've been told."); await again(); }) : btn("Reopen", async () => { await api("/api/admin/tickets/status", { id, status: "open" }); await again(); }),
             t.status !== "closed" ? btn("Close", async () => { if (!confirm("Close this for good? They'd have to open a new one to reply.")) return; await api("/api/admin/tickets/status", { id, status: "closed" }); await again(); }) : null,
             tag("urgent", "urgent"), kindOf(t) !== "bug" ? tag("bug", "a bug") : null)),
+        r.about ? root.TicketCard.make(h, r.about, { nudge: readOnly ? null : async () => { try { await api("/api/admin/tickets/nudge", { id }); toast("Reminder sent to the host."); return true; } catch (e) { toast(e.message); return false; } }, open: x => show(x).catch(oops) }) : null,
         thread,
         t.status === "closed" ? h("p", { class: "muted", text: "This one's closed. Reopen it to reply." }) : h("div", { class: "hd-reply" },
           r.canned.length ? h("div", { class: "hd-chips" }, ...r.canned.slice(0, 12).map(x => h("button", { type: "button", class: "hd-chip", title: x.body, text: x.title, onclick: () => { box.value = (box.value ? box.value + "\n\n" : "") + x.body.replaceAll("{name}", t.user_name || "there"); drafts[id] = box.value; box.focus(); } }))) : null,
           box, h("div", { class: "hd-acts" }, btn("Send", () => send(false), "blue"), btn("Send and resolve", () => send(true)), h("span", { class: "muted small", text: "Ctrl+Enter sends." }))),
         facts.length ? h("dl", { class: "hd-facts" }, ...facts.flatMap(([k, v]) => [h("dt", { text: k }), h("dd", { text: String(v) })])) : null,
         lines("What they did before this", c.trail, true), lines("App log", c.log, false),
-        r.others.length ? h("div", { class: "hd-others" }, h("h4", { text: "Others from this person" }), ...r.others.map(o => h("button", { type: "button", class: "hd-link", text: `#${o.id} ${o.subject} (${STATUS[o.status].toLowerCase()})`, onclick: () => show(o.id).catch(oops) }))) : null);
+        !r.about && r.others.length ? h("div", { class: "hd-others" }, h("h4", { text: "Others from this person" }), ...r.others.map(o => h("button", { type: "button", class: "hd-link", text: `#${o.id} ${o.subject} (${STATUS[o.status].toLowerCase()})`, onclick: () => show(o.id).catch(oops) }))) : null);
       if (readOnly) view.querySelectorAll(".hd-reply, .hd-acts button").forEach(x => { x.hidden = true; });
       if (!keep) view.scrollTop = 0;
     }

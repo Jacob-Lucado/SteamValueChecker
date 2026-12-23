@@ -220,7 +220,7 @@
       const chips = [["active", "Open"], ["resolved", "Resolved"], ["closed", "Closed"]].map(([k, t]) => h("button", { type: "button", class: "sc-chip" + (tkFilter === k ? " on" : ""), text: t, onclick: () => { tkFilter = k; tkList().catch(e => toast(e.message)); } }));
       const rows = r.tickets.map(t => h("button", { type: "button", class: "sc-tkrow", onclick: () => tkView(t.id).catch(e => toast(e.message)) },
         h("span", { class: "sc-tkico", text: t.bug ? "⚑" : "🎫" }),
-        h("span", { class: "sc-tkmain" }, h("b", { text: t.subject }), h("small", { class: "muted", text: `#${t.id} · ${t.user_name || "someone"} · ${ago(t.updated_at)} ago` })),
+        h("span", { class: "sc-tkmain" }, h("b", { text: t.subject }), h("small", { class: "muted", text: [`#${t.id}`, t.user_name || "someone", t.server, `${ago(t.updated_at)} ago`].filter(Boolean).join(" · ") })),
         t.isNew ? h("i", { class: "sc-badge", text: "new" }) : null, h("span", { class: "sc-st " + t.status, text: t.status })));
       tk.replaceChildren(h("div", { class: "sc-chips" }, ...chips), ...(rows.length ? rows : [h("p", { class: "muted sc-empty", text: "Nothing here. All caught up." })]));
       drawSide();
@@ -239,6 +239,7 @@
       const open = ["open", "waiting"].includes(t.status);
       tk.replaceChildren(h("div", { class: "sc-tkhead" }, h("button", { type: "button", class: "btn gray small", text: "← All tickets", onclick: () => tkList().catch(e => toast(e.message)) }),
           h("b", { text: `#${t.id} ${t.subject}` }), h("span", { class: "sc-st " + t.status, text: t.status }), open ? done("resolved") : null, t.status !== "closed" ? done("closed") : null),
+        r.about ? h("details", { class: "sc-about", open: "" }, h("summary", { text: "Who this is and what happened" }), root.TicketCard.make(h, r.about, { nudge: async () => { try { await api("/api/admin/tickets/nudge", { id }); toast("Reminder sent to the host."); return true; } catch (e) { toast(e.message); return false; } }, open: x => tkView(x).catch(e => toast(e.message)) })) : null,
         thread, ...(r.errors?.length ? [h("details", { class: "sc-errs" }, h("summary", { text: "Recent bot errors" }), h("pre", { text: r.errors.map(e => `${e.level || "error"} ${e.msg || e.message || JSON.stringify(e)}`).join("\n").slice(0, 1500) }))] : []),
         h("div", { class: "sc-chips" }, ...canned), h("div", { class: "sc-compose" }, box, go));
       const th = tk.querySelector(".sc-tkthread"); th.scrollTop = th.scrollHeight;

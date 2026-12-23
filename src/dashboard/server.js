@@ -7,6 +7,7 @@ import { CHANGELOG } from "../changelog.js";
 import { randomBytes, createHash } from "node:crypto";
 import { indexNowKey } from "../indexnow.js";
 import { PAGE_SEO } from "../pageseo.js";
+import { createAdminGiveawayRoutes } from "./admingiveaways.js";
 import { SEO_PAGES, seoSlugs, seoIsLive, renderSeoPage } from "../seopages.js";
 import { pickDeals } from "../weeklydeals.js";
 import { fillArt, withPictures } from "../dealart.js";
@@ -399,6 +400,8 @@ const FILES = {
     "/admin": ["admin.html", "text/html; charset=utf-8"],
     "/adminradio.js": ["adminradio.js", "text/javascript; charset=utf-8"],
     "/adminchat.js": ["adminchat.js", "text/javascript; charset=utf-8"],
+    "/admingiveaways.js": ["admingiveaways.js", "text/javascript; charset=utf-8"],
+    "/ticketcard.js": ["ticketcard.js", "text/javascript; charset=utf-8"],
     "/adminhelp.js": ["adminhelp.js", "text/javascript; charset=utf-8"],
     "/adminos.js": ["adminos.js", "text/javascript; charset=utf-8"],
     "/admin.css": ["admin.css", "text/css; charset=utf-8"],
@@ -485,7 +488,7 @@ const isManager = g => {
     } catch { return false; }
 };
 
-export function createDashboard({ keyShops = null, arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, musicRecap = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
+export function createDashboard({ keyShops = null, ticketInfo = null, arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, musicRecap = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
     const origin = new URL(config.publicUrl).origin;
     // The admin panel can live on its own subdomain. It shares the sign-in with the main site through a cookie for the whole domain.
     const adminOrigin = config.adminUrl ? new URL(config.adminUrl).origin : null;
@@ -1234,7 +1237,7 @@ export function createDashboard({ keyShops = null, arcade = null, canIRunFetch =
     };
     // what the public indie pages and the admin review queue both show of a game
     const indiePublic = g => ({ id: g.id, appid: g.appid, title: g.title, studio: g.studio, blurb: g.blurb, pitch: g.pitch, genres: g.genres, image: g.image, price: g.price, release: g.release, links: g.links, featured: g.featured, verified: Boolean(g.verified), likes: g.likes, steamUrl: `https://store.steampowered.com/app/${g.appid}/` });
-    const adminRoutes = createAdminRoutes({ indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter });
+    const adminRoutes = { ...createAdminGiveawayRoutes({ db, guildList, isOwner, rest, session, who: ticketInfo?.who }), ...createAdminRoutes({ ticketInfo, indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter }) };
     const shopRoutes = createShopRoutes({ cooldown, db, guildFor, isManager, managerGuild, rest, session, shop });
     const splitRoutes = createSplitRoutes({ cooldown, db, guildFor, isManager, rest, session, splits });
     const reminderRoutes = createReminderRoutes({ cooldown, db, reminders, session });
@@ -1286,7 +1289,7 @@ export function createDashboard({ keyShops = null, arcade = null, canIRunFetch =
     // news and the playtest sources are built the first time they're needed
     const getNews = () => news ?? (news = createNews());
     const getAbg = () => abg ?? (abg = createPlaytestSources());
-    const ticketRoutes = createTicketRoutes({ db, isManager, isOwner, logs, managerGuild, needTickets, session, settingsView, ticketAccess, tickets });
+    const ticketRoutes = createTicketRoutes({ ticketInfo, db, isManager, isOwner, logs, managerGuild, needTickets, session, settingsView, ticketAccess, tickets });
     const libraryRoutes = createLibraryRoutes({ cooldown, db, getNews, itad, num, session, userRow });
     const homeRoutes = createHomeRoutes({ botGuilds, db, itad, now, session, userRow });
     const wishlistRoutes = createWishlistRoutes({ MAX_HISTORY_POINTS, MUTE_DAYS, clientIp, config, cooldown, db, dm, giveawayRoutes, idFinderLimit, isStaff, itad, libraryRoutes, now, num, profileCard, profileOrLinked, session, steamFetch, userRow });
