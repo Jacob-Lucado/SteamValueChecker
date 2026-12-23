@@ -54,7 +54,7 @@
     if (vq.length > 300) vq.splice(0, vq.length - 300);
   }
   // beat: low end jumping well above its own recent average
-  let bassAvg = 0, beat = 0, flash = 0, lastBeat = 0;
+  let beat = 0, flash = 0;
 
   // ----- scenes -----
   const R = (a, b) => a + Math.random() * (b - a);
@@ -184,8 +184,9 @@
     plasma(t, e) {
       const img = lr.createImageData(96, 54), [ar, ag, ab] = [1, 3, 5].map(i => parseInt(A.slice(i, i + 2), 16)), [br, bg, bb] = [1, 3, 5].map(i => parseInt(B.slice(i, i + 2), 16)), sp = t * (0.6 + e);
       for (let y = 0; y < 54; y++) for (let x = 0; x < 96; x++) {
-        const v = (Math.sin(x * 0.09 + sp) + Math.sin(y * 0.11 - sp * 0.8) + Math.sin((x + y) * 0.07 + sp * 1.3) + Math.sin(Math.hypot(x - 48, y - 27) * 0.15 - sp * 2) * (1 + cur[1])) / 4, k = (v + 1) / 2, o = (y * 96 + x) * 4;
-        img.data[o] = ar * k + br * (1 - k); img.data[o + 1] = ag * k + bg * (1 - k); img.data[o + 2] = ab * k + bb * (1 - k); img.data[o + 3] = 255 * (0.35 + 0.65 * Math.abs(v));
+        const v = (Math.sin(x * 0.09 + sp) + Math.sin(y * 0.11 - sp * 0.8) + Math.sin((x + y) * 0.07 + sp * 1.3) + Math.sin(Math.hypot(x - 48, y - 27) * 0.15 - sp * 2) * (1 + cur[1])) / 4, k = (v + 1) / 2, o = (y * 96 + x) * 4,
+          l = 0.12 + 0.88 * Math.min(1, Math.abs(v) * (1.15 + cur[1] * 0.6)), q2 = cfg.clear ? 1 : l;
+        img.data[o] = (ar * k + br * (1 - k)) * q2; img.data[o + 1] = (ag * k + bg * (1 - k)) * q2; img.data[o + 2] = (ab * k + bb * (1 - k)) * q2; img.data[o + 3] = cfg.clear ? 255 * l : 255;
       }
       lr.putImageData(img, 0, 0); if (cfg.clear) ctx.clearRect(0, 0, W, H); ctx.imageSmoothingEnabled = true; ctx.drawImage(lowRes, 0, 0, W, H);
     },
@@ -195,7 +196,7 @@
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         const x = c * hw + (r % 2) * hw / 2, y = r * s * 1.5, d = Math.hypot(x - W / 2, y - H / 2) / Math.hypot(W / 2, H / 2), v = S(d);
         ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; ctx.lineTo(x + Math.cos(a) * s * 0.92, y + Math.sin(a) * s * 0.92); } ctx.closePath();
-        ctx.fillStyle = al(d < 0.5 ? A : B, v * v * 0.9); ctx.fill(); ctx.strokeStyle = al(A, 0.08 + v * 0.3); ctx.lineWidth = 1.5 * dpr; ctx.stroke();
+        ctx.fillStyle = al(d < 0.5 ? A : B, v ** 1.4 * 0.95); ctx.fill(); ctx.strokeStyle = al(A, 0.08 + v * 0.3); ctx.lineWidth = 1.5 * dpr; ctx.stroke();
       }
     },
     fireworks(t, e) {
@@ -207,13 +208,14 @@
     bloom(t, e) {
       fade(0.25); const cx = W / 2, cy = H / 2;
       for (let p = 0; p < 6; p++) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot + (p * Math.PI) / 3);
-        ctx.beginPath(); for (let i = 0; i <= 60; i++) { const k = i / 60, ang = k * Math.PI, d = Math.sin(ang) * Math.min(W, H) * (0.18 + S(k) * 0.3); ctx.lineTo(Math.cos(ang - Math.PI / 2) * 0 + d * Math.cos(k * 0.6), k * Math.min(W, H) * 0.42); }
-        ctx.strokeStyle = al(p % 2 ? A : B, 0.8); ctx.lineWidth = 3 * dpr; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 18 * dpr; ctx.stroke(); ctx.scale(-1, 1); ctx.stroke(); ctx.restore(); }
+        // out along one side of the petal and back along the other
+        const m = Math.min(W, H); ctx.beginPath(); for (let i = 0; i <= 120; i++) { const k = i > 60 ? (120 - i) / 60 : i / 60; ctx.lineTo((i > 60 ? -1 : 1) * Math.sin(k ** 1.5 * Math.PI) * m * (0.07 + cur[p * 3] * 0.13 + S(k) * 0.035), k * m * (0.34 + cur[p * 3 + 1] * 0.13)); } ctx.closePath();
+        ctx.strokeStyle = al(p % 2 ? A : B, 0.9); ctx.fillStyle = al(p % 2 ? A : B, 0.05 + beat * 0.12); ctx.fill(); ctx.lineWidth = 3 * dpr; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 18 * dpr; ctx.stroke(); ctx.restore(); }
       rot += 0.003 + beat * 0.02;
     },
     ribbons(t, e) {
       fade(0.1);
-      for (let L = 0; L < 6; L++) { ctx.beginPath(); for (let x = 0; x <= W; x += 8 * dpr) { const k = x / W, y = H / 2 + Math.sin(k * (3 + L) + t * (0.6 + L * 0.2)) * H * 0.25 * (0.3 + S((k + L / 6) % 1)) + (L - 2.5) * H * 0.03; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      for (let L = 0; L < 6; L++) { ctx.beginPath(); for (let x = 0; x <= W; x += 8 * dpr) { const k = x / W, y = H / 2 + Math.sin(k * (3 + L) + t * (0.6 + L * 0.2)) * H * 0.25 * (0.3 + S(VizKit.fold(k + L / 6))) + (L - 2.5) * H * 0.03; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
         ctx.strokeStyle = al(L % 2 ? A : B, 0.55); ctx.lineWidth = (2 + cur[L * 3] * 6) * dpr; ctx.stroke(); }
     }
   };
@@ -234,22 +236,24 @@
     if (cfg.order === "shuffle" && step > 0) { let n = scene; while (n === scene && p.length > 1) n = p[Math.floor(Math.random() * p.length)]; return n; }
     return p[(Math.max(0, p.indexOf(scene)) + step + p.length) % p.length];
   }
-  let scene = cfg.scene, longAvg = 0, dropAt = 0;
+  let scene = cfg.scene, longAvg = 0, dropAt = 0, lastAt = 0, due = 0;
   function frame() {
     requestAnimationFrame(frame);
     const now = performance.now(), t = (Date.now() / 1000) % 86400; // time of day, so OBS and a browser show the same moment
     while (vq.length && vq[0].at <= now) { const f = vq.shift(); for (let b = 0; b < BANDS; b++) aim[b] = f.v[b] / 255; vFresh = now; }
-    VizKit.smooth(cur, aim, now - vFresh < 700 && song.playing);
+    const step = Math.min(6, (now - lastAt) / 16.667); lastAt = now;
+    VizKit.smooth(cur, aim, now - vFresh < 700 && song.playing, now);
     const e = VizKit.energy(cur, 0, BANDS), bass = VizKit.energy(cur, 0, 4);
-    bassAvg += (bass - bassAvg) * 0.04;
-    if (bass > bassAvg * 1.35 && bass > 0.3 && now - lastBeat > 250) { beat = 1; lastBeat = now; }
-    beat *= 0.9; flash *= 0.95;
+    beat = VizKit.beat(cur) ? 1 : beat * 0.9 ** step; flash *= 0.95 ** step;
     // a drop: the whole mix gets much louder than it's been for the last few seconds
-    longAvg += (e - longAvg) * 0.006;
+    longAvg += (e - longAvg) * 0.006 * step;
     const dropped = cfg.drop && e > 0.32 && e > longAvg * 1.9 && now - dropAt > 12000;
     if (dropped) { dropAt = now; flash = 1; }
     if (cfg.cycle && (now - sceneAt > cfg.cycle * 1000 || (dropped && now - sceneAt > 8000))) { scene = nextScene(1); sceneAt = now; parts.length = 0; }
-    if (!isDeep(scene) || !drawDeep(scene, e, bass)) { if (cv.hidden) { cv.hidden = false; ctx.clearRect(0, 0, W, H); } glEl.hidden = true; draw[isDeep(scene) ? "orbit" : scene](t, e); }
+    if (!isDeep(scene) || !drawDeep(scene, e, bass)) {
+      // flat scenes move a little per picture, so a 144 Hz monitor would run them at double speed: 60 a second is the most
+      if (now < due - 2) return; due = Math.max(due + 16.667, now);
+      if (cv.hidden) { cv.hidden = false; ctx.clearRect(0, 0, W, H); } glEl.hidden = true; draw[isDeep(scene) ? "orbit" : scene](t, e); }
     if (flash > 0.02 && !cfg.clear) { ctx.fillStyle = al(A, flash * 0.15); ctx.fillRect(0, 0, W, H); }
   }
   requestAnimationFrame(frame);

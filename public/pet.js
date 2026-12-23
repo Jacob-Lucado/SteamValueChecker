@@ -40,12 +40,19 @@
   addEventListener("resize", resize); resize();
 
   function sprite(rows, x, y, px, opt) {
-    const COL = opt.colors || COLORS;
+    const COL = opt.colors || COLORS, key = [px, opt.flip ? 1 : 0, opt.blink ? 1 : 0, opt.sleep ? 1 : 0].join(), cell = Math.ceil(px) * 2;
+    let of = drawn.get(COL); if (!of) drawn.set(COL, of = new Map()); let kinds = of.get(rows); if (!kinds) of.set(rows, kinds = new Map());
+    let pic = kinds.get(key); if (!pic) { kinds.set(key, pic = document.createElement("canvas")); pic.width = pic.height = cell * 16; paint(pic.getContext("2d"), rows, cell, opt, COL); }
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(pic, x, y, px * 16, px * 16 * opt.squash);
+  }
+  // each pose is painted once and stamped as one picture: loose squares show seams as soon as the pet leans
+  const drawn = new WeakMap();
+  function paint(to, rows, cell, opt, COL) {
     for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
       let ch = rows[r][opt.flip ? 15 - c : c]; if (ch === ".") continue;
       if (ch === "e" && opt.blink) ch = r % 2 ? "o" : "b";
       if (ch === "e" && opt.sleep) ch = r === 5 || r === 6 ? (r === 6 ? "o" : "b") : ch;
-      ctx.fillStyle = COL[ch]; ctx.fillRect(Math.round(x + c * px), Math.round(y + r * px * opt.squash), Math.ceil(px), Math.ceil(px * opt.squash));
+      to.fillStyle = COL[ch]; to.fillRect(c * cell, r * cell, cell, cell);
     }
   }
 
@@ -65,7 +72,7 @@
   }
 
   const BANDS = 24, cur = new Float32Array(BANDS), aim = new Float32Array(BANDS);
-  let vq = [], vLast = -1, vFresh = 0, realAt = 0, bassAvg = 0, lastBeat = 0;
+  let vq = [], vLast = -1, vFresh = 0, realAt = 0;
   function onViz(m) {
     const bin = atob(m.d), n = Math.floor(bin.length / BANDS), at = performance.now();
     for (let i = 0; i < n; i++) { const idx = m.f + i; if (idx <= vLast) continue; vLast = idx; const v = new Uint8Array(BANDS); for (let b = 0; b < BANDS; b++) v[b] = bin.charCodeAt(i * BANDS + b); vq.push({ at: at + ((idx * 1024) / 48000) * 1000 - m.m + 260, v }); }
@@ -77,9 +84,9 @@
     const now = performance.now(), t = now / 1000, px = cfg.size, size = 16 * px;
     while (vq.length && vq[0].at <= now) { const f = vq.shift(); for (let b = 0; b < BANDS; b++) aim[b] = f.v[b] / 255; vFresh = now; }
     VizKit.smooth(cur, aim, now - vFresh < 700 && song.playing);
-    const bass = VizKit.energy(cur, 0, 4); bassAvg += (bass - bassAvg) * 0.05;
-    const isBeat = song.playing && bass > bassAvg * 1.3 && bass > 0.3 && now - lastBeat > 280;
-    if (isBeat) { lastBeat = now; if (hop === 0) hopV = -6 - bass * 8; if (Math.random() < 0.35) notes.push({ x: x + size * 0.7, y: H - size, life: 1, ch: Math.random() < 0.5 ? "♪" : "♫" }); }
+    const bass = VizKit.energy(cur, 0, 4);
+    const isBeat = song.playing && VizKit.beat(cur);
+    if (isBeat) { if (hop === 0) hopV = -6 - bass * 8; if (Math.random() < 0.35) notes.push({ x: x + size * 0.7, y: H - size, life: 1, ch: Math.random() < 0.5 ? "♪" : "♫" }); }
     if (now > moodUntil) mood = song.playing ? "dance" : "sleep";
 
     if (cfg.walk && mood === "dance") { x += dir * (0.6 + bass * 1.6); if (x < size * 0.2) dir = 1; if (x > W - size * 1.2) dir = -1; }
@@ -102,7 +109,9 @@
     ctx.globalAlpha = 1;
     if (cfg.crew) { drawCrew(now, t, bass, isBeat); drawFx(now); }
     // speech bubble follows the pet
-    bubble.style.left = (x + size / 2) + "px"; bubble.style.top = (y - px * (cfg.name ? 5 : 2)) + "px";
+    // and stays on screen, with its little arrow still pointing at the pet
+    const mid = x + size / 2, half = bubble.offsetWidth / 2 + 4, bx = half * 2 > W ? W / 2 : Math.max(half, Math.min(W - half, mid));
+    bubble.style.left = bx + "px"; bubble.style.top = Math.max(bubble.offsetHeight + 4, y - px * (cfg.name ? 5 : 2)) + "px"; bubble.style.setProperty("--tip", Math.max(18 - half, Math.min(half - 18, mid - bx)) + "px");
     if (now > sayUntil) bubble.classList.remove("in");
   }
   // ----- the chat crew -----

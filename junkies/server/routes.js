@@ -497,6 +497,13 @@ export function createJunkiesRoutes(ctx) {
                 if (body.action === "delete") remove(it); else if (body.action === "hide" || body.action === "show") db.gjHide(it.id, body.action === "hide"); else throw new HttpError(400, "Pick what to do.");
                 return { done: true };
             },
+            "GET /api/admin/junkies/groups": async (req, _b, url) => { boss(req); return { crews: db.gjCrews({ q: (url.searchParams.get("q") ?? "").slice(0, 40).replace(/[%_]/g, ""), limit: 100 }).map(crewCard), squads: db.gjSquads({ limit: 100 }).map(q => squadView(q, null)) }; },
+            "POST /api/admin/junkies/group": async (req, body) => {
+                boss(req);
+                if (body.crew) { const c = db.gjCrew(String(body.crew)); if (!c) throw new HttpError(404, "That crew is gone."); db.gjCrewDrop(c.id); }
+                else { const q = db.gjSquad(id(body.squad)); if (!q) throw new HttpError(404, "That squad is gone."); db.gjSquadClose(q.id); }
+                return { closed: true };
+            },
             "GET /api/admin/junkies/daily": async req => { boss(req); const d = await daily(), ids = [-2, -1, 0, 1, 2, 3].map(o => ({ day: d.n + o, appid: Number(db.getMeta(`gjdaily:${d.n + o}`)) || null })), g = await cat.games(ids.map(x => x.appid).filter(Boolean)); return { today: d.n, days: ids.map(x => ({ ...x, title: x.appid ? g.get(x.appid)?.title ?? `App ${x.appid}` : null, date: (x.day * DAY) + 12 * 3600_000 })) }; },
             "POST /api/admin/junkies/daily": async (req, body) => { boss(req); const n = Number(body.day), g = await cat.game(id(body.appid)); if (!(n > dayNo())) throw new HttpError(400, "Only days that haven't started yet."); if (!g) throw new HttpError(404, "I couldn't find that game on Steam."); db.setMeta(`gjdaily:${n}`, String(g.appid)); return { title: g.title }; }
         }

@@ -226,3 +226,7 @@ html:has(body.gj) { scrollbar-gutter: auto; } body:has(#gj-wall) .gj-top { backg
 @media (max-width: 1239px) { .gj-t2 a { padding-inline: 10px; } }
 
 @media (max-width: 640px) { .gj-askrow > div { flex: 1 1 0; min-width: 0; } .gj-askrow { flex-wrap: nowrap; } .gj-askrow .btn { flex: none; } }
+
+/* the same page fade as the rest of the site, so going between the two is smooth */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }

@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.326", date: "2026-12-23", title: "Overlays that really feel the music", items: [
+        "**Stronger reactions:** every music overlay moves more with the song, and picks up kicks in loud songs it used to miss.",
+        "**Your call:** set Reaction to the music to Gentle, Normal or Strong for the now playing card, visualizer, pet and camera frame.",
+        "**Better colors from covers:** a one-color cover now gets a second color that stands out.",
+        "**Drawn right:** clean pixel pets, whole petals in Bloom, camera rings you can see, and karaoke scores that stay off the words.",
+    ] },
     { version: "2026.12.325", date: "2026-12-23", title: "Game Junkies got a lot bigger", items: [
         "**Every price, right there:** a Prices tab on every game with its history, every store, and whether to buy now or wait. The new Deals page has your wishlist, free games, bundles, keys and what your library is worth.",
         "**Squads:** need three more for tonight? Start one, and people join with a tap. You get a nudge 15 minutes before.",

@@ -34,7 +34,7 @@
     if (m) v = Number(m[1]); else if (/^\+1$|^👍$/.test(t)) v = 5; else if (/^-1$|^👎$/.test(t)) v = 1;
     if (v == null) return;
     votes.set(login, v); paint();
-    const p = el("div", "pop", "★".repeat(v)); p.style.left = (20 + Math.random() * 260) + "px"; p.style.top = "60px"; card.append(p); setTimeout(() => p.remove(), 1400);
+    const p = el("div", "pop", "★".repeat(v)); p.style.right = (14 + Math.random() * 40) + "px"; p.style.top = "84px"; // up the right side, clear of the song and the score card.append(p); setTimeout(() => p.remove(), 1400);
   }
   card.style.position = "relative";
   ChatKit.chat(ChatKit.channelOf(q), { message: (login, name, text) => vote(login, text) });

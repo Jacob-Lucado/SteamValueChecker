@@ -31,6 +31,12 @@
     return box;
   }
 
+  // the same color, moved round the color wheel
+  function turn([r, g, b], deg) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn || 1, s = mx ? Math.max(0.45, (mx - mn) / mx) : 0.6;
+    const hue = ((mx === r ? (g - b) / d : mx === g ? 2 + (b - r) / d : 4 + (r - g) / d) * 60 + deg + 720) % 360;
+    return [5, 3, 1].map(n => { const k = (n + hue / 60) % 6; return mx * (1 - s * Math.max(0, Math.min(k, 4 - k, 1))); });
+  }
   // Two strong colors from a cover, for the "Match the cover" palette. Quietly gives up if the image won't share its pixels.
   function coverColors(src) {
     return new Promise(resolve => {
@@ -51,7 +57,7 @@
           if (!list.length) return resolve(null);
           const lift = c => { const m = Math.max(...c); const k = m < 170 ? 170 / Math.max(m, 1) : 1; return c.map(v => v * k); };
           const a = lift(list[0].c), far = list.find(e => Math.hypot(e.c[0] - list[0].c[0], e.c[1] - list[0].c[1], e.c[2] - list[0].c[2]) > 90);
-          const b = far ? lift(far.c) : a.map((v, i) => v * [0.7, 0.8, 1.15][i]);
+          const b = far ? lift(far.c) : turn(a, 55); // a one-color cover gets a neighbor a little further round the wheel
           resolve([rgbToHex(...a), rgbToHex(...b)]);
         } catch { resolve(null); }
       };
@@ -62,6 +68,8 @@
 
   // ----- visualizer shapes. v is a Float32Array of 0..1 levels, low notes first. -----
   const sampleAt = (v, x) => { const p = x * (v.length - 1), i = Math.floor(p), f = p - i; return v[i] + ((v[Math.min(v.length - 1, i + 1)] ?? v[i]) - v[i]) * f; };
+  const fold = x => { x = Math.abs(x) % 2; return x > 1 ? 2 - x : x; }; // runs 0 to 1 and back, so a shape that wraps has no cliff in it
+  const fits = (most, w, dpr) => clamp(Math.floor(w / (5 * dpr)), 6, most); // fewer bars on a narrow canvas, so they stay bars
   const energy = (v, from = 0, to = 4) => { let s = 0; for (let i = from; i < to; i++) s += v[i]; return s / (to - from); };
   function grad(ctx, h, a, b, top = 0.2) { const g = ctx.createLinearGradient(0, h * top, 0, h); g.addColorStop(0, alpha(b, 0.15)); g.addColorStop(1, alpha(a, 0.85)); return g; }
   const peaks = new WeakMap();
@@ -71,12 +79,12 @@
     ctx.save();
     switch (shape) {
       case "mirror": {
-        const N = 48, gap = w / N, bw = gap * 0.55; ctx.fillStyle = grad(ctx, h, a, b, 0);
+        const N = fits(48, w, dpr), gap = w / N, bw = gap * 0.55; ctx.fillStyle = grad(ctx, h, a, b, 0);
         for (let i = 0; i < N; i++) { const val = sampleAt(v, Math.abs(i - N / 2) / (N / 2)) ** 1.2, bh = Math.max(2 * dpr, val * h * 0.42); ctx.fillRect(i * gap + (gap - bw) / 2, h / 2 - bh, bw, bh * 2); }
         break;
       }
       case "peaks": {
-        const N = 32, gap = w / N, bw = gap * 0.62; let pk = peaks.get(ctx); if (!pk || pk.length !== N) { pk = new Float32Array(N); peaks.set(ctx, pk); }
+        const N = fits(32, w, dpr), gap = w / N, bw = gap * 0.62; let pk = peaks.get(ctx); if (!pk || pk.length !== N) { pk = new Float32Array(N); peaks.set(ctx, pk); }
         ctx.fillStyle = grad(ctx, h, a, b);
         for (let i = 0; i < N; i++) {
           const val = sampleAt(v, i / (N - 1)) ** 1.25; pk[i] = Math.max(val, pk[i] - 0.012);
@@ -86,7 +94,7 @@
         break;
       }
       case "blocks": {
-        const N = 24, rows = 12, gap = w / N, bw = gap * 0.7, rh = (h * 0.85) / rows;
+        const N = fits(24, w, dpr), rows = 12, gap = w / N, bw = gap * 0.7, rh = (h * 0.85) / rows;
         for (let i = 0; i < N; i++) {
           const lit = Math.round(sampleAt(v, i / (N - 1)) ** 1.1 * rows);
           for (let r = 0; r < lit; r++) { ctx.fillStyle = r > rows * 0.75 ? b : alpha(a, 0.45 + 0.55 * (r / rows)); ctx.fillRect(i * gap + (gap - bw) / 2, h - (r + 1) * rh, bw, rh * 0.72); }
@@ -168,7 +176,7 @@
         for (let L = 0; L < 4; L++) {
           const top = ctx.createLinearGradient(0, h * 0.1, 0, h); top.addColorStop(0, alpha(L % 2 ? b : a, 0)); top.addColorStop(1, alpha(L % 2 ? b : a, 0.42)); ctx.fillStyle = top;
           ctx.beginPath(); ctx.moveTo(0, h);
-          for (let x = 0; x <= w; x += 6 * dpr) { const k = x / w, lick = Math.sin(k * (17 + L * 6) + t * (5 + L)) * 0.5 + Math.sin(k * (41 + L * 9) - t * (8 + L * 2)) * 0.3; ctx.lineTo(x, h - (sampleAt(v, (k + L * 0.11) % 1) ** 1.1 * h * (0.8 - L * 0.1)) * (0.85 + lick * 0.35)); }
+          for (let x = 0; x <= w; x += 6 * dpr) { const k = x / w, lick = Math.sin(k * (17 + L * 6) + t * (5 + L)) * 0.5 + Math.sin(k * (41 + L * 9) - t * (8 + L * 2)) * 0.3; ctx.lineTo(x, h - (sampleAt(v, fold(k + L * 0.11)) ** 1.1 * h * (0.8 - L * 0.1)) * (0.85 + lick * 0.35)); }
           ctx.lineTo(w, h); ctx.fill();
         }
         break;
@@ -203,15 +211,40 @@
         break;
       }
       default: { // bars
-        const N = 40, gap = w / N, bw = gap * 0.6; ctx.fillStyle = grad(ctx, h, a, b, 0.3);
+        const N = fits(40, w, dpr), gap = w / N, bw = gap * 0.6; ctx.fillStyle = grad(ctx, h, a, b, 0.3);
         for (let i = 0; i < N; i++) { const bh = Math.max(2, sampleAt(v, i / (N - 1)) ** 1.3 * h * 0.75), r = Math.min(bw / 2, 8 * dpr); ctx.beginPath(); ctx.roundRect(i * gap + (gap - bw) / 2, h - bh, bw, bh + r, [r, r, 0, 0]); ctx.fill(); }
       }
     }
     ctx.restore();
   }
 
-  // Levels drift toward the newest frame: up fast, down slow, like a real meter.
-  function smooth(cur, aim, live) { for (let i = 0; i < cur.length; i++) { const to = live ? aim[i] : 0; cur[i] += (to - cur[i]) * (to > cur[i] ? 0.6 : 0.12); } }
+  // How strongly everything answers the music. "sens" in an overlay's address turns it down or up.
+  const SENS = clamp(Number(new URLSearchParams(root.location?.search || "").get("sens")) || 1, 0.3, 2), ears = new WeakMap();
+  const ease = (rate, n) => 1 - Math.pow(1 - rate, n);
+  /**
+   * Moves cur toward the newest levels: up fast, down slower. Quiet songs are lifted, a sound that just stays loud settles
+   * a bit, and anything that jumps out goes further, so loud modern mixes still move. Works the same at any frame rate.
+   * It listens for kicks too: beat(cur) is true on the one frame a kick lands.
+   */
+  function smooth(cur, aim, live, now = performance.now()) {
+    let m = ears.get(cur); if (!m) ears.set(cur, m = { avg: new Float32Array(cur.length), at: now - 16, loud: 0.7, fast: 0, slow: 0, wild: 0.03, last: 0, ready: true, hit: false });
+    const n = clamp((now - m.at) / 16.667, 0.05, 6); m.at = now;
+    let top = 0; for (let i = 0; i < cur.length; i++) top = Math.max(top, aim[i]);
+    if (live) m.loud += (top - m.loud) * ease(top > m.loud ? 0.12 : 0.005, n);
+    const gain = live ? clamp(0.9 / Math.max(m.loud, 0.3), 1, 1.6) : 1;
+    for (let i = 0; i < cur.length; i++) {
+      const raw = live ? Math.min(1, aim[i] * gain) : 0; m.avg[i] += (raw - m.avg[i]) * ease(0.014, n);
+      const jump = raw - m.avg[i], to = live ? clamp(raw - m.avg[i] * m.avg[i] * 0.25 * SENS + jump * (jump > 0 ? 0.9 : 0.45) * SENS, 0, 1) : 0;
+      cur[i] += (to - cur[i]) * ease(to > cur[i] ? 0.72 : live ? 0.17 : 0.1, n);
+    }
+    const low = live ? Math.min(1, energy(aim, 0, 5) * gain) : 0;
+    m.fast += (low - m.fast) * ease(0.5, n); m.slow += (low - m.slow) * ease(0.09, n);
+    const d = m.fast - m.slow; m.wild += (Math.abs(d) - m.wild) * ease(0.008, n);
+    if (d < m.wild * 0.4) m.ready = true;
+    m.hit = live && m.ready && d > Math.max(0.05, m.wild * 1.25) / Math.sqrt(SENS) && now - m.last > 230;
+    if (m.hit) { m.last = now; m.ready = false; }
+  }
+  const beat = cur => Boolean(ears.get(cur)?.hit);
   // A believable bounce for previews and for older apps that don't send levels.
   function fakeLevels(aim, t, strength = 1) {
     const beat = Math.abs(Math.sin(t * 3.3)) ** 6;
@@ -265,5 +298,5 @@
     return { addEventListener(name, fn) { subs.push([name, fn]); if (es) { es.addEventListener(name, hear); es.addEventListener(name, fn); } }, close() { done = true; clearInterval(watch); clearTimeout(timer); es?.close(); es = null; } };
   }
 
-  root.VizKit = { live, PALETTES, SHAPES, draw, smooth, fakeLevels, fromBox, coverColors, energy, alpha, sampleAt, localLevels };
+  root.VizKit = { live, PALETTES, SHAPES, draw, smooth, beat, fold, fakeLevels, fromBox, coverColors, energy, alpha, sampleAt, localLevels };
 })(window);

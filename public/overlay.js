@@ -53,7 +53,10 @@
   card.append(canvas, artWrap, body, prog, reels); root.append(card);
   // where it plays sits on the card's top edge, so it fits every look
   const from = VizKit.fromBox(); from.classList.add("on-card"); from.style.fontSize = 13 * cfg.scale + "px"; root.append(from);
-  const putFrom = () => { const r = card.getBoundingClientRect(), h = from.offsetHeight; from.style.top = Math.max(2, r.top - h * 0.55) + "px"; from.style.left = Math.min(innerWidth - from.offsetWidth - 2, r.right - from.offsetWidth - 16 * cfg.scale) + "px"; };
+  const putFrom = () => { const r = card.getBoundingClientRect(), h = from.offsetHeight;
+    // looks with no card behind them: beside the label, or over the title
+    if (cfg.style === "minimal" || cfg.style === "headline") { const at = (label.hidden ? titleIn : cfg.style === "headline" ? label : labelText).getBoundingClientRect(); from.style.top = Math.max(2, label.hidden ? at.top - h - 4 : at.top + at.height / 2 - h / 2) + "px"; from.style.left = Math.min(innerWidth - from.offsetWidth - 2, label.hidden ? at.left : at.right + 12 * cfg.scale) + "px"; return; }
+    from.style.top = Math.max(2, r.top - h * 0.55) + "px"; from.style.left = Math.min(innerWidth - from.offsetWidth - 2, r.right - from.offsetWidth - 16 * cfg.scale) + "px"; };
   addEventListener("resize", putFrom);
 
   // ---- showing and hiding ----
@@ -147,6 +150,8 @@
     while (vq.length && vq[0].at <= now) { const f = vq.shift(); for (let b = 0; b < BANDS; b++) aim[b] = f.v[b] / 255; vFresh = now; }
     const live = now - vFresh < 700 && song.playing;
     VizKit.smooth(cur, aim, live);
+    // the three little bars by "Now playing" follow the song too
+    root.classList.toggle("hear", live); if (live) [1, 6, 13].forEach((b, i) => { eq.children[i].style.transform = `scaleY(${(0.16 + Math.max(cur[b], cur[b + 2]) * 0.84).toFixed(2)})`; });
     ctx.clearRect(0, 0, w, h);
     // the "ring" look pulses its cover with the bass
     if (cfg.style === "ring") artWrap.style.setProperty("--pulse", String(1 + VizKit.energy(cur, 0, 5) * 0.08));

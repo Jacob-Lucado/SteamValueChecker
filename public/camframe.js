@@ -19,7 +19,7 @@
 
   // ----- the frame's outline as a list of points, each with its outward direction -----
   function outline() {
-    const pad = Math.max(cfg.thick * 2, 6) * dpr + (cfg.style === "eq" ? 46 * dpr : 0), x0 = pad, y0 = pad, x1 = W - pad, y1 = H - pad, out = [];
+    const pad = Math.max(cfg.thick * 2, 6) * dpr + (cfg.style === "eq" ? 46 * dpr : cfg.style === "rings" ? 30 * dpr : 0), x0 = pad, y0 = pad, x1 = W - pad, y1 = H - pad, out = [];
     const line = (ax, ay, bx, by) => { const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, by - ay) / (5 * dpr))); for (let i = 0; i < n; i++) out.push([ax + (bx - ax) * i / n, ay + (by - ay) * i / n]); };
     const arc = (cx, cy, r, a0, a1) => { const n = Math.max(4, Math.ceil(r * Math.abs(a1 - a0) / (5 * dpr))); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n; out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };
     if (cfg.shape === "circle") { const r = Math.min(x1 - x0, y1 - y0) / 2; arc(W / 2, H / 2, r, -Math.PI / 2, Math.PI * 1.5); }
@@ -45,7 +45,7 @@
 
   // ----- the music -----
   const BANDS = 24, cur = new Float32Array(BANDS), aim = new Float32Array(BANDS);
-  let playing = cfg.demo, vAt = 0, bassAvg = 0, lastBeat = 0;
+  let playing = cfg.demo, vAt = 0;
   const rings = [], sparks = [];
   // supporter styles show while the streamer's pass is active; otherwise the frame glows
   const PRO = ["plasma", "orbit"];
@@ -56,8 +56,7 @@
     if (playing && performance.now() - vAt > 2000) VizKit.fakeLevels(aim, t, 0.8);
     VizKit.smooth(cur, aim, playing);
     const bass = VizKit.energy(cur, 0, 4) * cfg.react, all = VizKit.energy(cur, 0, BANDS);
-    bassAvg += (bass - bassAvg) * 0.05;
-    if (playing && bass > bassAvg * 1.3 && bass > 0.3 && ms - lastBeat > 300) { lastBeat = ms; if (cfg.style === "rings") rings.push({ k: 0 }); }
+    if (playing && VizKit.beat(cur) && cfg.style === "rings") rings.push({ k: 0 });
     ctx.clearRect(0, 0, W, H);
     const th = cfg.thick * dpr * (1 + bass * 0.6);
     const g = ctx.createLinearGradient(0, 0, W, H), turn = (Math.sin(t * 0.4) + 1) / 2;

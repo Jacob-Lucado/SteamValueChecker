@@ -467,7 +467,7 @@
   const FLAT = [["bars", "Bars"], ["mirror", "Mirror"], ["peaks", "Falling peaks"], ["towers", "3D towers"], ["flames", "Flames"], ["galaxy", "Galaxy"], ["strings", "Guitar strings"], ["rings", "Spinning rings"], ["wave", "Wave"], ["blast", "Bass blast"], ["off", "Off"]];
   const MODES = [...FLAT.map(x => x[0]), ...VizGL.SCENES.map(x => x[0])], isDeep = m => VizGL.SCENES.some(x => x[0] === m);
   if (!MODES.includes(vizMode)) vizMode = "bars";
-  let deep = null, deepDead = false, coverImg = null, coverFor = "", bassAvg = 0, beat = 0, lastBeat = 0;
+  let deep = null, deepDead = false, coverImg = null, coverFor = "", beat = 0, beatAt = 0;
   // the song's own colors and picture, for the 3D scenes
   function paintCover(t) {
     const src = t?.thumb ? t.thumb.replace("-large", "-t500x500") : "";
@@ -523,10 +523,7 @@
     const now = performance.now();
     while (vizQueue.length && vizQueue[0].at <= now) { const f = vizQueue.shift(); for (let b = 0; b < BANDS; b++) aim[b] = f.v[b] / 255; vizFresh = now; }
     const live = now - vizFresh < 700 && data?.status?.playing;
-    for (let b = 0; b < BANDS; b++) {
-      const to = live ? aim[b] : 0;
-      cur[b] = to > cur[b] ? cur[b] + (to - cur[b]) * 0.65 : cur[b] + (to - cur[b]) * (live ? 0.18 : 0.08); // rise quickly, fall gently
-    }
+    VizKit.smooth(cur, aim, live, now);
     root.classList.toggle("viz-live", live && vizMode !== "off");
     if (live) { const eq = ui.eq.children; for (let i = 0; i < eq.length; i++) eq[i].style.transform = `scaleY(${Math.max(0.08, cur[Math.floor((i / eq.length) * BANDS)] ** 1.2).toFixed(3)})`; }
     else if (!root.classList.contains("playing")) for (const i of ui.eq.children) i.style.transform = "";
@@ -535,7 +532,7 @@
     const c = ui.viz.getContext("2d"), W = ui.viz.width, H = ui.viz.height;
     c.clearRect(0, 0, W, H);
     const e = VizKit.energy(cur, 0, BANDS);
-    bassAvg += (bass - bassAvg) * 0.04; if (bass > bassAvg * 1.35 && bass > 0.3 && now - lastBeat > 250) { beat = 1; lastBeat = now; } beat *= 0.9;
+    beat = VizKit.beat(cur) ? 1 : beat * 0.9 ** Math.min(6, (now - beatAt) / 16.667); beatAt = now;
     const want3d = isDeep(vizMode) && !deepDead && data?.status?.current && !document.hidden;
     ui.deep.hidden = !want3d; root.classList.toggle("deep", Boolean(want3d));
     if (!vizColors) { const cs = getComputedStyle(document.documentElement); vizColors = [cs.getPropertyValue("--accent").trim(), cs.getPropertyValue("--accent-2").trim()].map((x, i) => (/^#[0-9a-f]{6}$/i.test(x) ? x : ["#4da3ff", "#7c6cff"][i])); }

@@ -1,8 +1,9 @@
 // The stream overlay panel: a live preview of the compact now-playing card, its options, and each person's own OBS link.
 // It is used by the music studio's Stream tab and the dashboard's Music page, so both look and work the same.
 (() => {
-  const DEFAULTS = { style: "card", theme: "dark", accent: "4da3ff", scale: 1, anchor: "bl", art: 1, progress: 1, viz: 1, label: 1, src: 1, next: 0, bg: 100, opacity: 100, preview: "live", backdrop: "checker", view: "close", mode: "always", hold: 10, pause: 6, pal: "", vs: "bars", w: 0 };
+  const DEFAULTS = { style: "card", theme: "dark", accent: "4da3ff", scale: 1, anchor: "bl", art: 1, progress: 1, viz: 1, label: 1, src: 1, next: 0, bg: 100, opacity: 100, preview: "live", backdrop: "checker", view: "close", mode: "always", hold: 10, pause: 6, pal: "", vs: "bars", w: 0, sens: "1" };
   const SIZES = { card: [520, 170], minimal: [500, 120], bar: [820, 120], square: [330, 410], vinyl: [520, 180], neon: [520, 150], poster: [390, 390], ticker: [690, 80], compact: [360, 100], capsule: [580, 120], split: [610, 190], backdrop: [570, 180], ring: [530, 160], cassette: [550, 190], island: [480, 110] , polaroid: [330, 420], glitch: [540, 150], crt: [570, 170], headline: [940, 200], ticket: [560, 180], led: [660, 150], comic: [550, 180], handheld: [600, 220], holo: [540, 150], chrome: [540, 150], aurora: [560, 170], goldrecord: [540, 180] };
+  const FEEL = [["0.6", "Gentle"], ["1", "Normal"], ["1.5", "Strong"]];
   const LOOKS = [["card", "Card"], ["vinyl", "Spinning record"], ["neon", "Neon outline"], ["poster", "Poster (big cover)"], ["backdrop", "Blurred cover"], ["ring", "Beat ring"], ["capsule", "Capsule"], ["split", "Split"], ["cassette", "Cassette"], ["island", "Island"], ["square", "Square cover"], ["bar", "Wide bar"], ["ticker", "Slim strip"], ["compact", "Small chip"], ["minimal", "Minimal text"], ["polaroid", "Polaroid"], ["glitch", "Glitch"], ["crt", "Old TV"], ["headline", "Headline (no card)"], ["ticket", "Concert ticket"], ["led", "LED sign"], ["comic", "Comic book"], ["handheld", "Handheld console"], ["holo", "✦ Holo foil (Supporter)"], ["chrome", "✦ Liquid chrome (Supporter)"], ["aurora", "✦ Aurora (Supporter)"], ["goldrecord", "✦ Gold record (Supporter)"]];
   const PALS = [["", "Use my accent color"], ["cover", "Match each song's cover"], ["midnight", "Midnight"], ["daylight", "Daylight"], ["mono", "Mono"], ["sunset", "Sunset"], ["synthwave", "Synthwave"], ["ocean", "Ocean"], ["forest", "Forest"], ["candy", "Candy"], ["gold", "Gold"], ["steam", "Steam"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"], ["christmas", "Christmas"], ["halloween", "Halloween"]];
   const SHAPES = [["bars", "Bars"], ["mirror", "Mirror"], ["peaks", "Bars with falling peaks"], ["blocks", "LED blocks"], ["dots", "Dot matrix"], ["wave", "Wave"], ["ribbon", "Ribbons"], ["area", "Mountain"], ["glow", "Glow line"], ["spikes", "Spikes"], ["circle", "Circle"], ["meter", "Level meter"], ["blast", "Bass blast (whole card)"], ["towers", "3D towers"], ["flames", "Flames"], ["galaxy", "Galaxy"], ["strings", "Guitar strings"], ["rings", "Spinning rings"]];
@@ -83,7 +84,7 @@
       lstyle: "scroll", lpal: "cover", lpos: "bottom", lalign: "center", lsize: 6, llines: 5, lcard: 0, lfont: "sans", loff: 0,
       crew: 0, channel: "", cmax: 12, cstay: 5, cmds: 0, solo: 0,
       hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0,
-      vpal: "midnight", vside: "right", vmin: 5, apal: "midnight", aasks: 1, aplays: 1, ahold: 7,
+      sens: 1, vpal: "midnight", vside: "right", vmin: 5, apal: "midnight", aasks: 1, aplays: 1, ahold: 7,
       gpal: "midnight", gside: "right", gquiz: "top", gbingo: "stay", vspal: "midnight", vsframe: "1", vsshow: "all", gdemo: "1", layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
     const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage";
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* fresh */ }
@@ -91,8 +92,9 @@
     let sid = null;
     const CRED = bot ? "token" : "streamify";
     const lyrUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("style", st.lstyle); p.set("pal", st.lpal); p.set("pos", st.lpos); if (st.lalign !== "center") p.set("align", st.lalign); p.set("size", String(st.lsize)); if (st.lstyle === "scroll") p.set("lines", String(st.llines)); if (st.lcard) p.set("card", "1"); if (st.lfont !== "sans") p.set("font", st.lfont); if (Number(st.loff)) p.set("offset", String(st.loff)); return "/lyrics?" + p; };
-    const vizUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("scene", st.scene); p.set("pal", st.pal); if (st.cycle) p.set("cycle", String(st.cycle)); if (st.mix !== "all") p.set("mix", st.mix); if (st.order !== "list") p.set("order", st.order); if (!st.drop) p.set("drop", "0"); if (!st.text) p.set("text", "0"); if (st.clear) p.set("bg", "clear"); return "/visualizer?" + p; };
-    const petUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pet", st.solo ? "none" : st.pet); p.set("pal", st.ppal); p.set("size", String(st.size)); if (st.name) p.set("name", st.name); if (!st.walk) p.set("walk", "0"); if (!st.talk) p.set("talk", "0");
+    const feel = p => { if (String(st.sens) !== "1") p.set("sens", String(st.sens)); };
+    const vizUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("scene", st.scene); p.set("pal", st.pal); if (st.cycle) p.set("cycle", String(st.cycle)); if (st.mix !== "all") p.set("mix", st.mix); if (st.order !== "list") p.set("order", st.order); if (!st.drop) p.set("drop", "0"); if (!st.text) p.set("text", "0"); if (st.clear) p.set("bg", "clear"); feel(p); return "/visualizer?" + p; };
+    const petUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pet", st.solo ? "none" : st.pet); p.set("pal", st.ppal); p.set("size", String(st.size)); if (st.name) p.set("name", st.name); if (!st.walk) p.set("walk", "0"); if (!st.talk) p.set("talk", "0"); feel(p);
       if (st.crew) { p.set("crew", "1"); if (st.channel) p.set("channel", st.channel); if (Number(st.cmax) !== 12) p.set("max", String(st.cmax)); if (Number(st.cstay) !== 5) p.set("stay", String(st.cstay)); if (st.cmds) p.set("cmds", "1"); }
       return "/pet?" + p; };
     const hypeUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); if (st.channel) p.set("channel", st.channel); p.set("style", st.hstyle); p.set("pal", st.hpal); if (st.hpos === "top") p.set("pos", "top"); if (Number(st.hcool) !== 4) p.set("cool", String(st.hcool)); if (st.hidle) p.set("idle", "hide"); return "/hype?" + p; };
@@ -148,7 +150,7 @@
     const viz = h("div", { class: "panel" }, h("h3", { text: "Full-screen visualizer" }),
       h("p", { class: "ovp-note", text: "A whole-screen music visualizer for a \"Just chatting\" or BRB scene, or a second monitor. It moves to the music you hear (Streamify sends the sound levels while it's open) and shows the song in the corner. Add it to OBS as a 1920×1080 browser source." }),
       previewSeg(), vStage, h("div", { class: "ovp-row" }, browse), scenes,
-      h("div", { class: "ovp-grid" }, field("Scene", sceneSel), field("Colors", sel("pal", PALS.filter(p => p[0]), vPaint)),
+      h("div", { class: "ovp-grid" }, field("Scene", sceneSel), field("Reaction to the music", sel("sens", FEEL, () => { vPaint(); pPaint(); mPaint(); })), field("Colors", sel("pal", PALS.filter(p => p[0]), vPaint)),
         field("Change scene by itself", sel("cycle", [["0", "Never"], ["30", "Every 30 seconds"], ["60", "Every minute"], ["180", "Every 3 minutes"], ["600", "Every 10 minutes"]], () => { st.cycle = Number(st.cycle); save(); vPaint(); })),
         field("Which scenes", sel("mix", [["all", "All of them"], ["deep", "Only the 3D ones"], ["flat", "Only the flat ones"]], vPaint)), field("Order", sel("order", [["list", "One after another"], ["shuffle", "Shuffled"]], vPaint)),
         box("text", "Show the song", vPaint), box("drop", "Flash on big drops, and change scene there when it changes by itself", vPaint), box("clear", "See-through background (lay it over your camera)", vPaint)),
@@ -327,7 +329,7 @@
     // the camera frame
     const cf = { cshape: "round", cstyle: "glow", cpal2: "cover", cthick: 8, cradius: 28 };
     try { Object.assign(cf, JSON.parse(localStorage.getItem(KEY + "_cam") || "{}")); } catch { /* fresh */ }
-    const camUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("shape", cf.cshape); p.set("style", cf.cstyle); p.set("pal", cf.cpal2); if (Number(cf.cthick) !== 8) p.set("thick", String(cf.cthick)); if (cf.cshape === "round" && Number(cf.cradius) !== 28) p.set("radius", String(cf.cradius)); return "/camframe?" + p; };
+    const camUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("shape", cf.cshape); p.set("style", cf.cstyle); p.set("pal", cf.cpal2); if (Number(cf.cthick) !== 8) p.set("thick", String(cf.cthick)); if (cf.cshape === "round" && Number(cf.cradius) !== 28) p.set("radius", String(cf.cradius)); feel(p); return "/camframe?" + p; };
     const mFrame = h("iframe", { class: "ovp-frame", title: "Camera frame preview", loading: "lazy" });
     const mStage = h("div", { class: "ovp-stage cf-stage", "data-bg": "game" }, mFrame);
     const mLink = linkRow(camUrl, "Camera frame");
@@ -471,7 +473,7 @@
       for (const k of ["art", "progress", "viz", "label", "src", "next", "bg", "opacity"]) if (o[k] !== DEFAULTS[k]) p.set(k, String(o[k]));
       if (o.mode === "popup") { p.set("mode", "popup"); p.set("hold", String(o.hold)); }
       if (o.pause !== DEFAULTS.pause) p.set("pause", String(o.pause));
-      if (o.pal) p.set("pal", o.pal); if (o.vs !== "bars") p.set("vs", o.vs); if (o.w) p.set("w", String(o.w));
+      if (o.pal) p.set("pal", o.pal); if (o.vs !== "bars") p.set("vs", o.vs); if (o.w) p.set("w", String(o.w)); if (o.sens && String(o.sens) !== "1") p.set("sens", String(o.sens));
       return p.toString();
     };
     // Streamify previews read the real feed straight away (it's the same thing OBS will see); the bot's preview gets fed from this page
@@ -588,7 +590,7 @@
       }
     } });
     const options = h("div", { class: "ovp-grid" },
-      field("Look", lookSel), field("Colors", sel("pal", PALS)), field("Visualizer shape", sel("vs", SHAPES)),
+      field("Look", lookSel), field("Colors", sel("pal", PALS)), field("Visualizer shape", sel("vs", SHAPES)), field("Reaction to the music", sel("sens", FEEL)),
       field("Card width (0 = the look's own)", range("w", 0, 1200, 20, v => (v ? v + "px" : "auto"), "Card width")),
       field("Theme", sel("theme", [["dark", "Dark"], ["light", "Light"], ["glass", "Frosted glass"], ["clear", "Clear (no background)"]])),
       field("Accent color", color), field("Size", range("scale", 0.6, 2, 0.1, v => v + "×", "Size")),

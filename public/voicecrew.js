@@ -74,13 +74,13 @@
     if (n.thumb && n.thumb !== cover) { cover = n.thumb; const im = el("img"); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = cover; hub.replaceChildren(im); }
   }
   // ----- where everyone stands -----
-  let spin = 0, last = 0, bassAvg = 0, beatAt = 0;
+  let spin = 0, last = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
     VizKit.smooth(cur, aim, playing && now - fresh < 1200);
     const bass = VizKit.energy(cur, 0, 4), W = innerWidth, H = innerHeight, list = [...people.values()].sort((a, b) => a.n - b.n), n = list.length;
-    bassAvg += (bass - bassAvg) * 0.04; const beat = bass > bassAvg * 1.3 && bass > 0.3 && now - beatAt > 260; if (beat) beatAt = now;
+    const beat = VizKit.beat(cur);
     spin += dt * (0.12 + bass * 0.35);
     for (const [id, w] of people) if (w.guest && now > w.till) drop(id);
     const gap = Math.min(S * 1.55, (W - 40) / Math.max(1, n)), rows = cfg.look === "row" && gap < S * 1.08 ? 2 : 1, per = Math.ceil(n / rows), g2 = Math.min(S * 1.55, (W - 40) / Math.max(1, per));
