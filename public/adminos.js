@@ -115,7 +115,7 @@
     const task = el("button", "adm-task", { type: "button", title: meta.title }, el("i", "", { "aria-hidden": "true", text: meta.icon }), el("span", "", { text: meta.title }));
     w.node = node; w.task = task; w.content = content; wins.set(id, w);
     layer.append(node); tasks.append(task);
-    place(w); if (w.min) { node.hidden = true; } else focus(w); if (saved && saved.z) node.style.zIndex = String(saved.z);
+    place(w); if (w.min) { node.hidden = true; } else focus(w); if (saved && saved.z) { node.style.zIndex = String(saved.z); z = Math.max(z, saved.z); } // or the next one opened would land behind it
     if (id.startsWith("f:")) { content.classList.add("adm-folder"); content.append(folderView(id.slice(2))); } else cfg.render(id, content);
     if (root.ResizeObserver) new ResizeObserver(() => content.classList.toggle("wide", content.clientWidth >= 1300)).observe(content); // a big window lays its panels out in two columns
 

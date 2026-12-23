@@ -136,7 +136,7 @@
     const task = el("button", "los-task", { type: "button", title: meta.title }, taskIcon, taskText);
     w.node = node; w.task = task; w.content = content; w.frame = frame; wins.set(id, w); if (inline) w.inline = true; if (saved && saved.defer) w.pending = inline ? "inline" : w.path;
     layer.append(node); tasks.append(task);
-    place(w); if (w.min) { node.hidden = true; } else if (w.pending) { node.style.zIndex = String(saved.z || ++z); } else focus(w); if (saved && saved.z) node.style.zIndex = String(saved.z);
+    place(w); if (w.min) { node.hidden = true; } else if (w.pending) { node.style.zIndex = String(saved.z || ++z); } else focus(w); if (saved && saved.z) { node.style.zIndex = String(saved.z); z = Math.max(z, saved.z); } // or the next one opened would land behind it
     // follow the page inside: its title and address change as you move around it, and the browser address follows the window you're in
     const sync = () => {
       let path, t;
