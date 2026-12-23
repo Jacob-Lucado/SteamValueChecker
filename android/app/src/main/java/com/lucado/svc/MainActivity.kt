@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         when (i.getStringExtra("go") ?: u?.takeIf { it.scheme == "svc" }?.schemeSpecificPart) {
-            "wishlist" -> Nav.go(Tab.Deals, "wishlist"); "free" -> Nav.go(Tab.Deals, "free"); "search" -> { Nav.go(Tab.Home); Nav.open(Page.Search()) }
+            "wishlist" -> Nav.go(Tab.Deals, "wishlist"); "free" -> Nav.go(Tab.Deals, "free"); "keyshop" -> Nav.go(Tab.Deals, "keyshop"); "search" -> { Nav.go(Tab.Home); Nav.open(Page.Search()) }
             "notifications" -> { Nav.go(Tab.You); Nav.simple("notifications", "Notifications") }
         }
         if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT)?.let { t ->

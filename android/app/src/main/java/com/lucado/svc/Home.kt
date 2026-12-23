@@ -23,11 +23,13 @@ import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 @Composable fun HomeScreen(me: Loader) {
-    val l = rememberLoad("/api/home"); val free = rememberLoad("/api/free"); val gw = rememberLoad("/api/public/giveaways"); val cfg = rememberLoad("/api/config")
+    val l = rememberLoad("/api/home"); val free = rememberLoad("/api/free"); val gw = rememberLoad("/api/public/giveaways"); val cfg = rememberLoad("/api/config"); val newest = rememberLoad("/android/latest"); val shop = rememberLoad(if (cfg.data?.b("keyShop") == true) "/api/public/keyshop/deals?platform=steam" else null)
     val ctx = LocalContext.current
     Feed(l, top = {
         val name = me.data?.o("user")?.s("username"); val n = cfg.data?.o("notice")
         Text(if (name != null) "Hi, $name" else "Welcome", style = MaterialTheme.typography.headlineMedium, color = P.text)
+        // the app comes from the site and not a store, so it says so itself when there's a new one
+        newest.data?.takeIf { it.i("code") > BuildConfig.VERSION_CODE }?.let { v -> Panel { T("Version ${v.s("version")} is out", bold = true, size = 17.sp); v.words("notes").take(3).forEach { Small("•  $it") }; Primary("Get the update", Modifier.padding(top = 10.dp)) { ctx.web("/android/download") }; Small("It installs over this one. You stay signed in.", Modifier.padding(top = 8.dp)) } }
         if (n?.s("text") != null) Panel { T(n.s("text")!!, color = if (n.s("level") == "warn") P.warn else P.text) }
     }) { d ->
         val lib = d.o("library"); val w = d.o("wishlist"); val hits = w?.list("hits").orEmpty()
@@ -42,6 +44,8 @@ import org.json.JSONObject
         if (hits.isNotEmpty()) { one("h1") { Head("At your price now") { Nav.go(Tab.Deals, "wishlist") } }; one("hits") { Strip(hits) { g -> Cover(g.s("title") ?: "", g.i("appid"), g.s("itad_id"), { Nav.open(Page.Game(g.s("itad_id") ?: "", g.s("title") ?: "", g.i("appid"))) }) { Price(g.d("price"), g.d("regular"), w?.s("currency"), g.i("discount")); Small(if (g.b("low")) "All-time low at ${g.s("shop")}" else g.s("shop") ?: "", lines = 1) } } } }
         val games = free.data?.list("platforms").orEmpty().flatMap { p -> p.list("games").filter { !it.b("dlc") }.map { p.s("shop") to it } }.take(12)
         if (games.isNotEmpty()) { one("h2") { Head("Free right now") { Nav.go(Tab.Deals, "free") } }; one("free") { Strip(games) { (shop, g) -> Cover(g.s("title") ?: "", 0, null, { ctx.web(g.s("url")) }, g.s("art")) { Small("$shop" + (g.l("expiry")?.let { ", ${left(it)}" } ?: ""), lines = 1) } } } }
+        val keys = shop.data?.list("items").orEmpty().filter { it.d("was") != null }.take(12)
+        if (keys.isNotEmpty()) { one("hk") { Head("In the key shop") { Nav.go(Tab.Deals, "keyshop") }; Small("Cheaper than every official store today, from partner stores. Affiliate links.") }; one("keys") { Strip(keys) { k -> Cover(k.s("title") ?: "", 0, null, { ctx.web(k.s("url")) }, k.s("image")) { Price(k.d("price"), k.d("was"), k.s("currency"), k.i("off")); Small("${k.s("platform")}, at ${k.s("store")}", lines = 1) } } } }
         val live = gw.data?.list("giveaways").orEmpty()
         if (live.isNotEmpty()) one("gw") { Panel(onClick = { Nav.go(Tab.Deals, "giveaways") }) { T(plural(live.size, "giveaway") + " running", bold = true, size = 17.sp); Small(live.take(3).joinToString(", ") { it.s("title") ?: "" }, lines = 2) } }
         val soon = d.list("soon")

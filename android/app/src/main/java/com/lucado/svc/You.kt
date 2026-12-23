@@ -62,7 +62,7 @@ fun plain(s: String) = s.replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1").replac
 /** Links inside the site open the matching screen when the app has one. */
 fun openLink(ctx: android.content.Context, url: String) {
     val p = url.removePrefix(Api.base).removePrefix("/#").removePrefix("#")
-    when { p.startsWith("/wishlist") -> Nav.go(Tab.Deals, "wishlist"); p.startsWith("/free") -> Nav.go(Tab.Deals, "free"); p.startsWith("/g/") -> Nav.open(Page.Game(p.removePrefix("/g/").substringBefore('?'), "Game")); p.startsWith("/feed") -> Nav.go(Tab.Social, "feed"); p.startsWith("/codes") -> Nav.go(Tab.Deals, "codes"); p.startsWith("/bundles") -> Nav.go(Tab.Deals, "bundles"); p.startsWith("/library") -> Nav.go(Tab.Library, "games")
+    when { p.startsWith("/wishlist") -> Nav.go(Tab.Deals, "wishlist"); p.startsWith("/keyshop") -> Nav.go(Tab.Deals, "keyshop"); p.startsWith("/free") -> Nav.go(Tab.Deals, "free"); p.startsWith("/g/") -> Nav.open(Page.Game(p.removePrefix("/g/").substringBefore('?'), "Game")); p.startsWith("/feed") -> Nav.go(Tab.Social, "feed"); p.startsWith("/codes") -> Nav.go(Tab.Deals, "codes"); p.startsWith("/bundles") -> Nav.go(Tab.Deals, "bundles"); p.startsWith("/library") -> Nav.go(Tab.Library, "games")
         p.matches(Regex("/support/\\d+")) -> Nav.open(Page.Ticket(p.removePrefix("/support/").toLong())); p.startsWith("/support") -> Nav.simple("tickets", "Support tickets"); p.startsWith("/reminders") -> Nav.simple("reminders", "Reminders"); else -> ctx.web(url) } }
 
 @Composable private fun AlertSettings() { val l = rememberLoad("/api/me"); val cfg = rememberLoad("/api/config", fresh = false); val go = rememberCoroutineScope(); val ctx = LocalContext.current

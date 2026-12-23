@@ -23,8 +23,8 @@ import org.json.JSONObject
 
 @Composable fun DealsScreen() {
     val cfg = rememberLoad("/api/config", fresh = false)
-    Hub(Tab.Deals, listOfNotNull("wishlist" to "Wishlist", "foryou" to "For you", "free" to "Free games", "giveaways" to "Giveaways", if (cfg.data?.b("keyShop") == true) "keyshop" to "Key shop" else null, "codes" to "Codes", "bundles" to "Bundles", "plan" to "Sale planner", "regions" to "Price by region", "playtests" to "Playtests", "fortnite" to "Fortnite shop")) {
-        when (it) { "foryou" -> ForYou(); "free" -> Free(); "giveaways" -> Giveaways(); "keyshop" -> KeyShop(); "codes" -> Codes(); "bundles" -> Bundles(); "plan" -> Planner(); "regions" -> Regions(); "playtests" -> Playtests(); "fortnite" -> Fortnite(); else -> Wishlist() }
+    Hub(Tab.Deals, listOfNotNull("wishlist" to "Wishlist", if (cfg.data?.b("keyShop") == true) "keyshop" to "Key shop" else null, "foryou" to "For you", "free" to "Free games", "giveaways" to "Giveaways", "codes" to "Codes", "bundles" to "Bundles", "plan" to "Sale planner", "regions" to "Price by region", "playtests" to "Playtests", "fortnite" to "Fortnite shop")) {
+        when (it) { "foryou" -> ForYou(); "free" -> Free(); "giveaways" -> Giveaways(); "keyshop" -> KeyShopScreen(); "codes" -> Codes(); "bundles" -> Bundles(); "plan" -> Planner(); "regions" -> Regions(); "playtests" -> Playtests(); "fortnite" -> Fortnite(); else -> Wishlist() }
     }
 }
 
@@ -79,14 +79,6 @@ import org.json.JSONObject
                 }
             }
         }
-    } }
-
-@Composable private fun KeyShop() { var q by rememberSaveable { mutableStateOf("") }; var asked by rememberSaveable { mutableStateOf("") }; var mine by rememberSaveable { mutableStateOf(false) }; val ctx = LocalContext.current
-    val l = rememberLoad(if (asked.length >= 2) "/api/public/keyshop?q=" + android.net.Uri.encode(asked) else if (mine) "/api/keyshop/mine" else "/api/public/keyshop/deals")
-    Feed(l, top = { Find(q, { q = it; if (it.isEmpty()) asked = "" }, "Search the key shop") { asked = q.trim() }; Choices(listOf(false to "Best deals", true to "My wishlist"), mine && asked.isEmpty()) { mine = it; q = ""; asked = "" } }) { d -> val list = d.list("items"); val cur = d.s("currency")
-        if (list.isEmpty()) one { Empty("No keys found", if (mine && asked.isEmpty()) "None of your wishlist games are cheaper here than at an official store right now." else "Nothing here beats the official stores for that.") }
-        many(list.take(120)) { k -> GameRow(k.s("title") ?: "", 0, { ctx.web(k.s("url")) }, k.s("image")) { Price(k.d("price"), k.d("was"), k.s("currency") ?: cur, k.i("off").takeIf { it > 0 } ?: k.d("was")?.let { w -> k.d("price")?.let { Math.round((1 - it / w) * 100).toInt() } } ?: 0); Small(listOfNotNull(k.s("platform")?.replaceFirstChar { it.uppercase() }, if (k.b("everywhere")) "works everywhere" else k.s("region"), k.s("shop")?.let { "best official price was at $it" }).joinToString(", "), lines = 2) } }
-        one { Small("Keys come from partner shops, which aren't official stores. A purchase may earn this project a small commission, at no extra cost to you.") }
     } }
 
 @Composable private fun Codes() { val l = rememberLoad("/api/codes"); val ctx = LocalContext.current; var game by rememberSaveable { mutableStateOf("") }; val go = rememberCoroutineScope()
