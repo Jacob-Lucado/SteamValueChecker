@@ -232,6 +232,12 @@ const FILES = {
     "/mydataui.js": ["mydataui.js", "text/javascript; charset=utf-8"],
     "/helpui.js": ["helpui.js", "text/javascript; charset=utf-8"],
     "/aboutui.js": ["aboutui.js", "text/javascript; charset=utf-8"],
+    "/ownerui.js": ["ownerui.js", "text/javascript; charset=utf-8"],
+    "/ownerui.css": ["ownerui.css", "text/css; charset=utf-8"],
+    "/owner-face.webp": ["owner-face.webp", "image/webp"],
+    "/owner-filter.webp": ["owner-filter.webp", "image/webp"],
+    "/owner-hotel.webp": ["owner-hotel.webp", "image/webp"],
+    "/page-owner.jpg": ["page-owner.jpg", "image/jpeg"],
     "/statusui.js": ["statusui.js", "text/javascript; charset=utf-8"],
     "/notificationsui.js": ["notificationsui.js", "text/javascript; charset=utf-8"],
     "/compareui.js": ["compareui.js", "text/javascript; charset=utf-8"],
@@ -2011,7 +2017,8 @@ export function createDashboard({ keyShops = null, arcade = null, canIRunFetch =
                 const ld = items.length ? [{ "@context": "https://schema.org", "@type": "ItemList", name: "Fortnite item shop today", itemListElement: items.map((e, i) => ({ "@type": "ListItem", position: i + 1, item: { "@type": "Product", name: e.name, ...(e.art ? { image: e.art } : {}), offers: { "@type": "Offer", price: String(e.price), priceCurrency: "VBUCKS", url: buy } } })) }] : [];
                 return await servePageShell(res, "fortnite", false, { seo, html, ld });
             } }
-            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners|creator-studio|streamify|booster)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
+            if (req.method === "GET" && /^\/(team|jacob|maker)$/.test(url.pathname) && !onAdminHost(req) && !onMusicHost(req)) return send(res, 301, "", { Location: "/owner" });
+            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners|creator-studio|streamify|booster|owner)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
             { const m = req.method === "GET" && /^\/indie(\/[a-z0-9\/-]*)?$/.exec(url.pathname); if (m && !onAdminHost(req) && !onMusicHost(req)) {
                 const path = url.pathname.replace(/\/+$/, ""), gm = /^\/indie\/game\/(\d{1,9})$/.exec(path), game = gm ? db.indieGet(gm[1]) : null;
                 const seo = indieSeo(path, game && game.status === "approved" ? game : null);
@@ -2028,7 +2035,7 @@ export function createDashboard({ keyShops = null, arcade = null, canIRunFetch =
                 return send(res, 302, "", { Location: botInviteUrl(config.clientId), "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
             }
             if (req.method === "GET" && url.pathname === "/robots.txt") {
-                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /guides\nAllow: /can-i-run\nAllow: /partners\nAllow: /help\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nAllow: /streamify\nAllow: /booster\nDisallow: /link-app\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /guides\nAllow: /can-i-run\nAllow: /partners\nAllow: /help\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nAllow: /streamify\nAllow: /booster\nAllow: /owner\nDisallow: /link-app\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
             }
             if (req.method === "GET" && url.pathname === "/.well-known/security.txt") {
                 const expires = new Date(now() + 365 * 86400_000).toISOString();

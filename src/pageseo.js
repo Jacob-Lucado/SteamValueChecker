@@ -2,6 +2,16 @@
 // preview in search and in link cards. Each one gets its own title, description, preview picture and short answers here.
 // The pictures are public/page-<slug>.jpg.
 export const PAGE_SEO = {
+    owner: {
+        title: "Jacob Lucado: the maker of Steam Value Checker and Streamify",
+        desc: "Meet Jacob Lucado, the one-man crew behind Steam Value Checker, Streamify, Lucado Booster, Lucado Hotel, Creator Studio and FanaticalGrabber. See the projects, say hi or chip in.",
+        alt: "Jacob Lucado, maker of Steam Value Checker, Streamify and Lucado Booster",
+        html: `<h2>Projects by Jacob Lucado</h2><ul><li><a href="/">Steam Value Checker</a>: a Discord bot and site that prices your Steam library and sends sale alerts</li>
+<li><a href="/streamify">Streamify</a>: song requests and now playing overlays for Twitch streamers</li><li><a href="/booster">Lucado Booster</a>: a free game booster for Windows and Mac</li>
+<li><a href="https://retro.steamvaluechecker.com/">Lucado Hotel</a>: a pixel hotel in your browser</li><li><a href="/creator-studio">Creator Studio</a>: server art, posts and animations</li><li><a href="/grabber">FanaticalGrabber</a>: exports your Fanatical keys</li></ul>
+<p>Everything is free. You can <a href="/tip">chip in</a> or <a href="https://x.com/twit_user69">follow Jacob on X</a>.</p>`,
+        ld: [{ "@context": "https://schema.org", "@type": "Person", name: "Jacob Lucado", url: "https://steamvaluechecker.com/owner", image: "https://steamvaluechecker.com/creator.png", jobTitle: "Developer", sameAs: ["https://x.com/twit_user69", "https://www.twitch.tv/jacoblucado"] }]
+    },
     booster: {
         title: "Lucado Booster: free set-it-and-forget-it game booster for Windows",
         desc: "Start a game and it's boosted, close it and your PC goes back to normal. FPS overlay, per-game profiles, 50 undoable Windows tweaks, session reports, benchmarks, a speed test and driver updates. Free for Windows 10 and 11.",

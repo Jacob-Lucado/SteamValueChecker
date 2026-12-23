@@ -62,6 +62,11 @@ export function createCoreRoutes(ctx) {
         }),
 
         ...miscRoutes,
+        // The numbers on the Owner page: every update so far, since the first one.
+        "GET /api/public/owner": async () => {
+            const first = Date.parse(CHANGELOG.at(-1).date), x = botInfo ? botInfo() : null;
+            return { updates: CHANGELOG.length, days: Math.max(1, Math.round((Date.now() - first) / 86400_000)), servers: x?.servers ?? null, vote: config.clientId ? `https://top.gg/bot/${encodeURIComponent(config.clientId)}/vote` : null };
+        },
         "GET /api/me": async (req, _b, url) => {
             // The page asks with ?soft=1 on load. Signed out is then an ordinary answer instead of a 401, so visitors' consoles stay clean.
             if (url.searchParams.get("soft") === "1" && !softSession(req) && !sessions.get(cookies(req)[COOKIE])) return { user: null, signedOut: true };

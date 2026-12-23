@@ -32,6 +32,7 @@
             : h("p", { class: "muted", text: "Live numbers are not available right now." }),
           h("div", { class: "rule inline" },
             c && h("a", { class: "btn blue", href: safeHref(c.url), target: "_blank", rel: "noopener noreferrer", text: "Created by " + c.name }),
+            h("a", { class: "btn gray", href: "/owner", text: "Meet the maker" }),
             h("a", { class: "btn gray", href: safeHref(state.cfg.fanaticalUrl), target: "_blank", rel: "noopener noreferrer", text: "FanaticalGrabber" }),
             h("a", { class: "btn gray", href: "/licenses.html", text: "Licenses" }))),
         // Live badges from our BotBoard listing; each one opens the listing (counted there as a badge click).

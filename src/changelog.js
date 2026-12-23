@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.321", date: "2026-12-22", title: "Meet the maker", items: [
+        "**A page about who makes all this:** every project in one place, with a mask that really spins. Press it.",
+        "**Chip in your way:** pick an amount for PayPal, get a supporter pass, or help for free.",
+    ] },
     { version: "2026.12.320", date: "2026-12-22", title: "The Key shop is open", items: [
         "**Game keys from partner stores:** search any game, check your whole wishlist, or browse today's deals, in your region and your currency.",
         "**Store comparisons include them:** a game's page now lists partner stores next to the official ones, clearly labeled.",
