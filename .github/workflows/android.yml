@@ -9,7 +9,7 @@ on:
 jobs:
   look:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -30,7 +30,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: android
-          script: node check/standin.mjs & sleep 2; bash check/look.sh
+          script: (node check/standin.mjs >/dev/null 2>&1 & echo $! > /tmp/standin.pid); sleep 2; bash check/look.sh; r=$?; kill $(cat /tmp/standin.pid); exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: android/shots }

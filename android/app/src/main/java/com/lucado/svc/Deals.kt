@@ -105,7 +105,7 @@ import org.json.JSONObject
 
 @Composable private fun Planner() { val l = rememberLoad("/api/saleprep"); val sales = rememberLoad("/api/sales")
     Feed(l) { d -> val cur = d.s("currency"); val s = d.o("sale")
-        if (s != null) one { Panel { Small(if (s.b("live")) "On now" else "Next big sale"); T(s.s("name") ?: "", size = 20.sp, bold = true); T(if (s.b("live")) "Ends ${day(s.l("end"))}" else "Starts ${day(s.l("start"))}, in ${plural((((s.l("start") ?: 0) - System.currentTimeMillis()) / 86400_000L).toInt().coerceAtLeast(0), "day")}", color = P.accent) } }
+        if (s != null) one { Panel { Small(if (s.b("live")) "On now" else "Next big sale"); T(s.s("name") ?: "", size = 20.sp, bold = true); T(if (s.b("live")) "Ends ${day(s.l("end"))}" else "Starts ${day(s.l("start"))}, " + (((s.l("start") ?: 0) - System.currentTimeMillis() + 86399_999L) / 86400_000L).toInt().let { n -> if (n <= 1) "in less than a day" else "in $n days" }, color = P.accent) } }
         val buy = d.list("buyNow"); val wait = d.list("wait")
         if (buy.isNotEmpty()) { one { Head("Good to buy now") ; Small("${plural(buy.size, "wishlist game")} at or near the lowest price ever.") }; many(buy.take(40)) { PlanRow(it, cur) } }
         if (wait.isNotEmpty()) { one { Head("Worth waiting for"); Small("These have been cheaper before.") }; many(wait.take(40)) { PlanRow(it, cur) } }

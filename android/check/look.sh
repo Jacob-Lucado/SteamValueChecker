@@ -4,6 +4,12 @@ set -u; mkdir -p shots; A=com.lucado.svc; M=$A/.MainActivity
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk >/dev/null
 adb shell settings put global window_animation_scale 0; adb logcat -c
 adb shell am start -W -n $M >/dev/null; sleep 5; adb exec-out screencap -p > shots/00-welcome.png; adb shell am force-stop $A
+# the sign-in from the app's side: press the button, then come back from the browser with a code
+adb shell am start -W -n $M --es base http://10.0.2.2:3000 >/dev/null; sleep 4; adb shell uiautomator dump /sdcard/u.xml >/dev/null; b=$(adb shell cat /sdcard/u.xml | grep -oE 'text="Sign in through Steam"[^>]*bounds="[^"]*"' | grep -oE '[0-9]+' | tail -4 | tr '\n' ' '); set -- $b
+adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 5; adb exec-out screencap -p > shots/00b-browser.png
+adb shell am start -W -a android.intent.action.VIEW -d "svcapp://signed-in?code=a-code-from-the-site" >/dev/null; sleep 7; adb exec-out screencap -p > shots/00c-signed-in.png
+adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb shell cat /sdcard/u.xml | grep -q "Hi, Test Player" && echo "SIGN-IN WORKS" | tee shots/signin.txt || echo "SIGN-IN FAILED" | tee shots/signin.txt
+adb shell am force-stop $A
 start() { adb shell am start -W -n $M --es base http://10.0.2.2:3000 --es cookie "svc_session=test\;expires=Fri,\ 31\ Dec\ 2027\ 23:59:59\ GMT\;domain=10.0.2.2\;path=/" >/dev/null; sleep ${1:-9}; }
 go() { adb shell am start -n $M --es show "$1" >/dev/null 2>&1; sleep ${3:-3}; adb exec-out screencap -p > "shots/$2.png"; }
 start; adb exec-out screencap -p > shots/01-home.png; adb shell input swipe 500 1600 500 500 300; sleep 2; adb exec-out screencap -p > shots/02-home-more.png

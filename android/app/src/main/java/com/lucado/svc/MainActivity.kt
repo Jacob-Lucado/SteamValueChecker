@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
                 Spacer(Modifier.height(10.dp))
                 Primary("Sign in through Steam", Modifier.fillMaxWidth()) { ctx.web(Api.signInUrl(false)) }
                 Second("Sign in with Discord", Modifier.fillMaxWidth()) { ctx.web(Api.signInUrl(true)) }
-                Small("The sign-in opens in your browser. The app never sees your password.", Modifier.padding(top = 4.dp))
+                T("The sign-in opens in your browser. The app never sees your password.", Modifier.padding(top = 4.dp), 13.sp, P.muted, align = TextAlign.Center)
             }
         }
     }
@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
     val top = Nav.trail.lastOrNull()
     LaunchedEffect(top, Nav.tab) { keys?.hide() }
     Row(Modifier.fillMaxSize()) {
-        if (wide) NavigationRail(containerColor = P.panel, modifier = Modifier.fillMaxHeight()) { Spacer(Modifier.height(12.dp)); for (t in Tab.entries) NavigationRailItem(Nav.tab == t, { Nav.go(t) }, { TabIcon(t, unread) }, label = { Text(t.label) }) }
+        if (wide) NavigationRail(containerColor = P.panel, modifier = Modifier.fillMaxHeight()) { Spacer(Modifier.height(12.dp)); for (t in Tab.entries) NavigationRailItem(Nav.tab == t, { Nav.go(t) }, { TabIcon(t, unread) }, label = { Text(t.label) }, colors = NavigationRailItemDefaults.colors(selectedTextColor = P.accent, selectedIconColor = P.accent)) }
         Scaffold(Modifier.weight(1f), containerColor = Color.Transparent, snackbarHost = { SnackbarHost(bar) },
             topBar = {
                 TopAppBar(title = { Text(title(top), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge) },
@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
                     actions = { if (top !is Page.Search) IconButton({ Nav.open(Page.Search()) }) { Icon(Icons.Filled.Search, "Find a game") }; if (top == null) IconButton({ Nav.simple("notifications", "Notifications") }) { BadgedBox({ if (unread > 0) Badge { Text(if (unread > 99) "99+" else "$unread") } }) { Icon(Icons.Outlined.Notifications, if (unread > 0) "Notifications, $unread new" else "Notifications") } } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = P.text, actionIconContentColor = P.text, navigationIconContentColor = P.text))
             },
-            bottomBar = { if (!wide) NavigationBar(containerColor = P.panel, tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(Nav.tab == t, { Nav.go(t) }, { TabIcon(t, unread) }, label = { Text(t.label, maxLines = 1, fontSize = 12.sp) }) } }
+            bottomBar = { if (!wide) NavigationBar(containerColor = P.panel, tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(Nav.tab == t, { Nav.go(t) }, { TabIcon(t, unread) }, label = { Text(t.label, maxLines = 1, fontSize = 12.sp) }, colors = NavigationBarItemDefaults.colors(selectedTextColor = P.accent, selectedIconColor = P.accent)) } }
         ) { pad ->
             Box(Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize()) {
                 Image(painterResource(R.drawable.logo), null, Modifier.align(Alignment.Center).size(320.dp).alpha(if (P.dark) .045f else .07f))

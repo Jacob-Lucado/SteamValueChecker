@@ -44,6 +44,8 @@ const game = id => { const g = G.find(x => x.id === id) ?? G[0]; const points = 
     return { id: g.id, title: g.title, appid: g.appid, currency: "USD", price: g.price, shop: "Steam", url: "https://store.steampowered.com/app/" + g.appid, steam: g.full, msrp: g.full, atl: g.price, low1y: g.price, low3m: g.price * 1.2, points, stores: [["Steam", g.price], ["Fanatical", g.price * 1.1], ["Green Man Gaming", g.price * 1.3]].map(([shop, price]) => ({ shop, price, regular: g.full, url: "https://x" })), keys: [{ store: "Key4Games", official: false, price: g.price * 0.9, url: "/x" }], advice: { verdict: "buy", label: "Buy now", reasons: ["This is the lowest it has ever been.", "It only gets this low about twice a year."] }, bundles: [], free: [], onWishlist: true, inLibrary: true }; };
 http.createServer(async (q, s) => {
     const u = new URL(q.url, "http://x"), done = (o, c = 200) => { s.writeHead(c, { "Content-Type": "application/json" }); s.end(JSON.stringify(o)); };
+    if (u.pathname === "/auth/app/token") { let b = ""; for await (const c of q) b += c; b = JSON.parse(b); if (b.code !== "a-code-from-the-site" || !(b.verifier?.length > 40)) return done({ error: "That sign-in ran out." }, 400); s.setHeader("Set-Cookie", "svc_session=fresh; Path=/; HttpOnly; SameSite=Lax; Max-Age=5184000"); return done({ ok: true }); }
+    if (/^\/api\/(me|home)$/.test(u.pathname) && !/svc_session=(test|fresh)/.test(q.headers.cookie ?? "")) return done({ error: "Please sign in with Discord." }, 401);
     if (q.method === "POST") return done({ ok: true });
     if (u.pathname === "/api/game") return done(game(u.searchParams.get("id")));
     if (R[u.pathname]) return done(R[u.pathname]);

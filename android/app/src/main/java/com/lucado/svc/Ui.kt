@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -169,8 +171,10 @@ fun Context.copy(text: String, label: String = "Copied.") { getSystemService(Cli
 /** A row of choices that scrolls sideways when it doesn't fit. */
 @Composable fun <K> Choices(options: List<Pair<K, String>>, picked: K, modifier: Modifier = Modifier, side: Dp = 0.dp, pick: (K) -> Unit) = Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = side), Arrangement.spacedBy(8.dp)) {
     for ((k, label) in options) {
-        val on = k == picked
-        Text(label, Modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(12.dp)).background(if (on) P.accent.copy(alpha = .2f) else P.panel).border(1.dp, if (on) P.accent.copy(alpha = .7f) else P.line, RoundedCornerShape(12.dp)).clickable { pick(k) }.padding(horizontal = 14.dp, vertical = 9.dp), color = if (on) P.accent else P.text, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+        val on = k == picked; val seen = remember { BringIntoViewRequester() }
+        // the picked one is never left off the edge
+        if (on) LaunchedEffect(picked) { seen.bringIntoView() }
+        Text(label, Modifier.bringIntoViewRequester(seen).heightIn(min = 38.dp).clip(RoundedCornerShape(12.dp)).background(if (on) P.accent.copy(alpha = .2f) else P.panel).border(1.dp, if (on) P.accent.copy(alpha = .7f) else P.line, RoundedCornerShape(12.dp)).clickable { pick(k) }.padding(horizontal = 14.dp, vertical = 9.dp), color = if (on) P.accent else P.text, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
     }
 }
 
@@ -193,7 +197,7 @@ fun Context.copy(text: String, label: String = "Copied.") { getSystemService(Cli
 /** Tiles side by side, two or more to a row depending on the screen. */
 @Composable fun Tiles(items: List<@Composable (Modifier) -> Unit>) = BoxWithConstraints { val n = (maxWidth / 165.dp).toInt().coerceIn(2, 4).coerceAtMost(items.size.coerceAtLeast(1)); Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { for (row in items.chunked(n)) Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f).fillMaxHeight()) }; repeat(n - row.size) { Spacer(Modifier.weight(1f)) } } } }
 
-@Composable fun Empty(title: String, text: String, action: String? = null, onClick: () -> Unit = {}) = Panel { Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) { Text(title, style = MaterialTheme.typography.titleMedium, color = P.text, textAlign = TextAlign.Center); Small(text, Modifier.widthIn(max = 420.dp)); if (action != null) { Spacer(Modifier.height(6.dp)); Primary(action, onClick = onClick) } } }
+@Composable fun Empty(title: String, text: String, action: String? = null, onClick: () -> Unit = {}) = Panel { Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) { Text(title, style = MaterialTheme.typography.titleMedium, color = P.text, textAlign = TextAlign.Center); T(text, Modifier.widthIn(max = 420.dp), 13.5.sp, P.muted, align = TextAlign.Center); if (action != null) { Spacer(Modifier.height(6.dp)); Primary(action, onClick = onClick) } } }
 
 /** A price the way the site shows it: now, before, and how much is off. */
 @Composable fun Price(now: Double?, was: Double?, cur: String?, off: Int = 0, big: Boolean = false, modifier: Modifier = Modifier) = FlowRow(modifier, Arrangement.spacedBy(7.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -224,6 +228,9 @@ fun steamArt(appid: Int) = listOf("https://cdn.akamai.steamstatic.com/steam/apps
         end?.invoke()
     }
 }
+
+/** A posted picture, whole and at its own shape. */
+@Composable fun Photo(path: String, modifier: Modifier = Modifier) { var bad by remember(path) { mutableStateOf(false) }; if (!bad) AsyncImage(if (path.startsWith("/")) Api.base + path else path, "Picture", modifier.fillMaxWidth().heightIn(min = 80.dp, max = 460.dp).clip(RoundedCornerShape(12.dp)).background(P.panel2), contentScale = ContentScale.Fit, onError = { bad = true }) }
 
 // ---------- the frame every screen sits in ----------
 val gap = Arrangement.spacedBy(12.dp)

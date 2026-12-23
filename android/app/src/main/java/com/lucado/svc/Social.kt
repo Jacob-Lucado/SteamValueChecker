@@ -44,7 +44,7 @@ private val reacts = listOf("👍", "🔥", "😂", "🎮", "❤️", "😮")
         Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(by?.s("slug") != null) { ctx.web("/u/" + by?.s("slug")) }, verticalAlignment = Alignment.CenterVertically) { Face(by?.s("avatar"), by?.s("name") ?: "?", 38.dp); Column(Modifier.weight(1f).padding(start = 11.dp)) { T(by?.s("name") ?: "Someone", bold = true, lines = 1); Small(ago(p.l("at"))) }; if (p.b("own")) IconButton({ ask = true }) { Icon(Icons.Outlined.Delete, "Delete this post", tint = P.muted) } }
         if (p.s("game") != null) Pill(p.s("game")!!, modifier = Modifier.padding(top = 10.dp))
         if (p.s("body") != null) T(p.s("body")!!, Modifier.padding(top = 10.dp), 15.sp)
-        if (p.i("image") > 0) Art(0, "", Modifier.fillMaxWidth().padding(top = 10.dp), "/fimg/${p.i("image")}", ratio = 16f / 10f) else if (p.s("art") != null) Art(p.i("appid"), p.s("game") ?: "", Modifier.fillMaxWidth().padding(top = 10.dp), p.s("art"))
+        if (p.i("image") > 0) Photo("/fimg/${p.i("image")}", Modifier.padding(top = 10.dp)) else if (p.s("art") != null) Art(p.i("appid"), p.s("game") ?: "", Modifier.fillMaxWidth().padding(top = 10.dp), p.s("art"))
         FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             for (e in if (pick) reacts else reacts.filter { (counts[it] ?: 0) > 0 }) Text(e + (counts[e]?.takeIf { it > 0 }?.let { " $it" } ?: ""), Modifier.clip(RoundedCornerShape(12.dp)).clickable { react(e) }.background(if (mine == e) P.accent.copy(alpha = .2f) else P.panel2).padding(horizontal = 10.dp, vertical = 9.dp), color = P.text, fontSize = 15.sp)
             if (!pick) TextButton({ pick = true }) { Text("React") }
@@ -67,7 +67,7 @@ private val reacts = listOf("👍", "🔥", "😂", "🎮", "❤️", "😮")
 
 @Composable private fun Servers() { val l = rememberLoad("/api/social/servers"); val ctx = LocalContext.current; val go = rememberCoroutineScope()
     Feed(l) { d -> many(d.list("servers"), { it.s("id") ?: it.hashCode() }) { s -> Panel { T(s.s("name") ?: "", bold = true, size = 16.sp); Small(listOfNotNull(s.i("members").takeIf { it > 0 }?.let { plural(it, "member") }, s.i("active").takeIf { it > 0 }?.let { "$it active this week" }).joinToString(", ")); s.s("about")?.let { T(it, Modifier.padding(top = 6.dp), lines = 4) }
-        FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp)) { if (s.b("member")) { Pill("You're in", P.good, Modifier.align(Alignment.CenterVertically)); val ready = (s.l("nextBump") ?: 0) <= System.currentTimeMillis(); Second("Bump", enabled = ready) { go.act("Bumped to the top.") { Api.post("/api/social/bump", obj("guild" to s.s("id"))); l.reload() } } } else if (s.s("invite") != null) Primary("Join on Discord") { ctx.web(s.s("invite")) } } } } }
+        if (s.b("member") || s.s("invite") != null) FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp)) { if (s.b("member")) { Pill("You're in", P.good, Modifier.align(Alignment.CenterVertically)); val ready = (s.l("nextBump") ?: 0) <= System.currentTimeMillis(); Second("Bump", enabled = ready) { go.act("Bumped to the top.") { Api.post("/api/social/bump", obj("guild" to s.s("id"))); l.reload() } } } else if (s.s("invite") != null) Primary("Join on Discord") { ctx.web(s.s("invite")) } } } } }
     }
 
 /** The server picker for pages that are about one server. */

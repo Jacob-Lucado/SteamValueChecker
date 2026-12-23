@@ -56,7 +56,7 @@ private fun page(g: JSONObject) = Page.Game(g.s("itad_id") ?: "", g.s("title") ?
     Feed(s) { d -> val cur = d.s("currency")
         f.data?.let { x -> one { Panel { T("Finishing your backlog", bold = true, size = 17.sp); if (x.b("enough") && x.s("label") != null) { T(x.s("label")!!, size = 24.sp, bold = true, color = P.accent); Small("${plural(x.i("games"), "game")}, about ${count(x.i("hoursNeeded"))} hours, at the ${"%.1f".format(x.d("perWeek") ?: .0)} hours a week you play.") } else Small("Play for a couple of weeks and this works out when you'd be done with ${plural(x.i("games"), "game")}.") } } }
         one { Tiles(listOf({ m -> Tile(amount(d.d("total"), cur), "Spent on ${plural(d.i("games"), "game")}", m) }, { m -> Tile(amount(d.o("year")?.d("total"), cur), "Spent this year", m) }, { m -> Tile(amount(d.d("avg"), cur), "A game, on average", m) }, { m -> Tile(amount(d.o("unplayed")?.d("total"), cur), "On games you never played", m) })) }
-        val months = d.list("months"); if (months.any { (it.d("total") ?: .0) > 0 }) one { Panel { T("Month by month", bold = true, size = 17.sp); Bars(months.map { Triple(it.s("month") ?: "", it.d("total") ?: .0, amount(it.d("total"), cur)) }) } }
+        val months = d.list("months"); if (months.any { (it.d("total") ?: .0) > 0 }) one { Panel { T("Month by month", bold = true, size = 17.sp); Bars(months.map { Triple(monthName(it.s("month")), it.d("total") ?: .0, amount(it.d("total"), cur)) }) } }
         a.data?.let { x -> val g = x.list("genres"); val top = g.maxOfOrNull { it.i("hours") } ?: 0; if (top > 0) one { Panel { T("What you play", bold = true, size = 17.sp); g.take(8).forEach { Row(Modifier.padding(top = 10.dp, bottom = 4.dp)) { T(it.s("name") ?: "", Modifier.weight(1f)); Small("${count(it.i("hours"))} h") }; Meter(it.i("hours") / top.toFloat()) } } } }
         for ((k, name) in listOf("bestValue" to "Best value for money", "worstValue" to "Not worth it yet")) { val r = d.list(k); if (r.isNotEmpty()) one { Panel { T(name, bold = true, size = 17.sp); r.forEach { Row(Modifier.padding(top = 8.dp)) { T(it.s("title") ?: "", Modifier.weight(1f), lines = 1); Spacer(Modifier.width(10.dp)); Small("${amount(it.d("perHour"), cur)} an hour") } } } } }
         lib.data?.o("buyer")?.let { x -> if (x.s("grade") != null) one { Panel { Small("Your buyer grade"); Row(verticalAlignment = Alignment.CenterVertically) { T(x.s("grade")!!, size = 34.sp, bold = true, color = P.accent); Spacer(Modifier.width(14.dp)); T(x.s("line") ?: "", Modifier.weight(1f)) } } } }
@@ -73,6 +73,8 @@ private fun page(g: JSONObject) = Page.Game(g.s("itad_id") ?: "", g.s("title") ?
         for ((k, n) in listOf("mostPlayed" to "Most played", "unplayedTop" to "Most valuable, never played")) { val g = s?.list(k).orEmpty(); if (g.isNotEmpty()) { one { Head(n) }; many(g) { x -> GameRow(x.s("title") ?: "", x.i("appid"), { Nav.open(page(x)) }, itad = x.s("itad_id")) { Small(if (x.i("minutes") > 0) hours(x.i("minutes")) else money(x.d("msrp"), cur)) } } } }
         one { Second("Open Wrapped on the site", Modifier.fillMaxWidth()) { ctx.web("/#/wrapped") } }
     } }
+
+private fun monthName(m: String?) = try { java.time.YearMonth.parse(m).format(java.time.format.DateTimeFormatter.ofPattern("MMM yyyy")) } catch (_: Exception) { m ?: "" }
 
 suspend fun android.content.Context.sharePicture(path: String) {
     val b = Api.bytes(path); val f = withContext(Dispatchers.IO) { File(cacheDir, "share").apply { mkdirs() }.let { File(it, "steam-value.png") }.also { it.writeBytes(b) } }
