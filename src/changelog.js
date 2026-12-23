@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.335", date: "2026-12-23", title: "Desk Derby, a new Arcade game", items: [
+        "**Desk Derby:** pull back a slingshot and fire a hamster in a kart down a giant gamer's desk. Steer round the dice, hit the ramps, smash towers of keycaps and see how far you get.",
+        "**Four worlds:** The Desk, Arcade Floor, Fridge Raid and Inside the PC. Reach a finish line to open the next one. The last road never quite ends.",
+        "**Build it up:** five karts, five slingshots, a rocket, a magnet, four drivers and eight paint jobs. Your garage stays saved and comes with you to every server.",
+        "**Three missions a day** for gems, and a perfect launch if you let go in the green.",
+        "**Better together:** everyone in the voice channel drives at once. You see each other on the track, and the farthest run wins. Late? You can still jump in.",
+        "**A new weekly prize:** managers can put a game key up for the farthest Desk Derby run of the week.",
+    ] },
     { version: "2026.12.334", date: "2026-12-23", title: "Voice for your squad, and your game on stream", items: [
         "**Squads can talk:** press Open voice on your Game Junkies squad and you get a private Discord voice channel. Only your squad can join, and it disappears when everyone has left.",
         "**Game card for OBS:** Lucado Booster 1.5 puts the game you're in, your FPS and your graphics card's temperature on stream. Set the look under Overlays.",

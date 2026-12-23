@@ -92,6 +92,21 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     }
     return h("div", { class: "screen rrscreen" }, turnHeader(v, "🏃 Relic Rush"), run.el);
   }
+  // ---------- Desk Derby: the slingshot kart, in its own file ----------
+  let derbyRun = null;
+  function derbyScreen(v, t) {
+    if (!derbyRun || derbyRun.match !== t.match) {
+      derbyRun?.ctl?.destroy?.();
+      const el = h("div", { class: "rr dd" }, h("div", { class: "rr-loading", text: "Clearing the desk…" }));
+      derbyRun = { match: t.match, el, ctl: null }; const mine = derbyRun;
+      import("./derby.js").then(m => {
+        if (derbyRun !== mine) return;
+        mine.ctl = m.mountDerby(el, { h, sfx, clock: serverNow, getGame: () => (S.view?.turn?.kind === "derby" ? S.view.turn : null),
+          report: move => api("api/move", { instance: S.instance, move }) });
+      }).catch(e => { console.error("[derby]", e); el.replaceChildren(h("div", { class: "rr-loading", text: "Desk Derby needs 3D graphics, which this device can't do right now." })); });
+    }
+    return h("div", { class: "screen rrscreen" }, turnHeader(v, "🏎️ Desk Derby"), derbyRun.el);
+  }
   // ---------- Voxel Strike: the shooter runs full screen from its own files ----------
   let fpsRun = null;
   // ---------- Hop Heroes: the platformer, also in its own file ----------
@@ -180,6 +195,7 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
   function turnScreen(v) {
     const t = v.turn;
     if (t.kind === "runner") return runnerScreen(v, t);
+    if (t.kind === "derby") return derbyScreen(v, t);
     if (t.kind === "fps") return fpsScreen(v, t);
     if (t.kind === "hop") return hopScreen(v, t);
     if (t.kind === "ice") return iceScreen(v, t);

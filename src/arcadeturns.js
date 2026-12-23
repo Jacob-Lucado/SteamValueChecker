@@ -2,6 +2,7 @@
 // Each game is plain data plus four functions the room calls: create, step (bots, timers, dealing), act (a player's
 // move: returns an error message or null), view (what one player may see) and ranked (the final order, or null).
 
+import { derby } from "./arcadederby.js";
 import { fpsGame } from "./arcadefps.js";
 import { cryptGame } from "./arcadecrypt.js";
 import { wildGame } from "./arcadewild.js";
@@ -392,5 +393,5 @@ const hop = {
     ranked: g => (g.over ? [...g.seats].sort((a, b) => hopScore(b) - hopScore(a)).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: hopScore(s), done: s.done, time: s.time })) : null)
 };
 
-export const TURN_GAMES = { blackjack, connect4, liars, runner, fps: fpsGame, hop, crypt: cryptGame, realm: realmGame, wild: wildGame, ice: iceGame };
+export const TURN_GAMES = { blackjack, connect4, liars, runner, fps: fpsGame, hop, crypt: cryptGame, realm: realmGame, wild: wildGame, ice: iceGame, derby };
 export { bjValue, c4Win, c4Best };

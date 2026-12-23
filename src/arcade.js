@@ -55,6 +55,7 @@ export const GAMES = {
     realm: { name: "Blocklands", emoji: "⛏️", group: "party", table: true, turn: "realm", blurb: "A blocky survival world that belongs to your server and stays saved. Explore biomes, villages, pyramids and shipwrecks, trade with villagers, tame a wolf, fish and craft, then hold out when the dead come at night. Under a Blood Moon, the Bone Colossus walks. Everyone in the Activity plays together." },
     wild: { name: "Wildbound", emoji: "🌿", group: "party", table: true, turn: "wild", blurb: "A retro critter-catching adventure. Pick a starter, roam a big world of towns, caves and ruins for eight minutes battling and charming wild critters, then everyone's team of three battles it out in the Showdown." },
     ice: { name: "Ice Breakers", emoji: "🧊", group: "party", table: true, turn: "ice", blurb: "Four floors of hexagon ice, stacked up. Every tile cracks when someone steps on it and drops a second later. Fall through to the floor below, fall off the bottom and you're out. Last one standing wins. Ice bots fill the floor.", seconds: 30 },
+    derby: { name: "Desk Derby", emoji: "🏎️", group: "quick", table: true, turn: "derby", blurb: "Pull back the slingshot and fire a hamster in a kart down a giant gamer's desk. Hit ramps, smash dice towers, grab coins, then upgrade and go farther. Four worlds, daily missions, and your garage stays saved. The farthest run wins." },
     hop: { name: "Hop Heroes", emoji: "⭐", group: "quick", table: true, turn: "hop", blurb: "A side-scrolling platformer race through a forest. Stomp skeletons, bump ? blocks for gems, bounce on springs and dodge bombs. Everyone gets the same level, and the first to the flag wins." },
     runner: { name: "Relic Rush", emoji: "🏃", group: "quick", table: true, turn: "runner", blurb: "An endless race along a crumbling temple causeway with skeletons on your heels. Pick your hero, then dodge, jump, slide and turn at the forks, grabbing ancient coins as you go. Everyone runs the same course, and the last runner standing ends the race.", seconds: 30 },
     liars: { name: "Liar's Dice", emoji: "🎲", group: "table", table: true, turn: "liars", blurb: "Everyone rolls in secret. Bid how many of a face are on the table, or call \"Liar!\" Ones are wild. 2 to 6 players.", seconds: 30 },
@@ -357,7 +358,7 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         const r = room(instance); tick(r);
         const p = r.players.get(userId); if (p) p.seen = now();
         if (r.phase === "table" && r.tg) {
-            const err = TURN_GAMES[r.tg.kind].act(r.tg, userId, m, { now: now(), rand });
+            const err = TURN_GAMES[r.tg.kind].act(r.tg, userId, m, { now: now(), rand, who: p ? { id: p.id, name: p.name, avatar: p.avatar } : null });
             if (err) throw new UserError(err);
             bump(r); tick(r);
             return view(r, userId);
@@ -405,7 +406,7 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             if (lastWinner && order.some(p => p.id === lastWinner)) order.unshift(...order.splice(order.findIndex(p => p.id === lastWinner), 1));
             if (order.length < G.min) throw new UserError(`${GAMES[game].name} needs ${G.min} players. Add a bot to play against.`);
             if (G.max === 2) order = order.slice(0, 2); else if (order.length > G.max) throw new UserError(`${GAMES[game].name} seats ${G.max}. Take a bot or two out first.`);
-            Object.assign(r, { game, phase: "table", tg: G.create(order, { rand, now: now(), guildId: r.guildId, instance: r.id }), pool: null, table: null, questions: [], idx: -1, last: null });
+            Object.assign(r, { game, phase: "table", tg: G.create(order, { rand, now: now(), guildId: r.guildId, instance: r.id, db }), pool: null, table: null, questions: [], idx: -1, last: null });
             r.queue = here.filter(p => !order.includes(p)).map(p => p.id);
             bump(r);
             return view(r, userId);
