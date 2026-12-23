@@ -14,6 +14,21 @@ let view = null, offset = 0, screenKey = "", polling = 0, busy = false, leaderbo
 // Sketch It's canvas: strokes from the server (for guessers) or drawn here (for the artist)
 const pad = { round: 0, strokes: [], gen: -1, local: [], cur: null, out: [], dirty: false, fresh: null, color: "#111111", size: 10 };
 
+// ---------- room for Discord's own buttons ----------
+// On phones Discord lays its leave and minimize buttons over the page: down the right side when the phone is sideways,
+// along the top when it's upright. It says how much it covers; if it says nothing, leave the usual strip free anyway.
+const onPhone = params.get("platform") === "mobile";
+const edges = (() => {
+  const probe = document.createElement("div"); probe.className = "edges"; document.body.append(probe);
+  return () => {
+    const c = getComputedStyle(probe), px = k => parseFloat(c[k]) || 0, e = { t: px("paddingTop"), r: px("paddingRight"), b: px("paddingBottom"), l: px("paddingLeft") };
+    if (onPhone) { if (innerWidth > innerHeight) { if (e.l < 48 && e.r < 48) e.r = 68; } else if (e.t < 48) e.t = 66; }
+    for (const [k, v] of Object.entries(e)) document.documentElement.style.setProperty("--s" + k, v + "px");
+  };
+})();
+if (onPhone) document.body.classList.add("onphone");
+edges(); addEventListener("resize", edges); if (onPhone) setInterval(edges, 3000); // Discord can set these late, or change them
+
 // ---------- little helpers ----------
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
