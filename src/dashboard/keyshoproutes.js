@@ -19,7 +19,9 @@ export function createKeyshopRoutes({ clientIp, cooldown, db, itad, keyShops, li
         // What the page opens with: who's in the shop, and the keys that beat every official store today.
         "GET /api/public/keyshop/deals": async (req, _b, url) => {
             gate(req); const region = regionOf(req, url), currency = currencyOfRegion(region) || "USD";
-            return { stores: keyShops.stores(), region, coin: keyShops.coin(region, currency), items: await keyShops.deals({ region, currency, store: storeOf(url), ...pick(url) }).catch(() => []), currency };
+            // nobody waits long: the list carries on being made, and the page asks again
+            let timer; const list = await Promise.race([keyShops.deals({ region, currency, store: storeOf(url), ...pick(url) }).catch(() => null), new Promise(r => { timer = setTimeout(r, 8000, null); })]); clearTimeout(timer);
+            return { stores: keyShops.stores(), region, coin: keyShops.coin(region, currency), items: list ?? [], preparing: list === null, currency };
         },
         "GET /api/public/keyshop": async (req, _b, url) => {
             gate(req); const q = String(url.searchParams.get("q") ?? "").trim().slice(0, 80), region = regionOf(req, url), currency = currencyOfRegion(region) || "USD";

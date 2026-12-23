@@ -179,7 +179,7 @@ export function createKeyShops({ db, file, fx, itad = null, key: envKey = "", va
         } catch (err) { const e = hide(err.message); for (const id of ids) if (on(id)) note(id, { at: now(), error: e }); log(e); }
         finally { busy = false; }
         // have the lists ready for the regions members use, so nobody waits for the first one
-        if (warm) for (const region of db.keyshopUsed().filter(x => Object.hasOwn(MONEY, x))) await rebuild({ region, currency: MONEY[region] }).catch(() => {});
+        if (warm) void ahead();
     }
     // the list to use for a region: its own, or US dollars when the store has none for it. Old ones don't count
     const listOf = (id, region) => { if (!on(id)) return null; const l = lists(id), ok = f => f && f.keys > 0 && now() - f.seen < FRESH ? f : null; return ok(l.feeds[l.use[region]]) ?? ok(l.feeds[l.use.US]) ?? Object.values(l.feeds).find(ok) ?? null; };
@@ -208,15 +208,23 @@ export function createKeyShops({ db, file, fx, itad = null, key: envKey = "", va
     }
     /** Real savings: popular games whose key costs less than every official store does today. Checked against the official prices, not the
      *  store's own "was" price. Kept for three hours for each region. */
-    const best = new Map(), making = new Map();
+    const best = new Map(), making = new Map(), failed = new Map();
     let round = 0;
+    // one region at a time with a pause between, because the price service only takes so many questions
+    async function ahead() {
+        for (const region of db.keyshopUsed().filter(x => Object.hasOwn(MONEY, x))) {
+            const o = { region, currency: MONEY[region] }, had = best.get(nameOf(o)) ?? saved(nameOf(o)); if (had?.list.length && now() - had.at < 2 * 3600_000) continue;
+            await rebuild(o).catch(() => {}); await new Promise(r => { setTimeout(r, 20_000).unref?.(); });
+        }
+    }
     const breathe = () => new Promise(r => setImmediate(r)), nameOf = ({ region = "US", store = "", platform = "steam", everywhere = false }) => [region, store, platform, everywhere].join(":");
     // the plain list for each region is kept through restarts, so the first visitor after one doesn't wait
     const saved = name => { try { const x = JSON.parse(db.getMeta(`keyshops:deals:${name}`) || "null"); return x?.list?.length ? x : null; } catch { return null; } };
     const plain = o => !o.store && !o.everywhere && (o.platform ?? "steam") === "steam";
     function rebuild(o) {
         const name = nameOf(o); if (making.has(name)) return making.get(name); const mine = round;
-        const job = build(o).then(list => { if (mine === round) { if (best.size > 150) best.clear(); const x = { at: now(), list }; best.set(name, x); if (plain(o) && list.length) db.setMeta(`keyshops:deals:${name}`, JSON.stringify(x)); } return list; }).finally(() => { if (making.get(name) === job) making.delete(name); });
+        if (now() - (failed.get(name) ?? -Infinity) < 60_000) return Promise.reject(new Error("The price service is busy.")); // it said no a moment ago
+        const job = build(o).then(list => { if (mine === round) { if (best.size > 150) best.clear(); const x = { at: now(), list }; best.set(name, x); if (plain(o) && list.length) db.setMeta(`keyshops:deals:${name}`, JSON.stringify(x)); } failed.delete(name); return list; }, err => { failed.set(name, now()); throw err; }).finally(() => { if (making.get(name) === job) making.delete(name); });
         making.set(name, job); return job;
     }
     /** Today's deals. An older list is shown while a new one is made. */
@@ -226,7 +234,7 @@ export function createKeyShops({ db, file, fx, itad = null, key: envKey = "", va
         return rebuild(o);
     }
     // turning a store on or off starts every list over
-    const forget = () => { round++; best.clear(); making.clear(); for (const x of Object.keys(MONEY)) if (db.getMeta(`keyshops:deals:${nameOf({ region: x })}`)) db.setMeta(`keyshops:deals:${nameOf({ region: x })}`, ""); };
+    const forget = () => { round++; best.clear(); making.clear(); failed.clear(); for (const x of Object.keys(MONEY)) if (db.getMeta(`keyshops:deals:${nameOf({ region: x })}`)) db.setMeta(`keyshops:deals:${nameOf({ region: x })}`, ""); };
     async function build({ region = "US", currency = "USD", store = "", platform = "steam", everywhere = false } = {}) {
         const console = CONSOLES.has(platform);
         const games = new Map(), want = new Map(); for (const g of db.keyshopWanted(1500)) { games.set(g.id, g.title); want.set(g.id, g.n); } for (const g of await itad.getDealsPool({ country: region, pages: 3 }).catch(() => [])) games.set(g.id, g.title);

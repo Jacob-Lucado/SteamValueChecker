@@ -34,8 +34,8 @@
     }
     const asGame = k => ({ id: k.game, price: k.was, shop: k.shop, currency: k.currency });
     /** Before anyone types: the keys that beat every official store today. */
-    async function home(me) {
-      out.replaceChildren(h("p", { class: "muted", text: "Looking for today's deals…" }));
+    async function home(me, tries = 0) {
+      if (!tries) out.replaceChildren(h("p", { class: "muted", text: "Looking for today's deals…" }));
       try {
         const d = await api("/api/public/keyshop/deals?" + new URLSearchParams(filters()));
         const place = region.selectedOptions[0].textContent.replace(/ \([A-Z]{3}\)$/, "").replace(/^Europe - /, "").replace(/^(?=United)/, "the ");
@@ -46,6 +46,11 @@
           if (d.stores.length > 1 && storeSel.options.length === 1) { for (const x of d.stores) storeSel.append(h("option", { value: x.id, text: x.name })); storeSel.hidden = false; }
         }
         if (me !== turn) return;
+        if (d.preparing) {
+          out.replaceChildren(h("div", { class: "empty", text: tries < 15 ? `Getting today's deals ready for ${place}. They'll show up here by themselves, and you can search in the meantime.` : "The deals are taking longer than usual. Try again in a few minutes, or search for a game." }));
+          if (tries < 15) setTimeout(() => { if (me === turn && out.isConnected) home(me, tries + 1); }, 10000);
+          return;
+        }
         d.items = order(d.items); let shown = 0; const more = h("button", { class: "btn gray", type: "button", text: "Show more" }), add = () => { grid.append(...d.items.slice(shown, shown + 24).map(k => item(k, k.currency || d.currency, k.was ? asGame(k) : null))); shown += 24; more.hidden = shown >= d.items.length; };
         more.addEventListener("click", add); grid.replaceChildren(); add();
         out.replaceChildren(...(d.items.length ? [h("h2", { text: d.items[0].was ? "Today's deals" : "Popular games" }), h("p", { class: "muted small", text: `${platform.value ? platform.selectedOptions[0].textContent + " keys" : "Keys"} that work ${lock.value ? "everywhere" : "in " + place}` + (d.items[0].was ? ", and cost less than every official PC store there right now." : ". There are no official console prices to compare with, so these are the cheapest keys for games people want most.") }), grid, more] : [h("div", { class: "empty", text: `No ${platform.value ? platform.selectedOptions[0].textContent + " " : ""}key for ${place} beats the official stores right now. Try another platform, or search for a game.` })]));
