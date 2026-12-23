@@ -3,6 +3,7 @@
 import { chat } from "./aiproviders.js";
 import { tidyHistory } from "./aichat.js";
 import { faqNear, faqText } from "./faq.js";
+import { HELP } from "./text.js";
 
 const ANYONE = ["check_prices", "free_games", "how_to", "upcoming"], MEMBERS = ["my_settings", "my_wishlist"];
 const PER_PERSON = 30, PER_DAY = 600, HAND_OVER = "[[PERSON]]";
@@ -13,10 +14,21 @@ const FACTS = [
     "It also has: library value, Steam sync, backlog and spending, free games, bundles, codes, playtests, deals by region, a Key shop, guides, Can I run it, giveaways, game nights, tournaments, looking for group, levels, moderation, music radio in voice, public profile pages and stream overlays.",
     "Streamify: free app for Windows and Mac. Shows the song on stream and lets Twitch chat request songs from Spotify, YouTube Music and SoundCloud. Song links from Apple Music, Deezer, TIDAL, Shazam and Bandcamp also work: it finds the same song on one of those three. Overlays work in OBS and similar apps.",
     "Lucado Booster: free app for Windows, with a lighter Mac version, that tunes the PC while a game runs and undoes it after.",
+    "Profile page: private until its owner turns it on with /me publicpage. /me profile show, or the editor on the website, sets for each section whether everyone, only the server or nobody sees it. Sharing with a server is off until someone opts in with /alerts share.",
     "FanaticalGrabber: browser extension that lists your Fanatical keys and what you paid."
 ].join("\n");
 
-const prompt = ({ faq, page, signedIn, online }) => [
+/** The lines of the bot's own help that fit the question, so commands come from there and not from the AI's imagination. */
+const LINES = HELP.split("\n").map(l => l.trim()).filter(l => l.length > 40);
+export function helpNear(text, n = 8) {
+    const w = [...new Set(String(text).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 3 && !/^(there|their|other|people|from|with|this|that|what|when|where|have|does|server|want|need|some|only|about|just|like|make|your|they|them|will|would|could|should|into)$/.test(x)))].map(x => x.replace(/(ing|ies|es|ed|s|y)$/, ""));
+    const has = w.map(x => LINES.map(l => l.toLowerCase().includes(x))), rare = has.map(h => { const c = h.filter(Boolean).length; return c ? Math.log(LINES.length / c) + 0.1 : 0; }); // a word that's everywhere says little
+    return LINES.map((l, i) => [l, w.reduce((t, _x, k) => t + (has[k][i] ? rare[k] : 0), 0) / (1 + l.length / 700)]).filter(x => x[1] > 0.5).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0].slice(0, 700)).join("\n");
+}
+// "You can't do that" is the answer an AI makes up most, and the one that sends people away. Unless the FAQ says so, a person checks it.
+const NO = /\b(you|it|the bot|bot|streamify|the app|there) ?(['’]s|is|are)? ?(can['’]?t|cannot|can not|isn['’]t|is not|doesn['’]t|does not|no way|not possible|unable)\b|\bonly (works?|supports?)\b|\bnot (supported|possible|available)\b/i;
+
+const prompt = ({ faq, help, page, signedIn, online }) => [
     "You are the AI helper in the live chat on steamvaluechecker.com. Steam Value Checker is a free Discord bot and website for game prices, wishlist alerts, free games, giveaways and communities. The same maker also has Streamify (now playing and song requests for streamers) and Lucado Booster (a Windows game booster).",
     "Answer the visitor's question in one to four short sentences. Plain, friendly words. Start with the fix. Put commands in `backticks`. No headings, no tables, no emoji, and never an em dash.",
     "Only state things you find in the facts, the questions and answers below, or a tool. Never say something isn't possible or doesn't exist unless it says so there: say you're not sure and hand over instead. Never invent a command, button, setting, price or policy. If you are not sure, say so and hand over.",
@@ -26,8 +38,9 @@ const prompt = ({ faq, page, signedIn, online }) => [
     "Reply in the visitor's language.",
     `They are on the page "${String(page || "the site").slice(0, 60)}" and are ${signedIn ? "signed in" : "not signed in, so you can't see their account"}.`,
     `Facts:\n${FACTS}`,
+    help ? `From the bot's help:\n${help}` : "",
     `Questions and answers:\n\n${faq}`
-].join("\n");
+].filter(Boolean).join("\n");
 
 export function createSupportAi({ db, key, rt, tools = null, list = () => [], base = "", fetchFn = fetch, now = Date.now, log = () => {} }) {
     const keyNow = () => (typeof key === "function" ? key() : key); let badKey = null, badAt = 0; // when the service last refused the key; tried again after ten minutes
@@ -43,7 +56,8 @@ export function createSupportAi({ db, key, rt, tools = null, list = () => [], ba
     /** { text, person } or null when it can't answer (no key, switched off, a limit, or the service is down). */
     async function answer({ who, userId = null, page = "", messages, online = false }) {
         if (!keyNow() || bad() || !rt.get("ai_enabled") || (userId && rt.isUserBlocked(userId)) || !spend(who)) return null;
-        const system = prompt({ faq: faqText(faqNear(messages.filter(m => m.role === "user").slice(-3).map(m => m.body).join(" "), list()), base), page, signedIn: Boolean(userId), online }), cred = { apiKey: keyNow(), provider: rt.get("ai_provider"), model: rt.get("ai_model") };
+        const asked = messages.filter(m => m.role === "user").slice(-3).map(m => m.body).join(" "), near = faqNear(asked, list());
+        const system = prompt({ help: helpNear(asked), faq: faqText(near, base), page, signedIn: Boolean(userId), online }), cred = { apiKey: keyNow(), provider: rt.get("ai_provider"), model: rt.get("ai_model") };
         const allowed = new Set([...ANYONE, ...(userId ? MEMBERS : [])]), defs = tools ? tools.defs.filter(t => allowed.has(t.name)) : [];
         let talk = tidyHistory(messages.filter(m => m.role !== "system").slice(-12).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.body || "(sent a picture you can't see)" })));
         try {
@@ -54,7 +68,7 @@ export function createSupportAi({ db, key, rt, tools = null, list = () => [], ba
                 if (r.status === 429) { await new Promise(ok => setTimeout(ok, 5000)); r = await ask(defs.length && round < 3, max); } // free plans have small limits per minute
                 else if (r.status === 400 && defs.length && round === 0) r = await ask(false, max); // a model that can't use look-ups still knows the FAQ
                 if (!r.ok) { if (r.status === 401 || r.status === 403) { badAt = now(); badKey = keyNow(); } log(`the AI service answered ${r.status}${r.error ? ` (${r.error})` : ""}`); return null; }
-                if (!r.calls.length || round >= 3) { const person = r.text.includes(HAND_OVER), text = r.text.replaceAll(HAND_OVER, "").replace(/\s*—\s*/g, ", ").trim().slice(0, 1500); return text || person ? { text, person } : null; }
+                if (!r.calls.length || round >= 3) { const person = r.text.includes(HAND_OVER), text = r.text.replaceAll(HAND_OVER, "").replace(/\s*—\s*/g, ", ").trim().slice(0, 1500); if (NO.test(text) && !NO.test(near.slice(0, 2).map(f => f.a).join(" "))) return { text: "I'm not sure about that one, and I don't want to tell you something wrong. I'm passing it to the team.", person: true }; return text || person ? { text, person } : null; }
                 const results = []; for (const c of r.calls) results.push({ id: c.id, name: c.name, output: allowed.has(c.name) ? JSON.stringify(await inTime(tools.run(c.name, c.input, { userId: userId ?? "0", guildId: null }))).slice(0, 5000) : '{"error":"not available here"}' });
                 talk = [...talk, { role: "assistant", raw: r.raw, calls: r.calls }, { role: "tool", results }];
             }

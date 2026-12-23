@@ -27,14 +27,16 @@
       facts([["Server ID", srv ? copy(srv.id, srv.id) : null], ["Owner", srv?.owner ? h("span", {}, srv.owner.name ? srv.owner.name + " " : "", copy(srv.owner.id, srv.owner.id)) : null], ["Bot joined", srv?.since ? day(srv.since) : null], ["Opened", x.opened ? time(x.opened.at) : null], ["Opened from", x.opened?.from]]),
       x.servers?.filter(s => s.id !== srv?.id).length ? h("p", { class: "small tkc-also" }, h("span", { class: "muted", text: "Also in: " }), x.servers.filter(s => s.id !== srv?.id).map(s => s.name).join(", ")) : null);
 
+    const same = (a, b) => a && b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+    const twin = !g || g.network ? null : g.host?.id && g.host.id === p.id ? "They host this giveaway themselves" : same(g.host?.name, p.name) ? "Same name as the winner, on another account" : null;
     const gift = g ? h("section", { class: "tkc-box wide" }, h("h4", { text: `Giveaway #${g.id}` }),
       h("div", { class: "tkc-gift" },
-        h("div", {}, h("b", { text: g.title }), facts([["Run by", g.network ? "You, across every server" : g.server?.name || "a server the bot has left"], ["Host", h("span", {}, g.host?.name || "Unknown", g.host?.handle ? ` (@${g.host.handle})` : "")], ["Prize", g.prize ? g.prize.label : "They didn't win this one"], ["Key", g.prize ? tag(g.prize.state, g.prize.status === "problem" ? "bad" : g.prize.status === "confirmed" ? "good" : "") : null], ["Entries", String(g.entries)], ["Post", g.link ? out(g.link, "Open it in Discord") : null]])),
+        h("div", {}, h("b", { text: g.title }), facts([["Run by", g.network ? "You, across every server" : g.server?.name || "a server the bot has left"], ["Host", h("span", {}, g.host?.name || "Unknown", g.host?.handle ? ` (@${g.host.handle})` : "")], ["", twin ? tag(twin, "warn") : null], ["Prize", g.prize ? g.prize.label : "They didn't win this one"], ["Key", g.prize ? tag(g.prize.state, g.prize.status === "problem" ? "bad" : g.prize.status === "confirmed" ? "good" : "") : null], ["Entries", String(g.entries)], ["Post", g.link ? out(g.link, "Open it in Discord") : null]])),
         h("ol", { class: "tkc-steps" }, ...g.steps.map(s => h("li", {}, h("b", { text: s.what }), h("span", { class: "muted small", text: time(s.at) }))))),
       !g.network && g.prize?.status === "problem" ? h("p", { class: "tkc-tip" }, h("span", { text: `Only the host has another key. ${g.host?.name || "They"} can send one with /server giveaway replace.` }), nudge ? (() => { const b = h("button", { type: "button", class: "btn small", text: `Remind ${g.host?.name || "the host"}` }); b.addEventListener("click", async () => { b.disabled = true; if (await nudge() !== true) b.disabled = false; else b.textContent = "Reminded"; }); return b; })() : null) : null) : null;
 
     const past = x.tickets.others.length ? h("section", { class: "tkc-box wide" }, h("h4", { text: "Their other tickets" }), ...x.tickets.others.map(o => { const text = `#${o.id} ${o.subject} (${o.status}, ${day(o.created_at)})`; return open ? h("button", { type: "button", class: "tkc-past", text, onclick: () => open(o.id) }) : h("p", { class: "small", text }); })) : null;
-    return h("div", { class: "tkc" }, person, where, gift, past);
+    return h("div", { class: "tkc-wrap" }, h("div", { class: "tkc" }, person, where, gift, past));
   }
   root.TicketCard = { make };
 })(window);
