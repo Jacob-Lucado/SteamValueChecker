@@ -304,6 +304,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     const cols = t => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
     const addColumn = (table, name, def) => { if (!cols(table).includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`); };
     for (const [col, def] of MUSIC_EXTRA_COLUMNS) addColumn("music_settings", col, def);
+    addColumn("live_chats", "needs", "INTEGER NOT NULL DEFAULT 0"); // 1 when someone is waiting for a person rather than the helper
     addColumn("drop_news", "video", "TEXT");
     addColumn("alert_subs", "owned_only", "INTEGER NOT NULL DEFAULT 0");
     addColumn("stream_overlay", "crew", "INTEGER NOT NULL DEFAULT 0");

@@ -3526,3 +3526,9 @@ svg.chart { max-height: 340px; }
 .apply-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px; margin-top: 24px; }
 .apply-btn { display: grid; justify-items: center; gap: 8px; padding: 22px 16px; border: 2px solid var(--line); border-radius: 16px; background: var(--panel-2); color: var(--white); font: inherit; cursor: pointer; transition: transform .15s, border-color .15s; } .apply-btn span { font-size: 44px; line-height: 1; } .apply-btn:hover { transform: translateY(-3px); border-color: var(--accent); } .apply-btn.yes { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel-2)); }
 .staff-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .staff-ask > span { flex: 1 1 220px; }
+
+/* the FAQ page */
+.faq-top { display: grid; gap: 12px; max-width: 860px; } .faq-q { width: 100%; min-height: 50px; font-size: 16px; }
+.faq-tabs { display: flex; flex-wrap: wrap; gap: 6px; } .faq-list { max-width: 860px; } .faq-h { margin: 26px 0 8px; font-size: 18px; }
+.faq-item { border-bottom: 1px solid var(--line); } .faq-item summary { padding: 14px 4px; cursor: pointer; font-weight: 650; color: var(--white); overflow-wrap: anywhere; } .faq-item[open] summary { color: var(--accent); }
+.faq-a { padding: 0 4px 16px 20px; } .faq-a p { margin: 0 0 10px; max-width: 72ch; line-height: 1.6; overflow-wrap: anywhere; } .faq-a .row { margin-top: 12px; } .faq-share { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; }

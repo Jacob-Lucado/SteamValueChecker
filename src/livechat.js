@@ -2,6 +2,7 @@
 // A chat belongs to a signed-in member (their Discord ID) or to a guest (a hash of a random token their browser keeps).
 import { createHash } from "node:crypto";
 import { UserError } from "./errors.js";
+import { faqList, faqTop, matchFaq } from "./faq.js";
 
 export const liveSchema = `
 CREATE TABLE IF NOT EXISTS live_chats (
@@ -21,10 +22,10 @@ export function liveStore({ run, get, all, clean, now }) {
     const liveStart = c => Number(run("INSERT INTO live_chats (who, user_id, name, page, started, last_at) VALUES (?,?,?,?,?,?)", c.who, c.userId ?? null, c.name, c.page ?? null, now(), now()).lastInsertRowid);
     const liveSay = (id, role, name, body) => { const m = Number(run("INSERT INTO live_msgs (chat_id, role, name, body, at) VALUES (?,?,?,?,?)", id, role, name ?? null, body, now()).lastInsertRowid); run("UPDATE live_chats SET last_at = ?, last_by = CASE WHEN ? = 'system' THEN last_by ELSE ? END WHERE id = ?", now(), role, role, id); return m; };
     const liveMessages = (id, after = 0) => all("SELECT id, role, name, body, at FROM live_msgs WHERE chat_id = ? AND id > ? ORDER BY id LIMIT 300", id, after).map(clean);
-    const liveSet = (id, f) => { for (const k of Object.keys(f)) if (["status", "agent", "ticket_id", "staff_seen", "page"].includes(k)) run(`UPDATE live_chats SET ${k} = ? WHERE id = ?`, f[k], id); };
+    const liveSet = (id, f) => { for (const k of Object.keys(f)) if (["status", "agent", "ticket_id", "staff_seen", "page", "needs"].includes(k)) run(`UPDATE live_chats SET ${k} = ? WHERE id = ?`, f[k], id); };
     const liveList = status => all(`SELECT c.*, (SELECT body FROM live_msgs m WHERE m.chat_id = c.id AND m.role != 'system' ORDER BY m.id DESC LIMIT 1) AS last_body, (SELECT COUNT(*) FROM live_msgs m WHERE m.chat_id = c.id AND m.role = 'user' AND m.id > c.staff_seen) AS unread
         FROM live_chats c WHERE c.status = ? ORDER BY c.last_at DESC LIMIT 60`, status).map(clean);
-    const liveUnread = () => get("SELECT COUNT(*) AS n FROM live_chats c WHERE c.status = 'open' AND EXISTS (SELECT 1 FROM live_msgs m WHERE m.chat_id = c.id AND m.role = 'user' AND m.id > c.staff_seen)").n;
+    const liveUnread = () => get("SELECT COUNT(*) AS n FROM live_chats c WHERE c.status = 'open' AND c.needs = 1 AND EXISTS (SELECT 1 FROM live_msgs m WHERE m.chat_id = c.id AND m.role = 'user' AND m.id > c.staff_seen)").n;
     /** Quiet chats end by themselves after half a day, and finished ones are deleted after 90 days. */
     const liveTidy = () => { run("UPDATE live_chats SET status = 'ended' WHERE status = 'open' AND last_at < ?", now() - 12 * 3600_000); run("DELETE FROM live_msgs WHERE chat_id IN (SELECT id FROM live_chats WHERE status = 'ended' AND last_at < ?)", now() - 90 * 86400_000); run("DELETE FROM live_chats WHERE status = 'ended' AND last_at < ?", now() - 90 * 86400_000); };
     const getStaffApp = id => clean(get("SELECT * FROM staff_apps WHERE user_id = ?", String(id))) ?? null;
@@ -37,10 +38,16 @@ export function liveStore({ run, get, all, clean, now }) {
     return { liveOpen, liveLast, liveGet, liveStart, liveSay, liveMessages, liveSet, liveList, liveUnread, liveTidy, getStaffApp, setStaffApp, staffAppCounts, staffAppAnswered, clearStaffApps, forgetLiveUser, liveExport };
 }
 
+/** Game keys never belong in a chat, so anything shaped like one is hidden before it's saved. */
+const noKeys = t => t.replace(/\b(?=[A-Z0-9-]*\d)[A-Z0-9]{4,6}(?:-[A-Z0-9]{4,6}){2,5}\b/gi, "[key hidden]");
+const PERSON = /\b(human|real (person|human)|a person|actual person|someone real|agent|staff|jacob|(talk|speak|chat) (to|with) (someone|somebody|a|an|the) ?(person|human|agent|staff|team|owner|dev)?)\b/i;
+const HELPER = "Quick answer", AI_NAME = "AI helper";
 const tidy = (v, n) => String(v ?? "").replace(/\r/g, "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim().slice(0, n);
 
 /** `online()` says whether anyone from the staff has the panel open. `dm` reaches people who already left the page. */
-export function createLiveChat({ db, online: isOnline = () => false, tickets = null, dm = null, ownerId = null, publicUrl = "", adminUrl = "", now = () => Date.now() }) {
+export function createLiveChat({ db, online: isOnline = () => false, tickets = null, dm = null, ownerId = null, publicUrl = "", adminUrl = "", now = () => Date.now(), ai = null, has = () => true }) {
+    const list_ = () => faqList(has), thinking = new Map(); // chat -> true when another message came in while the AI was busy
+    const botOn = () => db.getMeta("live:nobot") !== "1";
     let online = isOnline; const seen = new Map(), typing = new Map(), told = new Map(), nudged = new Map();
     const isOn = () => db.getMeta("live:off") !== "1";
     const whoOf = ({ userId, token }) => userId ? String(userId) : /^[a-f0-9]{32,64}$/.test(token ?? "") ? "guest:" + createHash("sha256").update(token).digest("hex").slice(0, 32) : null;
@@ -51,16 +58,54 @@ export function createLiveChat({ db, online: isOnline = () => false, tickets = n
         const who = whoOf(me); if (!who) return { on: isOn(), online: online(), chat: null, messages: [] };
         const c = db.liveOpen(who) ?? db.liveLast(who), recent = c && (c.status === "open" || now() - c.last_at < 3600_000) ? c : null;
         if (recent) { seen.set(recent.id, now()); if (seen.size > 5000) seen.clear(); }
-        return { on: isOn(), online: online(), chat: recent ? { id: recent.id, status: recent.status, ticket: recent.ticket_id } : null, messages: recent ? db.liveMessages(recent.id, after) : [], typing: Boolean(recent && typingFor(recent.id, "staff")) };
+        return { on: isOn(), online: online(), chat: recent ? { id: recent.id, status: recent.status, ticket: recent.ticket_id } : null, messages: recent ? db.liveMessages(recent.id, after) : [], typing: Boolean(recent && (typingFor(recent.id, "staff") || thinking.has(recent.id))), bot: botOn(), waiting: Boolean(recent?.needs), agent: Boolean(recent?.agent), suggest: botOn() && !recent?.agent ? faqTop(me.page, list_()) : [] };
     }
+    // ---- the first answer, before a person steps in ----
+    const answered = (id, f) => db.liveMessages(id).some(m => m.role === "bot" && m.body.startsWith(f.a.slice(0, 60)));
+    const quick = (id, f) => db.liveSay(id, "bot", HELPER, f.a + (f.link ? `\n\n${f.link[0]}: ${publicUrl}${f.link[1]}` : ""));
+    function callPerson(c, text) {
+        if (!c.needs) db.liveSet(c.id, { needs: 1 });
+        // Nobody has the panel open: the owner gets one DM per chat, so a waiting visitor isn't missed.
+        if (!online() && dm && ownerId && now() - (nudged.get(c.id) ?? 0) > 30 * 60_000) { nudged.set(c.id, now()); if (nudged.size > 500) nudged.clear(); dm(ownerId, { embeds: [{ color: 0x4da3ff, title: `${c.name} is waiting in live chat`, description: text.slice(0, 500), footer: { text: c.page ? `On ${c.page}` : "On the site" } }], components: adminUrl ? [{ type: 1, components: [{ type: 2, style: 5, label: "Open the staff chat", url: adminUrl }] }] : [] }).catch(() => {}); }
+    }
+    /** Puts the chat in the staff's queue and tells the visitor what happens next. */
+    function handOver(c, text) {
+        if (!c.needs) db.liveSay(c.id, "system", null, online() ? "Someone from the team is on the way." : c.user_id ? "Nobody's at the desk right now, but we've been told. The answer comes here and to your Discord DMs." : "Nobody's at the desk right now, but we've been told. Check back here for the answer.");
+        callPerson(c, text);
+    }
+    /** Runs on its own so the visitor's message goes through at once. A person who joins in the meantime always wins. */
+    async function think(id, me) {
+        if (thinking.has(id)) { thinking.set(id, true); return; }
+        thinking.set(id, false);
+        try {
+            for (;;) {
+                const c = db.liveGet(id), before = db.liveMessages(id), r = await ai.answer({ who: c.who, userId: me.userId ?? null, page: c.page, messages: before, online: online() }).catch(() => null);
+                const cur = db.liveGet(id); if (!cur || cur.status !== "open" || cur.agent || cur.needs) return;
+                if (thinking.get(id)) { thinking.set(id, false); continue; } // they added something, so read it all again
+                const last = before.filter(m => m.role === "user").at(-1)?.body ?? "";
+                if (r?.text) db.liveSay(id, "bot", AI_NAME, r.text);
+                if (!r || r.person) handOver(cur, last);
+                return;
+            }
+        } finally { thinking.delete(id); }
+    }
+    function person(me) { const c = mine(me); if (!c) throw new UserError("Write a message first, then we'll get someone."); if (!c.needs && !c.agent) handOver(c, db.liveMessages(c.id).filter(m => m.role === "user").at(-1)?.body ?? "They'd like to talk to a person."); }
+
     async function say(me, { body, name, page }) {
         if (!isOn()) throw new UserError("Live chat is off right now. Open a ticket instead and we'll get back to you.");
-        const who = whoOf(me), text = tidy(body, 1000); if (!who) throw new UserError("Reload the page and try again."); if (!text) throw new UserError("Type a message first.");
+        const who = whoOf(me), text = noKeys(tidy(body, 1000)); if (!who) throw new UserError("Reload the page and try again."); if (!text) throw new UserError("Type a message first.");
         let c = db.liveOpen(who), fresh = false;
         if (!c) { c = db.liveGet(db.liveStart({ who, userId: me.userId ?? null, name: tidy(me.name || name, 32) || "Guest", page: tidy(page, 60) || null })); fresh = true; }
         db.liveSay(c.id, "user", c.name, text); seen.set(c.id, now()); typing.delete(`${c.id}:user`);
-        // Nobody has the panel open: the owner gets one DM per chat, so a waiting visitor isn't missed.
-        if (!online() && dm && ownerId && now() - (nudged.get(c.id) ?? 0) > 30 * 60_000) { nudged.set(c.id, now()); if (nudged.size > 500) nudged.clear(); dm(ownerId, { embeds: [{ color: 0x4da3ff, title: `${c.name} is waiting in live chat`, description: text.slice(0, 500), footer: { text: c.page ? `On ${c.page}` : "On the site" } }], components: adminUrl ? [{ type: 1, components: [{ type: 2, style: 5, label: "Open the staff chat", url: adminUrl }] }] : [] }).catch(() => {}); }
+        if (text.includes("[key hidden]")) db.liveSay(c.id, "system", null, "We hid a game key in your message. Keep keys to yourself: anyone who sees one can use it.");
+        if (c.agent || c.needs || !botOn()) callPerson(c, text);
+        else if (PERSON.test(text) && text.length < 160) handOver(c, text);
+        else {
+            const f = matchFaq(text, list_());
+            if (f && !answered(c.id, f)) { quick(c.id, f); if (f.human) handOver(c, text); }
+            else if (ai?.available) think(c.id, me);
+            else handOver(c, text);
+        }
         return { id: c.id, fresh };
     }
     const mine = me => { const who = whoOf(me); return who ? db.liveOpen(who) : null; };
@@ -69,12 +114,12 @@ export function createLiveChat({ db, online: isOnline = () => false, tickets = n
     // ---- the staff side ----
     const must = id => { const c = db.liveGet(id); if (!c) throw new UserError("That chat is gone."); return c; };
     const here = c => (seen.get(c.id) ?? 0) > now() - 25_000;
-    function list(status = "open") { db.liveTidy(); return { on: isOn(), waiting: db.liveUnread(), chats: db.liveList(status === "ended" ? "ended" : "open").map(c => ({ id: c.id, name: c.name, user_id: c.user_id, page: c.page, status: c.status, started: c.started, last_at: c.last_at, last: String(c.last_body ?? "").slice(0, 140), last_by: c.last_by, unread: c.unread, here: here(c), ticket: c.ticket_id })) }; }
+    function list(status = "open") { db.liveTidy(); return { on: isOn(), bot: botOn(), ai: Boolean(ai?.available), waiting: db.liveUnread(), chats: db.liveList(status === "ended" ? "ended" : "open").map(c => ({ id: c.id, name: c.name, user_id: c.user_id, page: c.page, status: c.status, started: c.started, last_at: c.last_at, last: String(c.last_body ?? "").slice(0, 140), last_by: c.last_by, unread: c.unread, here: here(c), ticket: c.ticket_id, needs: Boolean(c.needs), helped: !c.agent })) }; }
     function read(id, after = 0) { const c = must(id), messages = db.liveMessages(c.id, after); if (messages.length) db.liveSet(c.id, { staff_seen: messages.at(-1).id }); return { chat: { ...c, here: here(c) }, messages, typing: typingFor(c.id, "user") }; }
     async function answer(id, { key, name, body }) {
         const c = must(id), text = tidy(body, 1000); if (!text) throw new UserError("Type a message first."); if (c.status !== "open") db.liveSet(c.id, { status: "open" });
-        if (c.agent !== key) { db.liveSet(c.id, { agent: key }); db.liveSay(c.id, "system", null, `${name} joined the chat.`); }
-        const m = db.liveSay(c.id, "staff", name, text); db.liveSet(c.id, { staff_seen: m }); typing.delete(`${c.id}:staff`);
+        if (c.agent !== key) { db.liveSet(c.id, { agent: key, needs: 0 }); db.liveSay(c.id, "system", null, `${name} joined the chat.`); }
+        const m = db.liveSay(c.id, "staff", name, text); db.liveSet(c.id, { staff_seen: m, needs: 0 }); typing.delete(`${c.id}:staff`);
         // They left the page: a signed-in member hears about the answer once, by DM.
         if (!here(c) && c.user_id && dm && now() - (told.get(c.id) ?? 0) > 30 * 60_000) { told.set(c.id, now()); if (told.size > 500) told.clear(); dm(c.user_id, { embeds: [{ color: 0x4da3ff, title: `${name} answered you in live chat`, description: text.slice(0, 1000) }], components: publicUrl ? [{ type: 1, components: [{ type: 2, style: 5, label: "Open the chat", url: `${publicUrl}/livechat` }] }] : [] }).catch(() => {}); }
         return { id: m };
@@ -87,7 +132,7 @@ export function createLiveChat({ db, online: isOnline = () => false, tickets = n
         const r = await tickets.open({ userId: c.user_id, userName: c.name, subject: `Live chat: ${first}`.slice(0, 95), body: talk.map(m => `${m.role === "user" ? c.name : m.name}: ${m.body}`).join("\n").slice(-1450), context: { page: c.page } });
         db.liveSet(c.id, { ticket_id: r.id }); db.liveSay(c.id, "system", null, `${name} moved this to ticket #${r.id}. You'll find it on the Support page.`); return { id: r.id };
     }
-    return { setOnline: fn => { online = fn; }, isOn, setOn: v => db.setMeta("live:off", v ? "0" : "1"), state, say, leave, mine, type, list, read, answer, finish, toTicket };
+    return { setOnline: fn => { online = fn; }, isOn, setOn: v => db.setMeta("live:off", v ? "0" : "1"), setBot: v => db.setMeta("live:nobot", v ? "0" : "1"), botOn, person, state, say, leave, mine, type, list, read, answer, finish, toTicket };
 }
 
 // ---------- staff applications ----------

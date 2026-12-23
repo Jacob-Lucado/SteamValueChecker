@@ -325,6 +325,7 @@ const FILES = {
     "/licenses.pdf": ["licenses.pdf", "application/pdf"],
     "/overlay": ["overlay.html", "text/html; charset=utf-8"],
     "/ov": ["ov.html", "text/html; charset=utf-8"],
+    "/faqui.js": ["faqui.js", "text/javascript; charset=utf-8"],
     "/applyui.js": ["applyui.js", "text/javascript; charset=utf-8"],
     "/adminstaffapps.js": ["adminstaffapps.js", "text/javascript; charset=utf-8"],
     "/livechat": ["livechat.html", "text/html; charset=utf-8"],
@@ -1245,7 +1246,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
     // what the public indie pages and the admin review queue both show of a game
     const indiePublic = g => ({ id: g.id, appid: g.appid, title: g.title, studio: g.studio, blurb: g.blurb, pitch: g.pitch, genres: g.genres, image: g.image, price: g.price, release: g.release, links: g.links, featured: g.featured, verified: Boolean(g.verified), likes: g.likes, steamUrl: `https://store.steampowered.com/app/${g.appid}/` });
     live?.setOnline?.(() => chatPeople().some(p => p.online));
-    const adminRoutes = { ...createLiveRoutes({ broadcaster, chatMe, chatSeen, chatSession, clientIp, cooldown, db, isOwner, live, now, session, softSession, staffApps, ticketInfo }), ...createAdminGiveawayRoutes({ db, guildList, isOwner, rest, session, who: ticketInfo?.who }), ...createAdminRoutes({ ticketInfo, indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter }) };
+    const adminRoutes = { ...createLiveRoutes({ keyShopOn: () => Boolean(keyShops?.open()), broadcaster, chatMe, chatSeen, chatSession, clientIp, cooldown, db, isOwner, live, now, session, softSession, staffApps, ticketInfo }), ...createAdminGiveawayRoutes({ db, guildList, isOwner, rest, session, who: ticketInfo?.who }), ...createAdminRoutes({ ticketInfo, indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter }) };
     const shopRoutes = createShopRoutes({ cooldown, db, guildFor, isManager, managerGuild, rest, session, shop });
     const splitRoutes = createSplitRoutes({ cooldown, db, guildFor, isManager, rest, session, splits });
     const reminderRoutes = createReminderRoutes({ cooldown, db, reminders, session });
@@ -1678,7 +1679,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
         let html = body.toString("utf8");
         let { title, desc } = seo, alt = seo.alt, imgType = "image/jpeg";
         const faq = seo.faq ?? [], url = extra?.url ?? `${origin}/${key}`;
-        let img = extra?.img ?? `${origin}/page-${key === "apply" ? "owner" : key}.jpg?v=1`;
+        let img = extra?.img ?? `${origin}/page-${key === "apply" ? "owner" : key === "faq" ? "help" : key}.jpg?v=1`;
         // Partners: the picture is drawn from the list, with the featured partner on it, and the text names them too.
         if (key === "partners" && !extra?.img) {
             const list = partnerList();
@@ -2029,7 +2030,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
                 return await servePageShell(res, "fortnite", false, { seo, html, ld });
             } }
             if (req.method === "GET" && /^\/(team|jacob|maker)$/.test(url.pathname) && !onAdminHost(req) && !onMusicHost(req)) return send(res, 301, "", { Location: "/owner" });
-            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners|creator-studio|streamify|booster|owner|apply)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
+            { const m = req.method === "GET" && /^\/(support|help|faq|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners|creator-studio|streamify|booster|owner|apply)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
             { const m = req.method === "GET" && /^\/indie(\/[a-z0-9\/-]*)?$/.exec(url.pathname); if (m && !onAdminHost(req) && !onMusicHost(req)) {
                 const path = url.pathname.replace(/\/+$/, ""), gm = /^\/indie\/game\/(\d{1,9})$/.exec(path), game = gm ? db.indieGet(gm[1]) : null;
                 const seo = indieSeo(path, game && game.status === "approved" ? game : null);
@@ -2046,7 +2047,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
                 return send(res, 302, "", { Location: botInviteUrl(config.clientId), "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
             }
             if (req.method === "GET" && url.pathname === "/robots.txt") {
-                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /guides\nAllow: /can-i-run\nAllow: /partners\nAllow: /help\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nAllow: /streamify\nAllow: /booster\nAllow: /owner\nDisallow: /link-app\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+                return send(res, 200, `# Public pages are open. The sign-in and data endpoints are not for crawlers.\nUser-agent: *\nAllow: /\nAllow: /grabber\nAllow: /ai\nAllow: /support\nAllow: /commands\nAllow: /guides\nAllow: /can-i-run\nAllow: /partners\nAllow: /help\nAllow: /faq\nAllow: /about\nAllow: /status\nAllow: /tip\nAllow: /feed\nAllow: /discover\nAllow: /communities\nAllow: /live-giveaways\nAllow: /find-players\nAllow: /fortnite\nAllow: /licenses.html\nAllow: /indie\nAllow: /winter-sale\nAllow: /streamify\nAllow: /booster\nAllow: /owner\nDisallow: /link-app\nDisallow: /indie/submit\nDisallow: /indie/mine\n${seoSlugs().map(x => `Allow: /${x}\n`).join("")}Allow: /terms.html\nAllow: /privacy.html\nAllow: /.well-known/security.txt\nDisallow: /api/\nDisallow: /auth/\nDisallow: /admin\nDisallow: /music\nDisallow: /overlay\nDisallow: /invite\n\nSitemap: ${origin}/sitemap.xml\n`, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
             }
             if (req.method === "GET" && url.pathname === "/.well-known/security.txt") {
                 const expires = new Date(now() + 365 * 86400_000).toISOString();

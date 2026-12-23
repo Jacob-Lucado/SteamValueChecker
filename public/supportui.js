@@ -29,7 +29,7 @@
       q.addEventListener("change", apply); st.addEventListener("change", apply);
       holder.className = "";
       holder.replaceChildren(...[
-        h("div", { class: "panel" }, h("h3", { text: "Chat with us" }), h("p", { class: "muted", text: "Quick question? Talk to the team right here. If nobody's around, we'll answer as soon as we're back." }), h("div", { class: "row" }, h("button", { type: "button", class: "btn blue", text: "Start a live chat", onclick: () => lazy("LiveChat").then(l => l.open("Support")) }))),
+        h("div", { class: "panel" }, h("h3", { text: "Chat with us" }), h("p", { class: "muted", text: "Quick question? You get an answer right away, from our quick answers or AI helper, and a person whenever you want one." }), h("div", { class: "row" }, h("button", { type: "button", class: "btn blue", text: "Start a live chat", onclick: () => lazy("LiveChat").then(l => l.open("Support")) }), h("a", { class: "btn gray", href: "/faq", text: "Look in the FAQ" }))),
         h("div", { class: "panel" }, h("h3", { text: "Open a ticket" }),
           h("div", { class: "row" }, field("Type", kindSel), field("Subject", subject), field("Send to", guildSel)), field("Details", body),
           h("p", { class: "muted small", text: "Never include a game key here. Server staff cannot see keys." }), send),

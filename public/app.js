@@ -265,14 +265,14 @@ window.SVC_SITE = envIn => {
     { id: "indie", label: "Creators", pages: [["", "Design"], ["creator-studio", "Creator Studio"], ["", "Streamers"], ["streamer", "Streamer hub"], ["streams", "Go live"], ["streamers", "Who is live"], ["streamify", "Streamify"], ["overlays", "Overlay studio"],
       ["", "Game developers"], ["indie", "Indie showcase"], ["devpanel", "Dev panel"]] },
     { id: "account", label: "Account", pages: [["mypage", "Overview"], ["profile", "Profile page"], ["links", "Short links"], ["notifications", "Notifications"], ["reminders", "Reminders"], ["mydata", "My data"]] },
-    { id: "help", label: "Help", pages: [["", "Learn"], ["help", "Help"], ["commands", "Commands"], ["changelog", "What's new"],
+    { id: "help", label: "Help", pages: [["", "Learn"], ["help", "Help"], ["faq", "FAQ"], ["commands", "Commands"], ["changelog", "What's new"],
       ["", "Get help"], ["support", "Support"], ["requests", "Feature requests"], ["status", "Status"],
       ["", "About us"], ["about", "About"], ["owner", "Meet the maker"], ["partners", "Partners"], ["tip", "Chip in"]] },
     { id: "admin", label: "Admin", pages: [["admin", "Admin"]] }
   ];
   // Pages that are not tabs themselves but belong to a section: one game's page sits under Deals.
   const HUB_ALIAS = { g: "deals" };
-  const PUBLIC_PAGES = new Set(["links", "keyshop", "fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "find-players", "commands", "guides", "can-i-run", "partners", "creator-studio", "booster", "owner", "apply"]);
+  const PUBLIC_PAGES = new Set(["links", "keyshop", "fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "find-players", "commands", "guides", "can-i-run", "partners", "creator-studio", "booster", "owner", "apply", "faq"]);
   function pageVisible(id) {
     if (!id) return false; // a subheading, not a page
     const me = state.me;
@@ -1524,7 +1524,7 @@ window.SVC_SITE = envIn => {
 
   async function applyView() { return (await lazy("ApplyUI")).view({ api, app, busy, h, pageHead, toast }); }
   // Live chat sits on the help pages only, and keeps going while you move between them.
-  const CHAT_PAGES = { help: "Help", support: "Support", commands: "Commands", guides: "Guides", status: "Status", streamify: "Streamify", booster: "Lucado Booster", about: "About" };
+  const CHAT_PAGES = { help: "Help", faq: "FAQ", support: "Support", commands: "Commands", guides: "Guides", status: "Status", streamify: "Streamify", booster: "Lucado Booster", about: "About" };
   function chatButton(view) { if (NATIVE || EMBED || ADMIN_MODE) return; if (CHAT_PAGES[view]) lazy("LiveChat").then(l => { if (currentView() === view) l.show(CHAT_PAGES[view]); }).catch(() => {}); else window.LiveChat?.hide(); }
   /** Asked once, at the top of the page, while applications are open. */
   function staffAsk() {
@@ -1553,6 +1553,7 @@ window.SVC_SITE = envIn => {
     return panel;
   }
 
+  async function faqView() { return (await lazy("FaqUI")).view({ api, app, h, lazy, pageHead, state }); }
   function helpView() { return window.HelpUI.view({ app, commandGuidePanel, ext, fanaticalCard, h, md, pageHead, state }); }
 
   // ---------- routing ----------
@@ -2259,7 +2260,7 @@ window.SVC_SITE = envIn => {
   const indieView = () => window.IndieUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const fortniteView = () => window.FortniteUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const devPanelView = () => window.DevPanel.view({ h, api, app, state, navigate, pageHead, toast, busy });
-  const VIEWS = { town: async () => { location.href = "/town"; app.replaceChildren(pageHead("Hometown", "Taking you to your towns…")); }, links: linksView, streamify: streamifyView, booster: boosterView, owner: ownerView, apply: applyView, "link-app": linkAppView, inventory: inventoryView, workshop: workshopView, "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, keyshop: keyShopView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, arcade: arcadeView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
+  const VIEWS = { town: async () => { location.href = "/town"; app.replaceChildren(pageHead("Hometown", "Taking you to your towns…")); }, links: linksView, streamify: streamifyView, booster: boosterView, owner: ownerView, apply: applyView, faq: faqView, "link-app": linkAppView, inventory: inventoryView, workshop: workshopView, "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, keyshop: keyShopView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, arcade: arcadeView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
 
   /** Hands the whole page to the LucadoOS desktop: one icon for each section, and every page opens in its own window. */
   function osMount() {
@@ -2301,7 +2302,7 @@ window.SVC_SITE = envIn => {
     }
     if (state.me && !EMBED && view !== "connect") { let pend = false; try { pend = localStorage.getItem("svc_connect") === "1"; } catch { /* storage blocked */ } if (pend) { replaceUrl("/connect"); return route(); } }
     if (!view && state.me && !EMBED) { replaceUrl("/home"); return route(); } // signed in, the bare address (and the logo) lands on Home
-    if (!state.me && view !== "help" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && view !== "commands" && view !== "guides" && view !== "can-i-run" && view !== "partners" && view !== "creator-studio" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal" && view !== "streamify" && view !== "booster" && view !== "owner" && view !== "apply" && view !== "link-app") return landing();
+    if (!state.me && view !== "help" && view !== "faq" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && view !== "commands" && view !== "guides" && view !== "can-i-run" && view !== "partners" && view !== "creator-studio" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal" && view !== "streamify" && view !== "booster" && view !== "owner" && view !== "apply" && view !== "link-app") return landing();
     if (view === "u" && currentParam()) { publicProfileView(currentParam()); scrollTop0(); return; }
     if (view === "g" && state.me && currentParam()) { gameView(currentParam()); scrollTop0(); return; }
     if (view === "servers" && state.me && currentParam()) { serverDetail(currentParam()); scrollTop0(); return; }

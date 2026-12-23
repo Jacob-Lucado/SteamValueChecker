@@ -2,6 +2,8 @@
 export const CHANGELOG = [
     { version: "2026.12.322", date: "2026-12-22", title: "Live chat with the team", items: [
         "**Talk to us right on the site:** a chat button now sits on the help pages. Pop it out into its own window if you like.",
+        "**An answer right away:** the chat fixes common problems by itself and an AI helper takes the rest. Press Talk to a person whenever you want one.",
+        "**A FAQ worth reading:** real problems and their fixes, at /faq.",
         "**Nobody around?** Leave a message. Sign in first and the answer also comes to your Discord DMs.",
         "**A cleaner side menu:** new icons, and one section open at a time.",
     ] },

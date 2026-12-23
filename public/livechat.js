@@ -10,7 +10,7 @@
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "That didn't go through. Try again."); return j;
   }
   const clock = at => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  function words(node, body) { for (const p of String(body).split(/(https?:\/\/[^\s<>"']+)/g)) { if (/^https?:\/\//.test(p)) { const u = p.replace(/[.,;:!?)\]]+$/, ""); node.append(el("a", { href: u, target: "_blank", rel: "noopener noreferrer", text: u }), p.slice(u.length)); } else node.append(p); } return node; }
+  function words(node, body) { for (const p of String(body).split(/(https?:\/\/[^\s<>"']+)/g)) { if (/^https?:\/\//.test(p)) { const u = p.replace(/[.,;:!?)\]]+$/, ""); node.append(el("a", { href: u, target: "_blank", rel: "noopener noreferrer", text: u }), p.slice(u.length)); } else for (const [i, x] of p.split(/`([^`\n]+)`|\*\*([^*\n]+)\*\*/g).entries()) { if (x) node.append(i % 3 === 1 ? el("code", { text: x }) : i % 3 === 2 ? el("b", { text: x }) : x); } } return node; }
 
   /** The conversation itself. `onNews` hears about answers that arrive while it's closed. */
   function build(box, { page = "", popped = false, onNews = () => {}, onClose = null } = {}) {
@@ -19,33 +19,37 @@
     const name = el("input", { type: "text", maxlength: "32", placeholder: "Your name (optional)", "aria-label": "Your name", class: "lc-name", value: store.get("lc-name") || "" });
     const input = el("textarea", { rows: "1", maxlength: "1000", placeholder: "Write a message", "aria-label": "Message" }), send = el("button", { type: "submit", class: "lc-send", "aria-label": "Send", text: "➤" });
     const err = el("p", { class: "lc-err", role: "alert", hidden: true }), end = el("button", { type: "button", class: "lc-link", text: "End chat", hidden: true });
+    const chips = el("div", { class: "lc-chips" }), human = el("button", { type: "button", class: "lc-human", text: "Talk to a person", hidden: true });
     const form = el("form", { class: "lc-form" }, name, el("div", { class: "lc-row" }, input, send));
     const pop = popped ? null : el("button", { type: "button", class: "lc-ic", title: "Open in its own window", "aria-label": "Open the chat in its own window", text: "⧉", onclick: () => { const w = window.open("/livechat?from=" + encodeURIComponent(page), "svc-livechat", "popup,width=420,height=640"); if (w) { w.focus(); onClose?.(); } } });
-    box.replaceChildren(el("header", { class: "lc-head" }, el("div", {}, el("b", { text: "Live chat" }), status), el("span", { class: "lc-tools" }, end, pop, onClose ? el("button", { type: "button", class: "lc-ic", "aria-label": "Close the chat", text: "✕", onclick: onClose }) : null)), log, typing, err, form);
+    box.replaceChildren(el("header", { class: "lc-head" }, el("div", {}, el("b", { text: "Live chat" }), status), el("span", { class: "lc-tools" }, end, pop, onClose ? el("button", { type: "button", class: "lc-ic", "aria-label": "Close the chat", text: "✕", onclick: onClose }) : null)), log, typing, chips, human, err, form);
     const oops = m => { err.textContent = m; err.hidden = !m; };
-    const hello = () => el("p", { class: "lc-hello", text: st?.online ? "Hi! Someone's here right now. What can we help with?" : st?.signedIn ? "Hi! Nobody's at the desk right now. Leave a message and we'll answer here, and in your Discord DMs." : "Hi! Nobody's at the desk right now. Leave a message and check back here for the answer. Sign in with Discord first and we can DM you too." });
+    const hello = () => el("p", { class: "lc-hello", text: st?.bot ? `Hi! Ask away. You get a quick answer or our AI helper first, and a person whenever you want one.${st.online ? " Someone's here right now." : ""}` : st?.online ? "Hi! Someone's here right now. What can we help with?" : st?.signedIn ? "Hi! Nobody's at the desk right now. Leave a message and we'll answer here, and in your Discord DMs." : "Hi! Nobody's at the desk right now. Leave a message and check back here for the answer. Sign in with Discord first and we can DM you too." });
     function add(m) { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 90; log.append(m.role === "system" ? el("p", { class: "lc-sys", text: m.body }) : el("div", { class: "lc-msg " + (m.role === "user" ? "mine" : "") }, el("small", { text: `${m.role === "user" ? "You" : m.name || "Support"}, ${clock(m.at)}` }), words(el("div", { class: "lc-bub" }), m.body))); if (near || m.role === "user") log.scrollTop = log.scrollHeight; }
     async function poll() {
       clearTimeout(timer); if (dead) return;
       try {
-        const r = await call("/api/public/live?after=" + last); st = r;
+        const r = await call("/api/public/live?after=" + last + "&page=" + encodeURIComponent(page)); st = r;
         if (chat && r.chat && chat.id !== r.chat.id) { last = 0; log.replaceChildren(); chat = r.chat; return poll(); }
         chat = r.chat; status.textContent = !r.on ? "Closed" : r.online ? "Online now" : "Away, but we read everything"; status.className = "lc-status" + (r.on && r.online ? " on" : "");
         if (first && !r.messages.length) log.replaceChildren(hello()); if (r.messages.length && !last) log.replaceChildren();
-        for (const m of r.messages) if (m.id > last) { add(m); last = m.id; if (!first && m.role === "staff") { onNews(m, visible); } }
+        for (const m of r.messages) if (m.id > last) { add(m); last = m.id; if (!first && m.role !== "user" && m.role !== "system") { onNews(m, visible); } }
+        const open = chat?.status === "open"; human.hidden = !(r.on && open && r.bot && !r.waiting && !r.agent && last); chips.replaceChildren(...(!r.on || open ? [] : r.suggest || []).map(q => el("button", { type: "button", text: q, onclick: () => submit(q) })));
         typing.textContent = r.typing ? "Typing…" : ""; name.hidden = r.signedIn || Boolean(chat && chat.status === "open"); end.hidden = !(chat && chat.status === "open"); form.hidden = !r.on && !(chat && chat.status === "open");
         if (!r.on && form.hidden) log.replaceChildren(el("p", { class: "lc-hello" }, "Live chat is closed right now. ", el("a", { href: "/support", target: popped ? "_blank" : null, text: "Open a ticket" }), " and we'll get back to you."));
         first = false;
       } catch { status.textContent = "Reconnecting…"; }
-      timer = setTimeout(poll, document.hidden ? 15000 : visible && chat?.status === "open" ? 2500 : visible ? 8000 : chat?.status === "open" ? 6000 : 60000);
+      timer = setTimeout(poll, document.hidden ? 15000 : visible && st?.typing ? 1200 : chat?.status === "open" ? 2500 : visible ? 8000 : chat?.status === "open" ? 6000 : 60000);
     }
-    form.addEventListener("submit", async e => { e.preventDefault(); const body = input.value.trim(); if (!body || sending) return; sending = true; send.disabled = true; oops(""); store.set("lc-name", name.value.trim()); try { await call("/api/public/live/send", { body, name: name.value, page }); input.value = ""; grow(); await poll(); } catch (x) { oops(x.message); } sending = false; send.disabled = false; input.focus(); });
+    const submit = async body => { if (!body || sending) return; const typed = body === input.value.trim(); sending = true; send.disabled = true; oops(""); store.set("lc-name", name.value.trim()); try { await call("/api/public/live/send", { body, name: name.value, page }); if (typed) { input.value = ""; grow(); } await poll(); } catch (x) { oops(x.message); } sending = false; send.disabled = false; input.focus({ preventScroll: true }); };
+    form.addEventListener("submit", e => { e.preventDefault(); submit(input.value.trim()); });
+    human.addEventListener("click", async () => { human.disabled = true; try { await call("/api/public/live/person", {}); await poll(); } catch (x) { oops(x.message); } human.disabled = false; });
     const grow = () => { input.rows = Math.min(5, Math.max(1, input.value.split("\n").length)); };
     input.addEventListener("input", () => { grow(); if (chat?.status === "open" && input.value && Date.now() - typedAt > 2500) { typedAt = Date.now(); call("/api/public/live/typing", {}).catch(() => {}); } });
     input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
     end.addEventListener("click", async () => { try { await call("/api/public/live/end", {}); await poll(); } catch (x) { oops(x.message); } });
     document.addEventListener("visibilitychange", () => { if (!document.hidden && !dead) poll(); }); poll();
-    return { focus: () => input.focus({ preventScroll: true }), seen: v => { visible = v; if (v) { log.scrollTop = log.scrollHeight; poll(); } }, page: p => { page = p; }, stop: () => { dead = true; clearTimeout(timer); } };
+    return { ask: submit, focus: () => input.focus({ preventScroll: true }), seen: v => { visible = v; if (v) { log.scrollTop = log.scrollHeight; poll(); } }, page: p => { page = p; }, stop: () => { dead = true; clearTimeout(timer); } };
   }
 
   let dock = null;
@@ -58,7 +62,7 @@
     btn.addEventListener("click", () => set(true)); panel.addEventListener("keydown", e => { if (e.key === "Escape") set(false); }); document.body.append(dock.root); dock.set = set;
     if (location.hash === "#chat" || /[?&]chat=1/.test(location.search)) set(true);
   }
-  root.LiveChat = { show, hide: () => { if (dock) dock.root.hidden = true; }, open: page => { show(page); dock.set(true); } };
+  root.LiveChat = { show, hide: () => { if (dock) dock.root.hidden = true; }, open: page => { show(page); dock.set(true); }, ask: (page, q) => { show(page); dock.set(true); dock.chat.ask(q); } };
   const own = document.getElementById("livechat"); if (own) build(own, { page: (new URLSearchParams(location.search).get("from") || "Chat window").slice(0, 60), popped: true, onNews: () => { if (document.hidden) document.title = "New message · Live chat"; } }).focus();
   if (own) document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "Live chat · Steam Value Checker"; });
 })(window);

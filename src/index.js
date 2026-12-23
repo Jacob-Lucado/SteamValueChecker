@@ -154,6 +154,8 @@ import { createVault } from "./vault.js";
 import { createGiveawayService } from "./giveaway.js";
 import { createTicketService } from "./tickets.js";
 import { createTicketInfo } from "./ticketinfo.js";
+import { faqList } from "./faq.js";
+import { createSupportAi } from "./supportai.js";
 import { SA, createLiveChat, createStaffApps } from "./livechat.js";
 import { createSetupHandlers } from "./setup.js";
 import { createTicketHandlers } from "./tickethandlers.js";
@@ -432,7 +434,8 @@ async function whoIs(id, near = null) {
 }
 const ticketInfo = createTicketInfo({ db, who: whoIs, guild: id => { const g = client.guilds.cache.get(id); return g ? { name: g.name, icon: g.icon ?? null, members: g.memberCount, owner: g.ownerId, since: g.joinedTimestamp ?? null } : null; } });
 const tickets = createTicketService({ db, info: ticketInfo, discord: gwDiscord, ownerId: cfg.ownerId, publicUrl: publicBase, log: m => (m.startsWith("[bug") ? console.error(m) : console.log(`[tickets] ${m}`)) });
-const live = createLiveChat({ db, tickets, dm: (id, p) => discord.sendDm(id, p), ownerId: cfg.ownerId, publicUrl: publicBase, adminUrl: cfg.dashboard?.adminUrl ? `${cfg.dashboard.adminUrl.replace(/\/$/, "")}/#/chat` : "" });
+let supportAi = null; // set once the AI and its look-ups are ready, further down
+const live = createLiveChat({ db, tickets, ai: { get available() { return Boolean(supportAi?.available); }, answer: q => supportAi.answer(q) }, has: x => x !== "keyshop" || Boolean(keyShops?.open()), dm: (id, p) => discord.sendDm(id, p), ownerId: cfg.ownerId, publicUrl: publicBase, adminUrl: cfg.dashboard?.adminUrl ? `${cfg.dashboard.adminUrl.replace(/\/$/, "")}/#/chat` : "" });
 const staffApps = createStaffApps({ db, tickets, publicUrl: publicBase });
 let codesBusy = false;
 const pollCodes = async () => {
@@ -856,6 +859,7 @@ setTimeout(() => setInterval(() => {
 }, 3 * 60_000).unref?.(), 2 * 60_000).unref?.();
 const square = createSquare({ ...squareConfig(), publicUrl: publicBase ?? "" });
 const ai = createAiChat({ db, key: cfg.anthropicKey, rt, tools: aiTools, keyFor: serverKey, lite: q => liteAnswer({ ...q, tools: aiTools }), isMain: g => mainGuild.isMain(g), isPlus: g => Boolean(db.getCommunity(g)?.ai_plus), ownerId: cfg.ownerId, log: t => console.error(`[ai] ${t}`) });
+supportAi = createSupportAi({ db, key: cfg.anthropicKey, rt, tools: aiTools, list: () => faqList(x => x !== "keyshop" || Boolean(keyShops?.open())), base: publicBase ?? "", log: t => console.error(`[live chat] ${t}`) });
 const guideThrottle = createGuideThrottle();
 /** A how-to question gets a step by step guide from the bot itself. Returns true when it answered. */
 async function guideReply(m, c) {
