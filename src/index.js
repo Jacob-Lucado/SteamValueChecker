@@ -861,7 +861,7 @@ setTimeout(() => setInterval(() => {
 }, 3 * 60_000).unref?.(), 2 * 60_000).unref?.();
 const square = createSquare({ ...squareConfig(), publicUrl: publicBase ?? "" });
 const ai = createAiChat({ db, key: () => botKey.key(), rt, tools: aiTools, keyFor: serverKey, lite: q => liteAnswer({ ...q, tools: aiTools }), isMain: g => mainGuild.isMain(g), isPlus: g => Boolean(db.getCommunity(g)?.ai_plus), ownerId: cfg.ownerId, log: t => console.error(`[ai] ${t}`) });
-supportAi = createSupportAi({ db, key: () => botKey.key(), rt, tools: aiTools, list: () => faqList(x => x !== "keyshop" || Boolean(keyShops?.open())), base: publicBase ?? "", log: t => console.error(`[live chat] ${t}`) });
+supportAi = createSupportAi({ db, key: () => botKey.key(), rt, tools: aiTools, list: () => faqList(x => x !== "keyshop" || Boolean(keyShops?.open())), base: publicBase ?? "", log: t => (t.startsWith("held back") ? console.log : console.error)(`[live chat] ${t}`) });
 const guideThrottle = createGuideThrottle();
 /** A how-to question gets a step by step guide from the bot itself. Returns true when it answered. */
 async function guideReply(m, c) {
