@@ -62,7 +62,7 @@
       const wk = JSON.stringify([d.run, d.walks, d.hello]);
       if (walk.dataset.k !== wk && !walk.contains(document.activeElement)) {
         walk.dataset.k = wk; const sel = h("select", { "aria-label": "Walk-ups" }, ...[["", "Off"], ["1", "On"], ["2", "On, and people write their own line"]].map(([v, t]) => h("option", { value: v, text: t }))); sel.value = d.walks; sel.addEventListener("change", async () => { sel.blur(); await post("walks", { value: sel.value }); });
-        walk.replaceChildren(...(d.run || d.walks ? [h("h3", { class: "mu-h", text: "Walk-ups" }), h("p", { class: "mu-hint", text: "When someone joins the voice channel, their name makes an entrance on the Crowd stage overlay." }), d.run ? sel : null] : []).filter(Boolean));
+        walk.replaceChildren(...(d.run || d.walks ? [h("h3", { class: "mu-h", text: "Walk-ups" }), h("p", { class: "mu-hint", text: "When someone joins the voice channel, their name makes an entrance on the Crowd stage overlay." }), d.run ? h("div", { class: "mu-form" }, sel) : null] : []).filter(Boolean));
         if (d.walks === "2") { const i = h("input", { type: "text", maxlength: "40", value: d.hello, placeholder: "The legend returns", "aria-label": "Your entrance line", autocomplete: "off" }); walk.append(h("form", { class: "mu-form", onsubmit: async e => { e.preventDefault(); i.blur(); e.submitter?.blur(); await post("hello", { text: i.value.trim() }); } }, i, h("button", { class: "mu-go", type: "submit", text: "Save my line" }))); }
       }
       if (d.run && !extra.childElementCount) {
