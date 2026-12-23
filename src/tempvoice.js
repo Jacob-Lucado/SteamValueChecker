@@ -162,5 +162,5 @@ export function createTempVoice({ db, vc, now = () => Date.now(), log = () => {}
         throw new UserError("That button doesn't do anything.");
     }
 
-    return { configure, onVoice, sweep, act, settings: guildId => db.getTempVoice(guildId), off: guildId => db.clearTempVoice(guildId) };
+    return { configure, onVoice, sweep, checkEmpty: maybeEmpty, act, settings: guildId => db.getTempVoice(guildId), off: guildId => db.clearTempVoice(guildId) };
 }

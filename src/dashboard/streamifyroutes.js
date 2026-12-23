@@ -118,6 +118,8 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
             return overview(s.userId);
         },
         /** !song, !lastsong and !queue in the streamer's Twitch chat, answered by the bot from what Streamify reports. */
+        // The game card overlay for the studio. Its link belongs to Lucado Booster, so there's one only after signing in there.
+        "POST /api/streamify/gamecard": async req => ({ key: db.boosterCard(session(req).userId) }),
         "POST /api/streamify/chat": async (req, body) => {
             const s = session(req);
             db.setMeta(`sfychat:${s.userId}`, body.on ? "1" : "0");

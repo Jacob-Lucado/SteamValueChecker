@@ -45,6 +45,7 @@ These work once the feature is set up on its own page in the app.
 | `!walkup` and a sound | A viewer picks their walk-up sound | [Crowd](Crowd) |
 | `!me` | A viewer's own card: streams, streak and rank | [Crowd](Crowd) |
 | `!regulars` | The five who come by the most | [Crowd](Crowd) |
+| `!specs` | What's in your PC. `!game` says what you're playing and your FPS | Lucado Booster, on its Game Junkies page |
 | `!moment` and a name | Marks this moment (you, and mods if you allow it) | [Co-host](Co-host) |
 
 ---

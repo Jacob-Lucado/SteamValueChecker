@@ -10,7 +10,7 @@ import { noticePreset } from "./noticepresets.js";
 import { asksCreator, creatorEmbed } from "./aicreator.js";
 import { missingAiPerms, permsNotice, shouldTell } from "./aiperms.js";
 import v8 from "node:v8";
-import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, Client, ComponentType, Events, GatewayIntentBits, MessageFlags, Partials, PermissionFlagsBits, Routes, version as DJS_VERSION } from "discord.js";
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, Client, ComponentType, Events, GatewayIntentBits, MessageFlags, OverwriteType, Partials, PermissionFlagsBits, Routes, version as DJS_VERSION } from "discord.js";
 import { loadConfig } from "./config.js";
 import { chatVoteFor, pollEmbed, pollButtons } from "./gamenight.js";
 import { createItad, ItadError } from "./itad.js";
@@ -495,7 +495,7 @@ const giveaways = cfg.keySecret
     ? createGiveawayService({ db, tickets, vault: createVault(cfg.keySecret), discord: gwDiscord, itad, countryLookup: id => fetchSteamCountry(id, cfg.steamApiKey), multiBannerUrl: cfg.dashboard?.publicUrl ? `${cfg.dashboard.publicUrl.replace(/\/$/, "")}/multikey.png` : null, log: m => console.log(`[giveaway] ${m}`) })
     : null;
 const gw = createGiveawayHandlers({ db, giveaways });
-const twitchChat = createTwitchChat({ db, giveaways, streamGw, crowd: () => crowdGames, member: (g, u) => discord.memberInfo(g, u), site: publicBase ?? "", env: process.env, log: m => console.log(`[twitch chat] ${m}`) });
+const twitchChat = createTwitchChat({ live: id => dashboard?.liveNow?.game(id) ?? null, db, giveaways, streamGw, crowd: () => crowdGames, member: (g, u) => discord.memberInfo(g, u), site: publicBase ?? "", env: process.env, log: m => console.log(`[twitch chat] ${m}`) });
 client.once(Events.ClientReady, () => { if (giveaways && process.env.TWITCH_CHAT !== "off") twitchChat.start(); });
 const lfg = createLfgService({ db, discord: gwDiscord, guildName: id => client.guilds.cache.get(id)?.name ?? null, log: m => console.log(`[lfg] ${m}`) });
 const pact = createPactService({ db, itad, discord: gwDiscord, log: m => console.log(`[pact] ${m}`) });
@@ -548,6 +548,27 @@ const tempVoice = createTempVoice({ db, log: m => console.log(`[tempvoice] ${m}`
     async ownerHere(channelId, ownerId) { return Boolean((await vcChannel(channelId))?.members.has(ownerId)); }
 } });
 const tempVoiceUi = createTempVoiceHandlers({ tempVoice });
+// A Game Junkies squad's own voice channel in the main server. Only the squad gets in, and it goes away like any other room.
+const squadRooms = {
+    ready: () => Boolean(client.guilds.cache.get(mainGuild.id() ?? "")),
+    alive: id => Boolean(id && db.getRoom(id)),
+    async open({ title, size, members, hostId, appid }) {
+        const g = client.guilds.cache.get(mainGuild.id() ?? ""); if (!g) throw new UserError("The Discord server isn't connected right now. Try again in a minute.");
+        const me = g.members.me ?? await g.members.fetchMe(), s = db.getTempVoice(g.id), M = OverwriteType.Member;
+        if (!me.permissions.has([PermissionFlagsBits.ManageChannels, PermissionFlagsBits.CreateInstantInvite])) throw new UserError("The bot can't make voice channels in the Discord server. It needs Manage Channels and Create Invite there.");
+        const ch = await g.channels.create({ name: `🎮 ${title}`.slice(0, 100), type: ChannelType.GuildVoice, parent: s?.category_id ?? undefined, userLimit: Math.min(99, size + 1), reason: "Game Junkies squad", // one more, for the music bot
+            permissionOverwrites: [{ id: g.id, deny: [PermissionFlagsBits.Connect] }, { id: me.id, type: M, allow: [PermissionFlagsBits.Connect, PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Speak, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.CreateInstantInvite] }, ...members.map(id => ({ id, type: M, allow: [PermissionFlagsBits.Connect, PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Speak] }))] });
+        try {
+            const inv = await ch.createInvite({ maxAge: 6 * 3600, maxUses: 0, unique: true, reason: "Game Junkies squad" }); db.addRoom(ch.id, g.id, hostId, Date.now());
+            ch.send({ embeds: [{ color: 0x4da3ff, author: { name: "Game Junkies squad" }, title: `🎮 ${title}`, url: "https://steamvaluechecker.com/junkies/squads", description: `${members.map(id => `<@${id}>`).join(", ")}\n\nThis channel is just for your squad. It disappears once everyone has left.\n\n🎵 Want music? Run \`/music live\` here. 🎮 \`/together crowdgames\` starts a game while you wait.`, image: { url: `https://cdn.akamai.steamstatic.com/steam/apps/${Number(appid)}/header.jpg` } }], allowedMentions: { parse: [] } }).catch(() => {});
+            return { id: ch.id, url: inv.url };
+        } catch (e) { db.dropRoom(ch.id); await ch.delete("Couldn't finish the squad's channel").catch(() => {}); throw e; }
+    },
+    async allow(id, userId) { const c = await vcChannel(id); if (c) await c.permissionOverwrites.edit(userId, { Connect: true, ViewChannel: true, Speak: true }, { type: OverwriteType.Member }); },
+    async drop(id) { const c = await vcChannel(id); if (c && !c.members.some(m => !m.user.bot)) { db.dropRoom(id); await c.delete("The squad is over"); } }
+};
+// rooms nobody ever walked into
+setInterval(() => { if (!client.isReady()) return; for (const r of db.allRooms()) if (Date.now() - r.created_at > 30 * 60_000) tempVoice.checkEmpty(r.channel_id).catch(() => {}); }, 5 * 60_000).unref();
 const forms = createForms({ db, log: m => console.log(`[forms] ${m}`), api: {
     post: (channelId, payload) => gwDiscord.post(channelId, payload),
     edit: (channelId, messageId, payload) => gwDiscord.edit(channelId, messageId, payload),
@@ -1520,7 +1541,7 @@ broadcaster = createBroadcaster({ publicUrl: publicBase, db, ownerId: cfg.ownerI
         return { attachment: Buffer.from(toPng(guildBannerSvg({ name: info.name, art: art(info.icon), logo: brandLogo() }))), name: "for-your-server.png", description: `Steam Value Checker message for ${info.name}` };
     },
     promoPayload: kind => (kind === "arcade" ? arcadePromo({ base: publicBase }) : kind === "studio" ? studioPromo({ base: publicBase, video: studioVideo() }) : grabberPromo({ base: publicBase, url: process.env.EXTENSION_STORE_URL || EXTENSION_STORE_URL, dashboardUrl: publicBase })) });
-const dashboard = createDashboard({ crowdGames, crowdSync: () => twitchChat.sync(), keyShops, ticketInfo, live, staffApps, forms, tempVoice, reminders, bumps, tourney, shield, splits, insights, shop, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, musicRecap, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
+const dashboard = createDashboard({ squadRooms, crowdGames, crowdSync: () => twitchChat.sync(), keyShops, ticketInfo, live, staffApps, forms, tempVoice, reminders, bumps, tourney, shield, splits, insights, shop, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, musicRecap, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
         const g = client.guilds.cache.get(id);
         if (!g) throw new Error("The bot isn't in that server.");
         const me = g.members.me;
@@ -1529,7 +1550,7 @@ const dashboard = createDashboard({ crowdGames, crowdSync: () => twitchChat.sync
         const inv = await ch.createInvite({ maxAge: 3600, maxUses: 1, unique: true, reason: "Bot owner asked for an invite from the dashboard" });
         return inv.url;
     },
-    guildList: () => client.guilds.cache.map(g => ({ id: g.id, name: g.name, icon: g.icon ?? null, members: humanCount(g), boosts: g.premiumSubscriptionCount ?? 0 })), lfg, pact, pledge, calendar, community, moderation, automod, membersIntent: () => MEMBERS_INTENT, rt, ai, config: { ...d, steamApiKey: cfg.steamApiKey, backupDir: cfg.backupDir, creator: cfg.creator, clientId: cfg.clientId, ownerId: cfg.ownerId, trustProxy: cfg.trustProxy, get aiAvailable() { return Boolean(botKey.key()); }, get aiKey() { return botKey.key(); }, botKey, aiLite: true, aiKeyVault: keyVault, mainGuild, aiCheckKey: (k, o) => ai.checkKey(k, o), aiPhrase: CONTENT_INTENT, aiDailyCap: cfg.aiDailyCap }, log: (m, level = "activity") => (level === "error" ? console.error(`[dashboard] ${m}`) : level === "warn" ? console.warn(`[dashboard] ${m}`) : console.log(`${ACTIVITY}[dashboard] ${m}`)) });
+    guildList: () => client.guilds.cache.map(g => ({ id: g.id, name: g.name, icon: g.icon ?? null, members: humanCount(g), boosts: g.premiumSubscriptionCount ?? 0 })), lfg, pact, pledge, calendar, community, moderation, automod, membersIntent: () => MEMBERS_INTENT, rt, ai, config: { ...d, steamApiKey: cfg.steamApiKey, backupDir: cfg.backupDir, creator: cfg.creator, clientId: cfg.clientId, ownerId: cfg.ownerId, trustProxy: cfg.trustProxy, twitchChatReady: () => twitchChat.canSay, get aiAvailable() { return Boolean(botKey.key()); }, get aiKey() { return botKey.key(); }, botKey, aiLite: true, aiKeyVault: keyVault, mainGuild, aiCheckKey: (k, o) => ai.checkKey(k, o), aiPhrase: CONTENT_INTENT, aiDailyCap: cfg.aiDailyCap }, log: (m, level = "activity") => (level === "error" ? console.error(`[dashboard] ${m}`) : level === "warn" ? console.warn(`[dashboard] ${m}`) : console.log(`${ACTIVITY}[dashboard] ${m}`)) });
     arcadeFinish = dashboard.arcadeFinish;
     dashboard.listen().then(a => { console.log(`Dashboard listening on ${a.address}:${a.port} (public address ${d.publicUrl})`); setTimeout(() => pingIndexNow({ origin: new URL(d.publicUrl).origin, db }), 30_000).unref(); })
         .catch(err => console.error(`[dashboard] could not start: ${err.message}`));

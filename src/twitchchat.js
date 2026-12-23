@@ -24,7 +24,7 @@ export function parseIrc(line) {
     return { tags, nick, command: m[1], channel: m[2]?.startsWith("#") ? m[2].slice(1).toLowerCase() : null, text: m[3] ?? m[4] ?? "", raw: rest };
 }
 
-export function createTwitchChat({ db, giveaways, streamGw, crowd = () => null, member, site = "", env = {}, log = () => {}, WS = globalThis.WebSocket, now = () => Date.now(), sayEveryMs = 1_600 }) {
+export function createTwitchChat({ db, giveaways, streamGw, crowd = () => null, live = () => null, member, site = "", env = {}, log = () => {}, WS = globalThis.WebSocket, now = () => Date.now(), sayEveryMs = 1_600 }) {
     const botLogin = String(env.TWITCH_BOT_LOGIN ?? "").trim().toLowerCase(), botToken = String(env.TWITCH_BOT_TOKEN ?? "").trim().replace(/^oauth:/i, "");
     const canSay = Boolean(botLogin && botToken);
     let ws = null, ready = false, backoff = 5_000, retryAt = 0, timer = null;
@@ -54,6 +54,11 @@ export function createTwitchChat({ db, giveaways, streamGw, crowd = () => null, 
             if (!np?.title || now() - np.at > 2 * 3600_000) continue;
             const key = String(l.handle).toLowerCase();
             out.set(key, { ...(out.get(key) ?? {}), sfy: l.user_id });
+        }
+        // Streamers who turned on !specs and !game, while Lucado Booster is open on their PC
+        if (canSay) for (const l of db.allStreamLinks()) {
+            if (l.platform !== "twitch" || db.getMeta?.(`boostchat:${l.user_id}`) !== "1") continue; const b = db.boosterOf?.(l.user_id); if (!b || now() - (b.seen ?? 0) > 15 * 60_000) continue;
+            const key = String(l.handle).toLowerCase(); out.set(key, { ...(out.get(key) ?? {}), pc: l.user_id });
         }
         return out;
     }
@@ -102,11 +107,18 @@ export function createTwitchChat({ db, giveaways, streamGw, crowd = () => null, 
         if (m.command !== "PRIVMSG" || !m.channel) return;
         if (m.nick === botLogin) return;
         const inGame = wanted.get(m.channel)?.crowd; if (inGame && m.text) crowd()?.said(inGame, { id: `tw:${m.tags?.["user-id"] ?? m.nick}`, name: m.tags?.["display-name"] || m.nick || "viewer" }, m.text);
-        const cmd = /^!(enter|attack|hit|song|lastsong|prevsong|queue|songlist|setlist|playlist|requestpage|srpage|mysongs|mytop)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
+        const cmd = /^!(enter|attack|hit|song|lastsong|prevsong|queue|songlist|setlist|playlist|requestpage|srpage|mysongs|mytop|specs|pc|game|fps)\b/i.exec(m.text.trim())?.[1]?.toLowerCase();
         if (!cmd) return;
         if (cmd === "attack" || cmd === "hit") { if (wanted.get(m.channel)?.giveawayId && db.getMeta?.(`gwboss:${wanted.get(m.channel).giveawayId}`)) handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`)); return; }
         if (cmd === "enter") { if (wanted.get(m.channel)?.giveawayId) handleEnter(m).catch(err => log(`twitch chat: ${err?.message ?? err}`)); return; }
-        const w = wanted.get(m.channel); if (!w?.sfy) return;
+        const w = wanted.get(m.channel);
+        if (["specs", "pc", "game", "fps"].includes(cmd)) {
+            if (!w?.pc || now() - (cool.get(`${m.channel}:pc:${cmd}`) ?? 0) < 10_000) return; cool.set(`${m.channel}:pc:${cmd}`, now());
+            const b = db.boosterOf?.(w.pc), g = live(w.pc), r = b?.rig; if (!b) return;
+            if (cmd === "specs" || cmd === "pc") return say(m.channel, r ? `🖥️ ${[r.gpu, r.cpu, r.ramGB ? r.ramGB + " GB RAM" : "", r.screen].filter(Boolean).join(" | ")}` : "The PC's parts aren't shared right now.");
+            const mins = g ? Math.round((now() - g.since) / 60_000) : 0; return say(m.channel, g ? `🎮 ${g.title}${mins > 1 ? ` for ${mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`}` : ""}${g.fps ? `, running at ${g.fps} FPS` : ""}` : "No game running right now.");
+        }
+        if (!w?.sfy) return;
         const key = `${m.channel}:${cmd}${cmd === "mysongs" || cmd === "mytop" ? ":" + (m.tags?.["user-id"] ?? m.nick) : ""}`; if (now() - (cool.get(key) ?? 0) < 10_000) return; cool.set(key, now());
         const clip = (t, n = 80) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
         const song = r => `${clip(r.title)}${r.artist ? " by " + clip(r.artist, 60) : ""}`;

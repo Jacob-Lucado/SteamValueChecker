@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.334", date: "2026-12-23", title: "Voice for your squad, and your game on stream", items: [
+        "**Squads can talk:** press Open voice on your Game Junkies squad and you get a private Discord voice channel. Only your squad can join, and it disappears when everyone has left.",
+        "**Game card for OBS:** Lucado Booster 1.5 puts the game you're in, your FPS and your graphics card's temperature on stream. Set the look under Overlays.",
+        "**!specs and !game** in your Twitch chat, answered from your own PC. Turn it on in Lucado Booster.",
+        "**Squad reminders over your game:** Lucado Booster tells you ten minutes before a squad starts.",
+        "**Squads in the Android app 1.2:** join or start one, open its voice channel, and see who's playing right now.",
+    ] },
     { version: "2026.12.333", date: "2026-12-23", title: "Right now on Game Junkies, and radio everywhere", items: [
         "**Right now on Game Junkies:** see who's in a game and what they're listening to, on Home and on their page. It comes from Steam, Lucado Booster and Streamify, so nobody types anything.",
         "**Your PC on your page:** sign in to Lucado Booster 1.4 and your page shows your graphics card, your FPS and how your last session went. It works for games outside Steam too. You pick what's shared.",

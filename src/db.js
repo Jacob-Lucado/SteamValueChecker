@@ -545,6 +545,9 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     const adminLogin = adminLoginStore({ run, get, all, now });
     addColumn("staff_msgs", "edited", "INTEGER NOT NULL DEFAULT 0");
     addColumn("staff_msgs", "media", "TEXT");
+    addColumn("gj_squads", "room", "TEXT"); // the voice channel a squad opened
+    addColumn("gj_squads", "room_url", "TEXT");
+    addColumn("booster_links", "card", "TEXT"); // the address of its game card overlay
     addColumn("arcade_log", "stat", "INTEGER"); // a game's own measure: metres run in Relic Rush, eliminations in Voxel Strike
     const staffChat = staffChatStore({ run, get, all, now });
     const liveDb = { ...liveStore({ run, get, all, clean, now }), faqDesk: createFaqDesk({ run, get, all, now }) };

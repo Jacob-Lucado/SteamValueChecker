@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import org.json.JSONObject
 
-@Composable fun SocialScreen() = Hub(Tab.Social, listOf("feed" to "Feed", "servers" to "Communities", "lfg" to "Find a group", "now" to "Playing now", "calendar" to "Calendar", "friends" to "Friends")) {
-    when (it) { "servers" -> Servers(); "lfg" -> Lfg(); "now" -> PlayingNow(); "calendar" -> CalendarPage(); "friends" -> Friends(); else -> FeedPage() }
+@Composable fun SocialScreen() = Hub(Tab.Social, listOf("feed" to "Feed", "junkies" to "Game Junkies", "servers" to "Communities", "lfg" to "Find a group", "now" to "Playing now", "calendar" to "Calendar", "friends" to "Friends")) {
+    when (it) { "junkies" -> Junkies(); "servers" -> Servers(); "lfg" -> Lfg(); "now" -> PlayingNow(); "calendar" -> CalendarPage(); "friends" -> Friends(); else -> FeedPage() }
 }
 
 private val reacts = listOf("👍", "🔥", "😂", "🎮", "❤️", "😮")

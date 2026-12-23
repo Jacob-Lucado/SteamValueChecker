@@ -47,6 +47,7 @@ export const PAGE_SEO = {
 <li>FPS overlay with 1% lows, a frame time graph, CPU and GPU load, GPU temperature and ping, plus a custom crosshair overlay</li>
 <li>50 Windows gaming tweaks (Game Mode, mouse acceleration, power throttling, Game Bar captures) in one-click bundles, every one undoable</li>
 <li>Per-game profiles, session reports with average FPS, 1% lows and CPU, GPU and RAM timelines, and CPU, memory and disk benchmarks to compare boosted and unboosted</li>
+<li>A game card overlay for OBS with your game, FPS, GPU temperature and PC specs, and !specs and !game answers in Twitch chat</li>
 <li>Network test for ping, jitter and packet loss, the fastest DNS, and an internet speed test</li>
 <li>Graphics, audio, network and controller driver updates with a restore point first</li>
 <li>Temp file and shader cache cleanup, duplicate finder and startup app manager</li></ul>

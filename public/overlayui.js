@@ -432,6 +432,24 @@
         field("Colors", unSel("upal", PALS.filter(p => p[0] && p[0] !== "cover")))),
       nLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
+    // the game card, fed by Lucado Booster
+    const gc = { gstyle: "card", gcolor: "4da3ff", ghide: "" }; let gcKey = null;
+    try { Object.assign(gc, JSON.parse(localStorage.getItem(KEY + "_gamecard") || "{}")); } catch { /* fresh */ }
+    const gcUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("k", gcKey); else p.set("demo", "1"); if (gc.gstyle === "bar") p.set("style", "bar"); if (gc.gcolor !== "4da3ff") p.set("color", gc.gcolor); if (gc.ghide) p.set("hide", gc.ghide); return "/gamecard?" + p; };
+    const gcFrame = h("iframe", { class: "ovp-frame", title: "Game card preview", loading: "lazy" }), gcLink = h("input", { type: "password", readonly: true, class: "ovp-url", autocomplete: "off", spellcheck: "false", "aria-label": "Link" });
+    const gcRow = h("div", { class: "ovp-row", hidden: true }, gcLink, h("button", { class: "ovp-btn", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(gcLink.value); toast("Copied. Add it to OBS as a browser source.", "ok"); } catch { gcLink.type = "text"; gcLink.select(); } } }), SvcObs.button("Add to OBS", "Game card", () => (gcKey ? full(gcUrl("link")) : null), toast));
+    const gcAsk = h("p", { class: "ovp-note" }, "It needs ", h("a", { href: "/booster", text: "Lucado Booster" }), " 1.5 on your PC. Open its Game Junkies page, sign in, and your link shows up here.");
+    const gcPaint = () => { gcFrame.src = gcUrl("demo"); gcRow.hidden = !gcKey; gcAsk.hidden = Boolean(gcKey); if (gcKey) gcLink.value = full(gcUrl("link")); };
+    const gcKeep = () => { try { localStorage.setItem(KEY + "_gamecard", JSON.stringify(gc)); } catch { /* blocked */ } gcPaint(); };
+    const gcSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(gc[key]) === v })); s2.addEventListener("change", () => { gc[key] = s2.value; gcKeep(); }); return s2; };
+    const gcColor = h("input", { type: "color", value: "#" + gc.gcolor }); gcColor.addEventListener("change", () => { gc.gcolor = gcColor.value.slice(1); gcKeep(); });
+    const gamecard = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Game card" }),
+      h("p", { class: "ovp-note", text: "The game you're in, how long you've been playing, your FPS and how warm your graphics card is, straight from your PC. Between games it shows what's in your PC." }),
+      h("div", { class: "ovp-stage ovp-strip", "data-bg": "game" }, gcFrame),
+      h("div", { class: "ovp-grid" }, field("Size", gcSel("gstyle", [["card", "Card with the game's art"], ["bar", "Slim bar"]])), field("Leave out", gcSel("ghide", [["", "Nothing"], ["temp", "The temperature"], ["fps,temp", "FPS and temperature"], ["specs", "My PC's parts"]])), field("Color", gcColor)),
+      gcRow, gcAsk, h("p", { class: "ovp-note", text: "Make the browser source 800 by 220, or 800 by 110 for the slim bar." }));
+    gcPaint(); if (!bot) api("/api/streamify/gamecard", {}).then(r => { gcKey = r.key; gcPaint(); }).catch(() => { /* the preview still works */ });
+
     // the code that opens the request page
     const sc = { spos: "br", spal: "midnight", severy: "0", swords: "1" };
     try { Object.assign(sc, JSON.parse(localStorage.getItem(KEY + "_scan") || "{}")); } catch { /* fresh */ }
@@ -501,12 +519,12 @@
       h("div", { class: "ovp-grid" }, field("Shows", sel("vsshow", [["all", "Song videos and !video requests"], ["asked", "Only !video requests"], ["music", "Only song videos"]], vsPaint)), field("Look", sel("vslook", [["frame", "Clean frame"], ["neon", "Neon sign"], ["tv", "Old television"], ["cinema", "Cinema"], ["polaroid", "Photo"], ["arcade", "Arcade machine"], ["glass", "Glass"], ["plain", "Just the video"]], vsPaint)), field("Behind it", sel("vsback", [["0", "Nothing, your scene shows"], ["1", "A glow that fills the screen"]], vsPaint)), field("Comes in", sel("vsin", [["pop", "Pop"], ["drop", "Drop down"], ["slide", "Slide in"], ["flip", "Flip"]], vsPaint)), field("Progress bar", sel("vsbar", [["1", "Show"], ["0", "Hide"]], vsPaint)), field("Colors", sel("vspal", PALS.filter(p => p[0] && p[0] !== "cover"), vsPaint))),
       vsLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source as big as you want the video, like 960 by 640, and put it anywhere." }));
 
-    const el = h("div", null, packs, scene, crowd, vscreen, voice, queue, lyrics, viz, pet, hype, vote, alerts, scan, upnext, board, cam, wall, credits);
+    const el = h("div", null, packs, scene, crowd, vscreen, voice, queue, lyrics, viz, pet, hype, vote, alerts, scan, upnext, gamecard, board, cam, wall, credits);
     const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); gPaint(); vsPaint(); aPaint(); sPaint(); cPaint(); mPaint(); nPaint(); wPaint(); bPaint(); if (!bot) scPaint(); if (bot) { kPaint(); quPaint(); } };
     all();
     const linked = id => { sid = id || null; all(); };
     // "Put it on my stream" in the app opens this page right at the Crowd stage or the Video screen
-    const goTo = { crowd, videoscreen: vscreen, scan }[new URLSearchParams(location.search).get("show")];
+    const goTo = { crowd, videoscreen: vscreen, scan, gamecard }[new URLSearchParams(location.search).get("show")];
     if (goTo) { let n = 0; const go = setInterval(() => { if (el.isConnected) goTo.scrollIntoView({ block: "start" }); if (++n > 6) clearInterval(go); }, 400); el.addEventListener("pointerdown", () => clearInterval(go), { once: true }); }
     // any change further down shows up in the scene preview and link
     el.addEventListener("change", e => { if (!scene.contains(e.target)) setTimeout(sPaint, 50); });
