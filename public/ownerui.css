@@ -54,7 +54,7 @@
 .own-chip-sub { margin-top: 20px !important; font-size: clamp(17px, 1.5cqw, 24px); max-width: 36em; }
 .own-chip-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6cqw, 110px); margin-top: clamp(32px, 4cqw, 64px); align-items: center; }
 .own-pay { text-align: center; min-width: 0; }
-.own-dial-box { position: relative; width: min(100%, 420px); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; background: #0f434c; padding: 7%; display: grid; place-items: center; }
+.own-dial-box { position: relative; width: min(100%, 420px); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; background: #0f434c; padding: clamp(14px, 1.8cqw, 26px); display: grid; place-items: center; }
 .own-dial { width: 100%; height: 100%; display: block; }
 .own-sum { position: absolute; inset: 0; margin: auto; width: 58%; height: 58%; display: grid; place-items: center; border-radius: 50%; background: #0a2f36; color: #fff !important; font-size: clamp(44px, 6cqw, 84px); line-height: 1; font-weight: 900; }
 .own-pay input[type=range] { width: 100%; max-width: 420px; height: 44px; margin: 22px auto 14px; display: block; accent-color: #b5431a; cursor: grab; }
