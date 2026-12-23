@@ -91,30 +91,41 @@ const plain = s => String(s ?? "").toLowerCase().replace(/[‘’`´]/g, "'").re
 const STOP = new Set("the and for you your with that this have has how can what why does did not are was from get got when where will would about there they just like into out its it's i'm my me is in on to of do a an i it be or if so we please help hey hello need want".split(" "));
 const words = s => new Set(plain(s).split(/[^\p{L}\p{N}']+/u).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.replace(/(ing|ed|es|s)$/, "")));
 
-export const faqById = id => FAQ.find(f => f.id === id) ?? null;
+let own = [];
+/** Answers from the admin panel. They come on top of the built-in ones, and one with the same id takes its place. */
+export const setOwnFaq = list => { own = list; };
+export const faqById = id => faqList().find(f => f.id === id) ?? null;
 /** The entries to show right now. `on` answers whether an optional part of the site is switched on. */
-export const faqList = (on = () => true) => FAQ.filter(f => !f.when || on(f.when));
+export function faqList(on = () => true) {
+    const mine = new Map(own.map(o => [o.id, o]));
+    return [...FAQ.map(f => { const o = mine.get(f.id); mine.delete(f.id); return o ? o.hidden ? null : { ...f, ...o, link: o.link ?? undefined } : f; }), ...[...mine.values()].filter(o => !o.hidden)].filter(f => f && (!f.when || on(f.when)));
+}
+/** How much of a message an entry's own words or phrases cover, for the ones without a pattern. */
+function phrase(f, t, mine) {
+    if (f.words?.some(x => t.includes(x))) return 30;
+    const asks = words(f.q); let n = 0; for (const w of asks) if (mine.has(w)) n++; return asks.size > 1 && n / asks.size >= 0.6 ? 24 : 0;
+}
 
 /**
  * The entry a message is asking about, or null. An exact question (someone tapped it) always counts. Otherwise the pattern has to fit and the
  * message has to share words with the entry, because a wrong canned answer is worse than none. Long messages are left to the AI or a person.
  */
-export function matchFaq(text, list = FAQ) {
+export function matchFaq(text, list = faqList()) {
     const t = plain(text); if (t.length < 5) return null;
     const same = list.find(f => plain(f.q) === t); if (same) return same;
     if (t.length > 220) return null;
     const mine = words(t); let best = null, score = 0, second = 0;
     for (const f of list) {
-        const hit = f.match.exec(t); if (!hit) continue;
+        const long = Math.max(f.match?.exec(t)?.[0].length ?? 0, f.match && !f.words?.length ? 0 : phrase(f, t, mine)); if (!long) continue;
         const known = words(f.q + " " + f.a); let shared = 0; for (const w of mine) if (known.has(w)) shared++;
-        const s = shared / Math.max(2, mine.size) + Math.min(hit[0].length, 40) / 80;
+        const s = shared / Math.max(2, mine.size) + Math.min(long, 40) / 80;
         if (s > score) { second = score; score = s; best = f; } else if (s > second) second = s;
     }
     return best && score >= 0.45 && score - second >= 0.06 ? best : null;
 }
 
 /** The four questions to offer first, picked for the page someone is on. */
-export function faqTop(page, list = FAQ) {
+export function faqTop(page, list = faqList()) {
     const p = plain(page), group = p.includes("streamify") ? "streamify" : p.includes("booster") ? "booster" : p.includes("command") ? "server" : null;
     const near = group ? list.filter(f => f.group === group) : [], rest = list.filter(f => f.top && f.group !== group);
     return [...near, ...rest].slice(0, 4).map(f => f.q);
@@ -122,7 +133,7 @@ export function faqTop(page, list = FAQ) {
 
 /** The entries closest to what someone wrote, so the AI gets a short list. All of them when nothing stands out, as in another language. */
 export function faqNear(text, list, n = 9) {
-    const mine = words(text), by = list.map(f => { const q = words(f.q), a = words(f.a); let s = f.match.test(plain(text)) ? 3 : 0; for (const w of mine) s += q.has(w) ? 2 : a.has(w) ? 1 : 0; return [f, s]; }).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+    const mine = words(text), by = list.map(f => { const q = words(f.q), a = words(f.a); let s = f.match?.test(plain(text)) || f.words?.some(x => plain(text).includes(x)) ? 3 : 0; for (const w of mine) s += q.has(w) ? 2 : a.has(w) ? 1 : 0; return [f, s]; }).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
     return by.length < 2 ? list : by.slice(0, n).map(x => x[0]);
 }
 

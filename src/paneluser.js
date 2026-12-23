@@ -12,6 +12,7 @@ export const PANEL_AREAS = [
     { id: "indie", label: "Indie showcase", re: /^\/api\/admin\/indie\// },
     { id: "xposts", label: "X posting", re: /^\/api\/admin\/xposter/ },
     { id: "tickets", label: "Support tickets and bug reports", re: /^\/api\/admin\/(tickets|help)\// },
+    { id: "faq", label: "FAQ and answers", re: /^\/api\/admin\/faq(\/|$)/ },
     { id: "staffapps", label: "Staff applications", re: /^\/api\/admin\/staffapps\// },
     { id: "requests", label: "Feature requests", re: /^\/api\/admin\/requests\// },
     { id: "ai", label: "AI companion", re: /^\/api\/admin\/ai\// },

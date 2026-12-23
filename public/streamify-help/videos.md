@@ -16,7 +16,7 @@ Viewers type `!video` and a YouTube link. You can change the command.
 
 **Ask me before anything goes on screen** is on from the start. New videos wait in the list with **Watch first**, **Approve**, **Play now** and **Remove**. Only turn it off if you trust everyone in your chat, because anything they send would go straight to your stream.
 
-Mods can type `!video skip` to take one down.
+Mods can type `!video skip` to take one down. Viewers can type it too: that counts as a vote, the count shows on stream, and the video goes when enough people agree. Pick how many with **Votes to skip one**, or leave it to your mods.
 
 ## What happens when one plays
 
@@ -37,6 +37,10 @@ A song without a video shows its cover. **In step with the music.** The overlay 
 Rather have the real music video every time? Turn on **Always the real music video**.
 
 Only want the videos viewers send? Turn it off on **Videos**.
+
+## Make it look good
+
+The Video screen in Studio has eight looks: a clean frame, a neon sign, an old television, a cinema with curtains, a photo, an arcade machine, glass, or just the video. You can also let a glow in the video's own colors fill the screen behind it, show or hide the progress bar, and pick how it comes in. Copy the link again after you change something.
 
 ## From a channel point reward
 

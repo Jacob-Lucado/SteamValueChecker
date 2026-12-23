@@ -1,9 +1,9 @@
 // The dashboard's own public pages (/support, /help, /about and so on) are all one app, so without this they'd all show the home page's title and
 // preview in search and in link cards. Each one gets its own title, description, preview picture and short answers here.
 // The pictures are public/page-<slug>.jpg.
-import { FAQ } from "./faq.js";
+import { faqList } from "./faq.js";
 export const PAGE_SEO = {
-    faq: { title: "FAQ: fixes for real problems with Steam Value Checker", desc: "Why didn't I get an alert? Why is my Steam library empty? What if a giveaway key doesn't work? Straight answers for the bot, Streamify and Lucado Booster.", alt: "Steam Value Checker FAQ", faq: FAQ.filter(f => !f.when).map(f => [f.q, f.a.replace(/`/g, "").replace(/\n+/g, " ")]) },
+    faq: { title: "FAQ: fixes for real problems with Steam Value Checker", desc: "Why didn't I get an alert? Why is my Steam library empty? What if a giveaway key doesn't work? Straight answers for the bot, Streamify and Lucado Booster.", alt: "Steam Value Checker FAQ", get faq() { return faqList(() => false).map(f => [f.q, f.a.replace(/`/g, "").replace(/\n+/g, " ")]); } },
     apply: { noindex: true, title: "Join the team: help run Steam Value Checker", desc: "Steam Value Checker is looking for a few people to help out. One question, thumbs up or thumbs down.", alt: "Join the Steam Value Checker team" },
     owner: {
         title: "Jacob Lucado: the maker of Steam Value Checker and Streamify",

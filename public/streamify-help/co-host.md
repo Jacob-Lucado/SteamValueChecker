@@ -13,6 +13,8 @@ An extra pair of hands while you're live. It does what you say, picks music that
 
 **Teach it your voice.** Press **Teach it my voice** and say each command three times. It then goes by how you say it, so it works with any accent or language. At the end you talk normally for a few seconds, and that's how it learns what to ignore. When you're done, say a command in that window to try it: it shows what it heard without doing it.
 
+**Hold a key instead.** Press **Hold a key to talk instead** and then a key or a mouse button. Streamify only hears you while you hold it, and you leave out the word in front: "skip this song" is enough. That's the best choice in a loud room or with game sound on speakers. Did you teach it your voice before? Teach it again, because the sentences are shorter now.
+
 **Make your own commands.** Press **My own commands**, type what you want to say and pick what it does: anything on the list, one of your Actions, a message in chat or a note on your screen.
 
 **It doesn't hear me, or it does the wrong thing**

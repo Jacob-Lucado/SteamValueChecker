@@ -42,6 +42,10 @@
       fetch("/api/public/live/pic?id=" + m.pic, { headers: { "X-Chat": token }, credentials: "same-origin" }).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(x => { const u = URL.createObjectURL(x), low = log.scrollHeight - log.scrollTop - log.clientHeight < 120, img = el("img", { src: u, alt: m.role === "user" ? "Your picture" : "Picture from " + (m.name || "support") }); img.onload = () => { if (low) log.scrollTop = log.scrollHeight; }; b.replaceChildren(img); b.onclick = () => { const back = el("div", { class: "lc-big", role: "dialog", "aria-label": "Picture", tabindex: "-1" }, el("img", { src: u, alt: "" })), shut = () => { back.remove(); b.focus(); }; back.onclick = shut; back.onkeydown = e => { e.stopPropagation(); shut(); }; document.body.append(back); back.focus(); }; }).catch(() => b.replaceChildren(el("span", { text: "This picture is gone." })));
       return b;
     }
+    function helped(m) {
+      const box = el("div", { class: "lc-helped" }, el("span", { text: "Did that help?" })), say = yes => async () => { box.replaceChildren(el("span", { text: yes ? "Glad to hear it." : "Sorry about that. We'll get someone." })); try { await call("/api/public/live/rate", { id: m.id, yes }); if (!yes) await poll(); } catch { /* it's only a thumbs up */ } };
+      box.append(el("button", { type: "button", text: "Yes", onclick: say(true) }), el("button", { type: "button", text: "No", onclick: say(false) })); log.querySelectorAll(".lc-helped").forEach(x => x.remove()); return box; // only under the newest answer
+    }
     async function sendPic(file) {
       if (!file || sending) return; sending = true; clip.disabled = true; oops(""); status.textContent = "Sending the picture…"; store.set("lc-name", name.value.trim());
       try { const b = await shrink(file), r = await fetch(`/api/public/live/pic?page=${encodeURIComponent(page)}&name=${encodeURIComponent(name.value.trim())}`, { method: "POST", credentials: "same-origin", headers: { "X-Chat": token, "X-Requested-With": "dashboard", "Content-Type": "image/jpeg" }, body: b }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "That didn't upload. Try again."); await poll(); } catch (x) { oops(x.message); }
@@ -50,7 +54,7 @@
     fileIn.addEventListener("change", () => { sendPic(fileIn.files[0]); fileIn.value = ""; });
     const dropped = l => [...(l || [])].find(f => /^image\//.test(f.type)); input.addEventListener("paste", e => { const f = dropped(e.clipboardData?.files); if (f) { e.preventDefault(); sendPic(f); } });
     box.addEventListener("dragover", e => { if (e.dataTransfer?.types?.includes("Files")) e.preventDefault(); }); box.addEventListener("drop", e => { e.preventDefault(); sendPic(dropped(e.dataTransfer?.files)); });
-    function add(m) { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 90; log.append(m.role === "system" ? el("p", { class: "lc-sys", text: m.body }) : el("div", { class: "lc-msg " + (m.role === "user" ? "mine" : "") }, el("small", { text: `${m.role === "user" ? "You" : m.name || "Support"}, ${clock(m.at)}` }), m.pic ? picture(m) : null, m.body ? words(el("div", { class: "lc-bub" }), m.body) : null)); if (near || m.role === "user") log.scrollTop = log.scrollHeight; }
+    function add(m) { const near = log.scrollHeight - log.scrollTop - log.clientHeight < 90; log.append(m.role === "system" ? el("p", { class: "lc-sys", text: m.body }) : el("div", { class: "lc-msg " + (m.role === "user" ? "mine" : "") }, el("small", { text: `${m.role === "user" ? "You" : m.name || "Support"}, ${clock(m.at)}` }), m.pic ? picture(m) : null, m.body ? words(el("div", { class: "lc-bub" }), m.body) : null, m.role === "bot" ? helped(m) : null)); if (near || m.role === "user") log.scrollTop = log.scrollHeight; }
     async function poll() {
       clearTimeout(timer); if (dead) return;
       try {

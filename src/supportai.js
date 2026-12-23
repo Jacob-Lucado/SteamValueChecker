@@ -29,7 +29,7 @@ export function helpNear(text, n = 8) {
 // "You can't do that" is the answer an AI makes up most, and the one that sends people away. Unless the FAQ says so, a person checks it.
 const NO = /\b(you|it|the bot|bot|streamify|the app|there) ?(['’]s|is|are)? ?(can['’]?t|cannot|can not|isn['’]t|is not|doesn['’]t|does not|no way|not possible|unable)\b|\bonly (works?|supports?)\b|\bnot (supported|possible|available)\b/i;
 
-const UNSURE = { text: "I'm not sure about that one, and I don't want to tell you something wrong. I'm passing it to the team.", person: true };
+const UNSURE = { text: "I'm not sure about that one, and I don't want to tell you something wrong. I'm passing it to the team.", person: true, unsure: true };
 
 const prompt = ({ faq, help, page, signedIn, online }) => [
     "You are the AI helper in the live chat on steamvaluechecker.com. Steam Value Checker is a free Discord bot and website for game prices, wishlist alerts, free games, giveaways and communities. The same maker also has Streamify (now playing and song requests for streamers) and Lucado Booster (a Windows game booster).",
@@ -77,7 +77,7 @@ export function createSupportAi({ db, key, rt, tools = null, list = () => [], ba
                         const c = await chat({ ...cred, fetchFn, tools: null, maxTokens: cred.provider === "anthropic" ? 10 : 600, system: "You check support answers. Reply with one word. YES if every command, step and claim in the answer is backed up by the source, or the answer only greets, asks something back or passes it on. NO if anything in it isn't in the source or mixes up two products.", messages: [{ role: "user", content: `SOURCE:\n${FACTS}\n${helpNear(asked)}\n${faqText(near, base)}\n\nQUESTION: ${asked.slice(-600)}\n\nANSWER: ${text}` }] });
                         if (c.ok && /^\W*no\b/i.test(c.text)) { log(`held back: ${text.slice(0, 160)}`); return UNSURE; }
                     }
-                    return text || person ? { text, person } : null; }
+                    return text || person ? { text, person, unsure: person && round === 0 && !/pay|refund|ban|report/i.test(asked) } : null; }
                 const results = []; for (const c of r.calls) results.push({ id: c.id, name: c.name, output: allowed.has(c.name) ? JSON.stringify(await inTime(tools.run(c.name, c.input, { userId: userId ?? "0", guildId: null }))).slice(0, 5000) : '{"error":"not available here"}' });
                 talk = [...talk, { role: "assistant", raw: r.raw, calls: r.calls }, { role: "tool", results }];
             }

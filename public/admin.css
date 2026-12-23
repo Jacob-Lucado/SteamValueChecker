@@ -484,3 +484,8 @@ video.sc-media { cursor: default; }
   .sc-split { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 30%, 460px); gap: 18px; } .sc-split.solo { grid-template-columns: minmax(0, 1fr); }
   .sc-split .sc-about { order: 0; max-height: none; min-height: 0; padding: 0 8px 0 18px; border-left: 1px solid var(--line); }
 }
+
+/* FAQ and answers */
+.faqa-wrap { container-type: inline-size; } .faqa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } .faqa-form { align-self: start; } .faqa-form textarea { width: 100%; box-sizing: border-box; } .faqa-form input[type=text] { width: 100%; box-sizing: border-box; max-width: none; }
+@container (min-width: 820px) { .faqa { grid-template-columns: minmax(0, 1fr) minmax(320px, 42%); } .faqa-form { position: sticky; top: 0; } }
+.faqa-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); } .faqa-row > div { flex: 1 1 240px; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; } .faqa-row.off { opacity: .55; }

@@ -71,6 +71,7 @@ import { challengeSchema, challengeStore } from "./challengestore.js";
 import { aiSchema, aiStore } from "./aistore.js";
 import { bundleSchema, bundleStore } from "./bundlestore.js";
 import { broadcastSchema, broadcastStore } from "./broadcast.js";
+import { createFaqDesk, faqSchema } from "./faqown.js";
 import { liveSchema, liveStore } from "./livechat.js";
 import { communitySchema, communityStore } from "./communitystore.js";
 
@@ -268,6 +269,7 @@ ${aiSchema}
 ${bundleSchema}
 ${broadcastSchema}
 ${liveSchema}
+${faqSchema}
 ${lfgSchema}
 ${pactSchema}
 ${pledgeSchema}
@@ -537,7 +539,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     addColumn("staff_msgs", "media", "TEXT");
     addColumn("arcade_log", "stat", "INTEGER"); // a game's own measure: metres run in Relic Rush, eliminations in Voxel Strike
     const staffChat = staffChatStore({ run, get, all, now });
-    const liveDb = liveStore({ run, get, all, clean, now });
+    const liveDb = { ...liveStore({ run, get, all, clean, now }), faqDesk: createFaqDesk({ run, get, all, now }) };
     const overlay = overlayStore({ run, get, all, now });
     const streamCard = streamCardStore({ run, get, now });
     const streamOverlays = streamOverlayStore({ run, get, all, now });

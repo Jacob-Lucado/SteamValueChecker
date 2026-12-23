@@ -327,6 +327,7 @@ const FILES = {
     "/ov": ["ov.html", "text/html; charset=utf-8"],
     "/faqui.js": ["faqui.js", "text/javascript; charset=utf-8"],
     "/applyui.js": ["applyui.js", "text/javascript; charset=utf-8"],
+    "/adminfaq.js": ["adminfaq.js", "text/javascript; charset=utf-8"],
     "/adminstaffapps.js": ["adminstaffapps.js", "text/javascript; charset=utf-8"],
     "/livechat": ["livechat.html", "text/html; charset=utf-8"],
     "/livechat.js": ["livechat.js", "text/javascript; charset=utf-8"],
@@ -1246,7 +1247,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
     // what the public indie pages and the admin review queue both show of a game
     const indiePublic = g => ({ id: g.id, appid: g.appid, title: g.title, studio: g.studio, blurb: g.blurb, pitch: g.pitch, genres: g.genres, image: g.image, price: g.price, release: g.release, links: g.links, featured: g.featured, verified: Boolean(g.verified), likes: g.likes, steamUrl: `https://store.steampowered.com/app/${g.appid}/` });
     live?.setOnline?.(() => chatPeople().some(p => p.online));
-    const { raw: liveRaw, ...liveRoutes } = createLiveRoutes({ keyShopOn: () => Boolean(keyShops?.open()), broadcaster, chatMe, chatSeen, chatSession, clientIp, cooldown, db, isOwner, live, now, session, softSession, staffApps, ticketInfo });
+    const { raw: liveRaw, ...liveRoutes } = createLiveRoutes({ faqDesk: db.faqDesk, keyShopOn: () => Boolean(keyShops?.open()), broadcaster, chatMe, chatSeen, chatSession, clientIp, cooldown, db, isOwner, live, now, session, softSession, staffApps, ticketInfo });
     const adminRoutes = { ...liveRoutes, ...createAdminGiveawayRoutes({ db, guildList, isOwner, rest, session, who: ticketInfo?.who }), ...createAdminRoutes({ ticketInfo, indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter }) };
     const shopRoutes = createShopRoutes({ cooldown, db, guildFor, isManager, managerGuild, rest, session, shop });
     const splitRoutes = createSplitRoutes({ cooldown, db, guildFor, isManager, rest, session, splits });

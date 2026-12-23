@@ -4,6 +4,7 @@ export const CHANGELOG = [
         "**Talk to us right on the site:** a chat button now sits on the help pages. Pop it out into its own window if you like.",
         "**An answer right away:** the chat fixes common problems by itself and an AI helper takes the rest. Press Talk to a person whenever you want one.",
         "**Show us:** send a picture in the chat with the paperclip, by pasting it or by dropping it in.",
+        "**Tell us if it helped:** thumbs under every answer in the chat and the FAQ, so the next person gets a better one.",
         "**A FAQ worth reading:** real problems and their fixes, at /faq.",
         "**Nobody around?** Leave a message. Sign in first and the answer also comes to your Discord DMs.",
         "**A cleaner side menu:** new icons, and one section open at a time.",

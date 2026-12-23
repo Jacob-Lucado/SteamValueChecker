@@ -52,7 +52,7 @@ export const PIC_MAX = 2_500_000;
 const tidy = (v, n) => String(v ?? "").replace(/\r/g, "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim().slice(0, n);
 
 /** `online()` says whether anyone from the staff has the panel open. `dm` reaches people who already left the page. */
-export function createLiveChat({ db, online: isOnline = () => false, tickets = null, dm = null, ownerId = null, publicUrl = "", adminUrl = "", now = () => Date.now(), ai = null, has = () => true }) {
+export function createLiveChat({ db, online: isOnline = () => false, tickets = null, dm = null, ownerId = null, publicUrl = "", adminUrl = "", now = () => Date.now(), ai = null, desk = null, has = () => true }) {
     const list_ = () => faqList(has), thinking = new Map(); // chat -> true when another message came in while the AI was busy
     const botOn = () => db.getMeta("live:nobot") !== "1";
     let online = isOnline; const seen = new Map(), typing = new Map(), told = new Map(), nudged = new Map();
@@ -91,11 +91,19 @@ export function createLiveChat({ db, online: isOnline = () => false, tickets = n
                 if (thinking.get(id)) { thinking.set(id, false); continue; } // they added something, so read it all again
                 const last = before.filter(m => m.role === "user").at(-1)?.body ?? "";
                 if (r?.text) db.liveSay(id, "bot", AI_NAME, r.text);
+                if (r?.unsure || !r) desk?.miss(last, r ? "The AI wasn't sure" : "The AI couldn't answer");
                 if (!r || r.person) handOver(cur, last);
                 return;
             }
         } finally { thinking.delete(id); }
     }
+    /** Whether the last answer helped. A no goes on the list of things to answer better, and brings a person in. */
+    function rate(me, id, yes) {
+        const c = mine(me) ?? db.liveLast(whoOf(me) ?? ""), list = c ? db.liveMessages(c.id) : [], m = list.find(x => x.id === Number(id) && x.role === "bot"); if (!m || rated.has(m.id)) return; rated.add(m.id); if (rated.size > 5000) rated.clear();
+        const f = faqList(has).find(x => m.body.startsWith(x.a.slice(0, 60))); desk?.vote(f?.id ?? "ai", yes); if (yes) return;
+        const asked = list.filter(x => x.role === "user" && x.id < m.id).at(-1)?.body ?? ""; desk?.miss(asked, f ? `"${f.q}" didn't help` : "The AI's answer didn't help"); if (c.status === "open" && !c.agent && !c.needs) handOver(c, asked);
+    }
+    const rated = new Set();
     function person(me) { const c = mine(me); if (!c) throw new UserError("Write a message first, then we'll get someone."); if (!c.needs && !c.agent) handOver(c, db.liveMessages(c.id).filter(m => m.role === "user").at(-1)?.body ?? "They'd like to talk to a person."); }
 
     async function say(me, { body, name, page }) {
@@ -109,6 +117,7 @@ export function createLiveChat({ db, online: isOnline = () => false, tickets = n
         else if (PERSON.test(text) && text.length < 160) handOver(c, text);
         else {
             const f = matchFaq(text, list_());
+            if (!f && !ai?.available) desk?.miss(text, "No answer in the FAQ");
             if (f && !answered(c.id, f)) { quick(c.id, f); if (f.human) handOver(c, text); }
             else if (ai?.available) think(c.id, me);
             else handOver(c, text);
@@ -153,7 +162,7 @@ export function createLiveChat({ db, online: isOnline = () => false, tickets = n
         const r = await tickets.open({ userId: c.user_id, userName: c.name, subject: `Live chat: ${first}`.slice(0, 95), body: talk.map(m => `${m.role === "user" ? c.name : m.name}: ${m.body || "(sent a picture)"}`).join("\n").slice(-1450), context: { page: c.page } });
         db.liveSet(c.id, { ticket_id: r.id }); db.liveSay(c.id, "system", null, `${name} moved this to ticket #${r.id}. You'll find it on the Support page.`); return { id: r.id };
     }
-    return { picture, picFor, pic: id => db.liveGetPic(id), setOnline: fn => { online = fn; }, isOn, setOn: v => db.setMeta("live:off", v ? "0" : "1"), setBot: v => db.setMeta("live:nobot", v ? "0" : "1"), botOn, person, state, say, leave, mine, type, list, read, answer, finish, toTicket };
+    return { picture, picFor, pic: id => db.liveGetPic(id), setOnline: fn => { online = fn; }, isOn, setOn: v => db.setMeta("live:off", v ? "0" : "1"), setBot: v => db.setMeta("live:nobot", v ? "0" : "1"), botOn, person, rate, state, say, leave, mine, type, list, read, answer, finish, toTicket };
 }
 
 // ---------- staff applications ----------
