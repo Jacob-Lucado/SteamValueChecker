@@ -8,6 +8,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { indexNowKey } from "../indexnow.js";
 import { PAGE_SEO } from "../pageseo.js";
 import { createAdminGiveawayRoutes } from "./admingiveaways.js";
+import { createLiveRoutes } from "./liveroutes.js";
 import { SEO_PAGES, seoSlugs, seoIsLive, renderSeoPage } from "../seopages.js";
 import { pickDeals } from "../weeklydeals.js";
 import { fillArt, withPictures } from "../dealart.js";
@@ -324,6 +325,11 @@ const FILES = {
     "/licenses.pdf": ["licenses.pdf", "application/pdf"],
     "/overlay": ["overlay.html", "text/html; charset=utf-8"],
     "/ov": ["ov.html", "text/html; charset=utf-8"],
+    "/applyui.js": ["applyui.js", "text/javascript; charset=utf-8"],
+    "/adminstaffapps.js": ["adminstaffapps.js", "text/javascript; charset=utf-8"],
+    "/livechat": ["livechat.html", "text/html; charset=utf-8"],
+    "/livechat.js": ["livechat.js", "text/javascript; charset=utf-8"],
+    "/livechat.css": ["livechat.css", "text/css; charset=utf-8"],
     "/dock": ["dock.html", "text/html; charset=utf-8"],
     "/dock.js": ["dock.js", "text/javascript; charset=utf-8"],
     "/dock.css": ["dock.css", "text/css; charset=utf-8"],
@@ -488,7 +494,8 @@ const isManager = g => {
     } catch { return false; }
 };
 
-export function createDashboard({ keyShops = null, ticketInfo = null, arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, musicRecap = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
+let buildId = null; // worked out once per start
+export function createDashboard({ keyShops = null, ticketInfo = null, live = null, staffApps = null, arcade = null, canIRunFetch = globalThis.fetch, forms = null, tempVoice = null, reminders = null, bumps = null, giveawayArt = null, tourney = null, shield = null, splits = null, insights = null, shop = null, channelCheck = null, feedHealth = null, logFeed = null, push = null, referrals = null, weekly = null, indieSvc = null, fortniteSvc = null, indieNews = null, spotlight = null, storage = null, topgg = null, twitchReply = false, trivia = null, hilo = null, emojigg = null, news = null, abg = null, nowPlaying = null, playtests = null, db, itad, rest, music = null, musicGuild = null, musicRecap = null, stations = null, codes = null, bundleFeed = null, xposter = null, imageFetch = globalThis.fetch, drops = null, ops = null, giveaways = null, tickets = null, logs = null, botInfo = null, status = null, djsVersion = null, botGuilds = null, guildList = null, guildInvite = null, leaveGuild = null, commandWatch = null, offsite = null, health = null, square = null, supporters = null, lfg = null, pact = null, pledge = null, calendar = null, community = null, moderation = null, automod = null, membersIntent = () => true, rt = null, ai = null, broadcaster: sharedBroadcaster = null, dm = null, fx = null, steamFetch = globalThis.fetch, config, now = () => Date.now(), log = () => {} }) {
     const origin = new URL(config.publicUrl).origin;
     // The admin panel can live on its own subdomain. It shares the sign-in with the main site through a cookie for the whole domain.
     const adminOrigin = config.adminUrl ? new URL(config.adminUrl).origin : null;
@@ -1237,7 +1244,8 @@ export function createDashboard({ keyShops = null, ticketInfo = null, arcade = n
     };
     // what the public indie pages and the admin review queue both show of a game
     const indiePublic = g => ({ id: g.id, appid: g.appid, title: g.title, studio: g.studio, blurb: g.blurb, pitch: g.pitch, genres: g.genres, image: g.image, price: g.price, release: g.release, links: g.links, featured: g.featured, verified: Boolean(g.verified), likes: g.likes, steamUrl: `https://store.steampowered.com/app/${g.appid}/` });
-    const adminRoutes = { ...createAdminGiveawayRoutes({ db, guildList, isOwner, rest, session, who: ticketInfo?.who }), ...createAdminRoutes({ ticketInfo, indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter }) };
+    live?.setOnline?.(() => chatPeople().some(p => p.online));
+    const adminRoutes = { ...createLiveRoutes({ broadcaster, chatMe, chatSeen, chatSession, clientIp, cooldown, db, isOwner, live, now, session, softSession, staffApps, ticketInfo }), ...createAdminGiveawayRoutes({ db, guildList, isOwner, rest, session, who: ticketInfo?.who }), ...createAdminRoutes({ ticketInfo, indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter }) };
     const shopRoutes = createShopRoutes({ cooldown, db, guildFor, isManager, managerGuild, rest, session, shop });
     const splitRoutes = createSplitRoutes({ cooldown, db, guildFor, isManager, rest, session, splits });
     const reminderRoutes = createReminderRoutes({ cooldown, db, reminders, session });
@@ -1346,7 +1354,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, arcade = n
         ...streamifyRoutes,
         ...shortLinks.routes,
         ...createKeyshopRoutes({ clientIp, cooldown, db, fx, itad, keyShops, limiter: createLimiter({ windowMs: 60_000, max: 60, now }), now, session, softSession, userRow }),
-        ...createCoreRoutes({ keyShops, COOKIE, MAX_HISTORY_POINTS, adminOrigin, authorCard, botInfo, clientIp, config, cookies, cooldown, db, djsVersion, fx, getAbg, getNews, giftLimit, giveaways, isIndieDev: id => isIndieDev(id), isOwner, isStaff, itad, lastRun, log, miscRoutes, modRoutes, musicOrigin, now, nowPlaying, num, origin, playRoutes, profileRoutes, publicSettings, rt, serversFor, session, sessions, setupSteps, sidKey, slugOwner, socialRead, softSession, status, steamFetch, supporters, toolsRoutes, userRow })
+        ...createCoreRoutes({ staffApps, buildId: () => buildId ??= createHash("sha1").update(["app.js", "style.css", "index.html", "admin.html", "adminui.js", "adminchat.js", "supportui.js"].map(f => { try { return readFileSync(join(PUBLIC_DIR, f)); } catch { return ""; } }).map(b => createHash("sha1").update(b).digest("hex")).join()).digest("hex").slice(0, 12), keyShops, COOKIE, MAX_HISTORY_POINTS, adminOrigin, authorCard, botInfo, clientIp, config, cookies, cooldown, db, djsVersion, fx, getAbg, getNews, giftLimit, giveaways, isIndieDev: id => isIndieDev(id), isOwner, isStaff, itad, lastRun, log, miscRoutes, modRoutes, musicOrigin, now, nowPlaying, num, origin, playRoutes, profileRoutes, publicSettings, rt, serversFor, session, sessions, setupSteps, sidKey, slugOwner, socialRead, softSession, status, steamFetch, supporters, toolsRoutes, userRow })
     };
 
     // ---------- auth ----------
@@ -1670,7 +1678,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, arcade = n
         let html = body.toString("utf8");
         let { title, desc } = seo, alt = seo.alt, imgType = "image/jpeg";
         const faq = seo.faq ?? [], url = extra?.url ?? `${origin}/${key}`;
-        let img = extra?.img ?? `${origin}/page-${key}.jpg?v=1`;
+        let img = extra?.img ?? `${origin}/page-${key === "apply" ? "owner" : key}.jpg?v=1`;
         // Partners: the picture is drawn from the list, with the featured partner on it, and the text names them too.
         if (key === "partners" && !extra?.img) {
             const list = partnerList();
@@ -2021,7 +2029,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, arcade = n
                 return await servePageShell(res, "fortnite", false, { seo, html, ld });
             } }
             if (req.method === "GET" && /^\/(team|jacob|maker)$/.test(url.pathname) && !onAdminHost(req) && !onMusicHost(req)) return send(res, 301, "", { Location: "/owner" });
-            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners|creator-studio|streamify|booster|owner)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
+            { const m = req.method === "GET" && /^\/(support|help|about|status|tip|feed|discover|communities|live-giveaways|find-players|commands|guides|can-i-run|partners|creator-studio|streamify|booster|owner|apply)(\/\d{1,9})?$/.exec(url.pathname); if (m && (!m[2] || m[1] === "support") && !onAdminHost(req) && !onMusicHost(req)) return await servePageShell(res, m[1], Boolean(m[2])); }
             { const m = req.method === "GET" && /^\/indie(\/[a-z0-9\/-]*)?$/.exec(url.pathname); if (m && !onAdminHost(req) && !onMusicHost(req)) {
                 const path = url.pathname.replace(/\/+$/, ""), gm = /^\/indie\/game\/(\d{1,9})$/.exec(path), game = gm ? db.indieGet(gm[1]) : null;
                 const seo = indieSeo(path, game && game.status === "approved" ? game : null);

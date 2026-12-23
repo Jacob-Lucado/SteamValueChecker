@@ -71,7 +71,7 @@ export function ticketStore({ run, get, all, clean, now }) {
     const setTicketRating = (id, rating) => run("UPDATE tickets SET rating = ? WHERE id = ?", rating, id);
 
     /** filters: userId (their own), guildIds (a manager's servers), all (the owner), status, q. */
-    function listTickets({ userId = null, guildIds = null, all: everything = false, status = null, q = "", limit = 100 } = {}) {
+    function listTickets({ userId = null, guildIds = null, all: everything = false, status = null, q = "", limit = 100, tag = null, not = null } = {}) {
         const where = [], args = [];
         if (userId) { where.push("user_id = ?"); args.push(userId); }
         else if (!everything) {
@@ -79,6 +79,7 @@ export function ticketStore({ run, get, all, clean, now }) {
             if (!ids.length) return [];
             where.push(`guild_id IN (${ids.map(() => "?").join(",")})`); args.push(...ids);
         }
+        if (tag) { where.push("(',' || tags || ',') LIKE ?"); args.push(`%,${tag},%`); } if (not) { where.push("(',' || tags || ',') NOT LIKE ?"); args.push(`%,${not},%`); }
         if (status === "active") where.push("status IN ('open','waiting')");
         else if (status) { where.push("status = ?"); args.push(status); }
         if (q) { where.push("(subject LIKE ? OR tags LIKE ? OR CAST(id AS TEXT) = ?)"); args.push(`%${q}%`, `%${q}%`, q.replace("#", "")); }

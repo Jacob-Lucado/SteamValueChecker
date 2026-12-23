@@ -627,10 +627,10 @@ export function createAdminRoutes(ctx) {
             if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can see this.");
             const status = ["active", "resolved", "closed"].includes(url.searchParams.get("status")) ? url.searchParams.get("status") : "active";
             const seen = Number(db.getMeta("bugs_seen") ?? 0);
-            const rows = db.listTickets({ all: true, status, limit: 60 }), more = new Map((await ticketInfo?.names(rows) ?? []).map(x => [x.id, x]));
+            const app = url.searchParams.get("tab") === "staff", tab = app ? { tag: "staff-app" } : { not: "staff-app" }, rows = db.listTickets({ all: true, status, limit: 60, ...tab }), more = new Map((await ticketInfo?.names(rows) ?? []).map(x => [x.id, x]));
             const list = rows.map(t => ({ id: t.id, subject: t.subject, status: t.status, user_name: more.get(t.id)?.name ?? t.user_name, server: more.get(t.id)?.server ?? null, updated_at: t.updated_at, created_at: t.created_at,
                 bug: String(t.tags ?? "").split(",").includes("bug"), assigned: Boolean(t.assignee_id), isNew: t.created_at > seen && ["open", "waiting"].includes(t.status) }));
-            return { tickets: list, open: db.listTickets({ all: true, status: "active", limit: 200 }).length };
+            return { tickets: list, open: db.listTickets({ all: true, status: "active", limit: 200, ...tab }).length };
         },
         "GET /api/admin/chat/ticket": async (req, _b, url) => {
             const s = session(req);

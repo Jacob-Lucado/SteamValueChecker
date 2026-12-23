@@ -154,6 +154,7 @@ import { createVault } from "./vault.js";
 import { createGiveawayService } from "./giveaway.js";
 import { createTicketService } from "./tickets.js";
 import { createTicketInfo } from "./ticketinfo.js";
+import { SA, createLiveChat, createStaffApps } from "./livechat.js";
 import { createSetupHandlers } from "./setup.js";
 import { createTicketHandlers } from "./tickethandlers.js";
 import { createCodeHandlers } from "./codeshandlers.js";
@@ -431,6 +432,8 @@ async function whoIs(id, near = null) {
 }
 const ticketInfo = createTicketInfo({ db, who: whoIs, guild: id => { const g = client.guilds.cache.get(id); return g ? { name: g.name, icon: g.icon ?? null, members: g.memberCount, owner: g.ownerId, since: g.joinedTimestamp ?? null } : null; } });
 const tickets = createTicketService({ db, info: ticketInfo, discord: gwDiscord, ownerId: cfg.ownerId, publicUrl: publicBase, log: m => (m.startsWith("[bug") ? console.error(m) : console.log(`[tickets] ${m}`)) });
+const live = createLiveChat({ db, tickets, dm: (id, p) => discord.sendDm(id, p), ownerId: cfg.ownerId, publicUrl: publicBase, adminUrl: cfg.dashboard?.adminUrl ? `${cfg.dashboard.adminUrl.replace(/\/$/, "")}/#/chat` : "" });
+const staffApps = createStaffApps({ db, tickets, publicUrl: publicBase });
 let codesBusy = false;
 const pollCodes = async () => {
     if (codesBusy) return null;
@@ -1310,6 +1313,11 @@ async function onInteraction(i, again = false) {
     if (i.isButton() && /^(rm|pl|sg):/.test(i.customId)) return toolsUi.button(i);
     if (i.isButton() && i.customId.startsWith("emp:")) return communityUi.packButton(i);
     if (i.isButton() && i.customId === communityUi.verifyButtonId) return communityUi.verify(i);
+    if (i.isButton() && (i.customId === SA.yes || i.customId === SA.no)) {
+        await i.deferReply({ flags: MessageFlags.Ephemeral });
+        const r = await staffApps.answer(i.user.id, i.user.globalName ?? i.user.username, i.customId === SA.yes, "discord").catch(e => ({ text: e instanceof UserError ? e.message : "That didn't work. Try again in a minute." }));
+        return i.editReply({ content: r.text });
+    }
     if (i.isButton() && i.customId.startsWith("tk_")) return ticketUi.handleButton(i);
     if (i.isModalSubmit() && i.customId.startsWith("tk_")) return ticketUi.handleModal(i);
     if (i.isModalSubmit() && i.customId === FR.modal) return requestUi.handleModal(i);
@@ -1486,7 +1494,7 @@ broadcaster = createBroadcaster({ publicUrl: publicBase, db, ownerId: cfg.ownerI
         return { attachment: Buffer.from(toPng(guildBannerSvg({ name: info.name, art: art(info.icon), logo: brandLogo() }))), name: "for-your-server.png", description: `Steam Value Checker message for ${info.name}` };
     },
     promoPayload: kind => (kind === "arcade" ? arcadePromo({ base: publicBase }) : kind === "studio" ? studioPromo({ base: publicBase, video: studioVideo() }) : grabberPromo({ base: publicBase, url: process.env.EXTENSION_STORE_URL || EXTENSION_STORE_URL, dashboardUrl: publicBase })) });
-const dashboard = createDashboard({ keyShops, ticketInfo, forms, tempVoice, reminders, bumps, tourney, shield, splits, insights, shop, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, musicRecap, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
+const dashboard = createDashboard({ keyShops, ticketInfo, live, staffApps, forms, tempVoice, reminders, bumps, tourney, shield, splits, insights, shop, channelCheck: gid => clientInspector(client, gid, PermissionFlagsBits), feedHealth, hilo, logFeed, push, referrals, weekly, indieSvc, fortniteSvc: createFortnite({ apiKey: process.env.FORTNITE_API_KEY || "", creatorCode: process.env.FORTNITE_CREATOR_CODE || "LUCADO", log: m => console.log(`[fortnite] ${m}`) }), indieNews, spotlight: indieSpotlight, offsite, commandWatch, health: () => client.isReady(), square, supporters, leaveGuild: async id => { const g = client.guilds.cache.get(id); if (!g) return false; await g.leave(); return true; }, storage: () => storageReport({ dbPath: cfg.dbPath, backupDir: cfg.backupDir, db }), topgg, twitchReply: twitchChat.canSay, trivia, news, abg, nowPlaying, playtests: playtestRefresh, music, musicGuild, musicRecap, stations, broadcaster, db, itad, rest, codes: { poll: pollCodes }, bundleFeed: { poll: pollBundles }, xposter, drops: { poll: pollDrops }, fx, dm: (id, payload) => discord.sendDm(id, payload), ops, giveaways, tickets, logs, botInfo: aboutInfo, status, djsVersion: DJS_VERSION, botGuilds: id => client.guilds.cache.has(id), guildInvite: async id => {
         const g = client.guilds.cache.get(id);
         if (!g) throw new Error("The bot isn't in that server.");
         const me = g.members.me;

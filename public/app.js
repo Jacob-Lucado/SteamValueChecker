@@ -272,7 +272,7 @@ window.SVC_SITE = envIn => {
   ];
   // Pages that are not tabs themselves but belong to a section: one game's page sits under Deals.
   const HUB_ALIAS = { g: "deals" };
-  const PUBLIC_PAGES = new Set(["links", "keyshop", "fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "find-players", "commands", "guides", "can-i-run", "partners", "creator-studio", "booster", "owner"]);
+  const PUBLIC_PAGES = new Set(["links", "keyshop", "fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "find-players", "commands", "guides", "can-i-run", "partners", "creator-studio", "booster", "owner", "apply"]);
   function pageVisible(id) {
     if (!id) return false; // a subheading, not a page
     const me = state.me;
@@ -1522,6 +1522,16 @@ window.SVC_SITE = envIn => {
   // The About page: the same numbers as the /bot about command in Discord.
   async function statusView() { return (await lazy("StatusUI")).view({ api, app, busy, currentView, h }); }
 
+  async function applyView() { return (await lazy("ApplyUI")).view({ api, app, busy, h, pageHead, toast }); }
+  // Live chat sits on the help pages only, and keeps going while you move between them.
+  const CHAT_PAGES = { help: "Help", support: "Support", commands: "Commands", guides: "Guides", status: "Status", streamify: "Streamify", booster: "Lucado Booster", about: "About" };
+  function chatButton(view) { if (NATIVE || EMBED || ADMIN_MODE) return; if (CHAT_PAGES[view]) lazy("LiveChat").then(l => { if (currentView() === view) l.show(CHAT_PAGES[view]); }).catch(() => {}); else window.LiveChat?.hide(); }
+  /** Asked once, at the top of the page, while applications are open. */
+  function staffAsk() {
+    if (!state.me || !state.me.staffAsk) return null;
+    const box = h("div", { class: "notice staff-ask" }, h("span", { text: "We're looking for people to help run Steam Value Checker. Interested?" })), say = yes => h("button", { type: "button", class: "btn small " + (yes ? "blue" : "gray"), text: yes ? "👍 I'm in" : "👎 No thanks", onclick: async () => { try { const r = await api("/api/apply", { yes }); state.me.staffAsk = false; toast(r.text, "ok"); box.remove(); if (yes && r.ticket) navigate("/support/" + r.ticket); } catch (e) { toast(e.message, "error"); } } });
+    box.append(say(true), say(false)); return box;
+  }
   async function ownerView() { return (await lazy("OwnerUI")).view({ api, app, h, safeHref, state, toast }); }
   async function aboutView() { return (await lazy("AboutUI")).view({ api, app, ext, h, md, safeHref, state }); }
 
@@ -1605,7 +1615,7 @@ window.SVC_SITE = envIn => {
   // Goal bars, server stats and timers for OBS, each with its own link and look, and a live preview that follows every change.
   const overlaysView = () => window.OverlayStudio.view({ h, api, app, state, pageHead, toast, busy, select, field, serverPicker, currentParam, currentView, overlayAssets, giveawayOverlayPanel, streamCardPanel });
 
-  async function supportView() { return (await lazy("SupportUI")).view({ STATUS_ICON, api, app, busy, currentParam, field, h, navigate, pageHead, select, state, ticketSettingsPanel, ticketThread, toast }); }
+  async function supportView() { return (await lazy("SupportUI")).view({ lazy, STATUS_ICON, api, app, busy, currentParam, field, h, navigate, pageHead, select, state, ticketSettingsPanel, ticketThread, toast }); }
 
   function ticketSettingsPanel(d) {
     const scopes = [...(d.ownerSettings ? [{ id: "*", name: "Tickets with no server queue (you, the owner)", ...d.ownerSettings }] : []), ...d.guilds];
@@ -1648,7 +1658,7 @@ window.SVC_SITE = envIn => {
       }) });
       const stars = t.status === "resolved" || t.status === "closed" ? h("div", { class: "row" }, h("span", { class: "muted", text: t.rating ? `Rated ${"⭐".repeat(t.rating)}` : "Was this helpful?" }),
         ...(!t.rating && !d.staff ? [1, 2, 3, 4, 5].map(n => { const b = h("button", { class: "btn gray small shrink", text: "⭐".repeat(n), onclick: () => busy(b, async () => { await api("/api/tickets/rate", { id: t.id, rating: n }); await load(); }) }); return b; }) : [])) : null;
-      const card = d.about ? (await lazy("TicketCard")).make(h, d.about) : null;
+      const card = d.about ? (await lazy("TicketCard")).make(h, d.about, { nudge: state.me?.isOwner ? async () => { try { await api("/api/admin/tickets/nudge", { id: t.id }); toast("Reminder sent to the host.", "ok"); return true; } catch (e) { toast(e.message, "error"); return false; } } : null, open: x => navigate("/support/" + x) }) : null;
       app.replaceChildren(
         pageHead(`#${t.id} ${t.subject}`, `${STATUS_ICON[t.status]} ${t.status}${t.tags.length ? " · " + t.tags.join(", ") : ""}`),
         h("p", {}, h("a", { href: "#/support", text: "← All tickets" })),
@@ -2249,7 +2259,7 @@ window.SVC_SITE = envIn => {
   const indieView = () => window.IndieUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const fortniteView = () => window.FortniteUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const devPanelView = () => window.DevPanel.view({ h, api, app, state, navigate, pageHead, toast, busy });
-  const VIEWS = { town: async () => { location.href = "/town"; app.replaceChildren(pageHead("Hometown", "Taking you to your towns…")); }, links: linksView, streamify: streamifyView, booster: boosterView, owner: ownerView, "link-app": linkAppView, inventory: inventoryView, workshop: workshopView, "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, keyshop: keyShopView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, arcade: arcadeView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
+  const VIEWS = { town: async () => { location.href = "/town"; app.replaceChildren(pageHead("Hometown", "Taking you to your towns…")); }, links: linksView, streamify: streamifyView, booster: boosterView, owner: ownerView, apply: applyView, "link-app": linkAppView, inventory: inventoryView, workshop: workshopView, "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, keyshop: keyShopView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, arcade: arcadeView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
 
   /** Hands the whole page to the LucadoOS desktop: one icon for each section, and every page opens in its own window. */
   function osMount() {
@@ -2271,6 +2281,7 @@ window.SVC_SITE = envIn => {
     if (!route.moveSeen && new URLSearchParams(LOC.search).get("error") === "move") { route.moveSeen = true; setTimeout(() => toast("That move button didn't work. It may have been removed, or the bot needs the Create Invite permission in the new server.", "error"), 400); }
     if (state.restricted || new URLSearchParams(LOC.search).get("error") === "restricted") { state.restricted ||= "Your access to Steam Value Checker has been restricted by the bot owner. You can no longer use the bot or this dashboard. If you think this is a mistake, contact the bot owner."; return showRestricted(); }
     if (!ADMIN_MODE && !NATIVE) { const old = /^#\/(.*)$/.exec(location.hash); if (old) history.replaceState(null, "", "/" + old[1]); }
+    if (outdated && !ADMIN_MODE && !NATIVE && !EMBED && !IN_APP) { outdated = false; location.reload(); return; }
     if (!NATIVE) renderChrome(); else drawHubbar(currentView());
     const view = currentView();
     if (view !== "creator-studio") document.body.classList.remove("studio-on");
@@ -2290,7 +2301,7 @@ window.SVC_SITE = envIn => {
     }
     if (state.me && !EMBED && view !== "connect") { let pend = false; try { pend = localStorage.getItem("svc_connect") === "1"; } catch { /* storage blocked */ } if (pend) { replaceUrl("/connect"); return route(); } }
     if (!view && state.me && !EMBED) { replaceUrl("/home"); return route(); } // signed in, the bare address (and the logo) lands on Home
-    if (!state.me && view !== "help" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && view !== "commands" && view !== "guides" && view !== "can-i-run" && view !== "partners" && view !== "creator-studio" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal" && view !== "streamify" && view !== "booster" && view !== "owner" && view !== "link-app") return landing();
+    if (!state.me && view !== "help" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && view !== "commands" && view !== "guides" && view !== "can-i-run" && view !== "partners" && view !== "creator-studio" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal" && view !== "streamify" && view !== "booster" && view !== "owner" && view !== "apply" && view !== "link-app") return landing();
     if (view === "u" && currentParam()) { publicProfileView(currentParam()); scrollTop0(); return; }
     if (view === "g" && state.me && currentParam()) { gameView(currentParam()); scrollTop0(); return; }
     if (view === "servers" && state.me && currentParam()) { serverDetail(currentParam()); scrollTop0(); return; }
@@ -2303,13 +2314,19 @@ window.SVC_SITE = envIn => {
       if (nb && view !== "home") app.prepend(nb);
       const sn = state.cfg && state.cfg.notice && state.cfg.notice.text ? h("div", { class: "notice site-notice" + (state.cfg.notice.level === "warn" ? " warn" : ""), role: "status", text: state.cfg.notice.text }) : null;
       if (sn) app.prepend(sn);
+      const sa = view !== "apply" ? staffAsk() : null; if (sa) app.prepend(sa);
       const db = discordBanner();
       if (db && view !== "home") app.prepend(db);
     };
     if (started && typeof started.then === "function") started.then(banners, banners); else banners();
+    chatButton(view);
     scrollTop0();
   }
 
+  // A tab left open through an update still runs the old page. It checks now and then, and loads the new one the next time you go somewhere.
+  let build = null, outdated = false;
+  async function checkBuild() { try { const r = await fetch("/api/build", { cache: "no-store" }); if (!r.ok) return; const b = (await r.json()).build; if (build === null) build = b; else if (b !== build && !outdated) { outdated = true; if (ADMIN_MODE) toast("The panel was updated. Refresh the page to get the new version."); } } catch { /* next time */ } }
+  if (!NATIVE && !EMBED) { setTimeout(checkBuild, 4000); setInterval(() => { if (!document.hidden) checkBuild(); }, 180_000); document.addEventListener("visibilitychange", () => { if (!document.hidden && build !== null) checkBuild(); }); }
   let routeSeq = 0;
   // Startup asks for three things in turn. Each gets a time limit and one retry, so one stuck request can't leave the page
   // on the loading screen; if the account itself can't load, the page still opens (signed out) and says so.

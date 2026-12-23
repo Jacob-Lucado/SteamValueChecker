@@ -12,9 +12,11 @@ export function createTicketRoutes(ctx) {
             const mine = db.listTickets({ userId: s.userId, limit: 50 });
             const mgd = s.guilds.filter(isManager);
             const staff = isOwner(s) || mgd.length > 0;
-            const inbox = staff ? db.listTickets({ all: isOwner(s), guildIds: mgd.map(g => g.id), status, q, limit: 100 }) : [];
+            const own = isOwner(s), tab = own && url.searchParams.get("tab") === "staff" ? { tag: "staff-app" } : own ? { not: "staff-app" } : {};
+            const inbox = staff ? db.listTickets({ all: own, guildIds: mgd.map(g => g.id), status, q, limit: 100, ...tab }) : [], more = new Map((own ? await ticketInfo?.names(inbox) ?? [] : []).map(x => [x.id, x]));
             const cut = t => ({ id: t.id, subject: t.subject, status: t.status, assignee_id: t.assignee_id, tags: t.tags, user_id: t.user_id, user_name: t.user_name, guild_id: t.guild_id, updated_at: t.updated_at, created_at: t.created_at, rating: t.rating });
-            return { mine: mine.map(cut), inbox: inbox.map(cut), staff, owner: isOwner(s),
+            return { mine: mine.map(cut), inbox: inbox.map(t => ({ ...cut(t), user_name: more.get(t.id)?.name ?? t.user_name, server: more.get(t.id)?.server ?? null })), staff,
+                desk: own ? { apps: db.listTickets({ all: true, status: "active", tag: "staff-app", limit: 200 }).length, tickets: db.listTickets({ all: true, status: "active", not: "staff-app", limit: 200 }).length, live: db.liveUnread() } : null, owner: isOwner(s),
                 guilds: mgd.map(g => ({ id: g.id, name: g.name, ...settingsView(g.id) })), ownerSettings: isOwner(s) ? settingsView("*") : null };
         },
         "GET /api/tickets/one": async (req, _b, url) => {

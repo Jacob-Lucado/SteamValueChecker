@@ -16,6 +16,7 @@
   }
   const clock = at => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   const dayName = at => { const d = new Date(at), t = new Date(); return d.toDateString() === t.toDateString() ? "Today" : d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }); };
+  const desk = id => ["tickets", "apps", "live", "requests"].includes(id); // rooms that show a list instead of a conversation
   const dmId = (a, b) => "dm:" + [a, b].sort().join(":");
 
   const REACTS = ["👍", "❤️", "😂", "🎉", "👀", "✅", "🙏", "🔥"];
@@ -50,8 +51,8 @@
     const tick = async () => {
       if (!document.getElementById("adm") && !document.querySelector(".adm-os")) { /* keep going: either layout counts */ }
       try {
-        const [c, t, r] = await Promise.all([api("/api/admin/chat/state"), api("/api/admin/chat/tickets").catch(() => null), api("/api/admin/chat/requests").catch(() => null)]);
-        const cur = { unread: c.unread || {}, tickets: new Set((t?.tickets || []).map(x => x.id)), reqs: new Set((r?.requests || []).map(x => x.id)) };
+        const [c, t, r, a, v] = await Promise.all([api("/api/admin/chat/state"), api("/api/admin/chat/tickets").catch(() => null), api("/api/admin/chat/requests").catch(() => null), api("/api/admin/chat/tickets?tab=staff").catch(() => null), api("/api/admin/chat/live").catch(() => null)]);
+        const cur = { unread: c.unread || {}, tickets: new Set((t?.tickets || []).map(x => x.id)), reqs: new Set((r?.requests || []).map(x => x.id)), apps: new Set((a?.tickets || []).map(x => x.id)), chats: Object.fromEntries((v?.chats || []).map(x => [x.id, x.unread])) };
         const names = Object.fromEntries(c.channels.map(x => [x.id, "#" + x.name]));
         if (base) {
           for (const [room, n] of Object.entries(cur.unread)) if (n > (base.unread[room] || 0) && !(live.room === room && document.hasFocus() && !document.hidden)) {
@@ -59,10 +60,12 @@
             ping(mention ? `${l?.name || "Someone"} mentioned you` : dm ? (l?.name || "New message") : `${l?.name || "Someone"} in ${names[room] || room}`, l?.body || "New message", "chat-" + room, room);
           }
           for (const x of t?.tickets || []) if (!base.tickets.has(x.id) && ["open", "waiting"].includes(x.status)) ping(x.bug ? "New bug report" : "New support ticket", x.subject, "tk-" + x.id);
+          for (const x of a?.tickets || []) if (!base.apps.has(x.id) && x.status === "open") ping("Someone wants to join the team", x.user_name || "New application", "ap-" + x.id);
+          for (const x of v?.chats || []) if (x.unread > (base.chats[x.id] || 0) && !(live.room === "live" && document.hasFocus() && !document.hidden)) ping(`${x.name} in live chat`, x.last || "New message", "live-" + x.id);
           for (const x of r?.requests || []) if (!base.reqs.has(x.id) && x.status === "open") ping("New feature request", x.title, "rq-" + x.id);
         }
         base = { ...cur, mentions: c.mentions };
-        const n = Object.entries(cur.unread).filter(([room]) => !prefs.muted.includes(room)).reduce((a, [, v]) => a + v, 0) + (t?.open || 0);
+        const n = Object.entries(cur.unread).filter(([room]) => !prefs.muted.includes(room)).reduce((a, [, v]) => a + v, 0) + (t?.open || 0) + (a?.open || 0) + (v?.waiting || 0);
         setTitleCount(n);
         document.querySelectorAll('[data-badge="chat"]').forEach(b => { b.hidden = !n; b.textContent = String(n); });
       } catch { /* the next tick tries again */ }
@@ -73,7 +76,7 @@
 
   function mount(host, { h, api, toast }) {
     host.classList.add("sc-host");
-    let st = null, room = null, last = 0, timer = 0, replyTo = null, shown = [], busyPoll = false, tkFilter = "active", tkOpen = 0, tkId = 0, rqOpen = 0, editing = null, lastTyped = 0, pending = null;
+    let st = null, room = null, last = 0, timer = 0, replyTo = null, shown = [], busyPoll = false, tkFilter = "active", tkOpen = 0, tkId = 0, rqOpen = 0, lvOpen = 0, apOpen = 0, lvTimer = 0, editing = null, lastTyped = 0, pending = null;
     const side = h("aside", { class: "sc-side" }), people = h("aside", { class: "sc-people" });
     const title = h("div", { class: "sc-title" }), log = h("div", { class: "sc-log", role: "log", "aria-live": "polite" });
     const replyBar = h("div", { class: "sc-replybar", hidden: "" });
@@ -90,7 +93,7 @@
 
     const me = () => st.me;
     const person = key => st.people.find(p => p.key === key) || { key, name: "Someone", role: "staff" };
-    const roomName = () => room === "requests" ? "Feature requests" : room === "tickets" ? "Tickets and bugs" : room.startsWith("dm:") ? "@ " + person(room.slice(3).split(":").find(k => k !== me().key)).name : "# " + room;
+    const roomName = () => room === "requests" ? "Feature requests" : room === "live" ? "Live chat" : room === "apps" ? "Staff app" : room === "tickets" ? "Tickets and bugs" : room.startsWith("dm:") ? "@ " + person(room.slice(3).split(":").find(k => k !== me().key)).name : "# " + room;
     const unreadOf = id => prefs.muted.includes(id) ? 0 : (st.unread[id] || 0);
 
     function drawSide() {
@@ -101,6 +104,7 @@
       side.replaceChildren(h("div", { class: "sc-brand" }, h("b", { text: "Staff chat" }), h("small", { text: "Just the people who run this" }), h("button", { type: "button", class: "sc-gear", title: "Notifications", "aria-label": "Notification settings", text: "🔔", onclick: settings })),
         h("div", { class: "sc-group" }, h("span", { text: "Channels" }), add), ...chans,
         h("div", { class: "sc-group" }, h("span", { text: "Support" })),
+        ...[["live", "● Live chat", lvOpen], ["apps", "🙋 Staff app", apOpen]].map(([id, text, n]) => { const b = h("button", { type: "button", class: "sc-room" + (room === id ? " on" : "") }, h("span", { text }), n ? h("i", { class: "sc-badge", text: String(n) }) : null); b.addEventListener("click", () => open(id)); return b; }),
         (() => { const b = h("button", { type: "button", class: "sc-room" + (room === "tickets" ? " on" : "") }, h("span", { text: "🎫 Tickets and bugs" }), tkOpen ? h("i", { class: "sc-badge", text: String(tkOpen) }) : null); b.addEventListener("click", () => open("tickets")); return b; })(),
         (() => { const b = h("button", { type: "button", class: "sc-room" + (room === "requests" ? " on" : "") }, h("span", { text: "✎ Feature requests" }), rqOpen ? h("i", { class: "sc-badge", text: String(rqOpen) }) : null); b.addEventListener("click", () => open("requests")); return b; })(),
         h("div", { class: "sc-group" }, h("span", { text: "Direct messages" })), ...(dms.length ? dms : [h("p", { class: "muted small sc-nobody", text: "Nobody else here yet." })]));
@@ -114,15 +118,15 @@
       const test = h("button", { type: "button", class: "btn gray small", text: "Send a test", onclick: () => ping("Staff chat", "This is what a notification looks like.", "test") });
       const ask = h("button", { type: "button", class: "btn small", text: "Allow desktop notifications", onclick: () => root.Notification?.requestPermission().then(drawPerm) });
       const pop = h("div", { class: "sc-pop", role: "dialog", "aria-label": "Notification settings" }, h("b", { text: "Notifications" }), row("Desktop notifications", "desk"), row("Play a sound", "sound"), perm,
-        root.Notification && Notification.permission === "default" ? ask : null, h("div", { class: "sc-popbtns" }, room && room !== "tickets" && room !== "requests" ? muteBtn : null, test));
+        root.Notification && Notification.permission === "default" ? ask : null, h("div", { class: "sc-popbtns" }, room && !desk(room) ? muteBtn : null, test));
       wrap.append(pop);
     }
     function drawPeople() {
       const by = (role, label) => { const list = st.people.filter(p => (role === "staff" ? p.role !== "owner" && p.role !== "admin" : p.role === role)); if (!list.length) return []; return [h("div", { class: "sc-group" }, h("span", { text: `${label} · ${list.length}` })), ...list.map(p => h("div", { class: "sc-person" + (p.online ? "" : " off") }, face(p.key, p.name, false), h("span", { text: p.name + (p.key === me().key ? " (you)" : "") }), h("i", { class: "sc-dot" + (p.online ? " on" : ""), "aria-hidden": "true" })))]; };
       people.replaceChildren(h("div", { class: "sc-brand" }, h("b", { text: "People" }), h("small", { text: `${st.people.filter(p => p.online).length} online` })), ...by("owner", "Owner"), ...by("admin", "Admins"), ...by("staff", "Staff"));
     }
-    function drawTitle() { title.replaceChildren(h("b", { text: roomName() }), h("span", { class: "muted small", text: room === "requests" ? "What members are asking for. Set a status and they get told." : room === "tickets" ? "Every support ticket and bug report, answered right here" : room.startsWith("dm:") ? "Only the two of you can see this" : (st.channels.find(c => c.id === room)?.topic || "") }),
-      me().owner && room !== "tickets" && room !== "requests" && !room.startsWith("dm:") && !["general", "support"].includes(room) ? h("button", { type: "button", class: "btn gray small", text: "Delete channel", onclick: async () => { if (!confirm(`Delete #${room} and everything said in it?`)) return; try { await api("/api/admin/chat/channel/delete", { id: room }); await loadState(); open("general"); } catch (e) { toast(e.message); } } }) : null); }
+    function drawTitle() { title.replaceChildren(h("b", { text: roomName() }), h("span", { class: "muted small", text: room === "requests" ? "What members are asking for. Set a status and they get told." : room === "live" ? "People chatting from the site right now" : room === "apps" ? "People who pressed thumbs up. Carry on the conversation here." : room === "tickets" ? "Every support ticket and bug report, answered right here" : room.startsWith("dm:") ? "Only the two of you can see this" : (st.channels.find(c => c.id === room)?.topic || "") }),
+      me().owner && !desk(room) && !room.startsWith("dm:") && !["general", "support"].includes(room) ? h("button", { type: "button", class: "btn gray small", text: "Delete channel", onclick: async () => { if (!confirm(`Delete #${room} and everything said in it?`)) return; try { await api("/api/admin/chat/channel/delete", { id: room }); await loadState(); open("general"); } catch (e) { toast(e.message); } } }) : null); }
 
 
     const chips = m => { const keys = Object.keys(m.reactions || {}); if (!keys.length) return null;
@@ -177,8 +181,8 @@
     attachBtn.addEventListener("click", () => fileIn.click());
     fileIn.addEventListener("change", () => { attach(fileIn.files[0]); fileIn.value = ""; });
     input.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])].find(x => /^(image|video)\//.test(x.type)); if (f) { e.preventDefault(); attach(f); } });
-    main.addEventListener("dragover", e => { if (room !== "tickets" && room !== "requests" && e.dataTransfer?.types?.includes("Files")) e.preventDefault(); });
-    main.addEventListener("drop", e => { const f = e.dataTransfer?.files?.[0]; if (f && room !== "tickets" && room !== "requests") { e.preventDefault(); attach(f); } });
+    main.addEventListener("dragover", e => { if (!desk(room) && e.dataTransfer?.types?.includes("Files")) e.preventDefault(); });
+    main.addEventListener("drop", e => { const f = e.dataTransfer?.files?.[0]; if (f && !desk(room)) { e.preventDefault(); attach(f); } });
     function bubble(m, prev) {
       const mine = m.author === me().key, grouped = prev && prev.author === m.author && m.at - prev.at < 5 * 60_000 && !m.reply;
       const text = h("div", { class: "sc-text" }); if (!m.body) text.hidden = true;
@@ -216,13 +220,13 @@
     const ago = at => { const m = Math.max(1, Math.round((Date.now() - at) / 60000)); return m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; };
     async function tkList() {
       tkId = 0;
-      const r = await api("/api/admin/chat/tickets?status=" + tkFilter); tkOpen = r.open;
+      const apps = room === "apps", r = await api("/api/admin/chat/tickets?status=" + tkFilter + (apps ? "&tab=staff" : "")); if (apps) apOpen = r.open; else tkOpen = r.open;
       const chips = [["active", "Open"], ["resolved", "Resolved"], ["closed", "Closed"]].map(([k, t]) => h("button", { type: "button", class: "sc-chip" + (tkFilter === k ? " on" : ""), text: t, onclick: () => { tkFilter = k; tkList().catch(e => toast(e.message)); } }));
       const rows = r.tickets.map(t => h("button", { type: "button", class: "sc-tkrow", onclick: () => tkView(t.id).catch(e => toast(e.message)) },
-        h("span", { class: "sc-tkico", text: t.bug ? "⚑" : "🎫" }),
+        h("span", { class: "sc-tkico", text: t.bug ? "⚑" : apps ? "🙋" : "🎫" }),
         h("span", { class: "sc-tkmain" }, h("b", { text: t.subject }), h("small", { class: "muted", text: [`#${t.id}`, t.user_name || "someone", t.server, `${ago(t.updated_at)} ago`].filter(Boolean).join(" · ") })),
         t.isNew ? h("i", { class: "sc-badge", text: "new" }) : null, h("span", { class: "sc-st " + t.status, text: t.status })));
-      tk.replaceChildren(h("div", { class: "sc-chips" }, ...chips), ...(rows.length ? rows : [h("p", { class: "muted sc-empty", text: "Nothing here. All caught up." })]));
+      tk.replaceChildren(h("div", { class: "sc-chips" }, ...chips), ...(rows.length ? rows : [h("p", { class: "muted sc-empty", text: apps ? "No applications here yet." : "Nothing here. All caught up." })]));
       drawSide();
       if (tkFilter === "active") api("/api/admin/bugs/seen", {}).catch(() => {});
     }
@@ -237,12 +241,39 @@
       const done = st2 => h("button", { type: "button", class: "btn gray small", text: st2 === "resolved" ? "Mark resolved" : "Close", onclick: async () => { try { await api("/api/admin/tickets/status", { id, status: st2 }); await tkList(); } catch (e) { toast(e.message); } } });
       const canned = (r.canned || []).slice(0, 6).map(c => h("button", { type: "button", class: "sc-chip", title: c.body, text: c.name || c.title || "Canned", onclick: () => { box.value = c.body; box.focus(); } }));
       const open = ["open", "waiting"].includes(t.status);
-      tk.replaceChildren(h("div", { class: "sc-tkhead" }, h("button", { type: "button", class: "btn gray small", text: "← All tickets", onclick: () => tkList().catch(e => toast(e.message)) }),
+      tk.replaceChildren(h("div", { class: "sc-tkhead" }, h("button", { type: "button", class: "btn gray small", text: room === "apps" ? "← All applications" : "← All tickets", onclick: () => tkList().catch(e => toast(e.message)) }),
           h("b", { text: `#${t.id} ${t.subject}` }), h("span", { class: "sc-st " + t.status, text: t.status }), open ? done("resolved") : null, t.status !== "closed" ? done("closed") : null),
         r.about ? h("details", { class: "sc-about", open: "" }, h("summary", { text: "Who this is and what happened" }), root.TicketCard.make(h, r.about, { nudge: async () => { try { await api("/api/admin/tickets/nudge", { id }); toast("Reminder sent to the host."); return true; } catch (e) { toast(e.message); return false; } }, open: x => tkView(x).catch(e => toast(e.message)) })) : null,
         thread, ...(r.errors?.length ? [h("details", { class: "sc-errs" }, h("summary", { text: "Recent bot errors" }), h("pre", { text: r.errors.map(e => `${e.level || "error"} ${e.msg || e.message || JSON.stringify(e)}`).join("\n").slice(0, 1500) }))] : []),
         h("div", { class: "sc-chips" }, ...canned), h("div", { class: "sc-compose" }, box, go));
       const th = tk.querySelector(".sc-tkthread"); th.scrollTop = th.scrollHeight;
+    }
+
+    // ---- live chat with visitors ----
+    let lvFilter = "open";
+    async function lvList() {
+      tkId = 0; clearTimeout(lvTimer); const r = await api("/api/admin/chat/live?status=" + lvFilter); lvOpen = r.waiting; if (room !== "live" || tkId) return;
+      const chips = [["open", "Now"], ["ended", "Ended"]].map(([k, t]) => h("button", { type: "button", class: "sc-chip" + (lvFilter === k ? " on" : ""), text: t, onclick: () => { lvFilter = k; lvList().catch(e => toast(e.message)); } }));
+      const power = me().owner ? h("button", { type: "button", class: "btn gray small", text: r.on ? "Switch live chat off" : "Switch live chat on", onclick: async () => { try { await api("/api/admin/chat/live/power", { on: !r.on }); await lvList(); } catch (e) { toast(e.message); } } }) : null;
+      const rows = r.chats.map(c => h("button", { type: "button", class: "sc-tkrow", onclick: () => lvView(c.id).catch(e => toast(e.message)) }, h("span", { class: "sc-dot" + (c.here ? " on" : ""), title: c.here ? "On the page now" : "Left the page" }),
+        h("span", { class: "sc-tkmain" }, h("b", { text: c.name + (c.user_id || c.name === "Guest" ? "" : " (guest)") }), h("small", { class: "muted", text: [c.last_by === "staff" ? "You: " + c.last : c.last, c.page, `${ago(c.last_at)} ago`].filter(Boolean).join(" · ") })), c.unread ? h("i", { class: "sc-badge", text: String(c.unread) }) : null));
+      tk.replaceChildren(h("div", { class: "sc-chips" }, ...chips, power), r.on ? "" : h("p", { class: "muted small", text: "Live chat is off. The help pages point people to tickets instead." }), ...(rows.length ? rows : [h("p", { class: "muted sc-empty", text: lvFilter === "open" ? "Nobody's chatting right now." : "No finished chats yet." })])); drawSide();
+      lvTimer = setTimeout(() => { if (room === "live" && !tkId && wrap.isConnected) lvList().catch(() => {}); }, 6000);
+    }
+    async function lvView(id) {
+      tkId = "l" + id; const at = tkId; clearTimeout(lvTimer); let last = 0, typed = 0;
+      const r = await api("/api/admin/chat/live/one?id=" + id); if (tkId !== at) return; let c = r.chat;
+      const thread = h("div", { class: "sc-tkthread sc-live", role: "log", "aria-live": "polite" }), hint = h("div", { class: "sc-typing" }), here = h("span", { class: "sc-st" });
+      const box = h("textarea", { class: "sc-input", rows: "2", maxlength: "1000", placeholder: `Message ${c.name}. Enter sends.`, "aria-label": "Message" }), go = h("button", { type: "button", class: "sc-send", text: "➤", "aria-label": "Send" });
+      const put = list => { for (const m of list) if (m.id > last) { last = m.id; const mine = m.role === "staff"; if (m.role === "system") { thread.append(h("p", { class: "muted small sc-sysline", text: m.body })); continue; } const av = h("span", { class: "sc-av", text: (m.name || "?")[0].toUpperCase() }); av.style.setProperty("background", mine ? "#7c6cff" : colorOf(c.who || c.name)); thread.append(h("div", { class: "sc-msg" + (mine ? " mine" : "") }, av, h("div", { class: "sc-body" }, h("div", { class: "sc-meta" }, h("b", { text: m.name || "Someone" }), h("span", { class: "muted small", text: clock(m.at) })), h("div", { class: "sc-bubble" }, richText(h, h("div", { class: "sc-text" }), m.body))))); } if (list.length) thread.scrollTop = thread.scrollHeight; };
+      const mark = x => { c = x.chat; here.textContent = c.status !== "open" ? "ended" : c.here ? "on the page" : "left the page"; here.className = "sc-st " + (c.status !== "open" ? "closed" : c.here ? "open" : "waiting"); hint.textContent = x.typing ? `${c.name} is typing…` : ""; };
+      const next = async () => { if (tkId !== at || room !== "live" || !wrap.isConnected) return; try { const x = await api(`/api/admin/chat/live/one?id=${id}&after=${last}`); if (tkId !== at) return; if (x.messages.some(m => m.id > last && m.role === "user") && document.hidden) ping(`${c.name} in live chat`, x.messages.at(-1).body, "live-" + id); put(x.messages); mark(x); } catch { /* the next try gets it */ } lvTimer = setTimeout(next, document.hidden ? 6000 : 2200); };
+      const say = async () => { const body = box.value.trim(); if (!body) return; go.disabled = true; try { await api("/api/admin/chat/live/send", { id, body }); box.value = ""; clearTimeout(lvTimer); await next(); } catch (e) { toast(e.message); } go.disabled = false; box.focus(); };
+      go.addEventListener("click", say); box.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); say(); } }); box.addEventListener("input", () => { if (Date.now() - typed > 2500) { typed = Date.now(); api("/api/admin/chat/live/typing", { id }).catch(() => {}); } });
+      const act = (text, path, after) => h("button", { type: "button", class: "btn gray small", text, onclick: async () => { try { const x = await api(path, { id }); after?.(x); clearTimeout(lvTimer); await next(); } catch (e) { toast(e.message); } } });
+      tk.replaceChildren(h("div", { class: "sc-tkhead" }, h("button", { type: "button", class: "btn gray small", text: "← All chats", onclick: () => lvList().catch(e => toast(e.message)) }), h("b", { text: c.name + (c.user_id || c.name === "Guest" ? "" : " (guest)") + (c.page ? `, on ${c.page}` : "") }), here, c.user_id && !c.ticket_id ? act("Turn into a ticket", "/api/admin/chat/live/ticket", x => toast(`Now ticket #${x.id}.`)) : null, act("End chat", "/api/admin/chat/live/end")),
+        r.about ? h("details", { class: "sc-about" }, h("summary", { text: "Who this is" }), root.TicketCard.make(h, r.about, {})) : null, thread, hint, h("div", { class: "sc-compose" }, box, go));
+      put(r.messages); mark(r); box.focus(); lvTimer = setTimeout(next, 2200); api("/api/admin/chat/live").then(x => { lvOpen = x.waiting; drawSide(); }).catch(() => {});
     }
 
     const RQ_LABEL = { open: "Open", on_hold: "On hold", planned: "Planned", in_development: "In development", shipped: "Shipped", rejected: "Rejected" };
@@ -258,9 +289,9 @@
       });
       tk.replaceChildren(...(rows.length ? rows : [h("p", { class: "muted sc-empty", text: "No requests yet." })])); drawSide();
     }
-    async function loadState() { st = await api("/api/admin/chat/state"); api("/api/admin/chat/tickets").then(r => { if (tkOpen !== r.open) { tkOpen = r.open; drawSide(); } }).catch(() => {}); api("/api/admin/chat/requests").then(r => { if (rqOpen !== r.open) { rqOpen = r.open; drawSide(); } }).catch(() => {}); drawSide(); drawPeople(); if (room) drawTitle(); }
+    async function loadState() { st = await api("/api/admin/chat/state"); api("/api/admin/chat/tickets").then(r => { if (tkOpen !== r.open) { tkOpen = r.open; drawSide(); } }).catch(() => {}); api("/api/admin/chat/requests").then(r => { if (rqOpen !== r.open) { rqOpen = r.open; drawSide(); } }).catch(() => {}); api("/api/admin/chat/tickets?tab=staff").then(r => { if (apOpen !== r.open) { apOpen = r.open; drawSide(); } }).catch(() => {}); api("/api/admin/chat/live").then(r => { if (lvOpen !== r.waiting) { lvOpen = r.waiting; drawSide(); } }).catch(() => {}); drawSide(); drawPeople(); if (room) drawTitle(); }
     async function load(full) {
-      if (busyPoll || !room || room === "tickets" || room === "requests") return; busyPoll = true;
+      if (busyPoll || !room || desk(room)) return; busyPoll = true;
       try {
         const r = await api("/api/admin/chat/messages?channel=" + encodeURIComponent(room) + (!full && last ? "&after=" + last : ""));
         typingLine.textContent = r.typing?.length ? `${r.typing.slice(0, 2).join(" and ")} ${r.typing.length > 1 ? "are" : "is"} typing…` : "";
@@ -272,8 +303,8 @@
       } finally { busyPoll = false; }
     }
     function open(id) {
-      const isTk = id === "tickets" || id === "requests"; log.hidden = compose.hidden = typingLine.hidden = isTk; tk.hidden = !isTk; if (isTk) replyBar.hidden = true;
-      if (isTk) { room = id; live.room = id; drawSide(); drawTitle(); (id === "requests" ? rqList : tkList)().catch(e => toast(e.message)); return; }
+      const isTk = desk(id); log.hidden = compose.hidden = typingLine.hidden = isTk; tk.hidden = !isTk; if (isTk) replyBar.hidden = true;
+      if (isTk) { room = id; live.room = id; drawSide(); drawTitle(); clearTimeout(lvTimer); tkId = 0; tkFilter = "active"; (id === "requests" ? rqList : id === "live" ? lvList : tkList)().catch(e => toast(e.message)); return; }
       room = id; live.room = id; last = 0; shown = []; replyTo = null; drawReply(); st.unread[id] = 0; drawSide(); drawTitle(); load(true).catch(e => toast(e.message)); input.focus(); }
     async function send() {
       const body = input.value.trim(); if (!body && !(pending && pending.id)) return;
@@ -293,7 +324,7 @@
     timer = setInterval(() => {
       if (!wrap.isConnected) { clearInterval(timer); live.room = null; return; }
       if (document.hidden || !st) return;
-      ticks++; if (room === "tickets" && !tkId && ticks % 4 === 0) tkList().catch(() => {}); if (room === "requests" && ticks % 6 === 0) rqList().catch(() => {}); load(false).catch(() => {}); if (ticks % 6 === 0) loadState().catch(() => {});
+      ticks++; if ((room === "tickets" || room === "apps") && !tkId && ticks % 4 === 0) tkList().catch(() => {}); if (room === "requests" && ticks % 6 === 0) rqList().catch(() => {}); load(false).catch(() => {}); if (ticks % 6 === 0) loadState().catch(() => {});
     }, 2500);
   }
   root.AdminChat = { mount, watch };

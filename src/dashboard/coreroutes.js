@@ -63,6 +63,8 @@ export function createCoreRoutes(ctx) {
 
         ...miscRoutes,
         // The numbers on the Owner page: every update so far, since the first one.
+        // Changes with every update to the site, so an open tab can tell it is out of date.
+        "GET /api/build": async () => ({ build: ctx.buildId?.() ?? "0" }),
         "GET /api/public/owner": async () => {
             const first = Date.parse(CHANGELOG.at(-1).date), x = botInfo ? botInfo() : null;
             return { updates: CHANGELOG.length, days: Math.max(1, Math.round((Date.now() - first) / 86400_000)), servers: x?.servers ?? null, vote: config.clientId ? `https://top.gg/bot/${encodeURIComponent(config.clientId)}/vote` : null };
@@ -94,6 +96,7 @@ export function createCoreRoutes(ctx) {
                 news: u.seen_version === LATEST ? null : LATEST,
                 newsTitle: CHANGELOG[0]?.title ?? null,
                 tour: !u.welcomed,
+                staffAsk: Boolean(ctx.staffApps?.isOn()) && !isOwner(s) && !s.steamOnly && !db.getStaffApp(s.userId),
                 steam: (l => l ? { linked: true, verified: Boolean(l.verified), synced: Boolean(l.synced_at) } : { linked: false })(db.getSteamLink(s.userId)),
                 setup: setupSteps(s, u)
             };

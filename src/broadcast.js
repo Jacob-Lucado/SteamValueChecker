@@ -60,18 +60,18 @@ export function createBroadcaster({ publicUrl = null, db, sendDm, sendChannel, o
     }
 
     /** Starts sending and returns right away; progress is in status(). */
-    function start({ title, body, audience, promo = false, preset = null, mention = "none" }) {
+    function start({ title, body, audience, promo = false, preset = null, mention = "none", custom = null }) {
         if (!AUDIENCES.includes(audience)) throw new UserError("Pick who gets it.");
         if (running) throw new UserError("A broadcast is still going out. Wait for it to finish.");
-        if (promo && !promoPayload) throw new UserError("The advertisement is not available here.");
+        if (promo && !custom && !promoPayload) throw new UserError("The advertisement is not available here.");
         const presetBody = preset ? presetPayload?.(preset) : null;
         if (preset && !presetBody) throw new UserError("That announcement isn't available.");
-        const { t, b } = preset ? { t: presetBody.embeds[0].title, b: "(ready-made announcement)" } : promo ? { t: { studio: "Creator Studio advertisement", arcade: "Game Night Arcade advertisement" }[promo] ?? "FanaticalGrabber advertisement", b: "(advertisement)" } : clean(title, body);
+        const { t, b } = custom ? { t: custom.title, b: "(question with buttons)" } : preset ? { t: presetBody.embeds[0].title, b: "(ready-made announcement)" } : promo ? { t: { studio: "Creator Studio advertisement", arcade: "Game Night Arcade advertisement" }[promo] ?? "FanaticalGrabber advertisement", b: "(advertisement)" } : clean(title, body);
         const base = publicUrl ? String(publicUrl).replace(/\/$/, "") : null;
         // @everyone / @here only ever go on the server-channel copy, never in DMs, and never on the advertisement.
         const ping = !promo && !preset && (mention === "everyone" || mention === "here") ? mention : null;
         const pingBits = ping ? { content: `@${ping}`, allowed_mentions: { parse: ["everyone"] } } : { allowed_mentions: { parse: [] } };
-        const payload = preset ? presetBody : promo ? promoPayload(["studio", "arcade"].includes(promo) ? promo : "grabber") : { embeds: [noticeEmbed(t, b, base)], allowed_mentions: { parse: [] } };
+        const payload = custom ? custom.payload : preset ? presetBody : promo ? promoPayload(["studio", "arcade"].includes(promo) ? promo : "grabber") : { embeds: [noticeEmbed(t, b, base)], allowed_mentions: { parse: [] } };
         const chPayload = promo || preset ? payload : { ...payload, ...pingBits };
         const chGuild = !promo && !preset && guildInfo ? db.broadcastChannelGuilds() : new Map();
         const payloadFor = async cid => {
@@ -84,7 +84,7 @@ export function createBroadcaster({ publicUrl = null, db, sendDm, sendChannel, o
             return { embeds: [embed], ...pingBits };
         };
         const targets = db.broadcastTargets({ promo });
-        const dmIds = audience === "me" ? [ownerId] : audience === "dm" || audience === "both" ? targets.users : [];
+        const dmIds = audience === "me" ? [ownerId] : audience === "dm" || audience === "both" ? targets.users.filter(u => !custom?.skip?.has(u)) : [];
         const chIds = audience === "channels" || audience === "both" ? [...new Set(targets.channels)] : [];
         const total = dmIds.length + chIds.length;
         if (!total) throw new UserError("Nobody to send it to.");

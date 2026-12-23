@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.322", date: "2026-12-22", title: "Live chat with the team", items: [
+        "**Talk to us right on the site:** a chat button now sits on the help pages. Pop it out into its own window if you like.",
+        "**Nobody around?** Leave a message. Sign in first and the answer also comes to your Discord DMs.",
+        "**A cleaner side menu:** new icons, and one section open at a time.",
+    ] },
     { version: "2026.12.321", date: "2026-12-22", title: "Meet the maker", items: [
         "**A page about who makes all this:** every project in one place, with a mask that really spins. Press it.",
         "**Chip in your way:** pick an amount for PayPal, get a supporter pass, or help for free.",

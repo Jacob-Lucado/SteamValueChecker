@@ -2,6 +2,7 @@
 // preview in search and in link cards. Each one gets its own title, description, preview picture and short answers here.
 // The pictures are public/page-<slug>.jpg.
 export const PAGE_SEO = {
+    apply: { noindex: true, title: "Join the team: help run Steam Value Checker", desc: "Steam Value Checker is looking for a few people to help out. One question, thumbs up or thumbs down.", alt: "Join the Steam Value Checker team" },
     owner: {
         title: "Jacob Lucado: the maker of Steam Value Checker and Streamify",
         desc: "Meet Jacob Lucado, the one-man crew behind Steam Value Checker, Streamify, Lucado Booster, Lucado Hotel, Creator Studio and FanaticalGrabber. See the projects, say hi or chip in.",

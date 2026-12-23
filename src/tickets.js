@@ -80,7 +80,7 @@ export function createTicketService({ db, discord, ownerId = null, publicUrl = n
     }
 
     // ---------- open ----------
-    async function open({ userId, userName = null, guildId = null, subject, body, giveawayId = null, context = null, kind = "help", source = null }) {
+    async function open({ userId, userName = null, guildId = null, subject, body, giveawayId = null, context = null, kind = "help", source = null, tags = [] }) {
         const sub = clip(subject, MAX_SUBJECT), text = clip(body, MAX_BODY);
         if (!sub) throw new UserError("Give the ticket a short subject.");
         if (!text) throw new UserError("Describe what you need help with.");
@@ -89,7 +89,7 @@ export function createTicketService({ db, discord, ownerId = null, publicUrl = n
         // Bug reports always go to the bot owner (and show on the Admin page), never to a server's own queue.
         const bug = kind === "bug";
         const routed = !bug && guildId && db.getTicketSettings(guildId).channel_id ? guildId : null;
-        const id = db.createTicket({ user_id: userId, user_name: userName, guild_id: routed, subject: sub, giveaway_id: giveawayId, context: bug || guildId ? { ...(context ?? {}), from_server: guildId ?? null } : context, tags: [...(bug ? ["bug"] : kind === "idea" ? ["idea"] : []), ...(source ? ["app-" + source] : [])] });
+        const id = db.createTicket({ user_id: userId, user_name: userName, guild_id: routed, subject: sub, giveaway_id: giveawayId, context: bug || guildId ? { ...(context ?? {}), from_server: guildId ?? null } : context, tags: [...(bug ? ["bug"] : kind === "idea" ? ["idea"] : []), ...(source ? ["app-" + source] : []), ...tags] });
         if (bug) log(`[bug #${id}] ${sub} (from ${userName ?? userId})`);
         db.addTicketMessage(id, userId, "user", text);
         const t = db.getTicket(id);
