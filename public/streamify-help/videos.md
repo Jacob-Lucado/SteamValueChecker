@@ -32,7 +32,9 @@ The video plays with sound in a small window on your PC, because YouTube wants i
 - song requests from chat, with the viewer's name on it
 - songs from Spotify and SoundCloud too, as long as Pear is open, because it does the searching
 
-A song without a video shows its cover. The video starts where the song is, but some music videos have an extra intro or are cut differently, so the lips can be a little off.
+A song without a video shows its cover. **In step with the music.** The overlay follows the song and catches up by itself after a skip or a pause. A video that's exactly as long as the song goes first, because that one lines up. Some music videos have an extra intro. If that's all there is, move it with the **back** and **ahead** buttons on **Videos** while it plays, and Streamify remembers it for that video.
+
+Rather have the real music video every time? Turn on **Always the real music video**.
 
 Only want the videos viewers send? Turn it off on **Videos**.
 
