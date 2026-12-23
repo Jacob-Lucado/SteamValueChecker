@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
+import { createVault } from "../src/vault.js";
 import { openDb } from "../src/db.js";
 import { createKeyshopRoutes } from "../src/dashboard/keyshoproutes.js";
 import { createKeyShops, nameKey, readRow } from "../src/keyshops.js";
@@ -18,16 +19,17 @@ test("only a key the store calls a key gets through, with its platform and regio
 });
 
 test("each store has its own switch: feeds are read, deals beat official prices, and it all goes away when switched off", async () => {
-    const db = openDb(":memory:"), key = "secretkey123"; let t = Date.now(), dead = false, cjs = "Pending"; const wait = async f => { for (let i = 0; i < 200 && !f(); i++) await new Promise(r => setTimeout(r, 10)); };
+    const db = openDb(":memory:"), key = "0123456789abcdef0123456789abcdef"; let t = Date.now(), dead = false, cjs = "Pending"; const wait = async f => { for (let i = 0; i < 200 && !f(); i++) await new Promise(r => setTimeout(r, 10)); };
     const cols = ["merchant_deep_link", "merchant_product_id", "product_name", "description", "product_type", "in_stock", "search_price", "currency"], csv = rows => [cols.join(","), ...rows.map(r => cols.map(c => `"${String(r[c] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
     const feed = csv([row("hades-ii-steam-global-p7", { product_name: "Hades II", description: 'Says "hi",\nneeds a Steam account' }), row("hades-ii-steam-global-p8", { product_name: "Hades II", search_price: "6.00" }), row("hades-steam-europe-p10", { product_name: "Hades" }), row("other-steam-global-p9", { product_type: "Account" })]);
-    const feed2 = csv([{ merchant_deep_link: "https://www.cjs-cdkeys.com/p/1", merchant_product_id: "1", product_name: "Hades II Steam Key Global", in_stock: "1", search_price: "5.00", currency: "USD" }]);
+    const feed2 = JSON.stringify({ merchant_deep_link: "https://www.cjs-cdkeys.com/p/1", merchant_product_id: "1", product_name: "Hades II Steam Key Global", in_stock: "1", search_price: "5.00", currency: "USD" });
     const list = () => `Advertiser ID,Membership Status,Feed ID,Last Imported,URL\n131686,active,118916,2026-12-22,https://productdata.awin.com/datafeed/download/apikey/${key}/fid/118916/\n30149,${cjs},77,2026-12-22,https://productdata.awin.com/datafeed/download/apikey/${key}/fid/77/\n`;
-    const fetchImpl = async u => { if (dead) throw new Error("no answer from " + u); return new Response(u.includes("/list/") ? list() : gzipSync(u.includes("/77/") ? feed2 : feed)); };
+    const fetchImpl = async u => { if (dead) throw new Error("no answer from " + u); return new Response(u.includes("feedList") ? list() : gzipSync(u.includes("/77/") ? feed2 : feed)); };
     const fx = { toUsd: async (n, c) => c === "GBP" ? n * 1.25 : n, fromUsd: async n => n };
     const deal = (price, id) => ({ id, deals: [{ shop: { id: 61, name: "Steam" }, price: { amount: price, currency: "USD" }, regular: { amount: 30, currency: "USD" }, url: "https://s.test" }] });
     const itad = { getDealsPool: async () => [{ id: "g1", title: "Hades II" }, { id: "g2", title: "Nothing" }], getPrices: async ids => new Map(ids.map(id => [id, deal(20, id)])) };
-    const k = createKeyShops({ db, fx, itad, key, fetchImpl, now: () => t }), st = id => k.state().stores.find(x => x.id === id);
+    const vault = createVault("a-long-enough-secret"), k = createKeyShops({ db, fx, itad, vault, fetchImpl, now: () => t }), st = id => k.state().stores.find(x => x.id === id);
+    await assert.rejects(k.setKey("hello"), /no feed key/); assert.equal(k.state().ready, false); await k.setKey(`https://ui.awin.com/productdata-darwin-download/publisher/3164574/${key}/1/feedList`); assert.equal(k.state().ready, true); assert.ok(!db.getMeta("keyshops:key").includes(key), "kept encrypted"); assert.equal(createKeyShops({ db, fx, vault }).state().ready, true, "still there after a restart");
     assert.equal(k.open(), false); await k.refresh(); assert.equal(st("cjs").info.joined, false); assert.equal(st("k4g").info.joined, true); assert.equal(k.open(), false, "being accepted doesn't switch anything on");
     k.set("k4g", true); await wait(() => k.open()); const r = st("k4g").info; assert.deepEqual([r.rows, r.keys, r.skipped.account], [4, 3, 1]);
     assert.deepEqual((await k.search("hades")).items.map(x => [x.id, x.price, x.region]), [["k4g-10", 10, "Europe only"], ["k4g-8", 7.5, "Works everywhere"], ["k4g-7", 10, "Works everywhere"]]); assert.equal((await k.search("100%_")).items.length, 0);

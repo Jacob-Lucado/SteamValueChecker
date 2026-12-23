@@ -1395,12 +1395,17 @@
         // The Key shop: one switch for each partner store, and what its feed held the last time
         const ksPanel = ks && (() => {
           const box = h("div", { class: "panel" }), n = v => Number(v || 0).toLocaleString();
+          const keyBox = send => {
+            const inp = h("input", { type: "password", autocomplete: "off", maxlength: "400", placeholder: "https://ui.awin.com/productdata-darwin-download/…", "aria-label": "Address from Awin" }), go = h("button", { class: "btn small", type: "button", text: "Save and open the shop" });
+            go.addEventListener("click", () => send(go, { key: inp.value }, "Saved. The first list takes a few minutes."));
+            return h("div", {}, h("p", {}, h("b", { text: "One paste left. " }), "In Awin, open Toolbox, then Create-a-Feed. Copy the whole address near the top, the one that ends in feedList, and paste it here. It's checked with Awin and kept encrypted."), h("div", { class: "row" }, inp, go));
+          };
           const draw = k => {
             const send = (btn, body, said) => busy(btn, async () => { draw(await api("/api/admin/keyshops", body)); toast(said); });
             const re = h("button", { class: "btn gray small", type: "button", text: "Read the feeds now" }); re.addEventListener("click", () => send(re, { refresh: true }, "Reading them. Open this page again in a few minutes."));
             box.replaceChildren(h("h3", { text: "Key shop" }),
               h("p", { class: "muted", text: "Your partner stores on Awin, on the Key shop page under Deals. People can search, see today's deals and check their wishlist. It never touches your prices, alerts or deal posts, and accounts and gifts are left out." }),
-              k.ready ? null : h("p", {}, h("b", { text: "One step left: " }), "add your Awin feed key in Fly as a secret named ", h("code", { text: "AWIN_FEED_KEY" }), ". You'll find it in Awin under Toolbox, Create-a-Feed: it's the long code after \"apikey/\" in the address."),
+              k.ready ? null : keyBox(send),
               ...k.stores.map(st => {
                 const i = st.info, no = i?.skipped ?? {}, wait = !st.on && i && i.joined === false;
                 const sw = h("button", { class: "btn small" + (st.on ? " gray" : ""), type: "button", text: st.on ? "Turn off" : "Turn on" }); sw.disabled = !k.ready || wait; sw.addEventListener("click", () => send(sw, { store: st.id, on: !st.on }, st.on ? st.name + " is off." : st.name + " is on. The first list takes a few minutes."));

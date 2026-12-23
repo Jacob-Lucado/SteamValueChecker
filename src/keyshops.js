@@ -121,13 +121,39 @@ export function csvReader(onRow) {
     };
 }
 
+/** The same for Awin's newer feeds, which have one JSON object on each line. */
+function jsonReader(onRow) {
+    let left = "", head = null; const flat = v => v == null ? "" : typeof v === "object" ? Object.values(v).map(flat).filter(Boolean).join(" ") : String(v);
+    const line = l => { if (!l.trim()) return; let o; try { o = JSON.parse(l); } catch { return; } const r = {}; for (const [k, v] of Object.entries(o)) r[k.toLowerCase().replace(/^g:/, "").replace(/[\s-]+/g, "_")] = flat(v).trim(); head ??= Object.keys(r); onRow(r); };
+    return { get head() { return head; }, push(t) { const p = (left + t).split("\n"); left = p.pop(); p.forEach(line); }, finish() { line(left); left = ""; } };
+}
+
 const awin = u => { try { const x = new URL(u); return x.protocol === "https:" && /(^|\.)awin\.com$/i.test(x.hostname) ? x.href : null; } catch { return null; } };
 
-export function createKeyShops({ db, fx, itad = null, key = "", fetchImpl = globalThis.fetch, now = () => Date.now(), log = () => {} }) {
+export function createKeyShops({ db, fx, itad = null, key: envKey = "", vault = null, fetchImpl = globalThis.fetch, now = () => Date.now(), log = () => {} }) {
+    // pasted in Admin and kept encrypted, or a secret on the server
+    let key = envKey || (vault && db.getMeta("keyshops:key") ? vault.decrypt(db.getMeta("keyshops:key")) : "") || "";
     const hide = x => String(x ?? "").replaceAll(key || "\u0000", "…"), ids = Object.keys(STORES); let busy = false, tried = 0;
     const on = id => db.getMeta(`keyshops:on:${id}`) === "1", gen = id => Number(db.getMeta(`keyshops:gen:${id}`)) || 0;
     const info = id => { try { return JSON.parse(db.getMeta(`keyshops:info:${id}`) || "null"); } catch { return null; } }, note = (id, x) => db.setMeta(`keyshops:info:${id}`, JSON.stringify({ ...(info(id) ?? {}), ...x }));
     async function text(url) { const r = await fetchImpl(url, { signal: AbortSignal.timeout(60_000) }); if (!r.ok) throw new Error(`Awin answered ${r.status}.`); const b = Buffer.from(await r.arrayBuffer()); return (b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString("utf8"); }
+
+    /** Awin's list of the feeds we can use. It has moved to a new address, and the old one is still asked if that fails. */
+    async function feedList(k) {
+        let bad = null;
+        for (const url of [`https://ui.awin.com/productdata-darwin-download/publisher/${PUBLISHER}/${encodeURIComponent(k)}/1/feedList`, `https://productdata.awin.com/datafeed/list/apikey/${encodeURIComponent(k)}`]) {
+            try { const rows = [], csv = csvReader(r => rows.push(r)); csv.push(await text(url)); csv.finish(); if (csv.head?.includes("advertiser_id") && csv.head.includes("url")) return rows.filter(r => ids.some(id => STORES[id].advertiser === r.advertiser_id)); bad = new Error("Awin didn't send a feed list back. The key may be wrong."); }
+            catch (err) { bad ??= err; }
+        }
+        throw bad;
+    }
+    /** Takes the key, or the whole address Awin shows it in. Checks it with Awin before keeping it. */
+    async function setKey(pasted) {
+        const k = /\b[0-9a-f]{32}\b/i.exec(String(pasted ?? ""))?.[0]; if (!k) throw new Error("There's no feed key in that. Copy the whole address from Awin's Create-a-Feed page.");
+        if (!vault) throw new Error("This server has nowhere safe to keep it. Add it in Fly as AWIN_FEED_KEY instead.");
+        try { await feedList(k); } catch (err) { throw new Error(String(err.message).replaceAll(k, "…")); }
+        db.setMeta("keyshops:key", vault.encrypt(k)); key = k;
+    }
 
     /** Reads one store's feed into a fresh list, then swaps it in. */
     async function read(id, feed) {
@@ -135,10 +161,10 @@ export function createKeyShops({ db, fx, itad = null, key = "", fetchImpl = glob
         const res = await fetchImpl(url, { signal: AbortSignal.timeout(15 * 60_000) }); if (!res.ok || !res.body) throw new Error(`Awin answered ${res.status}.`);
         const g = Math.max(now(), ...ids.map(gen)) + 1, n = { rows: 0, keys: 0 }, no = {}; let batch = [], bytes = 0;
         const save = () => { if (batch.length) db.keyshopAdd(g, batch); batch = []; };
-        const csv = csvReader(r => { n.rows++; const k = readRow(r, id); if (k.no) { no[k.no] = (no[k.no] ?? 0) + 1; return; } if (!k.key) return; n.keys++; batch.push(k); });
+        const onRow = r => { n.rows++; const k = readRow(r, id); if (k.no) { no[k.no] = (no[k.no] ?? 0) + 1; return; } if (!k.key) return; n.keys++; batch.push(k); }; let csv = csvReader(onRow), begun = false;
         const dec = new StringDecoder("utf8"), it = res.body[Symbol.asyncIterator](), first = await it.next(), chunk = first.value ? Buffer.from(first.value) : Buffer.alloc(0);
         async function* whole() { yield chunk; for (;;) { const x = await it.next(); if (x.done) return; yield Buffer.from(x.value); } }
-        async function take(b) { bytes += b.length; if (bytes > MAX_BYTES) throw new Error("The feed is far bigger than expected."); csv.push(dec.write(b)); if (batch.length >= 500) save(); await new Promise(r => setImmediate(r)); }
+        async function take(b) { bytes += b.length; if (bytes > MAX_BYTES) throw new Error("The feed is far bigger than expected."); const t = dec.write(b); if (!begun && t.trim()) { begun = true; if (t.trimStart()[0] === "{") csv = jsonReader(onRow); } csv.push(t); if (batch.length >= 500) save(); await new Promise(r => setImmediate(r)); }
         if (chunk[0] === 0x1f && chunk[1] === 0x8b) await pipeline(Readable.from(whole()), createGunzip(), async s => { for await (const b of s) await take(b); });
         else for await (const b of whole()) await take(b);
         csv.push(dec.end()); csv.finish(); save(); if (!n.rows) throw new Error("The feed came back empty.");
@@ -149,8 +175,7 @@ export function createKeyShops({ db, fx, itad = null, key = "", fetchImpl = glob
     async function refresh({ force = false } = {}) {
         if (busy || !key) return; busy = true; tried = now();
         try {
-            const feeds = []; const list = csvReader(r => { if (ids.some(id => STORES[id].advertiser === r.advertiser_id)) feeds.push(r); });
-            list.push(await text(`https://productdata.awin.com/datafeed/list/apikey/${encodeURIComponent(key)}`)); list.finish();
+            const feeds = await feedList(key);
             for (const id of ids) {
                 const st = STORES[id], mine = feeds.filter(f => f.advertiser_id === st.advertiser), joined = mine.filter(f => !f.membership_status || /^(active|joined)$/i.test(f.membership_status));
                 const feed = joined.find(f => f.feed_id === st.feed) ?? joined.filter(f => /^(en|english)?$/i.test(f.language ?? "")).sort((a, b) => (Number(b.no_of_products) || 0) - (Number(a.no_of_products) || 0))[0] ?? joined[0]; note(id, { joined: joined.length > 0 });
@@ -196,7 +221,7 @@ export function createKeyShops({ db, fx, itad = null, key = "", fetchImpl = glob
         return `https://www.awin1.com/cread.php?${new URLSearchParams({ awinmid: STORES[k.store].advertiser, awinaffid: PUBLISHER, clickref: "keyshop", ued: k.url })}`;
     }
     return {
-        find, search, deals, go, refresh, byId: id => db.keyshopById(gens(), id), open: () => ids.some(live),
+        find, search, deals, go, refresh, setKey, byId: id => db.keyshopById(gens(), id), open: () => ids.some(live),
         stores: () => ids.filter(live).map(id => ({ id, name: STORES[id].name, official: STORES[id].official })),
         // with nothing on, it still looks at Awin's list now and then, to see who has said yes
         tick: () => { if (now() - tried > EVERY) return refresh(); },

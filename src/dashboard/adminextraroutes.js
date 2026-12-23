@@ -176,7 +176,11 @@ export function createAdminExtraRoutes(ctx) {
         "POST /api/admin/keyshops": async (req, body) => {
             if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can do this.");
             if (!ctx.keyShops) throw new HttpError(503, "Key shops aren't set up here.");
-            if (body.on && !ctx.keyShops.state().ready) throw new HttpError(400, "Add the AWIN_FEED_KEY secret in Fly first.");
+            if (body.key !== undefined) {
+                try { await ctx.keyShops.setKey(String(body.key).slice(0, 400)); } catch (err) { throw new HttpError(400, err.message); }
+                ctx.keyShops.set("k4g", true); return ctx.keyShops.state();
+            }
+            if (body.on && !ctx.keyShops.state().ready) throw new HttpError(400, "Add your Awin feed key first.");
             if (body.refresh) void ctx.keyShops.refresh({ force: true }); else ctx.keyShops.set(String(body.store ?? ""), Boolean(body.on));
             return ctx.keyShops.state();
         },
