@@ -32,6 +32,7 @@ import { DiscordApiError } from "./discord.js";
 import { createCommunityDash, CommunityError } from "./communitydash.js";
 import { createModDash, ModDashError } from "./moddash.js";
 import { HttpError } from "./http.js";
+import { createAppAuth, APP_NEXT } from "./appauth.js";
 import { createOverlayRoutes } from "./overlayroutes.js";
 import { createAdminRoutes } from "./adminroutes.js";
 import { createCoreRoutes, createInsightRoutes } from "./coreroutes.js";
@@ -918,6 +919,12 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
             if (req.method === "POST" && !auditedReq.has(req)) { auditedReq.add(req); try { db.logAudit({ actor: s.userId, action: "admin-action", target: path, detail: "panel user " + (access.label || s.username) }); } catch { /* best effort */ } }
             return { ...s, userId: config.ownerId, steamOnly: false, viaSub: s.userId, adminOnly: true };
         }
+        if (s.app) {
+            // The phone app stays signed in for months, so it never opens the admin panel, and what someone may manage in a server isn't trusted past a week.
+            if (/^\/api\/admin\//.test(path)) throw new HttpError(403, "The admin panel is only on the website.");
+            db.touchUser(s.userId);
+            return now() - (s.since ?? 0) > SESSION_MS ? { ...s, guilds: s.guilds.map(g => ({ ...g, owner: false, permissions: "0" })) } : s;
+        }
         if (s.subAdmin) return s;
         if (s.userId) db.touchUser(s.userId);
         return s;
@@ -1413,6 +1420,10 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
         send(res, 302, "", { Location: rest.authorizeUrl(state, { connections: true }) });
     }
 
+    // Signing in for the phone app: the last stop is the page that hands the sign-in over.
+    const appAuth = createAppAuth({ json, live: softSession, now, origin, readJson, send, setNext: (res, v) => setCookie(res, NEXT_COOKIE, v, 900), startSession });
+    const backToApp = (req, res) => { const m = APP_NEXT.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (!m) return false; setCookie(res, NEXT_COOKIE, "", 0); send(res, 302, "", { Location: `/auth/app?c=${m[1]}` }); return true; };
+
     async function callback(req, res, url) {
         const state = url.searchParams.get("state");
         const linked = linkedStates.delete(state);
@@ -1428,7 +1439,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
         if (kt) { steamKnown.delete(kt); setCookie(res, STEAM_KNOWN_COOKIE, "", 0); }
         if (ok && !code && known && known.exp > now()) {
             startSession(res, { userId: known.user.discord_id, username: known.user.uname || "Steam player", avatar: known.user.avatar || null, guilds: [], steamOnly: true });
-            return send(res, 302, "", { Location: "/#/steam" });
+            return backToApp(req, res) || send(res, 302, "", { Location: "/#/steam" });
         }
         if (!ok || !code) return send(res, 302, "", { Location: "/?error=login" });
 
@@ -1466,7 +1477,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
         if (pend && pend.exp > now()) {
             db.setSteamLink(who.user.id, pend.steamid, { verified: true });
             db.setSteamWho(who.user.id, name, avatar);
-            if (!linked) return send(res, 302, "", { Location: "/#/steam?linked=1" });
+            if (!linked) return backToApp(req, res) || send(res, 302, "", { Location: "/#/steam?linked=1" });
         }
         if (db.getSteamLink(who.user.id)?.verified) db.setSteamWho(who.user.id, name, avatar); // keep the Steam sign-in's name and picture fresh
         if (linked) {
@@ -1478,6 +1489,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
             catch (err) { log(`Could not link Discord roles for a Steam sign-in (${err.status ?? err.name})`, "warn"); return send(res, 302, "", { Location: "/#/steam?roles=failed" }); }
             return send(res, 302, "", { Location: "/#/steam?roles=1" });
         }
+        if (backToApp(req, res)) return;
         if (cookies(req)[NEXT_COOKIE] === "admin") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: adminHome }); }
         if (cookies(req)[NEXT_COOKIE] === "indie") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/indie/submit" }); }
         if (cookies(req)[NEXT_COOKIE] === "music") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: musicHome }); }
@@ -2084,6 +2096,8 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
             if (key === "GET /auth/twitch") return await twitchStart(req, res);
             { const mv = req.method === "GET" && /^\/move\/([A-Za-z0-9_-]{8,20})$/.exec(url.pathname); if (mv) return await moveStart(req, res, mv[1]); }
             if (key === "GET /auth/linked") return await linkedStart(req, res);
+            if (key === "GET /auth/app") return appAuth.start(req, res, url);
+            if (key === "POST /auth/app/token") return await appAuth.finish(req, res);
             if (key === "GET /auth/steam") return await steamLogin(req, res);
             if (key === "GET /auth/steam/return") return await steamReturn(req, res, url);
             if (key === "POST /auth/logout") { checkWrite(req); return logout(req, res); }

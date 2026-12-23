@@ -347,6 +347,14 @@ export function createCoreRoutes(ctx) {
         },
 
 
+        // Games by name, for the app's search box
+        "GET /api/gamefind": async (req, _b, url) => {
+            const s = session(req), q = String(url.searchParams.get("q") ?? "").trim().slice(0, 80);
+            if (q.length < 2) return { games: [] };
+            const mine = new Set(db.listItems(s.userId).map(i => i.itad_id)), own = new Set(db.listLibrary(s.userId).map(i => i.itad_id));
+            const found = await itad.searchGames(q, 12).catch(() => { throw new HttpError(502, "The game search didn't answer. Try again in a moment."); });
+            return { games: found.map(g => ({ ...g, wishlist: mine.has(g.id), owned: own.has(g.id) })) };
+        },
         "GET /api/regions": async (req, _b, url) => {
             const s = session(req);
             cooldown(s.userId, "regions");

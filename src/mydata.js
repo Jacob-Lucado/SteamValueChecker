@@ -61,6 +61,8 @@ export const CLEAR = [
 /** "Chrome on Windows" from a user agent, for the list of places you're signed in. */
 export function deviceName(ua = "") {
     ua = String(ua);
+    const app = /^SteamValueChecker-Android\/[\d.]+ \(([^;)]{1,40})/.exec(ua);
+    if (app) return { name: `The app on ${app[1].trim()}`, kind: "phone" };
     const browser = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : null;
     const os = /iPhone|iPad/.test(ua) ? (/iPad/.test(ua) ? "iPad" : "iPhone") : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "Chromebook" : /Linux/.test(ua) ? "Linux" : null;
     const kind = /Mobile|iPhone|Android/.test(ua) ? "phone" : "computer";

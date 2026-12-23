@@ -3534,3 +3534,8 @@ svg.chart { max-height: 340px; }
 .faq-item { border-bottom: 1px solid var(--line); } .faq-item summary { padding: 14px 4px; cursor: pointer; font-weight: 650; color: var(--white); overflow-wrap: anywhere; } .faq-item[open] summary { color: var(--accent); }
 .faq-a { padding: 0 4px 16px 20px; } .faq-a p { margin: 0 0 10px; max-width: 72ch; line-height: 1.6; overflow-wrap: anywhere; } .faq-a .row { margin-top: 12px; } .faq-share { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; }
 .faq-vote { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+/* the page that hands a sign-in to the phone app */
+.app-signin { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.app-signin .panel { max-width: 420px; text-align: center; padding: 30px 24px; }
+.app-signin h1 { margin: 12px 0 6px; }
+.app-signin .btn { display: inline-block; padding: 13px 28px; font-size: 1.05rem; margin: 10px 0; }
