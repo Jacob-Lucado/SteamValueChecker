@@ -24,7 +24,9 @@ DROP TABLE IF EXISTS keyshop_keys;
 `;
 export const keyshopStore = ({ all }) => ({
     /** The games members want most, to look for deals on. Only the names, never whose list they came from. */
-    keyshopWanted: limit => all("SELECT itad_id AS id, MAX(title) AS title, COUNT(*) AS n FROM items GROUP BY itad_id ORDER BY n DESC LIMIT ?", limit).map(r => ({ ...r }))
+    keyshopWanted: limit => all("SELECT itad_id AS id, MAX(title) AS title, COUNT(*) AS n FROM items GROUP BY itad_id ORDER BY n DESC LIMIT ?", limit).map(r => ({ ...r })),
+    /** The regions members picked, most used first. */
+    keyshopUsed: () => all("SELECT region AS r FROM users GROUP BY region ORDER BY COUNT(*) DESC LIMIT 8").map(x => x.r)
 });
 
 export const PLATFORMS = { steam: "Steam", gog: "GOG", "ea-app": "EA app", "ubisoft-connect": "Ubisoft Connect", epic: "Epic Games", "epic-games": "Epic Games", "battle-net": "Battle.net", rockstar: "Rockstar", xbox: "Xbox", playstation: "PlayStation", nintendo: "Nintendo" };
@@ -155,7 +157,7 @@ export function createKeyShops({ db, file, fx, itad = null, key: envKey = "", va
     /** Looks at Awin's list of feeds, notes which stores have accepted us, and reads the ones that are on: the feeds for
      *  every region we know, when they have something new. */
     async function refresh({ force = false } = {}) {
-        if (busy || !key) return; busy = true; tried = now();
+        if (busy || !key) return; busy = true; tried = now(); let warm = false;
         try {
             const feeds = await feedList(key);
             for (const id of ids) {
@@ -173,9 +175,11 @@ export function createKeyShops({ db, file, fx, itad = null, key: envKey = "", va
                 if (need.size) for (const fid of Object.keys(l.feeds)) if (!need.has(fid)) delete l.feeds[fid];
                 db.setMeta(`keyshops:lists:${id}`, JSON.stringify(l)); note(id, { at: now(), error: bad });
             }
-            await file.keep(active());
+            await file.keep(active()); warm = true;
         } catch (err) { const e = hide(err.message); for (const id of ids) if (on(id)) note(id, { at: now(), error: e }); log(e); }
         finally { busy = false; }
+        // have the lists ready for the regions members use, so nobody waits for the first one
+        if (warm) for (const region of db.keyshopUsed().filter(x => Object.hasOwn(MONEY, x))) await deals({ region, currency: MONEY[region] }).catch(() => {});
     }
     // the list to use for a region: its own, or US dollars when the store has none for it. Old ones don't count
     const listOf = (id, region) => { if (!on(id)) return null; const l = lists(id), ok = f => f && f.keys > 0 && now() - f.seen < FRESH ? f : null; return ok(l.feeds[l.use[region]]) ?? ok(l.feeds[l.use.US]) ?? Object.values(l.feeds).find(ok) ?? null; };
@@ -207,13 +211,14 @@ export function createKeyShops({ db, file, fx, itad = null, key: envKey = "", va
     const best = new Map();
     async function deals({ region = "US", currency = "USD", store = "", platform = "steam", everywhere = false } = {}) {
         const console = CONSOLES.has(platform), name = [region, store, platform, everywhere].join(":"), hit = best.get(name); if (hit && now() - hit.at < 3 * 3600_000) return hit.list; if (!itad) return [];
-        const games = new Map(); for (const g of db.keyshopWanted(1500)) games.set(g.id, g.title); for (const g of await itad.getDealsPool({ country: region, pages: 3 }).catch(() => [])) games.set(g.id, g.title);
+        const games = new Map(), want = new Map(); for (const g of db.keyshopWanted(1500)) { games.set(g.id, g.title); want.set(g.id, g.n); } for (const g of await itad.getDealsPool({ country: region, pages: 3 }).catch(() => [])) games.set(g.id, g.title);
         const g = [...here(region, store).keys()], opt = { platform, regions: worksIn(region, everywhere) }, has = [...games].filter(([, t]) => file.find(g, nameKey(t), opt).length).slice(0, 400); if (!has.length) return [];
         // nobody we ask knows console prices, so there's nothing to beat: the most wanted games, as they are
         if (console) { const list = []; for (const [id, title] of has.slice(0, 120)) { const k = await find(title, Infinity, { region, currency, store, platform, everywhere }); if (k) list.push({ ...k, was: null, title, game: id, currency }); } best.set(name, { at: now(), list }); return list; }
         const prices = await itad.getPrices(has.map(([id]) => id), region), list = [];
         for (const [id, title] of has) { const s = summarize(prices.get(id), {}); if (!(s?.best?.price > 0)) continue; const k = await find(title, s.best.price, { region, currency: s.currency || currency, store, platform, everywhere }); if (k && k.was - k.price >= 1) list.push({ ...k, title, game: id, shop: s.best.shop, currency: s.currency || currency, off: Math.round((1 - k.price / k.was) * 100) }); }
-        list.sort((a, b) => b.off - a.off); if (best.size > 150) best.clear(); best.set(name, { at: now(), list: list.slice(0, 120) }); return best.get(name).list;
+        // money saved counts most, then how many people want the game, so a 40 cent key nobody asked for isn't on top
+        const score = k => (k.was - k.price) * (1 + Math.log2(1 + (want.get(k.game) ?? 0))) * (0.5 + k.off / 200); list.sort((a, b) => score(b) - score(a)); if (best.size > 150) best.clear(); best.set(name, { at: now(), list: list.slice(0, 120) }); return best.get(name).list;
     }
     /** Where a click goes: the store's page for that key, through Awin. */
     const byId = (id, region = "US") => file.byId([...here(region).keys()], id);

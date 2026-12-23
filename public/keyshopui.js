@@ -12,6 +12,8 @@
     const lock = select([["", "Any key that works there"], ["1", "Only keys that work everywhere"]], "");
     platform.setAttribute("aria-label", "Platform"); region.setAttribute("aria-label", "Region"); lock.setAttribute("aria-label", "Region locks");
     const storeSel = select([["", "Every store"]], ""), note = h("div"), out = h("div", { "aria-live": "polite" }), grid = h("div", { class: "ks-grid" }), coin = h("p", { class: "muted small" });
+    const sort = select([["best", "Best deals"], ["off", "Biggest discount"], ["price", "Lowest price"], ["name", "Name (A-Z)"]], "best"); sort.setAttribute("aria-label", "Sort the deals");
+    const order = l => sort.value === "off" ? [...l].sort((a, b) => (b.off || 0) - (a.off || 0)) : sort.value === "price" ? [...l].sort((a, b) => a.price - b.price) : sort.value === "name" ? [...l].sort((a, b) => a.title.localeCompare(b.title)) : l;
     const filters = () => ({ region: region.value, platform: platform.value, everywhere: lock.value, store: storeSel.value }); storeSel.hidden = true; storeSel.setAttribute("aria-label", "Store"); let turn = 0, page = 0, wait = 0;
 
     function item(k, cur, o) {
@@ -44,13 +46,13 @@
           if (d.stores.length > 1 && storeSel.options.length === 1) { for (const x of d.stores) storeSel.append(h("option", { value: x.id, text: x.name })); storeSel.hidden = false; }
         }
         if (me !== turn) return;
-        let shown = 0; const more = h("button", { class: "btn gray", type: "button", text: "Show more" }), add = () => { grid.append(...d.items.slice(shown, shown + 24).map(k => item(k, k.currency || d.currency, k.was ? asGame(k) : null))); shown += 24; more.hidden = shown >= d.items.length; };
+        d.items = order(d.items); let shown = 0; const more = h("button", { class: "btn gray", type: "button", text: "Show more" }), add = () => { grid.append(...d.items.slice(shown, shown + 24).map(k => item(k, k.currency || d.currency, k.was ? asGame(k) : null))); shown += 24; more.hidden = shown >= d.items.length; };
         more.addEventListener("click", add); grid.replaceChildren(); add();
         out.replaceChildren(...(d.items.length ? [h("h2", { text: d.items[0].was ? "Today's deals" : "Popular games" }), h("p", { class: "muted small", text: `${platform.value ? platform.selectedOptions[0].textContent + " keys" : "Keys"} that work ${lock.value ? "everywhere" : "in " + place}` + (d.items[0].was ? ", and cost less than every official PC store there right now." : ". There are no official console prices to compare with, so these are the cheapest keys for games people want most.") }), grid, more] : [h("div", { class: "empty", text: `No ${platform.value ? platform.selectedOptions[0].textContent + " " : ""}key for ${place} beats the official stores right now. Try another platform, or search for a game.` })]));
       } catch (e) { if (me === turn) out.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
     }
     async function search(more) {
-      const q = box.value.trim(), me = ++turn; if (q.length < 2) return home(me);
+      const q = box.value.trim(), me = ++turn; sort.hidden = q.length > 1; if (q.length < 2) return home(me);
       page = more ? page + 1 : 0; if (!more) { grid.replaceChildren(); out.replaceChildren(h("p", { class: "muted", text: "Searching…" })); }
       try {
         const d = await api("/api/public/keyshop?" + new URLSearchParams({ q, ...filters(), page: String(page) })); if (me !== turn) return;
@@ -61,7 +63,7 @@
       } catch (e) { if (me === turn) out.replaceChildren(h("div", { class: "notice warn", text: e.message })); }
     }
     box.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(() => search(), 350); });
-    for (const s of [region, platform, lock, storeSel]) s.addEventListener("change", () => search());
+    for (const s of [region, platform, lock, storeSel, sort]) s.addEventListener("change", () => search());
 
     const mine = h("button", { class: "btn blue", type: "button", text: "Check my wishlist" });
     mine.addEventListener("click", () => busy(mine, async () => {
@@ -72,7 +74,7 @@
 
     app.replaceChildren(pageHead("Key shop", "Today's deals and a search over our partner stores, next to the best official price."),
       note,
-      h("div", { class: "ks-bar" }, box, region, platform, lock, storeSel, state.me ? mine : null), coin, out);
+      h("div", { class: "ks-bar" }, box, region, platform, lock, sort, storeSel, state.me ? mine : null), coin, out);
     if (box.value) { home(-1); } search();
   }
   root.KeyShopUI = { view };
