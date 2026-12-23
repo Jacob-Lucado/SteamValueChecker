@@ -3431,5 +3431,5 @@ p { text-wrap: pretty; }
 .ks-tags span { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--panel-2); color: var(--text); }
 .ks-tags .ks-lock { color: var(--warn, #ffab1f); }
 .ks-vs { font-size: 13px; line-height: 1.35; } .ks-win { color: var(--good); font-weight: 600; }
-.ks-buy { text-align: right; display: grid; gap: 8px; justify-items: end; } .ks-buy b { font-size: 19px; color: var(--white); }
+.ks-buy { text-align: right; display: grid; gap: 8px; justify-items: end; } .ks-off { font-size: 12.5px; font-weight: 700; color: var(--good); } .ks-buy b { font-size: 19px; color: var(--white); }
 @media (max-width: 460px) { .ks-card { grid-template-columns: 56px minmax(0, 1fr); } .ks-card img, .ks-ph { width: 56px; height: 72px; } .ks-buy { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; } }

@@ -1,28 +1,34 @@
 // The Key shop page: search keys from stores that aren't official sellers, next to the best official price for the same game.
 import { HttpError } from "./http.js";
-import { nameKey } from "../keyshops.js";
+import { STORES, nameKey } from "../keyshops.js";
 import { summarize } from "../report.js";
 import { viewRows } from "../wishlist.js";
 import { currencyOfRegion } from "../alertwins.js";
 
-const WHERE = { global: ["global"], us: ["global", "united-states", "north-america"], eu: ["global", "europe"], uk: ["global", "united-kingdom"], all: null };
+const WHERE = { global: ["global"], us: ["global", "united-states", "north-america", "check"], eu: ["global", "europe", "check"], uk: ["global", "united-kingdom", "check"], all: null };
 const PLATFORM = new Set(["steam", "gog", "ea-app", "ubisoft-connect", "epic", "battle-net", "rockstar", "xbox", "playstation", "nintendo"]);
 
 export function createKeyshopRoutes({ clientIp, cooldown, db, itad, keyShops, limiter, now, session, softSession, userRow }) {
     const official = new Map(); // game and region -> { at, hit }
     const gate = req => { if (!limiter.hit(clientIp(req)).ok) throw new HttpError(429, "That's a lot of searches. Wait a minute and try again."); if (!keyShops?.open()) throw new HttpError(404, "The key shop is closed right now."); };
     const regionOf = req => { const s = softSession(req); return (s && userRow(s)?.region) || "US"; };
+    const storeOf = url => { const x = url.searchParams.get("store") ?? ""; return Object.hasOwn(STORES, x) ? x : ""; };
     return {
+        // What the page opens with: who's in the shop, and the keys that beat every official store today.
+        "GET /api/public/keyshop/deals": async (req, _b, url) => {
+            gate(req); const region = regionOf(req), currency = currencyOfRegion(region) || "USD";
+            return { stores: keyShops.stores(), items: await keyShops.deals({ region, currency, store: storeOf(url) }).catch(() => []), currency };
+        },
         "GET /api/public/keyshop": async (req, _b, url) => {
             gate(req); const q = String(url.searchParams.get("q") ?? "").trim().slice(0, 80), region = regionOf(req), currency = currencyOfRegion(region) || "USD";
             const where = url.searchParams.get("where"), platform = url.searchParams.get("platform"), page = Math.max(0, Math.min(20, Number(url.searchParams.get("page")) || 0));
             if (q.length < 2) return { items: [], more: false, currency };
-            return { ...(await keyShops.search(q, { platform: PLATFORM.has(platform) ? platform : "", regions: Object.hasOwn(WHERE, where) ? WHERE[where] : WHERE.global, currency, page })), currency };
+            return { ...(await keyShops.search(q, { platform: PLATFORM.has(platform) ? platform : "", regions: Object.hasOwn(WHERE, where) ? WHERE[where] : WHERE.global, currency, page, store: storeOf(url) })), currency };
         },
         // The best official price for the Steam keys on screen, asked for after the results so the search itself stays quick.
         "GET /api/public/keyshop/official": async (req, _b, url) => {
             gate(req); const region = regionOf(req), out = {}, t = now(); if (official.size > 3000) official.clear();
-            const rows = [...new Set(String(url.searchParams.get("ids") ?? "").split(",").filter(x => /^\d{1,20}$/.test(x)))].slice(0, 24).map(id => db.keyshopById(id)).filter(k => k?.platform === "steam");
+            const rows = [...new Set(String(url.searchParams.get("ids") ?? "").split(",").filter(x => /^[a-z0-9]{1,12}-[a-z0-9]{1,40}$/i.test(x)))].slice(0, 24).map(id => keyShops.byId(id)).filter(k => k?.platform === "steam");
             const names = new Map(rows.map(k => [k.name_key, k.title])), need = [...names].filter(([k]) => !(t - (official.get(region + k)?.at ?? 0) < 3 * 3600_000)).slice(0, 12);
             if (need.length) {
                 const hits = await itad.lookupTitles(need.map(([, n]) => n)), ok = need.map(([k], i) => ({ k, h: hits[i] })).filter(x => x.h?.id && nameKey(x.h.approx ? x.h.matched : names.get(x.k)) === x.k);
@@ -36,7 +42,7 @@ export function createKeyshopRoutes({ clientIp, cooldown, db, itad, keyShops, li
         "GET /api/keyshop/mine": async req => {
             const s = session(req); gate(req); cooldown(s.userId, "keyshop"); const { rows, currency } = await viewRows(db, itad, userRow(s));
             const found = (await Promise.all(rows.filter(r => !r.owned && r.best?.price > 0).map(async r => { const k = await keyShops.find(r.title, r.best.price, currency); return k ? { ...k, title: r.title, game: r.itad_id, shop: r.best.shop } : null; }))).filter(Boolean);
-            return { items: found.sort((a, b) => (b.official - b.price) - (a.official - a.price)).slice(0, 60), games: rows.length, currency };
+            return { items: found.sort((a, b) => (b.was - b.price) - (a.was - a.price)).slice(0, 60), games: rows.length, currency };
         }
     };
 }

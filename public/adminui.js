@@ -1392,23 +1392,23 @@
             h("tbody", {}, ca.list.map(r => h("tr", {}, h("td", {}, h("b", { text: r.name }), h("div", { class: "muted small", text: r.guildId })),
               h("td", {}, r.items.map(p => h("div", {}, h("b", { text: p.what }), h("div", { class: "muted small", text: p.why + " (" + ago(p.at) + ")" })))))))))
             : h("p", { class: "muted", text: "Every channel I checked is fine." }));
-        // Key shops: what the store's feed held the last time, and what was left out of it
+        // The Key shop: one switch for each partner store, and what its feed held the last time
         const ksPanel = ks && (() => {
-          const box = h("div", { class: "panel" });
+          const box = h("div", { class: "panel" }), n = v => Number(v || 0).toLocaleString();
           const draw = k => {
-            const i = k.info, no = i?.skipped ?? {}, n = v => Number(v || 0).toLocaleString();
             const send = (btn, body, said) => busy(btn, async () => { draw(await api("/api/admin/keyshops", body)); toast(said); });
-            const sw = h("button", { class: "btn small" + (k.on ? " gray" : ""), type: "button", text: k.on ? "Turn off" : "Turn on" }); sw.addEventListener("click", () => send(sw, { on: !k.on }, k.on ? "Key shops are off." : "Key shops are on. The first list takes a few minutes."));
-            const re = h("button", { class: "btn gray small", type: "button", text: "Read the feed now" }); re.addEventListener("click", () => send(re, { refresh: true }, "Reading it. Open this page again in a few minutes."));
-            box.replaceChildren(h("h3", { text: "Key shops (Key4Games)" }),
-              h("p", { class: "muted", text: "Opens the Key shop page under Deals, where people search for keys. It's marked as affiliate links from a store that isn't official, and it never touches your prices, alerts or deal posts. Accounts and gifts are left out." }),
+            const re = h("button", { class: "btn gray small", type: "button", text: "Read the feeds now" }); re.addEventListener("click", () => send(re, { refresh: true }, "Reading them. Open this page again in a few minutes."));
+            box.replaceChildren(h("h3", { text: "Key shop" }),
+              h("p", { class: "muted", text: "Your partner stores on Awin, on the Key shop page under Deals. People can search, see today's deals and check their wishlist. It never touches your prices, alerts or deal posts, and accounts and gifts are left out." }),
               k.ready ? null : h("p", {}, h("b", { text: "One step left: " }), "add your Awin feed key in Fly as a secret named ", h("code", { text: "AWIN_FEED_KEY" }), ". You'll find it in Awin under Toolbox, Create-a-Feed: it's the long code after \"apikey/\" in the address."),
-              h("p", {}, "Status: ", h("b", { text: k.on ? "On" : "Off" }), k.busy ? ", reading the feed" : ""),
-              i?.error ? h("p", { text: "Last problem: " + i.error }) : null,
-              i?.rows ? h("p", { class: "muted", text: `${n(i.keys)} keys from ${n(i.rows)} products, read ${ago(i.feedAt)}. Left out: ${n(no.account)} accounts and gifts, ${n(no.unsure)} without a clear type, ${n(no.stock)} out of stock, ${n(no.other)} for other platforms or regions.` }) : null,
-              i?.rows && !i.keys ? h("p", { class: "muted small", text: "Nothing was clearly marked as a key, so nothing shows. Columns in the feed: " + (i.columns ?? []).join(", ") }) : null,
-              h("p", { class: "muted", text: `Clicks to the store: ${n(k.clicks)}.` }),
-              h("div", { class: "row" }, sw, k.ready ? re : null));
+              ...k.stores.map(st => {
+                const i = st.info, no = i?.skipped ?? {}, wait = !st.on && i && i.joined === false;
+                const sw = h("button", { class: "btn small" + (st.on ? " gray" : ""), type: "button", text: st.on ? "Turn off" : "Turn on" }); sw.disabled = !k.ready || wait; sw.addEventListener("click", () => send(sw, { store: st.id, on: !st.on }, st.on ? st.name + " is off." : st.name + " is on. The first list takes a few minutes."));
+                return h("div", { class: "row-line" }, h("div", {}, h("b", { text: st.name }), h("span", { class: "muted small", text: (st.official ? " · official store" : " · not an official store") + (wait ? " · waiting for them to accept you" : st.on ? st.live ? " · on" : k.busy ? " · reading the feed" : " · on, nothing to show yet" : " · off") }),
+                  i?.error && st.on ? h("div", { class: "small", text: "Last problem: " + i.error }) : null,
+                  i?.rows ? h("div", { class: "muted small", text: `${n(i.keys)} keys from ${n(i.rows)} products, read ${ago(i.feedAt)}. Left out: ${n(no.account)} accounts and gifts, ${n(no.unsure)} without a clear type, ${n(no.stock)} out of stock, ${n(no.other)} other products. ${n(st.clicks)} clicks.` }) : null,
+                  i?.rows && !i.keys ? h("div", { class: "muted small", text: "Nothing was clearly marked as a key, so nothing shows. Columns in the feed: " + (i.columns ?? []).join(", ") }) : null), sw);
+              }), k.ready ? h("p", {}, re) : null);
           };
           draw(ks); return box;
         })();

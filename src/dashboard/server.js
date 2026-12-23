@@ -1972,7 +1972,7 @@ export function createDashboard({ keyShops = null, arcade = null, canIRunFetch =
                 const theme = ["light", "transparent"].includes(url.searchParams.get("theme")) ? url.searchParams.get("theme") : "dark";
                 return send(res, 200, renderWidget(data, { origin, theme }), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; frame-ancestors *; base-uri 'none'; form-action 'none'" });
             }
-            if (req.method === "GET" && /^\/out\/key\/\d{1,20}$/.test(url.pathname)) {
+            if (req.method === "GET" && /^\/out\/key\/[a-z0-9]{1,12}-[a-z0-9]{1,40}$/i.test(url.pathname)) {
                 if (!shareLimit.hit(clientIp(req)).ok) return send(res, 429, "Slow down a little.", { "Content-Type": "text/plain" });
                 const to = keyShops?.go(url.pathname.split("/")[3]);
                 if (!to) return send(res, 404, "That key isn't listed anymore.", { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex" });
