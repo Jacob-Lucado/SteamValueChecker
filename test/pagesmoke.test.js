@@ -1890,14 +1890,15 @@ test("the sidebar shows every page on a computer, and slides in from Menu on a p
                     assert.equal(await page.evaluate(() => document.body.classList.contains("side-open")), false, `${name}: picking a page closes the drawer`);
                 }
             }
-            // a closed section opens with a click and stays open next time
+            // a closed section opens with a click and closes the others; a fresh page starts with its own section
             if (!drawer) {
                 await page.goto(`${o.base}/tools`, { waitUntil: "load" });
                 const head = page.locator(".side-head", { hasText: "Deals" });
                 await head.click();
                 assert.equal(await head.getAttribute("aria-expanded"), "true");
+                assert.equal(await page.locator('.side-head[aria-expanded="true"]').count(), 1, "one section at a time");
                 await page.reload({ waitUntil: "load" });
-                assert.equal(await page.locator(".side-head", { hasText: "Deals" }).getAttribute("aria-expanded"), "true");
+                assert.equal(await page.locator(".side-group.here .side-head").getAttribute("aria-expanded"), "true");
             }
             assert.deepEqual(errors, []);
             await ctx.close();

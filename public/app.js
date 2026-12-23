@@ -343,28 +343,45 @@ window.SVC_SITE = envIn => {
   /** The switch to the LucadoOS desktop theme (wide screens only; Classic stays the default). */
   let nativeLinkClick = null; // a desktop window's link handling, shared by its page and its row of section tabs
   /** The tabs for the section you are in (only when it has more than one page you can see). A desktop window keeps its own row above its page. */
-  // The sidebar: every section with its pages. The one you're in is open; others open with a click and stay how you left them.
+  // The sidebar: every section with its pages. One is open at a time, starting with the one you're in, so the menu stays short.
   // On wide screens it sits on the left; on phones and small windows it slides in from the Menu button.
-  const SECTION_ICON = { home: "🏠", library: "📚", deals: "🏷️", feed: "💬", social: "🎮", servers: "🛡️", indie: "🎨", account: "👤", help: "❓", admin: "🔧" };
-  let sideOpen = {};
-  try { sideOpen = JSON.parse(localStorage.getItem("svc_side_open") || "{}") || {}; } catch { /* fine without */ }
+  // one set of line icons, so they all share a weight and take the section's color
+  const SECTION_ICON = {
+    home: "M4 11 12 4l8 7M6 9.5V20h4.5v-5.5h3V20H18V9.5",
+    library: "M5 4v16M9.5 4v16M14 4.5l5 15M3.5 20h17",
+    deals: "M12.2 3.5H20v7.8l-8.9 8.9a1.6 1.6 0 0 1-2.3 0l-5.5-5.5a1.6 1.6 0 0 1 0-2.3zM16 7.6v.1",
+    feed: "M4 5h16v11h-8.500L7 20v-4H4zM8 9.200h8M8 12.200h5",
+    social: "M7.500 8h9A4.500 4.500 0 0 1 21 12.500v2.700a2.300 2.300 0 0 1-4.200 1.300L15.500 15h-7l-1.300 1.500A2.300 2.300 0 0 1 3 15.200v-2.700A4.500 4.500 0 0 1 7.500 8zM8.500 10v3M7 11.500h3M15.800 11.500v.1",
+    servers: "M12 3.500 19.500 6v5.500c0 4.300-3 7.500-7.500 9-4.500-1.500-7.500-4.700-7.500-9V6zM8.800 11.800l2.300 2.300 4.200-4.300",
+    indie: "M4 20c0-3 1.200-4.500 3.300-4.500S10.500 17 9.500 18.500 6.500 20 4 20zM9.500 15 18 4.800a1.700 1.700 0 0 1 2.500 2.300L11.500 17",
+    account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20c.6-3.700 3.600-5.500 7.500-5.500s6.900 1.800 7.500 5.500",
+    help: "M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM9.600 9.500a2.500 2.500 0 1 1 3.600 2.300c-.8.400-1.200.9-1.200 1.700M12 16.500v.1",
+    admin: "M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"
+  };
+  function sectionIcon(id) {
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
+    svg.setAttribute("viewBox", "0 0 24 24"); path.setAttribute("d", SECTION_ICON[id] || "M12 12v.1"); svg.append(path);
+    return h("span", { class: "side-ic", "aria-hidden": "true" }, svg);
+  }
+  let sideOpen = null, sideView = null; // the section you opened by hand, until you go to another page
   function drawSidebar(view, here) {
     const side = document.getElementById("sidenav");
     if (!side || NATIVE || ADMIN_MODE || EMBED) return;
     document.body.classList.add("has-side");
     const badge = n => (n ? h("span", { class: "badge-count", text: String(Math.min(99, n)) }) : null);
-    const search = h("button", { type: "button", class: "side-search", onclick: () => { setSide(false); openSearch(); } }, h("span", { "aria-hidden": "true", text: "🔍" }), h("span", { text: "Search" }), h("kbd", { text: "/" }));
+    if (sideView !== view) { sideView = view; sideOpen = null; }
+    const search = h("button", { type: "button", class: "side-search", onclick: () => { setSide(false); openSearch(); } }, h("i", { class: "side-glass", "aria-hidden": "true" }), h("span", { text: "Search" }), h("kbd", { text: "/" }));
     const groups = NAV.map(group => {
       const pages = group.pages.filter(([id]) => pageVisible(id));
       if (!pages.length) return null;
       const unread = state.me ? (group.id === "account" ? state.me.unread : group.id === "admin" ? state.me.bugsNew : 0) : 0;
-      const active = group === here, icon = h("span", { class: "side-ic", "aria-hidden": "true", text: SECTION_ICON[group.id] || "•" });
+      const active = group === here, icon = sectionIcon(group.id);
       // one-page sections (Home, Admin) are plain links
       if (pages.length === 1) {
         const href = group.id === "admin" && state.me && state.me.adminUrl ? state.me.adminUrl : "#/" + pages[0][0];
         return h("a", { class: "side-link solo" + (active ? " active" : ""), "data-g": group.id, href, "aria-current": active ? "page" : null }, icon, h("span", { class: "side-label" }, navText(group.id, group.label)), badge(unread));
       }
-      const open = active || Boolean(sideOpen[group.id]);
+      const open = sideOpen === null ? active : sideOpen === group.id;
       // keep a subheading only when a page you can see follows it
       const items = [];
       let heading = null;
@@ -382,8 +399,10 @@ window.SVC_SITE = envIn => {
       const head = h("button", { type: "button", class: "side-head" + (active ? " here" : ""), "aria-expanded": String(open), "aria-controls": "side-" + group.id },
         icon, h("span", { class: "side-label" }, navText(group.id, group.label)), badge(unread), h("span", { class: "side-chev", "aria-hidden": "true" }));
       head.addEventListener("click", () => {
-        const now = list.hidden; list.hidden = !now; head.setAttribute("aria-expanded", String(now));
-        sideOpen[group.id] = now; try { localStorage.setItem("svc_side_open", JSON.stringify(sideOpen)); } catch { /* fine */ }
+        const now = list.hidden;
+        for (const b of side.querySelectorAll(".side-head")) { const on = b === head && now; b.setAttribute("aria-expanded", String(on)); b.nextElementSibling.hidden = !on; }
+        sideOpen = now ? group.id : "";
+        if (now) head.parentElement.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       });
       return h("div", { class: "side-group" + (active ? " here" : ""), "data-g": group.id }, head, list);
     }).filter(Boolean);

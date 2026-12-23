@@ -3449,3 +3449,40 @@ svg.chart { max-height: 340px; }
 @media (max-width: 420px) { .cmp-row { gap: 8px; } .cmp-price s { display: block; margin: 0; } }
 .sv-name { min-width: 0; overflow-wrap: anywhere; } .sv-badges { flex-wrap: wrap; }
 @media (max-width: 640px) { .ks-bar { display: grid; grid-template-columns: 1fr 1fr; } .ks-bar .wl-search { grid-column: 1 / -1; } .ks-bar select { width: 100%; min-width: 0; } .ks-bar .btn { justify-self: stretch; } }
+
+/* ---------- the sidebar's look ----------
+   Every section has its own color: on its icon, its rail and the page you're on. */
+.sidenav { gap: 14px; padding: 0 12px 20px; scrollbar-width: auto; border-right: 1px solid var(--line); }
+.sidenav::-webkit-scrollbar { width: 6px; }
+.sidenav::-webkit-scrollbar-track { background: transparent; }
+.sidenav::-webkit-scrollbar-thumb { border: 0; border-radius: 6px; background: transparent; }
+.sidenav:hover::-webkit-scrollbar-thumb, .sidenav:focus-within::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+@supports not selector(::-webkit-scrollbar) { .sidenav { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent; } }
+.side-search { position: relative; flex: none; margin-top: 14px; min-height: 42px; }
+.side-glass { flex: none; width: 12px; height: 12px; margin: 0 5px 3px 2px; border: 2px solid currentColor; border-radius: 50%; position: relative; }
+.side-glass::after { content: ""; position: absolute; left: 9px; top: 8px; width: 6px; height: 2px; border-radius: 2px; background: currentColor; transform: rotate(45deg); }
+.side-groups { gap: 4px; }
+.side-head, .side-link { min-height: 44px; padding: 5px 10px 5px 6px; gap: 12px; border-radius: 12px; font-size: 14.5px; font-weight: 600; transition: background .15s, color .15s; }
+.side-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--grp); background: color-mix(in srgb, var(--grp) 13%, transparent); transition: background .15s, color .15s; }
+.side-ic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.side-head:hover .side-ic, .side-link:hover .side-ic { background: color-mix(in srgb, var(--grp) 24%, transparent); }
+.side-group.here > .side-head { background: none; }
+.side-group.here > .side-head:hover { background: var(--soft); }
+.side-group.here > .side-head .side-ic, .side-link.active .side-ic { filter: none; color: var(--bg); background: var(--grp); }
+.side-link.active[data-g] { background: color-mix(in srgb, var(--grp) 14%, transparent); }
+.side-chev { width: 7px; height: 7px; opacity: .45; margin-right: 4px; }
+.side-head:hover .side-chev { opacity: .9; }
+.side-pages { gap: 0; margin: 2px 0 10px 22px; padding: 0 0 0 16px; border-left: 2px solid color-mix(in srgb, var(--grp) 22%, var(--line)); }
+.side-page { position: relative; min-height: 34px; padding: 5px 10px; border-radius: 9px; font-size: 13.75px; font-weight: 500; transition: background .15s, color .15s; }
+.side-page.active, .side-group[data-g] .side-page.active { color: var(--white); font-weight: 650; background: color-mix(in srgb, var(--grp) 16%, transparent); box-shadow: none; }
+.side-page.active::before { content: ""; position: absolute; left: -18px; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--grp); }
+.side-sub { margin: 12px 0 2px; padding: 0 10px; font-size: 11.5px; font-weight: 600; opacity: .72; }
+.side-sub::after { display: none; }
+.side-pages > .side-sub:first-child { margin-top: 2px; padding-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .side-pages:not([hidden]) { animation: side-open .2s ease-out; }
+  @keyframes side-open { from { opacity: 0; transform: translateY(-6px); } }
+}
+@media (pointer: coarse) { .side-page { min-height: 42px; } }
+.side-ic { color: color-mix(in srgb, var(--grp) 76%, var(--white)); }
+@media (max-width: 899px) { .sidenav { padding-top: 16px; } .side-search { margin-top: 0; } }
