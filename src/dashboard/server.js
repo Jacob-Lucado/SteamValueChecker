@@ -1342,7 +1342,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
     const profileRoutes = createProfileRoutes({ authorCard, bgLimit, config, cooldown, db, guildFor, isManager, isOwner, itad, mayPost, notifySocial, now, nowPlaying, profileEditorPayload, rest, session, slugOwner, socialRoutes, socialWrite, steamFetch, userRow });
     const playRoutes = createPlayRoutes({ arcadeRewards, guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow });
     const steamExtraRoutes = createSteamExtraRoutes({ db, session, managedGuild, cooldown, now });
-    const streamifyRoutes = createStreamifyRoutes({ db, session, cooldown, now, latestRelease: () => streamifyApi.latestRelease(), appLogin: streamifyApi.appLogin, page: streamifyPage, playing: id => streamifyApi.crowdOn(id) });
+    const streamifyRoutes = createStreamifyRoutes({ db, session, cooldown, now, latestRelease: () => streamifyApi.latestRelease(), saveLooks: streamifyApi.saveLooks, appLogin: streamifyApi.appLogin, page: streamifyPage, playing: id => streamifyApi.crowdOn(id) });
     const redeemRoutes = createRedeemRoutes({ adminExtraRoutes, botGuilds, codes, cooldown, db, dm, fortniteRoutes, indieRoutes, isOwner, itad, musicRoutes, now, overlayRoutes, serverRoutes, session, userRow, wishlistRoutes });
     const modRoutes = createModRoutes({ MOD_ACTION_PERM, MOD_PERMS, appealLimit, botIn, clientIp, config, cooldown, db, dm, hasGuildPerm, isManager, isOwner, md, modGuild, mod: moderation, modr, now, session, shield, guildFor });
     const miscRoutes = createMiscRoutes({ dm, PAGES, checkoutLimit, config, cooldown, db, isOwner, log, now, origin, publicSettings, referrals, remember, rest, session, square, supporters, topgg, userRow });
@@ -1953,6 +1953,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
                 if (page) return send(res, 200, page, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600" });
             }
             if (req.method === "GET" && (url.pathname === "/admin" || (url.pathname === "/" && onAdminHost(req)))) return await serveFile(res, "/admin", { "Cache-Control": "no-store" });
+            if (req.method === "GET" && url.searchParams.has("studio") && streamifyApi.followStudio(res, url)) return;
             if (req.method === "GET" && url.pathname === "/overlay") return await serveFile(res, "/overlay", { "Cache-Control": "no-store" });
             if (req.method === "GET" && (url.pathname === "/music" || (url.pathname === "/" && onMusicHost(req)))) return await serveFile(res, "/music", { "Cache-Control": "no-store" });
             const artMatch = req.method === "GET" ? /^\/art\/(header|hero|portrait|bundle)\/(\d{1,10})\.jpg$/.exec(url.pathname) : null;

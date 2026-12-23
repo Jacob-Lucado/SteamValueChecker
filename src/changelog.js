@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.329", date: "2026-12-23", title: "Overlays that follow the studio", items: [
+        "**Add a link to OBS once:** change a look or pick a theme pack in Overlay studio and what's on stream changes by itself, about a second later.",
+        "**One catch:** links you copied before today keep their old look. Copy each one again, once.",
+        "**Same everywhere:** your overlay settings now match between the website and the Streamify app.",
+        "**Theme packs cover everything:** crowd games, video screen, up next, wall and credits too. Four new packs: Block Party, Opening Night, Heartbeat and Honeycomb.",
+        "**Crowd games on the beat:** bosses bounce, VS pumps and winners glow with the music.",
+        "**Fixed:** the Event Horizon pack didn't change the now playing card's look.",
+    ] },
     { version: "2026.12.328", date: "2026-12-23", title: "The rest of your overlays join in", items: [
         "**Two new now playing looks:** Speakers, with cones that pump to the bass, and Theater marquee, with chasing bulbs that flash on the beat.",
         "**The cover wall ripples:** each kick sends a ring of light out from the middle.",

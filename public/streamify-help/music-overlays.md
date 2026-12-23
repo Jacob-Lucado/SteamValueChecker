@@ -10,7 +10,19 @@ Everything in **Overlay studio → Now playing** on [steamvaluechecker.com/overl
 
 ## Theme packs
 
-One click styles everything to match: the now-playing card, visualizer, lyrics, pet, hype meter and camera frame. Packs include Midnight Club, Synthwave Drive, Lo-fi Café, Vinyl Lounge, Arcade, Deep Ocean, Forest Rave, Mono Minimal, Late Night TV, Glitchcore, Scrapbook, Match my music (colors from each song's cover) and This season (colors that change through the year). Your links stay the same, so overlays already in OBS pick up the new look the next time they load.
+One click styles everything to match: the now playing card, visualizer, lyrics, pet, hype meter, camera frame, crowd games, video screen, up next, wall and credits. There are 24 packs, including Midnight Club, Synthwave Drive, Lo-fi Café, Vinyl Lounge, Arcade, Deep Ocean, Block Party, Opening Night, Heartbeat, Honeycomb, Match my music (colors from each song's cover) and This season (colors that change through the year).
+
+## Links that follow the studio
+
+Add each overlay to OBS once. After that, anything you change in Overlay studio, a theme pack included, shows up on stream by itself within a second or two. You don't touch OBS again.
+
+- **Used overlays before?** Links copied before December 23, 2026 keep their old look for good. Copy each one again, once, and it follows from then on.
+- **Same settings everywhere.** Your looks are saved to your account, so the studio on the website and in the Streamify app match.
+- **Changes are live.** If you're on stream, viewers see what you pick as you pick it.
+- **Want two of the same overlay with different looks?** Untick **My links follow the studio** under Theme packs. Each link then keeps the look it had when you copied it.
+- **Size:** make the browser source as big as your scene, so any look fits.
+
+This is for Streamify's overlays. Links for the Discord music bot still hold their own settings, so copy those again after a change.
 
 ## Your whole music scene in one link
 
@@ -20,19 +32,19 @@ Now playing, lyrics, the pet and chat crew, the hype meter, song votes, request 
 
 The song, artist and cover, with a progress bar and a live visualizer. **29 looks**, including Card, Speakers (the cones pump with the bass), Theater marquee, Spinning record, Neon, Poster, Blurred cover, Beat ring, Capsule, Split, Cassette, Island, Polaroid, Glitch, Old TV and Headline (big type, no card). 16 color palettes or colors from each song's cover, 18 visualizer shapes, a small box that says where the song is from, any corner, and it can pop up for each new song or stay up. Every look moves on the beat: covers bounce, borders glow and the Polaroid tilts. Turn the visualizer off to keep it still.
 
-The queue, up next, request alerts, song votes, cover wall, video screen and credits feel the beat too. On the cover wall, each kick sends a ring of light out from the middle.
+The crowd games, queue, up next, request alerts, song votes, cover wall, video screen and credits feel the beat too. On the cover wall, each kick sends a ring of light out from the middle.
 
 ## Synced lyrics
 
 The words to whatever's playing, in time with the song. It follows pauses and skips, and fades away for instrumentals or songs without lyrics. Seven styles: scrolling list, karaoke fill, subtitles, words that pop in, neon sign, typewriter and wave. Pick the colors, font, size and position, and nudge the timing if it's early or late. Lyrics come from LRCLIB, a free, open lyrics library.
 
-The line being sung bounces on the beat. Untick **Move with the beat** if you'd rather it sat still, then copy the link again.
+The line being sung bounces on the beat. Untick **Move with the beat** if you'd rather it sat still.
 
 ## Full-screen visualizer
 
 A whole-screen visualizer for a "Just chatting" or BRB scene, with 73 scenes. Fifty-five are 3D (wormhole, black hole, neon city, lightning storm, liquid metal, your cover shattering into tiles and more), and the rest are flat and light on the PC (orbit, synthwave horizon, tunnel, warp speed, aurora, fireworks on the beat and more). It moves to the music you actually hear: Streamify sends the sound levels straight from your PC, so it's in step with the song.
 
-**Too calm or too wild?** Set **Reaction to the music** to Gentle, Normal or Strong. The visualizer, lyrics, pet and camera frame share it, and the now playing card has its own. Copy the link again after you change it.
+**Too calm or too wild?** Set **Reaction to the music** to Gentle, Normal or Strong. The visualizer, lyrics, pet and camera frame share it, and the now playing card has its own.
 
 ## Music pet and chat crew
 

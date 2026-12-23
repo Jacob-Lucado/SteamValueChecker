@@ -205,6 +205,7 @@
   const show = d => { const age = d.age || 0; onQuiz(d.quiz, age); onWalk(d.walk, age); onBoss(d.boss, age); onVote(d.vote, age); onBingo(d.bingo); onAux(d.aux, age); onCup(d.cup, age); onNote(d.note, age); onTheme(d.theme); onSing(d.sing, age); onBet(d.bet, age); root.classList.toggle("voting", Boolean(d.vote)); };
 
   if (q.has("demo")) {
+    VizKit.listen(document.body, null, { demo: true });
     const only = q.get("demo"), names = ["NightOwl", "PixelPete", "Kira", "Moss", "Juno"]; let step = 0;
     const quizAt = n => ({ round: 3, of: 10, blanks: n < 2 ? "________ ___" : "M_______ R__", hint: n < 2 ? "" : "First letters are in", left: 90000 - n * 9000, all: 90000, board: [["Kira", 13], ["Moss", 8], ["NightOwl", 5]], said: n > 3 ? { who: "Kira", title: "Midnight Run", artist: "Neon Harbor", points: 5, cover: "" } : null });
     let hpNow = 900, id = 1;
@@ -227,5 +228,8 @@
   }
   const sid = /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "";
   if (!sid || !window.EventSource) return;
-  VizKit.live(`/streamify/live?crowd=1&sid=${encodeURIComponent(sid)}`).addEventListener("crowd", ev => { try { show(JSON.parse(ev.data)); } catch { /* skip */ } });
+  const es = VizKit.live(`/streamify/live?crowd=1&viz=1&sid=${encodeURIComponent(sid)}`); let on = false;
+  es.addEventListener("np", ev => { try { const n = JSON.parse(ev.data); on = Boolean(n.on && n.playing) && !n.paused; } catch { /* skip */ } });
+  VizKit.listen(document.body, es, { local: true, port: q.get("lp"), delay: 260, playing: () => on }); // bosses, clocks and winners move on the beat
+  es.addEventListener("crowd", ev => { try { show(JSON.parse(ev.data)); } catch { /* skip */ } });
 })();

@@ -322,8 +322,23 @@
     }
     open();
     const watch = setInterval(() => { if (es && Date.now() - heard > 45000) again(); }, 5000);
-    return { addEventListener(name, fn) { subs.push([name, fn]); if (es) { es.addEventListener(name, hear); es.addEventListener(name, fn); } }, close() { done = true; clearInterval(watch); clearTimeout(timer); es?.close(); es = null; } };
+    const api = { addEventListener(name, fn) { subs.push([name, fn]); if (es) { es.addEventListener(name, hear); es.addEventListener(name, fn); } }, close() { done = true; clearInterval(watch); clearTimeout(timer); es?.close(); es = null; } };
+    if (mySid && !following && url.startsWith("/streamify/live")) follow(api);
+    return api;
   }
+
+  // A link that follows the studio ("fs" in the address) loads itself again when its look is changed there.
+  const here = new URLSearchParams(root.location?.search || ""), mySid = here.get("fs") === "1" ? here.get("streamify") || "" : "";
+  let following = false;
+  function follow(es) {
+    following = true;
+    es.addEventListener("look", ev => {
+      let at = 0; try { at = Number(JSON.parse(ev.data)[location.pathname]) || 0; } catch { return; }
+      if (at > (Number(here.get("lv")) || 0)) location.replace(`${location.pathname}?streamify=${encodeURIComponent(mySid)}&studio=1${here.get("lp") ? "&lp=" + encodeURIComponent(here.get("lp")) : ""}`);
+    });
+  }
+  // overlays with no music feed of their own still need to hear about it
+  if (mySid && root.addEventListener) root.addEventListener("load", () => setTimeout(() => { if (!following && root.EventSource) live(`/streamify/live?sid=${encodeURIComponent(mySid)}`); }, 800));
 
   root.VizKit = { live, PALETTES, SHAPES, draw, smooth, beat, pulse, listen, fold, fakeLevels, fromBox, coverColors, energy, alpha, sampleAt, localLevels };
 })(window);

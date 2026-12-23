@@ -445,6 +445,7 @@
       const wrap = h("div");
       (async () => {
         try { await overlayAssets(); } catch { wrap.replaceChildren(h("div", { class: "notice warn", text: "The overlay couldn't load. Refresh and try again." })); return; }
+        await window.SvcLooks.open(api, e => toast(e.message || "Your look couldn't be saved.", "error"));
         const ov = window.SvcOverlayPanel({ api, toast, storeKey: "svc_sfy_ov", streamify: true });
         wrap.append(h("div", { class: "panel" }, h("h3", { text: "Now playing overlay for Streamify" }), ov.el));
         wrap.append(window.SvcStagePanels({ api, toast }));

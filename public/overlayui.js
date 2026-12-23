@@ -50,6 +50,33 @@
     };
   })();
 
+  // ---- links that follow the studio (Streamify only): the link never changes, the look is saved to your account, and an
+  // overlay that's open in OBS loads itself again when you change something here ----
+  const Looks = window.SvcLooks = (() => {
+    const KEYS = ["svc_sfy_ov", "svc_sfy_stage", "svc_sfy_stage_cam", "svc_sfy_stage_next", "svc_sfy_stage_scan", "svc_sfy_credits", "svc_sfy_extra"], AT = "svc_sfy_looks_at";
+    const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* blocked */ } };
+    const wait = new Map(), known = new Map(); let api = null, saved = new Set(), timer = 0, onFail = () => {};
+    const split = link => { const u = new URL(link, location.origin), p = u.searchParams; const sid = p.get("streamify"); for (const k of ["streamify", "token", "demo"]) p.delete(k); return { page: u.pathname, q: p.toString(), sid }; };
+    async function send() {
+      clearTimeout(timer); if (!wait.size || !api) return; const looks = Object.fromEntries(wait); wait.clear();
+      try { const r = await api("/api/streamify/looks", { looks, state: Object.fromEntries(KEYS.map(k => [k, get(k)]).filter(x => x[1])) }); set(AT, String(r.at)); for (const k of Object.keys(looks)) saved.add(k); }
+      catch (e) { for (const [k, v] of Object.entries(looks)) if (!wait.has(k)) wait.set(k, v); onFail(e); }
+    }
+    return {
+      on: () => get("svc_sfy_follow") !== "0",
+      turn(on) { set("svc_sfy_follow", on ? "1" : "0"); window.dispatchEvent(new Event("svc-follow")); },
+      /** Before the studio is drawn: settings changed on another device win over older ones here. */
+      async open(call, fail) {
+        api = call; onFail = fail || onFail;
+        try { const r = await api("/api/streamify/looks"); saved = new Set(r.saved); if (r.at > (Number(get(AT)) || 0)) { for (const k of KEYS) if (typeof r.state[k] === "string") set(k, r.state[k]); set(AT, String(r.at)); } } catch { /* the studio still works, with this device's settings */ }
+      },
+      /** Notes the look behind a link. Saves it when it changed, or when it was never saved. */
+      note(link) { const { page, q } = split(link), was = known.get(page); known.set(page, q); if (was === q || (was === undefined && saved.has(page))) return; wait.set(page, q); clearTimeout(timer); timer = setTimeout(send, 500); },
+      flush: send,
+      short(link) { const { page, sid } = split(link); return `${page}?streamify=${sid}&studio=1`; }
+    };
+  })();
+
   // ---- theme packs: one click styles every music overlay to match ----
   const month = new Date().getMonth();
   const SEASON = month === 11 ? "christmas" : month === 9 ? "halloween" : month <= 1 ? "winter" : month <= 4 ? "spring" : month <= 7 ? "summer" : "autumn";
@@ -70,9 +97,13 @@
     { id: "chrome", pro: true, name: "✦ Chrome Night", blurb: "Liquid chrome, a stage spotlight on the lyrics, sparks round your camera", c: ["#e9edf1", "#6b737c"], ov: { style: "chrome", pal: "mono", vs: "mirror" }, cam: "orbit", st: { scene: "skyline", pal: "mono", pet: "robot", ppal: "mono", lstyle: "spotlight", lpal: "mono", lfont: "display" } },
     { id: "goldstd", pro: true, name: "✦ Gold Standard", blurb: "A spinning gold record, gold lyrics in the spotlight", c: ["#f5c542", "#b8860b"], ov: { style: "goldrecord", pal: "gold", vs: "area" }, cam: "orbit", st: { scene: "orbit", pal: "gold", pet: "fox", ppal: "gold", lstyle: "spotlight", lpal: "gold", lfont: "serif" } },
     { id: "northern", pro: true, name: "✦ Northern Lights", blurb: "Aurora card and scene, holo lyrics, a plasma frame", c: ["#2ef2b5", "#3b82f6"], ov: { style: "aurora", pal: "ocean", vs: "wave" }, cam: "plasma", st: { scene: "aurora", pal: "ocean", pet: "penguin", ppal: "ocean", lstyle: "chroma", lpal: "ocean", lfont: "sans" } },
-    { id: "horizon", name: "Event Horizon", blurb: "A black hole that swallows the song, with a galaxy on the card", c: ["#a8dcff", "#e6f4ff"], ov: { style: "glass", pal: "winter", vs: "galaxy" }, st: { scene: "blackhole", pal: "winter", pet: "alien", ppal: "winter", lstyle: "single", lpal: "winter", lfont: "display" } },
+    { id: "horizon", name: "Event Horizon", blurb: "A black hole that swallows the song, with a galaxy on the card", c: ["#a8dcff", "#e6f4ff"], ov: { style: "backdrop", pal: "winter", vs: "galaxy" }, st: { scene: "blackhole", pal: "winter", pet: "alien", ppal: "winter", lstyle: "single", lpal: "winter", lfont: "display" } },
     { id: "metro", name: "Neon Metropolis", blurb: "Fly through a city where every building is part of the song", c: ["#ff2fd1", "#22d3ee"], ov: { style: "neon", pal: "synthwave", vs: "towers" }, st: { scene: "city", pal: "synthwave", pet: "robot", ppal: "synthwave", lstyle: "neon", lpal: "synthwave", lfont: "display" } },
     { id: "tempest", name: "Tempest", blurb: "Lightning on the loud parts, rain in between, strings on the card", c: ["#4da3ff", "#7c6cff"], ov: { style: "backdrop", pal: "midnight", vs: "strings" }, st: { scene: "storm", pal: "midnight", pet: "ghost", ppal: "midnight", lstyle: "wave", lpal: "midnight", lfont: "sans" } },
+    { id: "block", name: "Block Party", blurb: "Speakers that pump, a wall of subwoofers and words that bounce", c: ["#ff7a59", "#ff3d81"], ov: { style: "speakers", pal: "sunset", vs: "bars" }, cam: "eq", st: { scene: "speakers", pal: "sunset", pet: "dog", ppal: "sunset", lstyle: "bounce", lpal: "sunset", lfont: "display" } },
+    { id: "opening", name: "Opening Night", blurb: "Your song up in lights, a laser show and golden karaoke", c: ["#ffd866", "#b3261e"], ov: { style: "marquee", pal: "gold", vs: "mirror" }, cam: "glow", st: { scene: "stage", pal: "gold", pet: "penguin", ppal: "gold", lstyle: "karaoke", lpal: "gold", lfont: "display" } },
+    { id: "heartbeat", name: "Heartbeat", blurb: "A heart that thumps on every kick, with neon lyrics", c: ["#ff8ad8", "#ff3d6e"], ov: { style: "ring", pal: "candy", vs: "circle" }, cam: "rings", st: { scene: "heart", pal: "candy", pet: "bunny", ppal: "candy", lstyle: "neon", lpal: "candy", lfont: "rounded" } },
+    { id: "honey", name: "Honeycomb", blurb: "Warm gold cells that fill with honey as it gets louder", c: ["#f5c542", "#e08e0b"], ov: { style: "capsule", pal: "gold", vs: "blocks" }, cam: "glow", st: { scene: "hive", pal: "gold", pet: "duck", ppal: "gold", lstyle: "wave", lpal: "gold", lfont: "rounded" } },
     { id: "season", name: "This season", blurb: "Colors for the time of year, changing on their own next season", c: ["#e63946", "#2a9d5c"], ov: { style: "split", pal: SEASON, vs: "peaks" }, st: { scene: "fountain", pal: SEASON, pet: "cat", ppal: SEASON, lstyle: "scroll", lpal: SEASON, lfont: "rounded" } }
   ];
 
@@ -120,11 +151,13 @@
     const sel = (key, opts, after) => { const s = h("select"); for (const [v, t] of opts) s.append(h("option", { value: v, text: t, selected: String(st[key]) === v })); s.addEventListener("change", () => { st[key] = s.value; save(); after(); }); sels.push([key, s]); return s; };
     const box = (key, label, after) => { const i = h("input", { type: "checkbox", checked: Boolean(st[key]) }); i.addEventListener("change", () => { st[key] = i.checked ? 1 : 0; save(); after(); }); return h("label", { class: "ovp-check" }, i, " " + label); };
     const full = link => new URL(link, location.origin).href; // works for a path and for a whole address
+    const others = []; // [settings, key, its menu] for the panels that keep their settings to themselves
     const linkRow = (make, obsName) => {
       const url = h("input", { type: "password", readonly: true, class: "ovp-url", autocomplete: "off", spellcheck: "false", "aria-label": "Link" });
       const copy = h("button", { class: "ovp-btn", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(url.value); toast("Copied. Add it to OBS as a browser source.", "ok"); } catch { url.type = "text"; url.select(); } } });
-      const row = h("div", { class: "ovp-row" }, url, copy, SvcObs.button("Add to OBS", obsName, () => sid && full(make("link")), toast));
-      return { row, paint: () => { row.hidden = !sid; if (sid) url.value = full(make("link")); } };
+      const row = h("div", { class: "ovp-row" }, url, copy, SvcObs.button("Add to OBS", obsName, () => { if (!sid) return null; Looks.flush(); return shown(); }, toast));
+      const shown = () => { const l = make("link"); return full(!bot && Looks.on() ? Looks.short(l) : l); };
+      return { row, paint: () => { row.hidden = !sid; if (!sid) return; url.value = shown(); if (!bot) Looks.note(make("link")); } };
     };
 
     // the visualizer
@@ -222,8 +255,13 @@
         for (const [k, s2] of sels) s2.value = String(st[k]);
         window.dispatchEvent(new CustomEvent("svc-theme", { detail: { ov: pk.ov, bot: Boolean(bot) } }));
         st.hpal = pk.st.ppal; cf.cpal2 = pk.st.pal; if (pk.cam) cf.cstyle = pk.cam; try { localStorage.setItem(KEY + "_cam", JSON.stringify(cf)); } catch { /* blocked */ } setTimeout(mPaint, 0); for (const [k, s2] of sels) s2.value = String(st[k]);
-        st.vpal = st.apal = pk.st.ppal; for (const [k, s2] of sels) s2.value = String(st[k]);
-        vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); setTimeout(sPaint, 300); toast(`${pk.name} is on. Your overlays already in OBS change too.`, "ok");
+        // and everything else that has colors
+        const col = pk.st.ppal; st.gpal = st.vspal = col; save(); un.upal = sc.spal = cr.cpal = ex.wpal = ex.bpal = col; crSave(); exSave(); try { localStorage.setItem(KEY + "_next", JSON.stringify(un)); localStorage.setItem(KEY + "_scan", JSON.stringify(sc)); } catch { /* blocked */ }
+        if (bot) { vc.pal = vc.qpal = col; try { localStorage.setItem("svc_bot_voice", JSON.stringify(vc)); } catch { /* blocked */ } }
+        for (const [set, k, s2] of others) s2.value = String(set[k]);
+        setTimeout(() => { gPaint(); vsPaint(); nPaint(); cPaint(); wPaint(); bPaint(); if (bot) { kPaint(); quPaint(); } else scPaint(); }, 0);
+        st.vpal = st.apal = pk.st.ppal; save(); for (const [k, s2] of sels) s2.value = String(st[k]);
+        vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); setTimeout(sPaint, 300); toast(bot || !Looks.on() ? `${pk.name} is on. Copy your links again to use it in OBS.` : `${pk.name} is on. Overlays using your studio links are changing now.`, "ok");
       } }, sw, h("b", { text: pk.name }), h("small", { text: pk.blurb }));
     }));
     // supporter looks: everyone can try them in the previews, they show on stream while a supporter pass is active
@@ -233,8 +271,13 @@
       proNote.replaceChildren(on ? h("span", { text: "✦ Supporter looks are unlocked on your stream. Thanks for supporting!" })
         : h("span", null, "✦ marks Supporter looks: the holo, chrome, aurora and gold designs, two lyric styles, two camera frames and four theme packs. Try them all in the previews; they show on stream while you have a supporter pass. ", h("a", { href: "/tip", text: "Get a pass" })));
     };
+    const followOn = h("input", { type: "checkbox", checked: Looks.on() }); followOn.addEventListener("change", () => Looks.turn(followOn.checked));
+    const followBox = bot ? h("p", { class: "ovp-note", text: "Your settings are part of each link, so copy the links again after a change." }) : h("div", null,
+      h("label", { class: "ovp-check" }, followOn, " My links follow the studio"),
+      h("p", { class: "ovp-note", text: "Add each link to OBS once. After that, anything you change here shows up on stream by itself, right away. Links you copied before December 23, 2026 don't do this yet, so copy those one more time. Turn it off if you want two of the same overlay with different looks." }));
+    window.addEventListener("svc-follow", () => { if (el.isConnected) { followOn.checked = Looks.on(); all(); } });
     const packs = h("div", { class: "panel" }, h("h3", { text: "Theme packs" }),
-      h("p", { class: "ovp-note", text: "One click styles everything to match: the now-playing card, the visualizer, the lyrics and the pet. Your links stay the same, so whatever's already in OBS picks up the new look next time it loads." }), proNote, packRow);
+      h("p", { class: "ovp-note", text: "One click styles every overlay on this page to match." }), followBox, proNote, packRow);
 
     // the hype meter
     const hFrame = h("iframe", { class: "ovp-frame", title: "Hype meter preview", loading: "lazy" });
@@ -316,7 +359,7 @@
     const cLink = linkRow(credUrl, "Stream credits");
     const cPaint = () => { cFrame.src = credUrl(previewKind()); cLink.paint(); };
     const crText = (key, ph) => { const i = h("input", { type: "text", maxlength: key === "title" ? "60" : "80", value: cr[key], placeholder: ph, "aria-label": ph }); i.addEventListener("change", () => { cr[key] = i.value.trim() || ph; i.value = cr[key]; crSave(); cPaint(); }); return i; };
-    const crSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(cr[key]) === v })); s2.addEventListener("change", () => { cr[key] = s2.value; crSave(); cPaint(); }); return s2; };
+    const crSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(cr[key]) === v })); s2.addEventListener("change", () => { cr[key] = s2.value; crSave(); cPaint(); }); others.push([cr, key, s2]); return s2; };
     const crClear = h("input", { type: "checkbox", checked: Boolean(cr.cclear) }); crClear.addEventListener("change", () => { cr.cclear = crClear.checked ? 1 : 0; crSave(); cPaint(); });
     const credits = h("div", { class: "panel" }, h("h3", { text: "End-of-stream credits" }),
       h("p", { class: "ovp-note", text: "For your outro scene: every song from this stream rolls past like movie credits, with the covers and who requested them, how many songs and requests there were, the top requesters and artists, and a thank-you at the end. It loops and picks up new songs each time round." }),
@@ -352,7 +395,7 @@
     const nStage = h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, nFrame);
     const nLink = linkRow(nextUrl, "Up next");
     const nPaint = () => { nFrame.src = nextUrl(previewKind()); nLink.paint(); };
-    const unSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(un[key]) === v })); s2.addEventListener("change", () => { un[key] = s2.value; try { localStorage.setItem(KEY + "_next", JSON.stringify(un)); } catch { /* blocked */ } nPaint(); }); return s2; };
+    const unSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(un[key]) === v })); s2.addEventListener("change", () => { un[key] = s2.value; try { localStorage.setItem(KEY + "_next", JSON.stringify(un)); } catch { /* blocked */ } nPaint(); }); others.push([un, key, s2]); return s2; };
     const upnext = h("div", { class: "panel" }, h("h3", { text: "Up next" }),
       h("p", { class: "ovp-note", text: "In the last seconds of each song, a card slides in with what's coming next and counts down to it. It only shows when something's waiting in the queue. The demo uses 20-second songs so you don't have to wait." }),
       previewSeg(), nStage,
@@ -366,7 +409,7 @@
     try { Object.assign(sc, JSON.parse(localStorage.getItem(KEY + "_scan") || "{}")); } catch { /* fresh */ }
     const scanUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pos", sc.spos); p.set("pal", sc.spal); if (sc.severy === "games") p.set("games", "1"); else if (sc.severy !== "0" && kind === "link") p.set("every", sc.severy); if (sc.swords === "0") p.set("words", "0"); return "/scan?" + p; };
     const scFrame = h("iframe", { class: "ovp-frame", title: "Scan to join preview", loading: "lazy" }), scLink = linkRow(scanUrl, "Scan to join"), scPaint = () => { scFrame.src = scanUrl("demo"); scLink.paint(); };
-    const scSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(sc[key]) === v })); s2.addEventListener("change", () => { sc[key] = s2.value; try { localStorage.setItem(KEY + "_scan", JSON.stringify(sc)); } catch { /* blocked */ } scPaint(); }); return s2; };
+    const scSel = (key, opts) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(sc[key]) === v })); s2.addEventListener("change", () => { sc[key] = s2.value; try { localStorage.setItem(KEY + "_scan", JSON.stringify(sc)); } catch { /* blocked */ } scPaint(); }); others.push([sc, key, s2]); return s2; };
     const scan = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Scan to join" }),
       h("p", { class: "ovp-note", text: "A code viewers scan to open your request page, where they pick songs, vote and play along. The words change with what's going on. Turn on your request page first." }),
       h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, scFrame),
@@ -378,7 +421,7 @@
     const ex = { wcols: "8", wnp: 1, wpal: "midnight", bn: "5", bpos: "tl", bpal: "midnight" };
     try { Object.assign(ex, JSON.parse(localStorage.getItem("svc_sfy_extra") || "{}")); } catch { /* fresh */ }
     const exSave = () => { try { localStorage.setItem("svc_sfy_extra", JSON.stringify(ex)); } catch { /* blocked */ } };
-    const exSel = (key, opts, after) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(ex[key]) === v })); s2.addEventListener("change", () => { ex[key] = s2.value; exSave(); after(); }); return s2; };
+    const exSel = (key, opts, after) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(ex[key]) === v })); s2.addEventListener("change", () => { ex[key] = s2.value; exSave(); after(); }); others.push([ex, key, s2]); return s2; };
     const wallUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("cols", ex.wcols); p.set("pal", ex.wpal); if (!Number(ex.wnp)) p.set("np", "0"); return "/wall?" + p; };
     const boardUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("n", ex.bn); p.set("pos", ex.bpos); p.set("pal", ex.bpal); return "/board?" + p; };
     const wFrame = h("iframe", { class: "ovp-frame", title: "Album art wall preview", loading: "lazy" }), wLink = linkRow(wallUrl, "Album art wall");
@@ -398,7 +441,7 @@
         field("Colors", exSel("bpal", palOpts, bPaint))),
       bLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source the size of your scene." }));
 
-    const vcSel = (key, opts, after) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(vc[key]) === v })); s2.addEventListener("change", () => { vc[key] = s2.value; try { localStorage.setItem("svc_bot_voice", JSON.stringify(vc)); } catch { /* blocked */ } after(); }); return s2; };
+    const vcSel = (key, opts, after) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(vc[key]) === v })); s2.addEventListener("change", () => { vc[key] = s2.value; try { localStorage.setItem("svc_bot_voice", JSON.stringify(vc)); } catch { /* blocked */ } after(); }); others.push([vc, key, s2]); return s2; };
     const kFrame = h("iframe", { class: "ovp-frame", title: "Voice crew preview", loading: "lazy" }), kLink = linkRow(crewUrl, "Voice crew"), kPaint = () => { kFrame.src = crewUrl("demo"); kLink.paint(); };
     const quFrame = h("iframe", { class: "ovp-frame", title: "Queue preview", loading: "lazy" }), quLink = linkRow(queueUrl, "Music queue"), quPaint = () => { quFrame.src = queueUrl("demo"); quFrame.parentElement?.style.setProperty("height", vc.qlook === "strip" ? "130px" : 172 + Number(vc.qn) * 58 + "px"); quLink.paint(); };
     const vcOn = h("input", { type: "checkbox", disabled: true }); vcOn.addEventListener("change", async () => { try { const r = await api("/api/music/overlay", { guild_id: bot.getGuild(), action: "crew", on: vcOn.checked }); vcOn.checked = r.crew; toast(r.crew ? "Voice crew is on. People in the channel show up on your stream." : "Voice crew is off.", "ok"); } catch (e) { vcOn.checked = !vcOn.checked; toast(e.message, "error"); } });
@@ -547,13 +590,14 @@
     function paintUrl() {
       const [w0, hh] = (SIZES[o.style] || SIZES.card).map(n => Math.round(n * o.scale)), w = o.w ? Math.round((o.w + 60) * o.scale) : w0;
       size.textContent = `In OBS, Streamlabs, XSplit, Meld, vMix or any streaming app: add a browser source, paste the link, set the width to ${w} and the height to ${hh} (or the size of your whole scene and pick where it sits above). In OBS, leave "Shutdown source when not visible" off for the smoothest fades.`;
-      if (streamify ? S.sfy : S.token) url.value = `${S.base}?${params("link")}`;
+      if (streamify && Looks.on()) size.textContent = "In OBS, Streamlabs, XSplit, Meld, vMix or any streaming app: add a browser source, paste the link, and make it the size of your whole scene (like 1920 by 1080), so any look you pick later fits. Choose where the card sits above.";
+      if (streamify ? S.sfy : S.token) { const l = `${S.base}?${params("link")}`; url.value = streamify && Looks.on() ? location.origin + Looks.short(l) : l; if (streamify) Looks.note(l); }
     }
     function drawLink(on) {
       if (streamify) {
         if (!on) { S.sfy = null; size.hidden = true; linkBox.replaceChildren(h("p", { class: "ovp-note", text: "Link the Streamify app to your account first. Your link shows up here as soon as it's connected." }), h("a", { class: "ovp-btn", href: "/streamify", text: "Set up Streamify" })); return; }
         size.hidden = false; paintUrl();
-        linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy, SvcObs.button("Add to OBS", "Now playing", () => S.sfy && `${S.base}?${params("link")}`, toast)), h("p", { class: "ovp-note", text: "Anyone with this link can see the song Streamify is playing, nothing else. It stays the same if you make a new app token, and stops working if you unlink the app." }));
+        linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy, SvcObs.button("Add to OBS", "Now playing", () => { if (!S.sfy) return null; Looks.flush(); paintUrl(); return url.value; }, toast)), h("p", { class: "ovp-note", text: "Anyone with this link can see the song Streamify is playing, nothing else. It stays the same if you make a new app token, and stops working if you unlink the app." }));
         return;
       }
       if (!on) { S.token = null; size.hidden = true; linkBox.replaceChildren(h("p", { class: "ovp-note", text: "No link yet for this server. This link is yours alone: it's made for your account, so nobody else shares it and resetting it only affects you. Anyone who has it can see what's playing here, plus who's in the voice channel if you turn on Voice crew below." }), h("div", { class: "ovp-row" }, make)); return; }
@@ -609,6 +653,7 @@
     frame.addEventListener("load", pushNp);
     window.addEventListener("message", e => { if (e.origin === location.origin && e.source === frame.contentWindow && e.data?.svc === "ready") pushNp(); });
     const feed = setInterval(() => { if (el.isConnected) pushNp(); }, 1000);
+    if (streamify) window.addEventListener("svc-follow", () => { if (el.isConnected && S.sfy) paintUrl(); });
     // a theme pack picked further down the page restyles this card too
     window.addEventListener("svc-theme", e => { if (!el.isConnected || Boolean(e.detail?.bot) === streamify) return; Object.assign(o, e.detail.ov); for (const [k, s2] of oSels) s2.value = String(o[k]); if (e.detail.ov.style) lookSel.value = o.style; refresh(); });
 

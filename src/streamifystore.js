@@ -56,6 +56,12 @@ CREATE TABLE IF NOT EXISTS streamify_settings (
     settings TEXT NOT NULL,
     created  INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS streamify_looks (
+    user_id  TEXT PRIMARY KEY,
+    looks    TEXT NOT NULL,
+    state    TEXT NOT NULL DEFAULT '{}',
+    at       INTEGER NOT NULL
+);
 CREATE INDEX IF NOT EXISTS streamify_settings_user ON streamify_settings(user_id, id);
 CREATE TABLE IF NOT EXISTS streamify_webreq (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -245,8 +251,20 @@ export function streamifyStore({ run, get, all, clean, now }) {
         },
         streamifySettings(userId) { return all("SELECT id, schema, settings, created FROM streamify_settings WHERE user_id = ? ORDER BY id DESC", String(userId)).map(clean); },
 
+        // ----- overlay looks, for links that follow the studio. looks: { "/visualizer": { q: "scene=heart", at } } -----
+        streamifyLooks(userId) {
+            const r = get("SELECT looks, state, at FROM streamify_looks WHERE user_id = ?", String(userId));
+            return r ? { looks: JSON.parse(r.looks), state: JSON.parse(r.state), at: Number(r.at) } : { looks: {}, state: {}, at: 0 };
+        },
+        saveStreamifyLooks(userId, looks, state) {
+            const old = this.streamifyLooks(userId), at = Math.max(now(), old.at + 1), next = { ...old.looks }, changed = [];
+            for (const [page, q] of Object.entries(looks)) if (next[page]?.q !== q) { next[page] = { q, at }; changed.push(page); }
+            run("INSERT INTO streamify_looks (user_id, looks, state, at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET looks = excluded.looks, state = excluded.state, at = excluded.at", String(userId), JSON.stringify(next), JSON.stringify(state ?? old.state), at);
+            return { at, changed };
+        },
+
         forgetStreamifyUser(userId) {
-            for (const t of ["streamify_links", "streamify_now", "streamify_queue", "streamify_plays", "streamify_settings", "streamify_webreq", "streamify_viewers"]) run(`DELETE FROM ${t} WHERE user_id = ?`, String(userId));
+            for (const t of ["streamify_links", "streamify_now", "streamify_queue", "streamify_plays", "streamify_settings", "streamify_looks", "streamify_webreq", "streamify_viewers"]) run(`DELETE FROM ${t} WHERE user_id = ?`, String(userId));
         }
     };
 }
