@@ -20,4 +20,7 @@ adb shell settings put system font_scale 1.3; adb shell wm size 720x1280; adb sh
 adb exec-out screencap -p > shots/50-small-home.png; for x in Deals/wishlist Library/games You page/alerts; do go "$x" "51-small-${x//\//-}"; done; go game/01900000-aaaa-bbbb-cccc-000000000000 52-small-game 4
 adb shell settings put system font_scale 1.0; adb shell wm size 2560x1600; adb shell wm density 320; adb shell am force-stop $A; start 7
 adb exec-out screencap -p > shots/60-tablet-home.png; for x in Deals/wishlist Library/stats; do go "$x" "61-tablet-${x//\//-}"; done; go game/01900000-aaaa-bbbb-cccc-000000000000 62-tablet-game 4
+# the shrunken build people install: does it open, sign in as far as the browser, and stay up?
+adb shell wm size reset; adb shell wm density reset; adb uninstall $A >/dev/null; adb install -r -g app/build/outputs/apk/release/app-release.apk >/dev/null
+adb shell am start -W -n $M >/dev/null; sleep 6; adb exec-out screencap -p > shots/70-release.png; adb shell am start -W -a android.intent.action.VIEW -d "svcapp://signed-in?code=not-a-real-code" >/dev/null; sleep 3; adb exec-out screencap -p > shots/71-release-badcode.png; adb shell pidof $A > shots/release-pid.txt
 adb logcat -d -s AndroidRuntime:E | tee shots/crashes.txt; ! grep -q "$A" shots/crashes.txt
