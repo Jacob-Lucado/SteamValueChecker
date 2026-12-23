@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.333", date: "2026-12-23", title: "Right now on Game Junkies, and radio everywhere", items: [
+        "**Right now on Game Junkies:** see who's in a game and what they're listening to, on Home and on their page. It comes from Steam, Lucado Booster and Streamify, so nobody types anything.",
+        "**Your PC on your page:** sign in to Lucado Booster 1.4 and your page shows your graphics card, your FPS and how your last session went. It works for games outside Steam too. You pick what's shared.",
+        "**Share a song:** the ♪ button on a new post adds what you're listening to.",
+        "**Your music stays private** until you turn on \"Show what I'm listening to\" under Decorate your page.",
+        "**Can I run it** knows your PC once Lucado Booster is signed in.",
+        "**Radio in the Android app 1.1:** over 100 stations that keep playing with your screen off, with the song on your lock screen.",
+        "**Radio in Streamify for Mac,** and more kinds of stations on Windows.",
+    ] },
     { version: "2026.12.332", date: "2026-12-23", title: "Live radio in Streamify, karaoke in voice channels", items: [
         "**Live radio in Streamify 2.6:** put on a station and let it run. Your overlays show its songs and move to the music. Search thousands of stations, or paste a link.",
         "**Requests still work:** the radio fades out, the viewer's song plays, and the radio fades back in.",

@@ -80,15 +80,15 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
         "GET /api/streamify/link-app": async (req, _b, url) => {
             session(req);
             const i = appLogin?.info(url.searchParams.get("code"));
-            if (!i) throw new HttpError(404, "That code has run out or was already used. Click Sign in in Streamify again for a new one.");
+            if (!i) throw new HttpError(404, "That code has run out or was already used. Press Sign in in the app again for a new one.");
             return i;
         },
         "POST /api/streamify/link-app": async (req, body) => {
             const s = session(req);
             // a used or expired code says so, rather than "slow down" from the token cooldown
-            if (!appLogin?.info(body?.code)) throw new HttpError(404, "That code has run out or was already used. Click Sign in in Streamify again for a new one.");
-            const undo = cooldown?.(s.userId, "streamifytoken");
-            try { const r = appLogin.approve(body?.code, s.userId, s.globalName || s.username || "", () => db.createStreamifyToken(s.userId).token); return { ...r, ...overview(s.userId) }; }
+            if (!appLogin?.info(body?.code)) throw new HttpError(404, "That code has run out or was already used. Press Sign in in the app again for a new one.");
+            const booster = appLogin.info(body.code).app === "booster", undo = cooldown?.(s.userId, "streamifytoken");
+            try { const r = appLogin.approve(body?.code, s.userId, s.globalName || s.username || "", () => (booster ? db.boosterToken(s.userId) : db.createStreamifyToken(s.userId).token)); return { ...r, ...overview(s.userId) }; }
             catch (e) { undo?.(); throw e; }
         },
         "POST /api/streamify/unlink": async req => {

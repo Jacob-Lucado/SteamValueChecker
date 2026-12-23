@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
         }
         when (i.getStringExtra("go") ?: u?.takeIf { it.scheme == "svc" }?.schemeSpecificPart) {
             "wishlist" -> Nav.go(Tab.Deals, "wishlist"); "free" -> Nav.go(Tab.Deals, "free"); "keyshop" -> Nav.go(Tab.Deals, "keyshop"); "search" -> { Nav.go(Tab.Home); Nav.open(Page.Search()) }
-            "notifications" -> { Nav.go(Tab.You); Nav.simple("notifications", "Notifications") }
+            "notifications" -> { Nav.go(Tab.You); Nav.simple("notifications", "Notifications") }; "radio" -> Nav.simple("radio", "Radio")
         }
         if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT)?.let { t ->
             // the Steam app shares "Check out Hades on Steam! https://store.steampowered.com/app/1145360/Hades"
@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
                     actions = { if (top !is Page.Search) IconButton({ Nav.open(Page.Search()) }) { Icon(Icons.Filled.Search, "Find a game") }; if (top == null) IconButton({ Nav.simple("notifications", "Notifications") }) { BadgedBox({ if (unread > 0) Badge { Text(if (unread > 99) "99+" else "$unread") } }) { Icon(Icons.Outlined.Notifications, if (unread > 0) "Notifications, $unread new" else "Notifications") } } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, titleContentColor = P.text, actionIconContentColor = P.text, navigationIconContentColor = P.text))
             },
-            bottomBar = { if (!wide) NavigationBar(containerColor = P.panel, tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(Nav.tab == t, { Nav.go(t) }, { TabIcon(t, unread) }, label = { Text(t.label, maxLines = 1, fontSize = 12.sp) }, colors = NavigationBarItemDefaults.colors(selectedTextColor = P.accent, selectedIconColor = P.accent)) } }
+            bottomBar = { Column { RadioBar(); if (!wide) NavigationBar(containerColor = P.panel, tonalElevation = 0.dp) { for (t in Tab.entries) NavigationBarItem(Nav.tab == t, { Nav.go(t) }, { TabIcon(t, unread) }, label = { Text(t.label, maxLines = 1, fontSize = 12.sp) }, colors = NavigationBarItemDefaults.colors(selectedTextColor = P.accent, selectedIconColor = P.accent)) } } }
         ) { pad ->
             Box(Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize()) {
                 Image(painterResource(R.drawable.logo), null, Modifier.align(Alignment.Center).size(320.dp).alpha(if (P.dark) .045f else .07f))

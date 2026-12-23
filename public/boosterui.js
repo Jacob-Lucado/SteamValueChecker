@@ -68,6 +68,7 @@
         feat("🩺", "Crash doctor", "Reads Windows' own notes about game crashes, blue screens and driver restarts and tells you in plain words what happened and what to try."),
         feat("🖱️", "Gear test", "Checks your mouse's report rate and faulty double clicks, how many keys your keyboard can hold, and controller stick drift."),
         feat("🕹️", "Play time", "How long you've played, by day and by game, with break reminders, a daily limit and a heads-up when your graphics card runs hot. All of it optional."),
+        feat("👾", "Your Game Junkies page, filled in", "Sign in and your page shows the game you're in from any launcher, your FPS, your last session and what's in your PC. Each part has its own switch."),
         feat("⏱️", "Benchmarks", "Test your CPU, memory and disk, then run it again with the boost on to see the difference for yourself."),
         feat("🌐", "Network and speed test", "Ping, jitter and packet loss to game services, the fastest DNS where you live, a live ping graph, and a full download and upload speed test."),
         feat("🧩", "Driver updates", "Checks for graphics, audio, network and controller driver updates and installs the ones you pick, with a restore point first."),

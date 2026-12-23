@@ -80,6 +80,7 @@ import { valueBadgeSvg } from "../valuebadge.js";
 
 
 import { isSupporter } from "../supporters.js";
+import { createLiveNow, createBoosterApi } from "../boosterlink.js";
 import { createJunkiesRoutes } from "../../junkies/server/routes.js";
 import { createJunkiesPages } from "../../junkies/server/pages.js";
 import { cleanPostText, REACTIONS } from "../socialstore.js";
@@ -1315,7 +1316,8 @@ export function createDashboard({ crowdGames = null, crowdSync = () => {}, keySh
     const giveawayRoutes = createGiveawayRoutes({ cooldown, db, giveawayOf, giveaways, itad, managerGuild, needGiveaways, outcomeOf, pendingClaimsFor, rest, session });
     const communityRoutes = createCommunityRoutes({ channelCheck, feedHealth, db, botGuilds, botIn, cd, comm, cooldown, guildFor, guildList, isManager, managerGuild, playtests, session });
     const indieRoutes = createIndieRoutes({ CRAWLER, adminRoutes, clientIp, config, db, decideKeyRequest, devSession, indieApi, indieHerald, indieKeyLimit, indieLookupLimit, indiePublic, indieReportLimit, indieSyncLimit, indieUpdateLimit, indieVerifyLimit, indieWriteLimit, isOwner, now, origin, session, socialWrite, softSession, syncIndieDev });
-    const junkies = createJunkiesRoutes({ HttpError, REACTIONS, achIcon: (icon, appid) => achDirect(icon, appid), authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts, isOwner, isSupporter: id => isSupporter(db, id, now()), itad, log, mayPost, notifySocial, now, peopleList, reactSeen, session,
+    const liveNow = createLiveNow({ now }), boosterApi = createBoosterApi({ db, live: liveNow, login: streamifyApi.appLogin, readJson, json, HttpError, limit: createLimiter({ windowMs: 60_000, max: 90, now }), clientIp, people: id => junkies.rightNow(id, 8), now });
+    const junkies = createJunkiesRoutes({ live: liveNow, nowPlaying, songOf: id => { const n = streamifyApi.npFor(id); return n.on && n.playing && n.title && n.artist !== "Live radio" ? { title: n.title, artist: n.artist, cover: n.thumb || "", from: n.source || "Streamify" } : null; }, HttpError, REACTIONS, achIcon: (icon, appid) => achDirect(icon, appid), authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts, isOwner, isSupporter: id => isSupporter(db, id, now()), itad, log, mayPost, notifySocial, now, peopleList, reactSeen, session,
         setPageName: (id, slug) => setProfile(db, id, { enabled: true, slug }), slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow });
     const junkiesPages = createJunkiesPages({ api: junkies, db, origin, resolveArt, authorCard });
     const socialRoutes = createSocialRoutes({ bumps, cooldown, authorCard, clientIp, config, db, directory, guildList, isManager, isOwner, mayPost, notifySocial, now, peopleList, reactSeen, serverFilter, session, shapeItems, slugOwner, socialRead, socialWrite, softSession, userRow });
@@ -2461,6 +2463,7 @@ export function createDashboard({ crowdGames = null, crowdSync = () => {}, keySh
             // Streamify v1.0.9 and older open /overlays<their id> (a slash was missing). Send them to the right place.
             { const m = /^\/overlays([0-9a-f]{32})$/i.exec(url.pathname); if (m && req.method === "GET") { res.writeHead(301, { Location: `/overlays/${m[1]}` }); res.end(); return; } }
             if (await streamifyApi.handle(req, res, url)) return;
+            if (await boosterApi(req, res, url)) return;
             if (await regionShare(req, res, url)) return;
             if (key === "POST /api/square/webhook") return await squareWebhook(req, res);
             if (key === "GET /api/streamcard/text") return await streamCardText(req, res, url);

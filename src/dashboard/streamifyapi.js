@@ -204,11 +204,25 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     const newCode = () => { let c = ""; const b = randomBytes(8); for (let i = 0; i < 8; i++) c += LETTERS[b[i] % LETTERS.length]; return c.slice(0, 4) + "-" + c.slice(4); };
     const sweepLogins = () => { const t = now(); for (const [k, v] of logins) if (t - v.at > 10 * 60_000) logins.delete(k); };
     const appLogin = {
-        info(code) { sweepLogins(); const l = logins.get(String(code ?? "").toUpperCase()); return l && !l.token ? { device: l.name } : null; },
+        info(code) { sweepLogins(); const l = logins.get(String(code ?? "").toUpperCase()); return l && !l.token ? { device: l.name, app: l.app ?? "streamify" } : null; },
+        start(app, name) { // the app asks for a sign-in code
+            sweepLogins();
+            if (logins.size > 5000) throw new HttpError(503, "Too many sign-ins at once. Try again in a minute.");
+            let code = newCode(); while (logins.has(code)) code = newCode();
+            const device = randomBytes(24).toString("base64url"), own = app === "booster" ? "Lucado Booster" : "Streamify";
+            logins.set(code, { app, device, name: String(name ?? own).replace(/[\u0000-\u001f]/g, "").slice(0, 60) || own, at: now(), token: null, who: "" });
+            return { code, device, url: `${origin}/link-app?code=${encodeURIComponent(code)}`, interval: 2, expires_in: 600 };
+        },
+        poll(given) { // and checks every couple of seconds whether you've approved it
+            sweepLogins(); const dev = String(given ?? ""), hit = [...logins].find(([, v]) => v.device === dev && dev.length > 20);
+            if (!hit) throw new HttpError(410, "This sign-in ran out. Start again.");
+            if (!hit[1].token) return { pending: true };
+            logins.delete(hit[0]); return { token: hit[1].token, name: hit[1].who };
+        },
         approve(code, userId, who, makeToken) {
             sweepLogins();
             const l = logins.get(String(code ?? "").toUpperCase());
-            if (!l || l.token) throw new HttpError(404, "That code has run out or was already used. Click Sign in in Streamify again for a new one.");
+            if (!l || l.token) throw new HttpError(404, "That code has run out or was already used. Press Sign in in the app again for a new one.");
             l.token = makeToken(); l.who = String(who || "").slice(0, 60);
             if (l.who) db.setMeta?.(`sfyname:${userId}`, l.who);
             return { device: l.name };
@@ -543,21 +557,10 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             case "GET /motd": ok(res, []); return true;
             case "POST /telemetry": ok(res, {}); return true;
             case "POST /login/start": { // the app asks for a sign-in code
-                sweepLogins();
-                if (logins.size > 5000) throw new HttpError(503, "Too many sign-ins at once. Try again in a minute.");
-                let code = newCode(); while (logins.has(code)) code = newCode();
-                const device = randomBytes(24).toString("base64url");
-                logins.set(code, { device, name: String(body?.device_name ?? "Streamify").replace(/[\u0000-\u001f]/g, "").slice(0, 60) || "Streamify", at: now(), token: null, who: "" });
-                ok(res, { code, device, url: `${origin}/link-app?code=${encodeURIComponent(code)}`, interval: 2, expires_in: 600 }); return true;
+                ok(res, appLogin.start("streamify", body?.device_name)); return true;
             }
             case "POST /login/poll": { // and checks every couple of seconds whether you've approved it
-                sweepLogins();
-                const dev = String(body?.device ?? "");
-                const hit = [...logins].find(([, v]) => v.device === dev && dev.length > 20);
-                if (!hit) throw new HttpError(410, "This sign-in ran out. Start again.");
-                if (!hit[1].token) { ok(res, { pending: true }); return true; }
-                logins.delete(hit[0]);
-                ok(res, { token: hit[1].token, name: hit[1].who }); return true;
+                ok(res, appLogin.poll(body?.device)); return true;
             }
             case "POST /auth": {
                 const l = db.streamifyByToken(String(body?.token ?? ""));
@@ -654,7 +657,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
 
     /** Whether a game is on that viewers can play along with from the page. */
     const crowdOn = userId => { const c = crowds.get(String(userId)) ?? crowds.get(userId); return Boolean(c && now() - c.at < 10 * 60_000 && ["boss", "vote", "bingo", "aux", "cup", "sing", "bet"].some(k => c.s[k])); };
-    return { handle, latestRelease, lyricsForNp, appLogin, crowdOn, readLooks, saveLooks, watchLooks, followStudio };
+    return { handle, npFor, latestRelease, lyricsForNp, appLogin, crowdOn, readLooks, saveLooks, watchLooks, followStudio };
 }
 
 /** A tight policy for our own self-contained pages: only their exact inline script and style may run. */

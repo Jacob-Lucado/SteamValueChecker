@@ -5,7 +5,7 @@ const DAY = 86400_000, GOALS = { beat: "Beat it", perfect: "Every achievement", 
 const id = v => { const n = Number(v); return Number.isInteger(n) && n > 0 && n < 1e10 ? n : null; };
 
 export function createJunkiesRoutes(ctx) {
-    const { HttpError, REACTIONS, authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts = async () => null, isOwner, isSupporter = () => false, itad, log = () => {}, mayPost, notifySocial, now, peopleList, session, setPageName, slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow } = ctx;
+    const { HttpError, REACTIONS, authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts = async () => null, live = null, nowPlaying = null, songOf = () => null, isOwner, isSupporter = () => false, itad, log = () => {}, mayPost, notifySocial, now, peopleList, session, setPageName, slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow } = ctx;
     const cat = createCatalog({ db, fetchImpl: steamFetch ?? globalThis.fetch, now });
     const read = req => { if (!socialRead.hit(clientIp(req)).ok) throw new HttpError(429, "Slow down a little."); return softSession(req)?.userId ?? null; };
     const write = req => { const s = session(req); userRow(s); if (!socialWrite.hit("u" + s.userId).ok) throw new HttpError(429, "Slow down a little."); return s; };
@@ -63,7 +63,23 @@ export function createJunkiesRoutes(ctx) {
         if (open) { const lib = db.listLibrary(who).filter(g => g.appid && g.minutes > 60), tags = db.getAppTags(lib.map(g => g.appid)), n = new Map(); for (const g of lib) for (const t of tags.get(g.appid)?.genres ?? []) if (!/free to play|early access/i.test(t)) n.set(t, (n.get(t) ?? 0) + Math.sqrt(g.minutes)); into = [...n].sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]); }
         if (me !== who) { const k = `${who}:${me ?? ""}`; if (me && now() - (viewed.get(k) ?? 0) > 3600_000) { viewed.set(k, now()); if (viewed.size > 20000) viewed.clear(); db.gjView(who); } }
         const row = db.gjPerson(who);
-        return { skin: p.skin ?? "midnight", game: p.game ?? null, colors: p.colors ?? null, mood: p.mood ? { emoji: MOODS[p.mood - 1]?.[0], text: MOODS[p.mood - 1]?.[1], n: p.mood } : null, song: p.song ?? null, songName: p.songName ?? "", about: p.about ?? "", meet: p.meet ?? "", top, ownTop: own, into, views: row?.views ?? 0, online: open && now() - (row?.seen ?? 0) < 6 * 60_000, seen: open ? row?.seen || null : null };
+        return { skin: p.skin ?? "midnight", game: p.game ?? null, colors: p.colors ?? null, mood: p.mood ? { emoji: MOODS[p.mood - 1]?.[0], text: MOODS[p.mood - 1]?.[1], n: p.mood } : null, song: p.song ?? null, songName: p.songName ?? "", ...(who === me ? { hear: Boolean(p.hear) } : {}), about: p.about ?? "", meet: p.meet ?? "", top, ownTop: own, into, views: row?.views ?? 0, online: open && now() - (row?.seen ?? 0) < 6 * 60_000, seen: open ? row?.seen || null : null };
+    }
+
+    // ---- right now: the game Steam or Lucado Booster sees, and the song from Streamify or the phone. Nobody types any of it.
+    const steamNow = async ids => { if (!nowPlaying?.enabled || !ids.length) return new Map(); try { return await Promise.race([nowPlaying.lookup(ids), new Promise(r => { const t = setTimeout(() => r(new Map()), 4000); t.unref?.(); })]); } catch { return new Map(); } };
+    function nowOf(who, steam, own = false) {
+        const g = live?.game(who) ?? (steam?.appid && steam.game ? { appid: steam.appid, title: steam.game } : null), s = own || db.gjPage(who).hear ? songOf(who) ?? live?.song(who) ?? null : null;
+        return g || s ? { game: g, song: s } : null;
+    }
+    const nowFor = async (who, own) => { const id = db.getSteamLink(who)?.steamid; return nowOf(who, id ? (await steamNow([String(id)])).get(String(id)) : null, own); };
+    let around = { at: 0, list: [] }, looking = null;
+    const lookAround = () => looking ??= (async () => { const l = db.gjAround(), seen = await steamNow(l.map(p => p.steamid).filter(Boolean).map(String)); around = { at: now(), list: l.map(p => ({ id: p.id, now: nowOf(p.id, seen.get(String(p.steamid))) })).filter(p => p.now) }; })().catch(e => log(`[junkies] ${e.message}`)).finally(() => { looking = null; });
+    /** Who's in a game or has music on. People you follow come first. */
+    async function rightNow(me, n = 6) {
+        if (now() - around.at > 60_000) { const p = lookAround(); if (!around.at) await p; }
+        const mine = me ? new Set(db.listFollowing(me).map(f => f.discord_id)) : new Set();
+        return around.list.filter(p => p.id !== me && !(me && db.blockedEither(me, p.id)) && !db.isSocialBanned(p.id)).sort((a, b) => mine.has(b.id) - mine.has(a.id) || Boolean(b.now.game) - Boolean(a.now.game)).slice(0, n).map(p => ({ by: card(p.id), ...p.now })).filter(p => p.by.slug);
     }
 
     /** Whose games to show: your own always, anyone else's only if they show theirs. */
@@ -138,7 +154,7 @@ export function createJunkiesRoutes(ctx) {
     /** A review's post and the review itself go together. */
     const remove = it => { if (it.kind === "gjreview") db.gjUnrate(it.discord_id, Number(it.ref)); db.deleteItem(it.id); if (settings().featured === it.id) saveSettings({ featured: null }); };
     return {
-        cat, daily, // the page server uses these for the picture of the day and the link previews
+        rightNow, cat, daily, // the page server uses these for the picture of the day and the link previews
         routes: {
             "GET /api/junkies/me": async req => {
                 const s = softSession(req);
@@ -171,10 +187,14 @@ export function createJunkiesRoutes(ctx) {
                     if (!SKINS.includes(body.skin)) throw new HttpError(400, "Pick a skin from the list."); p.skin = body.skin; delete p.game; delete p.colors;
                     if (body.skin === "game") { const g = rowOf(s.userId, id(body.game)), c = (body.colors ?? []).slice(0, 2); if (!g) throw new HttpError(400, "Pick a game you own."); if (c.length !== 2 || c.some(x => !/^#[0-9a-f]{6}$/i.test(x))) throw new HttpError(400, "That game's colors didn't come through. Try again."); p.game = g.appid; p.colors = c; }
                 }
+                if (body.hear !== undefined) { if (body.hear) p.hear = 1; else delete p.hear; }
                 if (Array.isArray(body.top)) { p.top = [...new Set(body.top.map(x => String(x).toLowerCase()))].slice(0, 8).filter(x => { const o = db.getProfileBySlug(x); return o && db.isFollowing(s.userId, o.discord_id); }); if (!p.top.length) delete p.top; }
                 db.gjSetPage(s.userId, p); return { page: pageOf(s.userId, s.userId, true) };
             },
 
+            // the phone's radio says what's on
+            "POST /api/junkies/listening": async (req, body) => { const s = write(req); live?.setSong(s.userId, body.off ? null : live.songFrom(body)); return { shown: Boolean(db.gjPage(s.userId).hear) }; },
+            "GET /api/junkies/now": async req => { const s = session(req); return { now: await nowFor(s.userId, true), people: await rightNow(s.userId, 12) }; },
             "POST /api/junkies/wall": async (req, body) => {
                 const s = write(req); mayPost(s); allowed(s, body.body); const o = slugOwner(body.slug), r = db.guestbookPost(o.discord_id, s.userId, body.body, { staff: isOwner(s) }); if (r.error) throw new HttpError(r.status ?? 400, r.error);
                 notifySocial(o.discord_id, { title: `${authorCard(s.userId).name} wrote on your wall`, body: String(body.body ?? "").trim().slice(0, 140), url: `/junkies/u/${o.profile_slug}` }); return { id: r.id };
@@ -255,8 +275,8 @@ export function createJunkiesRoutes(ctx) {
                     const have = new Set(people.map(p => p.slug)), mine = me ? db.getUser(me)?.profile_slug : null;
                     for (const it of db.gjTimeline(me, { limit: 40 }).items) { const c = authorCard(it.author); if (people.length >= 4) break; if (!c.slug || have.has(c.slug) || c.slug === mine || (me && db.isFollowing(me, it.author))) continue; have.add(c.slug); people.push({ ...c, following: false, why: "Active lately" }); }
                 }
-                const playing = busy(6), runs = db.gjRunsLive(3).map(r => ({ by: card(r.discord_id), title: r.title, appid: r.appid, goalText: GOALS[r.goal], due: r.due }));
-                return { tags: db.gjTrends(6), games: db.trendingGames(now() - 7 * DAY, 6).map(g => ({ appid: g.appid, title: g.game, posts: g.posts, people: g.people })), playing: playing.map(g => ({ appid: g.appid, title: g.title, people: g.people })), people: people.slice(0, 4), runs, squads: db.gjSquads({ limit: 3 }).map(q => squadView(q, me)), online: me ? db.gjOnline(me).map(card) : [] };
+                const here = await rightNow(me), playing = busy(6), runs = db.gjRunsLive(3).map(r => ({ by: card(r.discord_id), title: r.title, appid: r.appid, goalText: GOALS[r.goal], due: r.due }));
+                return { tags: db.gjTrends(6), games: db.trendingGames(now() - 7 * DAY, 6).map(g => ({ appid: g.appid, title: g.game, posts: g.posts, people: g.people })), playing: playing.map(g => ({ appid: g.appid, title: g.title, people: g.people })), people: people.slice(0, 4), runs, squads: db.gjSquads({ limit: 3 }).map(q => squadView(q, me)), online: me ? db.gjOnline(me).map(card) : [], now: here };
             },
 
             // ---- squads
@@ -319,8 +339,8 @@ export function createJunkiesRoutes(ctx) {
             "GET /api/junkies/person": async (req, _b, url) => {
                 const me = read(req), o = slugOwner(url.searchParams.get("slug")), who = o.discord_id, open = db.gjIsOpen(who) || who === me, c = open ? db.gjCounts(who) : null;
                 const s = open ? shelfOf(who) : null; if (s && who === me) learn(s.paused);
-                const t = open ? db.gjTrophies(who) : null;
-                return { by: card(who), mine: who === me, open, bio: db.gjPerson(who)?.bio ?? "", followCount: db.followCounts(who), following: me ? db.isFollowing(me, who) : false, followsYou: me ? db.isFollowing(who, me) : false,
+                const t = open ? db.gjTrophies(who) : null, pc = open ? db.boosterOf(who) : null;
+                return { now: open ? await nowFor(who, who === me) : null, rig: pc?.rig ?? null, session: pc?.last ?? null, by: card(who), mine: who === me, open, bio: db.gjPerson(who)?.bio ?? "", followCount: db.followCounts(who), following: me ? db.isFollowing(me, who) : false, followsYou: me ? db.isFollowing(who, me) : false,
                     mayDm: me ? db.gjMayDm(me, who) : false, page: pageOf(who, me, open), shared: me && me !== who && open ? (() => { const a = new Set(db.listLibrary(me).map(g => g.appid).filter(Boolean)); return db.listLibrary(who).filter(g => a.has(g.appid)).length; })() : 0, counts: c, level: open ? level(who) : null, playing: s?.playing.slice(0, 6) ?? [], shelves: s ? Object.fromEntries(SHELVES.map(k => [k, s[k].length])) : null, rare: t?.rare.slice(0, 8) ?? [], stickers: open ? stickersOf(c, db.gjExtras(who)).filter(x => x.got) : [], crews: db.gjCrews({ member: who }).filter(k => db.gjCrewRole(k.id, who) !== "asked").map(crewCard), days: open ? db.gjDays(who) : [], since: db.gjPerson(who)?.joined ?? null };
             },
             "GET /api/junkies/shelf": async (req, _b, url) => {

@@ -67,6 +67,7 @@
         feat("📉", "Price history", "Drag along the line to see what a game cost on any day, with a straight answer: buy it or wait."),
         feat("📚", "Your library", "What it's worth, what you've spent, what to play next, and how many achievements you're missing."),
         feat("🔔", "Notifications", "Price drops, free games and replies show up on your phone. It checks about every 15 minutes."),
+        feat("📻", "Live radio", "Over 100 stations that keep playing with your screen off. The song and its cover show on your lock screen, and on your Game Junkies page if you want."),
         feat("📱", "Home screen widget", "The wishlist games that are at your price right now, without opening anything."),
         feat("🔎", "Share from Steam", "Looking at a game in the Steam app? Press Share, pick this app, and see if it's cheaper somewhere else."),
         feat("💬", "Feed and help", "Post, react, find a group, and talk to us in live chat."),

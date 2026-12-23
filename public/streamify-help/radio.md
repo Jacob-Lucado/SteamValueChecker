@@ -1,6 +1,6 @@
 # Live radio
 
-Put on a radio station and let it run. Your overlays show its songs, the visualizers move to it, and viewers can still request songs. It's part of the Windows app.
+Put on a radio station and let it run. Your overlays show its songs, the visualizers move to it, and viewers can still request songs. It's in the Windows app and the Mac app.
 
 Open **Radio** in the app's menu and press **Play** next to a station. That also makes the radio your music source.
 
@@ -48,5 +48,7 @@ Requests cut in right away. To let the station finish its song first, turn off *
 - Most stations play regular, copyrighted music. Twitch can mute your VODs for it, the same as with any other music.
 - A station that drops out is tried again by itself, up to five times.
 - Some stations only play in their own country.
-- A few use a kind of stream (HLS) that Streamify can't play yet. Streamify tells you when that's the case.
+- A few stations send their sound in small files (HLS). Those play too, but they never say what song is on.
+- On a Mac, requests on the radio play through Spotify, so Spotify has to be connected and open. Quick search, Actions and the WebSocket command are only in the Windows app.
+- Your [Game Junkies](https://steamvaluechecker.com/junkies) page can show the song. Turn on **Show what I'm listening to** under Decorate there.
 - Station search uses Radio Browser, a free directory. Covers come from Apple's public music search.

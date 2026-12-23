@@ -15,8 +15,8 @@ android {
         applicationId = "com.lucado.svc"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.1.0"
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {
@@ -47,6 +47,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("androidx.browser:browser:1.10.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("androidx.media3:media3-exoplayer:1.8.0")
+    implementation("androidx.media3:media3-session:1.8.0")
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
 }

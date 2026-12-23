@@ -109,6 +109,9 @@ object Api {
 
     var seen: Long get() = prefs.getLong("seen", -1); set(v) = prefs.edit().putLong("seen", v).apply()
     var pushOn: Boolean get() = prefs.getBoolean("push", true); set(v) = prefs.edit().putBoolean("push", v).apply()
+    /** Stations with a star, by address. */
+    var radioKept: Set<String> get() = prefs.getStringSet("stations", emptySet())!!.toSet(); set(v) { prefs.edit().putStringSet("stations", v).apply() }
+    var radioShown: Boolean get() = prefs.getBoolean("hear", false); set(v) { prefs.edit().putBoolean("hear", v).apply() }
     var theme: String get() = prefs.getString("theme", "dark")!!; set(v) = prefs.edit().putString("theme", v).apply()
     /** Only for the test build: a sign-in made by the test itself. */
     fun testCookie(c: String) { if (BuildConfig.DEBUG) { prefs.edit().putString("cookie", c).apply(); signedIn = true } }

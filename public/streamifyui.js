@@ -280,7 +280,7 @@
           feat("🎵", "Now playing on stream", "Shows the song you're playing from Spotify, YouTube Music or SoundCloud, with the cover and a progress bar. Works in OBS, Streamlabs, Meld and other streaming apps.", "Sign in to add the overlay"),
           feat("💬", "Song requests from chat", "Viewers type !sr with a song name or link, or spend channel points. Streamify finds it, checks your rules and lines it up.", null),
           feat("🔀", "Every source, one queue", "Viewers send Spotify, YouTube Music or SoundCloud links, whichever player you use. Your music pauses for their song and carries on after, and the overlay says where it's from. On Windows.", null),
-          feat("📻", "Live radio", "Put on a station and let it run. Your overlays show its songs and move to it, and a request fades the radio out until it's done. On Windows.", null),
+          feat("📻", "Live radio", "Put on a station and let it run. Your overlays show its songs and move to it, and a request fades the radio out until it's done. On Windows and Mac.", null),
           feat("🔎", "Find any song", "One search over your SoundCloud likes, favorites, history, YouTube Music and Spotify. Viewers can ask for your SoundCloud songs by name too. On Windows.", null),
           feat("🔗", "Any music link", "Apple Music, Deezer, TIDAL, Shazam or Bandcamp: viewers send what they have, and the same song plays on your Spotify or YouTube Music. They can take turns, and songs don't have to repeat. On Windows.", null),
           feat("📺", "Video requests", "Viewers send a YouTube video with !video, you say yes, and it plays on your stream. It can show the video of your YouTube Music songs too. On Windows.", "Sign in to show it on stream"),
@@ -427,25 +427,26 @@
     const big = h("div", { class: "sfy-code", text: code || "????-????" });
     if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) { card.replaceChildren(h("h3", { text: "No code here" }), h("p", { class: "muted", text: "Click Sign in in the Streamify app and it opens this page with your code." })); return; }
     if (!state.me) {
-      card.replaceChildren(h("img", { src: "/streamify/logo.png", alt: "", class: "sfy-logo", width: "64", height: "64" }), h("h3", { text: "Sign in to link Streamify" }), big,
-        h("p", { class: "muted", text: "Make sure this code matches the one in Streamify, then sign in with Discord to link it." }),
+      card.replaceChildren(h("img", { src: "/streamify/logo.png", alt: "", class: "sfy-logo", width: "64", height: "64" }), h("h3", { text: "Sign in to link the app" }), big,
+        h("p", { class: "muted", text: "Make sure this code matches the one in the app, then sign in with Discord to link it." }),
         h("a", { class: "btn blue", href: "/auth/login?next=sfylink-" + code, text: "Sign in with Discord" }));
       return;
     }
     let info;
     try { info = await api("/api/streamify/link-app?code=" + encodeURIComponent(code)); }
     catch (e) { card.replaceChildren(h("h3", { text: "This code didn't work" }), h("p", { class: "muted", text: e.message })); return; }
+    const booster = info.app === "booster", name = booster ? "Lucado Booster" : "Streamify", logo = booster ? "/booster-logo.png" : "/streamify/logo.png";
     const go = h("button", { class: "btn blue", type: "button", text: "Link this PC" });
     const who = state.me.globalName || state.me.username || state.me.name || "your account";
     go.addEventListener("click", () => busy(go, async () => {
       await api("/api/streamify/link-app", { code });
-      card.replaceChildren(h("div", { class: "sfy-done", text: "✓" }), h("h3", { text: "Streamify is signed in" }),
-        h("p", { class: "muted", text: `${info.device} is linked to ${who}. Head back to Streamify, it picks this up by itself in a second or two. You can close this page.` }));
+      card.replaceChildren(h("div", { class: "sfy-done", text: "✓" }), h("h3", { text: name + " is signed in" }),
+        h("p", { class: "muted", text: `${info.device} is linked to ${who}. Head back to ${name}, it picks this up by itself in a second or two. You can close this page.` }));
     }));
-    card.replaceChildren(h("img", { src: "/streamify/logo.png", alt: "", class: "sfy-logo", width: "64", height: "64" }), h("h3", { text: `Link ${info.device} to ${who}?` }), big,
-      h("p", { class: "muted", text: "Check this code matches the one showing in Streamify. If you didn't just click Sign in in Streamify, close this page." }),
+    card.replaceChildren(h("img", { src: logo, alt: "", class: "sfy-logo", width: "64", height: "64" }), h("h3", { text: `Link ${info.device} to ${who}?` }), big,
+      h("p", { class: "muted", text: `Check this code matches the one showing in ${name}. If you didn't just press Sign in in ${name}, close this page.` }),
       h("div", { class: "row" }, go),
-      h("p", { class: "muted small", text: "Signing in a new PC signs out any other PC using your Streamify account. Your history, overlays and links stay the same." }));
+      h("p", { class: "muted small", text: booster ? "Your Game Junkies page can then show the game you're in and your PC. You pick what's shared in the app." : "Signing in a new PC signs out any other PC using your Streamify account. Your history, overlays and links stay the same." }));
   }
   root.StreamifyUI = { view, linkView };
 })(window);
