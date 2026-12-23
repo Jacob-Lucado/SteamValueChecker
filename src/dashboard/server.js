@@ -44,6 +44,7 @@ import { createSteamExtraRoutes } from "./steamextraroutes.js";
 import { createPlayRoutes } from "./playroutes.js";
 import { createProfileRoutes } from "./profileroutes.js";
 import { createToolsRoutes } from "./toolsroutes.js";
+import { createKeyshopRoutes } from "./keyshoproutes.js";
 import { createAdminExtraRoutes } from "./adminextraroutes.js";
 import { createFortniteRoutes } from "./fortniteroutes.js";
 import { createWishlistRoutes } from "./wishlistroutes.js";
@@ -112,7 +113,7 @@ import { PARTNER_KINDS } from "../partners.js";
 import { svgToPng, fetchImageDataUri } from "../imgrender.js";
 import { steamArt } from "../render.js";
 import { summarize } from "../report.js";
-import { keyshopBox, renderGamePage, renderWidget, slugify } from "../gamepage.js";
+import { renderGamePage, renderWidget, slugify } from "../gamepage.js";
 import { protonTier, deckStatus } from "../proton.js";
 import { steamReviews } from "../reviews.js";
 import { renderStats } from "../statspage.js";
@@ -301,6 +302,7 @@ const FILES = {
     "/libraryui.js": ["libraryui.js", "text/javascript; charset=utf-8"],
     "/giveaways.js": ["giveaways.js", "text/javascript; charset=utf-8"],
     "/deals.js": ["deals.js", "text/javascript; charset=utf-8"],
+    "/keyshopui.js": ["keyshopui.js", "text/javascript; charset=utf-8"],
     "/warroom.js": ["warroom.js", "text/javascript; charset=utf-8"],
     "/mod.js": ["mod.js", "text/javascript; charset=utf-8"],
     "/streams.js": ["streams.js", "text/javascript; charset=utf-8"],
@@ -453,7 +455,7 @@ const ADMIN_SESSION_MS = 12 * 3600_000; // a password sign-in is shorter lived t
 const STATE_COOKIE = "svc_state";
 const REF_COOKIE = "svc_ref", STEAM_STATE_COOKIE = "svc_steamstate", STEAM_PENDING_COOKIE = "svc_steampending", STEAM_KNOWN_COOKIE = "svc_steamknown", NEXT_COOKIE = "svc_next";
 const MUTE_DAYS = 3650;
-const COOLDOWNS = { streamifytoken: 10_000, invrefresh: 60_000, workshop: 5_000, arcadeprize: 2_000, studiohost: 1_500, studiobanner: 1_500, studiopub: 20_000, studiosave: 800, studiouse: 1_500, guidesave: 3_000, guidelookup: 1_000, embedpost: 3_000, remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
+const COOLDOWNS = { keyshop: 5000, streamifytoken: 10_000, invrefresh: 60_000, workshop: 5_000, arcadeprize: 2_000, studiohost: 1_500, studiobanner: 1_500, studiopub: 20_000, studiosave: 800, studiouse: 1_500, guidesave: 3_000, guidelookup: 1_000, embedpost: 3_000, remind: 1_500, bump: 3_000, shopbuy: 2_000, shopcode: 1_000, shopitem: 2_000, split: 20_000, splitact: 1_000, lfgjoin: 1_500, rsvp: 1_000, shield: 5_000, snapshot: 60_000, shieldrestore: 30_000, tourney: 20_000, tourneyreport: 1_500, gwenter: 1_500, appeal: 30_000, wrapped: 15_000, grabbersync: 4_000, grabbergifts: 1_000, grabbercompare: 1_500, grabberact: 1_500, grabberbadge: 20_000, streamgw: 5_000, sample: 5_000, libnews: 3_000, streamlink: 2_000, ptrefresh: 60_000, memenow: 10_000, cemojipackimp: 300, cemojipacks: 300, cemojipack: 300, music: 800, musicsearch: 3_000, musicplay: 2_000, musicsubmit: 2_500, musicauto: 4_000, musicstations: 5_000, request: 20_000, requestvote: 1_000, broadcast: 120_000, value: 15_000, import: 60_000, add: 3_000, hist: 2_000, targets: 15_000, lib: 3_000, steam: 60_000, grabber: 10_000, grabbergame: 1_000, gamepage: 1_500, taste: 5_000, steamlookup: 8_000, grabberprices: 2_000, grabbertoken: 5_000, deals: 3_000, bundles: 3_000, regions: 3_000, saleprep: 3_000, cardimg: 4_000, analytics: 2_500, foryou: 2_500, pledge: 3_000, csetup: 20_000, cemoji: 8_000, clink: 3_000, cpage: 2_000, mod: 1_000, announce: 5_000, lbrefresh: 15_000, streamlive: 4_000, streamping: 3_000 };
 const MAX_HISTORY_POINTS = 180;
 const MANAGE_GUILD = 0x20n;
 const ADMINISTRATOR = 0x8n;
@@ -727,7 +729,7 @@ export function createDashboard({ keyShops = null, arcade = null, canIRunFetch =
         let page = null;
         const [data, proton, deck, reviews] = await Promise.all([loadGameData(itad, appid), protonTier(Number(appid)).catch(() => null), deckStatus(Number(appid)).catch(() => null), steamReviews(Number(appid)).catch(() => null)]);
         if (data) data.compat = { proton, deck, critic: data.facts?.critic ?? null, hours: data.facts?.hours ?? null, earlyAccess: Boolean(data.facts?.store?.earlyAccess), controller: data.facts?.store?.controller ?? null, vr: data.facts?.store?.vr ?? null, modes: data.facts?.store?.modes ?? null, dip: reviews?.dip ?? null };
-        if (data) page = { path: `/game/${appid}-${slugify(data.title)}`, html: renderGamePage(data, { origin }), title: data.title, price: data.price, currency: data.currency };
+        if (data) page = { path: `/game/${appid}-${slugify(data.title)}`, html: renderGamePage(data, { origin }) };
         if (page) { if (gamePages.size >= 400) gamePages.delete(gamePages.keys().next().value); gamePages.set(appid, { at: Date.now(), page }); }
         return page;
     }
@@ -1333,7 +1335,8 @@ export function createDashboard({ keyShops = null, arcade = null, canIRunFetch =
         ...steamExtraRoutes,
         ...streamifyRoutes,
         ...shortLinks.routes,
-        ...createCoreRoutes({ COOKIE, MAX_HISTORY_POINTS, adminOrigin, authorCard, botInfo, clientIp, config, cookies, cooldown, db, djsVersion, fx, getAbg, getNews, giftLimit, giveaways, isIndieDev: id => isIndieDev(id), isOwner, isStaff, itad, lastRun, log, miscRoutes, modRoutes, musicOrigin, now, nowPlaying, num, origin, playRoutes, profileRoutes, publicSettings, rt, serversFor, session, sessions, setupSteps, sidKey, slugOwner, socialRead, softSession, status, steamFetch, supporters, toolsRoutes, userRow })
+        ...createKeyshopRoutes({ clientIp, cooldown, db, fx, itad, keyShops, limiter: createLimiter({ windowMs: 60_000, max: 60, now }), now, session, softSession, userRow }),
+        ...createCoreRoutes({ keyShops, COOKIE, MAX_HISTORY_POINTS, adminOrigin, authorCard, botInfo, clientIp, config, cookies, cooldown, db, djsVersion, fx, getAbg, getNews, giftLimit, giveaways, isIndieDev: id => isIndieDev(id), isOwner, isStaff, itad, lastRun, log, miscRoutes, modRoutes, musicOrigin, now, nowPlaying, num, origin, playRoutes, profileRoutes, publicSettings, rt, serversFor, session, sessions, setupSteps, sidKey, slugOwner, socialRead, softSession, status, steamFetch, supporters, toolsRoutes, userRow })
     };
 
     // ---------- auth ----------
@@ -1971,7 +1974,7 @@ export function createDashboard({ keyShops = null, arcade = null, canIRunFetch =
             }
             if (req.method === "GET" && /^\/out\/key\/\d{1,20}$/.test(url.pathname)) {
                 if (!shareLimit.hit(clientIp(req)).ok) return send(res, 429, "Slow down a little.", { "Content-Type": "text/plain" });
-                const to = keyShops?.go(url.pathname.split("/")[3], url.searchParams.get("from"));
+                const to = keyShops?.go(url.pathname.split("/")[3]);
                 if (!to) return send(res, 404, "That key isn't listed anymore.", { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex" });
                 return send(res, 302, "", { Location: to, "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "origin" });
             }
@@ -1981,8 +1984,7 @@ export function createDashboard({ keyShops = null, arcade = null, canIRunFetch =
                 const page = await publicGamePage(appid);
                 if (!page) return send(res, 404, "That game was not found.", { "Content-Type": "text/plain; charset=utf-8" });
                 if (url.pathname !== page.path) return send(res, 301, "", { Location: page.path });
-                const shop = await keyShops?.find(page.title, page.price, page.currency ?? "USD", "site");
-                return send(res, 200, page.html.replace("<!--keyshop-->", () => shop ? keyshopBox(shop) : ""), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=1800", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src https: data: 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
+                return send(res, 200, page.html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=1800", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src https: data: 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
             }
             if (req.method === "GET" && /^\/indie\/game\/\d{1,9}\/badge\.svg$/.test(url.pathname)) {
                 if (!shareLimit.hit(clientIp(req)).ok) return send(res, 429, "Slow down a little.", { "Content-Type": "text/plain" });

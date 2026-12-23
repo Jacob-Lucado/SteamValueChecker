@@ -4,7 +4,6 @@
 import { reachLine } from "./reach.js";
 import { whyNoAlert, whyEmbed, whyEverything, overviewEmbed } from "./whynot.js";
 import { VIEW_SHOW } from "./constants.js";
-import { KEYSHOP_NOTE } from "./keyshops.js";
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags, PermissionFlagsBits } from "discord.js";
 import { setProfile, publicWishlist } from "./profile.js";
 import { CONTEXT_COMPARE, CONTEXT_WISHLIST, CONTEXT_GIFTS, CONTEXT_TOGETHER, CONTEXT_ADD, CONTEXT_OWNERS } from "./commands.js";
@@ -110,7 +109,7 @@ export function gameTitleFromText(text) {
     return t.length >= 2 ? t : null;
 }
 
-export function createHandlers({ keyShops = null, ownerId = null, panels, db, itad, nowPlaying = null, publicUrl = null, getStatus = () => null, getAbout = () => null, news: newsSource = createNews() }) {
+export function createHandlers({ ownerId = null, panels, db, itad, nowPlaying = null, publicUrl = null, getStatus = () => null, getAbout = () => null, news: newsSource = createNews() }) {
     OWNER.id = ownerId ? String(ownerId) : null;
     // ---------- /me wishlist ----------
     async function wishlistImport(i, user) {
@@ -220,13 +219,6 @@ export function createHandlers({ keyShops = null, ownerId = null, panels, db, it
         }
     }
 
-    /** A cheaper key shop price, on its own at the bottom of the card. Only ever on a card one person asked for. */
-    async function withKeyShop(embed, title, now) {
-        const k = await keyShops?.find(title, now.price, now.currency ?? "USD", "bot");
-        if (k) embed.fields.push({ name: "🗝️ Key shops", value: `[${k.store}](${k.url}): about **${money(k.price, k.currency)}** for a Steam key, before checkout fees.\n${KEYSHOP_NOTE}\n-# Affiliate link: I may earn a commission if you buy.` });
-        return embed;
-    }
-
     async function wishlistCheck(i, user) {
         cooldown(i, "view");
         const found = findItem(db.listItems(i.user.id), i.options.getString("game", true));
@@ -245,7 +237,7 @@ export function createHandlers({ keyShops = null, ownerId = null, panels, db, it
             try { subs = (await itad.getSubs?.([found.item.itad_id], user.region))?.get(found.item.itad_id) ?? []; } catch { /* the check works without it */ }
             const hide = hiddenFacts(user);
             const reviews = hide.includes("reviews") ? null : await steamReviews(found.item.appid).catch(() => null);
-            const embed = await withKeyShop(checkEmbed(found.item.title, now, dealVerdict(now), advice, subs, reviews, withoutHidden(await gameFacts(found.item.appid), hide, user.lang)), found.item.title, now);
+            const embed = checkEmbed(found.item.title, now, dealVerdict(now), advice, subs, reviews, withoutHidden(await gameFacts(found.item.appid), hide, user.lang));
             let chart = null;
             try { chart = history ? renderHistoryChart({ title: found.item.title, points: history, currency: now.currency, now: now.price }) : null; } catch { /* the card is fine without the picture */ }
             if (chart) embed.image = { url: "attachment://price-history.png" };
@@ -1202,7 +1194,7 @@ export function createHandlers({ keyShops = null, ownerId = null, panels, db, it
             const s = summarize(prices.get(hit.id), { majorOnly: user.stores === "major" });
             const now = { ...current(s), currency: s.currency };
             if (now.price === null) throw new UserError("No current price found for that game.");
-            await i.editReply({ embeds: [await withKeyShop(checkEmbed(name, now, dealVerdict(now), null, [], null), name, now)] });
+            await i.editReply({ embeds: [checkEmbed(name, now, dealVerdict(now), null, [], null)] });
         } catch (err) { await failed(i, "message menu", err); }
     }
 

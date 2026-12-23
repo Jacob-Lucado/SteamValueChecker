@@ -491,7 +491,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     const promoCodes = codeStore({ run, get, all, clean, now });
     const market = marketStore({ run, get, all, clean, now });
     const workshop = workshopStore({ run, get, all, clean, now });
-    const keyshop = keyshopStore({ db, run, get, getMeta: k => getMeta(k) });
+    const keyshop = keyshopStore({ db, run, get, all, getMeta: k => getMeta(k) });
     const streamify = streamifyStore({ run, get, all, clean, now });
     const regionShares = regionShareStore({ run, get, now });
     const shortLinks = shortLinkStore({ run, get, all, now });

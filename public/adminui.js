@@ -1401,13 +1401,13 @@
             const sw = h("button", { class: "btn small" + (k.on ? " gray" : ""), type: "button", text: k.on ? "Turn off" : "Turn on" }); sw.addEventListener("click", () => send(sw, { on: !k.on }, k.on ? "Key shops are off." : "Key shops are on. The first list takes a few minutes."));
             const re = h("button", { class: "btn gray small", type: "button", text: "Read the feed now" }); re.addEventListener("click", () => send(re, { refresh: true }, "Reading it. Open this page again in a few minutes."));
             box.replaceChildren(h("h3", { text: "Key shops (Key4Games)" }),
-              h("p", { class: "muted", text: "Shows a cheaper Steam key in its own section on game pages and private price checks, marked as an affiliate link from a store that isn't official. It never counts as the best price and is never in alerts or deal posts. Accounts, gifts and region-locked keys are left out." }),
+              h("p", { class: "muted", text: "Opens the Key shop page under Deals, where people search for keys. It's marked as affiliate links from a store that isn't official, and it never touches your prices, alerts or deal posts. Accounts and gifts are left out." }),
               k.ready ? null : h("p", {}, h("b", { text: "One step left: " }), "add your Awin feed key in Fly as a secret named ", h("code", { text: "AWIN_FEED_KEY" }), ". You'll find it in Awin under Toolbox, Create-a-Feed: it's the long code after \"apikey/\" in the address."),
               h("p", {}, "Status: ", h("b", { text: k.on ? "On" : "Off" }), k.busy ? ", reading the feed" : ""),
               i?.error ? h("p", { text: "Last problem: " + i.error }) : null,
-              i?.rows ? h("p", { class: "muted", text: `${n(i.keys)} Steam keys from ${n(i.rows)} products, read ${ago(i.feedAt)}. Left out: ${n(no.account)} accounts and gifts, ${n(no.unsure)} without a clear type, ${n(no.stock)} out of stock, ${n(no.other)} for other platforms or regions.` }) : null,
+              i?.rows ? h("p", { class: "muted", text: `${n(i.keys)} keys from ${n(i.rows)} products, read ${ago(i.feedAt)}. Left out: ${n(no.account)} accounts and gifts, ${n(no.unsure)} without a clear type, ${n(no.stock)} out of stock, ${n(no.other)} for other platforms or regions.` }) : null,
               i?.rows && !i.keys ? h("p", { class: "muted small", text: "Nothing was clearly marked as a key, so nothing shows. Columns in the feed: " + (i.columns ?? []).join(", ") }) : null,
-              h("p", { class: "muted", text: `Clicks: ${n(k.clicks.site)} from the site, ${n(k.clicks.bot)} from the bot.` }),
+              h("p", { class: "muted", text: `Clicks to the store: ${n(k.clicks)}.` }),
               h("div", { class: "row" }, sw, k.ready ? re : null));
           };
           draw(ks); return box;

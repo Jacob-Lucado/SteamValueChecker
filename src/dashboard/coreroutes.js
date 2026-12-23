@@ -57,7 +57,8 @@ export function createCoreRoutes(ctx) {
             inviteUrl: config.clientId
                 ? botInviteUrl(config.clientId)
                 : null,
-            supportUrl: config.mainGuild?.inviteUrl() ?? null
+            supportUrl: config.mainGuild?.inviteUrl() ?? null,
+            keyShop: Boolean(ctx.keyShops?.open())
         }),
 
         ...miscRoutes,

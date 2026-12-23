@@ -278,9 +278,9 @@ for (const json of hubCommands.filter(c => HUB_MENUS.includes(c.name))) {
     panels.register("strm", { ...streamPanel({ db, replay: runFromPanel }), back: back("server", srvJson, "stream") });
 }
 setGamePageOrigin(cfg.dashboard?.publicUrl ?? null);
-const keyShops = createKeyShops({ db, fx: sharedFx, key: process.env.AWIN_FEED_KEY || "", origin: cfg.dashboard?.publicUrl ?? "", log: m => console.log(`[keyshops] ${m}`) });
+const keyShops = createKeyShops({ db, fx: sharedFx, key: process.env.AWIN_FEED_KEY || "", log: m => console.log(`[keyshops] ${m}`) });
 setInterval(() => { Promise.resolve(keyShops.tick()).catch(() => {}); }, 10 * 60_000).unref();
-const handlers = createHandlers({ keyShops: cfg.dashboard?.publicUrl ? keyShops : null, ownerId: cfg.ownerId, panels, db, itad, nowPlaying, publicUrl: cfg.dashboard?.publicUrl ?? null, getStatus: () => status, getAbout: () => aboutInfo(), news });
+const handlers = createHandlers({ ownerId: cfg.ownerId, panels, db, itad, nowPlaying, publicUrl: cfg.dashboard?.publicUrl ?? null, getStatus: () => status, getAbout: () => aboutInfo(), news });
 const unfurl = createUnfurl({ db, itad, origin: cfg.dashboard?.publicUrl ?? null });
 const redeemUi = createRedeemHandlers({ db, publicUrl: cfg.dashboard?.publicUrl ?? null });
 const steamUi = createSteamHandlers({ db, itad, apiKey: cfg.steamApiKey, publicUrl: cfg.dashboard?.publicUrl ?? null });

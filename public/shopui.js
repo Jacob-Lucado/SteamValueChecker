@@ -7,6 +7,7 @@
     const { api, app, busy, field, h, pageHead, select, serverPicker, state, toast } = ctx;
     const servers = state.me.servers.filter(g => g.bot !== false);
     app.replaceChildren(pageHead("Server shop", "Earn points by being around, then spend them on game keys, roles and more that your server stocks."));
+    if (state.cfg?.keyShop) app.append(h("p", { class: "muted small" }, "Want to buy a game with money instead? ", h("a", { href: "#/keyshop", text: "Search the Key shop" }), "."));
     if (!servers.length) { app.append(h("div", { class: "empty", text: "Add the bot to a server first." })); return; }
     const guild = serverPicker(servers), out = h("div", { class: "shop" });
     app.append(h("div", { class: "row" }, field("Server", guild)), out);

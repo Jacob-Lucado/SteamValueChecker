@@ -255,7 +255,7 @@ window.SVC_SITE = envIn => {
     { id: "library", label: "Library", pages: [["library", "My library"], ["steam", "Steam account"], ["value", "Value Checker"], ["inventory", "Inventory value"], ["workshop", "Workshop mods"], ["wrapped", "Wrapped"], ["can-i-run", "Can I run it?"], ["booster", "Game booster"], ["redeem", "Batch redeem"]] },
     { id: "deals", label: "Deals", pages: [["", "Your deals"], ["wishlist", "Wishlist"], ["foryou", "For you"], ["deals", "Check a deal"], ["warroom", "Sale planner"], ["alerts", "Alert settings"],
       ["", "Free stuff"], ["free", "Free games"], ["live-giveaways", "Giveaways"], ["codes", "Codes & promos"], ["playtests", "Playtests"],
-      ["", "Bundles & more"], ["bundles", "Bundles"], ["bundle-split", "Bundle split"], ["fortnite", "Fortnite shop"]] },
+      ["", "Bundles & more"], ["bundles", "Bundles"], ["bundle-split", "Bundle split"], ["keyshop", "Key shop"], ["fortnite", "Fortnite shop"]] },
     { id: "feed", label: "Social", pages: [["feed", "Feed"], ["discover", "Discover"], ["communities", "Communities"], ["guides", "Guides"], ["people", "People"], ["friends", "Friends"], ["compare", "Compare"]] },
     { id: "social", label: "Play together", pages: [["", "Find people"], ["lfg", "Looking for group"], ["find-players", "Find players"], ["nowplaying", "Now playing"],
       ["", "Plan and play"], ["gamenight", "Game night"], ["calendar", "Calendar"], ["tournaments", "Tournaments"], ["club", "Game club"], ["arcade", "Game Night Arcade"], ["town", "Hometown"], ["santa", "Secret Santa"]] },
@@ -272,11 +272,12 @@ window.SVC_SITE = envIn => {
   ];
   // Pages that are not tabs themselves but belong to a section: one game's page sits under Deals.
   const HUB_ALIAS = { g: "deals" };
-  const PUBLIC_PAGES = new Set(["links", "fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "find-players", "commands", "guides", "can-i-run", "partners", "creator-studio", "booster"]);
+  const PUBLIC_PAGES = new Set(["links", "keyshop", "fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "find-players", "commands", "guides", "can-i-run", "partners", "creator-studio", "booster"]);
   function pageVisible(id) {
     if (!id) return false; // a subheading, not a page
     const me = state.me;
     if (id === "home" && me) return false; // the logo already goes home when signed in
+    if (id === "keyshop") return Boolean(state.cfg && state.cfg.keyShop); // only while it's switched on
     if (id === "admin") return Boolean(me && me.isOwner);
     if (id === "devpanel") return Boolean(me && me.indieDev);
     if (id === "giveaways") return Boolean(me && me.giveaways && me.servers.some(g => g.manageable));
@@ -1111,6 +1112,7 @@ window.SVC_SITE = envIn => {
   }
 
   // ---------- bundles and sale prep ----------
+  async function keyShopView() { return (await lazy("KeyShopUI")).view({ api, app, busy, h, money, pageHead, select, state }); }
   async function dealsView() { return (await lazy("DealsUI")).view({ api, app, busy, ext, field, h, money, pageHead }); }
 
   // ---------- steam link ----------
@@ -2225,7 +2227,7 @@ window.SVC_SITE = envIn => {
   const indieView = () => window.IndieUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const fortniteView = () => window.FortniteUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const devPanelView = () => window.DevPanel.view({ h, api, app, state, navigate, pageHead, toast, busy });
-  const VIEWS = { town: async () => { location.href = "/town"; app.replaceChildren(pageHead("Hometown", "Taking you to your towns…")); }, links: linksView, streamify: streamifyView, booster: boosterView, "link-app": linkAppView, inventory: inventoryView, workshop: workshopView, "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, arcade: arcadeView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
+  const VIEWS = { town: async () => { location.href = "/town"; app.replaceChildren(pageHead("Hometown", "Taking you to your towns…")); }, links: linksView, streamify: streamifyView, booster: boosterView, "link-app": linkAppView, inventory: inventoryView, workshop: workshopView, "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, keyshop: keyShopView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, arcade: arcadeView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
 
   /** Hands the whole page to the LucadoOS desktop: one icon for each section, and every page opens in its own window. */
   function osMount() {
