@@ -45,7 +45,7 @@
       refresh(urls) {
         return new Promise(resolve => {
           const id = Math.random().toString(36).slice(2);
-          waiting.set(id, resolve); setTimeout(() => { if (waiting.delete(id)) resolve({ ok: false, message: "Update Streamify to 2.5.0 or newer, then try again." }); }, 15000);
+          waiting.set(id, resolve); setTimeout(() => { if (waiting.delete(id)) resolve({ ok: false, message: "Update Streamify to 2.5.1 or newer, then try again." }); }, 15000);
           wv.postMessage({ type: "obs-refresh", id, urls });
         });
       },

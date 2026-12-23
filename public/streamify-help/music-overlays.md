@@ -16,7 +16,7 @@ One click styles everything to match: the now playing card, visualizer, lyrics, 
 
 Add each overlay to OBS once. After that, anything you change in Overlay studio, a theme pack included, shows up on stream by itself within a second or two. You don't touch OBS again.
 
-- **Used overlays before?** Links copied before December 23, 2026 keep their old look for good. Copy each one again, once, and it follows from then on. In the Streamify app (2.5.0 or newer), **Update the ones in OBS** does it for all of them at once and keeps their place and size.
+- **Used overlays before?** Links copied before December 23, 2026 keep their old look for good. Copy each one again, once, and it follows from then on. In the Streamify app (2.5.1 or newer), **Update the ones in OBS** does it for all of them at once and keeps their place and size.
 - **Same settings everywhere.** Your looks are saved to your account, so the studio on the website and in the Streamify app match.
 - **Changes are live.** If you're on stream, viewers see what you pick as you pick it.
 - **Want two of the same overlay with different looks?** Untick **My links follow the studio** under Theme packs. Each link then keeps the look it had when you copied it.
