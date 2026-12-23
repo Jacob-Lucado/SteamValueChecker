@@ -255,7 +255,7 @@
       ovBox.replaceChildren(h("h3", { text: "Put it on stream" }),
         h("p", { class: "muted small", text: "One click adds an overlay to your Overlay studio, already hooked up to Streamify. Style it there and copy its link into OBS as a browser source." }),
         h("div", { class: "row wrap" }, add("requests", "Song requests"), add("history", "Recently played"), add("topsongs", "Top songs"), add("ticker", "Ticker with the song", { withSong: true, messages: ["Request a song with !sr"] })),
-        h("p", { class: "muted small" }, "For the animated now-playing card (23 looks, seasonal colors, colors that match each cover and 18 visualizer shapes), the full-screen visualizer with 69 scenes, 51 of them 3D, and the dancing music pet, open the Now playing section of the ", h("a", { href: "/overlays", text: "Overlay studio" }), " and pick Streamify as the music source."));
+        h("p", { class: "muted small" }, "For the animated now-playing card (27 looks, seasonal colors, colors that match each cover and 18 visualizer shapes), the full-screen visualizer with 69 scenes, 51 of them 3D, and the dancing music pet, open the Now playing section of the ", h("a", { href: "/overlays", text: "Overlay studio" }), " and pick Streamify as the music source."));
     }
 
     function drawAbout() {
@@ -319,9 +319,9 @@
           feat("🎤", "Synced lyrics on stream", "The words to whatever's playing, in time with the song, in seven styles from karaoke fill to a neon sign.", "Sign in to add it"),
           feat("👾", "Your chat, as characters", "Everyone who chats walks on as their own little character with their message over their head. They dance to the beat, cheer when their song comes on, and raids march a crowd on.", "Sign in to add it"),
           feat("🔥", "Hype meter and song votes", "A meter that fills as chat gets louder and the music hits harder, and chat rating each song 1 to 5.", "Sign in to add them"),
-          feat("🌌", "A visualizer that's really in time", "69 full-screen scenes, 51 of them in 3D, and a camera frame that pulse to the music you're hearing, straight from your PC.", "Sign in to add them"),
+          feat("🌌", "A visualizer that's really in time", "73 full-screen scenes, 55 of them in 3D, and a camera frame that pulse to the music you're hearing, straight from your PC.", "Sign in to add them"),
           feat("🎬", "Credits at the end", "Every song from the stream rolls past like movie credits, with who asked for each and the top requesters.", "Sign in to add it"),
-          feat("🎨", "Theme packs and 23 looks", "One click styles every overlay to match, from Synthwave Drive to Lo-fi Café, and Add to OBS drops them straight into your scene.", "Sign in to open the studio")),
+          feat("🎨", "Theme packs and 27 looks", "One click styles every overlay to match, from Synthwave Drive to Lo-fi Café, and Add to OBS drops them straight into your scene.", "Sign in to open the studio")),
         h("h2", { class: "sfy-h", text: "How it works" }),
         h("ol", { class: "sfy-steps sfy-steps-big" },
           h("li", {}, h("b", { text: "Download and open Streamify." }), " It walks you through connecting your music and Twitch."),
