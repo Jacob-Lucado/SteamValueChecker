@@ -21,12 +21,13 @@ function pictureRoutes({ PIC_MAX, live, limit, clientIp, who, nice, staff, need,
     };
 }
 
-export function createLiveRoutes({ broadcaster, chatMe, chatSeen, chatSession, clientIp, cooldown, db, faqDesk = null, isOwner, keyShopOn = () => true, live, now, session, softSession, staffApps, ticketInfo }) {
+export function createLiveRoutes({ broadcaster, chatMe, chatSeen, chatSession, clientIp, cooldown, db, faqDesk = null, guildList = null, homeGuild = () => null, isOwner, keyShopOn = () => true, live, now, session, softSession, staffApps, ticketInfo }) {
     const limit = createLimiter({ windowMs: 10_000, max: 8, now }), starts = createLimiter({ windowMs: 3600_000, max: 12, now });
     const who = req => { const s = softSession(req); return { userId: s?.userId ?? null, name: s?.username ?? null, token: String(req.headers["x-chat"] ?? "") }; };
     const nice = async fn => { try { return await fn(); } catch (e) { if (e instanceof UserError) throw new HttpError(400, e.message); throw e; } };
     const staff = req => { const me = chatMe(chatSession(req)); chatSeen(me); return me; }, owner = req => { const s = session(req); if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can do this."); return s; };
     const need = x => { if (!x) throw new HttpError(503, "That isn't set up here."); };
+    const servers = () => (guildList?.() ?? []).map(g => ({ id: g.id, name: g.name, members: g.members, home: g.id === homeGuild() })).sort((a, b) => b.home - a.home || (b.members ?? 0) - (a.members ?? 0));
     return {
         raw: pictureRoutes({ PIC_MAX, live, limit, clientIp, who, nice, staff, need, db }),
         "GET /api/public/live": async (req, _b, url) => { need(live); const w = { ...who(req), page: String(url.searchParams.get("page") ?? "").slice(0, 60) }; return { ...live.state(w, Math.max(0, Number(url.searchParams.get("after")) || 0)), signedIn: Boolean(w.userId), name: w.name }; },
@@ -60,7 +61,10 @@ export function createLiveRoutes({ broadcaster, chatMe, chatSeen, chatSession, c
         // staff applications
         "GET /api/public/apply": async req => { need(staffApps); const s = softSession(req); return { ...staffApps.state(s?.userId ?? null), signedIn: Boolean(s) }; },
         "POST /api/apply": async (req, b) => { need(staffApps); const s = session(req); if (db.isBanned(s.userId)) throw new HttpError(403, "You can't apply."); return nice(() => staffApps.answer(s.userId, s.username ?? null, b.yes === true, "site")); },
-        "GET /api/admin/staffapps": async req => { owner(req); need(staffApps); const done = db.staffAppAnswered(); return { ...staffApps.state(null), counts: db.staffAppCounts(), reach: db.broadcastTargets({ promo: true }).users.filter(u => !done.has(u)).length, sending: broadcaster().current() }; },
+        "GET /api/admin/staffapps": async req => { owner(req); need(staffApps); const done = db.staffAppAnswered(); return { ...staffApps.state(null), counts: db.staffAppCounts(), reach: db.broadcastTargets({ promo: true }).users.filter(u => !done.has(u)).length, sending: broadcaster().current(), servers: servers(), posts: staffApps.posts().map(p => ({ ...p, server: servers().find(g => g.id === p.guild)?.name ?? "a server the bot has left" })) }; },
+        "GET /api/admin/staffapps/channels": async (req, _b, url) => { owner(req); need(staffApps); return nice(async () => ({ channels: await staffApps.channels(url.searchParams.get("guild")) })); },
+        "POST /api/admin/staffapps/post": async (req, b) => { const s = owner(req); need(staffApps); const undo = cooldown(s.userId, "staffpost"); try { return await nice(() => staffApps.post(b.guild, b.channel)); } catch (e) { undo?.(); throw e; } },
+        "POST /api/admin/staffapps/unpost": async (req, b) => { owner(req); need(staffApps); await staffApps.unpost(b.id); return { ok: true }; },
         "POST /api/admin/staffapps/save": async (req, b) => { owner(req); need(staffApps); staffApps.save({ on: typeof b.on === "boolean" ? b.on : undefined, title: b.title, body: b.body }); return staffApps.state(null); },
         "POST /api/admin/staffapps/send": async (req, b) => {
             const s = owner(req); need(staffApps); const test = b.audience === "me"; if (!test && b.confirm !== "SEND") throw new HttpError(400, "Type SEND to confirm."); if (!test && !staffApps.isOn()) throw new HttpError(400, "Switch applications on first, or the buttons won't work.");

@@ -170,11 +170,22 @@ export const SA = { yes: "sa_yes", no: "sa_no" };
 export const STAFF_TAG = "staff-app";
 export const STAFF_TEXT = { title: "Want to join the team?", body: "Steam Value Checker is growing and I'm looking for a few people to help out: answering questions, keeping an eye on things and testing new stuff.\n\nInterested? Press the thumbs up and we'll talk. No long form to fill in." };
 
-export function createStaffApps({ db, tickets, publicUrl = "" }) {
+/** `places` knows the servers and channels: list(guildId), post(channelId, payload) and remove(channelId, messageId). */
+export function createStaffApps({ db, tickets, publicUrl = "", places = null }) {
     const isOn = () => db.getMeta("staffapp:on") === "1";
     const text = () => { try { return { ...STAFF_TEXT, ...JSON.parse(db.getMeta("staffapp:text") || "{}") }; } catch { return STAFF_TEXT; } };
     const save = ({ on, title, body }) => { if (on !== undefined) db.setMeta("staffapp:on", on ? "1" : "0"); if (title !== undefined || body !== undefined) db.setMeta("staffapp:text", JSON.stringify({ title: tidy(title, 100) || STAFF_TEXT.title, body: tidy(body, 1500) || STAFF_TEXT.body })); };
-    const payload = () => { const t = text(); return { embeds: [{ color: 0x4da3ff, title: t.title, description: t.body, footer: { text: "From the maker of Steam Value Checker. You'll only be asked once." } }], components: [{ type: 1, components: [{ type: 2, style: 3, emoji: { name: "👍" }, label: "I'm in", custom_id: SA.yes }, { type: 2, style: 2, emoji: { name: "👎" }, label: "No thanks", custom_id: SA.no }, ...(publicUrl ? [{ type: 2, style: 5, label: "See it on the site", url: `${publicUrl}/apply` }] : [])] }], allowed_mentions: { parse: [] } }; };
+    const payload = (open = false) => { const t = text(); return { embeds: [{ color: 0x4da3ff, title: t.title, description: t.body, footer: { text: open ? "From the maker of Steam Value Checker. Only you see the answer to your press." : "From the maker of Steam Value Checker. You'll only be asked once." } }], components: [{ type: 1, components: [{ type: 2, style: 3, emoji: { name: "👍" }, label: "I'm in", custom_id: SA.yes }, { type: 2, style: 2, emoji: { name: "👎" }, label: "No thanks", custom_id: SA.no }, ...(publicUrl ? [{ type: 2, style: 5, label: "See it on the site", url: `${publicUrl}/apply` }] : [])] }], allowed_mentions: { parse: [] } }; };
+    const posts = () => { try { return JSON.parse(db.getMeta("staffapp:posts") || "[]"); } catch { return []; } };
+    const channels = async guildId => { if (!places) throw new UserError("Posting to a server isn't set up here."); const l = await places.list(String(guildId)); if (!l) throw new UserError("The bot isn't in that server."); return l; };
+    /** Puts the question in a channel, where anyone can press a button. */
+    async function post(guildId, channelId) {
+        if (!isOn()) throw new UserError("Open applications first, or the buttons won't work.");
+        const c = (await channels(guildId)).find(x => x.id === String(channelId)); if (!c) throw new UserError("Pick a channel from the list."); if (c.missing.length) throw new UserError(`I can't post in #${c.name} yet. I need ${c.missing.join(", ")} there.`);
+        let id; try { id = await places.post(c.id, payload(true)); } catch { throw new UserError(`Discord didn't let me post in #${c.name}. Check my permissions there.`); }
+        const p = { guild: String(guildId), channel: c.id, name: c.name, id, at: Date.now() }; db.setMeta("staffapp:posts", JSON.stringify([p, ...posts()].slice(0, 20))); return p;
+    }
+    async function unpost(id) { const p = posts().find(x => x.id === String(id)); if (!p) return; await places?.remove(p.channel, p.id).catch(() => {}); db.setMeta("staffapp:posts", JSON.stringify(posts().filter(x => x !== p && x.id !== p.id))); }
     /** One tap from Discord or the site. A yes opens a ticket where the conversation carries on. */
     async function answer(userId, name, yes, via) {
         const had = db.getStaffApp(userId);
@@ -185,5 +196,5 @@ export function createStaffApps({ db, tickets, publicUrl = "" }) {
         db.setStaffApp(userId, "yes", r.id, via);
         return { ok: true, ticket: r.id, text: `Nice, thank you! That's ticket #${r.id}. We'll write to you there soon. Until then, tell us a bit about yourself: your time zone, how often you're around and what you'd like to help with.` };
     }
-    return { isOn, text, save, payload, answer, state: userId => ({ on: isOn(), ...text(), mine: userId ? db.getStaffApp(userId) : null }) };
+    return { isOn, text, save, payload, answer, posts, channels, post, unpost, state: userId => ({ on: isOn(), ...text(), mine: userId ? db.getStaffApp(userId) : null }) };
 }

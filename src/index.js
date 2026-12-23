@@ -437,7 +437,15 @@ const ticketInfo = createTicketInfo({ db, who: whoIs, guild: id => { const g = c
 const tickets = createTicketService({ db, info: ticketInfo, discord: gwDiscord, ownerId: cfg.ownerId, publicUrl: publicBase, log: m => (m.startsWith("[bug") ? console.error(m) : console.log(`[tickets] ${m}`)) });
 let supportAi = null; // set once the AI and its look-ups are ready, further down
 const live = createLiveChat({ db, desk: db.faqDesk, tickets, ai: { get available() { return Boolean(supportAi?.available); }, get badKey() { return Boolean(supportAi?.badKey); }, answer: q => supportAi.answer(q) }, has: x => x !== "keyshop" || Boolean(keyShops?.open()), dm: (id, p) => discord.sendDm(id, p), ownerId: cfg.ownerId, publicUrl: publicBase, adminUrl: cfg.dashboard?.adminUrl ? `${cfg.dashboard.adminUrl.replace(/\/$/, "")}/#/chat` : "" });
-const staffApps = createStaffApps({ db, tickets, publicUrl: publicBase });
+const staffApps = createStaffApps({ places: {
+    list: async gid => {
+        const g = client.guilds.cache.get(gid); if (!g) return null; const inspect = clientInspector(client, gid, PermissionFlagsBits), all = [...(await g.channels.fetch()).values()].filter(c => c && (c.type === 0 || c.type === 5));
+        const out = []; for (const c of all.sort((a, b) => (a.parent?.rawPosition ?? -1) - (b.parent?.rawPosition ?? -1) || a.rawPosition - b.rawPosition)) out.push({ id: c.id, name: c.name, news: c.type === 5, group: c.parent?.name ?? "", open: Boolean(c.permissionsFor(g.roles.everyone)?.has(PermissionFlagsBits.ViewChannel)), missing: (await inspect(c.id))?.missing ?? [] });
+        return out;
+    },
+    post: async (channelId, payload) => { const m = await (await client.channels.fetch(channelId)).send(payload); return m.id; },
+    remove: async (channelId, id) => { const c = await client.channels.fetch(channelId); await (await c.messages.fetch(id)).delete(); }
+},  db, tickets, publicUrl: publicBase });
 let codesBusy = false;
 const pollCodes = async () => {
     if (codesBusy) return null;
