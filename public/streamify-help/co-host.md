@@ -9,6 +9,21 @@ An extra pair of hands while you're live. It does what you say, picks music that
 1. Turn on voice on the Co-host page.
 2. Say the wake word, then what you want: "Streamify, skip this song."
 3. Press **What can I say?** to see every sentence it knows.
+4. Pick your **microphone** and say something. The bar turns green when it hears you.
+
+**Teach it your voice.** Press **Teach it my voice** and say each command three times. It then goes by how you say it, so it works with any accent or language. At the end you talk normally for a few seconds, and that's how it learns what to ignore. When you're done, say a command in that window to try it: it shows what it heard without doing it.
+
+**Make your own commands.** Press **My own commands**, type what you want to say and pick what it does: anything on the list, one of your Actions, a message in chat or a note on your screen.
+
+**It doesn't hear me, or it does the wrong thing**
+
+- Check the microphone and the bar first. If it says the microphone sends silence, it's muted or it's the wrong one.
+- Use a longer word than "bot". "Hey bot" or "Streamify" is much easier to tell apart. If you change the word, teach the commands again.
+- Teach the commands you use most. If it still mixes up two of them, teach one of them with other words.
+- Did it do the wrong thing with a command you taught it? Press **That was wrong** and it learns from it.
+
+What it learns is kept on your PC as numbers, never as a recording.
+
 
 | Say | What happens |
 |------|------|
