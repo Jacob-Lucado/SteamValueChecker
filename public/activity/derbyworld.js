@@ -123,7 +123,7 @@ export function buildWorld(scene, course, art, ground) {
       const a = Math.max(0, Math.floor((s - 25 + 20) / CH)), b = Math.floor((s + far + 20) / CH);
       let built = 0; for (let n = a; n <= b; n++) if (!chunks.has(n) && built < 2) { build(n); built++; }
       for (const [n, g] of chunks) if (n < a - 1 || n > b + 1) { root.remove(g); for (const x of g.userData.geos) x.dispose(); chunks.delete(n); }
-      padT.offset.y = t * 1.6 % 1; for (const k of kinds.values()) k.n = 0; nb = 0;
+      padT.offset.y = 1 - (t * 1.6 % 1); for (const k of kinds.values()) k.n = 0; nb = 0;
       for (const g of chunks.values()) for (const q of g.userData.big) { if (-q[3] < s - 26) continue; put(...q); if (!q[0].startsWith("sign")) under(q[1], -q[3], (PROPS[q[0]]?.r ?? 1) * q[5]); }
       for (const it of course.items) {
         if (it.s < s - 25 || it.gone) continue; if (it.s > s + far) break;

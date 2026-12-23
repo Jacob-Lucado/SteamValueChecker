@@ -195,6 +195,8 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
     const sd = Math.max(0, Math.abs(K.x) - 5.5); if (sd && K.ground) K.x -= Math.sign(K.x) * sd * 1.6 * dt; if (Math.abs(K.x) > course.HALF) { K.x = Math.sign(K.x) * course.HALF; K.yaw *= 0.4; K.v *= 1 - dt * 0.8; }
     const g1 = course.ground(K.s, K.x), was = K.ground;
     if (K.ground) K.v = Math.max(0, K.v - Math.max(-12, Math.min(12, (course.H(K.s, K.x) - course.H(s0, K.x)) / Math.max(0.01, K.s - s0) * 13)) * dt * (K.s > s0 ? 1 : 0));
+    // the lip of a ramp gives you a little kick, up and forward
+    if (K.ground && K.v > 6 && course.rampAt(s0, K.x) > 0 && course.ramps.some(q => s0 <= q.s1 && K.s > q.s1 && Math.abs(K.x - q.x) < q.w / 2)) { K.vy = Math.max(K.vy, 0) + 3.2; K.v += 2; K.ground = false; sfx?.sample("whoosh_1", { vol: 0.5, rate: 1.15 }); for (let q = 0; q < 6; q++) puff(K.x + (Math.random() - 0.5) * 1.6, K.y + 0.1, -K.s + 0.8, L.smoke, { size: 0.6, life: 0.5, a: 0.3 }); }
     K.vy -= 17 * dt; K.y += K.vy * dt;
     if (K.y <= g1 + 0.001) { if (!was) { const hit = -K.vy + (g1 - g0) / dt; if (K.air > 0.45) { pop(`${K.air.toFixed(1)}s of air`); sfx?.sample("land_in_dirt", { vol: 0.7 }); shake = Math.min(0.6, hit * 0.03); for (let q = 0; q < 12; q++) puff(K.x + (Math.random() - 0.5) * 2, g1 + 0.2, -K.s + Math.random() * 1.6, L.smoke, { size: 0.9, life: 0.7, a: 0.4, wide: 2.4 }); } R.air += K.air > 0.25 ? K.air : 0; K.air = 0; tuck = 0.7; } K.y = g1; K.vy = Math.min(26, (g1 - g0) / dt); K.ground = true; }
     else if (K.y > g1 + 0.12) { K.ground = false; K.air += dt; } else K.ground = was;

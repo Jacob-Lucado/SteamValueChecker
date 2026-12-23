@@ -7,6 +7,7 @@ export const CHANGELOG = [
         "**Three missions a day** for gems, and a perfect launch if you let go in the green.",
         "**Better together:** everyone in the voice channel drives at once. You see each other on the track, and the farthest run wins. Late? You can still jump in.",
         "**A new weekly prize:** managers can put a game key up for the farthest Desk Derby run of the week.",
+        "**Ramps kick now:** hitting the lip gives you a little extra height and speed.",
         "**Fixed:** a pool bot could get stuck forever when every spot it liked was taken.",
     ] },
     { version: "2026.12.334", date: "2026-12-23", title: "Voice for your squad, and your game on stream", items: [
