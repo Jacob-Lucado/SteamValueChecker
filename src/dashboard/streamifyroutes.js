@@ -8,7 +8,7 @@ const dayStart = ms => Math.floor(ms / DAY) * DAY;
 
 const MAX_BLOCKED = 200;
 
-export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.now(), latestRelease, saveLooks, appLogin = null, page = null, playing = () => false }) {
+export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.now(), latestRelease, readLooks, saveLooks, appLogin = null, page = null, playing = () => false }) {
     // viewers kept off the web request page: [{ id, name }]
     const blocked = userId => { try { const v = JSON.parse(db.getMeta(`sfyreqblock:${userId}`) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
     const requestNote = userId => db.getMeta(`sfyreqnote:${userId}`) || "";
@@ -67,7 +67,7 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
             return { ...overview(s.userId), release: release ? { tag: release.tag, name: release.name, url: release.url, published: release.published, download: release.exe || release.zip ? "/streamify/download" : null, size: release.size ?? null, exe: Boolean(release.exe), mac: Boolean(release.macArm ?? release.oldMac), macSize: release.macSize ?? release.oldMac?.size ?? null } : null };
         },
         // the studio's settings, for links that follow it and for opening the studio somewhere else
-        "GET /api/streamify/looks": async req => { const r = db.streamifyLooks(session(req).userId); return { at: r.at, state: r.state, saved: Object.keys(r.looks) }; },
+        "GET /api/streamify/looks": async (req, _b, url) => readLooks(session(req).userId, url.searchParams.get("kind") === "bot"),
         "POST /api/streamify/looks": async (req, body) => saveLooks(session(req).userId, body),
         /** A new token for the app. The old one stops working at once. Shown only in this answer. */
         "POST /api/streamify/token": async req => {

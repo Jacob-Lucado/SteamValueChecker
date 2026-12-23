@@ -323,22 +323,23 @@
     open();
     const watch = setInterval(() => { if (es && Date.now() - heard > 45000) again(); }, 5000);
     const api = { addEventListener(name, fn) { subs.push([name, fn]); if (es) { es.addEventListener(name, hear); es.addEventListener(name, fn); } }, close() { done = true; clearInterval(watch); clearTimeout(timer); es?.close(); es = null; } };
-    if (mySid && !following && url.startsWith("/streamify/live")) follow(api);
+    if (myId && !following && url.startsWith(myFeed)) follow(api);
     return api;
   }
 
   // A link that follows the studio ("fs" in the address) loads itself again when its look is changed there.
-  const here = new URLSearchParams(root.location?.search || ""), mySid = here.get("fs") === "1" ? here.get("streamify") || "" : "";
+  const here = new URLSearchParams(root.location?.search || ""), myKey = here.get("fs") !== "1" ? "" : here.get("streamify") ? "streamify" : here.get("token") ? "token" : "", myId = here.get(myKey) || "";
+  const myFeed = myKey === "token" ? "/api/overlay/stream" : "/streamify/live";
   let following = false;
   function follow(es) {
     following = true;
     es.addEventListener("look", ev => {
       let at = 0; try { at = Number(JSON.parse(ev.data)[location.pathname]) || 0; } catch { return; }
-      if (at > (Number(here.get("lv")) || 0)) location.replace(`${location.pathname}?streamify=${encodeURIComponent(mySid)}&studio=1${here.get("lp") ? "&lp=" + encodeURIComponent(here.get("lp")) : ""}`);
+      if (at > (Number(here.get("lv")) || 0)) location.replace(`${location.pathname}?${myKey}=${encodeURIComponent(myId)}&studio=1${here.get("lp") ? "&lp=" + encodeURIComponent(here.get("lp")) : ""}`);
     });
   }
   // overlays with no music feed of their own still need to hear about it
-  if (mySid && root.addEventListener) root.addEventListener("load", () => setTimeout(() => { if (!following && root.EventSource) live(`/streamify/live?sid=${encodeURIComponent(mySid)}`); }, 800));
+  if (myId && root.addEventListener) root.addEventListener("load", () => setTimeout(() => { if (!following && root.EventSource) live(`${myFeed}?${myKey === "token" ? "token" : "sid"}=${encodeURIComponent(myId)}`); }, 800));
 
   root.VizKit = { live, PALETTES, SHAPES, draw, smooth, beat, pulse, listen, fold, fakeLevels, fromBox, coverColors, energy, alpha, sampleAt, localLevels };
 })(window);

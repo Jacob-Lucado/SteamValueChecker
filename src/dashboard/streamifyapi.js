@@ -105,27 +105,35 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         return true;
     }
     // ----- links that follow the studio: the address stays the same and the saved look is filled in here -----
-    const LOOK_PAGES = new Set(["/overlay", "/visualizer", "/lyrics", "/pet", "/hype", "/vote", "/requestalerts", "/crowdstage", "/videoscreen", "/upnext", "/scan", "/wall", "/board", "/camframe", "/credits", "/scene"]);
+    const LOOK_PAGES = new Set(["/overlay", "/visualizer", "/lyrics", "/pet", "/hype", "/vote", "/requestalerts", "/crowdstage", "/videoscreen", "/upnext", "/scan", "/wall", "/board", "/camframe", "/credits", "/scene", "/voicecrew", "/queueboard"]);
     const NOT_LOOKS = ["streamify", "token", "demo", "studio", "fs", "lv", "feed", "lp"]; // who you are and where you're looking from, never saved as part of a look
-    const looksFor = userId => Object.fromEntries(Object.entries(db.streamifyLooks(userId).looks).map(([page, l]) => [page, l.at]));
-    const lookLine = userId => `event: look\ndata: ${JSON.stringify(looksFor(userId))}\n\n`;
+    // someone's Streamify overlays and their Discord music bot overlays each have their own looks
+    const lookKey = (userId, bot) => (bot ? "bot:" : "") + userId, lookWatchers = new Map(); // key -> set of send functions, one per open overlay
+    const lookLine = key => `event: look\ndata: ${JSON.stringify(Object.fromEntries(Object.entries(db.streamifyLooks(key).looks).map(([page, l]) => [page, l.at])))}\n\n`;
+    /** Tells an open overlay which looks are current, now and whenever they change. Returns what to call when it closes. */
+    function watchLooks(userId, bot, say) {
+        const key = lookKey(userId, bot), all = lookWatchers.get(key) ?? new Set(); all.add(say); lookWatchers.set(key, all); say(lookLine(key));
+        return () => { all.delete(say); if (!all.size && lookWatchers.get(key) === all) lookWatchers.delete(key); };
+    }
+    function readLooks(userId, bot) { const r = db.streamifyLooks(lookKey(userId, bot)); return { at: r.at, state: r.state, looks: Object.fromEntries(Object.entries(r.looks).map(([page, l]) => [page, l.q])) }; }
     function saveLooks(userId, body) {
-        const looks = {};
+        const looks = {}, key = lookKey(userId, body?.kind === "bot");
         for (const [page, q] of Object.entries(body?.looks ?? {})) {
             if (!LOOK_PAGES.has(page) || typeof q !== "string" || q.length > 6000) throw new HttpError(400, "That overlay can't be saved.");
             const p = new URLSearchParams(q); for (const k of NOT_LOOKS) p.delete(k); looks[page] = p.toString();
         }
-        const state = body?.state && typeof body.state === "object" ? Object.fromEntries(Object.entries(body.state).filter(([k, v]) => /^svc_sfy_[a-z_]{1,24}$/.test(k) && typeof v === "string" && v.length < 6000).slice(0, 12)) : null;
-        const r = db.saveStreamifyLooks(userId, looks, state);
-        if (r.changed.length) for (const f of watchers.get(String(userId)) ?? []) f.say(lookLine(userId)); // open overlays fetch themselves again
+        const state = body?.state && typeof body.state === "object" ? Object.fromEntries(Object.entries(body.state).filter(([k, v]) => /^svc_(sfy|bot|music)_[a-z_]{1,24}$/.test(k) && typeof v === "string" && v.length < 6000).slice(0, 12)) : null;
+        const r = db.saveStreamifyLooks(key, looks, state);
+        if (r.changed.length) for (const say of lookWatchers.get(key) ?? []) say(lookLine(key)); // open overlays fetch themselves again
         return { at: r.at };
     }
     /** Sends a studio link on to the full address with the saved look in it. */
     function followStudio(res, url) {
-        const sid = url.searchParams.get("streamify") ?? "";
-        if (url.searchParams.get("studio") !== "1" || !LOOK_PAGES.has(url.pathname) || !/^[0-9a-f]{32}$/i.test(sid)) return false;
-        const l = db.streamifyByUuid(sid), look = l ? db.streamifyLooks(l.user_id).looks[url.pathname] : null, p = new URLSearchParams(look?.q ?? "");
-        p.set("streamify", sid); p.set("fs", "1"); p.set("lv", String(look?.at ?? 0)); const lp = url.searchParams.get("lp"); if (/^\d{1,5}$/.test(lp ?? "")) p.set("lp", lp);
+        const sid = url.searchParams.get("streamify") ?? "", token = url.searchParams.get("token") ?? "";
+        if (url.searchParams.get("studio") !== "1" || !LOOK_PAGES.has(url.pathname) || !(/^[0-9a-f]{32}$/i.test(sid) || /^[\w-]{8,200}$/.test(token))) return false;
+        const l = sid ? db.streamifyByUuid(sid) : db.overlayByToken(token), look = l ? db.streamifyLooks(lookKey(l.user_id, !sid)).looks[url.pathname] : null, p = new URLSearchParams(look?.q ?? "");
+        if (sid) p.set("streamify", sid); else p.set("token", token);
+        p.set("fs", "1"); p.set("lv", String(look?.at ?? 0)); const lp = url.searchParams.get("lp"); if (/^\d{1,5}$/.test(lp ?? "")) p.set("lp", lp);
         res.writeHead(302, { Location: `${url.pathname}?${p}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" }); res.end();
         return true;
     }
@@ -139,19 +147,19 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
         res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });
         res.write("retry: 3000\n\n");
         const born = now();
-        let over = false, timer = 0;
+        let over = false, timer = 0, unwatch = () => {};
         const push = () => { try { res.write(`event: np\ndata: ${JSON.stringify(npFor(l.user_id))}\n\n`); } catch { end(); } };
         const wantsViz = url.searchParams.get("viz") === "1", vizSend = line => { try { res.write(line); } catch { end(); } };
         const end = () => {
-            if (over) return; over = true; clearInterval(timer); openFeeds--;
+            if (over) return; over = true; clearInterval(timer); unwatch(); openFeeds--;
             mine.delete(push); if (!mine.size && watchers.get(l.user_id) === mine) watchers.delete(l.user_id);
             const vz = vizWatchers.get(l.user_id); if (vz) { vz.delete(vizSend); if (!vz.size) vizWatchers.delete(l.user_id); }
             const cw = crowdWatchers.get(l.user_id); if (cw) { cw.delete(vizSend); if (!cw.size) crowdWatchers.delete(l.user_id); }
             try { res.end(); } catch { /* already gone */ }
         };
-        push.say = vizSend; openFeeds++; mine.add(push); watchers.set(l.user_id, mine);
+        openFeeds++; mine.add(push); watchers.set(l.user_id, mine);
         if (wantsViz) { const vz = vizWatchers.get(l.user_id) ?? new Set(); vz.add(vizSend); vizWatchers.set(l.user_id, vz); }
-        push(); vizSend(lookLine(l.user_id));
+        push(); unwatch = watchLooks(l.user_id, false, vizSend);
         if (url.searchParams.get("crowd") === "1") { const cw = crowdWatchers.get(l.user_id) ?? new Set(); cw.add(vizSend); crowdWatchers.set(l.user_id, cw); vizSend(crowdLine(l.user_id)); }
         timer = setInterval(() => { if (now() - born > 12 * 3600_000 || db.streamifyByUuid(sid)?.user_id !== l.user_id) return end(); push(); }, 5000);
         req.on("close", end); res.on("error", end);
@@ -644,7 +652,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
 
     /** Whether a game is on that viewers can play along with from the page. */
     const crowdOn = userId => { const c = crowds.get(String(userId)) ?? crowds.get(userId); return Boolean(c && now() - c.at < 10 * 60_000 && ["boss", "vote", "bingo", "aux", "cup", "sing", "bet"].some(k => c.s[k])); };
-    return { handle, latestRelease, lyricsForNp, appLogin, crowdOn, saveLooks, followStudio };
+    return { handle, latestRelease, lyricsForNp, appLogin, crowdOn, readLooks, saveLooks, watchLooks, followStudio };
 }
 
 /** A tight policy for our own self-contained pages: only their exact inline script and style may run. */

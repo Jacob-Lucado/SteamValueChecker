@@ -459,7 +459,7 @@
       const guild = serverPicker(servers, currentParam());
       const box = h("div"), wrap = h("div");
       let ov = null, data = null, viz = null, vizGuild = "", ovBox = null;
-      guild.addEventListener("change", () => { data = null; if (ov) ov.reload(); });
+      guild.addEventListener("change", () => { data = null; if (ov) ov.reload(); window.dispatchEvent(new Event("svc-bot-link")); });
       const alive = () => wrap.isConnected && currentView() === "overlays";
       async function poll() {
         if (!alive()) { viz?.close(); viz = null; return; }
@@ -473,6 +473,7 @@
       }
       (async () => {
         try { await overlayAssets(); } catch { box.replaceChildren(h("div", { class: "notice warn", text: "The overlay couldn't load. Refresh and try again." })); return; }
+        await window.SvcBotLooks.open(api, e => toast(e.message || "Your look couldn't be saved.", "error"));
         ov = window.SvcOverlayPanel({ api, toast, getData: () => data, getGuild: () => guild.value, storeKey: "svc_music_ov" });
         ovBox = h("div", { class: "panel" }, h("h3", { text: "Now playing overlay" }), ov.el);
         wrap.append(ovBox, window.SvcStagePanels({ api, toast, bot: { getGuild: () => guild.value } })); poll();

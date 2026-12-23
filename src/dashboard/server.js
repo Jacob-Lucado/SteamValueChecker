@@ -598,14 +598,14 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
         if (!gid || !music) throw new HttpError(404, "This overlay link isn't valid. Make a new one in the music studio's Settings.");
         const lim = overlayLimit.hit(clientIp(req));
         if (!lim.ok) throw new HttpError(429, `Too many tries. Try again in ${lim.retryAfterS}s.`);
-        if (overlayTotal >= 500 || (overlayOpen.get(token) ?? 0) >= 16) throw new HttpError(429, "This overlay is open in too many places.");
+        if (overlayTotal >= 1500 || (overlayOpen.get(token) ?? 0) >= 80) throw new HttpError(429, "This overlay is open in too many places.");
         overlayTotal++; overlayOpen.set(token, (overlayOpen.get(token) ?? 0) + 1);
         const wantViz = url.searchParams.get("viz") === "1" && Boolean(music.viz), wantQueue = url.searchParams.get("queue") === "1", wantCrew = url.searchParams.get("crew") === "1";
         res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" });
         res.write("retry: 2000\n\n");
         const born = now();
-        let n = 0, timer = 0, over = false, lastNp = "";
-        const end = () => { if (over) return; over = true; clearInterval(timer); clearInterval(recheck); overlayTotal--; { const left = (overlayOpen.get(token) ?? 1) - 1; if (left > 0) overlayOpen.set(token, left); else overlayOpen.delete(token); } try { res.end(); } catch { /* gone */ } };
+        let n = 0, timer = 0, over = false, lastNp = "", unwatch = () => {};
+        const end = () => { if (over) return; over = true; unwatch(); clearInterval(timer); clearInterval(recheck); overlayTotal--; { const left = (overlayOpen.get(token) ?? 1) - 1; if (left > 0) overlayOpen.set(token, left); else overlayOpen.delete(token); } try { res.end(); } catch { /* gone */ } };
         const np = () => {
             let st = null;
             try { st = music.status(gid); } catch { /* busy */ }
@@ -648,6 +648,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
             n++;
         };
         timer = setInterval(tick, 100); tick();
+        if (!over) unwatch = streamifyApi.watchLooks(ov.user_id, true, line => { try { res.write(line); } catch { end(); } });
         req.on("close", end); res.on("error", end);
     }
     const musicHome = musicOrigin ? musicOrigin + "/" : "/music";
@@ -682,7 +683,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
     const steamPending = new Map(); // one-time token -> { steamid, exp }: a Steam sign-in that still needs a Discord account to attach to
     const lastRun = new Map();
     const cache = new Map();
-    const overlayLimit = createLimiter({ windowMs: 60_000, max: 120, now });
+    const overlayLimit = createLimiter({ windowMs: 60_000, max: 600, now });
     const streamifyLimit = createLimiter({ windowMs: 60_000, max: 240, now }); // the desktop app checks in every few seconds while music plays
     const regionShareLimit = createLimiter({ windowMs: 3600_000, max: 30, now });
     const shortLinkLimit = createLimiter({ windowMs: 3600_000, max: 60, now });
@@ -1342,7 +1343,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
     const profileRoutes = createProfileRoutes({ authorCard, bgLimit, config, cooldown, db, guildFor, isManager, isOwner, itad, mayPost, notifySocial, now, nowPlaying, profileEditorPayload, rest, session, slugOwner, socialRoutes, socialWrite, steamFetch, userRow });
     const playRoutes = createPlayRoutes({ arcadeRewards, guildList, softSession, botGuilds, calendar, cooldown, db, dm, guildFor, hilo, isManager, isOwner, itad, lfg, pact, pledge, managerGuild, now, nowPlaying, origin, rest, session, trivia, userRow });
     const steamExtraRoutes = createSteamExtraRoutes({ db, session, managedGuild, cooldown, now });
-    const streamifyRoutes = createStreamifyRoutes({ db, session, cooldown, now, latestRelease: () => streamifyApi.latestRelease(), saveLooks: streamifyApi.saveLooks, appLogin: streamifyApi.appLogin, page: streamifyPage, playing: id => streamifyApi.crowdOn(id) });
+    const streamifyRoutes = createStreamifyRoutes({ db, session, cooldown, now, latestRelease: () => streamifyApi.latestRelease(), readLooks: streamifyApi.readLooks, saveLooks: streamifyApi.saveLooks, appLogin: streamifyApi.appLogin, page: streamifyPage, playing: id => streamifyApi.crowdOn(id) });
     const redeemRoutes = createRedeemRoutes({ adminExtraRoutes, botGuilds, codes, cooldown, db, dm, fortniteRoutes, indieRoutes, isOwner, itad, musicRoutes, now, overlayRoutes, serverRoutes, session, userRow, wishlistRoutes });
     const modRoutes = createModRoutes({ MOD_ACTION_PERM, MOD_PERMS, appealLimit, botIn, clientIp, config, cooldown, db, dm, hasGuildPerm, isManager, isOwner, md, modGuild, mod: moderation, modr, now, session, shield, guildFor });
     const miscRoutes = createMiscRoutes({ dm, PAGES, checkoutLimit, config, cooldown, db, isOwner, log, now, origin, publicSettings, referrals, remember, rest, session, square, supporters, topgg, userRow });
@@ -2486,6 +2487,7 @@ export function createDashboard({ keyShops = null, ticketInfo = null, live = nul
             json(res, 200, out);
         } catch (err) {
             const e = toHttp(err);
+            if (res.headersSent) return void res.destroy(); // it broke partway through an answer, so only that connection closes
             json(res, e.status, e.restricted ? { error: e.message, restricted: true } : { error: e.message });
         }
     });

@@ -370,9 +370,10 @@
     ui.clear.hidden = !(dj || a.isManager || a.isBotOwner);
   }
   // ---------- stream overlay: the shared panel (public/overlayui.js), also used on the dashboard's Music page ----------
-  function buildStream() {
+  async function buildStream() {
+    await window.SvcBotLooks.open(api, e => toast(e.message || "Your look couldn't be saved.", "error"));
     ui.ov = window.SvcOverlayPanel({ api, toast: (m, k) => toast(m, k === "error" ? "error" : undefined), getData: () => data, getGuild: () => gid, storeKey: "svc_music_ov" });
-    ui.panes.stream.append(ui.ov.el);
+    ui.panes.stream.append(ui.ov.el); streamOpen();
   }
   function streamOpen() { ui.ov?.update(); }
 

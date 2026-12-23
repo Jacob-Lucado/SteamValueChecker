@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.330", date: "2026-12-23", title: "Music bot overlays follow the studio too", items: [
+        "**Discord music bot:** its overlays now change on stream by themselves when you edit them or pick a theme pack, same as Streamify's.",
+        "**One look, every server:** your music bot looks carry over to all your servers and devices.",
+        "**One catch:** copy your music bot links one more time. Older ones keep the look they had.",
+        "**Fixed:** picking another server in the studio now switches every overlay link, not just the now playing card.",
+        "**More room:** you can keep a lot more overlays open at once.",
+    ] },
     { version: "2026.12.329", date: "2026-12-23", title: "Overlays that follow the studio", items: [
         "**Add a link to OBS once:** change a look or pick a theme pack in Overlay studio and what's on stream changes by itself, about a second later.",
         "**One catch:** links you copied before today keep their old look. Copy each one again, once.",

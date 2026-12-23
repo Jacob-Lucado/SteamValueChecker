@@ -251,7 +251,8 @@ export function streamifyStore({ run, get, all, clean, now }) {
         },
         streamifySettings(userId) { return all("SELECT id, schema, settings, created FROM streamify_settings WHERE user_id = ? ORDER BY id DESC", String(userId)).map(clean); },
 
-        // ----- overlay looks, for links that follow the studio. looks: { "/visualizer": { q: "scene=heart", at } } -----
+        // ----- overlay looks, for links that follow the studio. Someone's Discord music bot looks are kept under "bot:<their id>".
+        // looks: { "/visualizer": { q: "scene=heart", at } } -----
         streamifyLooks(userId) {
             const r = get("SELECT looks, state, at FROM streamify_looks WHERE user_id = ?", String(userId));
             return r ? { looks: JSON.parse(r.looks), state: JSON.parse(r.state), at: Number(r.at) } : { looks: {}, state: {}, at: 0 };
@@ -264,6 +265,7 @@ export function streamifyStore({ run, get, all, clean, now }) {
         },
 
         forgetStreamifyUser(userId) {
+            run("DELETE FROM streamify_looks WHERE user_id = ?", "bot:" + userId); // the looks of their Discord music bot overlays
             for (const t of ["streamify_links", "streamify_now", "streamify_queue", "streamify_plays", "streamify_settings", "streamify_looks", "streamify_webreq", "streamify_viewers"]) run(`DELETE FROM ${t} WHERE user_id = ?`, String(userId));
         }
     };

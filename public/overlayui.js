@@ -58,32 +58,39 @@
     };
   })();
 
-  // ---- links that follow the studio (Streamify only): the link never changes, the look is saved to your account, and an
-  // overlay that's open in OBS loads itself again when you change something here ----
-  const Looks = window.SvcLooks = (() => {
-    const KEYS = ["svc_sfy_ov", "svc_sfy_stage", "svc_sfy_stage_cam", "svc_sfy_stage_next", "svc_sfy_stage_scan", "svc_sfy_credits", "svc_sfy_extra"], AT = "svc_sfy_looks_at";
-    const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* blocked */ } };
-    const wait = new Map(), known = new Map(); let api = null, saved = new Set(), timer = 0, onFail = () => {};
-    const split = link => { const u = new URL(link, location.origin), p = u.searchParams; const sid = p.get("streamify"); for (const k of ["streamify", "token", "demo"]) p.delete(k); return { page: u.pathname, q: p.toString(), sid }; };
+  // ---- links that follow the studio: the link never changes, the look is saved to your account, and an overlay that's open in
+  // OBS loads itself again when you change something here. Streamify and the Discord music bot each have their own looks. ----
+  const makeLooks = (kind, KEYS) => {
+    const cred = kind === "bot" ? "token" : "streamify", AT = `svc_${kind}_looks_at`, ON = `svc_${kind}_follow`, EV = `svc-follow-${kind}`;
+    const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, set = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* blocked */ } };
+    const wait = new Map(), known = new Map(); let api = null, timer = 0, onFail = () => {};
+    const split = link => { const u = new URL(link, location.origin), p = u.searchParams, id = p.get(cred); for (const k of ["streamify", "token", "demo"]) p.delete(k); return { page: u.pathname, q: p.toString(), id }; };
     async function send() {
       clearTimeout(timer); if (!wait.size || !api) return; const looks = Object.fromEntries(wait); wait.clear();
-      try { const r = await api("/api/streamify/looks", { looks, state: Object.fromEntries(KEYS.map(k => [k, get(k)]).filter(x => x[1])) }); set(AT, String(r.at)); for (const k of Object.keys(looks)) saved.add(k); }
+      try { const r = await api("/api/streamify/looks", { kind, looks, state: Object.fromEntries(KEYS.map(k => [k, get(k)]).filter(x => x[1])) }); set(AT, String(r.at)); }
       catch (e) { for (const [k, v] of Object.entries(looks)) if (!wait.has(k)) wait.set(k, v); onFail(e); }
     }
     return {
-      on: () => get("svc_sfy_follow") !== "0",
-      turn(on) { set("svc_sfy_follow", on ? "1" : "0"); window.dispatchEvent(new Event("svc-follow")); },
+      EV, on: () => get(ON) !== "0",
+      turn(on) { set(ON, on ? "1" : "0"); window.dispatchEvent(new Event(EV)); },
       /** Before the studio is drawn: settings changed on another device win over older ones here. */
       async open(call, fail) {
-        api = call; onFail = fail || onFail;
-        try { const r = await api("/api/streamify/looks"); saved = new Set(r.saved); if (r.at > (Number(get(AT)) || 0)) { for (const k of KEYS) if (typeof r.state[k] === "string") set(k, r.state[k]); set(AT, String(r.at)); } } catch { /* the studio still works, with this device's settings */ }
+        api = call; onFail = fail || onFail; known.clear();
+        try {
+          const r = await api(`/api/streamify/looks?kind=${kind}`);
+          if (r.at > (Number(get(AT)) || 0)) { for (const k of KEYS) set(k, typeof r.state[k] === "string" ? r.state[k] : null); set(AT, String(r.at)); }
+          // what's on stream now, so only real differences get saved. If this browser can't remember settings, what it shows isn't worth saving on its own.
+          const sure = !r.at || get(AT) === String(r.at); for (const [page, q] of Object.entries(r.looks)) known.set(page, sure ? q : null);
+        } catch { /* the studio still works, with this device's settings */ }
       },
-      /** Notes the look behind a link. Saves it when it changed, or when it was never saved. */
-      note(link) { const { page, q } = split(link), was = known.get(page); known.set(page, q); if (was === q || (was === undefined && saved.has(page))) return; wait.set(page, q); clearTimeout(timer); timer = setTimeout(send, 500); },
+      /** Notes the look behind a link, and saves it when it isn't what's on stream. */
+      note(link) { const { page, q } = split(link), was = known.get(page); known.set(page, q); if (was === q || was === null) return; wait.set(page, q); clearTimeout(timer); timer = setTimeout(send, 500); },
       flush: send,
-      short(link) { const { page, sid } = split(link); return `${page}?streamify=${sid}&studio=1`; }
+      short(link) { const { page, id } = split(link); return `${page}?${cred}=${encodeURIComponent(id)}&studio=1`; }
     };
-  })();
+  };
+  const SfyLooks = window.SvcLooks = makeLooks("sfy", ["svc_sfy_ov", "svc_sfy_stage", "svc_sfy_stage_cam", "svc_sfy_stage_next", "svc_sfy_stage_scan", "svc_sfy_credits", "svc_sfy_extra"]);
+  const BotLooks = window.SvcBotLooks = makeLooks("bot", ["svc_music_ov", "svc_bot_stage", "svc_bot_stage_cam", "svc_bot_stage_next", "svc_bot_voice", "svc_bot_credits", "svc_bot_extra"]);
 
   // ---- theme packs: one click styles every music overlay to match ----
   const month = new Date().getMonth();
@@ -125,11 +132,11 @@
       hstyle: "bar", hpal: "synthwave", hpos: "bottom", hcool: 4, hidle: 0,
       sens: 1, vpal: "midnight", vside: "right", vmin: 5, apal: "midnight", aasks: 1, aplays: 1, ahold: 7,
       gpal: "midnight", gside: "right", gquiz: "top", gbingo: "stay", vspal: "midnight", vsframe: "1", vsshow: "all", gdemo: "1", layout: "classic", inc_voice: 0, inc_queue: 0, inc_np: 1, inc_lyrics: 1, inc_crew: 1, inc_hype: 1, inc_vote: 0, inc_alerts: 1, inc_viz: 0 };
-    const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage";
+    const KEY = bot ? "svc_bot_stage" : "svc_sfy_stage", CRK = bot ? "svc_bot_credits" : "svc_sfy_credits", EXK = bot ? "svc_bot_extra" : "svc_sfy_extra";
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* fresh */ }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* blocked */ } };
     let sid = null;
-    const CRED = bot ? "token" : "streamify";
+    const CRED = bot ? "token" : "streamify", Looks = bot ? BotLooks : SfyLooks;
     const lyrUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("style", st.lstyle); p.set("pal", st.lpal); p.set("pos", st.lpos); if (st.lalign !== "center") p.set("align", st.lalign); p.set("size", String(st.lsize)); if (st.lstyle === "scroll") p.set("lines", String(st.llines)); if (st.lcard) p.set("card", "1"); if (st.lfont !== "sans") p.set("font", st.lfont); if (Number(st.loff)) p.set("offset", String(st.loff)); if (!st.lbeat) p.set("beat", "0"); feel(p); return "/lyrics?" + p; };
     const feel = p => { if (String(st.sens) !== "1") p.set("sens", String(st.sens)); };
     const vizUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("scene", st.scene); p.set("pal", st.pal); if (st.cycle) p.set("cycle", String(st.cycle)); if (st.mix !== "all") p.set("mix", st.mix); if (st.order !== "list") p.set("order", st.order); if (!st.drop) p.set("drop", "0"); if (!st.text) p.set("text", "0"); if (st.clear) p.set("bg", "clear"); feel(p); return "/visualizer?" + p; };
@@ -166,8 +173,8 @@
       const url = h("input", { type: "password", readonly: true, class: "ovp-url", autocomplete: "off", spellcheck: "false", "aria-label": "Link" });
       const copy = h("button", { class: "ovp-btn", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(url.value); toast("Copied. Add it to OBS as a browser source.", "ok"); } catch { url.type = "text"; url.select(); } } });
       const row = h("div", { class: "ovp-row" }, url, copy, SvcObs.button("Add to OBS", obsName, () => { if (!sid) return null; Looks.flush(); return shown(); }, toast));
-      const shown = () => { const l = make("link"); return full(!bot && Looks.on() ? Looks.short(l) : l); };
-      return { row, paint: () => { row.hidden = !sid; if (!sid) return; url.value = shown(); if (!bot) Looks.note(make("link")); } };
+      const shown = () => { const l = make("link"); return full(Looks.on() ? Looks.short(l) : l); };
+      return { row, paint: () => { row.hidden = !sid; if (!sid) return; url.value = shown(); Looks.note(make("link")); } };
     };
 
     // the visualizer
@@ -271,7 +278,7 @@
         for (const [set, k, s2] of others) s2.value = String(set[k]);
         setTimeout(() => { gPaint(); vsPaint(); nPaint(); cPaint(); wPaint(); bPaint(); if (bot) { kPaint(); quPaint(); } else scPaint(); }, 0);
         st.vpal = st.apal = pk.st.ppal; save(); for (const [k, s2] of sels) s2.value = String(st[k]);
-        vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); setTimeout(sPaint, 300); toast(bot || !Looks.on() ? `${pk.name} is on. Copy your links again to use it in OBS.` : `${pk.name} is on. Overlays using your studio links are changing now.`, "ok");
+        vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); aPaint(); setTimeout(sPaint, 300); toast(!Looks.on() ? `${pk.name} is on. Copy your links again to use it in OBS.` : `${pk.name} is on. Overlays using your studio links are changing now.`, "ok");
       } }, sw, h("b", { text: pk.name }), h("small", { text: pk.blurb }));
     }));
     // supporter looks: everyone can try them in the previews, they show on stream while a supporter pass is active
@@ -282,7 +289,7 @@
         : h("span", null, "✦ marks Supporter looks: the holo, chrome, aurora and gold designs, two lyric styles, two camera frames and four theme packs. Try them all in the previews; they show on stream while you have a supporter pass. ", h("a", { href: "/tip", text: "Get a pass" })));
     };
     const followOn = h("input", { type: "checkbox", checked: Looks.on() }); followOn.addEventListener("change", () => Looks.turn(followOn.checked));
-    const followBox = bot ? h("p", { class: "ovp-note", text: "Your settings are part of each link, so copy the links again after a change." }) : h("div", null,
+    const followBox = h("div", null,
       h("label", { class: "ovp-check" }, followOn, " My links follow the studio"),
       h("p", { class: "ovp-note", text: "Add each link to OBS once. After that, anything you change here shows up on stream by itself, right away. Links you copied before December 23, 2026 don't do this yet, so copy those one more time. Turn it off if you want two of the same overlay with different looks." }));
     if (!bot && SvcObs.can) {
@@ -296,7 +303,7 @@
       });
       followBox.append(h("div", { class: "ovp-row" }, b));
     }
-    window.addEventListener("svc-follow", () => { if (el.isConnected) { followOn.checked = Looks.on(); all(); } });
+    window.addEventListener(Looks.EV, () => { if (el.isConnected) { followOn.checked = Looks.on(); all(); } });
     const packs = h("div", { class: "panel" }, h("h3", { text: "Theme packs" }),
       h("p", { class: "ovp-note", text: "One click styles every overlay on this page to match." }), followBox, proNote, packRow);
 
@@ -372,8 +379,8 @@
 
     // end-of-stream credits: they roll the songs this stream actually played
     const cr = { title: "Tonight's soundtrack", thanks: "Thanks for hanging out", speed: 55, cpal: "midnight", cclear: 0 };
-    try { Object.assign(cr, JSON.parse(localStorage.getItem("svc_sfy_credits") || "{}")); } catch { /* fresh */ }
-    const crSave = () => { try { localStorage.setItem("svc_sfy_credits", JSON.stringify(cr)); } catch { /* blocked */ } };
+    try { Object.assign(cr, JSON.parse(localStorage.getItem(CRK) || localStorage.getItem("svc_sfy_credits") || "{}")); } catch { /* fresh */ }
+    const crSave = () => { try { localStorage.setItem(CRK, JSON.stringify(cr)); } catch { /* blocked */ } };
     const credUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("pal", cr.cpal); if (cr.title !== "Tonight's soundtrack") p.set("title", cr.title); if (cr.thanks !== "Thanks for hanging out") p.set("thanks", cr.thanks); if (Number(cr.speed) !== 55) p.set("speed", String(cr.speed)); if (cr.cclear) p.set("bg", "clear"); return "/credits?" + p; };
     const cFrame = h("iframe", { class: "ovp-frame", title: "Credits preview", loading: "lazy" });
     const cStage = h("div", { class: "ovp-stage ovp-wide", "data-bg": "game" }, cFrame);
@@ -440,8 +447,8 @@
 
     // the album art wall and the top requesters board, built from this stream's songs
     const ex = { wcols: "8", wnp: 1, wpal: "midnight", bn: "5", bpos: "tl", bpal: "midnight" };
-    try { Object.assign(ex, JSON.parse(localStorage.getItem("svc_sfy_extra") || "{}")); } catch { /* fresh */ }
-    const exSave = () => { try { localStorage.setItem("svc_sfy_extra", JSON.stringify(ex)); } catch { /* blocked */ } };
+    try { Object.assign(ex, JSON.parse(localStorage.getItem(EXK) || localStorage.getItem("svc_sfy_extra") || "{}")); } catch { /* fresh */ }
+    const exSave = () => { try { localStorage.setItem(EXK, JSON.stringify(ex)); } catch { /* blocked */ } };
     const exSel = (key, opts, after) => { const s2 = h("select"); for (const [v, t] of opts) s2.append(h("option", { value: v, text: t, selected: String(ex[key]) === v })); s2.addEventListener("change", () => { ex[key] = s2.value; exSave(); after(); }); others.push([ex, key, s2]); return s2; };
     const wallUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("cols", ex.wcols); p.set("pal", ex.wpal); if (!Number(ex.wnp)) p.set("np", "0"); return "/wall?" + p; };
     const boardUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set(CRED, sid); else p.set("demo", "1"); p.set("n", ex.bn); p.set("pos", ex.bpos); p.set("pal", ex.bpal); return "/board?" + p; };
@@ -505,7 +512,13 @@
     el.addEventListener("change", e => { if (!scene.contains(e.target)) setTimeout(sPaint, 50); });
     window.addEventListener("svc-np-changed", () => { if (el.isConnected) sPaint(); });
     if (bot) {
-      api("/api/music/overlay?guild=" + encodeURIComponent(bot.getGuild())).then(r => { linked(r.on ? r.token : null); vcOn.checked = Boolean(r.crew); vcOn.disabled = !r.on; paintPro(Boolean(r.supporter)); if (!r.on) el.prepend(h("div", { class: "notice", text: "Create your overlay link above first. These get links of their own from it. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
+      const none = h("div", { class: "notice", hidden: true, text: "Create your overlay link above first. These get links of their own from it. The previews below run on made-up songs." }); el.prepend(none);
+      // again whenever another server is picked, or its link is made, reset or turned off
+      const relink = async () => {
+        const g = bot.getGuild();
+        try { const r = await api("/api/music/overlay?guild=" + encodeURIComponent(g)); if (g !== bot.getGuild()) return; linked(r.on ? r.token : null); vcOn.checked = Boolean(r.crew); vcOn.disabled = !r.on; paintPro(Boolean(r.supporter)); none.hidden = r.on; } catch { linked(null); /* previews still work */ }
+      };
+      relink(); window.addEventListener("svc-bot-link", () => { if (el.isConnected) relink(); });
     } else {
       api("/api/streamify").then(r => { linked(r.overlayId); paintPro(Boolean(r.supporter)); if (!sid) el.prepend(h("div", { class: "notice", text: "Link the Streamify app to get your own links. The previews below run on made-up songs." })); }).catch(() => { /* previews still work */ });
     }
@@ -516,6 +529,7 @@
     const o = { ...DEFAULTS };
     try { Object.assign(o, JSON.parse(localStorage.getItem(storeKey) || "{}")); } catch { /* start fresh */ }
     const save = () => { try { localStorage.setItem(storeKey, JSON.stringify(o)); } catch { /* storage blocked */ } };
+    const Looks = streamify ? SfyLooks : BotLooks;
     const S = { token: null, sfy: null, base: location.origin + "/overlay", guild: "", loaded: false };
 
     // ---- what is playing, on a clock that only gets nudged by each refresh, so the bar glides ----
@@ -611,8 +625,8 @@
     function paintUrl() {
       const [w0, hh] = (SIZES[o.style] || SIZES.card).map(n => Math.round(n * o.scale)), w = o.w ? Math.round((o.w + 60) * o.scale) : w0;
       size.textContent = `In OBS, Streamlabs, XSplit, Meld, vMix or any streaming app: add a browser source, paste the link, set the width to ${w} and the height to ${hh} (or the size of your whole scene and pick where it sits above). In OBS, leave "Shutdown source when not visible" off for the smoothest fades.`;
-      if (streamify && Looks.on()) size.textContent = "In OBS, Streamlabs, XSplit, Meld, vMix or any streaming app: add a browser source, paste the link, and make it the size of your whole scene (like 1920 by 1080), so any look you pick later fits. Choose where the card sits above.";
-      if (streamify ? S.sfy : S.token) { const l = `${S.base}?${params("link")}`; url.value = streamify && Looks.on() ? location.origin + Looks.short(l) : l; if (streamify) Looks.note(l); }
+      if (Looks.on()) size.textContent = "In OBS, Streamlabs, XSplit, Meld, vMix or any streaming app: add a browser source, paste the link, and make it the size of your whole scene (like 1920 by 1080), so any look you pick later fits. Choose where the card sits above.";
+      if (streamify ? S.sfy : S.token) { const l = `${S.base}?${params("link")}`; url.value = Looks.on() ? new URL(l).origin + Looks.short(l) : l; Looks.note(l); }
     }
     function drawLink(on) {
       if (streamify) {
@@ -623,7 +637,7 @@
       }
       if (!on) { S.token = null; size.hidden = true; linkBox.replaceChildren(h("p", { class: "ovp-note", text: "No link yet for this server. This link is yours alone: it's made for your account, so nobody else shares it and resetting it only affects you. Anyone who has it can see what's playing here, plus who's in the voice channel if you turn on Voice crew below." }), h("div", { class: "ovp-row" }, make)); return; }
       size.hidden = false; paintUrl();
-      linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy, SvcObs.button("Add to OBS", "Now playing", () => S.token && `${S.base}?${params("link")}`, toast)), h("div", { class: "ovp-row" }, reset, off), h("p", { class: "ovp-note", text: "Keep it private like a password. Make a new link any time and the old one stops working. It also stops working if you lose your streamer or moderator role." }));
+      linkBox.replaceChildren(h("div", { class: "ovp-row" }, url, reveal, copy, SvcObs.button("Add to OBS", "Now playing", () => { if (!S.token) return null; Looks.flush(); paintUrl(); return url.value; }, toast)), h("div", { class: "ovp-row" }, reset, off), h("p", { class: "ovp-note", text: "Keep it private like a password. Make a new link any time and the old one stops working. It also stops working if you lose your streamer or moderator role." }));
     }
     async function load() {
       if (streamify) {
@@ -637,7 +651,7 @@
       catch (e) { linkBox.replaceChildren(h("p", { class: "ovp-note", text: e.message })); }
     }
     async function call(action) {
-      try { const r = await api("/api/music/overlay", { guild_id: getGuild(), action }); S.token = r.token; drawLink(r.on); toast(action === "remove" ? "Overlay turned off." : action === "reset" ? "New link made. The old one no longer works." : "Link created.", "ok"); }
+      try { const r = await api("/api/music/overlay", { guild_id: getGuild(), action }); S.token = r.token; drawLink(r.on); window.dispatchEvent(new Event("svc-bot-link")); toast(action === "remove" ? "Overlay turned off." : action === "reset" ? "New link made. The old one no longer works." : "Link created.", "ok"); }
       catch (e) { toast(e.message, "error"); }
     }
 
@@ -674,7 +688,7 @@
     frame.addEventListener("load", pushNp);
     window.addEventListener("message", e => { if (e.origin === location.origin && e.source === frame.contentWindow && e.data?.svc === "ready") pushNp(); });
     const feed = setInterval(() => { if (el.isConnected) pushNp(); }, 1000);
-    if (streamify) window.addEventListener("svc-follow", () => { if (el.isConnected && S.sfy) paintUrl(); });
+    window.addEventListener(Looks.EV, () => { if (el.isConnected && (S.sfy || S.token)) paintUrl(); });
     // a theme pack picked further down the page restyles this card too
     window.addEventListener("svc-theme", e => { if (!el.isConnected || Boolean(e.detail?.bot) === streamify) return; Object.assign(o, e.detail.ov); for (const [k, s2] of oSels) s2.value = String(o[k]); if (e.detail.ov.style) lookSel.value = o.style; refresh(); });
 

@@ -21,5 +21,11 @@ test("a studio link opens with the saved look, and open overlays hear when it ch
     api.saveLooks("u1", { looks: { "/visualizer": "scene=heart&pal=gold" } }); assert.equal(lines.filter(l => l.startsWith("event: look")).length, said.length);
     assert.deepEqual(Object.keys(db.streamifyLooks("u1").state), ["svc_sfy_stage"]);
     assert.throws(() => api.saveLooks("u1", { looks: { "/admin": "x=1" } })); assert.equal(open("/admin"), null);
-    db.deleteUser("u1"); assert.deepEqual(db.streamifyLooks("u1").looks, {});
+    // the Discord music bot's overlays: same idea, their own looks
+    const token = db.resetOverlay("g1", "u1", "owner"), heard = [], off = api.watchLooks("u1", true, l => heard.push(l));
+    api.saveLooks("u1", { kind: "bot", looks: { "/overlay": "style=marquee&token=nope" } }); assert.equal(heard.length, 2); assert.equal(db.streamifyLooks("u1").looks["/overlay"], undefined);
+    let to = null; api.followStudio({ writeHead: (_s, h) => { to = new URL(h.Location, "https://x.test"); }, end() {} }, new URL(`https://x.test/overlay?token=${token}&studio=1`)); assert.deepEqual([to.searchParams.get("style"), to.searchParams.get("token")], ["marquee", token]);
+    off(); api.saveLooks("u1", { kind: "bot", looks: { "/overlay": "style=led" } }); assert.equal(heard.length, 2, "a closed overlay isn't told");
+    assert.equal(api.readLooks("u1", true).looks["/overlay"], "style=led");
+    db.deleteUser("u1"); assert.deepEqual(db.streamifyLooks("bot:u1").looks, {}); assert.deepEqual(db.streamifyLooks("u1").looks, {});
 });
