@@ -28,3 +28,8 @@ body.strip #list{flex:1;height:54px!important;-webkit-mask-image:linear-gradient
 body.strip .row{right:auto;width:236px;grid-template-columns:42px 1fr;background:#ffffff12;border-radius:12px;padding:0 10px 0 5px;box-sizing:border-box}
 body.strip .row .no,body.strip .row em{display:none}
 [hidden]{display:none!important}
+
+/* on the beat: --beat goes from 1 to 0 after every kick (vizkit.js) */
+.now .art{scale:calc(1 + var(--beat,0)*.07);box-shadow:0 0 calc(var(--beat,0)*22px) color-mix(in srgb,var(--a) 70%,transparent)}
+.bar i{filter:brightness(calc(1 + var(--beat,0)*.7))}
+.row.first .no{scale:calc(1 + var(--beat,0)*.3)}

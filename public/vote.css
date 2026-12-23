@@ -19,3 +19,7 @@ body.bottom #root{align-items:flex-end}
 @keyframes up{to{transform:translateY(-60px);opacity:0}}
 .v.love{animation:love .6s ease}
 @keyframes love{40%{transform:scale(1.06)}}
+
+/* on the beat: --beat goes from 1 to 0 after every kick (vizkit.js) */
+.stars i{filter:brightness(calc(1 + var(--beat,0)*.6)) drop-shadow(0 0 calc(var(--beat,0)*8px) var(--a))}
+.stars{scale:calc(1 + var(--beat,0)*.035);transform-origin:left center}

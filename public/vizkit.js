@@ -253,7 +253,7 @@
     if (a !== p.a) el.style.setProperty("--beat", p.a = a); if (b !== p.b) el.style.setProperty("--bass", p.b = b);
   }
   /** Ears for an overlay with no visualizer of its own: takes the same live feed and keeps the pulse going on el. */
-  function listen(el, es, { local = false, port, delay = 200, playing = () => true, demo = false } = {}) {
+  function listen(el, es, { local = false, port, delay = 200, playing = () => true, demo = false, onBeat = null } = {}) {
     const cur = new Float32Array(24), aim = new Float32Array(24); let q = [], last = -1, lastM = 0, fresh = 0, realAt = 0;
     const near = local ? localLevels(v => { for (let b = 0; b < 24; b++) aim[b] = v[b] / 255; fresh = realAt = performance.now(); q = []; }, port) : null;
     es?.addEventListener("viz", ev => {
@@ -268,7 +268,7 @@
       requestAnimationFrame(tick); const now = performance.now();
       while (q.length && q[0].at <= now) { aim.set(q.shift().v); fresh = now; }
       if (demo && playing()) { fakeLevels(aim, now / 1000); fresh = now; }
-      smooth(cur, aim, now - fresh < 700 && playing(), now); pulse(el, cur, now);
+      smooth(cur, aim, now - fresh < 700 && playing(), now); pulse(el, cur, now); if (onBeat && beat(cur)) onBeat();
     };
     requestAnimationFrame(tick);
   }

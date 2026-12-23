@@ -62,5 +62,8 @@
       .map(([title, artist], i) => ({ title, artist, requester: names[i % names.length], cover: null, at: t0 + i * 20 * 60000 }));
     return { songs, requested: songs.filter(s => s.requester).length, requesters: [{ name: "pixelpanda", n: 2 }, { name: "Synthia", n: 1 }, { name: "bass_goblin", n: 1 }], artists: [{ name: "Neon Harbor", n: 3 }, { name: "Luma", n: 2 }], from: t0, to: t0 + 7 * 20 * 60000 };
   }
+  // the glow behind the names breathes with the outro song
+  if (cfg.demo) VizKit.listen(document.body, null, { demo: true });
+  else if (!cfg.clear && (cfg.sfy || cfg.token) && window.EventSource) VizKit.listen(document.body, VizKit.live(cfg.token ? `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}&viz=1` : `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}&viz=1`), { local: Boolean(cfg.sfy), port: q.get("lp"), delay: cfg.sfy ? 260 : 200 });
   start();
 })();

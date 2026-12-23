@@ -56,10 +56,12 @@
     if (rate !== 1 ? Math.abs(d) < 30 || (d > 0) !== (rate > 1) : Math.abs(d) < 80) pace(1); else pace(d > 0 ? 1.25 : 0.75);
   }, 200);
 
-  if (q.has("demo")) { let on = true; const go = () => { show(on ? { id: "demo", at: 0, since: Date.now(), playing: true, title: "The funniest thing I've seen all week", who: "pixelpanda", song: false, votes: 2, need: 5 } : null); on = !on; }; go(); setInterval(go, 7000); return; }
+  if (q.has("demo")) { VizKit.listen(document.body, null, { demo: true }); let on = true; const go = () => { show(on ? { id: "demo", at: 0, since: Date.now(), playing: true, title: "The funniest thing I've seen all week", who: "pixelpanda", song: false, votes: 2, need: 5 } : null); on = !on; }; go(); setInterval(go, 7000); return; }
   const sid = /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : ""; if (!sid || !window.EventSource) return;
   // The app says when it measured. On the same PC that beats any delay on the way here. On another one its clock may be off, so then the time on the way counts.
-  VizKit.live(`/streamify/live?crowd=1&sid=${encodeURIComponent(sid)}`).addEventListener("crowd", ev => { try { const d = JSON.parse(ev.data), v = d.video, age = d.age || 0, own = v?.t ? Date.now() - v.t : -1; show(v ? { ...v, since: own >= 0 && Math.abs(own - age) < 2500 ? v.t : Date.now() - age } : null); } catch { /* skip */ } });
+  const es = VizKit.live(`/streamify/live?crowd=1&viz=1&sid=${encodeURIComponent(sid)}`);
+  VizKit.listen(document.body, es, { local: true, port: q.get("lp"), delay: 260, playing: () => Boolean(now?.playing) }); // the frame glows on the beat, the video is left alone
+  es.addEventListener("crowd", ev => { try { const d = JSON.parse(ev.data), v = d.video, age = d.age || 0, own = v?.t ? Date.now() - v.t : -1; show(v ? { ...v, since: own >= 0 && Math.abs(own - age) < 2500 ? v.t : Date.now() - age } : null); } catch { /* skip */ } });
   // the overlay studio can show one here too
   addEventListener("message", e => { if (e.origin === location.origin && e.source === parent && e.data?.svc === "video") show(e.data.video ? { ...e.data.video, since: Date.now() } : null); });
 })();

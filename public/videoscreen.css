@@ -40,3 +40,7 @@ body.arcade #screen{border:0;border-radius:18px;padding:14px 14px 0;background:r
 /* glass */
 body.glass #screen{border:1px solid rgba(255,255,255,.35);border-radius:26px;padding:12px 12px 0;background:linear-gradient(135deg,rgba(255,255,255,.24),rgba(255,255,255,.08));box-shadow:0 20px 60px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.5)}body.glass #pic{border-radius:16px;overflow:hidden}body.glass #cap{text-shadow:0 1px 6px rgba(0,0,0,.6)}
 @media (prefers-reduced-motion:reduce){#back img,body.neon #screen{animation:none}}
+
+/* on the beat: --beat goes from 1 to 0 after every kick (vizkit.js) */
+body.frame #screen,body.neon #screen,body.glass #screen{filter:drop-shadow(0 0 calc(var(--beat,0)*18px) var(--a))}
+#back{scale:calc(1 + var(--bass,0)*.05)}

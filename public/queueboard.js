@@ -47,14 +47,17 @@
     empty.hidden = !cfg.empty || show.length > 0; hd.hidden = !show.length && !cfg.empty;
   }
   setInterval(() => { if (!song?.duration) return; const p = song.position + (song.playing && !song.paused ? (performance.now() - at) / 1000 : 0); fill.style.width = Math.min(100, p / song.duration * 100).toFixed(1) + "%"; }, 250);
+  const going = () => Boolean(song?.playing && !song.paused);
   if (cfg.demo) {
+    VizKit.listen(body, null, { demo: true, playing: going });
     const names = ["pixelpanda", "Synthia", "", "bass_goblin", "NightOwl77", ""], T = [["Midnight Run", "Neon Harbor", 214], ["Glass Hearts", "Luma", 187], ["Pixel Rain", "8bit Ghost", 242], ["Afterglow", "Neon Harbor", 201], ["Paper Planes", "Skyline Kids", 176], ["Static Bloom", "Luma", 223], ["Golden Hour", "Coastal", 195], ["Slow Tide", "Mako", 240]];
     const tint = i => "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop stop-color='hsl(${i * 47 % 360},70%,58%)'/><stop offset='1' stop-color='hsl(${(i * 47 + 80) % 360},70%,36%)'/></linearGradient></defs><rect width='90' height='90' fill='url(#g)'/></svg>`);
     let k = 0, t0 = performance.now();
     const tick = () => { if (performance.now() - t0 > 7000) { k++; t0 = performance.now(); } const s = i => { const j = (k + i) % T.length; return { title: T[j][0], artist: T[j][1], duration: T[j][2], thumb: tint(j), requester: names[j % names.length] }; }; onNp({ on: true, playing: true, ...s(0), position: 60 + (performance.now() - t0) / 1000 * 20, queue: { total: 7, list: [1, 2, 3, 4, 5, 6, 7].map(s) } }); };
     tick(); setInterval(tick, 1000);
   } else if (cfg.token) {
-    const es = VizKit.live(`/api/overlay/stream?token=${encodeURIComponent(cfg.token)}&queue=1`);
+    const es = VizKit.live(`/api/overlay/stream?token=${encodeURIComponent(cfg.token)}&queue=1&viz=1`);
+    VizKit.listen(body, es, { playing: going });
     es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } });
   }
 })();

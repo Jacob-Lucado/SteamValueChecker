@@ -34,11 +34,13 @@
     if (m) v = Number(m[1]); else if (/^\+1$|^👍$/.test(t)) v = 5; else if (/^-1$|^👎$/.test(t)) v = 1;
     if (v == null) return;
     votes.set(login, v); paint();
-    const p = el("div", "pop", "★".repeat(v)); p.style.right = (14 + Math.random() * 40) + "px"; p.style.top = "84px"; // up the right side, clear of the song and the score card.append(p); setTimeout(() => p.remove(), 1400);
+    const p = el("div", "pop", "★".repeat(v)); p.style.right = (14 + Math.random() * 40) + "px"; p.style.top = "84px";
+    card.append(p); setTimeout(() => p.remove(), 1400);
   }
   card.style.position = "relative";
   ChatKit.chat(ChatKit.channelOf(q), { message: (login, name, text) => vote(login, text) });
   if (q.has("demo")) {
+    VizKit.listen(document.body, null, { demo: true });
     const songs = ["Midnight Run · Neon Harbor", "Glass Hearts · Luma"]; let s = 0, k = 0;
     const next = () => reset("d" + s, songs[s++ % songs.length]); next(); setInterval(next, 16000);
     setInterval(() => { vote("viewer" + (k % 9), String(s % 2 ? [5, 4, 5, 5, 3][k % 5] : [2, 1, 3, 2, 1][k % 5])); k++; }, 900);

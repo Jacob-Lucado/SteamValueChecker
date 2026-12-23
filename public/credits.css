@@ -28,3 +28,6 @@ body.clear #glow{display:none}
 .end h2{font-size:6vh;font-weight:900;margin:0}
 .end p{font-size:2.4vh;color:rgba(255,255,255,.7);margin:1.6vh 0 0}
 .none{position:fixed;inset:0;display:grid;place-content:center;text-align:center;font-size:2.6vh;color:rgba(255,255,255,.6)}
+
+/* on the beat: --beat goes from 1 to 0 after every kick (vizkit.js) */
+#glow{opacity:calc(.75 + var(--beat,0)*.25);scale:calc(1 + var(--bass,0)*.12)}

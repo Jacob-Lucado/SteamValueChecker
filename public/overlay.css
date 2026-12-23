@@ -333,3 +333,34 @@ body { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue
 .ov[data-style="minimal"] .art-wrap { box-shadow: 0 8px 22px rgba(0, 0, 0, .35), 0 0 0 calc(var(--bass, 0) * 5px) color-mix(in srgb, var(--accent) 55%, transparent), 0 0 calc(var(--beat, 0) * 30px) var(--accent); }
 .ov[data-style="headline"] .title { scale: calc(1 + var(--beat, 0) * .03); transform-origin: left center; }
 .ov[data-style="headline"] .label { filter: brightness(calc(1 + var(--beat, 0) * .45)); }
+
+/* two speakers either side of the song, their cones pushed out by the bass */
+.ov[data-style="speakers"] .card { width: 640px; min-height: 150px; padding: 16px 150px 20px; border-radius: 16px; gap: 14px; border: 2px solid #ffffff1f; }
+.ov[data-style="speakers"] .card::before { background: linear-gradient(90deg, #0b0b0f 0 134px, transparent 134px calc(100% - 134px), #0b0b0f calc(100% - 134px)), repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 4px), var(--bg); }
+.ov[data-style="speakers"] .art-wrap { width: 74px; height: 74px; border-radius: 10px; }
+.ov[data-style="speakers"] .title { font-size: 20px; }
+.ov[data-style="speakers"] .viz { left: 140px; right: 140px; width: calc(100% - 280px); opacity: .32; }
+.ov[data-style="speakers"] .reels { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.ov[data-style="speakers"] .reels i { position: absolute; top: 50%; width: 108px; height: 108px; margin-top: -54px; border-radius: 50%; scale: calc(1 + var(--bass, 0) * .05 + var(--beat, 0) * .06);
+  background: radial-gradient(circle at 42% 38%, #ffffff40, transparent 30%), radial-gradient(circle, #2b2b33 0 19%, #0c0c10 20% 23%, #23232b 24% 40%, #15151a 41% 45%, #2a2a33 46% 60%, #08080b 61% 64%, #8b8f9b 65% 68%, #1a1a20 69%);
+  box-shadow: 0 0 0 2px #000, 0 0 calc(6px + var(--beat, 0) * 26px) color-mix(in srgb, var(--accent) calc(30% + var(--beat, 0) * 60%), transparent); }
+.ov[data-style="speakers"] .reels i:first-child { left: 13px; } .ov[data-style="speakers"] .reels i:last-child { right: 13px; }
+.ov[data-style="speakers"] .prog { left: 134px; right: 134px; }
+/* a theater sign: bulbs chase round the edge and all flash on the beat */
+.ov[data-style="marquee"] .card { width: 560px; min-height: 146px; padding: 28px 32px 30px 30px; border-radius: 14px; border: 0; color: #1c1410; }
+.ov[data-style="marquee"] .artist, .ov[data-style="marquee"] .next { color: #5d4a3c; }
+.ov[data-style="marquee"] .card::before { opacity: 1; background: linear-gradient(#fff8e6, #ffeec4) center / calc(100% - 40px) calc(100% - 40px) no-repeat, linear-gradient(135deg, var(--accent), var(--accent2)); }
+.ov[data-style="marquee"] .title { font-family: "Arial Black", Impact, "Segoe UI Black", sans-serif; text-transform: uppercase; font-size: 21px; letter-spacing: .01em; }
+.ov[data-style="marquee"] .label { color: #b3261e; } .ov[data-style="marquee"] .eq i { background: #b3261e; } .ov[data-style="marquee"] .next b { color: #1c1410; }
+.ov[data-style="marquee"] .art-wrap { width: 78px; height: 78px; border-radius: 6px; }
+.ov[data-style="marquee"] .viz { inset: 20px; width: calc(100% - 40px); height: calc(100% - 40px); opacity: .22; }
+.ov[data-style="marquee"] .prog { left: 20px; right: 20px; bottom: 20px; background: #0000001c; }
+.ov[data-style="marquee"] .reels { display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+/* two sets of bulbs, taking turns */
+.ov[data-style="marquee"] .reels i { --bulb: radial-gradient(circle, #fffdf0 0 2.5px, #ffd866 3.5px 4.5px, #ffb30066 6px, transparent 8.5px); position: absolute; inset: 0; animation: bulbs .7s steps(1) infinite; filter: brightness(calc(1 + var(--beat, 0) * .8));
+  background: var(--bulb) 0 1px / 40px 18px repeat-x, var(--bulb) 0 calc(100% - 1px) / 40px 18px repeat-x; }
+.ov[data-style="marquee"] .reels i:last-child { background-position: 20px 1px, 20px calc(100% - 1px); animation-delay: -.35s; }
+.ov[data-style="marquee"] .reels::before, .ov[data-style="marquee"] .reels::after { content: ""; position: absolute; top: 18px; bottom: 18px; width: 20px; background: radial-gradient(circle, #fffdf0 0 2.5px, #ffd866 3.5px 4.5px, #ffb30066 6px, transparent 8.5px) center / 20px 22px repeat-y; opacity: calc(.6 + var(--beat, 0) * .4); }
+.ov[data-style="marquee"] .reels::after { right: 0; }
+.ov.paused[data-style="marquee"] .reels i { animation-play-state: paused; }
+@keyframes bulbs { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }

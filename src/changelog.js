@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.328", date: "2026-12-23", title: "The rest of your overlays join in", items: [
+        "**Two new now playing looks:** Speakers, with cones that pump to the bass, and Theater marquee, with chasing bulbs that flash on the beat.",
+        "**The cover wall ripples:** each kick sends a ring of light out from the middle.",
+        "**On the beat:** the queue, up next, request alerts, song votes, video screen and credits all move with the music.",
+        "**Fixed:** the stars that fly up when chat rates a song had gone missing.",
+    ] },
     { version: "2026.12.327", date: "2026-12-23", title: "Everything moves on the beat", items: [
         "**Four new 3D scenes:** a beating heart, a solar eclipse, a honeycomb that fills with honey, and a laser harp. That makes 73.",
         "**Now playing cards feel the kick:** covers bounce, borders glow and the Polaroid tilts, even on looks with no visualizer.",

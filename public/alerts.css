@@ -20,3 +20,8 @@ body.big-bottom .big{top:auto;bottom:60px;margin-top:0}
 .big.out{animation:bout .6s ease forwards}
 @keyframes bin{from{opacity:0;transform:scale(.6) rotate(-4deg)}}
 @keyframes bout{to{opacity:0;transform:scale(.9) translateY(20px)}}
+
+/* on the beat: --beat goes from 1 to 0 after every kick (vizkit.js) */
+.big{box-shadow:0 0 0 calc(2px + var(--beat,0)*3px) var(--a),0 0 calc(50px + var(--beat,0)*50px) color-mix(in srgb,var(--a) calc(45% + var(--beat,0)*35%),transparent),0 20px 60px rgba(0,0,0,.5)}
+.big img,.big .ph{scale:calc(1 + var(--beat,0)*.06)}
+.toast span:first-child{overflow:visible;scale:calc(1 + var(--beat,0)*.35)}

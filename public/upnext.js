@@ -27,12 +27,15 @@
     if (on) { $("sec").textContent = String(Math.ceil(left)); $("arc").style.strokeDashoffset = String(175.9 * (1 - left / cfg.lead)); }
   }
   requestAnimationFrame(tick);
+  const going = () => Boolean(song?.playing && !song.paused);
   if (cfg.demo) {
+    VizKit.listen(body, null, { demo: true, playing: going });
     const list = [["Midnight Run", "Glass Hearts by Luma"], ["Glass Hearts", "Pixel Rain by 8bit Ghost"], ["Pixel Rain", "Midnight Run by Neon Harbor"]]; let i = 0;
     const next = () => { const [title, nxt] = list[i++ % 3]; onNp({ on: true, playing: true, id: title + i, title, duration: 20, position: 0, next: nxt }); };
     next(); setInterval(next, 20000);
   } else if ((cfg.sfy || cfg.token) && window.EventSource) {
-    const es = VizKit.live(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}`);
+    const es = VizKit.live(cfg.sfy ? `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}&viz=1` : `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}&viz=1`);
+    VizKit.listen(body, es, { local: Boolean(cfg.sfy), port: q.get("lp"), delay: cfg.sfy ? 260 : 200, playing: going });
     es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } });
   }
 })();

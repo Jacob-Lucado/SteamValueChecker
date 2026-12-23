@@ -25,8 +25,9 @@
   function feed(q, onNp) {
     const sid = /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", token = (q.get("token") || "").slice(0, 200);
     if (!(sid || token) || !root.EventSource) return false;
-    const es = VizKit.live(sid ? `/streamify/live?sid=${encodeURIComponent(sid)}` : `/api/overlay/stream?token=${encodeURIComponent(token)}`);
-    es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } });
+    const es = VizKit.live(sid ? `/streamify/live?sid=${encodeURIComponent(sid)}&viz=1` : `/api/overlay/stream?token=${encodeURIComponent(token)}&viz=1`);
+    let on = false; es.addEventListener("np", ev => { try { const n = JSON.parse(ev.data); on = Boolean(n.on && n.playing) && !n.paused; onNp(n); } catch { /* skip */ } });
+    VizKit.listen(document.body, es, { local: Boolean(sid), port: q.get("lp"), delay: sid ? 260 : 200, playing: () => on }); // so they can move on the beat
     return true;
   }
   const channelOf = q => (/^[a-z0-9_]{2,25}$/i.test(q.get("channel") || "") ? q.get("channel").toLowerCase() : "");

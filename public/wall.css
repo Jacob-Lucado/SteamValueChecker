@@ -15,3 +15,7 @@ body.nonp #np{display:none}
 #np small{display:block;font-size:1.6vh;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--a)}
 #np b{display:block;font-size:4vh;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #np #npa{display:block;font-size:2.4vh;color:rgba(255,255,255,.7)}
+
+/* on the beat: --beat goes from 1 to 0 after every kick (vizkit.js) */
+#np img{scale:calc(1 + var(--beat,0)*.05)}
+.t.hot::after{box-shadow:inset 0 0 0 calc(3px + var(--beat,0)*4px) var(--a)}

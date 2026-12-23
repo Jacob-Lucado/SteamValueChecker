@@ -36,6 +36,7 @@
   const onNp = n => { if (!n.on || n.id === last) return; last = n.id; if (n.requester) big(n); };
   ChatKit.chat(ChatKit.channelOf(q), { message: (login, name, text) => { const m = /^!(?:sr|songrequest|ssr|request)\s+(.{2,120})$/i.exec(text.trim()); if (m) toast(name, m[1]); } });
   if (q.has("demo")) {
+    VizKit.listen(document.body, null, { demo: true });
     const asks = [["pixelpanda", "something with more bass"], ["Synthia", "Glass Hearts by Luma"], ["NightOwl77", "anything by Neon Harbor"]]; let k = 0;
     setInterval(() => { const [w, s] = asks[k++ % asks.length]; toast(w, s); }, 3500);
     let i = 0; const songs = [["Midnight Run", "Neon Harbor", "pixelpanda"], ["Glass Hearts", "Luma", "Synthia"]];

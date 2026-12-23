@@ -52,7 +52,7 @@
   }
   const from = VizKit.fromBox(); from.style.marginTop = "6px"; $("npa").after(from);
   function onNp(n) {
-    const on = Boolean(n.on && n.title);
+    const on = Boolean(n.on && n.title); playing = on && n.playing !== false && !n.paused;
     body.classList.toggle("np", on && cfg.np);
     if (!on) return;
     $("npt").textContent = n.title; $("npa").textContent = n.artist || ""; from.set(n.source); if (n.thumb) $("npart").src = n.thumb;
@@ -61,8 +61,17 @@
     tiles.forEach(t => t.classList.toggle("hot", Boolean(nowCover) && t.dataset.c === nowCover));
   }
 
+  // every kick sends a ring of light out from the middle of the wall
+  let playing = false, lastWave = 0;
+  function wave() {
+    const now = performance.now(); if (now - lastWave < 420 || !tiles.length || !tiles[0].animate) return; lastWave = now;
+    const rows = Math.ceil(tiles.length / cfg.cols), cx = (cfg.cols - 1) / 2, cy = (rows - 1) / 2;
+    tiles.forEach((t, i) => t.animate([{ filter: "brightness(1)", scale: 1 }, { filter: "brightness(1.7)", scale: 1.05, offset: 0.25 }, { filter: "brightness(1)", scale: 1 }], { duration: 420, delay: Math.hypot(i % cfg.cols - cx, Math.floor(i / cfg.cols) - cy) * 55, easing: "ease-out" }));
+  }
+
   layout();
   if (cfg.demo) {
+    VizKit.listen(body, null, { demo: true, onBeat: wave });
     // made-up covers: soft gradients with a note, so the wall can be seen without real music
     const hue = i => { const c = document.createElement("canvas"); c.width = c.height = 120; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 120, 120); g.addColorStop(0, `hsl(${(i * 47) % 360},70%,55%)`); g.addColorStop(1, `hsl(${(i * 47 + 70) % 360},70%,35%)`); x.fillStyle = g; x.fillRect(0, 0, 120, 120); x.fillStyle = "rgba(255,255,255,.85)"; x.font = "bold 46px sans-serif"; x.textAlign = "center"; x.fillText("♪", 60, 76); return c.toDataURL(); };
     setSongs(Array.from({ length: 18 }, (_, i) => ({ cover: hue(i) })));
@@ -72,6 +81,6 @@
   } else if (cfg.sfy || cfg.token) {
     const load = async () => { try { const r = await fetch(cfg.token ? `/api/overlay/recap?token=${encodeURIComponent(cfg.token)}` : `/streamify/recap?sid=${encodeURIComponent(cfg.sfy)}`, { cache: "no-store" }); if (r.ok) setSongs((await r.json()).songs || []); } catch { /* next time */ } };
     load(); setInterval(load, 30000);
-    if (window.EventSource) { const es = VizKit.live(cfg.token ? `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}` : `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}`); es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } }); }
+    if (window.EventSource) { const es = VizKit.live(cfg.token ? `/api/overlay/stream?token=${encodeURIComponent(cfg.token)}&viz=1` : `/streamify/live?sid=${encodeURIComponent(cfg.sfy)}&viz=1`); VizKit.listen(body, es, { local: Boolean(cfg.sfy), port: q.get("lp"), delay: cfg.sfy ? 260 : 200, playing: () => playing, onBeat: wave }); es.addEventListener("np", ev => { try { onNp(JSON.parse(ev.data)); } catch { /* skip */ } }); }
   }
 })();
