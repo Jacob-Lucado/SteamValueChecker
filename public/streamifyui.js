@@ -281,6 +281,7 @@
           feat("💬", "Song requests from chat", "Viewers type !sr with a song name or link, or spend channel points. Streamify finds it, checks your rules and lines it up.", null),
           feat("🔀", "Every source, one queue", "Viewers send Spotify, YouTube Music or SoundCloud links, whichever player you use. Your music pauses for their song and carries on after, and the overlay says where it's from. On Windows.", null),
           feat("📻", "Live radio", "Put on a station and let it run. Your overlays show its songs and move to it, and a request fades the radio out until it's done. On Windows and Mac.", null),
+          feat("🏎️", "Music for the game you're in", "Give each game or OBS scene its own station. With Lucado Booster open, chat can ask for your FPS and your PC too.", null),
           feat("🔎", "Find any song", "One search over your SoundCloud likes, favorites, history, YouTube Music and Spotify. Viewers can ask for your SoundCloud songs by name too. On Windows.", null),
           feat("🔗", "Any music link", "Apple Music, Deezer, TIDAL, Shazam or Bandcamp: viewers send what they have, and the same song plays on your Spotify or YouTube Music. They can take turns, and songs don't have to repeat. On Windows.", null),
           feat("📺", "Video requests", "Viewers send a YouTube video with !video, you say yes, and it plays on your stream. It can show the video of your YouTube Music songs too. On Windows.", "Sign in to show it on stream"),

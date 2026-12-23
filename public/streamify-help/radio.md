@@ -26,6 +26,14 @@ A station can't play requests itself, so at least one of these has to be set up.
 
 Requests cut in right away. To let the station finish its song first, turn off **Play requests right away**. If the station doesn't say what it's playing, requests always cut in.
 
+## A station for each game
+
+Give a game or an OBS scene its own station, like synthwave for the racing game. On the Radio page, press **Add one** under **A station for each game**, pick the game and pick the station.
+
+- The station changes when the game opens or the scene comes on, and changes back after.
+- It only does this while the radio is playing. If you pick another station yourself in between, it leaves that one on.
+- Start the game first and it's in the list. With [Lucado Booster](https://steamvaluechecker.com/booster) 1.5 open, the game you're in is filled in for you.
+
 ## What your overlays show
 
 - **The song and artist**, when the station sends them. Many do, some never do. Then you see the station's name.

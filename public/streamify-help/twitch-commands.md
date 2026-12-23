@@ -46,6 +46,7 @@ These work once the feature is set up on its own page in the app.
 | `!me` | A viewer's own card: streams, streak and rank | [Crowd](Crowd) |
 | `!regulars` | The five who come by the most | [Crowd](Crowd) |
 | `!specs` | What's in your PC. `!game` says what you're playing and your FPS | Lucado Booster, on its Game Junkies page |
+| `!fps` | Your game, FPS and how long you've been playing | [Actions](Actions), from the ready-made ones |
 | `!moment` and a name | Marks this moment (you, and mods if you allow it) | [Co-host](Co-host) |
 
 ---

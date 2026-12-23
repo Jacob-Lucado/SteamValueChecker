@@ -1,13 +1,13 @@
 {
-  "version": "1.1.0",
-  "code": 4,
-  "size": 3198095,
-  "sha256": "81237594530611a767016229db3e06f21825d013aed97448eba6c6dd4ff82156",
+  "version": "1.2.0",
+  "code": 5,
+  "size": 3214479,
+  "sha256": "cfd14dbc2c6daa3a493e7e34769f87930567305674c1a74822304b68be421a6b",
   "published": "2026-12-23",
   "android": 8,
   "notes": [
-    "Live radio: over 100 stations that keep playing with your screen off.",
-    "The song and its cover show on your lock screen when the station names them.",
-    "Star the stations you like, and show what you're listening to on your Game Junkies page if you want."
+    "Game Junkies squads: join one, or start your own in a few taps.",
+    "Open your squad's Discord voice channel from the app.",
+    "See who's playing right now and what they're listening to."
   ]
 }

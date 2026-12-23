@@ -40,8 +40,16 @@ Make things happen by themselves. An Action has something that starts it and a l
 | `%song%` and `%artist%` | What's playing |
 | `%raider%` and `%viewers%` | Who raided, and with how many |
 | `%game%` | The game that opened or closed |
+| `%gamestats%` | Your game, your FPS and how long you've been in it, or that no game is running |
+| `%specs%` | Your graphics card, processor and memory |
+| `%fps%` and `%playtime%` | Your FPS, and how long you've been in the game |
+| `%gpu%`, `%cpu%`, `%ram%` and `%temp%` | What's in your PC, and how warm the graphics card is |
 | `%counter:Deaths%` | A counter's number |
 | `%timer:Break%` | A timer's time |
+
+The FPS and PC words come from [Lucado Booster](https://steamvaluechecker.com/booster) 1.5 or newer, open on the same PC. It also fills in `%game%` for any launcher, and lets **A game or program opens** work for every game when you leave it blank. Nothing to connect. Try the ready-made **!specs**, **!fps** and **Say what I'm playing**.
+
+If you use these, leave the `!specs and !game` switch in Lucado Booster off, or chat gets two answers.
 
 ## Connect OBS
 
