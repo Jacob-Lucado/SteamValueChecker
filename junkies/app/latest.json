@@ -1,14 +1,12 @@
 {
-  "version": "1.1.0",
-  "code": 2,
-  "size": 3138463,
-  "sha256": "e50a75c380a4cf524cc608b7e639cca5f7a6871d1180d3374f3c8bdb2957bac0",
-  "published": "2026-12-23",
+  "version": "1.2.0",
+  "code": 3,
+  "size": 3187619,
+  "sha256": "9c3c71e75a75a1cad6ec2408ce1e8baba6495cb743abad69da099d8a4d4e4994",
+  "published": "2026-12-24",
   "android": 8,
   "notes": [
-    "Tonight: pick who is around and get a game you all own.",
-    "Cups: join tournaments, follow the bracket and put in your scores.",
-    "Session and music recaps show up as proper cards.",
-    "A home screen widget with who is playing right now and your next squad."
+    "Your year in games: your hours, your number one, your rarest trophy and more, told in slides you can share.",
+    "A shortcut to it on your home page through December and January."
   ]
 }

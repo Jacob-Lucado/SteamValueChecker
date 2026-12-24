@@ -171,6 +171,7 @@ fun LazyListScope.posts(p: Paged, query: String, none: Pair<String, String>) {
         newest.data?.takeIf { it.i("code") > BuildConfig.VERSION_CODE }?.let { v -> Mod("Version ${v.s("version")} is out") { v.words("notes").take(3).forEach { Small("•  $it") }; Primary("Get the update") { ctx.web("/junkies/app/download") }; Small("It installs over this one. You stay signed in.") } }
         Me.data?.s("notice")?.let { Panel { T(it, color = P.warn) } }
         if (Me.data != null && Me.data?.o("steam") == null) Panel { T("Link Steam and everything here fills itself in: shelves, trophies, what you're playing."); Primary("Link Steam", Modifier.padding(top = 10.dp)) { ctx.web("/auth/steam?next=junkies") } }
+        if (tab == "all") YearBanner()
         Choices(listOf("all" to "For you", "following" to "Following", "trophies" to "Trophies", "hot" to "Hot"), tab) { tab = it }
     }) {
         val now = side.data?.list("people").orEmpty(); if (tab == "all" && now.isNotEmpty()) one("now") { Mod("Right now", pad = 10) { Strip(now) { NowCard(it) } } }

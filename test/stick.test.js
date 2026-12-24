@@ -34,3 +34,9 @@ test("late December brings a hat, better chests and nothing the rest of the year
     const { m, p } = world(), { CHEST } = await import("../public/activity/stickworld.js"), now = Date.UTC(2026, 11, 25, 15); delete p.save.hat; stickInput(m, p, { t: "hat" }, now); assert.equal(p.save.hat, undefined, "no hat to put on until you've earned it");
     p.save.hat = 1; stickInput(m, p, { t: "hat" }, now); assert.equal(p.save.hat, 0); p.x = CHEST.x; p.z = CHEST.z; const was = p.save.ids; stickInput(m, p, { t: "gift" }, now); assert.equal(p.save.ids - was, 2); assert.ok(Math.max(...[...Object.values(p.save.on), ...p.save.bag].filter(Boolean).map(i => i.r)) >= 3);
 });
+
+test("every game on the Arcade's front page has a picture, and the site serves it", async () => {
+    const { readFile, readdir } = await import("node:fs/promises"), { GAMES } = await import("../src/arcade.js"), app = await readFile(new URL("../public/activity/app.js", import.meta.url), "utf8"), routes = await readFile(new URL("../src/dashboard/arcaderoutes.js", import.meta.url), "utf8");
+    const have = new Set(await readdir(new URL("../public/activity/art/", import.meta.url))), flat = new Set([.../HUES = \{([^}]*)\}/.exec(app)[1].matchAll(/(\w+):/g)].map(m => m[1])), ok = new RegExp(/artName = \/(.*)\/\.exec\(p\)/.exec(routes)[1]);
+    for (const id of Object.keys(GAMES)) { const f = flat.has(id) ? `emoji-${id}.png` : `cover-${id}.webp`; assert.ok(have.has(f), f); assert.match(`/activity/art/${f}`, ok); }
+});

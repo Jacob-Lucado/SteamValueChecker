@@ -155,7 +155,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 return send(res, 200, data, headers(bin ? "application/octet-stream" : "image/webp", { "Cache-Control": "public, max-age=86400", ...(bin ? { "Content-Encoding": "br" } : {}) })), true;
             }
             // The Arcade's own artwork (game emojis, launch-link covers). Anyone may load these, so the Developer Portal can too.
-            const artName = /^\/activity\/art\/((?:emoji|link|crypt|realm|wild|derby)-[a-z0-9]+\.(png|jpg|webp))$/.exec(p);
+            const artName = /^\/activity\/art\/((?:cover|emoji|link|crypt|realm|wild|derby)-[a-z0-9]+\.(png|jpg|webp))$/.exec(p);
             if (req.method === "GET" && artName) {
                 const data = await file("activity/art/" + artName[1]).catch(() => null);
                 if (!data) throw new HttpError(404, "Not found.");
