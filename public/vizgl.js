@@ -332,5 +332,23 @@ vec3 scene(vec2 u){ vec2 q = u * r.y / r + .5; vec2 f = vec2(fbm(u * 2.6 + vec2(
     }
     return { render, get scale() { return scale; } };
   }
-  root.VizGL = { create, SCENES: Object.entries(SCENES).map(([id, v]) => [id, v[0]]) };
+
+  // ----- our own worlds: places from the Arcade's games (activity/vizworlds.js). They're big, so they're only fetched once
+  // somebody picks one, and they draw on a canvas of their own that sits exactly where the other one does. -----
+  const WORLDS = [["snowchoir", "Snowman choir"], ["mushmosh", "Mushroom mosh"], ["cinderpit", "Cinder pit"], ["geodenight", "Geode night"], ["glitchclub", "Glitch club"], ["deskrun", "Desk run"], ["rugrun", "Arcade carpet run"], ["shelfrun", "Fridge shelf run"], ["boardrun", "Motherboard run"], ["skyway", "RGB Skyway"], ["keycity", "Keycap city"], ["allin", "All in"], ["dicebox", "Loose dice"], ["shelf", "Game shelf"], ["tags", "Sale day"], ["blockparty", "Block hills"]], isWorld = id => WORLDS.some(w => w[0] === id);
+  function both(canvas, o = {}) {
+    const classic = create(canvas, o); if (!classic) return null; let worlds = null, el = null, on = false, failed = false;
+    const settle = () => { if (el) el.hidden = canvas.hidden || !on; canvas.style.visibility = on ? "hidden" : ""; };
+    function open() {
+      el = document.createElement("canvas"); el.className = canvas.className; el.setAttribute("aria-hidden", "true"); const cs = getComputedStyle(canvas); for (const k of ["position", "inset", "width", "height", "zIndex", "objectFit", "borderRadius", "opacity", "pointerEvents"]) if (k !== "width" && k !== "height") el.style[k] = cs[k]; el.style.width = "100%"; el.style.height = "100%"; canvas.after(el);
+      new MutationObserver(settle).observe(canvas, { attributes: true, attributeFilter: ["hidden"] });
+      import("/activity/vizworlds.js").then(m => { worlds = m.createWorlds(el, o); }).catch(e => { console.error("[visualizer]", e); failed = true; });
+    }
+    return {
+      /** Draws a frame. True also while a world is still loading; false means this computer can't show that scene. */
+      render(id, s) { const w = isWorld(id); if (w !== on) { on = w; settle(); } if (!w) return classic.render(id, s); if (failed) { on = false; settle(); return false; } if (!el) { open(); settle(); } return worlds ? worlds.render(id, s) : true; },
+      get scale() { return classic.scale; }
+    };
+  }
+  root.VizGL = { create: both, WORLDS, SCENES: [...WORLDS, ...Object.entries(SCENES).map(([id, v]) => [id, v[0]])] };
 })(window);

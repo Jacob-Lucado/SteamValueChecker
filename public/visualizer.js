@@ -5,14 +5,14 @@
   "use strict";
   const q = new URLSearchParams(location.search);
   const pick = (k, list, d) => (list.includes(q.get(k)) ? q.get(k) : d);
-  const SCENES = ["tunnel", "warp", "orbit", "skyline", "aurora", "fountain", "horizon", "kaleido", "rain", "lava", "cover", "spiral", "scope", "plasma", "hexes", "fireworks", "bloom", "ribbons"], DEEP = VizGL.SCENES.map(s => s[0]);
+  const SCENES = ["tunnel", "warp", "orbit", "skyline", "aurora", "fountain", "horizon", "kaleido", "rain", "lava", "cover", "spiral", "scope", "plasma", "hexes", "fireworks", "bloom", "ribbons", "caps", "stubs", "stacks"], DEEP = VizGL.SCENES.map(s => s[0]);
   const ALL = [...DEEP, ...SCENES];
   const cfg = {
     sfy: /^[0-9a-f]{32}$/i.test(q.get("streamify") || "") ? q.get("streamify") : "", token: q.get("token") || "", demo: q.has("demo") && q.get("demo") !== "0",
     scene: pick("scene", ALL, "orbit"), pal: pick("pal", ["cover", ...Object.keys(VizKit.PALETTES)], "cover"), text: q.get("text") !== "0",
     cycle: Math.max(0, Math.min(3600, Number(q.get("cycle")) || 0)), clear: q.get("bg") === "clear", lite: q.get("lite") === "1",
-    // which scenes the slideshow and the arrow keys go through: everything, only the 3D ones, or only the flat ones
-    mix: pick("mix", ["all", "deep", "flat"], "all"), order: q.get("order") === "shuffle" ? "shuffle" : "list", drop: q.get("drop") !== "0"
+    // which scenes the slideshow and the arrow keys go through: everything, only our own worlds, only the 3D ones, or only the flat ones
+    mix: pick("mix", ["all", "ours", "deep", "flat"], "all"), order: q.get("order") === "shuffle" ? "shuffle" : "list", drop: q.get("drop") !== "0"
   };
   if (cfg.clear) document.body.classList.add("clear");
   let [A, B] = VizKit.PALETTES[cfg.pal === "cover" ? "midnight" : cfg.pal];
@@ -217,20 +217,42 @@
       fade(0.1);
       for (let L = 0; L < 6; L++) { ctx.beginPath(); for (let x = 0; x <= W; x += 8 * dpr) { const k = x / W, y = H / 2 + Math.sin(k * (3 + L) + t * (0.6 + L * 0.2)) * H * 0.25 * (0.3 + S(VizKit.fold(k + L / 6))) + (L - 2.5) * H * 0.03; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
         ctx.strokeStyle = al(L % 2 ? A : B, 0.55); ctx.lineWidth = (2 + cur[L * 3] * 6) * dpr; ctx.stroke(); }
+    },
+    // a row of tall keycaps, seen from the front, lit from below
+    caps(t) {
+      ctx.clearRect(0, 0, W, H); if (!cfg.clear) ground(); const n = 24, w = W * 0.9 / n, x0 = W * 0.05, base = H * 0.86;
+      for (let i = 0; i < n; i++) { const k = cur[i], lift = k * H * 0.56 + Math.sin(t * 1.3 + i * 0.5) * H * 0.006, x = x0 + i * w, y = base - lift, c = i % 2 ? A : B, p = w * 0.07;
+        const g = ctx.createLinearGradient(0, y, 0, base); g.addColorStop(0, al(c, 0.95)); g.addColorStop(1, al(c, 0.12)); ctx.fillStyle = g; ctx.fillRect(x + w * 0.2, y, w * 0.6, base - y);
+        ctx.fillStyle = al(c, 0.55); slab(x + p, y - w * 0.52, w - p * 2, w * 0.66, w * 0.12); ctx.fillStyle = "#f3f6fb"; slab(x + w * 0.17, y - w * 0.58, w * 0.66, w * 0.5, w * 0.1); ctx.fillStyle = al(c, 0.3 + k * 0.7); slab(x + w * 0.17, y - w * 0.58, w * 0.66, w * 0.5, w * 0.1);
+        ctx.fillStyle = "#0b101c"; ctx.font = `800 ${w * 0.3}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillText("QWERTYUIOPASDFGHJKLZXCVB"[i], x + w / 2, y - w * 0.22); }
+    },
+    // price tags on strings that swing, and jump when their note does
+    stubs(t) {
+      ctx.clearRect(0, 0, W, H); if (!cfg.clear) ground(); const paper = [A, "#ffd23f", B, "#f4f0e6"], off = ["-75%", "-50%", "FREE", "-90%", "-33%", "-66%", "KEY", "-80%"], n = 12, w = W / n;
+      for (let i = 0; i < 24; i++) { const k = cur[i], row = i >= n ? 1 : 0, x = (i % n + (row ? 0.75 : 0.25)) * w, top = -H * 0.02, len = H * (row ? 0.56 : 0.2) + k * H * 0.2, sw = Math.sin(t * 1.7 + i * 1.3) * (0.05 + k * 0.22), s = w * (0.4 + k * 0.12);
+        ctx.save(); ctx.translate(x, top); ctx.rotate(sw); ctx.strokeStyle = "#e9e2d088"; ctx.lineWidth = Math.max(1, dpr); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, len); ctx.stroke(); ctx.translate(0, len); ctx.fillStyle = paper[i % 4]; ctx.beginPath(); ctx.moveTo(-s * 0.45, -s * 0.12); ctx.lineTo(s * 0.45, -s * 0.12); ctx.lineTo(s, s * 0.45); ctx.lineTo(s, s * 1.9); ctx.lineTo(-s, s * 1.9); ctx.lineTo(-s, s * 0.45); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#0b101c"; ctx.beginPath(); ctx.arc(0, s * 0.18, s * 0.11, 0, 7); ctx.fill(); ctx.font = `900 ${s * 0.66}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillText(off[i % 8], 0, s * 1.32, s * 1.8); ctx.restore(); }
+    },
+    // casino chips in stacks; the top one hops
+    stacks() {
+      ctx.clearRect(0, 0, W, H); if (!cfg.clear) { ground(); ctx.fillStyle = "#12502f"; ctx.fillRect(0, H * 0.84, W, H * 0.16); ctx.fillStyle = "#e0a93a"; ctx.fillRect(0, H * 0.84, W, H * 0.006); } const n = 24, w = W * 0.92 / n, x0 = W * 0.04, hh = w * 0.2, tone = [A, "#f4f0e6", B, "#e0a93a"];
+      for (let i = 0; i < n; i++) { const m = 1 + Math.round(cur[i] * H * 0.6 / hh), hop = Math.max(0, cur[i] - 0.45) * w * 0.9; for (let q = 0; q < m; q++) { const last = q === m - 1, x = x0 + i * w + w * 0.07, y = H * 0.86 - q * hh - (last ? hop : 0), c = tone[i % 4]; ctx.fillStyle = c; slab(x, y - hh, w * 0.86, hh * 0.92, hh * 0.3); ctx.fillStyle = c === "#f4f0e6" ? "#c8263c" : "#ffffffdd"; for (let e = 0; e < 3; e++) ctx.fillRect(x + w * (0.08 + e * 0.29), y - hh, w * 0.12, hh * 0.92); ctx.fillStyle = "#0003"; ctx.fillRect(x, y - hh * 0.22, w * 0.86, hh * 0.14); } }
     }
   };
+  const slab = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); };
+  const ground = () => { const g = ctx.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, W * 0.7); g.addColorStop(0, "#1a2238"); g.addColorStop(1, "#070a12"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); };
 
   // the 3D scenes have their own canvas; without WebGL they quietly become a flat one
   const glEl = document.getElementById("g"); let deep = null, deepTried = false, deepDead = false;
   const isDeep = id => DEEP.includes(id);
   function drawDeep(id, e, bass) {
     if (!deepTried) { deepTried = true; deep = VizGL.create(glEl, { quality: cfg.lite ? 0.5 : 0.85 }); }
-    if (!deep || deepDead) return false;
+    if (!deep || deepDead || (cfg.clear && OURS.includes(id))) return false;
     glEl.hidden = false; // it has to be on the page to know its size
     if (deep.render(id, { cur, e, bass, beat, a: A, b: B, img: coverImg, clear: cfg.clear })) { cv.hidden = true; return true; }
-    deepDead = true; glEl.hidden = true; return false;
+    if (!OURS.includes(id)) deepDead = true; glEl.hidden = true; return false;
   }
-  const pool = () => (cfg.mix === "deep" ? DEEP : cfg.mix === "flat" ? SCENES : ALL);
+  const OURS = VizGL.WORLDS.map(w => w[0]), pool = () => (cfg.mix === "ours" ? OURS : cfg.mix === "deep" ? DEEP : cfg.mix === "flat" ? SCENES : ALL);
   function nextScene(step) {
     const p = pool();
     if (cfg.order === "shuffle" && step > 0) { let n = scene; while (n === scene && p.length > 1) n = p[Math.floor(Math.random() * p.length)]; return n; }
@@ -253,7 +275,7 @@
     if (!isDeep(scene) || !drawDeep(scene, e, bass)) {
       // flat scenes move a little per picture, so a 144 Hz monitor would run them at double speed: 60 a second is the most
       if (now < due - 2) return; due = Math.max(due + 16.667, now);
-      if (cv.hidden) { cv.hidden = false; ctx.clearRect(0, 0, W, H); } glEl.hidden = true; draw[isDeep(scene) ? "orbit" : scene](t, e); }
+      if (cv.hidden) { cv.hidden = false; ctx.clearRect(0, 0, W, H); } glEl.hidden = true; draw[OURS.includes(scene) ? "caps" : isDeep(scene) ? "orbit" : scene](t, e); }
     if (flash > 0.02 && !cfg.clear) { ctx.fillStyle = al(A, flash * 0.15); ctx.fillRect(0, 0, W, H); }
   }
   requestAnimationFrame(frame);

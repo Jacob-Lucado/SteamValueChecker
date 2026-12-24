@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.343", date: "2026-12-24", title: "Visualizers set in our own games", items: [
+        "**16 new visualizer worlds, all from the Arcade:** monsters from Stat Stick at a gig in every one of its five lands, Desk Derby's drivers racing to the beat, the RGB Skyway, a city of keycaps, poker chips that stack with the song, loose dice, a shelf of game boxes, a wall of price tags and hills made of blocks.",
+        "**Every sound moves something.** There are 24 notes in the picture, and each has its own monster, stack, keycap or box. Your song's cover turns up on the card table and in the middle of the shelf.",
+        "**Three light ones** for older PCs and see-through backgrounds: keycaps, price tags and chip stacks.",
+        "**Six new theme packs** to go with them, from Last Lap to Sale Day. All the scenes you had are still there, and you can set the slideshow to only show our worlds.",
+        "Find them in Overlay studio, in Streamify, and in the music player's visualizer list."
+    ] },
     { version: "2026.12.342", date: "2026-12-24", title: "Your 2026 in games, and Christmas in the Arcade", items: [
         "**Your 2026 in games:** your hours, your number one, your biggest month, your rarest trophy, the music on your stream and the kind of player you are, told in slides with a poster to post at the end. It's on Game Junkies, at /junkies/year.",
         "**Christmas in Stat Stick:** until January 2 there are carols, presents dropped by monsters, two finds in every daily chest with one epic or better, and a Santa hat that's yours to keep.",

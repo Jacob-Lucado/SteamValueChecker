@@ -2,7 +2,7 @@
 // the camera work from gfx.js.
 import * as T from "./three-0.187-full.js";
 
-const DIR = "./models/derby/";
+const DIR = new URL("./models/derby/", import.meta.url).href;
 const grab = (u, how) => fetch(DIR + u).then(r => (r.ok ? r[how]() : Promise.reject(new Error(`${u}: ${r.status}`))));
 const once = new Map(), keep = (k, fn) => { if (!once.has(k)) once.set(k, fn().catch(e => { once.delete(k); throw e; })); return once.get(k); };
 

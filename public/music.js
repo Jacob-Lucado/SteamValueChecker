@@ -134,7 +134,7 @@
     ui.reqForm = h("div");
     panes.requests.append(ui.reqForm, ui.reqList);
 
-    ui.vizBtn = h("select", { class: "mu-mini mu-vizpick", "aria-label": "Visualizer" }, h("optgroup", { label: "Behind the player" }, ...FLAT.map(([v, t]) => h("option", { value: v, text: t }))), h("optgroup", { label: "3D" }, ...VizGL.SCENES.map(([v, t]) => h("option", { value: v, text: t }))));
+    ui.vizBtn = h("select", { class: "mu-mini mu-vizpick", "aria-label": "Visualizer" }, h("optgroup", { label: "Behind the player" }, ...FLAT.map(([v, t]) => h("option", { value: v, text: t }))), h("optgroup", { label: "Game worlds" }, ...VizGL.WORLDS.map(([v, t]) => h("option", { value: v, text: t }))), h("optgroup", { label: "3D" }, ...VizGL.SCENES.slice(VizGL.WORLDS.length).map(([v, t]) => h("option", { value: v, text: t }))));
     ui.vizBtn.addEventListener("change", () => setViz(ui.vizBtn.value));
     ui.showBtn = h("button", { class: "mu-mini", type: "button", text: "⛶ Show mode", title: "Fill the screen with the visualizer, the song and the chat. Press S or Esc to leave.", onclick: () => setShow(!root.classList.contains("show")) });
     ui.chatBtn = h("button", { class: "mu-mini", type: "button", title: "Show new chat messages floating over the player", onclick: () => { floatChatOn = !floatChatOn; store.set("svc_music_floatchat", floatChatOn ? "1" : "0"); paintChatBtn(); if (!floatChatOn) { floatQueue.length = 0; ui.float.querySelectorAll(".msg").forEach(n => n.remove()); } } });

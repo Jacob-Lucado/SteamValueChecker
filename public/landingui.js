@@ -102,7 +102,7 @@
         ["Encrypted prize keys", "Keys are encrypted the moment they're saved, and only the winner ever sees one."],
         ["Twitch chat entry", "Viewers enter from Twitch chat. Winners are drawn and announced in Discord."],
         ["Streamify", "A free app for streamers: now playing, song requests from chat or channel points, a request page and public setlists."],
-        ["Music overlays", "Synced lyrics, a real-time visualizer, a camera frame that pulses with the beat, your chat as dancing characters, a hype meter and end-of-stream credits, with 13 theme packs."],
+        ["Music overlays", "Synced lyrics, a real-time visualizer, a camera frame that pulses with the beat, your chat as dancing characters, a hype meter and end-of-stream credits, with 30 theme packs."],
         ["Overlay studio", "Now playing, song votes, chat walls, alerts, subathon timers, wheels and more, for OBS and every popular streaming app."],
         ["Streamer hub", "Link your channel, show who's live in your server and post go-live alerts."]]],
       ["Music and tools", "#a78bfa", [
@@ -127,7 +127,7 @@
 
     const shipped = [
       ["NEW", "Android app", "Your wishlist, price alerts, the Key shop and your library on your phone, with a home screen widget."],
-      ["NEW", "Music overlays", "Synced lyrics, your chat as little dancing characters, a hype meter, a beat-reactive camera frame, end-of-stream credits and 13 theme packs, for Streamify and the music bot."],
+      ["NEW", "Music overlays", "Synced lyrics, your chat as little dancing characters, a hype meter, a beat-reactive camera frame, end-of-stream credits and 30 theme packs, for Streamify and the music bot."],
       ["NEW", "Lucado Booster", "A set-it-and-forget-it game booster for Windows. Start a game and it's boosted, close it and everything goes back."],
       ["NEW", "Streamify", "A free Windows app for streamers: now playing on stream and song requests from Twitch chat, channel points or your own request page."],
       ["NEW", "Boss fight giveaways", "Your server beats a boss together to win the loot. Every hit is an entry, and it escapes if time runs out. Works from Twitch chat and Hometown too."],
