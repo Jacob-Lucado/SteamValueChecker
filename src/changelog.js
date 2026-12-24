@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.341", date: "2026-12-23", title: "Stat Stick, a new game in the Arcade", items: [
+        "**Stat Stick:** every monster you beat makes you stronger for good. Snowmen give damage, gingerbread guards give health, and your hero gets bigger as you do.",
+        "**Five lands, five bosses:** snowy Frostnook, Mossroot, Cinder Gulch, Geode Deep and The Glitch. Beat the boss to raise the gate, and roll out of the way of anything glowing red.",
+        "**Four weapons that feel different,** plus helmets, armor and charms to find, upgrade or melt down. A golden slime turns up every few minutes, and it's worth the chase.",
+        "**Play alone or with up to seven friends.** Everyone who lands a hit gets the reward. There's a free chest and three quests every day, and your progress is always saved.",
+        "Finished it? Start over with a bigger bonus on everything.",
+        "Server managers can put a game key up for the most Stat Stick monsters beaten in a week."
+    ] },
     { version: "2026.12.340", date: "2026-12-23", title: "Game Junkies: tonight's game, and cups", items: [
         "**What are we playing?** Pick who's around and how long you've got, press the button, and it lands on a game you all own, with the reason why. One press asks everyone.",
         "**Cups:** anyone can run a tournament for up to 32 players or teams. The bracket draws itself, players put in their own scores, and the winner gets a trophy sticker.",

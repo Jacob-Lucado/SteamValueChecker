@@ -72,7 +72,7 @@
           h("div", { class: "ah-hero-text" },
             h("div", { class: "ah-kicker", text: "Steam Value Checker · Arcade" }),
             h("h1", { class: "ah-title", text: "Game Night Arcade" }),
-            h("p", { class: "ah-sub", text: `${n ? `${n + 1} games: ${n} you play together inside a Discord voice call` : "Games you play together inside a Discord voice call"} (Desk Derby GP, Desk Derby, 3D pool, poker, Voxel Strike, Crypt Crawl, Wildbound and the Blocklands survival world), plus trivia right in a text channel. Every game earns XP, and your server can put real game keys up for grabs.` }),
+            h("p", { class: "ah-sub", text: `${n ? `${n + 1} games: ${n} you play together inside a Discord voice call` : "Games you play together inside a Discord voice call"} (Stat Stick, Desk Derby GP, Desk Derby, 3D pool, poker, Voxel Strike, Crypt Crawl, Wildbound and the Blocklands survival world), plus trivia right in a text channel. Every game earns XP, and your server can put real game keys up for grabs.` }),
             h("div", { class: "ah-actions" },
               h("a", { class: "ah-btn", href: ARCADE_LINK, target: "_blank", rel: "noopener noreferrer", text: "🚀 Launch in Discord" }),
               servers.length > 1 ? guild : null),
@@ -178,7 +178,7 @@
 
     // ---- what's up for grabs, with a live countdown on weekly prizes ----
     function grabs(a) {
-      const rule = p => ({ weekly: "Top Arcade scorer this week", runner: "Farthest Relic Rush run this week", derby: "Farthest Desk Derby run this week", gp: "Most Desk Derby GP races won this week", strike: "Most Voxel Strike eliminations this week", crypt: "Deepest Crypt Crawl run this week", realm: "Most monsters slain in Blocklands this week" }[p.rule] ?? `First to ${p.target} Arcade win${p.target === 1 ? "" : "s"}`);
+      const rule = p => ({ weekly: "Top Arcade scorer this week", runner: "Farthest Relic Rush run this week", derby: "Farthest Desk Derby run this week", gp: "Most Desk Derby GP races won this week", stick: "Most monsters beaten in Stat Stick this week", strike: "Most Voxel Strike eliminations this week", crypt: "Deepest Crypt Crawl run this week", realm: "Most monsters slain in Blocklands this week" }[p.rule] ?? `First to ${p.target} Arcade win${p.target === 1 ? "" : "s"}`);
       const shelf = a.prizes.filter(p => !p.status || p.status === "open");
       const left = t => { const s = Math.max(0, Math.floor((t - Date.now()) / 1000)), dd = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return `${dd}d ${String(hh).padStart(2, "0")}h ${String(mm).padStart(2, "0")}m ${String(ss).padStart(2, "0")}s`; };
       const counters = [];
@@ -293,7 +293,7 @@
       const title = h("input", { type: "text", maxlength: "80", placeholder: "Hades II (Steam key)" });
       const key = h("input", { type: "text", maxlength: "500", placeholder: "Optional. Kept encrypted.", autocomplete: "off", spellcheck: "false" });
       const how = h("select", {}, h("option", { value: "weekly", text: "This week's top Arcade scorer" }), h("option", { value: "runner", text: "Farthest Relic Rush run this week" }),
-        h("option", { value: "derby", text: "Farthest Desk Derby run this week" }), h("option", { value: "gp", text: "Most Desk Derby GP races won this week" }), h("option", { value: "strike", text: "Most Voxel Strike eliminations this week" }), h("option", { value: "crypt", text: "Deepest Crypt Crawl run this week" }), h("option", { value: "realm", text: "Most monsters slain in Blocklands this week" }), h("option", { value: "wins", text: "First to a number of wins" }));
+        h("option", { value: "derby", text: "Farthest Desk Derby run this week" }), h("option", { value: "gp", text: "Most Desk Derby GP races won this week" }), h("option", { value: "stick", text: "Most monsters beaten in Stat Stick this week" }), h("option", { value: "strike", text: "Most Voxel Strike eliminations this week" }), h("option", { value: "crypt", text: "Deepest Crypt Crawl run this week" }), h("option", { value: "realm", text: "Most monsters slain in Blocklands this week" }), h("option", { value: "wins", text: "First to a number of wins" }));
       const target = h("input", { type: "number", min: "1", max: "100", value: "3", "aria-label": "Wins needed" });
       const tRow = labeled("Wins needed", target); tRow.hidden = true;
       how.addEventListener("change", () => { tRow.hidden = how.value !== "wins"; });

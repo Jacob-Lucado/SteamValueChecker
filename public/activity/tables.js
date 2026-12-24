@@ -168,6 +168,19 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     }
     return h("div", { class: "screen rrscreen" }, turnHeader(v, "🏁 Desk Derby GP"), gpRun.el);
   }
+  // ---------- Stat Stick: hit things, get stronger, in its own file ----------
+  let stickRun = null;
+  function stickScreen(v, t) {
+    if (!stickRun || stickRun.match !== t.match) {
+      stickRun?.ctl?.destroy?.();
+      const el = h("div", { class: "rr dd" }, h("div", { class: "rr-loading", text: "Waking the monsters…" }));
+      stickRun = { match: t.match, el, ctl: null }; const mine = stickRun;
+      if (!t.inMatch) el.replaceChildren(h("div", { class: "rr-loading", text: "All eight spots are taken. You'll be in the next one." }));
+      else import("./stick.js").then(m => { if (stickRun === mine) mine.ctl = m.mountStick(el, { h, sfx, match: t.match, token: () => S.session }); })
+        .catch(e => { console.error("[stick]", e); el.replaceChildren(h("div", { class: "rr-loading", text: "Stat Stick needs 3D graphics, which this device can't do right now." })); });
+    }
+    return h("div", { class: "screen rrscreen" }, turnHeader(v, "🪓 Stat Stick"), stickRun.el);
+  }
   // ---------- Desk Derby: the slingshot kart, in its own file ----------
   let derbyRun = null;
   function derbyScreen(v, t) {
@@ -273,6 +286,7 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     if (t.kind === "runner") return runnerScreen(v, t);
     if (t.kind === "derby") return derbyScreen(v, t);
     if (t.kind === "gp") return gpScreen(v, t);
+    if (t.kind === "stick") return stickScreen(v, t);
     if (t.kind === "fps") return fpsScreen(v, t);
     if (t.kind === "hop") return hopScreen(v, t);
     if (t.kind === "ice") return iceScreen(v, t);

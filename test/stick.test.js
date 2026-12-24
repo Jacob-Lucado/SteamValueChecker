@@ -1,0 +1,24 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { stickGame, stickInput, stickMatch, stickTick } from "../src/arcadestick.js";
+import { AREAS, MOBS, edge, layout, power, settle, gateZ, worth } from "../public/activity/stickworld.js";
+
+const world = () => { const saves = {}, db = { stickSave: u => saves[u] ?? null, putStickSave: (u, s) => { saves[u] = structuredClone(s); } }, g = stickGame.create([{ id: "a", name: "A" }, { id: "cpu", name: "Bot", bot: true }], { rand: () => 0.5, db }), m = stickMatch(g.match); clearInterval(m.timer); return { g, m, p: m.heroes[0], saves }; };
+
+test("everything stands on solid ground, and every land has its boss", () => {
+    const l = layout(); assert.equal(l.spots.filter(s => s.boss).length, AREAS.length); for (const [id, k] of Object.entries(MOBS)) assert.equal(l.spots.filter(s => s.m === id).length, k.n, id);
+    for (const s of l.spots) assert.ok(edge(s.x, s.z) < 0, `spot ${s.id} is outside`);
+    assert.ok(settle({ x: 0, z: gateZ(0) - 20 }, 0.4, 1).z > gateZ(0), "a shut gate stays shut");
+});
+test("Stat Stick: a kill pays the right stat, once, and only for a fair swing", () => {
+    const { g, m, p, saves } = world(); assert.equal(m.heroes.length, 1, "no bots in the world"); let now = Date.now(); const o = m.mobs.find(q => q.m === "snowman"); p.x = o.x + 1; p.z = o.z; p.seen = now;
+    const far = m.mobs.find(q => q.land === 4), was = far.hp; stickInput(m, p, { t: "hit", i: [far.id], h: 0 }, now); assert.equal(far.hp, was, "too far away, and in a land that's shut"); const atk = p.save.stats.atk;
+    let swings = 0; for (let i = 0; i < 200 && o.st !== 4; i++) { now += 50; const hp = o.hp; stickInput(m, p, { t: "hit", i: [o.id, o.id, o.id], h: 0 }, now); if (o.hp < hp) swings++; } assert.equal(o.st, 4); assert.ok(swings >= 3 && now - Date.now() > 1000, "no swinging faster than the weapon goes"); assert.ok(p.save.stats.atk > atk && p.save.stats.hp === 0); assert.equal(p.save.kills, 1);
+    stickInput(m, p, { t: "p", x: p.x + 30, z: p.z }, now); assert.ok(p.x < o.x + 3, "no teleporting");
+    // gear: wearing, upgrading and melting only touch what's really there
+    p.save.bag.push({ id: 50, s: "helm", k: "helm", l: 0, r: 2, q: 0.5, u: 0 }); const before = p.pw.hp; stickInput(m, p, { t: "wear", id: 50 }, now); assert.ok(p.pw.hp > before); stickInput(m, p, { t: "up", id: 50 }, now); assert.equal(p.save.on.helm.u, 0, "no shards, no upgrade"); p.save.shards = 999; const w = worth(p.save.on.helm); stickInput(m, p, { t: "up", id: 50 }, now); assert.ok(worth(p.save.on.helm) > w);
+    // the last boss opens the way to starting over, and that keeps the gear
+    p.save.open = AREAS.length + 1; stickInput(m, p, { t: "again" }, now); assert.deepEqual([p.save.ups, p.save.open, p.save.stats.atk, p.save.on.helm.r], [1, 1, 0, 2]); assert.ok(power(p.save).total > 0); assert.equal(saves.a.ups, 1);
+    const b = m.mobs.find(q => q.boss && q.land === 0); b.hp = 1; p.x = b.x; p.z = b.z; p.swingAt = 0; now += 5000; stickInput(m, p, { t: "hit", i: [b.id], h: 0 }, now); assert.equal(p.save.open, 2, "beating the boss opens the gate"); stickTick(m, now + 100);
+    assert.equal(stickGame.ranked(g)[0].id, "a"); assert.ok(stickGame.ranked(g)[0].score > 0);
+});

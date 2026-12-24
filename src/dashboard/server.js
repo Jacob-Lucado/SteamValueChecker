@@ -40,6 +40,7 @@ import { attachFps } from "../arcadefps.js";
 import { attachCrypt } from "../arcadecrypt.js";
 import { attachRealm } from "../arcaderealm.js";
 import { attachGp } from "../arcadegp.js";
+import { attachStick } from "../arcadestick.js";
 import { createHotel } from "../arcadehotel.js";
 import { createMiscRoutes } from "./miscroutes.js";
 import { createModRoutes } from "./modroutes.js";
@@ -2503,6 +2504,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     attachFps(server, { verify: arcadeHttp.verify, log });
     attachCrypt(server, { verify: arcadeHttp.verify, log });
     attachGp(server, { verify: arcadeHttp.verify, log });
+    attachStick(server, { verify: arcadeHttp.verify, log });
     attachRealm(server, { verify: arcadeHttp.verify, log, ownerId: config.ownerId, kills: (guildId, userId, n, name) => { db.logArcade(guildId, userId, "realm", 0, false, Date.now(), n); if (name) { try { db.setMeta(`arcade:name:${userId}`, String(name).slice(0, 64)); } catch { /* the board just says "a player" */ } } } });
     hotel.attach(server);
     // Hometown: the live side of every server's town, signed in with the website's own session cookie

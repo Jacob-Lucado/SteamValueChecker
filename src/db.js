@@ -39,6 +39,7 @@ import { triviaSchema, triviaStore } from "./trivia.js";
 import { hiloSchema, hiloStore } from "./hilo.js";
 import { arcadeSchema, arcadeStore } from "./arcade.js";
 import { derbySchema, derbyStore } from "./arcadederby.js";
+import { stickSchema, stickStore } from "./arcadestick.js";
 import { arcadeRewardSchema, arcadeRewardStore } from "./arcadeprizes.js";
 import { profileSchema, profileStore } from "./profilestore.js";
 import { streamSchema, streamStore } from "./streamstore.js";
@@ -261,6 +262,7 @@ ${triviaSchema}
 ${hiloSchema}
 ${arcadeSchema}
 ${derbySchema}
+${stickSchema}
 ${arcadeRewardSchema}
 ${profileSchema}
 ${streamSchema}
@@ -565,7 +567,7 @@ export function openDb(path = "data/steamvaluechecker.db", { now = () => Date.no
     const santa = santaStore({ run, get, all, now });
     const trivia = triviaStore({ run, get, all, now });
     const hiloDb = hiloStore({ run, get, all });
-    const arcadeDb = { ...arcadeStore({ run, all }), ...arcadeRewardStore({ run, get, all }), ...derbyStore({ run, get }) };
+    const arcadeDb = { ...arcadeStore({ run, all }), ...arcadeRewardStore({ run, get, all }), ...derbyStore({ run, get }), ...stickStore({ run, get }) };
     const prof = profileStore({ run, get, all });
     const streamLive = streamStore({ run, get, all, clean });
     const memes = memeStore({ run, all });
