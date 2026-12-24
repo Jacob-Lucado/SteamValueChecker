@@ -1,0 +1,28 @@
+@font-face{font-family:Bricolage;src:url(/fonts/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:Bricolage,Inter,"Segoe UI",system-ui,sans-serif}
+:root{--s:1}
+[hidden]{display:none!important}
+#list{position:fixed;inset:auto 18px 18px;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;align-items:flex-start;gap:calc(12px*var(--s))}
+body.top #list{inset:18px 18px auto;flex-direction:column-reverse}body.right #list{align-items:flex-end}
+li{position:relative;box-sizing:border-box;max-width:100%;font-size:calc(21px*var(--s));line-height:1.34;font-weight:500;overflow-wrap:anywhere}
+li b{font-weight:800}li img{height:1.55em;vertical-align:-.42em}li.off{opacity:0;transition:opacity .6s}
+li.first::after{content:"first message";position:absolute;right:calc(14px*var(--s));top:calc(-9px*var(--s));background:#3ddc84;color:#06270f;font-size:.6em;font-weight:800;padding:1px 9px 2px;border-radius:9px}
+#err{position:fixed;left:18px;right:18px;top:40%;text-align:center;color:#fff6ea;background:#17131ae0;padding:14px;border-radius:14px;font-size:18px;font-weight:600}
+/* price tags on a string */
+.tags li{background:var(--c);color:#1d1622;padding:calc(11px*var(--s)) calc(22px*var(--s)) calc(13px*var(--s)) calc(50px*var(--s));clip-path:polygon(calc(24px*var(--s)) 0,100% 0,100% 100%,calc(24px*var(--s)) 100%,0 50%);transform-origin:calc(26px*var(--s)) 50%;animation:swing 1.5s cubic-bezier(.3,.9,.4,1)}
+.tags li::before{content:"";position:absolute;left:calc(22px*var(--s));top:50%;width:calc(14px*var(--s));height:calc(14px*var(--s));margin-top:calc(-7px*var(--s));border-radius:50%;background:#1d1622;box-shadow:0 0 0 calc(3px*var(--s)) #ffffff73}
+.tags li b{display:block;font-size:.82em;opacity:.78}.tags li.first::after{top:calc(5px*var(--s))}
+@keyframes swing{0%{transform:rotate(-32deg);opacity:0}18%{opacity:1;transform:rotate(9deg)}42%{transform:rotate(-5deg)}66%{transform:rotate(2deg)}100%{transform:none}}
+/* a keycap for the name, a spacebar for the words */
+.keys li.first::after{top:calc(-13px*var(--s))}
+.keys li{display:flex;align-items:flex-start;gap:calc(9px*var(--s));color:#fff6ea;animation:press .5s cubic-bezier(.2,1.5,.4,1)}
+.keys li b,.keys li span{border-radius:calc(11px*var(--s));padding:calc(7px*var(--s)) calc(15px*var(--s)) calc(9px*var(--s));box-shadow:0 calc(6px*var(--s)) 0 var(--d),0 calc(9px*var(--s)) calc(16px*var(--s)) #0007,inset 0 2px 0 #ffffff3d}
+.keys li b{--d:color-mix(in srgb,var(--c) 58%,#000);background:var(--c);color:#1d1622;flex:none;white-space:nowrap}.keys li span{--d:#17131a;background:#352c3a}
+@keyframes press{0%{transform:translateY(-26px);opacity:0}55%{transform:translateY(6px)}100%{transform:none}}
+/* arcade tickets, torn off the roll */
+.tickets li{background:#ffd76a;color:#4a1d06;padding:calc(10px*var(--s)) calc(30px*var(--s)) calc(12px*var(--s));-webkit-mask:radial-gradient(circle at 0 50%,transparent calc(10px*var(--s)),#000 calc(10.6px*var(--s))) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent calc(10px*var(--s)),#000 calc(10.6px*var(--s))) right/51% 100% no-repeat;mask:radial-gradient(circle at 0 50%,transparent calc(10px*var(--s)),#000 calc(10.6px*var(--s))) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent calc(10px*var(--s)),#000 calc(10.6px*var(--s))) right/51% 100% no-repeat;box-shadow:inset 0 0 0 calc(5px*var(--s)) #ffd76a,inset 0 0 0 calc(6.5px*var(--s)) #b5561a88;transform-origin:50% 0;animation:tear .55s ease-out}
+.tickets li b{color:color-mix(in srgb,var(--c) 45%,#3a1200);margin-right:.45em}.tickets li.first::after{position:static;margin-left:.7em;white-space:nowrap}
+@keyframes tear{0%{transform:perspective(500px) rotateX(-88deg);opacity:0}70%{transform:perspective(500px) rotateX(14deg);opacity:1}100%{transform:none}}
+/* the pit wall's message board */
+.pit li{background:#17131aeb;color:#fff6ea;border-left:calc(9px*var(--s)) solid var(--c);border-radius:calc(7px*var(--s)) calc(18px*var(--s)) calc(18px*var(--s)) calc(7px*var(--s));padding:calc(9px*var(--s)) calc(19px*var(--s)) calc(11px*var(--s)) calc(16px*var(--s));animation:slide .5s cubic-bezier(.2,1.3,.4,1)}
+.pit li b{color:var(--c);margin-right:.5em}@keyframes slide{from{transform:translateX(-70px);opacity:0}}

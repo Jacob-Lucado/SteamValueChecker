@@ -46,3 +46,4 @@
 
 .ovp-tile .ovp-pic { width: 100%; aspect-ratio: 16 / 9; background: #000 url("/viz-scenes.jpg?v=4") no-repeat; background-size: 300% 1700%; } .ovp-tile .ovp-pic.ours { background-image: url("/viz-worlds.jpg?v=1"); background-size: 300% 600%; }
 .ovp-stage.ovp-strip { aspect-ratio: 800 / 250; height: auto; max-height: none; }
+.ovp-stage.ovp-chat { height: 460px; }

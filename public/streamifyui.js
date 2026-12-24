@@ -280,6 +280,7 @@
           feat("🎵", "Now playing on stream", "Shows the song you're playing from Spotify, YouTube Music or SoundCloud, with the cover and a progress bar. Works in OBS, Streamlabs, Meld and other streaming apps.", "Sign in to add the overlay"),
           feat("💬", "Song requests from chat", "Viewers type !sr with a song name or link, or spend channel points. Streamify finds it, checks your rules and lines it up.", null),
           feat("🔀", "Every source, one queue", "Viewers send Spotify, YouTube Music or SoundCloud links, whichever player you use. Your music pauses for their song and carries on after, and the overlay says where it's from. On Windows.", null),
+          feat("🏁", "Games your chat plays", "Viewers race karts with !race, fight a boss, build a tower or shake a snow globe on your stream, all from Twitch chat.", "Sign in to add them"),
           feat("📻", "Live radio", "Put on a station and let it run. Your overlays show its songs and move to it, and a request fades the radio out until it's done. On Windows and Mac.", null),
           feat("🏎️", "Music for the game you're in", "Give each game or OBS scene its own station. With Lucado Booster open, chat can ask for your FPS and your PC too.", null),
           feat("🔎", "Find any song", "One search over your SoundCloud likes, favorites, history, YouTube Music and Spotify. Viewers can ask for your SoundCloud songs by name too. On Windows.", null),

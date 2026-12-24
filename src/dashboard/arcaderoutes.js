@@ -29,6 +29,7 @@ const FILES = {
     "/activity/stick.js": ["activity/stick.js", "text/javascript; charset=utf-8"],
     "/activity/stickart.js": ["activity/stickart.js", "text/javascript; charset=utf-8"],
     "/activity/vizworlds.js": ["activity/vizworlds.js", "text/javascript; charset=utf-8"],
+    "/activity/chatworlds.js": ["activity/chatworlds.js", "text/javascript; charset=utf-8"],
     "/activity/tunes.js": ["activity/tunes.js", "text/javascript; charset=utf-8"],
     "/activity/stickworld.js": ["activity/stickworld.js", "text/javascript; charset=utf-8"],
     "/activity/gp.js": ["activity/gp.js", "text/javascript; charset=utf-8"],
@@ -113,7 +114,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     const build = async () => (buildId ??= createHash("sha1").update(Buffer.concat(await Promise.all(PARTS.map(file)))).digest("hex").slice(0, 10));
     build().catch(() => {}); // worked out at start-up, so even the first update a page gets carries it
     const withBuild = async (name, data) => {
-        if (!/^activity\/(app|tables|fps|runner|derby|derbyworld|derbyart|derbykart|gp|stick|stickart|stickworld|tunes|vizworlds|gproad|gfx|table3d|gptrack|crypt|realm|realmworld|platformer|wildbound|gamemenu|icebreak|pool3d)\.js$/.test(name)) return data;
+        if (!/^activity\/(app|tables|fps|runner|derby|derbyworld|derbyart|derbykart|gp|stick|stickart|stickworld|tunes|vizworlds|chatworlds|gproad|gfx|table3d|gptrack|crypt|realm|realmworld|platformer|wildbound|gamemenu|icebreak|pool3d)\.js$/.test(name)) return data;
         const b = await build();
         return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|derby|derbyworld|derbyart|derbykart|gp|stick|stickart|stickworld|tunes|gproad|gfx|table3d|gptrack|fps|fpsworld|voxkit|platformer|crypt|cryptworld|realm|realmworld|wildbound|wildworld|gamemenu|icebreak)\.js\1/g, `$1./$2.js?v=${b}$1`));
     };

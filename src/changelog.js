@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.345", date: "2026-12-24", title: "Games your chat plays on stream", items: [
+        "**Chat Grand Prix:** viewers type `!race`, get a kart with their name over it, and push it along by chatting. `!boost` makes it fly.",
+        "**Raid boss, block tower, chip pile and snow globe:** four more 3D games for your stream, all played from Twitch chat.",
+        "**Break room:** starting soon, be right back and thanks for watching screens in 16 worlds from our games, with a countdown, your chat and a roll of everyone who talked.",
+        "**Chat box:** your chat as price tags, keycaps, arcade tickets or the pit wall's board.",
+        "They only need your channel name, so you can use them without the Streamify app. Find them in Overlay studio.",
+        "Fixed: Stat Stick wouldn't load for about an hour this morning."
+    ] },
     { version: "2026.12.344", date: "2026-12-24", title: "Lucado Booster 1.7: the pit garage", items: [
         "**The booster has a look of its own.** Your PC is the kart, and Nib, the hamster from Desk Derby, is the driver.",
         "**Pit board:** what to do on your PC before you play, with a button for each job.",

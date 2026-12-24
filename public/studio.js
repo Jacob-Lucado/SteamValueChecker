@@ -415,7 +415,7 @@
       const inApp = document.documentElement.classList.contains("in-app");
       const TABS = inApp ? [["np", "Now playing", nowPlayingOverlayPanel]] : [["mine", "Goal bars, stats and timers", () => mine], ["np", "Now playing", nowPlayingOverlayPanel], ["gw", "Giveaway", giveawayOverlayPanel], ["cards", "Deals and cards", streamCardPanel]];
       let tab = inApp ? "np" : "mine"; try { if (!inApp) tab = localStorage.getItem("svc_ovs_tab") || "mine"; } catch { /* fine */ }
-      if (["crowd", "videoscreen", "scan", "gamecard"].includes(new URLSearchParams(location.search).get("show"))) tab = "np"; // a link to one of the music panels
+      if (["crowd", "videoscreen", "scan", "gamecard", "chatgames", "breaks", "chatbox"].includes(new URLSearchParams(location.search).get("show"))) tab = "np"; // a link to one of the music panels
       if (!TABS.some(t => t[0] === tab)) tab = "mine";
       const tabs = h("div", { class: "chips ovs-tabs", role: "tablist" }), stage = h("div");
       const show = key => {

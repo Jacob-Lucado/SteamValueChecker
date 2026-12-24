@@ -403,6 +403,15 @@ const FILES = {
     "/gamecard": ["gamecard.html", "text/html; charset=utf-8"],
     "/gamecard.js": ["gamecard.js", "text/javascript; charset=utf-8"],
     "/gamecard.css": ["gamecard.css", "text/css; charset=utf-8"],
+    "/chatgame": ["chatgame.html", "text/html; charset=utf-8"],
+    "/chatgame.js": ["chatgame.js", "text/javascript; charset=utf-8"],
+    "/chatgame.css": ["chatgame.css", "text/css; charset=utf-8"],
+    "/breakroom": ["breakroom.html", "text/html; charset=utf-8"],
+    "/breakroom.js": ["breakroom.js", "text/javascript; charset=utf-8"],
+    "/breakroom.css": ["breakroom.css", "text/css; charset=utf-8"],
+    "/chattags": ["chattags.html", "text/html; charset=utf-8"],
+    "/chattags.js": ["chattags.js", "text/javascript; charset=utf-8"],
+    "/chattags.css": ["chattags.css", "text/css; charset=utf-8"],
     "/upnext": ["upnext.html", "text/html; charset=utf-8"],
     "/upnext.js": ["upnext.js", "text/javascript; charset=utf-8"],
     "/upnext.css": ["upnext.css", "text/css; charset=utf-8"],
@@ -806,9 +815,9 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             "Cross-Origin-Opener-Policy": "same-origin",
             ...(origin.startsWith("https://") ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
             // The data and sign-in endpoints never belong in a search result, even if something links to them.
-            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|alerts|requestalerts|scene|chatkit|credits|camframe|gamecard|upnext|scan|wall|board|voicecrew|queueboard)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
-            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|gamecard|upnext|scan|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
-            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|gamecard|upnext|scan|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
+            ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|alerts|requestalerts|scene|chatkit|credits|camframe|gamecard|chatgame|breakroom|chattags|upnext|scan|wall|board|voicecrew|queueboard)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
+            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|gamecard|chatgame|breakroom|chattags|upnext|scan|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
+            ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|gamecard|chatgame|breakroom|chattags|upnext|scan|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
             // The terms and privacy PDFs are shown in a frame on our own pages, so they may be framed by us and by no one else.
             ...(/^\/[a-z-]+\.pdf(\?|$)/.test(path) ? { "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'", "Content-Disposition": "inline" } : {}),
             ...headers

@@ -127,6 +127,7 @@
 
     const shipped = [
       ["NEW", "Android app", "Your wishlist, price alerts, the Key shop and your library on your phone, with a home screen widget."],
+      ["NEW", "Games your chat plays", "Viewers race karts, fight a boss, build a tower and shake a snow globe on your stream, right from Twitch chat. Plus 3D starting soon and be right back screens."],
       ["NEW", "Music overlays", "Synced lyrics, your chat as little dancing characters, a hype meter, a beat-reactive camera frame, end-of-stream credits and 30 theme packs, for Streamify and the music bot."],
       ["NEW", "Lucado Booster", "A pit garage for your PC. Start a game and it's boosted, close it and everything goes back."],
       ["NEW", "Streamify", "A free Windows app for streamers: now playing on stream and song requests from Twitch chat, channel points or your own request page."],

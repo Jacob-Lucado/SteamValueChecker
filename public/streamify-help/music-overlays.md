@@ -10,7 +10,7 @@ Everything in **Overlay studio → Now playing** on [steamvaluechecker.com/overl
 
 ## Theme packs
 
-One click styles everything to match: the now playing card, visualizer, lyrics, pet, hype meter, camera frame, crowd games, video screen, up next, wall and credits. There are 24 packs, including Midnight Club, Synthwave Drive, Lo-fi Café, Vinyl Lounge, Arcade, Deep Ocean, Block Party, Opening Night, Heartbeat, Honeycomb, Match my music (colors from each song's cover) and This season (colors that change through the year).
+One click styles everything to match: the now playing card, visualizer, lyrics, pet, hype meter, camera frame, crowd games, video screen, up next, wall and credits. There are 30 packs, including Last Lap, Keycap City, High Roller, Midnight Club, Synthwave Drive, Lo-fi Café, Vinyl Lounge, Arcade, Deep Ocean, Block Party, Opening Night, Heartbeat, Honeycomb, Match my music (colors from each song's cover) and This season (colors that change through the year).
 
 ## Links that follow the studio
 
@@ -28,6 +28,26 @@ The Discord music bot's overlays do the same. They keep their own looks, separat
 
 Now playing, lyrics, the pet and chat crew, the hype meter, song votes, request alerts and the visualizer, laid out together in a single browser source. Four layouts (Classic, Karaoke, Stage and Corner), and you pick what's in it.
 
+## Games your chat plays
+
+3D games on your stream, played from Twitch chat. They only need your channel name, read chat without posting in it, and have a see-through background. In Overlay studio, pick one under **Games your chat plays**.
+
+- **Chat Grand Prix.** Viewers type `!race` to get a kart. While it's on, every message pushes them along and `!boost` makes them fly. Races open by themselves as often as you like, or a mod types `!startrace` (`!stoprace` ends one). Empty seats go to Nib, Moss, Bolt and Quill.
+- **Raid boss.** Everyone who chats is a hero. Each message is a hit, bits and subs hit hard, and the boss hits back.
+- **Block tower.** Each message is a block with that viewer's name. Add `left` or `right` to steer it. It remembers your record.
+- **Chip pile.** Messages toss in chips, bits and subs toss in gold ones, and a full table goes flying. The chips aren't worth anything.
+- **Snow globe.** Chat shakes it, emotes float inside, and subs get their name on the plate. Pick snow, woods, lava, crystals or neon.
+
+They use your graphics card. If your PC is busy with a game already, they lower their own detail to keep up.
+
+## Break room
+
+Starting soon, be right back and thanks for watching, set in one of the 16 game worlds. It has a countdown, your chat, your own words, and a goodbye screen that rolls the names of everyone who's talking. In OBS, tick **Refresh browser when scene becomes active** so the countdown starts fresh each time.
+
+## Chat box
+
+Your chat as swinging price tags, keycaps, arcade tickets or a pit wall board. Deleted messages and timeouts disappear from it too.
+
 ## Now playing card
 
 The song, artist and cover, with a progress bar and a live visualizer. **29 looks**, including Card, Speakers (the cones pump with the bass), Theater marquee, Spinning record, Neon, Poster, Blurred cover, Beat ring, Capsule, Split, Cassette, Island, Polaroid, Glitch, Old TV and Headline (big type, no card). 16 color palettes or colors from each song's cover, 18 visualizer shapes, a small box that says where the song is from, any corner, and it can pop up for each new song or stay up. Every look moves on the beat: covers bounce, borders glow and the Polaroid tilts. Turn the visualizer off to keep it still.
@@ -42,7 +62,7 @@ The line being sung bounces on the beat. Untick **Move with the beat** if you'd 
 
 ## Full-screen visualizer
 
-A whole-screen visualizer for a "Just chatting" or BRB scene, with 73 scenes. Fifty-five are 3D (wormhole, black hole, neon city, lightning storm, liquid metal, your cover shattering into tiles and more), and the rest are flat and light on the PC (orbit, synthwave horizon, tunnel, warp speed, aurora, fireworks on the beat and more). It moves to the music you actually hear: Streamify sends the sound levels straight from your PC, so it's in step with the song.
+A whole-screen visualizer for a "Just chatting" or BRB scene, with 92 scenes. Sixteen are worlds from our own Arcade games: monsters at a gig, karts racing to the beat, a city of keycaps, stacking poker chips and more. Another 55 are 3D (wormhole, black hole, neon city, lightning storm, liquid metal, your cover shattering into tiles and more), and the rest are flat and light on the PC (orbit, synthwave horizon, tunnel, warp speed, aurora, fireworks on the beat and more). It moves to the music you actually hear: Streamify sends the sound levels straight from your PC, so it's in step with the song.
 
 **Too calm or too wild?** Set **Reaction to the music** to Gentle, Normal or Strong. The visualizer, lyrics, pet and camera frame share it, and the now playing card has its own.
 
