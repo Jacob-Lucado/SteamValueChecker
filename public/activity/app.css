@@ -1019,4 +1019,4 @@ button, a, [role="button"], canvas { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 700px) { .t3screen > .top .brand { display: none; } .t3screen > .top .where { width: 100%; flex-wrap: wrap; justify-content: center; gap: 6px 10px; } }
 @media (max-height: 520px) { .t3screen .chipicon { width: 44px; height: 44px; font-size: 17px; } .t3screen > .top { margin-bottom: 0; } }
 .wb-lens { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; } .wb-lens[hidden] { display: none; }
-@media (pointer: coarse) { .wb-dialog { bottom: 162px; } @media (orientation: landscape) { .wb-dialog { bottom: 12px; width: min(560px, calc(100% - 340px)); } } }
+@media (pointer: coarse) { .wb-dialog { bottom: 244px; } @media (orientation: landscape) { .wb-dialog { bottom: 12px; width: min(560px, calc(100% - 340px)); } } }

@@ -907,7 +907,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
         sendTeam(true); place = placeName(); banner = { text: place, until: performance.now() + 2500 };
         if (sfx?.loop && !music) music = sfx.loop("bgm_day", 0.22);
         if (was === "pick") { voice(myVoice, "confirmation7"); }
-        if (was === "pick") say("Welcome to Brambleton! Wild critters hide in tall grass, reeds, snow and cave moss. Weaken one, then toss a charm. Hold Shift to run, press M for the map, and step through doors to go inside.");
+        if (was === "pick") say(`Welcome to Brambleton! Wild critters hide in tall grass, reeds, snow and cave moss. Weaken one, then toss a charm. ${touch ? "Tap the runner to run, use A to talk," : "Hold Shift to run, press M for the map,"} and step through doors to go inside.`);
         canvas.focus({ preventScroll: true });
       }
       if (g.phase === "showdown") { sendTeam(true); mode = "showdown"; keys.clear(); dialog = null; battle = null; sd = null; music?.set(0.12, 2); }
