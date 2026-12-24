@@ -32,6 +32,7 @@ import { DiscordApiError } from "./discord.js";
 import { createCommunityDash, CommunityError } from "./communitydash.js";
 import { createModDash, ModDashError } from "./moddash.js";
 import { HttpError } from "./http.js";
+import { createAdminPhone, DESK_PATHS } from "./adminphone.js";
 import { createAppAuth, APP_NEXT } from "./appauth.js";
 import { createOverlayRoutes } from "./overlayroutes.js";
 import { createAdminRoutes } from "./adminroutes.js";
@@ -964,7 +965,8 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         }
         if (s.app) {
             // The phone app stays signed in for months, so it never opens the admin panel, and what someone may manage in a server isn't trusted past a week.
-            if (/^\/api\/admin\//.test(path)) throw new HttpError(403, "The admin panel is only on the website.");
+            // The owner's own desk app is the exception, and only for the pages it has: no accounts, backups, broadcasts or settings.
+            if (onPanel && !(s.desk && isOwner(s) && DESK_PATHS.test(path))) throw new HttpError(403, "The admin panel is only on the website.");
             db.touchUser(s.userId);
             return now() - (s.since ?? 0) > SESSION_MS ? { ...s, guilds: s.guilds.map(g => ({ ...g, owner: false, permissions: "0" })) } : s;
         }
@@ -1298,7 +1300,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     const indiePublic = g => ({ id: g.id, appid: g.appid, title: g.title, studio: g.studio, blurb: g.blurb, pitch: g.pitch, genres: g.genres, image: g.image, price: g.price, release: g.release, links: g.links, featured: g.featured, verified: Boolean(g.verified), likes: g.likes, steamUrl: `https://store.steampowered.com/app/${g.appid}/` });
     live?.setOnline?.(() => chatPeople().some(p => p.online));
     const { raw: liveRaw, ...liveRoutes } = createLiveRoutes({ guildList, homeGuild: () => config.mainGuild?.id() ?? null, faqDesk: db.faqDesk, keyShopOn: () => Boolean(keyShops?.open()), broadcaster, chatMe, chatSeen, chatSession, clientIp, cooldown, db, isOwner, live, now, session, softSession, staffApps, ticketInfo });
-    const adminRoutes = { ...liveRoutes, ...createAdminGiveawayRoutes({ db, guildList, isOwner, rest, session, who: ticketInfo?.who }), ...createAdminRoutes({ ticketInfo, indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter }) };
+    const adminRoutes = { ...liveRoutes, ...createAdminPhone({ chatMe, chatSeen, config, db, health, isOwner, live, now, ops, session }), ...createAdminGiveawayRoutes({ db, guildList, isOwner, rest, session, who: ticketInfo?.who }), ...createAdminRoutes({ ticketInfo, indiePublic, COOKIE, RADIO_MAX, WALLS, adminHost, botInfo, broadcaster, chatChannel, chatLimit, chatMe, chatPeople, chatSeen, chatSession, chatTyping, cleanLook, commandWatch, community, config, cookieDomain, cookies, cooldown, db, dm, dropFiles, giveaways, guildInvite, guildList, health, indieApi, isOwner, itad, leaveGuild, log, logs, membersIntent, needGiveaways, needTickets, now, offsite, ops, origin, outcomeOf, pendingClaimsFor, remember, rest, session, sessions, spotlight, storage, syncIndieDev, ticketAccess, tickets, verifyCurrent, weekly, xposter }) };
     const shopRoutes = createShopRoutes({ cooldown, db, guildFor, isManager, managerGuild, rest, session, shop });
     const splitRoutes = createSplitRoutes({ cooldown, db, guildFor, isManager, rest, session, splits });
     const reminderRoutes = createReminderRoutes({ cooldown, db, reminders, session });
@@ -1471,8 +1473,8 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     }
 
     // Signing in for the phone app: the last stop is the page that hands the sign-in over.
-    const appAuth = createAppAuth({ json, live: softSession, now, origin, readJson, send, setNext: (res, v) => setCookie(res, NEXT_COOKIE, v, 900), startSession });
-    const backToApp = (req, res) => { const m = APP_NEXT.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (!m) return false; setCookie(res, NEXT_COOKIE, "", 0); send(res, 302, "", { Location: `/auth/app?c=${m[1]}${m[2] ? "&app=gj" : ""}` }); return true; };
+    const appAuth = createAppAuth({ json, live: softSession, now, origin, readJson, send, setNext: (res, v) => setCookie(res, NEXT_COOKIE, v, 900), startSession, isOwner });
+    const backToApp = (req, res) => { const m = APP_NEXT.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (!m) return false; setCookie(res, NEXT_COOKIE, "", 0); send(res, 302, "", { Location: `/auth/app?c=${m[1]}${m[2] ? "&app=" + m[2].slice(1) : ""}` }); return true; };
 
     async function callback(req, res, url) {
         const state = url.searchParams.get("state");

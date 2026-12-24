@@ -55,8 +55,8 @@ object Api {
 
     fun start(context: Context) { app = context.applicationContext; signedIn = prefs.contains("cookie") }
 
-    private fun call(req: Request): String {
-        val res = try { http.newCall(req).execute() } catch (e: IOException) { throw ApiError(0, "Can't reach the site. Check your connection.") }
+    private fun call(req: Request, client: OkHttpClient = http): String {
+        val res = try { client.newCall(req).execute() } catch (e: IOException) { throw ApiError(0, "Can't reach the site. Check your connection.") }
         res.use {
             val text = it.body.string()
             if (it.isSuccessful) return text
@@ -82,6 +82,12 @@ object Api {
     suspend fun post(path: String, body: JSONObject = JSONObject()): JSONObject = withContext(Dispatchers.IO) {
         JSONObject(call(Request.Builder().url(base + path).header("X-Requested-With", "dashboard").post(body.toString().toRequestBody(json)).build()))
     }
+
+    private val patient by lazy { http.newBuilder().readTimeout(75, TimeUnit.SECONDS).build() }
+    /** A question the site may hold on to until there's something to say. */
+    suspend fun hold(path: String): JSONObject = withContext(Dispatchers.IO) { JSONObject(call(Request.Builder().url(base + path).build(), patient)) }
+    /** Sends a picture as it is. */
+    suspend fun upload(path: String, data: ByteArray): JSONObject = withContext(Dispatchers.IO) { JSONObject(call(Request.Builder().url(base + path).header("X-Requested-With", "dashboard").post(data.toRequestBody("application/octet-stream".toMediaType())).build())) }
 
     suspend fun bytes(path: String): ByteArray = withContext(Dispatchers.IO) {
         val res = try { http.newCall(Request.Builder().url(base + path).build()).execute() } catch (e: IOException) { throw ApiError(0, "Can't reach the site. Check your connection.") }
