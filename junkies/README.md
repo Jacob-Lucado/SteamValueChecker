@@ -10,6 +10,9 @@ Link Steam and your shelves, trophies, playtime and 100% clears fill themselves 
 - **Runs:** pick a game and a date, and Steam keeps score
 - **Deals:** your wishlist, picks for you, free games, bundles, keys and what your library is worth, plus a Prices tab on every game
 - **Squads:** find people for a game, now or at a set time
+- **Tonight:** pick who's around and get a game everyone owns, with the reason why
+- **Cups:** tournaments for 4 to 32 players or teams, with a bracket that draws itself
+- **Recaps:** gaming sessions from Lucado Booster and music from Streamify, posted as cards
 - **Crews:** groups with their own timeline, mods, and the games members share
 - **Your week and stickers:** a Sunday recap to share, and badges you earn by playing
 - **Arcade:** a rap sheet, your top nine, a taste match and a daily guessing game
