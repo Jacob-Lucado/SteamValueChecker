@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.339", date: "2026-12-23", title: "Wildbound, in a new light", items: [
+        "**Wildbound:** the same pixel art, now lit like a little stage. Cloud shadows drift over the fields, sun falls through the trees, and campfires, lamps and crystals glow.",
+        "**Caves are properly dark** now, with a lantern glow around you.",
+        "On phones, messages no longer sit on top of the walk buttons."
+    ] },
     { version: "2026.12.338", date: "2026-12-23", title: "Card and dice games moved to a real 3D table", items: [
         "**Texas Hold'em and Blackjack:** cards are dealt and flipped across a felt table, and your chips stack up, or slide into the pot.",
         "**Liar's Dice:** leather cups hide everyone's dice until somebody calls it. Then the cups come up and the matching dice turn gold.",

@@ -1,6 +1,7 @@
 // Wildbound: a retro critter-catching adventure, drawn pixel by pixel on a canvas. The world comes from the game's seed,
 // so everyone walks the same map and sees each other wandering it. Wild battles run right here in the browser; when the
 // Showdown starts, the server referees and this file just shows the battle and sends your picks.
+import { makeLens } from "./gfx.js";
 import { SPECIES, TYPES, MOVES, STARTERS, MAX_TEAM, BIOMES, TOWNS, TILE, T, SOLID, WILD_TILE, makeWorld, biomeAt, encounter, critter, stats, movesAt, learnsAt, useMove, first, bestMove, catchChance, xpNeed, xpFrom } from "./wildworld.js";
 import { useMenu } from "./gamemenu.js";
 
@@ -251,7 +252,8 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   const canvas = h("canvas", { class: "wb-canvas", tabindex: "0", "aria-label": "Wildbound world. Move with WASD or the arrow keys, hold Shift to run, E to interact." });
   const ctx = canvas.getContext("2d");
   const hud = h("div", { class: "wb-hud" }), over = h("div", { class: "wb-over" }), fade = h("div", { class: "wb-fade" });
-  fill(el, h("div", { class: "wb" }, canvas, hud, fade, over));
+  const lens = makeLens(canvas);
+  fill(el, h("div", { class: "wb" }, canvas, lens?.canvas, hud, fade, over));
   sfx?.preload?.(["grass_shuffle", "punch", "punch_2", "swipe", "gem_collect", "chest_open", "coin_collect", "xylophone_chime_quick", "harpsichord_chime_positive", "pop_2", "splash_quick", "whoosh_1", "munching_food", "creaky_door_short", "foley_footstep_gravel_1"]);
 
   // ---- your adventure, saved in this browser so a reload doesn't lose it ----
@@ -449,6 +451,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   }
 
   // ---- drawing the world ----
+  const GLOWS = /lamp|lantern|torch|^crystal|glow|candle|fireplace|f_window|bl_eyes/;
   function resize() { const r = canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); canvas.width = Math.max(1, Math.round(r.width * dpr)); canvas.height = Math.max(1, Math.round(r.height * dpr)); }
   addEventListener("resize", resize);
   function draw(now) {
@@ -478,9 +481,9 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     for (let r = y0; r <= Math.min(A.h + 11, y1 + 9); r++) for (const o of D.things[r] ?? []) if (o.x > cx - 90 && o.x < cx + vw + 90) ents.push({ y: o.y, draw: () => spr(ctx, o.s, o.x, o.y, { flip: o.flip, scale: o.scale ?? 1 }) });
     for (const c of A.props.chests) { const op = S.opened.includes(chestKey(c)); ents.push({ y: c.y * TILE + 15, draw: () => spr(ctx, op ? "chest_open" : "chest", c.x * TILE + 8, c.y * TILE + 15) }); }
     if (A.props.fire) { const f = A.props.fire, k = Math.floor(now / 110) % 4, fx = f.x * TILE + 8, fy = f.y * TILE + 15;
-      ents.push({ y: fy, draw: () => { ctx.fillStyle = "rgba(255,170,80,.10)"; ctx.beginPath(); ctx.arc(fx, fy - 6, 34 + (k % 2) * 2, 0, 7); ctx.fill(); spr(ctx, "fire_ring" + k, fx, fy + 2); spr(ctx, "flame" + k, fx, fy - 1); } }); }
+      ents.push({ y: fy, draw: () => { if (!lens) { ctx.fillStyle = "rgba(255,170,80,.10)"; ctx.beginPath(); ctx.arc(fx, fy - 6, 34 + (k % 2) * 2, 0, 7); ctx.fill(); } spr(ctx, "fire_ring" + k, fx, fy + 2); spr(ctx, "flame" + k, fx, fy - 1); } }); }
     const gd = A.props.guardian;
-    if (gd && !S.beaten.includes(A.id)) ents.push({ y: gd.y * TILE + 15, draw: () => { ctx.fillStyle = "rgba(160,230,255,.12)"; ctx.beginPath(); ctx.arc(gd.x * TILE + 8, gd.y * TILE + 2, 22 + Math.sin(now / 300) * 3, 0, 7); ctx.fill(); drawCrit(ctx, gd.s, gd.x * TILE + 8, gd.y * TILE + 15, { t: now, scale: 1.1, flip: me.x < gd.x }); } });
+    if (gd && !S.beaten.includes(A.id)) ents.push({ y: gd.y * TILE + 15, draw: () => { if (!lens) { ctx.fillStyle = "rgba(160,230,255,.12)"; ctx.beginPath(); ctx.arc(gd.x * TILE + 8, gd.y * TILE + 2, 22 + Math.sin(now / 300) * 3, 0, 7); ctx.fill(); } drawCrit(ctx, gd.s, gd.x * TILE + 8, gd.y * TILE + 15, { t: now, scale: 1.1, flip: me.x < gd.x }); } });
     for (const n of A.props.npcs) ents.push({ y: n.y * TILE + 15, draw: () => person(ctx, n.look, n.x * TILE + 8, n.y * TILE + 15, false, Boolean(n.flip) !== (me.x < n.x), now + n.x * 97) });
     const g = getGame();
     for (const p of g?.players ?? []) {
@@ -504,6 +507,14 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     if (b === "blight") { ctx.fillStyle = "rgba(90,20,60,.18)"; ctx.fillRect(0, 0, W, H); }
     if (b === "snow" || b === "frost") { ctx.fillStyle = "rgba(255,255,255,.9)"; for (let i = 0; i < 46; i++) { const sx = ((i * 97 + now * 0.02 * (1 + (i % 3))) % W), sy = ((i * 53 + now * 0.04 * (1 + (i % 2))) % H); ctx.fillRect(sx, sy, z, z); } }
     if (b === "dunes") { ctx.fillStyle = "rgba(255,200,120,.08)"; ctx.fillRect(0, 0, W, H); }
+    if (lens) {
+      // what gives off light here: the campfire, lamps and crystals, and in the dark, the lantern you carry
+      const dark = A.kind === "cave" || A.kind === "ruins", inside = Boolean(D.room), lit = []; if (dark) lit.push({ x: me.fx * TILE + 8, y: me.fy * TILE + 4, r: 92, c: [1.15, 0.8, 0.45], glow: 0.5 }); if (A.props.fire) lit.push({ x: A.props.fire.x * TILE + 8, y: A.props.fire.y * TILE + 6, r: 110, c: [1.3, 0.62, 0.2], glow: 2 });
+      if (gd && !S.beaten.includes(A.id)) lit.push({ x: gd.x * TILE + 8, y: gd.y * TILE, r: 80, c: [0.35, 0.7, 1], glow: 1 });
+      for (let q = y0; q <= Math.min(A.h + 11, y1 + 3) && lit.length < 14; q++) for (const o of D.things[q] ?? []) if (lit.length < 14 && o.x > cx - 60 && o.x < cx + vw + 60 && GLOWS.test(o.s)) lit.push({ x: o.x, y: o.y - 10, r: 54, c: /cry|gem/.test(o.s) ? [0.35, 0.75, 1.1] : /bl_/.test(o.s) ? [0.9, 0.2, 0.35] : [1, 0.7, 0.3], glow: 0.8 });
+      const tod = 0.5 + 0.5 * Math.sin(now / 95_000 - 1.2); // the light drifts from clear noon to gold and back
+      lens.draw({ now, x: cx, y: cy, z, cave: dark, lights: lit, sun: inside ? [1.05, 0.98, 0.9] : b === "snow" || b === "frost" ? [1.02, 1.06, 1.16] : b === "blight" ? [0.95, 0.75, 0.85] : [1.12 + tod * 0.22, 1.06 - tod * 0.06, 0.96 - tod * 0.3] });
+    }
     if (banner && now < banner.until) {
       const a = Math.min(1, (banner.until - now) / 500);
       ctx.globalAlpha = a; ctx.font = `${12 * z}px "Bebas", Impact, sans-serif`; ctx.textAlign = "center"; const tw = ctx.measureText(banner.text).width;
@@ -923,7 +934,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   function destroy() {
     if (!alive) return; alive = false; cancelAnimationFrame(raf);
     removeEventListener("keydown", onKey); removeEventListener("keyup", onKey); removeEventListener("resize", resize);
-    music?.stop(); menu.done(); persist();
+    music?.stop(); menu.done(); persist(); lens?.destroy();
   }
   return { destroy };
 }
