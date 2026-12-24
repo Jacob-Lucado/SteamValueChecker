@@ -107,7 +107,7 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
     outfit(); toStart(); snap = true; ready = true; loading.classList.remove("on"); then?.();
   }
   // the room behind it all, drawn soft
-  const back = new T.Mesh(new T.SphereGeometry(400, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { t: { value: null }, k: { value: 1 } }, vertexShader: "varying vec3 d; void main(){ d = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.)).xyww; }", fragmentShader: "varying vec3 d; uniform sampler2D t; uniform float k; void main(){ vec3 n = normalize(d); n.y = max(n.y, .012); vec2 q = vec2(atan(n.z, n.x) * .15915494 + .5, acos(n.y) * .31830989); vec3 c = textureLod(t, q, 2.6).rgb; c *= c; gl_FragColor = vec4(c * c * k, 1.); }" })); back.frustumCulled = false; back.renderOrder = -5; scene.add(back);
+  const back = new T.Mesh(new T.SphereGeometry(400, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { t: { value: null }, k: { value: 1 } }, vertexShader: "varying vec3 d; void main(){ d = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.)).xyww; }", fragmentShader: "varying vec3 d; uniform sampler2D t; uniform float k; void main(){ vec3 n = normalize(d); n.y = max(n.y, .012); vec2 q = vec2(atan(n.z, n.x) * .15915494 + .5, acos(n.y) * .31830989); vec3 c = textureLod(t, q, 1.6).rgb; c *= c; gl_FragColor = vec4(c * c * k, 1.); }" })); back.frustumCulled = false; back.renderOrder = -5; scene.add(back);
   function outfit() {
     if (!bits) return; const k = `${tier(sv.kart)}:${sv.paint}:${sv.driver}`;
     if (k !== kartKey) { if (kart) { scene.remove(kart.g); kart.drop(); } kart = makeKart(tier(sv.kart), sv.paint, sv.driver); scene.add(kart.g); kartKey = k; }
@@ -278,7 +278,7 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
     if (!ready || document.hidden || ms > 250) return; slowFor = Math.max(0, slowFor + (ms > 21 ? ms : -ms * 1.5)); if (slowFor > 1800 && step < 4) { step++; slowFor = 0; ratio = 0; }
     const want = renderer.getPixelRatio(); if (ratio && want !== ratio) ratio = 0; if (!ratio) { const base = Math.min(2, window.devicePixelRatio || 1) * ({ low: 0.6, medium: 0.8, custom: settings.scale }[settings.quality] ?? 1); ratio = Math.max(0.5, base * [1, 0.85, 0.7, 0.62, 0.5][step]); renderer.setPixelRatio(ratio); ratio = renderer.getPixelRatio(); }
   }
-  function paint() { if (!ready) return; const low = step > 2 || settings.quality === "low" || (settings.quality === "custom" && settings.scale < 0.7); shot.draw({ focus: camera.position.distanceTo(kart.g.position), speed: mode === "run" ? Math.max(0, Math.min(1, (K.v - 26) / 46)) : 0, time: performance.now() / 1000, rich: !low, light: step > 0, spread: mode === "garage" || mode === "end" ? 1 : 0.42 }); }
+  function paint() { if (!ready) return; const low = step > 2 || settings.quality === "low" || (settings.quality === "custom" && settings.scale < 0.7); shot.draw({ focus: camera.position.distanceTo(kart.g.position), speed: mode === "run" ? Math.max(0, Math.min(1, (K.v - 26) / 46)) : 0, time: performance.now() / 1000, rich: !low, light: step > 0, spread: mode === "garage" || mode === "end" ? 0.65 : 0.18 }); }
   function tick(dt, now) {
     const g = getGame(); if (!g) return;
     if (!g.you) { if (!joined) { joined = true; say({ type: "dd-join" }).then(() => setTimeout(() => { joined = false; }, 4000)); } return; }

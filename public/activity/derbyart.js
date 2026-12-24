@@ -25,7 +25,7 @@ const picture = (u, srgb, repeat = true) => keep("pic:" + u, async () => {
 const U = { room: { value: null }, roomK: { value: 1 }, near: { value: 95 }, far: { value: 215 }, time: { value: 0 }, glow: { value: 5 } };
 export const world = U;
 const ROOM = "uniform sampler2D uRoom; uniform float uRoomK; uniform float uNear; uniform float uFar;\nvec3 roomAt(vec3 d, float blur){ vec2 q = vec2(atan(d.z, d.x) * .15915494 + .5, acos(clamp(d.y, -1., 1.)) * .31830989); vec3 c = textureLod(uRoom, q, blur).rgb; c *= c; return c * c * uRoomK; }\n";
-const FADE = "{ vec3 dir = normalize((-vViewPosition) * mat3(viewMatrix)); float f = smoothstep(uNear, uFar, length(vViewPosition)); dir.y = max(dir.y, .012); gl_FragColor.rgb = mix(gl_FragColor.rgb, roomAt(dir, 2.6), f * f * .98); gl_FragColor.rgb = min(max(gl_FragColor.rgb, vec3(0.)), vec3(40.)); }\n";
+const FADE = "{ vec3 dir = normalize((-vViewPosition) * mat3(viewMatrix)); float f = smoothstep(uNear, uFar, length(vViewPosition)); dir.y = max(dir.y, .012); gl_FragColor.rgb = mix(gl_FragColor.rgb, roomAt(dir, 1.6), f * f * .98); gl_FragColor.rgb = min(max(gl_FragColor.rgb, vec3(0.)), vec3(40.)); }\n";
 function dress(m, { toy = false, more = null, key = "" } = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uRoom: U.room, uRoomK: U.roomK, uNear: U.near, uFar: U.far, uTime: U.time, uGlow: U.glow, uPaint: m.userData.paint ??= { value: new T.Color(1, 1, 1) } });
