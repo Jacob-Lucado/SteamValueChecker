@@ -1,12 +1,12 @@
 {
-  "version": "1.3.0",
-  "code": 4,
+  "version": "1.3.1",
+  "code": 5,
   "size": 3469833,
-  "sha256": "f390491821b7cf0055290518a0e2b9b8ff6daa56c921913cef33a3e0539b70b5",
+  "sha256": "44843cb806062823f79f0a3f93e0060ca3958b84d9b51fde7bd7201569c5fdbf",
   "published": "2026-12-24",
   "android": 8,
   "notes": [
-    "Themes: sixteen looks, some with a place behind the top of every page. Pick one on You, under Settings.",
-    "Five of them come with a supporter pass. The same pass opens the extra themes on the site, in Streamify and in Lucado Booster."
+    "A tapped notification opens what it's about, like the post someone answered or the games that went on sale.",
+    "New in 1.3: sixteen themes. Pick one in the settings, under Look."
   ]
 }
