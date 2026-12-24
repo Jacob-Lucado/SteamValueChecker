@@ -2865,7 +2865,7 @@ test("extension extras: playtest badge, server counts, wishlist add, stream spot
     t.advance(11 * 60_000);
     assert.ok(!(await (await fetch(t.base + "/api/streamcard/data?token=" + card.token)).json()).cards.some(c => c.spot), "it fades after ten minutes");
     const b = (await call("/api/grabber/badge")).data;
-    assert.deepEqual(Object.keys(b).sort(), ["claimable", "free", "hits", "playtests", "unread"]); assert.ok(b.free.length >= 1); assert.ok(b.playtests.includes("p1") && !b.playtests.includes("d1"), "wishlist-only demos are not counted for everyone");
+    assert.deepEqual(Object.keys(b).sort(), ["claimable", "free", "hits", "playtests", "supporter", "unread"]); assert.ok(b.free.length >= 1); assert.ok(b.playtests.includes("p1") && !b.playtests.includes("d1"), "wishlist-only demos are not counted for everyone");
     await t.close();
 });
 
