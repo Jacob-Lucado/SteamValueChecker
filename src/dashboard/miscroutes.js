@@ -3,6 +3,7 @@
 import { CHANGELOG, LATEST } from "../changelog.js";
 import { FOUNDERS_MAX, alertColorHex, foundersTaken, isFounder, isSupporter, supporterUntil, wallName } from "../supporters.js";
 import { HttpError } from "./http.js";
+import { lookOf, saveLook } from "../sitelooks.js";
 import { MAX_OPEN_PER_USER, REQUEST_STATUSES } from "../requeststore.js";
 import { PLANS, SUPPORTER_XP_BOOST } from "../square.js";
 import { REGIONS } from "../constants.js";
@@ -93,6 +94,11 @@ export function createMiscRoutes(ctx) {
             Object.assign(patch, prefsPatch(prefInput, u));
             db.updateUser(s.userId, patch);
             return { settings: publicSettings(db.getUser(s.userId)) };
+        },
+        "POST /api/look": async (req, body) => {
+            const s = session(req), bad = saveLook(db, s.userId, String(body.look ?? ""), now());
+            if (bad) throw new HttpError(bad.startsWith("Unknown") ? 400 : 403, bad);
+            return { look: lookOf(db, s.userId, now()) };
         },
         // ----- supporter passes -----
         "GET /api/supporter": async (req) => {

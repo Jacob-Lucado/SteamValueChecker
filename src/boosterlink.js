@@ -1,6 +1,7 @@
 // Lucado Booster signed in to someone's account. It tells the site which game is running, how the last session went and what's in
 // the PC, so a Game Junkies page and Can I run it fill themselves in. The person picks what's shared in the app.
 import { createHash, randomBytes } from "node:crypto";
+import { isSupporter } from "./supporters.js";
 
 export const boosterSchema = `
 CREATE TABLE IF NOT EXISTS booster_links (
@@ -74,7 +75,7 @@ export function createBoosterApi({ db, live, login, readJson, json, HttpError, l
             switch (what) {
                 case "POST login/start": json(res, 200, login.start("booster", body?.device_name)); return true;
                 case "POST login/poll": json(res, 200, login.poll(body?.device)); return true;
-                case "GET me": { const id = who(req); alive(id); const u = db.getUser(id); json(res, 200, { name: db.getMeta(`sfyname:${id}`) ?? "", page: u?.profile_public && u.profile_slug ? `/junkies/u/${u.profile_slug}` : null, people: (await people(id)).map(p => ({ name: p.by.name, slug: p.by.slug, game: p.game?.title ?? "", song: p.song ? `${p.song.title}${p.song.artist ? " by " + p.song.artist : ""}` : "" })), squads: squads(id), chat: { on: db.getMeta(`boostchat:${id}`) === "1", channel: twitch(id), ready: chatReady() } }); return true; }
+                case "GET me": { const id = who(req); alive(id); const u = db.getUser(id); json(res, 200, { name: db.getMeta(`sfyname:${id}`) ?? "", supporter: isSupporter(db, id, now()), page: u?.profile_public && u.profile_slug ? `/junkies/u/${u.profile_slug}` : null, people: (await people(id)).map(p => ({ name: p.by.name, slug: p.by.slug, game: p.game?.title ?? "", song: p.song ? `${p.song.title}${p.song.artist ? " by " + p.song.artist : ""}` : "" })), squads: squads(id), chat: { on: db.getMeta(`boostchat:${id}`) === "1", channel: twitch(id), ready: chatReady() } }); return true; }
                 case "POST now": { // the game that's running, every couple of minutes. Nothing when it closed
                     const id = who(req), title = line(body?.title, 100); alive(id); live.setGame(id, title ? { title, appid: num(body.appid, 1e10), fps: num(body.fps, 2000), low: num(body.low, 2000), temp: num(body.temp, 130) } : null); json(res, 200, { watched: live.looked(id) }); return true;
                 }

@@ -210,7 +210,7 @@ export function alertPayload(hits, { trigger, verdict, lang = "en", pager = null
 
 /** What a member's supporter pass is and does. Same card whether or not they have one, so it doubles as the pitch. */
 export function supporterEmbed({ active, until, founder, wall, boost }, publicUrl = null) {
-    const perks = ["A Supporter role and badge", "Three extra profile themes and a glow", "24 overlays instead of 12", `${Math.round((boost - 1) * 100)}% more XP`, "Your own color on your price-alert cards", "Gift a pass to a friend"];
+    const perks = ["A Supporter role and badge", "Three extra profile themes and a glow", "Extra themes on the site and in the apps", "24 overlays instead of 12", `${Math.round((boost - 1) * 100)}% more XP`, "Your own color on your price-alert cards", "Gift a pass to a friend"];
     const when = until ? `<t:${Math.floor(until / 1000)}:D>` : null;
     const state = active ? `Your pass is active until ${when}.` : founder ? "Your pass has ended, but you stay a founding supporter." : "You don't have a pass yet.";
     const fields = [{ name: "What you get", value: perks.map(p => `• ${p}`).join("\n"), inline: false }];
@@ -230,7 +230,7 @@ export function supporterThanks({ until, founding = false, giftFrom = null, role
     const perks = [
         role === "ok" ? "🎖️ **Supporter role** in our server" : role === "not-a-member" ? "🎖️ **Supporter role**, waiting for you in our server" : "🎖️ **Supporter role** in our server",
         "✨ **Badge and glow** on your profile page",
-        "🎨 **Three extra profile themes**",
+        "🎨 **Three extra profile themes**, and the supporter themes on the site and in every app",
         "🧩 **24 overlay slots** instead of 12",
         "💿 **Supporter stream looks**: holo foil, liquid chrome, aurora and gold record, plus extra lyric styles, camera frames and theme packs",
         "🎵 **Three times the Streamify allowance**",

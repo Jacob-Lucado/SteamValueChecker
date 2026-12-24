@@ -264,7 +264,7 @@ window.SVC_SITE = envIn => {
       ["", "Posts and tools"], ["giveaways", "Run giveaways"], ["embeds", "Embed publisher"], ["forms", "Forms"], ["tools", "Server tools"], ["music", "Music"]] },
     { id: "indie", label: "Creators", pages: [["", "Design"], ["creator-studio", "Creator Studio"], ["", "Streamers"], ["streamer", "Streamer hub"], ["streams", "Go live"], ["streamers", "Who is live"], ["streamify", "Streamify"], ["overlays", "Overlay studio"],
       ["", "Game developers"], ["indie", "Indie showcase"], ["devpanel", "Dev panel"]] },
-    { id: "account", label: "Account", pages: [["mypage", "Overview"], ["profile", "Profile page"], ["links", "Short links"], ["notifications", "Notifications"], ["reminders", "Reminders"], ["mydata", "My data"]] },
+    { id: "account", label: "Account", pages: [["mypage", "Overview"], ["profile", "Profile page"], ["links", "Short links"], ["themes", "Themes"], ["notifications", "Notifications"], ["reminders", "Reminders"], ["mydata", "My data"]] },
     { id: "help", label: "Help", pages: [["", "Learn"], ["help", "Help"], ["faq", "FAQ"], ["commands", "Commands"], ["changelog", "What's new"],
       ["", "Get help"], ["support", "Support"], ["requests", "Feature requests"], ["status", "Status"],
       ["", "About us"], ["about", "About"], ["owner", "Meet the maker"], ["partners", "Partners"], ["tip", "Chip in"]] },
@@ -272,7 +272,7 @@ window.SVC_SITE = envIn => {
   ];
   // Pages that are not tabs themselves but belong to a section: one game's page sits under Deals.
   const HUB_ALIAS = { g: "deals" };
-  const PUBLIC_PAGES = new Set(["links", "keyshop", "fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "junkies", "find-players", "commands", "guides", "can-i-run", "partners", "creator-studio", "booster", "android", "owner", "apply", "faq"]);
+  const PUBLIC_PAGES = new Set(["links", "themes", "keyshop", "fortnite", "home", "help", "about", "status", "tip", "feed", "discover", "communities", "indie", "live-giveaways", "junkies", "find-players", "commands", "guides", "can-i-run", "partners", "creator-studio", "booster", "android", "owner", "apply", "faq"]);
   function pageVisible(id) {
     if (!id) return false; // a subheading, not a page
     const me = state.me;
@@ -1055,6 +1055,7 @@ window.SVC_SITE = envIn => {
   async function bundlesView() { return (await lazy("BundlesUI")).view({ api, app, busy, h, pageHead, state, toast }); }
 
   async function linksView() { return (await lazy("LinksUI")).view({ api, app, busy, h, pageHead, state, toast }); }
+  async function looksView() { return (await lazy("LooksUI")).view({ api, app, h, pageHead, state, toast }); }
   async function linkAppView() { return (await lazy("StreamifyUI")).linkView({ api, app, busy, h, pageHead, state }); }
   async function androidView() { return (await lazy("AndroidUI")).view({ app, h, pageHead, toast }); }
   async function boosterView() { return (await lazy("BoosterUI")).view({ app, h, pageHead }); }
@@ -1799,6 +1800,7 @@ window.SVC_SITE = envIn => {
     const desk = window.LucadoOS?.canUse() ? h("button", { type: "button", class: "tb-wide", text: "🖥️ Try the desktop theme", onclick: () => { closeMenu(); window.LucadoOS.setMode("os"); } }) : null;
     const menu = h("div", { class: "menu right tb-panel", role: "dialog", "aria-label": "Settings", hidden: true },
       h("div", { class: "tb-row" }, h("span", { text: "Theme" }), h("div", { class: "tb-segs" }, dark, lite)),
+      h("button", { type: "button", class: "tb-wide", text: "🎨 Themes", onclick: () => { closeMenu(); navigate("/themes"); } }),
       h("label", { class: "tb-row" }, h("span", { text: "High contrast" }), contrast),
       row("Language", lang), cur ? row("Currency", cur) : null, desk);
     return popMenu(btn, menu);
@@ -2261,7 +2263,7 @@ window.SVC_SITE = envIn => {
   const indieView = () => window.IndieUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const fortniteView = () => window.FortniteUI.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const devPanelView = () => window.DevPanel.view({ h, api, app, state, navigate, pageHead, toast, busy });
-  const VIEWS = { town: async () => { location.href = "/town"; app.replaceChildren(pageHead("Hometown", "Taking you to your towns…")); }, links: linksView, streamify: streamifyView, booster: boosterView, android: androidView, junkies: () => { location.href = "/junkies"; }, owner: ownerView, apply: applyView, faq: faqView, "link-app": linkAppView, inventory: inventoryView, workshop: workshopView, "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, keyshop: keyShopView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, arcade: arcadeView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
+  const VIEWS = { town: async () => { location.href = "/town"; app.replaceChildren(pageHead("Hometown", "Taking you to your towns…")); }, links: linksView, themes: looksView, streamify: streamifyView, booster: boosterView, android: androidView, junkies: () => { location.href = "/junkies"; }, owner: ownerView, apply: applyView, faq: faqView, "link-app": linkAppView, inventory: inventoryView, workshop: workshopView, "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, keyshop: keyShopView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, arcade: arcadeView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
 
   /** Hands the whole page to the LucadoOS desktop: one icon for each section, and every page opens in its own window. */
   function osMount() {
@@ -2303,7 +2305,7 @@ window.SVC_SITE = envIn => {
     }
     if (state.me && !EMBED && view !== "connect") { let pend = false; try { pend = localStorage.getItem("svc_connect") === "1"; } catch { /* storage blocked */ } if (pend) { replaceUrl("/connect"); return route(); } }
     if (!view && state.me && !EMBED) { replaceUrl("/home"); return route(); } // signed in, the bare address (and the logo) lands on Home
-    if (!state.me && view !== "help" && view !== "faq" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && view !== "commands" && view !== "guides" && view !== "can-i-run" && view !== "partners" && view !== "creator-studio" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal" && view !== "streamify" && view !== "booster" && view !== "android" && view !== "owner" && view !== "apply" && view !== "link-app") return landing();
+    if (!state.me && view !== "help" && view !== "themes" && view !== "faq" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && view !== "commands" && view !== "guides" && view !== "can-i-run" && view !== "partners" && view !== "creator-studio" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal" && view !== "streamify" && view !== "booster" && view !== "android" && view !== "owner" && view !== "apply" && view !== "link-app") return landing();
     if (view === "u" && currentParam()) { publicProfileView(currentParam()); scrollTop0(); return; }
     if (view === "g" && state.me && currentParam()) { gameView(currentParam()); scrollTop0(); return; }
     if (view === "servers" && state.me && currentParam()) { serverDetail(currentParam()); scrollTop0(); return; }
@@ -2363,6 +2365,7 @@ window.SVC_SITE = envIn => {
       app.replaceChildren(h("div", { class: "notice warn", text: e.message }));
       return;
     }
+    if (state.me && !EMBED) { const T = window.svcTheme; if (T?.look && (T.look() || state.me.look)) lazy("LooksUI").then(L => L.sync(state.me, toast)).catch(() => {}); }
     bootStep = "drawing the page";
     try { route(); }
     catch (e) {

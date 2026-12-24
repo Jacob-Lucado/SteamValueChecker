@@ -3,6 +3,8 @@
 // hands over what these routes share.
 import { pushEvent } from "../adminlog.js";
 import { buyOrWait } from "../advice.js";
+import { lookOf } from "../sitelooks.js";
+import { isSupporter } from "../supporters.js";
 import { CHANGELOG, LATEST } from "../changelog.js";
 import { botInviteUrl } from "../community.js";
 import { ALERT_TYPES, EXTENSION_LATEST, FANATICAL_GRABBER_URL, REGIONS, SUPPORT_PAGE_URL } from "../constants.js";
@@ -79,7 +81,7 @@ export function createCoreRoutes(ctx) {
             const u = userRow(s);
             return {
                 user: { id: s.userId, username: s.username, avatar: s.avatar },
-                settings: publicSettings(u),
+                settings: publicSettings(u), look: lookOf(db, s.userId), supporter: isSupporter(db, s.userId),
                 games: db.countItems(s.userId),
                 servers: serversFor(s, u),
                 isOwner: isOwner(s),

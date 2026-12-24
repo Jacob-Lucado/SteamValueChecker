@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.347", date: "2026-12-24", title: "Themes for the whole site", items: [
+        "**Seventeen looks:** a mushroom woods, a snow day, a neon club, a set list on paper, a mixing desk, a blueprint, your family's first beige computer and more. Open **Themes** under Account, or press the gear.",
+        "**It follows you:** to Game Junkies, and to your other devices when you're signed in.",
+        "**Five come with a supporter pass:** Holo card, Night terminal, Rainbow road, Record shop and Cinder pit. Anyone can try them on first.",
+        "Light and dark are still there, as Classic. High contrast works over any theme."
+    ] },
     { version: "2026.12.346", date: "2026-12-24", title: "Streamify 2.9: themes", items: [
         "**Seventeen themes for the Streamify app:** your viewers hold up the songs they want, tonight's set list on paper, a mixing desk with real faders, a crowd at a stage, a spinning record, lyrics wall to wall and more.",
         "**Mix them:** put any Home layout with any colors, and let the colors follow each song's cover.",
