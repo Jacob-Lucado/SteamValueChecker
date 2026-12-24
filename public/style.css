@@ -3589,3 +3589,17 @@ svg.chart { max-height: 340px; }
 @media (prefers-reduced-motion: reduce) { .ap-get { transition: none; } }
 @media (min-width: 901px) and (max-width: 1500px) { .ap-phones .back:not(.right) { display: none; } .ap-phones .front { margin-left: 0; } }
 @media (max-width: 820px) { .ap-strip { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; gap: 16px; padding: 4px 4px 26px; margin: 26px 0 10px; } .ap-strip .ap-phone { width: 216px; scroll-snap-align: center; } }
+
+/* Lucado Booster's page: the same yellow pit board as the app */
+.pit-hero { background: #ffb02e; border: 0; color: #2a1206; border-radius: 28px; overflow: hidden; }
+.pit-hero h2, .pit-hero .muted, .pit-hero .muted a { color: #2a1206; }
+.pit-hero .sfy-dl { background: #2a1206; color: #fff4e6; }
+.pit-hero .sfy-dl small { color: #e9cfae; }
+.pit-nib { width: min(340px, 100%); height: auto; flex: none; }
+.pit-shot { display: block; width: 100%; height: auto; border-radius: 22px; margin: 22px 0 8px; }
+.sfy-hero.pit-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px 32px; }
+.pit-hero .sfy-hero-text { grid-column: 1; grid-row: 1; }
+.pit-hero h2 { font-size: clamp(28px, 3.4vw, 46px); line-height: 1.02; }
+.pit-hero .pit-nib { grid-column: 2; grid-row: 1; width: 100%; max-width: 460px; justify-self: end; }
+.pit-hero .dl-rail { align-items: start; grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+@media (max-width: 640px) { .sfy-hero.pit-hero { grid-template-columns: minmax(0, 1fr); } .pit-hero .sfy-hero-text { grid-row: 2; } .pit-hero .pit-nib { grid-column: 1; justify-self: center; } }

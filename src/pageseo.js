@@ -37,7 +37,7 @@ export const PAGE_SEO = {
         ]
     },
     booster: {
-        title: "Lucado Booster: free set-it-and-forget-it game booster for Windows",
+        title: "Lucado Booster: a free game booster for Windows with a pit crew",
         desc: "Start a game and it's boosted, close it and your PC goes back to normal. FPS overlay, per-game profiles, 50 undoable Windows tweaks, session reports, benchmarks, a speed test and driver updates. Free for Windows 10 and 11.",
         alt: "Lucado Booster: a free game booster for Windows",
         // what search engines and link previews read without running the page
@@ -54,7 +54,7 @@ export const PAGE_SEO = {
 <p>There's a Mac version too (macOS 12 or newer) with a live monitor, an app closer, cleanup, network tests and one-click fixes.</p>
 <p><a href="/booster/download">Download Lucado Booster for Windows</a> · <a href="/booster/download/mac">Download for Mac</a></p>`,
         ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Lucado Booster", applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11, macOS 12+",
-            description: "A set-it-and-forget-it game booster for Windows that boosts games as they open and undoes everything when they close.",
+            description: "A game booster for Windows that boosts games as they open and undoes everything when they close.",
             url: "https://steamvaluechecker.com/booster", image: "https://steamvaluechecker.com/page-booster.jpg", downloadUrl: "https://steamvaluechecker.com/booster/download",
             offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, author: { "@type": "Person", name: "Jacob Lucado" } }],
         faq: [

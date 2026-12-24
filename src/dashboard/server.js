@@ -218,6 +218,8 @@ const FILES = {
     "/android/qr.svg": ["android/qr.svg", "image/svg+xml"],
     "/android/latest": ["android/latest.json", "application/json; charset=utf-8"],
     "/android/download": ["android/app.apk", "application/vnd.android.package-archive"],
+    "/booster-nib.webp": ["booster-nib.webp", "image/webp"],
+    "/booster-app.webp": ["booster-app.webp", "image/webp"],
     "/booster-logo.png": ["booster-logo.png", "image/png"],
     "/page-fortnite.jpg": ["page-fortnite.jpg", "image/jpeg"],
     "/page-feed.jpg": ["page-feed.jpg", "image/jpeg"],

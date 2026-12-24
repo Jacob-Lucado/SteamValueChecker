@@ -4,7 +4,7 @@
   "use strict";
   async function view(ctx) {
     const { app, h, pageHead } = ctx;
-    const TITLE = "Lucado Booster", SUB = "A set-it-and-forget-it game booster for Windows, now on Mac too. Free.";
+    const TITLE = "Lucado Booster", SUB = "Your PC is the kart. This is the pit garage. Free for Windows, with a lighter one for Mac.";
     app.replaceChildren(pageHead(TITLE, SUB), h("div", { class: "muted", text: "Loading…" }));
     let r = null;
     try { const res = await fetch("/booster/latest", { cache: "no-store" }); if (res.ok) r = await res.json(); } catch { /* the page still works without the release info */ }
@@ -31,8 +31,8 @@
         h("span", { class: "muted small" }, "Apple Silicon (M1 and newer). ", h("a", { href: "/booster/download/mac?arch=intel", text: "Intel Mac?" }), " First open: macOS blocks it once. Go to System Settings, Privacy & Security, and click Open Anyway."));
     }
 
-    const hero = h("div", { class: "panel sfy-hero" },
-      h("img", { src: "/booster-logo.png", alt: "", class: "sfy-logo", width: "72", height: "72" }),
+    const hero = h("div", { class: "panel sfy-hero pit-hero" },
+      h("img", { src: "/booster-nib.webp", alt: "Nib the hamster in his kart, next to two cones and a stack of tires", class: "pit-nib", width: "900", height: "573" }),
       h("div", { class: "sfy-hero-text" },
         h("h2", { text: "Start a game and it's boosted." }),
         h("p", { class: "muted", text: "Close it and your PC goes back to normal. No settings to babysit, and every change it makes can be undone." })),
@@ -52,15 +52,20 @@
     }
 
     app.replaceChildren(pageHead(TITLE, SUB), hero,
+      h("img", { src: "/booster-app.webp", alt: "The Pit board: jobs to do, start lights, gears and how busy the PC is", class: "pit-shot", width: "1304", height: "792", loading: "lazy" }),
       h("h2", { class: "sfy-h", text: "What it does" }),
       h("div", { class: "sfy-feats" },
+        feat("📋", "A pit board", "The jobs worth doing on your PC before you play, in plain words, with a button for each. Nib the hamster keeps the list."),
+        feat("🚦", "Start the race", "Pick a game and five lights come on as your memory, drive, screen, network and autopilot are checked. All green and your game starts."),
+        feat("⚙️", "Five gears", "From Super save for a quiet laptop to Super speed for race day, one click each."),
+        feat("🏁", "A lap board", "Your best average frame rate in every game, and how close your last session got to it."),
         feat("🎮", "Boosts games by itself", "Finds your Steam, Epic, GOG, Xbox, Riot and Ubisoft games and boosts them the second they open: top power plan, high priority, your fast cores, the high performance GPU and a tighter timer."),
         feat("↩️", "Puts it all back", "When the game closes, everything goes back the way it was, even after a crash. Every change is written down so you can undo it."),
         feat("📊", "FPS overlay", "Frame rate with the slowest 1%, a frame graph, CPU, GPU, memory and ping over your game. Windows reports the frames, so nothing is injected into the game."),
         feat("➕", "Your own crosshair", "Six shapes in any color and size, with a live preview, for games that don't have a good one."),
         feat("🚪", "Makes room to play", "Closes the programs you pick and opens them again afterwards, pauses Windows services like search indexing, and clears cached memory when it runs low."),
         feat("🧠", "Tames background apps", "Eases browsers, cloud sync and updaters while you play, and keeps the window you're using snappy. OBS, Discord and Streamify are left alone."),
-        feat("🛠️", "50 Windows tweaks", "Game Mode, mouse acceleration, power throttling, Xbox Game Bar captures and more, grouped into one-click bundles. Each one says what it does and undoes cleanly."),
+        feat("🛠️", "50 Windows tweaks", "Game Mode, mouse acceleration, power throttling, Xbox Game Bar captures and more, in five setups from Warm-up lap to Full send. Each one says what it does and undoes cleanly."),
         feat("🎯", "Per-game profiles", "Different settings for each game: priority, cores, fullscreen optimizations, notifications, GPU and more."),
         feat("📈", "Session reports", "Every session gets a timeline of CPU, GPU and RAM, the peaks, and what was running, plus your average FPS and 1% lows, so you can see what slowed a game down."),
         feat("🔎", "Stutter detective", "Writes down every hitch with what got busy at that moment, like a browser, a Defender scan or Windows Update, and shows who gets in the way most."),

@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.344", date: "2026-12-24", title: "Lucado Booster 1.7: the pit garage", items: [
+        "**The booster has a look of its own.** Your PC is the kart, and Nib, the hamster from Desk Derby, is the driver.",
+        "**Pit board:** what to do on your PC before you play, with a button for each job.",
+        "**Start the race:** five start lights check your PC, then your game opens.",
+        "**Gears and a lap board:** five power modes, and your best frame rate in every game.",
+        "Everything it had is still there, sorted into four rooms. The app updates itself, or get it from the booster page."
+    ] },
     { version: "2026.12.343", date: "2026-12-24", title: "Visualizers set in our own games", items: [
         "**16 new visualizer worlds, all from the Arcade:** monsters from Stat Stick at a gig in every one of its five lands, Desk Derby's drivers racing to the beat, the RGB Skyway, a city of keycaps, poker chips that stack with the song, loose dice, a shelf of game boxes, a wall of price tags and hills made of blocks.",
         "**Every sound moves something.** There are 24 notes in the picture, and each has its own monster, stack, keycap or box. Your song's cover turns up on the card table and in the middle of the shelf.",
