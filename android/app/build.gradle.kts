@@ -22,7 +22,7 @@ android {
         create("svc") { versionCode = 8; versionName = "1.3.1"; manifestPlaceholders["scheme"] = "svcapp" }
         create("junkies") { applicationId = "com.lucado.gamejunkies"; versionCode = 5; versionName = "1.3.1"; manifestPlaceholders["scheme"] = "gjapp" }
         // the owner's own app: it isn't offered anywhere
-        create("admin") { applicationId = "com.lucado.admin"; versionCode = 1; versionName = "1.0.0"; manifestPlaceholders["scheme"] = "svcadmin" }
+        create("admin") { applicationId = "com.lucado.admin"; versionCode = 2; versionName = "1.0.1"; manifestPlaceholders["scheme"] = "svcadmin" }
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {

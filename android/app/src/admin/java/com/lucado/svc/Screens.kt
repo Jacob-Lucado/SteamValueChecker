@@ -41,6 +41,7 @@ import org.json.JSONObject
 
 @Composable fun InboxScreen() { var only by rememberSaveable { mutableStateOf("") }; val all = Desk.items.filter { it.s("kind") != "team" || only == "team" }; val kinds = Desk.items.mapNotNull { it.s("kind") }.distinct()
     LaunchedEffect(kinds) { if (only.isNotEmpty() && only !in kinds) only = "" }
+    val waiting = Desk.items.filter { it.s("kind") == "live" }.mapNotNull { it.s("id") }.toSet(); val chats = rememberAll(listOf("/api/admin/chat/live?status=open", "/api/admin/chat/live?status=ended")).flatMap { it.data?.list("chats").orEmpty() }.filter { it.s("id") !in waiting }.distinctBy { it.i("id") }.sortedByDescending { it.l("last_at") ?: 0 }
     val list = if (only.isEmpty()) all else Desk.items.filter { it.s("kind") == only }
     Feed(null) {
         one("duty") { DutyCard(); if (Desk.error != null) Small(Desk.error!!, color = P.warn); if (kinds.size > 1) Choices(listOf("" to "All") + kinds.map { k -> k to "${kindName(k)} ${Desk.items.count { it.s("kind") == k }}" }, only) { only = it } }
@@ -51,21 +52,34 @@ import org.json.JSONObject
             T(x.s("title") ?: "", Modifier.padding(top = 6.dp), 16.sp, bold = true, lines = 2); x.s("body")?.let { Small(plain(it), Modifier.padding(top = 3.dp), lines = 3) }
             listOfNotNull(x.s("who"), x.s("page")?.let { "on $it" }, x.i("n").takeIf { it > 1 }?.let { "$it new messages" }).joinToString(", ").ifEmpty { null }?.let { Small(it, Modifier.padding(top = 6.dp), P.text) }
         } }
+        if (only.isEmpty() || only == "live") { if (chats.isNotEmpty()) one("ch") { Head("Other live chats") { Nav.go(Tab.All) } }; many(chats.take(15), { "c" + it.i("id") }) { LiveLine(it) } }
     } }
 
 @Composable private fun Line(title: String, sub: String?, at: Long?, pill: @Composable () -> Unit = {}, onClick: () -> Unit) = Panel(onClick = onClick, pad = 13.dp) { Row(verticalAlignment = Alignment.CenterVertically) { T(title, Modifier.weight(1f).padding(end = 10.dp), 15.5.sp, bold = true, lines = 2); Small(ago(at)) }; if (sub != null) Small(sub, Modifier.padding(top = 3.dp), lines = 2); Row(Modifier.padding(top = 7.dp), Arrangement.spacedBy(7.dp)) { pill() } }
 
-@Composable fun AllScreen() { var kind by rememberSaveable { mutableStateOf("live") }; var st by rememberSaveable { mutableStateOf("active") }; val owner = LocalLifecycleOwner.current
-    val path = when (kind) { "live" -> "/api/admin/chat/live?status=" + if (st == "active") "open" else "ended"; "tickets" -> "/api/admin/chat/tickets?status=$st"; "apply" -> "/api/admin/chat/tickets?tab=staff&status=$st"; else -> "/api/admin/chat/requests" }
-    val l = rememberLoad(path); LaunchedEffect(l) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { delay(20_000); l.reload() } } }
-    Feed(l, top = { Choices(listOf("live" to "Live chat", "tickets" to "Tickets and bugs", "apply" to "Staff applications", "ideas" to "Ideas"), kind) { kind = it; st = if (it == "ideas") "open" else "active" }
-        Choices(when (kind) { "live" -> listOf("active" to "Open", "ended" to "Ended"); "ideas" -> listOf("open" to "Under review", "planned" to "Planned", "in_development" to "In development", "shipped" to "Shipped", "" to "All"); else -> listOf("active" to "Open", "resolved" to "Solved", "closed" to "Closed") }, st) { st = it } }) { d ->
-        val none = "Nothing here" to "When something comes in, it shows up in this list."
-        when (kind) {
-            "live" -> { val c = d.list("chats"); if (c.isEmpty()) one { Empty(none.first, none.second) }; many(c, { "l" + it.i("id") }) { x -> Line(x.s("name") ?: "Guest", x.s("last"), x.l("last_at"), { if (x.b("needs") && st == "active") Pill("Wants a person", P.warn); if (x.i("unread") > 0) Pill("${x.i("unread")} new", P.good); x.s("page")?.let { Pill(it, P.muted) } }) { Nav.open(Page.Live(x.l("id") ?: 0)) } } }
-            "ideas" -> { val r = d.list("requests").filter { st.isEmpty() || it.s("status") == st }; if (r.isEmpty()) one { Empty(none.first, none.second) }; many(r, { "i" + it.i("id") }) { x -> Line(x.s("title") ?: "", x.s("body"), x.l("created_at"), { Pill(plural(x.i("votes"), "vote")); x.s("user_name")?.let { Pill(it, P.muted) } }) { Nav.open(Page.Idea(x.l("id") ?: 0)) } } }
-            else -> { val t = d.list("tickets"); if (t.isEmpty()) one { Empty(none.first, none.second) }; many(t, { "t" + it.i("id") }) { x -> Line("#${x.i("id")} ${x.s("subject")}", listOfNotNull(x.s("user_name"), x.s("server")).joinToString(" in ").ifEmpty { null }, x.l("updated_at"), { State(x.s("status")); if (x.b("bug")) Pill("Bug", P.bad); if (x.b("isNew")) Pill("New", P.good) }) { Nav.open(Page.Ticket(x.l("id") ?: 0)) } } }
-        }
+@Composable private fun LiveLine(x: JSONObject) = Line(x.s("name") ?: "Guest", x.s("last"), x.l("last_at"), { Pill("Live chat", P.good); if (x.s("status") == "ended") Pill("Ended", P.muted) else if (x.b("needs")) Pill("Wants a person", P.warn) else Pill("Open"); if (x.i("unread") > 0) Pill("${x.i("unread")} new", P.good); x.s("page")?.let { Pill(it, P.muted) } }) { Nav.open(Page.Live(x.l("id") ?: 0)) }
+@Composable private fun TicketLine(x: JSONObject) = Line("#${x.i("id")} ${x.s("subject")}", listOfNotNull(x.s("user_name"), x.s("server")).joinToString(" in ").ifEmpty { null }, x.l("updated_at"), { State(x.s("status")); if (x.b("bug")) Pill("Bug", P.bad); if (x.b("isNew")) Pill("New", P.good) }) { Nav.open(Page.Ticket(x.l("id") ?: 0)) }
+
+/** Several pages of the site as one list, kept fresh while it's on the screen. */
+@Composable private fun rememberAll(paths: List<String>): List<Loader> { val ls = paths.map { key(it) { rememberLoad(it) } }; val owner = LocalLifecycleOwner.current
+    LaunchedEffect(paths) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { delay(15_000); ls.forEach { it.reload() } } } }; return ls }
+
+/** Every conversation there is: waiting or not, open or over, answered by you or by the helper. */
+@Composable fun AllScreen() { var kind by rememberSaveable { mutableStateOf("all") }; var st by rememberSaveable { mutableStateOf("") }; var q by rememberSaveable { mutableStateOf("") }
+    val live = when (st) { "active" -> listOf("open"); "" -> listOf("open", "ended"); else -> listOf("ended") }.map { "/api/admin/chat/live?status=$it" }; val states = if (st.isEmpty()) listOf("active", "resolved", "closed") else listOf(st)
+    val tickets = states.map { "/api/admin/chat/tickets?status=$it" }; val staff = states.map { "/api/admin/chat/tickets?tab=staff&status=$it" }
+    val paths = when (kind) { "all" -> live + tickets + staff; "live" -> live; "tickets" -> tickets; "apply" -> staff; else -> listOf("/api/admin/chat/requests") }
+    val ls = rememberAll(paths); val main = ls.first()
+    Feed(main, top = { Choices(listOf("all" to "All", "live" to "Live chats", "tickets" to "Tickets and bugs", "apply" to "Staff applications", "ideas" to "Ideas"), kind) { if ((it == "ideas") != (kind == "ideas") || it == "live" && st == "resolved") st = ""; kind = it }
+        Choices(when (kind) { "live" -> listOf("" to "All", "active" to "Open", "ended" to "Ended"); "ideas" -> listOf("" to "All", "open" to "Under review", "planned" to "Planned", "in_development" to "In development", "shipped" to "Shipped"); else -> listOf("" to "All", "active" to "Open", "resolved" to "Solved", "closed" to "Closed") }, if (kind != "live" && st == "ended") "closed" else if (kind == "live" && st == "closed") "ended" else st) { st = it }
+        Find(q, { q = it.take(40) }, "Find a person or a subject"); if (ls.size > 1 && main.data != null) ls.drop(1).firstOrNull { it.error != null && it.data == null }?.let { Small("Part of this list didn't load. ${it.error}", color = P.warn) } }) {
+        fun fits(vararg t: String?) = q.isBlank() || t.any { it?.contains(q.trim(), true) == true }
+        if (kind == "ideas") { val r = main.data!!.list("requests").filter { (st.isEmpty() || it.s("status") == st) && fits(it.s("title"), it.s("body"), it.s("user_name")) }; if (r.isEmpty()) one { Empty("Nothing here", "No idea fits that.") }; many(r, { "i" + it.i("id") }) { x -> Line(x.s("title") ?: "", x.s("body"), x.l("created_at"), { Pill(plural(x.i("votes"), "vote")); x.s("user_name")?.let { Pill(it, P.muted) } }) { Nav.open(Page.Idea(x.l("id") ?: 0)) } }; return@Feed }
+        val chats = ls.flatMap { it.data?.list("chats").orEmpty() }.filter { fits(it.s("name"), it.s("last"), it.s("page")) }.map { Triple("l" + it.i("id"), it.l("last_at") ?: 0, it) }
+        val rest = ls.flatMap { it.data?.list("tickets").orEmpty() }.filter { fits(it.s("subject"), it.s("user_name"), it.s("server"), "#${it.i("id")}") }.map { Triple("t" + it.i("id"), it.l("updated_at") ?: 0, it) }
+        val all = (chats + rest).distinctBy { it.first }.sortedByDescending { it.second }
+        if (all.isEmpty() && ls.none { it.busy && it.data == null }) one { if (q.isBlank()) Empty("Nothing here", "Every live chat and ticket shows up in this list, answered or not.") else Empty("Nothing found", "No chat fits \"${q.trim()}\".") }
+        many(all, { it.first }) { (k, _, x) -> if (k[0] == 'l') LiveLine(x) else TicketLine(x) }
     } }
 
 @Composable fun IdeaScreen(id: Long) { val l = rememberLoad("/api/admin/chat/requests"); val go = rememberCoroutineScope(); var pick by rememberSaveable { mutableStateOf<String?>(null) }; var note by rememberSaveable { mutableStateOf<String?>(null) }; var tell by rememberSaveable { mutableStateOf(true) }; var busy by remember { mutableStateOf(false) }

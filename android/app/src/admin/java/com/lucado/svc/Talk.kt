@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +20,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +29,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,10 +45,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 /** One message. Long press for what you can do with it. */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable fun Said(mine: Boolean, who: String?, text: String, at: Long?, pic: String? = null, quote: String? = null, under: String? = null, menu: (@Composable ColumnScope.(() -> Unit) -> Unit)? = null) {
+@Composable fun Said(mine: Boolean, who: String?, text: String, at: Long?, pic: String? = null, quote: String? = null, under: String? = null, extra: (@Composable () -> Unit)? = null, menu: (@Composable ColumnScope.(() -> Unit) -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }; val ctx = LocalContext.current
     Row(Modifier.fillMaxWidth(), if (mine) Arrangement.End else Arrangement.Start) {
         Column(Modifier.widthIn(max = 330.dp).clip(RoundedCornerShape(18.dp)).background(if (mine) P.accent.copy(alpha = .24f) else P.panel).combinedClickable(onClick = { }, onLongClickLabel = "More", onLongClick = { open = true }).padding(horizontal = 14.dp, vertical = 10.dp), Arrangement.spacedBy(4.dp)) {
@@ -48,6 +57,7 @@ import java.io.ByteArrayOutputStream
             if (quote != null) Small(quote, lines = 2)
             if (pic != null) Photo(pic)
             if (text.isNotEmpty()) T(text, size = 15.5.sp)
+            extra?.invoke()
             Small(listOfNotNull(dayTime(at).ifEmpty { null }, under).joinToString("   "))
             DropdownMenu(open, { open = false }) { DropdownMenuItem({ Text("Copy") }, { open = false; ctx.copy(text) }); menu?.invoke(this) { open = false } }
         }
@@ -135,29 +145,42 @@ private suspend fun shrink(c: Context, u: Uri): ByteArray = withContext(Dispatch
 }
 @Composable fun State(s: String?) = when (s) { "open" -> Pill("Open", P.warn); "waiting" -> Pill("Waiting for them", P.accent); "resolved" -> Pill("Solved", P.good); "closed" -> Pill("Closed", P.muted); else -> Pill(s ?: "", P.muted) }
 
-@Composable fun TeamScreen() { val l = rememberLoad("/api/admin/chat/state"); val owner = LocalLifecycleOwner.current
-    LaunchedEffect(Unit) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { delay(8000); l.reload() } } }
-    // no spinner for the quiet refresh
-    Feed(null) { val d = l.data; if (d == null) { one { if (l.error != null) Empty("That didn't load", l.error!!, "Try again") { l.reload() } else LinearProgressIndicator(Modifier.fillMaxWidth()) }; return@Feed }
-        val unread = d.o("unread"); val latest = d.o("latest"); val me = d.o("me")?.s("key") ?: ""
+@Composable fun TeamScreen() { val l = rememberLoad("/api/admin/chat/state"); val owner = LocalLifecycleOwner.current; val go = rememberCoroutineScope(); val ctx = LocalContext.current; var fresh by remember { mutableStateOf<String?>(null) }; var drop by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(Unit) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { delay(4000); try { l.data = Api.get("/api/admin/chat/state") } catch (_: ApiError) { } } } }
+    Feed(l) { d -> val unread = d.o("unread"); val last = d.o("last") ?: d.o("latest"); val me = d.o("me")?.s("key") ?: ""; val calls = d.o("mentions")
         one("h1") { Head("Channels") }
-        many(d.list("channels"), { "c" + it.s("id") }) { c -> val id = c.s("id") ?: ""; val n = unread?.i(id) ?: 0; val m = latest?.o(id); Panel(onClick = { Nav.open(Page.Room(id, "#" + (c.s("name") ?: id))) }, pad = 13.dp) { Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T("#" + (c.s("name") ?: id), bold = true); if (m != null) Small("${m.s("name")}: ${m.s("body")}", lines = 1) }; if (n > 0) Badge { Text("$n") } } } }
+        many(d.list("channels"), { "c" + it.s("id") }) { c -> val id = c.s("id") ?: ""; val name = c.s("name") ?: id; val n = unread?.i(id) ?: 0; val m = last?.o(id); Panel(onClick = { Nav.open(Page.Room(id, "#$name")) }, pad = 13.dp) { Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { T("#$name", bold = true, size = 16.sp); Small(m?.let { "${it.s("name")}: ${it.s("body")}" } ?: c.s("topic") ?: "Nothing said yet", lines = 1) }; if ((calls?.i(id) ?: 0) > 0) Pill("You were mentioned", P.warn, Modifier.padding(end = 8.dp)); if (n > 0) Badge { Text("$n") }; if (id !in setOf("general", "support")) IconButton({ drop = id to name }) { Icon(Icons.Outlined.DeleteOutline, "Remove #$name", tint = P.muted) } } } }
+        one("new") { Second("New channel") { fresh = "" } }
         val people = d.list("people").filter { it.s("key") != me }
-        one("h2") { Head("People") }
-        if (people.isEmpty()) one("alone") { Small("Nobody else is on the panel yet. Add people from the admin panel and they show up here.") }
-        many(people, { "p" + it.s("key") }) { p -> val room = "dm:" + listOf(me, p.s("key") ?: "").sorted().joinToString(":"); val n = unread?.i(room) ?: 0; Panel(onClick = { Nav.open(Page.Room(room, p.s("name") ?: "Someone")) }, pad = 11.dp) { Row(verticalAlignment = Alignment.CenterVertically) { Face(p.s("avatar"), p.s("name") ?: "?", 40.dp); Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { T(p.s("name") ?: "", bold = true); Small(if (p.b("online")) "Here now" else "Away", color = if (p.b("online")) P.good else P.muted) }; if (n > 0) Badge { Text("$n") } } } }
-    } }
+        one("h2") { Head("Direct messages") }
+        if (people.isEmpty()) one("alone") { Empty("Nobody else is on the team yet", "Let someone into the admin panel on the site, and you can message them here.", "Open the panel") { ctx.web("https://admin.steamvaluechecker.com") } }
+        many(people, { "p" + it.s("key") }) { p -> val room = "dm:" + listOf(me, p.s("key") ?: "").sorted().joinToString(":"); val n = unread?.i(room) ?: 0; val m = last?.o(room); Panel(onClick = { Nav.open(Page.Room(room, p.s("name") ?: "Someone")) }, pad = 11.dp) { Row(verticalAlignment = Alignment.CenterVertically) { Face(p.s("avatar"), p.s("name") ?: "?", 42.dp); Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { T(p.s("name") ?: "", bold = true); Small((if (p.b("online")) "Here now" else "Away") + (m?.let { ". ${it.s("name")}: ${it.s("body")}" } ?: ""), color = if (p.b("online")) P.good else P.muted, lines = 1) }; if (n > 0) Badge { Text("$n") } } } }
+    }
+    fresh?.let { v -> AlertDialog({ fresh = null }, { TextButton({ fresh = null; go.act { val r = Api.post("/api/admin/chat/channel", obj("name" to v)); l.reload(); r.s("id")?.let { Nav.open(Page.Room(it, "#$it")) } } }, enabled = v.isNotBlank()) { Text("Make it") } }, dismissButton = { TextButton({ fresh = null }) { Text("Cancel") } }, title = { Text("New channel") }, text = { Field(v, { fresh = it.take(24) }, "Name, like giveaways") }) }
+    drop?.let { (id, name) -> AlertDialog({ drop = null }, { TextButton({ drop = null; go.act("It's gone.") { Api.post("/api/admin/chat/channel/delete", obj("id" to id)); l.reload() } }) { Text("Remove", color = P.bad) } }, dismissButton = { TextButton({ drop = null }) { Text("Cancel") } }, title = { Text("Remove #$name?") }, text = { T("Everything said in it is deleted for the whole team.") }) }
+}
+
+/** A clip from the staff chat. It comes with your sign-in, so it's fetched first and played from the phone. */
+@Composable private fun Clip(id: String, close: () -> Unit) { val ctx = LocalContext.current; var file by remember { mutableStateOf<File?>(null) }
+    LaunchedEffect(id) { try { val b = Api.bytes("/api/admin/chat/media?id=$id"); file = withContext(Dispatchers.IO) { File(ctx.cacheDir, "clip").apply { writeBytes(b) } } } catch (e: ApiError) { Say(e.message); close() } }
+    DisposableEffect(id) { onDispose { File(ctx.cacheDir, "clip").delete() } }
+    Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) { Box(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) { val f = file; if (f == null) CircularProgressIndicator() else AndroidView({ c -> VideoView(c).apply { val bar = MediaController(c); bar.setAnchorView(this); setMediaController(bar); setOnPreparedListener { start() }; setOnErrorListener { _, _, _ -> Say("This phone can't play that clip."); close(); true }; setVideoPath(f.path) } }, Modifier.fillMaxWidth())
+        IconButton(close, Modifier.align(Alignment.TopEnd).safeDrawingPadding()) { Icon(Icons.Outlined.Close, "Close", tint = Color.White) } } } }
 
 @Composable fun RoomScreen(id: String) {
     val go = rememberCoroutineScope(); val owner = LocalLifecycleOwner.current; val list = rememberLazyListState(); val msgs = remember(id) { mutableStateListOf<JSONObject>() }; val me = rememberLoad("/api/admin/chat/state").data?.o("me")?.s("key"); var typing by remember { mutableStateOf<List<String>>(emptyList()) }; var err by remember { mutableStateOf<String?>(null) }; var ready by remember { mutableStateOf(false) }
-    var text by rememberSaveable { mutableStateOf("") }; var reply by remember { mutableStateOf<JSONObject?>(null) }; var edit by remember { mutableStateOf<Int?>(null) }; var busy by remember { mutableStateOf(false) }; var tick by remember { mutableIntStateOf(0) }; var told by remember { mutableLongStateOf(0) }; val q = Uri.encode(id)
+    var text by rememberSaveable { mutableStateOf("") }; var reply by remember { mutableStateOf<JSONObject?>(null) }; var edit by remember { mutableStateOf<Int?>(null) }; var busy by remember { mutableStateOf(false) }; var tick by remember { mutableIntStateOf(0) }; var told by remember { mutableLongStateOf(0) }; val q = Uri.encode(id); val ctx = LocalContext.current; var clip by remember { mutableStateOf<String?>(null) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) go.act(null, { busy = it }) {
+        val type = ctx.contentResolver.getType(u) ?: ""
+        val data = try { if (type.startsWith("video/") || type == "image/gif") withContext(Dispatchers.IO) { val size = ctx.contentResolver.openAssetFileDescriptor(u, "r")?.use { it.length } ?: 0; if (size > 30_000_000) throw ApiError(0, "That's too big. Clips can be 30 MB."); ctx.contentResolver.openInputStream(u)?.use { it.readBytes() } ?: throw ApiError(0, "I couldn't open that.") } else shrink(ctx, u) } catch (e: ApiError) { throw e } catch (_: Exception) { throw ApiError(0, "I couldn't open that.") }
+        val m = Api.upload("/api/admin/chat/upload", data).s("id"); Api.post("/api/admin/chat/send", obj("channel" to id, "body" to text.trim(), "media" to m, "reply" to reply?.i("id"))); text = ""; reply = null; tick++ } }
     // edits, reactions and deletes come with the whole page, so that's read again every few rounds
-    LaunchedEffect(id, tick) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { var round = 0; while (true) { try { val whole = round++ % 5 == 0; val r = Api.get("/api/admin/chat/messages?channel=$q&after=" + if (whole) 0 else (msgs.lastOrNull()?.i("id") ?: 0), false); val got = r.list("messages"); if (whole) { if (got.toString() != msgs.toList().toString()) { msgs.clear(); msgs.addAll(got) } } else { val have = msgs.map { it.i("id") }.toSet(); msgs.addAll(got.filter { it.i("id") !in have }) }; typing = r.words("typing"); err = null; ready = true } catch (e: ApiError) { err = e.message }; delay(3000) } } }
+    LaunchedEffect(id, tick) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { var round = 0; while (true) { try { val whole = round++ % 5 == 0; val r = Api.get("/api/admin/chat/messages?channel=$q&after=" + if (whole) 0 else (msgs.lastOrNull()?.i("id") ?: 0), false); val got = r.list("messages"); if (whole) { if (got.toString() != msgs.toList().toString()) { msgs.clear(); msgs.addAll(got) } } else { val have = msgs.map { it.i("id") }.toSet(); msgs.addAll(got.filter { it.i("id") !in have }) }; typing = r.words("typing"); err = null; ready = true } catch (e: ApiError) { err = e.message }; delay(1500) } } }
     LaunchedEffect(msgs.size) { if (msgs.isNotEmpty()) list.animateScrollToItem(msgs.size) }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) { Feed(null, list) { if (err != null) one("err") { Small(err!!, color = P.warn) }; if (ready && msgs.isEmpty()) one("none") { Small("Nothing here yet. Say something.") }
             many(msgs, { it.i("id") }) { m -> val mine = m.s("author") == me; val rx = m.o("reactions"); val media = m.o("media"); val pic = media?.s("id")?.takeIf { media.s("kind") == "image" }?.let { "/api/admin/chat/media?id=$it" }
-                Said(mine, if (mine) null else m.s("name"), m.s("body")?.ifEmpty { null } ?: if (media != null && pic == null) "Sent a clip. Open the panel to watch it." else "", m.l("at"), pic, m.o("reply")?.let { "${it.s("name")}: ${it.s("body")}" }, listOfNotNull(if (m.i("edited") > 0) "edited" else null, rx?.keys()?.asSequence()?.map { k -> "$k ${rx.optJSONArray(k)?.length() ?: 1}" }?.joinToString("  ")?.ifEmpty { null }).joinToString("   ").ifEmpty { null }) { close ->
+                Said(mine, if (mine) null else m.s("name"), m.s("body")?.ifEmpty { null } ?: if (media != null && pic == null) "Sent a clip." else "", m.l("at"), pic, m.o("reply")?.let { "${it.s("name")}: ${it.s("body")}" }, listOfNotNull(if (m.i("edited") > 0) "edited" else null, rx?.keys()?.asSequence()?.map { k -> "$k ${rx.optJSONArray(k)?.length() ?: 1}" }?.joinToString("  ")?.ifEmpty { null }).joinToString("   ").ifEmpty { null }, extra = if (media != null && pic == null) { { Second("Play the clip") { clip = media.s("id") } } } else null) { close ->
                     Row(Modifier.padding(horizontal = 6.dp)) { listOf("👍", "❤️", "😂", "👀", "✅").forEach { e -> TextButton({ close(); go.act { Api.post("/api/admin/chat/react", obj("id" to m.i("id"), "emoji" to e)); tick++ } }, contentPadding = PaddingValues(4.dp), modifier = Modifier.width(46.dp)) { Text(e, fontSize = 20.sp) } } }
                     DropdownMenuItem({ Text("Reply") }, { close(); edit = null; reply = m })
                     if (mine) DropdownMenuItem({ Text("Edit") }, { close(); reply = null; edit = m.i("id"); text = m.s("body") ?: "" })
@@ -166,6 +189,8 @@ private suspend fun shrink(c: Context, u: Uri): ByteArray = withContext(Dispatch
             if (typing.isNotEmpty()) one("typing") { Small(typing.joinToString(" and ") + if (typing.size == 1) " is typing…" else " are typing…") }
         } }
         if (reply != null || edit != null) Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) { Small(if (edit != null) "Editing your message" else "Replying to ${reply?.s("name")}", Modifier.weight(1f), lines = 1); TextButton({ if (edit != null) text = ""; reply = null; edit = null }) { Text("Cancel") } }
-        Composer(text, { text = it.take(1000); val t = System.currentTimeMillis(); if (it.isNotEmpty() && t - told > 3000) { told = t; go.act { try { Api.post("/api/admin/chat/typing", obj("channel" to id)) } catch (_: ApiError) { } } } }, "Write to the team", busy) { go.act(null, { busy = it }) { val e = edit; if (e != null) Api.post("/api/admin/chat/edit", obj("id" to e, "body" to text.trim())) else Api.post("/api/admin/chat/send", obj("channel" to id, "body" to text.trim(), "reply" to reply?.i("id"))); text = ""; reply = null; edit = null; tick++ } }
+        Row(verticalAlignment = Alignment.Bottom) { if (edit == null) IconButton({ pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }, Modifier.padding(start = 6.dp, bottom = 12.dp), enabled = !busy) { Icon(Icons.Outlined.Image, "Send a picture or clip", tint = P.accent) }
+            Box(Modifier.weight(1f)) { Composer(text, { text = it.take(1000); val t = System.currentTimeMillis(); if (it.isNotEmpty() && t - told > 3000) { told = t; go.act { try { Api.post("/api/admin/chat/typing", obj("channel" to id)) } catch (_: ApiError) { } } } }, "Write to the team", busy) { go.act(null, { busy = it }) { val e = edit; if (e != null) Api.post("/api/admin/chat/edit", obj("id" to e, "body" to text.trim())) else Api.post("/api/admin/chat/send", obj("channel" to id, "body" to text.trim(), "reply" to reply?.i("id"))); text = ""; reply = null; edit = null; tick++ } } } }
     }
+    clip?.let { Clip(it) { clip = null } }
 }

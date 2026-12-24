@@ -276,7 +276,8 @@ export function createAdminRoutes(ctx) {
             const dms = db.staffDmRooms(me.key);
             const rooms = [...db.staffChannels().map(c => c.id), ...dms], unread = db.staffUnread(me.key, rooms);
             const latest = {}; for (const c of Object.keys(unread)) { const m = db.lastStaffMsg(c); if (m) latest[c] = { id: m.id, name: m.name, body: String(m.body).slice(0, 140) || "Sent a picture or clip" }; }
-            return { me, channels: db.staffChannels(), people, unread, mentions: db.staffMentions(me.key, me.name, rooms), latest, dmRooms: dms };
+            const last = {}; for (const c of rooms) { const m = db.lastStaffMsg(c); if (m) last[c] = { name: m.name, body: String(m.body).slice(0, 140) || "Sent a picture or clip" }; }
+            return { me, last, channels: db.staffChannels(), people, unread, mentions: db.staffMentions(me.key, me.name, rooms), latest, dmRooms: dms };
         },
         "GET /api/admin/chat/messages": async (req, _b, url) => {
             const s = chatSession(req); const me = chatMe(s); chatSeen(me);

@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import org.json.JSONObject
 
-enum class Tab(val label: String, val icon: ImageVector) { Inbox("Waiting", Icons.Filled.Inbox), All("Everything", Icons.Filled.Forum), Team("Team", Icons.Filled.Groups), Status("Status", Icons.Filled.MonitorHeart) }
+enum class Tab(val label: String, val icon: ImageVector) { Inbox("Waiting", Icons.Filled.Inbox), All("Chats", Icons.Filled.Forum), Team("Staff chat", Icons.Filled.Groups), Status("Status", Icons.Filled.MonitorHeart) }
 
 /** A page opened on top of a tab. */
 sealed interface Page {
