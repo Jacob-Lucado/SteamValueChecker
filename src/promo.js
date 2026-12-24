@@ -45,7 +45,7 @@ export function arcadePromo({ base = null } = {}) {
     const root = base ? String(base).replace(/\/$/, "") : null;
     const e = id => `<:arcade_${id}:${APP_EMOJI[id]}>`;
     const embed = { color: 0x3ddc97, author: { name: "A message from the Steam Value Checker developer" }, title: `${e("arcade")} Game night, right in your voice channel`,
-        description: "**Game Night Arcade** is a Discord Activity built into the bot: 20 games you play together inside a voice call, free for every server. No crowd? Add bots and play on your own.",
+        description: "**Game Night Arcade** is a Discord Activity built into the bot: 21 games you play together inside a voice call, free for every server. No crowd? Add bots and play on your own.",
         fields: [
             { name: `${e("pool8")} 8, 9 and 10-Ball Pool`, value: "A real 3D table with proper spin and physics. Pull back to shoot, and your table color unlocks as you level up.", inline: false },
             { name: `${e("poker")} Texas Hold'em  ·  ${e("blackjack")} Blackjack`, value: "No-limit poker with rising blinds, and Blackjack against the dealer for up to six.", inline: false },

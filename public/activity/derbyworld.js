@@ -5,9 +5,9 @@ import * as T from "./three-0.187-full.js";
 export function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-function canvasTex(w, hh, draw, repeat = true) { const c = document.createElement("canvas"); c.width = w; c.height = hh; draw(c.getContext("2d"), w, hh); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
+export function canvasTex(w, hh, draw, repeat = true) { const c = document.createElement("canvas"); c.width = w; c.height = hh; draw(c.getContext("2d"), w, hh); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
 // what each thing is: r = how wide it is to hit, h = how tall, smash = breaks when you drive through it, roll = rolls (and its radius)
-const PROPS = {
+export const PROPS = {
   dice: { r: 1, h: 2 }, dicered: { r: 1.15, h: 2.3 }, soda: { r: 0.75, h: 2.2 }, sodag: { r: 0.75, h: 2.2 }, sodan: { r: 0.75, h: 2.2 }, mug: { r: 1.2, h: 2.2 }, pad: { r: 1.5, h: 1.1 }, book: { r: 1.6, h: 1 },
   keys: { r: 0.7, h: 2, smash: true, colors: ["#ff3f7f", "#19c8e8", "#ffc61a"] }, keys2: { r: 0.7, h: 0.7, smash: true, colors: ["#27c281", "#e9fff5"] }, domino: { r: 0.6, h: 1.6, smash: true, colors: ["#f6f2e6", "#15171d"] },
   cup: { r: 1, h: 2.8 }, popcorn: { r: 1, h: 2.4 }, tokens: { r: 0.9, h: 1.7 }, stick: { r: 0.9, h: 2.6 }, steel: { r: 1.1, h: 2.2, roll: 1.1 }, pin: { r: 0.5, h: 1.9, smash: true, colors: ["#fbf9f3", "#e02237"] }, ghosty: { r: 0.65, h: 1.4, smash: true, colors: ["#9b6cff", "#ffffff"] },
@@ -19,7 +19,9 @@ export const LOOK = [
   { set: "desk", key: [0xffd2a0, 7.5, [18, 26, -3]], rim: [0x8f6bff, 1.5, [-14, 9, -30]], env: 1.35, room: 0.85, expo: 1.2, lift: [0.018, 0.0, 0.03], gain: [1.03, 1.0, 0.97], sat: 1.1, solid: ["dice", "dicered", "soda", "sodag", "sodan", "mug", "pad", "book"], smash: ["keys", "keys2", "domino"], roller: "dicered", side: ["soda", "mug", "dice", "book", "pad", "sodag", "keys", "sodan"], ramp: ["#17181f", "#ffb01e"], trim: ["#ff3bd0", "#7a5cff", "#22c8ff"], smoke: "#c9a98c", grip: 5.5 },
   { set: "floor", key: [0xffb0e0, 4.2, [-16, 26, -14]], rim: [0x22d8ff, 2.6, [18, 8, -26]], env: 1.5, room: 0.85, expo: 1.18, lift: [0.02, 0.0, 0.05], gain: [1.02, 1.0, 1.04], sat: 1.14, solid: ["cup", "popcorn", "tokens", "stick"], smash: ["pin", "ghosty"], roller: "steel", side: ["popcorn", "cup", "stick", "tokens"], ramp: ["#1a0f45", "#22d8ff"], trim: ["#ff2f92", "#ffc531", "#22d8ff"], smoke: "#a98be0", grip: 6 },
   { set: "fridge", key: [0xf4fbff, 3.4, [-10, 30, -12]], rim: [0xffc08a, 1.4, [10, 8, 26]], env: 0.95, room: 0.7, expo: 1.08, lift: [0.0, 0.012, 0.03], gain: [0.99, 1.0, 1.03], sat: 1.12, solid: ["ice", "cheese", "milk", "carrot", "sauce"], smash: ["egg", "jelly"], roller: "melon", side: ["milk", "carrot", "sauce", "cheese", "ice"], ramp: ["#0b2f6b", "#8fe4ff"], trim: ["#7fe3ff", "#ffffff", "#7fe3ff"], smoke: "#eaf7ff", grip: 2.6 },
-  { set: "pc", key: [0xd6fff4, 3.6, [12, 28, -14]], rim: [0xff3bd0, 2.8, [-18, 7, -22]], env: 1.5, room: 0.9, expo: 1.2, lift: [0.0, 0.02, 0.028], gain: [1.0, 1.02, 1.0], sat: 1.12, solid: ["capac", "chip", "sink", "ram", "fan"], smash: ["bug", "popup"], roller: "steel", side: ["sink", "ram", "capac", "chip"], ramp: ["#101420", "#ff3bd0"], trim: ["#1ef0c0", "#22b8ff", "#ff2fb9"], smoke: "#8fd8cc", grip: 5.5 }
+  { set: "pc", key: [0xd6fff4, 3.6, [12, 28, -14]], rim: [0xff3bd0, 2.8, [-18, 7, -22]], env: 1.5, room: 0.9, expo: 1.2, lift: [0.0, 0.02, 0.028], gain: [1.0, 1.02, 1.0], sat: 1.12, solid: ["capac", "chip", "sink", "ram", "fan"], smash: ["bug", "popup"], roller: "steel", side: ["sink", "ram", "capac", "chip"], ramp: ["#101420", "#ff3bd0"], trim: ["#1ef0c0", "#22b8ff", "#ff2fb9"], smoke: "#8fd8cc", grip: 5.5 },
+  // Desk Derby GP only: the rainbow in space
+  { set: "desk", key: [0xe6e4ff, 4.4, [16, 28, -12]], rim: [0xff5ad0, 2.6, [-18, 6, -24]], env: 1.5, room: 1, expo: 1.18, lift: [0.012, 0.0, 0.04], gain: [1.0, 1.0, 1.04], sat: 1.16, side: ["pad", "dice", "dicered", "keys", "mug", "pad"], ramp: ["#0d0a2a", "#ff4fd8"], trim: ["#ff3b6b", "#ffd23f", "#35f0a0", "#35b8ff", "#b14cff"], smoke: "#d9c8ff", grip: 5.5 }
 ];
 
 export function labelSprite(text, color = "#ffffff") {
@@ -64,9 +66,9 @@ export function makeCourse(wi, len, road = len) {
 // ---- drawing it, a stretch at a time ----
 const CH = 40, WIDE = 36, LANE = 5.6, CAP = 72;
 const tex = (w, hh, fn, repeat) => canvasTex(w, hh, fn, repeat);
-const chev = (a, b) => tex(128, 256, (g, w, hh) => { g.fillStyle = a; g.fillRect(0, 0, w, hh); g.fillStyle = b; for (let i = 0; i < 3; i++) { const y = i * 85.33 + 10; g.beginPath(); g.moveTo(16, y + 52); g.lineTo(64, y + 8); g.lineTo(112, y + 52); g.lineTo(112, y + 72); g.lineTo(64, y + 28); g.lineTo(16, y + 72); g.fill(); } }, true);
+export const chev = (a, b) => tex(128, 256, (g, w, hh) => { g.fillStyle = a; g.fillRect(0, 0, w, hh); g.fillStyle = b; for (let i = 0; i < 3; i++) { const y = i * 85.33 + 10; g.beginPath(); g.moveTo(16, y + 52); g.lineTo(64, y + 8); g.lineTo(112, y + 52); g.lineTo(112, y + 72); g.lineTo(64, y + 28); g.lineTo(16, y + 72); g.fill(); } }, true);
 /** a glowing cord along a line on the ground, its color drifting from one shade to the next */
-function cord(pts, r, colors, glow = 1) {
+export function cord(pts, r, colors, glow = 1) {
   const N = 7, n = pts.length, P = new Float32Array(n * N * 3), Q = new Float32Array(n * N * 3), C = new Uint8Array(n * N * 4), O = new Uint8Array(n * N * 4), V = new Float32Array(n * N * 2).fill(2024 / 2048), I = [], c = new T.Color(), d = new T.Color(), L = colors.map(x => new T.Color(x));
   pts.forEach(([x, y, z, k], i) => { const q = (k ?? i / n) * L.length, a = Math.floor(q) % L.length; c.copy(L[a]).lerp(d.copy(L[(a + 1) % L.length]), q % 1).convertLinearToSRGB(); for (let j = 0; j < N; j++) { const t = j / N * 6.2832, o = i * N + j; P.set([x + Math.cos(t) * r, y + Math.sin(t) * r, z], o * 3); Q.set([Math.cos(t), Math.sin(t), 0], o * 3); C.set([c.r * 255, c.g * 255, c.b * 255, 255], o * 4); O.set([90, 0, glow * 255, 0], o * 4); if (i < n - 1) { const e = i * N + (j + 1) % N; I.push(o, e, o + N, e, e + N, o + N); } } });
   const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(P, 3)); g.setAttribute("normal", new T.BufferAttribute(Q, 3)); g.setAttribute("uv", new T.BufferAttribute(V, 2)); g.setAttribute("tint", new T.BufferAttribute(C, 4, true)); g.setAttribute("orm", new T.BufferAttribute(O, 4, true)); g.setIndex(I); return g;

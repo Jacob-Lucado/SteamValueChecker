@@ -357,10 +357,39 @@ def bug():
     mirror(leg)
 def popup(): box(M("#e9edf8", .3), (0, .9, 0), (1.62, 1.46, .16), .06, seg=3); box(M("#ffffff", .3, 0, .22), (0, .9, .085), (1.54, 1.386, .01), .002, uv=("front", R_["popup"])); box(M("#ffffff", .3, 0, .22), (0, .9, -.085), (1.54, 1.386, .01), .002, uv=("back", R_["popup"])); box(RED, (.66, 1.5, .09), (.16, .16, .04), .02); [box(GRAPH, (x, .1, 0), (.1, .2, .4), .03) for x in (-.5, .5)]
 
+# ---------- Desk Derby GP ----------
+def ibox():
+    G = M("#ffffff", .2, 0, 1); box(M("#9ad8ff", .04, 0, .06, 0, 1), (0, 0, 0), (1.7, 1.7, 1.7), .24, seg=6)
+    for a in range(4): k = len(PARTS); text(M("#ffd23f", .25, 0, .85), "?", 1.55, (0, 0, .34), (0, 0, 0), .16); turned(k, Matrix.Rotation(a * pi / 2, 4, "Y"))
+    for x in (-1, 1):
+        for y in (-1, 1): [box(M("#c58bff", .3, 0, 1), p, z, .018) for p, z in (((x * .79, y * .79, 0), (.07, .07, 1.3)), ((x * .79, 0, y * .79), (.07, 1.3, .07)), ((0, x * .79, y * .79), (1.3, .07, .07)))]
+def gantry():
+    for s in (-1, 1):
+        x = s * 9.6; box(M("#15171d", .4), (x, .5, 0), (2.2, 1, 2.6), .18); [tube(CHROME, [(x + a, .9, b), (x + a, 9.6, b)], .13, 14, curve=0) for a in (-.55, .55) for b in (-.55, .55)]
+        for i in range(7): [tube(CHROME, [(x + a, 1.2 + i * 1.2, b), (x + a2, 2.4 + i * 1.2, b2)], .06, 8, curve=0) for a, b, a2, b2 in ((-.55, .55, .55, .55), (.55, -.55, -.55, -.55), (-.55, -.55, -.55, .55), (.55, .55, .55, -.55))]
+    box(M("#15171d", .3), (0, 9.7, 0), (22.4, 3.3, 1.5), .2)
+    for s in (-1, 1):
+        k = len(PARTS); text(M("#ffffff", .3, 0, .55), "DESK DERBY GP", 2.5, (0, 9.75, .77), (0, 0, 0), .06); [box(M("#ffffff" if (i + j) % 2 else "#0c0e14", .4), (-10.2 + i * .5, 8.85 + j * 2.9 - .35, .765), (.5, .25, .03), 0) for i in range(42) for j in (0, 1)]
+        if s < 0: turned(k, Matrix.Rotation(pi, 4, "Y"))
+    [sph(M("#ffe7a6", .2, 0, 1), (-10.8 + i * 1.2, 11.5, z), .16, seg=14) for i in range(19) for z in (-.5, .5)]
+def cone(): box(M("#ff6a1f", .5), (0, .06, 0), (1.1, .12, 1.1), .05); lathe(M("#ff6a1f", .45), (0, 0, 0), rnd([(.42, .1), (.12, 1.35), (.09, 1.38), (0, 1.38)], .03), 40); [lathe(WHT, (0, 0, 0), [(r1 + .008, y1), (r2 + .008, y2)], 40) for r1, y1, r2, y2 in ((.325, .5, .275, .71), (.21, .98, .165, 1.17))]
+def tyres(): [(lathe(RUB if i % 2 else M("#f5f2ea", .7) if j % 2 else M("#e02237", .6), (x, .3 + i * .56, 0), rnd([(.36, -.26), (.5, -.28), (.74, -.2), (.78, 0), (.74, .2), (.5, .28), (.36, .26)], .08), 36)) for j, x in enumerate((-1.6, 0, 1.6)) for i in range(3)]; tube(M("#e8c21a", .6), [(-2.3, .9, .82), (2.3, .9, .82)], .07, 10, curve=0)
+def trophy():
+    lathe(GOLD, (0, 0, 0), rnd([(0, .9), (.2, .92), (.16, 1.2), (.3, 1.42), (.78, 1.9), (.95, 2.7), (1.02, 2.95), (.96, 2.97), (.86, 2.7), (.68, 2.0), (0, 1.62)], .07, 5), 64, smooth=None); mirror(lambda: tube(GOLD, [(.9, 2.75, 0), (1.5, 2.72, 0), (1.52, 2.1, 0), (.95, 1.75, 0), (.68, 1.78, 0)], .085, 14)); lathe(M("#2a1a12", .2), (0, 0, 0), rnd([(0, 0), (.85, 0), (.85, .3), (.62, .42), (.58, .85), (.3, .95), (0, .95)], .05), 56); box(GOLD, (0, .16, .8), (.9, .2, .12), .02); plate(M("#ffe08a", .2, .8, .3), [((.42 if i % 2 == 0 else .19) * math.sin(i * pi / 5), (.42 if i % 2 == 0 else .19) * math.cos(i * pi / 5)) for i in range(10)], .12, (0, 2.35, .88), (-.1, 0, 0), .025)
+def bubble(): sph(M("#8fe4ff", .02, 0, .05, 0, 1), (0, 0, 0), 1, seg=40)
+def podium(): [(box(M(c, .3), (x, hh / 2, 0), (2.9, hh, 2.9), .12), box(M("#ffffff", .3, 0, .5), (x, hh + .02, 0), (2.5, .05, 2.5), .02), text(WHT, n, 1.3, (x, hh * .5, 1.47), (0, 0, 0), .05)) for x, hh, c, n in ((0, 2.2, "#e0a51a", "1"), (-3.1, 1.6, "#8d99ab", "2"), (3.1, 1.2, "#b06a3a", "3"))]
 SETS = dict(core="wheel0 wheel1 wheel2 wheel3 kart0 kart1 kart2 kart3 kart4 nib_body nib_head nib_fur moss_body moss_head bolt_body bolt_head quill_body quill_head sling0 sling1 sling2 sling3 sling4 pouch coin gem flag shard antenna sign0 sign1 sign2 sign3 sign4",
-    desk="dice dicered soda sodag sodan mug pad book keys keys2 domino", floor="cup popcorn tokens stick steel pin ghosty", fridge="ice cheese milk carrot sauce melon egg jelly", pc="capac chip sink ram fan bug popup steel", extra="rocket magnet")
-NOFLOOR = {"wheel0", "wheel1", "wheel2", "wheel3", "kart0", "kart1", "kart2", "kart3", "kart4", "coin", "gem", "shard", "pouch", "steel", "melon", "antenna", "rocket", "magnet"}
+    desk="dice dicered soda sodag sodan mug pad book keys keys2 domino", floor="cup popcorn tokens stick steel pin ghosty", fridge="ice cheese milk carrot sauce melon egg jelly", pc="capac chip sink ram fan bug popup steel", extra="rocket magnet", lo="kart0_lo kart1_lo kart2_lo kart3_lo kart4_lo wheel0_lo wheel1_lo wheel2_lo wheel3_lo nib_body_lo nib_head_lo moss_body_lo moss_head_lo bolt_body_lo bolt_head_lo quill_body_lo quill_head_lo", gp="ibox gantry cone tyres trophy bubble podium rocket keys2")
+NOFLOOR = {"wheel0", "wheel1", "wheel2", "wheel3", "kart0", "kart1", "kart2", "kart3", "kart4", "coin", "gem", "shard", "pouch", "steel", "melon", "antenna", "rocket", "magnet", "ibox", "bubble"}
+def light(n):
+    """the same model with far fewer triangles, for everyone else's kart"""
+    reset(); globals()[n[:-3]]()
+    for o, _, _ in PARTS:
+        k = len(o.data.polygons)
+        if k > 90: md = o.modifiers.new("d", "DECIMATE"); md.ratio = max(.12, min(.5, 170 / k)); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); o.modifiers.clear(); o.data = me; me.set_sharp_from_angle(angle=math.radians(50))
+    return finish(n, False, dist=.7, ao=14, out={})
 def build(n):
+    if n.endswith("_lo"): return light(n)
     reset(); globals()[n](); return finish(n, n not in NOFLOOR and "_" not in n, dist=.7 if "_" in n or n.startswith(("kart", "wheel")) else 1.6, out={})
 if __name__ == "__main__":
     import os

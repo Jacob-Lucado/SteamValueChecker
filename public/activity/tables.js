@@ -92,6 +92,19 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     }
     return h("div", { class: "screen rrscreen" }, turnHeader(v, "🏃 Relic Rush"), run.el);
   }
+  // ---------- Desk Derby GP: the kart racer, in its own file ----------
+  let gpRun = null;
+  function gpScreen(v, t) {
+    if (!gpRun || gpRun.match !== t.match) {
+      gpRun?.ctl?.destroy?.();
+      const el = h("div", { class: "rr dd" }, h("div", { class: "rr-loading", text: "Laying the track…" }));
+      gpRun = { match: t.match, el, ctl: null }; const mine = gpRun;
+      if (!t.inMatch) el.replaceChildren(h("div", { class: "rr-loading", text: "All eight karts are taken. You'll be in the next one." }));
+      else import("./gp.js").then(m => { if (gpRun === mine) mine.ctl = m.mountGp(el, { h, sfx, match: t.match, token: () => S.session }); })
+        .catch(e => { console.error("[gp]", e); el.replaceChildren(h("div", { class: "rr-loading", text: "Desk Derby GP needs 3D graphics, which this device can't do right now." })); });
+    }
+    return h("div", { class: "screen rrscreen" }, turnHeader(v, "🏁 Desk Derby GP"), gpRun.el);
+  }
   // ---------- Desk Derby: the slingshot kart, in its own file ----------
   let derbyRun = null;
   function derbyScreen(v, t) {
@@ -196,6 +209,7 @@ export function createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverN
     const t = v.turn;
     if (t.kind === "runner") return runnerScreen(v, t);
     if (t.kind === "derby") return derbyScreen(v, t);
+    if (t.kind === "gp") return gpScreen(v, t);
     if (t.kind === "fps") return fpsScreen(v, t);
     if (t.kind === "hop") return hopScreen(v, t);
     if (t.kind === "ice") return iceScreen(v, t);

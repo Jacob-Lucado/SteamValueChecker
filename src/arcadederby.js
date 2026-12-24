@@ -89,6 +89,12 @@ function pay(g, s, m, now) {
     keep(g, s, now);
 }
 
+/** What a finished race in Desk Derby GP adds to the garage. */
+export function payRace(db, id, { place, coins }, now) {
+    if (!db?.putDerbySave) return null; const sv = load(db, id, now), won = Math.round(([260, 200, 160, 130, 105, 85, 70, 60][place - 1] ?? 50) * (1 + sv.income * 0.08)) + Math.min(200, coins) * 4, gems = place === 1 ? 1 : 0;
+    sv.coins += won; sv.gems += gems; try { db.putDerbySave(id, sv, now); } catch { return null; } return { coins: won, gems };
+}
+
 export const derby = {
     name: "Desk Derby", min: 1, max: 8,
     create(players, { rand, now, db = null }) {

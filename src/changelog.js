@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.336", date: "2026-12-23", title: "Desk Derby GP, a kart racer for the Arcade", items: [
+        "**Desk Derby GP:** real kart racing with the Desk Derby crew. Three laps, three races, up to eight karts, and most points takes the Grand Prix.",
+        "**Five circuits:** Desktop Loop, Neon Knot, Freezer Burn, Motherboard Mile and RGB Skyway, a rainbow road in space where half the rails are missing. Everyone votes on where to go next.",
+        "**Drift for speed:** hold a drift through a corner, watch the sparks change color, and let go for a boost. Tricks off ramps, slipstreams and a well-timed start all help too.",
+        "**Six items:** an energy drink, a homing rocket, a keycap to drop behind you, a bubble shield, a tow magnet and a lag spike.",
+        "**Pick your ride:** four drivers, five karts that really do drive differently, and eight colors. Race winnings go to your Desk Derby garage.",
+        "**Works solo or with friends:** bots fill the grid, and anyone who shows up late takes over one of their karts. Plays on phones too.",
+        "**A new weekly prize:** managers can put a game key up for the most Desk Derby GP races won in a week."
+    ] },
     { version: "2026.12.335", date: "2026-12-23", title: "Desk Derby, a new Arcade game", items: [
         "**Desk Derby:** pull back a slingshot and fire a hamster in a kart down a giant gamer's desk. Steer round the dice, hit the ramps, smash towers of keycaps and see how far you get.",
         "**Four worlds:** The Desk, Arcade Floor, Fridge Raid and Inside the PC. Reach a finish line to open the next one. The last road never quite ends.",

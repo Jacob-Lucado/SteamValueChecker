@@ -49,6 +49,7 @@ export const MAX_PRIZES = 10;
 // The weekly game prizes: which game, how its stat adds up over the week (best single game, or the total), and how to say it.
 export const GAME_RULES = {
     runner: { game: "runner", agg: "max", label: "Farthest Relic Rush run this week", short: "farthest run this week", unit: n => `${Number(n).toLocaleString("en-US")} m`, story: n => `ran the **farthest in Relic Rush** this week: **${Number(n).toLocaleString("en-US")} m** in a single run` },
+    gp: { game: "gp", agg: "sum", label: "Most Desk Derby GP races won this week", short: "most Desk Derby GP wins", unit: n => `${Number(n).toLocaleString("en-US")} race${Number(n) === 1 ? "" : "s"}`, story: n => `won the **most Desk Derby GP races** this week: **${Number(n).toLocaleString("en-US")}**` },
     derby: { game: "derby", agg: "max", label: "Farthest Desk Derby run this week", short: "farthest Desk Derby run", unit: n => `${Number(n).toLocaleString("en-US")} m`, story: n => `went the **farthest in Desk Derby** this week: **${Number(n).toLocaleString("en-US")} m** in a single run` },
     crypt: { game: "crypt", agg: "max", label: "Deepest Crypt Crawl run this week", short: "deepest Crypt Crawl run", unit: n => `${Number(n).toLocaleString("en-US")} room${Number(n) === 1 ? "" : "s"}`, story: n => `went the **deepest in Crypt Crawl** this week: **${Number(n).toLocaleString("en-US")} rooms** cleared in a single run` },
     realm: { game: "realm", agg: "sum", label: "Most monsters slain in Blocklands this week", short: "most monsters slain in Blocklands", unit: n => `${Number(n).toLocaleString("en-US")} monster${Number(n) === 1 ? "" : "s"}`, story: n => `slew the **most monsters in Blocklands** this week: **${Number(n).toLocaleString("en-US")}** in all` },
@@ -108,7 +109,7 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
         if (!announce || !prize.winner_id) return;
         const user = `<@${prize.winner_id}>`;
         const story = GAME_RULES[prize.rule]
-            ? `${user} ${GAME_RULES[prize.rule].story(how?.value ?? 0)}. Every ${({ runner: "Relic Rush race", derby: "Desk Derby run", strike: "Voxel Strike match", crypt: "Crypt Crawl run", realm: "Blocklands session" })[prize.rule]} played in this server during the week counted.`
+            ? `${user} ${GAME_RULES[prize.rule].story(how?.value ?? 0)}. Every ${({ runner: "Relic Rush race", derby: "Desk Derby run", gp: "Desk Derby GP race", strike: "Voxel Strike match", crypt: "Crypt Crawl run", realm: "Blocklands session" })[prize.rule]} played in this server during the week counted.`
             : prize.rule === "weekly"
             ? `${user} finished the week as the **top scorer in Game Night Arcade**${how?.points ? ` with **${Number(how.points).toLocaleString("en-US")} points**` : ""}. Every game played in this server since the prize went up counted toward it.`
             : `${user} was the **first to win ${prize.target} Arcade game${prize.target === 1 ? "" : "s"}** in this server since this prize went up.`;
@@ -146,7 +147,7 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
             try {
                 db.addArcadeXp(p.id, p.name, xp, won, today);
                 // the game's own stat rides along: metres for Relic Rush, eliminations for Voxel Strike
-                const stat = game === "runner" || game === "derby" ? p.dist : game === "fps" ? p.kills : game === "crypt" ? p.rooms : null; // Blocklands writes its monster kills down live, as they happen
+                const stat = game === "runner" || game === "derby" ? p.dist : game === "gp" ? p.wins : game === "fps" ? p.kills : game === "crypt" ? p.rooms : null; // Blocklands writes its monster kills down live, as they happen
                 if (guildId) db.logArcade(guildId, p.id, game, p.score, won, t, Number.isFinite(stat) ? stat : null);
             } catch (e) { log(`arcade xp: ${e.message}`); continue; }
             const after = level(p.id);

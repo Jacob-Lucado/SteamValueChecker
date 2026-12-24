@@ -22,13 +22,13 @@ const picture = (u, srgb, repeat = true) => keep("pic:" + u, async () => {
 });
 
 // ---- shared by every material: things far away melt into the room behind them ----
-const U = { room: { value: null }, roomK: { value: 1 }, near: { value: 95 }, far: { value: 215 }, time: { value: 0 }, glow: { value: 5 } };
+const U = { room: { value: null }, roomK: { value: 1 }, near: { value: 95 }, far: { value: 215 }, low: { value: 0.012 }, time: { value: 0 }, glow: { value: 5 } };
 export const world = U;
-const ROOM = "uniform sampler2D uRoom; uniform float uRoomK; uniform float uNear; uniform float uFar;\nvec3 roomAt(vec3 d, float blur){ vec2 q = vec2(atan(d.z, d.x) * .15915494 + .5, acos(clamp(d.y, -1., 1.)) * .31830989); vec3 c = textureLod(uRoom, q, blur).rgb; c *= c; return c * c * uRoomK; }\n";
-const FADE = "{ vec3 dir = normalize((-vViewPosition) * mat3(viewMatrix)); float f = smoothstep(uNear, uFar, length(vViewPosition)); dir.y = max(dir.y, .012); gl_FragColor.rgb = mix(gl_FragColor.rgb, roomAt(dir, 1.6), f * f * .98); gl_FragColor.rgb = min(max(gl_FragColor.rgb, vec3(0.)), vec3(40.)); }\n";
+const ROOM = "uniform sampler2D uRoom; uniform float uRoomK; uniform float uNear; uniform float uFar; uniform float uLow;\nvec3 roomAt(vec3 d, float blur){ vec2 q = vec2(atan(d.z, d.x) * .15915494 + .5, acos(clamp(d.y, -1., 1.)) * .31830989); vec3 c = textureLod(uRoom, q, blur).rgb; c *= c; return c * c * uRoomK; }\n";
+const FADE = "{ vec3 dir = normalize((-vViewPosition) * mat3(viewMatrix)); float f = smoothstep(uNear, uFar, length(vViewPosition)); dir.y = max(dir.y, uLow); gl_FragColor.rgb = mix(gl_FragColor.rgb, roomAt(dir, 1.6), f * f * .98); gl_FragColor.rgb = min(max(gl_FragColor.rgb, vec3(0.)), vec3(40.)); }\n";
 function dress(m, { toy = false, more = null, key = "" } = {}) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uRoom: U.room, uRoomK: U.roomK, uNear: U.near, uFar: U.far, uTime: U.time, uGlow: U.glow, uPaint: m.userData.paint ??= { value: new T.Color(1, 1, 1) } });
+    Object.assign(s.uniforms, { uRoom: U.room, uRoomK: U.roomK, uNear: U.near, uFar: U.far, uLow: U.low, uTime: U.time, uGlow: U.glow, uPaint: m.userData.paint ??= { value: new T.Color(1, 1, 1) } });
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + ROOM + "uniform float uTime; uniform float uGlow; uniform vec3 uPaint;" + (toy ? "varying vec4 vTint; varying vec4 vOrm;" : "")).replace("#include <fog_fragment>", FADE);
     if (toy) {
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 tint; attribute vec4 orm; varying vec4 vTint; varying vec4 vOrm;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTint = tint; vOrm = orm;");
@@ -73,7 +73,7 @@ export function fur(id) {
 }
 
 // ---- rooms ----
-const ROOMS = ["desk", "floor", "fridge", "pc"];
+const ROOMS = ["desk", "floor", "fridge", "pc", "sky"];
 export const loadRoom = i => keep("room:" + i, async () => {
   const [t, raw] = await Promise.all([picture(`${ROOMS[i]}_room.webp`, false), grab(`${ROOMS[i]}_light.bin`, "arrayBuffer")]);
   t.wrapT = T.ClampToEdgeWrapping; const px = new Uint8Array(raw, 4), k = new Float32Array(raw.slice(0, 4))[0], n = px.length / 4, f = new Uint16Array(n * 4), hf = T.DataUtils.toHalfFloat; for (let j = 0; j < n; j++) { const e = 2 ** (px[j * 4 + 3] - 136); f[j * 4] = hf(px[j * 4] * e); f[j * 4 + 1] = hf(px[j * 4 + 1] * e); f[j * 4 + 2] = hf(px[j * 4 + 2] * e); f[j * 4 + 3] = hf(1); }
@@ -100,6 +100,14 @@ export const loadGround = i => keep("ground:" + i, async () => {
   return { lane: mk(lc, ln, lg, S[0], i === 3 ? 1 : 0), side: mk(sc, sn, sg, S[1], i === 3 ? 1 : 0) };
 });
 export const plain = (m, key) => dress(m, { key: "x" + key });
+
+/** the rainbow road: glowing glass tiles, the colors sliding along it */
+export const rainbow = () => dress(new T.MeshPhysicalMaterial({ color: 0x0b0a1e, roughness: 0.2, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.8 }), { key: "rainbow", more: s => {
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vRb;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRb = uv;");
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vRb;\nfloat rh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }").replace("#include <emissivemap_fragment>", `{ vec2 q = vRb * 8., c = floor(q), f = abs(fract(q) - .5), w = fwidth(q); float hue = vRb.x * .9 + vRb.y * .07 - uTime * .09; vec3 col = clamp(abs(fract(hue + vec3(0., .667, .333)) * 6. - 3.) - 1., 0., 1.); col = mix(col, col * col, .5) * vec3(1., .82, 1.1);
+    float far = clamp(1.4 - max(w.x, w.y) * 2.2, 0., 1.), line = max(smoothstep(.5 - .035 - w.x, .5 - .02, f.x), smoothstep(.5 - .035 - w.y, .5 - .02, f.y)) * far, tw = pow(.5 + .5 * sin(uTime * 2.4 + rh(c) * 40.), 14.), wave = pow(.5 + .5 * sin(vRb.y * 1.7 - uTime * 4.), 10.), rimE = smoothstep(.95, 1., abs(vRb.x * 2. - 1.));
+    totalEmissiveRadiance += col * (.34 + .3 * wave + .75 * tw * far + 1.1 * line * (.4 + wave)) + vec3(1.) * rimE * 1.6 + col * line * .25; }`);
+} });
 
 // ---- after the frame: glow, depth of field, speed blur, color ----
 const VS = "varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }";
