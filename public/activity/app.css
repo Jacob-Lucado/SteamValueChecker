@@ -1000,3 +1000,21 @@ button, a, [role="button"], canvas { -webkit-tap-highlight-color: transparent; }
 @media (max-aspect-ratio: 9/10) { .gp-pick.last { bottom: 12px; max-height: 62%; } }
 @media (max-height: 480px) and (min-aspect-ratio: 9/10) { .gp-pick { width: min(430px, 56%); } }
 @media (max-width: 640px) and (orientation: portrait) { .cc-party { width: 168px; } .cc-top { top: 178px; width: 86vw; } .cc-title b { font-size: 26px; } }
+
+/* The 3D card and dice table */
+.t3screen { display: flex; flex-direction: column; height: 100vh; height: 100dvh; box-sizing: border-box; } .t3screen > * { flex: none; }
+.t3screen > .t3 { position: relative; flex: 1 1 0; min-height: 230px; margin: 8px 0; border-radius: 18px; overflow: hidden; background: #0d0a12; box-shadow: 0 18px 44px #0008; }
+.t3canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.t3pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.t3seat { display: grid; justify-items: center; gap: 3px; transition: opacity .3s; } .t3seat.dim { opacity: .5; } .t3seat .splate { background: #100d1ed9; backdrop-filter: blur(6px); }
+.t3seat.turn .splate { border-color: var(--green); box-shadow: 0 0 0 3px #3ddc9744, 0 0 24px #3ddc9766; } .t3seat.won .splate { border-color: var(--gold); box-shadow: 0 0 24px #fbbf2488; } .t3seat.lost .splate { border-color: #f43f5e; box-shadow: 0 0 24px #f43f5e88; }
+.t3num { font: 400 20px/1 Bebas, sans-serif; color: #fff; padding: 4px 10px; border-radius: 99px; background: #0009; white-space: nowrap; pointer-events: none; } .pot3 { color: #ffe08a; font-size: 24px; } .mine3 { font: 800 13px/1.2 Inter, sans-serif; color: #d1fae5; }
+.t3 .bjval { pointer-events: none; }
+.t3bid { display: grid; justify-items: center; gap: 2px; text-align: center; padding: 8px 16px; border-radius: 16px; background: #0009; pointer-events: none; } .t3bid small { color: #fed7aa; white-space: nowrap; } .t3bid strong { font: 400 clamp(26px, 5vmin, 44px)/1 Bebas, sans-serif; white-space: nowrap; }
+.t3 .c4pick { width: clamp(38px, 9.4%, 90px); height: 84%; padding: 0; border: 0; border-radius: 16px; background: none; cursor: pointer; } .c4pick::before { content: ""; position: absolute; left: 50%; top: 0; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; background: #e3203a; box-shadow: 0 0 14px #e3203aaa, inset 0 2px 3px #fff8; animation: c4bob 1.1s ease-in-out infinite; } .c4pick.yellow::before { background: #ffbf1f; box-shadow: 0 0 14px #ffbf1faa, inset 0 2px 3px #fff8; } @keyframes c4bob { 50% { transform: translateY(5px); } } .c4pick:hover { background: linear-gradient(#ffffff2e, #ffffff08); } .c4pick:focus-visible { outline: 3px solid #fff; }
+@media (max-width: 700px) { .t3screen .splate { padding: 4px 9px; } .t3screen .splate b { max-width: 74px; font-size: 12px; } .t3screen .splate span { font-size: 12px; } .t3screen .plog { display: none; } .t3num { font-size: 16px; } .pot3 { font-size: 19px; } }
+@media (max-height: 520px) { .t3screen .plog, .t3screen .pplayers { display: none; } .t3screen > .t3 { margin: 4px 0; min-height: 170px; } .t3screen .actbar { padding: 6px 10px; gap: 5px; } .t3screen .actbar.idle { min-height: 36px; } .t3screen .presets { display: none; } }
+.t3seat .mine3 { background: #04331fd9; font-size: 12px; }
+@media (max-width: 700px), (max-height: 520px) { .t3seat .av { display: none; } .t3seat { gap: 2px; } .t3seat .splate { padding: 3px 9px; border-radius: 11px; } .t3seat .sact { font-size: 11px; padding: 1px 7px; } .t3seat .splate b { font-size: 11.5px; } .t3seat .splate span { font-size: 11.5px; white-space: nowrap; } .t3screen .t3num { padding: 3px 8px; font-size: 15px; } .t3bid { padding: 5px 10px; } .t3bid small { font-size: 11px; } }
+@media (max-width: 700px) { .t3screen > .top .brand { display: none; } .t3screen > .top .where { width: 100%; flex-wrap: wrap; justify-content: center; gap: 6px 10px; } }
+@media (max-height: 520px) { .t3screen .chipicon { width: 44px; height: 44px; font-size: 17px; } .t3screen > .top { margin-bottom: 0; } }

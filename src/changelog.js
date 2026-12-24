@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.338", date: "2026-12-23", title: "Card and dice games moved to a real 3D table", items: [
+        "**Texas Hold'em and Blackjack:** cards are dealt and flipped across a felt table, and your chips stack up, or slide into the pot.",
+        "**Liar's Dice:** leather cups hide everyone's dice until somebody calls it. Then the cups come up and the matching dice turn gold.",
+        "**Connect Four:** a glossy rack with discs that drop, bounce and light up when you win.",
+        "All four fit phones held upright or sideways, and a device without 3D still gets the flat version."
+    ] },
     { version: "2026.12.337", date: "2026-12-23", title: "The Arcade's 3D games got a big graphics upgrade", items: [
         "**One new look for every 3D game:** painted skies, soft shadows, glowing lights, light shafts and proper film color.",
         "**Relic Rush:** a sunset over a sea of clouds, with stone you can almost feel.",

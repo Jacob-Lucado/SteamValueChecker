@@ -719,7 +719,7 @@ mountMenu(h);
 // ---------- the games in their own files ----------
 // The game files read these as they change, never a copy.
 const S = { get guild() { return guild; }, races: () => loadRaces(), get view() { return view; }, get busy() { return busy; }, set busy(v) { busy = v; }, get instance() { return instance; }, get session() { return session; } };
-const { tableScreen, turnScreen } = createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverNow, S });
+const { tableScreen, turnScreen } = createTables({ h, avatar, act, muteBtn, sfx, pmove, api, serverNow, S, redraw: () => { screenKey = ""; if (view) draw(); } });
 const { cue, takePool, poolScreen } = createPool({ h, avatar, act, api, take, toast, muteBtn, serverNow, sfx, S });
 
 // ---------- actions ----------
