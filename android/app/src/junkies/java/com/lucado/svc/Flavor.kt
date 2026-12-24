@@ -15,7 +15,7 @@ object Flavor {
     val display: FontFamily = FontFamily(Font(R.font.bricolage, FontWeight.Bold))
     /** Sale alerts and the rest belong to the Steam Value Checker app. */
     fun mine(c: Context, n: JSONObject) = n.s("type") == "social"
-    suspend fun checked(c: Context) { }
+    suspend fun checked(c: Context) { NowWidget.draw(c, true) }
     fun radio() = Nav.open(Page.Simple("radio", "Radio"))
     fun person(c: Context, slug: String) { if (slug.isNotEmpty()) Nav.open(Page.Person(slug)) }
 }

@@ -1,1 +1,2 @@
-<resources><string name="app_name">Game Junkies</string></resources>
+<resources><string name="app_name">Game Junkies</string>    <string name="widget_name">Playing right now</string>
+</resources>

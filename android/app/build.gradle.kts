@@ -20,7 +20,7 @@ android {
     flavorDimensions += "app"
     productFlavors {
         create("svc") { versionCode = 6; versionName = "1.2.1"; manifestPlaceholders["scheme"] = "svcapp" }
-        create("junkies") { applicationId = "com.lucado.gamejunkies"; versionCode = 1; versionName = "1.0.0"; manifestPlaceholders["scheme"] = "gjapp" }
+        create("junkies") { applicationId = "com.lucado.gamejunkies"; versionCode = 2; versionName = "1.1.0"; manifestPlaceholders["scheme"] = "gjapp" }
     }
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {

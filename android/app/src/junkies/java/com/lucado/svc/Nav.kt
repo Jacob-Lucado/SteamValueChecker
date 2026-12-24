@@ -31,6 +31,7 @@ sealed interface Page {
     data class Squad(val appid: Int, val title: String, val crew: String? = null) : Page
     /** The box for a new post. Quote, reply, game and crew are all optional. */
     data class Write(val parent: Long = 0, val quote: Long = 0, val said: String = "", val appid: Int = 0, val game: String = "", val crew: String? = null) : Page
+    data class Cup(val id: Int) : Page
     data class Simple(val id: String, val title: String) : Page
 }
 

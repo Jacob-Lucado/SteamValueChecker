@@ -112,6 +112,10 @@ fun LazyListScope.posts(p: Paged, query: String, none: Pair<String, String>) {
 @Composable private fun Happened(p: JSONObject) { val d = p.o("data"); val g = p.s("game") ?: "a game"; val id = p.i("appid")
     when (p.s("kind")) {
         "gjsquad" -> { p.s("body")?.let { Rich(it) }; val q = p.o("squad"); if (q != null) SquadCard(q) { } else Small("This squad is over.") }
+        "gjcup" -> { p.s("body")?.let { Rich(it) }; p.o("cup")?.let { CupCard(it) } ?: Small("This cup is gone.") }
+        "gjcupwon" -> { T("🏆  Won ${d?.s("name") ?: "a cup"}", size = 17.sp, bold = true); p.o("cup")?.let { CupCard(it) } }
+        "gjsession" -> { p.s("body")?.let { Rich(it) }; SessionCard(p) }
+        "gjmusic" -> { p.s("body")?.let { Rich(it) }; MusicCard(p) }
         "gjreview" -> { Row(verticalAlignment = Alignment.CenterVertically) { GameChip(id, g) }; Pill(scoreNames[d?.i("score") ?: 0] ?: "", scoreColor(d?.i("score") ?: 0)); p.s("body")?.let { Rich(it) } }
         else -> { val (line, sub) = when (p.s("kind")) { "finished" -> "Finished $g" to "Straight from their Steam"; "rare" -> "Unlocked ${d?.s("name") ?: "a rare trophy"}" to "$g. Only ${d?.s("pct")}% of players have this"; "trophy" -> "Earned the ${d?.s("name") ?: ""} trophy" to "${d?.s("tier") ?: ""} tier"; "gjrun" -> "Started a run: $g" to (mapOf("beat" to "Beat it", "perfect" to "Every achievement", "ten" to "10 more hours")[d?.s("goal")] ?: "") + " by ${day(d?.l("due"))}"; "gjrunwon" -> "Completed a run: $g" to "${d?.s("hours") ?: "0"} hours, ${d?.i("ach") ?: 0} new achievements"; else -> "Did something" to "" }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(P.panel2).clickable(id > 0) { Nav.open(Page.Game(id, g)) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {

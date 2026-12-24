@@ -4,6 +4,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,7 +56,7 @@ import org.json.JSONObject
     Feed(l) { d -> val list = d.list("items").filter { it.s("type") == "social" }; if (list.isEmpty()) one { Empty("All quiet", "Replies, mentions, reposts and new followers show up here.") }
         many(list, { it.i("id") }) { n -> Panel(onClick = n.s("url")?.let { u -> { openLink(ctx, u) } }, pad = 13.dp) { Row { Column(Modifier.weight(1f)) { T(n.s("title") ?: "", bold = !n.b("read"), size = 15.sp); n.s("body")?.let { Small(plain(it), Modifier.padding(top = 3.dp), lines = 4) } }; Small(ago(n.l("at")), Modifier.padding(start = 12.dp)) } } } } }
 
-@Composable fun SquadsScreen() { val l = rememberLoad("/api/junkies/squads"); Feed(l, top = { Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) { Primary("Start a squad") { Nav.open(Page.Squad(0, "")) }; Second("Crews") { Nav.simple("crews", "Crews") } } }) { d -> val all = d.list("squads"); val (mine, rest) = all.partition { it.b("inIt") }
+@Composable fun SquadsScreen() { val l = rememberLoad("/api/junkies/squads"); Feed(l, top = { Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(9.dp)) { Primary("Start a squad") { Nav.open(Page.Squad(0, "")) }; Second("Tonight") { Nav.simple("tonight", "Tonight") }; Second("Cups") { Nav.simple("cups", "Cups") }; Second("Crews") { Nav.simple("crews", "Crews") } } }) { d -> val all = d.list("squads"); val (mine, rest) = all.partition { it.b("inIt") }
     if (mine.isNotEmpty()) { one("h1") { T("You're in", size = 18.sp, bold = true) }; many(mine, { "m" + it.i("id") }) { SquadCard(it) { l.reload() } } }
     if (rest.isNotEmpty()) one("h2") { T(if (mine.isEmpty()) "Looking for people" else "Room for one more", size = 18.sp, bold = true) } else if (mine.isEmpty()) one("e") { Empty("Nobody's looking right now", "Start one. Your followers see it on their timeline.") }
     many(rest, { "s" + it.i("id") }) { SquadCard(it) { l.reload() } } } }

@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.340", date: "2026-12-23", title: "Game Junkies: tonight's game, and cups", items: [
+        "**What are we playing?** Pick who's around and how long you've got, press the button, and it lands on a game you all own, with the reason why. One press asks everyone.",
+        "**Cups:** anyone can run a tournament for up to 32 players or teams. The bracket draws itself, players put in their own scores, and the winner gets a trophy sticker.",
+        "**Recap cards:** post a gaming session from Lucado Booster 1.6, or your music and stream recap from Streamify 2.8, with one button.",
+        "**The Game Junkies app 1.1** has all of it, plus a home screen widget that shows who's playing right now. Get it at /junkies/app."
+    ] },
     { version: "2026.12.339", date: "2026-12-23", title: "Wildbound, in a new light", items: [
         "**Wildbound:** the same pixel art, now lit like a little stage. Cloud shadows drift over the fields, sun falls through the trees, and campfires, lamps and crystals glow.",
         "**Caves are properly dark** now, with a lantern glow around you.",

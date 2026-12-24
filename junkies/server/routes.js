@@ -1,5 +1,6 @@
 // Game Junkies' API. The host site passes in the helpers it already has (ctx) and merges these routes into its table.
 import { CREW_ICONS, stickersOf, SKINS, MOODS, SHELVES, SCORES, LIB_FOR, autoShelf, xpOf, levelOf, mentionsIn, youtubeId, createCatalog, hrs } from "./store.js";
+import { playRoutes } from "./play.js";
 
 const DAY = 86400_000, GOALS = { beat: "Beat it", perfect: "Every achievement", ten: "10 more hours" };
 const id = v => { const n = Number(v); return Number.isInteger(n) && n > 0 && n < 1e10 ? n : null; };
@@ -13,7 +14,7 @@ export function createJunkiesRoutes(ctx) {
     const levels = new Map(); // worked out again every few minutes at most
     const level = who => { const hit = levels.get(who); if (hit && now() - hit.at < 5 * 60_000) return hit.v; const v = levelOf(xpOf(db.gjCounts(who))); levels.set(who, { v, at: now() }); if (levels.size > 5000) levels.clear(); return v; };
     const card = who => { const c = authorCard(who); return { ...c, level: db.gjIsOpen(who) ? level(who).level : null, badge: db.gjPerson(who)?.badge || null, supporter: Boolean(isSupporter(who)) }; };
-    const shape = (items, viewer) => items.map(i => { const { author, slug: _s, guild: _g, via, quote, ...rest } = i, sq = rest.kind === "gjsquad" ? db.gjSquad(rest.data?.squad) : null; return { ...rest, ...(rest.kind === "gjsquad" ? { squad: sq ? squadView(sq, viewer) : null } : {}), own: author === viewer, by: card(author), via: via ? { ...authorCard(via), me: via === viewer } : null, ...(quote !== undefined ? { quote: quote ? shape([quote], viewer)[0] : null } : {}) }; });
+    const shape = (items, viewer) => items.map(i => { const { author, slug: _s, guild: _g, via, quote, ...rest } = i, sq = rest.kind === "gjsquad" ? db.gjSquad(rest.data?.squad) : null; return { ...rest, ...(rest.kind === "gjsquad" ? { squad: sq ? squadView(sq, viewer) : null } : {}), ...(rest.kind === "gjcup" || rest.kind === "gjcupwon" ? { cup: play.cupView(rest.data?.cup, viewer) } : {}), own: author === viewer, by: card(author), via: via ? { ...authorCard(via), me: via === viewer } : null, ...(quote !== undefined ? { quote: quote ? shape([quote], viewer)[0] : null } : {}) }; });
     const link = p => `/junkies/post/${p}`;
 
     // ---- the owner's switches, kept in one place
@@ -110,7 +111,7 @@ export function createJunkiesRoutes(ctx) {
             return v;
         });
     }
-    const sweep = setInterval(() => { try { for (const who of new Set(db.gjRunsLive(500).map(r => r.discord_id))) settle(who); db.gjPrune(); } catch (e) { log(`[junkies] ${e.message}`); } }, 60 * 60_000); sweep.unref?.();
+    const sweep = setInterval(() => { try { for (const who of new Set(db.gjRunsLive(500).map(r => r.discord_id))) settle(who); db.gjPrune(); db.gjCupsPrune(); } catch (e) { log(`[junkies] ${e.message}`); } }, 60 * 60_000); sweep.unref?.();
 
     // ---- the daily: one game a day, the same for everyone
     const dayNo = () => Math.floor((now() - 5 * 3600_000) / DAY); // turns over at midnight Eastern
@@ -155,11 +156,23 @@ export function createJunkiesRoutes(ctx) {
         if (t.getUTCDay() === 0 && t.getUTCHours() >= 18 && !db.getMeta(wk)) { db.setMeta(wk, "1"); for (const who of db.gjJoined()) { const w = db.gjWeek(who); if (w.minutes >= 60) notifySocial(who, { title: "Your week in games is ready", body: `${hrs(w.minutes)} played${w.games[0] ? `, mostly ${w.games[0].title}` : ""}`, url: "/junkies/week" }); } }
     } catch (e) { log(`[junkies] ${e.message}`); } }, 60_000); nudge.unref?.();
 
+    const play = playRoutes(ctx, { read, write, card, cat, id, line, joined, crewOf, mainHours, gamesOf, isGame });
+    /** A recap card posted straight from Lucado Booster or Streamify, for someone who's already signed in there. */
+    function shareFromApp(userId, kind, body) {
+        const s = { userId, user: { id: userId } }; if (!db.gjPerson(userId) || !db.getUser(userId)?.profile_public) throw new HttpError(403, "Pick your name on Game Junkies first, then you can post."); if (db.isSocialBanned(userId)) throw new HttpError(403, "Posting is turned off for your account."); if (!socialWrite.hit("u" + userId).ok) throw new HttpError(429, "Slow down a little."); if (!settings().posting) allowed(s, "");
+        const t = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n), n = (v, max) => { const q = Math.round(Number(v)); return Number.isFinite(q) && q >= 0 && q <= max ? q : null; }, list = (v, k, max) => (Array.isArray(v) ? v : []).slice(0, k).map(q => n(q, max)).filter(q => q !== null), say = body.text ? line(s, body.text, 280, "Post") : "";
+        const last = shared.get(userId); if (last && now() - last < 60_000) throw new HttpError(429, "One a minute is plenty."); let data, appid = null, game = null;
+        if (kind === "session") { game = t(body.title, 100); data = { minutes: n(body.minutes, 2880), fps: n(body.fps, 2000), low: n(body.low, 2000), stutters: body.stutters == null ? null : n(body.stutters, 9999), temp: n(body.temp, 130), line: list(body.line, 80, 2000), gpu: t(body.gpu, 60), cpu: t(body.cpu, 60) }; appid = id(body.appid); if (!game || !(data.minutes > 0)) throw new HttpError(400, "There's nothing to post yet."); allowed(s, game); }
+        else { data = { title: t(body.title, 80), when: t(body.when, 60), nums: (Array.isArray(body.nums) ? body.nums : []).slice(0, 4).map(q => [t(q?.[0], 12), t(q?.[1], 24)]).filter(q => q[0] && q[1]), top: (Array.isArray(body.top) ? body.top : []).slice(0, 5).map(q => ({ t: t(q?.t, 100), a: t(q?.a, 80), n: n(q?.n, 1e6), c: /^https:\/\/[^\s"'<>]{5,300}$/.test(q?.c ?? "") ? q.c : "" })).filter(q => q.t) }; if (!data.title || !data.top.length) throw new HttpError(400, "There's nothing to post yet."); allowed(s, [data.title, ...data.top.map(q => `${q.t} ${q.a}`)].join(" ")); }
+        shared.set(userId, now()); if (shared.size > 5000) shared.clear(); return { url: link(db.gjAppPost(userId, kind === "session" ? "gjsession" : "gjmusic", { appid, game, body: say, data })) };
+    }
+    const shared = new Map();
+
     const boss = req => { if (!isOwner(session(req))) throw new HttpError(403, "Only the owner can open this."); };
     /** A review's post and the review itself go together. */
     const remove = it => { if (it.kind === "gjreview") db.gjUnrate(it.discord_id, Number(it.ref)); db.deleteItem(it.id); if (settings().featured === it.id) saveSettings({ featured: null }); };
     return {
-        rightNow, squadsOf, cat, daily, // the page server uses these for the picture of the day and the link previews
+        rightNow, squadsOf, shareFromApp, cat, daily, // the page server uses these for the picture of the day and the link previews
         routes: {
             "GET /api/junkies/me": async req => {
                 const s = softSession(req);
@@ -284,6 +297,7 @@ export function createJunkiesRoutes(ctx) {
                 return { tags: db.gjTrends(6), games: db.trendingGames(now() - 7 * DAY, 6).map(g => ({ appid: g.appid, title: g.game, posts: g.posts, people: g.people })), playing: playing.map(g => ({ appid: g.appid, title: g.title, people: g.people })), people: people.slice(0, 4), runs, squads: db.gjSquads({ limit: 3 }).map(q => squadView(q, me)), online: me ? db.gjOnline(me).map(card) : [], now: here };
             },
 
+            ...play.routes,
             // ---- squads
             "GET /api/junkies/squads": async (req, _b, url) => { const me = read(req), c = url.searchParams.get("crew") ? crewOf(url.searchParams.get("crew")) : null; return { squads: db.gjSquads({ crew: c?.id ?? null, appid: id(url.searchParams.get("game")) }).filter(q => !me || !db.blockedEither(me, q.host_id)).map(q => squadView(q, me)) }; },
             "GET /api/junkies/squad": async (req, _b, url) => { const me = read(req), q = db.gjSquad(id(url.searchParams.get("id"))); if (!q) throw new HttpError(404, "That squad is over."); return { squad: squadView(q, me) }; },
@@ -531,10 +545,11 @@ export function createJunkiesRoutes(ctx) {
                 if (body.action === "delete") remove(it); else if (body.action === "hide" || body.action === "show") db.gjHide(it.id, body.action === "hide"); else throw new HttpError(400, "Pick what to do.");
                 return { done: true };
             },
-            "GET /api/admin/junkies/groups": async (req, _b, url) => { boss(req); return { crews: db.gjCrews({ q: (url.searchParams.get("q") ?? "").slice(0, 40).replace(/[%_]/g, ""), limit: 100 }).map(crewCard), squads: db.gjSquads({ limit: 100 }).map(q => squadView(q, null)) }; },
+            "GET /api/admin/junkies/groups": async (req, _b, url) => { boss(req); return { crews: db.gjCrews({ q: (url.searchParams.get("q") ?? "").slice(0, 40).replace(/[%_]/g, ""), limit: 100 }).map(crewCard), squads: db.gjSquads({ limit: 100 }).map(q => squadView(q, null)), cups: db.gjCups({ limit: 100 }).map(c => play.cupView(c.id, null)) }; },
             "POST /api/admin/junkies/group": async (req, body) => {
                 boss(req);
                 if (body.crew) { const c = db.gjCrew(String(body.crew)); if (!c) throw new HttpError(404, "That crew is gone."); db.gjCrewDrop(c.id); }
+                else if (body.cup) { const c = db.gjCup(id(body.cup)); if (!c) throw new HttpError(404, "That cup is gone."); db.gjCupState(c.id, "off"); db.gjCupUnpost(c.id); }
                 else { const q = db.gjSquad(id(body.squad)); if (!q) throw new HttpError(404, "That squad is gone."); db.gjSquadClose(q.id); }
                 return { closed: true };
             },
