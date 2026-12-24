@@ -15,10 +15,10 @@ export function derbyStore({ run, get }) {
 }
 
 export const WORLDS = [
-    { id: "desk", name: "The Desk", len: 1000 },
-    { id: "floor", name: "Arcade Floor", len: 1800 },
-    { id: "fridge", name: "Fridge Raid", len: 2100 },
-    { id: "pc", name: "Inside the PC", len: 3000, road: 9000 } // past the finish the road keeps going, so there's always a farther run
+    { id: "desk", name: "The Desk", len: 1200 },
+    { id: "floor", name: "Arcade Floor", len: 2200 },
+    { id: "fridge", name: "Fridge Raid", len: 3000 },
+    { id: "pc", name: "Inside the PC", len: 4000, road: 9000 } // past the finish the road keeps going, so there's always a farther run
 ];
 export const DRIVERS = { nib: 0, moss: 6, bolt: 10, quill: 15 }; // price in gems
 const PAINTS = 8, TOP = 25;

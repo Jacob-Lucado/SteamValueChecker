@@ -151,7 +151,7 @@ export function createMusicRoutes(ctx) {
         "GET /api/music/stations": async (req, _b, url) => {
             const s = session(req);
             if (!music) throw new HttpError(503, "Music isn't available on this bot right now.");
-            musicMember(s, url.searchParams.get("guild"));
+            if (url.searchParams.has("guild")) musicMember(s, url.searchParams.get("guild")); // the phone apps play stations on their own, no server needed
             cooldown(s.userId, "musicstations");
             return { categories: CATEGORIES.map(([id, name]) => ({ id, name })), stations: stations ? (await stations.working()).map(t => ({ title: t.title, genre: t.genre, cat: t.cat ?? "", url: t.url, name: t.title })) : [] };
         },

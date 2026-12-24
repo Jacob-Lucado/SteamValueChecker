@@ -41,7 +41,7 @@ function makeSling(t) {
 
 export function mountDerby(host, { h, sfx, clock, getGame, report }) {
   const G0 = getGame(), client = document.body.dataset.client || "";
-  const ic = (k, cls = "") => { const f = { sling: () => "sling" + tier(sv.sling), kart: () => "kart" + tier(sv.kart), income: () => "coins" }[k]?.() ?? k; return h("img", { class: "dd-ic " + cls, src: `./art/derby-${f}.webp`, alt: "", draggable: "false" }); };
+  const ic = (k, cls = "") => { const f = { sling: () => "sling" + tier(sv.sling), kart: () => `kart${tier(sv.kart)}p${sv.paint}`, income: () => "coins" }[k]?.() ?? k; return h("img", { class: "dd-ic " + cls, src: `./art/derby-${f}.webp`, alt: "", draggable: "false" }); };
   const canvas = document.createElement("canvas"); canvas.className = "rr-canvas";
   const coinsEl = h("b"), gemsEl = h("b"), bank = h("div", { class: "dd-bank" }, h("span", {}, ic("coin"), coinsEl), h("span", {}, ic("gem"), gemsEl));
   const distEl = h("b", { class: "dd-dist" }), pops = h("div", { class: "dd-pops", "aria-live": "polite" });
@@ -60,7 +60,7 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.toneMapping = T.NoToneMapping; renderer.outputColorSpace = T.SRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(58, 1, 0.2, 900), shot = art.makeCamera(renderer, scene, camera); scene.fog = new T.Fog(0, 1, 2);
-  const sun = new T.DirectionalLight(0xffffff, 3), rim = new T.DirectionalLight(0xffffff, 1.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 34, bottom: -16, near: 1, far: 90 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3;
+  const sun = new T.DirectionalLight(0xffffff, 3), rim = new T.DirectionalLight(0xffffff, 1.5); sun.castShadow = true; sun.shadow.mapSize.setScalar(matchMedia("(pointer: coarse)").matches ? 1536 : 2048); Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 34, bottom: -16, near: 1, far: 90 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3;
   scene.add(sun, sun.target, rim, rim.target);
   const pmrem = new T.PMREMGenerator(renderer); let envs = {};
   const loading = h("div", { class: "dd-load" }, h("b", { text: "Desk Derby" }), h("span", {}, h("i"))); hud.append(loading); const loadBar = loading.querySelector("i");
@@ -119,7 +119,7 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
   function sync(t) {
     if (!t.you) return; you = t.you; sv = you.save;
     if (mode === "garage") { if (wi !== sv.world) setWorld(sv.world); else outfit(); }
-    const k = JSON.stringify([sv.coins, sv.gems, sv.sling, sv.kart, sv.income, sv.rocket, sv.magnet, sv.world, sv.open, sv.driver, sv.paint, sv.best, you.missions]);
+    const k = JSON.stringify([sv.coins, sv.gems, sv.sling, sv.kart, sv.income, sv.rocket, sv.magnet, sv.world, sv.open, sv.paint, sv.driver, sv.paint, sv.best, you.missions]);
     if (k !== sig) { sig = k; coinsEl.textContent = n(sv.coins); gemsEl.textContent = n(sv.gems); drawGarage(); if (panel.firstChild) openPanel(panel.dataset.k); }
     if (t.you.last && t.you.last.n !== shownRun && mode === "end") { shownRun = t.you.last.n; drawEnd(t.you.last); }
   }
@@ -127,9 +127,12 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
   // ---- the garage ----
   const can = c => c && (c.coins ? sv.coins >= c.coins : sv.gems >= c.gems);
   const costEl = c => (c ? h("span", { class: "dd-cost" }, ic(c.coins ? "coin" : "gem"), n(c.coins ?? c.gems)) : h("span", { class: "dd-cost", text: "Maxed" }));
+  let buying = false;
   async function buy(what) {
-    const was = { s: tier(sv.sling), k: tier(sv.kart) }, had = sv[what]; const t = await say({ type: "dd-buy", what }); if (!t || (typeof had === "number" && t.you.save[what] === had)) return;
-    sfx?.sample("item_equip", { vol: 0.7 }); spray(0, K.y + 1.4, 0, 18, ["#ffd23f", "#ffffff", "#4dd8ff"], { up: 7, out: 3, size: 0.16, life: 0.7 }); tuck = 1;
+    const c = you.cost[what]; if (!can(c)) { sfx?.sample("synth_error", { vol: 0.35 }); pop(c?.gems ? "Not enough gems yet" : "Not enough coins yet", "bad"); return; }
+    if (buying) return; buying = true; const was = { s: tier(sv.sling), k: tier(sv.kart) }; if (c.coins) coinsEl.textContent = n(sv.coins - c.coins); else gemsEl.textContent = n(sv.gems - c.gems); garage.querySelector(".dd-up." + what)?.classList.add("bought");
+    sfx?.sample("item_equip", { vol: 0.7 }); spray(0, K.y + 1.4, 0, 18, ["#ffb400", "#ffffff", "#4dd8ff"], { up: 7, out: 3, size: 0.14, life: 0.7, hot: 3 }); tuck = 1;
+    const t = await say({ type: "dd-buy", what }); buying = false; if (!t) { sig = ""; const g = getGame(); if (g) sync(g); return; }
     if (tier(sv.sling) > was.s) { pop(`New slingshot: ${SLINGS[tier(sv.sling)]}`, "big"); sfx?.sample("vibraphone_level_complete", { vol: 0.6 }); }
     if (tier(sv.kart) > was.k) { pop(`New kart: ${KARTS[tier(sv.kart)]}`, "big"); sfx?.sample("vibraphone_level_complete", { vol: 0.6 }); }
   }
@@ -171,7 +174,7 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
     sfx?.sample(r.record || r.finished ? "vibraphone_level_complete" : "coin_collect", { vol: 0.7 });
     if (r.record || r.finished) for (let i = 0; i < 3; i++) spray(K.x + (i - 1) * 2, K.y + 3, -K.s, 26, ["#ff4fa3", "#4dd8ff", "#ffd23f", "#3ddc97", "#b14cff"], { up: 11, out: 5, size: 0.24, life: 2, grav: 9 });
   }
-  function next() { if (mode !== "end" || !card.firstChild) return; card.replaceChildren(); setMode("garage"); drawGarage(); if (wi !== sv.world) setWorld(sv.world); else { outfit(); toStart(); } }
+  function next() { if (mode !== "end" || !card.firstChild) return; card.replaceChildren(); setMode("garage"); drawGarage(); if (wi !== sv.world) setWorld(sv.world); else { outfit(); toStart(); snap = true; } }
 
   // ---- a run ----
   function launch() {
@@ -190,18 +193,19 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
     const st = Math.max(-1, Math.min(1, steerBy + (keyR ? 1 : 0) - (keyL ? 1 : 0))); K.steer += (st - K.steer) * Math.min(1, dt * 10);
     const want = -K.steer * Math.min(0.62, 14 / Math.max(14, K.v) * 0.75); K.yaw += (want - K.yaw) * Math.min(1, dt * (K.ground ? L.grip : 1.6));
     if (rocketOn && K.fuel > 0) { K.fuel -= dt; K.v += 22 * dt; const z = -K.s + 1.5; for (let q = 0; q < 2; q++) puff(K.x + (Math.random() - 0.5) * 0.3, K.y + 0.55, z + 0.2, Math.random() < 0.5 ? "#ff7a1f" : "#ffd27a", { size: 0.5, life: 0.22, a: 0.9, vz: 9, vy: 0.4, grow: 0.8, hot: 5, wide: 0.6 }); if (Math.random() < dt * 40) puff(K.x, K.y + 0.6, z + 0.8, "#8a8f9c", { size: 0.8, life: 0.8, a: 0.3, vz: 4, grow: 2.5 }); if (Math.random() < dt * 9) sfx?.sample("fire_lighting", { vol: 0.35, rate: 1.4 }); }
-    if (K.ground) K.v -= (drag + K.v * K.v * 0.0006) * dt; else K.v -= 0.5 * dt;
+    if (K.ground) K.v -= (drag + K.v * K.v * 0.0006 + Math.max(0, 9 - K.v) * 0.55) * dt; else K.v -= 0.5 * dt;
     K.v = Math.min(96, Math.max(0, K.v)); K.s += K.v * Math.cos(K.yaw) * dt; K.x -= K.v * Math.sin(K.yaw) * dt;
     const sd = Math.max(0, Math.abs(K.x) - 5.5); if (sd && K.ground) K.x -= Math.sign(K.x) * sd * 1.6 * dt; if (Math.abs(K.x) > course.HALF) { K.x = Math.sign(K.x) * course.HALF; K.yaw *= 0.4; K.v *= 1 - dt * 0.8; }
     const g1 = course.ground(K.s, K.x), was = K.ground;
     if (K.ground) K.v = Math.max(0, K.v - Math.max(-12, Math.min(12, (course.H(K.s, K.x) - course.H(s0, K.x)) / Math.max(0.01, K.s - s0) * 13)) * dt * (K.s > s0 ? 1 : 0));
     // the lip of a ramp gives you a little kick, up and forward
     if (K.ground && K.v > 6 && course.rampAt(s0, K.x) > 0 && course.ramps.some(q => s0 <= q.s1 && K.s > q.s1 && Math.abs(K.x - q.x) < q.w / 2)) { K.vy = Math.max(K.vy, 0) + 3.2; K.v += 2; K.ground = false; sfx?.sample("whoosh_1", { vol: 0.5, rate: 1.15 }); for (let q = 0; q < 6; q++) puff(K.x + (Math.random() - 0.5) * 1.6, K.y + 0.1, -K.s + 0.8, L.smoke, { size: 0.6, life: 0.5, a: 0.3 }); }
+    const onRamp = K.ground && course.rampAt(K.s, K.x) > 0; if (onRamp && K.v < 15) K.v += 16 * dt; // a slow kart still makes it over
     K.vy -= 17 * dt; K.y += K.vy * dt;
     if (K.y <= g1 + 0.001) { if (!was) { const hit = -K.vy + (g1 - g0) / dt; if (K.air > 0.45) { pop(`${K.air.toFixed(1)}s of air`); sfx?.sample("land_in_dirt", { vol: 0.7 }); shake = Math.min(0.6, hit * 0.03); for (let q = 0; q < 12; q++) puff(K.x + (Math.random() - 0.5) * 2, g1 + 0.2, -K.s + Math.random() * 1.6, L.smoke, { size: 0.9, life: 0.7, a: 0.4, wide: 2.4 }); } R.air += K.air > 0.25 ? K.air : 0; K.air = 0; tuck = 0.7; } K.y = g1; K.vy = Math.min(26, (g1 - g0) / dt); K.ground = true; }
     else if (K.y > g1 + 0.12) { K.ground = false; K.air += dt; } else K.ground = was;
     if (!K.ground && K.air === 0) K.air = dt;
-    const pad = K.ground && course.padAt(K.s, K.x); if (pad && !R.pads.has(pad)) { R.pads.add(pad); K.v += Math.max(3.5, 9 - K.v * 0.1); pop("Boost!", "boost"); sfx?.sample("whoosh_1", { vol: 0.8, rate: 1.3 }); shake = 0.25; }
+    const pad = K.ground && course.padAt(K.s, K.x); if (pad && !R.pads.has(pad)) { R.pads.add(pad); K.v = Math.max(K.v + Math.max(3, 8 - K.v * 0.12), 13 + sv.kart * 0.1); pop("Boost!", "boost"); sfx?.sample("whoosh_1", { vol: 0.8, rate: 1.3 }); shake = 0.25; }
     touch(s0); if (K.ground && K.v > 9 && Math.random() < dt * (26 + Math.abs(K.steer) * 60)) puff(K.x + (Math.random() < 0.5 ? -0.85 : 0.85), K.y + 0.16, -K.s + 1.1, L.smoke, { size: 0.42, life: 0.55, a: 0.16 + Math.abs(K.steer) * 0.22, vy: 0.5 }); mark();
     if (K.s >= course.len && !R.done) { R.done = true; pop("Finish!", "big"); sfx?.play("win"); }
     if (R.done && course.road === course.len) K.v *= 1 - dt * 1.6;
@@ -224,7 +228,7 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
       if (!it.r) continue; const dx = K.x - it.x, low = K.y < course.H(it.s, it.x) + it.h - 0.15, edge = it.r + 0.75, inS = it.s + it.r * 0.8 >= s0 - 0.6 && it.s - it.r * 0.8 <= K.s + 0.9;
       if (inS && low && Math.abs(dx) < edge) {
         if (it.smash) { it.gone = it.passed = true; R.smash++; K.v *= 0.985; shake = Math.max(shake, 0.16); sfx?.sample(["crunch_quick", "pop_2", "wood_small_drop"][R.smash % 3], { vol: 0.6, rate: 0.95 + Math.random() * 0.2 }); spray(it.x, course.H(it.s, it.x) + 0.8, -it.s, 12, it.colors, { up: 7, out: 4, size: 0.42, life: 1.1, fz: -K.v * 0.5 }); puff(it.x, course.H(it.s, it.x) + 0.7, -it.s, "#ffffff", { size: 1.4, life: 0.35, a: 0.3, vz: -K.v * 0.4 }); if (R.smash % 5 === 0) pop(`${R.smash} smashed`); }
-        else { it.passed = true; const face = 1 - Math.abs(dx) / edge, cut = Math.min(0.9, 0.86 - face * 0.55 + tough * 0.012); K.v *= cut; K.x += Math.sign(dx || 1) * (edge - Math.abs(dx)) * 0.85; K.yaw = -Math.sign(dx || 1) * 0.35; K.vy = 2.5 + face * 3; K.y += 0.05; K.wob = 1; shake = 0.35 + face * 0.6; sfx?.sample(face > 0.5 ? "impact_heavy_dull" : "harsh_thud", { vol: 0.8 }); spray(it.x + Math.sign(dx) * it.r, K.y + 0.8, -it.s, 12, ["#ffffff", "#ffd23f", ...dust()], { up: 5, out: 4, size: 0.22, life: 0.6 }); if (face > 0.5) pop("Ouch", "bad"); }
+        else { it.passed = true; const face = 1 - Math.abs(dx) / edge, cut = Math.min(0.92, 0.87 - face * 0.44 + tough * 0.012); K.v *= cut; K.x += Math.sign(dx || 1) * (edge - Math.abs(dx)) * 0.85; K.yaw = -Math.sign(dx || 1) * 0.35; K.vy = 2.5 + face * 3; K.y += 0.05; K.wob = 1; shake = 0.35 + face * 0.6; sfx?.sample(face > 0.5 ? "impact_heavy_dull" : "harsh_thud", { vol: 0.8 }); spray(it.x + Math.sign(dx) * it.r, K.y + 0.8, -it.s, 12, ["#ffffff", "#ffd23f", ...dust()], { up: 5, out: 4, size: 0.22, life: 0.6 }); if (face > 0.5) pop("Ouch", "bad"); }
       } else if (K.s > it.s + it.r + 0.5) { it.passed = true; if (!it.smash && low && Math.abs(dx) < edge + 0.9 && K.v > 12) { R.near++; pop("Close one!", "near"); sfx?.sample("swipe", { vol: 0.4 }); } }
     }
   }
@@ -271,10 +275,10 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
   // steps the picture down by itself when a device can't keep up, and never back up in the middle of things
   let step = matchMedia("(pointer: coarse)").matches ? 1 : 0, slowFor = 0, ratio = 0;
   function pace(ms) {
-    if (!ready || document.hidden || ms > 250) return; slowFor = Math.max(0, slowFor + (ms > 24 ? ms : -ms * 1.5)); if (slowFor > 1800 && step < 4) { step++; slowFor = 0; ratio = 0; }
+    if (!ready || document.hidden || ms > 250) return; slowFor = Math.max(0, slowFor + (ms > 21 ? ms : -ms * 1.5)); if (slowFor > 1800 && step < 4) { step++; slowFor = 0; ratio = 0; }
     const want = renderer.getPixelRatio(); if (ratio && want !== ratio) ratio = 0; if (!ratio) { const base = Math.min(2, window.devicePixelRatio || 1) * ({ low: 0.6, medium: 0.8, custom: settings.scale }[settings.quality] ?? 1); ratio = Math.max(0.5, base * [1, 0.85, 0.7, 0.62, 0.5][step]); renderer.setPixelRatio(ratio); ratio = renderer.getPixelRatio(); }
   }
-  function paint() { if (!ready) return; const low = step > 2 || settings.quality === "low" || (settings.quality === "custom" && settings.scale < 0.7); shot.draw({ focus: camera.position.distanceTo(kart.g.position), speed: mode === "run" ? Math.max(0, Math.min(1, (K.v - 26) / 46)) : 0, time: performance.now() / 1000, rich: !low, spread: mode === "garage" || mode === "end" ? 1 : 0.42 }); }
+  function paint() { if (!ready) return; const low = step > 2 || settings.quality === "low" || (settings.quality === "custom" && settings.scale < 0.7); shot.draw({ focus: camera.position.distanceTo(kart.g.position), speed: mode === "run" ? Math.max(0, Math.min(1, (K.v - 26) / 46)) : 0, time: performance.now() / 1000, rich: !low, light: step > 0, spread: mode === "garage" || mode === "end" ? 1 : 0.42 }); }
   function tick(dt, now) {
     const g = getGame(); if (!g) return;
     if (!g.you) { if (!joined) { joined = true; say({ type: "dd-join" }).then(() => setTimeout(() => { joined = false; }, 4000)); } return; }
@@ -285,7 +289,7 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
     if (mode === "garage") { K.s += (0 - K.s) * Math.min(1, dt * 10); K.x += (0 - K.x) * Math.min(1, dt * 10); K.yaw *= 1 - Math.min(1, dt * 10); K.y = course.ground(K.s, K.x); }
     world.update(Math.max(0, K.s), t); crowd(g, dt); moveBits(dt);
     // the kart sits on the slope, leans into turns and bounces when it lands
-    const z = -K.s, f = 0.9, pitch = K.ground ? Math.atan2(course.ground(K.s + f, K.x) - course.ground(K.s - f, K.x), 2 * f) : Math.max(-0.5, Math.min(0.5, K.vy * 0.03)), roll = K.ground ? Math.atan2(course.ground(K.s, K.x + 0.8) - course.ground(K.s, K.x - 0.8), 1.6) : 0;
+    const z = -K.s, f = 0.9, pitch = K.ground ? Math.atan2(course.ground(K.s + f, K.x) - course.ground(K.s - f, K.x), 2 * f) : Math.max(-0.5, Math.min(0.5, K.vy * 0.03)), roll = K.ground ? Math.atan2(course.H(K.s, K.x + 0.8) - course.H(K.s, K.x - 0.8), 1.6) : 0;
     bankV += ((K.steer * Math.min(1, K.v / 20) * 0.22) - bankV) * Math.min(1, dt * 8); tuck = Math.max(0, tuck - dt * 3); K.wob = Math.max(0, K.wob - dt * 1.6);
     kart.g.position.set(K.x, K.y + (kart.hover ? 0.18 + Math.sin(t * 4) * 0.05 : 0), z); kart.g.rotation.order = "YXZ"; kart.g.rotation.y += (K.yaw * 1.25 - kart.g.rotation.y) * Math.min(1, dt * 14); kart.g.rotation.x += (pitch - kart.g.rotation.x) * Math.min(1, dt * 12); kart.g.rotation.z += (roll - kart.g.rotation.z) * Math.min(1, dt * 12);
     kart.body.rotation.z = bankV + Math.sin(t * 26) * K.wob * 0.16; kart.body.scale.set(1 + tuck * 0.1, 1 - tuck * 0.16, 1 + tuck * 0.1); kart.head.rotation.y = -K.steer * 0.5 + (mode === "garage" ? Math.sin(t * 0.9) * 0.3 : 0); kart.head.rotation.x = mode === "aim" ? -pull * 0.2 : 0; kart.ant.rotation.x = Math.min(0.9, K.v * 0.02) + Math.sin(t * 17) * Math.min(0.16, K.v * 0.006); kart.ant.rotation.z = -K.steer * 0.35;
@@ -299,7 +303,7 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
     }
     // the camera
     const tall = camera.aspect < 1, spd = Math.min(1, K.v / 70); let k = 5;
-    if (mode === "garage") { const a = 0.62 + Math.sin(t * 0.25) * 0.14, flat = canvas.clientHeight < 520, d = tall ? 10.4 : flat ? 8.6 : 7.6; v1.set(Math.sin(a) * d, K.y + 1.9, -Math.cos(a) * d); v2.set(tall ? 0 : -0.3, K.y + (tall ? 0.35 : flat ? 0.2 : 0.35), 0); k = 4; }
+    if (mode === "garage") { const a = 0.62 + Math.sin(t * 0.25) * 0.14, flat = canvas.clientHeight < 520, d = tall ? 10.4 : flat ? 9.4 : 7.6; v1.set(Math.sin(a) * d, K.y + 1.9, -Math.cos(a) * d); v2.set(tall ? 0 : -0.3, K.y + (tall ? 0.35 : flat ? 0.2 : 0.35), 0); k = 4; }
     else if (mode === "aim") { v1.set(K.x * 0.4, K.y + 4.6 + pull * 0.6, z + 7.2 + pull * 1.6); v2.set(-aim * 2, K.y + 1.2, z - 9); k = 6; }
     else if (mode === "end") { const a = (now - modeAt) / 1000 * 0.25 + 0.5; v1.set(K.x + Math.sin(a) * 7, K.y + 3.4, z + Math.cos(a) * 7); v2.set(K.x, K.y + 1.2, z); k = 3; }
     else { v1.set(K.x * 0.8, K.y + 4 + spd * 1.2 - (K.ground ? 0 : 0.4), z + 7.4 + spd * 2.6); v2.set(K.x * 0.9 - Math.sin(K.yaw) * 5, K.y + 1.1, z - 9); k = 14; }

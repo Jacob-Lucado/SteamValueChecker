@@ -23,7 +23,7 @@ def save(n, col, nor, rough, glow=None):
 g3 = lambda a: a[..., None]
 
 # the desk: polished oak, and a desk mat with contour lines printed on it
-c = img("oak_veneer_01_Diffuse", 1024); r = img("oak_veneer_01_Rough", 1024)[..., 0]; n = img("oak_veneer_01_nor_gl", 1024); c = np.clip(c ** 1.05 * np.array([1.12, .95, .76]), 0, 1); save("desk_side", c, n, .2 + r * .32)
+c = img("oak_veneer_01_Diffuse", 1024); r = img("oak_veneer_01_Rough", 1024)[..., 0]; n = img("oak_veneer_01_nor_gl", 1024); c = c.mean((0, 1)) * np.clip(1 + (c / c.mean((0, 1)) - 1) * 2.1, .25, 1.6); c = np.clip(c ** 1.05 * np.array([1.12, .95, .76]), 0, 1); save("desk_side", c, n, .2 + r * .32)
 W, H = 1024, 2048; h = noise(W, H, 70, 3) * .65 + noise(W, H, 170, 4) * .5; h = (h - h.min()) / (h.max() - h.min()); gm = np.hypot(np.gradient(h)[0], np.gradient(h)[1]) + 1e-5; q = h * 17; d = np.abs(q - np.round(q)) / 17 / gm; line = np.clip(1.7 - d, 0, 1); maj = (np.round(q) % 4 == 0); fab = img("fabric_pattern_07_nor_gl", 512); fab = np.tile(fab, (4, 2, 1)); t = h
 A, B_, C_ = map(np.array, (hexc("#7a3cf0"), hexc("#ff3f8f"), hexc("#ff9a3c"))); ramp = np.where(g3(t) < .5, A + (B_ - A) * g3(t) * 2, B_ + (C_ - B_) * (g3(t) - .5) * 2); base = np.array([.032, .026, .06]) + g3(t) * np.array([.05, .012, .06]); col = base + ramp * g3(line * np.where(maj, .95, .4)); 
 weave = img("fabric_pattern_07_Rough", 512)[..., 0]; weave = np.tile(weave, (4, 2)); col *= g3(.8 + .4 * weave); save("desk_lane", col, fab, .72 + .22 * weave - line * .12)

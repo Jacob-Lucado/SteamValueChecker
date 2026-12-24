@@ -54,6 +54,8 @@ export function makeCourse(wi, len, road = len) {
     else { coins(s, x, 7, (r() - 0.5) * 1.2); s += 18; }
   }
   for (const q of [0.25, 0.5, 0.75]) put("gate", len * q, 0);
+  // nothing to hit right where a gate is: you should get to enjoy it
+  for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.type !== "coin" && it.type !== "gate" && !PROPS[it.type].smash && [0.25, 0.5, 0.75].some(q => Math.abs(it.s - len * q) < 15)) items.splice(i, 1); }
   items.sort((p, q) => p.s - q.s);
   const rampAt = (s0, x) => { for (const q of ramps) { if (q.s0 > s0) break; if (s0 <= q.s1 && Math.abs(x - q.x) < q.w / 2) return q.h * ((s0 - q.s0) / (q.s1 - q.s0)) ** 1.35; } return 0; };
   return { len, road, wi, L, H, items, ramps, pads, HALF, rampAt, ground: (s0, x) => H(s0, x) + rampAt(s0, x), padAt: (s0, x) => pads.find(q => s0 >= q.s0 && s0 <= q.s1 && Math.abs(x - q.x) < q.w / 2 + 0.4) };
@@ -99,7 +101,7 @@ export function buildWorld(scene, course, art, ground) {
   function build(n) {
     const g = new T.Group(), s0 = n * CH - 20, s1 = s0 + CH, geos = [], add = m => { geos.push(m.geometry); g.add(m); return m; };
     add(sheet(s0, -LANE, LANE, 16, ground.lane, (x, s) => [(x + LANE) / (LANE * 2), -s / (course.wi ? LANE * 2 : LANE * 4)], 0, x => 1 - 0.25 * Math.exp(-(LANE - Math.abs(x)) / 0.3)));
-    for (const sd of [-1, 1]) { add(sheet(s0, sd < 0 ? -WIDE : LANE - 0.05, sd < 0 ? -LANE + 0.05 : WIDE, 26, ground.side, (x, s) => [x / 12, -s / 12], -0.07, sideShade)); const p = []; for (let i = 0; i <= 40; i++) { const s = s0 + CH * i / 40; p.push([sd * (LANE + 0.02), H(s, sd * LANE) + 0.02, -s, (s / 34) % 1 + 1]); } add(new T.Mesh(cord(p, 0.085, L.trim, 0.75), art.toy())); }
+    for (const sd of [-1, 1]) { add(sheet(s0, sd < 0 ? -WIDE : LANE - 0.05, sd < 0 ? -LANE + 0.05 : WIDE, 26, ground.side, (x, s) => (course.wi ? [x / 12, -s / 12] : [x / 15, -s / 22]), -0.07, sideShade)); const p = []; for (let i = 0; i <= 40; i++) { const s = s0 + CH * i / 40; p.push([sd * (LANE + 0.02), H(s, sd * LANE) + 0.02, -s, (s / 34) % 1 + 1]); } add(new T.Mesh(cord(p, 0.085, L.trim, 0.75), art.toy())); }
     for (const q of course.pads) if (q.s0 >= s0 && q.s0 < s1) { add(strip(q.s0, q.s1, q.x, q.w, padM, (s, x) => H(s, x) + 0.06)); const p = [[-1, 0], [1, 0], [1, 1], [-1, 1], [-1, 0]].map(([a, b]) => { const x = q.x + a * q.w / 2, s = q.s0 + b * (q.s1 - q.s0); return [x, H(s, x) + 0.06, -s, 0]; }); for (let i = 0; i < 4; i++) add(new T.Mesh(cord([p[i], p[i + 1]], 0.07, ["#46ffd0"], 0.9), art.toy())); }
     for (const q of course.ramps) if (q.s0 >= s0 && q.s0 < s1) {
       const lift = (s, x) => H(s, x) + q.h * ((s - q.s0) / (q.s1 - q.s0)) ** 1.35 + 0.04, m = add(strip(q.s0, q.s1, q.x, q.w, rampM, lift, 12)); m.castShadow = m.receiveShadow = true;
