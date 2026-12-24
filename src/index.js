@@ -749,7 +749,7 @@ client.once(Events.ClientReady, c => {
             result.reviewDrops = await ops.job("review drops", () => runReviewDrops({ db, notifier }));
             result.winBack = await ops.job("win-back patches", () => runWinBack({ db, news, notifier }));
             result.capsule = await ops.job("time capsule", () => runTimeCapsule({ db, notifier }));
-            result.yearly = await ops.job("year in games", () => runYearInGames({ db, notifier, render: (userId, name) => renderRecap({ db, userId, name }) }));
+            result.yearly = await ops.job("year in games", () => runYearInGames({ db, notifier, site: cfg.dashboard?.publicUrl?.replace(/\/+$/, "") ?? null, render: (userId, name) => renderRecap({ db, userId, name }) }));
             result.serverWrapped = await ops.job("server wrapped", () => runServerWrapped({ db, notifier, log, guildName: id => client.guilds.cache.get(id)?.name,
                 nameOfMany: async ids => { const m = new Map(); await Promise.all([...new Set(ids)].map(async id => { try { const u = await client.users.fetch(id); m.set(id, u.globalName ?? u.username); } catch { m.set(id, "a member"); } })); return m; } }));
             result.rivalry = await ops.job("server rivalries", () => runRivalries({ db, notifier, log, guildName: id => client.guilds.cache.get(id)?.name }));

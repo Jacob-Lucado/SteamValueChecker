@@ -46,7 +46,7 @@ export function wrappedData({ db, userId, year, now = Date.now() }) {
         months[m] += r.minutes; total += r.minutes; days.add(r.day);
         const dow = new Date(r.day + "T00:00:00Z").getUTCDay();
         if (dow === 0 || dow === 6) weekend += r.minutes;
-        const g = per.get(r.title) ?? { title: r.title, minutes: 0 };
+        const g = per.get(r.title) ?? { title: r.title, itad: r.itad_id, minutes: 0 };
         g.minutes += r.minutes; per.set(r.title, g);
         byItad.set(r.itad_id, (byItad.get(r.itad_id) ?? 0) + r.minutes);
     }
@@ -54,6 +54,7 @@ export function wrappedData({ db, userId, year, now = Date.now() }) {
     const library = db.listLibrary(userId);
     // Genres, weighted by the hours played in each game this year.
     const appOf = new Map(library.filter(g => g.appid).map(g => [g.itad_id, g.appid]));
+    const best = top.map(({ itad, ...t }) => ({ ...t, appid: appOf.get(itad) ?? null }));
     const tags = db.getAppTags([...new Set([...byItad.keys()].map(k => appOf.get(k)).filter(Boolean))]);
     const genreMin = new Map();
     for (const [itad, minutes] of byItad) for (const g of (tags.get(appOf.get(itad))?.genres ?? []).slice(0, 3)) genreMin.set(g, (genreMin.get(g) ?? 0) + minutes);
@@ -67,7 +68,7 @@ export function wrappedData({ db, userId, year, now = Date.now() }) {
         year, partial: new Date(now).getUTCFullYear() === year,
         totalMinutes: total, hours: Math.round(total / 60), games: per.size, activeDays: days.size,
         longestStreak: longestStreak([...days]), months, busiest, busiestName: MONTH_NAMES[busiest], busiestMinutes: months[busiest],
-        weekendShare: total ? weekend / total : 0, top, genres, finished, added: added.length, spent: Math.round(spent * 100) / 100,
+        weekendShare: total ? weekend / total : 0, top: best, genres, finished, added: added.length, spent: Math.round(spent * 100) / 100,
         paidCount: added.filter(g => Number.isFinite(g.paid)).length
     };
     d.archetype = archetype(d);

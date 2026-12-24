@@ -18,11 +18,13 @@ export function stickStore({ run, get }) {
 }
 const TICK = 100, SEATS = 8, SEE = 46, BAG = 30, WAKE = 30, matches = new Map(); let count = 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), R2 = v => Math.round(v * 100) / 100;
+/** Late December: carols, presents in the snow, better chests and a hat that stays yours. */
+export const festive = t => { const d = new Date(t - 5 * 3600_000), m = d.getUTCMonth(), n = d.getUTCDate(); return (m === 11 && n >= 20) || (m === 0 && n <= 2); };
 const dayOf = t => new Date(t).toISOString().slice(0, 10);
 const QUESTS = [["kills", 40, 90, 160, n => `Beat ${n} monsters`], ["dodge", 8, 18, 30, n => `Dodge ${n} hits`], ["slam", 4, 10, 18, n => `Use your slam ${n} times`], ["boss", 1, 2, 4, n => `Beat ${n === 1 ? "a boss" : n + " bosses"}`], ["loot", 3, 6, 10, n => `Pick up ${n} items`], ["up", 1, 3, 6, n => `Upgrade gear ${n === 1 ? "once" : n + " times"}`], ["gold", 1, 1, 2, n => `Catch ${n === 1 ? "a golden slime" : n + " golden slimes"}`]];
 export function questsFor(day) { let a = 11; for (const c of day) a = (Math.imul(a, 33) + c.charCodeAt(0)) >>> 0; const pool = [...QUESTS], out = []; for (let i = 0; i < 3; i++) { a = (Math.imul(a, 1103515245) + 12345) >>> 0; const q = pool.splice((a >>> 8) % pool.length, 1)[0]; out.push({ k: q[0], goal: q[1 + i], pay: [8, 18, 35][i], text: q[4](q[1 + i]) }); } return out; }
 export const fresh = () => ({ v: 1, stats: { atk: 0, hp: 0, reg: 0, def: 0, crit: 0 }, on: { weapon: { id: 1, s: "weapon", k: "axe", l: 0, r: 0, q: 0.5, u: 0 }, helm: null, armor: null, charm: null }, bag: [], ids: 1, shards: 0, open: 1, best: 0, ups: 0, kills: 0, bosses: 0, coat: 0, gift: "", day: "", done: {}, paid: [] });
-function load(db, id, now) { const s = { ...fresh(), ...((db?.stickSave && db.stickSave(id)) || {}) }; if (s.day !== dayOf(now)) { s.day = dayOf(now); s.done = {}; s.paid = []; } return s; }
+function load(db, id, now) { const s = { ...fresh(), ...((db?.stickSave && db.stickSave(id)) || {}) }; if (s.day !== dayOf(now)) { s.day = dayOf(now); s.done = {}; s.paid = []; } if (festive(now) && s.hat === undefined) s.hat = 1; return s; }
 
 function newWorld({ players, rand, now, db, onEnd }) {
     const m = { id: `st${(++count).toString(36)}${Math.floor(rand() * 2 ** 30).toString(36)}`, rand, db, onEnd, heroes: [], mobs: layout().spots.map(s => mob(s)), zones: [], ev: [], zid: 0, over: false, born: now, last: now, goldAt: now + 150_000, gold: null, n: 0 };
@@ -67,7 +69,7 @@ function die(m, o, now) {
             if (s.open === o.land + 1) { s.open = Math.min(AREAS.length + 1, s.open + 1); const next = AREAS[o.land + 1]; tell(p, next ? { e: "note", big: 1, text: `${next.name} is open`, sub: "The gate at the far end is up" } : { e: "note", big: 1, text: "You beat the game", sub: "Go to the anvil in camp to start over stronger" }); }
         } else {
             const d = o.d, twice = m.rand() < 0.06 ? 2 : 1, v = gainOf(d, o.land) * up * twice * (o.gold ? 8 : 1); s.stats[d.stat] += v; p.gained += 1; tell(p, { e: "up", s: d.stat, v: R2(v), x: o.x, z: o.z, two: twice > 1 ? 1 : 0 });
-            if (o.gold) { quest(m, p, "gold"); s.shards += 12 + o.land * 5; give(m, p, roll(m, o.land, 1)); } else if (d.loot || m.rand() < 0.07) give(m, p, roll(m, o.land, d.loot ? 0.8 : 0)); if (m.rand() < 0.3) s.shards += 1 + o.land;
+            if (o.gold) { quest(m, p, "gold"); s.shards += 12 + o.land * 5; give(m, p, roll(m, o.land, 1)); } else if (d.loot || m.rand() < 0.07) give(m, p, roll(m, o.land, d.loot ? 0.8 : 0)); if (m.rand() < 0.3) s.shards += 1 + o.land; if (festive(now) && m.rand() < 0.08) { const n = 4 + o.land * 3 + Math.floor(m.rand() * 4); s.shards += n; tell(p, { e: "present", n, x: R2(o.x), z: R2(o.z) }); }
         }
         redo(p); if (o.b || now - p.savedAt > 15_000) keep(m, p, now);
     }
@@ -121,7 +123,7 @@ function tick(m, now) {
     for (const z of m.zones) if (now >= z.at && !z.done) { z.done = true; for (const p of on) { const dx = p.x - z.x, dz = p.z - z.z, d = Math.hypot(dx, dz); let hit = false; if (z.k === "c") hit = d < z.r + 0.2; else if (z.k === "o") hit = d > z.l && d < z.r; else { const f = dx * Math.sin(z.h) - dz * Math.cos(z.h), s = Math.abs(dx * Math.cos(z.h) + dz * Math.sin(z.h)); hit = f > 0 && f < z.l && s < z.r + 0.2; } if (hit) strike(m, p, z.dmg, now, z.by); } }
     m.zones = m.zones.filter(z => !z.done); send(m, now);
 }
-const mine = (p, now) => ({ save: p.save, pw: p.pw, quests: questsFor(p.save.day).map(q => ({ text: q.text, goal: q.goal, pay: q.pay, have: Math.min(q.goal, p.save.done[q.k] ?? 0), done: p.save.paid.includes(q.k) })), gift: p.save.gift !== dayOf(now) });
+const mine = (p, now) => ({ save: p.save, pw: p.pw, quests: questsFor(p.save.day).map(q => ({ text: q.text, goal: q.goal, pay: q.pay, have: Math.min(q.goal, p.save.done[q.k] ?? 0), done: p.save.paid.includes(q.k) })), gift: p.save.gift !== dayOf(now), fest: festive(now) });
 function send(m, now) {
     const ev = m.ev; m.ev = []; const who = m.heroes.filter(p => live(p, now)), ps = who.map(p => [p.id, R2(p.x), R2(p.z), R2(p.h), p.a, Math.ceil(p.hp), p.pw.hp, (out(p) ? 1 : 0) | (now < p.rollUntil ? 2 : 0) | (now < (p.safeUntil ?? 0) ? 4 : 0)]), looks = m.looks !== (m.looks = who.map(p => `${p.id}${p.look ??= lookOf(p)}`).join()) || m.n2 !== who.length; m.n2 = who.length; if (looks) for (const p of who) p.needWho = true;
     const ros = JSON.stringify(who.map(p => ({ id: p.id, name: p.name, ...JSON.parse(p.look) })));
@@ -131,7 +133,7 @@ function send(m, now) {
         try { p.sock.send(text); } catch { /* gone */ }
     }
 }
-const lookOf = p => JSON.stringify({ total: p.pw.total, coat: p.save.coat, ups: p.save.ups, on: Object.fromEntries(Object.keys(SLOTS).map(k => [k, p.save.on[k] ? { k: p.save.on[k].k, l: p.save.on[k].l, r: p.save.on[k].r } : null])) });
+const lookOf = p => JSON.stringify({ total: p.pw.total, coat: p.save.coat, hat: p.save.hat ? 1 : 0, ups: p.save.ups, on: Object.fromEntries(Object.keys(SLOTS).map(k => [k, p.save.on[k] ? { k: p.save.on[k].k, l: p.save.on[k].l, r: p.save.on[k].r } : null])) });
 
 /** One message from a player's browser. */
 export function stickInput(m, p, d, now) {
@@ -151,7 +153,8 @@ export function stickInput(m, p, d, now) {
     if (d.t === "melt") { const ids = new Set((Array.isArray(d.ids) ? d.ids : []).slice(0, BAG)); let n = 0; s.bag = s.bag.filter(q => (ids.has(q.id) ? (n += scrapOf(q), false) : true)); if (n) { s.shards += n; tell(p, { e: "note", text: `+${n} shards` }); p.fresh = p.dirty = true; } return; }
     if (d.t === "up") { const it = Object.values(s.on).find(q => q?.id === d.id) ?? s.bag.find(q => q.id === d.id); if (!it || (it.u ?? 0) >= UP_MAX) return; const c = upCost(it); if (s.shards < c) return tell(p, { e: "note", text: "Not enough shards yet" }); s.shards -= c; it.u = (it.u ?? 0) + 1; quest(m, p, "up"); redo(p); return; }
     if (d.t === "coat" && d.n >= 0 && d.n < 6) { s.coat = d.n | 0; p.look = null; p.fresh = p.dirty = true; return; }
-    if (d.t === "gift") { if (s.gift === dayOf(now) || dist(p, CHEST) > 6) return; s.gift = dayOf(now); s.shards += 15 + s.open * 5; const it = roll(m, Math.min(AREAS.length, s.open) - 1, 1.2); it.r = Math.max(1, it.r); give(m, p, it); say(m, { e: "gift", p: p.id }); keep(m, p, now); return; }
+    if (d.t === "hat" && s.hat !== undefined) { s.hat = s.hat ? 0 : 1; p.look = null; p.fresh = p.dirty = true; return; }
+    if (d.t === "gift") { if (s.gift === dayOf(now) || dist(p, CHEST) > 6) return; s.gift = dayOf(now); s.shards += 15 + s.open * 5; const it = roll(m, Math.min(AREAS.length, s.open) - 1, 1.2); it.r = Math.max(festive(now) ? 3 : 1, it.r); give(m, p, it); if (festive(now)) { s.shards += 25; give(m, p, roll(m, Math.min(AREAS.length, s.open) - 1, 1.6)); } say(m, { e: "gift", p: p.id }); keep(m, p, now); return; }
     if (d.t === "again") { if (s.open <= AREAS.length) return; s.ups++; s.open = 1; s.stats = fresh().stats; for (const k of Object.keys(s.on)) if (s.on[k]) s.on[k] = { ...s.on[k], l: 0 }; s.bag = s.bag.map(q => ({ ...q, l: 0 })); p.x = CAMP_AT.x; p.z = CAMP_AT.z; p.pw = power(s); p.hp = p.pw.hp; p.look = null; p.fresh = true; tell(p, { e: "note", big: 1, text: `Rebirth ${s.ups}`, sub: `Every monster now gives you ${Math.round(s.ups * 35)}% more` }); tell(p, { e: "tp", x: p.x, z: p.z }); keep(m, p, now); return; }
     if (d.t === "home") { if (out(p) || now - p.hurtAt < 3000) return tell(p, { e: "note", text: "Not in the middle of a fight" }); p.x = CAMP_AT.x; p.z = CAMP_AT.z; tell(p, { e: "tp", x: p.x, z: p.z }); return; }
     if (d.t === "go" && d.n >= 0 && d.n < Math.min(AREAS.length, s.open)) { if (p.z < -1) return; p.x = CAMP_AT.x; const z = d.n === 0 ? -5 : start(d.n | 0) - 3, q = settle({ x: 0, z }, 0.4, s.open); let best = null; for (let i = -12; i <= 12; i++) { const c = settle({ x: i, z }, 0.4, s.open); if (!best || Math.abs(c.z - z) + Math.abs(c.x) * 0.2 < Math.abs(best.z - z) + Math.abs(best.x) * 0.2) best = c; } p.x = (best ?? q).x; p.z = (best ?? q).z; p.safeUntil = now + 1500; tell(p, { e: "tp", x: R2(p.x), z: R2(p.z) }); }
@@ -177,7 +180,7 @@ export function attachStick(server, { verify, path = "/activity/stick", log = ()
 export const stickMatch = id => matches.get(id), stickTick = tick;
 export const stickGame = {
     name: "Stat Stick", min: 1, max: SEATS,
-    create(players, { rand, db = null }) { const g = { kind: "stick", match: null, over: false, ranked: null }, m = newWorld({ players, rand, now: Date.now(), db, onEnd: r => { g.ranked = r; g.over = true; } }); g.match = m.id; return g; },
+    create(players, { rand, db = null }) { const g = { kind: "stick", match: null, over: false, ranked: null }, m = newWorld({ players, rand, now: Date.now(), db, onEnd: r => { g.ranked = r; g.over = true; const k = r.reduce((n, p) => n + p.kills, 0); g.log = [k ? `${fmt(k)} ${k === 1 ? "monster" : "monsters"} beaten. Everything you earned is saved.` : "Everything you earned is saved."]; } }); g.match = m.id; return g; },
     act: () => null,
     step(g, { present }) { const m = matches.get(g.match), now = Date.now(); if (!m) { g.over = true; return true; } if (!m.over && now > m.born + 40_000 && !m.heroes.some(p => present(p.id) || live(p, now))) { if ((m.empty ??= now) + 45_000 < now) end(m, now); } else m.empty = null; return g.over; },
     view(g, me) { const m = matches.get(g.match); return { kind: "stick", match: g.match, over: g.over, inMatch: Boolean(m && (m.heroes.some(p => p.id === me) || m.heroes.filter(p => live(p, Date.now())).length < SEATS)) }; },

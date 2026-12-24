@@ -28,6 +28,7 @@ const FILES = {
     "/activity/derbykart.js": ["activity/derbykart.js", "text/javascript; charset=utf-8"],
     "/activity/stick.js": ["activity/stick.js", "text/javascript; charset=utf-8"],
     "/activity/stickart.js": ["activity/stickart.js", "text/javascript; charset=utf-8"],
+    "/activity/tunes.js": ["activity/tunes.js", "text/javascript; charset=utf-8"],
     "/activity/stickworld.js": ["activity/stickworld.js", "text/javascript; charset=utf-8"],
     "/activity/gp.js": ["activity/gp.js", "text/javascript; charset=utf-8"],
     "/activity/table3d.js": ["activity/table3d.js", "text/javascript; charset=utf-8"],
@@ -107,13 +108,13 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     const stamp = async name => createHash("sha1").update(await file(name)).digest("hex").slice(0, 10);
     // One build id for the whole Activity: the page and every game file it loads. The files import each other with it,
     // so an old copy of one file can never run next to a new copy of another.
-    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/derby.js", "activity/derbyworld.js", "activity/derbyart.js", "activity/derbykart.js", "activity/gp.js", "activity/stick.js", "activity/stickart.js", "activity/stickworld.js", "activity/gproad.js", "activity/gfx.js", "activity/table3d.js", "activity/gptrack.js", "activity/fps.js", "activity/fpsworld.js", "activity/voxkit.js", "activity/platformer.js", "activity/crypt.js", "activity/cryptworld.js", "activity/realm.js", "activity/realmworld.js", "activity/wildbound.js", "activity/wildworld.js", "activity/gamemenu.js", "activity/icebreak.js", "activity/app.css"];
+    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/derby.js", "activity/derbyworld.js", "activity/derbyart.js", "activity/derbykart.js", "activity/gp.js", "activity/stick.js", "activity/stickart.js", "activity/stickworld.js", "activity/tunes.js", "activity/gproad.js", "activity/gfx.js", "activity/table3d.js", "activity/gptrack.js", "activity/fps.js", "activity/fpsworld.js", "activity/voxkit.js", "activity/platformer.js", "activity/crypt.js", "activity/cryptworld.js", "activity/realm.js", "activity/realmworld.js", "activity/wildbound.js", "activity/wildworld.js", "activity/gamemenu.js", "activity/icebreak.js", "activity/app.css"];
     const build = async () => (buildId ??= createHash("sha1").update(Buffer.concat(await Promise.all(PARTS.map(file)))).digest("hex").slice(0, 10));
     build().catch(() => {}); // worked out at start-up, so even the first update a page gets carries it
     const withBuild = async (name, data) => {
-        if (!/^activity\/(app|tables|fps|runner|derby|derbyworld|derbyart|derbykart|gp|stick|stickart|stickworld|gproad|gfx|table3d|gptrack|crypt|realm|realmworld|platformer|wildbound|gamemenu|icebreak|pool3d)\.js$/.test(name)) return data;
+        if (!/^activity\/(app|tables|fps|runner|derby|derbyworld|derbyart|derbykart|gp|stick|stickart|stickworld|tunes|gproad|gfx|table3d|gptrack|crypt|realm|realmworld|platformer|wildbound|gamemenu|icebreak|pool3d)\.js$/.test(name)) return data;
         const b = await build();
-        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|derby|derbyworld|derbyart|derbykart|gp|stick|stickart|stickworld|gproad|gfx|table3d|gptrack|fps|fpsworld|voxkit|platformer|crypt|cryptworld|realm|realmworld|wildbound|wildworld|gamemenu|icebreak)\.js\1/g, `$1./$2.js?v=${b}$1`));
+        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|derby|derbyworld|derbyart|derbykart|gp|stick|stickart|stickworld|tunes|gproad|gfx|table3d|gptrack|fps|fpsworld|voxkit|platformer|crypt|cryptworld|realm|realmworld|wildbound|wildworld|gamemenu|icebreak)\.js\1/g, `$1./$2.js?v=${b}$1`));
     };
     async function page() {
         const [js, css, p3d] = await Promise.all([build(), build(), stamp("activity/pool3d.js")]);

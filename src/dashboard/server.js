@@ -83,6 +83,8 @@ import { valueBadgeSvg } from "../valuebadge.js";
 
 import { isSupporter } from "../supporters.js";
 import { createLiveNow, createBoosterApi } from "../boosterlink.js";
+import { wrappedData } from "../wrapped.js";
+import { GAMES as ARCADE_GAMES } from "../arcade.js";
 import { createJunkiesRoutes } from "../../junkies/server/routes.js";
 import { createJunkiesPages } from "../../junkies/server/pages.js";
 import { cleanPostText, REACTIONS } from "../socialstore.js";
@@ -1322,7 +1324,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     const communityRoutes = createCommunityRoutes({ channelCheck, feedHealth, db, botGuilds, botIn, cd, comm, cooldown, guildFor, guildList, isManager, managerGuild, playtests, session });
     const indieRoutes = createIndieRoutes({ CRAWLER, adminRoutes, clientIp, config, db, decideKeyRequest, devSession, indieApi, indieHerald, indieKeyLimit, indieLookupLimit, indiePublic, indieReportLimit, indieSyncLimit, indieUpdateLimit, indieVerifyLimit, indieWriteLimit, isOwner, now, origin, session, socialWrite, softSession, syncIndieDev });
     const liveNow = createLiveNow({ now }), boosterApi = createBoosterApi({ db, live: liveNow, login: streamifyApi.appLogin, readJson, json, HttpError, limit: createLimiter({ windowMs: 60_000, max: 90, now }), clientIp, people: id => junkies.rightNow(id, 8), squads: id => junkies.squadsOf(id), chatReady: () => config.twitchChatReady?.() ?? false, share: (id, body) => junkies.shareFromApp(id, "session", body), now });
-    const junkies = createJunkiesRoutes({ rooms: squadRooms, live: liveNow, nowPlaying, songOf: id => { const n = streamifyApi.npFor(id); return n.on && n.playing && n.title && n.artist !== "Live radio" ? { title: n.title, artist: n.artist, cover: n.thumb || "", from: n.source || "Streamify" } : null; }, HttpError, REACTIONS, achIcon: (icon, appid) => achDirect(icon, appid), authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts, isOwner, isSupporter: id => isSupporter(db, id, now()), itad, log, mayPost, notifySocial, now, peopleList, reactSeen, session,
+    const junkies = createJunkiesRoutes({ yearOf: (userId, year) => wrappedData({ db, userId, year, now: now() }), gameName: k => ARCADE_GAMES[k]?.name ?? null, rooms: squadRooms, live: liveNow, nowPlaying, songOf: id => { const n = streamifyApi.npFor(id); return n.on && n.playing && n.title && n.artist !== "Live radio" ? { title: n.title, artist: n.artist, cover: n.thumb || "", from: n.source || "Streamify" } : null; }, HttpError, REACTIONS, achIcon: (icon, appid) => achDirect(icon, appid), authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts, isOwner, isSupporter: id => isSupporter(db, id, now()), itad, log, mayPost, notifySocial, now, peopleList, reactSeen, session,
         setPageName: (id, slug) => setProfile(db, id, { enabled: true, slug }), slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow });
     const junkiesPages = createJunkiesPages({ api: junkies, db, origin, resolveArt, authorCard });
     const socialRoutes = createSocialRoutes({ bumps, cooldown, authorCard, clientIp, config, db, directory, guildList, isManager, isOwner, mayPost, notifySocial, now, peopleList, reactSeen, serverFilter, session, shapeItems, slugOwner, socialRead, socialWrite, softSession, userRow });

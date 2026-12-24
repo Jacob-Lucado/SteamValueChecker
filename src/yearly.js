@@ -7,7 +7,7 @@ const PER_RUN = 5;
 export const yearlyOpen = t => { const d = new Date(t); return d.getUTCMonth() > YEARLY_FROM_MONTH || (d.getUTCMonth() === YEARLY_FROM_MONTH && d.getUTCDate() >= YEARLY_FROM_DAY); };
 
 /** `render(userId, name)` returns the recap picture (a PNG buffer) or null when nothing is tracked. */
-export async function runYearInGames({ db, notifier, render, now = () => Date.now() }) {
+export async function runYearInGames({ db, notifier, render, site = null, now = () => Date.now() }) {
     const stats = { checked: 0, delivered: 0, failed: 0, deferred: 0, skipped: 0 };
     if (!yearlyOpen(now())) return stats;
     const year = new Date(now()).getUTCFullYear();
@@ -22,7 +22,7 @@ export async function runYearInGames({ db, notifier, render, now = () => Date.no
         try { png = await render(id, null); } catch { png = null; }
         if (!png) { db.markSeen(id, key); stats.skipped++; continue; } // nothing tracked this year: nothing to send
         sentThisRun++;
-        const embed = { color: 0x5865f2, title: `🎮 Your ${year} in games`, image: { url: "attachment://year-in-games.png" }, footer: { text: "Turn this off with /alerts extras. See it any time with /me steam recap" } };
+        const embed = { color: 0x5865f2, title: `🎮 Your ${year} in games`, ...(site ? { description: `[See the whole story](${site}/junkies/year), with your rarest trophy, your music and a poster to share.` } : {}), image: { url: "attachment://year-in-games.png" }, footer: { text: "Turn this off with /alerts extras. See it any time with /me steam recap" } };
         const res = await notifier.deliver(user, { embeds: [embed], files: [{ attachment: Buffer.from(png), name: "year-in-games.png", description: `Your ${year} in games` }] }, "yearly");
         if (!res.ok) { stats.failed++; continue; }
         stats.delivered++;

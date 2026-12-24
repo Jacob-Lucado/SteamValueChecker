@@ -28,3 +28,9 @@ test("in the real Arcade it keeps going until the host ends it", async () => {
     await a.start({ ...o, game: "stick" }); for (let i = 0; i < 40; i++) { t += 2000; const v = a.state(o); assert.equal(v.phase, "table"); assert.equal(v.turn.inMatch, true); assert.equal(v.turn.over, false); }
     a.control({ ...o, action: "end" }); assert.equal(a.state(o).phase, "results"); assert.equal(a.state(o).results.game, "stick");
 });
+
+test("late December brings a hat, better chests and nothing the rest of the year", async () => {
+    const { festive } = await import("../src/arcadestick.js"); assert.ok(festive(Date.UTC(2026, 11, 24, 12))); assert.ok(festive(Date.UTC(2027, 0, 2, 12))); assert.ok(!festive(Date.UTC(2027, 0, 4))); assert.ok(!festive(Date.UTC(2026, 6, 1)));
+    const { m, p } = world(), { CHEST } = await import("../public/activity/stickworld.js"), now = Date.UTC(2026, 11, 25, 15); delete p.save.hat; stickInput(m, p, { t: "hat" }, now); assert.equal(p.save.hat, undefined, "no hat to put on until you've earned it");
+    p.save.hat = 1; stickInput(m, p, { t: "hat" }, now); assert.equal(p.save.hat, 0); p.x = CHEST.x; p.z = CHEST.z; const was = p.save.ids; stickInput(m, p, { t: "gift" }, now); assert.equal(p.save.ids - was, 2); assert.ok(Math.max(...[...Object.values(p.save.on), ...p.save.bag].filter(Boolean).map(i => i.r)) >= 3);
+});

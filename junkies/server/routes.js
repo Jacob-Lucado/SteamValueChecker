@@ -6,7 +6,7 @@ const DAY = 86400_000, GOALS = { beat: "Beat it", perfect: "Every achievement", 
 const id = v => { const n = Number(v); return Number.isInteger(n) && n > 0 && n < 1e10 ? n : null; };
 
 export function createJunkiesRoutes(ctx) {
-    const { HttpError, REACTIONS, authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts = async () => null, live = null, rooms = null, nowPlaying = null, songOf = () => null, isOwner, isSupporter = () => false, itad, log = () => {}, mayPost, notifySocial, now, peopleList, session, setPageName, slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow } = ctx;
+    const { HttpError, REACTIONS, authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts = async () => null, live = null, rooms = null, nowPlaying = null, songOf = () => null, yearOf = () => null, gameName = () => null, isOwner, isSupporter = () => false, itad, log = () => {}, mayPost, notifySocial, now, peopleList, session, setPageName, slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow } = ctx;
     const cat = createCatalog({ db, fetchImpl: steamFetch ?? globalThis.fetch, now });
     const read = req => { if (!socialRead.hit(clientIp(req)).ok) throw new HttpError(429, "Slow down a little."); return softSession(req)?.userId ?? null; };
     const write = req => { const s = session(req); userRow(s); if (!socialWrite.hit("u" + s.userId).ok) throw new HttpError(429, "Slow down a little."); return s; };
@@ -358,6 +358,12 @@ export function createJunkiesRoutes(ctx) {
 
             // ---- your week and stickers
             "GET /api/junkies/week": async req => { const s = session(req); return { by: card(s.userId), ...db.gjWeek(s.userId) }; },
+            "GET /api/junkies/year": async (req, _b, url) => {
+                const s = session(req), t = new Date(now()), this_ = t.getUTCFullYear(), dflt = t.getUTCMonth() === 0 && t.getUTCDate() < 26 ? this_ - 1 : this_, q = Number(url.searchParams.get("y")), y = Number.isInteger(q) && q >= 2024 && q <= this_ ? q : dflt;
+                const d = yearOf(s.userId, y), first = db.playtimeLog(s.userId).reduce((a, r) => !a || r.day < a ? r.day : a, null);
+                const more = db.gjYear(s.userId, y); if (more.arcade?.top) more.arcade.top.name = gameName(more.arcade.top.game);
+                return { by: card(s.userId), year: y, years: [this_ - 1, this_].filter(v => first && Number(first.slice(0, 4)) <= v), steam: Boolean(db.getSteamLink(s.userId)), since: first?.startsWith(String(y)) ? first : null, play: d, ...more };
+            },
             "GET /api/junkies/stickers": async (req, _b, url) => { const { who, mine } = owner(req, url.searchParams.get("slug")); return { mine, by: authorCard(who), stickers: stickersOf(db.gjCounts(who), db.gjExtras(who)) }; },
 
             // ---- prices. The numbers come from the host's own price pages; this only finds which game they mean.

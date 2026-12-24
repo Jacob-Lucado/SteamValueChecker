@@ -37,7 +37,7 @@ function h(tag, attrs = {}, ...kids) {
     if (k === "class") el.className = v;
     else if (k === "text") el.textContent = v;
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k === "style" && typeof v === "object") for (const [p, x] of Object.entries(v)) p.startsWith("--") ? el.style.setProperty(p, x) : (el.style[p] = x);
     else el.setAttribute(k, v === true ? "" : v);
   }
   for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) el.append(k.nodeType ? k : document.createTextNode(String(k)));
@@ -194,26 +194,28 @@ function paintPlayers(v) {
     v.phase === "reveal" && p.gained ? h("span", { class: "gain", text: "+" + p.gained }) : null)));
 }
 
+const PRIZE_FOR = p => `${({ weekly: "this week's top scorer", runner: "farthest Relic Rush run this week", derby: "farthest Desk Derby run this week", gp: "most Desk Derby GP races won this week", stick: "most Stat Stick monsters this week", strike: "most Voxel Strike eliminations this week", crypt: "deepest Crypt Crawl run this week", realm: "most monsters slain in Blocklands this week" })[p.rule] ?? `first to ${p.target} win${p.target === 1 ? "" : "s"}`}${p.leader ? ` · 👑 ${p.leader.name}, ${p.leader.text}` : ""}`;
+// ---------- the lobby: every game as a picture, the one you've picked up top ----------
+const SHELF = { action: ["Big games", ["stick", "gp", "derby", "realm", "crypt", "fps", "wild", "ice", "runner", "hop"]], table: ["Table games", ["poker", "blackjack", "pool8", "liars", "connect4", "pool9", "pool10"]], quiz: ["Game trivia", ["mix", "guess", "zoom", "sketch", "quick", "hilo", "price", "year", "meta", "blurb", "dev", "timeline"]] };
+const SEATS = { stick: "1 to 8", gp: "1 to 8", derby: "1 to 8", realm: "1 to 16", crypt: "1 to 4", fps: "1 to 8", wild: "1 to 8", ice: "1 to 8", runner: "1 to 8", hop: "1 to 8", poker: "2 to 8", blackjack: "1 to 6", pool8: "2", pool9: "2", pool10: "2", liars: "2 to 6", connect4: "2" }, FRESH = new Set(["stick", "gp"]), HUES = { price: 150, year: 205, meta: 45, hilo: 130, quick: 48, blurb: 265, dev: 25, timeline: 190, guess: 285, zoom: 225, sketch: 330, mix: 350 };
+let shelf = "all", lobbyY = 0; const lastPlayed = () => { try { return JSON.parse(localStorage.getItem("arcade-last") || "[]"); } catch { return []; } }, playedNow = id => { try { localStorage.setItem("arcade-last", JSON.stringify([id, ...lastPlayed().filter(x => x !== id)].slice(0, 4))); } catch { /* private mode */ } };
+const cover = (id, g, cls = "") => HUES[id] === undefined ? h("span", { class: "cov " + cls }, h("img", { src: `art/cover-${id}.webp`, alt: "", loading: "lazy", width: 560, height: 350 })) : h("span", { class: "cov flat " + cls, style: { "--h": HUES[id] } }, h("img", { src: `art/emoji-${id}.png`, alt: "", loading: "lazy", width: 128, height: 128 }));
 function lobby(v) {
-  const host = v.isHost;
-  const card = ([id, g]) => h("button", { class: "game" + (v.game === id ? " on" : ""), "data-id": id, "aria-pressed": String(v.game === id), disabled: !host || v.loading,
-    onclick: () => host && act({ action: "settings", game: id, rounds: v.rounds }) },
-    h("span", { class: "gemoji", text: g.emoji }), h("b", { text: g.name }), h("small", { text: g.blurb }));
-  const cards = Object.entries(v.groups).map(([gid, label]) => h("div", { class: "group" }, h("h4", { text: label }),
-    h("div", { class: "games" }, ...Object.entries(v.games).filter(([, g]) => g.group === gid).map(card))));
-  const rounds = h("div", { class: "pills" }, ...[5, 8, 10].map(n => h("button", { class: "pill" + (v.rounds === n ? " on" : ""), "aria-pressed": String(v.rounds === n), disabled: !host || v.loading, text: `${n} rounds`,
-    onclick: () => host && act({ action: "settings", game: v.game, rounds: n }) })));
-  const start = host
-    ? h("button", { class: "btn big", id: "start", disabled: v.loading, text: v.loading ? "Getting the games ready…" : `Start ${v.games[v.game].name}`, onclick: () => startGame(v.game, v.rounds) })
-    : h("p", { class: "wait", text: v.loading ? "Getting the games ready…" : "Waiting for the host to start…" });
+  const host = v.isHost, G = v.games, now = G[v.game], quiz = HUES[v.game] !== undefined, pick = id => host && !v.loading && v.game !== id && act({ action: "settings", game: id, rounds: v.rounds });
+  const tile = id => h("button", { class: "tile" + (v.game === id ? " on" : ""), "data-id": id, "aria-pressed": String(v.game === id), disabled: !host || v.loading, onclick: () => pick(id) }, cover(id, G[id]), FRESH.has(id) ? h("em", { text: "New" }) : null, h("span", { class: "tname" }, h("b", { text: G[id].name }), h("small", { text: SEATS[id] ? `${SEATS[id]} player${SEATS[id] === "1" ? "" : "s"}` : "Everyone" })));
+  const known = new Set(Object.values(SHELF).flatMap(s => s[1])), rest = Object.keys(G).filter(id => !known.has(id)), row = (label, ids) => ids.length ? h("div", { class: "shelf" }, h("h4", { text: label }), h("div", { class: "tiles" }, ...ids.map(tile))) : null, list = h("div", { class: "shelves" });
+  const fill = () => { const mine = lastPlayed().filter(id => G[id]); list.replaceChildren(...[shelf === "all" && mine.length > 1 ? row("Play again", mine) : null, ...Object.entries(SHELF).filter(([k]) => shelf === "all" || shelf === k).map(([, [t, ids]]) => row(t, ids.filter(id => G[id]))), shelf === "all" ? row("More", rest) : null].filter(Boolean)); };
+  const chips = h("div", { class: "chips", role: "group", "aria-label": "Kinds of game" }, ...[["all", "All games"], ...Object.entries(SHELF).map(([k, s]) => [k, s[0]])].map(([k, t]) => h("button", { class: "pill" + (shelf === k ? " on" : ""), "aria-pressed": String(shelf === k), text: t, onclick: e => { shelf = k; for (const b of chips.children) { b.classList.toggle("on", b === e.currentTarget); b.setAttribute("aria-pressed", String(b === e.currentTarget)); } fill(); } }))); fill();
+  const rounds = quiz ? h("div", { class: "pills" }, ...[5, 8, 10].map(n => h("button", { class: "pill" + (v.rounds === n ? " on" : ""), "aria-pressed": String(v.rounds === n), disabled: !host || v.loading, text: `${n} rounds`, onclick: () => host && act({ action: "settings", game: v.game, rounds: n }) }))) : null;
+  const start = host ? h("button", { class: "btn big", id: "start", disabled: v.loading, text: v.loading ? "Getting ready…" : "Start", "aria-label": `Start ${now.name}`, onclick: () => startGame(v.game, v.rounds) }) : h("p", { class: "wait", text: v.loading ? "Getting the games ready…" : "Waiting for the host to start…" });
   const board = leaderboard && leaderboard.length ? h("section", { class: "board" }, h("h3", { text: "This server's best" }),
     h("ol", {}, ...leaderboard.slice(0, 5).map(r => h("li", {}, h("span", { text: r.name || "Player" }), h("small", { text: `${r.wins} win${r.wins === 1 ? "" : "s"} · ${Number(r.points).toLocaleString("en-US")} pts` }))))) : null;
   return h("div", { class: "screen lobby" }, topbar(v),
     h("div", { class: "cols" },
       h("section", { class: "main" },
-        h("h1", { class: "title" }, "PICK A ", h("span", { text: "GAME" })),
-        v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${({ weekly: "this week's top scorer", runner: "farthest Relic Rush run this week", derby: "farthest Desk Derby run this week", gp: "most Desk Derby GP races won this week", stick: "most Stat Stick monsters this week", strike: "most Voxel Strike eliminations this week", crypt: "deepest Crypt Crawl run this week", realm: "most monsters slain in Blocklands this week" })[p.rule] ?? `first to ${p.target} win${p.target === 1 ? "" : "s"}`}${p.leader ? ` · 👑 ${p.leader.name}, ${p.leader.text}` : ""}` }))) : null,
-        ...cards, h("div", { class: "startbar" }, rounds, start),
+        h("div", { class: "feature" }, cover(v.game, now, "wide"), h("div", {}, h("h1", { text: now.name }), h("p", { text: now.blurb }), h("small", { text: SEATS[v.game] ? `${SEATS[v.game]} players` : "Everyone in the call can play" }))),
+        v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${PRIZE_FOR(p)}` }))) : null,
+        chips, list, h("div", { class: "startbar" }, h("div", { class: "picked" }, cover(v.game, now, "mini"), h("b", { text: now.name })), rounds, start),
         host ? h("p", { class: "hint", text: "Everyone in the voice channel can join by opening the Activity." }) : null),
       h("div", { class: "side" }, racesPanel(), hotelCard(), playersPanel(v), board)));
 }
@@ -489,12 +491,12 @@ function results(v) {
   const r = v.results?.ranked || v.players;
   const tag = `${v.results?.game}:${r.map(p => p.id + p.score).join()}`;
   if (resultSound !== tag) { resultSound = tag; const mine = r.findIndex(p => p.id === v.me); if (mine === 0) sfx.play("win"); else if (mine > 0) sfx.play("lose"); }
-  const [a, b, c] = r;
+  const [a, b, c] = r, alone = r.length === 1 && a.id === v.me;
   const pod = (p, place) => p ? h("div", { class: "pod p" + place }, avatar(p, place === 1 ? 84 : 64), h("b", { text: p.name }), h("span", { text: p.score.toLocaleString("en-US") + " pts" }), h("div", { class: "step", text: String(place) })) : h("div", { class: "pod empty" });
   return h("div", { class: "screen results" }, topbar(v),
-    h("h1", { class: "title" }, (a && a.id === v.me) ? "YOU " : "", h("span", { text: a ? (a.id === v.me ? "WIN!" : `${a.name.toUpperCase()} WINS!`) : "GAME OVER" })),
+    alone ? h("h1", { class: "title" }, "NICE ", h("span", { text: "RUN" })) : h("h1", { class: "title" }, (a && a.id === v.me) ? "YOU " : "", h("span", { text: a ? (a.id === v.me ? "WIN!" : `${a.name.toUpperCase()} WINS!`) : "GAME OVER" })),
     v.results?.note ? h("p", { class: "wait", text: v.results.note }) : null,
-    h("div", { class: "podium" }, pod(b, 2), pod(a, 1), pod(c, 3)),
+    alone ? h("div", { class: "solo" }, avatar(a, 96), h("b", { text: a.score.toLocaleString("en-US") + " pts" })) : h("div", { class: "podium" }, pod(b, 2), pod(a, 1), pod(c, 3)),
     ...(v.results?.prizes || []).map(p => h("div", { class: "prizewin" }, `🏆 ${p.winner} won `, h("b", { text: p.title }), "! The key is waiting on their dashboard.")),
     (() => { if (racesFor !== tag) { racesFor = tag; setTimeout(loadRaces, 1500); } const game = { runner: "runner", derby: "derby", gp: "gp", stick: "stick", fps: "fps", crypt: "crypt", realm: "realm" }[v.results?.game] ?? null; const panel = racesPanel(game); return panel ? h("div", { class: "results-races" }, panel) : null; })(),
     v.results?.mine ? h("div", { class: "xpgain" }, h("strong", { text: `+${v.results.mine.xp} XP` }), v.results.mine.firstToday ? h("span", { class: "chip", text: "First game today +50" }) : null,
@@ -652,6 +654,8 @@ const sfx = (() => {
         stop() { gone = true; try { node?.s.stop(); } catch { /* fine */ } }
       };
     },
+    /** the music bus, for games that write their own tune */
+    band(start) { const a = ctx(); return a ? start(a, musicBus) : null; },
     /** play a named sound, `delay` seconds from now */
     play(name, v = 1000, delay = 0) {
       if (muted) return; const a = ctx(); if (!a || a.state !== "running" || !play[name]) return; warm();
@@ -728,7 +732,7 @@ async function act(body) {
   try { take(await api("api/control", { instance, ...body })); } catch (e) { toast(e.message, "bad"); } finally { busy = false; }
 }
 async function startGame(game, rounds) {
-  if (busy) return; busy = true;
+  if (busy) return; busy = true; playedNow(game);
   try { take(await api("api/start", { instance, game, rounds })); } catch (e) { toast(e.message, "bad"); } finally { busy = false; }
 }
 async function send(value) {

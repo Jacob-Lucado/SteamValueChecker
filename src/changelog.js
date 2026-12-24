@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.342", date: "2026-12-24", title: "Your 2026 in games, and Christmas in the Arcade", items: [
+        "**Your 2026 in games:** your hours, your number one, your biggest month, your rarest trophy, the music on your stream and the kind of player you are, told in slides with a poster to post at the end. It's on Game Junkies, at /junkies/year.",
+        "**Christmas in Stat Stick:** until January 2 there are carols, presents dropped by monsters, two finds in every daily chest with one epic or better, and a Santa hat that's yours to keep.",
+        "**Stat Stick has music.** Each land has its own tune, and the drums come in when something's after you. Turn it down in the game's settings if it isn't for you.",
+        "**A new Arcade front page:** every game has its own picture, what you played last is at the top, and big games, table games and trivia each have their own shelf.",
+        "Finishing a game on your own now shows how you did, instead of telling you that you beat nobody.",
+        "**The Game Junkies app 1.2** has your year in it too. Get it at /junkies/app."
+    ] },
     { version: "2026.12.341", date: "2026-12-23", title: "Stat Stick, a new game in the Arcade", items: [
         "**Stat Stick:** every monster you beat makes you stronger for good. Snowmen give damage, gingerbread guards give health, and your hero gets bigger as you do.",
         "**Five lands, five bosses:** snowy Frostnook, Mossroot, Cinder Gulch, Geode Deep and The Glitch. Beat the boss to raise the gate, and roll out of the way of anything glowing red.",

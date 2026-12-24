@@ -14,6 +14,7 @@ Link Steam and your shelves, trophies, playtime and 100% clears fill themselves 
 - **Cups:** tournaments for 4 to 32 players or teams, with a bracket that draws itself
 - **Recaps:** gaming sessions from Lucado Booster and music from Streamify, posted as cards
 - **Crews:** groups with their own timeline, mods, and the games members share
+- **Your year in games:** the whole year as a story, with a poster at the end (`/junkies/year`)
 - **Your week and stickers:** a Sunday recap to share, and badges you earn by playing
 - **Arcade:** a rap sheet, your top nine, a taste match and a daily guessing game
 - **Admin panel:** reports, people, posts, the daily game, switches and blocked words
