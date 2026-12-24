@@ -36,7 +36,7 @@ function hero(p, m, now) {
 }
 function mob(s) {
     const g = HARD[s.land], b = s.boss ? BOSSES[s.land] : null, d = b ? null : MOBS[s.m];
-    const max = b ? g.hp * 120 : g.hp * d.hp; return { ...s, b, d, x: s.x, z: s.z, hx: s.x, hz: s.z, h: 0, max, hp: max, atk: b ? g.atk * 2 : g.atk * d.atk, r: b ? 0.6 * b.size : d.r, st: 0, t: 0, by: new Map(), to: null, wx: s.x, wz: s.z, back: 0, stun: 0, next: 0, mv: 0 };
+    const max = b ? g.hp * 105 : g.hp * d.hp; return { ...s, b, d, x: s.x, z: s.z, hx: s.x, hz: s.z, h: 0, max, hp: max, atk: b ? g.atk * 2 : g.atk * d.atk, r: b ? 0.6 * b.size : d.r, st: 0, t: 0, by: new Map(), to: null, wx: s.x, wz: s.z, back: 0, stun: 0, next: 0, mv: "", ph: 0, fly: null };
 }
 const live = (p, now) => p.sock || now - p.seen < 12_000, say = (m, e) => m.ev.push(e), out = p => p.deadUntil > 0;
 const keep = (m, p, now) => { p.dirty = false; p.savedAt = now; try { m.db?.putStickSave?.(p.id, p.save, now); } catch { /* the next change saves it */ } };
@@ -55,12 +55,20 @@ function give(m, p, it) {
 
 // ---- hitting monsters ----
 function hurt(m, p, o, dmg, now, stun = 0) {
-    if (o.st === 4) return; const crit = m.rand() * 100 < p.pw.crit; dmg = dmg * (crit ? 2 : 1) * (0.92 + m.rand() * 0.16); o.hp -= dmg; o.by.set(p.id, now); if (!o.to || m.rand() < 0.2) o.to = p.id; if (o.st === 0 || o.st === 5) o.st = 1; if (stun && !o.b) { o.stun = now + stun; if (o.st === 2) o.st = 1; }
+    if (o.st === 4) return; if (o.b && o.st === 3) dmg *= 1.6; const crit = m.rand() * 100 < p.pw.crit; dmg = dmg * (crit ? 2 : 1) * (0.92 + m.rand() * 0.16); o.hp -= dmg; o.by.set(p.id, now); if (!o.to || m.rand() < 0.2) o.to = p.id; if (o.st === 0 || o.st === 5) o.st = 1; if (stun && !o.b) { o.stun = now + stun; if (o.st === 2) o.st = 1; }
     if (!o.b) { const d = dist(p, o) || 1; o.x += (o.x - p.x) / d * 0.22; o.z += (o.z - p.z) / d * 0.22; }
-    p.rage = Math.min(100, p.rage + (crit ? 5 : 3)); say(m, { e: "h", i: o.id, p: p.id, d: Math.round(dmg * 10) / 10, c: crit ? 1 : 0, x: R2(o.x), z: R2(o.z) }); if (o.hp <= 0) die(m, o, now);
+    p.rage = Math.min(100, p.rage + (crit ? 5 : 3)); say(m, { e: "h", i: o.id, p: p.id, d: Math.round(dmg * 10) / 10, c: crit ? 1 : 0, x: R2(o.x), z: R2(o.z), ...(o.b && o.st === 3 ? { o: 1 } : {}) }); if (o.hp <= 0) return die(m, o, now); if (o.b && o.ph < 2 && o.hp < o.max * [0.66, 0.33][o.ph]) roar(m, o, now);
 }
+/** A boss that's a third down gets angry: it hits more often from then on and calls a few monsters over. */
+function roar(m, o, now) {
+    o.ph++; o.next = Math.max(now + 700, Math.min(o.next, now + 1100)); say(m, { e: "roar", i: o.id, n: o.ph, x: R2(o.x), z: R2(o.z) }); const kinds = Object.keys(MOBS).filter(k => MOBS[k].land === o.land && !MOBS[k].loot), n = 2 + o.ph + Math.min(2, [...o.by.values()].filter(t => now - t < 15_000).length - 1);
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + m.rand(), q = settle({ x: o.x + Math.sin(a) * 6, z: o.z + Math.cos(a) * 6 }, 0.6, 9), a0 = mob({ id: 10_000 + (++m.n), land: o.land, x: q.x, z: q.z, m: kinds[Math.floor(m.rand() * kinds.length)] }); a0.add = true; a0.st = 1; a0.to = o.to; a0.hx = o.hx; a0.hz = o.hz; a0.next = now + 900; m.mobs.push(a0); }
+}
+/** Sends the boss's helpers away, once it's beaten or has won. */
+const dismiss = (m, land, now) => { for (const q of m.mobs) if (q.add && q.land === land && q.st !== 4) { q.st = 4; q.back = now + 1200; say(m, { e: "bye", i: q.id }); } };
 function die(m, o, now) {
-    o.st = 4; o.hp = 0; o.back = now + (o.b ? 60_000 : o.gold ? 1e12 : 11_000 + o.land * 1500); o.took = o.back - now; const g = HARD[o.land]; say(m, { e: "k", i: o.id, x: R2(o.x), z: R2(o.z), t: o.took });
+    if (o.b) dismiss(m, o.land, now);
+    o.st = 4; o.hp = 0; o.fly = null; o.back = now + (o.add ? 1200 : o.b ? 60_000 : o.gold ? 1e12 : 11_000 + o.land * 1500); o.took = o.back - now; const g = HARD[o.land]; say(m, { e: "k", i: o.id, x: R2(o.x), z: R2(o.z), t: o.took });
     for (const p of m.heroes) {
         if (now - (o.by.get(p.id) ?? -1e9) > 20_000) continue; const s = p.save, up = 1 + s.ups * 0.35; s.kills++; p.kills++; quest(m, p, "kills"); p.dirty = true;
         if (o.b) {
@@ -77,32 +85,40 @@ function die(m, o, now) {
 }
 
 // ---- monsters hitting back ----
-function strike(m, p, dmg, now, from) {
+function strike(m, p, dmg, now, from, least = 0) {
     if (out(p) || now < (p.safeUntil ?? 0)) return; if (now < p.rollUntil + 120) { quest(m, p, "dodge"); say(m, { e: "miss", p: p.id }); p.rage = Math.min(100, p.rage + 6); return; }
-    const d = soften(dmg, p.pw.def); p.hp -= d; p.hurtAt = now; say(m, { e: "o", p: p.id, d: Math.round(d * 10) / 10 }); if (p.hp <= 0) { p.hp = 0; p.deadUntil = now + 4000; p.rage = 0; say(m, { e: "down", p: p.id, by: from }); for (const o of m.mobs) if (o.to === p.id) o.to = null; }
+    const d = Math.max(soften(dmg, p.pw.def), p.pw.hp * least); p.hp -= d; p.hurtAt = now; say(m, { e: "o", p: p.id, d: Math.round(d * 10) / 10 }); if (p.hp <= 0) { p.hp = 0; p.deadUntil = now + 4000; p.rage = 0; p.fell = landAt(p.z); p.back = false; say(m, { e: "down", p: p.id, by: from, land: p.fell }); for (const o of m.mobs) if (o.to === p.id) o.to = null;
+        const b = m.mobs.find(o => o.b && o.land === p.fell); if (b && b.st !== 4 && b.ph + (b.hp < b.max ? 1 : 0) && !m.heroes.some(q => q !== p && live(q, now) && !out(q) && dist(q, b) < 20)) { b.hp = b.max; b.ph = 0; b.fly = null; b.by.clear(); dismiss(m, b.land, now); } }
 }
 const zone = (m, z) => { z.id = ++m.zid; m.zones.push(z); say(m, { e: "z", z: { id: z.id, k: z.k, x: R2(z.x), z: R2(z.z), r: z.r, h: R2(z.h ?? 0), l: z.l, at: z.at, from: z.from } }); };
 function bossMove(m, o, to, now) {
-    const mv = o.b.moves[Math.floor(m.rand() * o.b.moves.length)], a = o.atk; o.st = 2; o.mv = o.b.moves.indexOf(mv) + 1; o.h = Math.atan2(to.x - o.x, -(to.z - o.z));
-    if (mv === "slam") { o.t = now + 1150; zone(m, { k: "c", x: to.x, z: to.z, r: 3.6, at: now + 1050, from: now, dmg: a * 1.5, by: o.b.name }); }
-    else if (mv === "ring") { o.t = now + 1500; zone(m, { k: "o", x: o.x, z: o.z, r: 9.5, l: 4.2, at: now + 1300, from: now, dmg: a * 1.6, by: o.b.name }); }
-    else if (mv === "line") { o.t = now + 1250; for (const q of [-0.42, 0, 0.42]) zone(m, { k: "l", x: o.x, z: o.z, h: o.h + q, l: 13, r: 1.15, at: now + 1050, from: now, dmg: a * 1.4, by: o.b.name }); }
-    else { o.t = now + 1700; for (let i = 0; i < 6; i++) zone(m, { k: "c", x: to.x + (m.rand() - 0.5) * 11, z: to.z + (m.rand() - 0.5) * 11, r: 2, at: now + 900 + i * 130, from: now + i * 130 * 0.6, dmg: a, by: o.b.name }); }
+    const list = o.b.moves.filter(k => k !== o.mv), mv = list[Math.floor(m.rand() * list.length)], a = o.atk; o.st = 2; o.mv = mv; o.fly = null; o.h = Math.atan2(to.x - o.x, -(to.z - o.z));
+    if (mv === "leap" || mv === "rush") { // it moves: a jump onto where you stand, or a charge straight through you
+        const at = now + (mv === "leap" ? 1200 : 1000), far = mv === "leap" ? Math.min(11, dist(to, o)) : 9.5, e = { x: o.x + Math.sin(o.h) * far, z: o.z - Math.cos(o.h) * far }, away = Math.hypot(e.x - o.hx, e.z - o.hz); if (away > 12) { e.x = o.hx + (e.x - o.hx) / away * 12; e.z = o.hz + (e.z - o.hz) / away * 12; } settle(e, o.r, 9);
+        const l = Math.max(3, dist(e, o)), h = Math.atan2(e.x - o.x, -(e.z - o.z)); o.h = h; o.fly = { x0: o.x, z0: o.z, x1: e.x, z1: e.z, from: at - (mv === "leap" ? 650 : 220), at: at + (mv === "leap" ? 0 : 160) }; o.t = at + 200; say(m, { e: "fly", i: o.id, from: o.fly.from, at: o.fly.at, up: mv === "leap" ? 1 : 0, x: R2(o.x), z: R2(o.z) });
+        zone(m, mv === "leap" ? { k: "c", x: e.x, z: e.z, r: 4, at, from: now, dmg: a * 1.6, least: 0.16, by: o.b.name } : { k: "l", x: o.x, z: o.z, h, l: l + o.r, r: o.r + 0.3, at, from: now, dmg: a * 1.5, least: 0.16, by: o.b.name }); return;
+    }
+    if (mv === "slam") { o.t = now + 1150; zone(m, { k: "c", x: to.x, z: to.z, r: 3.6, at: now + 1050, from: now, dmg: a * 1.5, least: 0.15, by: o.b.name }); }
+    else if (mv === "ring") { o.t = now + 1500; zone(m, { k: "o", x: o.x, z: o.z, r: 9.5, l: 4.2, at: now + 1300, from: now, dmg: a * 1.6, least: 0.15, by: o.b.name }); }
+    else if (mv === "line") { o.t = now + 1250; for (const q of [-0.42, 0, 0.42]) zone(m, { k: "l", x: o.x, z: o.z, h: o.h + q, l: 13, r: 1.15, at: now + 1050, from: now, dmg: a * 1.4, least: 0.12, by: o.b.name }); }
+    else { o.t = now + 1700; for (let i = 0; i < 6; i++) zone(m, { k: "c", x: to.x + (m.rand() - 0.5) * 11, z: to.z + (m.rand() - 0.5) * 11, r: 2, at: now + 900 + i * 130, from: now + i * 130 * 0.6, dmg: a, least: 0.08, by: o.b.name }); }
 }
 function think(m, o, now, dt, near) {
-    if (o.st === 4) { if (now >= o.back && !near.some(p => Math.hypot(p.x - o.hx, p.z - o.hz) < (o.b ? 7 : 1.6))) { Object.assign(o, { st: 0, hp: o.max, x: o.hx, z: o.hz, to: null, t: 0, wx: o.hx, wz: o.hz }); o.by.clear(); say(m, { e: "b", i: o.id }); } return; }
+    if (o.st === 4) { if (o.add) { if (now >= o.back) o.gone = true; return; } if (now >= o.back && !near.some(p => Math.hypot(p.x - o.hx, p.z - o.hz) < (o.b ? 7 : 1.6))) { Object.assign(o, { st: 0, hp: o.max, x: o.hx, z: o.hz, to: null, t: 0, wx: o.hx, wz: o.hz, ph: 0, fly: null }); o.by.clear(); say(m, { e: "b", i: o.id }); } return; }
     if (now < o.stun) return; let to = near.find(p => p.id === o.to && !out(p)); const home = Math.hypot(o.x - o.hx, o.z - o.hz), leash = o.b ? 17 : 15;
     if (to && (Math.hypot(to.x - o.hx, to.z - o.hz) > leash || (to.z > -1.5))) to = null; if (!to) { const hunt = near.filter(p => !out(p) && p.z < -1.5 && dist(p, o) < (o.b ? 11 : o.d.mean ? 6.5 : 0) && Math.hypot(p.x - o.hx, p.z - o.hz) < leash); to = hunt.sort((a, b) => dist(a, o) - dist(b, o))[0] ?? null; o.to = to?.id ?? null; if (to && o.st === 0) say(m, { e: "!", i: o.id }); }
     const step = (x, z, v) => { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz); if (d < 0.05) return true; o.h = Math.atan2(dx, -dz); const q = Math.min(d, v * dt); o.x += dx / d * q; o.z += dz / d * q; o.moving = true; return d <= q + 0.05; }; o.moving = false;
     if (o.gold) { const p = near.filter(q => !out(q)).sort((a, b) => dist(a, o) - dist(b, o))[0]; if (now > m.goldEnd) { o.st = 4; o.back = 1e15; m.gold = null; m.goldAt = now + 200_000; say(m, { e: "bye", i: o.id }); return; } if (p && dist(p, o) < 7) { const d = dist(p, o) || 1; step(o.x + (o.x - p.x) / d * 3 + Math.sin(now / 400) * 1.5, o.z + (o.z - p.z) / d * 3 + Math.cos(now / 500), 5.4); } else if (step(o.wx, o.wz, 2.5)) { o.wx = o.x + (m.rand() - 0.5) * 12; o.wz = o.z + (m.rand() - 0.5) * 12; } const q = settle({ x: o.x, z: o.z }, o.r, o.land + 1); const lo = start(o.land) - 2; o.x = q.x; o.z = Math.min(q.z, lo); return; }
-    if (o.st === 2) { if (now >= o.t) { if (!o.b) { for (const p of near) if (dist(p, o) < o.r + 1.75) { const a = Math.abs(Math.atan2(Math.sin(Math.atan2(p.x - o.x, -(p.z - o.z)) - o.h), Math.cos(Math.atan2(p.x - o.x, -(p.z - o.z)) - o.h))); if (a < 1.2) strike(m, p, o.atk, now, o.d.name); } say(m, { e: "a", i: o.id }); } o.st = 3; o.t = now + (o.b ? 900 : 650); } return; }
+    if (o.b && to) to.bossed = now; // no catching your breath while a boss is after you
+    if (o.fly) { const f = o.fly, k = clamp((now - f.from) / (f.at - f.from), 0, 1); o.x = f.x0 + (f.x1 - f.x0) * k; o.z = f.z0 + (f.z1 - f.z0) * k; if (k >= 1) o.fly = null; }
+    if (o.st === 2) { if (now >= o.t) { if (!o.b) { for (const p of near) if (dist(p, o) < o.r + 1.75) { const a = Math.abs(Math.atan2(Math.sin(Math.atan2(p.x - o.x, -(p.z - o.z)) - o.h), Math.cos(Math.atan2(p.x - o.x, -(p.z - o.z)) - o.h))); if (a < 1.2) strike(m, p, o.atk, now, o.d.name); } say(m, { e: "a", i: o.id }); } o.st = 3; o.t = now + (o.b ? 1500 - o.ph * 200 : 650); } return; }
     if (o.st === 3) { if (now >= o.t) o.st = 1; return; }
     if (!to) { // back home, a little healthier each second, then wandering about
         if (home > (o.b ? 1.5 : 4)) { o.st = 5; step(o.hx, o.hz, (o.b ? 3 : o.d.v) * 1.4); } else { o.st = 0; if (!o.b) { if (now > o.next) { o.next = now + 2500 + m.rand() * 5000; o.wx = o.hx + (m.rand() - 0.5) * 4; o.wz = o.hz + (m.rand() - 0.5) * 4; } step(o.wx, o.wz, o.d.v * 0.35); } }
-        o.hp = Math.min(o.max, o.hp + o.max * dt * (o.b ? 0.04 : 0.12)); return;
+        o.hp = Math.min(o.max, o.hp + o.max * dt * (o.b ? 0.04 : 0.12)); if (o.b && o.ph && o.hp >= o.max) { o.ph = 0; dismiss(m, o.land, now); } return;
     }
-    o.st = 1; const d = dist(to, o), reach = o.r + (o.b ? 1.8 : 1.05); if (d > reach) step(to.x, to.z, o.b ? 2.6 : o.d.v); else o.h = Math.atan2(to.x - o.x, -(to.z - o.z));
-    if (o.b) { if (now > o.next) { o.next = now + 2600 + m.rand() * 900; bossMove(m, o, to, now); } } else if (d < reach + 0.35 && now > o.next) { o.st = 2; o.t = now + 520; o.next = now + 1500 + m.rand() * 500; say(m, { e: "w", i: o.id }); }
+    o.st = 1; const d = dist(to, o), reach = o.r + (o.b ? 1.8 : 1.05); if (d > reach) step(to.x, to.z, o.b ? 2.6 + o.ph * 0.5 : o.d.v); else o.h = Math.atan2(to.x - o.x, -(to.z - o.z));
+    if (o.b) { if (now > o.next) { o.next = now + (3000 + m.rand() * 700) * (1 - o.ph * 0.13); bossMove(m, o, to, now); } } else if (d < reach + 0.35 && now > o.next) { o.st = 2; o.t = now + 520; o.next = now + 1500 + m.rand() * 500; say(m, { e: "w", i: o.id }); }
     for (const q of m.mobs) if (q !== o && q.st !== 4 && Math.abs(q.x - o.x) < 1.6 && Math.abs(q.z - o.z) < 1.6) { const e = dist(q, o), r = (q.r + o.r) * 0.9; if (e < r && e > 0.01) { o.x += (o.x - q.x) / e * (r - e) * 0.5; o.z += (o.z - q.z) / e * (r - e) * 0.5; } }
     if (edge(o.x, o.z) > -o.r) settle(o, o.r, 9);
 }
@@ -115,12 +131,13 @@ function tick(m, now) {
     const dt = Math.min(0.3, (now - m.last) / 1000); m.last = now; if (m.over) return; golden(m, now); const on = m.heroes.filter(p => live(p, now));
     if (on.length || now < m.born + 60_000) m.lone = now; else if (now - (m.lone ?? now) > 180_000) return end(m, now); // everybody left without ending it
     for (const p of on) {
-        if (p.deadUntil && now >= p.deadUntil) { p.deadUntil = 0; p.hp = p.pw.hp; p.x = CAMP_AT.x; p.z = CAMP_AT.z; p.safeUntil = now + 2500; say(m, { e: "up!", p: p.id, x: p.x, z: p.z }); }
-        else if (!out(p) && p.hp < p.pw.hp) { const calm = now - p.hurtAt > 4000; p.hp = Math.min(p.pw.hp, p.hp + dt * (p.pw.reg + (p.z > -1 ? p.pw.hp * 0.25 : calm ? p.pw.hp * 0.035 : 0))); }
+        if (p.deadUntil && now >= p.deadUntil) { p.deadUntil = 0; p.hp = p.pw.hp; const b = p.back && p.fell >= 0 ? bossAt(p.fell) : null, q = b ? settle({ x: b.x, z: b.z + 14 }, 0.4, Math.min(AREAS.length, p.save.open)) : CAMP_AT; p.x = q.x; p.z = q.z; p.back = false; p.safeUntil = now + 2500; say(m, { e: "up!", p: p.id, x: p.x, z: p.z }); }
+        else if (!out(p) && p.hp < p.pw.hp) { const calm = now - p.hurtAt > 4000 && now - (p.bossed ?? 0) > 3000; p.hp = Math.min(p.pw.hp, p.hp + dt * (p.pw.reg + (p.z > -1 ? p.pw.hp * 0.25 : calm ? p.pw.hp * 0.035 : 0))); }
         if (p.dirty && now - p.savedAt > 20_000) keep(m, p, now);
     }
     for (const o of m.mobs) { const near = on.filter(p => Math.abs(p.x - o.x) < WAKE && Math.abs(p.z - o.z) < WAKE); if (near.length || o.st === 4) think(m, o, now, dt, near); }
-    for (const z of m.zones) if (now >= z.at && !z.done) { z.done = true; for (const p of on) { const dx = p.x - z.x, dz = p.z - z.z, d = Math.hypot(dx, dz); let hit = false; if (z.k === "c") hit = d < z.r + 0.2; else if (z.k === "o") hit = d > z.l && d < z.r; else { const f = dx * Math.sin(z.h) - dz * Math.cos(z.h), s = Math.abs(dx * Math.cos(z.h) + dz * Math.sin(z.h)); hit = f > 0 && f < z.l && s < z.r + 0.2; } if (hit) strike(m, p, z.dmg, now, z.by); } }
+    if (m.mobs.some(o => o.gone)) m.mobs = m.mobs.filter(o => !o.gone);
+    for (const z of m.zones) if (now >= z.at && !z.done) { z.done = true; for (const p of on) { const dx = p.x - z.x, dz = p.z - z.z, d = Math.hypot(dx, dz); let hit = false; if (z.k === "c") hit = d < z.r + 0.2; else if (z.k === "o") hit = d > z.l && d < z.r; else { const f = dx * Math.sin(z.h) - dz * Math.cos(z.h), s = Math.abs(dx * Math.cos(z.h) + dz * Math.sin(z.h)); hit = f > 0 && f < z.l && s < z.r + 0.2; } if (hit) strike(m, p, z.dmg, now, z.by, z.least); } }
     m.zones = m.zones.filter(z => !z.done); send(m, now);
 }
 const mine = (p, now) => ({ save: p.save, pw: p.pw, quests: questsFor(p.save.day).map(q => ({ text: q.text, goal: q.goal, pay: q.pay, have: Math.min(q.goal, p.save.done[q.k] ?? 0), done: p.save.paid.includes(q.k) })), gift: p.save.gift !== dayOf(now), fest: festive(now) });
@@ -128,7 +145,7 @@ function send(m, now) {
     const ev = m.ev; m.ev = []; const who = m.heroes.filter(p => live(p, now)), ps = who.map(p => [p.id, R2(p.x), R2(p.z), R2(p.h), p.a, Math.ceil(p.hp), p.pw.hp, (out(p) ? 1 : 0) | (now < p.rollUntil ? 2 : 0) | (now < (p.safeUntil ?? 0) ? 4 : 0)]), looks = m.looks !== (m.looks = who.map(p => `${p.id}${p.look ??= lookOf(p)}`).join()) || m.n2 !== who.length; m.n2 = who.length; if (looks) for (const p of who) p.needWho = true;
     const ros = JSON.stringify(who.map(p => ({ id: p.id, name: p.name, ...JSON.parse(p.look) })));
     for (const p of who) {
-        if (!p.sock) continue; const near = []; for (const o of m.mobs) if (Math.abs(o.x - p.x) < SEE && Math.abs(o.z - p.z) < SEE && (o.st !== 4 || o.back < 1e14)) near.push(o.st === 4 ? [o.id, 4, Math.max(0, Math.round(o.back - now)), o.took] : [o.id, o.st, R2(o.x), R2(o.z), R2(o.h), Math.round(o.hp / o.max * 1000) / 10, (o.moving ? 1 : 0) | (now < o.stun ? 2 : 0), ...(o.gold ? [o.land] : [])]);
+        if (!p.sock) continue; const near = []; for (const o of m.mobs) if (Math.abs(o.x - p.x) < SEE && Math.abs(o.z - p.z) < SEE && (o.st !== 4 || o.back < 1e14)) near.push(o.st === 4 ? [o.id, 4, Math.max(0, Math.round(o.back - now)), o.took] : [o.id, o.st, R2(o.x), R2(o.z), R2(o.h), Math.round(o.hp / o.max * 1000) / 10, (o.moving ? 1 : 0) | (now < o.stun ? 2 : 0), ...(o.gold ? [o.land] : o.add ? [o.land, o.m] : [])]);
         const e = ev.filter(q => q.x === undefined || (Math.abs(q.x - p.x) < SEE && Math.abs(q.z - p.z) < SEE) || q.e === "gold"), msg = { t: "s", now, p: ps, m: near, rage: Math.round(p.rage) }; if (e.length) msg.ev = e; if (p.own?.length) { msg.own = p.own; p.own = null; } if (p.fresh) { msg.me = mine(p, now); p.fresh = false; } let text = JSON.stringify(msg); if (p.needWho) { text = text.slice(0, -1) + `,"who":${ros}}`; p.needWho = false; }
         try { p.sock.send(text); } catch { /* gone */ }
     }
@@ -148,6 +165,7 @@ export function stickInput(m, p, d, now) {
         for (const id of [...new Set((Array.isArray(d.i) ? d.i : []).slice(0, w.hits))]) { const o = m.mobs.find(q => q.id === id); if (o && o.st !== 4 && o.land < s.open && dist(p, o) < w.reach + o.r + 1.6) hurt(m, p, o, p.pw.atk * w.dmg, now, w.stun); } return;
     }
     if (d.t === "slam") { if (out(p) || p.rage < 100) return; p.rage = 0; quest(m, p, "slam"); p.safeUntil = Math.max(p.safeUntil ?? 0, now + 600); say(m, { e: "S", p: p.id, x: R2(p.x), z: R2(p.z) }); for (const o of [...m.mobs]) if (o.st !== 4 && dist(p, o) < 5.6 + o.r) hurt(m, p, o, p.pw.atk * 4, now, 1100); return; }
+    if (d.t === "back") { if (out(p) && p.fell >= 0) p.back = true; return; } // straight back to the boss instead of camp
     if (d.t === "wear") { const i = s.bag.findIndex(q => q.id === d.id); if (i < 0) return; const it = s.bag[i], was = s.on[it.s]; s.on[it.s] = it; s.bag.splice(i, 1, ...(was ? [was] : [])); redo(p); p.look = null; return; }
     if (d.t === "best") { for (const k of Object.keys(SLOTS)) { const l = [s.on[k], ...s.bag.filter(q => q.s === k && (k !== "weapon" || !s.on[k] || q.k === s.on[k].k || !d.same))].filter(Boolean); if (!l.length) continue; const b = l.reduce((a, q) => (worth(q) > worth(a) ? q : a)); if (b !== s.on[k]) { s.bag.splice(s.bag.indexOf(b), 1); if (s.on[k]) s.bag.push(s.on[k]); s.on[k] = b; } } redo(p); p.look = null; return; }
     if (d.t === "melt") { const ids = new Set((Array.isArray(d.ids) ? d.ids : []).slice(0, BAG)); let n = 0; s.bag = s.bag.filter(q => (ids.has(q.id) ? (n += scrapOf(q), false) : true)); if (n) { s.shards += n; tell(p, { e: "note", text: `+${n} shards` }); p.fresh = p.dirty = true; } return; }

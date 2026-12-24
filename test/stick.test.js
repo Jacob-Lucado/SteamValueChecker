@@ -23,6 +23,14 @@ test("Stat Stick: a kill pays the right stat, once, and only for a fair swing", 
     const b = m.mobs.find(q => q.boss && q.land === 0); b.hp = 1; p.x = b.x; p.z = b.z; p.swingAt = 0; now += 5000; stickInput(m, p, { t: "hit", i: [b.id], h: 0 }, now); assert.equal(p.save.open, 2, "beating the boss opens the gate"); stickTick(m, now + 100);
     assert.equal(stickGame.ranked(g), null, "no ranking while it's on, or the Arcade closes it"); g.over = true; assert.equal(stickGame.ranked(g)[0].id, "a"); assert.ok(stickGame.ranked(g)[0].score > 0);
 });
+test("bosses move, call for help, tire out, and hurt anyone who just stands there", () => {
+    const { m, p } = world(); let now = Date.now(), r = 0; m.rand = () => (r = (r * 9301 + 49297) % 233280) / 233280; const b = m.mobs.find(q => q.boss && q.land === 1), sent = []; p.save.open = 2; p.save.stats = { atk: 60, hp: 900, reg: 5, def: 5000, crit: 0 }; stickInput(m, p, { t: "coat", n: 1 }, now); p.sock = { send: x => sent.push(...(JSON.parse(x).ev ?? [])), close() {} };
+    stickInput(m, p, { t: "best" }, now); p.hp = p.pw.hp; p.x = b.x; p.z = b.z + 3; const run = n => { for (let i = 0; i < n; i++) { now += 100; p.seen = now; stickTick(m, now); if (!p.deadUntil && Math.hypot(p.x - b.x, p.z - b.z) > 3) { p.x = b.x; p.z = b.z + 2.5; } } };
+    for (let i = 0; i < 2000 && !p.deadUntil; i++) run(1); assert.ok(p.deadUntil, "all that armor isn't enough to stand in the red"); assert.ok(sent.some(e => e.e === "fly" && e.up), "it jumps"); assert.equal(sent.find(e => e.e === "down").land, 1);
+    stickInput(m, p, { t: "back" }, now); run(45); assert.equal(p.deadUntil, 0); assert.ok(Math.abs(p.z - b.hz) < 20, "straight back to the boss");
+    b.hp = b.max * 0.67; p.pw.atk = b.max * 0.012; p.x = b.x; p.z = b.z; p.swingAt = 0; b.st = 1; stickInput(m, p, { t: "hit", i: [b.id], h: 0 }, now); const plain = b.max * 0.67 - b.hp; assert.equal(b.ph, 1); assert.ok(m.mobs.filter(q => q.add).length >= 3, "help arrives"); b.st = 3; const was = b.hp; now += 5000; stickInput(m, p, { t: "hit", i: [b.id], h: 0 }, now); assert.ok(was - b.hp > plain * 1.2, "a tired boss takes more");
+    b.hp = 1; now += 5000; stickInput(m, p, { t: "hit", i: [b.id], h: 0 }, now); run(20); assert.equal(m.mobs.filter(q => q.add).length, 0, "and it leaves with the boss");
+});
 test("in the real Arcade it keeps going until the host ends it", async () => {
     let t = Date.now(); const a = createArcade({ now: () => t, loadFacts: async () => null }), o = { instance: "s", userId: "me" }; a.join({ instance: "s", guildId: "g", user: { id: "me", name: "Me", avatar: null } }); a.control({ ...o, action: "addbot" });
     await a.start({ ...o, game: "stick" }); for (let i = 0; i < 40; i++) { t += 2000; const v = a.state(o); assert.equal(v.phase, "table"); assert.equal(v.turn.inMatch, true); assert.equal(v.turn.over, false); }

@@ -32,12 +32,13 @@ export const MOBS = {
   bug: { name: "Actual Bug", land: 4, k: "beetle", stat: "def", hp: 1.6, atk: 1.1, gain: 1, r: 0.6, v: 3.6, n: 5, paint: "#24d18b" },
   eye: { name: "Watcher", land: 4, k: "eye", stat: "crit", hp: 1.8, atk: 1.4, gain: 1, r: 0.55, v: 3, n: 4, paint: "#ff4fa3" }
 };
+// fit: about how much power makes it a fair fight
 export const BOSSES = [
-  { name: "Sir Melts-a-Lot", k: "snowman", paint: "#3b6fd8", size: 3, moves: ["slam", "spray"] },
-  { name: "King Cap", k: "shroom", paint: "#8c3fd1", size: 3, moves: ["slam", "ring", "spray"] },
-  { name: "Slagjaw", k: "golem", paint: "#7d2f22", size: 2.8, moves: ["slam", "line", "spray"] },
-  { name: "Prism Pincer", k: "crab", paint: "#37b6d9", size: 3, moves: ["line", "ring", "spray"] },
-  { name: "The Final Build", k: "cube", paint: "#ff3f86", size: 3.1, moves: ["slam", "line", "ring", "spray"] }
+  { name: "Sir Melts-a-Lot", k: "snowman", paint: "#3b6fd8", size: 3, moves: ["slam", "spray", "rush"], fit: 600 },
+  { name: "King Cap", k: "shroom", paint: "#8c3fd1", size: 3, moves: ["leap", "ring", "spray"], fit: 2400 },
+  { name: "Slagjaw", k: "golem", paint: "#7d2f22", size: 2.8, moves: ["slam", "line", "spray", "rush"], fit: 8500 },
+  { name: "Prism Pincer", k: "crab", paint: "#37b6d9", size: 3, moves: ["line", "ring", "spray", "rush"], fit: 42000 },
+  { name: "The Final Build", k: "cube", paint: "#ff3f86", size: 3.1, moves: ["leap", "line", "ring", "spray", "rush"], fit: 170000 }
 ];
 /** What a land's numbers are worth: each one is a good deal tougher than the last, and pays to match. */
 export const HARD = [1, 5.5, 28, 135, 620].map((m, i) => ({ hp: 26 * m, atk: 6 * [1, 4.6, 21, 92, 400][i], gain: [0.8, 3, 12, 52, 230][i] }));

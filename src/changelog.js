@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.350", date: "2026-12-24", title: "Stat Stick: better boss fights", items: [
+        "Bosses move now. Some leap at you, some charge straight through, and none of them use the same move twice in a row.",
+        "After every attack a boss is worn out for a moment. Hit it then and you do a lot more damage.",
+        "At two thirds and one third health a boss gets angry, attacks more often and calls a few monsters over.",
+        "Standing in the red hurts, whatever armor you wear. Roll out of it.",
+        "If a boss beats you, you can go straight back in, and the game tells you when you need more power first.",
+        "The ground has its cobbles, snow and lava cracks on phones that drew it flat, and Cinder Gulch is a lot easier to see in.",
+        "On a phone held sideways nothing overlaps: the boss bar, messages, new gear and the bag each have their own spot."
+    ] },
     { version: "2026.12.349", date: "2026-12-24", title: "A top to bottom clean-up", items: [
         "**Buttons you couldn't see:** about twenty, like Follow on Workshop mods and Create my token for Streamify, had white text on nothing. They're blue now.",
         "**Dead links get a real page:** it says the page isn't there and guesses what you meant.",
