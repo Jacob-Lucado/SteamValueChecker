@@ -2591,11 +2591,11 @@ test("Game Night Arcade: two players in one voice channel play Price Check insid
         };
         // the host came from the Price Check Quick Launch button, so that game is already picked
         const host = await open("c-host", "arcade:price");
-        await host.page.locator(".game.on", { hasText: "Price Check" }).waitFor({ timeout: 15_000 });
+        await host.page.locator(".tile.on", { hasText: "Price Check" }).waitFor({ timeout: 15_000 });
         const pal = await open("c-pal");
         await pal.page.getByText("Waiting for the host to start…").waitFor({ timeout: 15_000 });
         await host.page.locator("#plist li", { hasText: "Pal" }).waitFor({ timeout: 10_000 });
-        assert.equal(await pal.page.locator(".game[disabled]").count(), await host.page.locator(".game").count(), "only the host picks");
+        assert.equal(await pal.page.locator(".tile[disabled]").count(), await host.page.locator(".tile").count(), "only the host picks");
         // bots: the host can add one to try things, and take it back out
         await host.page.getByRole("button", { name: "🤖 Add a bot" }).click();
         await pal.page.locator("#plist li", { hasText: "BOT" }).waitFor({ timeout: 5000 });
