@@ -275,6 +275,11 @@
         h("a", { class: "btn blue", href: SIGN, text: "Sign in with Discord" }));
       app.replaceChildren(pageHead("Streamify", "Now playing and song requests for your stream. Free."), hero,
         signBar,
+        h("h2", { class: "sfy-h", text: "Make it look like yours" }),
+        h("p", { class: "muted", text: "Seventeen themes, and most turn Home into something else. Pick one, mix them, or make your own. On Windows." }),
+        h("div", { class: "sfy-looks" }, ...[["house", "Full house", "Viewers hold up the songs they want"], ["front", "Front row", "A crowd that waves signs"], ["setlist", "Set list", "Tonight on paper"], ["desk", "Mixing desk", "Faders and sound pads"], ["record", "Record shop", "The cover spins"], ["neon", "Neon arcade", "Front row at the club"]]
+          .map(([id, name, text]) => h("figure", {}, h("img", { src: `/streamify/theme-${id}.webp`, alt: `Streamify with the ${name} theme`, width: "960", height: "512", loading: "lazy" }), h("figcaption", {}, h("b", { text: name }), h("span", { class: "muted", text }))))),
+        h("p", {}, h("a", { href: "/streamify/help/themes", text: "See all the themes" })),
         h("h2", { class: "sfy-h", text: "What it does" }),
         h("div", { class: "sfy-feats" },
           feat("🎵", "Now playing on stream", "Shows the song you're playing from Spotify, YouTube Music or SoundCloud, with the cover and a progress bar. Works in OBS, Streamlabs, Meld and other streaming apps.", "Sign in to add the overlay"),

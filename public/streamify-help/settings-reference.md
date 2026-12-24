@@ -15,7 +15,7 @@ Settings are organized in tabs. Names may differ slightly when the UI is transla
 
 ## Appearance
 
-- **Theme** — Light or dark.
+- **Theme** — Light or dark, for the Classic theme. The others bring their own colors, see [Themes](Themes).
 - **Window backdrop** — Mica, Acrylic, Tabbed, Auto, or None.
 - **Accent color** — App accent (wheel, System / Windows accent, recent colors, or hex). The last 7 custom colors are remembered.
 - **Interface scale** — Extra zoom on top of Windows DPI.

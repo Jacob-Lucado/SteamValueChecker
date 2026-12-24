@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.346", date: "2026-12-24", title: "Streamify 2.9: themes", items: [
+        "**Seventeen themes for the Streamify app:** your viewers hold up the songs they want, tonight's set list on paper, a mixing desk with real faders, a crowd at a stage, a spinning record, lyrics wall to wall and more.",
+        "**Mix them:** put any Home layout with any colors, and let the colors follow each song's cover.",
+        "**Make your own:** pick the colors, letters, layout and a stage picture, and send it to a friend as a code.",
+        "The look you know is still there, as Classic. Themes are in the Windows app, and your stream looks the same."
+    ] },
     { version: "2026.12.345", date: "2026-12-24", title: "Games your chat plays on stream", items: [
         "**Chat Grand Prix:** viewers type `!race`, get a kart with their name over it, and push it along by chatting. `!boost` makes it fly.",
         "**Raid boss, block tower, chip pile and snow globe:** four more 3D games for your stream, all played from Twitch chat.",

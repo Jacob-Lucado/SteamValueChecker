@@ -430,6 +430,12 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
 
         // ----- public pages -----
         if (req.method === "GET" && path === "/streamify/twitch-login") { send(res, 200, twitchLoginPage(), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" }); return true; }
+        const look = req.method === "GET" && /^\/streamify\/(theme-[a-z]{1,20}\.webp)$/.exec(path);
+        if (look) {
+            const buf = await readFile(join(publicDir, "streamify", look[1])).catch(() => null);
+            if (!buf) throw new HttpError(404, "Not found.");
+            send(res, 200, buf, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400" }); return true;
+        }
         if (req.method === "GET" && (path === "/streamify/logo.png" || path === "/streamify/twitch.png")) {
             const buf = await readFile(join(publicDir, "streamify-logo.png")).catch(() => null);
             if (!buf) throw new HttpError(404, "Not found.");

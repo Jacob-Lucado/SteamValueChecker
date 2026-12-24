@@ -31,6 +31,7 @@
 ## Features
 
 - [Player, favorites and shortcuts](Player-and-library): mini player, lists, music tools and approving requests
+- [Themes](Themes): change how the app looks, or make your own
 - [Video requests](Videos): put YouTube videos from chat on your stream
 - [Soundboard](Soundboard): sound effects by click, shortcut, voice or chat
 - [Counters and timers](Counters): deaths, wins and "Starting in 4:59"
