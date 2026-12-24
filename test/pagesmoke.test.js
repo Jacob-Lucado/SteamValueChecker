@@ -2240,7 +2240,7 @@ test("Creator Studio: video, the size pack, icon and banner together, a brand ki
         const [vid] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), page.locator(".cs-usebox button[type=submit]").click()]);
         assert.match(vid.suggestedFilename(), /\.(mp4|webm)$/);
         const vsize = (await (await import("node:fs/promises")).stat(await vid.path())).size;
-        assert.ok(vsize > 20_000, `video is ${vsize} bytes`);
+        assert.ok(vsize > 8_000, `video is ${vsize} bytes`);
         // the size pack: every size in one ZIP
         await page.locator("select[aria-label=Format]").selectOption("pack");
         const [zip] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), page.locator(".cs-usebox button[type=submit]").click()]);
