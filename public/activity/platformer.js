@@ -2,6 +2,7 @@
 // packs. The level comes from the race's seed, so everyone plays the same one. The browser runs the jumping and tells the
 // server how far you've got a few times a second; other players show up as see-through ghosts.
 import * as T from "./three-0.187-full.js";
+import { makeGfx, makeSun, makeWater, makeMotes, detail } from "./gfx.js";
 import { useMenu } from "./gamemenu.js";
 
 const G = 30, JUMP_V = 14, RUN = 7.5, SPRINT = 10, SPRING_V = 21, PW = 0.7, PH = 1.6, HEARTS = 3;
@@ -71,13 +72,14 @@ export function mountHop(host, { getRace, clock, report, sfx, h }) {
   const hud = h("div", { class: "rr-hud" }, h("div", { class: "rr-top" }, h("div", { class: "rr-stats" }, hearts, gemsEl, timeEl), race), big, hint, pick, pad);
   host.replaceChildren(canvas, hud);
 
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.outputColorSpace = T.SRGBColorSpace;
-  const scene = new T.Scene(); scene.background = new T.Color(0x9fd8ff); scene.fog = new T.Fog(0xbfe6ff, 40, 120);
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const scene = new T.Scene(); scene.fog = new T.Fog(0xcdebff, 34, 150);
   const camera = new T.PerspectiveCamera(45, 16 / 9, 0.1, 400);
-  scene.add(new T.HemisphereLight(0xeaf6ff, 0x5a8a3a, 1.6));
-  const sun = new T.DirectionalLight(0xfff2dc, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 20, bottom: -20, near: 1, far: 80 }); scene.add(sun, sun.target);
+  scene.add(new T.HemisphereLight(0xcfe6ff, 0x4f7a3a, 0.45));
+  const sun = makeSun(scene, { color: 0xffe6bd, power: 4.4, from: [-16, 26, 17], size: 24, far: 90 });
+  const gfx = makeGfx(renderer, scene, camera, { sky: { top: "#1f74e0", mid: "#6fc0ff", low: "#d9f1ff", floor: "#6fa35a", sun: [-0.45, 0.5, -0.7], sunColor: "#fff0cf", clouds: 0.75 }, env: 0.75, expo: 1.32, sat: 1.12, ao: { reach: 1.1, power: 1.7 }, dof: 0.75, lift: [0, 0.004, 0.016] }), motes = makeMotes(scene, { color: "#fff6c8", hot: 1.6, size: 0.05, count: 160, box: [40, 16, 26] });
+  const lake = makeWater(gfx.sky, { size: 900, scale: 0.22 }); lake.position.set(150, -4.6, -120); scene.add(lake); const dressed = new Set();
 
   const race0 = getRace(), LEN = race0?.len ?? 360, L = makeLevel(race0?.seed ?? 1, LEN);
   const loader = new T.GLTFLoader(), glbs = {};
@@ -85,7 +87,7 @@ export function mountHop(host, { getRace, clock, report, sfx, h }) {
   let destroyed = false, kit = null, clips = null, hero = null, chosen = (() => { try { return localStorage.getItem("rr-hero") || "Knight"; } catch { return "Knight"; } })();
   const HEROES = ["Knight", "Barbarian", "Mage", "Ranger", "Rogue", "Rogue_Hooded"];
   // a static piece from the pack, by name (names may carry a ".001" from the export)
-  const piece = name => { const src = kit[name] ?? kit[`${name}001`] ?? kit[`${name}.001`]; if (!src) return new T.Group(); const o = src.clone(); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
+  const piece = name => { const src = kit[name] ?? kit[`${name}001`] ?? kit[`${name}.001`]; if (!src) return new T.Group(); const o = src.clone(); o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; for (const q of [].concat(m.material)) if (!dressed.has(q)) { dressed.add(q); detail(q, { scale: 2.6, bump: 0.75, tint: 0.2 }); } } }); return o; };
   function character(gltf, ghost = false) {
     const obj = T.cloneSkinned(gltf.scene), box = new T.Box3().setFromObject(obj), hgt = Math.max(0.1, box.max.y - box.min.y);
     obj.scale.setScalar(1.7 / hgt); obj.rotation.y = Math.PI / 2;
@@ -124,11 +126,11 @@ export function mountHop(host, { getRace, clock, report, sfx, h }) {
     const r = rng(7), trees = ["Tree_1_A", "Tree_2_A", "Tree_3_A", "Tree_4_A", "Tree_2_C"], small = ["Bush_1_A", "Bush_2_A", "Bush_4_A", "Rock_1_A", "Grass_1_A", "Grass_2_A"];
     for (let x = -10; x < LEN + 60; x += 2.5 + r() * 3) { const t = piece(trees[Math.floor(r() * trees.length)]); t.scale.setScalar(1.3 + r() * 0.8); t.rotation.y = r() * 6; at(t, x, -0.3 - r() * 2, -5 - r() * 14); }
     for (const [x0, w] of L.ground) for (let x = x0 + 0.5; x < x0 + w; x += 0.9 + r() * 1.6) { const s = piece(small[Math.floor(r() * small.length)]); s.scale.setScalar(1.4 + r()); s.rotation.y = r() * 6; at(s, x, 0, (r() < 0.5 ? -0.75 : 0.75) + (r() - 0.5) * 0.3); }
-    const hills = new T.MeshStandardMaterial({ color: 0x5cae4a, roughness: 1, flatShading: true });
-    for (let x = -40; x < LEN + 80; x += 18) { const m = new T.Mesh(new T.SphereGeometry(10 + r() * 8, 7, 5), hills); m.position.set(x, -9, -40 - r() * 20); world.add(m); }
-    const field = new T.Mesh(new T.PlaneGeometry(LEN + 300, 200), new T.MeshStandardMaterial({ color: 0x4f9a3e, roughness: 1 })); field.rotation.x = -Math.PI / 2; field.position.set(LEN / 2, -6, -60); world.add(field);
-    const cloudM = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.3, flatShading: true });
-    for (let i = 0; i < 26; i++) { const g = new T.Group(); for (let k = 0; k < 4; k++) { const b = new T.Mesh(new T.BoxGeometry(3 + r() * 4, 1.2 + r(), 2 + r() * 2), cloudM); b.position.set((r() - 0.5) * 5, r(), (r() - 0.5) * 2); g.add(b); } g.position.set(-20 + i * ((LEN + 60) / 26) + r() * 6, 12 + r() * 8, -30 - r() * 20); world.add(g); }
+    const hills = detail(new T.MeshStandardMaterial({ color: 0x4f9a45, roughness: 1 }), { scale: 0.42, bump: 2.4, tint: 0.45 });
+    for (let x = -40; x < LEN + 80; x += 18) { const m = new T.Mesh(new T.SphereGeometry(12 + r() * 12, 40, 24), hills); m.scale.y = 0.75 + r() * 0.4; m.position.set(x, -10, -48 - r() * 40); world.add(m); }
+    const field = new T.Mesh(new T.PlaneGeometry(LEN + 300, 34), detail(new T.MeshStandardMaterial({ color: 0x4a9040, roughness: 1 }), { scale: 0.9, bump: 1.6, tint: 0.4 })); field.receiveShadow = true; field.rotation.x = -Math.PI / 2 + 0.03; field.position.set(LEN / 2, -2.4, -20); world.add(field);
+    const cloudM = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xbfd8f5, emissiveIntensity: 0.35, roughness: 1 }), ball = new T.SphereGeometry(1, 24, 18);
+    for (let i = 0; i < 26; i++) { const g = new T.Group(); for (let k = 0; k < 7; k++) { const b = new T.Mesh(ball, cloudM), q = 1 - Math.abs(k - 3) / 4.2; b.scale.set(2.2 * q + 1, 1.5 * q + 0.5, 1.6 * q + 0.7); b.position.set((k - 3) * 1.55, 1.1 * q + r() * 0.4, (r() - 0.5) * 1.4); g.add(b); } g.position.set(-20 + i * ((LEN + 60) / 26) + r() * 6, 12 + r() * 8, -30 - r() * 20); world.add(g); }
     // skeletons on patrol
     try {
       const sk = await glb("Skeleton_Minion"); if (destroyed) return;
@@ -274,11 +276,11 @@ export function mountHop(host, { getRace, clock, report, sfx, h }) {
     // the camera: a little ahead of you, easing after you
     camX += (me.x + me.face * 2.5 - camX) * Math.min(1, dt * 4); camY += (Math.max(1.5, me.y * 0.7 + 1.5) - camY) * Math.min(1, dt * 3);
     camera.position.set(camX, camY + 2.4, 16); camera.lookAt(camX, camY + 0.6, 0);
-    sun.position.set(camX - 10, 25, 18); sun.target.position.set(camX, 0, 0);
+    sun.at(camX, 2, -4); motes.step(now / 1000 % 1000, camera, canvas.height);
     hearts.textContent = "❤".repeat(Math.max(0, me.hearts)) + "♡".repeat(Math.max(0, HEARTS - me.hearts)); gemsEl.textContent = `◆ ${me.gems}`;
     timeEl.textContent = t > 0 ? `${Math.floor(Math.min(me.done ? me.finishT : t, 999))}s · ${Math.max(0, Math.floor((L.flagX - me.x)))} m to go` : "";
     paintRace(rc);
-    renderer.render(scene, camera);
+    gfx.draw({ now, focus: 16.2 });
   }
   raf = requestAnimationFrame(frame);
 
@@ -290,6 +292,6 @@ export function mountHop(host, { getRace, clock, report, sfx, h }) {
     race.replaceChildren(...r.players.map(p => { const d = p.me ? me.x : p.best, row = h("div", { class: "rr-lane" + (p.me ? " me" : "") + (p.out && !p.me ? " out" : "") }, h("span", { class: "rr-name", text: (p.done ? "🏁 " : "") + p.name }), h("div", { class: "rr-track" }, h("i", {})), h("span", { class: "rr-m", text: p.done ? `${p.time.toFixed(1)}s` : `${Math.floor(Math.max(0, d))} m` })); row.querySelector("i").style.setProperty("width", `${Math.max(2, Math.min(100, (d / L.flagX) * 100))}%`); return row; }));
   }
 
-  const api = { destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); menu.done(); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); renderer.dispose(); host.replaceChildren(); api.destroyed = true; } };
+  const api = { destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); menu.done(); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); gfx.destroy(); renderer.dispose(); host.replaceChildren(); api.destroyed = true; } };
   return api;
 }

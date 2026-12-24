@@ -2,6 +2,7 @@
 // at an angle, your hero moved right here, everyone else and the dead drawn from the server's updates. The server
 // decides every hit, every death and every room.
 import * as T from "./three-0.187-full.js";
+import { makeGfx, makeMist, makeMotes } from "./gfx.js";
 import { voxGeo, cityMesh } from "./voxkit.js";
 import { useMenu } from "./gamemenu.js";
 import { makeRoom, CLASSES, CLASS_LIST, FOES, PERKS, DODGE, REVIVE_S, SIZE, dirOf, faceTo, LOOT, RARITY, SHOP, SHOP_R } from "./cryptworld.js";
@@ -27,13 +28,12 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   host.replaceChildren(canvas, hud);
 
   // ---- scene ----
-  const renderer = new T.WebGLRenderer({ canvas, antialias: !touchy(), powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(touchy() ? 1.5 : 2, window.devicePixelRatio || 1)); renderer.shadowMap.enabled = !touchy(); renderer.shadowMap.type = T.PCFSoftShadowMap;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.outputColorSpace = T.SRGBColorSpace;
-  const scene = new T.Scene(); scene.background = new T.Color(0x0b0a10); scene.fog = new T.Fog(0x0b0a10, 24, 48);
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(touchy() ? 1.5 : 2, window.devicePixelRatio || 1));
+  const scene = new T.Scene(); scene.fog = new T.Fog(0x0b0a10, 24, 48);
   const camera = new T.PerspectiveCamera(38, 16 / 9, 0.1, 200);
   const hemi = new T.HemisphereLight(0xc9b89a, 0x1b1520, 1.1); scene.add(hemi);
-  const key = new T.DirectionalLight(0xffe2b8, 1.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 50 }); key.position.set(SIZE / 2 - 6, 18, SIZE / 2 + 8); key.target.position.set(SIZE / 2, 0, SIZE / 2); scene.add(key, key.target);
+  const key = new T.DirectionalLight(0xffe2b8, 1.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 50 }); key.position.set(SIZE / 2 - 6, 18, SIZE / 2 + 8); key.target.position.set(SIZE / 2, 0, SIZE / 2); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.03; key.shadow.radius = 3; scene.add(key, key.target);
   const roomGroup = new T.Group(); scene.add(roomGroup);
   let data = null, gear = null, clips = null, roomKey = null, grid = null, stickyAt = null, igorAt = null, ravens = [];
 
@@ -96,6 +96,8 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
       descendTimer = setTimeout(() => { if (!destroyed && roomKey === k) { buildRoom(k); if (center.textContent === "Descending…") center.textContent = ""; } }, 2200);
     } else buildRoom(k);
   }
+  const NIGHT = { top: "#0a1230", mid: "#1c2f5e", low: "#2c4668", floor: "#0a0f16", sun: [-6, 16, 9], sunColor: "#6f8fd0", clouds: 0.5, stars: 1, disc: 0.4 }, DARK = { top: "#120c1c", mid: "#1a1224", low: "#20152a", floor: "#07050b", sun: [-6, 18, 8], sunColor: "#5a3f28", clouds: 0, stars: 0, disc: 0 };
+  const gfx = makeGfx(renderer, scene, camera, { sky: DARK, env: 1.1, expo: 2.05, sat: 1.12, glow: 0.34, edge: 0.75, ao: { reach: 0.55, power: 2 }, lift: [0.012, 0.004, 0.022], gain: [1.02, 1, 0.99], dof: 0.35 }), embers = makeMotes(scene, { color: "#ff9a4a", hot: 4, size: 0.035, count: 150, box: [18, 7, 18] }), fog = makeMist({ size: 26, color: "#9fb6d8", dark: "#2a3a52", scale: 0.32, alpha: 0.34, glow: 0 }); fog.position.set(SIZE / 2, 0.42, SIZE / 2); scene.add(fog);
   const flickers = [];
   function buildRoom(k) {
     const r = data.rooms[k];
@@ -103,7 +105,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     const mesh = new T.Mesh(voxGeo(`room-${k}`, r.mesh), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
     mesh.scale.setScalar(0.25); mesh.position.set(SIZE / 2, -r.floor * 0.25, SIZE / 2); mesh.receiveShadow = true; mesh.castShadow = true; roomGroup.add(mesh);
     // torchlight from the room's own glowing voxels
-    for (const [x, y, z, col] of r.lights ?? []) { const l = new T.PointLight(new T.Color(col), 5, 7, 1.6); l.position.set(x * 0.25, (y - r.floor) * 0.25 + 0.2, z * 0.25); roomGroup.add(l); }
+    for (const [x, y, z, col] of r.lights ?? []) { const l = new T.PointLight(new T.Color(col), 11, 8, 1.7); l.position.set(x * 0.25, (y - r.floor) * 0.25 + 0.2, z * 0.25); roomGroup.add(l); }
     stickyAt = null;
     for (const p of r.props ?? []) {
       // pieces from the dungeon kit and the apocalypse set are textured meshes, not voxels
@@ -118,7 +120,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
       const o = new T.Mesh(voxGeo(`prop-${p.m}`, m), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
       o.scale.setScalar(0.25 * p.s); o.position.set((p.x + 0.5) * 0.25, 0, (p.z + 0.5) * 0.25); o.castShadow = o.receiveShadow = true; roomGroup.add(o);
       if (p.tag === "sticky") stickyAt = [o.position.x, o.position.z];
-      if (p.m === "Torch_Long") { const l = new T.PointLight(0xffa040, 6, 6); l.position.set(o.position.x, 1.8, o.position.z); roomGroup.add(l); }
+      if (p.m === "Torch_Long") { const l = new T.PointLight(0xff9440, 12, 7); l.position.set(o.position.x, 1.8, o.position.z); roomGroup.add(l); flickers.push(l); }
     }
     // Igor minds the shop in the Treasure Vault
     igorAt = null;
@@ -130,7 +132,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     // ravens circling over the graveyard
     ravens = [];
     if (k === "Graveyard") for (let i = 0; i < 5; i++) { const m = data.models.Raven, o = new T.Mesh(voxGeo("raven", m), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })); o.scale.setScalar(0.07); roomGroup.add(o); ravens.push({ o, a: i * 1.3, r: 3 + i * 0.9, y: 4 + i * 0.5, s: 0.35 + i * 0.06 }); }
-    hemi.intensity = k === "Graveyard" ? 0.8 : 1.1; scene.background.setHex(k === "Graveyard" ? 0x141a22 : 0x0b0a10);
+    { const out = k === "Graveyard"; hemi.intensity = out ? 0.5 : 0.35; hemi.color.setHex(out ? 0x8fb0e8 : 0xc9b89a); key.color.setHex(out ? 0xa9c4ff : 0xffcf98); key.intensity = out ? 2.4 : 1.5; gfx.sky.set(out ? NIGHT : DARK); scene.fog.color.setHex(out ? 0x0d1626 : 0x0b0810); fog.material.uniforms.k.value = out ? 0.2 : 0.1; embers.mesh.material.uniforms.col.value.set(out ? "#c8e68a" : "#ff9a4a").multiplyScalar(out ? 2 : 4); }
   }
 
   // ---- connection ----
@@ -379,6 +381,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   }
 
   // ---- the loop ----
+  const tmpEye = new T.Vector3();
   function size() { const w = canvas.clientWidth || 800, hh = canvas.clientHeight || 450; renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
   const ro = new ResizeObserver(size); ro.observe(canvas); size();
   let lastT = performance.now(), raf = 0, sendAt = 0, gone = 0, shake = 0;
@@ -464,7 +467,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     if (last?.exit) { exitMark.position.set(last.exit[0], 0.04, last.exit[1]); exitMark.rotation.z += dt; exitMark.material.opacity = 0.55 + Math.sin(nowP / 200) * 0.25; exitBeam.position.set(last.exit[0], 1.5, last.exit[1]); }
     exitBeam.visible = exitMark.visible;
     for (const m of dropMeshes.values()) m.rotation.z += dt * 4;
-    for (const l of flickers) l.intensity = 6 + Math.sin(nowP / 70) * 1.2 + Math.sin(nowP / 23) * 0.8;
+    for (const l of flickers) l.intensity = 11 + Math.sin(nowP / 70 + l.position.x) * 1.8 + Math.sin(nowP / 23 + l.position.z) * 1.1;
     for (const g of lootOnFloor.values()) { g.userData.item.rotation.y += dt * 1.8; g.userData.item.position.y = 0.35 + Math.sin(nowP / 400 + g.position.x) * 0.08; }
     for (let i = fx.length - 1; i >= 0; i--) {
       const f = fx[i]; f.life -= dt;
@@ -506,7 +509,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     drawShop(Boolean(igorAt && me && !me.downed && Math.hypot(me.x - igorAt[0], me.z - igorAt[1]) < SHOP_R));
     // a name on a grave in the graveyard
     if (stickyAt && me && Math.hypot(me.x - stickyAt[0], me.z - stickyAt[1]) < 1.6) { tip.className = "cc-tip on"; tip.textContent = "Here lies StickyBizcuit. They carved these stones. Rest easy."; } else tip.className = "cc-tip";
-    renderer.render(scene, camera);
+    fog.material.uniforms.time.value = nowP / 1000 % 1000; embers.step(nowP / 1000 % 1000, { position: tmpEye.set(camAt.x, 2.5, camAt.z) }, canvas.height * 0.9); gfx.draw({ now: nowP, focus: 16.5 });
   }
   // the glowing way down
   const exitMark = new T.Mesh(new T.RingGeometry(0.9, 1.6, 40), new T.MeshBasicMaterial({ color: 0x9fe4ff, transparent: true, opacity: 0.7, side: T.DoubleSide, depthWrite: false })); exitMark.rotation.x = -Math.PI / 2; exitMark.visible = false; scene.add(exitMark);
@@ -524,7 +527,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
       if (destroyed) return; destroyed = true; cancelAnimationFrame(raf); ro.disconnect();
       window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); menu.done();
       try { ws?.close(1000, "left"); } catch { /* fine */ }
-      renderer.dispose(); host.replaceChildren(); onLeave?.();
+      gfx.destroy(); renderer.dispose(); host.replaceChildren(); onLeave?.();
     }
   };
   return api;

@@ -999,3 +999,4 @@ button, a, [role="button"], canvas { -webkit-tap-highlight-color: transparent; }
 .gp-pick.last { bottom: auto; max-height: calc(100% - 24px); }
 @media (max-aspect-ratio: 9/10) { .gp-pick.last { bottom: 12px; max-height: 62%; } }
 @media (max-height: 480px) and (min-aspect-ratio: 9/10) { .gp-pick { width: min(430px, 56%); } }
+@media (max-width: 640px) and (orientation: portrait) { .cc-party { width: 168px; } .cc-top { top: 178px; width: 86vw; } .cc-title b { font-size: 26px; } }

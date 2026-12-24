@@ -1,5 +1,5 @@
-// Desk Derby's look: loads the models, surfaces and rooms, gives them real materials, and does the camera work
-// (glow, a shallow depth of field like a photo of a miniature, speed blur and color) after each frame is drawn.
+// Desk Derby's look: loads the models, surfaces and rooms, gives them real materials, and hands on
+// the camera work from gfx.js.
 import * as T from "./three-0.187-full.js";
 
 const DIR = "./models/derby/";
@@ -109,40 +109,4 @@ export const rainbow = () => dress(new T.MeshPhysicalMaterial({ color: 0x0b0a1e,
     totalEmissiveRadiance += col * (.34 + .3 * wave + .75 * tw * far + 1.1 * line * (.4 + wave)) + vec3(1.) * rimE * 1.6 + col * line * .25; }`);
 } });
 
-// ---- after the frame: glow, depth of field, speed blur, color ----
-const VS = "varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }";
-const pass = (frag, uniforms) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: "varying vec2 v;\n" + frag, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
-export function makeCamera(renderer, scene, camera) {
-  const tri = new T.BufferGeometry(); tri.setAttribute("position", new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); tri.setAttribute("uv", new T.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
-  const quad = new T.Mesh(tri), fs = new T.Scene(), oc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; fs.add(quad); const tx = () => ({ value: null }), run = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(fs, oc); };
-  const O = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }; let main = null, mips = [], ups = [], half = null, soft = null, W = 0, H = 0, sm = -1;
-  const down = pass("uniform sampler2D t; uniform vec2 px; uniform float first; vec3 s(vec2 o){ vec3 c = texture2D(t, v + o * px).rgb; return first > .5 ? c / (1. + max(c.r, max(c.g, c.b)) * .12) : c; } void main(){ vec3 c = s(vec2(0.)) * .125; c += (s(vec2(-2,2)) + s(vec2(2,2)) + s(vec2(-2,-2)) + s(vec2(2,-2))) * .03125; c += (s(vec2(0,2)) + s(vec2(-2,0)) + s(vec2(2,0)) + s(vec2(0,-2))) * .0625; c += (s(vec2(-1,1)) + s(vec2(1,1)) + s(vec2(-1,-1)) + s(vec2(1,-1))) * .125; if (first > .5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(.85, 2.4, l); } gl_FragColor = vec4(min(c, vec3(24.)), 1.); }", { t: tx(), px: { value: new T.Vector2() }, first: { value: 0 } });
-  const up = pass("uniform sampler2D t; uniform sampler2D b; uniform vec2 px; void main(){ vec3 c = texture2D(t, v).rgb * 4.; for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) c += texture2D(t, v + vec2(i, j) * px).rgb; for (int i = -1; i <= 1; i += 2) c += (texture2D(t, v + vec2(i, 0) * px).rgb + texture2D(t, v + vec2(0, i) * px).rgb) * 2.; gl_FragColor = vec4(c / 16. * .82 + texture2D(b, v).rgb, 1.); }", { t: tx(), b: tx(), px: { value: new T.Vector2() } });
-  const DEPTH = "uniform sampler2D dz; uniform float cn; uniform float cf; uniform float focus; uniform float spread; float dist(vec2 q){ float d = texture2D(dz, q).x; return cn * cf / (cf - d * (cf - cn)); } float coc(vec2 q){ float d = dist(q), f = (d - focus) / d; return clamp(f > 0. ? max(0., f - .3) * 1.15 : (f + .22) * 1., -1., 1.) * spread; }\n";
-  const D = { dz: tx(), cn: { value: 0.1 }, cf: { value: 900 }, focus: { value: 9 }, spread: { value: 1 } };
-  const blur = pass(DEPTH + "uniform sampler2D t; uniform vec2 px; uniform float rad; uniform float taps; void main(){ float c0 = coc(v); vec3 s = texture2D(t, v).rgb; float w = 1.; float a = 1.2 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); for (int i = 1; i < 40; i++) { if (float(i) >= taps) break; float r = sqrt(float(i) / taps) * rad; a += 2.39996; vec2 q = v + vec2(cos(a), sin(a)) * r * px; float c = abs(coc(q)) * rad; float k = smoothstep(r - 1.5, r + 1.5, max(c, min(c, abs(c0) * rad))) ; vec3 x = min(texture2D(t, q).rgb, vec3(7.)); k *= 1. + min(1.2, dot(x, vec3(.1))); s += x * k; w += k; } gl_FragColor = vec4(s / w, c0); }", { ...D, t: tx(), px: { value: new T.Vector2() }, rad: { value: 9 }, taps: { value: 40 } });
-  // evens out the grain the gathering leaves behind
-  const tidy = pass("uniform sampler2D t; uniform vec2 px; void main(){ vec4 c = texture2D(t, v) * 4.; float w = 4.; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { if (i == 0 && j == 0) continue; vec4 s = texture2D(t, v + vec2(i, j) * px * 1.5); float k = (i == 0 || j == 0) ? 2. : 1.; c += s * k; w += k; } gl_FragColor = c / w; }", { t: tx(), px: { value: new T.Vector2() } });
-  const fin = pass(DEPTH + `uniform sampler2D t; uniform sampler2D g; uniform sampler2D b; uniform float hasBlur; uniform float speed; uniform float time; uniform float cuts; uniform float expo; uniform vec3 lift; uniform vec3 gain; uniform float sat; uniform float asp;
-    vec3 film(vec3 x){ const mat3 A = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777), B = mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602); x = A * x; x = (x * (x + .0245786) - .000090537) / (x * (.983729 * x + .4329510) + .238081); return clamp(B * x, 0., 1.); }
-    vec3 pic(vec2 q){ vec3 c = texture2D(t, q).rgb; if (hasBlur > .5) { vec4 s = texture2D(b, q); c = mix(c, s.rgb, smoothstep(.06, .3, abs(s.a))); } return c; }
-    void main(){ vec2 m = v - vec2(.5, .47); float e = smoothstep(.12, .75, length(m * vec2(min(asp, 1.4), 1.))); vec3 c = vec3(0.); if (speed > .02 && hasBlur > .5) { float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5); for (int i = 0; i < 8; i++) { if (float(i) >= cuts) break; c += pic(v - m * e * speed * .085 * (float(i) + n) / cuts); } c /= cuts; } else c = pic(v);
-      vec2 o = m * e * .0016; if (hasBlur > .5) { c.r = mix(c.r, pic(v + o).r, .7); c.b = mix(c.b, pic(v - o).b, .7); } c += texture2D(g, v).rgb * .16; c *= expo; c = film(c); c = pow(c, vec3(.4545)); c = c * gain + lift * (1. - c); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, sat); c = mix(c, c * c * (3. - 2. * c), .22); c *= 1. - .34 * pow(length(m * vec2(min(asp, 1.2), 1.)) * 1.2, 2.6); c += (fract(sin(dot(gl_FragCoord.xy + time * 61., vec2(12.9898, 78.233))) * 43758.5) - .5) * .016; gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`,
-    { ...D, t: tx(), g: tx(), b: tx(), hasBlur: { value: 1 }, speed: { value: 0 }, time: { value: 0 }, cuts: { value: 8 }, expo: { value: 1 }, lift: { value: new T.Vector3() }, gain: { value: new T.Vector3(1, 1, 1) }, sat: { value: 1.08 }, asp: { value: 1 } });
-  function fit(samples) {
-    const s = renderer.getDrawingBufferSize(new T.Vector2()); if (s.x === W && s.y === H && sm === samples) return; W = s.x; H = s.y; sm = samples; main?.dispose(); main?.depthTexture?.dispose(); for (const r of [...mips, ...ups, half, soft]) r?.dispose();
-    main = new T.WebGLRenderTarget(W, H, { ...O, depthBuffer: true, samples }); main.depthTexture = new T.DepthTexture(W, H, T.UnsignedIntType); mips = []; ups = []; let w = W, h = H; for (let i = 0; i < 6; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); mips.push(new T.WebGLRenderTarget(w, h, O)); if (i < 5) ups.push(new T.WebGLRenderTarget(w, h, O)); } soft = new T.WebGLRenderTarget(Math.max(2, W >> 1), Math.max(2, H >> 1), O); half = new T.WebGLRenderTarget(soft.width, soft.height, O);
-  }
-  return {
-    grade: fin.uniforms,
-    draw({ focus = 9, speed = 0, time = 0, rich = true, light = false, spread = 1 }) {
-      fit(rich && !light ? 4 : 2); blur.uniforms.taps.value = light ? 20 : 40; fin.uniforms.cuts.value = light ? 4 : 8; renderer.setRenderTarget(main); renderer.render(scene, camera);
-      let src = main.texture, w = W, h = H; mips.forEach((r, i) => { down.uniforms.t.value = src; down.uniforms.px.value.set(1 / w, 1 / h); down.uniforms.first.value = i ? 0 : 1; run(down, r); src = r.texture; w = r.width; h = r.height; });
-      for (let i = 4; i >= 0; i--) { up.uniforms.t.value = i === 4 ? mips[5].texture : ups[i + 1].texture; up.uniforms.b.value = mips[i].texture; const q = i === 4 ? mips[5] : ups[i + 1]; up.uniforms.px.value.set(1 / q.width, 1 / q.height); run(up, ups[i]); }
-      Object.assign(D.dz, { value: main.depthTexture }); D.cn.value = camera.near; D.cf.value = camera.far; D.focus.value = focus; D.spread.value = spread;
-      if (rich) { blur.uniforms.t.value = main.texture; blur.uniforms.px.value.set(2 / W, 2 / H); blur.uniforms.rad.value = Math.max(4, Math.min(W, H) / 105); run(blur, half); tidy.uniforms.t.value = half.texture; tidy.uniforms.px.value.set(1 / half.width, 1 / half.height); run(tidy, soft); fin.uniforms.b.value = soft.texture; }
-      fin.uniforms.t.value = main.texture; fin.uniforms.g.value = ups[0].texture; fin.uniforms.hasBlur.value = rich ? 1 : 0; fin.uniforms.speed.value = speed; fin.uniforms.time.value = time % 10; fin.uniforms.asp.value = W / H; run(fin, null);
-    },
-    destroy() { for (const r of [main, soft, half, ...mips, ...ups]) r?.dispose(); tri.dispose(); }
-  };
-}
+export { makeCamera } from "./gfx.js";

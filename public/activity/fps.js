@@ -2,6 +2,7 @@
 // chunky guns in blocky hands. Draws everything (Three.js), moves you, fires your shots and keeps a live connection
 // to the match. The server decides every hit and every capture.
 import * as T from "./three-0.187-full.js";
+import { makeGfx, makeMotes, detail } from "./gfx.js";
 import { loadSkins, makeSkinRig, SKIN_NAMES, loadWeapons, loadRuins, loadCity, cityMesh, topTex, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
 import { useMenu } from "./gamemenu.js";
 import { makeWorld, MAPS, MAP_BLURB, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
@@ -285,15 +286,14 @@ function cityScene(grp, data, def) {
   for (let i = 0; i < 26; i++) { const x = Math.floor(rnd() * SX), z = Math.floor(rnd() * SZ); if (world.at(x, 0, z) !== B.PINK || world.at(x, 1, z) || world.at(x, 2, z)) continue; put(rnd() < 0.5 ? "Advertising_6" : "Advertising_5", x + 0.5, 1, z + 0.5, Math.floor(rnd() * 4) * Math.PI / 2, 0.8, 0.8, 0.8); }
   // the skyline: towers all round the outside
   for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, r = 40 + (i % 3) * 7 + rnd() * 4, s = 1 + rnd() * 0.8; put("Building_3", SX / 2 + Math.cos(a) * r, 0, SZ / 2 + Math.sin(a) * r, -a - Math.PI / 2, 1.6 * s, 1 + rnd() * 0.9, 1.6 * s); }
-  const ground = new T.Mesh(new T.PlaneGeometry(400, 400), flat(0x3a3d48)); ground.rotation.x = -Math.PI / 2; ground.position.set(SX / 2, -0.01, SZ / 2); grp.add(ground);
+  const ground = new T.Mesh(new T.PlaneGeometry(400, 400), detail(flat(0x5c606c), { scale: 1.4, bump: 0.8, tint: 0.3 })); ground.rotation.x = -Math.PI / 2; ground.position.set(SX / 2, -0.01, SZ / 2); grp.add(ground);
   return { clouds: [], spin: [], walls: [] };
 }
-const skyTex = stops => { const c = document.createElement("canvas"); c.width = 16; c.height = 256; const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 0, 256); for (const [at, col] of stops) gr.addColorStop(at, col); g.fillStyle = gr; g.fillRect(0, 0, 16, 256); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
-// how each map is lit: sky colors top to horizon, fog, the light from above and below, and the sun
+// how each map is lit: the sky, fog, the light from above and below, and the sun
 const LIGHT = {
-  town: { sky: [[0, "#3f9cf0"], [0.42, "#8fd3ff"], [0.52, "#d6f0ff"], [1, "#d6f0ff"]], bg: 0x8fd3ff, fog: [0xbfe6ff, 70, 190], hemi: [0xdff2ff, 0x5a8a3a, 1.5], sun: [0xfff4e0, 2.4, SX * 0.85, 46, SZ * 0.15] },
-  city: { sky: [[0, "#5a8fd8"], [0.42, "#a8c8ee"], [0.52, "#e2ecf7"], [1, "#e2ecf7"]], bg: 0xb9d3ee, fog: [0xc9d8ea, 60, 180], hemi: [0xe6f0ff, 0x4a4a52, 1.4], sun: [0xfff1dc, 2.3, SX * 0.2, 48, SZ * 1.1] },
-  ruins: { sky: [[0, "#4f7fc9"], [0.4, "#a9bfe0"], [0.5, "#ffd6a3"], [1, "#ffd6a3"]], bg: 0xf0c99a, fog: [0xe6c9a3, 55, 170], hemi: [0xffe7c9, 0x46532e, 1.25], sun: [0xffcf9a, 2.6, SX * 1.1, 26, SZ * -0.2] }
+  town: { dome: { top: "#1f6fdc", mid: "#6fbaff", low: "#dff1ff", floor: "#6f9a58", sunColor: "#fff0cc", clouds: 0.72 }, env: 0.75, fog: [0xbfe6ff, 70, 190], hemi: [0xdff2ff, 0x5a8a3a, 1.5], sun: [0xfff4e0, 2.4, SX * 0.85, 46, SZ * 0.15] },
+  city: { dome: { top: "#2f62b8", mid: "#86aee6", low: "#ffe4cc", floor: "#5a5a66", sunColor: "#ffe2b8", clouds: 0.6 }, env: 2.3, fog: [0xc9d8ea, 60, 180], hemi: [0xe6f0ff, 0x4a4a52, 1.4], sun: [0xfff1dc, 2.3, SX * 0.2, 48, SZ * 1.1] },
+  ruins: { dome: { top: "#2b4f9c", mid: "#8f9fd0", low: "#ffbe7d", floor: "#5a4a34", sunColor: "#ffc27c", clouds: 0.62 }, env: 2.1, fog: [0xe6c9a3, 55, 170], hemi: [0xffe7c9, 0x46532e, 1.25], sun: [0xffcf9a, 2.6, SX * 1.1, 26, SZ * -0.2] }
 };
 
 // ---- capture point markers: a ring on the ground, a beam of light and a floating letter ----
@@ -357,19 +357,15 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   host.replaceChildren(canvas, hud);
 
   // ---- scene: a bright day over a blocky town ----
-  const renderer = new T.WebGLRenderer({ canvas, antialias: !touchy(), powerPreference: "high-performance" });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(touchy() ? 1.5 : 2, window.devicePixelRatio || 1));
-  renderer.shadowMap.enabled = !touchy(); renderer.shadowMap.type = T.PCFSoftShadowMap;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = T.SRGBColorSpace;
-  const scene = new T.Scene(); scene.background = new T.Color(0x8fd3ff); scene.fog = new T.Fog(0xbfe6ff, 70, 190);
+  const scene = new T.Scene(); scene.fog = new T.Fog(0xbfe6ff, 70, 190);
   const camera = new T.PerspectiveCamera(80, 16 / 9, 0.05, 400); camera.rotation.order = "YXZ"; scene.add(camera);
   const hemi = new T.HemisphereLight(0xdff2ff, 0x5a8a3a, 1.5); scene.add(hemi);
   const sun = new T.DirectionalLight(0xfff4e0, 2.4); sun.position.set(SX * 0.85, 46, SZ * 0.15); sun.target.position.set(SX / 2, 0, SZ / 2);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 140 }); sun.shadow.bias = -0.0006;
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 140 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.shadow.radius = 2.5; if (!touchy()) sun.shadow.mapSize.set(4096, 4096);
   scene.add(sun, sun.target);
-  // a sky dome, colored per map
-  const sky = new T.Mesh(new T.SphereGeometry(320, 32, 16), new T.MeshBasicMaterial({ side: T.DoubleSide, fog: false, map: skyTex(LIGHT.town.sky) }));
-  sky.position.set(SX / 2, 0, SZ / 2); scene.add(sky);
+  const gfx = makeGfx(renderer, scene, camera, { sky: LIGHT.town.dome, env: 0.95, expo: 1.55, sat: 1.12, shafts: 0.3, ao: { reach: 0.75, power: 1.45 }, lift: [0.008, 0.008, 0.02] }), motes = makeMotes(scene, { color: "#fff0c8", hot: 1.8, size: 0.035, count: 220, box: [26, 9, 26] });
 
   // ---- the three points ----
   const OWN = { 0: 0xffffff, 1: 0xff3b4e, "-1": 0x2f8cff };
@@ -446,9 +442,9 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     const own = new Map(marks.map(k => [k.id, [k.own, k.cap]])); marks = makeMarks(def.points, grp);
     for (const k of marks) { const [o, c] = own.get(k.id) ?? [0, 0]; paintMark(k, o); k.cap = c; }
     const L = LIGHT[def.id] ?? LIGHT.town;
-    sky.material.map = skyTex(L.sky); sky.material.needsUpdate = true; scene.background = new T.Color(L.bg); scene.fog = new T.Fog(...L.fog);
-    hemi.color.setHex(L.hemi[0]); hemi.groundColor.setHex(L.hemi[1]); hemi.intensity = L.hemi[2];
-    sun.color.setHex(L.sun[0]); sun.intensity = L.sun[1]; sun.position.set(L.sun[2], L.sun[3], L.sun[4]);
+    gfx.sky.set({ ...L.dome, sun: [L.sun[2] - SX / 2, L.sun[3], L.sun[4] - SZ / 2] }); gfx.grade.shaftC.value.copy(gfx.sky.u.sunC.value); scene.fog = new T.Fog(...L.fog); scene.environmentIntensity = L.env; motes.mesh.material.uniforms.col.value.set(L.dome.sunColor).multiplyScalar(1.6);
+    hemi.color.setHex(L.hemi[0]); hemi.groundColor.setHex(L.hemi[1]); hemi.intensity = L.hemi[2] * 0.62;
+    sun.color.setHex(L.sun[0]); sun.intensity = L.sun[1] * 1.75; sun.position.set(L.sun[2], L.sun[3], L.sun[4]);
   }
   function paintMark(k, own) { k.own = own; const c = OWN[own]; k.ring.material.color.setHex(c); k.fill.material.color.setHex(c); k.beam.material.color.setHex(c); k.icon.material.map = k.icons[own]; k.icon.material.needsUpdate = true; }
 
@@ -847,7 +843,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     if (shakeT > 0) { shakeT -= dt; camera.position.x += (Math.random() - 0.5) * shakeT * 0.5; camera.position.y += (Math.random() - 0.5) * shakeT * 0.5; }
     // effects
     for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.life -= dt; if (f.spark) { const v = f.o.userData.v; v[1] -= 12 * dt; f.o.position.x += v[0] * dt; f.o.position.y += v[1] * dt; f.o.position.z += v[2] * dt; } f.o.material.opacity = Math.max(0, f.life / f.max); if (f.life <= 0) { scene.remove(f.o); f.o.geometry.dispose(); f.o.material.dispose(); fx.splice(i, 1); } }
-    renderer.render(scene, camera);
+    motes.step(performance.now() / 1000 % 1000, camera, canvas.height); gfx.draw({ focus: 14 });
   }
   connect();
   center.textContent = touchy() ? "" : "Click to play";
@@ -860,7 +856,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
       document.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); document.removeEventListener("pointerlockchange", onLock);
       if (document.pointerLockElement === canvas) document.exitPointerLock?.();
       try { ws?.close(1000, "left"); } catch { /* fine */ }
-      renderer.dispose(); host.replaceChildren(); onLeave?.();
+      gfx.destroy(); renderer.dispose(); host.replaceChildren(); onLeave?.();
     }
   };
   return api;

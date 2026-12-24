@@ -2,6 +2,7 @@
 // Everyone gets the same course from the race's seed, so a race is fair without sending the course around.
 // The server only hears how far you got (a few times a second) and when you fall.
 import * as T from "./three-0.187-full.js";
+import { makeGfx, makeSun, makeMist, makeMotes, bumps } from "./gfx.js";
 import { loadRuins, imgTex, voxGeo, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
 import { useMenu } from "./gamemenu.js";
 
@@ -57,21 +58,21 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   hud.append(h("div", { class: "rr-top" }, h("div", { class: "rr-stats" }, dist, relics, spd), race), big, hint, pick);
   host.replaceChildren(canvas, hud);
 
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.outputColorSpace = T.SRGBColorSpace;
-  const scene = new T.Scene(); scene.fog = new T.Fog(0xe9b98a, 40, 170);
+  const scene = new T.Scene(); scene.fog = new T.Fog(0xf0a468, 45, 190);
   const camera = new T.PerspectiveCamera(62, 16 / 9, 0.1, 900);
-  scene.add(new T.HemisphereLight(0xffe7c9, 0x3a3326, 1.35));
-  const sun = new T.DirectionalLight(0xffcf9a, 2.4); sun.position.set(-8, 10, -14); scene.add(sun);
-  const sky = new T.Mesh(new T.SphereGeometry(600, 48, 24), new T.MeshBasicMaterial({ map: skyTex(), side: T.DoubleSide, fog: false })); scene.add(sky);
+  scene.add(new T.HemisphereLight(0xb9b4ff, 0x6b3f2c, 0.5));
+  const sun = makeSun(scene, { color: 0xffb878, power: 4.6, from: [-13, 12, -22], size: 22, far: 80 }), fill = new T.DirectionalLight(0x9fb0ff, 0.9); fill.position.set(6, 8, 14); scene.add(fill);
+  const gfx = makeGfx(renderer, scene, camera, { sky: { top: "#20265e", mid: "#b4567a", low: "#ff9d55", floor: "#43202c", sun: [-0.3, 0.2, -1], sunColor: "#ffc27a", clouds: 0.62, stars: 0.35 }, env: 0.85, expo: 1.5, lift: [0.02, 0.004, 0.03], gain: [1.03, 1, 0.98], sat: 1.12, shafts: 0.5, ao: { reach: 0.9, power: 1.7 }, dof: 0.12 });
+  const mist = makeMist({ color: "#ffb27a", dark: "#6b3347", size: 560, scale: 0.028, glow: 0.5 }); mist.position.y = -13; scene.add(mist); const motes = makeMotes(scene, { color: "#ffcf8a", hot: 3, size: 0.045 });
 
   // ---- materials: stone from the ruins pack (filled in once it has loaded) ----
   let R = null;
   const flat = (color, extra = {}) => new T.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...extra });
   const stoneTop = flat(0x8a8a8a), stoneSide = flat(0x6a6a6a), crack = flat(0x7a7a7a);
   const slabMat = [stoneSide, stoneSide, stoneTop, stoneSide, stoneSide, stoneSide];
-  const voxMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), glowMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: 0xffb050, emissiveIntensity: 0.6 });
+  const voxMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), glowMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: 0xff9a3c, emissiveIntensity: 1.7 });
   const arrowMat = flat(0xffd23f, { emissive: 0xffa500, emissiveIntensity: 1.2 }), voidEdge = flat(0x2a1a14);
   const G = {
     floor: new T.BoxGeometry(RUN_W, 2.4, TILE), edge: new T.BoxGeometry(0.3, 0.22, 1), lintel: new T.BoxGeometry(RUN_W + 0.6, 0.9, 0.7)
@@ -87,7 +88,7 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     // the causeway slab: mossy flagstones on top, brick down the sides (6 m of slab ≈ one 6.6 m picture)
     const top = t("mossTop"), side = t("wallSide"); side.repeat.set(1, 2.4 / 6.5);
     stoneTop.map = top; stoneTop.color.set(0xffffff); stoneSide.map = side; stoneSide.color.set(0xffffff); crack.map = t("crackTop"); crack.color.set(0xffffff);
-    for (const m of [stoneTop, stoneSide, crack]) m.needsUpdate = true;
+    for (const m of [stoneTop, stoneSide, crack]) { const lit = () => { m.normalMap = bumps(m.map, 3); m.roughness = 0.78; m.flatShading = false; m.needsUpdate = true; }; if (m.map.image?.complete === false) m.map.image.addEventListener("load", lit); else lit(); m.needsUpdate = true; }
     if (!st.turning) buildWorld();
   }).catch(() => { /* plain stone it is */ });
 
@@ -352,11 +353,11 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     me.rotation.z = ease(me.rotation.z, alive() ? -drift * 0.22 : 0, 10); me.rotation.y = ease(me.rotation.y, alive() ? -drift * 0.12 : 0, 10);
     camX += (st.x * 0.6 - camX) * Math.min(1, dt * 6);
     camera.position.set(camX, 3.1 + st.y * 0.4, pz + 6.2); camera.lookAt(st.x * 0.4, 1.2 + st.y * 0.3, pz - 7);
-    sky.position.copy(camera.position);
+    sun.at(0, 0, pz - 10); mist.position.set(camX, -13, pz - 120); mist.material.uniforms.time.value = now / 1000 % 1000; mist.material.uniforms.off.value.set(0, -frameS * 0.02); motes.step(now / 1000 % 1000, camera, canvas.height);
     if (world) for (const c of world.children) { const sp = c.userData.spin; if (sp) { if (st.taken.has(c.userData.it)) c.visible = false; else { sp.rotation.y += dt * 3; sp.position.y = Math.sin(now / 300 + c.position.z) * 0.08; } } }
     dist.textContent = `${Math.floor(st.s).toLocaleString("en-US")} m`; relics.textContent = `◆ ${st.coins}`;
     paintRace(race);
-    renderer.render(scene, camera);
+    gfx.draw({ now, focus: 8, speed: running ? Math.min(0.7, Math.max(0, (speedAt(t) - 14) / 24)) : 0 });
   }
   raf = requestAnimationFrame(frame);
 
@@ -370,7 +371,7 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   }
 
   const api = {
-    destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", keys); menu.done(); renderer.dispose(); host.replaceChildren(); api.destroyed = true; }
+    destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", keys); menu.done(); motes.mesh.geometry.dispose(); gfx.destroy(); renderer.dispose(); host.replaceChildren(); api.destroyed = true; }
   };
   return api;
 }

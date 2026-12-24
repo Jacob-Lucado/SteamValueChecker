@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.337", date: "2026-12-23", title: "The Arcade's 3D games got a big graphics upgrade", items: [
+        "**One new look for every 3D game:** painted skies, soft shadows, glowing lights, light shafts and proper film color.",
+        "**Relic Rush:** a sunset over a sea of clouds, with stone you can almost feel.",
+        "**Hop Heroes and Ice Breakers:** real water, softer clouds, snowy mountains, glassy ice, and beans with hats and scarves.",
+        "**Voxel Strike and Crypt Crawl:** real skies on every map, brighter torches, and mist and moonlight in the graveyard.",
+        "**Blocklands:** trees and hills now cast real shadows, the sun warms up at the edges of the day, and torches glow at night.",
+        "**Pool:** a lamp-lit room with a boarded floor and a rug, polished wood, and balls that reflect the lights.",
+        "Slower phones and computers drop a little detail by themselves to stay smooth. You can also pick the quality in the game menu."
+    ] },
     { version: "2026.12.336", date: "2026-12-23", title: "Desk Derby GP, a kart racer for the Arcade", items: [
         "**Desk Derby GP:** real kart racing with the Desk Derby crew. Three laps, three races, up to eight karts, and most points takes the Grand Prix.",
         "**Five circuits:** Desktop Loop, Neon Knot, Freezer Burn, Motherboard Mile and RGB Skyway, a rainbow road in space where half the rails are missing. Everyone votes on where to go next.",

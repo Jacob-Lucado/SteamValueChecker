@@ -3,6 +3,7 @@
 // This browser runs your bean (moving, jumping, diving, landing) and tells the server where you are and which tiles you stood
 // on. The server owns the ice and the bots, so everyone sees the same holes open at the same moment.
 import * as T from "./three-0.187-full.js";
+import { makeGfx, makeSun, makeWater, makeMotes, detail } from "./gfx.js";
 
 const SQ3 = Math.sqrt(3), SIZE = 1.0, TILE_H = 0.5;
 const RUN = 6.2, ACCEL = 38, AIR = 0.55, JUMP_V = 8.4, GRAV = 24, DIVE_V = 11.5, DIVE_UP = 3.2, DIVE_REST = 0.55;
@@ -40,75 +41,56 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
 
   // ---------- 3D ----------
   let renderer;
-  try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); }
+  try { renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" }); }
   catch { host.replaceChildren(h("div", { class: "rr-loading", text: "Ice Breakers needs 3D graphics, which this device can't do right now." })); return { destroy() {} }; }
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(55, 1, 0.1, 600);
 
-  // sky: a soft vertical gradient, painted once
-  {
-    const c = document.createElement("canvas"); c.width = 4; c.height = 256; const x = c.getContext("2d");
-    const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#3e8fe8"); gr.addColorStop(0.45, "#8fd0ff"); gr.addColorStop(0.75, "#dff3ff"); gr.addColorStop(1, "#f6fbff");
-    x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
-    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-    const sky = new T.Mesh(new T.SphereGeometry(400, 24, 16), new T.MeshBasicMaterial({ map: tex, side: T.BackSide, depthWrite: false, fog: false }));
-    scene.add(sky);
-  }
-  scene.fog = new T.Fog(0xcfeaff, 45, 170);
-  scene.add(new T.HemisphereLight(0xdff3ff, 0x5b8fb8, 1.15));
-  const sun = new T.DirectionalLight(0xffffff, 2.1);
-  sun.position.set(18, 30, 12); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 90 });
-  sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
+  scene.fog = new T.Fog(0xbfe0ff, 60, 230);
+  scene.add(new T.HemisphereLight(0xcfe6ff, 0x4b7fc0, 0.35));
+  const sun = makeSun(scene, { color: 0xffe2b8, power: 4, from: [22, 24, 14], size: 20, far: 100 });
+  const gfx = makeGfx(renderer, scene, camera, { sky: { top: "#1552b8", mid: "#5fa8f0", low: "#ffe0c4", floor: "#7fb4dd", sun: [22, 14, 14], sunColor: "#ffdca8", clouds: 0.55 }, env: 0.8, expo: 1.2, lift: [0, 0.006, 0.03], gain: [1, 1, 1.02], sat: 1.14, shafts: 0.3, ao: { reach: 0.7, power: 1.5 }, dof: 0.16 }), motes = makeMotes(scene, { color: "#ffffff", hot: 1, size: 0.07, count: 700, box: [46, 30, 46], fall: 1.1, drift: 0.7, soft: 0.8 });
 
   // water far below
-  const water = new T.Mesh(new T.CircleGeometry(120, 64), new T.MeshStandardMaterial({ color: 0x0d6c9a, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.94 }));
-  water.rotation.x = -Math.PI / 2; water.position.y = WATER; scene.add(water);
+  const water = makeWater(gfx.sky, { size: 240, deep: "#04283f", shallow: "#1b8fb0", scale: 0.45, foam: 0.25 }); water.position.y = WATER; scene.add(water);
 
   // snowy ground, mountains, pines and a candy arch around the arena
-  const snowMat = new T.MeshStandardMaterial({ color: 0xf3f8ff, roughness: 0.95, flatShading: true });
+  const snowMat = detail(new T.MeshStandardMaterial({ color: 0xeaf3ff, roughness: 0.8 }), { scale: 0.9, bump: 1.5, tint: 0.08 });
   const rim = new T.Mesh(new T.CylinderGeometry(70, 90, 26, 48, 1, true), snowMat); rim.position.y = WATER - 2; scene.add(rim);
   const shelf = new T.Mesh(new T.RingGeometry(RADIUS * 2.2 + 3, 90, 64), snowMat); shelf.rotation.x = -Math.PI / 2; shelf.position.y = 1.2; shelf.receiveShadow = true; scene.add(shelf);
-  const wall = new T.Mesh(new T.CylinderGeometry(RADIUS * 2.2 + 3, RADIUS * 2.2 + 3, layerY(LAYERS - 1) - WATER + 1.2 + 4, 48, 1, true), new T.MeshStandardMaterial({ color: 0xbfe4f7, roughness: 0.6, side: T.BackSide }));
+  const wall = new T.Mesh(new T.CylinderGeometry(RADIUS * 2.2 + 3, RADIUS * 2.2 + 3, layerY(LAYERS - 1) - WATER + 1.2 + 4, 48, 1, true), detail(new T.MeshPhysicalMaterial({ color: 0x7fc4ea, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2, side: T.BackSide }), { scale: 0.55, bump: 2.2, tint: 0.35, rough: 0.3 }));
   wall.position.y = (1.2 + WATER) / 2; scene.add(wall);
   const rnd = (() => { let a = (g0?.seed ?? 7) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+  // mountains: cones pushed in and out until they look like rock, with snow lying wherever it's flat enough
+  const rockMat = detail(new T.MeshStandardMaterial({ color: 0x6c7f9c, roughness: 0.95, flatShading: true }), { scale: 0.22, bump: 1.6, tint: 0.3, snow: 0.72 });
+  const peak = (w, hh) => { const g = new T.ConeGeometry(w, hh, 26, 12), p = g.attributes.position, s = rnd() * 99; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), a = Math.atan2(z, x), t = 0.5 - y / hh, f = 1 + (Math.sin(a * 3 + s) * 0.18 + Math.sin(a * 7 + s * 2 + y * 0.3) * 0.12 + Math.sin(a * 13 + y * 0.7 + s) * 0.07) * Math.min(1, t * 2.4); p.setXYZ(k, x * f, y + Math.sin(a * 5 + s + t * 9) * hh * 0.035 * t, z * f); } g.computeVertexNormals(); return g; };
   for (let i = 0; i < 26; i++) {
     const a = (i / 26) * Math.PI * 2 + rnd() * 0.2, d = 95 + rnd() * 50, hgt = 26 + rnd() * 38;
-    const m = new T.Mesh(new T.ConeGeometry(14 + rnd() * 12, hgt, 6 + Math.floor(rnd() * 3)), new T.MeshStandardMaterial({ color: rnd() < 0.5 ? 0xe9f3fb : 0xd6e7f4, flatShading: true, roughness: 1 }));
+    const m = new T.Mesh(peak(16 + rnd() * 14, hgt * 1.15), rockMat);
     m.position.set(Math.cos(a) * d, hgt / 2 - 4, Math.sin(a) * d); m.rotation.y = rnd() * 3; scene.add(m);
   }
-  const pineMat = new T.MeshStandardMaterial({ color: 0x2f7d5b, flatShading: true, roughness: 0.9 }), capMat = new T.MeshStandardMaterial({ color: 0xffffff, flatShading: true });
+  const pineMat = detail(new T.MeshStandardMaterial({ color: 0x1f6b4c, roughness: 0.95 }), { scale: 5, bump: 1.6, tint: 0.4, snow: 0.62 }), capMat = detail(new T.MeshStandardMaterial({ color: 0xf5faff, roughness: 0.75 }), { scale: 3, bump: 1, tint: 0.05 });
   for (let i = 0; i < 40; i++) {
     const a = rnd() * Math.PI * 2, d = RADIUS * 2.2 + 6 + rnd() * 30, s = 1 + rnd() * 1.4, tree = new T.Group();
-    for (let k = 0; k < 3; k++) { const c = new T.Mesh(new T.ConeGeometry((1.4 - k * 0.35) * s, 1.8 * s, 7), pineMat); c.position.y = (1 + k * 1.1) * s; c.castShadow = true; tree.add(c);
-      const cap = new T.Mesh(new T.ConeGeometry((0.55 - k * 0.12) * s, 0.6 * s, 7), capMat); cap.position.y = (1.75 + k * 1.1) * s; tree.add(cap); }
+    for (let k = 0; k < 3; k++) { const c = new T.Mesh(new T.ConeGeometry((1.4 - k * 0.35) * s, 1.8 * s, 16), pineMat); c.position.y = (1 + k * 1.1) * s; c.castShadow = true; tree.add(c);
+      const cap = new T.Mesh(new T.ConeGeometry((0.62 - k * 0.12) * s, 0.62 * s, 16), capMat); cap.position.y = (1.75 + k * 1.1) * s; tree.add(cap); }
     tree.position.set(Math.cos(a) * d, 1.2, Math.sin(a) * d); scene.add(tree);
   }
   {
     const arch = new T.Group(), cols = [0xff5c7a, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa];
-    cols.forEach((c, i) => { const t = new T.Mesh(new T.TorusGeometry(15 - i * 0.9, 0.48, 10, 48, Math.PI), new T.MeshStandardMaterial({ color: c, roughness: 0.5 })); arch.add(t); });
+    cols.forEach((c, i) => { const t = new T.Mesh(new T.TorusGeometry(15 - i * 0.9, 0.48, 18, 72, Math.PI), new T.MeshPhysicalMaterial({ color: c, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 })); arch.add(t); });
     arch.position.set(0, 1, -(RADIUS * 2.2 + 12)); scene.add(arch);
   }
-  // drifting snow
-  const flakes = (() => {
-    const n = 900, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { pos[i * 3] = (rnd() - 0.5) * 90; pos[i * 3 + 1] = WATER + rnd() * 60; pos[i * 3 + 2] = (rnd() - 0.5) * 90; }
-    const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3));
-    const pts = new T.Points(geo, new T.PointsMaterial({ color: 0xffffff, size: 0.18, transparent: true, opacity: 0.85, depthWrite: false })); scene.add(pts);
-    return { pts, pos, n };
-  })();
-
   // ---------- the ice ----------
+  // a hexagon with its edges rounded off, so every tile catches the sun
+  function hexGeo(rad, hh) { const b = Math.min(0.09, hh * 0.3), s = new T.Shape(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 2, r = rad - b; s[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: hh - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -hh / 2 + b, 0); return g; }
   const cells = [];
   for (let q = -RADIUS; q <= RADIUS; q++) for (let r = -RADIUS; r <= RADIUS; r++) if (onBoard(q, r)) cells.push([q, r]);
-  const iceGeo = new T.CylinderGeometry(SIZE * 0.97, SIZE * 0.9, TILE_H, 6), capGeo = new T.CylinderGeometry(SIZE * 0.8, SIZE * 0.88, 0.06, 6);
-  const iceMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.9, emissive: 0x2a7fb0, emissiveIntensity: 0.18 });
-  const capMat2 = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, transparent: true, opacity: 0.85 });
-  const BASE = new T.Color(0x9fe6ff), DEEP = new T.Color(0x6fc9f5), CRACK = new T.Color(0xeafaff), CAP = new T.Color(0xe9fbff);
+  const iceGeo = hexGeo(SIZE * 0.97, TILE_H), capGeo = new T.CylinderGeometry(SIZE * 0.8, SIZE * 0.88, 0.06, 6);
+  const iceMat = detail(new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x1c78c0, emissiveIntensity: 0.22, envMapIntensity: 1.4 }), { scale: 1.6, bump: 0.7, tint: 0.35, rough: 0.12, key: "ice" });
+  const capMat2 = detail(new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, transparent: true, opacity: 0.55, depthWrite: false }), { scale: 4, bump: 0.9, tint: 0.1 });
+  const BASE = new T.Color(0x86d4f5), DEEP = new T.Color(0x3f9fe0), CRACK = new T.Color(0xeafaff), CAP = new T.Color(0xe9fbff);
   const floors = [], tileOf = new Map(); // "l:q:r" -> { l, i, x, z, state, t }
   for (let l = 0; l < LAYERS; l++) {
     const m = new T.InstancedMesh(iceGeo, iceMat, cells.length), cap = new T.InstancedMesh(capGeo, capMat2, cells.length);
@@ -160,15 +142,19 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
   function bean(p) {
     const grp = new T.Group(), body = new T.Group(); grp.add(body);
     const col = new T.Color().setHSL(((p.hue ?? 200) % 360) / 360, 0.75, 0.6);
-    const skin = new T.MeshStandardMaterial({ color: col, roughness: 0.45 });
+    const skin = new T.MeshPhysicalMaterial({ color: col, roughness: 0.38, clearcoat: 0.9, clearcoatRoughness: 0.12, sheen: 0.4 }), belly = new T.MeshPhysicalMaterial({ color: col.clone().lerp(new T.Color(0xffffff), 0.62), roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.15 }), knit = detail(new T.MeshStandardMaterial({ color: col.clone().offsetHSL(0.45, 0.05, -0.08), roughness: 0.95 }), { scale: 14, bump: 2, tint: 0.3 });
     const torso = new T.Mesh(new T.CapsuleGeometry(0.42, 0.5, 6, 16), skin); torso.position.y = 0.72; torso.castShadow = true; body.add(torso);
+    const tum = new T.Mesh(new T.SphereGeometry(0.34, 28, 20), belly); tum.scale.set(0.95, 1.05, 0.55); tum.position.set(0, 0.52, 0.24); body.add(tum);
+    // a bobble hat and a scarf, in a color that goes with the rest
+    const hat = new T.Mesh(new T.SphereGeometry(0.4, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.42), knit); hat.position.y = 1.02; hat.scale.set(1.06, 1.1, 1.06); hat.castShadow = true; const band = new T.Mesh(new T.TorusGeometry(0.405, 0.065, 12, 36), belly); band.rotation.x = Math.PI / 2; band.position.y = 1.16; const bob = new T.Mesh(new T.SphereGeometry(0.12, 18, 14), belly); bob.position.y = 1.5; body.add(hat, band, bob);
+    const scarf = new T.Mesh(new T.TorusGeometry(0.4, 0.085, 12, 36), knit); scarf.rotation.x = Math.PI / 2; scarf.position.y = 0.76; scarf.castShadow = true; const tail = new T.Mesh(new T.CapsuleGeometry(0.075, 0.3, 4, 10), knit); tail.position.set(0.24, 0.58, -0.36); tail.rotation.set(0.3, 0, 0.2); body.add(scarf, tail);
     const visor = new T.Mesh(new T.SphereGeometry(0.3, 20, 14), eyeWhite); visor.scale.set(1.15, 0.72, 0.55); visor.position.set(0, 0.98, 0.3); body.add(visor);
     for (const sx of [-0.1, 0.1]) { const e = new T.Mesh(new T.SphereGeometry(0.06, 10, 8), pupil); e.scale.set(0.8, 1.25, 0.6); e.position.set(sx, 1.0, 0.45); body.add(e); }
     const feet = [];
     for (const sx of [-0.18, 0.18]) { const f = new T.Mesh(new T.SphereGeometry(0.17, 12, 8), skin); f.scale.set(1, 0.6, 1.4); f.position.set(sx, 0.1, 0.04); f.castShadow = true; body.add(f); feet.push(f); }
     const arms = [];
     for (const sx of [-0.47, 0.47]) { const a = new T.Mesh(new T.SphereGeometry(0.12, 10, 8), skin); a.scale.set(0.9, 1.4, 0.9); a.position.set(sx, 0.7, 0); body.add(a); arms.push(a); }
-    const tag = nameTag(p.me ? "You" : p.name, p.me); tag.position.y = 1.95; grp.add(tag);
+    const tag = nameTag(p.me ? "You" : p.name, p.me); tag.position.y = 2.05; grp.add(tag);
     scene.add(grp);
     return { grp, body, feet, arms, phase: Math.random() * 6 };
   }
@@ -385,10 +371,6 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
       s.ring.scale.setScalar(1 + s.t * 6); s.ring.material.opacity = Math.max(0, 0.8 - s.t * 0.7);
       if (s.t > 1.4) { scene.remove(s.p, s.ring); s.p.geometry.dispose(); s.ring.geometry.dispose(); splashes.splice(i, 1); }
     }
-    // snow
-    const fp = flakes.pos;
-    for (let i = 0; i < flakes.n; i++) { fp[i * 3 + 1] -= dt * (1.2 + (i % 5) * 0.25); fp[i * 3] += Math.sin(pnow * 0.0004 + i) * dt * 0.3; if (fp[i * 3 + 1] < WATER) fp[i * 3 + 1] = WATER + 60; }
-    flakes.pts.geometry.attributes.position.needsUpdate = true;
     water.position.y = WATER + Math.sin(pnow * 0.0012) * 0.08;
 
     // camera: behind you, or watching someone still standing once you're out
@@ -401,8 +383,8 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
     const tx = fx + Math.sin(camYaw) * Math.cos(camPitch) * camDist, ty = fy + 1 + Math.sin(camPitch) * camDist, tz = fz + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
     camPos.x = lerp(camPos.x, tx, Math.min(1, dt * 8)); camPos.y = lerp(camPos.y, ty, Math.min(1, dt * 6)); camPos.z = lerp(camPos.z, tz, Math.min(1, dt * 8));
     camera.position.copy(camPos); camera.lookAt(fx, fy + 0.9, fz);
-    sun.position.set(fx + 18, fy + 30, fz + 12); sun.target.position.set(fx, fy, fz);
-    renderer.render(scene, camera);
+    sun.at(fx, fy, fz); motes.step(pnow / 1000 % 1000, camera, canvas.height);
+    gfx.draw({ now: pnow, focus: camera.position.distanceTo(V.set(fx, fy + 0.9, fz)) });
   }
   const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
   raf = requestAnimationFrame(frame);
@@ -412,7 +394,7 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
       destroyed = true; cancelAnimationFrame(raf); ro.disconnect();
       removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur);
       try { wind?.stop(); } catch { /* fine */ }
-      renderer.dispose();
+      gfx.destroy(); renderer.dispose();
       scene.traverse(o => { o.geometry?.dispose?.(); const m = o.material; if (Array.isArray(m)) m.forEach(x => { x.map?.dispose?.(); x.dispose(); }); else if (m) { m.map?.dispose?.(); m.dispose(); } });
     }
   };

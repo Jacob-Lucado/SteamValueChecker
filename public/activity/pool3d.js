@@ -2,6 +2,7 @@
 // with procedurally drawn textures, so there are no models to download or license.
 // The game itself still works in table units (1000 x 500, ball radius 11.5); this file only draws it.
 import * as T from "./three-0.187-full.js";
+import { makeCamera, detail } from "./gfx.js";
 
 const L = 1000, W = 500, R = 11.5;
 const CUSH = 15, RAIL = 52, RAIL_H = 19;
@@ -65,22 +66,26 @@ function ballTex(n) {
 }
 
 export function createPool3D(canvas, { onReady = () => {} } = {}) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.toneMapping = T.NoToneMapping;
   renderer.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(32, 16 / 9, 10, 6000);
   let viewMode = "3d";
 
+  const shot = makeCamera(renderer, scene, camera, { ao: { reach: 16, power: 1.5 }, glow: 0.14, edge: 0.9 }); { const g = shot.grade; g.expo.value = 1.4; g.sat.value = 1.1; g.lift.value.set(0.006, 0.002, 0.014); g.gain.value.set(1.02, 1, 0.98); }
+  // what the balls reflect: a dark room with a long lamp over the table and a few neon signs on the walls
+  { const rs = new T.Scene(), glow = (w, hh, x, y, z, c, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, hh), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); rs.add(m); }; rs.add(new T.Mesh(new T.BoxGeometry(60, 30, 50), new T.MeshBasicMaterial({ color: 0x0d0a12, side: T.BackSide })));
+    for (const x of [-7, 0, 7]) glow(5, 2.4, x, 13, 0, "#ffe6bd", 14); glow(9, 2, -20, 5, -22, "#ff3f9f", 5); glow(9, 2, 18, 6, -22, "#38c8ff", 5); glow(3, 7, -29, 4, 6, "#7a5cff", 4); glow(3, 7, 29, 4, 2, "#ffb347", 3); glow(16, 5, 0, 6, 24, "#2a3560", 2); const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(rs, 0.015).texture; scene.environmentIntensity = 0.7; pm.dispose(); }
   // ---- light: one warm lamp over the table, soft fill around ----
-  scene.add(new T.HemisphereLight(0xdfe8ff, 0x1a1208, 0.55));
-  const lamp = new T.SpotLight(0xfff1dc, 2.2, 0, Math.PI / 3.1, 0.55, 0);
+  scene.add(new T.HemisphereLight(0xaebcff, 0x1a1208, 0.18));
+  const lamp = new T.SpotLight(0xffe9c8, 4.2, 0, Math.PI / 3.1, 0.55, 0);
   lamp.position.set(0, 820, 60); lamp.target.position.set(0, 0, 0);
   lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -0.0006; lamp.shadow.normalBias = 1.5; lamp.shadow.radius = 5; lamp.shadow.camera.near = 300; lamp.shadow.camera.far = 1400;
   scene.add(lamp, lamp.target);
-  const fill = new T.DirectionalLight(0xb8c8ff, 0.35); fill.position.set(-600, 500, 700); scene.add(fill);
+  const fill = new T.DirectionalLight(0x9f8bff, 0.5); fill.position.set(-600, 500, 700); scene.add(fill);
 
   // ---- felt ----
   let feltColor = null, logo = null;
@@ -99,13 +104,13 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
     felt.needsUpdate = true;
   }
   logo = new Image(); logo.onload = () => feltColor && paintFelt(feltColor); logo.src = "creator.png";
-  const feltMat = new T.MeshStandardMaterial({ map: felt, roughness: 0.95, metalness: 0 });
+  const feltMat = detail(new T.MeshPhysicalMaterial({ map: felt, roughness: 0.95, metalness: 0, sheen: 0.5, sheenRoughness: 0.6, sheenColor: new T.Color(0x9fd0e8), envMapIntensity: 0.4 }), { scale: 0.7, bump: 0.35, tint: 0.09 });
   const bedGeo = scaleUv(new T.ExtrudeGeometry(new T.Shape(outline(L / 2 + CUSH, W / 2 + CUSH, "bite")), { depth: 0.01, bevelEnabled: false }), 1 / (L + CUSH * 2), 1 / (W + CUSH * 2), L / 2 + CUSH, W / 2 + CUSH);
   const bed = new T.Mesh(bedGeo, feltMat);
   bed.rotation.x = -Math.PI / 2; bed.receiveShadow = true; scene.add(bed);
 
   // ---- cushions (felt-covered rubber with a sloped nose) ----
-  const cushionMat = new T.MeshStandardMaterial({ color: 0x0f6f92, roughness: 0.9 });
+  const cushionMat = detail(new T.MeshStandardMaterial({ color: 0x0f6f92, roughness: 0.92, envMapIntensity: 0.4 }), { scale: 0.7, bump: 0.35, tint: 0.09 });
   const cushion = (len, angleY, x, z) => {
     const s = new T.Shape(); // cross-section: outer bottom, outer top, nose
     s.moveTo(0, 0); s.lineTo(0, 17); s.lineTo(-CUSH, 15); s.lineTo(-CUSH, 9); s.lineTo(-CUSH + 4, 0); s.lineTo(0, 0);
@@ -122,7 +127,7 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
   for (const sx of [-1, 1]) cushion(W - 2 * gapC, sx < 0 ? 0 : Math.PI, sx * (L / 2 + CUSH), 0);
 
   // ---- rails and apron (wood), diamonds, pockets ----
-  let woodMat = new T.MeshStandardMaterial({ map: woodTex(), roughness: 0.45, metalness: 0.05 });
+  let woodMat = new T.MeshPhysicalMaterial({ map: woodTex(), roughness: 0.42, clearcoat: 0.9, clearcoatRoughness: 0.12 });
   const railGroup = new T.Group(); scene.add(railGroup);
   const OUT = CUSH + RAIL;
   // the rails are one wooden frame whose inner edge opens out into each pocket
@@ -171,13 +176,19 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
     cap.rotation.x = -Math.PI / 2; cap.rotation.z = turn; cap.position.set(c.x, RAIL_H + 1.2, c.z); scene.add(cap);
   }
 
+  // ---- the room the table stands in: a boarded floor and a rug, fading into the dark ----
+  { const boards = canvasTex(1024, 1024, (g, w, hh) => { for (let y = 0; y < 8; y++) for (let x = -1; x < 3; x++) { const v = Math.random(), px = (x + (y % 2) * 0.5) * w / 2, py = y * hh / 8; g.fillStyle = `hsl(${22 + v * 8} ${42 + v * 10}% ${13 + v * 7}%)`; g.fillRect(px, py, w / 2, hh / 8); g.save(); g.beginPath(); g.rect(px, py, w / 2, hh / 8); g.clip(); for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(${Math.random() < 0.6 ? "0,0,0" : "255,190,120"},${0.05 + Math.random() * 0.12})`; g.lineWidth = 0.6 + Math.random() * 2; const yy = py + Math.random() * hh / 8, a = Math.random() * 6; g.beginPath(); for (let q = 0; q <= w / 2; q += 16) g.lineTo(px + q, yy + Math.sin(q * 0.012 + a) * 5); g.stroke(); } g.restore(); g.strokeStyle = "#0008"; g.lineWidth = 3; g.strokeRect(px, py, w / 2, hh / 8); } }, [7, 7]);
+    const fl = new T.Mesh(new T.PlaneGeometry(5200, 5200), new T.MeshPhysicalMaterial({ map: boards, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.3 })); fl.rotation.x = -Math.PI / 2; fl.position.y = -330; fl.receiveShadow = true; scene.add(fl);
+    const rug = new T.Mesh(new T.PlaneGeometry(1700, 1150), detail(new T.MeshStandardMaterial({ roughness: 1, map: canvasTex(1024, 692, (g, w, hh) => { g.fillStyle = "#4a1420"; g.fillRect(0, 0, w, hh); for (const [i, c, l] of [[18, "#d9a441", 5], [34, "#1c3a4a", 14], [52, "#d9a441", 3], [74, "#7a2434", 10]]) { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(i, i, w - i * 2, hh - i * 2); } g.fillStyle = "#d9a44155"; for (let y = 110; y < hh - 90; y += 52) for (let x = 110 + (y / 52 % 2) * 30; x < w - 90; x += 60) { g.beginPath(); g.moveTo(x, y - 14); g.lineTo(x + 12, y); g.lineTo(x, y + 14); g.lineTo(x - 12, y); g.fill(); } }) }), { scale: 0.18, bump: 1.4, tint: 0.3 })); rug.rotation.x = -Math.PI / 2; rug.position.y = -326; rug.receiveShadow = true; scene.add(rug);
+    const legM = new T.MeshPhysicalMaterial({ color: 0x2a150b, roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.15 }); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const lg = new T.Mesh(new T.LatheGeometry([[0, 0], [26, 0], [30, 14], [22, 30], [30, 60], [36, 130], [28, 190], [34, 240], [40, 262]].map(([x, y]) => new T.Vector2(x, y)), 36), legM); lg.position.set(sx * (L / 2 - 20), -328, sz * (W / 2 - 10)); lg.castShadow = lg.receiveShadow = true; scene.add(lg); } }
+
   // ---- balls ----
   const geo = new T.SphereGeometry(R, 48, 32);
   const balls = new Map();
   function ballMesh(n) {
     let b = balls.get(n);
     if (b) return b;
-    const mat = new T.MeshPhysicalMaterial({ map: ballTex(n), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.06, metalness: 0 });
+    const mat = new T.MeshPhysicalMaterial({ map: ballTex(n), roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.02, metalness: 0, envMapIntensity: 1.3 });
     const m = new T.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true;
     // the number faces up to start, with a little random turn
     m.quaternion.setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2);
@@ -269,7 +280,7 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
       ghost.position.set(wx(gd.to[0]), 0.6, wz(gd.to[1]));
       if (gd.obj) { objMat.color.set(gd.good ? 0x3ddc97 : 0xf43f5e); line(objLine, [[gd.obj[0], gd.obj[1], R], [gd.obj[2], gd.obj[3], R]]); }
     }
-    renderer.render(scene, camera);
+    shot.draw({ focus: camera.position.length(), spread: 0, time: performance.now() / 1000 % 10, light: matchMedia("(pointer: coarse)").matches });
   }
 
   /** Screen point -> table units, on the plane through the balls' centers. */
@@ -282,7 +293,7 @@ export function createPool3D(canvas, { onReady = () => {} } = {}) {
     return [hit.x + L / 2, hit.z + W / 2];
   }
   function setView(mode) { viewMode = mode === "top" ? "top" : "3d"; frame(); }
-  function destroy() { ro.disconnect(); renderer.dispose(); }
+  function destroy() { ro.disconnect(); shot.destroy(); renderer.dispose(); }
   onReady();
   return { render, pick, setView, get view() { return viewMode; }, destroy };
 }

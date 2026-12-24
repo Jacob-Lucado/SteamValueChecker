@@ -2,8 +2,9 @@
 // builds it), cut into 16 x 16 chunks and turned into meshes a few at a time so the game never stalls. You move
 // yourself; everyone else, the monsters and their arrows come from the server ten times a second.
 import * as T from "./three-0.187-full.js";
+import { makeGfx, makeMotes } from "./gfx.js";
 import { voxGeo } from "./voxkit.js";
-import { useMenu, onSettings } from "./gamemenu.js";
+import { useMenu, onSettings, settings } from "./gamemenu.js";
 import { makeWorld, moveBody, boxHits, raycast, solid, opaque, placeable, ANIMALS, TRADES, isLight, CHEST_SLOTS, ARROW, needsFloor, digTime, damageOf, itemName, stackOf, daylight, isNight,
   BLOCKS, ITEMS, RECIPES, MOBS, ARMOR_SLOTS, B, CH, H, REACH, MAX_HP, PLAYER, LOOT, RARITY, ckey } from "./realmworld.js";
 
@@ -68,42 +69,56 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   const hemi = new T.HemisphereLight(0xffffff, 0x4a4030, 1.4); scene.add(hemi);
   const sun = new T.DirectionalLight(0xfff1d8, 1.4); scene.add(sun, sun.target);
   let RD = touchy() ? 4 : 6, FAR = RD * CH;
-  const uni = { map: { value: null }, uSky: { value: new T.Color(1, 1, 1) }, uFog: { value: skyCol.clone() }, uNear: { value: FAR * 0.55 }, uFar: { value: FAR - 6 }, uAlpha: { value: 1 },
+  const SH = touchy() ? 1024 : 2048, SPAN = touchy() ? 26 : 38, shT = new T.WebGLRenderTarget(SH, SH, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }); shT.depthTexture = new T.DepthTexture(SH, SH, T.UnsignedIntType);
+  const uni = { uShadow: { value: shT.depthTexture }, uShM: { value: new T.Matrix4() }, uShOn: { value: 0 }, uKey: { value: new T.Vector3(0, 1, 0) }, uKeyC: { value: new T.Color(1, 1, 1) }, map: { value: null }, uSky: { value: new T.Color(1, 1, 1) }, uFog: { value: skyCol.clone() }, uNear: { value: FAR * 0.55 }, uFar: { value: FAR - 6 }, uAlpha: { value: 1 },
     uTime: { value: 0 }, uFlick: { value: 1 }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSunAmt: { value: 1 }, uTop: { value: new T.Color(0x3f7fe0) } };
   // the world's shaders. Plants sway in the breeze, torchlight flickers a little, and water moves, catches the sky and glints in the sun.
-  const VERT = kind => `attribute vec3 aL; uniform float uTime; varying vec2 vUv; varying vec3 vL; varying float vFog; varying vec3 vW;
+  const VERT = kind => `attribute vec3 aL; uniform float uTime; centroid varying vec2 vUv; varying vec3 vL; varying float vFog; varying vec3 vW;
     void main() { vUv = uv; vL = aL; vec4 w = modelMatrix * vec4(position, 1.0);
       ${kind === "sway" ? "if (fract(uv.y * 16.0) > 0.5) { float s = sin(uTime * 1.7 + w.x * 0.7 + w.z * 0.45) + 0.4 * sin(uTime * 3.1 + w.z * 1.3); w.x += s * 0.055; w.z += s * 0.035; }" : ""}
       ${kind === "water" ? "w.y += (sin(uTime * 1.3 + w.x * 0.9) * 0.5 + sin(uTime * 1.7 + w.z * 1.1 + w.x * 0.3) * 0.5) * 0.045 - 0.06;" : ""}
       vW = w.xyz; vec4 mv = viewMatrix * w; vFog = length(mv.xyz); gl_Position = projectionMatrix * mv; }`;
-  const LIGHT = `vec3 light = max(vL.y * uSky, vL.z * uFlick * vec3(1.0, 0.78, 0.5)) + 0.03;`;
-  // a touch more color and contrast than flat, the way a good camera sees it
-  const GRADE = `col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.96); col = (col - 0.5) * 1.06 + 0.5;`;
-  const HEAD = `uniform sampler2D map; uniform vec3 uSky; uniform vec3 uFog; uniform vec3 uTop; uniform float uNear; uniform float uFar; uniform float uAlpha; uniform float uTime; uniform float uFlick; uniform vec3 uSunDir; uniform float uSunAmt; varying vec2 vUv; varying vec3 vL; varying float vFog; varying vec3 vW;`;
-  const FRAG = cut => `${HEAD}
+  // daylight from the open sky, the sun (or moon) with real shadows, and torchlight on top
+  const LIGHT = `vec3 nW = normalize(cross(dFdx(vW), dFdy(vW))); float nl = NL; float sh = 1.0;
+      if (uShOn > 0.5 && nl > 0.0) { vec4 q = uShM * vec4(vW + nW * 0.06, 1.0); vec3 p = q.xyz * 0.5 + 0.5; float e = max(abs(q.x), abs(q.y)); if (e < 0.98 && p.z < 1.0) { float s = 0.0, a = 6.283 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); vec2 px = vec2(1.3 / ${SH.toFixed(1)}); for (int i = 0; i < 7; i++) { float k = sqrt((float(i) + 0.5) / 7.0); a += 2.39996; s += step(p.z - 0.0009, texture2D(uShadow, p.xy + vec2(cos(a), sin(a)) * k * px * 1.6).x); } sh = mix(s / 7.0, 1.0, smoothstep(0.82, 0.98, e)); } }
+      float open = smoothstep(0.42, 0.98, vL.y); vec3 light = uSky * vL.y * (0.5 + 0.24 * max(nW.y, 0.0)) * vec3(0.86, 0.98, 1.2) + uKeyC * nl * sh * open + pow(vL.z, 1.7) * uFlick * vec3(2.3, 1.12, 0.42) + vec3(0.05, 0.058, 0.085);`;
+  // the haze in the distance glows a little toward the sun
+  const GRADE = `vec3 eyeD = normalize(vW - cameraPosition); vec3 haze = uFog + uKeyC * pow(max(dot(eyeD, uKey), 0.0), 8.0) * 0.22;`;
+  const HEAD = `uniform sampler2D map; uniform vec3 uSky; uniform vec3 uFog; uniform vec3 uTop; uniform float uNear; uniform float uFar; uniform float uAlpha; uniform float uTime; uniform float uFlick; uniform vec3 uSunDir; uniform float uSunAmt; uniform sampler2D uShadow; uniform mat4 uShM; uniform float uShOn; uniform vec3 uKey; uniform vec3 uKeyC; centroid varying vec2 vUv; varying vec3 vL; varying float vFog; varying vec3 vW;`;
+  const FRAG = (cut, plant) => `${HEAD}
     void main() { vec4 c = texture2D(map, vUv); ${cut ? "if (c.a < 0.5) discard;" : ""}
-      ${LIGHT}
-      vec3 col = c.rgb * vL.x * light; ${GRADE} col = mix(col, uFog, smoothstep(uNear, uFar, vFog));
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), ${cut ? "1.0" : "uAlpha * max(c.a, 0.55)"});
+      ${LIGHT.replace("NL", plant ? "0.62" : "max(dot(nW, uKey), 0.0)")}
+      ${plant ? "" : `// the picture's own light and dark, read as bumps up close
+      if (vFog < 26.0) { vec2 px = 1.0 / vec2(textureSize(map, 0)); float a = dot(c.rgb, vec3(0.4)), dx = a - dot(texture2D(map, vUv + vec2(px.x * 0.5, 0.0)).rgb, vec3(0.4)), dy = a - dot(texture2D(map, vUv + vec2(0.0, px.y * 0.5)).rgb, vec3(0.4)); light *= 1.0 + clamp((dx + dy) * 1.6, -0.28, 0.32) * (1.0 - vFog / 26.0); }`}
+      vec3 col = c.rgb * mix(vL.x, 1.0, 0.25) * light; ${GRADE} col = mix(col, haze, smoothstep(uNear, uFar, vFog));
+      gl_FragColor = vec4(min(col, vec3(12.0)), ${cut ? "1.0" : "uAlpha * max(c.a, 0.55)"});
       #include <colorspace_fragment>
     }`;
   const WATER = `${HEAD}
     void main() { vec4 c = texture2D(map, vUv);
-      ${LIGHT}
+      ${LIGHT.replace("NL", "max(uKey.y, 0.0)")}
       // a wavy surface normal, the sky it reflects, and the sun's glint off it
       vec2 p = vW.xz; float t = uTime;
       vec3 n = normalize(vec3(cos(t * 1.3 + p.x * 0.9) * 0.05 + cos(t * 2.3 + p.x * 2.1 + p.y * 1.7) * 0.03, 1.0, cos(t * 1.7 + p.y * 1.1 + p.x * 0.3) * 0.05 + cos(t * 2.9 + p.y * 2.6 - p.x * 1.2) * 0.03));
       vec3 v = normalize(cameraPosition - vW); float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
       vec3 r = reflect(-v, n); vec3 skyRef = mix(uFog, uTop, clamp(r.y * 1.6, 0.0, 1.0)) * (0.35 + 0.65 * vL.y);
       float spec = pow(max(dot(r, uSunDir), 0.0), 90.0) * uSunAmt * vL.y;
-      vec3 col = c.rgb * vL.x * light; col = mix(col, skyRef, 0.12 + fres * 0.38) + spec * vec3(1.0, 0.92, 0.75) * 1.4;
-      ${GRADE} col = mix(col, uFog, smoothstep(uNear, uFar, vFog));
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), clamp(uAlpha * max(c.a, 0.55) + fres * 0.25 + spec, 0.0, 0.96));
+      vec3 col = c.rgb * vL.x * light; col = mix(col * vec3(0.7, 0.95, 1.05), skyRef, 0.1 + fres * 0.62) + spec * uKeyC * 7.0 * sh;
+      ${GRADE} col = mix(col, haze, smoothstep(uNear, uFar, vFog));
+      gl_FragColor = vec4(min(col, vec3(12.0)), clamp(uAlpha * max(c.a, 0.55) + fres * 0.25 + spec, 0.0, 0.96));
       #include <colorspace_fragment>
     }`;
   const solidMat = new T.ShaderMaterial({ uniforms: uni, vertexShader: VERT(""), fragmentShader: FRAG(true), side: T.FrontSide });
-  const crossMat = new T.ShaderMaterial({ uniforms: uni, vertexShader: VERT("sway"), fragmentShader: FRAG(true), side: T.DoubleSide });
+  const crossMat = new T.ShaderMaterial({ uniforms: uni, vertexShader: VERT("sway"), fragmentShader: FRAG(true, true), side: T.DoubleSide });
   const waterMat = new T.ShaderMaterial({ uniforms: { ...uni, uAlpha: { value: 0.72 } }, vertexShader: VERT("water"), fragmentShader: WATER, transparent: true, depthWrite: false, side: T.DoubleSide });
+  // what the sun can see, drawn small from its side: anything it can't see is in shadow
+  const shCam = new T.OrthographicCamera(-SPAN, SPAN, SPAN, -SPAN, 1, 190), shMat = new T.ShaderMaterial({ uniforms: { map: uni.map }, side: T.DoubleSide, vertexShader: "attribute vec3 aL; varying vec2 vUv; varying float vC;\n#include <skinning_pars_vertex>\nvoid main() { vUv = uv; vC = aL.x;\n#include <skinbase_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\ngl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0); }", fragmentShader: "uniform sampler2D map; varying vec2 vUv; varying float vC; void main() { if (vC > 0.01 && texture2D(map, vUv).a < 0.5) discard; gl_FragColor = vec4(1.0); }" }); shCam.layers.set(3); let shN = 0;
+  function castShadows(step) {
+    uni.uShOn.value = step < 3 && settings.quality !== "low" ? 1 : 0; if (!uni.uShOn.value || shN++ % 2) return; for (const b of bodies.values()) if (b.c && !b.shade) { b.shade = true; b.g.traverse(o => { if (o.isMesh && o.material?.depthTest !== false && !o.material?.transparent) o.layers.enable(3); }); }
+    const K = uni.uKey.value, s = SPAN * 2 / SH * 8; shCam.position.set(Math.round(me.x / s) * s + K.x * 90, Math.round(me.y / s) * s + K.y * 90, Math.round(me.z / s) * s + K.z * 90); shCam.lookAt(shCam.position.x - K.x, shCam.position.y - K.y, shCam.position.z - K.z); shCam.updateMatrixWorld(); uni.uShM.value.multiplyMatrices(shCam.projectionMatrix, shCam.matrixWorldInverse);
+    const bg = scene.background; scene.background = null; scene.overrideMaterial = shMat; renderer.setRenderTarget(shT); renderer.clear(); renderer.render(scene, shCam); renderer.setRenderTarget(null); scene.overrideMaterial = null; scene.background = bg;
+  }
+  const gfx = makeGfx(renderer, scene, camera, { ao: { reach: 0.7, power: 1.35 }, expo: 2, sat: 1.1, glow: 0.22, edge: 1, lift: [0, 0.003, 0.016] }), motes = makeMotes(scene, { color: "#ffe9b0", hot: 2, size: 0.03, count: 160, box: [24, 10, 24] }); let sunGlow = 0;
   // the sun, the moon and the stars
   const glowTex = (inner, outer) => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, inner); g.addColorStop(0.22, inner); g.addColorStop(0.3, outer); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
   const sunMesh = new T.Mesh(new T.PlaneGeometry(90, 90), new T.MeshBasicMaterial({ map: glowTex("rgba(255,250,225,1)", "rgba(255,210,140,0.35)"), transparent: true, blending: T.AdditiveBlending, fog: false, depthWrite: false }));
@@ -248,7 +263,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   function placeChunk(cx, cz) {
     const k = ckey(cx, cz), old = meshes.get(k);
     const g = buildChunk(cx, cz), entry = { cx, cz, list: [] };
-    for (const [geo, mat] of [[g.s, solidMat], [g.x, crossMat], [g.w, waterMat]]) if (geo) { const m = new T.Mesh(geo, mat); m.matrixAutoUpdate = false; scene.add(m); entry.list.push(m); }
+    for (const [geo, mat] of [[g.s, solidMat], [g.x, crossMat], [g.w, waterMat]]) if (geo) { const m = new T.Mesh(geo, mat); m.matrixAutoUpdate = false; if (mat !== waterMat) m.layers.enable(3); scene.add(m); entry.list.push(m); }
     if (old) for (const m of old.list) { scene.remove(m); m.geometry.dispose(); }
     meshes.set(k, entry);
   }
@@ -931,7 +946,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     raf = requestAnimationFrame(frame);
     if (!canvas.isConnected) { if (++gone > 30) api.destroy(); return; } gone = 0;
     const nowP = performance.now(), dt = Math.min(0.05, (nowP - prev) / 1000); prev = nowP;
-    if (!world || !hello) { renderer.render(scene, camera); return; }
+    if (!world || !hello) { gfx.draw({ now: nowP }); return; }
     physics(dt);
     camera.position.set(me.x, me.y + PLAYER.eye, me.z); camera.rotation.set(me.pitch, me.yaw, 0, "YXZ");
     if (view) {
@@ -956,18 +971,22 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     scene.background.copy(under ? waterFog : tmp); uni.uFog.value.copy(under ? waterFog : tmp);
     uni.uNear.value = under ? 2 : FAR * 0.55; uni.uFar.value = under ? 18 : FAR - 6; water.classList.toggle("on", Boolean(under));
     const dim = 1 - gloom * 0.45; uni.uSky.value.setRGB(dl * dim, dl * (0.95 + 0.05 * (1 - dusk)) * dim, dl * (1 - dusk * 0.25) * dim);
-    hemi.intensity = 0.35 + dl * 1.1; sun.intensity = dl * 1.3;
+    hemi.intensity = 0.3 + dl * 0.75; sun.intensity = dl * 2;
     const ang = f * Math.PI * 2; sky.position.copy(camera.position);
     sunMesh.position.set(Math.cos(ang) * 250, Math.sin(ang) * 250, 40); sunMesh.lookAt(camera.position); moonMesh.position.set(-Math.cos(ang) * 250, -Math.sin(ang) * 250, -40); moonMesh.lookAt(camera.position);
     sun.position.set(me.x + Math.cos(ang) * 50, Math.max(10, Math.sin(ang) * 50), me.z + 10); sun.target.position.set(me.x, me.y, me.z);
     stars.material.opacity = Math.max(0, 1 - dl * 1.6);
     uni.uTime.value = (nowP / 1000) % 10000; uni.uFlick.value = 0.94 + Math.sin(nowP / 90) * 0.025 + Math.sin(nowP / 37) * 0.02 + Math.sin(nowP / 211) * 0.015;
     uni.uSunDir.value.set(Math.cos(ang), Math.sin(ang), 0.16).normalize(); uni.uSunAmt.value = Math.max(0, Math.min(1, Math.sin(ang) * 3)) * (1 - gloom);
+    { // the strong light: the sun by day, warmer when it's low, and the moon by night
+      const q = Math.round(ang / 0.006) * 0.006, up = Math.sin(q), day = up > -0.02, a = day ? q : q + Math.PI, hi = Math.abs(up), k = Math.min(1, hi * 5); uni.uKey.value.set(Math.cos(a), Math.max(0.08, Math.sin(a)), 0.34).normalize();
+      if (day) uni.uKeyC.value.setRGB(1.75, 1.05 + 0.5 * Math.min(1, hi * 1.8), 0.55 + 0.72 * Math.min(1, hi * 1.6)).multiplyScalar(k * (1 - gloom * 0.9)); else uni.uKeyC.value.setRGB(blood ? 0.6 : 0.24, blood ? 0.13 : 0.34, blood ? 0.12 : 0.6).multiplyScalar(k * (1 - gloom * 0.8));
+      if (under) uni.uKeyC.value.multiplyScalar(0.25); sunGlow = day && !under ? 0.34 * k * (1 - gloom) : 0; gfx.grade.shaftC.value.set(1, 0.78, 0.5); motes.mesh.material.uniforms.col.value.set(day ? "#ffe9b0" : "#b8ff9a").multiplyScalar(under ? 0.2 : day ? 1.4 : 2.6); sunMesh.material.color.setRGB(5, 4, 2.6).multiplyScalar(Math.max(0, 1 - gloom)); }
     uni.uTop.value.copy(under ? waterFog : tmp).multiply(topTint).multiplyScalar(0.92); skyDome.visible = !under; skyDome.material.uniforms.uDusk.value = Math.min(1, dusk);
     clouds.visible = !under; clouds.position.set(me.x, 128, me.z); clouds.material.uniforms.uOff.value.set(me.x, -me.z);
     clouds.material.uniforms.uCover.value = weather === "storm" ? 0.85 : weather === "rain" ? 0.68 : 0.42;
     clouds.material.uniforms.uLit.value.setRGB(0.25 + dl * 0.75, 0.25 + dl * 0.73 - dusk * 0.12, 0.3 + dl * 0.7 - dusk * 0.25).multiplyScalar(1 - gloom * 0.45);
-    moonMesh.material.color.set(blood && nightNow ? 0xff3a2a : 0xffffff);
+    moonMesh.material.color.set(blood && nightNow ? 0xff3a2a : 0xffffff).multiplyScalar(1.8);
     const when = `Day ${worldDay} · ${nightNow ? (blood ? "Blood Moon" : "Night") : f > 0.55 ? "Evening" : f < 0.12 ? "Morning" : "Daytime"}`;
     if (clock.dataset.when !== when) { clock.dataset.when = when; clock.classList.toggle("blood", nightNow && blood); fill(clock, ico(nightNow ? "night" : "sun", nightNow ? (blood ? "#ff6060" : "#b9c6ff") : "#ffd46b"), h("span", { text: when })); }
     // where you are, and which way home is
@@ -1050,7 +1069,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
     for (const a of arrows.values()) { const t = (nowP - a.at) / 1000; a.m.position.set(a.x + a.vx * t, a.y + a.vy * t - 4.5 * t * t, a.z + a.vz * t); a.m.lookAt(a.m.position.x + a.vx, a.m.position.y + a.vy - 9 * t, a.m.position.z + a.vz); }
     for (let i = bits.length - 1; i >= 0; i--) { const p = bits[i]; p.life -= dt; p.vy -= 18 * dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; p.m.scale.setScalar(Math.max(0.01, p.life)); if (p.life <= 0) { scene.remove(p.m); bits.splice(i, 1); } }
     if (center.classList.contains("show") && nowP > centerUntil) center.classList.remove("show");
-    renderer.render(scene, camera);
+    castShadows(gfx.step()); motes.step(nowP / 1000 % 1000, camera, canvas.height); gfx.draw({ now: nowP, sun: uni.uSunDir.value, power: sunGlow });
   }
   const sNow = () => (last?.now ?? Date.now()) + (performance.now() - fAt);
   const rtFresh = b => sNow() - b.actAt < 500;
@@ -1090,7 +1109,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
       music?.stop(); night?.stop();
       try { ws?.close(1000, "left"); } catch { /* fine */ }
       for (const k of [...meshes.keys()]) dropMesh(k);
-      renderer.dispose(); fill(host, ); onLeave?.();
+      gfx.destroy(); shT.dispose(); renderer.dispose(); fill(host, ); onLeave?.();
     }
   };
   return api;
