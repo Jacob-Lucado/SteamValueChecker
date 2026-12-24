@@ -111,6 +111,7 @@ function golden(m, now) {
 
 function tick(m, now) {
     const dt = Math.min(0.3, (now - m.last) / 1000); m.last = now; if (m.over) return; golden(m, now); const on = m.heroes.filter(p => live(p, now));
+    if (on.length || now < m.born + 60_000) m.lone = now; else if (now - (m.lone ?? now) > 180_000) return end(m, now); // everybody left without ending it
     for (const p of on) {
         if (p.deadUntil && now >= p.deadUntil) { p.deadUntil = 0; p.hp = p.pw.hp; p.x = CAMP_AT.x; p.z = CAMP_AT.z; p.safeUntil = now + 2500; say(m, { e: "up!", p: p.id, x: p.x, z: p.z }); }
         else if (!out(p) && p.hp < p.pw.hp) { const calm = now - p.hurtAt > 4000; p.hp = Math.min(p.pw.hp, p.hp + dt * (p.pw.reg + (p.z > -1 ? p.pw.hp * 0.25 : calm ? p.pw.hp * 0.035 : 0))); }
@@ -180,5 +181,6 @@ export const stickGame = {
     act: () => null,
     step(g, { present }) { const m = matches.get(g.match), now = Date.now(); if (!m) { g.over = true; return true; } if (!m.over && now > m.born + 40_000 && !m.heroes.some(p => present(p.id) || live(p, now))) { if ((m.empty ??= now) + 45_000 < now) end(m, now); } else m.empty = null; return g.over; },
     view(g, me) { const m = matches.get(g.match); return { kind: "stick", match: g.match, over: g.over, inMatch: Boolean(m && (m.heroes.some(p => p.id === me) || m.heroes.filter(p => live(p, Date.now())).length < SEATS)) }; },
-    ranked: g => { if (!g.over) { const m = matches.get(g.match); if (m && !m.over) end(m, Date.now()); } return g.ranked ?? []; }
+    // asked again and again while a game is on: only a finished one has an answer. The host pressing End game finishes it here
+    ranked: g => { if (!g.over) return null; if (!g.ranked) { const m = matches.get(g.match); if (m && !m.over) end(m, Date.now()); } return g.ranked ?? []; }
 };

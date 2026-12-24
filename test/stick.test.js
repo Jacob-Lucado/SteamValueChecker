@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { stickGame, stickInput, stickMatch, stickTick } from "../src/arcadestick.js";
+import { createArcade } from "../src/arcade.js";
 import { AREAS, MOBS, edge, layout, power, settle, gateZ, worth } from "../public/activity/stickworld.js";
 
 const world = () => { const saves = {}, db = { stickSave: u => saves[u] ?? null, putStickSave: (u, s) => { saves[u] = structuredClone(s); } }, g = stickGame.create([{ id: "a", name: "A" }, { id: "cpu", name: "Bot", bot: true }], { rand: () => 0.5, db }), m = stickMatch(g.match); clearInterval(m.timer); return { g, m, p: m.heroes[0], saves }; };
@@ -20,5 +21,10 @@ test("Stat Stick: a kill pays the right stat, once, and only for a fair swing", 
     // the last boss opens the way to starting over, and that keeps the gear
     p.save.open = AREAS.length + 1; stickInput(m, p, { t: "again" }, now); assert.deepEqual([p.save.ups, p.save.open, p.save.stats.atk, p.save.on.helm.r], [1, 1, 0, 2]); assert.ok(power(p.save).total > 0); assert.equal(saves.a.ups, 1);
     const b = m.mobs.find(q => q.boss && q.land === 0); b.hp = 1; p.x = b.x; p.z = b.z; p.swingAt = 0; now += 5000; stickInput(m, p, { t: "hit", i: [b.id], h: 0 }, now); assert.equal(p.save.open, 2, "beating the boss opens the gate"); stickTick(m, now + 100);
-    assert.equal(stickGame.ranked(g)[0].id, "a"); assert.ok(stickGame.ranked(g)[0].score > 0);
+    assert.equal(stickGame.ranked(g), null, "no ranking while it's on, or the Arcade closes it"); g.over = true; assert.equal(stickGame.ranked(g)[0].id, "a"); assert.ok(stickGame.ranked(g)[0].score > 0);
+});
+test("in the real Arcade it keeps going until the host ends it", async () => {
+    let t = Date.now(); const a = createArcade({ now: () => t, loadFacts: async () => null }), o = { instance: "s", userId: "me" }; a.join({ instance: "s", guildId: "g", user: { id: "me", name: "Me", avatar: null } }); a.control({ ...o, action: "addbot" });
+    await a.start({ ...o, game: "stick" }); for (let i = 0; i < 40; i++) { t += 2000; const v = a.state(o); assert.equal(v.phase, "table"); assert.equal(v.turn.inMatch, true); assert.equal(v.turn.over, false); }
+    a.control({ ...o, action: "end" }); assert.equal(a.state(o).phase, "results"); assert.equal(a.state(o).results.game, "stick");
 });
