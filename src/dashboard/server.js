@@ -221,7 +221,7 @@ const FILES = {
     "/android/qr.svg": ["android/qr.svg", "image/svg+xml"],
     "/android/latest": ["android/latest.json", "application/json; charset=utf-8"],
     "/android/download": ["android/app.apk", "application/vnd.android.package-archive"],
-    "/booster-nib.webp": ["booster-nib.webp", "image/webp"],
+    "/booster-nib.webp": ["booster-nib.webp", "image/webp"], ...Object.fromEntries(["night", "woods", "snow", "timing", "lava", "poster"].map(n => [`/booster/theme-${n}.webp`, [`booster/theme-${n}.webp`, "image/webp"]])),
     "/booster-app.webp": ["booster-app.webp", "image/webp"],
     "/booster-logo.png": ["booster-logo.png", "image/png"],
     "/page-fortnite.jpg": ["page-fortnite.jpg", "image/jpeg"],
@@ -2339,7 +2339,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
                 const m = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""));
                 const uid = m ? db.grabberUserForToken(m[1]) : null;
                 if (!uid) throw new HttpError(401, "That link code is not valid. Make a new one with /me library grabber.");
-                if (key === "GET /api/grabber/badge") { cooldown(uid, "grabberbadge"); return json(res, 200, await badgeFor({ db, itad, abg: abg ?? null, userId: uid, now: now(), fetchImpl: steamFetch })); }
+                if (key === "GET /api/grabber/badge") { cooldown(uid, "grabberbadge"); return json(res, 200, { supporter: isSupporter(db, uid), ...await badgeFor({ db, itad, abg: abg ?? null, userId: uid, now: now(), fetchImpl: steamFetch }) }); }
                 if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) throw new HttpError(400, "Bad request.");
                 cooldown(uid, "grabberact");
                 const body = await readJson(req, 2_000);

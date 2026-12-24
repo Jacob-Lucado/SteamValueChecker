@@ -80,6 +80,10 @@
         feat("🌐", "Network and speed test", "Ping, jitter and packet loss to game services, the fastest DNS where you live, a live ping graph, and a full download and upload speed test."),
         feat("🧩", "Driver updates", "Checks for graphics, audio, network and controller driver updates and installs the ones you pick, with a restore point first."),
         feat("🧹", "Cleanup and storage", "Clears temp files and shader caches to the Recycle Bin, finds duplicates and big old files, and manages what starts with Windows.")),
+      h("h2", { class: "sfy-h", text: "Paint the garage" }),
+      h("p", { class: "muted" }, "Sixteen themes, each with its own colors, letters and top for your Pit board. Mix them, make your own, or let your game's cover pick the accent. Four come with a ", h("a", { href: "/tip", text: "supporter pass" }), ", and the Mac app has eleven as colors."),
+      h("div", { class: "sfy-looks" }, ...[["night", "Night race", "Out on the rainbow road"], ["woods", "Mushroom cup", "Race day in the woods"], ["snow", "Snow day", "Crisp, bright and quiet"], ["timing", "Timing screen", "Your PC's numbers in dots"], ["lava", "Cinder pit", "Racing past the volcano"], ["poster", "Fight night", "Your last game on the poster"]]
+        .map(([id, name, text]) => h("figure", {}, h("img", { src: `/booster/theme-${id}.webp`, alt: `Lucado Booster with the ${name} theme`, width: "960", height: "512", loading: "lazy" }), h("figcaption", {}, h("b", { text: name }), h("span", { class: "muted", text }))))),
       notes,
       h("h2", { class: "sfy-h", text: "How it works" }),
       h("ol", { class: "sfy-steps sfy-steps-big" },

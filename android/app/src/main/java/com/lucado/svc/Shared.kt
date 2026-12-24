@@ -28,7 +28,7 @@ import coil3.request.crossfade
 // What both apps use: Steam Value Checker and Game Junkies are built from this folder, each with its own screens on top.
 
 class SvcApp : Application(), SingletonImageLoader.Factory {
-    override fun onCreate() { super.onCreate(); Api.start(this); themeChoice = Api.theme; Alerts.channel(this); if (Api.signedIn) Alerts.schedule(this) }
+    override fun onCreate() { super.onCreate(); Api.start(this); themeChoice = Api.theme; hasPass = Api.pass; Alerts.channel(this); if (Api.signedIn) Alerts.schedule(this) }
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context).components { add(OkHttpNetworkFetcherFactory(callFactory = { Api.http })) }.crossfade(true).build()
 }
 

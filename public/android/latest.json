@@ -1,11 +1,12 @@
 {
-  "version": "1.2.1",
-  "code": 6,
-  "size": 3214535,
-  "sha256": "c4d98996cb781fbb6e511e1bf944d4ee20e896949f0f96af1b9a666478afd35d",
-  "published": "2026-12-23",
+  "version": "1.3.0",
+  "code": 7,
+  "size": 3513137,
+  "sha256": "50337cc7b20a2358f1965508c89f2362e6c83d1dab2ff8772a90af7f8d8419b1",
+  "published": "2026-12-24",
   "android": 8,
   "notes": [
-    "Works alongside the new Game Junkies app: with both installed, squad and message notifications come from Game Junkies only."
+    "Themes: sixteen looks, some with a place behind the top of every page. Pick one on the You page, under Look.",
+    "Five of them come with a supporter pass. The same pass opens the extra themes on the site, in Streamify and in Lucado Booster."
   ]
 }

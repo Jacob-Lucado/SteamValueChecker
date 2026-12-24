@@ -52,6 +52,7 @@ export const PAGE_SEO = {
 <li>Graphics, audio, network and controller driver updates with a restore point first</li>
 <li>Temp file and shader cache cleanup, duplicate finder and startup app manager</li></ul>
 <p>There's a Mac version too (macOS 12 or newer) with a live monitor, an app closer, cleanup, network tests and one-click fixes.</p>
+<h2>Themes</h2><p>Sixteen themes change the colors, letters and Pit board: a night race, a forest rally, a timing screen, a snow day and more. You can also make your own or take the accent color from the game you're in.</p>
 <p><a href="/booster/download">Download Lucado Booster for Windows</a> · <a href="/booster/download/mac">Download for Mac</a></p>`,
         ld: [{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "Lucado Booster", applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11, macOS 12+",
             description: "A game booster for Windows that boosts games as they open and undoes everything when they close.",

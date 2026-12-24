@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.348", date: "2026-12-24", title: "Themes in every app", items: [
+        "**Lucado Booster 1.8:** sixteen themes, with a night race, a forest rally, a timing screen or your last game's poster at the top of the Pit board. It can take its accent color from the game you're in.",
+        "**Both Android apps, 1.3:** sixteen themes, in the settings under Look.",
+        "**FanaticalGrabber 2.18:** seventeen themes for the popup. Press Themes at the bottom. It reaches your browser once the store has checked it.",
+        "**On a Mac:** Streamify has twelve themes and Lucado Booster has eleven, both in Settings.",
+        "**One supporter pass opens the extra ones everywhere.** In Streamify 2.9.1 those are Record shop, Neon arcade, Crystal cave and Midnight. The rest are free."
+    ] },
     { version: "2026.12.347", date: "2026-12-24", title: "Themes for the whole site", items: [
         "**Seventeen looks:** a mushroom woods, a snow day, a neon club, a set list on paper, a mixing desk, a blueprint, your family's first beige computer and more. Open **Themes** under Account, or press the gear.",
         "**It follows you:** to Game Junkies, and to your other devices when you're signed in.",

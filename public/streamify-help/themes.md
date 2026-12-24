@@ -1,6 +1,8 @@
 # Themes
 
-Change how Streamify looks. A theme has its own colors and letters on every page, and most give Home a layout of their own. It's in the Windows app.
+Change how Streamify looks. A theme has its own colors and letters on every page, and most give Home a layout of their own.
+
+This page is about the Windows app. The Mac app has twelve of the themes, colors only: open **Settings** and scroll to **Theme**.
 
 Open **Themes** in the app's menu and click one. **Classic** is the look Streamify starts with, and you can go back to it any time.
 
@@ -25,6 +27,12 @@ Themes only change the app on your screen. Your overlays have their own looks, i
 | Game Junkies | Full house in navy and violet |
 | Midnight | True black for OLED screens. The accent follows the cover |
 | High contrast | Black, white and yellow, with every control on one page |
+
+## Themes for supporters
+
+Four themes come with a [supporter pass](/tip): **Record shop**, **Neon arcade**, **Crystal cave** and **Midnight**. The rest are free, and so are the theme maker, codes and colors from the cover.
+
+The pass belongs to your account, so sign in to Steam Value Checker in the app first. The same pass opens the extra themes in Lucado Booster, on the site, in the Android apps and in FanaticalGrabber.
 
 ## Play it or Pass
 

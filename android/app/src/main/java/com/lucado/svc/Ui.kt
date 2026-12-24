@@ -153,7 +153,7 @@ fun Context.copy(text: String, label: String = "Copied.") { getSystemService(Cli
 @Composable fun Primary(text: String, modifier: Modifier = Modifier, busy: Boolean = false, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
     val on = enabled && !busy
     Row(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(if (on) P.brand else Brush.linearGradient(listOf(P.panel2, P.panel2))).clickable(on, onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.Center, Alignment.CenterVertically) {
-        val c = if (on) (if (P.dark) Color(0xFF07101C) else Color.White) else P.muted
+        val c = if (on) (if (P == Night) Color(0xFF07101C) else P.onAccent) else P.muted
         if (busy) CircularProgressIndicator(Modifier.size(18.dp), P.accent, 2.dp) else if (icon != null) Icon(icon, null, Modifier.size(19.dp), c)
         if (busy || icon != null) Spacer(Modifier.width(9.dp))
         Text(text, color = c, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)

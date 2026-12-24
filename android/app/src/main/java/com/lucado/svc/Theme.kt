@@ -29,8 +29,8 @@ val P: Paint @Composable get() = LocalPaint.current
 var themeChoice by mutableStateOf("dark")
 
 @Composable fun SvcTheme(content: @Composable () -> Unit) {
-    val dark = when (themeChoice) { "light" -> false; "system" -> isSystemInDarkTheme(); else -> true }
-    val p = if (dark) Night else Day
+    val look = lookNow(); val dark = look?.paint?.dark ?: when (themeChoice) { "light" -> false; "system" -> isSystemInDarkTheme(); else -> true }
+    val p = look?.paint ?: if (dark) Night else Day
     val c = (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = p.accent, onPrimary = p.onAccent, secondary = p.accent2, background = p.bg, onBackground = p.text, surface = p.bg, onSurface = p.text, surfaceVariant = p.panel2, onSurfaceVariant = p.muted, outline = p.line, outlineVariant = p.line, error = p.bad,
         surfaceContainer = p.panel, surfaceContainerHigh = p.panel, surfaceContainerHighest = p.panel2, surfaceContainerLow = p.panel, secondaryContainer = p.accent.copy(alpha = .18f), onSecondaryContainer = p.accent, primaryContainer = p.panel2, onPrimaryContainer = p.text)
     val t = Typography()

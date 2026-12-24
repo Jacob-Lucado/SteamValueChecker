@@ -4,7 +4,7 @@ name: Android app
 on:
   workflow_dispatch:
     inputs:
-      app: { description: Which app to look at, type: choice, options: [svc, junkies], default: svc }
+      app: { description: Which app to look at, type: choice, options: [svc, junkies, themes], default: svc }
   push:
     branches: [android-check]
 
@@ -33,7 +33,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: android
-          script: (node check/standin.mjs >/dev/null 2>&1 & echo $! > /tmp/standin.pid); (node check/junkies.mjs >/tmp/gj.log 2>&1 & echo $! > /tmp/gj.pid); sleep 9; tail -3 /tmp/gj.log; if [ "${{ inputs.app }}" = "junkies" ]; then bash check/look-junkies.sh; else bash check/look.sh; fi; r=$?; kill $(cat /tmp/standin.pid) $(cat /tmp/gj.pid); exit $r
+          script: (node check/standin.mjs >/dev/null 2>&1 & echo $! > /tmp/standin.pid); (node check/junkies.mjs >/tmp/gj.log 2>&1 & echo $! > /tmp/gj.pid); sleep 9; tail -3 /tmp/gj.log; if [ "${{ inputs.app }}" = "junkies" ]; then bash check/look-junkies.sh; elif [ "${{ inputs.app }}" = "themes" ]; then bash check/looks.sh; else bash check/look.sh; fi; r=$?; kill $(cat /tmp/standin.pid) $(cat /tmp/gj.pid); exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: android/shots }

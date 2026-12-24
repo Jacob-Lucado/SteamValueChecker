@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (BuildConfig.DEBUG) { intent.getStringExtra("base")?.let { Api.base = it }; intent.getStringExtra("cookie")?.let { Api.testCookie(it) } }
+        if (BuildConfig.DEBUG) { intent.getStringExtra("base")?.let { Api.base = it }; intent.getStringExtra("cookie")?.let { Api.testCookie(it) }; intent.getStringExtra("look")?.let { themeChoice = it; hasPass = true } }
         if (savedInstanceState == null) inbox.value = intent
         setContent {
             SvcTheme {
@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(p.dark) { val s = if (p.dark) SystemBarStyle.dark(Color.Transparent.toArgb()) else SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb()); enableEdgeToEdge(s, s) }
                 val i by inbox.collectAsState()
                 LaunchedEffect(i) { i?.let { handle(it) }; inbox.value = null }
-                Surface(Modifier.fillMaxSize(), color = p.bg) { Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(p.glow, Color.Transparent), androidx.compose.ui.geometry.Offset(200f, -100f), 1500f))) { if (Api.signedIn) Shell() else Welcome() } }
+                Surface(Modifier.fillMaxSize(), color = p.bg) { Backdrop { if (Api.signedIn) Shell() else Welcome() } }
             }
         }
     }
