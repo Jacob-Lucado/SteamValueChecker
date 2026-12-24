@@ -349,7 +349,7 @@ export async function communitySetup({ api, db, guildId, botId, userId = null, f
     await say(api, chIds.verify, verifyPanel(roleIds.verified));
     await say(api, chIds.welcome, { embeds: [{ color: 0x57f287, title: `Welcome to ${gname}`, description: `New here? Start with <#${chIds.rules}>, pick your roles in <#${chIds.roles}>, then say hi in <#${chIds.introductions}>.\n\nNew members are greeted in this channel.` }] });
     await refreshLeaderboard({ db, api, guildId, base: baseUrl }).catch(() => notes.push("Could not post the leaderboard (check my permissions in #leaderboard)."));
-    await say(api, chIds.botcmd, { content: "Try **/rank** for your level, **/levels** for the leaderboard, **/invites link** to get your own invite link and **/wishlist import** for sale alerts. Right-click a member and open Apps to compare libraries or find games to play together." });
+    await say(api, chIds.botcmd, { content: "Try **/server rank** for your level, **/server levels** for the leaderboard, **/server invites link** to get your own invite link and **/me wishlist import** for sale alerts. Right-click a member and open Apps to compare libraries or find games to play together." });
     await say(api, chIds.deals, { content: "Sale alerts and free games land here. Members: use `/me wishlist import` to get your own alerts." });
     if (chIds.playtests) await say(api, chIds.playtests, PLAYTEST_INTRO);
     if (chIds.indie) await say(api, chIds.indie, INDIE_INTRO);

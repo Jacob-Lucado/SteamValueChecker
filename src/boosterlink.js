@@ -56,7 +56,7 @@ export function createLiveNow({ now = () => Date.now() } = {}) {
 }
 
 /** Booster's side of the site: /api/booster/*. */
-export function createBoosterApi({ db, live, login, readJson, json, HttpError, limit, clientIp, people = async () => [], squads = () => [], chatReady = () => false, share = null, now = () => Date.now() }) {
+export function createBoosterApi({ db, live, login, readJson, json, HttpError, limit, clientIp, people = async () => [], squads = () => [], chatReady = () => false, share = null, freeGames = async () => [], now = () => Date.now() }) {
     const who = req => { const l = db.boosterBy(/^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1]); if (!l) throw new HttpError(401, "This PC isn't linked anymore. Sign in again in Lucado Booster."); if (!limit.hit("lbo" + l.user_id).ok) throw new HttpError(429, "Slow down a little."); return l.user_id; };
     const twitch = id => (db.allStreamLinks?.() ?? []).find(l => l.platform === "twitch" && l.user_id === id)?.handle ?? null, seen = new Map();
     const alive = id => { if (now() - (seen.get(id) ?? 0) > 5 * 60_000) { seen.set(id, now()); db.boosterSet(id, {}); if (seen.size > 5000) seen.clear(); } };
@@ -68,6 +68,12 @@ export function createBoosterApi({ db, live, login, readJson, json, HttpError, l
             live.look(l.user_id); const g = live.game(l.user_id); json(res, 200, { game: g ? { title: g.title, appid: g.appid, for: now() - g.since, fps: g.fps, low: g.low, temp: g.temp } : null, rig: l.rig, last: l.last && now() - l.last.at < 12 * 3600_000 ? l.last : null }, { "Cache-Control": "no-store" }); return true;
         }
         if (!url.pathname.startsWith("/api/booster/")) return false;
+        // Free games for the Pit board. The same list for everybody, so it needs no sign-in.
+        if (req.method === "GET" && url.pathname === "/api/booster/free") {
+            if (!limit.hit("fr" + clientIp(req)).ok) { json(res, 429, { error: "Slow down a little." }); return true; }
+            try { json(res, 200, { games: await freeGames() }, { "Cache-Control": "public, max-age=900" }); } catch { json(res, 503, { error: "The list isn't loading right now." }); }
+            return true;
+        }
         const what = `${req.method} ${url.pathname.slice(13)}`;
         try {
             if (what.startsWith("POST login") && !limit.hit("ip" + clientIp(req)).ok) throw new HttpError(429, "Slow down a little.");

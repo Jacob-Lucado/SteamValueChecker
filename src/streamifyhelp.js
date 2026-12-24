@@ -149,7 +149,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:9px 12px;
 .pager a{flex:1;padding:12px 16px;border:1px solid var(--line);border-radius:12px;text-decoration:none;background:var(--panel2)}.pager a:hover{border-color:var(--accent)}
 .pager small{display:block;color:var(--muted);font-size:12px}.pager .next{text-align:right}
 #menu{display:none}
-@media (max-width:860px){.wrap{grid-template-columns:1fr;padding:16px}aside{position:static;max-height:none;display:none}aside.open{display:block}#menu{display:inline-flex}main{padding:22px 18px}header{padding:10px 16px}header .brand span{display:none}}
+@media (max-width:860px){.wrap{grid-template-columns:1fr;padding:16px}aside{position:static;max-height:none;display:none}aside.open{display:block}#menu{display:inline-flex}main{padding:22px 18px}header{padding:10px 16px}header .brand span{display:none}}@media (max-width:560px){header{gap:8px}header nav{flex-wrap:nowrap;gap:6px}header nav .btn{padding-inline:12px;font-size:13px;white-space:nowrap}header nav a:not(.main){display:none}}
 `;
 
 const ORDER = HELP_GROUPS.flatMap(([, pages]) => pages);

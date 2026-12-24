@@ -44,7 +44,7 @@ test("the log names the server and channel and the owner is told on the second p
     assert.match(r2.line, /Owner \(owner1\) notified by DM/);
     assert.equal(dms.length, 1); assert.equal(dms[0].id, "owner1");
     const embed = dms[0].p.embeds[0];
-    assert.match(embed.title, /Akatsuki/); assert.match(embed.description, /#free-codes/); assert.match(embed.description, /Missing Access/); assert.match(embed.description, /\/codes channel/);
+    assert.match(embed.title, /Akatsuki/); assert.match(embed.description, /#free-codes/); assert.match(embed.description, /Missing Access/); assert.match(embed.description, /\/games codes channel/);
     clock.t += DAY + 1000;
     const r3 = await health.report({ feature: "codes", guildId: "g1", channelId: "c1", err });
     assert.equal(dms.length, 1, "not again for a week");

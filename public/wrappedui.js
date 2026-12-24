@@ -35,7 +35,7 @@
       prev.addEventListener("click", () => show(at - 1)); next.addEventListener("click", () => show(at + 1));
       out.replaceChildren(
         h("div", { class: "panel" },
-          h("p", {}, h("b", { text: r.data.hours.toLocaleString("en-US") + " hours" }), ` across ${r.data.games} games on ${r.data.activeDays} days. You are `, h("b", { text: r.data.archetype }), r.data.partial ? " (so far this year)." : "."),
+          h("p", {}, h("b", { text: r.data.hours.toLocaleString("en-US") + " hours" }), ` across ${r.data.games} game${r.data.games === 1 ? "" : "s"} on ${r.data.activeDays} day${r.data.activeDays === 1 ? "" : "s"}. You are `, h("b", { text: r.data.archetype }), r.data.partial ? " (so far this year)." : "."),
           h("p", { class: "muted small", text: r.data.line })),
         h("div", { class: "wrapped" }, img, label, dots, h("div", { class: "row center" }, prev, next, save)));
       show(1);

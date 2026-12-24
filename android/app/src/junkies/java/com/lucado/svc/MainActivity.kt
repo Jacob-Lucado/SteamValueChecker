@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
             if (tab != null) { Nav.go(tab); Nav.trail.clear() } else { Nav.go(Tab.Home); Nav.trail.clear(); Nav.open(when (t) { "game" -> Page.Game(x.toInt()); "write" -> Page.Write(); "page" -> Page.Simple(x, x.replaceFirstChar { it.uppercase() }); "find" -> Page.Search(x); "shelf" -> Page.Shelf(x.ifEmpty { null }); "trophies" -> Page.Trophies(x.ifEmpty { null }); else -> pageFor("/junkies/$w") ?: Page.Simple("alerts", "Alerts") }) }
             return
         }
-        if (i.getStringExtra("go") == "notifications") Nav.simple("alerts", "Alerts")
+        if (i.getStringExtra("go") == "notifications") { val at = i.getStringExtra("url")?.let(::pageFor); if (at != null) Nav.open(at) else Nav.simple("alerts", "Alerts") }
     }
 }
 

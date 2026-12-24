@@ -16,7 +16,7 @@
     const b = e.target.closest('button'); if (!b) return;
     if (b === files) { setSub(!sub.classList.contains('open')); return; }
     setMenu(false);
-    status.textContent = b.id === 'fgSend' ? 'Status: Demo only, install the extension and paste your /library grabber code' : (b.textContent.includes('Queue') ? 'Status: Demo only, the real one queues your keys for Steam' : 'Status: Demo only, install the extension to export');
+    status.textContent = b.id === 'fgSend' ? 'Status: Demo only, install the extension and paste your /me library grabber code' : (b.textContent.includes('Queue') ? 'Status: Demo only, the real one queues your keys for Steam' : 'Status: Demo only, install the extension to export');
   });
   $('fgReveal').addEventListener('click', () => {
     status.textContent = 'Status: Ready'; count.textContent = 'Keys Revealed: 3 (demo)';

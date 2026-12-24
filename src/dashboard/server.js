@@ -82,6 +82,7 @@ import { valueBadgeSvg } from "../valuebadge.js";
 
 
 import { isSupporter } from "../supporters.js";
+import { BACKUP_NAME } from "../backup.js";
 import { createLiveNow, createBoosterApi } from "../boosterlink.js";
 import { wrappedData } from "../wrapped.js";
 import { GAMES as ARCADE_GAMES } from "../arcade.js";
@@ -803,6 +804,10 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     }
     const send = (res, status, body, headers = {}) => {
         const type = String(headers["Content-Type"] ?? "");
+        // Someone opened a dead link in their browser: show the site's own "not here" page instead of a line of plain text.
+        if (status === 404 && type.startsWith("text/plain") && res.req?.method === "GET" && res.req.headers["sec-fetch-dest"] === "document" && !onAdminHost(res.req) && !onMusicHost(res.req)) {
+            return loadFile("index.html").then(page => (page ? send(res, 404, page, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" }) : res.writeHead(404).end(body)));
+        }
         if (COMPRESSIBLE.test(type) && !headers["Content-Encoding"] && body && Buffer.byteLength(body) > 1024) {
             const enc = encodingOf(res.req);
             if (enc) { body = squeeze(Buffer.from(body), enc, 4); headers = { ...headers, "Content-Encoding": enc, Vary: "Accept-Encoding" }; }
@@ -1338,7 +1343,8 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     const giveawayRoutes = createGiveawayRoutes({ cooldown, db, giveawayOf, giveaways, itad, managerGuild, needGiveaways, outcomeOf, pendingClaimsFor, rest, session });
     const communityRoutes = createCommunityRoutes({ channelCheck, feedHealth, db, botGuilds, botIn, cd, comm, cooldown, guildFor, guildList, isManager, managerGuild, playtests, session });
     const indieRoutes = createIndieRoutes({ CRAWLER, adminRoutes, clientIp, config, db, decideKeyRequest, devSession, indieApi, indieHerald, indieKeyLimit, indieLookupLimit, indiePublic, indieReportLimit, indieSyncLimit, indieUpdateLimit, indieVerifyLimit, indieWriteLimit, isOwner, now, origin, session, socialWrite, softSession, syncIndieDev });
-    const liveNow = createLiveNow({ now }), boosterApi = createBoosterApi({ db, live: liveNow, login: streamifyApi.appLogin, readJson, json, HttpError, limit: createLimiter({ windowMs: 60_000, max: 90, now }), clientIp, people: id => junkies.rightNow(id, 8), squads: id => junkies.squadsOf(id), chatReady: () => config.twitchChatReady?.() ?? false, share: (id, body) => junkies.shareFromApp(id, "session", body), now });
+    const liveNow = createLiveNow({ now }), boosterApi = createBoosterApi({ db, live: liveNow, login: streamifyApi.appLogin, readJson, json, HttpError, limit: createLimiter({ windowMs: 60_000, max: 90, now }), clientIp, people: id => junkies.rightNow(id, 8), squads: id => junkies.squadsOf(id), chatReady: () => config.twitchChatReady?.() ?? false, share: (id, body) => junkies.shareFromApp(id, "session", body), now,
+        freeGames: () => remember("boosterfree", 15 * 60_000, async () => (await enrichFree(await itad.getGiveawayList())).filter(g => /^https:\/\//i.test(g.url ?? "") && !isDlc(g)).slice(0, 12).map(g => ({ title: g.title, shop: g.shop, url: g.url, art: freeArt(g) ?? null, ends: g.expiry ? new Date(g.expiry).getTime() || null : null }))) });
     const junkies = createJunkiesRoutes({ yearOf: (userId, year) => wrappedData({ db, userId, year, now: now() }), gameName: k => ARCADE_GAMES[k]?.name ?? null, rooms: squadRooms, live: liveNow, nowPlaying, songOf: id => { const n = streamifyApi.npFor(id); return n.on && n.playing && n.title && n.artist !== "Live radio" ? { title: n.title, artist: n.artist, cover: n.thumb || "", from: n.source || "Streamify" } : null; }, HttpError, REACTIONS, achIcon: (icon, appid) => achDirect(icon, appid), authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts, isOwner, isSupporter: id => isSupporter(db, id, now()), itad, log, mayPost, notifySocial, now, peopleList, reactSeen, session,
         setPageName: (id, slug) => setProfile(db, id, { enabled: true, slug }), slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow });
     const junkiesPages = createJunkiesPages({ api: junkies, db, origin, resolveArt, authorCard });
@@ -1861,6 +1867,15 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         }
         return send(res, 200, hit.png, { "Content-Type": "image/png", "Cache-Control": "public, max-age=600" });
     }
+    // The pages the app knows, read from its own list, so an address that isn't one answers "not found" to browsers and search engines.
+    let pageNames = null;
+    async function isPage(pathname) {
+        if (!pageNames) {
+            const src = String(await loadFile("app.js") ?? ""), list = /const VIEWS = \{([\s\S]*?)\n/.exec(src)?.[1] ?? "";
+            pageNames = new Set(["", "g", "u", "servers", ...[...list.matchAll(/(?:^|[,{]\s*)"?([a-z][a-z-]*)"?:/g)].map(m => m[1])]);
+        }
+        return pageNames.has(pathname.split("/")[1]);
+    }
     async function serveFile(res, path, extra = {}) {
         const [file, type] = FILES[path];
         const body = await loadFile(file);
@@ -2222,11 +2237,11 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
                 const s = session(req);
                 if (!isOwner(s)) throw new HttpError(403, "Only the bot owner can download backups.");
                 let names = [];
-                try { names = readdirSync(config.backupDir ?? "").filter(n => /^steamvaluechecker-\d{4}-\d{2}-\d{2}\.db$/.test(n)).sort(); } catch { /* none yet */ }
+                try { names = readdirSync(config.backupDir ?? "").filter(n => BACKUP_NAME.test(n)).sort(); } catch { /* none yet */ }
                 if (!names.length) throw new HttpError(404, "There is no backup yet.");
                 const name = names[names.length - 1];
                 return send(res, 200, readFileSync(joinPath(config.backupDir, name)), {
-                    "Content-Type": "application/vnd.sqlite3", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store"
+                    "Content-Type": name.endsWith(".gz") ? "application/gzip" : "application/vnd.sqlite3", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store"
                 });
             }
 
@@ -2492,7 +2507,10 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             const handler = routes[key];
             // Dashboard pages have clean addresses (/wishlist, /servers/123). Opening one directly, or reloading it, gets the app.
             if (!handler && req.method === "GET" && !/^\/(api|auth)\//.test(url.pathname) && !/\.[a-z0-9]+$/i.test(url.pathname) && String(req.headers.accept ?? "").includes("text/html")
-                && !onAdminHost(req) && !onMusicHost(req)) return await serveFile(res, "/");
+                && !onAdminHost(req) && !onMusicHost(req)) {
+                if (await isPage(url.pathname)) return await serveFile(res, "/");
+                return send(res, 404, await loadFile("index.html"), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+            }
             if (!handler) throw new HttpError(404, "Not found.");
             let body = {};
             if (req.method === "POST") {

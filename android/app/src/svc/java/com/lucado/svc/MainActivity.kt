@@ -89,7 +89,10 @@ class MainActivity : ComponentActivity() {
         }
         when (i.getStringExtra("go") ?: u?.takeIf { it.scheme == "svc" }?.schemeSpecificPart) {
             "wishlist" -> Nav.go(Tab.Deals, "wishlist"); "free" -> Nav.go(Tab.Deals, "free"); "keyshop" -> Nav.go(Tab.Deals, "keyshop"); "search" -> { Nav.go(Tab.Home); Nav.open(Page.Search()) }
-            "notifications" -> { Nav.go(Tab.You); Nav.simple("notifications", "Notifications") }; "radio" -> Nav.simple("radio", "Radio")
+            "notifications" -> when (i.getStringExtra("type")) { // a tapped notification opens what it's about
+                "alert", "smart" -> Nav.go(Tab.Deals, "wishlist"); "free" -> Nav.go(Tab.Deals, "free"); "codes", "promo" -> Nav.go(Tab.Deals, "codes"); "bundle" -> Nav.go(Tab.Deals, "bundles"); "playtest" -> Nav.go(Tab.Deals, "playtests"); "ticket" -> { Nav.go(Tab.You); Nav.simple("tickets", "Support tickets") }
+                else -> { Nav.go(Tab.You); Nav.simple("notifications", "Notifications") }
+            }; "radio" -> Nav.simple("radio", "Radio")
         }
         if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT)?.let { t ->
             // the Steam app shares "Check out Hades on Steam! https://store.steampowered.com/app/1145360/Hades"

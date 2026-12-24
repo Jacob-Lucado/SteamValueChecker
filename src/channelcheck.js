@@ -36,7 +36,7 @@ export async function checkChannels({ db, guildId, inspect }) {
 }
 
 export function checkEmbed(res, released = []) {
-    if (!res.rows.length) return { color: 0x5865f2, title: "Channel check", description: "No post channels are set up yet. Run `/setup` to pick them." };
+    if (!res.rows.length) return { color: 0x5865f2, title: "Channel check", description: "No post channels are set up yet. Run `/manage setup` to pick them." };
     const lines = res.rows.map(r => r.ok
         ? `✅ **${r.label}**: <#${r.channelId}> is fine.`
         : `❌ **${r.label}**: <#${r.channelId}>. ${r.problem}\n   ${r.fix}`);

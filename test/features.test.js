@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, existsSync } from "node:fs";
+import { mkdtempSync, readdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDb } from "../src/db.js";
@@ -268,18 +269,19 @@ test("rate limiter allows up to max per window, then resets", () => {
     assert.ok(l.hit("k").ok);
 });
 
-test("backups: one per day, oldest removed beyond the limit", () => {
+test("backups: one per day, oldest removed beyond the limit", async () => {
     const db = openDb(":memory:");
     db.ensureUser("u1");
     const dir = mkdtempSync(join(tmpdir(), "svc-backup-"));
     let day = Date.UTC(2026, 0, 1);
-    for (let i = 0; i < 4; i++) { runBackup({ db, dir, keep: 3, now: () => day }); day += 86400_000; }
+    for (let i = 0; i < 4; i++) { await runBackup({ db, dir, keep: 3, now: () => day }); day += 86400_000; }
     assert.equal(readdirSync(dir).length, 3);
-    assert.equal(runBackup({ db, dir, keep: 3, now: () => day - 86400_000 }).skipped, true);
+    assert.equal((await runBackup({ db, dir, keep: 3, now: () => day - 86400_000 })).skipped, true);
     const copy = readdirSync(dir).sort().pop();
     assert.ok(existsSync(join(dir, copy)));
     // the copy is a real database with the data in it
-    const restored = openDb(join(dir, copy));
+    assert.match(copy, /\.db\.gz$/); writeFileSync(join(dir, "back.db"), gunzipSync(readFileSync(join(dir, copy))));
+    const restored = openDb(join(dir, "back.db"));
     assert.ok(restored.getUser("u1"));
     restored.close();
 });

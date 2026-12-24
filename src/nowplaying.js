@@ -1,6 +1,6 @@
 // Now playing: who in a server is in a game right now, and a "squad up" post when two or more are in the same one.
 // It reads Steam's own current-game field for members who linked Steam, share their library with the server AND turned on
-// /alerts nowplaying. Nobody else is ever looked up. Steam only reports a game when the profile's game details are public.
+// /together nowplaying. Nobody else is ever looked up. Steam only reports a game when the profile's game details are public.
 import { steamArt, safeUrl } from "./render.js";
 
 const BATCH = 100;
@@ -53,8 +53,8 @@ export function nowPlayingEmbed({ games, watching }, { serverName = "this server
     const lines = games.map(g => `**${g.game}**: ${g.players.map(p => `<@${p.userId}>`).join(", ")}`);
     return {
         color: 0x57f287, title: "🎮 Playing right now",
-        description: lines.length ? lines.join("\n").slice(0, 3800) : watching ? "Nobody who shares their activity is in a game at the moment." : `Nobody in ${serverName} has turned this on yet. Run \`/alerts nowplaying\` to show up here.`,
-        footer: { text: `${watching} member${watching === 1 ? "" : "s"} share${watching === 1 ? "s" : ""} what they play  •  /alerts nowplaying to join in or leave` }
+        description: lines.length ? lines.join("\n").slice(0, 3800) : watching ? "Nobody who shares their activity is in a game at the moment." : `Nobody in ${serverName} has turned this on yet. Run \`/together nowplaying\` to show up here.`,
+        footer: { text: `${watching} member${watching === 1 ? "" : "s"} share${watching === 1 ? "s" : ""} what they play  •  /together nowplaying to join in or leave` }
     };
 }
 
@@ -62,7 +62,7 @@ export function squadEmbed(game) {
     return {
         color: 0x57f287, title: `🎮 ${game.players.length} members are playing ${game.game}`, url: `https://store.steampowered.com/app/${game.appid}/`,
         description: `${game.players.map(p => `<@${p.userId}>`).join(", ")} ${game.players.length === 2 ? "are" : "are all"} in it right now. Want to join them?`,
-        thumbnail: { url: steamArt(game.appid) }, footer: { text: "Squad up  •  /alerts nowplaying to leave this" }
+        thumbnail: { url: steamArt(game.appid) }, footer: { text: "Squad up  •  /together nowplaying to leave this" }
     };
 }
 

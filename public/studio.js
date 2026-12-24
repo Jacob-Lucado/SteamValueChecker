@@ -153,7 +153,7 @@
               h("p", { class: "muted small", text: c.source === "twsubs" ? "Every sub, resub and gifted sub counts while the overlay is open in your streaming app." : "Every cheer adds its bits while the overlay is open in your streaming app." }));
           }
           if (c.source === "manual") {
-            const cur = h("input", { type: "number", min: "0", value: String(o.value), class: "ovs-cur" });
+            const cur = h("input", { type: "number", min: "0", value: String(o.value), class: "ovs-cur", "aria-label": o.name || o.label || "How far along" });
             const send = async (by, set) => { try { const r = set !== undefined ? (await api("/api/overlays", { action: "save", token: o.token, value: set }), { value: set }) : await api("/api/overlays", { action: "bump", token: o.token, by }); o.value = draft.value = r.value; cur.value = String(r.value); refresh(); } catch (e) { toast(e.message, "error"); } };
             specific.push(h("div", { class: "ovs-bump" }, h("span", { class: "muted small", text: "Right now (changes show on stream within seconds)" }),
               h("div", { class: "row" }, ...[-10, -1, 1, 10].map(n => h("button", { type: "button", class: "btn gray small", text: (n > 0 ? "+" : "") + n, onclick: () => send(n) })), cur,
@@ -331,7 +331,7 @@
           const lay = select([["rotate", "One at a time"], ["row", "All in a row"], ["column", "All in a column"]], c.layout); lay.addEventListener("change", () => { c.layout = lay.value; refresh(); });
           specific.push(box, row("Layout", lay), row("Seconds each", range("seconds", 3, 30, 1, "s")));
         } else if (o.kind === "counter") {
-          const cur = h("input", { type: "number", min: "0", value: String(o.value), class: "ovs-cur" });
+          const cur = h("input", { type: "number", min: "0", value: String(o.value), class: "ovs-cur", "aria-label": o.name || o.label || "How far along" });
           const send = async (by, set) => { try { const r = set !== undefined ? (await api("/api/overlays", { action: "save", token: o.token, value: set }), { value: set }) : await api("/api/overlays", { action: "bump", token: o.token, by }); o.value = draft.value = r.value; cur.value = String(r.value); refresh(); } catch (e) { toast(e.message, "error"); } };
           const base = location.origin + "/api/ov/bump?token=" + o.token + "&key=" + c.ctl;
           const linkRow = (label, url) => h("div", { class: "row" }, h("span", { class: "muted small", text: label }), h("input", { type: "text", readonly: true, value: url, class: "ovs-url" }), h("button", { type: "button", class: "btn gray small", text: "Copy", onclick: async () => { try { await navigator.clipboard.writeText(url); toast("Copied"); } catch { toast("Copy it from the box", "error"); } } }));

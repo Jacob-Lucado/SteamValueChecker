@@ -11,14 +11,14 @@ export const NOTIFY_EVERY_DAYS = 7;
 export const RETRY_AFTER_HOURS = 24;
 
 export const FEATURES = {
-    codes: { label: "Game code posts", fix: "Use `/codes channel` to pick another channel, or fix the permissions on the current one." },
-    bundles: { label: "Bundle posts", fix: "Use `/codes bundles` to pick another channel, or fix the permissions on the current one." },
-    feed: { label: "Free game posts", fix: "Pick another alert channel on the dashboard's Server page (or with `/setup`), or fix the permissions on the current one." },
-    deals: { label: "Hot deal posts", fix: "Pick another alert channel on the dashboard's Server page (or with `/setup`), or fix the permissions on the current one." },
+    codes: { label: "Game code posts", fix: "Use `/games codes channel` to pick another channel, or fix the permissions on the current one." },
+    bundles: { label: "Bundle posts", fix: "Use `/server promos bundles` to pick another channel, or fix the permissions on the current one." },
+    feed: { label: "Free game posts", fix: "Pick another alert channel on the dashboard's Server page (or with `/manage setup`), or fix the permissions on the current one." },
+    deals: { label: "Hot deal posts", fix: "Pick another alert channel on the dashboard's Server page (or with `/manage setup`), or fix the permissions on the current one." },
     drops: { label: "Promo drop posts", fix: "Use `/server promos` to pick another channel, or fix the permissions on the current one." },
     news: { label: "Promo news posts", fix: "Use `/server promos` to pick another channel, or fix the permissions on the current one." },
     memes: { label: "Auto meme posts", fix: "Use `/manage memes setup` to pick another channel, or fix the permissions on the current one." },
-    sale: { label: "Steam sale posts", fix: "Pick another alert channel on the dashboard's Server page (or with `/setup`), or fix the permissions on the current one." }
+    sale: { label: "Steam sale posts", fix: "Pick another alert channel on the dashboard's Server page (or with `/manage setup`), or fix the permissions on the current one." }
 };
 
 const PERMANENT_CODES = new Set([10003, 10004, 10013, 50001, 50007, 50013, 50278]);
@@ -53,7 +53,7 @@ export function ownerNotice({ feature, serverName, channelId, channelName, info,
                 `${f.label} for **${serverName}** keep failing in ${channelName ? `**#${channelName}**` : `<#${channelId}>`}${since ? ` (since <t:${Math.floor(since / 1000)}:R>)` : ""}.`,
                 `Discord says: \`${info.short}\`. ${info.why}`,
                 `**To fix it:** give the bot View Channel, Send Messages and Embed Links in that channel (check the category's permissions too). ${f.fix}`,
-                "Once it's fixed, run `/setup check:True` in the server to confirm and I'll try again right away. Otherwise I try once a day, and I won't message you about this again for a week."
+                "Once it's fixed, run `/manage setup check:True` in the server to confirm and I'll try again right away. Otherwise I try once a day, and I won't message you about this again for a week."
             ].join("\n\n").slice(0, 1800),
             footer: { text: "You got this because you own the server. Steam Value Checker" }
         }]

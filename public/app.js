@@ -1735,8 +1735,8 @@ window.SVC_SITE = envIn => {
 
   function newsBanner() {
     if (!state.me || !state.me.news || currentView() === "changelog") return null;
-    return h("div", { class: "notice news" }, h("span", { text: "New: " + (state.me.newsTitle || "see what changed") + ". " }), h("a", { href: "#/changelog", text: "See what's new" }),
-      h("button", { class: "btn gray small", text: "Dismiss", onclick: async e => { const box = e.currentTarget.parentElement; state.me.news = null; box.remove(); try { await api("/api/changelog/seen", {}); } catch {} } }));
+    return h("div", { class: "notice news" }, h("a", { href: "#/changelog", text: "New: " + (state.me.newsTitle || "see what changed") }),
+      h("button", { class: "news-x", type: "button", "aria-label": "Dismiss", title: "Dismiss", text: "×", onclick: async e => { const box = e.currentTarget.parentElement; state.me.news = null; box.remove(); try { await api("/api/changelog/seen", {}); } catch {} } }));
   }
 
   /** A Steam-only session (Discord would not finish silently): the Discord half is one click away. */
@@ -2265,6 +2265,22 @@ window.SVC_SITE = envIn => {
   const devPanelView = () => window.DevPanel.view({ h, api, app, state, navigate, pageHead, toast, busy });
   const VIEWS = { town: async () => { location.href = "/town"; app.replaceChildren(pageHead("Hometown", "Taking you to your towns…")); }, links: linksView, themes: looksView, streamify: streamifyView, booster: boosterView, android: androidView, junkies: () => { location.href = "/junkies"; }, owner: ownerView, apply: applyView, faq: faqView, "link-app": linkAppView, inventory: inventoryView, workshop: workshopView, "creator-studio": studioView, partners: partnersView, "can-i-run": canIRunView, guides: guidesView, forms: formsView, embeds: embedsView, reminders: remindersView, commands: commandsView, shop: shopView, "bundle-split": splitView, insights: insightsView, "find-players": findPlayersView, tournaments: tournamentsView, "live-giveaways": liveGiveawaysView, appeal: appealView, tools: toolsView, wrapped: wrappedView, fortnite: fortniteView, devpanel: devPanelView, indie: indieView, feed: feedView, communities: communitiesView, discover: discoverView, people: peopleView, bundles: bundlesView, streamer: streamerHubView, streams: streamsView, streamers: streamersView, music: musicView, promos: codesView, codes: codesView, mod: modView, xp: xpView, community: communityView, gamenight: gameNightView, lfg: lfgView, setup: setupView, notifications: notificationsView, changelog: changelogView, support: supportView, tip: tipView, overlays: overlaysView, requests: requestsView, value: valueView, wishlist: wishlistView, library: libraryView, connect: connectView, redeem: redeemView, compare: compareView, calendar: calendarView, friends: friendsView, steam: steamView, foryou: forYouView, keyshop: keyShopView, deals: dealsView, free: freeView, playtests: playtestsView, nowplaying: nowPlayingView, club: clubView, santa: santaView, trivia: triviaView, arcade: arcadeView, warroom: warRoomView, alerts: alertsView, servers: serversView, giveaways: giveawaysView, mydata: myDataView, help: helpView, about: aboutView, status: statusView, home: () => (state.me && !state.me.adminOnly ? homeView() : landing()), mypage: myPageView, profile: profileEditorView, admin: adminRedirect };
 
+  /** An address that isn't a page: say so, and offer the search and the places people usually want. */
+  function lostView() {
+    document.title = "Page not found | Steam Value Checker";
+    const word = decodeURIComponent(LOC.pathname.split("/").filter(Boolean).pop() || "").replace(/[-_]+/g, " ").replace(/^\d+\s*/, "").slice(0, 60);
+    // how many letters two short words are apart
+    const apart = (a, b) => { let row = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; } return row[b.length]; };
+    const w = word.toLowerCase(), near = w.length < 3 ? [] : NAV.flatMap(g => g.pages).filter(([id]) => id && pageVisible(id)).map(([id, label]) => [id, label, id.includes(w) || label.toLowerCase().includes(w) || (w.length > 5 && w.includes(id)) ? 0 : Math.min(apart(w, id), apart(w, label.toLowerCase())) / w.length]).filter(x => x[2] <= .34).sort((a, b) => a[2] - b[2]).slice(0, 4);
+    const link = ([id, label]) => h("a", { class: "btn gray", href: "/" + id, text: label });
+    app.replaceChildren(h("div", { class: "lost" },
+      h("img", { src: "/activity/art/emoji-wild.png", alt: "", width: "96", height: "96" }),
+      h("h1", { text: "That page isn't here" }),
+      h("p", { class: "muted", text: "The link may be old, or a letter got lost along the way." }),
+      near.length ? h("p", { class: "muted small", text: "Did you mean one of these?" }) : null,
+      h("div", { class: "row lost-links" }, h("a", { class: "btn blue", href: state.me ? "/home" : "/", text: "Go home" }), ...(near.length ? near : [["free", "Free games"], ["commands", "Commands"], ["help", "Help"]]).map(link))));
+  }
+
   /** Hands the whole page to the LucadoOS desktop: one icon for each section, and every page opens in its own window. */
   function osMount() {
     const ICONS = { home: "🏠", library: "📚", feed: "💬", deals: "💸", indie: "🎮", free: "🎁", fortnite: "🪂", social: "🤝", servers: "🛡️", streamer: "📺", account: "👤", help: "🛟" };
@@ -2305,6 +2321,7 @@ window.SVC_SITE = envIn => {
     }
     if (state.me && !EMBED && view !== "connect") { let pend = false; try { pend = localStorage.getItem("svc_connect") === "1"; } catch { /* storage blocked */ } if (pend) { replaceUrl("/connect"); return route(); } }
     if (!view && state.me && !EMBED) { replaceUrl("/home"); return route(); } // signed in, the bare address (and the logo) lands on Home
+    if (view && !VIEWS[view] && !["u", "g", "servers"].includes(view)) { lostView(); scrollTop0(); return; }
     if (!state.me && view !== "help" && view !== "themes" && view !== "faq" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && view !== "commands" && view !== "guides" && view !== "can-i-run" && view !== "partners" && view !== "creator-studio" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal" && view !== "streamify" && view !== "booster" && view !== "android" && view !== "owner" && view !== "apply" && view !== "link-app") return landing();
     if (view === "u" && currentParam()) { publicProfileView(currentParam()); scrollTop0(); return; }
     if (view === "g" && state.me && currentParam()) { gameView(currentParam()); scrollTop0(); return; }
@@ -2373,7 +2390,7 @@ window.SVC_SITE = envIn => {
       app.replaceChildren(h("div", { class: "panel" }, h("h3", { text: "This page hit a problem" }), h("p", { class: "muted", text: "Something on it didn't load right. Reloading usually fixes it." }), h("a", { class: "btn", href: location.href, onclick: () => location.reload(), text: "Reload" })));
     }
     bootStep = "done";
-    if (state.me && state.me.tour && !EMBED && !IN_APP && !window.LucadoOS?.active()) setTimeout(() => { if (state.me && state.me.tour && !document.getElementById("tour")) startTour(); }, 700);
+    if (state.me && state.me.tour && ["home", "mypage"].includes(currentView()) && !EMBED && !IN_APP && !window.LucadoOS?.active()) setTimeout(() => { if (state.me && state.me.tour && !document.getElementById("tour")) startTour(); }, 700);
   }
 
   // Visitor counter: totals only. A browser counts as new once (remembered here), no cookies and no addresses stored.
@@ -2396,7 +2413,7 @@ window.SVC_SITE = envIn => {
       out.replaceChildren(
         typeof d.online === "number" ? h("span", { class: "live-dot", "aria-hidden": "true", text: "● " }) : null,
         typeof d.online === "number" ? tx(`${n(Math.max(1, d.online))} viewing now · `) : null,
-        tx(`${n(d.visitors)} visitors · ${n(d.views)} page views`));
+        tx(`${n(d.visitors)} visitor${d.visitors === 1 ? "" : "s"} · ${n(d.views)} page view${d.views === 1 ? "" : "s"}`));
       out.hidden = false;
     };
     fetch(`${BASE}?id=${id}${isNew ? "&new=1" : ""}`, { method: "POST", keepalive: true })

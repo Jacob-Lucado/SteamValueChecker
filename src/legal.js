@@ -10,7 +10,8 @@ const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(
 const inline = s => esc(s)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\[[^\]]+\]\((TERMS|PRIVACY|LICENSES)\.md\)/g, (_m, d) => `<a href="/${d.toLowerCase()}">${DOCS[d.toLowerCase()].title}</a>`);
 
 /** The small slice of Markdown these two documents use: headings, paragraphs, lists, bold, code and https links. */
 export function mdToHtml(md) {

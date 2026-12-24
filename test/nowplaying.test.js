@@ -40,7 +40,7 @@ test("now playing: no key means off, and bad ids are ignored", async () => {
     const r = await whoIsPlaying(w.db, createNowPlaying({}), "G");
     assert.deepEqual(r.games, []);
     const e = nowPlayingEmbed({ games: [], watching: 0 });
-    assert.match(e.description, /alerts nowplaying/);
+    assert.match(e.description, /together nowplaying/);
 });
 
 test("squad up: posts once per game per few hours, pings only the chosen role", async () => {

@@ -779,7 +779,7 @@ client.once(Events.ClientReady, c => {
             result.releaseNotes = await ops.job("release notes", () => runReleaseNotes({ db, channelId: process.env.RELEASE_CHANNEL_ID, version: LATEST, entry: CHANGELOG[0], sendChannel: (id, p) => discord.sendChannel(id, p) }));
             ops.maintenanceDone(result);
             let backedUp = null;
-            try { backedUp = runBackup({ db, dir: cfg.backupDir, keep: cfg.backupKeep }); await ops.backupDone(backedUp); }
+            try { backedUp = await runBackup({ db, dir: cfg.backupDir, keep: cfg.backupKeep }); await ops.backupDone(backedUp); }
             catch (err) { await ops.backupDone(null, err); }
             // Then the same file goes offsite (once per day; it skips what it already sent). A failure here only warns the owner.
             if (offsite.enabled && backedUp?.file) {
@@ -1570,13 +1570,15 @@ process.on("unhandledRejection", err => console.error(`[unhandledRejection] ${er
 // Discord's gateway sits behind Cloudflare, and when that has a bad minute the connection attempt fails with a 5xx. That's their outage, not a bug:
 // keep running and let the library reconnect. If we still aren't connected a couple of minutes later, restart so we never sit there dead.
 let gatewayWatch = null;
-const gatewayBlip = err => /Unexpected server response: 5\d\d/.test(String(err?.message ?? err));
+const gatewayBlip = err => /Unexpected server response: 5\d\d|Opening handshake has timed out|disconnected before secure TLS|socket hang up/.test(String(err?.message ?? err)) || /^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)$/.test(err?.code ?? "");
 process.on("uncaughtException", err => {
     if (gatewayBlip(err)) {
-        console.error(`[gateway] Discord's gateway is having trouble (${err.message}). Waiting for it to come back.`);
+        console.error(`[gateway] A connection dropped (${err.message}). Waiting for it to come back.`);
         if (!gatewayWatch) gatewayWatch = setTimeout(() => { gatewayWatch = null; if (client.ws.status !== 0) { console.error("[crash] gateway did not recover, restarting"); process.exit(1); } }, 120_000).unref();
         return;
     }
+    // Discord turned one request down, like a message someone deleted first. Nothing is broken on our side.
+    if (err?.name?.startsWith?.("DiscordAPIError")) return console.error(`[discord] ${err.stack ?? err}`);
     console.error(`[crash] ${err?.stack ?? err}`);
     setTimeout(() => process.exit(1), 200); // Fly restarts the bot; the crash is saved for the Admin page
 });

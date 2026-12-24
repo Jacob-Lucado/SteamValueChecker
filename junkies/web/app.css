@@ -293,3 +293,5 @@ html:has(body.gj) { scrollbar-gutter: auto; } body:has(#gj-wall) .gj-top { backg
 @media (max-height: 520px) { .y-stage { height: 520px; } } @media (prefers-reduced-motion: reduce) { .y-stage * { animation: none !important; } }
 @media (max-width: 760px) { .y-stage { height: clamp(424px, 100svh - 272px, 760px); margin-top: 12px; } } @media (max-width: 760px) and (max-height: 760px) { .y-slide { padding: 40px 24px 24px; gap: 10px; } .y-num b { font-size: 84px; } .y-top { gap: 9px; } .y-mid > img:not(.y-ach) { width: 33%; } .y-slide h2 { font-size: 30px; } .y-slide h2.huge { font-size: 46px; } .y-ach { width: 88px; height: 88px; } .y-disc { top: -170px; } .y-note { font-size: 16px; } .y-facts b { font-size: 38px; } .y-facts { gap: 14px; } .y-months { height: 150px; margin: 4px 0; } .y-mid { gap: 10px; } .y-wall { bottom: 44%; } }
 .y-mid > :not(img) { position: relative; z-index: 1; }
+
+@media (max-width: 480px) { .gj-nums { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); padding-inline: 14px; } .gj-nums b { font-size: 21px; } .gj-board .gj-at { display: none; } .gj-raterow .gj-scores { gap: 6px; } .gj-raterow button.gj-score { padding: 0 11px; } }

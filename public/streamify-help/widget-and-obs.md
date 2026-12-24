@@ -32,7 +32,7 @@ Turn on **Chat commands** on your [Streamify page](https://steamvaluechecker.com
 | `!queue` | The next few requests |
 | `!setlist` | A link to today's setlist, if you made it public |
 
-Your Twitch channel needs to be linked in your Discord server first (`/stream link`).
+Your Twitch channel needs to be linked in your Discord server first (`/server stream link`).
 
 ### Public setlist
 

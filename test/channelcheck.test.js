@@ -14,7 +14,7 @@ test("channel check: lists only the channels a server picked, names what is wron
     assert.equal(res.bad, 2);
     assert.equal(res.rows[0].ok, true);
     assert.match(res.rows[1].problem, /deleted or I can't see it/);
-    assert.match(res.rows[1].fix, /\/codes channel/);
+    assert.match(res.rows[1].fix, /\/games codes channel/);
     assert.match(res.rows[2].problem, /Embed Links/);
     const e = checkEmbed(res);
     assert.match(e.title, /2 problems/);

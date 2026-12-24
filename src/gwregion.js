@@ -59,9 +59,9 @@ export function regionCheck(stored, { steam, userRegion, strict = false }) {
         }
         region = String(userRegion ?? "").toUpperCase() || null; source = "self";
     }
-    if (!region) return { ok: false, reason: `This giveaway is only for players in **${list}**. Set your region with \`/me region\` (or verify with Steam) and try again.` };
+    if (!region) return { ok: false, reason: `This giveaway is only for players in **${list}**. Set your region with \`/alerts region\` (or verify with Steam) and try again.` };
     // Euro-area price regions and the UK/GB spelling should still match what the host meant.
     const norm = region === "UK" ? "GB" : region;
     if (allowed.has(norm)) return { ok: true, region: norm, source };
-    return { ok: false, reason: `This giveaway is only for players in **${list}**. ${source === "steam" ? `Your Steam profile says ${norm}.` : `Your region is set to ${norm}. If that's wrong, change it with \`/me region\` or verify with Steam.`}` };
+    return { ok: false, reason: `This giveaway is only for players in **${list}**. ${source === "steam" ? `Your Steam profile says ${norm}.` : `Your region is set to ${norm}. If that's wrong, change it with \`/alerts region\` or verify with Steam.`}` };
 }

@@ -5,6 +5,7 @@ import { summarize } from "./report.js";
 
 const DAY = 86400_000;
 export const KEEP_DAYS = 730;
+const FULL_DAYS = 90;
 
 export const priceLogSchema = `
 CREATE TABLE IF NOT EXISTS price_points (
@@ -39,7 +40,16 @@ export function priceLogStore({ db, run, get, all, now }) {
         if (!low) return null;
         return { price: low.price, shop: low.shop, at: low.day * DAY, since: get("SELECT MIN(day) AS d FROM price_points WHERE itad_id = ? AND region = ?", id, region).d * DAY };
     };
-    const prunePricePoints = (at = now()) => run("DELETE FROM price_points WHERE day < ?", Math.floor(at / DAY) - KEEP_DAYS).changes;
+    // Past three months only the days something changed are kept, plus the first and last day of each stretch, so the chart looks the same.
+    // Each run handles the days that just turned three months old.
+    const prunePricePoints = (at = now()) => {
+        const today = Math.floor(at / DAY), old = today - FULL_DAYS;
+        const gone = run("DELETE FROM price_points WHERE day < ?", today - KEEP_DAYS).changes;
+        return gone + run(`DELETE FROM price_points WHERE (itad_id, region, day) IN (SELECT itad_id, region, day FROM (
+            SELECT itad_id, region, day, price, regular, shop, LAG(price) OVER w AS p0, LEAD(price) OVER w AS p1, LAG(regular) OVER w AS r0, LEAD(regular) OVER w AS r1, LAG(shop) OVER w AS s0, LEAD(shop) OVER w AS s1
+            FROM price_points WHERE day BETWEEN ? AND ? WINDOW w AS (PARTITION BY itad_id, region ORDER BY day))
+            WHERE day < ? AND price = p0 AND price = p1 AND regular IS r0 AND regular IS r1 AND shop IS s0 AND shop IS s1)`, old - 40, old, old).changes;
+    };
     return { logPrices, loggedHistory, loggedLow, prunePricePoints };
 }
 

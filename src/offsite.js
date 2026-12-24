@@ -32,7 +32,7 @@ export function signV4({ method, url, region, accessKey, secretKey, body = "", n
 
 /** gzip, then AES-256-GCM. Layout: magic, salt(16), iv(12), tag(16), ciphertext. */
 export function packBackup(buf, secret) {
-    const gz = gzipSync(buf);
+    const gz = buf[0] === 0x1f && buf[1] === 0x8b ? buf : gzipSync(buf); // the daily copy is already compressed
     if (!secret) return { data: gz, encrypted: false };
     const salt = randomBytes(16), iv = randomBytes(12), key = scryptSync(secret, salt, 32);
     const c = createCipheriv("aes-256-gcm", key, iv), body = Buffer.concat([c.update(gz), c.final()]);
@@ -71,7 +71,7 @@ export function createOffsite({ endpoint, bucket, accessKey, secretKey, region =
     /** Uploads one local backup file (once), then removes the oldest copies beyond `keep`. */
     async function upload(file) {
         if (!enabled) return { skipped: "not set up" };
-        const name = nameOf(file);
+        const name = nameOf(file).replace(/\.gz$/, "");
         if (db?.getMeta(`offsite:done:${name}`)) return { skipped: "already uploaded" };
         const { data, encrypted } = packBackup(readFileSync(file), secret);
         const key = `${prefix}${name}.gz${encrypted ? ".enc" : ""}`;

@@ -56,7 +56,7 @@ export function parseInventory(data) {
 export async function fetchInventory(steamid, game, { fetchImpl = globalThis.fetch } = {}) {
     const url = `https://steamcommunity.com/inventory/${encodeURIComponent(steamid)}/${game.appId}/${game.ctx}?l=english&count=2000`;
     const res = await fetchImpl(url, { headers: { accept: "application/json", "user-agent": "SteamValueChecker/1.0 (+inventory value)" }, signal: AbortSignal.timeout?.(20_000) });
-    if (res.status === 403 || res.status === 401) throw new InventoryError("That inventory is private. In Steam, open Profile > Edit Profile > Privacy Settings and set **Inventory** to Public, then try again.");
+    if (res.status === 403 || res.status === 401) throw new InventoryError("That inventory is private. In Steam, open Profile > Edit Profile > Privacy Settings and set Inventory to Public, then try again.");
     if (res.status === 429) throw new InventoryError("Steam is asking me to slow down. Try again in a minute.");
     if (!res.ok) throw new InventoryError(`Steam didn't answer (${res.status}). Try again in a bit.`);
     const data = await res.json().catch(() => null);

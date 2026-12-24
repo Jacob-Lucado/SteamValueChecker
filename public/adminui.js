@@ -1568,7 +1568,7 @@
           "not-a-member": "That person isn't in your home server. They get the role the moment they join.",
           "failed": "Discord refused the change. Check the bot's role is above Supporter and try again."
         };
-        const id = h("input", { type: "text", placeholder: "Discord ID", inputmode: "numeric" }), days = h("input", { type: "number", min: "1", max: "3660", value: "30", class: "ovs-cur" });
+        const id = h("input", { type: "text", placeholder: "Discord ID", inputmode: "numeric" }), days = h("input", { type: "number", min: "1", max: "3660", value: "30", class: "ovs-cur", "aria-label": "Days" });
         body.replaceChildren(
           r.home && !r.home.ok ? h("div", { class: "notice warn" }, h("strong", { text: "The Supporter role can't be given right now. " }), WHY[r.home.why] || "Something is off with the home server.") : null,
           r.home && r.home.ok ? h("div", { class: "notice ok", text: `The Supporter role goes out in ${r.home.name}.` }) : null,

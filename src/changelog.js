@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.349", date: "2026-12-24", title: "A top to bottom clean-up", items: [
+        "**Buttons you couldn't see:** about twenty, like Follow on Workshop mods and Create my token for Streamify, had white text on nothing. They're blue now.",
+        "**Dead links get a real page:** it says the page isn't there and guesses what you meant.",
+        "**The right command names:** a few messages and help pages still named commands that have moved, like the one for the extension's link code.",
+        "**On phones:** Workshop mods fits the screen, the news bar is one slim line, and Streamify's help pages have a smaller header.",
+        "**The welcome tour** waits until you're on Home, so it no longer covers a link you came for.",
+        "**Lucado Booster 1.8.1:** games that are free to keep right now, on your Pit board.",
+        "**Streamify 2.9.2:** one thing going wrong no longer closes the app in the middle of your stream.",
+        "**Both Android apps, 1.3.1:** a tapped notification opens what it's about."
+    ] },
     { version: "2026.12.348", date: "2026-12-24", title: "Themes in every app", items: [
         "**Lucado Booster 1.8:** sixteen themes, with a night race, a forest rally, a timing screen or your last game's poster at the top of the Pit board. It can take its accent color from the game you're in.",
         "**Both Android apps, 1.3:** sixteen themes, in the settings under Look.",

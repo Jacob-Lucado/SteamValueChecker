@@ -76,6 +76,7 @@
         feat("👾", "Your Game Junkies page, filled in", "Sign in and your page shows the game you're in from any launcher, your FPS, your last session and what's in your PC. Each part has its own switch."),
         feat("🎥", "A game card for your stream", "The game you're in, your FPS and your graphics card's temperature as an OBS overlay. Viewers can type !specs and !game in Twitch chat too."),
         feat("🎙️", "Squad reminders", "Your Game Junkies squads show up in the app, with a heads-up over your game before one starts and one button to join its voice channel."),
+        feat("🎁", "Free games on your Pit board", "Games that are free to keep right now, with the store and how long you have. One click opens the page to claim it."),
         feat("⏱️", "Benchmarks", "Test your CPU, memory and disk, then run it again with the boost on to see the difference for yourself."),
         feat("🌐", "Network and speed test", "Ping, jitter and packet loss to game services, the fastest DNS where you live, a live ping graph, and a full download and upload speed test."),
         feat("🧩", "Driver updates", "Checks for graphics, audio, network and controller driver updates and installs the ones you pick, with a restore point first."),

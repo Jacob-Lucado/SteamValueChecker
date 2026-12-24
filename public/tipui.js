@@ -7,7 +7,7 @@
     const tip = state.cfg && state.cfg.tipUrl;
     app.replaceChildren(pageHead("Support the project", "Both tools are free, and they stay free. If one saved you money or time, you can chip in."),
       h("div", { class: "panel" },
-        h("p", { text: "I make Steam Value Checker and FanaticalGrabber on my own and pay for the hosting out of pocket. Tips go toward the server bill and the time I spend fixing things. Nothing is locked behind them, and nobody gets treated differently for giving." }),
+        h("p", { text: "I make Steam Value Checker and FanaticalGrabber on my own and pay for the hosting out of pocket. Tips go toward the server bill and the time I spend fixing things." }),
         tip ? h("p", {}, ext("https://www.paypal.com/paypalme/Lucadosus", "Chip in on PayPal", "btn blue")) : null,
         h("div", { id: "supporter-box" }),
         h("div", { id: "referral-box" }),

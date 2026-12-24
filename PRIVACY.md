@@ -50,12 +50,12 @@ Steam Value Checker is a Discord bot that prices a list of games and, if you cho
 - If you set a backlog challenge: your goal for each month. Progress is worked out from your library and the date you marked a game finished.
 - If you turn on a public page: visitors can mark a game as a gift. Only a hash of a random code from their browser is stored, with the game and the time, for 45 days. You are shown a count, never who or which.
 - If you wishlist a game that is not out yet: its release date, so you can be told on launch.
-- If you use `/server compare`: only members who opted in with `/alerts share` can be compared, and the other person sees nothing. Only game titles and hours are shown.
+- If you use `/together compare`: only members who opted in with `/alerts share` can be compared, and the other person sees nothing. Only game titles and hours are shown.
 - If you join Game Junkies: when you joined and were last there, your bio, what you put on your page (skin, mood, song link, blurbs, Top 8), a count of page views, games you move between shelves, ratings and reviews, runs, reposts, saved posts and poll votes. Your page and posts are public. Your games, playtime and achievements only show there while you leave that switched on.
 - Crews and squads on Game Junkies: crews you start or join and your role there, and squads you host or join (the game, time and note). Both are public.
 - Messages on Game Junkies: the text, the game if you attach one, who sent it to whom, when, and when it was read. Only the two of you can open them. If someone reports a message, a copy of that one message goes to the site's admins. Either person can delete what they sent. All of this is in `/me mydata export` and removed by `/me mydata delete`.
-- If you use the calendar: server events a manager adds (title, notes, time, channel and who added it) are visible to that server's members and removed 30 days after they happen. If you make a calendar link, a SHA-256 hash of it, which servers it covers and when it was last used are stored. The link itself is never stored. `/server calendar feed action:off` deletes it.
-- If you post with `/server lfg`: the post (game, time, slots), who joined, and the Discord event ID if one was made. Posts are removed shortly after they close.
+- If you use the calendar: server events a manager adds (title, notes, time, channel and who added it) are visible to that server's members and removed 30 days after they happen. If you make a calendar link, a SHA-256 hash of it, which servers it covers and when it was last used are stored. The link itself is never stored. `/together calendar feed action:off` deletes it.
+- If you post with `/together lfg`: the post (game, time, slots), who joined, and the Discord event ID if one was made. Posts are removed shortly after they close.
 - Your alert history: what was sent, when, the price and how (DM or channel). It is deleted after 90 days.
 - If you use a server's shared list: the games you suggested and your votes.
 - A note of which bundles, giveaways and free games you were already told about, so you are not told twice (deleted after 120 days).
@@ -145,7 +145,7 @@ If this policy changes, the date above will be updated.
 - **Tickets:** what you write in a ticket and the replies are stored with your Discord ID and name. They are visible to you, to the bot owner, and, if you picked a server that set up a ticket channel, to that server's staff. Never put a game key in a ticket; staff cannot see giveaway keys. Closed tickets are deleted after 6 months, and `/me mydata delete` removes yours. `/me mydata export` includes them.
 - **Notification center:** a copy of the title and short text of each alert sent to you, kept 60 days, only visible to you.
 - **Settings:** muted alert types, language and the last "what's new" you saw.
-- **Voice channels:** for `/server gamenight` and the optional game night nudges the bot checks who is in a voice channel at that moment. It never records voice, audio or how long anyone was there, and only members who opted in with `/alerts share` are used.
+- **Voice channels:** for `/together gamenight` and the optional game night nudges the bot checks who is in a voice channel at that moment. It never records voice, audio or how long anyone was there, and only members who opted in with `/alerts share` are used.
 - **Music bot overlays:** the songs played in a server and who asked for them are kept until 12 hours after the music stops, for the credits, art wall and top requesters overlays. If a streamer turns on the Voice crew overlay, the names and pictures of people in the voice channel with the bot, and what they write in the player's chat, are shown on that streamer's stream while they're there; none of that is saved. The player says when it's on, and anyone can hide themselves there.
 
 ## AI companion (only in servers that turn it on)

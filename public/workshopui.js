@@ -20,7 +20,7 @@
 
     const mine = h("div", { class: "muted", text: "Loading…" });
     const srvBox = h("div");
-    const link = h("input", { type: "url", placeholder: "Paste a Workshop link (or the item's number)", maxlength: "300", "aria-label": "Workshop link", style: "min-width:22rem;flex:1" });
+    const link = h("input", { type: "url", placeholder: "Paste a Workshop link (or the item's number)", maxlength: "300", "aria-label": "Workshop link", style: "min-width:0;flex:1 1 16rem" });
     const where = h("select", { "aria-label": "Who gets the updates" }, h("option", { value: "", text: "Me, by DM" }), ...servers.map(g => h("option", { value: g.id, text: `${g.name} (a channel)` })));
     const chan = h("select", { "aria-label": "Channel", hidden: true });
     const add = h("button", { class: "btn", type: "button", text: "Follow" });
