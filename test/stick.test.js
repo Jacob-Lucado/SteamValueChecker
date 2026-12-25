@@ -48,3 +48,8 @@ test("every game on the Arcade's front page has a picture, and the site serves i
     const have = new Set(await readdir(new URL("../public/activity/art/", import.meta.url))), flat = new Set([.../HUES = \{([^}]*)\}/.exec(app)[1].matchAll(/(\w+):/g)].map(m => m[1])), ok = new RegExp(/artName = \/(.*)\/\.exec\(p\)/.exec(routes)[1]);
     for (const id of Object.keys(GAMES)) { const f = flat.has(id) ? `emoji-${id}.png` : `cover-${id}.webp`; assert.ok(have.has(f), f); assert.match(`/activity/art/${f}`, ok); }
 });
+
+test("the site serves every packed model file there is", async () => {
+    const { readFile, readdir } = await import("node:fs/promises"), routes = await readFile(new URL("../src/dashboard/arcaderoutes.js", import.meta.url), "utf8"), ok = new RegExp(/const dm = \/(.*)\/\.exec\(p\)/.exec(routes)[1]);
+    for (const f of (await readdir(new URL("../public/activity/models/derby/", import.meta.url))).filter(n => n.endsWith(".bin.br"))) assert.match(`/activity/models/derby/${f.slice(0, -3)}`, ok, f);
+});

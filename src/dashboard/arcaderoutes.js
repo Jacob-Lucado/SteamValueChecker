@@ -150,7 +150,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 return send(res, 200, data, headers("model/gltf-binary", { "Cache-Control": "public, max-age=86400" })), true;
             }
             // Desk Derby's models (already packed with brotli), surfaces and rooms
-            const dm = /^\/activity\/models\/derby\/([a-z_]{2,24}\.(bin|webp))$/.exec(p);
+            const dm = /^\/activity\/models\/derby\/([a-z_][a-z0-9_]{1,23}\.(bin|webp))$/.exec(p);
             if (req.method === "GET" && dm) {
                 const bin = dm[2] === "bin", data = await file(`activity/models/derby/${dm[1]}${bin ? ".br" : ""}`).catch(() => null);
                 if (!data) throw new HttpError(404, "Not found.");
