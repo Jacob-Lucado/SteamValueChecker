@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.356", date: "2026-12-25", title: "Hometown: pick your character", items: [
+        "**19 characters to play as,** from Rook, Vex, Kestrel and Juno to a pirate, a ninja, a yeti, a cactus and a golem with a fire inside. Five are free, the rest cost credits you earn on the island.",
+        "**Everybody looks better:** new faces, bodies, hands, hair and clothes, on you and on the townsfolk.",
+        "**Make them yours:** two outfit colors, skin, eyes, height, shape and build, 16 hairstyles and four kinds of facial hair. Every hairstyle is free now.",
+        "**See it on you:** the wardrobe opens beside your character, right where you're standing. Drag to turn around, and tap a character you don't own to try it on first."
+    ] },
     { version: "2026.12.355", date: "2026-12-25", title: "Hometown is a whole island now", items: [
         "**One big island instead of a row of plots:** a plaza, a neon city, farms, a beach, a desert, a harbor, a snowy peak and more, with roads, rivers, weather, and day and night. Drop in from the sky and glide anywhere.",
         "**A world underneath:** eight caverns joined by tunnels, with a buried town, a mine and a vault. Dig your own tunnels too, and put a basement under your homestead.",

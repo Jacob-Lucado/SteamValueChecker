@@ -478,6 +478,7 @@ const FILES = {
 // The Creator Studio's drawing engine and fonts, served from the site so the page needs nothing from elsewhere.
 // Hometown: every script and style in its folder, and the baked island (kept compressed, sent as it is)
 for (const f of readdirSync(join(PUBLIC_DIR, "town"))) if (/^[a-z]+\.(js|css|html)$/.test(f)) FILES[`/town/${f}`] = [`town/${f}`, f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".css") ? "text/css; charset=utf-8" : "text/html; charset=utf-8"];
+for (const f of readdirSync(join(PUBLIC_DIR, "town/chars"))) FILES[`/town/chars/${f}`] = [`town/chars/${f}`, "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/world"))) if (f.endsWith(".json")) FILES[`/town/world/${f}`] = [`town/world/${f}`, "application/json; charset=utf-8"];
 FILES["/studio/fabric.min.js"] = ["studio/fabric.min.js", "text/javascript; charset=utf-8"];
 FILES["/studio/fonts.css"] = ["studio/fonts.css", "text/css; charset=utf-8"];

@@ -4,7 +4,7 @@ import * as T from "/activity/three-0.187-full.js";
 import { geo, toy, loadSet } from "/activity/stickart.js";
 import { DEFAULT_LOOK } from "./wear.js";
 
-export const loadFolk = () => loadSet("townfolk");
+export const loadFolk = () => Promise.all([loadSet("townfolk"), loadSet("townhero"), fetchHero("rook")]);
 const V = (x, y, z) => new T.Vector3(x, y, z), lin = c => new T.Color(c);
 // hips spine chest head | armL foreL handL armR foreR handR | thighL shinL footL thighR shinR footR
 const AT = [[0, 0.98, 0], [0, 1.13, 0], [0, 1.27, 0], [0, 1.52, 0.012], [-0.185, 1.425, 0.005], [-0.375, 1.215, 0.015], [-0.55, 1.02, -0.005], [0.185, 1.425, 0.005], [0.375, 1.215, 0.015], [0.55, 1.02, -0.005], [-0.1, 0.925, 0], [-0.115, 0.49, -0.012], [-0.12, 0.09, 0.02], [0.1, 0.925, 0], [0.115, 0.49, -0.012], [0.12, 0.09, 0.02]];
@@ -12,25 +12,40 @@ const UP = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14];
 export const B = { hips: 0, spine: 1, chest: 2, head: 3, armL: 4, foreL: 5, handL: 6, armR: 7, foreR: 8, handR: 9, thighL: 10, shinL: 11, footL: 12, thighR: 13, shinR: 14, footR: 15 };
 
 // ---------- putting a look together ----------
-const FACE = { w_eyes: 1, w_mouth: 2, w_mouthopen: 3 };
+const FACE = { eyes: 1, mouth: 2, mouthopen: 3, lids: 4 }, piece = id => geo("h_" + id) ?? geo("w_" + id) ?? geo(id);
+export const HEROES = { rook: {}, vex: {}, kestrel: {}, juno: {}, sable: { hair: 1, hat: 1, mask: 1, beard: 1 }, brine: { hat: 1, hood: 1 }, warden: { bare: 1 }, marrow: { bare: 1, cape: 1 }, taffy: { bare: 1 }, sprout: { bare: 1, cape: 1 }, cinder: { bare: 1 }, yuki: { bare: 1 }, robot: { bare: 1 }, astro: { bare: 1 }, knight: { bare: 1 }, shark: { hood: 1, hat: 1 }, dragon: { hood: 1, hat: 1 }, wizard: { hood: 1, hat: 1, beard: 1 } };
+const OWN = new Set(["rook", "vex", "kestrel", "juno", "sable", "brine", "warden", "marrow", "taffy", "sprout", "cinder", "yuki"]), ready = new Set(), coming = new Map();
+/** Each character's body is its own small file, fetched the first time somebody wears it. */
+export const fetchHero = id => { if (!OWN.has(id) || ready.has(id)) return null; if (!coming.has(id)) coming.set(id, loadSet("h_" + id).then(() => { ready.add(id); }).catch(() => { coming.delete(id); })); return coming.get(id); };
+// characters with a body of their own: { bare: they have no face to dress, hat: their hat stays on, hair: their hair doesn't show }
 function wearing(l) {
-  if (l.suit && l.suit !== "none") { const own = { robot: 1, astro: 1, knight: 1 }[l.suit], c = l.suitColor; return [[`c_${l.suit}`, c], ...(own ? [] : [["w_head", l.skin], ["w_neck", l.skin], ["w_eyes", l.eyeColor], ["w_lashes"], ["w_brows", l.hairColor], ["w_mouth"], ["w_mouthopen"], ...(l.beard !== "none" && l.suit !== "wizard" ? [["w_beard", l.hairColor]] : [])]), ...(l.back !== "none" && l.back !== "cape" ? [[`w_${l.back}`, l.backColor]] : [])]; }
-  const o = [["w_head", l.skin], ["w_neck", l.skin], ["w_eyes", l.eyeColor], ["w_lashes"], ["w_brows", l.hairColor], ["w_mouth"], ["w_mouthopen"], ["w_arms", l.skin]], hood = ["beanie", "cap", "bucket", "santa", "cowboy", "tophat", "straw"].includes(l.hat);
-  if (l.pants === "shorts" || l.pants === "skirt") o.push(["w_legs", l.skin]); o.push([`w_${l.pants}`, l.pantsColor], [`w_${l.shirt}`, l.shirtColor], [l.shoes === "boots" ? "w_boots" : "w_shoes", l.shoesColor]);
-  if (l.hair !== "bald") o.push([`w_${hood && ["spiky", "mohawk", "afro", "bun"].includes(l.hair) ? "short" : l.hair}`, l.hairColor, hood]); if (l.beard !== "none") o.push(["w_beard", l.hairColor]);
-  if (l.hat !== "none") o.push([`w_${l.hat}`, l.hatColor]); if (l.face !== "none") o.push([`w_${l.face}`, l.faceColor]); if (l.back !== "none") o.push([`w_${l.back}`, l.backColor]); for (const e of l.extra ?? []) o.push([e, l.hatColor]); return o;
+  const f = l.frame === "b" ? "f" : "", H = HEROES[l.suit], back = l.back !== "none" && !(l.back === "cape" && H?.cape) ? [[l.back, l.backColor]] : [], hatOn = l.hat !== "none" && !H?.hat, hood = H?.hood || hatOn && ["beanie", "cap", "bucket", "santa", "cowboy", "tophat", "straw"].includes(l.hat);
+  const face = [["head" + f, l.skin], ["eyes", l.eyeColor], ["lids", l.skin], ["lashes" + f], ["brows" + f, l.hairColor], ["mouth"], ["mouthopen"]], hair = l.hair !== "bald" && !H?.hair ? [[hood && ["spiky", "mohawk", "afro", "bun", "curls", "quiff"].includes(l.hair) ? "short" : l.hair, l.hairColor, hood]] : [], extras = [...(l.beard !== "none" && !H?.beard ? [[l.beard, l.hairColor]] : []), ...(hatOn ? [[l.hat, l.hatColor]] : []), ...(l.face !== "none" && !H?.mask ? [[l.face, l.faceColor]] : [])];
+  if (l.suit && l.suit !== "none") { const c = [["c_" + l.suit, l.suitColor], ["c2_" + l.suit, l.suitColor2], ["c3_" + l.suit, l.skin]]; return H?.bare ? [...c, ...back] : [...c, ...face, ...hair, ...extras, ...back]; }
+  const o = [...face, ["neck", l.skin], ["arms", l.skin]]; if (["hoodie", "jacket", "puffer", "suit"].includes(l.shirt)) o[o.length - 1] = ["hands", l.skin]; if (l.pants === "shorts" || l.pants === "skirt" || l.shirt === "dress") o.push(["legs", l.skin]);
+  if (!(l.shirt === "dress")) o.push([l.pants, l.pantsColor]); o.push([l.shirt, l.shirtColor], [l.shoes === "boots" ? "boots" : "shoes", l.shoesColor], ...hair, ...extras, ...back); for (const e of l.extra ?? []) o.push([e, l.hatColor]); return o;
+}
+/** Body type: how wide each part is. The same clothes fit everyone, because they're reshaped with the body. */
+const ARM = [[AT[4], AT[5]], [AT[5], AT[6]], [AT[7], AT[8]], [AT[8], AT[9]]], BUILD = { slim: [0.9, 0.84], fit: [1, 1], strong: [1.12, 1.26] };
+function reshape(P, i, bone, fem, b) {
+  const j = i * 3, x = P[j], y = P[j + 1], z = P[j + 2], [tw, aw] = b;
+  if (bone >= 4 && bone <= 9) { if (bone === 6 || bone === 9) return; const [a, c] = ARM[(bone > 6 ? 2 : 0) + (bone === 5 || bone === 8 ? 1 : 0)], dx = c[0] - a[0], dy = c[1] - a[1], dz = c[2] - a[2], L = dx * dx + dy * dy + dz * dz, t = ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / L, end = bone === 5 || bone === 8 ? Math.max(0, 1 - t) : 1, k = 1 + (aw * (fem ? 0.86 : 1) - 1) * Math.min(1, end * 1.6) * Math.min(1, Math.max(0, (Math.abs(x) - 0.15) * 14)); P[j] = a[0] + dx * t + (x - a[0] - dx * t) * k; P[j + 1] = a[1] + dy * t + (y - a[1] - dy * t) * k; P[j + 2] = a[2] + dz * t + (z - a[2] - dz * t) * k; return; }
+  if (bone === 3 && y > 1.53) return; const S = (a, c, v) => { const k = Math.min(1, Math.max(0, (v - a) / (c - a))); return k * k * (3 - 2 * k); };
+  if (bone >= 10) { const s = x < 0 ? -1 : 1, cx = s * (y > 0.49 ? 0.1 + (0.925 - y) / 0.435 * 0.015 : 0.118), k = 1 + (tw - 1) * 0.8 * S(0.1, 0.5, y); P[j] = cx + (x - cx) * k * (fem ? 1 + 0.05 * S(0.5, 0.85, y) - 0.08 * S(0.5, 0.2, y) : 1); P[j + 2] = z * k; if (y < 0.75) return; }
+  const top = S(1.5, 1.4, y) * S(0.85, 0.98, y); let kx = 1 + (tw - 1) * top, kz = kx; if (fem) { const w = Math.exp(-(((y - 1.13) / 0.11) ** 2)), h = Math.exp(-(((y - 0.93) / 0.1) ** 2)), sh = S(1.24, 1.38, y) * S(1.55, 1.46, y); kx *= 1 - 0.17 * w + 0.05 * h - 0.06 * sh; kz *= 1 - 0.13 * w + 0.03 * h - 0.05 * sh; if (z < 0) P[j + 2] -= 0.03 * Math.exp(-(((y - 1.325) / 0.055) ** 2)) * Math.exp(-(((Math.abs(x) - 0.068) / 0.05) ** 2)); }
+  P[j] *= kx; P[j + 2] *= kz;
 }
 const made = new Map();
 function bodyOf(look) {
-  const l = { ...DEFAULT_LOOK, ...look }, key = JSON.stringify([l.skin, l.hair, l.hairColor, l.shirt, l.shirtColor, l.pants, l.pantsColor, l.hat, l.hatColor, l.beard, l.face, l.faceColor, l.shoes, l.shoesColor, l.back, l.backColor, l.suit, l.suitColor, l.eyeColor, l.extra]); if (made.has(key)) { const g = made.get(key); made.delete(key); made.set(key, g); return g; }
-  const parts = wearing(l).map(([id, c, squash]) => [geo(id), c, FACE[id] ?? 0, squash]).filter(p => p[0]); let n = 0, m = 0; for (const [g] of parts) { n += g.attributes.position.count; m += g.index.count; }
-  const P = new Float32Array(n * 3), N = new Int8Array(n * 4), C = new Uint8Array(n * 4), O = new Uint8Array(n * 4), SI = new Uint8Array(n * 4), SW = new Uint8Array(n * 4), F = new Uint8Array(n), X = new Uint32Array(m); let a = 0, b = 0;
+  const l = { ...DEFAULT_LOOK, ...look }, key = JSON.stringify([l.skin, l.hair, l.hairColor, l.shirt, l.shirtColor, l.pants, l.pantsColor, l.hat, l.hatColor, l.beard, l.face, l.faceColor, l.shoes, l.shoesColor, l.back, l.backColor, l.suit, l.suitColor, l.eyeColor, l.extra, l.suitColor2, l.frame, l.build]); if (made.has(key)) { const g = made.get(key); made.delete(key); made.set(key, g); return g; }
+  const parts = wearing(l).map(([id, c, squash]) => [piece(id), c, FACE[id] ?? 0, squash]).filter(p => p[0]); let n = 0, m = 0; for (const [g] of parts) { n += g.attributes.position.count; m += g.index.count; }
+  const P = new Float32Array(n * 3), N = new Int8Array(n * 4), C = new Uint8Array(n * 4), O = new Uint8Array(n * 4), SI = new Uint8Array(n * 4), SW = new Uint8Array(n * 4), F = new Uint8Array(n), X = new Uint32Array(m); let a = 0, b = 0; const fem = l.frame === "b" && !HEROES[l.suit]?.bare, bd = BUILD[l.build] ?? BUILD.fit;
   for (const [g, c, face, squash] of parts) {
     const p = g.attributes.position, q = g.attributes.normal, t = g.attributes.tint.array, o = g.attributes.orm.array, u = g.attributes.uv.array, k = c ? lin(c) : null, pc = k ? [k.r, k.g, k.b].map(v => v ** (1 / 2.2)) : [1, 1, 1], cnt = p.count; P.set(p.array, a * 3);
     for (let i = 0; i < cnt; i++) {
       const j = a + i, w = o[i * 4 + 3] / 255; if (squash) { const y = P[j * 3 + 1], lim = 1.835; if (y > lim) P[j * 3 + 1] = lim + (y - lim) * 0.25; if (y > 1.76) { P[j * 3] *= 0.93; P[j * 3 + 2] = 0.022 + (P[j * 3 + 2] - 0.022) * 0.93; } }
       N[j * 4] = q.getX(i) * 127; N[j * 4 + 1] = q.getY(i) * 127; N[j * 4 + 2] = q.getZ(i) * 127; for (let h = 0; h < 3; h++) C[j * 4 + h] = t[i * 4 + h] * (1 + (pc[h] - 1) * w); C[j * 4 + 3] = t[i * 4 + 3]; O[j * 4] = o[i * 4]; O[j * 4 + 1] = o[i * 4 + 1]; O[j * 4 + 2] = o[i * 4 + 2]; O[j * 4 + 3] = 0;
-      const r = u[i * 2], w1 = Math.round(u[i * 2 + 1] / 257); SI[j * 4] = r >> 8; SI[j * 4 + 1] = r & 255; SW[j * 4] = 255 - w1; SW[j * 4 + 1] = w1; F[j] = face;
+      const r = u[i * 2], w1 = Math.round(u[i * 2 + 1] / 257); SI[j * 4] = r >> 8; SI[j * 4 + 1] = r & 255; SW[j * 4] = 255 - w1; SW[j * 4 + 1] = w1; F[j] = face; if (fem || bd !== BUILD.fit) reshape(P, j, w1 > 127 ? r & 255 : r >> 8, fem, bd);
     }
     const ix = g.index.array; for (let i = 0; i < ix.length; i++) X[b + i] = ix[i] + a; a += cnt; b += ix.length;
   }
@@ -39,7 +54,7 @@ function bodyOf(look) {
 }
 function skinMat() {
   const m = toy("#ffffff", { soft: 0.1 }), was = m.onBeforeCompile, f = m.userData.face = { uBlink: { value: 0 }, uTalk: { value: 0 } };
-  m.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, f); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float face; uniform float uBlink; uniform float uTalk;").replace("#include <skinning_vertex>", "if (face > .5 && face < 1.5) transformed.y = mix(transformed.y, 1.684, uBlink * .93); if (face > 1.5 && face < 2.5) transformed *= step(uTalk, .1); if (face > 2.5) transformed = mix(vec3(0., 1.62, 0.), transformed, step(.1, uTalk)) + vec3(0., (position.y - 1.618) * (uTalk - 1.) * .8 * step(.1, uTalk), 0.);\n#include <skinning_vertex>"); };
+  m.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, f); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float face; uniform float uBlink; uniform float uTalk;").replace("#include <skinning_vertex>", "if (face > .5 && face < 1.5) transformed *= step(uBlink, .5); if (face > 3.5) transformed *= step(.5, uBlink); if (face > 1.5 && face < 2.5) transformed *= step(uTalk, .1); if (face > 2.5 && face < 3.5) transformed = mix(vec3(0., 1.612, 0.), transformed, step(.1, uTalk)) + vec3(0., (position.y - 1.618) * (uTalk - 1.) * .8 * step(.1, uTalk), 0.);\n#include <skinning_vertex>"); };
   m.customProgramCacheKey = () => "townfolk"; return m;
 }
 
@@ -104,10 +119,14 @@ export const LONG = new Set(["dance", "spin", "robotdance", "worm", "floor", "sl
 export class Person {
   constructor(look, { shadow = true } = {}) {
     this.root = new T.Group(); this.mat = skinMat(); const bones = AT.map((p, i) => { const b = new T.Bone(), u = UP[i] < 0 ? [0, 0, 0] : AT[UP[i]]; b.position.set(p[0] - u[0], p[1] - u[1], p[2] - u[2]); return b; }); UP.forEach((u, i) => { if (u >= 0) bones[u].add(bones[i]); }); this.bones = bones; this.home = bones[0].position.clone();
-    const inv = AT.map(p => new T.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); this.skel = new T.Skeleton(bones, inv); this.mesh = new T.SkinnedMesh(bodyOf(look), this.mat); this.mesh.add(bones[0]); this.mesh.bind(this.skel, new T.Matrix4()); this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.mesh.geometry.userData.used = (this.mesh.geometry.userData.used ?? 0) + 1; this.root.add(this.mesh);
-    this.grip = new T.Group(); this.grip.position.set(0.055, -0.065, -0.012); this.grip.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0.72, 0.69, 0).normalize(), V(0, 0, -1), V(-0.69, 0.72, 0).normalize())); this.gripL = new T.Group(); this.gripL.position.set(-0.055, -0.065, -0.012); this.gripL.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0.72, -0.69, 0).normalize(), V(0, 0, -1), V(0.69, 0.72, 0).normalize())); bones[B.handL].add(this.gripL); bones[B.handR].add(this.grip); this.t = Math.random() * 9; this.step = 0; this.pose = "idle"; this.since = 0; this.blink = 1 + Math.random() * 3; this.talk = 0; this.cur = rest(); this.o = rest(); this.swing = -1; this.look = look; this.squash = 0;
+    const inv = AT.map(p => new T.Matrix4().makeTranslation(-p[0], -p[1], -p[2])); this.skel = new T.Skeleton(bones, inv); this.mesh = new T.SkinnedMesh(bodyOf(this.now(look)), this.mat); this.mesh.add(bones[0]); this.mesh.bind(this.skel, new T.Matrix4()); this.mesh.castShadow = shadow; this.mesh.receiveShadow = true; this.mesh.geometry.userData.used = (this.mesh.geometry.userData.used ?? 0) + 1; this.root.add(this.mesh);
+    this.grip = new T.Group(); this.grip.position.set(0.055, -0.065, -0.012); this.grip.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0.72, 0.69, 0).normalize(), V(0, 0, -1), V(-0.69, 0.72, 0).normalize())); this.gripL = new T.Group(); this.gripL.position.set(-0.055, -0.065, -0.012); this.gripL.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V(0.72, -0.69, 0).normalize(), V(0, 0, -1), V(0.69, 0.72, 0).normalize())); bones[B.handL].add(this.gripL); bones[B.handR].add(this.grip); this.t = Math.random() * 9; this.step = 0; this.pose = "idle"; this.since = 0; this.blink = 1 + Math.random() * 3; this.talk = 0; this.cur = rest(); this.o = rest(); this.swing = -1; this.look = look; this.squash = 0; this.size();
   }
-  wear(look) { const g = bodyOf(look), was = this.mesh.geometry; if (g !== was) { was.userData.used--; g.userData.used = (g.userData.used ?? 0) + 1; this.mesh.geometry = g; } this.look = look; }
+  /** What can be shown right away: until a character's file is here, their everyday clothes. */
+  now(look) { const w = fetchHero(look?.suit); if (!w) return look; w.then(() => { if (this.look === look && !this.gone) this.wear(look); }); return { ...look, suit: "none" }; }
+  wear(look) { const g = bodyOf(ready.has(look?.suit) || !OWN.has(look?.suit) ? look : this.now(look)), was = this.mesh.geometry; if (g !== was) { was.userData.used--; g.userData.used = (g.userData.used ?? 0) + 1; this.mesh.geometry = g; } this.look = look; this.size(); }
+  /** Heads are a little bigger than life, and how tall you are is yours to pick. */
+  size() { const l = this.look ?? {}, bare = HEROES[l.suit]?.bare; this.bones[B.head].scale.setScalar(bare ? 1.06 : 1.13); this.mesh.scale.setScalar(Math.min(1.1, Math.max(0.88, Number(l.tall) || 1))); }
   /** st: { pose, go: meters a second, lean, throw: seconds since a throw, hold } */
   update(dt, st) {
     this.t += dt; if (st.pose !== this.pose) { this.pose = st.pose; this.since = 0; } this.since += dt; const o = this.o; Object.assign(o, rest()); const go = st.go ?? 0;
@@ -123,7 +142,7 @@ export class Person {
     set(10, mv("tL")); set(13, mv("tR")); b[11].quaternion.setFromAxisAngle(X_, -mv("kL")); b[14].quaternion.setFromAxisAngle(X_, -mv("kR")); b[12].quaternion.setFromAxisAngle(X_, mv("fL")); b[15].quaternion.setFromAxisAngle(X_, mv("fR"));
     this.blink -= dt; if (this.blink < 0) this.blink = 2 + Math.random() * 3.5; const F = this.mat.userData.face; F.uBlink.value = st.pose === "sleep" ? 1 : this.blink < 0.13 ? S(this.blink / 0.13 * Math.PI) : 0; this.talk = Math.max(0, this.talk - dt); F.uTalk.value = this.talk > 0 ? 0.35 + Math.abs(S(this.t * 13) * S(this.t * 7.3)) * 0.9 : ["laugh", "cheer"].includes(st.pose) ? 1 : 0;
   }
-  dispose() { this.mesh.geometry.userData.used--; this.mat.dispose(); this.skel.dispose(); this.root.removeFromParent(); }
+  dispose() { this.gone = true; this.mesh.geometry.userData.used--; this.mat.dispose(); this.skel.dispose(); this.root.removeFromParent(); }
 }
 
 // ---------- animals ----------
