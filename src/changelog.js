@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.357", date: "2026-12-25", title: "Hometown: storm runs, races, a train and 50 levels", items: [
+        "**Storm runs:** sixteen drop in with a pickaxe each, the storm closes in, and one is left standing. Grab weapons off the ground, build cover and stay in the circle. Nobody on? Islanders fill the empty spots, so you can play any time.",
+        "**Four races:** a buggy lap of the island, a boat run down the coast, hoops in the sky and a dash down the mountain on foot. There are medals, a best-times list for your server, and a ghost of your best run to chase.",
+        "**50 island levels:** everything you do earns XP. Levels hand out new gliders, trails, things for your back, credits, and two characters you can't buy.",
+        "**The Loop:** a train that runs over the whole island with 11 stops. Hop off anywhere and glide down.",
+        "**Things happen now:** meteor showers, a supply balloon, a giant called King Goob, and a golden hour where XP counts double.",
+        "**Furnish your homestead:** 49 pieces, from sofas and pianos to fountains and launch pads, and most of them work. Neighbors can like your place.",
+        "**Deliveries and daily goals:** carry packages across the island against the clock, and pick up three new goals every day. There are 11 new quests too."
+    ] },
     { version: "2026.12.356", date: "2026-12-25", title: "Hometown: pick your character", items: [
         "**19 characters to play as,** from Rook, Vex, Kestrel and Juno to a pirate, a ninja, a yeti, a cactus and a golem with a fire inside. Five are free, the rest cost credits you earn on the island.",
         "**Everybody looks better:** new faces, bodies, hands, hair and clothes, on you and on the townsfolk.",

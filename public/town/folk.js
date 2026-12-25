@@ -4,7 +4,7 @@ import * as T from "/activity/three-0.187-full.js";
 import { geo, toy, loadSet } from "/activity/stickart.js";
 import { DEFAULT_LOOK } from "./wear.js";
 
-export const loadFolk = () => Promise.all([loadSet("townfolk"), loadSet("townhero"), fetchHero("rook")]);
+export const loadFolk = () => Promise.all([loadSet("townfolk"), loadSet("townhero"), loadSet("townwear"), fetchHero("rook")]);
 const V = (x, y, z) => new T.Vector3(x, y, z), lin = c => new T.Color(c);
 // hips spine chest head | armL foreL handL armR foreR handR | thighL shinL footL thighR shinR footR
 const AT = [[0, 0.98, 0], [0, 1.13, 0], [0, 1.27, 0], [0, 1.52, 0.012], [-0.185, 1.425, 0.005], [-0.375, 1.215, 0.015], [-0.55, 1.02, -0.005], [0.185, 1.425, 0.005], [0.375, 1.215, 0.015], [0.55, 1.02, -0.005], [-0.1, 0.925, 0], [-0.115, 0.49, -0.012], [-0.12, 0.09, 0.02], [0.1, 0.925, 0], [0.115, 0.49, -0.012], [0.12, 0.09, 0.02]];
@@ -13,8 +13,8 @@ export const B = { hips: 0, spine: 1, chest: 2, head: 3, armL: 4, foreL: 5, hand
 
 // ---------- putting a look together ----------
 const FACE = { eyes: 1, mouth: 2, mouthopen: 3, lids: 4 }, piece = id => geo("h_" + id) ?? geo("w_" + id) ?? geo(id);
-export const HEROES = { rook: {}, vex: {}, kestrel: {}, juno: {}, sable: { hair: 1, hat: 1, mask: 1, beard: 1 }, brine: { hat: 1, hood: 1 }, warden: { bare: 1 }, marrow: { bare: 1, cape: 1 }, taffy: { bare: 1 }, sprout: { bare: 1, cape: 1 }, cinder: { bare: 1 }, yuki: { bare: 1 }, robot: { bare: 1 }, astro: { bare: 1 }, knight: { bare: 1 }, shark: { hood: 1, hat: 1 }, dragon: { hood: 1, hat: 1 }, wizard: { hood: 1, hat: 1, beard: 1 } };
-const OWN = new Set(["rook", "vex", "kestrel", "juno", "sable", "brine", "warden", "marrow", "taffy", "sprout", "cinder", "yuki"]), ready = new Set(), coming = new Map();
+export const HEROES = { rook: {}, vex: {}, kestrel: {}, juno: {}, sable: { hair: 1, hat: 1, mask: 1, beard: 1 }, brine: { hat: 1, hood: 1 }, warden: { bare: 1 }, marrow: { bare: 1, cape: 1 }, taffy: { bare: 1 }, sprout: { bare: 1, cape: 1 }, cinder: { bare: 1 }, nimbus: { bare: 1 }, aurum: { bare: 1, cape: 1 }, yuki: { bare: 1 }, robot: { bare: 1 }, astro: { bare: 1 }, knight: { bare: 1 }, shark: { hood: 1, hat: 1 }, dragon: { hood: 1, hat: 1 }, wizard: { hood: 1, hat: 1, beard: 1 } };
+const OWN = new Set(["rook", "vex", "kestrel", "juno", "sable", "brine", "warden", "marrow", "taffy", "sprout", "cinder", "yuki", "nimbus", "aurum"]), ready = new Set(), coming = new Map();
 /** Each character's body is its own small file, fetched the first time somebody wears it. */
 export const fetchHero = id => { if (!OWN.has(id) || ready.has(id)) return null; if (!coming.has(id)) coming.set(id, loadSet("h_" + id).then(() => { ready.add(id); }).catch(() => { coming.delete(id); })); return coming.get(id); };
 // characters with a body of their own: { bare: they have no face to dress, hat: their hat stays on, hair: their hair doesn't show }

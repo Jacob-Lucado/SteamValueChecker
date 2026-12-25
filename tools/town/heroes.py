@@ -1,8 +1,8 @@
 import sys, os
 import hero; from hero import *
-import hairs, outfits
+import hairs, outfits, extras
 LIB = {}
-for mod in (hero, hairs, outfits):
+for mod in (hero, hairs, outfits, extras):  # the back pieces go in their own file: heroes.py <folder> satchel turtle crystals rotor phoenix
     for n in getattr(mod, "SHOW", []): LIB[n] = getattr(mod, n)
 def lighter(k): # small sculpted parts don't need every triangle
     for j, (o, m, u) in enumerate(PARTS):

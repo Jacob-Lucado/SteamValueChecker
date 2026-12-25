@@ -43,6 +43,9 @@ export const PLACE_ICON = { plaza: "home", neon: "city", acres: "leaf", blossom:
 /** Is there something standing here? Used to keep crates and bosses in the open. */
 export const inTheWay = (x, z, r = 9) => BUILT.some(([m, a, b]) => !["corn", "fence", "bollard"].includes(m) && Math.hypot(a - x, b - z) < r + (["hall", "barn", "temple", "warehouse", "ship", "lodge"].includes(m) ? 6 : 0));
 
+// ----- where storm runs, races and deliveries start -----
+BUILT.push(["runboard", 14, -49, 2], ["raceboard", 53, 1, 1, "#e8413c"], ["mailbox", -58, 20, 3, "#3a7bf0"], ["parcelstack", -58, 24.5, 3]);
+STANDS.gale = [10.6, -45.6, 3.14]; STANDS.dash = [48.5, 5.2, 1.57]; STANDS.poppy = [-55.4, 22.2, -1.57];
 // ----- more life in the plaza, and the big screens -----
 BUILT.push(
   ["carousel", -26, -14, 0], ["statue", 0, -34, 0], ["billboard", 48, -46, 1], ["billboard", -118, 62, 3], ["billboard", 150, -6, 2],

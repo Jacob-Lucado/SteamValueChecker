@@ -33,7 +33,8 @@ export const MOBS = {
   slime: { name: "Goob", model: "m_slime", hp: 45, dmg: 6, speed: 3.2, sees: 15, reach: 1.7, gap: 1400, drop: { slime: [1, 3] }, credits: 1, tint: ["#7ddc4a", "#4ad9c8", "#c86bff", "#ff7fae"] },
   mite: { name: "Rock mite", model: "m_mite", hp: 60, dmg: 8, speed: 4.6, sees: 17, reach: 1.8, gap: 1100, drop: { stone: [4, 9], iron: [1, 2] }, credits: 2, tint: ["#c26a3a", "#7a6cc8", "#4f8fa8"] },
   bones: { name: "Bone guard", model: "m_bones", hp: 110, dmg: 14, speed: 4, sees: 20, reach: 2.4, gap: 1500, drop: { bone: [2, 4], iron: [1, 3] }, credits: 3, tint: ["#ffffff"] },
-  golem: { name: "The Old Guardian", model: "m_golem", hp: 900, dmg: 32, speed: 2.7, sees: 26, reach: 4, gap: 2100, drop: { gold: [5, 8], crystal: [8, 14] }, credits: 25, tint: ["#8fa0b8"], boss: true }
+  golem: { name: "The Old Guardian", model: "m_golem", hp: 900, dmg: 32, speed: 2.7, sees: 26, reach: 4, gap: 2100, drop: { gold: [5, 8], crystal: [8, 14] }, credits: 25, tint: ["#8fa0b8"], boss: true },
+  king: { name: "King Goob", model: "m_slime", hp: 1100, dmg: 26, speed: 3.6, sees: 34, reach: 4.4, gap: 1900, drop: { gold: [4, 7], crystal: [8, 14], slime: [10, 18] }, credits: 30, tint: ["#b06bff"], boss: true }
 };
 /** [monster, how many, x, z, y or null for the surface, how far they roam, only at night] */
 export const DENS = [

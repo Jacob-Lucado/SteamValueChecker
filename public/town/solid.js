@@ -1,6 +1,6 @@
 // What you can stand on and what stops you: the ground, walls, floors, stairs, bridges, trees and everybody's blocks.
 import { I, height, homeAt, HOME_H } from "./land.js";
-import { bridgeAt } from "./ground.js";
+let bridgeAt = () => -99; /** The browser knows where the bridges are and says so here. */ export const setBridges = f => { bridgeAt = f; };
 import { cAt, hollow, floorAt } from "./under.js";
 const CELL = 8, grid = new Map(), key = (x, z) => (x >> 3) * 4096 + (z >> 3); let trees = null; export const STEP = 0.58, HOME_DEPTH = 20;
 const homes = new Map(); // homestead -> its blocks, "x,y,z" -> kind, counted from its corner
@@ -10,8 +10,8 @@ export function addSolid(o, x0, z0, x1, z1) { for (let i = Math.floor(x0 / CELL)
 const turn = (x, z, q) => (q === 1 ? [z, -x] : q === 2 ? [-x, -z] : q === 3 ? [-z, x] : [x, z]);
 /** Adds a building's walls and stairs, turned by quarter turns. */
 export function addBuilding(c, x, y, z, q = 0, s = 1) {
-  q = ((q % 4) + 4) % 4; for (const [a, b, d, e, f, g] of c.b) { const p = turn(a * s, d * s, q), r = turn(e * s, g * s, q), o = { t: 0, x0: x + Math.min(p[0], r[0]), x1: x + Math.max(p[0], r[0]), z0: z + Math.min(p[1], r[1]), z1: z + Math.max(p[1], r[1]), y0: y + b * s, y1: y + f * s }; addSolid(o, o.x0, o.z0, o.x1, o.z1); }
-  for (const [a, b, d, e, y0, y1, ax] of c.r) { const p = turn(a * s, b * s, q), r = turn(d * s, e * s, q), along = (ax === 0) === (q % 2 === 0) ? 0 : 1, o = { t: 1, x0: x + Math.min(p[0], r[0]), x1: x + Math.max(p[0], r[0]), z0: z + Math.min(p[1], r[1]), z1: z + Math.max(p[1], r[1]), ax: along, a: along ? z + p[1] : x + p[0], b: along ? z + r[1] : x + r[0], h0: y + y0 * s, h1: y + y1 * s }; addSolid(o, o.x0, o.z0, o.x1, o.z1); }
+  const made = []; q = ((q % 4) + 4) % 4; for (const [a, b, d, e, f, g] of c.b) { const p = turn(a * s, d * s, q), r = turn(e * s, g * s, q), o = { t: 0, x0: x + Math.min(p[0], r[0]), x1: x + Math.max(p[0], r[0]), z0: z + Math.min(p[1], r[1]), z1: z + Math.max(p[1], r[1]), y0: y + b * s, y1: y + f * s }; made.push(o); addSolid(o, o.x0, o.z0, o.x1, o.z1); }
+  for (const [a, b, d, e, y0, y1, ax] of c.r) { const p = turn(a * s, b * s, q), r = turn(d * s, e * s, q), along = (ax === 0) === (q % 2 === 0) ? 0 : 1, o = { t: 1, x0: x + Math.min(p[0], r[0]), x1: x + Math.max(p[0], r[0]), z0: z + Math.min(p[1], r[1]), z1: z + Math.max(p[1], r[1]), ax: along, a: along ? z + p[1] : x + p[0], b: along ? z + r[1] : x + r[0], h0: y + y0 * s, h1: y + y1 * s }; made.push(o); addSolid(o, o.x0, o.z0, o.x1, o.z1); } return made;
 }
 /** Takes something out of the way for good. */
 export const gone = o => { o.x0 = o.z0 = 1e9; o.x1 = o.z1 = -1e9; };

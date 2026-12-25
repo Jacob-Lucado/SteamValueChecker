@@ -13,6 +13,7 @@ import { openCaves, floorAt, mayDig, ROOMS, UNDER, underAt, DIG_R, cAt } from ".
 import * as G from "../public/town/gear.js";
 import { SHOP, DEFAULT_LOOK, cleanLook } from "../public/town/wear.js";
 import { RIDES, STANDS, inTheWay } from "../public/town/plan.js";
+import { makeModes } from "./townmodes.js";
 import { isHidden } from "./hidden.js";
 
 export { SHOP, DEFAULT_LOOK, cleanLook };
@@ -76,7 +77,18 @@ export const QUESTS = [
     { id: "critters", npc: "moss", title: "Net 12 critters", goal: 12, stat: "critters", pay: 100 },
     { id: "drive", npc: "nova", title: "Take a vehicle for a spin", goal: 1, stat: "drive", pay: 30 },
     { id: "video", npc: "nova", title: "Put a video on the big screen", goal: 1, stat: "video", pay: 30 },
-    { id: "coffee", npc: "olive", title: "Have a drink at the Daily Bean", goal: 1, stat: "coffee", pay: 20 }
+    { id: "coffee", npc: "olive", title: "Have a drink at the Daily Bean", goal: 1, stat: "coffee", pay: 20 },
+    { id: "run1", npc: "gale", title: "Play a storm run", goal: 1, stat: "runs", pay: 40 },
+    { id: "run5k", npc: "gale", title: "Knock out 5 runners", goal: 5, stat: "runkills", pay: 70 },
+    { id: "runwin", npc: "gale", title: "Be the last one standing", goal: 1, stat: "runwins", pay: 200 },
+    { id: "race1", npc: "dash", title: "Finish a race", goal: 1, stat: "races", pay: 40 },
+    { id: "race10", npc: "dash", title: "Finish 10 races", goal: 10, stat: "races", pay: 150 },
+    { id: "job1", npc: "poppy", title: "Make your first delivery", goal: 1, stat: "couriers", pay: 40 },
+    { id: "job15", npc: "poppy", title: "Make 15 deliveries", goal: 15, stat: "couriers", pay: 200 },
+    { id: "event1", npc: "maple", title: "Join in when something happens on the island", goal: 1, stat: "events", pay: 50 },
+    { id: "king", npc: "biscuit", title: "Help bring down King Goob", goal: 1, stat: "kings", pay: 120 },
+    { id: "decor10", npc: "juniper", title: "Put 10 pieces of furniture in your place", goal: 10, stat: "decor", pay: 90 },
+    { id: "like5", npc: "maple", title: "Like 5 of your neighbors' homesteads", goal: 5, stat: "visits", pay: 40 }
 ];
 export const DAILY_PAY = 25;
 // Where the hidden snowman sits (the browser draws it here; the server checks you were near it)
@@ -162,7 +174,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         T.ready = (async () => {
             try {
                 const d = bringOver(JSON.parse(await readFile(fileOf(gid), "utf8")));
-                if (d?.plots) Object.assign(T, { plots: d.plots, owners: d.owners ?? {}, people: d.people ?? {}, digs: d.digs ?? [], torches: d.torches ?? [] });
+                if (d?.plots) Object.assign(T, { plots: d.plots, owners: d.owners ?? {}, people: d.people ?? {}, boards: d.boards ?? {}, digs: d.digs ?? [], torches: d.torches ?? [] });
             } catch { /* a brand new town */ }
             wake(T); T.timer = setInterval(() => tick(T), TICK_MS); T.slow = setInterval(() => tidy(T), 20_000);
             T.grower = setInterval(() => grow(T), 4000);
@@ -175,7 +187,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     async function save(T) {
         if (!T.dirty || T.saving) return;
         T.saving = true; T.dirty = false;
-        const body = JSON.stringify({ v: 2, plots: T.plots, owners: T.owners, people: T.people, digs: T.digs, torches: T.torches });
+        const body = JSON.stringify({ v: 2, plots: T.plots, owners: T.owners, people: T.people, boards: T.boards ?? {}, digs: T.digs, torches: T.torches });
         try { await mkdir(DIR, { recursive: true }); const f = fileOf(T.gid); await writeFile(f + ".tmp", body); await rename(f + ".tmp", f); }
         catch (e) { T.dirty = true; log("town save", e?.message ?? e); }
         finally { T.saving = false; }
@@ -264,7 +276,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
 
     const send = (p, m) => { try { if (p.sock.readyState === 1) p.sock.send(JSON.stringify(m)); } catch { /* gone */ } };
     const emit = (T, m, except = null) => { const s = JSON.stringify(m); for (const p of T.players.values()) if (p !== except) { try { if (p.sock.readyState === 1) p.sock.send(s); } catch { /* gone */ } } };
-    const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, held: p.held, board: p.board });
+    const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, held: p.held, board: p.board, lv: p.lv ?? 1, bot: p.bot ? 1 : 0 });
 
     // ----- quests -----
     function person(T, uid) {
@@ -273,6 +285,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         return P;
     }
     function progress(T, p, stat, n = 1, set = false) {
+        if (p.bot) return;
         const P = person(T, p.id);
         P.stats[stat] = set ? Math.max(P.stats[stat] ?? 0, n) : (P.stats[stat] ?? 0) + n;
         T.dirty = true;
@@ -280,9 +293,9 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             if (q.stat !== stat || P.done[q.id] || P.stats[stat] < q.goal) continue;
             P.done[q.id] = Date.now();
             const total = addCredits(p.id, q.pay);
-            send(p, { t: "quest", id: q.id, title: q.title, pay: q.pay, credits: total });
+            send(p, { t: "quest", id: q.id, title: q.title, pay: q.pay, credits: total }); modes.addXp(T, p, 30 + Math.round(q.pay / 2));
         }
-        send(p, { t: "stats", stats: P.stats });
+        send(p, { t: "stats", stats: P.stats }); modes.counted(T, p, stat, n, set);
     }
     function questView(T, uid) { const P = person(T, uid); return { stats: P.stats, done: P.done }; }
     function daily(T, p) {
@@ -489,8 +502,9 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const dayOf = () => new Date().toISOString().slice(0, 10), r1 = v => Math.round(v * 100) / 100;
     const bag = P => { P.inv ??= {}; P.gear ??= { pick: 1 }; P.items ??= { bandage: 2, torch: 4 }; return P; };
     const bagView = P => { bag(P); return { inv: P.inv, gear: P.gear, items: P.items, kills: P.stats?.mobs ?? 0 }; };
-    const give = (T, p, what, note = null, extra_ = {}) => { const P = bag(person(T, p.id)); for (const [k, n] of Object.entries(what)) { if (G.MATS[k]) P.inv[k] = Math.min(G.MAT_MAX, (P.inv[k] ?? 0) + n); else if (G.ITEMS[k]) P.items[k] = Math.min(G.ITEMS[k].max, (P.items[k] ?? 0) + n); } T.dirty = true; send(p, { t: "bag", bag: bagView(P), got: what, note, ...extra_ }); };
-    const spend = (T, p, cost) => { const P = bag(person(T, p.id)); if (!G.canPay(P.inv, cost)) { send(p, { t: "toast", text: `You need ${Object.entries(cost).filter(([k, n]) => (P.inv[k] ?? 0) < n).map(([k, n]) => `${n - (P.inv[k] ?? 0)} more ${G.MATS[k][0].toLowerCase()}`).join(" and ")}.` }); return false; } G.pay(P.inv, cost); T.dirty = true; return true; };
+    const bagOf = (T, p) => p.kit ?? bag(person(T, p.id));
+    const give = (T, p, what, note = null, extra_ = {}, real = false) => { const P = real ? bag(person(T, p.id)) : bagOf(T, p); for (const [k, n] of Object.entries(what)) { if (G.MATS[k]) P.inv[k] = Math.min(G.MAT_MAX, (P.inv[k] ?? 0) + n); else if (G.ITEMS[k]) P.items[k] = Math.min(G.ITEMS[k].max, (P.items[k] ?? 0) + n); } T.dirty = true; if (!(real && p.kit)) send(p, { t: "bag", bag: bagView(P), got: what, note, ...extra_ }); };
+    const spend = (T, p, cost) => { const P = bagOf(T, p); if (!G.canPay(P.inv, cost)) { send(p, { t: "toast", text: `You need ${Object.entries(cost).filter(([k, n]) => (P.inv[k] ?? 0) < n).map(([k, n]) => `${n - (P.inv[k] ?? 0)} more ${G.MATS[k][0].toLowerCase()}`).join(" and ")}.` }); return false; } G.pay(P.inv, cost); T.dirty = true; return true; };
     const far = (p, x, z, d, y = null) => Math.hypot(p.x - x, p.z - z) > d || (y !== null && Math.abs(p.y - y) > d + 3);
 
     // ----- vehicles -----
@@ -502,9 +516,9 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     function wake(T) { G.DENS.forEach(([k, n, x, z, y, r, night], den) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, night: Boolean(night), hx: x, hz: z, hy: y, tint: Math.floor(Math.random() * G.MOBS[k].tint.length) }); }); }
     function spawn(T, m) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * m.r * 0.8, old = T.mobs.find(q => q.i === m.i); Object.assign(m, { x: m.hx + Math.cos(a) * d, z: m.hz + Math.sin(a) * d, yaw: a, hp: G.MOBS[m.k].hp, st: 0, next: 0, back: 0, on: null, tx: null }); m.y = floorAt(m.x, m.z, m.hy === null ? 400 : m.hy + 3); if (!old) T.mobs.push(m); }
     function mobsStep(T, now, dt) {
-        const people = [...T.players.values()].filter(p => !p.dead && now - p.seen < 8000), dark = nightAt(hourAt(now));
+        const people = [...T.players.values()].filter(p => !p.dead && !p.run && now - p.seen < 8000), dark = nightAt(hourAt(now));
         for (const m of T.mobs) {
-            const K = G.MOBS[m.k]; if (m.st === 3) { if (now > m.back) spawn(T, m); continue; } if (m.night && !dark) { m.st = 0; continue; }
+            const K = G.MOBS[m.k]; if (m.st === 3) { if (now > m.back && !m.once) spawn(T, m); continue; } if (m.night && !dark) { m.st = 0; continue; }
             if (!people.some(p => Math.abs(p.x - m.x) < 75 && Math.abs(p.z - m.z) < 75 && Math.abs(p.y - m.y) < 30)) { m.on = null; continue; }
             let t = m.on ? T.players.get(m.on) : null; if (t && (t.dead || Math.hypot(t.x - m.hx, t.z - m.hz) > m.r + 9 || Math.abs(t.y - m.y) > 6)) t = null;
             if (!t) { let bd = K.sees; for (const p of people) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < bd && Math.abs(p.y - m.y) < 4 && Math.hypot(p.x - m.hx, p.z - m.hz) < m.r + 6) { bd = d; t = p; } } } m.on = t?.id ?? null;
@@ -520,15 +534,15 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     function hurtMob(T, p, m, dmg) {
         if (!m || m.st === 3) return; const K = G.MOBS[m.k]; m.hp -= dmg; m.on = p.id; (m.by ??= {})[p.id] = (m.by[p.id] ?? 0) + dmg; emit(T, { e: "mobhp", i: m.i, hp: Math.max(0, Math.round(m.hp)), d: Math.round(dmg), by: p.id }); if (m.hp > 0) return;
         m.st = 3; m.back = Date.now() + (K.boss ? 10 * 60_000 : 26_000); emit(T, { e: "mobdown", i: m.i, by: p.id });
-        for (const [uid, n] of Object.entries(m.by)) { const o = T.players.get(uid); if (!o || n < K.hp * 0.1) continue; const got = Object.fromEntries(Object.entries(K.drop).map(([k, [a, b]]) => [k, a + Math.floor(Math.random() * (b - a + 1))])); give(T, o, got, null, { credits: addCredits(uid, K.credits), at: [m.x, m.y + 0.6, m.z] }); progress(T, o, "mobs"); if (K.boss) { progress(T, o, "guardian", 1, true); emit(T, { e: "say", text: `${o.name} brought down ${K.name}!` }); } } m.by = {};
+        for (const [uid, n] of Object.entries(m.by)) { const o = T.players.get(uid); if (!o || n < K.hp * 0.1) continue; const got = Object.fromEntries(Object.entries(K.drop).map(([k, [a, b]]) => [k, a + Math.floor(Math.random() * (b - a + 1))])); give(T, o, got, null, { credits: addCredits(uid, K.credits), at: [m.x, m.y + 0.6, m.z] }); progress(T, o, "mobs"); if (K.boss) { if (m.k === "king") { modes.joined(T, o); progress(T, o, "kings"); modes.addXp(T, o, 150); } else progress(T, o, "guardian", 1, true); emit(T, { e: "say", text: `${o.name} brought down ${K.name}!` }); } } m.by = {};
     }
 
     // ----- getting hurt, getting better -----
     const tell = (T, o, by = null, d = 0) => emit(T, { e: "hp", id: o.id, hp: Math.round(o.hp), sh: Math.round(o.sh), by, d: Math.round(d) });
-    const mayFight = (a, b) => (G.brawlAt(a.x, a.z) && G.brawlAt(b.x, b.z)) || (a.spar && b.spar);
-    function hurt(T, o, dmg, by, how) {
-        if (o.dead || Date.now() < (o.safe ?? 0)) return; let d = dmg; const s = Math.min(o.sh, d); o.sh -= s; d -= s; o.hp -= d; o.hurt = Date.now(); if (o.hp > 0) return tell(T, o, by?.id ?? how, dmg); o.hp = 0; o.dead = true; tell(T, o, by?.id ?? how, dmg); leaveRide(T, o);
-        emit(T, { e: "down", id: o.id, by: by?.id ?? null, how: by ? by.name : how, name: o.name }); if (by) { progress(T, by, "wins"); send(by, { t: "won", over: o.name }); }
+    const mayFight = (a, b) => a.run || b.run ? modes.inRun(a, b) : (G.brawlAt(a.x, a.z) && G.brawlAt(b.x, b.z)) || (a.spar && b.spar);
+    function hurt(T, o, dmg, by, how, pierce = false) {
+        if (o.dead || Date.now() < (o.safe ?? 0)) return; let d = dmg; if (by && !by.bot) by.dmg = (by.dmg ?? 0) + dmg; const s = pierce ? 0 : Math.min(o.sh, d); o.sh -= s; d -= s; o.hp -= d; o.hurt = Date.now(); if (o.hp > 0) return tell(T, o, by?.id ?? how, dmg); o.hp = 0; o.dead = true; tell(T, o, by?.id ?? how, dmg); leaveRide(T, o);
+        emit(T, { e: "down", id: o.id, by: by?.id ?? null, how: by ? by.name : how, name: o.name, run: Boolean(o.run) }); if (modes.beaten(T, o, by)) return; if (by) { progress(T, by, "wins"); send(by, { t: "won", over: o.name }); }
         setTimeout(() => { if (T.players.get(o.id) !== o) return; const [x, y, z] = backAt(T, o); Object.assign(o, { x, y, z, hp: G.HP, sh: 0, dead: false, lastIn: 0, safe: Date.now() + 4000 }); emit(T, { e: "up", id: o.id, x, y, z }); tell(T, o); }, G.RESPAWN_MS);
     }
     function backAt(T, p) { const u = underAt(p.x, p.y, p.z), g = placeAt(p.x, p.z); if (u && u.id !== "village") { const v = ROOMS.find(r => r[0] === "village"); if (Math.hypot(p.x - v[2], p.z - v[4]) < 260) return [-72, -23.5, 143]; } const q = g ?? { x: 0, z: 10, flat: 40 }, a = Math.random() * 6.283, d = g ? Math.max(8, Math.min(g.flat || 12, 24)) : 24; let x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; if (height(x, z) < 1) { x = 0; z = -14; } return [x, height(x, z) + 0.5, z]; }
@@ -572,7 +586,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     function tidy(T) {
         const now = Date.now(); for (const [k, q] of T.pieces) if (now - q.at > G.PIECE_MS) { T.pieces.delete(k); emit(T, { e: "unpiece", key: k }); }
         const gone = T.digs.filter(d => d[4] && now - d[4] > DIG_MS && homeOf(d[0], d[2]) < 0).slice(0, 60); if (gone.length) { T.digs = T.digs.filter(d => !gone.includes(d)); T.dirty = true; emit(T, { e: "fill", list: gone.map(d => d.slice(0, 4)) }); }
-        for (const r of T.rides) if (!r.by && !r.with && r.left && now - r.left > 6 * 60_000 && ![...T.players.values()].some(p => Math.hypot(p.x - r.x, p.z - r.z) < 60)) { Object.assign(r, { x: r.hx, z: r.hz, y: r.k === "boat" ? 0 : height(r.hx, r.hz), yaw: 0, p: 0, r: 0, left: 0 }); emit(T, { e: "ride", r: rideView(r) }); }
+        for (const r of T.rides) if (!r.gone && !r.temp && !r.by && !r.with && r.left && now - r.left > 6 * 60_000 && ![...T.players.values()].some(p => Math.hypot(p.x - r.x, p.z - r.z) < 60)) { Object.assign(r, { x: r.hx, z: r.hz, y: r.k === "boat" ? 0 : height(r.hx, r.hz), yaw: 0, p: 0, r: 0, left: 0 }); emit(T, { e: "ride", r: rideView(r) }); }
         const v = T.tv.list[0]; if (v && now - T.tv.at > ((v.d || 60 * 60) + 20) * 1000) tvNext(T);
     }
     function digAt(T, p, x, y, z, r, gain) {
@@ -581,44 +595,44 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     }
     function boom(T, p, x, y, z, r, dmg, hole) {
         emit(T, { e: "boom", x, y, z, r }); digAt(T, p, x, y - 0.3, z, hole, false); for (const m of T.mobs) { const d = Math.hypot(m.x - x, m.y + 0.6 - y, m.z - z); if (d < r + 0.8) hurtMob(T, p, m, dmg * (1 - d / (r + 2))); }
-        for (const o of T.players.values()) { const d = Math.hypot(o.x - x, o.y + 0.9 - y, o.z - z); if (d < r + 0.5 && (o === p || mayFight(p, o))) hurt(T, o, dmg * (1 - d / (r + 2)) * (o === p ? 0.4 : 1), o === p ? null : p, "their own barrel"); } for (const [k, q] of T.pieces) if (Math.hypot(q.x * 4 + 2 - x, q.y * 3.2 + 1.6 - y, q.z * 4 + 2 - z) < r + 1.6) hitPiece(T, k, dmg * 2.5);
+        for (const o of [...T.players.values(), ...modes.bots(T)]) { const d = Math.hypot(o.x - x, o.y + 0.9 - y, o.z - z); if (d < r + 0.5 && (o === p || mayFight(p, o))) hurt(T, o, dmg * (1 - d / (r + 2)) * (o === p ? 0.4 : 1), o === p ? null : p, "their own barrel"); } for (const [k, q] of T.pieces) if (Math.hypot(q.x * 4 + 2 - x, q.y * 3.2 + 1.6 - y, q.z * 4 + 2 - z) < r + 1.6) hitPiece(T, k, dmg * 2.5);
     }
     function hitPiece(T, key, dmg) { const q = T.pieces.get(key); if (!q) return; q.hp -= dmg; if (q.hp <= 0) { T.pieces.delete(key); emit(T, { e: "unpiece", key, smash: true }); } else emit(T, { e: "piecehp", key, hp: Math.round(q.hp) }); }
     const THINGS = (() => { const b = brotliDecompressSync(readFileSync(new URL("things.bin.br", WORLD))), n = I.count, a = new Int16Array(b.buffer, b.byteOffset, n * 5); return Array.from({ length: n }, (_, i) => [I.kinds[a[i]], a[n + i] / 32, a[2 * n + i] / 32]); })();
 
     /** Everything the island added: digging, gathering, fighting, crafting, driving, watching. Says true when it was one of those. */
     function extra(T, p, d, now) {
-        const n = k => Number(d[k]), P = bag(person(T, p.id)), slow = (key, ms) => { if (now - (p[key] ?? 0) < ms) return true; p[key] = now; return false; };
+        const n = k => Number(d[k]), P = bag(person(T, p.id)), B = bagOf(T, p), slow = (key, ms) => { if (now - (p[key] ?? 0) < ms) return true; p[key] = now; return false; };
         switch (d.t) {
             case "dig": { const x = n("x"), y = n("y"), z = n("z"); if (![x, y, z].every(Number.isFinite) || slow("lDig", 260) || far(p, x, z, 8, y) || p.dead) return true; if (digAt(T, p, x, y, z, DIG_R, true)) { const deep = height(x, z) - y; give(T, p, { stone: 1 + (Math.random() < 0.4 ? 1 : 0), ...(deep > 8 && Math.random() < 0.07 ? { iron: 1 } : {}), ...(deep > 16 && Math.random() < 0.03 ? { crystal: 1 } : {}) }); } return true; }
             case "fillin": { const x = n("x"), y = n("y"), z = n("z"); let b = null, bd = 2.6; for (const q of T.digs) { const e = Math.hypot(q[0] - x, q[1] - y, q[2] - z), h = homeOf(q[0], q[2]); if (e < bd && (h < 0 || h === plotOf(T, p.id))) { bd = e; b = q; } } if (!b || slow("lDig", 220) || far(p, x, z, 9, y)) return true; T.digs.splice(T.digs.indexOf(b), 1); T.dirty = true; emit(T, { e: "fill", list: [b.slice(0, 4)] }); return true; }
-            case "chop": { const i = n("i"), q = THINGS[i]; if (!q || T.cut.has(i) || slow("lChop", 330) || far(p, q[1], q[2], 7)) return true; const tree = LAND.has(q[0]), rock = ROCK.has(q[0]); if (!tree && !rock) return true; T.chops ??= new Map(); const h = (T.chops.get(i) ?? 0) + 1 + 0.34 * ((P.gear.pick ?? 1) - 1), last = h >= 5; emit(T, { e: "chop", i, id: p.id, last }, p); if (last) { T.chops.delete(i); T.cut.set(i, now + G.TREE_MS); setTimeout(() => { T.cut.delete(i); emit(T, { e: "grow", i }); }, G.TREE_MS); emit(T, { e: "cut", i, by: p.id }); progress(T, p, tree ? "trees" : "rocks"); } else T.chops.set(i, h); const g = (last ? 9 : 3) + Math.floor(Math.random() * 3); give(T, p, tree ? { wood: g } : { stone: g, ...(Math.random() < 0.12 ? { iron: 1 } : {}) }); return true; }
+            case "chop": { const i = n("i"), q = THINGS[i]; if (!q || T.cut.has(i) || slow("lChop", 330) || far(p, q[1], q[2], 7)) return true; const tree = LAND.has(q[0]), rock = ROCK.has(q[0]); if (!tree && !rock) return true; T.chops ??= new Map(); const h = (T.chops.get(i) ?? 0) + 1 + 0.34 * ((B.gear.pick ?? 1) - 1), last = h >= 5; emit(T, { e: "chop", i, id: p.id, last }, p); if (last) { T.chops.delete(i); T.cut.set(i, now + G.TREE_MS); setTimeout(() => { T.cut.delete(i); emit(T, { e: "grow", i }); }, G.TREE_MS); emit(T, { e: "cut", i, by: p.id }); progress(T, p, tree ? "trees" : "rocks"); } else T.chops.set(i, h); const g = (last ? 9 : 3) + Math.floor(Math.random() * 3); give(T, p, tree ? { wood: g } : { stone: g, ...(Math.random() < 0.12 ? { iron: 1 } : {}) }); return true; }
             case "ore": { const i = n("i"), o = ORES[i]; if (!o || slow("lChop", 330) || far(p, o[1], o[2], 6, o[3])) return true; T.ore ??= new Map(); const s = T.ore.get(i) ?? { hp: G.ORE_HP, back: 0 }; if (s.back > now) return true; if (s.back) s.hp = G.ORE_HP; s.back = 0; s.hp--; T.ore.set(i, s); const last = s.hp <= 0; if (last) { s.back = now + G.ORE_MS; progress(T, p, "ore"); setTimeout(() => emit(T, { e: "oreback", i }), G.ORE_MS); } emit(T, { e: "orehit", i, last, id: p.id }); give(T, p, { [o[0]]: (o[0] === "gold" ? 1 : 2) + (last ? 2 : 0) }); return true; }
-            case "chest": { const i = n("i"), c = G.CHESTS[i]; if (!c || slow("lChest", 400) || far(p, c[0], c[1], 6, c[2] ?? height(c[0], c[1]))) return true; P.chests ??= {}; if (now - (P.chests[i] ?? 0) < G.CHEST_MS) return send(p, { t: "toast", text: `Empty. It fills back up in ${Math.ceil((G.CHEST_MS - now + P.chests[i]) / 60_000)} minutes.` }), true; P.chests[i] = now; const deep = c[2] !== null, got = { wood: 10 + Math.floor(Math.random() * 20), iron: 2 + Math.floor(Math.random() * (deep ? 7 : 3)) }; if (deep || Math.random() < 0.4) got.crystal = 1 + Math.floor(Math.random() * 4); if (deep && Math.random() < 0.5) got.gold = 1 + Math.floor(Math.random() * 3); got[["bandage", "potion", "bomb", "torch"][Math.floor(Math.random() * 4)]] = 1 + Math.floor(Math.random() * 2); give(T, p, got, "chest", { chest: i, credits: addCredits(p.id, deep ? 12 : 6) }); emit(T, { e: "chest", i, id: p.id }, p); progress(T, p, "chests"); return true; }
+            case "chest": { const i = n("i"), c = G.CHESTS[i]; if (!c || slow("lChest", 400) || far(p, c[0], c[1], 6, c[2] ?? height(c[0], c[1]))) return true; if (p.kit) { modes.chest(T, p, i); return true; } P.chests ??= {}; if (now - (P.chests[i] ?? 0) < G.CHEST_MS) return send(p, { t: "toast", text: `Empty. It fills back up in ${Math.ceil((G.CHEST_MS - now + P.chests[i]) / 60_000)} minutes.` }), true; P.chests[i] = now; const deep = c[2] !== null, got = { wood: 10 + Math.floor(Math.random() * 20), iron: 2 + Math.floor(Math.random() * (deep ? 7 : 3)) }; if (deep || Math.random() < 0.4) got.crystal = 1 + Math.floor(Math.random() * 4); if (deep && Math.random() < 0.5) got.gold = 1 + Math.floor(Math.random() * 3); got[["bandage", "potion", "bomb", "torch"][Math.floor(Math.random() * 4)]] = 1 + Math.floor(Math.random() * 2); give(T, p, got, "chest", { chest: i, credits: addCredits(p.id, deep ? 12 : 6) }); emit(T, { e: "chest", i, id: p.id }, p); progress(T, p, "chests"); return true; }
             case "card": { const i = n("i"), c = G.CARDS[i]; if (!c || far(p, c[1], c[2], 6)) return true; P.cards ??= []; if (P.cards.includes(i)) return true; P.cards.push(i); T.dirty = true; send(p, { t: "found", kind: "card", id: i, count: P.cards.length, credits: addCredits(p.id, 15) }); progress(T, p, "cards", P.cards.length, true); return true; }
             case "star": { const i = n("i"), day = dayOf(), s = starsFor(day)[i]; if (!s || far(p, s[0], s[1], 6)) return true; if (P.sd !== day) { P.sd = day; P.sg = []; } if (P.sg.includes(i)) return true; P.sg.push(i); T.dirty = true; send(p, { t: "found", kind: "star", id: i, count: P.sg.length, credits: addCredits(p.id, P.sg.length === 20 ? 60 : 5) }); progress(T, p, "stars"); return true; }
             case "critter": { const c = G.CRITTERS[d.k]; if (!c || slow("lCrit", 1400)) return true; P.critters ??= {}; P.critters[d.k] = (P.critters[d.k] ?? 0) + 1; T.dirty = true; send(p, { t: "found", kind: "critter", id: d.k, count: P.critters[d.k], credits: addCredits(p.id, c[1]) }); progress(T, p, "critters"); return true; }
-            case "coin": grabCoin(T, p); return true;
-            case "craft": { const it = G.ITEMS[d.k], tool = G.TOOLS[d.k]; if (slow("lCraft", 300)) return true; if (tool?.cost) { if (P.gear[d.k]) return true; if (!spend(T, p, tool.cost)) return true; P.gear[d.k] = 1; } else if (it) { if ((P.items[d.k] ?? 0) >= it.max) return send(p, { t: "toast", text: "You can't carry any more of those." }), true; if (!spend(T, p, it.cost)) return true; P.items[d.k] = Math.min(it.max, (P.items[d.k] ?? 0) + it.make); } else return true; T.dirty = true; send(p, { t: "bag", bag: bagView(P), made: d.k }); progress(T, p, "crafted"); return true; }
-            case "up": { const lv = P.gear[d.k]; if (!lv || lv > 3 || slow("lCraft", 300) || !spend(T, p, G.upCost(d.k, lv))) return true; P.gear[d.k] = lv + 1; T.dirty = true; send(p, { t: "bag", bag: bagView(P), made: d.k, up: lv + 1 }); return true; }
-            case "use": { const it = G.ITEMS[d.k]; if (!it?.use || !(P.items[d.k] > 0) || p.dead || slow("lUse", it.use * 0.8)) return true; if (it.heal && p.hp >= G.HP) return true; if (it.shield && p.sh >= G.SHIELD) return true; P.items[d.k]--; T.dirty = true; if (it.heal) p.hp = Math.min(G.HP, p.hp + it.heal); if (it.shield) p.sh = Math.min(G.SHIELD, p.sh + it.shield); tell(T, p); send(p, { t: "bag", bag: bagView(P) }); return true; }
+            case "coin": if (!p.run) grabCoin(T, p); return true;
+            case "craft": { const it = G.ITEMS[d.k], tool = G.TOOLS[d.k]; if (slow("lCraft", 300)) return true; if (tool?.cost) { if (B.gear[d.k]) return true; if (!spend(T, p, tool.cost)) return true; B.gear[d.k] = 1; } else if (it) { if ((B.items[d.k] ?? 0) >= it.max) return send(p, { t: "toast", text: "You can't carry any more of those." }), true; if (!spend(T, p, it.cost)) return true; B.items[d.k] = Math.min(it.max, (B.items[d.k] ?? 0) + it.make); } else return true; T.dirty = true; send(p, { t: "bag", bag: bagView(B), made: d.k }); progress(T, p, "crafted"); return true; }
+            case "up": { const lv = B.gear[d.k]; if (!lv || lv > 3 || slow("lCraft", 300) || !spend(T, p, G.upCost(d.k, lv))) return true; B.gear[d.k] = lv + 1; T.dirty = true; send(p, { t: "bag", bag: bagView(B), made: d.k, up: lv + 1 }); return true; }
+            case "use": { const it = G.ITEMS[d.k]; if (!it?.use || !(B.items[d.k] > 0) || p.dead || slow("lUse", it.use * 0.8)) return true; if (it.heal && p.hp >= G.HP) return true; if (it.shield && p.sh >= G.SHIELD) return true; B.items[d.k]--; T.dirty = true; if (it.heal) p.hp = Math.min(G.HP, p.hp + it.heal); if (it.shield) p.sh = Math.min(G.SHIELD, p.sh + it.shield); tell(T, p); send(p, { t: "bag", bag: bagView(B) }); return true; }
             case "snack": { if (d.k === "coffee") progress(T, p, "coffee", 1, true); if (slow("lSnack", 6000)) return true; p.hp = Math.min(G.HP, p.hp + 20); if (d.k === "soda") p.sh = Math.min(G.SHIELD, p.sh + 10); tell(T, p); return true; }
-            case "torch": { const x = n("x"), y = n("y"), z = n("z"); if (![x, y, z].every(Number.isFinite) || !(P.items.torch > 0) || far(p, x, z, 8, y) || slow("lTorch", 250)) return true; const k = homeOf(x, z); if (k >= 0 && k !== plotOf(T, p.id)) return send(p, { t: "toast", text: "That's somebody's land." }), true; P.items.torch--; T.torches.push([r1(x), r1(y), r1(z)]); if (T.torches.length > 500) T.torches.shift(); T.dirty = true; emit(T, { e: "torches", torches: T.torches }); send(p, { t: "bag", bag: bagView(P) }); return true; }
+            case "torch": { const x = n("x"), y = n("y"), z = n("z"); if (![x, y, z].every(Number.isFinite) || !(B.items.torch > 0) || far(p, x, z, 8, y) || slow("lTorch", 250)) return true; const k = homeOf(x, z); if (k >= 0 && k !== plotOf(T, p.id)) return send(p, { t: "toast", text: "That's somebody's land." }), true; B.items.torch--; T.torches.push([r1(x), r1(y), r1(z)]); if (T.torches.length > 500) T.torches.shift(); T.dirty = true; emit(T, { e: "torches", torches: T.torches }); send(p, { t: "bag", bag: bagView(B) }); return true; }
             case "untorch": { const i = T.torches.findIndex(q => Math.hypot(q[0] - n("x"), q[1] - n("y"), q[2] - n("z")) < 1.2); if (i < 0 || far(p, T.torches[i][0], T.torches[i][2], 8)) return true; T.torches.splice(i, 1); T.dirty = true; emit(T, { e: "torches", torches: T.torches }); give(T, p, { torch: 1 }); return true; }
             case "piece": {
                 const q = { k: String(d.k), x: n("x"), y: n("y"), z: n("z"), r: n("r"), s: String(d.s) }, S = G.SORTS[q.s]; if (!G.PIECES[q.k] || !S || ![q.x, q.y, q.z, q.r].every(Number.isInteger) || q.r < 0 || q.r > 3 || p.dead || slow("lPiece", 70)) return true; const cx = q.x * 4 + 2, cz = q.z * 4 + 2, key = G.pieceKey(q); if (far(p, cx, cz, 13) || T.pieces.has(key)) return true;
                 const g = placeAt(cx, cz), h = homeOf(cx, cz); if (g && g.flat && ["plaza", "neon"].includes(g.id) && Math.hypot(cx - g.x, cz - g.z) < g.flat && q.y * 3.2 > height(cx, cz) - 3) return send(p, { t: "toast", text: "No forts in the middle of town. Head out into the wild." }), true; if (h >= 0 && h !== plotOf(T, p.id)) return send(p, { t: "toast", text: "That's somebody's land." }), true;
-                if ((P.inv[q.s] ?? 0) < G.PIECE_COST) return send(p, { t: "toast", text: `You need ${G.PIECE_COST} ${G.MATS[q.s][0].toLowerCase()}. Chop, mine or dig for more.` }), true; P.inv[q.s] -= G.PIECE_COST; Object.assign(q, { hp: S.hp, at: now, by: p.id }); T.pieces.set(key, q); if (T.pieces.size > G.PIECE_MAX) { const old = T.pieces.keys().next().value; T.pieces.delete(old); emit(T, { e: "unpiece", key: old }); } T.dirty = true; emit(T, { e: "piece", q: pieceView(q) }); send(p, { t: "bag", bag: bagView(P) }); progress(T, p, "pieces"); return true; }
-            case "hitpiece": { const q = T.pieces.get(String(d.key)); if (!q || far(p, q.x * 4 + 2, q.z * 4 + 2, 95) || slow("lHitP", 60)) return true; const L = G.TOOLS[d.k]; if (!L || !P.gear[d.k]) return true; if (q.by === p.id && L.melee) { T.pieces.delete(String(d.key)); emit(T, { e: "unpiece", key: d.key, smash: true }); give(T, p, { [q.s]: 5 }); } else hitPiece(T, String(d.key), L.dmg * (L.melee ? 2.2 : 1) * Math.min(L.pellets ?? 1, Math.max(1, n("n") || 1))); return true; }
-            case "fire": { const L = G.TOOLS[d.k]; if (!L || !P.gear[d.k] || p.dead) return true; if (now - (p.lFire ?? 0) < L.gap * 0.72) return true; p.lFire = now; p.shot = { k: d.k, at: now, left: L.melee ? 4 : L.pellets ? 4 : 2 }; const o = Array.isArray(d.o) ? d.o.map(Number).slice(0, 3) : [], v = Array.isArray(d.d) ? d.d.map(Number).slice(0, 3) : []; if ([...o, ...v].every(Number.isFinite) && v.length === 3 && o.length === 3) emit(T, { e: "fire", id: p.id, k: d.k, o: o.map(r1), d: v.map(q => Math.round(q * 1000) / 1000) }, p); return true; }
-            case "dmg": { const s = p.shot, L = s && G.TOOLS[s.k]; if (!L || L.splash || s.left <= 0 || now - s.at > 3500 || p.dead) return true; s.left--; const dmg = L.dmg * G.LEVELS[(P.gear[s.k] ?? 1) - 1][2] * (L.pellets ? Math.max(1, Math.min(L.pellets, Math.floor(n("n")) || 1)) : 1) * (d.head && !L.melee ? 1.5 : 1); if (d.m !== undefined) { const m = T.mobs.find(q => q.i === n("m")); if (m && Math.hypot(m.x - p.x, m.z - p.z) < L.range + 6) hurtMob(T, p, m, dmg); return true; } const o = T.players.get(String(d.id)); if (!o || o === p || Math.hypot(o.x - p.x, o.z - p.z) > L.range + 6 || !mayFight(p, o)) return true; hurt(T, o, dmg, p, p.name); return true; }
-            case "boom": { const x = n("x"), y = n("y"), z = n("z"); if (![x, y, z].every(Number.isFinite) || p.dead) return true; if (d.k === "bomb") { if (!(P.items.bomb > 0) || far(p, x, z, 45) || slow("lBoom", 500)) return true; P.items.bomb--; T.dirty = true; send(p, { t: "bag", bag: bagView(P) }); boom(T, p, x, y, z, 5, 90, 3.3); } else if (p.shot?.k === "boomer" && p.shot.left > 0 && !far(p, x, z, 130)) { p.shot.left = 0; boom(T, p, x, y, z, G.TOOLS.boomer.splash, G.TOOLS.boomer.dmg * G.LEVELS[(P.gear.boomer ?? 1) - 1][2], 1.9); } return true; }
+                if ((B.inv[q.s] ?? 0) < G.PIECE_COST) return send(p, { t: "toast", text: `You need ${G.PIECE_COST} ${G.MATS[q.s][0].toLowerCase()}. Chop, mine or dig for more.` }), true; B.inv[q.s] -= G.PIECE_COST; Object.assign(q, { hp: S.hp, at: now, by: p.id }); T.pieces.set(key, q); if (T.pieces.size > G.PIECE_MAX) { const old = T.pieces.keys().next().value; T.pieces.delete(old); emit(T, { e: "unpiece", key: old }); } T.dirty = true; emit(T, { e: "piece", q: pieceView(q) }); send(p, { t: "bag", bag: bagView(B) }); progress(T, p, "pieces"); return true; }
+            case "hitpiece": { const q = T.pieces.get(String(d.key)); if (!q || far(p, q.x * 4 + 2, q.z * 4 + 2, 95) || slow("lHitP", 60)) return true; const L = G.TOOLS[d.k]; if (!L || !B.gear[d.k]) return true; if (q.by === p.id && L.melee) { T.pieces.delete(String(d.key)); emit(T, { e: "unpiece", key: d.key, smash: true }); give(T, p, { [q.s]: 5 }); } else hitPiece(T, String(d.key), L.dmg * (L.melee ? 2.2 : 1) * Math.min(L.pellets ?? 1, Math.max(1, n("n") || 1))); return true; }
+            case "fire": { const L = G.TOOLS[d.k]; if (!L || !B.gear[d.k] || p.dead) return true; if (now - (p.lFire ?? 0) < L.gap * 0.72) return true; p.lFire = now; p.shot = { k: d.k, at: now, left: L.melee ? 4 : L.pellets ? 4 : 2 }; const o = Array.isArray(d.o) ? d.o.map(Number).slice(0, 3) : [], v = Array.isArray(d.d) ? d.d.map(Number).slice(0, 3) : []; if ([...o, ...v].every(Number.isFinite) && v.length === 3 && o.length === 3) emit(T, { e: "fire", id: p.id, k: d.k, o: o.map(r1), d: v.map(q => Math.round(q * 1000) / 1000) }, p); return true; }
+            case "dmg": { const s = p.shot, L = s && G.TOOLS[s.k]; if (!L || L.splash || s.left <= 0 || now - s.at > 3500 || p.dead) return true; s.left--; const dmg = L.dmg * G.LEVELS[(B.gear[s.k] ?? 1) - 1][2] * (L.pellets ? Math.max(1, Math.min(L.pellets, Math.floor(n("n")) || 1)) : 1) * (d.head && !L.melee ? 1.5 : 1); if (d.m !== undefined) { const m = T.mobs.find(q => q.i === n("m")); if (m && Math.hypot(m.x - p.x, m.z - p.z) < L.range + 6) hurtMob(T, p, m, dmg); return true; } const o = T.players.get(String(d.id)) ?? modes.bot(T, String(d.id)); if (!o || o === p || Math.hypot(o.x - p.x, o.z - p.z) > L.range + 6 || !mayFight(p, o)) return true; hurt(T, o, dmg, p, p.name); return true; }
+            case "boom": { const x = n("x"), y = n("y"), z = n("z"); if (![x, y, z].every(Number.isFinite) || p.dead) return true; if (d.k === "bomb") { if (!(B.items.bomb > 0) || far(p, x, z, 45) || slow("lBoom", 500)) return true; B.items.bomb--; T.dirty = true; send(p, { t: "bag", bag: bagView(B) }); boom(T, p, x, y, z, 5, 90, 3.3); } else if (p.shot?.k === "boomer" && p.shot.left > 0 && !far(p, x, z, 130)) { p.shot.left = 0; boom(T, p, x, y, z, G.TOOLS.boomer.splash, G.TOOLS.boomer.dmg * G.LEVELS[(B.gear.boomer ?? 1) - 1][2], 1.9); } return true; }
             case "throw": { const o = (d.o ?? []).map(Number), v = (d.v ?? []).map(Number); if (o.length !== 3 || v.length !== 3 || ![...o, ...v].every(Number.isFinite) || slow("lThrow", 300)) return true; emit(T, { e: "throw", id: p.id, k: d.k === "bomb" ? "bomb" : "ball", o, v }, p); return true; }
             case "spar": p.spar = Boolean(d.on); emit(T, { e: "spar", id: p.id, on: p.spar }); return true;
-            case "ride": { const r = T.rides[n("id")]; if (!r || p.dead || far(p, r.x, r.z, 9)) return true; if (r.by === p.id || r.with === p.id) return true; leaveRide(T, p); if (!r.by) r.by = p.id; else if (!r.with) r.with = p.id; else return send(p, { t: "toast", text: "It's full." }), true; emit(T, { e: "ride", r: rideView(r) }); progress(T, p, "drive", 1, true); return true; }
-            case "off": leaveRide(T, p); return true;
+            case "ride": { const r = T.rides[n("id")]; if (!r || r.gone || r.temp || p.dead || far(p, r.x, r.z, 9)) return true; if (r.by === p.id || r.with === p.id) return true; leaveRide(T, p); if (!r.by) r.by = p.id; else if (!r.with) r.with = p.id; else return send(p, { t: "toast", text: "It's full." }), true; emit(T, { e: "ride", r: rideView(r) }); progress(T, p, "drive", 1, true); return true; }
+            case "off": if (p.heat && T.rides.some(r => r.temp && r.by === p.id)) { modes.heard(T, p, { t: "race", leave: true }, now); return true; } leaveRide(T, p); return true;
             case "v": { const r = T.rides[n("id")]; if (!r || r.by !== p.id) return true; const q = ["x", "y", "z", "yaw", "p", "r"].map(n); if (!q.every(Number.isFinite)) return true; [r.x, r.y, r.z, r.yaw, r.p, r.r] = [Math.max(-900, Math.min(900, q[0])), Math.max(-40, Math.min(300, q[1])), Math.max(-900, Math.min(900, q[2])), q[3], q[4], q[5]]; r.moved = true; return true; }
-            case "board": p.board = Boolean(d.on) && P.items.board > 0; emit(T, { e: "board", id: p.id, on: p.board }); return true;
+            case "board": p.board = Boolean(d.on) && B.items.board > 0; emit(T, { e: "board", id: p.id, on: p.board }); return true;
             case "tv": {
                 if (d.add) {
                     const id = String(d.add); if (!/^[A-Za-z0-9_-]{11}$/.test(id) || slow("lTv", 1500)) return true;
@@ -638,6 +652,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "kick": { const v = [d.i, d.x, d.y, d.z, d.vx, d.vy, d.vz].map(Number); if (v.every(Number.isFinite) && !slow("lKick", 120)) emit(T, { e: "kick", b: v.map(r1), id: p.id }, p); return true; }
             case "sparkle": if (!slow("lSpark", 700)) emit(T, { e: "sparkle", x: n("x") || 0, y: n("y") || 0, z: n("z") || 0, c: Math.floor(n("c")) || 0 }, p); return true;
             case "warp": {
+                if (p.run && T.run?.st !== "lobby") return send(p, { t: "toast", text: "You're in a storm run. No shortcuts." }), true; if (p.heat) modes.heard(T, p, { t: "race", leave: true }, now);
                 if (slow("lWarp", 2500) || p.dead) return true; let at = null; const to = String(d.to); if (now - p.hurt < 6000) return send(p, { t: "toast", text: "Not in the middle of a fight." }), true;
                 if (to === "home") { const k = plotOf(T, p.id); if (k === null) return send(p, { t: "toast", text: "You don't have a homestead yet." }), true; const [x, z, y] = I.homes[k]; at = [x, y + 0.6, z - PLOT / 2 - 2.5]; at[1] = height(at[0], at[2]) + 0.6; } else if (to === "sky") at = [p.x, Math.max(210, height(p.x, p.z) + 150), p.z];
                 else { const g = I.places.find(q => q.id === to), u = UNDER.find(q => q.id === to); if (g && (g.id === "plaza" || (P.places ?? []).includes(to))) { const D = { plaza: [0, -20], lake: [36, 196], peak: [-33, -260], boardwalk: [-56, 333], light: [-309, 330], harbor: [392, -46] }[to] ?? [g.x + 3, g.z + (g.flat || 10) * 0.45]; at = [D[0], height(...D) + 0.8, D[1]]; } else if (u && (P.caves ?? []).includes(to)) at = [u.x + 2, u.y + 0.6, u.z - 6]; else return send(p, { t: "toast", text: "Go there once on foot, then you can travel back any time." }), true; }
@@ -646,13 +661,16 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         return false;
     }
 
+    const count = (T, p, stat) => progress(T, p, stat);
+    const modes = makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count });
+
     // ----- the live room -----
     function tick(T) {
         if (!T.players.size) return;
         const now = Date.now(), dt = Math.min(0.25, (now - (T.last ?? now - TICK_MS)) / 1000); T.last = now; T.beat = (T.beat ?? 0) + 1;
         for (const p of T.players.values()) { if (now - p.seen > 30_000) { try { p.sock.close(4001, "idle"); } catch { /* fine */ } } if (!p.dead && p.hp < G.HP && now - p.hurt > G.REGEN_AFTER && T.beat % 12 === 0) { p.hp = Math.min(G.HP, p.hp + 4); tell(T, p); } }
-        mobsStep(T, now, dt);
-        const people = [...T.players.values()].map(p => [p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held]), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
+        mobsStep(T, now, dt); modes.tick(T, now, dt);
+        const people = [...T.players.values(), ...modes.bots(T)].map(p => [p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held]), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
         for (const p of T.players.values()) { const m = T.beat % 2 ? null : T.mobs.filter(q => Math.abs(q.x - p.x) < 95 && Math.abs(q.z - p.z) < 95 && Math.abs(q.y - p.y) < 45 && !(q.night && !nightAt(hourAt(now)))).map(q => [q.i, q.k, r1(q.x), r1(q.y), r1(q.z), r1(q.yaw), q.st, Math.max(0, Math.round(q.hp)), q.tint]); send(p, { t: "s", p: people, ...(moved.length ? { v: moved } : {}), ...(m ? { m } : {}) }); }
     }
 
@@ -669,12 +687,12 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             const P = person(T, user.id), keep = P.pos;
             const p = { id: user.id, name: plain(user.name).slice(0, NAME_MAX) || "Visitor", sock: ws, seen: Date.now(), x: keep?.[0] ?? (Math.random() - 0.5) * 6, y: keep?.[1] ?? 16, z: keep?.[2] ?? -14 + Math.random() * 3, yaw: Math.PI, anim: 0, pitch: 0, go: 0, held: "pick", board: false, hp: G.HP, sh: 0, hurt: 0, dead: false, look: lookOf(user.id), lastChat: 0, lastSnow: 0, lastIn: 0 };
             T.players.set(user.id, p);
-            const info = townInfo(gid) ?? {};
+            const info = townInfo(gid) ?? {}, more = modes.hello(T, p);
             const now0 = Date.now(), stars = starsFor(dayOf());
-            send(p, { t: "hello", you: p.id, now: now0, fresh: !keep, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values()].filter(o => o !== p).map(o => card(T, o)),
+            send(p, { t: "hello", you: p.id, now: now0, fresh: !keep, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values(), ...modes.bots(T)].filter(o => o !== p).map(o => card(T, o)),
                 plots: Object.entries(T.plots).map(([slot, v]) => { if (v.crops) for (const c of Object.values(v.crops)) ripen(c); return { slot: Number(slot), owner: v.owner, name: v.name, blocks: v.blocks, crops: v.crops ?? {} }; }), myPlot: plotOf(T, p.id),
                 crate: T.crate, boss: T.boss, quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, garden: { list: CROPS, basket: P.basket ?? {}, basketMax: BASKET_MAX, now: now0 }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
-                digs: T.digs.map(q => q.slice(0, 4)), torches: T.torches, pieces: [...T.pieces.values()].map(pieceView), cut: [...T.cut.keys()], rides: T.rides.map(rideView), tv: tvView(T), radio: T.radio, stations: stations.map(q => [q.name, q.genre, q.url]), ores: ORES, bag: bagView(P), stars, got: { stars: P.sd === dayOf() ? P.sg ?? [] : [], cards: P.cards ?? [], places: P.places ?? [], critters: P.critters ?? {}, chests: P.chests ?? {} } });
+                digs: T.digs.map(q => q.slice(0, 4)), torches: T.torches, pieces: [...T.pieces.values()].map(pieceView), cut: [...T.cut.keys()], rides: T.rides.map(q => (q.gone ? null : rideView(q))), tv: tvView(T), radio: T.radio, stations: stations.map(q => [q.name, q.genre, q.url]), ores: ORES, bag: bagView(P), stars, got: { stars: P.sd === dayOf() ? P.sg ?? [] : [], cards: P.cards ?? [], places: P.places ?? [], critters: P.critters ?? {}, chests: P.chests ?? {}, caves: P.caves ?? [] }, more });
             emit(T, { e: "join", ...card(T, p) }, p);
             daily(T, p);
 
@@ -716,7 +734,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     const o = T.players.get(String(d.id)); if (!o || o === p || Math.hypot(o.x - p.x, o.z - p.z) > 60) return;
                     emit(T, { e: "splat", id: o.id, by: p.id }); progress(T, p, "snowhit"); return;
                 }
-                if (extra(T, p, d, now)) return;
+                if (modes.heard(T, p, d, now) || extra(T, p, d, now)) return;
                 if (d.t === "place") return placeBlock(T, p, Math.floor(d.x), Math.floor(d.y), Math.floor(d.z), Math.floor(d.b));
                 if (d.t === "claim") return claim(T, p, d);
                 if (d.t === "grab") return grabCrate(T, p, d, now);
@@ -749,7 +767,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             ws.on("close", () => {
                 clearTimeout(p.castTimer);
                 if (T.players.get(p.id) !== p) return;
-                leaveRide(T, p);
+                modes.left(T, p); leaveRide(T, p);
                 person(T, p.id).pos = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10]; T.dirty = true;
                 T.players.delete(p.id);
                 emit(T, { e: "leave", id: p.id });
@@ -758,5 +776,5 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         });
     });
 
-    return { flush, online: gid => towns.get(String(gid))?.players.size ?? 0 };
+    return { flush, modes, towns, online: gid => towns.get(String(gid))?.players.size ?? 0 };
 }

@@ -7,7 +7,7 @@ import { stuff, glass } from "./stuff.js";
 import { addBuilding, addSolid } from "./solid.js";
 import { world, lin } from "./ground.js";
 
-export const loadPlaces = () => Promise.all([loadSet("town"), loadSet("town2")]);
+export const loadPlaces = () => Promise.all([loadSet("town"), loadSet("town2"), loadSet("town3")]);
 const INNER = new Set(["sofa", "armchair", "bed", "dining", "chair", "stool", "tv", "shelf_books", "kitchen", "fridge", "piano", "cabinet", "jukebox", "pooltable", "bench_", "rug", "floorlamp", "bathtub", "toilet", "desk", "gamechair", "plantpot", "crateshelf", "bar", "drums", "guitarstand", "rail"]);
 const BIG = new Set(["hall", "tower_a", "tower_b", "tower_c", "ferris", "crane", "ship", "lighthouse", "temple", "barn", "mill", "silo", "lodge", "tea", "stage", "warehouse", "watertower", "shroomhouse", "arcade", "xmastree", "neonarch", "arch", "house", "house2", "cafe", "boutique", "diner", "saloon"]);
 export const spotY = (x, z, lift) => (typeof lift === "string" ? Number(lift.slice(1)) : lift === null ? 0 : height(x, z) + (lift ?? 0));
