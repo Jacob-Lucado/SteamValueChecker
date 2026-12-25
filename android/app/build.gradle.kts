@@ -19,8 +19,8 @@ android {
     // two apps from one project: what they share is in src/main, their own screens are in src/svc and src/junkies
     flavorDimensions += "app"
     productFlavors {
-        create("svc") { versionCode = 8; versionName = "1.3.1"; manifestPlaceholders["scheme"] = "svcapp" }
-        create("junkies") { applicationId = "com.lucado.gamejunkies"; versionCode = 5; versionName = "1.3.1"; manifestPlaceholders["scheme"] = "gjapp" }
+        create("svc") { versionCode = 9; versionName = "1.3.2"; manifestPlaceholders["scheme"] = "svcapp" }
+        create("junkies") { applicationId = "com.lucado.gamejunkies"; versionCode = 6; versionName = "1.3.2"; manifestPlaceholders["scheme"] = "gjapp" }
         // the owner's own app: it isn't offered anywhere
         create("admin") { applicationId = "com.lucado.admin"; versionCode = 2; versionName = "1.0.1"; manifestPlaceholders["scheme"] = "svcadmin" }
     }

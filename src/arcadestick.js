@@ -1,7 +1,7 @@
 // Stat Stick: every monster you beat makes you stronger for good. The server runs the monsters, decides every hit and
 // keeps each person's save; browsers move their own hero and say what they swung at. One world per game, shared by all.
 import { WebSocketServer } from "ws";
-import { AREAS, BOSSES, HARD, MOBS, RARE, SLOTS, UP_MAX, WEAPONS, bossAt, edge, fmt, gainOf, height, landAt, layout, nameOf, power, scrapOf, settle, soften, start, upCost, worth, CAMP_AT, CHEST } from "../public/activity/stickworld.js";
+import { AREAS, BOSSES, HARD, MOBS, RARE, SLOTS, UP_MAX, WEAPONS, bossAt, edge, fmt, gainOf, height, landAt, layout, nameOf, power, scrapOf, settle, rebirthPay, soften, start, upCost, worth, CAMP_AT, CHEST } from "../public/activity/stickworld.js";
 
 export const stickSchema = `
 CREATE TABLE IF NOT EXISTS arcade_stick (
@@ -74,7 +74,7 @@ function die(m, o, now) {
         if (o.b) {
             s.bosses++; p.boss++; quest(m, p, "boss"); for (const k of ["atk", "hp", "reg", "def"]) { const v = gainOf({ stat: k, gain: 7 }, o.land) * up; s.stats[k] += v; tell(p, { e: "up", s: k, v: R2(v), x: o.x, z: o.z }); }
             const it = roll(m, o.land, 1.6); it.r = Math.max(2, it.r); give(m, p, it); s.shards += 10 + o.land * 8;
-            if (s.open === o.land + 1) { s.open = Math.min(AREAS.length + 1, s.open + 1); const next = AREAS[o.land + 1]; tell(p, next ? { e: "note", big: 1, text: `${next.name} is open`, sub: "The gate at the far end is up" } : { e: "note", big: 1, text: "You beat the game", sub: "Go to the anvil in camp to start over stronger" }); }
+            if (s.open === o.land + 1) { s.open = Math.min(AREAS.length + 1, s.open + 1); const next = AREAS[o.land + 1]; tell(p, next ? { e: "note", big: 1, text: `${next.name} is open`, sub: "The gate at the far end is up" } : { e: "note", big: 1, text: "You beat the last save", sub: "Go to the anvil in camp to start over stronger" }); }
         } else {
             const d = o.d, twice = m.rand() < 0.06 ? 2 : 1, v = gainOf(d, o.land) * up * twice * (o.gold ? 8 : 1); s.stats[d.stat] += v; p.gained += 1; tell(p, { e: "up", s: d.stat, v: R2(v), x: o.x, z: o.z, two: twice > 1 ? 1 : 0 });
             if (o.gold) { quest(m, p, "gold"); s.shards += 12 + o.land * 5; give(m, p, roll(m, o.land, 1)); } else if (d.loot || m.rand() < 0.07) give(m, p, roll(m, o.land, d.loot ? 0.8 : 0)); if (m.rand() < 0.3) s.shards += 1 + o.land; if (festive(now) && m.rand() < 0.08) { const n = 4 + o.land * 3 + Math.floor(m.rand() * 4); s.shards += n; tell(p, { e: "present", n, x: R2(o.x), z: R2(o.z) }); }
@@ -94,13 +94,16 @@ const zone = (m, z) => { z.id = ++m.zid; m.zones.push(z); say(m, { e: "z", z: { 
 function bossMove(m, o, to, now) {
     const list = o.b.moves.filter(k => k !== o.mv), mv = list[Math.floor(m.rand() * list.length)], a = o.atk; o.st = 2; o.mv = mv; o.fly = null; o.h = Math.atan2(to.x - o.x, -(to.z - o.z));
     if (mv === "leap" || mv === "rush") { // it moves: a jump onto where you stand, or a charge straight through you
-        const at = now + (mv === "leap" ? 1200 : 1000), far = mv === "leap" ? Math.min(11, dist(to, o)) : 9.5, e = { x: o.x + Math.sin(o.h) * far, z: o.z - Math.cos(o.h) * far }, away = Math.hypot(e.x - o.hx, e.z - o.hz); if (away > 12) { e.x = o.hx + (e.x - o.hx) / away * 12; e.z = o.hz + (e.z - o.hz) / away * 12; } settle(e, o.r, 9);
+        const at = now + (mv === "leap" ? 1200 : 1000), far = mv === "leap" ? Math.min(11, dist(to, o)) : 9.5, e = { x: o.x + Math.sin(o.h) * far, z: o.z - Math.cos(o.h) * far }, away = Math.hypot(e.x - o.hx, e.z - o.hz); if (away > 12) { e.x = o.hx + (e.x - o.hx) / away * 12; e.z = o.hz + (e.z - o.hz) / away * 12; } settle(e, o.r, AREAS.length);
         const l = Math.max(3, dist(e, o)), h = Math.atan2(e.x - o.x, -(e.z - o.z)); o.h = h; o.fly = { x0: o.x, z0: o.z, x1: e.x, z1: e.z, from: at - (mv === "leap" ? 650 : 220), at: at + (mv === "leap" ? 0 : 160) }; o.t = at + 200; say(m, { e: "fly", i: o.id, from: o.fly.from, at: o.fly.at, up: mv === "leap" ? 1 : 0, x: R2(o.x), z: R2(o.z) });
         zone(m, mv === "leap" ? { k: "c", x: e.x, z: e.z, r: 4, at, from: now, dmg: a * 1.6, least: 0.16, by: o.b.name } : { k: "l", x: o.x, z: o.z, h, l: l + o.r, r: o.r + 0.3, at, from: now, dmg: a * 1.5, least: 0.16, by: o.b.name }); return;
     }
     if (mv === "slam") { o.t = now + 1150; zone(m, { k: "c", x: to.x, z: to.z, r: 3.6, at: now + 1050, from: now, dmg: a * 1.5, least: 0.15, by: o.b.name }); }
     else if (mv === "ring") { o.t = now + 1500; zone(m, { k: "o", x: o.x, z: o.z, r: 9.5, l: 4.2, at: now + 1300, from: now, dmg: a * 1.6, least: 0.15, by: o.b.name }); }
     else if (mv === "line") { o.t = now + 1250; for (const q of [-0.42, 0, 0.42]) zone(m, { k: "l", x: o.x, z: o.z, h: o.h + q, l: 13, r: 1.15, at: now + 1050, from: now, dmg: a * 1.4, least: 0.12, by: o.b.name }); }
+    else if (mv === "cross") { o.t = now + 1900; const h = m.rand() * 0.8; for (const [q, w] of [[0, 0], [1, 0], [2, 0], [3, 0], ...(o.ph ? [[0.5, 750], [1.5, 750], [2.5, 750], [3.5, 750]] : [])]) zone(m, { k: "l", x: o.x, z: o.z, h: h + q * Math.PI / 2, l: 11.5, r: 0.95, at: now + 1050 + w, from: now + w, dmg: a * 1.25, least: 0.1, by: o.b.name }); }
+    else if (mv === "wave") { o.t = now + 2050; for (const [i, r0, r1] of [[0, 0, 4.2], [1, 4.2, 7.6], [2, 7.6, 11]]) zone(m, { k: i ? "o" : "c", x: o.x, z: o.z, r: r1, l: r0, at: now + 1000 + i * 420, from: now + i * 260, dmg: a * 1.45, least: 0.13, by: o.b.name }); }
+    else if (mv === "hail") { o.t = now + 1950; const h = m.rand() * 6.28; for (let i = 0; i < 9; i++) { const q = h + i * 0.78, f = i ? 3.6 : 0; zone(m, { k: "c", x: to.x + Math.sin(q) * f, z: to.z - Math.cos(q) * f, r: i ? 1.7 : 2.1, at: now + 950 + i * 105, from: now + i * 70, dmg: a * 1.05, least: 0.09, by: o.b.name }); } }
     else { o.t = now + 1700; for (let i = 0; i < 6; i++) zone(m, { k: "c", x: to.x + (m.rand() - 0.5) * 11, z: to.z + (m.rand() - 0.5) * 11, r: 2, at: now + 900 + i * 130, from: now + i * 130 * 0.6, dmg: a, least: 0.08, by: o.b.name }); }
 }
 function think(m, o, now, dt, near) {
@@ -120,11 +123,11 @@ function think(m, o, now, dt, near) {
     o.st = 1; const d = dist(to, o), reach = o.r + (o.b ? 1.8 : 1.05); if (d > reach) step(to.x, to.z, o.b ? 2.6 + o.ph * 0.5 : o.d.v); else o.h = Math.atan2(to.x - o.x, -(to.z - o.z));
     if (o.b) { if (now > o.next) { o.next = now + (3000 + m.rand() * 700) * (1 - o.ph * 0.13); bossMove(m, o, to, now); } } else if (d < reach + 0.35 && now > o.next) { o.st = 2; o.t = now + 520; o.next = now + 1500 + m.rand() * 500; say(m, { e: "w", i: o.id }); }
     for (const q of m.mobs) if (q !== o && q.st !== 4 && Math.abs(q.x - o.x) < 1.6 && Math.abs(q.z - o.z) < 1.6) { const e = dist(q, o), r = (q.r + o.r) * 0.9; if (e < r && e > 0.01) { o.x += (o.x - q.x) / e * (r - e) * 0.5; o.z += (o.z - q.z) / e * (r - e) * 0.5; } }
-    if (edge(o.x, o.z) > -o.r) settle(o, o.r, 9);
+    if (edge(o.x, o.z) > -o.r) settle(o, o.r, AREAS.length);
 }
 function golden(m, now) {
     const on = m.heroes.filter(p => live(p, now)); if (m.gold || now < m.goldAt || !on.length) return; const land = Math.max(0, Math.min(AREAS.length - 1, landAt(on[Math.floor(m.rand() * on.length)].z))); let x = 0, z = 0; for (let t = 0; t < 60; t++) { x = (m.rand() - 0.5) * 36; z = start(land) - 10 - m.rand() * 40; if (edge(x, z) < -3) break; }
-    const g = mob({ id: 9000 + (++m.n), land, x, z, m: { 0: "slush", 1: "slime", 2: "ember", 3: "goo", 4: "bug" }[land] }); g.d = { ...g.d, name: "Golden Slime", stat: ["atk", "hp", "def"][Math.floor(m.rand() * 3)], gain: 1, v: 5, r: 0.5 }; g.gold = true; g.max = g.hp = HARD[land].hp * 5; m.mobs = m.mobs.filter(o => !o.gold); m.mobs.push(g); m.gold = g; m.goldEnd = now + 60_000; say(m, { e: "gold", i: g.id, land, x: R2(x), z: R2(z) });
+    const g = mob({ id: 9000 + (++m.n), land, x, z, m: Object.keys(MOBS).find(k => MOBS[k].land === land && MOBS[k].k === "slime") ?? Object.keys(MOBS).find(k => MOBS[k].land === land) }); g.d = { ...g.d, name: "Golden Slime", stat: ["atk", "hp", "def"][Math.floor(m.rand() * 3)], gain: 1, v: 5, r: 0.5 }; g.gold = true; g.max = g.hp = HARD[land].hp * 5; m.mobs = m.mobs.filter(o => !o.gold); m.mobs.push(g); m.gold = g; m.goldEnd = now + 60_000; say(m, { e: "gold", i: g.id, land, x: R2(x), z: R2(z) });
 }
 
 function tick(m, now) {
@@ -173,7 +176,7 @@ export function stickInput(m, p, d, now) {
     if (d.t === "coat" && d.n >= 0 && d.n < 6) { s.coat = d.n | 0; p.look = null; p.fresh = p.dirty = true; return; }
     if (d.t === "hat" && s.hat !== undefined) { s.hat = s.hat ? 0 : 1; p.look = null; p.fresh = p.dirty = true; return; }
     if (d.t === "gift") { if (s.gift === dayOf(now) || dist(p, CHEST) > 6) return; s.gift = dayOf(now); s.shards += 15 + s.open * 5; const it = roll(m, Math.min(AREAS.length, s.open) - 1, 1.2); it.r = Math.max(festive(now) ? 3 : 1, it.r); give(m, p, it); if (festive(now)) { s.shards += 25; give(m, p, roll(m, Math.min(AREAS.length, s.open) - 1, 1.6)); } say(m, { e: "gift", p: p.id }); keep(m, p, now); return; }
-    if (d.t === "again") { if (s.open <= AREAS.length) return; s.ups++; s.open = 1; s.stats = fresh().stats; for (const k of Object.keys(s.on)) if (s.on[k]) s.on[k] = { ...s.on[k], l: 0 }; s.bag = s.bag.map(q => ({ ...q, l: 0 })); p.x = CAMP_AT.x; p.z = CAMP_AT.z; p.pw = power(s); p.hp = p.pw.hp; p.look = null; p.fresh = true; tell(p, { e: "note", big: 1, text: `Rebirth ${s.ups}`, sub: `Every monster now gives you ${Math.round(s.ups * 35)}% more` }); tell(p, { e: "tp", x: p.x, z: p.z }); keep(m, p, now); return; }
+    if (d.t === "again") { if (s.open <= 5) return; s.ups += rebirthPay(s.open); s.open = 1; s.stats = fresh().stats; for (const k of Object.keys(s.on)) if (s.on[k]) s.on[k] = { ...s.on[k], l: 0 }; s.bag = s.bag.map(q => ({ ...q, l: 0 })); p.x = CAMP_AT.x; p.z = CAMP_AT.z; p.pw = power(s); p.hp = p.pw.hp; p.look = null; p.fresh = true; tell(p, { e: "note", big: 1, text: `Rebirth ${s.ups}`, sub: `Every monster now gives you ${Math.round(s.ups * 35)}% more` }); tell(p, { e: "tp", x: p.x, z: p.z }); keep(m, p, now); return; }
     if (d.t === "home") { if (out(p) || now - p.hurtAt < 3000) return tell(p, { e: "note", text: "Not in the middle of a fight" }); p.x = CAMP_AT.x; p.z = CAMP_AT.z; tell(p, { e: "tp", x: p.x, z: p.z }); return; }
     if (d.t === "go" && d.n >= 0 && d.n < Math.min(AREAS.length, s.open)) { if (p.z < -1) return; p.x = CAMP_AT.x; const z = d.n === 0 ? -5 : start(d.n | 0) - 3, q = settle({ x: 0, z }, 0.4, s.open); let best = null; for (let i = -12; i <= 12; i++) { const c = settle({ x: i, z }, 0.4, s.open); if (!best || Math.abs(c.z - z) + Math.abs(c.x) * 0.2 < Math.abs(best.z - z) + Math.abs(best.x) * 0.2) best = c; } p.x = (best ?? q).x; p.z = (best ?? q).z; p.safeUntil = now + 1500; tell(p, { e: "tp", x: R2(p.x), z: R2(p.z) }); }
 }

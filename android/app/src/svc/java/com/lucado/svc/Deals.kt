@@ -84,6 +84,7 @@ import org.json.JSONObject
 @Composable private fun Codes() { val l = rememberLoad("/api/codes"); val ctx = LocalContext.current; var game by rememberSaveable { mutableStateOf("") }; val go = rememberCoroutineScope()
     Feed(l) { d -> val used = d.optJSONArray("used").let { a -> if (a == null) emptySet() else (0 until a.length()).map { a.optInt(it) }.toSet() }; val all = d.list("codes").filter { it.s("status") == "active" }; val names = all.groupBy { it.s("game") ?: "" }.map { (k, v) -> k to (v[0].s("gameTitle") ?: k) }.sortedBy { it.second }
         one("pick") { Choices(listOf("" to "All ${all.size}") + names, game) { game = it } }
+        if (all.isEmpty()) one("none") { Empty("No codes right now", "New ones show up here within the hour.") }
         many(all.filter { game.isEmpty() || it.s("game") == game }.sortedBy { it.i("id") in used }, { it.i("id") }) { c -> val done = c.i("id") in used
             Panel { Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Small(c.s("gameTitle") ?: ""); T(c.s("code") ?: "", size = 18.sp, bold = true, color = if (done) P.muted else P.accent); if (c.s("reward") != null) Small(c.s("reward")!!, color = P.text); if (c.l("expiresAt") != null) Small(left(c.l("expiresAt"))) }; IconButton({ ctx.copy(c.s("code") ?: "", "Code copied.") }) { Icon(Icons.Filled.ContentCopy, "Copy the code", tint = P.text) } }
                 FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp)) { if (c.s("redeemUrl") != null) Second(c.s("redeemLabel") ?: "Copy and redeem") { ctx.copy(c.s("code") ?: "", "Code copied. Paste it on the page."); ctx.web(c.s("redeemUrl")) }; Second(if (done) "Not used yet" else "I used it") { go.act { Api.post("/api/codes/used", obj("id" to c.i("id"), "used" to !done)); l.reload() } } } }
@@ -92,6 +93,7 @@ import org.json.JSONObject
 
 @Composable private fun Bundles() { val l = rememberLoad("/api/bundlefeed"); val ctx = LocalContext.current; var store by rememberSaveable { mutableStateOf("") }
     Feed(l) { d -> one { Choices(listOf("" to "All stores") + d.list("stores").map { (it.s("key") ?: "") to (it.s("name") ?: "") }, store) { store = it } }
+        if (d.list("bundles").isEmpty()) one("none") { Empty("No bundles right now", "New ones show up here as stores put them out.") }
         many(d.list("bundles").filter { store.isEmpty() || it.s("store") == store }, { it.i("id") }) { b -> Panel(onClick = { ctx.web(b.s("url")) }, pad = 0.dp) { if (b.s("image") != null) Art(0, b.s("title") ?: "", Modifier.fillMaxWidth(), b.s("image"), round = 0.dp, ratio = 2.4f); Column(Modifier.padding(16.dp), Arrangement.spacedBy(5.dp)) { T(b.s("title") ?: "", bold = true, size = 16.sp); Small(listOfNotNull(b.s("storeName"), b.s("price"), b.i("gameCount").takeIf { it > 0 }?.let { plural(it, "game") }, b.l("expiresAt")?.let { left(it) }).joinToString(", ")); if (b.optJSONArray("wishlist")?.length() ?: 0 > 0) Pill("${b.optJSONArray("wishlist")!!.length()} from your wishlist", P.good); if (b.words("games").isNotEmpty()) Small(b.words("games").joinToString(", "), lines = 3) } } }
     } }
 
@@ -112,6 +114,7 @@ import org.json.JSONObject
 
 @Composable private fun Playtests() { val l = rememberLoad("/api/playtests"); val ctx = LocalContext.current; var kind by rememberSaveable { mutableStateOf("") }
     Feed(l) { d -> val all = d.list("items"); one { Choices(listOf("" to "All") + all.groupBy { it.s("kind") ?: "" }.map { (k, v) -> k to "${v[0].s("label") ?: k} ${v.size}" }, kind) { kind = it } }
+        if (all.isEmpty()) one("none") { Empty("No playtests right now", "Open ones show up here as studios start them.") }
         many(all.filter { kind.isEmpty() || it.s("kind") == kind }.sortedByDescending { it.b("wishlist") }.take(150), { it.s("id") ?: it.hashCode() }) { x -> GameRow(x.s("game") ?: x.s("title") ?: "", 0, { ctx.web(x.s("url")) }, x.s("image")) { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Pill(x.s("label") ?: "Playtest"); if (x.b("wishlist")) Pill("Wishlist", P.good) }; Small(x.s("title") ?: "", lines = 2); Small(ago(x.l("date"))) } }
     } }
 

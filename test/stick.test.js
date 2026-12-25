@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { stickGame, stickInput, stickMatch, stickTick } from "../src/arcadestick.js";
 import { createArcade } from "../src/arcade.js";
-import { AREAS, MOBS, edge, layout, power, settle, gateZ, worth } from "../public/activity/stickworld.js";
+import { AREAS, MOBS, edge, layout, power, rebirthPay, settle, gateZ, worth } from "../public/activity/stickworld.js";
 
 const world = () => { const saves = {}, db = { stickSave: u => saves[u] ?? null, putStickSave: (u, s) => { saves[u] = structuredClone(s); } }, g = stickGame.create([{ id: "a", name: "A" }, { id: "cpu", name: "Bot", bot: true }], { rand: () => 0.5, db }), m = stickMatch(g.match); clearInterval(m.timer); return { g, m, p: m.heroes[0], saves }; };
 
@@ -19,7 +19,7 @@ test("Stat Stick: a kill pays the right stat, once, and only for a fair swing", 
     // gear: wearing, upgrading and melting only touch what's really there
     p.save.bag.push({ id: 50, s: "helm", k: "helm", l: 0, r: 2, q: 0.5, u: 0 }); const before = p.pw.hp; stickInput(m, p, { t: "wear", id: 50 }, now); assert.ok(p.pw.hp > before); stickInput(m, p, { t: "up", id: 50 }, now); assert.equal(p.save.on.helm.u, 0, "no shards, no upgrade"); p.save.shards = 999; const w = worth(p.save.on.helm); stickInput(m, p, { t: "up", id: 50 }, now); assert.ok(worth(p.save.on.helm) > w);
     // the last boss opens the way to starting over, and that keeps the gear
-    p.save.open = AREAS.length + 1; stickInput(m, p, { t: "again" }, now); assert.deepEqual([p.save.ups, p.save.open, p.save.stats.atk, p.save.on.helm.r], [1, 1, 0, 2]); assert.ok(power(p.save).total > 0); assert.equal(saves.a.ups, 1);
+    p.save.open = 5; stickInput(m, p, { t: "again" }, now); assert.equal(p.save.ups, 0, "not before the fifth boss"); assert.deepEqual([6, 11, 16, 21].map(rebirthPay), [1, 3, 6, 10]); p.save.open = AREAS.length + 1; stickInput(m, p, { t: "again" }, now); assert.deepEqual([p.save.ups, p.save.open, p.save.stats.atk, p.save.on.helm.r], [10, 1, 0, 2]); assert.ok(power(p.save).total > 0); assert.equal(saves.a.ups, 10);
     const b = m.mobs.find(q => q.boss && q.land === 0); b.hp = 1; p.x = b.x; p.z = b.z; p.swingAt = 0; now += 5000; stickInput(m, p, { t: "hit", i: [b.id], h: 0 }, now); assert.equal(p.save.open, 2, "beating the boss opens the gate"); stickTick(m, now + 100);
     assert.equal(stickGame.ranked(g), null, "no ranking while it's on, or the Arcade closes it"); g.over = true; assert.equal(stickGame.ranked(g)[0].id, "a"); assert.ok(stickGame.ranked(g)[0].score > 0);
 });

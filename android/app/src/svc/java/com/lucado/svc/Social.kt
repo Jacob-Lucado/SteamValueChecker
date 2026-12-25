@@ -60,7 +60,8 @@ private val reacts = listOf("👍", "🔥", "😂", "🎮", "❤️", "😮")
     } }
 
 @Composable private fun Servers() { val l = rememberLoad("/api/social/servers"); val ctx = LocalContext.current; val go = rememberCoroutineScope()
-    Feed(l) { d -> many(d.list("servers"), { it.s("id") ?: it.hashCode() }) { s -> Panel { T(s.s("name") ?: "", bold = true, size = 16.sp); Small(listOfNotNull(s.i("members").takeIf { it > 0 }?.let { plural(it, "member") }, s.i("active").takeIf { it > 0 }?.let { "$it active this week" }).joinToString(", ")); s.s("about")?.let { T(it, Modifier.padding(top = 6.dp), lines = 4) }
+    Feed(l) { d -> if (d.list("servers").isEmpty()) one("none") { Empty("No communities listed", "Servers that open their page to everyone show up here.") }
+        many(d.list("servers"), { it.s("id") ?: it.hashCode() }) { s -> Panel { T(s.s("name") ?: "", bold = true, size = 16.sp); Small(listOfNotNull(s.i("members").takeIf { it > 0 }?.let { plural(it, "member") }, s.i("active").takeIf { it > 0 }?.let { "$it active this week" }).joinToString(", ")); s.s("about")?.let { T(it, Modifier.padding(top = 6.dp), lines = 4) }
         if (s.b("member") || s.s("invite") != null) FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp)) { if (s.b("member")) { Pill("You're in", P.good, Modifier.align(Alignment.CenterVertically)); val ready = (s.l("nextBump") ?: 0) <= System.currentTimeMillis(); Second("Bump", enabled = ready) { go.act("Bumped to the top.") { Api.post("/api/social/bump", obj("guild" to s.s("id"))); l.reload() } } } else if (s.s("invite") != null) Primary("Join on Discord") { ctx.web(s.s("invite")) } } } } }
     }
 

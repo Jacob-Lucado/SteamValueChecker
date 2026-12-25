@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.353", date: "2026-12-25", title: "Stat Stick: 15 new lands", items: [
+        "**15 new lands past The Glitch:** Saltwhistle Cove, Sugar Heights, Dustbowl, Hollow Hill, Cloudreach, Rustworks, Petal Court, The Deep End, The Backlog, Stormspire, Toybox, Sporeveil, Goldvein Vault, Neon Strip and The Last Save. Each has its own ground, weather, light and music.",
+        "**63 new monsters and 15 new bosses,** from gummy bears and tin robots to snapping books. Meet Duke Chewington, Madame Medusa, The Overdue Tome and The Final Final Boss.",
+        "**New boss moves:** beams in a cross, rings that roll outward, and a hail that closes in on you.",
+        "**Rebirth when you like.** It opens after the fifth boss as before, and going deeper first is worth much more: one step after 5 lands, three after 10, six after 15, ten after all 20.",
+        "If you already beat The Glitch, the next gate is open. Everything you've earned is still yours.",
+        "The travel list starts with the land you opened last.",
+        "**Android apps 1.3.2:** a bad connection no longer closes the app, pages that have nothing to show say so, and slow ones offer Try again."
+    ] },
     { version: "2026.12.352", date: "2026-12-25", title: "Fixes you can feel", items: [
         "**Prices don't make you wait:** they're kept between restarts and refreshed behind the page, so a library of 1,500 games opens as fast as a small one.",
         "**Back puts you where you were** on the page, not at the top. Links between pages open without a reload.",
