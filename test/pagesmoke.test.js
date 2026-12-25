@@ -1872,7 +1872,7 @@ test("the sidebar shows every page on a computer, and slides in from Menu on a p
                 await page.locator(".sidenav .side-groups").waitFor({ state: "attached", timeout: 10_000 });
                 if (drawer) {
                     assert.equal(await page.locator(".sidenav").evaluate(el => el.getBoundingClientRect().right <= 0), true, `${name}: the drawer starts closed`);
-                    await page.getByRole("button", { name: "Menu" }).click();
+                    await page.getByRole("button", { name: "Menu", exact: true }).click();
                     await page.waitForTimeout(300);
                 }
                 const box = await page.locator(".sidenav").boundingBox();
