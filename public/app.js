@@ -328,8 +328,10 @@ window.SVC_SITE = envIn => {
     const h = /^#\//.test(LOC.hash) ? LOC.hash.slice(2) : ""; // only #/page is a page; #pc=… and #section belong to the page itself
     return h || LOC.pathname.replace(/^\/+|\/+$/g, "") + LOC.search;
   };
+  const ELSEWHERE = /^\/(junkies|town)([/?]|$)/; // these have a page of their own, so going there is a real visit and Back works
   const navigate = path => {
     if (NATIVE) { setLoc(path); route(); env.onNavigate?.(LOC.pathname + LOC.search); return; }
+    if (ELSEWHERE.test(path)) return location.assign(path);
     history.pushState(null, "", path); window.dispatchEvent(new Event("hashchange"));
   };
   const replaceUrl = path => { if (NATIVE) { setLoc(path); env.onNavigate?.(LOC.pathname + LOC.search); } else history.replaceState(null, "", path); };
@@ -415,7 +417,8 @@ window.SVC_SITE = envIn => {
           h("button", { type: "button", class: "side-desk-go", onclick: () => window.LucadoOS.setMode("os") }, h("b", { text: "Try the desktop theme" }), h("span", { text: "Windows, a taskbar, your wallpaper" })),
           h("button", { type: "button", class: "side-desk-x", "aria-label": "Hide this", text: "×", onclick: e => { try { localStorage.setItem("svc_side_desk", "0"); } catch { /* fine */ } e.currentTarget.parentElement.remove(); } }))
       : null;
-    side.replaceChildren(...(acctEl ? [acctEl] : []), search, h("nav", { class: "side-groups", "aria-label": "Main" }, groups), desk);
+    const shut = h("button", { type: "button", class: "side-shut", "aria-label": "Close the menu", text: "×", onclick: () => { document.querySelector(".topbar")?.classList.remove("open"); setSide(false); document.getElementById("navtoggle")?.focus({ preventScroll: true }); } });
+    side.replaceChildren(shut, ...(acctEl ? [acctEl] : []), search, h("nav", { class: "side-groups", "aria-label": "Main" }, groups), desk);
     side.querySelector(".side-page.active")?.scrollIntoView?.({ block: "nearest" });
     // On a computer the sidebar can slide out of the way and back. The little tab on its edge does it, and so does [.
     if (!document.getElementById("sidetab")) {
@@ -459,7 +462,7 @@ window.SVC_SITE = envIn => {
   }
 
   // The browser tab names the page you're on. Pages that set their own title (a profile, an indie game) do it after this runs.
-  const BASE_TITLE = document.title;
+  const BASE_TITLE = /^\/(home)?$/.test(location.pathname) ? document.title : "Steam Value Checker: game library value, sale and free game alerts, profile card"; // the page you landed on has its own title, and home isn't it
   let pageLabel = null;
   function setPageTitle(view) {
     const label = pageLabel = view === "home" ? null : NAV.flatMap(g => g.pages).find(([id]) => id && id === view)?.[1] ?? (HUB_ALIAS[view] ? "Game" : null);
@@ -1820,7 +1823,7 @@ window.SVC_SITE = envIn => {
     const btn = h("button", { type: "button", class: "user-chip tb-user", "aria-haspopup": "true", "aria-expanded": "false" },
       u.avatar ? h("img", { class: "avatar", src: u.avatar, alt: "" }) : null, h("span", { class: "who", text: u.username }), h("span", { "aria-hidden": "true", text: "▾" }));
     const out = h("button", { type: "button", role: "menuitem", text: "Log out" });
-    out.addEventListener("click", async () => { try { await api("/auth/logout", {}); } catch {} state.me = null; if (EMBED_FRAME) { window.parent.location.reload(); return; } if (NATIVE) { location.reload(); return; } navigate("/"); boot(); });
+    out.addEventListener("click", async () => { try { await api("/auth/logout", {}); } catch {} try { localStorage.removeItem("svc_home_" + u.id); } catch { /* fine */ } state.me = null; if (EMBED_FRAME) { window.parent.location.reload(); return; } if (NATIVE) { location.reload(); return; } navigate("/"); boot(); });
     const menu = h("div", { class: "menu right tb-list", role: "menu", hidden: true },
       h("a", { role: "menuitem", href: "#/mypage", text: "Account overview" }),
       h("a", { role: "menuitem", href: "#/profile", text: "Profile page" }),
@@ -2446,7 +2449,7 @@ window.SVC_SITE = envIn => {
     return { navigate, route, path: () => LOC.pathname + LOC.search };
   } else {
     window.addEventListener("hashchange", route);
-    window.addEventListener("popstate", () => window.dispatchEvent(new Event("hashchange")));
+    window.addEventListener("popstate", () => ELSEWHERE.test(location.pathname) ? location.reload() : window.dispatchEvent(new Event("hashchange")));
     // Links written as #/page show and copy as plain addresses, and open without reloading the page.
     const tidy = root => root.querySelectorAll?.('a[href^="#/"]').forEach(a => { a.dataset.spa = "1"; a.setAttribute("href", a.getAttribute("href").slice(1)); });
     new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches('a[href^="#/"]')) tidy({ querySelectorAll: () => [n] }); tidy(n); } }); }).observe(document.body, { childList: true, subtree: true });

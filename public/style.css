@@ -2687,6 +2687,10 @@ body:not(.has-side) .sidenav { display: none; }
 .side-page:hover { color: var(--white); background: var(--soft); }
 .side-page.active { color: var(--white); background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 .side-page span:first-child { flex: 1; min-width: 0; }
+.side-shut { display: none; }
+@media (max-width: 899px) { .side-shut { display: grid; place-items: center; position: absolute; top: 14px; right: 10px; width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--soft); color: var(--text); font: inherit; font-size: 28px; line-height: 1; cursor: pointer; z-index: 1; } }
+@media (hover: none) { .sidenav { scrollbar-width: none !important; } .sidenav::-webkit-scrollbar { display: none; } }
+.hm-wait { display: grid; gap: 12px; } .hm-wait i { display: block; height: 18px; border-radius: 8px; background: var(--soft-2, rgba(127, 140, 170, .16)); animation: hmwait 1.4s ease-in-out infinite; } .hm-wait i:nth-child(even) { width: 62%; } @keyframes hmwait { 50% { opacity: .45; } } @media (prefers-reduced-motion: reduce) { .hm-wait i { animation: none; } }
 .sidescrim { position: fixed; inset: 0; z-index: 8; background: rgba(4, 8, 16, .5); }
 .sidescrim[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) { .sidenav { transition: transform .2s ease; } }
@@ -2707,7 +2711,11 @@ body.has-side .hubbar { display: none !important; }
   .sidenav { top: 0; width: min(320px, 86vw); z-index: 30; transform: translateX(-102%); padding-top: 16px; box-shadow: 0 0 40px rgba(0, 0, 0, .35); background: var(--bg, #0f1724); }
   body.side-open .sidenav { transform: none; }
   .sidescrim { z-index: 29; }
-  .sidenav #account { display: flex !important; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); margin: 0; }
+  .sidenav #account { display: flex !important; flex: 0 0 auto; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 8px; padding: 0 48px 12px 0; border-bottom: 1px solid var(--line); margin: 0; }
+  /* you first and on your own row, then the small buttons; what they open unfolds right below instead of floating off the edge */
+  .sidenav #account .nav-group:has(> .tb-user) { order: -1; flex: 1 1 100%; } .sidenav #account .tb-user { min-height: 44px; }
+  .sidenav #account .menu { position: static; margin: 8px -48px 0 0; min-width: 0; max-height: none; box-shadow: none; } .sidenav #account .nav-group:has(> .menu:not([hidden])) { flex: 1 1 100%; }
+  body.side-open { overflow: hidden; }
   body.has-side .topbar.open .topbar-inner { max-height: none; overflow: visible; }
 }
 /* the sidebar has its own search box, so the top bar's search button would be a second one */

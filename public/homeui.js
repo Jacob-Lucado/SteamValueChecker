@@ -79,19 +79,35 @@
         h("a", { class: "btn gray small", href: g.url, target: "_blank", rel: "noopener noreferrer", text: "Claim" }))) : [empty("Nothing free right now. I'll post the next one.", "#/free", "Free game alerts")]));
     }).catch(() => freeBox.replaceChildren(empty("Couldn't load free games just now.")));
 
-    let d;
-    try { d = await api("/api/home"); } catch (e) { head.querySelector(".hm-lead").textContent = e.message; return; }
-    const lib = d.library, wl = d.wishlist;
-    const lead = wl?.atPrice ? `${wl.atPrice} of your games ${wl.atPrice === 1 ? "is" : "are"} at your price right now.` : wl?.count ? "Nothing at your price yet. I'm watching." : "Add a few games to your wishlist and I'll watch the prices.";
+    // Last time's numbers show at once, and the new ones replace them when they're ready.
+    const KEY = "svc_home_" + me.user.id, wait = k => h("div", { class: "hm-wait", "aria-hidden": "true" }, ...Array.from({ length: k }, () => h("i")));
+    let had = null; try { had = JSON.parse(localStorage.getItem(KEY)); } catch { /* none kept */ }
+    if (had && Date.now() - had.at < 7 * 86400_000) fill(had.d); else { stats.replaceChildren(...Array.from({ length: 4 }, () => h("div", { class: "hm-stat hm-wait" }, h("i"), h("i")))); hits.replaceChildren(wait(2)); near.replaceChildren(wait(2)); }
+    for (let i = 0; i < 9 && head.isConnected; i++) {
+      let d;
+      try { d = await api("/api/home"); }
+      catch (e) { if (!had) { head.querySelector(".hm-lead").textContent = e.message; const again = () => h("div", { class: "hm-empty" }, h("span", { text: "This didn't load." }), h("button", { type: "button", class: "btn blue small", text: "Try again", onclick: () => view(ctx) })); stats.replaceChildren(); hits.replaceChildren(again()); near.replaceChildren(again()); } return; }
+      if (!head.isConnected) return;
+      fill(d, i >= 8);
+      if (!d.waiting?.library && !d.waiting?.wishlist) { had = { at: Date.now(), d }; try { localStorage.setItem(KEY, JSON.stringify(had)); } catch { /* no room */ } }
+      if (!d.pending) return;
+      await new Promise(ok => setTimeout(ok, 2000 + i * 1500));
+    }
+
+    function fill(d, last) {
+    const lib = d.library, wl = d.wishlist, noLib = d.waiting?.library && !last, noWish = d.waiting?.wishlist && !last;
+    if ((noLib || noWish) && had) return; // what's on the screen beats a half answer
+    const lead = noWish ? "Checking your prices…" : wl?.atPrice ? `${wl.atPrice} of your games ${wl.atPrice === 1 ? "is" : "are"} at your price right now.` : wl?.count ? "Nothing at your price yet. I'm watching." : "Add a few games to your wishlist and I'll watch the prices.";
     head.querySelector(".hm-lead").textContent = lead;
 
     stats.replaceChildren(
-      lib ? stat("#/library", "Library worth", money(lib.worth, lib.currency), lib.paid !== null ? ["you paid ", money(lib.paid, lib.currency), lib.savedPct ? [" · ", h("span", { class: "good", text: `${lib.savedPct}% saved` })] : null] : ["across ", n(lib.games), " games"])
+      noLib ? stat("#/library", "Library worth", "…", "adding it up") : lib ? stat("#/library", "Library worth", money(lib.worth, lib.currency), lib.paid !== null ? ["you paid ", money(lib.paid, lib.currency), lib.savedPct ? [" · ", h("span", { class: "good", text: `${lib.savedPct}% saved` })] : null] : ["across ", n(lib.games), " games"])
         : stat("#/library", "Library", "–", "add your games to price them"),
       stat("#/wishlist", "Wishlist", n(wl?.count ?? me.games ?? 0), wl ? [h("span", { class: wl.atPrice ? "good" : "", text: `${wl.atPrice} at your price` }), ` · ${wl.close} close`] : "nothing yet"),
       stat("#/free", "Free to keep now", state.freeNow !== null && state.freeNow !== undefined ? n(state.freeNow) : "–", "every store, every week"),
       lib ? stat("#/library", "Backlog", n(lib.unplayed), ["never played · ", h("span", { class: "link", text: "pick one for me" })]) : stat("#/steam", "Backlog", "–", "link Steam to see it"));
 
+    if (noWish) { hits.replaceChildren(wait(2)); near.replaceChildren(wait(2)); } else {
     hits.replaceChildren(...(wl?.hits?.length ? wl.hits.map(g => h("div", { class: "hm-hit" },
       steamArt(g.appid, "hm-art", 92, 43, g.itad_id),
       h("div", { class: "hm-hit-t" }, h("b", { text: g.title }), h("span", { class: "hm-muted", text: [g.low ? "Lowest ever" : `${g.discount}% off`, g.shop].filter(Boolean).join(" · ") })),
@@ -103,12 +119,14 @@
       h("div", { class: "hm-near-t" }, h("span", { class: "t", text: g.title }), h("span", { class: "hm-muted", text: `${money(g.price, wl.currency)} now · target ${typeof g.target === "number" ? money(g.target, wl.currency) : g.target}` })),
       h("div", { class: "hm-bar", role: "img", "aria-label": `${g.pct}% of the way to your price` }, h("i", { style: { width: g.pct + "%" } }))))
       : [empty("Give games a target price and you'll see how close each one is.", "#/wishlist", "Set targets")]));
+    }
 
     const when = (t, allDay) => { const dt = new Date(t); return { day: dt.toLocaleDateString(undefined, { weekday: "short" }).toUpperCase(), num: dt.getDate(), time: allDay ? "All day" : dt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) }; };
     const items = [...(d.soon || []).map(e => ({ t: e.start, title: e.title, sub: [when(e.start, e.allDay).time, e.guild].filter(Boolean).join(" · ") })),
       ...(d.reminders || []).map(r => ({ t: r.due, title: `Reminder: ${r.text}`, sub: when(r.due).time }))].sort((a, b) => a.t - b.t).slice(0, 4);
     soonBox.replaceChildren(...(items.length ? items.map(x => { const w = when(x.t); return h("div", { class: "hm-soon" }, h("div", { class: "hm-date" }, h("span", { text: w.day }), h("b", { text: String(w.num) })), h("div", {}, h("b", { text: x.title }), h("span", { class: "hm-muted", text: x.sub }))); })
       : [empty("Nothing in the next two weeks. Game nights, releases and reminders show up here.", "#/reminders", "Set a reminder")]));
+    }
   }
   root.HomeUI = { view };
 })(window);

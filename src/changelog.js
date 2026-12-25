@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.351", date: "2026-12-25", title: "A better menu on phones", items: [
+        "The home page shows your last prices right away and updates them in the background, so a big library no longer leaves it empty.",
+        "The phone menu starts with your name, has a close button, and opens your account and settings right where you tap.",
+        "Live chat is a small round button on phones, so it doesn't sit on top of downloads and links.",
+        "The Back button takes you from Game Junkies to the page you came from."
+    ] },
     { version: "2026.12.350", date: "2026-12-24", title: "Stat Stick: better boss fights", items: [
         "Bosses move now. Some leap at you, some charge straight through, and none of them use the same move twice in a row.",
         "After every attack a boss is worn out for a moment. Hit it then and you do a lot more damage.",
