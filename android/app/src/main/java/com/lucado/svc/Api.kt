@@ -58,7 +58,8 @@ object Api {
     private fun call(req: Request, client: OkHttpClient = http): String {
         val res = try { client.newCall(req).execute() } catch (e: IOException) { throw ApiError(0, "Can't reach the site. Check your connection.") }
         res.use {
-            val text = it.body.string()
+            // the connection can also go halfway through an answer
+            val text = try { it.body.string() } catch (_: IOException) { throw ApiError(0, "The connection dropped. Try again.") }
             if (it.isSuccessful) return text
             val said = try { JSONObject(text).s("error") } catch (_: Exception) { null }
             if (it.code == 401 && req.url.encodedPath != "/auth/app/token") signedOut()
@@ -91,7 +92,7 @@ object Api {
 
     suspend fun bytes(path: String): ByteArray = withContext(Dispatchers.IO) {
         val res = try { http.newCall(Request.Builder().url(base + path).build()).execute() } catch (e: IOException) { throw ApiError(0, "Can't reach the site. Check your connection.") }
-        res.use { if (!it.isSuccessful) throw ApiError(it.code, "That picture didn't load."); it.body.bytes() }
+        res.use { if (!it.isSuccessful) throw ApiError(it.code, "That picture didn't load."); try { it.body.bytes() } catch (_: IOException) { throw ApiError(0, "The connection dropped. Try again.") } }
     }
 
     // ---- signing in: the browser does it, the app only gets a code that's useless to anyone else ----

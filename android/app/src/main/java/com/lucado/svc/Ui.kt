@@ -246,13 +246,18 @@ val gap = Arrangement.spacedBy(12.dp)
             val d = l?.data
             if (l != null && l.error != null) item(key = "error") { Wide { if (d == null) Empty("That didn't load", l.error!!, "Try again") { l.reload() } else Small("Showing what was saved last. ${l.error}", color = P.warn) } }
             if (l != null && d == null && l.error == null) items(5) { Wide { Box(Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(18.dp)).background(P.panel)) } }
+            if (l != null && d == null && l.error == null) item(key = "slow") { Wide { var slow by remember { mutableStateOf(false) }; LaunchedEffect(l) { kotlinx.coroutines.delay(6000); slow = true }; if (slow) Small("Taking longer than usual. Still working on it.") } }
             if (d != null) body(d) else if (l == null) body(JSONObject())
         }
     }
 }
 @Composable fun Wide(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), gap, content = content)
 fun LazyListScope.one(key: Any? = null, content: @Composable ColumnScope.() -> Unit) = item(key) { Wide(content) }
-fun <X> LazyListScope.many(list: List<X>, key: ((X) -> Any)? = null, content: @Composable ColumnScope.(X) -> Unit) = items(list.size, key?.let { k -> { i: Int -> k(list[i]) } }) { i -> Wide { content(list[i]) } }
+fun <X> LazyListScope.many(list: List<X>, key: ((X) -> Any)? = null, content: @Composable ColumnScope.(X) -> Unit) {
+    // two rows with the same key would close the app, so a repeat gets its own
+    val keys = key?.let { k -> val seen = HashMap<Any, Int>(); list.map { x -> val id = k(x); val n = seen.merge(id, 1, Int::plus)!!; if (n == 1) id else "$id again $n" } }
+    items(list.size, keys?.let { { i: Int -> it[i] } }) { i -> Wide { content(list[i]) } }
+}
 
 // ---------- charts ----------
 /** A price line you can drag along to read any day. */

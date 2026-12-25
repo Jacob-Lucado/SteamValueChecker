@@ -4,14 +4,14 @@ name: Android app
 on:
   workflow_dispatch:
     inputs:
-      app: { description: Which app to look at, type: choice, options: [svc, junkies, themes, admin], default: svc }
+      app: { description: Which app to look at, type: choice, options: [svc, junkies, themes, admin, use-svc, use-junkies], default: svc }
   push:
     branches: [android-check]
 
 jobs:
   look:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -33,7 +33,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           working-directory: android
-          script: (node check/standin.mjs >/dev/null 2>&1 & echo $! > /tmp/standin.pid); (DESK=${{ inputs.app == 'admin' && '1' || '' }} node check/junkies.mjs >/tmp/gj.log 2>&1 & echo $! > /tmp/gj.pid); sleep 9; tail -3 /tmp/gj.log; if [ "${{ inputs.app }}" = "junkies" ]; then bash check/look-junkies.sh; elif [ "${{ inputs.app }}" = "admin" ]; then bash check/look-admin.sh; elif [ "${{ inputs.app }}" = "themes" ]; then bash check/looks.sh; else bash check/look.sh; fi; r=$?; kill $(cat /tmp/standin.pid) $(cat /tmp/gj.pid); exit $r
+          script: (node check/standin.mjs >/dev/null 2>&1 & echo $! > /tmp/standin.pid); (DESK=${{ inputs.app == 'admin' && '1' || '' }} node check/junkies.mjs >/tmp/gj.log 2>&1 & echo $! > /tmp/gj.pid); sleep 9; tail -3 /tmp/gj.log; if [ "${{ inputs.app }}" = "junkies" ]; then bash check/look-junkies.sh; elif [ "${{ inputs.app }}" = "admin" ]; then bash check/look-admin.sh; elif [ "${{ inputs.app }}" = "themes" ]; then bash check/looks.sh; elif [ "${{ inputs.app }}" = "use-svc" ]; then bash check/use.sh svc; elif [ "${{ inputs.app }}" = "use-junkies" ]; then bash check/use.sh junkies; else bash check/look.sh; fi; r=$?; kill $(cat /tmp/standin.pid) $(cat /tmp/gj.pid); exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: android/shots }
