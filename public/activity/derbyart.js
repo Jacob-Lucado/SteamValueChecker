@@ -17,6 +17,7 @@ export const loadSet = name => keep("set:" + name, async () => {
   });
 });
 export const geo = (id, glass = 0) => geos[id]?.[glass] ?? null;
+export const addGeo = (id, g) => { geos[id] = [g, null]; };
 const picture = (u, srgb, repeat = true) => keep("pic:" + u, async () => {
   const b = await createImageBitmap(await grab(u, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" }), t = new T.Texture(b); t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
 });
@@ -74,12 +75,16 @@ export function fur(id) {
 
 // ---- rooms ----
 const ROOMS = ["desk", "floor", "fridge", "pc", "sky"];
-export const loadRoom = i => keep("room:" + i, async () => {
+// from the sixth on they're made on the spot, in derbyplaces.js
+const places = () => import("./derbyplaces.js");
+export const loadRoom = (i, sun) => keep("room:" + i, async () => {
+  if (i > 4) return (await places()).room(i, sun);
   const [t, raw] = await Promise.all([picture(`${ROOMS[i]}_room.webp`, false), grab(`${ROOMS[i]}_light.bin`, "arrayBuffer")]);
   t.wrapT = T.ClampToEdgeWrapping; const px = new Uint8Array(raw, 4), k = new Float32Array(raw.slice(0, 4))[0], n = px.length / 4, f = new Uint16Array(n * 4), hf = T.DataUtils.toHalfFloat; for (let j = 0; j < n; j++) { const e = 2 ** (px[j * 4 + 3] - 136); f[j * 4] = hf(px[j * 4] * e); f[j * 4 + 1] = hf(px[j * 4 + 1] * e); f[j * 4 + 2] = hf(px[j * 4 + 2] * e); f[j * 4 + 3] = hf(1); }
   const w = Math.sqrt(n * 2), l = new T.DataTexture(f, w, w / 2, T.RGBAFormat, T.HalfFloatType); l.mapping = T.EquirectangularReflectionMapping; l.minFilter = l.magFilter = T.LinearFilter; l.flipY = false; l.needsUpdate = true; return { back: t, k, light: l };
 });
 export const loadGround = i => keep("ground:" + i, async () => {
+  if (i > 4) return (await places()).ground(i);
   const n = ROOMS[i], g = (k, c) => picture(`${n}_${k}.webp`, c), [lc, ln, sc, sn, lg, sg] = await Promise.all([g("lane_c", true), g("lane_n", false), g("side_c", true), g("side_n", false), i === 1 || i === 3 ? g("lane_g", true) : null, i === 3 ? g("side_g", true) : null]);
   // the bumps come in red and green and the shine in blue, so one picture does both jobs
   const mk = (c, nn, gl, o, flow) => { const m = dress(new T.MeshPhysicalMaterial({ map: c, normalMap: nn, roughnessMap: nn, ...o, emissive: gl ? 0xffffff : 0, emissiveMap: gl }), { key: `gr${i}${flow}`, more: s => {
@@ -100,6 +105,7 @@ export const loadGround = i => keep("ground:" + i, async () => {
   return { lane: mk(lc, ln, lg, S[0], i === 3 ? 1 : 0), side: mk(sc, sn, sg, S[1], i === 3 ? 1 : 0) };
 });
 export const plain = (m, key) => dress(m, { key: "x" + key });
+export const surface = (m, key, more) => dress(m, { key, more });
 
 /** the rainbow road: glowing glass tiles, the colors sliding along it */
 export const rainbow = () => dress(new T.MeshPhysicalMaterial({ color: 0x0b0a1e, roughness: 0.2, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.8 }), { key: "rainbow", more: s => {

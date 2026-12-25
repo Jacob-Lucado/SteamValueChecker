@@ -5,7 +5,8 @@ import * as T from "./three-0.187-full.js";
 import { makeGfx, makeMotes, detail } from "./gfx.js";
 import { loadSkins, makeSkinRig, SKIN_NAMES, loadWeapons, loadRuins, loadCity, cityMesh, topTex, imgTex, voxGeo, voxGeos, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
 import { useMenu } from "./gamemenu.js";
-import { makeWorld, MAPS, MAP_BLURB, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
+import { placeScene, PLACE_LIGHT, tickPlace, makeWater } from "./fpsplaces.js";
+import { MODES, gunFor, makeWorld, MAPS, MAP_BLURB, breakCells, SX, SY, SZ, B, P, WEAPONS, WEAPON_LIST, dirFrom, MAX_HP, POINTS, CAP_R, TORCHES } from "./fpsworld.js";
 
 const NEAREST = 1003; // THREE.NearestFilter: crisp blocks
 let world = makeWorld(); // swapped for the match's own map as soon as the server says which one
@@ -47,12 +48,12 @@ function arenaMeshes(look = LOOK, opts = {}) {
       if (nb && !(nb === B.GLASS && b !== B.GLASS) && !opts.skip?.has(nb)) continue;
       if (x + n[0] < 0 || x + n[0] >= SX || z + n[2] < 0 || z + n[2] >= SZ) continue;
       const kind = n[1] === 1 ? 0 : n[1] === -1 ? 2 : 1, skin = (look[b] ?? look.rest)[kind];
-      let d = by.get(skin); if (!d) by.set(skin, d = { pos: [], nor: [], uv: [], col: [], idx: [], glass: b === B.GLASS });
+      let d = by.get(skin); if (!d) by.set(skin, d = { pos: [], nor: [], uv: [], col: [], idx: [], glass: b === B.GLASS && !opts.solidGlass });
       const base = d.pos.length / 3;
       for (const q of quad) { d.pos.push(x + q[0], y + q[1], z + q[2]); d.nor.push(...n); const s = shade * (0.94 + 0.06 * (((x * 7 + z * 13 + y * 5) % 5) / 4)); d.col.push(s, s, s); }
       // side faces put their texture upright
       // world-aligned textures (one picture spans 6.6 m, like the stone they came from); otherwise one picture per block face
-      if (opts.worldUV) { const tl = opts.tile?.[skin] ?? 6.6; for (const q of quad) { const X = x + q[0], Y = y + q[1], Z = z + q[2]; d.uv.push(...(n[1] ? [X / tl, Z / tl] : n[0] ? [Z / tl, Y / 6.5] : [X / tl, Y / 6.5])); } }
+      if (opts.worldUV) { const tl = opts.tile?.[skin] ?? 6.6; for (const q of quad) { const X = x + q[0], Y = y + q[1], Z = z + q[2]; d.uv.push(...(n[1] ? [X / tl, Z / tl] : n[0] ? [Z / tl, Y / (opts.square ? tl : 6.5)] : [X / tl, Y / (opts.square ? tl : 6.5)])); } }
       else d.uv.push(...(n[1] ? UVS.top : n[0] ? [1, 0, 1, 1, 0, 1, 0, 0] : [1, 0, 1, 1, 0, 1, 0, 0]));
       d.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -63,6 +64,7 @@ function arenaMeshes(look = LOOK, opts = {}) {
     geo.setAttribute("position", new T.Float32BufferAttribute(d.pos, 3)); geo.setAttribute("normal", new T.Float32BufferAttribute(d.nor, 3));
     geo.setAttribute("uv", new T.Float32BufferAttribute(d.uv, 2)); geo.setAttribute("color", new T.Float32BufferAttribute(d.col, 3)); geo.setIndex(d.idx);
     const mat = new T.MeshStandardMaterial({ map: (cache[skin] ??= (opts.skins ?? SKINS)[skin]()), vertexColors: true, roughness: 0.92, ...(d.glass ? { transparent: true, alphaTest: 0.5, side: T.DoubleSide } : {}) });
+    opts.finish?.(mat, skin);
     const mesh = new T.Mesh(geo, mat); mesh.receiveShadow = true; mesh.castShadow = true; out.push(mesh);
   }
   return out;
@@ -296,6 +298,8 @@ const LIGHT = {
   ruins: { dome: { top: "#2b4f9c", mid: "#8f9fd0", low: "#ffbe7d", floor: "#5a4a34", sunColor: "#ffc27c", clouds: 0.62 }, env: 2.1, fog: [0xe6c9a3, 55, 170], hemi: [0xffe7c9, 0x46532e, 1.25], sun: [0xffcf9a, 2.6, SX * 1.1, 26, SZ * -0.2] }
 };
 
+Object.assign(LIGHT, PLACE_LIGHT);
+
 // ---- capture point markers: a ring on the ground, a beam of light and a floating letter ----
 function letterTex(id, color) { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"); g.fillStyle = color; g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fill(); g.lineWidth = 8; g.strokeStyle = "#fff"; g.stroke(); g.fillStyle = "#fff"; g.font = "900 72px Inter, Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(id, 64, 70); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
 // ---- sound, synthesized ----
@@ -384,6 +388,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   });
 
   // ---- the map: built when the server says which one this match is on ----
+  let sea = null, mode = "dom";
   let mapId = null, mapName = MAPS.town.name, mapGroup = null, marks = [], clouds = [], spin = [], walls = [];
 
   // ---- breaking things: walls crumble into their pieces, players burst into blocks, everything tumbles and fades ----
@@ -435,17 +440,24 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     const grp = new T.Group(); let built = { clouds: [], spin: [], walls: [] };
     if (def.id === "city") { let data = null; try { data = await loadCity(); } catch { /* falls back below */ } if (destroyed || mapId !== def.id) return; if (data) built = cityScene(grp, data, def); else for (const m of arenaMeshes()) grp.add(m); }
     else if (def.id === "ruins") { let data = null; try { data = await loadRuins(); } catch { /* falls back below */ } if (destroyed || mapId !== def.id) return; if (data) built = ruinsScene(grp, data); else for (const m of arenaMeshes()) grp.add(m); }
-    else { for (const m of arenaMeshes()) grp.add(m); built.clouds = scenery(grp); }
-    if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse(o => { if (o.isMesh && !Object.values(voxGeos).includes(o.geometry)) o.geometry.dispose(); }); }
+    else if (def.place) {
+      try { built = await placeScene(grp, def, arenaMeshes, world); } catch (e) { console.error(e); for (const m of arenaMeshes()) grp.add(m); } if (destroyed || mapId !== def.id) return;
+      if (built.sea) { gfx.sky.set({ ...LIGHT[def.id].dome }); sea = makeWater(gfx.sky, { size: 420, deep: "#0a5a86", shallow: "#3fd0c4", scale: 0.4, foam: 0.35 }); sea.position.set(SX / 2, -0.12, SZ / 2); grp.add(sea); } else sea = null;
+    } else { for (const m of arenaMeshes()) grp.add(m); built.clouds = scenery(grp); }
+    if (mapGroup) { scene.remove(mapGroup); mapGroup.traverse(o => { if (o.isMesh && !o.userData.shared && !Object.values(voxGeos).includes(o.geometry)) o.geometry.dispose(); }); }
     mapGroup = grp; scene.add(grp); clouds = built.clouds; spin = built.spin; walls = built.walls ?? [];
     if (lastSnap?.wl) syncWalls(lastSnap.wl, false);
-    const own = new Map(marks.map(k => [k.id, [k.own, k.cap]])); marks = makeMarks(def.points, grp);
+    const own = new Map(marks.map(k => [k.id, [k.own, k.cap]])); marks = makeMarks(def.points, grp); showMarks();
     for (const k of marks) { const [o, c] = own.get(k.id) ?? [0, 0]; paintMark(k, o); k.cap = c; }
     const L = LIGHT[def.id] ?? LIGHT.town;
-    gfx.sky.set({ ...L.dome, sun: [L.sun[2] - SX / 2, L.sun[3], L.sun[4] - SZ / 2] }); gfx.grade.shaftC.value.copy(gfx.sky.u.sunC.value); scene.fog = new T.Fog(...L.fog); scene.environmentIntensity = L.env; motes.mesh.material.uniforms.col.value.set(L.dome.sunColor).multiplyScalar(1.6);
+    gfx.sky.set({ ...L.dome, sun: [L.sun[2] - SX / 2, L.sun[3], L.sun[4] - SZ / 2] }); gfx.grade.shaftC.value.copy(gfx.sky.u.sunC.value); scene.fog = new T.Fog(...L.fog); scene.environmentIntensity = L.env; motes.mesh.material.uniforms.col.value.set(L.motes ?? L.dome.sunColor).multiplyScalar(1.6);
     hemi.color.setHex(L.hemi[0]); hemi.groundColor.setHex(L.hemi[1]); hemi.intensity = L.hemi[2] * 0.62;
     sun.color.setHex(L.sun[0]); sun.intensity = L.sun[1] * 1.75; sun.position.set(L.sun[2], L.sun[3], L.sun[4]);
   }
+  // the three points only matter in Domination
+  function showMarks() { const on = mode === "dom"; for (const k of marks) for (const o of [k.ring, k.fill, k.beam, k.icon]) o.visible = on; ptsRow.hidden = !on; }
+  function setMode(id) { if (!MODES[id] || id === mode) return; mode = id; showMarks(); hud.dataset.solo = MODES[id].solo ? "1" : ""; }
+  const mustUse = () => gunFor(mode, myRow?.[16] ?? 0);
   function paintMark(k, own) { k.own = own; const c = OWN[own]; k.ring.material.color.setHex(c); k.fill.material.color.setHex(c); k.beam.material.color.setHex(c); k.icon.material.map = k.icons[own]; k.icon.material.needsUpdate = true; }
 
   // ---- me ----
@@ -510,7 +522,8 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
       myId = d.you; roster = new Map((d.roster ?? []).map(r => [r.id, r]));
       for (const [id, p] of people) if (id === myId) { scene.remove(p.g, p.tag); people.delete(id); } // never draw yourself
       for (const p of people.values()) drawTag(p, p.tagHp);
-      if (d.team && d.team !== me.team) { me.team = d.team; arm(me.team); }
+      if (d.mode) setMode(d.mode);
+      if (d.team && !MODES[mode].solo && d.team !== me.team) { me.team = d.team; arm(me.team); }
       youTag.className = "px-you " + me.team; hud.dataset.team = me.team;
     }
     if (d.t === "pong") { rtt = performance.now() - d.c; send({ t: "rtt", v: rtt }); pingL.textContent = `${Math.round(rtt)} ms`; return; }
@@ -519,7 +532,8 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     if (d.t !== "s" && d.t !== "hello") return;
     if (d.map && d.map !== mapId) setMap(d.map);
     if (d.wl && walls.length) queueMicrotask(() => syncWalls(d.wl, false)); // after this update's events, which animate
-    offset = d.now - Date.now(); lastSnap = d;
+    offset = d.now - Date.now(); lastSnap = d; if (d.mode) setMode(d.mode);
+    if (MODES[mode].solo) for (const r of d.pl) r[13] = r[0] === myId ? 0 : 1; // no teams: you're blue, everybody else is red
     for (const r of d.pl) {
       if (r[0] === myId) continue;
       if (!roster.has(r[0])) roster.set(r[0], { id: r[0], name: "Player", team: r[13] ? "red" : "blue" });
@@ -538,7 +552,8 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   }
   let killer = null;
   function event(ev) {
-    if (ev.e === "spawn" && ev.id === myId) { [me.x, me.y, me.z] = ev.p; me.vx = me.vy = me.vz = 0; me.yaw = Math.atan2(me.x - 28, me.z - 28); me.pitch = 0; me.alive = true; me.ammo = Object.fromEntries(WEAPON_LIST.map(w => [w, WEAPONS[w].mag])); me.reloadUntil = 0; center.textContent = ""; killer = null; }
+    if (ev.e === "gun" && ev.id === myId) { me.weapon = ev.w; me.reloadUntil = 0; me.ammo[ev.w] = WEAPONS[ev.w].mag; me.aiming = false; me.swapAt = performance.now(); toastSay(WEAPONS[ev.w].name, "good"); }
+    if (ev.e === "spawn" && ev.id === myId) { [me.x, me.y, me.z] = ev.p; me.vx = me.vy = me.vz = 0; me.yaw = Math.atan2(me.x - 28, me.z - 28); me.pitch = 0; me.alive = true; { const w = mustUse(); if (w) me.weapon = w; } me.ammo = Object.fromEntries(WEAPON_LIST.map(w => [w, WEAPONS[w].mag])); me.reloadUntil = 0; center.textContent = ""; killer = null; }
     if (ev.e === "shot" && ev.id !== myId) { if (ev.w !== "blade") tracer(ev.o, ev.d, ev.len, 0xfff1b8); const far = Math.hypot(ev.o[0] - me.x, ev.o[2] - me.z); sfx.shot(ev.w, far); }
     if (ev.e === "hit") {
       if (ev.by === myId) { sfx.hit(ev.head); flashHit(ev.hp <= 0, ev.head); popDamage(ev.dmg, ev.head, ev.to); }
@@ -615,7 +630,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   }
 
   function jump() { if (me.alive && me.ground) { me.vy = P.jump; me.ground = false; } }
-  function swap(w) { if (!w || w === me.weapon || !me.alive) return; me.weapon = w; me.reloadUntil = 0; me.nextShot = Math.max(me.nextShot, Date.now() + offset + 220); me.aiming = me.aiming && touchy(); me.swapAt = performance.now(); }
+  function swap(w) { const only = mustUse(); if (only) w = only; if (!w || w === me.weapon || !me.alive) return; me.weapon = w; me.reloadUntil = 0; me.nextShot = Math.max(me.nextShot, Date.now() + offset + 220); me.aiming = me.aiming && touchy(); me.swapAt = performance.now(); }
   function reload() { const W = WEAPONS[me.weapon]; if (!me.alive || me.reloadUntil || me.ammo[me.weapon] >= W.mag) return; me.reloadUntil = Date.now() + offset + W.reload; me.reloadW = me.weapon; send({ t: "reload", w: me.weapon }); sfx.reload(); }
   function shoot(click) {
     const now = Date.now() + offset, W = WEAPONS[me.weapon];
@@ -678,6 +693,12 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
   function showBoard(on) {
     board.className = "vs-board px-board" + (on ? " on" : "");
     if (!on || !lastSnap) return;
+    if (MODES[mode].solo) { // one list, best first
+      const rows = (ended ? ended.ranked.map(r => [r.id, r.mark ?? r.kills, r.kills, r.deaths]) : lastSnap.pl.map(r => [r[0], r[16] ?? r[10], r[10], r[11]])).sort((a, b) => b[1] - a[1] || a[3] - b[3]), at = rows.findIndex(r => r[0] === myId) + 1;
+      board.replaceChildren(h("h3", { class: ended ? (at === 1 ? "win" : "lose") : "", text: !ended ? "Scoreboard" : at === 1 ? "You won!" : `${name(ended.winner)} won. You came ${["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"][at - 1] ?? "last"}` }),
+        h("div", { class: "px-sides solo" }, h("div", { class: "px-side blue" }, ...rows.map(([id, m, k, d]) => h("div", { class: "vs-row" + (id === myId ? " me" : "") }, h("b", { text: name(id) }), h("span", { text: mode === "gun" ? `${m} of ${lastSnap.goal}` : `${k} K` }), h("span", { text: `${d} D` }))))),
+        h("p", { text: ended ? "Back to the Arcade in a moment…" : `${MODES[mode].help} First to ${lastSnap.goal} wins.` })); return;
+    }
     const sc = ended?.score ?? lastSnap.score ?? { blue: 0, red: 0 };
     const side = t => {
       const rows = ended ? ended.ranked.filter(r => (r.team ?? teamOf(r.id)) === t).map(r => [r.id, r.kills, r.deaths]) : lastSnap.pl.filter(r => (r[13] ? "red" : "blue") === t).map(r => [r.id, r[10], r[11]]);
@@ -686,16 +707,18 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     };
     const won = ended?.winner, title = !ended ? "Scoreboard" : !won ? "It's a draw" : won === me.team ? "Victory!" : "Defeat";
     board.replaceChildren(h("h3", { class: ended ? (won === me.team ? "win" : won ? "lose" : "") : "", text: title }), h("div", { class: "px-sides" }, side("blue"), side("red")),
-      ended ? h("p", { text: "Back to the Arcade in a moment…" }) : h("p", { text: `Hold A, B and C to score. Kills are worth 5. First to ${lastSnap.goal ?? 400} wins.` }));
+      ended ? h("p", { text: "Back to the Arcade in a moment…" }) : h("p", { text: `${MODES[mode].help} First to ${lastSnap.goal ?? 400} wins.` }));
   }
 
   // ---- the map vote at the start of a match ----
-  let myVote = null, voteKey = "";
+  let myVote = null, myMode = null, voteKey = "";
+  const revote = () => { voteKey = ""; drawVote(lastSnap?.vote, Date.now() + offset); };
   function drawVote(v, now) {
     if (!v) { if (voteBox.className.includes("on")) voteBox.className = "px-vote"; return; }
-    const counts = Object.fromEntries(v.maps), left = Math.max(0, Math.ceil((v.end - now) / 1000)), key = JSON.stringify([v.maps, myVote, left]);
+    const counts = Object.fromEntries(v.maps), left = Math.max(0, Math.ceil((v.end - now) / 1000)), key = JSON.stringify([v.maps, v.modes, myVote, myMode, left]), modeCounts = Object.fromEntries(v.modes ?? []);
     voteBox.className = "px-vote on"; if (key === voteKey) return; voteKey = key;
-    voteBox.replaceChildren(h("h3", { text: "Vote for the map" }), h("p", { text: `Starting in ${left}s · the most votes wins` }),
+    voteBox.replaceChildren(h("h3", { text: "Pick a map and a mode" }), h("p", { text: `Starting in ${left}s. The most votes win.` }),
+      h("div", { class: "px-modes" }, Object.keys(modeCounts).map(id => { const b = h("button", { class: "px-modeb" + (myMode === id ? " on" : ""), type: "button" }, h("b", { text: MODES[id].short }), h("span", { text: MODES[id].blurb }), modeCounts[id] ? h("em", { text: String(modeCounts[id]) }) : null); b.addEventListener("click", e => { e.stopPropagation(); myMode = id; send({ t: "mode", mode: id }); revote(); }); return b; })),
       h("div", { class: "px-cards" }, v.maps.map(([id]) => {
         const card = h("button", { class: `px-card ${id}${myVote === id ? " on" : ""}`, type: "button" }, h("i", {}), h("b", { text: MAPS[id].name }), h("span", { text: MAP_BLURB[id] ?? "" }), h("em", { text: `${counts[id]} vote${counts[id] === 1 ? "" : "s"}` }));
         card.addEventListener("click", e => { e.stopPropagation(); myVote = id; send({ t: "vote", map: id }); voteKey = ""; drawVote(lastSnap?.vote, Date.now() + offset); });
@@ -726,15 +749,15 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     else if (center.classList.contains("count")) { center.className = "vs-center"; center.textContent = locked || touchy() ? "" : "Click to play"; }
     if (lastSnap) {
       timer.textContent = clockText(Math.max(0, lastSnap.endAt - now));
-      const sc = lastSnap.score ?? { blue: 0, red: 0 }; blueN.textContent = String(sc.blue); redN.textContent = String(sc.red);
-      modeL.textContent = `Team Domination on ${mapName} (${lastSnap.pl.length}/8)`;
+      const sc = MODES[mode].solo ? { blue: myRow?.[16] ?? 0, red: Math.max(0, ...lastSnap.pl.filter(r => r[0] !== myId).map(r => r[16] ?? 0)) } : lastSnap.score ?? { blue: 0, red: 0 }; blueN.textContent = String(sc.blue); redN.textContent = String(sc.red);
+      modeL.textContent = `${MODES[mode].name} on ${mapName} (${lastSnap.pl.length}/8)`;
       if (nowP > listAt) { listAt = nowP + 300; drawList(); }
     }
     coinN.textContent = String(me.coins);
     for (const k of marks) { const s = ptsRow.querySelector(`[data-pt="${k.id}"]`); if (s) { s.className = k.own === 1 ? "red" : k.own === -1 ? "blue" : ""; s.style.setProperty("--cap", String(Math.abs(k.cap))); s.dataset.lean = k.cap > 0 ? "red" : k.cap < 0 ? "blue" : ""; } }
     if (!me.alive && me.respawnAt) { const r = document.getElementById("vs-resp"); if (r) r.textContent = `Respawning in ${Math.max(0, Math.ceil((me.respawnAt - now) / 1000))}`; }
     // standing on a point: show how far along it is, from your side
-    const on = me.alive ? marks.find(k => Math.hypot(me.x - k.x, me.z - k.z) < CAP_R && Math.abs(me.y - k.y) < 3) : null;
+    const on = me.alive && mode === "dom" ? marks.find(k => Math.hypot(me.x - k.x, me.z - k.z) < CAP_R && Math.abs(me.y - k.y) < 3) : null;
     if (on) {
       const mine = me.team === "red" ? 1 : -1, prog = Math.max(0, Math.min(1, (on.cap * mine + 1) / 2)), owned = on.own === mine;
       const foeHere = [...people.values()].some(p => p.team !== me.team && p.g.visible && Math.hypot(p.g.position.x - on.x, p.g.position.z - on.z) < CAP_R);
@@ -754,6 +777,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
       if (me.ground && Math.hypot(me.vx, me.vz) > 3 && nowP > stepAt) { sfx.step(); stepAt = nowP + (run ? 260 : 340); }
       if (firing) shoot(false);
     } else if (me.alive && started && !ended) { me.vx *= 0.8; me.vz *= 0.8; world.move(me, dt); }
+    if (sea?.material.uniforms.time) sea.material.uniforms.time.value = nowP / 1000 % 1000; if (MAPS[mapId]?.place) tickPlace(nowP / 1000 % 1000);
     if (me.reloadUntil && now >= me.reloadUntil) { me.ammo[me.reloadW] = WEAPONS[me.reloadW].mag; me.reloadUntil = 0; }
     if (me.alive && started && !ended && nowP > sendAt) { sendAt = nowP + 1000 / 30; send({ t: "in", p: [+me.x.toFixed(3), +me.y.toFixed(3), +me.z.toFixed(3)], yaw: +me.yaw.toFixed(4), pitch: +me.pitch.toFixed(4), c: me.crouch ? 1 : 0, w: me.weapon }); }
     me.bloom = Math.max(0, me.bloom - dt * 0.06); me.kick = Math.max(0, me.kick - dt * 6);

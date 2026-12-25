@@ -27,8 +27,30 @@ export const FOES = {
   mage: { name: "Skeleton Mage", hp: 58, speed: 2.0, dmg: 16, reach: 9, wind: 0.9, every: 2.4, keep: 7, shot: 8, coin: 3, model: "Skeleton_Mage", gear: { r: "Skeleton_Staff" } },
   // ghosts drift straight through walls and are hard to pin down
   ghost: { name: "Ghost", hp: 34, speed: 2.9, dmg: 10, reach: 1.1, wind: 0.45, every: 1.2, coin: 2, phase: true },
-  draugr: { name: "The Draugr", hp: 1500, speed: 2.1, dmg: 34, reach: 3.2, wind: 1.1, every: 2.6, coin: 40, boss: true }
+  // the ones with a mob come from Stat Stick's lands: which body, its color and how big
+  slime: { name: "Grave Ooze", hp: 48, speed: 1.9, dmg: 10, reach: 1.1, wind: 0.5, every: 1.2, coin: 1, mob: ["slime", "#74d84a", 1.25], split: "slimelet" },
+  slimelet: { name: "Little Ooze", hp: 16, speed: 2.7, dmg: 6, reach: 0.9, wind: 0.4, every: 1.1, coin: 0, mob: ["slime", "#a4f06a", 0.7] },
+  bat: { name: "Crypt Bat", hp: 24, speed: 3.9, dmg: 8, reach: 1, wind: 0.35, every: 1.3, coin: 1, phase: true, mob: ["bat", "#6a4a8c", 1.2] },
+  bomber: { name: "Pumpkin Bomber", hp: 44, speed: 3, dmg: 30, reach: 1.3, wind: 0.95, every: 9, coin: 2, blast: 2.3, mob: ["jack", "#ff8a24", 1.15] },
+  tome: { name: "Cursed Book", hp: 40, speed: 3.1, dmg: 13, reach: 1.1, wind: 0.45, every: 1, coin: 2, phase: true, mob: ["tome", "#7a2f4a", 1.2] },
+  eye: { name: "Stalk Eye", hp: 72, speed: 1.9, dmg: 12, reach: 8.5, wind: 0.85, every: 2.6, keep: 6, shot: 7.5, fan: 3, coin: 3, mob: ["eye", "#4fd0c0", 1.15] },
+  golem: { name: "Tomb Golem", hp: 270, speed: 1.35, dmg: 32, reach: 1.8, wind: 1, every: 2.3, coin: 5, heavy: true, mob: ["golem", "#8a8496", 1.45] },
+  mimic: { name: "Mimic", hp: 150, speed: 3.1, dmg: 21, reach: 1.35, wind: 0.5, every: 1.2, coin: 8, mob: ["mimic", "#8a4a26", 1.3] },
+  draugr: { name: "The Draugr", hp: 1500, speed: 2.1, dmg: 34, reach: 3.2, wind: 1.1, every: 2.6, coin: 40, boss: true, calls: ["minion", "warrior"] },
+  king: { name: "The Pumpkin King", hp: 1500, speed: 2.5, dmg: 30, reach: 3, wind: 0.95, every: 2.3, coin: 45, boss: true, calls: ["bomber", "minion"], burst: 9, mob: ["jack", "#ff7a14", 2.7] },
+  watcher: { name: "The Watcher", hp: 1450, speed: 1.8, dmg: 28, reach: 2.9, wind: 1, every: 2, coin: 50, boss: true, calls: ["bat", "eye"], burst: 14, mob: ["eye", "#8a5cff", 2.8] },
+  colossus: { name: "The Tomb Colossus", hp: 1900, speed: 1.8, dmg: 40, reach: 4, wind: 1.35, every: 2.7, coin: 55, boss: true, calls: ["slime", "golem"], mob: ["golem", "#5f8f6a", 2.7] },
+  greedy: { name: "The Greedy Chest", hp: 1600, speed: 3, dmg: 36, reach: 2.9, wind: 0.85, every: 1.9, coin: 90, boss: true, calls: ["mimic", "tome"], burst: 7, mob: ["mimic", "#c9922e", 3] }
 };
+// who waits in the last room, one deeper each time round, and what the crypt looks like down there
+export const BOSSES = ["draugr", "king", "watcher", "colossus", "greedy"];
+export const THEMES = [
+  { name: "The Crypt" },
+  { name: "The Frozen Crypt", tint: "#86a8ff", light: "#8fc4ff", fog: "#0a1626", ember: "#cfeaff", glow: 2 },
+  { name: "The Burning Crypt", tint: "#e8b49c", light: "#ffa468", fog: "#1a0806", ember: "#ff5a1a", glow: 5 },
+  { name: "The Drowned Crypt", tint: "#a4ccc0", light: "#8fe4c4", fog: "#06160f", ember: "#8affb0", glow: 2.6 },
+  { name: "The Starless Crypt", tint: "#b49af0", light: "#b88aff", fog: "#0d0620", ember: "#d08aff", glow: 3.4 }
+];
 
 // Perks: after each room every hero picks one of three.
 export const PERKS = {
@@ -41,7 +63,13 @@ export const PERKS = {
   regen: { name: "Mending", text: "Heal 2 health a second" },
   crit: { name: "Keen Edge", text: "+15% chance to deal double damage" },
   reach: { name: "Reach", text: "+20% attack range and wider swings" },
-  coin: { name: "Greed", text: "Coins are worth double" }
+  coin: { name: "Greed", text: "Coins are worth double" },
+  chain: { name: "Chain Lightning", text: "Hits jump to one more enemy for 40% damage" },
+  chill: { name: "Grave Chill", text: "Your hits slow what they touch" },
+  boom: { name: "Corpse Bomb", text: "Whatever you finish off explodes" },
+  thorns: { name: "Thorns", text: "Anything that hits you takes 25 damage" },
+  armor: { name: "Thick Skin", text: "Take 12% less damage" },
+  luck: { name: "Grave Robber", text: "Enemies you beat drop loot twice as often" }
 };
 export const PERK_LIST = Object.keys(PERKS);
 
@@ -73,19 +101,23 @@ export function makeRoom(room) {
     return true;
   }
   /** Steps to the nearest target from every cell (8-way), for the dead to follow toward the living. */
+  // only where a body fits, so nobody gets led into a gap that's too narrow
+  let fit = null; const fits_ = i => (fit ??= Uint8Array.from({ length: N * N }, (_, k) => (clear((k % N + 0.5) * CELL, (((k / N) | 0) + 0.5) * CELL, R * 0.96) ? 1 : 0)))[i];
+  /** The nearest spot to (x, z) with room to stand. */
+  function near(x, z) { if (clear(x, z)) return [x, z]; let best = [x, z], bd = 1e9; for (let i = 0; i < N * N; i++) if (fits_(i)) { const a = (i % N + 0.5) * CELL, b = (((i / N) | 0) + 0.5) * CELL, d = (a - x) ** 2 + (b - z) ** 2; if (d < bd) { bd = d; best = [a, b]; } } return best; }
   function flow(targets) {
     const dist = new Float32Array(N * N).fill(1e9), q = [];
-    for (const [x, z] of targets) { const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); if (open(cx, cz)) { dist[cx + cz * N] = 0; q.push(cx + cz * N); } }
+    for (const [x0, z0] of targets) { const [x, z] = near(x0, z0), cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); dist[cx + cz * N] = 0; q.push(cx + cz * N); }
     for (let h = 0; h < q.length; h++) {
       const i = q[h], cx = i % N, cz = (i / N) | 0;
       for (const [ax, az, c] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [1, -1, 1.41], [-1, 1, 1.41], [-1, -1, 1.41]]) {
         const nx = cx + ax, nz = cz + az; if (!open(nx, nz) || (ax && az && (!open(cx + ax, cz) || !open(cx, cz + az)))) continue;
-        const ni = nx + nz * N; if (dist[i] + c < dist[ni]) { dist[ni] = dist[i] + c; q.push(ni); }
+        const ni = nx + nz * N; if (!fits_(ni)) continue; if (dist[i] + c < dist[ni]) { dist[ni] = dist[i] + c; q.push(ni); }
       }
     }
     return dist;
   }
-  return { open, walk, clear, move, sight, flow };
+  return { open, walk, clear, move, sight, flow, near };
 }
 /** Which way to step from (x, z) to go downhill on a flow field: a unit [dx, dz], or null when there. */
 export function downhill(dist, x, z) {

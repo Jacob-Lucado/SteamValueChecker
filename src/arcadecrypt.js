@@ -4,7 +4,7 @@
 // own hero and says where it is and when it swings.
 import { readFileSync } from "node:fs";
 import { WebSocketServer } from "ws";
-import { makeRoom, downhill, faceTo, angDiff, dirOf, CLASSES, CLASS_LIST, FOES, PERK_LIST, SHOP, SHOP_R, LOOT, LOOT_LIST, RARITY, RARITY_LIST, KINDS, fits, isWeapon, DODGE, BLEED_S, REVIVE_S, REVIVE_R, TICK, SIZE, R } from "../public/activity/cryptworld.js";
+import { makeRoom, downhill, faceTo, angDiff, dirOf, CLASSES, CLASS_LIST, FOES, BOSSES, PERK_LIST, SHOP, SHOP_R, LOOT, LOOT_LIST, RARITY, RARITY_LIST, KINDS, fits, isWeapon, DODGE, BLEED_S, REVIVE_S, REVIVE_R, TICK, SIZE, R } from "../public/activity/cryptworld.js";
 
 const DATA = JSON.parse(readFileSync(new URL("../public/activity/models/crypt.json", import.meta.url), "utf8"));
 const ROOMS = Object.fromEntries(Object.entries(DATA.rooms).map(([k, r]) => [k, { ...r, grid: makeRoom(r) }]));
@@ -51,9 +51,9 @@ function enterRoom(m, now) {
 }
 function waveList(m, key) {
   const n = m.heroes.size, d = m.roomIdx + m.depth * 8 + m.wave;
-  const count = Math.round(3 + n * 1.6 + d * 0.9);
-  if (key === BOSS) return ["draugr", ...Array(2 + n).fill("minion")];
-  const pool = key === "Graveyard" ? ["zombie", "zombie", "zombie", "minion", "ghost"] : key === "Princess_Chamber" ? ["ghost", "ghost", "minion", "mage"] : d < 4 ? ["minion", "minion", "zombie", "archer", "warrior", "ghost"] : ["minion", "warrior", "archer", "mage", "zombie", "warrior", "ghost"];
+  const count = Math.min(26, Math.round(3 + n * 1.6 + d * 0.9));
+  if (key === BOSS) { const b = BOSSES[m.depth % BOSSES.length]; return [b, ...Array(2 + n).fill(FOES[b].calls[0])]; }
+  const pool = key === "Graveyard" ? ["zombie", "zombie", "zombie", "minion", "ghost"] : key === "Princess_Chamber" ? ["ghost", "ghost", "minion", "mage"] : d < 4 ? ["minion", "minion", "zombie", "archer", "warrior", "ghost", "slime", "bat"] : ["minion", "warrior", "archer", "mage", "zombie", "warrior", "ghost", "slime", "bat", "bomber", "tome", "eye", ...(d > 6 ? ["golem", "mimic", "bomber"] : [])];
   return Array.from({ length: count }, () => pool[Math.floor(m.rand() * pool.length)]);
 }
 function startWave(m, now) {
@@ -66,9 +66,10 @@ function spawnFoe(m, type, now) {
   // rise somewhere not right on top of a hero
   let best = spots[0], bd = -1;
   for (let i = 0; i < 6; i++) { const s = spots[Math.floor(m.rand() * spots.length)], [x, z] = cellXZ(s), d = Math.min(...hs.map(h => Math.hypot(h.x - x, h.z - z)), 99); if (d > bd) { bd = d; best = s; } }
-  const [x, z] = cellXZ(best), scale = 1 + m.depth * 0.35 + (m.heroes.size - 1) * 0.25;
+  const [x, z] = r.grid.near(...cellXZ(best)), scale = 1 + m.depth * 0.35 + (m.heroes.size - 1) * 0.25;
   const hp = Math.round(F.hp * (F.boss ? (0.6 + 0.4 * m.heroes.size) * (1 + m.depth * 0.5) : scale));
   const f = { id: m.seq++, type, x: x + (m.rand() - 0.5) * 0.3, z: z + (m.rand() - 0.5) * 0.3, face: faceTo(SIZE / 2 - x, SIZE - z), hp, max: hp, state: "rise", until: now + (F.boss ? 1800 : 1200), atkAt: 0, slowUntil: 0, stunUntil: 0, summoned: false, look: Math.floor(m.rand() * 6) };
+  if (!F.phase) [f.x, f.z] = r.grid.near(f.x, f.z);
   m.foes.set(f.id, f); emit(m, { e: "rise", id: f.id });
   return f;
 }
@@ -149,12 +150,13 @@ function foeThink(m, f, now, dt, r) {
   if (f.state === "wind") {
     if (now < f.until) return;
     // the swing (or shot, or slam) lands now: dodge rolls and sidesteps beat it
-    if (F.keep) { const [vx, vz] = dirOf(f.face); m.shots.push({ id: m.seq++, from: "foe", kind: f.type === "mage" ? "orb" : "bolt", x: f.x + vx * 0.5, z: f.z + vz * 0.5, vx: vx * F.shot, vz: vz * F.shot, dmg: dmgScale(m, F.dmg), life: 2.2, hit: new Set(), pierce: 0 }); }
-    else if (F.boss) { for (const h of living(m)) if (Math.hypot(h.x - f.slamX, h.z - f.slamZ) < F.reach) hurtHero(m, h, dmgScale(m, F.dmg), now); emit(m, { e: "slam", x: f.slamX, z: f.slamZ, r: F.reach }); }
-    else for (const h of living(m)) if (Math.hypot(h.x - f.x, h.z - f.z) < F.reach * 1.25 && angDiff(f.face, faceTo(h.x - f.x, h.z - f.z)) < 1.1) hurtHero(m, h, dmgScale(m, F.dmg), now);
+    if (F.blast) { for (const h of living(m)) if (Math.hypot(h.x - f.x, h.z - f.z) < F.blast) hurtHero(m, h, dmgScale(m, F.dmg), now, f); emit(m, { e: "boom", x: +f.x.toFixed(2), z: +f.z.toFixed(2), r: F.blast }); f.hp = 0; f.state = "dead"; f.until = now + 500; emit(m, { e: "die", id: f.id }); return; }
+    if (F.keep) for (let q = 0; q < (F.fan ?? 1); q++) { const [vx, vz] = dirOf(f.face + (q - ((F.fan ?? 1) - 1) / 2) * 0.32); m.shots.push({ id: m.seq++, from: "foe", kind: f.type === "archer" ? "bolt" : "orb", x: f.x + vx * 0.5, z: f.z + vz * 0.5, vx: vx * F.shot, vz: vz * F.shot, dmg: dmgScale(m, F.dmg), life: 2.2, hit: new Set(), pierce: 0 }); }
+    else if (F.boss) { for (const h of living(m)) if (Math.hypot(h.x - f.slamX, h.z - f.slamZ) < F.reach) hurtHero(m, h, dmgScale(m, F.dmg), now, f); if (F.burst && (f.swings = (f.swings ?? 0) + 1) % 2 === 0) for (let q = 0, a0 = m.rand() * 6.28; q < F.burst + m.heroes.size; q++) { const [vx, vz] = dirOf(a0 + q / (F.burst + m.heroes.size) * 6.283); m.shots.push({ id: m.seq++, from: "foe", kind: "orb", x: f.x + vx * 0.9, z: f.z + vz * 0.9, vx: vx * 5.5, vz: vz * 5.5, dmg: dmgScale(m, 14), life: 2.4, hit: new Set(), pierce: 0 }); } emit(m, { e: "slam", x: f.slamX, z: f.slamZ, r: F.reach }); }
+    else for (const h of living(m)) if (Math.hypot(h.x - f.x, h.z - f.z) < F.reach * 1.25 && angDiff(f.face, faceTo(h.x - f.x, h.z - f.z)) < 1.1) hurtHero(m, h, dmgScale(m, F.dmg), now, f);
     f.state = "move"; f.atkAt = now + F.every * 1000;
-    // the Draugr calls more of the dead at half health
-    if (F.boss && !f.summoned && f.hp < f.max * 0.5) { f.summoned = true; for (let i = 0; i < 2 + m.heroes.size; i++) m.queue.push({ type: i % 2 ? "warrior" : "minion", at: now + 300 + i * 400 }); emit(m, { e: "scream", id: f.id }); }
+    // at half health they call for help
+    if (F.boss && !f.summoned && f.hp < f.max * 0.5) { f.summoned = true; for (let i = 0; i < 2 + m.heroes.size; i++) m.queue.push({ type: F.calls[i % 2], at: now + 300 + i * 400 }); emit(m, { e: "scream", id: f.id }); }
     return;
   }
   // close enough (and can see them): wind up
@@ -164,6 +166,8 @@ function foeThink(m, f, now, dt, r) {
     else emit(m, { e: "wind", id: f.id, ms: F.wind * 1000 });
     return;
   }
+  // boxed in: come up again somewhere closer
+  if (now > (f.lookAt ?? 0)) { const far = Math.hypot(f.x - (f.wx ?? -9), f.z - (f.wz ?? -9)); if (far < 0.3 && d > F.reach + 0.4 && !F.keep) { [f.x, f.z] = r.grid.near(t.x + (m.rand() - 0.5) * 5, t.z + (m.rand() - 0.5) * 5); f.state = "rise"; f.until = now + 900; emit(m, { e: "rise", id: f.id }); } f.wx = f.x; f.wz = f.z; f.lookAt = now + 4000; }
   // otherwise move: ranged ones hold their distance, the rest follow the floor toward the nearest hero
   let mx = 0, mz = 0;
   if (F.keep && d < F.keep - 1 && r.grid.sight(f.x, f.z, t.x, t.z)) { mx = -dx / d; mz = -dz / d; }
@@ -176,22 +180,27 @@ function foeThink(m, f, now, dt, r) {
   if (ml > 0.01) { r.grid.move(f, (mx / ml) * speed * dt, (mz / ml) * speed * dt, FOES[f.type].boss ? 0.6 : R); f.face = faceTo(d < 6 ? dx : mx, d < 6 ? dz : mz); }
 }
 const dmgScale = (m, d) => Math.round(d * (1 + m.depth * 0.25));
-function hurtFoe(m, f, h, base, now, { stun = 0, push = 0, slow = 0 } = {}) {
+function hurtFoe(m, f, h, base, now, { stun = 0, push = 0, slow = 0, echo = false } = {}) {
   if (!f || f.state === "dead" || f.state === "rise") return;
   const crit = h && m.rand() < 0.15 * (h.perks.crit ?? 0), dmg = Math.round(base * (h ? mult(h, "dmg") : 1) * (crit ? 2 : 1));
   f.hp -= dmg; if (h) { h.dmg += dmg; if (h.perks.leech) h.hp = Math.min(h.max, h.hp + dmg * 0.06 * h.perks.leech); }
+  if (h?.perks.chill && !echo) slow = Math.max(slow, 1 + 0.4 * h.perks.chill);
+  if (h?.perks.chain && !echo) { let left = h.perks.chain; for (const g of m.foes.values()) { if (g === f || g.state === "dead" || g.state === "rise" || Math.hypot(g.x - f.x, g.z - f.z) > 3.2) continue; hurtFoe(m, g, h, base * 0.4, now, { echo: true }); emit(m, { e: "zap", a: [+f.x.toFixed(2), +f.z.toFixed(2)], b: [+g.x.toFixed(2), +g.z.toFixed(2)] }); if (--left <= 0) break; } }
+  if (FOES[f.type].boss || FOES[f.type].heavy) { stun *= 0.35; push *= 0.3; }
   if (stun) f.stunUntil = now + stun * 1000; if (slow) f.slowUntil = now + slow * 1000;
   if (push && h) { const d = Math.hypot(f.x - h.x, f.z - h.z) || 1; room(m).grid.move(f, ((f.x - h.x) / d) * push, ((f.z - h.z) / d) * push); }
   if (f.state === "wind" && (stun || push) && !FOES[f.type].boss) f.state = "move"; // a bash interrupts the swing
   emit(m, { e: "hit", id: f.id, dmg, crit, by: h?.id });
-  if (f.hp <= 0) {
+  if (f.hp <= 0 && f.state !== "dead") {
     f.state = "dead"; f.until = now + 1600; m.kills++; if (h) h.kills++;
     emit(m, { e: "die", id: f.id, by: h?.id });
-    const F = FOES[f.type]; for (let i = 0; i < F.coin; i++) dropCoin(m, f.x + (m.rand() - 0.5), f.z + (m.rand() - 0.5), F.boss ? 3 : 1);
+    const F = FOES[f.type]; if (F.split) for (let i = 0; i < 2; i++) { const s = spawnFoe(m, F.split, now); s.x = f.x + (i - 0.5) * 0.5; s.z = f.z; if (!room(m).grid.clear(s.x, s.z)) { s.x = f.x; s.z = f.z; } s.until = now + 350; }
+    if (h?.perks.boom && !echo) { const r = 1.7 + 0.3 * h.perks.boom; emit(m, { e: "boom", x: +f.x.toFixed(2), z: +f.z.toFixed(2), r }); for (const g of [...m.foes.values()]) if (g !== f && g.state !== "dead" && Math.hypot(g.x - f.x, g.z - f.z) < r) hurtFoe(m, g, h, 24 * h.perks.boom, now, { echo: true }); }
+    for (let i = 0; i < F.coin; i++) dropCoin(m, f.x + (m.rand() - 0.5), f.z + (m.rand() - 0.5), F.boss ? 3 : 1);
     // loot: the Draugr always drops two good pieces; tougher dead drop more often
-    const chance = { zombie: 0.05, minion: 0.06, warrior: 0.16, archer: 0.12, mage: 0.14 }[f.type] ?? 0;
+    const chance = { zombie: 0.05, minion: 0.06, warrior: 0.16, archer: 0.12, mage: 0.14, eye: 0.14, golem: 0.3, mimic: 1, tome: 0.12, bomber: 0.06, slime: 0.04 }[f.type] ?? 0;
     if (F.boss) for (let i = 0; i < 2; i++) dropLoot(m, f.x + (i - 0.5) * 1.2, f.z, h, 2, true);
-    else if (m.rand() < chance + m.depth * 0.03) dropLoot(m, f.x, f.z, h, f.type === "warrior" || f.type === "mage" ? 1 : 0);
+    else if (m.rand() < (chance + m.depth * 0.03) * (h?.perks.luck ? 1 + h.perks.luck : 1) && f.type !== "slimelet") dropLoot(m, f.x, f.z, h, f.type === "warrior" || f.type === "mage" ? 1 : 0);
   }
 }
 // a piece of loot: usually a weapon that suits whoever got the kill (so it's worth having), sometimes a potion, tome or relic
@@ -236,9 +245,11 @@ function buy(m, h, item) {
   emit(m, { e: "buy", id: h.id, item });
 }
 function dropCoin(m, x, z, v) { const d = { id: m.seq++, x, z, v }; m.drops.push(d); }
-function hurtHero(m, h, dmg, now) {
+function hurtHero(m, h, dmg, now, by = null) {
   if (h.downed || now < h.dodgeUntil || now < h.dashUntil) return;
   if (h.shield) dmg = Math.round(dmg * (1 - 0.1 - 0.05 * RARITY_LIST.indexOf(h.shield.r)));
+  if (h.perks.armor) dmg = Math.round(dmg * 0.88 ** h.perks.armor);
+  if (h.perks.thorns && by) hurtFoe(m, by, h, 25 * h.perks.thorns, now, { echo: true });
   if (h.bot) dmg = Math.round(dmg * 0.75); // bot allies are a bit sturdier, so the party holds together
   h.hp -= dmg; h.act = "hit"; h.actAt = now; emit(m, { e: "ouch", id: h.id, dmg });
   if (h.hp <= 0 && h.secondWind) { h.secondWind = false; h.hp = Math.round(h.max * 0.5); emit(m, { e: "wind2", id: h.id }); return; }
@@ -408,3 +419,5 @@ export const cryptGame = {
   view(g, me) { const m = matches.get(g.match); return { kind: "crypt", match: g.match, startAt: m?.startAt ?? 0, over: g.over, inMatch: Boolean(m?.heroes.has(me)) }; },
   ranked: g => (g.over ? (g.ranked ?? []).map(r => ({ id: r.id, name: r.name, avatar: r.avatar, bot: r.bot, score: r.score, rooms: r.rooms })) : null)
 };
+
+export const cryptMatch = id => matches.get(id);

@@ -1,6 +1,9 @@
 // Voxel Strike: the shared world. The browser and the server both run this file, so they always agree on
 // where the walls are, how a player moves and where a bullet stops. No DOM, no Three.js: plain math.
 
+import { MORE_MAPS } from "./fpsmaps.js";
+export { MODES, MODE_LIST, LADDER, PER_GUN, gunFor } from "./fpsmaps.js";
+
 export const SX = 56, SY = 14, SZ = 56; // the arena in 1 m blocks (x, y up, z)
 // block kinds: cobblestone floor, stone bricks, wooden crate, dark planks, mossy bricks, plain stone, iron bars, oak log
 export const B = { AIR: 0, FLOOR: 1, WALL: 2, CRATE: 3, NEON: 4, PINK: 5, STONE: 6, GLASS: 7, TRIM: 8, RUIN: 9 }; // RUIN: a wall that can be shot down
@@ -188,6 +191,17 @@ MAPS.city = { id: "city", name: "Downtown", build: buildCity, spawns: [...cityBl
   points: [{ id: "A", x: 18.5, y: 1, z: 27.5 }, { id: "B", x: 27.5, y: 1, z: 27.5 }, { id: "C", x: 37.5, y: 1, z: 27.5 }], lamps: [], buildings: cityBuildings, storey: CITY_STOREY };
 // what the map vote shows
 export const MAP_BLURB = { town: "Sunny blocky streets, a two-floor tower and sniper decks.", ruins: "A crumbling temple at golden hour. Walls you can shoot down.", city: "Downtown streets and shopfronts round a plaza." };
+// the newer arenas, in fpsmaps.js
+function buildMore(make) {
+  const g = new Uint8Array(SX * SY * SZ);
+  const box = (x0, y0, z0, x1, y1, z1, b) => { for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (x >= 0 && y >= 0 && z >= 0 && x < SX && y < SY && z < SZ) g[(y * SZ + z) * SX + x] = b; };
+  const quad = (x0, y0, z0, x1, y1, z1, b) => { for (const [fx, fz] of [[false, false], [true, false], [false, true], [true, true]]) box(fx ? SX - 1 - x1 : x0, y0, fz ? SZ - 1 - z1 : z0, fx ? SX - 1 - x0 : x1, y1, fz ? SZ - 1 - z0 : z1, b); };
+  make({ box, quad, B }); return g;
+}
+for (const [id, m] of Object.entries(MORE_MAPS)) {
+  MAPS[id] = { id, name: m.name, build: () => buildMore(m.make), spawns: [...m.blue, ...mirrorZ(m.blue)], teams: { blue: m.blue, red: mirrorZ(m.blue) }, points: m.points, lamps: [], place: id };
+  MAP_BLURB[id] = m.blurb;
+}
 export const MAP_LIST = Object.keys(MAPS);
 
 export function makeWorld(mapId = "town") {

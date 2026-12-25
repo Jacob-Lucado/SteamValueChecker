@@ -18,10 +18,17 @@ export const WORLDS = [
     { id: "desk", name: "The Desk", len: 1200 },
     { id: "floor", name: "Arcade Floor", len: 2200 },
     { id: "fridge", name: "Fridge Raid", len: 3000 },
-    { id: "pc", name: "Inside the PC", len: 4000, road: 9000 } // past the finish the road keeps going, so there's always a farther run
+    { id: "pc", name: "Inside the PC", len: 4000, road: 9000 }, // past the finish the road keeps going, so there's always a farther run
+    { id: "cove", name: "Saltwhistle Pier", len: 4200, look: 5 },
+    { id: "sugar", name: "Sugar Rush", len: 4500, look: 6 },
+    { id: "books", name: "The Backlog", len: 4800, look: 7 },
+    { id: "deep", name: "Under the Reef", len: 5200, look: 8 },
+    { id: "rust", name: "Rustworks", len: 5600, look: 9 },
+    { id: "cloud", name: "Cloudreach", len: 6000, look: 10 },
+    { id: "neon", name: "Neon Strip", len: 6500, road: 9900, look: 11 }
 ];
 export const DRIVERS = { nib: 0, moss: 6, bolt: 10, quill: 15 }; // price in gems
-const PAINTS = 8, TOP = 25;
+const PAINTS = 8, TOP = 32;
 const price = (base, grow, l) => Math.round(base * grow ** l / 5) * 5;
 /** What the next level costs, or null when it's as good as it gets. */
 export function derbyCost(s, what) {
@@ -50,9 +57,11 @@ export function missionsFor(day) {
     for (let i = 0; i < 3; i++) { a = (Math.imul(a, 1103515245) + 12345) >>> 0; const k = keys.splice((a >>> 8) % keys.length, 1)[0]; out.push({ k, goal: MISSIONS[k].goals[i], gems: [1, 2, 4][i], text: MISSIONS[k].text(MISSIONS[k].goals[i]) }); }
     return out;
 }
-const fresh = () => ({ coins: 0, gems: 0, sling: 0, kart: 0, income: 0, rocket: 0, magnet: 0, world: 0, open: 1, best: [0, 0, 0, 0], marks: [0, 0, 0, 0], drivers: ["nib"], driver: "nib", paint: 0, runs: 0, dist: 0, day: "", done: {}, paid: [] });
+const fresh = () => ({ coins: 0, gems: 0, sling: 0, kart: 0, income: 0, rocket: 0, magnet: 0, world: 0, open: 1, best: WORLDS.map(() => 0), marks: WORLDS.map(() => 0), drivers: ["nib"], driver: "nib", paint: 0, runs: 0, dist: 0, day: "", done: {}, paid: [] });
 function load(db, id, now) {
     const s = { ...fresh(), ...((db?.derbySave && db.derbySave(id)) || {}) };
+    for (const k of ["best", "marks"]) s[k] = WORLDS.map((_, i) => Number(s[k]?.[i]) || 0); // saves from when there were four worlds
+    if (s.marks[s.open - 1] >= 4 && s.open < WORLDS.length) s.open++; // and whoever had finished the last one goes on
     if (s.day !== dayOf(now)) { s.day = dayOf(now); s.done = {}; s.paid = []; }
     return s;
 }

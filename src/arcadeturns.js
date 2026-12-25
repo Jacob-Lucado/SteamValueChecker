@@ -347,12 +347,12 @@ const runner = {
 // Everyone gets the same level from one seed and races to the flag. The browser runs the jumping; the server keeps how far
 // each hero got, their gems and stomps, hearts left, and when they reached the flag. Finishing first is worth the most.
 const HOP_LEAD = 5000, HOP_LIMIT = 4 * 60_000, HOP_SILENT = 15_000;
-export const HOP_LEN = 360;
+export const HOP_LEN = 360, HOP_WORLDS = 6; // the worlds are in platformer.js
 export const hopScore = s => (s.done ? 2000 + Math.max(0, Math.round((HOP_LIMIT / 1000 - s.time) * 8)) : Math.floor(s.best) * 3) + s.gems * 10 + s.stomps * 25;
 const hop = {
     name: "Hop Heroes", min: 1, max: 8,
     create(players, { rand, now }) {
-        return { kind: "hop", seed: Math.floor(rand() * 2 ** 31), startAt: now + HOP_LEAD, limit: now + HOP_LEAD + HOP_LIMIT, over: false, log: [], len: HOP_LEN,
+        return { kind: "hop", world: Math.floor(rand() * HOP_WORLDS) % HOP_WORLDS, seed: Math.floor(rand() * 2 ** 31), startAt: now + HOP_LEAD, limit: now + HOP_LEAD + HOP_LIMIT, over: false, log: [], len: HOP_LEN,
             seats: players.slice(0, 8).map(p => ({ ...seat(p), x: 0, y: 0, best: 0, gems: 0, stomps: 0, hearts: 3, done: false, out: false, time: 0, at: now + HOP_LEAD,
                 // bots: when they'd reach the flag (seconds) if they make it, and where they'd run out of hearts if not
                 botFinish: p.bot ? 55 + rand() * 60 * (1.3 - (p.skill ?? 0.55)) : null, botFall: p.bot && rand() < 0.35 ? 60 + rand() * (HOP_LEN - 100) : null })) };
@@ -389,7 +389,7 @@ const hop = {
         return changed;
     },
     view(g, me) {
-        return { kind: "hop", seed: g.seed, startAt: g.startAt, limit: g.limit, over: g.over, len: g.len, log: g.log.slice(-4),
+        return { kind: "hop", world: g.world ?? 0, seed: g.seed, startAt: g.startAt, limit: g.limit, over: g.over, len: g.len, log: g.log.slice(-4),
             players: g.seats.map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, x: Math.round(s.x * 10) / 10, y: Math.round(s.y * 10) / 10, best: Math.floor(s.best), gems: s.gems, stomps: s.stomps, hearts: s.hearts, done: s.done, out: s.out, time: s.time, score: hopScore(s), me: s.id === me })) };
     },
     ranked: g => (g.over ? [...g.seats].sort((a, b) => hopScore(b) - hopScore(a)).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: hopScore(s), done: s.done, time: s.time })) : null)

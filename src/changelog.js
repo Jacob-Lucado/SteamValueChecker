@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.354", date: "2026-12-25", title: "The Arcade just got a lot bigger", items: [
+        "**Voxel Strike:** four new maps (Frostbite Keep, Candy Factory, Neon Rooftops and Smuggler's Cove) and four new ways to play: Team Deathmatch, Free-for-all, Gun Game and Snipers Only. Vote on both before the match.",
+        "**Desk Derby GP:** seven new tracks, twelve in all, from a pier over the waves to a road in the clouds.",
+        "**Desk Derby:** seven new worlds past the PC. If you'd already finished, the road goes on from there.",
+        "**Crypt Crawl:** seven new monsters, four new bosses, six new perks, and a new look for every depth. A room can't get stuck on a monster nobody can reach anymore.",
+        "**Relic Rush:** every fork now leads somewhere new, nine places in all. Pick up a shield, a relic magnet or double relics on the way.",
+        "**Ice Breakers:** six arenas, tiles that hold longer, springs that throw you up a floor, and smarter bots.",
+        "**Hop Heroes:** six worlds with their own monsters, sliding platforms, stones that drop, hearts, and a star that makes you unbeatable for a few seconds.",
+        "**Fixed:** in the 3D games the picture could turn black when the sun hit something at just the wrong angle."
+    ] },
     { version: "2026.12.353", date: "2026-12-25", title: "Stat Stick: 15 new lands", items: [
         "**15 new lands past The Glitch:** Saltwhistle Cove, Sugar Heights, Dustbowl, Hollow Hill, Cloudreach, Rustworks, Petal Court, The Deep End, The Backlog, Stormspire, Toybox, Sporeveil, Goldvein Vault, Neon Strip and The Last Save. Each has its own ground, weather, light and music.",
         "**63 new monsters and 15 new bosses,** from gummy bears and tin robots to snapping books. Meet Duke Chewington, Madame Medusa, The Overdue Tome and The Final Final Boss.",

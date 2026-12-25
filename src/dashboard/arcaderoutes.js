@@ -4,48 +4,19 @@
 // signed token (not a cookie) identifies them, so the usual cookie and origin checks don't apply to these routes.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { readdirSync } from "node:fs";
 import { brotliCompressSync, gzipSync, constants as zlibConst } from "node:zlib";
 import { HttpError } from "./http.js";
 import { UserError } from "../errors.js";
 import { GAMES } from "../arcade.js";
 
 const PUBLIC = new URL("../../public/", import.meta.url);
+// Every script in the Arcade's folder is served, so a new one can't be forgotten. These two have versions of their own.
+const SCRIPTS = readdirSync(new URL("activity/", PUBLIC)).filter(n => /^[a-z0-9]+\.js$/.test(n)), OURS = SCRIPTS.filter(n => !["sdk.js", "pool3d.js"].includes(n));
 const FILES = {
-    "/activity/app.js": ["activity/app.js", "text/javascript; charset=utf-8"],
+    ...Object.fromEntries(SCRIPTS.map(n => [`/activity/${n}`, [`activity/${n}`, "text/javascript; charset=utf-8"]])),
     "/activity/app.css": ["activity/app.css", "text/css; charset=utf-8"],
-    "/activity/sdk.js": ["activity/sdk.js", "text/javascript; charset=utf-8"],
-    "/activity/pool3d.js": ["activity/pool3d.js", "text/javascript; charset=utf-8"],
-    "/activity/tables.js": ["activity/tables.js", "text/javascript; charset=utf-8"],
-    "/activity/pool.js": ["activity/pool.js", "text/javascript; charset=utf-8"],
-    "/activity/runner.js": ["activity/runner.js", "text/javascript; charset=utf-8"],
-    "/activity/fps.js": ["activity/fps.js", "text/javascript; charset=utf-8"],
-    "/activity/fpsworld.js": ["activity/fpsworld.js", "text/javascript; charset=utf-8"],
-    "/activity/voxkit.js": ["activity/voxkit.js", "text/javascript; charset=utf-8"],
-    "/activity/platformer.js": ["activity/platformer.js", "text/javascript; charset=utf-8"],
-    "/activity/derby.js": ["activity/derby.js", "text/javascript; charset=utf-8"],
-    "/activity/derbyworld.js": ["activity/derbyworld.js", "text/javascript; charset=utf-8"],
-    "/activity/derbyart.js": ["activity/derbyart.js", "text/javascript; charset=utf-8"],
-    "/activity/derbykart.js": ["activity/derbykart.js", "text/javascript; charset=utf-8"],
-    "/activity/stick.js": ["activity/stick.js", "text/javascript; charset=utf-8"],
-    "/activity/stickart.js": ["activity/stickart.js", "text/javascript; charset=utf-8"],
-    "/activity/vizworlds.js": ["activity/vizworlds.js", "text/javascript; charset=utf-8"],
-    "/activity/chatworlds.js": ["activity/chatworlds.js", "text/javascript; charset=utf-8"],
-    "/activity/tunes.js": ["activity/tunes.js", "text/javascript; charset=utf-8"],
-    "/activity/stickworld.js": ["activity/stickworld.js", "text/javascript; charset=utf-8"],
-    "/activity/gp.js": ["activity/gp.js", "text/javascript; charset=utf-8"],
-    "/activity/table3d.js": ["activity/table3d.js", "text/javascript; charset=utf-8"],
-    "/activity/gfx.js": ["activity/gfx.js", "text/javascript; charset=utf-8"],
-    "/activity/gproad.js": ["activity/gproad.js", "text/javascript; charset=utf-8"],
-    "/activity/gptrack.js": ["activity/gptrack.js", "text/javascript; charset=utf-8"],
-    "/activity/icebreak.js": ["activity/icebreak.js", "text/javascript; charset=utf-8"],
-    "/activity/wildbound.js": ["activity/wildbound.js", "text/javascript; charset=utf-8"],
-    "/activity/wildworld.js": ["activity/wildworld.js", "text/javascript; charset=utf-8"],
-    "/activity/crypt.js": ["activity/crypt.js", "text/javascript; charset=utf-8"],
-    "/activity/cryptworld.js": ["activity/cryptworld.js", "text/javascript; charset=utf-8"],
     "/activity/models/crypt.json": ["activity/models/crypt.json", "application/json"],
-    "/activity/realm.js": ["activity/realm.js", "text/javascript; charset=utf-8"],
-    "/activity/gamemenu.js": ["activity/gamemenu.js", "text/javascript; charset=utf-8"],
-    "/activity/realmworld.js": ["activity/realmworld.js", "text/javascript; charset=utf-8"],
     "/activity/models/realm.json": ["activity/models/realm.json", "application/json"],
     "/activity/three-0.187-full.js": ["activity/three-0.187-full.js", "text/javascript; charset=utf-8"], // Three.js 0.187 with the glTF loader and skinned-model cloning
     "/activity/models/pistol.json": ["activity/models/pistol.json", "application/json"],
@@ -110,13 +81,13 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     const stamp = async name => createHash("sha1").update(await file(name)).digest("hex").slice(0, 10);
     // One build id for the whole Activity: the page and every game file it loads. The files import each other with it,
     // so an old copy of one file can never run next to a new copy of another.
-    const PARTS = ["activity/app.js", "activity/tables.js", "activity/pool.js", "activity/runner.js", "activity/derby.js", "activity/derbyworld.js", "activity/derbyart.js", "activity/derbykart.js", "activity/gp.js", "activity/stick.js", "activity/stickart.js", "activity/stickworld.js", "activity/tunes.js", "activity/gproad.js", "activity/gfx.js", "activity/table3d.js", "activity/gptrack.js", "activity/fps.js", "activity/fpsworld.js", "activity/voxkit.js", "activity/platformer.js", "activity/crypt.js", "activity/cryptworld.js", "activity/realm.js", "activity/realmworld.js", "activity/wildbound.js", "activity/wildworld.js", "activity/gamemenu.js", "activity/icebreak.js", "activity/app.css"];
+    const PARTS = [...OURS.map(n => "activity/" + n), "activity/app.css"], LINKS = new RegExp(`(["'])\\./(${OURS.map(n => n.slice(0, -3)).join("|")})\\.js\\1`, "g");
     const build = async () => (buildId ??= createHash("sha1").update(Buffer.concat(await Promise.all(PARTS.map(file)))).digest("hex").slice(0, 10));
     build().catch(() => {}); // worked out at start-up, so even the first update a page gets carries it
     const withBuild = async (name, data) => {
-        if (!/^activity\/(app|tables|fps|runner|derby|derbyworld|derbyart|derbykart|gp|stick|stickart|stickworld|tunes|vizworlds|chatworlds|gproad|gfx|table3d|gptrack|crypt|realm|realmworld|platformer|wildbound|gamemenu|icebreak|pool3d)\.js$/.test(name)) return data;
+        if (name !== "activity/pool3d.js" && !(name.startsWith("activity/") && OURS.includes(name.slice(9)))) return data;
         const b = await build();
-        return Buffer.from(data.toString("utf8").replace(/(["'])\.\/(tables|pool|runner|derby|derbyworld|derbyart|derbykart|gp|stick|stickart|stickworld|tunes|gproad|gfx|table3d|gptrack|fps|fpsworld|voxkit|platformer|crypt|cryptworld|realm|realmworld|wildbound|wildworld|gamemenu|icebreak)\.js\1/g, `$1./$2.js?v=${b}$1`));
+        return Buffer.from(data.toString("utf8").replace(LINKS, `$1./$2.js?v=${b}$1`));
     };
     async function page() {
         const [js, css, p3d] = await Promise.all([build(), build(), stamp("activity/pool3d.js")]);
@@ -157,7 +128,7 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
                 return send(res, 200, data, headers(bin ? "application/octet-stream" : "image/webp", { "Cache-Control": "public, max-age=86400", ...(bin ? { "Content-Encoding": "br" } : {}) })), true;
             }
             // The Arcade's own artwork (game emojis, launch-link covers). Anyone may load these, so the Developer Portal can too.
-            const artName = /^\/activity\/art\/((?:cover|emoji|link|crypt|realm|wild|derby)-[a-z0-9]+\.(png|jpg|webp))$/.exec(p);
+            const artName = /^\/activity\/art\/((?:cover|emoji|link|crypt|realm|wild|derby|vs)-[a-z0-9]+\.(png|jpg|webp))$/.exec(p);
             if (req.method === "GET" && artName) {
                 const data = await file("activity/art/" + artName[1]).catch(() => null);
                 if (!data) throw new HttpError(404, "Not found.");

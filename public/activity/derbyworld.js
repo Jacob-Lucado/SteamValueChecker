@@ -21,7 +21,15 @@ export const LOOK = [
   { set: "fridge", key: [0xf4fbff, 3.4, [-10, 30, -12]], rim: [0xffc08a, 1.4, [10, 8, 26]], env: 0.95, room: 0.7, expo: 1.08, lift: [0.0, 0.012, 0.03], gain: [0.99, 1.0, 1.03], sat: 1.12, solid: ["ice", "cheese", "milk", "carrot", "sauce"], smash: ["egg", "jelly"], roller: "melon", side: ["milk", "carrot", "sauce", "cheese", "ice"], ramp: ["#0b2f6b", "#8fe4ff"], trim: ["#7fe3ff", "#ffffff", "#7fe3ff"], smoke: "#eaf7ff", grip: 2.6 },
   { set: "pc", key: [0xd6fff4, 3.6, [12, 28, -14]], rim: [0xff3bd0, 2.8, [-18, 7, -22]], env: 1.5, room: 0.9, expo: 1.2, lift: [0.0, 0.02, 0.028], gain: [1.0, 1.02, 1.0], sat: 1.12, solid: ["capac", "chip", "sink", "ram", "fan"], smash: ["bug", "popup"], roller: "steel", side: ["sink", "ram", "capac", "chip"], ramp: ["#101420", "#ff3bd0"], trim: ["#1ef0c0", "#22b8ff", "#ff2fb9"], smoke: "#8fd8cc", grip: 5.5 },
   // Desk Derby GP only: the rainbow in space
-  { set: "desk", key: [0xe6e4ff, 4.4, [16, 28, -12]], rim: [0xff5ad0, 2.6, [-18, 6, -24]], env: 1.5, room: 1, expo: 1.18, lift: [0.012, 0.0, 0.04], gain: [1.0, 1.0, 1.04], sat: 1.16, side: ["pad", "dice", "dicered", "keys", "mug", "pad"], ramp: ["#0d0a2a", "#ff4fd8"], trim: ["#ff3b6b", "#ffd23f", "#35f0a0", "#35b8ff", "#b14cff"], smoke: "#d9c8ff", grip: 5.5 }
+  { set: "desk", key: [0xe6e4ff, 4.4, [16, 28, -12]], rim: [0xff5ad0, 2.6, [-18, 6, -24]], env: 1.5, room: 1, expo: 1.18, lift: [0.012, 0.0, 0.04], gain: [1.0, 1.0, 1.04], sat: 1.16, side: ["pad", "dice", "dicered", "keys", "mug", "pad"], ramp: ["#0d0a2a", "#ff4fd8"], trim: ["#ff3b6b", "#ffd23f", "#35f0a0", "#35b8ff", "#b14cff"], smoke: "#d9c8ff", grip: 5.5 },
+  // the places past the desk, see derbyplaces.js
+  { set: "core", key: [0xfff0cc, 6.4, [16, 26, -8]], rim: [0x8fe8ff, 1.2, [-14, 9, -28]], env: 0.68, room: 0.9, expo: 0.98, lift: [0, 0.004, 0.012], gain: [1.02, 1, 0.97], sat: 1.12, solid: ["rocks", "coral_a", "coral_c", "bones"], smash: ["keys2", "jelly"], roller: "melon", side: ["palm", "palm", "coral_a", "coral_b", "rocks", "palm", "bones"], ramp: ["#0c4a5c", "#7ff0e4"], trim: ["#ffd25a", "#3fe0d8", "#ff8a5a"], smoke: "#ecd6a4", grip: 5.2 },
+  { set: "core", key: [0xfff0ea, 5.2, [-14, 28, -8]], rim: [0xff9ad0, 1.6, [16, 8, -26]], env: 0.6, room: 0.85, expo: 0.96, lift: [0.0, 0, 0.0], gain: [1.01, 1, 1], sat: 1.1, solid: ["drops", "lolly_a", "drops_b", "lolly_b"], smash: ["jelly", "egg"], roller: "melon", side: ["lolly_a", "lolly_b", "drops", "drops_b", "lolly_a", "gifts"], ramp: ["#5a1f3a", "#fff0f6"], trim: ["#ff4f8b", "#fff2dc", "#4fc3ff"], smoke: "#ffd3e4", grip: 5.5 },
+  { set: "core", key: [0xffc88a, 7.2, [-12, 26, -6]], rim: [0x8fa8ff, 1.1, [16, 8, -24]], env: 1.5, room: 1, expo: 1.3, lift: [0.012, 0.004, 0], gain: [1.04, 1, 0.94], sat: 1.1, solid: ["book_a", "book_b", "candles", "lantern"], smash: ["domino", "keys"], roller: "dicered", side: ["book_a", "book_b", "candles", "book_b", "lantern", "book_a"], ramp: ["#241008", "#ffc76a"], trim: ["#ffb84a", "#fff0c8", "#ff7a3a"], smoke: "#c9a37a", grip: 5.6 },
+  { set: "core", key: [0xb8f6ff, 4.2, [6, 30, -8]], rim: [0x7a6bff, 2.4, [-16, 8, -24]], env: 1.5, room: 1, expo: 1.2, lift: [0, 0.01, 0.03], gain: [0.98, 1.01, 1.03], sat: 1.14, solid: ["coral_a", "rocks", "coral_b", "coral_c"], smash: ["bug", "jelly"], roller: "steel", side: ["coral_a", "kelp", "coral_b", "kelp", "rocks", "coral_c", "bones"], ramp: ["#06283f", "#5ff0ff"], trim: ["#3ff0e0", "#6f9bff", "#ff7fd0"], smoke: "#9fe4e8", grip: 4.6 },
+  { set: "core", key: [0xffc890, 6.4, [14, 22, -10]], rim: [0xff6a2a, 2.0, [-16, 7, -22]], env: 1.2, room: 1, expo: 1.18, lift: [0.014, 0.006, 0], gain: [1.03, 1, 0.95], sat: 1.1, solid: ["gears", "pipes", "rocks", "gears"], smash: ["bug", "keys2"], roller: "steel", side: ["gears", "pipes", "gears", "tower", "pipes"], ramp: ["#1c1410", "#ff9a3a"], trim: ["#ff8a2a", "#ffd24a", "#ff4a2a"], smoke: "#c99a70", grip: 5.4 },
+  { set: "core", key: [0xfff2d6, 6.0, [12, 26, -10]], rim: [0x9fc4ff, 1.4, [-14, 9, -26]], env: 0.65, room: 0.9, expo: 0.98, lift: [0, 0.002, 0.012], gain: [1.01, 1, 1], sat: 1.1, solid: ["pillar", "cloudpuff", "cryst_b", "pillar"], smash: ["egg", "domino"], roller: "melon", side: ["cloudpuff", "pillar", "cloudpuff", "cryst_b", "cloudpuff"], ramp: ["#7a5a1e", "#fff2c8"], trim: ["#ffd97a", "#ffffff", "#8fc4ff"], smoke: "#ffffff", grip: 5.2 },
+  { set: "core", key: [0xc9b0ff, 3.4, [-12, 26, -10]], rim: [0xff3fa8, 3.4, [16, 7, -24]], env: 1.9, room: 1, expo: 1.35, lift: [0.016, 0, 0.04], gain: [1.02, 1, 1.05], sat: 1.16, solid: ["cryst_a", "sign_b", "monolith", "sign_a"], smash: ["popup", "ghosty"], roller: "steel", side: ["sign_a", "sign_b", "monolith", "tower", "cryst_a", "sign_a"], ramp: ["#0c0620", "#ff4fd0"], trim: ["#ff3fa8", "#27e0ff", "#b8ff3a"], smoke: "#b89adf", grip: 5.5 }
 ];
 
 export function labelSprite(text, color = "#ffffff") {
@@ -31,9 +39,9 @@ export function labelSprite(text, color = "#ffffff") {
 
 // ---- the course ----
 const HALF = 9.6; // how far out you can drive
-export function makeCourse(wi, len, road = len) {
-  const r = rng(4200 + wi * 97), L = LOOK[wi], a = r() * 6, b = r() * 6, items = [], ramps = [], pads = [];
-  const hills = [1, 0.8, 0.9, 1.1][wi];
+export function makeCourse(wi, len, road = len, look = wi) {
+  const r = rng(4200 + wi * 97), L = LOOK[look], a = r() * 6, b = r() * 6, items = [], ramps = [], pads = [];
+  const hills = [1, 0.8, 0.9, 1.1, 1, 0.8, 1.05, 0.75, 1.15, 0.9, 1.25, 0.85][look];
   // the plain ground, without ramps: rolling hills, with sides that curl up like a half pipe
   const H = (s, x) => {
     const k = smooth(18, 80, s) * (1 - smooth(road - 40, road + 5, s)), side = Math.max(0, Math.abs(x) - 5.5);

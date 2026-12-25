@@ -6,7 +6,7 @@ import { HALF, WALL } from "./gptrack.js";
 
 const W0 = 2024 / 2048, CAP = 90, EDGE = WALL + 0.25; // W0 is the plain white corner of the picture every model shares
 export function buildRoad(scene, G, ground) {
-  const L = LOOK[G.i], sky = G.id === "sky", root = new T.Group(), own = [], mine = x => { own.push(x); return x; }, n = G.n, st = G.step; scene.add(root);
+  const L = LOOK[G.look], sky = G.air, rain = G.id === "sky", root = new T.Group(), own = [], mine = x => { own.push(x); return x; }, n = G.n, st = G.step; scene.add(root);
   const mesh = (g, m, cast = false, recv = true) => { const q = new T.Mesh(mine(g), m); q.castShadow = cast; q.receiveShadow = recv; root.add(q); return q; };
   const spot = (k, d, up = 0) => { const q = ((k % n) + n) % n; return [G.x[q] - G.tz[q] * d, G.y[q] + G.bank[q] * d + up, G.z[q] + G.tx[q] * d]; };
   const open = k => G.edge(((k % n) + n) % n * st);
@@ -21,9 +21,9 @@ export function buildRoad(scene, G, ground) {
     return mesh(s.done(!look), mat, cast);
   }
   const white = () => [W0, W0], laps = Math.max(1, Math.round(G.len / (G.i ? HALF * 2 : HALF * 4)));
-  const lane = strip(0, n, -HALF, HALF, 14, 0, 0, sky ? (d, s) => [(d + HALF) / (HALF * 2), s / G.len * Math.round(G.len / (HALF * 2))] : (d, s) => [(d + HALF) / (HALF * 2), -s / G.len * laps], null, ground.lane, { shade: d => 1 - 0.3 * Math.exp(-(HALF - Math.abs(d)) / 0.4) });
+  const lane = strip(0, n, -HALF, HALF, 14, 0, 0, rain ? (d, s) => [(d + HALF) / (HALF * 2), s / G.len * Math.round(G.len / (HALF * 2))] : (d, s) => [(d + HALF) / (HALF * 2), -s / G.len * laps], null, ground.lane, { shade: d => 1 - 0.3 * Math.exp(-(HALF - Math.abs(d)) / 0.4) });
   // striped curbs, then the side of the deck and its underside
-  const red = rgb(L.trim[0]), thick = sky ? 0.55 : 1.3; let k0 = sky ? [26, 24, 52] : [46, 48, 62];
+  const red = rgb(L.trim[0]), thick = sky ? 0.55 : 1.3; let k0 = rain ? [26, 24, 52] : sky ? [214, 204, 184] : [46, 48, 62];
   for (const sd of [-1, 1]) {
     const a = sd * HALF, b = sd * EDGE; strip(0, n, Math.min(a, b), Math.max(a, b), 1, sd < 0 ? 0.16 : 0.02, sd < 0 ? 0.02 : 0.16, white, (d, k) => (Math.floor(k * st / 2.2) % 2 ? [246, 244, 238, 240] : [...red, 240]), art.toy());
     const s = shape(), r = shape(); for (let k = 0; k <= n; k++) {
@@ -51,7 +51,7 @@ export function buildRoad(scene, G, ground) {
   if (!sky) for (let k = 0; k < n; k += 14) if (G.y[k] > 2) for (const sd of [-1, 1]) { const p = spot(k, sd * 5.4), low = G.x.findIndex((x, q) => Math.min(Math.abs(q - k), n - Math.abs(q - k)) > 30 && Math.hypot(x - p[0], G.z[q] - p[2]) < WALL + 1.4) >= 0; if (!low) posts.push([p[0], -0.2, p[2], 0.42, p[1] - 0.6]); }
   const pm = mine(new T.InstancedMesh(cyl, steel, posts.length)); posts.forEach(([x, y, z, r, h], i) => { o3.position.set(x, y, z); o3.rotation.set(0, 0, 0); o3.scale.set(r, h, r); o3.updateMatrix(); pm.setMatrixAt(i, o3.matrix); }); pm.castShadow = pm.receiveShadow = true; pm.frustumCulled = false; root.add(pm);
   // the desk, rug, shelf or board underneath it all
-  if (!sky) { const g = new T.PlaneGeometry(1400, 1400, 1, 1).rotateX(-Math.PI / 2), uv = g.attributes.uv, p = g.attributes.position, m = G.i ? 12 : 15, mm = G.i ? 12 : 22; for (let i = 0; i < 4; i++) uv.setXY(i, p.getX(i) / m, p.getZ(i) / mm); g.setAttribute("shade", new T.BufferAttribute(new Float32Array(4).fill(1), 1)); g.translate(0, -0.12, 0); mesh(g, ground.side); }
+  if (ground.side) { const g = new T.PlaneGeometry(1400, 1400, 1, 1).rotateX(-Math.PI / 2), uv = g.attributes.uv, p = g.attributes.position, m = G.i ? 12 : 15, mm = G.i ? 12 : 22; for (let i = 0; i < 4; i++) uv.setXY(i, p.getX(i) / m, p.getZ(i) / mm); g.setAttribute("shade", new T.BufferAttribute(new Float32Array(4).fill(1), 1)); g.translate(0, sky ? -16 : -0.12, 0); mesh(g, ground.side); }
   // ---- pads, ramps, the start line ----
   const padT = mine(chev("#04110e", "#46ffd0")), padM = mine(art.plain(new T.MeshStandardMaterial({ map: padT, emissive: 0xffffff, emissiveMap: padT, emissiveIntensity: 2.6, roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -2 }), "pad"));
   const rampT = mine(chev(L.ramp[0], L.ramp[1])), rampM = mine(art.plain(new T.MeshPhysicalMaterial({ map: rampT, emissive: 0xffffff, emissiveMap: rampT, emissiveIntensity: 0.4, roughness: 0.4, clearcoat: 0.6, side: T.DoubleSide }), "ramp")), sideM = mine(art.plain(new T.MeshStandardMaterial({ color: 0x1a1c24, roughness: 0.5, side: T.DoubleSide }), "rs"));

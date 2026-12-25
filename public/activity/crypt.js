@@ -5,7 +5,8 @@ import * as T from "./three-0.187-full.js";
 import { makeGfx, makeMist, makeMotes } from "./gfx.js";
 import { voxGeo, cityMesh } from "./voxkit.js";
 import { useMenu } from "./gamemenu.js";
-import { makeRoom, CLASSES, CLASS_LIST, FOES, PERKS, DODGE, REVIVE_S, SIZE, dirOf, faceTo, LOOT, RARITY, SHOP, SHOP_R } from "./cryptworld.js";
+import * as models from "./stickart.js";
+import { makeRoom, CLASSES, CLASS_LIST, FOES, THEMES, PERKS, DODGE, REVIVE_S, SIZE, dirOf, faceTo, LOOT, RARITY, SHOP, SHOP_R } from "./cryptworld.js";
 
 const touchy = () => window.matchMedia?.("(pointer: coarse)").matches;
 const loader = new T.GLTFLoader(), glbs = {};
@@ -99,13 +100,14 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   const NIGHT = { top: "#0a1230", mid: "#1c2f5e", low: "#2c4668", floor: "#0a0f16", sun: [-6, 16, 9], sunColor: "#6f8fd0", clouds: 0.5, stars: 1, disc: 0.4 }, DARK = { top: "#120c1c", mid: "#1a1224", low: "#20152a", floor: "#07050b", sun: [-6, 18, 8], sunColor: "#5a3f28", clouds: 0, stars: 0, disc: 0 };
   const gfx = makeGfx(renderer, scene, camera, { sky: DARK, env: 1.1, expo: 2.05, sat: 1.12, glow: 0.34, edge: 0.75, ao: { reach: 0.55, power: 2 }, lift: [0.012, 0.004, 0.022], gain: [1.02, 1, 0.99], dof: 0.35 }), embers = makeMotes(scene, { color: "#ff9a4a", hot: 4, size: 0.035, count: 150, box: [18, 7, 18] }), fog = makeMist({ size: 26, color: "#9fb6d8", dark: "#2a3a52", scale: 0.32, alpha: 0.34, glow: 0 }); fog.position.set(SIZE / 2, 0.42, SIZE / 2); scene.add(fog);
   const flickers = [];
+  let theme = THEMES[0];
   function buildRoom(k) {
-    const r = data.rooms[k];
+    const r = data.rooms[k]; theme = THEMES[(last?.depth ?? 0) % THEMES.length];
     roomGroup.clear(); flickers.length = 0;
-    const mesh = new T.Mesh(voxGeo(`room-${k}`, r.mesh), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
+    const mesh = new T.Mesh(voxGeo(`room-${k}`, r.mesh), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, color: theme.tint ?? "#ffffff" }));
     mesh.scale.setScalar(0.25); mesh.position.set(SIZE / 2, -r.floor * 0.25, SIZE / 2); mesh.receiveShadow = true; mesh.castShadow = true; roomGroup.add(mesh);
     // torchlight from the room's own glowing voxels
-    for (const [x, y, z, col] of r.lights ?? []) { const l = new T.PointLight(new T.Color(col), 11, 8, 1.7); l.position.set(x * 0.25, (y - r.floor) * 0.25 + 0.2, z * 0.25); roomGroup.add(l); }
+    for (const [x, y, z, col] of r.lights ?? []) { const l = new T.PointLight(new T.Color(col).lerp(new T.Color(theme.light ?? col), 0.75), 11, 8, 1.7); l.position.set(x * 0.25, (y - r.floor) * 0.25 + 0.2, z * 0.25); roomGroup.add(l); }
     stickyAt = null;
     for (const p of r.props ?? []) {
       // pieces from the dungeon kit and the apocalypse set are textured meshes, not voxels
@@ -132,7 +134,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     // ravens circling over the graveyard
     ravens = [];
     if (k === "Graveyard") for (let i = 0; i < 5; i++) { const m = data.models.Raven, o = new T.Mesh(voxGeo("raven", m), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })); o.scale.setScalar(0.07); roomGroup.add(o); ravens.push({ o, a: i * 1.3, r: 3 + i * 0.9, y: 4 + i * 0.5, s: 0.35 + i * 0.06 }); }
-    { const out = k === "Graveyard"; hemi.intensity = out ? 0.5 : 0.35; hemi.color.setHex(out ? 0x8fb0e8 : 0xc9b89a); key.color.setHex(out ? 0xa9c4ff : 0xffcf98); key.intensity = out ? 2.4 : 1.5; gfx.sky.set(out ? NIGHT : DARK); scene.fog.color.setHex(out ? 0x0d1626 : 0x0b0810); fog.material.uniforms.k.value = out ? 0.2 : 0.1; embers.mesh.material.uniforms.col.value.set(out ? "#c8e68a" : "#ff9a4a").multiplyScalar(out ? 2 : 4); }
+    { const out = k === "Graveyard"; hemi.intensity = out ? 0.5 : 0.35; hemi.color.setHex(out ? 0x8fb0e8 : 0xc9b89a); key.color.setHex(out ? 0xa9c4ff : 0xffcf98); key.intensity = out ? 2.4 : 1.5; gfx.sky.set(out ? NIGHT : DARK); scene.fog.color.setHex(out ? 0x0d1626 : 0x0b0810); fog.material.uniforms.k.value = out ? 0.2 : 0.1; embers.mesh.material.uniforms.col.value.set(out ? "#c8e68a" : "#ff9a4a").multiplyScalar(out ? 2 : 4); if (theme.tint) { hemi.color.lerp(new T.Color(theme.tint), 0.7); key.color.lerp(new T.Color(theme.light), 0.55); scene.fog.color.set(theme.fog); embers.mesh.material.uniforms.col.value.set(theme.ember).multiplyScalar(theme.glow); } }
   }
 
   // ---- connection ----
@@ -191,6 +193,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
         mesh.scale.setScalar(1.6 / m.d[1]); mesh.rotation.y = Math.PI; g.add(mesh); b.c = { obj: g, ghost: mesh };
       }
       else if (kind === "draugr") { const gl = await glb("Draugr"), c = kayChar(gl, 3.4, null); c.acts = {}; for (const a of gl.animations) c.acts[a.name.replace(/^.*\|/, "")] = c.mixer.clipAction(a); b.c = c; }
+      else if (FOES[kind]?.mob) { await Promise.all([models.load(), models.loadMore()]); const [k, paint, size] = FOES[kind].mob, m = models.makeMob(k, paint, { size, boss: Boolean(FOES[kind].boss) }), g = new T.Group(); m.skin.userData.u.uHeat.value.set("#ff6a48").multiplyScalar(0.45); /* it's dark down here: white would drown the monster */ m.root.rotation.y = 0; g.add(m.root); b.c = { obj: g, mob: m }; }
       else { const F = FOES[kind]; b.c = kayChar(await glb(F.model), 1.7, F.gear); }
       if (!bodies.has(id)) return; b.g.add(b.c.obj);
     };
@@ -243,7 +246,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   function event(ev) {
     const b = bodies.get(ev.id);
     if (ev.e === "room") { banner(ev.name, ev.depth ? `Depth ${ev.depth + 1}` : ""); rec("creaky_door_short", null, { vol: 0.6 }); }
-    if (ev.e === "wave") banner(`Wave ${ev.n} of ${ev.of}`, "", 1600);
+    if (ev.e === "wave" && ev.of > 1) banner(`Wave ${ev.n} of ${ev.of}`, "", 1600);
     if (ev.e === "clear") { banner("Room cleared", "Everyone to the glowing way down", 2200); sfx?.play("win"); }
     if (ev.e === "rest") banner("A moment's rest", "Half your health back, and the vault's gold", 2600);
     if (ev.e === "hit" && b) { b.hit = 0.15; const p = b.g.position; popText(p.x, p.z, String(ev.dmg), ev.crit ? "crit" : ev.by === myId ? "mine" : ""); if (ev.by === myId) rec(Math.random() < 0.5 ? "sword_slice" : "punch_2", "chip", { vol: 0.6, rate: 0.9 + Math.random() * 0.2 }); }
@@ -256,8 +259,10 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     if (ev.e === "loot") lootToast(ev);
     if (ev.e === "buy") { const n = h("div", { class: "cc-loot rare" }, h("b", { text: `${ev.id === myId ? "You" : name(ev.id)} bought ${SHOP[ev.item]?.name ?? "something"}` }), h("span", { text: SHOP[ev.item]?.text ?? "" })); toasts.append(n); setTimeout(() => n.remove(), 3500); if (ev.id === myId) sfx?.play("chip"); }
     if (ev.e === "wind2") { banner(ev.id === myId ? "Second Wind!" : `${name(ev.id)} gets a Second Wind`, "", 1800); sfx?.play("win"); }
-    if (ev.e === "wind" && b) b.wind = performance.now() + ev.ms;
+    if (ev.e === "wind" && b) { b.wind = performance.now() + ev.ms; b.windMs = ev.ms; }
+    if (ev.e === "tele" && b) { b.wind = performance.now() + ev.ms; b.windMs = ev.ms; }
     if (ev.e === "tele") ring(ev.x, ev.z, ev.r, 0xff3030, ev.ms / 1000, true);
+    if (ev.e === "zap") { const g = new T.BufferGeometry().setFromPoints([0, .25, .5, .75, 1].map(k => new T.Vector3(ev.a[0] + (ev.b[0] - ev.a[0]) * k + (k % 1 ? Math.random() - .5 : 0) * .4, .9 + Math.random() * .3, ev.a[1] + (ev.b[1] - ev.a[1]) * k + (k % 1 ? Math.random() - .5 : 0) * .4))), o = new T.Line(g, new T.LineBasicMaterial({ color: 0x9fe0ff, transparent: true })); scene.add(o); fx.push({ o, life: 0.22, max: 0.22 }); }
     if (ev.e === "slam") { ring(ev.x, ev.z, ev.r, 0xffa040, 0.4); shake = 0.4; sfx?.play("rack"); }
     if (ev.e === "nova") ring(ev.x, ev.z, ev.r, 0x9fe4ff, 0.5);
     if (ev.e === "boom") ring(ev.x, ev.z, ev.r, 0x7fd4ff, 0.3);
@@ -414,7 +419,7 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
       b.g.position.set(x, 0, z); b.g.rotation.y = face + Math.PI; // the models face +z; a facing of 0 means -z
       const row = b.row, c = b.c;
       // health bars face the camera
-      const hp = row ? (b.kind === "hero" ? row[4] / row[5] : row[5] / row[6]) : 1, tall = b.kind === "draugr" ? 3.8 : 2.2;
+      const hp = row ? (b.kind === "hero" ? row[4] / row[5] : row[5] / row[6]) : 1, tall = b.kind === "draugr" ? 3.8 : b.c?.mob ? b.c.mob.top + 0.5 : 2.2;
       b.hpBar.scale.x = Math.max(0.001, hp); b.hpBar.position.set(x - (1 - hp) * 0.45, tall, z); b.hpBack.position.set(x, tall, z);
       b.hpBar.quaternion.copy(camera.quaternion); b.hpBack.quaternion.copy(camera.quaternion);
       const hideBar = (b.kind !== "hero" && (row?.[7] === "dead" || row?.[7] === "rise")) || (b.kind === "hero" && row?.[6]);
@@ -447,6 +452,12 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
         if (st === "dead") { const k = Math.min(1, (nowP - (b.dead ?? nowP)) / 600); gm.material.opacity = 0.62 * (1 - k); gm.position.y = 0.4 + k * 1.2; }
         else if (st === "rise") { const k = Math.min(1, (nowP - (b.rise ?? nowP)) / 1100); gm.material.opacity = 0.62 * k; gm.position.y = 0.4; }
         else { gm.material.opacity = 0.45 + Math.sin(nowP / 160) * 0.15; gm.position.y = 0.4 + Math.sin(nowP / 300 + b.id) * 0.15; gm.rotation.x = b.wind > nowP ? -0.4 : 0; }
+      } else if (c.mob) {
+        const st = row?.[7], m = c.mob, w = b.wind > nowP ? 1 - (b.wind - nowP) / Math.max(1, b.windMs ?? 600) : 0; if (b.wasWind && !w) b.bite = 1; b.wasWind = w > 0; b.bite = Math.max(0, (b.bite ?? 0) - dt * 4);
+        const up = st === "rise" ? Math.min(1, (nowP - (b.rise ?? nowP)) / 900) : 1, gone = st === "dead" ? Math.min(1, (nowP - (b.dead ?? nowP)) / 550) : 0; m.skin.userData.u.uDie.value = gone; m.root.visible = gone < 1; m.root.position.y = (up - 1) * m.top;
+        models.poseMob(m, { t: nowP / 1000 + b.id, go: Math.min(1, b.spd / 1.5), wind: w, bite: b.bite, hit: Math.max(0, b.hit) * 3 });
+        // a short blink, and then none for a moment, so a boss everybody is hitting keeps its colors
+        if (b.hit > 0 && nowP > (b.blinkAt ?? 0)) { b.blink = nowP; b.blinkAt = nowP + 420; } m.skin.userData.u.uFlash.value = Math.max(0, 0.3 - (nowP - (b.blink ?? -1e4)) / 300);
       } else if (b.kind === "draugr") {
         const st = row?.[7];
         play(c, st === "dead" ? "Death" : st === "wind" ? "Attack" : st === "rise" ? "Scream" : b.spd > 0.4 ? "Run" : "Idle", { once: st === "dead" || st === "wind", speed: st === "wind" ? 1.2 : 1 });
@@ -459,9 +470,10 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
         else play(c, "Skeletons_Taunt");
       }
       // a flash of red when hit
-      if (b.hit > 0) { b.hit -= dt; c.obj.traverse(o => { if (o.isMesh && o.material?.emissive) { o.material.emissive.setHex(b.hit > 0 ? 0x661111 : 0x000000); } }); }
+      if (b.hit > 0 && c.mob) b.hit -= dt; else if (b.hit > 0) { b.hit -= dt; c.obj.traverse(o => { if (o.isMesh && o.material?.emissive) { o.material.emissive.setHex(b.hit > 0 ? 0x661111 : 0x000000); } }); }
       c.mixer?.update(dt);
     }
+    models.env.time.value = nowP / 1000 % 1000;
     // the way down, once a room is clear
     exitMark.visible = Boolean(last?.exit);
     if (last?.exit) { exitMark.position.set(last.exit[0], 0.04, last.exit[1]); exitMark.rotation.z += dt; exitMark.material.opacity = 0.55 + Math.sin(nowP / 200) * 0.25; exitBeam.position.set(last.exit[0], 1.5, last.exit[1]); }
@@ -486,15 +498,15 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
     if (last) {
       coinsEl.textContent = String(last.coins);
       const left = Math.max(0, Math.ceil((last.start - t) / 1000));
-      info.textContent = `${data?.rooms[last.room]?.name ?? ""}${last.depth ? ` · Depth ${last.depth + 1}` : ""}${last.waves ? ` · Wave ${Math.max(1, last.wave)}/${last.waves}` : ""} · ${last.kills} slain`;
+      info.textContent = `${data?.rooms[last.room]?.name ?? ""}${last.depth ? `, ${THEMES[last.depth % THEMES.length].name}${last.depth >= THEMES.length ? ` ${last.depth + 1}` : ""}` : ""}${last.waves ? ` · Wave ${Math.max(1, last.wave)}/${last.waves}` : ""} · ${last.kills} slain`;
       if (!ended && !descending) {
         if (t < last.start) { center.className = "cc-center"; center.textContent = left ? `The crawl begins in ${left}` : ""; }
         else if (me?.downed) { center.className = "cc-center"; center.textContent = me.revive > 0 ? `Being revived… ${Math.round((me.revive / REVIVE_S) * 100)}%` : "You're down. An ally can pick you up."; }
         else if (last.phase === "clear") { center.className = "cc-center"; center.textContent = last.hold > 0 ? "Heading down…" : "Room cleared: everyone to the glowing light"; }
         else center.textContent = "";
       }
-      const bossRow = last.fs.find(f => f[1] === "draugr" && f[7] !== "dead");
-      boss.className = "cc-boss" + (bossRow ? " on" : ""); if (bossRow) boss.style.setProperty("--hp", String(Math.max(0, bossRow[5] / bossRow[6])));
+      const bossRow = last.fs.find(f => FOES[f[1]]?.boss && f[7] !== "dead");
+      boss.className = "cc-boss" + (bossRow ? " on" : ""); if (bossRow && boss.dataset.name !== FOES[bossRow[1]].name) boss.dataset.name = FOES[bossRow[1]].name; if (bossRow) boss.style.setProperty("--hp", String(Math.max(0, bossRow[5] / bossRow[6])));
     }
     if (my && me) {
       const C = CLASSES[me.cls]; cdSpec.textContent = C ? C.spec.name : "";

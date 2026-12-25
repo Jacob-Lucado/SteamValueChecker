@@ -3,7 +3,9 @@
 // This browser runs your bean (moving, jumping, diving, landing) and tells the server where you are and which tiles you stood
 // on. The server owns the ice and the bots, so everyone sees the same holes open at the same moment.
 import * as T from "./three-0.187-full.js";
-import { makeGfx, makeSun, makeWater, makeMotes, detail } from "./gfx.js";
+import * as models from "./stickart.js";
+import { ARENAS, HOLD, TILE, boardOf } from "./icemap.js";
+import { makeMist, makeGfx, makeSun, makeWater, makeMotes, detail } from "./gfx.js";
 
 const SQ3 = Math.sqrt(3), SIZE = 1.0, TILE_H = 0.5;
 const RUN = 6.2, ACCEL = 38, AIR = 0.55, JUMP_V = 8.4, GRAV = 24, DIVE_V = 11.5, DIVE_UP = 3.2, DIVE_REST = 0.55;
@@ -18,16 +20,25 @@ function xzToHex(x, z) {
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// how each arena looks: the sky and the light, what's down below, the tiles, and what stands round the edge
+const LOOKS = {
+  ice: { fog: ["#bfe0ff", 60, 230], hemi: ["#cfe6ff", "#4b7fc0", 0.35], sun: ["#ffe2b8", 4, [22, 24, 14]], sky: { top: "#1552b8", mid: "#5fa8f0", low: "#ffe0c4", floor: "#7fb4dd", sun: [22, 14, 14], sunColor: "#ffdca8", clouds: 0.55 }, expo: 1.2, env: 0.8, sat: 1.14, shafts: 0.3, motes: { color: "#ffffff", hot: 1, size: 0.07, count: 700, fall: 1.1, drift: 0.7 }, tile: ["#86d4f5", "#3f9fe0", "#eafaff", "#e9fbff"], mat: { roughness: 0.16, clearcoat: 1, emissive: 0x1c78c0, emissiveIntensity: 0.22 }, label: "ICE" },
+  lava: { fog: ["#5a2418", 40, 190], hemi: ["#ffd0b0", "#ff7a3a", 1.5], sun: ["#ffc08a", 3.4, [18, 24, -10]], sky: { top: "#160a14", mid: "#5c1f1c", low: "#ff7a2a", floor: "#3a120a", sun: [18, 12, -10], sunColor: "#ff9a4a", clouds: 0.7 }, expo: 1.3, env: 0.9, sat: 1.12, motes: { color: "#ff8a3a", hot: 3.4, size: 0.06, count: 700, fall: -1.4, drift: 0.9 }, tile: ["#8a7f86", "#5f4a50", "#ff8a3a", "#a89aa0"], thick: "#3b343f", mat: { roughness: 0.6, clearcoat: 0.2, emissive: 0x401004, emissiveIntensity: 0.5 }, below: "lava", ground: ["#4a3a3c", 0.95], wall: "#8a4a38", props: [["spire", 9, 2.4], ["rocks_red", 18, 2.4], ["tree_dead", 10, 2]], paint: { spire: "#6a5560" }, label: "DECK" },
+  candy: { fog: ["#ffd3e4", 60, 220], hemi: ["#fff0f6", "#e88ab4", 0.5], sun: ["#fff0dc", 3.8, [20, 24, 12]], sky: { top: "#ff8fc4", mid: "#ffc6de", low: "#fff2dd", floor: "#f3a8c8", sun: [20, 14, 12], sunColor: "#fff0d0", clouds: 0.6 }, expo: 1.08, env: 0.7, sat: 1.12, motes: { color: "#ffffff", hot: 1, size: 0.06, count: 360, fall: 0.5, drift: 0.8 }, tile: ["#e3a85a", "#b9743a", "#fff0d0", "#5a2f18"], spring: "#ff3f86", mat: { roughness: 0.75, clearcoat: 0.12, emissive: 0x3a1c08, emissiveIntensity: 0.12 }, below: ["#f3e4d2", "#fffaf0"], ground: ["#ff9ec4", 0.55], wall: "#d86a98", props: [["lolly", 16, 3.4], ["gumdrops", 14, 2.8], ["cane", 12, 3], ["gifts", 6, 2.4]], paint: { lolly: ["#ff4f8b", "#4fc3ff", "#8fe04a"], gumdrops: ["#ff5f8f", "#ffb52a", "#6fdc6a"] }, label: "SHELF" },
+  neon: { fog: ["#140c34", 40, 200], hemi: ["#d8d0ff", "#ff7ac8", 1.5], sun: ["#efe8ff", 4.2, [-16, 26, 10]], sky: { top: "#05041a", mid: "#1c1352", low: "#b0246e", floor: "#0a0820", sun: [-16, 8, 10], sunColor: "#ff5fc0", clouds: 0.25 }, expo: 1.35, env: 1.1, sat: 1.2, motes: { color: "#ff4fd0", hot: 3, size: 0.05, count: 500, fall: -0.7, drift: 0.4 }, tile: ["#38b8e8", "#c85af0", "#ffffff", "#0c0a26"], thick: "#ffb52a", mat: { roughness: 0.2, clearcoat: 1, emissive: 0x3a2a9a, emissiveIntensity: 0.18 }, below: "void", ground: ["#17132e", 0.35], wall: "#2a1a5c", props: [["sign", 14, 3.2], ["monolith", 16, 3.6], ["crystals", 10, 2.6]], paint: { sign: ["#ff3fa8", "#27e0ff", "#b8ff3a"], crystals: ["#27e0ff", "#ff4fa3"] }, label: "LAYER" },
+  cloud: { fog: ["#cfe2ff", 70, 260], hemi: ["#ffffff", "#9cc0ff", 0.5], sun: ["#fff0d0", 4.2, [16, 26, 12]], sky: { top: "#2f74e0", mid: "#8fbfff", low: "#fff0d4", floor: "#cfe0fb", sun: [16, 14, 12], sunColor: "#fff0c8", clouds: 0.8 }, expo: 1.08, env: 0.75, sat: 1.12, shafts: 0.3, motes: { color: "#ffffff", hot: 1, size: 0.08, count: 320, fall: 0.15, drift: 1 }, tile: ["#f4ead2", "#cdd6ee", "#ffffff", "#ffd97a"], thick: "#d8a84a", mat: { roughness: 0.3, clearcoat: 0.6, emissive: 0x6a5a30, emissiveIntensity: 0.08 }, below: "clouds", open: 1, props: [["pillar", 14, 3.4], ["cloudpuff", 26, 3.6], ["crystals", 8, 2.4]], paint: { crystals: ["#ffe08a", "#8fd0ff"] }, label: "ISLAND" },
+  pond: { fog: ["#bfe4c4", 50, 200], hemi: ["#e4ffd8", "#3f7a4a", 0.5], sun: ["#fff2c8", 3.8, [-18, 22, 12]], sky: { top: "#3f8fd0", mid: "#a8dcd8", low: "#f6f2cc", floor: "#4a7a4a", sun: [-18, 14, 12], sunColor: "#fff0b8", clouds: 0.5 }, expo: 1.14, env: 0.65, sat: 1.14, shafts: 0.3, motes: { color: "#f4ffb0", hot: 2.2, size: 0.05, count: 420, fall: -0.1, drift: 0.9 }, tile: ["#6fc25a", "#3f9a5c", "#e4ffb0", "#a4e078"], thick: "#2f7a3a", spring: "#ff7fb8", mat: { roughness: 0.5, clearcoat: 0.5, emissive: 0x103a10, emissiveIntensity: 0.2 }, below: ["#0c3a34", "#3f9a7a"], ground: ["#6a9a4a", 0.95], wall: "#8aa870", props: [["tree_cherry", 12, 2.4], ["tree_oak", 12, 2.2], ["shroom_big", 10, 1.8], ["lantern", 10, 2], ["rocks", 14, 2]], paint: { tree_cherry: ["#ff9fc6", "#ffb8d6"], shroom_big: ["#d8432f", "#e08a2a"], lantern: ["#ff5a3a"] }, label: "PADS" }
+};
 export function mountIce(host, { h, getGame, clock, report, sfx }) {
   const g0 = getGame();
-  const LAYERS = g0?.layers ?? 4, RADIUS = g0?.radius ?? 7, GAP = g0?.gap ?? 7, FALL_MS = g0?.fallMs ?? 1000;
+  const LAYERS = g0?.layers ?? 4, RADIUS = g0?.radius ?? 7, GAP = g0?.gap ?? 7, arena = ARENAS[g0?.arena] ?? ARENAS[0], LOOK = LOOKS[arena.id], board = boardOf(g0?.arena ?? 0, g0?.seed ?? 0, RADIUS), snowy = arena.id === "ice";
   const layerY = l => -l * GAP, topY = l => layerY(l) + TILE_H / 2, WATER = layerY(LAYERS - 1) - 7;
   const onBoard = (q, r) => Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r)) <= RADIUS;
   const startAt = g0?.startAt ?? clock() + 3000;
 
   // ---------- page bits ----------
   const canvas = document.createElement("canvas"); canvas.className = "rr-canvas";
-  const layerEl = h("b", { class: "ib-chip", text: `ICE 1 / ${LAYERS}` }), aliveEl = h("b", { class: "ib-chip", text: "👥 –" }), timeEl = h("b", { class: "ib-chip ib-time", text: "0:00" });
+  const layerEl = h("b", { class: "ib-chip", text: `${LOOK.label} 1 / ${LAYERS}` }), aliveEl = h("b", { class: "ib-chip", text: "👥 –" }), timeEl = h("b", { class: "ib-chip ib-time", text: "0:00" });
   const big = h("div", { class: "ib-big" }), feed = h("div", { class: "ib-feed" }), banner = h("div", { class: "ib-banner", hidden: true });
   const coarse = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
   const stick = h("div", { class: "ib-stick" }, h("div", { class: "ib-knob" }));
@@ -47,21 +58,35 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(55, 1, 0.1, 600);
 
-  scene.fog = new T.Fog(0xbfe0ff, 60, 230);
-  scene.add(new T.HemisphereLight(0xcfe6ff, 0x4b7fc0, 0.35));
-  const sun = makeSun(scene, { color: 0xffe2b8, power: 4, from: [22, 24, 14], size: 20, far: 100 });
-  const gfx = makeGfx(renderer, scene, camera, { sky: { top: "#1552b8", mid: "#5fa8f0", low: "#ffe0c4", floor: "#7fb4dd", sun: [22, 14, 14], sunColor: "#ffdca8", clouds: 0.55 }, env: 0.8, expo: 1.2, lift: [0, 0.006, 0.03], gain: [1, 1, 1.02], sat: 1.14, shafts: 0.3, ao: { reach: 0.7, power: 1.5 }, dof: 0.16 }), motes = makeMotes(scene, { color: "#ffffff", hot: 1, size: 0.07, count: 700, box: [46, 30, 46], fall: 1.1, drift: 0.7, soft: 0.8 });
+  scene.fog = new T.Fog(...LOOK.fog);
+  scene.add(new T.HemisphereLight(...LOOK.hemi));
+  const sun = makeSun(scene, { color: LOOK.sun[0], power: LOOK.sun[1], from: LOOK.sun[2], size: 20, far: 100 });
+  const gfx = makeGfx(renderer, scene, camera, { sky: LOOK.sky, env: LOOK.env, expo: LOOK.expo, lift: snowy ? [0, 0.006, 0.03] : [0, 0, 0], gain: snowy ? [1, 1, 1.02] : [1, 1, 1], sat: LOOK.sat, shafts: LOOK.shafts ?? 0, ao: { reach: 0.7, power: 1.5 }, dof: 0.16 }), motes = makeMotes(scene, { ...LOOK.motes, box: [46, 30, 46], soft: 0.8 });
 
+  const toys = {}; let destroyed = false;
   // water far below
-  const water = makeWater(gfx.sky, { size: 240, deep: "#04283f", shallow: "#1b8fb0", scale: 0.45, foam: 0.25 }); water.position.y = WATER; scene.add(water);
+  const wet = !LOOK.below || Array.isArray(LOOK.below), water = wet ? makeWater(gfx.sky, { size: 240, deep: LOOK.below?.[0] ?? "#04283f", shallow: LOOK.below?.[1] ?? "#1b8fb0", scale: 0.45, foam: arena.id === "pond" ? 0.05 : 0.25 }) : makeMist({ lava: { size: 240, color: "#ffb03a", dark: "#8a1604", scale: 0.16, glow: 3.2 }, void: { size: 300, color: "#c02fb0", dark: "#0a0626", scale: 0.05, glow: 0.8 }, clouds: { size: 700, color: "#ffffff", dark: "#8fb4ee", scale: 0.03, glow: 0.3 } }[LOOK.below]); water.position.y = WATER; scene.add(water);
 
+  // the other arenas: the same bowl in other colors, with that place's own things standing round it
+  if (!snowy) {
+    const R0 = RADIUS * 2.2 + 3;
+    if (!LOOK.open) {
+      const gm = detail(new T.MeshStandardMaterial({ color: LOOK.ground[0], roughness: LOOK.ground[1] }), { scale: 0.7, bump: 1.6, tint: 0.2 }), sh = new T.Mesh(new T.RingGeometry(R0, 120, 64), gm); sh.rotation.x = -Math.PI / 2; sh.position.y = 1.2; sh.receiveShadow = true; scene.add(sh);
+      const wl = new T.Mesh(new T.CylinderGeometry(R0, R0, layerY(LAYERS - 1) - WATER + 1.2 + 24, 48, 1, true), detail(new T.MeshStandardMaterial({ color: LOOK.wall, roughness: 0.7, side: T.BackSide }), { scale: 0.45, bump: 2.4, tint: 0.35 })); wl.position.y = 1.2 - (layerY(LAYERS - 1) - WATER + 1.2 + 24) / 2; scene.add(wl);
+    }
+    Promise.all([models.load(), models.loadMore()]).then(() => {
+      if (destroyed) return; let q = (g0?.seed ?? 5) >>> 0; const rr = () => (q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296;
+      for (const [k, n, s] of LOOK.props) for (let i = 0; i < n; i++) { const a = rr() * 6.283, d = R0 + 3 + rr() * (LOOK.open ? 26 : 30), pc = LOOK.paint?.[k], c = Array.isArray(pc) ? pc[i % pc.length] : pc ?? "#ffffff", m = new T.Mesh(models.geo(k), (toys[c] ??= models.toy(c))), z = s * (0.75 + rr() * 0.6); m.scale.setScalar(z); m.position.set(Math.cos(a) * d, LOOK.open ? -rr() * 22 - 1 : 1.1, Math.sin(a) * d); m.rotation.y = rr() * 6.283; m.castShadow = m.receiveShadow = d < R0 + 14; scene.add(m); }
+    }).catch(e => console.error("[ice]", e));
+  }
   // snowy ground, mountains, pines and a candy arch around the arena
+  const rnd = (() => { let a = (g0?.seed ?? 7) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+  if (snowy) {
   const snowMat = detail(new T.MeshStandardMaterial({ color: 0xeaf3ff, roughness: 0.8 }), { scale: 0.9, bump: 1.5, tint: 0.08 });
   const rim = new T.Mesh(new T.CylinderGeometry(70, 90, 26, 48, 1, true), snowMat); rim.position.y = WATER - 2; scene.add(rim);
   const shelf = new T.Mesh(new T.RingGeometry(RADIUS * 2.2 + 3, 90, 64), snowMat); shelf.rotation.x = -Math.PI / 2; shelf.position.y = 1.2; shelf.receiveShadow = true; scene.add(shelf);
   const wall = new T.Mesh(new T.CylinderGeometry(RADIUS * 2.2 + 3, RADIUS * 2.2 + 3, layerY(LAYERS - 1) - WATER + 1.2 + 4, 48, 1, true), detail(new T.MeshPhysicalMaterial({ color: 0x7fc4ea, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2, side: T.BackSide }), { scale: 0.55, bump: 2.2, tint: 0.35, rough: 0.3 }));
   wall.position.y = (1.2 + WATER) / 2; scene.add(wall);
-  const rnd = (() => { let a = (g0?.seed ?? 7) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
   // mountains: cones pushed in and out until they look like rock, with snow lying wherever it's flat enough
   const rockMat = detail(new T.MeshStandardMaterial({ color: 0x6c7f9c, roughness: 0.95, flatShading: true }), { scale: 0.22, bump: 1.6, tint: 0.3, snow: 0.72 });
   const peak = (w, hh) => { const g = new T.ConeGeometry(w, hh, 26, 12), p = g.attributes.position, s = rnd() * 99; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), a = Math.atan2(z, x), t = 0.5 - y / hh, f = 1 + (Math.sin(a * 3 + s) * 0.18 + Math.sin(a * 7 + s * 2 + y * 0.3) * 0.12 + Math.sin(a * 13 + y * 0.7 + s) * 0.07) * Math.min(1, t * 2.4); p.setXYZ(k, x * f, y + Math.sin(a * 5 + s + t * 9) * hh * 0.035 * t, z * f); } g.computeVertexNormals(); return g; };
@@ -82,23 +107,27 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
     cols.forEach((c, i) => { const t = new T.Mesh(new T.TorusGeometry(15 - i * 0.9, 0.48, 18, 72, Math.PI), new T.MeshPhysicalMaterial({ color: c, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 })); arch.add(t); });
     arch.position.set(0, 1, -(RADIUS * 2.2 + 12)); scene.add(arch);
   }
+  }
   // ---------- the ice ----------
   // a hexagon with its edges rounded off, so every tile catches the sun
   function hexGeo(rad, hh) { const b = Math.min(0.09, hh * 0.3), s = new T.Shape(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 2, r = rad - b; s[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: hh - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -hh / 2 + b, 0); return g; }
   const cells = [];
   for (let q = -RADIUS; q <= RADIUS; q++) for (let r = -RADIUS; r <= RADIUS; r++) if (onBoard(q, r)) cells.push([q, r]);
   const iceGeo = hexGeo(SIZE * 0.97, TILE_H), capGeo = new T.CylinderGeometry(SIZE * 0.8, SIZE * 0.88, 0.06, 6);
-  const iceMat = detail(new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0x1c78c0, emissiveIntensity: 0.22, envMapIntensity: 1.4 }), { scale: 1.6, bump: 0.7, tint: 0.35, rough: 0.12, key: "ice" });
+  const iceMat = detail(new T.MeshPhysicalMaterial({ color: 0xffffff, clearcoatRoughness: 0.05, envMapIntensity: snowy ? 1.4 : 1, ...LOOK.mat }), { scale: 1.6, bump: 0.7, tint: 0.35, rough: 0.12, key: "ice" });
   const capMat2 = detail(new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, transparent: true, opacity: 0.55, depthWrite: false }), { scale: 4, bump: 0.9, tint: 0.1 });
-  const BASE = new T.Color(0x86d4f5), DEEP = new T.Color(0x3f9fe0), CRACK = new T.Color(0xeafaff), CAP = new T.Color(0xe9fbff);
+  const [BASE, DEEP, CRACK, CAP] = LOOK.tile.map(c => new T.Color(c)), THICK = new T.Color(LOOK.thick ?? "#6f7f96"), SPRING = new T.Color(LOOK.spring ?? "#ffd34a"), NONE = new T.Matrix4().makeScale(0, 0, 0);
+  const coils = [], coilM = new T.MeshStandardMaterial({ color: SPRING, emissive: SPRING, emissiveIntensity: 0.9, roughness: 0.3 }), coilG = [new T.TorusGeometry(0.62, 0.09, 10, 28).rotateX(Math.PI / 2), new T.SphereGeometry(0.42, 24, 14, 0, 6.283, 0, 1.5).scale(1, 0.75, 1)];
   const floors = [], tileOf = new Map(); // "l:q:r" -> { l, i, x, z, state, t }
   for (let l = 0; l < LAYERS; l++) {
     const m = new T.InstancedMesh(iceGeo, iceMat, cells.length), cap = new T.InstancedMesh(capGeo, capMat2, cells.length);
     m.castShadow = true; m.receiveShadow = true; cap.receiveShadow = true;
     const tint = BASE.clone().lerp(DEEP, l / Math.max(1, LAYERS - 1));
     cells.forEach(([q, r], i) => {
-      const [x, z] = hexToXZ(q, r), t = { l, i, q, r, x, z, crackAt: null, gone: false, tint: tint.clone().offsetHSL(0, 0, (rnd() - 0.5) * 0.05) };
+      const kind = board(l, q, r); if (!kind) { m.setMatrixAt(i, NONE); cap.setMatrixAt(i, NONE); m.setColorAt(i, BASE); cap.setColorAt(i, CAP); return; }
+      const [x, z] = hexToXZ(q, r), t = { l, i, q, r, x, z, kind, hold: HOLD[kind], crackAt: null, gone: false, tint: (kind === TILE.thick ? THICK : kind === TILE.spring ? SPRING : tint).clone().offsetHSL(arena.id === "neon" && (q + r * 2) % 3 === 0 ? 0.2 : 0, 0, (rnd() - 0.5) * 0.05) };
       tileOf.set(`${l}:${q}:${r}`, t);
+      if (kind === TILE.spring) { t.coil = new T.Group(); for (const g of coilG) { const c = new T.Mesh(g, coilM); c.castShadow = true; t.coil.add(c); } t.coil.position.set(x, topY(l) + 0.02, z); scene.add(t.coil); coils.push(t); }
       m.setColorAt(i, t.tint); cap.setColorAt(i, CAP);
     });
     floors.push({ m, cap }); scene.add(m, cap);
@@ -108,11 +137,12 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
     let y = layerY(t.l), sx = 1, rx = 0, rz = 0, dx = 0, dz = 0;
     if (t.crackAt !== null) {
       const age = now - t.crackAt;
-      if (age >= FALL_MS) { const f = (age - FALL_MS) / 1000; y -= 9 * f * f + f * 2; rx = f * 2.2 * (t.i % 2 ? 1 : -1); rz = f * 1.6; sx = Math.max(0, 1 - f * 1.1); }
-      else { const k = age / FALL_MS, j = 0.02 + k * 0.06; dx = Math.sin(now * 0.09 + t.i) * j; dz = Math.cos(now * 0.11 + t.i) * j; y -= k * 0.06; }
+      if (age >= t.hold) { const f = (age - t.hold) / 1000; y -= 9 * f * f + f * 2; rx = f * 2.2 * (t.i % 2 ? 1 : -1); rz = f * 1.6; sx = Math.max(0, 1 - f * 1.1); }
+      else { const k = age / t.hold, j = 0.02 + k * 0.06; dx = Math.sin(now * 0.09 + t.i) * j; dz = Math.cos(now * 0.11 + t.i) * j; y -= k * 0.06; }
       if (sx <= 0.001) t.gone = true;
     }
     E.set(rx, 0, rz); Q.setFromEuler(E); V.set(t.x + dx, y, t.z + dz); S1.set(sx, sx, sx);
+    if (t.coil) { t.coil.position.y = y + TILE_H / 2 + 0.02; t.coil.visible = !t.gone; }
     M.compose(V, Q, S1); floors[t.l].m.setMatrixAt(t.i, M);
     V.y += TILE_H / 2 + 0.01; M.compose(V, Q, S1); floors[t.l].cap.setMatrixAt(t.i, M);
   }
@@ -127,7 +157,7 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
     floors[t.l].m.setColorAt(t.i, CRACK); floors[t.l].m.instanceColor.needsUpdate = true;
     if (fresh && (mine || Math.hypot(t.x - me.x, t.z - me.z) < 9) && performance.now() - lastCrackSound > 70) { lastCrackSound = performance.now(); sfx?.sample(mine ? "glass_ping_small" : "crunch_quick", { vol: mine ? 0.35 : 0.18, rate: 0.9 + Math.random() * 0.35 }); }
   }
-  const solid = (l, q, r, now) => { const t = tileOf.get(`${l}:${q}:${r}`); return Boolean(t) && (t.crackAt === null || now < t.crackAt + FALL_MS); };
+  const solid = (l, q, r, now) => { const t = tileOf.get(`${l}:${q}:${r}`); return Boolean(t) && (t.crackAt === null || now < t.crackAt + t.hold); };
 
   // ---------- beans ----------
   function nameTag(text, mine) {
@@ -173,7 +203,7 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
     const n = 26, pos = new Float32Array(n * 3), vel = [];
     for (let i = 0; i < n; i++) { pos[i * 3] = x; pos[i * 3 + 1] = WATER; pos[i * 3 + 2] = z; const a = Math.random() * 6.28, s = 1.5 + Math.random() * 3; vel.push([Math.cos(a) * s, 5 + Math.random() * 6, Math.sin(a) * s]); }
     const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(pos, 3));
-    const p = new T.Points(geo, new T.PointsMaterial({ color: 0xe8fbff, size: 0.35, transparent: true, opacity: 1, depthWrite: false })); scene.add(p);
+    const p = new T.Points(geo, new T.PointsMaterial({ color: { lava: "#ff8a2a", neon: "#ff4fd0", candy: "#fff6ea" }[arena.id] ?? "#e8fbff", size: 0.35, transparent: true, opacity: 1, depthWrite: false })); scene.add(p);
     const ring = new T.Mesh(new T.RingGeometry(0.3, 0.5, 32), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: T.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(x, WATER + 0.05, z); scene.add(ring);
     splashes.push({ p, pos, vel, ring, t: 0 });
@@ -247,7 +277,7 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
     const won = winner?.me && !winner.out;
     banner.hidden = false;
     banner.replaceChildren(h("div", { class: "ib-btitle", text: won ? "🏆 Last one standing!" : winner && !winner.out ? `${winner.name} wins!` : "Everyone fell in!" }),
-      me.spectator ? null : h("div", { class: "ib-bsub", text: won ? "You outlasted everyone on the ice." : `You came ${ordinal(place)} of ${ranked.length}.` }));
+      me.spectator ? null : h("div", { class: "ib-bsub", text: won ? "You outlasted everyone." : `You came ${ordinal(place)} of ${ranked.length}.` }));
     sfx?.play(won ? "win" : "lose");
   }
   const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
@@ -293,7 +323,7 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
       if (py >= top - 0.05 && me.y <= top && me.vy <= 0 && solid(l, q, r, now)) {
         me.y = top; me.vy = 0; me.ground = true;
         if (!wasGround && py - top > 1.5) sfx?.sample("splat_quick", { vol: 0.2, rate: 1.4 });
-        if (me.layer !== l) { me.layer = l; layerEl.textContent = `ICE ${l + 1} / ${LAYERS}`; }
+        if (me.layer !== l) { me.layer = l; layerEl.textContent = `${LOOK.label} ${l + 1} / ${LAYERS}`; }
         break;
       }
     }
@@ -301,12 +331,12 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
     // standing on a tile cracks it, right away here, and the server hears about it in the next report
     if (me.ground && started) {
       const t = tileOf.get(`${me.layer}:${q}:${r}`);
-      if (t && t.crackAt === null) { crackTile(t, now, true); me.pend.push([me.layer, q, r]); }
+      if (t && t.crackAt === null) { crackTile(t, now, true); me.pend.push([me.layer, q, r]); if (t.kind === TILE.spring && me.layer) { me.vy = Math.sqrt(2 * GRAV * (GAP + 1.6)); me.ground = false; me.coyote = 0; me.y += 0.06; me.dive = 0; sfx?.sample("pop_2", { vol: 0.6, rate: 0.7 }); sfx?.sample("whoosh_1", { vol: 0.35, rate: 1.3 }); } }
     }
     if (me.y < WATER + 0.2) {
       me.out = true; splash(me.x, me.z); sfx?.sample("splash_quick", { vol: 0.6 });
       report({ type: "ti-out", x: me.x, y: me.y, z: me.z, cells: me.pend.splice(0) });
-      big.textContent = "SPLASH!"; big.className = "ib-big show out"; setTimeout(() => { if (!endShown) { big.className = "ib-big"; } }, 1600);
+      big.textContent = arena.word; big.className = "ib-big show out"; setTimeout(() => { if (!endShown) { big.className = "ib-big"; } }, 1600);
       setTimeout(() => { if (me.b) me.b.grp.visible = false; }, 300);
       return;
     }
@@ -317,7 +347,7 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
   }
 
   // ---------- loop ----------
-  let raf = 0, last = performance.now(), destroyed = false, lastSync = 0, count = -1, wind = null;
+  let raf = 0, last = performance.now(), lastSync = 0, count = -1, wind = null;
   function resize() { const w = host.clientWidth || 800, hgt = host.clientHeight || 500; renderer.setSize(w, hgt, false); camera.aspect = w / hgt; camera.updateProjectionMatrix(); }
   const ro = new ResizeObserver(resize); ro.observe(host); resize();
   sfx?.preload?.(["glass_ping_small", "crunch_quick", "splash_quick", "whoosh_1", "pop_2", "splat_quick", "xylophone_chime_quick"]);
@@ -336,7 +366,7 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
       count = left;
       if (left > 0 && left <= 3) { big.textContent = String(left); big.className = "ib-big show"; sfx?.sample("xylophone_chime_quick", { vol: 0.35, rate: 0.8 }); }
       else if (left === 0) { big.textContent = "GO!"; big.className = "ib-big show go"; sfx?.sample("xylophone_chime_quick", { vol: 0.45, rate: 1.3 }); setTimeout(() => { if (!me.out && !endShown) big.className = "ib-big"; }, 900); }
-      else if (left > 3) { big.textContent = "Get ready"; big.className = "ib-big show small"; }
+      else if (left > 3) { big.replaceChildren(h("span", { text: arena.name }), h("small", { text: arena.about })); big.className = "ib-big show small"; }
     }
     const el = Math.max(0, (now - startAt) / 1000); timeEl.textContent = `${Math.floor(el / 60)}:${String(Math.floor(el % 60)).padStart(2, "0")}`;
 
@@ -371,7 +401,7 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
       s.ring.scale.setScalar(1 + s.t * 6); s.ring.material.opacity = Math.max(0, 0.8 - s.t * 0.7);
       if (s.t > 1.4) { scene.remove(s.p, s.ring); s.p.geometry.dispose(); s.ring.geometry.dispose(); splashes.splice(i, 1); }
     }
-    water.position.y = WATER + Math.sin(pnow * 0.0012) * 0.08;
+    if (water.material.uniforms?.time && !wet) water.material.uniforms.time.value = pnow / 1000 % 1000; for (const t of coils) t.coil.scale.set(1, 1 + Math.sin(pnow * 0.006 + t.i) * 0.12, 1); models.env.time.value = pnow / 1000 % 1000; water.position.y = WATER + Math.sin(pnow * 0.0012) * 0.08;
 
     // camera: behind you, or watching someone still standing once you're out
     let fx = me.x, fy = me.y, fz = me.z;
@@ -395,7 +425,7 @@ export function mountIce(host, { h, getGame, clock, report, sfx }) {
       removeEventListener("keydown", down); removeEventListener("keyup", up); removeEventListener("blur", blur);
       try { wind?.stop(); } catch { /* fine */ }
       gfx.destroy(); renderer.dispose();
-      scene.traverse(o => { o.geometry?.dispose?.(); const m = o.material; if (Array.isArray(m)) m.forEach(x => { x.map?.dispose?.(); x.dispose(); }); else if (m) { m.map?.dispose?.(); m.dispose(); } });
+      scene.traverse(o => { if (!o.geometry?.userData?.keep) o.geometry?.dispose?.(); const m = o.material; if (Array.isArray(m)) m.forEach(x => { x.map?.dispose?.(); x.dispose(); }); else if (m) { m.map?.dispose?.(); m.dispose(); } });
     }
   };
 }

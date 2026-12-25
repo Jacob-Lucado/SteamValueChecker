@@ -73,10 +73,10 @@ export function mountDerby(host, { h, sfx, clock, getGame, report }) {
   let busy = 0, ready = false, coming = -1;
   /** loads whatever a world needs, then swaps it in */
   async function setWorld(i, then) {
-    if (coming === i) return; coming = i; const me = ++busy, L = LOOK[i]; loading.classList.add("on"); let got = 0; const jobs = [art.loadSet("core"), art.loadMaterials(), art.loadSet(L.set), art.loadRoom(i), art.loadGround(i)].map(p => p.then(x => { got++; if (me === busy) loadBar.style.width = `${got * 20}%`; return x; }));
+    if (coming === i) return; coming = i; const me = ++busy, look = G0.worlds[i].look ?? i, L = LOOK[look]; loading.classList.add("on"); let got = 0; const jobs = [art.loadSet("core"), art.loadMaterials(), art.loadSet(L.set), art.loadRoom(look, L.key[2]), art.loadGround(look)].map(p => p.then(x => { got++; if (me === busy) loadBar.style.width = `${got * 20}%`; return x; }));
     let res; try { res = await Promise.all(jobs); } catch (e) { if (me === busy) { coming = -1; loading.classList.remove("on"); pop("That didn't load. Try again.", "bad"); } console.error("[derby]", e); return; } if (me !== busy || dead) return;
     const room = res[3], ground = res[4]; if (!bits) { makeBits(); myFlag = new T.Mesh(art.geo("flag"), art.paintMat("#ffc61a")); myFlag.castShadow = true; myFlag.visible = false; scene.add(myFlag); pouch = new T.Mesh(art.geo("pouch"), art.toy()); pouch.castShadow = true; scene.add(pouch); }
-    world?.destroy(); wi = i; const w = G0.worlds[i]; course = makeCourse(i, w.len, w.road); world = buildWorld(scene, course, art, ground);
+    world?.destroy(); wi = i; const w = G0.worlds[i]; course = makeCourse(i, w.len, w.road, look); world = buildWorld(scene, course, art, ground);
     const env = envs[i] ??= pmrem.fromEquirectangular(room.light).texture; scene.environment = env; scene.environmentIntensity = L.env; art.world.room.value = room.back; art.world.roomK.value = room.k * L.room; back.material.uniforms.k.value = room.k * L.room; back.material.uniforms.t.value = room.back;
     sun.color.set(L.key[0]); sun.intensity = L.key[1]; rim.color.set(L.rim[0]); rim.intensity = L.rim[1]; const g = shot.grade; g.expo.value = L.expo; g.lift.value.fromArray(L.lift); g.gain.value.fromArray(L.gain); g.sat.value = L.sat;
     for (let k = 0; k < 6; k++) world.update(0, 0); // everything needed at the start line, straight away

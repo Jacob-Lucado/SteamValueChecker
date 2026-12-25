@@ -386,6 +386,9 @@ img { display: block; }
 .rr-big { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font: 400 64px/1 Bebas, "Bebas Neue", sans-serif; color: #fff; letter-spacing: .04em; text-shadow: 0 0 30px #4dd8ffaa, 0 4px 16px #000; }
 .rr-big.count { font-size: 120px; animation: pulse .9s ease-in-out infinite; }
 .rr-big.go { color: #3ddc97; font-size: 110px; }
+.rr-big.land { font-size: clamp(34px, 7vw, 68px); top: 24%; padding: 0 16px; animation: rr-land 1.9s both; } .rr-big.note { font-size: clamp(26px, 5vw, 44px); top: 27%; color: #ffe9a8; }
+@keyframes rr-land { 0% { opacity: 0; letter-spacing: .16em; } 18%, 75% { opacity: 1; letter-spacing: .04em; } 100% { opacity: 0; } }
+.rr-powers { display: flex; gap: 6px; margin-top: 6px; } .rr-power { padding: 4px 9px; border-radius: 99px; font-size: 14px; font-weight: 800; color: #fff; background: rgba(8,10,20,.62); box-shadow: inset 0 0 0 2px var(--c); font-variant-numeric: tabular-nums; }
 .rr-big.dead { font-size: 40px; color: #ffd0dc; text-shadow: 0 0 24px #ff2d7a99, 0 4px 16px #000; padding: 0 16px; }
 .rr-hint { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 13px; color: #c9d6ef; text-shadow: 0 2px 8px #000; }
 .rr-hint.turn { bottom: auto; top: 56%; font: 400 44px/1 Bebas, "Bebas Neue", sans-serif; letter-spacing: .08em; color: #4dd8ff; text-shadow: 0 0 22px #4dd8ff; animation: pulse .5s ease-in-out infinite; }
@@ -451,6 +454,7 @@ img { display: block; }
 .px-tl { position: absolute; top: 8px; left: 10px; width: 230px; }
 .px-tl small { display: block; font-size: 13px; font-weight: 800; }
 .px-time { font: 900 42px/1 Inter, system-ui, sans-serif; letter-spacing: .02em; -webkit-text-stroke: 1px #0006; }
+@media (max-width: 520px) { .px-tl { width: 128px; } .px-time { font-size: 26px; } .px-tl small { font-size: 11px; } .px-list { font-size: 11px; } .px-feed { margin-top: 34px; } .px-feedrow { font-size: 11px; padding: 2px 7px; gap: 5px; } .px-mode { display: none; } }
 .px-list { margin-top: 8px; display: grid; gap: 1px; background: #0000004d; border-radius: 4px; padding: 4px 6px; }
 .px-lrow { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; line-height: 1.6; }
 .px-lrow b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -523,15 +527,21 @@ img { display: block; }
 .px-vote { display: none; position: absolute; inset: 0; pointer-events: auto; background: #0d1b33b8; place-content: center; text-align: center; padding: 20px; }
 .px-vote.on { display: grid; }
 .px-vote h3 { margin: 0; font: 900 30px Inter, system-ui, sans-serif; } .px-vote p { margin: 4px 0 16px; color: #e2ecf7; font-weight: 700; }
-.px-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: 14px; justify-content: center; }
+.px-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 190px)); gap: 14px; justify-content: center; }
 .px-card { display: grid; gap: 6px; padding: 0 0 12px; border: 3px solid #fff6; border-radius: 12px; background: #13233f; color: #fff; font: inherit; cursor: pointer; overflow: hidden; text-align: center; transition: transform .12s, border-color .12s; }
 .px-card:hover { transform: translateY(-3px); border-color: #fff; } .px-card.on { border-color: #ffd23f; box-shadow: 0 0 0 3px #ffd23f66; }
 .px-card i { display: block; height: 96px; }
 .px-card.town i { background: linear-gradient(#8fd3ff 0 55%, #5cbf3f 55% 70%, #b5523f 70%); }
 .px-card.ruins i { background: linear-gradient(#a9bfe0, #ffd6a3 50%, #6a6a6a 50% 75%, #3f6b2f 75%); }
 .px-card.city i { background: linear-gradient(#a8c8ee 0 40%, #4a4e5c 40% 80%, #2b2d35 80%); }
+.px-card.frost i, .px-card.candy i, .px-card.neon i, .px-card.cove i { background: var(--shot) center / cover; }
+.px-card.frost { --shot: url(art/vs-frost.webp); } .px-card.candy { --shot: url(art/vs-candy.webp); } .px-card.neon { --shot: url(art/vs-neon.webp); } .px-card.cove { --shot: url(art/vs-cove.webp); }
+.px-card.town i, .px-card.ruins i, .px-card.city i { background: var(--shot) center / cover; } .px-card.town { --shot: url(art/vs-town.webp); } .px-card.ruins { --shot: url(art/vs-ruins.webp); } .px-card.city { --shot: url(art/vs-city.webp); }
+.px-modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 auto 16px; max-width: 820px; } .px-modeb { position: relative; display: grid; gap: 1px; padding: 8px 14px; min-height: 44px; border: 2px solid #fff4; border-radius: 10px; background: #13233f; color: #fff; font: inherit; cursor: pointer; text-align: left; } .px-modeb b { font: 900 14px Inter, system-ui, sans-serif; } .px-modeb span { font-size: 11px; color: #c9d6ef; } .px-modeb em { position: absolute; top: -8px; right: -6px; min-width: 20px; padding: 2px 6px; border-radius: 99px; background: #ffd23f; color: #1a1406; font: 900 12px Inter, sans-serif; text-align: center; } .px-modeb:hover { border-color: #fff; } .px-modeb.on { border-color: #ffd23f; box-shadow: 0 0 0 3px #ffd23f55; }
+@media (max-height: 560px) and (min-width: 600px) { .px-card i { height: 54px; } .px-card span { display: none; } .px-card { gap: 3px; padding-bottom: 7px; } .px-card b { font-size: 14px; } .px-cards { gap: 9px; grid-template-columns: repeat(4, minmax(0, 170px)); } .px-modes { margin-bottom: 9px; } .px-modeb span { display: none; } }
+.px-pts[hidden] { display: none; } .px-sides.solo { grid-template-columns: 1fr; }
 .px-card b { font: 900 17px Inter, system-ui, sans-serif; } .px-card span { font-size: 12px; color: #c9d6ef; padding: 0 10px; } .px-card em { font-style: normal; font-weight: 900; color: #ffd23f; }
-@media (max-width: 640px) { .px-cards { grid-template-columns: 1fr; } .px-card i { height: 40px; } }
+@media (max-width: 760px) { .px-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } .px-card i { height: 62px; } .px-card span { display: none; } .px-modeb { flex: 1 1 28%; padding: 7px 10px; } .px-modeb span { display: none; } }
 /* Relic Rush hero picker */
 .rr-pick { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; pointer-events: auto; max-width: 92%; }
 .rr-pick b { width: 100%; text-align: center; font: 800 13px Inter, system-ui, sans-serif; color: #fff; text-shadow: 0 2px 4px #000a; }
@@ -567,9 +577,9 @@ img { display: block; }
 .cc-purse { position: absolute; top: 10px; right: 12px; display: flex; align-items: center; gap: 6px; }
 .cc-purse i { width: 44px; height: 40px; background: url(art/crypt-stomach.png) center / contain no-repeat; image-rendering: pixelated; }
 .cc-purse b { font: 900 24px Inter, system-ui, sans-serif; color: #ffd36b; }
-.cc-boss { --hp: 1; display: none; position: absolute; top: 92px; left: 50%; transform: translateX(-50%); width: min(520px, 70%); height: 26px; background: url(art/crypt-hpempty.png) center / 100% 100% no-repeat; image-rendering: pixelated; }
-.cc-boss.on { display: block; } .cc-boss::before { content: ""; position: absolute; inset: 0; width: calc(var(--hp) * 100%); background: url(art/crypt-boss.png) left center / min(520px, 70vw) 100% no-repeat; image-rendering: pixelated; transition: width .2s; }
-.cc-boss::after { content: "The Draugr"; position: absolute; top: -18px; left: 0; right: 0; text-align: center; font: 900 13px Inter, sans-serif; color: #b9d98a; }
+.cc-boss { --hp: 1; display: none; position: absolute; top: 96px; left: 50%; transform: translateX(-50%); width: min(520px, 70%); height: 14px; border-radius: 8px; background: rgba(12,8,14,.78); border: 1px solid rgba(255,255,255,.22); box-shadow: 0 3px 14px rgba(0,0,0,.5); }
+.cc-boss.on { display: block; } .cc-boss::before { content: ""; position: absolute; inset: 2px; border-radius: 6px; clip-path: inset(0 calc((1 - var(--hp)) * 100%) 0 0 round 6px); background: linear-gradient(#ff8a6a, #e2354a 45%, #9c1535); transition: clip-path .2s; }
+.cc-boss::after { content: attr(data-name); position: absolute; top: -20px; left: 0; right: 0; text-align: center; font: 900 14px Inter, sans-serif; color: #ffe3c4; text-shadow: 0 2px 6px #000; } @media (max-height: 520px) { .cc-boss { width: min(520px, 42%); } }
 .cc-cds { position: absolute; right: 14px; bottom: 16px; display: flex; gap: 8px; }
 .cc-cd { --cd: 0; position: relative; min-width: 84px; padding: 9px 12px; border-radius: 10px; background: #120b0dd9; border: 1px solid #ffffff22; font: 800 12px Inter, sans-serif; text-align: center; overflow: hidden; }
 .cc-cd::after { content: ""; position: absolute; inset: 0; background: #000b; transform-origin: bottom; transform: scaleY(var(--cd)); }
@@ -887,6 +897,7 @@ body.bigmode .top { margin-bottom: 4px; }
 .ib-time { font-variant-numeric: tabular-nums; }
 .ib-big { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) scale(.6); opacity: 0; font: 900 120px/1 Inter, system-ui, sans-serif; color: #ffd84a; -webkit-text-stroke: 6px #1d2f6f; paint-order: stroke fill; text-shadow: 0 8px 0 #1d2f6f; transition: transform .25s cubic-bezier(.2,1.6,.4,1), opacity .2s; pointer-events: none; }
 .ib-big.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.ib-big.small small { display: block; font: 600 17px/1.35 Inter, system-ui, sans-serif; -webkit-text-stroke: 0; color: #fff; text-shadow: 0 2px 8px #000a; white-space: normal; max-width: 80vw; margin-top: 6px; }
 .ib-big.small { font-size: 54px; -webkit-text-stroke-width: 4px; color: #fff; }
 .ib-big.go { color: #6dff9b; }
 .ib-big.out { color: #8fe3ff; font-size: 80px; }
@@ -1073,7 +1084,7 @@ button, a, [role="button"], canvas { -webkit-tap-highlight-color: transparent; }
 }
 @media (pointer: coarse) and (max-height: 520px) {
   .rrscreen > .top:not(.open), .vsscreen > .top:not(.open) { top: 33%; }
-  .vs-tb.aim { right: 108px; bottom: 236px; } .vs-tb.talk { right: 50px; top: 64px; }
+  .vs-tb.aim { right: 108px; bottom: 236px; } .vs-tb.talk { right: auto; left: 318px; top: auto; bottom: 6px; }
 }
 /* While you're choosing, the joystick and buttons would only be in the way */
 .vs:has(.px-vote.on) .vs-touch, .vs:has(.px-vote.on) .px-chat, :has(> * > .wb-pick) > .wb-pad, .wb:has(.wb-pick) .wb-pad, .wb:has(.wb-pick) .wb-act, .wb:has(.wb-pick) .wb-run { display: none; }

@@ -5,6 +5,7 @@ import * as T from "./three-0.187-full.js";
 import { makeGfx, makeSun, makeMist, makeMotes, bumps } from "./gfx.js";
 import { loadRuins, imgTex, voxGeo, loadAnims, sampleClip, makeRig, poseRig, aimQ } from "./voxkit.js";
 import { useMenu } from "./gamemenu.js";
+import { landOrder, loadLands, prop, tickLands, dropLands, POWERS } from "./runlands.js";
 
 const LANE = 1.7, TILE = 6, RUN_W = LANE * 3 + 0.9;
 const speedAt = t => Math.min(22, 9 + 0.12 * Math.max(0, t));
@@ -13,7 +14,7 @@ const JUMP_V = 8.2, GRAV = 25, SLIDE = 0.62;
 // ---- the course, from a seed: identical in every browser ----
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function makeCourse(seed) {
-  const r = rng(seed), items = [], junctions = [];
+  const r = rng(seed), extra = rng(seed ^ 0x2f6b1d), items = [], junctions = [];
   let s = 45, nextJ = 160 + Math.floor(r() * 60);
   const coins = (from, lane, n, arc = false) => { for (let k = 0; k < n; k++) items.push({ type: "coin", s: from + k * 1.6, lane, y: arc ? 0.6 + Math.sin((k / (n - 1)) * Math.PI) * 1.4 : 0.6 }); };
   function extend(to) {
@@ -22,6 +23,7 @@ function makeCourse(seed) {
         const dir = r() < 0.5 ? -1 : 1;
         junctions.push({ s: nextJ, dir });
         coins(nextJ - 18, 1, 6);
+        if (extra() < 0.62) items.push({ type: "power", s: nextJ + 15, lane: Math.floor(extra() * 3), y: 0.7, kind: ["magnet", "shield", "double"][Math.floor(extra() * 3)] });
         s = nextJ + 22; nextJ = s + 150 + Math.floor(r() * 90);
         continue;
       }
@@ -62,7 +64,7 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const scene = new T.Scene(); scene.fog = new T.Fog(0xf0a468, 45, 190);
   const camera = new T.PerspectiveCamera(62, 16 / 9, 0.1, 900);
-  scene.add(new T.HemisphereLight(0xb9b4ff, 0x6b3f2c, 0.5));
+  const hemi = new T.HemisphereLight(0xb9b4ff, 0x6b3f2c, 0.5); scene.add(hemi);
   const sun = makeSun(scene, { color: 0xffb878, power: 4.6, from: [-13, 12, -22], size: 22, far: 80 }), fill = new T.DirectionalLight(0x9fb0ff, 0.9); fill.position.set(6, 8, 14); scene.add(fill);
   const gfx = makeGfx(renderer, scene, camera, { sky: { top: "#20265e", mid: "#b4567a", low: "#ff9d55", floor: "#43202c", sun: [-0.3, 0.2, -1], sunColor: "#ffc27a", clouds: 0.62, stars: 0.35 }, env: 0.85, expo: 1.5, lift: [0.02, 0.004, 0.03], gain: [1.03, 1, 0.98], sat: 1.12, shafts: 0.5, ao: { reach: 0.9, power: 1.7 }, dof: 0.12 });
   const mist = makeMist({ color: "#ffb27a", dark: "#6b3347", size: 560, scale: 0.028, glow: 0.5 }); mist.position.y = -13; scene.add(mist); const motes = makeMotes(scene, { color: "#ffcf8a", hot: 3, size: 0.045 });
@@ -73,10 +75,13 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   const stoneTop = flat(0x8a8a8a), stoneSide = flat(0x6a6a6a), crack = flat(0x7a7a7a);
   const slabMat = [stoneSide, stoneSide, stoneTop, stoneSide, stoneSide, stoneSide];
   const voxMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), glowMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: 0xff9a3c, emissiveIntensity: 1.7 });
+  // each land has its own stone: the picture's light and dark stay, its color changes
+  const stains = new Map([stoneTop, stoneSide, crack, voxMat].map(m => { const u = { uStain: { value: new T.Color("#ffffff") }, uHow: { value: 0 } }; m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uStain; uniform float uHow;").replace("#include <color_fragment>", "#include <color_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, uStain * min(1.15, pow(l, .62) * 1.75), uHow); }"); }; m.customProgramCacheKey = () => "stain"; return [m, u]; }));
   const arrowMat = flat(0xffd23f, { emissive: 0xffa500, emissiveIntensity: 1.2 }), voidEdge = flat(0x2a1a14);
   const G = {
-    floor: new T.BoxGeometry(RUN_W, 2.4, TILE), edge: new T.BoxGeometry(0.3, 0.22, 1), lintel: new T.BoxGeometry(RUN_W + 0.6, 0.9, 0.7)
+    floor: new T.BoxGeometry(RUN_W, 2.4, TILE), edge: new T.BoxGeometry(0.3, 0.22, 1), lintel: new T.BoxGeometry(RUN_W + 0.6, 0.9, 0.7), ledge: new T.BoxGeometry(2.9, 2.4, 2.9)
   };
+  const bubbleG = new T.SphereGeometry(0.72, 32, 20), bubbleM = Object.fromEntries(Object.entries(POWERS).map(([k, v]) => [k, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new T.Color(v.color) } }, vertexShader: "varying vec3 n; varying vec3 v; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }", fragmentShader: "varying vec3 n; varying vec3 v; uniform vec3 c; void main(){ vec3 a = normalize(n); float f = 1. - abs(dot(a, normalize(v))); float s = pow(max(0., dot(a, normalize(vec3(-.5, .8, .6)))), 40.); gl_FragColor = vec4(c * (.7 + f * 2.4) + s * 3., .1 + pow(f, 2.2) * .8 + s); }" })]));
   // a model from the pack, standing on its base; s is metres per voxel (sy stretches height)
   function vox(name, { s = 0.1, sy, mat = voxMat } = {}) {
     if (!R) return new T.Group();
@@ -104,9 +109,24 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   rig.torso.add(part(new T.BoxGeometry(0.38, 0.44, 0.16), hat, 0, 0.34, 0.22), part(new T.BoxGeometry(0.52, 0.07, 0.3), boots, 0, 0.02, 0));
   let anims = null; loadAnims().then(x => { anims = x; });
   me.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const aura = new T.Mesh(new T.SphereGeometry(1.15, 32, 20), bubbleM.shield); aura.position.y = 0.95; aura.visible = false; me.add(aura);
 
   // ---- the world: one straight stretch at a time, rebuilt at each fork ----
-  const course = makeCourse(getRace().seed);
+  const course = makeCourse(getRace().seed), landAt = landOrder(getRace().seed);
+  // the look of the place: eased over from one land to the next. The light under the sky is redrawn a few times on the way
+  let forks = 0, land = landAt(0), ease_ = 1, envAt = 0; const now_ = {}, C = c => new T.Color(c);
+  const lookOf = l => ({ top: C(l.sky.top), mid: C(l.sky.mid), low: C(l.sky.low), floorC: C(l.sky.floor), sunC: C(l.sky.sunColor), fog: C(l.fog), ma: C(l.mist[0]), mb: C(l.mist[1]), sun: C(l.sun[0]), ha: C(l.hemi[0]), hb: C(l.hemi[1]), motes: C(l.motes).multiplyScalar(3), clouds: l.sky.clouds, stars: l.sky.stars, power: l.sun[1], amb: l.hemi[2] });
+  Object.assign(now_, lookOf(land)); let goal = lookOf(land);
+  function enterLand(n) { land = landAt(n); goal = lookOf(land); ease_ = 0; envAt = 0; for (const [m, c] of [[stoneTop, land.stone], [crack, land.stone], [stoneSide, land.side], [voxMat, land.vox]]) { const u = stains.get(m); u.uStain.value.set(c); u.uHow.value = land.near.length ? 0.86 : 0; } big.textContent = land.name; big.className = "rr-big land"; clearTimeout(landTimer); landTimer = setTimeout(() => { if (!st.dead && big.className.includes("land")) big.textContent = ""; }, 1900); }
+  let landTimer = 0;
+  function easeLand(dt) {
+    if (ease_ >= 1) return; ease_ = Math.min(1, ease_ + dt / 1.6); const k = ease_ >= 1 ? 1 : Math.min(1, dt * 3.4), U = gfx.sky.u, M = mist.material.uniforms;
+    for (const key of Object.keys(goal)) { if (now_[key].isColor) now_[key].lerp(goal[key], k); else now_[key] += (goal[key] - now_[key]) * k; }
+    for (const key of ["top", "mid", "low", "floorC", "sunC"]) U[key].value.copy(now_[key]); U.clouds.value = now_.clouds; U.stars.value = now_.stars; scene.fog.color.copy(now_.fog); M.a.value.copy(now_.ma); M.b.value.copy(now_.mb);
+    sun.light.color.copy(now_.sun); sun.light.intensity = now_.power; hemi.color.copy(now_.ha); hemi.groundColor.copy(now_.hb); hemi.intensity = now_.amb; motes.mesh.material.uniforms.col.value.copy(now_.motes); gfx.grade.shaftC.value.set(now_.sunC.r, now_.sunC.g, now_.sunC.b);
+    if (ease_ >= 1 || (ease_ > 0.5 && !envAt)) { envAt = 1; gfx.sky.set(); }
+  }
+  loadLands().then(() => { if (!destroyed && !st.turning) buildWorld(); }).catch(() => { /* the bare causeway still runs */ });
   let world = null, frameS = 0, nextJ = null;
   function placeAlong(group, s, lane, y, j, heading) { // heading 0: straight ahead; ±1: the branch past fork j
     if (!heading) group.position.set((lane - 1) * LANE, y, -(s - frameS));
@@ -132,6 +152,12 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
         const p = r < 0.65 ? vox("PillarSquare", { s: 0.07 }) : vox("PillarRoundCut", { s: 0.1 }); p.position.set(x, -0.2, z); grp.add(p);
         if (r < 0.65 && (c / 12) % 2 === 0) { const l = vox("WallLight", { s: 0.06, mat: glowMat }); l.position.set(x - sx * 0.95, 2.2, z); l.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2; grp.add(l); }
         if (r > 0.8) { const m = vox(r > 0.9 ? "MossXL" : "MossMD", { s: 0.07 }); m.position.set(x - sx * 0.9, r < 0.65 ? 1.6 : 0.8, z); m.rotation.y = sx > 0 ? Math.PI : 0; grp.add(m); }
+        // the land's own things: something beside the pillar, something big out in the mist
+        const L = heading ? landAt(forks + 1) : land;
+        if (L.near.length) {
+          const q = hash(c * 1.7 + sx * 31), n = prop(L.near[Math.floor(q * L.near.length)]); if (n) { const ledge = new T.Mesh(G.ledge, slabMat); ledge.position.set(x + sx * 2.3, -1.45, z - 5.5); ledge.receiveShadow = true; grp.add(ledge); n.position.set(x + sx * 2.3, -0.25, z - 5.5); n.rotation.y = hash(c * 23 + sx) * 6.3; grp.add(n); }
+          if (hash(c * 4.3 + sx) < 0.55) { const o = prop(L.far[Math.floor(hash(c * 8.1 + sx) * L.far.length)]); if (o) { o.position.set(sx * (RUN_W / 2 + 13 + hash(c * 6) * 14), -11, z - 3); o.rotation.y = hash(c * 19) * 6.3; grp.add(o); } }
+        }
         // further out: broken walls and fallen blocks, half sunk into the abyss
         if (hash(c + 7 * sx) < 0.35) { const w = vox(hash(c) < 0.5 ? "WallBrokenMD" : "WallBrokenXL", { s: 0.1 }); w.position.set(sx * (RUN_W / 2 + 5 + hash(c * 5) * 4), -2.5 - hash(c * 9) * 2, z); w.rotation.y = (hash(c * 11) - 0.5) * 0.6; grp.add(w); }
         if (hash(c * 2 + sx) < 0.18) { const bl = vox(hash(c * 13) < 0.5 ? "BlockMossMD" : "BlockCrackMD", { s: 0.08 }); bl.position.set(sx * (RUN_W / 2 + 9 + hash(c) * 6), -4 - hash(c * 3) * 3, z); bl.rotation.y = hash(c * 17) * 3; grp.add(bl); }
@@ -154,6 +180,8 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
       if (it.type === "coin") { // an ancient coin, turning
         const m = vox(["CoinRuby", "CoinEmerald", "CoinAmethyst"][Math.floor(hash(it.s) * 3)], { s: 0.045, mat: glowMat }); m.rotation.x = Math.PI / 2; m.position.set(0, -0.1, 0.12);
         const spin = new T.Group(); spin.add(m); g.add(spin); placeAlong(g, it.s, it.lane, it.y, j, 0); g.userData.spin = spin;
+      } else if (it.type === "power") { // a gift in a bubble
+        const spin = new T.Group(), m = prop(POWERS[it.kind].model), ball = new T.Mesh(bubbleG, bubbleM[it.kind]); ball.userData.shared = true; if (m) { m.position.y = -0.42; spin.add(m); } spin.add(ball); g.add(spin); placeAlong(g, it.s, it.lane, it.y + 0.25, j, 0); g.userData.spin = spin;
       } else if (it.type === "log") { // a fallen column across the path: jump it
         const col = vox("PillarRoundCut", { s: 0.05, sy: (RUN_W - 0.3) / 37 }); col.rotation.z = Math.PI / 2; col.position.set((RUN_W - 0.3) / 2, 0.42, -0.3); g.add(col);
         placeAlong(g, it.s, 1, 0, j, 0);
@@ -250,9 +278,13 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   }
 
   // ---- the run ----
-  const st = { s: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, coins: 0, dead: false, why: null, fallY: 0, taken: new Set(), turning: null, lastReport: 0, started: false, ix: 0, gone: 0, phase: 0, deadT: 0, land: 0 };
+  const st = { s: 0, lane: 1, x: 0, y: 0, vy: 0, slide: 0, coins: 0, dead: false, why: null, fallY: 0, taken: new Set(), turning: null, lastReport: 0, started: false, ix: 0, gone: 0, phase: 0, deadT: 0, land: 0, magnet: 0, double: 0, shield: false, safe: 0 };
   frameS = 0; buildWorld();
   const alive = () => !st.dead;
+  // a shield takes the hit for you, and gives you a moment to get clear
+  function hit(why) { if (st.safe > 0) return; if (st.shield) { st.shield = false; st.safe = 1.1; if (st.fallY) st.fallY = 0; if (st.y < 0.4) { st.vy = JUMP_V * 0.8; st.slide = 0; } sfx?.play("foul"); note("Shield broken"); return; } die(why); }
+  let noteTimer = 0; const note = text => { big.textContent = text; big.className = "rr-big note"; clearTimeout(noteTimer); noteTimer = setTimeout(() => { if (!st.dead && big.className.includes("note")) big.textContent = ""; }, 1100); };
+  function take(it) { st.taken.add(it); const p = POWERS[it.kind]; if (it.kind === "shield") st.shield = true; else st[it.kind] = p.secs; sfx?.play("win"); note(p.name); }
   function die(why) { if (st.dead) return; st.dead = true; st.why = why; sfx?.play("lose"); report({ type: "dead", dist: st.s, coins: st.coins, why }); }
   function input(cmd) {
     if (st.dead || !st.started || st.turning) return;
@@ -286,12 +318,13 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     for (let i = st.ix; i < items.length; i++) {
       const it = items[i];
       if (it.s > s + 1.5) break;
-      if (it.type === "coin") { if (!st.taken.has(it) && Math.abs(it.s - s) < 0.7 && it.lane === st.lane && Math.abs(it.y - (st.y + 0.8)) < 1.0) { st.taken.add(it); st.coins++; sfx?.play("chip"); } continue; }
+      if (it.type === "coin") { if (!st.taken.has(it) && Math.abs(it.s - s) < (st.magnet > 0 ? 1.4 : 0.7) && (st.magnet > 0 || (it.lane === st.lane && Math.abs(it.y - (st.y + 0.8)) < 1.0))) { st.taken.add(it); st.coins += st.double > 0 ? 2 : 1; sfx?.play("chip"); } continue; }
+      if (it.type === "power") { if (!st.taken.has(it) && Math.abs(it.s - s) < 0.8 && it.lane === st.lane) take(it); continue; }
       const s1 = it.s1 ?? it.s; if (s + half < it.s || s - half > s1) continue;
-      if (it.type === "log" && st.y < 0.72) return die("tripped over a fallen column");
-      if (it.type === "beam" && st.y + height > 1.15) return die("smacked into a stone lintel");
-      if (it.type === "block" && it.lanes.some(ln => Math.abs(st.x - (ln - 1) * LANE) < 0.75)) return die("ran into the ruins");
-      if (it.type === "gap" && st.y <= 0.001) { st.fallY = 0.001; return die("fell into the abyss"); }
+      if (it.type === "log" && st.y < 0.72) return hit("tripped over a fallen column");
+      if (it.type === "beam" && st.y + height > 1.15) return hit("smacked into a stone lintel");
+      if (it.type === "block" && it.lanes.some(ln => Math.abs(st.x - (ln - 1) * LANE) < 0.75)) return hit("ran into the ruins");
+      if (it.type === "gap" && st.y <= 0.001) { if (st.shield || st.safe > 0) return hit("fell"); st.fallY = 0.001; return die("fell into the abyss"); }
     }
     if (nextJ && s > nextJ.s + 1.8 && !st.turning) { st.fallY = 0.001; die("missed a turn"); }
   }
@@ -299,6 +332,8 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
   // ---- drawing ----
   function size() { const w = canvas.clientWidth || 800, hh = canvas.clientHeight || 450; renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
   const ro = new ResizeObserver(size); ro.observe(canvas); size();
+  const powers = h("div", { class: "rr-powers" }); hud.querySelector(".rr-stats").append(powers); let powerKey = "";
+  function paintPowers() { const on = [["shield", st.shield ? "" : null], ["magnet", st.magnet > 0 ? Math.ceil(st.magnet) : null], ["double", st.double > 0 ? Math.ceil(st.double) : null]].filter(x => x[1] !== null), key = on.join(); if (key === powerKey) return; powerKey = key; powers.replaceChildren(...on.map(([k, n]) => { const e = h("span", { class: "rr-power", title: POWERS[k].name, text: POWERS[k].icon + (n ? ` ${n}` : "") }); e.style.setProperty("--c", POWERS[k].color); return e; })); }
   let last = performance.now(), raf = 0, camX = 0;
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -321,14 +356,16 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
         world.position.set(0, 0, 0); world.rotation.y = tr.dir * (Math.PI / 2) * (1 - (1 - k) ** 2);
         // turn about the fork: shift so the fork stays where it is while the world swings
         const jz = -(tr.j.s - frameS), a = world.rotation.y; world.position.set(-(Math.sin(a) * jz), 0, jz - Math.cos(a) * jz);
-        if (k >= 1) { frameS = tr.j.s; st.s = Math.max(st.s, tr.j.s); world.rotation.y = 0; world.position.set(0, 0, 0); st.turning = null; buildWorld(); }
+        if (k >= 1) { frameS = tr.j.s; st.s = Math.max(st.s, tr.j.s); world.rotation.y = 0; world.position.set(0, 0, 0); st.turning = null; forks++; enterLand(forks); buildWorld(); }
       } else collide();
+      for (const k of ["magnet", "double", "safe"]) if (st[k] > 0) st[k] -= dt;
       spd.textContent = `${v.toFixed(1)} m/s`;
       if (nextJ && st.s > nextJ.s - 18 && st.s < nextJ.s + 1.8 && !st.turning) { hint.textContent = nextJ.dir < 0 ? "⟵ TURN LEFT" : "TURN RIGHT ⟶"; hint.className = "rr-hint turn"; }
       else if (hint.className.includes("turn")) { hint.textContent = ""; hint.className = "rr-hint"; }
       if (now - st.lastReport > 400) { st.lastReport = now; report({ type: "run", dist: st.s, coins: st.coins }); }
     }
     if (st.dead) { if (st.fallY) { st.fallY += dt * 6; st.y = -st.fallY * st.fallY * 0.4; } big.className = "rr-big dead"; big.textContent = `You ${st.why} · ${Math.floor(st.s).toLocaleString("en-US")} m`; hint.textContent = race.players.some(p => !p.dead && !p.me) ? "Watching the others finish…" : ""; hint.className = "rr-hint"; }
+    easeLand(dt); tickLands(now / 1000 % 1000); paintPowers(); aura.visible = alive() && (st.shield || (st.safe > 0 && Math.floor(st.safe * 10) % 2 === 0));
     // the runner and the camera
     const pz = -(st.s - frameS);
     me.position.set(st.x, st.y, pz);
@@ -354,7 +391,7 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     camX += (st.x * 0.6 - camX) * Math.min(1, dt * 6);
     camera.position.set(camX, 3.1 + st.y * 0.4, pz + 6.2); camera.lookAt(st.x * 0.4, 1.2 + st.y * 0.3, pz - 7);
     sun.at(0, 0, pz - 10); mist.position.set(camX, -13, pz - 120); mist.material.uniforms.time.value = now / 1000 % 1000; mist.material.uniforms.off.value.set(0, -frameS * 0.02); motes.step(now / 1000 % 1000, camera, canvas.height);
-    if (world) for (const c of world.children) { const sp = c.userData.spin; if (sp) { if (st.taken.has(c.userData.it)) c.visible = false; else { sp.rotation.y += dt * 3; sp.position.y = Math.sin(now / 300 + c.position.z) * 0.08; } } }
+    if (world) for (const c of world.children) { const sp = c.userData.spin; if (sp) { if (st.taken.has(c.userData.it)) c.visible = false; else { if (st.magnet > 0 && c.userData.it.type === "coin") { const ahead = c.position.z - pz; if (ahead > -9 && ahead < 1) { const k = Math.min(1, dt * 9); c.position.x += (me.position.x - c.position.x) * k; c.position.y += (st.y + 0.5 - c.position.y) * k; } } sp.rotation.y += dt * 3; sp.position.y = Math.sin(now / 300 + c.position.z) * 0.08; } } }
     dist.textContent = `${Math.floor(st.s).toLocaleString("en-US")} m`; relics.textContent = `◆ ${st.coins}`;
     paintRace(race);
     gfx.draw({ now, focus: 8, speed: running ? Math.min(0.7, Math.max(0, (speedAt(t) - 14) / 24)) : 0 });
@@ -370,8 +407,8 @@ export function mountRunner(host, { getRace, clock, report, sfx, h }) {
     race.replaceChildren(...r.players.map(p => { const d = p.me ? st.s : p.dist; const row = h("div", { class: "rr-lane" + (p.me ? " me" : "") + (p.dead && !p.me ? " out" : "") }, h("span", { class: "rr-name", text: p.name }), h("div", { class: "rr-track" }, h("i", {})), h("span", { class: "rr-m", text: `${Math.floor(d).toLocaleString("en-US")} m` })); row.querySelector("i").style.width = `${Math.max(2, (d / top) * 100)}%`; return row; }));
   }
 
-  const api = {
-    destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", keys); menu.done(); motes.mesh.geometry.dispose(); gfx.destroy(); renderer.dispose(); host.replaceChildren(); api.destroyed = true; }
+  const api = { st,
+    destroy() { destroyed = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("keydown", keys); menu.done(); motes.mesh.geometry.dispose(); clearTimeout(landTimer); clearTimeout(noteTimer); dropLands(); bubbleG.dispose(); gfx.destroy(); renderer.dispose(); host.replaceChildren(); api.destroyed = true; }
   };
   return api;
 }
