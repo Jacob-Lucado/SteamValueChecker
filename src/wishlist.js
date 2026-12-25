@@ -28,10 +28,10 @@ export function suggest(items, typed) {
 }
 
 /** Overview rows, games on sale first. */
-export async function viewRows(db, itad, user) {
+export async function viewRows(db, itad, user, { quick = false } = {}) {
     const items = db.listItems(user.discord_id);
     if (!items.length) return { rows: [], currency: "USD" };
-    const prices = await itad.getPrices(items.map(i => i.itad_id), user.region);
+    const prices = await itad.getPrices(items.map(i => i.itad_id), user.region, { quick });
     const owned = new Set(db.listLibrary(user.discord_id).map(x => x.itad_id));
     // Steam's own genres and categories (shared, already stored for the wishlist) so the page can filter by co-op and genre.
     let tags = new Map();

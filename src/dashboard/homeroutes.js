@@ -60,7 +60,7 @@ export function createHomeRoutes(ctx) {
             const t = now();
             // The two slow parts (prices) run side by side; either one failing just leaves its card empty.
             const games = db.countLibrary(s.userId), wished = db.countItems(s.userId), who = Object.entries(u).filter(([k]) => !/_at$|seen/.test(k)).map(([, v]) => v).join("|"), none = { value: null, pending: false };
-            const [L, W] = await Promise.all([games ? part(`${s.userId}:lib`, `${who}|${games}`, async () => libraryCard(await libraryView(db, itad, u))) : none, wished ? part(`${s.userId}:wish`, `${who}|${wished}`, async () => wishCard(await viewRows(db, itad, u))) : none]);
+            const [L, W] = await Promise.all([games ? part(`${s.userId}:lib`, `${who}|${games}`, async () => libraryCard(await libraryView(db, itad, u, { quick: true }))) : none, wished ? part(`${s.userId}:wish`, `${who}|${wished}`, async () => wishCard(await viewRows(db, itad, u, { quick: true }))) : none]);
             const guildIds = (s.guilds ?? []).map(g => g.id).filter(id => !botGuilds || botGuilds(id));
             const soon = calendarEntries(db, s.userId, { from: t, to: t + 14 * 86400_000, guildIds, kinds: ["event", "lfg", "release", "sale"] })
                 .slice(0, 4).map(e => ({ kind: e.kind, title: e.title, start: e.start, allDay: Boolean(e.allDay), guild: e.guild_id ? (s.guilds.find(g => g.id === e.guild_id)?.name ?? null) : null }));

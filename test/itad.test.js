@@ -54,16 +54,16 @@ test("exact lookup, fuzzy fallback and rejection of bad fuzzy matches", async ()
     assert.equal(log.length, before);
 });
 
-test("prices: batches in 50s, passes the region, caches", async () => {
+test("prices: batches in 200s, passes the region, caches", async () => {
     const log = [];
     const itad = createItad({
         apiKey: "k",
         fetchImpl: fakeFetch({ "/games/prices/v3": (u, init) => json(JSON.parse(init.body).map(id => ({ id, deals: [] }))) }, log)
     });
-    const ids = Array.from({ length: 120 }, (_, i) => `id${i}`);
+    const ids = Array.from({ length: 520 }, (_, i) => `id${i}`);
     const map = await itad.getPrices(ids, "GB");
-    assert.equal(map.size, 120);
-    assert.equal(log.length, 3); // 50 + 50 + 20
+    assert.equal(map.size, 520);
+    assert.equal(log.length, 3); // 200 + 200 + 120
     assert.equal(log[0].params.country, "GB");
     await itad.getPrices(ids, "GB");
     assert.equal(log.length, 3);
@@ -119,4 +119,13 @@ test("subscriptions: one batch call, leaving dates read, ended ones dropped, cac
     assert.deepEqual(out.get("b"), []); assert.deepEqual(out.get("c"), [], "a game the answer skipped has none");
     assert.deepEqual(log[0].body, ["a", "b", "c"]);
     await itad.getSubs(["a", "b"], "US"); assert.equal(log.length, 1, "cached");
+});
+
+test("prices: a restart doesn't forget them, a page gets old ones at once, and checks still get new ones", async () => {
+    const { openPriceFile } = await import("../src/pricefile.js"); let t = 1e12, n = 0; const store = openPriceFile(":memory:", { now: () => t });
+    const make = () => createItad({ apiKey: "k", minGapMs: 0, now: () => t, store, fetchImpl: async (u, init) => { n++; const ids = JSON.parse(init.body); return ids.length > 50 ? json({}, 400) : json(ids.map(id => ({ id, deals: [n] }))); } });
+    const ids = Array.from({ length: 120 }, (_, i) => `id${i}`); assert.equal((await make().getPrices(ids)).size, 120, "a shop that wants smaller questions gets them"); const asked = n;
+    assert.equal((await make().getPrices(ids, "US", { quick: true })).size, 120); assert.equal(n, asked, "nothing asked again after a restart");
+    t += 2 * 3600_000; const later = make(), old = await later.getPrices(["id0"], "US", { quick: true }); assert.ok(old.get("id0").deals[0] <= asked); await new Promise(r => setTimeout(r, 30)); assert.ok((await later.getPrices(["id0"], "US", { quick: true })).get("id0").deals[0] > asked, "renewed behind the page");
+    t += 2 * 3600_000; const before = n; await later.getPrices(["id0"]); assert.equal(n, before + 1, "an alert check never uses an old price"); store.close();
 });

@@ -394,7 +394,7 @@ export function mountRealm(host, { h, match, token, sfx, onLeave, races = null }
   }
   function toast(text, kind = "") { const n = h("div", { class: "bl-toast " + kind, text }); toasts.append(n); while (toasts.children.length > 5) toasts.firstChild.remove(); setTimeout(() => n.remove(), 3200); }
   let centerUntil = 0; function banner(big, small = "", ms = 2600) { fill(center, h("b", { text: big }), small ? h("span", { text: small }) : null); center.className = "bl-center show"; centerUntil = performance.now() + ms; }
-  function chatLine(name, text) { const n = h("div", {}, h("b", { text: `${name}: ` }), h("span", { text })); chatLog.append(n); while (chatLog.children.length > 7) chatLog.firstChild.remove(); setTimeout(() => n.classList.add("old"), 9000); }
+  function chatLine(name, text) { if (chatLog.lastChild?.textContent === `${name}: ${text}`) return; const n = h("div", {}, h("b", { text: `${name}: ` }), h("span", { text })); chatLog.append(n); while (chatLog.children.length > 7) chatLog.firstChild.remove(); setTimeout(() => n.classList.add("old"), 9000); }
 
   // ---- fishing: a bobber on the water until something bites ----
   let fishing = null, bobber = null, trading = false, tradeVoice = "karen";

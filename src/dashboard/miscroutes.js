@@ -36,8 +36,9 @@ export function createMiscRoutes(ctx) {
         "GET /api/commands": async () => remember("commandguide", 3600_000, () => ({ hubs: commandGuide(hubCommands) })),
         "GET /api/public/commands": async () => remember("commanddir", 3600_000, () => ({ commands: commandDirectory(hubCommands) })),
         "GET /api/changelog": async (req) => {
-            const s = session(req); const u = userRow(s);
-            db.updateUser(s.userId, { seen_version: LATEST });
+            let s = null; try { s = session(req); } catch { /* anyone can read what's new */ }
+            if (!s) return { entries: CHANGELOG, wasNew: false };
+            const u = userRow(s); db.updateUser(s.userId, { seen_version: LATEST });
             return { entries: CHANGELOG, wasNew: u.seen_version !== LATEST };
         },
         "POST /api/changelog/seen": async (req) => { const s = session(req); userRow(s); db.updateUser(s.userId, { seen_version: LATEST }); return { ok: true }; },

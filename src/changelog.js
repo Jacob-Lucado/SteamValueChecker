@@ -1,5 +1,16 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.352", date: "2026-12-25", title: "Fixes you can feel", items: [
+        "**Prices don't make you wait:** they're kept between restarts and refreshed behind the page, so a library of 1,500 games opens as fast as a small one.",
+        "**Back puts you where you were** on the page, not at the top. Links between pages open without a reload.",
+        "**Loading looks like loading:** moving bars where things will be, a note when it takes long, and a clear message if it doesn't work out.",
+        "**Not signed in?** Pages like Key shop and Support say what they're for and take you straight there after you sign in. What's new is open to everyone.",
+        "**Arcade on a phone:** sound, settings and End game fold into one small button, so they're off the fire button. Every hero, map and look can be reached, and buttons stay hidden while you choose.",
+        "**Arcade held sideways:** Sketch It has a real drawing pad, pool has a big table with the controls beside it, and Higher or Lower fits with its buttons.",
+        "**Playing on your own?** Pool, poker, Connect Four, Liar's Dice and Sketch It seat bots when you press Start.",
+        "**Wildbound:** half of all players never heard their trainer talk. Now everyone does.",
+        "Small links and buttons are easier to hit with a thumb."
+    ] },
     { version: "2026.12.351", date: "2026-12-25", title: "A better menu on phones", items: [
         "The home page shows your last prices right away and updates them in the background, so a big library no longer leaves it empty.",
         "The phone menu starts with your name, has a close button, and opens your account and settings right where you tap.",

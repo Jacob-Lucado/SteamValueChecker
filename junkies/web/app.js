@@ -29,7 +29,7 @@
   };
   function ic(name, size = 20) { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("width", size); s.setAttribute("height", size); s.setAttribute("aria-hidden", "true"); s.setAttribute("fill", "currentColor"); p.setAttribute("d", PATHS[name]); s.append(p); return s; }
   async function api(path, body) {
-    const r = await fetch(path.startsWith("/") ? path : "/api/junkies/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "dashboard" }, body: JSON.stringify(body) } : {});
+    const r = await fetch(path.startsWith("/") ? path : "/api/junkies/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "dashboard" }, body: JSON.stringify(body) } : { signal: AbortSignal.timeout?.(40_000) }).catch(e => { throw new Error(e.name === "TimeoutError" ? "That took too long. Try again." : "You seem to be offline. Try again in a moment."); });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.error || "That didn't work. Try again in a moment."); e.status = r.status; throw e; }
     return j;
@@ -711,14 +711,30 @@
     const p = location.pathname.slice(B.length + 1).replace(/\/$/, "").split("/"), k = p[0] || "home"; if (["shelf", "trophies", "rate", "saved", "alerts", "messages", "edit", "week", "year", "stickers"].includes(k) && !S.me.signedIn) { main.append(empty("Sign in to see this", "It fills itself in from Steam.", signBtns())); return; }
     const page = k === "home" ? () => R.home(p[1] || "") : Object.hasOwn(R, k) ? () => R[k](...p.slice(1).filter(Boolean)) : null;
     if (!page) return main.append(empty("That page isn't here", null, a("", { class: "btn blue", text: "Go home" })));
-    try { await page(); } catch (e) { if (key === S.key) main.replaceChildren(empty(e.status === 404 ? "That's gone" : "That didn't load", e.message, btn("Try again", async () => route()))); }
+    // Nothing yet? Show where things will be, and say so when it takes long.
+    const wait = h("div", { class: "gj-load", role: "status", "aria-label": "Loading" }, ...Array.from({ length: 5 }, () => h("i"))), spot = main;
+    const t1 = setTimeout(() => { if (key === S.key && spot.children.length < 2) spot.append(wait); }, 180), t2 = setTimeout(() => { if (wait.isConnected) wait.append(h("p", { class: "muted", text: "Taking longer than usual. Still working on it." })); }, 8000);
+    const eye = new MutationObserver(() => { if (wait.isConnected && wait.nextSibling) wait.remove(); }); eye.observe(spot, { childList: true });
+    const calm = () => { clearTimeout(t1); clearTimeout(t2); eye.disconnect(); wait.remove(); };
+    try { await page(); calm(); } catch (e) { calm(); if (key === S.key) main.replaceChildren(empty(e.status === 404 ? "That's gone" : "That didn't load", e.message, btn("Try again", async () => route()))); }
   }
-  function go(to, replace) { if (!to.startsWith(B)) { location.href = to; return; } history[replace ? "replaceState" : "pushState"]({}, "", to); S.moved = true; scrollTo({ top: 0, behavior: "instant" }); route(); }
-  addEventListener("popstate", () => (/^\/junkies(\/|$)/.test(location.pathname) ? route() : location.reload())); // Back out of Game Junkies loads the page you came from
+  function go(to, replace) { if (!to.startsWith(B)) { location.href = to; return; } history[replace ? "replaceState" : "pushState"]({}, "", to); S.moved = true; goingBack = 0; spotKey = location.pathname + location.search; scrollTo({ top: 0, behavior: "instant" }); route(); }
+  // Going back puts you where you were on the page, not at its top. Lists arrive late, so it waits until the page is long enough.
+  const spots = new Map(); let spotKey = location.pathname + location.search;
+  try { history.scrollRestoration = "manual"; } catch { /* the browser decides */ }
+  addEventListener("scroll", () => { if (!goingBack) spots.set(spotKey, scrollY); }, { passive: true });
+  let goingBack = 0;
+  function returnTo(y) {
+    let since = 0; const me = ++goingBack, until = Date.now() + 6000, quit = () => { if (goingBack === me) goingBack = 0; for (const n of ["touchstart", "wheel", "keydown", "mousedown"]) removeEventListener(n, quit); };
+    for (const n of ["touchstart", "wheel", "keydown", "mousedown"]) addEventListener(n, quit, { passive: true });
+    const step = () => { if (goingBack !== me) return; const room = document.documentElement.scrollHeight - innerHeight, there = room >= y; if (Math.abs(scrollY - Math.min(y, room)) > 1) scrollTo({ top: Math.min(y, room), behavior: "instant" }); if (!there) since = 0; else since ||= Date.now(); if ((since && Date.now() - since > 900) || Date.now() > until) return quit(); setTimeout(step, 60); }; step(); // the old page can still be there for a moment, so it has to stay put a while
+  }
+  const goBack = () => { const y = spots.get(location.pathname + location.search) ?? 0; spotKey = location.pathname + location.search; route(); if (y > 40) returnTo(y); else scrollTo({ top: 0, behavior: "instant" }); };
+  addEventListener("popstate", () => (/^\/junkies(\/|$)/.test(location.pathname) ? goBack() : location.reload())); // Back out of Game Junkies loads the page you came from
   document.addEventListener("click", e => { const l = e.target.closest("a[href]"); if (!l || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || l.target || l.hasAttribute("download")) return; const u = new URL(l.href); if (u.origin === location.origin && (u.pathname === B || u.pathname.startsWith(B + "/"))) { e.preventDefault(); l.closest("dialog")?.close(); go(u.pathname === B + "/" ? B : u.pathname); } });
   document.addEventListener("keydown", e => { if (e.target.closest("input,textarea,dialog") || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "n") { e.preventDefault(); writeBox(); } else if (e.key === "/") { const s = document.querySelector(".gj-search input"); if (s) { e.preventDefault(); s.focus(); } } });
   setInterval(async () => { if (document.hidden || !S.me.signedIn) return; const u = S.me.unread, d = S.me.dms; const m = await api("me").catch(() => null); if (!m?.signedIn) return; S.me = m; if ((m.unread !== u || m.dms !== d) && !document.querySelector("dialog")) for (const [id, n, c] of [["alerts", m.unread, "al"], ["messages", m.dms, "dm"]]) for (const l of document.querySelectorAll(`.gj-tools a[href="${B}/${id}"], .gj-bottom a[href="${B}/${id}"]`)) { l.querySelector(".gj-dot")?.remove(); if (n) l.append(h("b", { class: "gj-dot " + c, text: l.closest(".gj-tools") ? n : "" })); } }, 45000);
-  async function boot() { S.me = await api("me").catch(() => ({ signedIn: false })); if (S.me.reactions) S.emoji = S.me.reactions; }
+  async function boot() { const slow = setTimeout(() => document.querySelector(".gj-wait")?.append(h("p", { class: "gj-slow", text: "Taking longer than usual. Hang on." })), 7000); S.me = await api("me").catch(() => ({ signedIn: false })); clearTimeout(slow); if (S.me.reactions) S.emoji = S.me.reactions; }
   (async () => {
     await boot(); const linked = new URLSearchParams(location.search).get("linked"); const ask = new URLSearchParams(location.search).get("q"); if (location.search) history.replaceState({}, "", ask && /\/search\/?$/.test(location.pathname) ? `${B}/search/${encodeURIComponent(ask.trim())}` : location.pathname); await route();
     if (S.me.signedIn && !S.me.joined) joinBox();

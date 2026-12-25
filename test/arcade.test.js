@@ -255,7 +255,8 @@ test("finishing an Arcade game hands out XP through the rewards hook", async () 
 test("Texas Hold'em runs as a table game in the Arcade: bots, moves, ending it, and results by chips", async () => {
     const { a } = setup();
     a.join({ instance: "p", guildId: "g", user: u("me", "Me") });
-    await assert.rejects(a.start({ instance: "p", userId: "me", game: "poker" }), /at least 2 players/);
+    a.join({ instance: "solo", guildId: "g", user: u("me", "Me") });
+    for (const [game, seats] of [["poker", 4], ["connect4", 2], ["pool8", 2]]) { const s = await a.start({ instance: "solo", userId: "me", game }); assert.equal(s.phase, "table"); assert.equal(s.players.length, seats, "bots take the empty seats"); a.control({ instance: "solo", userId: "me", action: "end" }); for (const b of s.players.filter(x => x.bot)) if (game === "poker") a.control({ instance: "solo", userId: "me", action: "removebot", game: b.id }); }
     a.control({ instance: "p", userId: "me", action: "addbot" }); a.control({ instance: "p", userId: "me", action: "addbot" });
     let v = await a.start({ instance: "p", userId: "me", game: "poker" });
     assert.equal(v.phase, "table"); assert.equal(v.table.seats.length, 3);

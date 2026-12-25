@@ -8,7 +8,7 @@
     app.replaceChildren(pageHead("What's new", ""), holder);
     try {
       const d = await api("/api/changelog");
-      state.me.news = null; renderChrome();
+      if (state.me) { state.me.news = null; renderChrome(); }
       holder.className = "";
       holder.replaceChildren(...d.entries.map(e => h("div", { class: "panel" }, h("h3", { text: e.title }), h("p", { class: "muted small", text: e.date }), h("ul", {}, ...e.items.map(x => h("li", {}, inline(x)))))));
     } catch (e) { holder.replaceChildren(h("div", { class: "notice warn", text: e.message })); }

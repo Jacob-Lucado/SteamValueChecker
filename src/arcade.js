@@ -397,6 +397,10 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
         if (r.host !== userId) throw new UserError("Only the host can start the game.");
         if (r.phase === "question" || r.phase === "reveal" || r.phase === "table") throw new UserError("A game is already going.");
         if (!GAMES[game]) throw new UserError("Pick a game.");
+        // On your own in a game for two or more? A bot takes the other seat, so Start always starts something.
+        const cards = GAMES[game].table && !GAMES[game].turn && !GAMES[game].pool; // poker is no fun against one
+        const least = cards ? (present(r).length < 2 ? 4 : 2) : game === "sketch" || GAMES[game].pool ? 2 : GAMES[game].turn ? TURN_GAMES[GAMES[game].turn].min ?? 1 : 1;
+        while (!r.loading && present(r).length < least && [...r.players.values()].filter(p => p.bot).length < MAX_BOTS) control({ instance, userId, action: "addbot" });
         if (game === "sketch" && present(r).length < 2) throw new UserError("Sketch It needs at least 2 players: someone has to guess!");
         if (r.loading) throw new UserError("Getting the games ready…");
         if (GAMES[game].turn) {

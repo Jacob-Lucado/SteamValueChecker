@@ -53,7 +53,7 @@ export function createWishlistRoutes(ctx) {
         "GET /api/wishlist": async (req) => {
             const s = session(req);
             const u = userRow(s);
-            const { rows, currency } = await viewRows(db, itad, u);
+            const { rows, currency } = await viewRows(db, itad, u, { quick: true });
             return { rows, currency, sync: { available: Boolean(u.steam_id), on: u.wish_sync !== 0, at: u.wish_synced_at ?? null } };
         },
         // "What should I spend my wallet on?" The best mix of unowned wishlist games for a budget.
@@ -80,7 +80,7 @@ export function createWishlistRoutes(ctx) {
             const s = session(req); const u = userRow(s);
             const budget = Number(url.searchParams.get("budget"));
             if (!(budget >= 1)) throw new HttpError(400, "Enter how much you want to spend.");
-            const { rows, currency } = await viewRows(db, itad, u);
+            const { rows, currency } = await viewRows(db, itad, u, { quick: true });
             const starred = url.searchParams.get("starred") === "1";
             const plan = planWallet(rows, Math.min(MAX_BUDGET, budget), { likes: likedGenres(tasteProfile(db, s.userId)), include: starred ? r => r.priority : null });
             return { ...plan, budget: Math.min(MAX_BUDGET, budget), currency };
@@ -249,7 +249,7 @@ export function createWishlistRoutes(ctx) {
             const u = userRow(s);
             const link = db.getSteamLink(s.userId);
             if (!link) return { link: null };
-            const view = await libraryView(db, itad, u, { snapshot: false });
+            const view = await libraryView(db, itad, u, { snapshot: false, quick: true });
             return { link, currency: view.currency, stats: playStats(view.rows.filter(r => r.appid)), card: await profileCard(link.steamid) };
         },
         // Look at anyone's PUBLIC Steam profile without linking or storing anything: their card and play stats.
@@ -282,7 +282,7 @@ export function createWishlistRoutes(ctx) {
             cooldown(s.userId, "analytics");
             const need = db.appsNeedingTags(s.userId, 25);
             if (need.length) await refreshTags({ db, appids: need, fetchImpl: steamFetch ?? globalThis.fetch, delayMs: 150 });
-            const w = await libraryView(db, itad, u, { snapshot: false });
+            const w = await libraryView(db, itad, u, { snapshot: false, quick: true });
             return { ...libraryAnalytics(db, s.userId, w.rows), currency: w.currency ?? "USD", pending: db.appsNeedingTags(s.userId, 500).length };
         },
         "GET /api/steam/taste": async (req) => {
@@ -294,7 +294,7 @@ export function createWishlistRoutes(ctx) {
             if (need.length) await refreshTags({ db, appids: need, fetchImpl: steamFetch ?? globalThis.fetch, delayMs: 300 });
             const profile = tasteProfile(db, s.userId);
             let picks = [], currency = "USD";
-            try { const w = await viewRows(db, itad, u); currency = w.currency ?? "USD"; picks = recommend(db, s.userId, w.rows, profile).map(p => ({ ...p, why: tasteWhy(p) })); } catch { /* optional */ }
+            try { const w = await viewRows(db, itad, u, { quick: true }); currency = w.currency ?? "USD"; picks = recommend(db, s.userId, w.rows, profile).map(p => ({ ...p, why: tasteWhy(p) })); } catch { /* optional */ }
             return { ...profile, picks, currency };
         },
         "GET /api/steam/recap": async (req, _body, url) => {
@@ -328,7 +328,7 @@ export function createWishlistRoutes(ctx) {
             const u = userRow(s);
             if (!db.getSteamLink(s.userId)) throw new HttpError(400, "Link your Steam profile first.");
             const skip = String(url.searchParams.get("skip") ?? "").split(",").filter(x => /^[\w-]{1,64}$/.test(x)).slice(0, 200);
-            const view = await libraryView(db, itad, u, { snapshot: false });
+            const view = await libraryView(db, itad, u, { snapshot: false, quick: true });
             return { next: steamNext(view.rows, { skip }), currency: view.currency };
         },
         "POST /api/steam/link": async (req, body) => {

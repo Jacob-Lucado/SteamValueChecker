@@ -20,7 +20,7 @@ export function createLibraryRoutes(ctx) {
         "GET /api/library": async (req) => {
             const s = session(req);
             const u = userRow(s);
-            const v = await libraryView(db, itad, u);
+            const v = await libraryView(db, itad, u, { quick: true });
             const tags = db.getAppTags(v.rows.map(r => r.appid).filter(Boolean)); // Steam's public genres, for the card view's tags and filter
             for (const r of v.rows) {
                 const t = tags.get(r.appid);
@@ -110,13 +110,13 @@ export function createLibraryRoutes(ctx) {
         },
         "GET /api/library/forecast": async (req) => {
             const s = session(req);
-            const view = await libraryView(db, itad, userRow(s), { snapshot: false });
+            const view = await libraryView(db, itad, userRow(s), { snapshot: false, quick: true });
             return backlogForecast(view.rows, db.playtimeLog(s.userId));
         },
         "GET /api/library/next": async (req, _body, url) => {
             const s = session(req);
             const skip = String(url.searchParams.get("skip") ?? "").split(",").filter(x => /^[\w-]{1,64}$/.test(x)).slice(0, 500);
-            const view = await libraryView(db, itad, userRow(s), { snapshot: false });
+            const view = await libraryView(db, itad, userRow(s), { snapshot: false, quick: true });
             const n = playNext(view.rows, { skip });
             return { next: n ? { pick: n.pick, others: n.others, why: n.why, remaining: n.remaining } : null, totals: view.totals, currency: view.currency };
         },

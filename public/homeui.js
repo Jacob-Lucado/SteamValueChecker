@@ -86,7 +86,7 @@
     for (let i = 0; i < 9 && head.isConnected; i++) {
       let d;
       try { d = await api("/api/home"); }
-      catch (e) { if (!had) { head.querySelector(".hm-lead").textContent = e.message; const again = () => h("div", { class: "hm-empty" }, h("span", { text: "This didn't load." }), h("button", { type: "button", class: "btn blue small", text: "Try again", onclick: () => view(ctx) })); stats.replaceChildren(); hits.replaceChildren(again()); near.replaceChildren(again()); } return; }
+      catch (e) { if (!had) { head.querySelector(".hm-lead").textContent = e.message; const again = () => h("div", { class: "hm-empty" }, h("span", { text: "This didn't load." }), h("button", { type: "button", class: "btn blue small", text: "Try again", onclick: () => view(ctx) })); stats.replaceChildren(); hits.replaceChildren(again()); near.replaceChildren(again()); soonBox.replaceChildren(empty("Couldn't load your calendar just now.")); } return; }
       if (!head.isConnected) return;
       fill(d, i >= 8);
       if (!d.waiting?.library && !d.waiting?.wishlist) { had = { at: Date.now(), d }; try { localStorage.setItem(KEY, JSON.stringify(had)); } catch { /* no room */ } }

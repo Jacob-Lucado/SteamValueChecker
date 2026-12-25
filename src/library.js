@@ -29,9 +29,9 @@ export function libraryTotals(rows) {
 }
 
 /** Rows, totals and history for one member. Also records today's snapshot so charts and leaderboards stay fresh. */
-export async function libraryView(db, itad, user, { snapshot = true } = {}) {
+export async function libraryView(db, itad, user, { snapshot = true, quick = false } = {}) {
     const items = db.listLibrary(user.discord_id);
-    const prices = items.length ? await itad.getPrices(items.map(i => i.itad_id), user.region) : new Map();
+    const prices = items.length ? await itad.getPrices(items.map(i => i.itad_id), user.region, { quick }) : new Map();
     const rows = items.map(it => {
         const s = summarize(prices.get(it.itad_id), { majorOnly: user.stores === "major" });
         return {

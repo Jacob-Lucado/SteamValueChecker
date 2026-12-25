@@ -267,7 +267,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   const ghosts = new Map(); // other players, smoothed
   let mode = "walk", battle = null, dialog = null, place = null, banner = null;
   let lastPos = "", teamSig = "", alive = true, raf = 0, music = null, offAt = 0, warping = false;
-  const myHash = hash(meSeat()?.id ?? "me"), myLook = LOOKS[myHash % 4], myVoice = VOICE_OF[myLook][(myHash >> 3) % 2];
+  const myHash = hash(meSeat()?.id ?? "me"), myLook = LOOKS[myHash % 4], myVoice = VOICE_OF[myLook][(myHash >>> 3) % 2];
   let faceLeft = false;
   const voice = (who, line) => sfx?.sample?.(`vo_${who}_${line}`, { vol: 0.95 });
   sfx?.preload?.(["vo_meghan_completion1", "vo_karen_greeting6", "vo_karen_refusal3", "vo_ian_greeting3", "vo_sean_greeting1", `vo_${myVoice}_confirmation7`]);
@@ -827,7 +827,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
       B.mine = { ...bt.mine[bt.act], xp: undefined }; B.foe = { ...bt.foe }; B.shown = { mine: B.mine.hp, foe: B.foe.hp }; B.fx.foe = { kind: "in", t: performance.now(), ms: 500 }; B.fx.mine = { kind: "in", t: performance.now(), ms: 500 };
       B.foeExtra = h("small", { class: "wb-left", text: `${bt.foeName} · ${"●".repeat(bt.foeLeft)}${"○".repeat(bt.foeTotal - bt.foeLeft)}` });
       battle = B; refreshPanels(B); sfx?.sample?.("whoosh_1", { vol: 0.5 });
-      const fh = hash(bt.foeName); sd.foeVoice = VOICE_OF[LOOKS[fh % 4]][(fh >> 3) % 2]; voice(sd.foeVoice, "confirmation7");
+      const fh = hash(bt.foeName); sd.foeVoice = VOICE_OF[LOOKS[fh % 4]][(fh >>> 3) % 2]; voice(sd.foeVoice, "confirmation7");
     }
     if (sd.turn !== bt.turn && !sd.playing) playTurn(bt);
   }

@@ -126,6 +126,7 @@ window.SVC_SITE = envIn => {
       ? { headers: { Accept: "application/json" } }
       : { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "dashboard" }, body: JSON.stringify(body) };
     // a request that never answers would otherwise leave the page waiting forever
+    timeoutMs ??= body === undefined ? 40_000 : 0;
     const ctl = timeoutMs ? new AbortController() : null, timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : 0;
     if (ctl) opts.signal = ctl.signal;
     let res;
@@ -335,6 +336,13 @@ window.SVC_SITE = envIn => {
     history.pushState(null, "", path); window.dispatchEvent(new Event("hashchange"));
   };
   const replaceUrl = path => { if (NATIVE) { setLoc(path); env.onNavigate?.(LOC.pathname + LOC.search); } else history.replaceState(null, "", path); };
+
+  // While something loads, its spot shows moving bars instead of the bare word, and says so when it's taking long.
+  if (typeof MutationObserver === "function") {
+    const isWait = e => !e.children.length && /^(Loading|Reading your library|Checking|Getting|Fetching)\b[^.]{0,30}…$/.test(e.textContent.trim());
+    const look = e => { const on = isWait(e); if (on === e.classList.contains("ld")) return; e.classList.toggle("ld", on); delete e.dataset.slow; if (on) setTimeout(() => { if (e.isConnected && isWait(e)) e.dataset.slow = "Taking longer than usual. Still working on it."; }, 8000); };
+    new MutationObserver(list => { const seen = new Set(); for (const m of list) { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (t) seen.add(t); for (const n of m.addedNodes) if (n.nodeType === 1) { seen.add(n); if (n.children.length) for (const k of n.querySelectorAll(".muted, .hm-muted, .ld")) seen.add(k); } } for (const e of seen) if (e.classList.contains("ld") || e.matches(".muted, .hm-muted")) look(e); }).observe(app, { childList: true, subtree: true, characterData: true });
+  }
   const scrollTop0 = () => { if (NATIVE) env.scroller?.scrollTo({ top: 0, behavior: "instant" }); else window.scrollTo({ top: 0, behavior: "instant" }); };
   const currentView = () => routeText().split("?")[0].split("/")[0];
   const currentParam = () => routeText().split("?")[0].split("/")[1] || null;
@@ -538,7 +546,28 @@ window.SVC_SITE = envIn => {
       h("div", { class: "row center" }, h("a", { class: "btn blue", href: "/auth/login?next=" + next, text: "Sign in with Discord" }), steamLoginBtn("Sign in through Steam")),
       h("p", { class: "muted small", text: "Never asks for a password or a game key." })));
   }
-  function landing() { if (IN_APP) return appSignIn(); return window.LandingUI.view({ LOC, api, app, ext, fanaticalCard, h, newsBanner, osPreview, setupCard, state, steamLoginBtn }); }
+  // What each signed-in page is for, told to someone who isn't signed in yet.
+  const NEEDS_YOU = {
+    library: "Everything you own, what it's worth today and what you paid.", steam: "Link your Steam account and your games, hours and wishlist fill themselves in.", value: "Look up what any Steam account is worth.", inventory: "What your Steam items sell for right now.",
+    workshop: "Your Workshop mods in one list, with the ones that changed.", wrapped: "Your gaming year as cards you can share.", redeem: "Redeem a pile of Steam keys in one go.", wishlist: "Every game you're waiting for, with the best price and your own alert rule.",
+    foryou: "Sales picked from what you already play.", deals: "Check if a price is good before you buy.", warroom: "Set a budget and get a shopping list for the sale.", alerts: "Choose what I message you about, and when.", free: "Games you can keep for free right now, from every store.",
+    codes: "Working codes and promos.", playtests: "Playtests and betas for games you care about.", bundles: "Bundles running now, and which games you already own.", "bundle-split": "Split a bundle with friends, fairly.", keyshop: "Cheap keys for the games on your wishlist, next to the official prices.",
+    people: "Find people who play what you play.", friends: "Your friends, their games and what you share.", compare: "Your library next to a friend's.", arcade: "Quick games to play with your server.", overlays: "Overlays for your stream, ready to drop into OBS.", support: "Open a ticket and a real person answers. You can also use the chat button in the corner without signing in.",
+    servers: "Set up the bot on your servers.", shop: "Spend the coins you earned in your servers.", notifications: "Every message I sent you, in one place.", mydata: "Everything I keep about you, with a button to download or delete it.", reminders: "Reminders for releases, sales and game nights.", calendar: "Releases, sales and events, by day.", giveaways: "Run giveaways and see who entered.", streamer: "Your stream tools in one place.", club: "One game a month, played together.", community: "What your servers are up to.", devpanel: "For game makers: your game's page, wishlists and players.", embeds: "Build a good-looking message and post it to your server.", forms: "Applications and forms for your server.", gamenight: "Pick who's playing and see which games you all own.",
+    insights: "How your server is doing, in numbers.", lfg: "Post that you're looking for a group, or join one.", links: "Turn long links into short ones, and see the clicks.", mod: "Keep your server tidy: warnings, filters and raid shield.", mypage: "Your profile, your cards and your links.", nowplaying: "What you're playing or listening to, shown on your page and stream.", profile: "Make your public page your own.",
+    requests: "Ask for a feature or vote on someone else's.", santa: "Run a Secret Santa with your server.", setup: "Get the bot ready on your server, step by step.", streamers: "Who's live in your servers right now.", streams: "Tell your server when you go live.", tools: "Handy tools for your server.", tournaments: "Brackets for your server, with sign-ups.", xp: "Levels and rewards for your server.",
+    music: "Your listening, your playlists and your stream's music."
+  };
+  function signInFor(view, label) {
+    const next = encodeURIComponent("page-" + view);
+    app.replaceChildren(h("div", { class: "app-signin" },
+      h("img", { src: "/logo.png", alt: "", width: "72", height: "72" }),
+      h("h1", { text: label }), h("p", { text: NEEDS_YOU[view] || "This page is about you, so it needs to know who you are." }),
+      h("div", { class: "row center" }, h("a", { class: "btn blue", href: "/auth/login?next=" + next, text: "Sign in with Discord" }), steamLoginBtn("Sign in through Steam")),
+      h("p", { class: "muted small", text: "Free. Never asks for a password or a game key." }),
+      h("p", {}, h("a", { href: "/", text: "See everything the bot does" }))));
+  }
+  function landing() { const at = currentView(), name = at && document.title.split(" · ")[0]; if (at && !IN_APP && !EMBED && at !== "home" && VIEWS[at] && name) return signInFor(at, name); if (IN_APP) return appSignIn(); return window.LandingUI.view({ LOC, api, app, ext, fanaticalCard, h, newsBanner, osPreview, setupCard, state, steamLoginBtn }); }
 
   // ---------- for you: discounts ranked by your taste and wishlist ----------
   // Page scripts load the first time their page opens. index.html prefetches them quietly so they are usually cached by then.
@@ -2325,7 +2354,7 @@ window.SVC_SITE = envIn => {
     if (state.me && !EMBED && view !== "connect") { let pend = false; try { pend = localStorage.getItem("svc_connect") === "1"; } catch { /* storage blocked */ } if (pend) { replaceUrl("/connect"); return route(); } }
     if (!view && state.me && !EMBED) { replaceUrl("/home"); return route(); } // signed in, the bare address (and the logo) lands on Home
     if (view && !VIEWS[view] && !["u", "g", "servers"].includes(view)) { lostView(); scrollTop0(); return; }
-    if (!state.me && view !== "help" && view !== "themes" && view !== "faq" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && view !== "commands" && view !== "guides" && view !== "can-i-run" && view !== "partners" && view !== "creator-studio" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal" && view !== "streamify" && view !== "booster" && view !== "android" && view !== "owner" && view !== "apply" && view !== "link-app") return landing();
+    if (!state.me && view !== "help" && view !== "changelog" && view !== "themes" && view !== "faq" && view !== "about" && view !== "home" && view !== "status" && view !== "tip" && view !== "u" && view !== "feed" && view !== "discover" && view !== "communities" && view !== "live-giveaways" && view !== "find-players" && view !== "commands" && view !== "guides" && view !== "can-i-run" && view !== "partners" && view !== "creator-studio" && !(view === "tournaments" && currentParam()) && view !== "indie" && view !== "fortnite" && view !== "connect" && view !== "appeal" && view !== "streamify" && view !== "booster" && view !== "android" && view !== "owner" && view !== "apply" && view !== "link-app") return landing();
     if (view === "u" && currentParam()) { publicProfileView(currentParam()); scrollTop0(); return; }
     if (view === "g" && state.me && currentParam()) { gameView(currentParam()); scrollTop0(); return; }
     if (view === "servers" && state.me && currentParam()) { serverDetail(currentParam()); scrollTop0(); return; }
@@ -2448,8 +2477,18 @@ window.SVC_SITE = envIn => {
     boot();
     return { navigate, route, path: () => LOC.pathname + LOC.search };
   } else {
-    window.addEventListener("hashchange", route);
-    window.addEventListener("popstate", () => ELSEWHERE.test(location.pathname) ? location.reload() : window.dispatchEvent(new Event("hashchange")));
+    // Going back puts you where you were on the page, not at its top. Lists arrive late, so it waits until the page is long enough.
+    const spots = new Map(); let spotKey = location.pathname + location.search;
+    try { history.scrollRestoration = "manual"; } catch { /* the browser decides */ }
+    addEventListener("scroll", () => { if (!goingBack) spots.set(spotKey, scrollY); }, { passive: true });
+    let goingBack = 0;
+    function returnTo(y) {
+      let since = 0; const me = ++goingBack, until = Date.now() + 6000, quit = () => { if (goingBack === me) goingBack = 0; for (const n of ["touchstart", "wheel", "keydown", "mousedown"]) removeEventListener(n, quit); };
+      for (const n of ["touchstart", "wheel", "keydown", "mousedown"]) addEventListener(n, quit, { passive: true });
+      const step = () => { if (goingBack !== me) return; const room = document.documentElement.scrollHeight - innerHeight, there = room >= y; if (Math.abs(scrollY - Math.min(y, room)) > 1) scrollTo({ top: Math.min(y, room), behavior: "instant" }); if (!there) since = 0; else since ||= Date.now(); if ((since && Date.now() - since > 900) || Date.now() > until) return quit(); setTimeout(step, 60); }; step(); // the old page can still be there for a moment, so it has to stay put a while
+    }
+    window.addEventListener("hashchange", () => { spotKey = location.pathname + location.search; goingBack = 0; route(); spotKey = location.pathname + location.search; });
+    window.addEventListener("popstate", () => { if (ELSEWHERE.test(location.pathname)) return location.reload(); const y = spots.get(location.pathname + location.search) ?? 0; window.dispatchEvent(new Event("hashchange")); if (y > 40) returnTo(y); });
     // Links written as #/page show and copy as plain addresses, and open without reloading the page.
     const tidy = root => root.querySelectorAll?.('a[href^="#/"]').forEach(a => { a.dataset.spa = "1"; a.setAttribute("href", a.getAttribute("href").slice(1)); });
     new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches('a[href^="#/"]')) tidy({ querySelectorAll: () => [n] }); tidy(n); } }); }).observe(document.body, { childList: true, subtree: true });
@@ -2462,8 +2501,13 @@ window.SVC_SITE = envIn => {
     }, true);
     document.addEventListener("click", e => {
       if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const a = e.target.closest?.("a[data-spa], a[href^=\"#/\"]");
-      if (!a || a.target) return;
+      let a = e.target.closest?.("a[data-spa], a[href^=\"#/\"]");
+      if (!a) { // a plain link to one of this site's own pages opens without a reload too
+        const l = e.target.closest?.('a[href^="/"]'), at = l ? l.getAttribute("href") : "";
+        if (!l || l.target || l.hasAttribute("download") || ADMIN_MODE || EMBED || at.includes("#") || !Object.hasOwn(VIEWS, at.slice(1).split(/[/?]/)[0]) || !document.getElementById("app")) return;
+        e.preventDefault(); navigate(at); return;
+      }
+      if (a.target) return;
       e.preventDefault(); navigate(a.dataset.spa ? a.getAttribute("href") : a.getAttribute("href").slice(1));
     });
     boot();

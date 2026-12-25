@@ -16,7 +16,7 @@ const pick = k => (Object.hasOwn(APPS, k ?? "") ? k : "svc");
 export function createAppAuth({ json, live, now, origin, readJson, send, setNext, startSession, isOwner = () => false }) {
     const codes = new Map(); // sha256 of the code -> { challenge, s, exp }
     const hash = (x, enc) => createHash("sha256").update(String(x)).digest(enc);
-    const page = (res, title, text, button = "", icon = APPS.svc.icon) => send(res, 200, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head><body><main class="app-signin"><div class="panel"><img src="${icon}" alt="" width="72" height="72"><h1>${title}</h1><p>${text}</p>${button}</div></main></body></html>`,
+    const page = (res, title, text, button = "", icon = APPS.svc.icon) => send(res, 200, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head><body><main class="phone-signin"><div class="panel"><img src="${icon}" alt="" width="72" height="72"><h1>${title}</h1><p>${text}</p>${button}</div></main></body></html>`,
         { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
 
     /** The page that hands the sign-in to the app. A press is needed, so a page elsewhere can't do it behind someone's back. */

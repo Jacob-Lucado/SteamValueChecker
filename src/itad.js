@@ -14,7 +14,7 @@ export function steamAppFrom(text) {
     return m ? Number(m[1] ?? m[2]) : null;
 }
 const LOOKUP_CHUNK = 50;
-const PRICE_CHUNK = 50;
+const PRICE_CHUNK = 200;
 
 export class ItadError extends Error {
     constructor(code, message) {
@@ -77,7 +77,8 @@ export function createItad({
     timeoutMs = 15000,
     sleep = ms => new Promise(r => setTimeout(r, ms)),
     now = () => Date.now(),
-    minGapMs = 250
+    minGapMs = 250,
+    store = null
 } = {}) {
     if (!apiKey) throw new Error("createItad needs an apiKey");
     // One cache per kind of answer (the part of the key before the first colon), each with its own cap. With a single
@@ -107,23 +108,24 @@ export function createItad({
 
     // Error messages never include the URL, because the URL carries the API key.
     // Requests start at least minGapMs apart, so a big import trickles through instead of tripping ITAD's rate limit.
-    let gate = Promise.resolve();
-    const pace = () => {
-        const turn = gate.then(() => sleep(minGapMs));
-        gate = turn.catch(() => {});
-        return turn;
-    };
+    // Someone waiting on a page goes ahead of the background checks.
+    const line = []; let walking = false;
+    const pace = urgent => new Promise(go => {
+        if (urgent) { const at = line.findIndex(x => !x.urgent); line.splice(at < 0 ? line.length : at, 0, { go, urgent }); } else line.push({ go, urgent });
+        if (walking) return; walking = true;
+        (async () => { while (line.length) { await sleep(minGapMs); line.shift()?.go(); } walking = false; })();
+    });
 
     const health = { lastOkAt: null, lastErrorAt: null, lastError: null };
-    async function call(method, path, params = {}, body, attempt = 0) {
+    async function call(method, path, params = {}, body, attempt = 0, urgent = false) {
         try {
-            const out = await callInner(method, path, params, body, attempt);
+            const out = await callInner(method, path, params, body, attempt, urgent);
             health.lastOkAt = now();
             return out;
         } catch (err) { health.lastErrorAt = now(); health.lastError = err?.code ?? err?.name ?? "error"; throw err; }
     }
-    async function callInner(method, path, params = {}, body, attempt = 0) {
-        if (minGapMs > 0) await pace();
+    async function callInner(method, path, params = {}, body, attempt = 0, urgent = false) {
+        if (minGapMs > 0) await pace(urgent);
         const url = new URL(BASE + path);
         url.searchParams.set("key", apiKey);
         for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
@@ -144,7 +146,7 @@ export function createItad({
             if (attempt < 4) {
                 const wait = Math.min(Number(res.headers?.get?.("retry-after")) || 2 * 2 ** attempt, 20);
                 await sleep(wait * 1000);
-                return callInner(method, path, params, body, attempt + 1);
+                return callInner(method, path, params, body, attempt + 1, urgent);
             }
             throw new ItadError("rate_limited", "IsThereAnyDeal is rate limiting the bot. Try again in a minute.");
         }
@@ -209,23 +211,37 @@ export function createItad({
         return titles.map(title => ({ title, ...result.get(title) }));
     }
 
-    /** Prices for ITAD ids in a region. Returns Map(id -> price entry or null). */
-    async function getPrices(ids, country = "US") {
-        const out = new Map();
-        const need = [];
-        for (const id of ids) {
-            const hit = getCached(`p:${country}:${id}`);
-            if (hit !== undefined) out.set(id, hit);
+    /**
+     * Prices for ITAD ids in a region. Returns Map(id -> price entry or null).
+     * With `quick`, prices up to three days old are used right away and renewed behind the scenes, so a page never waits for a whole library.
+     */
+    let chunkSize = PRICE_CHUNK; const renewing = new Set();
+    async function getPrices(ids, country = "US", { quick = false } = {}) {
+        const out = new Map(), need = [], old = [];
+        for (const id of new Set(ids)) {
+            const k = `p:${country}:${id}`, hit = getCached(k);
+            if (hit !== undefined) { out.set(id, hit); continue; }
+            const kept = store?.get(k);
+            if (kept && now() - kept.t <= ttlMs) { const [cache, cap] = cacheOf(k); if (cache.size >= cap) cache.delete(cache.keys().next().value); cache.set(k, kept); out.set(id, kept.v); }
+            else if (kept && quick) { out.set(id, kept.v); old.push(id); }
             else need.push(id);
         }
-        for (const part of chunk(need, PRICE_CHUNK)) {
-            const data = await call("POST", "/games/prices/v3", { country, nondeals: "true", vouchers: "false" }, part);
-            const byId = new Map((Array.isArray(data) ? data : []).map(e => [e?.id, e]));
-            for (const id of part) {
-                const entry = byId.get(id) ?? null;
-                setCached(`p:${country}:${id}`, entry);
-                out.set(id, entry);
+        const fetchPart = async (part, urgent) => {
+            let data;
+            try { data = await call("POST", "/games/prices/v3", { country, nondeals: "true", vouchers: "false" }, part, 0, urgent); }
+            catch (err) {
+                if (part.length <= 50 || !/HTTP 4(00|13|22)/.test(err.message)) throw err;
+                chunkSize = 50; for (const p of chunk(part, 50)) await fetchPart(p, urgent); return; // it wants smaller questions
             }
+            const byId = new Map((Array.isArray(data) ? data : []).map(e => [e?.id, e])), rows = [];
+            for (const id of part) { const entry = byId.get(id) ?? null, k = `p:${country}:${id}`; setCached(k, entry); rows.push([k, entry]); out.set(id, entry); }
+            store?.put(rows, now());
+        };
+        await mapLimit(chunk(need, chunkSize), 3, part => fetchPart(part, quick));
+        const renew = old.filter(id => !renewing.has(`${country}:${id}`));
+        if (renew.length) {
+            for (const id of renew) renewing.add(`${country}:${id}`);
+            (async () => { for (const part of chunk(renew, chunkSize)) { try { await fetchPart(part, false); } catch { /* the old ones stay until next time */ } for (const id of part) renewing.delete(`${country}:${id}`); } })();
         }
         return out;
     }

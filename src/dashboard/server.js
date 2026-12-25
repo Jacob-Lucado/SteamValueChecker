@@ -593,7 +593,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         const u = db.getUser(o.user_id);
         return streamCardData({
             kinds, user: null,
-            deals: async () => (await viewRows(db, itad, u)).rows,
+            deals: async () => (await viewRows(db, itad, u, { quick: true })).rows,
             free: async () => (await enrichFree(await itad.getGiveawayList())).filter(g => /^https:\/\//i.test(g.url ?? "") && !isDlc(g)).map(g => ({ title: g.title, shop: g.shop, expiry: g.expiry, art: freeArt(g) ?? null })),
             giftUrl: u?.profile_slug && u.profile_public ? `${origin}/u/${u.profile_slug}` : null
         });

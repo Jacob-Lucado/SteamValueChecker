@@ -295,3 +295,8 @@ html:has(body.gj) { scrollbar-gutter: auto; } body:has(#gj-wall) .gj-top { backg
 .y-mid > :not(img) { position: relative; z-index: 1; }
 
 @media (max-width: 480px) { .gj-nums { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); padding-inline: 14px; } .gj-nums b { font-size: 21px; } .gj-board .gj-at { display: none; } .gj-raterow .gj-scores { gap: 6px; } .gj-raterow button.gj-score { padding: 0 11px; } }
+
+.gj-load { display: grid; gap: 14px; padding: 18px; } .gj-load i { height: 92px; border-radius: 14px; background: color-mix(in srgb, currentColor 9%, transparent); animation: gj-breathe 1.4s ease-in-out infinite; } .gj-load i:nth-child(2n) { height: 54px; width: 78%; } @keyframes gj-breathe { 50% { opacity: .45; } }
+.gj-slow { font: 500 14px var(--font-body, inherit); opacity: .75; }
+@media (prefers-reduced-motion: reduce) { .gj-load i { animation: none; } }
+@media (pointer: coarse) { .gj-foot a { padding: 8px 2px; } }

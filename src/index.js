@@ -122,6 +122,7 @@ import { createRedeemHandlers } from "./redeemhandlers.js";
 import { createDealHandlers } from "./dealhandlers.js";
 import { fx as sharedFx } from "./fx.js";
 import { createKeyShops } from "./keyshops.js";
+import { openPriceFile } from "./pricefile.js";
 import { openKeyshopFile } from "./keyshopfile.js";
 import { createLfgService } from "./lfg.js";
 import { createCalendarService } from "./calendar.js";
@@ -238,7 +239,7 @@ const news = createNews();
 const abg = createPlaytestSources({ abg: createAbgFeed(), log: m => console.warn(`[playtests] ${m}`) });
 const gamerPower = createGamerPower({ enabled: process.env.GAMERPOWER !== "off", log: m => console.log(`[gamerpower] ${m}`) });
 const freeWeekends = createFreeWeekends({ enabled: process.env.FREE_WEEKENDS !== "off", log: m => console.log(`[free weekends] ${m}`) });
-const itad = withoutInflated(withFreeWeekends(withGamerPower(withLuna(createItad({ apiKey: cfg.itadKey }), luna), gamerPower), freeWeekends), steamReviews);
+const itad = withoutInflated(withFreeWeekends(withGamerPower(withLuna(createItad({ apiKey: cfg.itadKey, store: cfg.dbPath === ":memory:" ? null : openPriceFile(cfg.dbPath.replace(/[^/\\]*$/, "prices.db")) }), luna), gamerPower), freeWeekends), steamReviews);
 // Welcome messages and invite tracking need the Server Members intent, which is a switch in the Developer Portal.
 // Ask Discord whether it is on before using it: asking for an intent that is off makes the login fail.
 const APP_FLAGS = await (async () => {

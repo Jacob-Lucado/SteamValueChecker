@@ -167,7 +167,15 @@ function draw() {
     app.replaceChildren(v.phase === "lobby" ? lobby(v) : v.phase === "results" ? results(v) : v.phase === "table" ? (v.turn ? turnScreen(v) : v.pool ? poolScreen(v) : tableScreen(v)) : play(v));
   }
   update(v);
+  railButton();
 }
+
+/** On a phone the bar with sound and End game would sit on the fire button, so it folds into one small button. */
+function railButton() {
+  const bar = document.querySelector(".rrscreen > .top, .vsscreen > .top"); if (!bar || bar.querySelector(".railbtn")) return;
+  bar.prepend(h("button", { class: "railbtn", type: "button", "aria-label": "Sound, settings and End game", "aria-expanded": "false", text: "⋯", onclick: e => { e.stopPropagation(); const on = bar.classList.toggle("open"); e.currentTarget.setAttribute("aria-expanded", String(on)); } }));
+}
+document.addEventListener("pointerdown", e => { const bar = document.querySelector(".top.open"); if (bar && !bar.contains(e.target)) { bar.classList.remove("open"); bar.querySelector(".railbtn")?.setAttribute("aria-expanded", "false"); } }, true);
 
 function topbar(v) {
   const g = v.question ? { emoji: v.question.emoji, name: v.game === "mix" ? `Marathon · ${v.question.title}` : v.question.title } : v.games[v.game];
@@ -315,7 +323,7 @@ function hiloQ(v, q, reveal) {
   const buttons = reveal ? h("p", { class: "answer small" }, h("strong", { text: q.answer.dir }), mine ? (mine === (q.answer.dir === "Higher" ? "h" : "l") ? " · you got it" : " · not this time") : " · no answer from you")
     : mine ? h("p", { class: "locked", text: `You picked ${mine === "h" ? "higher" : "lower"}. Waiting for the others…` })
     : h("div", { class: "row hl" }, h("button", { class: "btn up", text: "▲ Higher", onclick: () => choose("h") }), h("button", { class: "btn down", text: "▼ Lower", onclick: () => choose("l") }));
-  return h("div", {}, h("p", { class: "ask", text: `Which way does the ${q.label} go?` }), h("div", { class: "vs" }, a, h("div", { class: "vsx", text: "VS" }), b), buttons);
+  return h("div", {}, h("p", { class: "ask", text: `Which way does the ${q.label} go?` }), h("div", { class: "hlvs" }, a, h("div", { class: "vsx", text: "VS" }), b), buttons);
 }
 
 function guessQ(v, q, reveal) {
