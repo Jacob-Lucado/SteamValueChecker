@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -210,6 +211,12 @@ fun Context.copy(text: String, label: String = "Copied.") { getSystemService(Cli
 
 // ---------- pictures ----------
 fun steamArt(appid: Int) = listOf("https://cdn.akamai.steamstatic.com/steam/apps/$appid/header.jpg", "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/$appid/header.jpg", "https://cdn.akamai.steamstatic.com/steam/apps/$appid/capsule_616x353.jpg")
+
+/** The shape of a big picture at the top of a page: flatter on a phone held sideways, so the page itself still shows. */
+@Composable fun banner(usual: Float) = if (LocalConfiguration.current.screenHeightDp < 480) usual.coerceAtLeast(4.2f) else usual
+
+/** Where things will be, while they're on their way. */
+@Composable fun Waiting(rows: Int = 3) { repeat(rows) { Box(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp)).background(P.panel)) } }
 
 /** A game's picture. It tries the next place when one doesn't have it, and ends with the name on a gradient. */
 @Composable fun Art(appid: Int, title: String, modifier: Modifier = Modifier, url: String? = null, itad: String? = null, round: Dp = 12.dp, ratio: Float? = 460f / 215f) {

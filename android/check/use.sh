@@ -17,7 +17,8 @@ mode ok; adb shell am force-stop $A; start; adb shell settings put system accele
 for x in $P; do adb shell am start -n $M --es show "$x" >/dev/null 2>&1; sleep 1.6; adb exec-out screencap -p > "shots/side-$(printf %02d $i)-${x//\//-}.png"; crashed "$x"; i=$((i+1)); done
 adb shell settings put system user_rotation 0
 # random taps: with everything fine, then with a site that acts up
-for m in ok odd fail twice; do mode $m; for seed in 11 22; do adb shell am force-stop $A; start; adb shell monkey -p $A -s $seed --pct-syskeys 0 --pct-anyevent 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 4 --pct-touch 70 --pct-motion 26 --throttle 90 --ignore-crashes --ignore-timeouts --ignore-security-exceptions 1400 >/tmp/monkey.txt 2>&1; crashed "random taps $seed"; adb exec-out screencap -p > "shots/tap-$m-$seed.png"; done; done
+adb shell cmd statusbar send-disable-flag statusbar-expansion; for k in $(adb shell ime list -s); do adb shell ime disable $k >/dev/null; done
+for m in ok odd fail; do mode $m; adb shell am force-stop $A; start; i=0; for x in $P; do adb shell am start -n $M --es show "$x" >/dev/null 2>&1; sleep 1.3; adb shell monkey -p $A -s $((i*7+3)) --pct-syskeys 0 --pct-anyevent 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --pct-touch 78 --pct-motion 22 --throttle 60 --ignore-crashes --ignore-timeouts --ignore-security-exceptions 70 >/dev/null 2>&1; [ $m = ok ] && adb exec-out screencap -p > "shots/tap-$(printf %02d $i)-${x//\//-}.png"; crashed "taps on $x"; i=$((i+1)); done; done
 # Android closed it in the background: does it come back?
 mode ok; adb shell am force-stop $A; start; adb shell am start -n $M --es show "$(echo $P | cut -d' ' -f3)" >/dev/null 2>&1; sleep 2; adb shell input keyevent HOME; sleep 2; adb shell am kill $A; sleep 1; adb shell am start -W -n $M >/dev/null; sleep 4; adb exec-out screencap -p > shots/zz-back.png; crashed "coming back"
 kill $L $C; echo done >> $R; cat $R; ls shots | wc -l

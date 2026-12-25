@@ -30,7 +30,7 @@ import org.json.JSONObject
         val cur = d.s("currency"); val appid = d.i("appid").takeIf { it > 0 } ?: p.appid; val title = d.s("title") ?: p.title
         val price = d.d("price"); val full = d.d("steam") ?: d.d("msrp"); val off = if (price != null && full != null && full > price + .004) Math.round((1 - price / full) * 100).toInt() else 0
         one("head") {
-            Art(appid, title, Modifier.fillMaxWidth(), itad = p.id, round = 18.dp)
+            Art(appid, title, Modifier.fillMaxWidth(), itad = p.id, round = 18.dp, ratio = banner(460f / 215f))
             Text(title, style = MaterialTheme.typography.headlineMedium, color = P.text)
             Price(price, full, cur, off, true)
             if (d.s("shop") != null) Small("Cheapest at ${d.s("shop")}" + (d.d("atl")?.takeIf { price != null && price <= it + .01 }?.let { ". That's its lowest price ever." } ?: "."))

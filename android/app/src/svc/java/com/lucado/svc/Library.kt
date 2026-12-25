@@ -42,7 +42,7 @@ private fun page(g: JSONObject) = Page.Game(g.s("itad_id") ?: "", g.s("title") ?
 @Composable private fun Next() { var skip by rememberSaveable { mutableStateOf("") }; val l = rememberLoad("/api/library/next" + if (skip.isEmpty()) "" else "?skip=" + android.net.Uri.encode(skip)); val go = rememberCoroutineScope(); val ctx = LocalContext.current
     Feed(l) { d -> val n = d.o("next"); val g = n?.o("pick")
         if (g == null) { one { Empty("You've seen them all", "There's nothing left in your backlog to suggest.", if (skip.isEmpty()) null else "Start over") { skip = "" } }; return@Feed }
-        one { Art(g.i("appid"), g.s("title") ?: "", Modifier.fillMaxWidth(), itad = g.s("itad_id"), round = 20.dp); Text(g.s("title") ?: "", style = MaterialTheme.typography.headlineMedium, color = P.text); T(n.s("why") ?: "", color = P.muted)
+        one { Art(g.i("appid"), g.s("title") ?: "", Modifier.fillMaxWidth(), itad = g.s("itad_id"), round = 20.dp, ratio = banner(460f / 215f)); Text(g.s("title") ?: "", style = MaterialTheme.typography.headlineMedium, color = P.text); T(n.s("why") ?: "", color = P.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Primary("I'll play this") { go.act("Marked as playing. Have fun!") { Api.post("/api/library/status", obj("itad_id" to g.s("itad_id"), "status" to "playing")); Api.get("/api/library"); l.reload() } }
                 Second("Something else") { skip = (skip.split(",").filter { it.isNotEmpty() } + (g.s("itad_id") ?: "")).takeLast(60).joinToString(",") }
