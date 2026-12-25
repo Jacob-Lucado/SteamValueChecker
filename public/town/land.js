@@ -1,0 +1,50 @@
+// Hometown's island: the ground, the places, the homesteads and the clock. No drawing in here. The server and every
+// browser read the same baked files (tools/town/island.py makes them), so everybody walks on exactly the same ground.
+// x runs east, z runs south, y is up and the sea lies at 0. One unit is a meter.
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+export const smooth = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
+export const hash = (x, z) => { let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export const rng = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+export const HOME_H = 24; // how high you can build on a homestead
+/** The baked island, once it's read in. */
+export const I = { half: 512, step: 2, places: [], homes: [], homeSize: 20, lake: null, roads: [], kinds: [], H: null, n: 0 };
+/** Takes island.json and the unpacked height.bin. */
+export function setIsland(json, bytes) {
+  Object.assign(I, json); const n = I.n = I.half * 2 / I.step + 1, H = I.H = new Float32Array(n * n), N = n * n;
+  for (let j = 0, first = 0; j < n; j++) { let v = 0; for (let i = 0; i < n; i++) { const k = j * n + i, d = bytes[k] | (bytes[k + N] << 8); if (i) v = (v + d) & 65535; else v = first = (first + d) & 65535; H[k] = v / 300 - 20; } }
+  return I;
+}
+/** The height of the ground: the same two triangles a tile is drawn with. */
+export function height(x, z) {
+  const n = I.n, u = clamp((x + I.half) / I.step, 0, n - 1.001), v = clamp((z + I.half) / I.step, 0, n - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i, H = I.H;
+  return a + b <= 1 ? H[k] + (H[k + 1] - H[k]) * a + (H[k + n] - H[k]) * b : H[k + n + 1] + (H[k + n] - H[k + n + 1]) * (1 - a) + (H[k + 1] - H[k + n + 1]) * (1 - b);
+}
+export const slope = (x, z) => Math.hypot(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)) / 3;
+
+export const SUBS = { plaza: "Where everybody ends up", neon: "It never gets dark up here", acres: "Corn, sunflowers and Fern", blossom: "Petals all year round", peak: "Hold on to your hat", grove: "It wakes up at night", lake: "Captain Rowan's fishing spot", boardwalk: "Sun, sand and a big wheel", ruins: "Nobody remembers who built them", mesa: "Hot rocks and long drops", harbor: "Smells like fish and diesel", light: "The far end of everything", lodge: "Cocoa's on the stove" };
+export const placeOf = id => I.places.find(p => p.id === id);
+export function placeAt(x, z) { let best = null, bd = 1; for (const p of I.places) { const d = Math.hypot(x - p.x, z - p.z) / p.r; if (d < bd) { bd = d; best = p; } } return best; }
+/** Which water a spot belongs to: "lake", "river", "sea", or null on dry land. */
+export function waterAt(x, z) {
+  if (height(x, z) > -0.3) return null; const L = I.lake; if (Math.hypot((x - L.x) / L.rx, (z - L.z) / L.rz) < 1.2) return "lake";
+  for (let i = 0; i < I.river.length - 1; i++) { const [ax, az] = I.river[i], [bx, bz] = I.river[i + 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 17 && Math.hypot(x, z) < 400) return "river"; } return "sea";
+}
+/** The corner of a homestead and the height of its lawn: blocks are counted from there. */
+export const homeAt = k => { const [x, z, y] = I.homes[k], s = I.homeSize / 2; return [x - s, z - s, y]; };
+export const homeOf = (x, z) => I.homes.findIndex(([a, b]) => Math.abs(x - a) <= I.homeSize / 2 && Math.abs(z - b) <= I.homeSize / 2);
+
+// ---------- the island's clock: a day lasts 40 minutes and it's the same for everybody ----------
+export const DAY_MS = 40 * 60_000;
+/** Mornings to evenings take most of it: nights go by faster. */
+export const hourAt = ms => { const k = (ms % DAY_MS) / DAY_MS; return k < 0.72 ? 6 + k / 0.72 * 14 : (20 + (k - 0.72) / 0.28 * 10) % 24; };
+export const nightAt = h => h >= 20 || h < 5.5;
+/** Weather changes every nine minutes: clear most of the time, with a shower or a misty spell now and then. */
+export function weatherAt(ms) { const r = hash(Math.floor(ms / (9 * 60_000)), 77); return r < 0.12 ? "rain" : r < 0.2 ? "mist" : "clear"; }
+
+/** Today's twenty stardust pieces: the same for everyone, somewhere new every day. */
+export function starsFor(day) {
+  const r = rng([...String(day)].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) | 0, 7)), out = [];
+  for (let q = 0; q < 20; q++) { const g = I.places[q % I.places.length]; for (let t = 0; t < 80; t++) { const a = r() * Math.PI * 2, d = (0.45 + r() * 0.75) * g.r, x = Math.round(g.x + Math.cos(a) * d), z = Math.round(g.z + Math.sin(a) * d); if (height(x, z) > 1.5 && slope(x, z) < 0.5 && homeOf(x, z) < 0 && Math.hypot(x - g.x, z - g.z) > g.flat + 6 && !out.some(o => Math.hypot(o[0] - x, o[1] - z) < 30)) { out.push([x, z]); break; } } }
+  return out;
+}

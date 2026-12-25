@@ -611,7 +611,7 @@ const crowdCmd = new SlashCommandBuilder()
 
 const townCmd = new SlashCommandBuilder()
     .setName("town")
-    .setDescription("Hometown: this server's own little town to hang out, build and do quests in");
+    .setDescription("Hometown: this server's own 3D island to explore, build, fight and hang out on");
 
 const nowplayingCmd = new SlashCommandBuilder()
     .setName("nowplaying")

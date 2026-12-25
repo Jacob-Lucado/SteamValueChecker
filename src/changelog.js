@@ -1,5 +1,16 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.355", date: "2026-12-25", title: "Hometown is a whole island now", items: [
+        "**One big island instead of a row of plots:** a plaza, a neon city, farms, a beach, a desert, a harbor, a snowy peak and more, with roads, rivers, weather, and day and night. Drop in from the sky and glide anywhere.",
+        "**A world underneath:** eight caverns joined by tunnels, with a buried town, a mine and a vault. Dig your own tunnels too, and put a basement under your homestead.",
+        "**Fight and craft:** chop, mine and gather, then make a sword, a bow or a blaster and take on what lives in the caves. Players can fight each other in two marked zones, or anywhere if both agree to spar.",
+        "**Build:** put up walls, ramps, floors and roofs on the spot, or build block by block on your own homestead. The Forge still builds for you.",
+        "**Drive, sail and fly:** buggies, boats and gyrocopters are parked around the island. There are ziplines, launch pads and a hoverboard as well.",
+        "**Go inside:** shops, houses and the arcade have rooms with furniture you can use. Sit down, play the piano, take a shot at pool or put on the jukebox.",
+        "**A big screen that works:** put a YouTube video on at the stage and everybody in town sees it at the same time, or pick a live radio station.",
+        "**Things to find:** 20 postcards, stardust every day, critters, chests, 40 quests, and one special coin hidden somewhere. Nobody's saying where.",
+        "**Play your way:** keyboard and mouse, controller or phone. Everything you built, grew and bought came along."
+    ] },
     { version: "2026.12.354", date: "2026-12-25", title: "The Arcade just got a lot bigger", items: [
         "**Voxel Strike:** four new maps (Frostbite Keep, Candy Factory, Neon Rooftops and Smuggler's Cove) and four new ways to play: Team Deathmatch, Free-for-all, Gun Game and Snipers Only. Vote on both before the match.",
         "**Desk Derby GP:** seven new tracks, twelve in all, from a pier over the waves to a road in the clouds.",

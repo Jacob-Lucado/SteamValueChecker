@@ -92,7 +92,7 @@
         ["Community feed", "Follow people, post, react and discover what other gamers are up to."],
         ["Server directory", "A directory of communities, with a feed for each server."],
         ["Public profiles", "A page with your games, achievements and a guestbook people can sign."],
-        ["Hometown", "A 3D town for each server: build plots, fish, garden, raise pets and throw snowballs with friends."],
+        ["Hometown", "A 3D island for each server: explore it, dig under it, build on it, drive, fight cave monsters and watch videos together."],
         ["Friends and gifts", "Friends' birthdays a week ahead, what's on sale from their wishlists, and gift claims so two people don't buy the same game."],
         ["Leaderboards", "A savings leaderboard for people who opt in, and a backlog league."]]],
       ["Giveaways and streaming", "#fbbf24", [
@@ -135,7 +135,7 @@
       ["NEW", "Supply crates", "Drop a prize anyone can grab, first come first served. Hide one in your Hometown, or arm it to drop on your next Twitch raid."],
       ["NEW", "Battle royale reveal", "Winners get revealed live, with everyone who entered knocked out a few at a time until only they're left."],
       ["NEW", "Overlay studio", "Song votes, chat walls, subathon timers, wheels and more for OBS and every popular streaming app."],
-      ["NEW", "Hometown", "A cozy 3D town for each server with fishing, gardening, pets and snowball fights."]
+      ["NEW", "Hometown", "A whole 3D island for each server, with caves, vehicles, building and a big screen you all watch."]
     ];
     const step = (num, title, text) => h("div", { class: "lp-step" }, h("div", { class: "lp-num", text: num }), h("h3", { text: title }), h("p", { text }));
     const indieShots = h("div", { class: "lx-indie-shots" }, [["fee-calculator", "Steam fee and tax calculator", "What you keep from each sale"], ["wishlist-calculator", "Wishlist calculator", "Wishlists into likely sales"], ["capsule-analyzer", "Capsule analyzer", "Does it read at thumbnail size?"], ["next-fest-score", "Next Fest readiness score", "What to fix before the festival"]]

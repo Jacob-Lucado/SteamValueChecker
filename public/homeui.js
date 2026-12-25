@@ -67,7 +67,7 @@
       fresh("👹", "Boss fight giveaways", "Your server beats a boss together. Every hit is an entry.", "#/giveaways"),
       fresh("🎁", "Supply crates", "First to grab it wins. Hide one in Hometown or drop it on a raid.", "#/giveaways"),
       fresh("🧩", "Overlay studio", "Song votes, chat walls, timers and more for your stream.", "#/overlays"),
-      fresh("🏡", "Hometown", "A cozy 3D town for your server: fish, garden and build.", "/town"),
+      fresh("🏡", "Hometown", "Your server's own 3D island: explore, dig, build and drive.", "/town"),
       fresh("🔗", "Short links", "Make svcl.ink links and see who clicked.", "#/links")));
     app.replaceChildren(h("div", { class: "hm" }, head, sfyCard, stats, h("div", { class: "hm-cols" }, left, right), tryCard, h("div", { class: "hm-cols even" }, servers, soonCard), studioCard));
 

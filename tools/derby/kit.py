@@ -160,7 +160,7 @@ def uvs(me, kind):
         o = kind[4] if len(kind) > 4 else 0; u, v = u + o, v + o * 1.7; f = lambda z: np.abs((z % 2) - 1); u, v = f(u), f(v)
     return np.stack([(x + 2 + u * (w - 4)) / 2048, (y + 2 + (1 - v) * (h - 4)) / 2048], 1)
 
-def finish(name, floor=True, ao=24, dist=1.6, out={}):
+def finish(name, floor=True, ao=24, dist=1.6, out={}, wide=9):
     """joins the parts, bakes how open each corner is to the sky, and returns packed arrays (solid parts, then glass)"""
     sc = bpy.context.scene; res = []
     for glass in (0, 1):
@@ -177,7 +177,7 @@ def finish(name, floor=True, ao=24, dist=1.6, out={}):
             if mat["g"] or mat["e"] > .3: continue
             me = o.data; V += [tuple(v.co) for v in me.vertices]; F += [tuple(i + base for i in p.vertices) for p in me.polygons]; base += len(me.vertices)
         lo = min((v[1] for v in V), default=0)
-        if floor: V += [(-9, lo, -9), (9, lo, -9), (9, lo, 9), (-9, lo, 9)]; F.append((base, base + 1, base + 2, base + 3))
+        if floor: V += [(-wide, lo, -wide), (wide, lo, -wide), (wide, lo, wide), (-wide, lo, wide)]; F.append((base, base + 1, base + 2, base + 3))
         bv = BVHTree.FromPolygons(V, F) if F else None; rs = np.random.RandomState(1); D = rs.normal(size=(ao, 3)); D /= np.linalg.norm(D, axis=1)[:, None]
         P, NN, U, C, O, T, off = [], [], [], [], [], [], 0
         for co, nr, uv, tr, mat, n, o in rows:

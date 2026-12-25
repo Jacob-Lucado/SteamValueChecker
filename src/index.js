@@ -1477,9 +1477,9 @@ async function onInteraction(i, again = false) {
                 if (!base || !i.guildId) return await i.reply({ content: "Hometown opens from a server, once the dashboard is set up.", flags: MessageFlags.Ephemeral });
                 const url = `${base}/town/${i.guildId}`;
                 return await i.reply({ embeds: [{ color: 0x4da3ff, title: `🏡 ${i.guild?.name ?? "This server"}'s Hometown`,
-                    description: "Your server's own little town on the website. Hang out with everyone who's online, chat and throw snowballs, claim a plot and build on it with the Forge, and do quests for the townsfolk to earn credits for outfits.",
-                    fields: [{ name: "Getting in", value: "Open the link and sign in with Discord. Anyone in this server can visit." }] }],
-                    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel("Walk into town").setStyle(ButtonStyle.Link).setURL(url))] });
+                    description: "Your server's own 3D island, right in the browser. Drop in from the sky and look around: a city, a beach, a snowy peak and a whole town under the ground.\n\n**Do what you like:** dig, chop and mine, craft gear, fight cave monsters, build on your own homestead, drive, fly, fish and farm. Put a video on the big screen and everyone in town watches together.",
+                    fields: [{ name: "Getting in", value: "Open the link and sign in with Discord. Anyone in this server can visit. Works with a keyboard, a controller or a phone." }] }],
+                    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel("Drop in").setStyle(ButtonStyle.Link).setURL(url))] });
             }
             case "club": return await clubUi.handle(i);
             case "santa": return await santaUi.handle(i);

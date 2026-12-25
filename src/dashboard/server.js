@@ -157,7 +157,8 @@ import { createStreamifyPage } from "./streamifypage.js";
 import { HELP_GROUPS } from "../streamifyhelp.js";
 import { createRegionShare } from "./regionshare.js";
 import { createShortLinks } from "./shortlinks.js";
-import { attachTown, PLOT as TOWN_PLOT, PLOT_H as TOWN_PLOT_H } from "../town.js";
+import { attachTown, PLOT_H as TOWN_PLOT_H } from "../town.js";
+import { STATIONS } from "../stations.js";
 import { chat as aiChat, PROVIDERS as AI_PROVIDERS } from "../aiproviders.js";
 import { aiPrompt as townAiPrompt, parsePlan as townParsePlan } from "../townbuild.js";
 import { createStreamifyRoutes } from "./streamifyroutes.js";
@@ -166,27 +167,6 @@ const PUBLIC_DIR = fileURLToPath(new URL("../../public/", import.meta.url));
 const SEO_SRC = fileURLToPath(new URL("../seopages.js", import.meta.url));
 const FILES = {
     "/": ["index.html", "text/html; charset=utf-8"],
-    "/town/index.html": ["town/index.html", "text/html; charset=utf-8"],
-    "/town/app.js": ["town/app.js", "text/javascript; charset=utf-8"],
-    "/town/world.js": ["town/world.js", "text/javascript; charset=utf-8"],
-    "/town/town.css": ["town/town.css", "text/css; charset=utf-8"],
-    "/town/look.js": ["town/look.js", "text/javascript; charset=utf-8"],
-    "/town/fx/CopyShader.js": ["town/fx/CopyShader.js", "text/javascript; charset=utf-8"],
-    "/town/fx/EffectComposer.js": ["town/fx/EffectComposer.js", "text/javascript; charset=utf-8"],
-    "/town/fx/FXAAPass.js": ["town/fx/FXAAPass.js", "text/javascript; charset=utf-8"],
-    "/town/fx/FXAAShader.js": ["town/fx/FXAAShader.js", "text/javascript; charset=utf-8"],
-    "/town/fx/GTAOPass.js": ["town/fx/GTAOPass.js", "text/javascript; charset=utf-8"],
-    "/town/fx/GTAOShader.js": ["town/fx/GTAOShader.js", "text/javascript; charset=utf-8"],
-    "/town/fx/LuminosityHighPassShader.js": ["town/fx/LuminosityHighPassShader.js", "text/javascript; charset=utf-8"],
-    "/town/fx/MaskPass.js": ["town/fx/MaskPass.js", "text/javascript; charset=utf-8"],
-    "/town/fx/OutputPass.js": ["town/fx/OutputPass.js", "text/javascript; charset=utf-8"],
-    "/town/fx/OutputShader.js": ["town/fx/OutputShader.js", "text/javascript; charset=utf-8"],
-    "/town/fx/Pass.js": ["town/fx/Pass.js", "text/javascript; charset=utf-8"],
-    "/town/fx/PoissonDenoiseShader.js": ["town/fx/PoissonDenoiseShader.js", "text/javascript; charset=utf-8"],
-    "/town/fx/RenderPass.js": ["town/fx/RenderPass.js", "text/javascript; charset=utf-8"],
-    "/town/fx/ShaderPass.js": ["town/fx/ShaderPass.js", "text/javascript; charset=utf-8"],
-    "/town/fx/SimplexNoise.js": ["town/fx/SimplexNoise.js", "text/javascript; charset=utf-8"],
-    "/town/fx/UnrealBloomPass.js": ["town/fx/UnrealBloomPass.js", "text/javascript; charset=utf-8"],
     "/app.js": ["app.js", "text/javascript; charset=utf-8"],
     "/theme.js": ["theme.js", "text/javascript; charset=utf-8"],
     "/looks.css": ["looks.css", "text/css; charset=utf-8"],
@@ -198,6 +178,7 @@ const FILES = {
     "/logo.png": ["logo.png", "image/png"],
     "/favicon.ico": ["logo.png", "image/png"], // browsers and link previews ask for this by name
     "/creator.png": ["creator.png", "image/png"],
+    "/town/key.jpg": ["town/key.jpg", "image/jpeg"],
     "/creator-bg.webp": ["creator-bg.webp", "image/webp"],
     "/banner.png": ["banner.png", "image/png"],
     "/tag.svg": ["tag.svg", "image/svg+xml"],
@@ -495,6 +476,9 @@ const FILES = {
     "/img/codes/zzz.jpg": ["img/codes/zzz.jpg", "image/jpeg"]
 };
 // The Creator Studio's drawing engine and fonts, served from the site so the page needs nothing from elsewhere.
+// Hometown: every script and style in its folder, and the baked island (kept compressed, sent as it is)
+for (const f of readdirSync(join(PUBLIC_DIR, "town"))) if (/^[a-z]+\.(js|css|html)$/.test(f)) FILES[`/town/${f}`] = [`town/${f}`, f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".css") ? "text/css; charset=utf-8" : "text/html; charset=utf-8"];
+for (const f of readdirSync(join(PUBLIC_DIR, "town/world"))) if (f.endsWith(".json")) FILES[`/town/world/${f}`] = [`town/world/${f}`, "application/json; charset=utf-8"];
 FILES["/studio/fabric.min.js"] = ["studio/fabric.min.js", "text/javascript; charset=utf-8"];
 FILES["/studio/fonts.css"] = ["studio/fonts.css", "text/css; charset=utf-8"];
 FILES["/studio/studio.css"] = ["studio/studio.css", "text/css; charset=utf-8"];
@@ -1987,6 +1971,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             if (shortLinks.handle(req, res, url)) return; // /s/CODE, or anything on the short domain
             // Hometown: the town page itself, and what it needs to know before it connects
             if (req.method === "GET" && /^\/town(\/\d{5,25})?\/?$/.test(url.pathname)) return await serveFile(res, "/town/index.html");
+            { const wm = req.method === "GET" && /^\/town\/world\/(height|ground|things)\.bin$/.exec(url.pathname); if (wm) { const body = await loadFile(`town/world/${wm[1]}.bin.br`), etag = cache.get(`town/world/${wm[1]}.bin.br:etag`); if (!body) return send(res, 404, "Not found", { "Content-Type": "text/plain" }); if (req.headers["if-none-match"] === etag) return send(res, 304, "", { ETag: etag }); return send(res, 200, body, { "Content-Type": "application/octet-stream", "Content-Encoding": "br", "Cache-Control": "no-cache", ETag: etag }); } }
             if (req.method === "GET" && url.pathname === "/api/towns") return json(res, 200, townList(req));
             { const tm = req.method === "GET" && /^\/api\/town\/(\d{5,25})$/.exec(url.pathname); if (tm) return json(res, 200, townCheck(req, tm[1])); }
 
@@ -2549,11 +2534,11 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     const townDesigner = config.aiKey || config.botKey ? async prompt => {
         if (!config.aiKey) return null;
         const provider = rt?.get("ai_provider") || "anthropic", model = rt?.get("ai_model") || AI_PROVIDERS[provider]?.defaultModel;
-        const r = await aiChat({ provider, apiKey: config.aiKey, model, maxTokens: 3500, timeoutMs: 40_000, system: townAiPrompt(TOWN_PLOT, TOWN_PLOT, TOWN_PLOT_H),
+        const r = await aiChat({ provider, apiKey: config.aiKey, model, maxTokens: 3500, timeoutMs: 40_000, system: townAiPrompt(16, 16, TOWN_PLOT_H),
             messages: [{ role: "user", content: `Build this: ${prompt}` }] });
         return r.ok ? townParsePlan(r.text) : null;
     } : null;
-    town = attachTown(server, { db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log });
+    town = attachTown(server, { db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
 
     return {
         server,

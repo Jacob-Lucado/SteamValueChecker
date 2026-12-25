@@ -4,7 +4,7 @@ import * as T from "./three-0.187-full.js";
 import { loadSet, geo } from "./derbyart.js";
 import { AREAS, LEN, STEP, bossAt, edge, height, layout, metalOf, pathX, rng } from "./stickworld.js";
 
-export { geo };
+export { geo, loadSet };
 export const load = () => loadSet("stick");
 /** The lands past The Glitch come in a second file, fetched once you're close to them. */
 export const loadMore = () => loadSet("stick2").then(() => { more = true; }); export let more = false;
@@ -85,6 +85,8 @@ export const DIRT = [["#dfeaf8", "#b9cfec", "#a9a39c", "#8e8a8c", "#9fb4d6", "#0
 // what the ground does in each land, and how strongly
 const FX = [{ snow: 1 }, {}, { hot: 1 }, { gem: 1 }, { neon: 1 }, { sand: 1 }, { candy: 1, snow: 0.35 }, { sand: 1 }, { mist: 1 }, { slab: 1, snow: 0.3 }, { plate: 1 }, { petal: 1 }, { sea: 1, sand: 0.5 }, { plank: 1 }, { hot: 0.7 }, { tile: 1 }, { gem: 1.1 }, { hot: 0.7, gem: 0.7 }, { neon: 1.2 }, { gem: 0.9, neon: 0.35, snow: 0.6 }];
 let tiles = null;
+/** The two repeated patterns, for grounds drawn elsewhere (Hometown). */
+export const patterns = renderer => (tiles ??= { c: bake(renderer, COBBLE, cobbleBy), g: bake(renderer, GRAIN, grainBy) });
 /** One land's ground, camp included for the first. */
 export function makeGround(renderer, i) {
   tiles ??= { c: bake(renderer, COBBLE, cobbleBy), g: bake(renderer, GRAIN, grainBy) }; const z0 = i ? -i * STEP + 6 : 32, z1 = -(i + 1) * STEP + 6 - (i === AREAS.length - 1 ? 14 : 0), nx = 104, nz = Math.round((z0 - z1) * 1.15), W = 90, P = new Float32Array((nx + 1) * (nz + 1) * 3), E = new Float32Array((nx + 1) * (nz + 1)), I = [];

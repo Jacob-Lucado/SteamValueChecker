@@ -1,833 +1,280 @@
-// Hometown: your Discord server's own little town. Walk around with everyone who's online, chat and emote, throw
-// snowballs, claim a plot and build on it with the Forge, and do quests for the townsfolk to earn credits for outfits.
+// Hometown: every Discord server's own island. This file is the game itself: joining, the loop, your hands, and the talk with the server.
 import * as T from "/activity/three-0.187-full.js";
-import { BLOCKS, makeLayout, buildWorld, makeCharacter, animate, updatePet, cropModel, labelSprite, bubbleSprite } from "./world.js";
-import { createBlocks, makeAtmosphere, makePost, wind, QUALITIES } from "./look.js";
+import { settings } from "/activity/gfx.js";
+import { geo } from "/activity/stickart.js";
+import { $, icon, sound, store } from "./kit.js";
+import { I, height, slope, homeAt, homeOf, placeAt, waterAt, nightAt, SUBS, HOME_H } from "./land.js";
+import { underAt, hollow, cAt, mayDig, allDigs, TUNNELS, UNDER_SUBS } from "./under.js";
+import { loadIsland, makeView } from "./view.js";
+import { Person, Pet, EMOTES, LONG, POSES } from "./folk.js";
+import { FOLK, DEFAULT_LOOK } from "./wear.js";
+import { STANDS } from "./plan.js";
+import { USE } from "./places.js";
+import { blocksOf, groundAt, clearTo, pick, inside } from "./solid.js";
+import { kindAt, bridges } from "./ground.js";
+import { BLOCKS } from "./stuff.js";
+import { makeMover, turnTo } from "./move.js";
+import { makeFights, makeBits, toolMesh } from "./fight.js";
+import { makeScreens, hangSigns } from "./screen.js";
+import { makePanels, paintMap } from "./panels.js";
+import * as G from "./gear.js";
+const { sin, cos, atan2, hypot, min, max, abs, PI, random, floor, round } = Math, mix = (a, b, k) => a + (b - a) * k, damp = (a, b, r, dt) => mix(a, b, 1 - Math.exp(-r * dt)), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const app = document.getElementById("app"), gid = (location.pathname.match(/^\/town\/(\d{5,25})/) ?? [])[1] ?? null;
+settings.quality = store.get("quality", settings.quality);
 
-const $ = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v === undefined || v === null || v === false) continue; if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else if (k === "style") n.style.cssText = v; else n.setAttribute(k, v === true ? "" : v); } n.append(...kids.filter(k => k !== null && k !== undefined && k !== false)); return n; };
-const app = document.getElementById("app");
-const gid = (location.pathname.match(/^\/town\/(\d{5,25})/) ?? [])[1] ?? null;
-
-// ---------- sounds (the Arcade's recordings) ----------
-const audio = (() => {
-  let ac = null, gain = null, muted = false; const bufs = new Map();
-  try { muted = localStorage.getItem("svc_town_mute") === "1"; } catch { /* fine */ }
-  const ctx = () => { if (!ac) { try { ac = new AudioContext(); gain = ac.createGain(); gain.gain.value = muted ? 0 : 0.8; gain.connect(ac.destination); } catch { return null; } } if (ac.state === "suspended") ac.resume().catch(() => {}); return ac; };
-  addEventListener("pointerdown", ctx, { capture: true }); addEventListener("keydown", ctx, { capture: true });
-  const load = n => { if (!bufs.has(n)) bufs.set(n, fetch(`/activity/sounds/${n}.mp3`).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx()?.decodeAudioData(b, ok, no))).catch(() => null)); return bufs.get(n); };
-  const play = async (n, vol = 0.5, rate = 1) => { const a = ctx(); if (!a || muted) return; const b = await load(n); if (!b) return; const s = a.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; const g = a.createGain(); g.gain.value = vol; s.connect(g); g.connect(gain); s.start(); };
-  let music = null;
-  const loop = async (n, vol) => { const a = ctx(); if (!a) return; const b = await load(n); if (!b || music) return; const s = a.createBufferSource(); s.buffer = b; s.loop = true; const g = a.createGain(); g.gain.value = vol; s.connect(g); g.connect(gain); s.start(); music = s; };
-  const beds = new Map();
-  const bed = async (n, vol) => { const a = ctx(); if (!a) return; let B = beds.get(n); if (!B) { B = { g: a.createGain(), on: false }; B.g.gain.value = 0; B.g.connect(gain); beds.set(n, B); } if (!B.on && vol > 0.01) { B.on = true; const b = await load(n); if (!b) return; const s = a.createBufferSource(); s.buffer = b; s.loop = true; s.connect(B.g); s.start(); } B.g.gain.setTargetAtTime(vol, a.currentTime, 1.5); };
-  return { play, loop, bed, preload: ns => ns.forEach(load), get muted() { return muted; }, toggle() { muted = !muted; try { localStorage.setItem("svc_town_mute", muted ? "1" : "0"); } catch { /* fine */ } if (gain) gain.gain.value = muted ? 0 : 0.8; return muted; } };
-})();
-
-// ---------- boot ----------
+// ---------- getting in ----------
+const TIPS = ["Press Space while you're falling to open your glider.", "Slide down a hill and you'll keep picking up speed.", "There's a whole town under the ground. Look for holes.", "Chop a tree five times and it comes down.", "Golden corn takes an hour to grow. It's worth it.", "The strange fish only bite at night.", "Launch pads throw you high enough to glide right across the city.", "Mines, vaults and caves have the best chests.", "You can dig a basement under your own homestead and build in it.", "Somebody hid a coin with a face on it. Nobody's saying where.", "Any vehicle you find is yours to drive.", "Put a video on at the stage and the whole town sees it."];
+function front(...kids) { app.replaceChildren($("div", { class: "front" }, $("div", { class: "art", "aria-hidden": "true" }), $("div", { class: "fbox" }, ...kids))); }
+const word = () => $("h1", { class: "logo" }, $("span", { text: "Home" }), $("span", { text: "town" }));
+const message = (title, text, ...extra) => front(word(), $("h2", { text: title }), $("p", { text }), ...extra, $("a", { class: "back", href: "/", text: "Back to Steam Value Checker" }));
 async function boot() {
-  if (!gid) return directory();
-  let info;
-  try { info = await (await fetch(`/api/town/${gid}`, { headers: { Accept: "application/json" } })).json(); } catch { info = null; }
-  if (!info) return message("Couldn't reach the town", "Check your connection and refresh.");
-  if (!info.signedIn) return message(`Welcome to ${info.name ?? "Hometown"}`, "Sign in with Discord to walk around town with everyone from the server.", $("a", { class: "btn big", href: `/auth/login?next=town-${gid}`, text: "Sign in with Discord" }));
-  if (!info.member) return message("This town is for members", "You need to be in that Discord server (and the bot needs to be there too) to visit its town.", $("a", { class: "btn", href: "/town", text: "See your towns" }));
-  play(info);
-}
-function message(title, text, ...extra) {
-  app.replaceChildren($("div", { class: "boot" }, $("img", { src: "/logo.png", alt: "", width: 72, height: 72 }), $("h1", { text: title }), $("p", { text }), ...extra, $("a", { class: "back", href: "/", text: "Back to Steam Value Checker" })));
+  if (!gid) return directory(); let info; try { info = await (await fetch(`/api/town/${gid}`, { headers: { Accept: "application/json" } })).json(); } catch { info = null; }
+  if (!info) return message("Couldn't reach the island", "Check your connection and refresh."); if (!info.signedIn) return message(info.name ?? "Your server's island", "Sign in with Discord to drop in with everyone from the server.", $("a", { class: "btn big", href: `/auth/login?next=town-${gid}`, text: "Sign in with Discord" })); if (!info.member) return message("This island is for members", "You need to be in that Discord server, and the bot needs to be there too.", $("a", { class: "btn", href: "/town", text: "See your islands" })); play(info);
 }
 async function directory() {
   let r = null; try { r = await (await fetch("/api/towns", { headers: { Accept: "application/json" } })).json(); } catch { /* shown below */ }
-  if (!r?.signedIn) return message("Hometown", "Every server with Steam Value Checker gets its own little town. Sign in to find yours.", $("a", { class: "btn big", href: "/auth/login?next=towns", text: "Sign in with Discord" }));
-  if (!r.towns?.length) return message("No towns yet", "Add Steam Value Checker to a server you're in, and that server gets a town.", $("a", { class: "btn", href: "/invite?src=town", text: "Add the bot" }));
-  app.replaceChildren($("div", { class: "boot dir" }, $("h1", { text: "Your towns" }), $("p", { text: "Pick a server to visit its town." }),
-    $("div", { class: "towns" }, ...r.towns.map(t => $("a", { class: "town-card", href: `/town/${t.id}` }, t.icon ? $("img", { src: t.icon, alt: "" }) : $("span", { class: "ph", text: (t.name || "?").slice(0, 1) }), $("b", { text: t.name }), $("small", { text: t.online ? `${t.online} online now` : "Nobody there right now" })))),
-    $("a", { class: "back", href: "/", text: "Back to Steam Value Checker" })));
+  if (!r?.signedIn) return message("An island for every server", "Explore it, dig under it, build on it, and bring your friends. Every server with Steam Value Checker has one.", $("a", { class: "btn big", href: "/auth/login?next=towns", text: "Sign in with Discord" })); if (!r.towns?.length) return message("No islands yet", "Add Steam Value Checker to a server you're in, and that server gets an island.", $("a", { class: "btn big", href: "/invite?src=town", text: "Add the bot" }));
+  front(word(), $("h2", { text: "Pick an island" }), $("div", { class: "towns" }, r.towns.sort((a, b) => b.online - a.online).map(t => $("a", { class: "tcard", href: `/town/${t.id}` }, t.icon ? $("img", { src: t.icon, alt: "" }) : $("span", { class: "ph", text: (t.name || "?").slice(0, 1) }), $("span", {}, $("b", { text: t.name }), $("small", { class: t.online ? "live" : "", text: t.online ? `${t.online} ${t.online === 1 ? "person" : "people"} there now` : "Quiet right now" }))))), $("a", { class: "back", href: "/", text: "Back to Steam Value Checker" }));
+}
+function play(info) {
+  const bar = $("u"), what = $("small", { text: "Finding the island" }), tip = $("p", { class: "tip", text: TIPS[floor(random() * TIPS.length)] }); front(word(), $("h2", { text: info.name ?? "" }), $("div", { class: "load" }, bar), what, tip); const names = ["Raising the ground", "Painting the hills", "Planting trees", "Putting up buildings", "Waking everyone up", "Digging the caves", "Nearly there"], turnTip = setInterval(() => { tip.textContent = TIPS[floor(random() * TIPS.length)]; }, 6000);
+  const assets = loadIsland(k => { bar.style.width = `${k * 92}%`; what.textContent = names[min(6, floor(k * 7))]; }); const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/town/live?g=${gid}`), early = []; let game = null, hello = null;
+  const go = async () => { try { const D = await assets; what.textContent = "Dropping in"; await new Promise(r => setTimeout(r, 30)); game = start(ws, hello, info, D); clearInterval(turnTip); for (const m of early) game.on(m); } catch (e) { console.error(e); clearInterval(turnTip); message("The island didn't load", "Refresh to try again. If it keeps happening, your browser may not have 3D graphics turned on."); ws.close(); } };
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch { return; } if (m.t === "hello" && !hello) { hello = m; go(); } else if (game) game.on(m); else if (m.t !== "s") early.push(m); }; ws.onclose = e => { if (game) game.closed(e.code); else { clearInterval(turnTip); message("Couldn't get to the island", "The connection dropped. Refresh to try again."); } };
 }
 
 // ---------- the game ----------
-function play(info) {
-  app.replaceChildren($("div", { class: "boot" }, $("img", { src: "/logo.png", alt: "", width: 72, height: 72 }), $("p", { text: `Walking into ${info.name}…` })));
-  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/town/live?g=${gid}`);
-  let G = null;
-  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch { return; } if (m.t === "hello" && !G) G = start(ws, m, info); else G?.onMessage(m); };
-  ws.onclose = e => { if (!G) message("Couldn't get into town", e.code === 1006 ? "The connection dropped. Refresh to try again." : "Refresh to try again."); else G.closed(e.code); };
+function start(ws, H, info, D) {
+  const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); }, phone = matchMedia("(pointer: coarse)").matches, skew = H.now - Date.now(), real = () => Date.now() + skew;
+  const S = { places: H.got.places, caves: H.got.caves ?? [], cards: H.got.cards, stars: H.got.stars, critters: H.got.critters, stats: H.quests.stats, done: H.quests.done, credits: H.credits, owned: new Set(H.owned), bag: H.bag, myPlot: H.myPlot, fishBag: H.fishing.bag, journal: H.fishing.journal, basket: H.garden.basket, block: 6, seed: null, hp: H.me.hp ?? 100, sh: H.me.sh ?? 0, plots: new Map() }; let look = { ...DEFAULT_LOOK, ...H.me.look };
+  const opts = { sens: 1, padSens: 1, invert: false, rumble: true, tags: true, ...store.get("opts", {}) };
+  const canvas = $("canvas", { class: "view" }), wrap = $("div", { class: "game" + (phone ? " touch" : "") }, canvas); app.replaceChildren(wrap);
+  const view = makeView(canvas, D, { digs: H.digs, phone, now: real() }), { scene, cam, lots } = view, bits = makeBits(scene), P0 = view.places;
+
+  // ----- what's on top of the picture -----
+  const el = {}, hud = $("div", { class: "hud" }, el.top = $("div", { class: "topl" }, el.map = $("button", { class: "mini", type: "button", "aria-label": "Open the map" }, el.mini = $("canvas", { width: 200, height: 200 }), $("i", { class: "north", text: "N" })), el.where = $("div", { class: "where" })), el.quest = $("button", { class: "track", type: "button" }), el.right = $("div", { class: "topr" }, el.credits = $("span", { class: "coins" }), el.online = $("button", { class: "pill", type: "button" }), $("button", { class: "ib", type: "button", "aria-label": "Bag", onclick: () => panels.bag() }, icon("bag")), $("button", { class: "ib", type: "button", "aria-label": "Wardrobe", onclick: () => panels.wear() }, icon("shirt")), $("button", { class: "ib", type: "button", "aria-label": "Big screen and radio", onclick: () => panels.tv() }, icon("tv")), $("button", { class: "ib", type: "button", "aria-label": "Emotes", onclick: () => wheel(true) }, icon("smile")), $("button", { class: "ib", type: "button", "aria-label": "Menu", onclick: () => panels.menu() }, icon("gear"))),
+    el.banner = $("div", { class: "banner", "aria-live": "polite" }), el.toasts = $("div", { class: "toasts", "aria-live": "polite" }), el.cross = $("div", { class: "cross" }, $("i"), $("i"), $("i"), $("i"), $("b")), el.scope = $("div", { class: "scope", hidden: true }), el.hurt = $("div", { class: "hurt" }), el.prompt = $("button", { class: "prompt", type: "button", hidden: true }), el.boss = $("div", { class: "boss", hidden: true }), el.down = $("div", { class: "downed", hidden: true }), el.tags = $("div", { class: "tags" }),
+    el.bl = $("div", { class: "botl" }, el.log = $("div", { class: "log" }), el.chat = $("form", { class: "chat" }, el.say = $("input", { type: "text", maxlength: "160", placeholder: phone ? "Say something" : "Press Enter to chat", "aria-label": "Chat" })), el.vitals = $("div", { class: "vitals" }, $("div", { class: "vbar sh" }, icon("shield", 16), $("span", {}, el.shB = $("u")), el.shN = $("b")), $("div", { class: "vbar hp" }, icon("heart", 16), $("span", {}, el.hpB = $("u")), el.hpN = $("b")))),
+    el.br = $("div", { class: "botr" }, el.mats = $("div", { class: "hmats" }), el.ammo = $("div", { class: "ammo" }), el.bar = $("div", { class: "hotbar" })), el.wheel = $("div", { class: "wheel", hidden: true })); wrap.append(hud);
+  const toast = (t, kind = "") => { const n = $("div", { class: "toast " + kind }, kind === "good" ? icon("star", 18) : null, $("span", { text: t })); el.toasts.append(n); while (el.toasts.children.length > 4) el.toasts.firstChild.remove(); setTimeout(() => n.classList.add("out"), 4200); setTimeout(() => n.remove(), 4700); };
+  const chatLine = (name, text, cls = "") => { const n = $("p", { class: cls }, name ? $("b", { text: name }) : null, name ? " " : null, text); el.log.append(n); while (el.log.children.length > 60) el.log.firstChild.remove(); el.log.scrollTop = 1e6; n.classList.add("new"); setTimeout(() => n.classList.remove("new"), 9000); };
+  let dropT = 0, bannerT = 0; const banner = (a, b, c = "") => { el.banner.replaceChildren($("strong", { text: a }), b ? $("span", { text: b }) : null); el.banner.className = "banner on " + c; clearTimeout(bannerT); bannerT = setTimeout(() => { el.banner.className = "banner"; }, 3800); };
+  const setCredits = v => { if (v === undefined) return; const up = v > S.credits; S.credits = v; el.credits.replaceChildren(icon("coin", 18), String(v)); if (up) { el.credits.classList.remove("pop"); void el.credits.offsetWidth; el.credits.classList.add("pop"); } }; el.credits.replaceChildren(icon("coin", 18), String(S.credits));
+
+  // ----- people -----
+  const people = new Map(), folkN = [];
+  function addPerson(c, mine = false) { const p = { id: c.id, name: c.name, look: { ...DEFAULT_LOOK, ...c.look }, x: c.x, y: c.y, z: c.z, yaw: c.yaw ?? 0, buf: [], body: new Person({ ...DEFAULT_LOOK, ...c.look }), held: "hands", go: 0, moves: "idle", hp: c.hp ?? 100, sh: c.sh ?? 0, fire: 9, swing: 9, emote: null, mine, board: Boolean(c.board), plot: c.plot, down: c.hp === 0 }; people.set(c.id, p); scene.add(p.body.root); dressPet(p); if (!mine || opts.tags) p.tag = tag(mine ? "me" : "", c.name); hold_(p, "hands"); return p; }
+  function dressPet(p) { p.pet?.dispose(); p.pet = null; if (p.look.pet && p.look.pet !== "none") { p.pet = new Pet(p.look.pet, p.look.petColor !== DEFAULT_LOOK.petColor ? p.look.petColor : undefined); p.pet.at = V(p.x + 1, p.y, p.z + 1); scene.add(p.pet.root); } }
+  function dropPerson(id) { const p = people.get(id); if (!p) return; p.body.dispose(); p.pet?.dispose(); p.tag?.remove(); p.kite?.removeFromParent(); people.delete(id); }
+  function hold_(p, k) { p.held = k; p.tool?.removeFromParent(); p.tool = null; const lv = p.mine ? S.bag.gear[k] ?? 1 : 1, m = toolMesh(k, lv); if (!m) return; p.tool = m; (k === "bow" ? p.body.gripL : p.body.grip).add(m); }
+  const tag = (cls, name, small = "") => { const n = $("div", { class: "tag " + cls }, $("b", { text: name }), small ? $("small", { text: small }) : null); el.tags.append(n); return n; }, pv = V();
+  function place(n, x, y, z, far = 45) { if (!n) return; pv.set(x, y, z); const d = pv.distanceTo(cam.position); pv.project(cam); const on = pv.z < 1 && d < far && abs(pv.x) < 1.1 && abs(pv.y) < 1.1; n.style.display = on ? "" : "none"; if (on) { n.style.transform = `translate(-50%,-100%) translate(${(pv.x * 0.5 + 0.5) * wrap.clientWidth}px,${(0.5 - pv.y * 0.5) * wrap.clientHeight}px)`; n.style.opacity = String(min(1, (far - d) / 8)); } }
+  for (const [id, F] of Object.entries(FOLK)) { const [x, z, yaw] = STANDS[id], b = new Person(F.look), y = groundAt(x, z, height(x, z) + 1.4); b.root.position.set(x, y, z); b.root.rotation.y = yaw; scene.add(b.root); folkN.push({ id, F, b, x, y, z, yaw, tag: tag("npc", F.name, F.job), t: random() * 20 }); if (id === "rowan") { const r = toolMesh("rod"); b.grip.add(r); } }
+
+  const M = { id: H.you, pads: P0.live.launchpad ?? [], road: (x, z) => kindAt(x, z, 8) > 0.4 || I.roads.some(r => r.k === "road" && r.p.some(q => abs(q[0] - x) < 5 && abs(q[1] - z) < 5)), dust: (x, y, z) => bits.puff({ x, y: y + 0.1, z }, "#d9c7a4", { n: 2, s: 0.3, a: 0.35, l: 0.6 }), splash: (x, z, k) => { for (let i = 0; i < 10 * k; i++) { const a = random() * 6.28, v = random() * 2 * k; bits.add({ x: x + cos(a) * 0.3, y: 0, z: z + sin(a) * 0.3, vx: cos(a) * v, vy: 2 + random() * 3 * k, vz: sin(a) * v, g: 12, l: 0.6, s0: 0.1, s1: 0.05, c: [0.85, 0.96, 1], a: 0.8, floor: -0.1 }); } }, land(v) { me.body && (self.body.squash = min(1, v / 14)); sound.play("land_in_grass", min(0.5, v / 30)); if (v > 14) M.dust(me.x, me.y, me.z); }, stepped() { const k = me.y > height(me.x, me.z) + 0.1 || hollow(me.x, me.z) && me.y < height(me.x, me.z) - 1 ? "stone" : kindAt(me.x, me.z, 0) > 0.5 ? "soft" : kindAt(me.x, me.z, 8) > 0.5 ? "stone" : kindAt(me.x, me.z, 3) > 0.5 || kindAt(me.x, me.z, 1) > 0.5 ? "gravel" : "grass"; sound.play(`step_${k}_${1 + floor(random() * 4)}`, 0.16, { rate: 0.95 + random() * 0.1 }); }, jumped() {}, opened(on) { if (on) banner_(false); }, flung() { bits.puff({ x: me.x, y: me.y, z: me.z }, "#9fe8ff", { n: 10, v: 3, s: 0.5 }); }, off: () => getOff() };
+  const banner_ = () => {}; const mover = makeMover(M), put0 = mover.put, me = mover.me; mover.put = (...a) => { dropT = 0; put0(...a); }; const self = addPerson({ ...H.me, look }, true); me.x = H.me.x; me.y = H.me.y; me.z = H.me.z; me.spar = false; for (const c of H.roster) addPerson(c);
+
+  // ----- homesteads -----
+  const crops = new Map(), cropG = new T.Group(); scene.add(cropG); const COLC = { carrot: "#ff8a2b", sunflower: "#ffcf33", tomato: "#e8413c", strawberry: "#ff4d6d", pumpkin: "#f07c1e", goldcorn: "#ffd23c" };
+  function cropMesh(slot, k, c) { const id = `${slot}|${k}`, was = crops.get(id); was?.g.removeFromParent(); crops.delete(id); if (!c) return; const [ox, oz, oy] = homeAt(slot), [x, y, z] = k.split(",").map(Number), g = new T.Group(), s = [0.18, 0.45, 0.75, 1][c.st], leaf = new T.MeshStandardMaterial({ color: "#5fae3a", roughness: 0.8 }), fruit = new T.MeshStandardMaterial({ color: COLC[c.c] ?? "#ffcf33", roughness: 0.45, emissive: c.c === "goldcorn" ? "#7a5200" : "#000000" }), soil = new T.Mesh(new T.CylinderGeometry(0.42, 0.48, 0.1, 14), new T.MeshStandardMaterial({ color: c.w ? "#4a3220" : "#8a6540", roughness: 1 })); soil.position.y = 0.05; g.add(soil); const tall = c.c === "sunflower" || c.c === "goldcorn" ? 1.5 : 0.6; if (c.st < 1) for (const a of [0, 2.1, 4.2]) { const l = new T.Mesh(new T.SphereGeometry(0.09, 8, 6).scale(1, 0.35, 0.5), leaf); l.position.set(cos(a) * 0.08, 0.18, sin(a) * 0.08); l.rotation.y = -a; l.rotation.z = 0.5; g.add(l); } else { const st = new T.Mesh(new T.CylinderGeometry(0.03, 0.045, tall * s, 7), leaf); st.position.y = tall * s / 2 + 0.05; g.add(st); for (let i = 0; i < 7; i++) { const a = i * 2.4, l = new T.Mesh(new T.SphereGeometry(0.2 * s + 0.05, 8, 6).scale(1, 0.22, 0.45), leaf); l.position.set(cos(a) * 0.2 * s, 0.12 + tall * s * (i / 8), sin(a) * 0.2 * s); l.rotation.set(0, -a, 0.35); g.add(l); } if (c.st === 3) { const put = (r, x, y, z, sq = 1) => { const f = new T.Mesh(new T.SphereGeometry(r, 14, 10).scale(1, sq, 1), fruit); f.position.set(x, y, z); g.add(f); }; if (c.c === "pumpkin") put(0.38, 0, 0.32, 0, 0.8); else if (c.c === "sunflower") { put(0.13, 0, tall + 0.05, -0.05); for (let i = 0; i < 12; i++) { const a = i * PI / 6; put(0.09, cos(a) * 0.2, tall + 0.05 + sin(a) * 0.2, -0.04, 0.6); } } else if (c.c === "goldcorn") for (const a of [0, 2.2, 4.3]) put(0.09, cos(a) * 0.13, tall * 0.62, sin(a) * 0.13, 2.4); else if (c.c === "carrot") put(0.13, 0, 0.1, 0, 1.2); else for (const a of [0, 1.3, 2.6, 3.9, 5.2]) put(0.085, cos(a) * 0.23, 0.22 + (a % 1) * 0.3, sin(a) * 0.23, 1.1); } } g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(ox + x + 0.5, oy + y, oz + z + 0.5); g.rotation.y = x * 7 + z; cropG.add(g); crops.set(id, { g, c, slot, x: g.position.x, y: g.position.y, z: g.position.z, k: [x, y, z] }); }
+  function setPlot(q) { const l = lots[q.slot]; l.owner = q.owner; l.name = q.name; const B = blocksOf(q.slot); B.clear(); for (const [x, y, z, b] of q.blocks ?? []) B.set(`${x},${y},${z}`, b); view.lot(q.slot); for (const [k, c] of Object.entries(q.crops ?? {})) cropMesh(q.slot, k, c); l.sign.material.userData.u.uPaint.value.set(q.owner === H.you ? "#ffcf33" : "#4da3ff"); if (q.owner === H.you) S.myPlot = q.slot; }
+  H.plots.forEach(setPlot);
+
+  // ----- fights, screens, windows -----
+  const nums = []; function number(x, y, z, n, c = "#fff") { const e = $("i", { class: "num", text: String(n), css: { color: c } }); el.tags.append(e); nums.push({ e, x: x + (random() - 0.5) * 0.6, y, z: z + (random() - 0.5) * 0.6, t: 0 }); if (nums.length > 24) nums.shift().e.remove(); }
+  let shake = 0; H.skew = skew; const F = makeFights({ scene, bits, send, me, people, number, H }); F.skew = skew; F.solid = p => inside(p.x, p.y, p.z) || view.things.hit(p.x, p.z, 0.02, p.y) !== null; F.shake = k => { shake = max(shake, k); rumble(k); }; F.wall = (at, d, k) => { for (const [key, q] of F.pieces) if (abs(q.x * 4 + 2 - at.x) < 2.6 && abs(q.z * 4 + 2 - at.z) < 2.6 && at.y > q.y * G.RISE - 0.4 && at.y < q.y * G.RISE + G.RISE + 0.4) { send({ t: "hitpiece", key, k, n: 1 }); return true; } return false; };
+  const screens = makeScreens(scene, wrap, send), signs = []; screens.set(H.tv); screens.tune(H.radio); hangSigns(scene, P0.live).then(q => signs.push(...q)).catch(() => {}); let coinTex = null; new T.TextureLoader().load("/creator.png", t => { t.colorSpace = T.SRGBColorSpace; coinTex = t; });
+  const mapC = paintMap(D.k), X = { H, S, send, wrap, map: mapC, me, people, lots, TUNNELS, screens, opts, pad: false, toast, look: () => look, wear(l) { look = l; self.look = l; self.body.wear(l); dressPet(self); }, hold: k => hold(k), opened() { document.exitPointerLock?.(); keys.clear(); fireDown = false; }, closed() { if (!phone && !X.pad) canvas.requestPointerLock?.()?.catch?.(() => {}); }, fullTv: () => fullTv(true), drink, optsChanged(k) { if (k === "tags") for (const p of people.values()) if (p.tag) p.tag.hidden = !opts.tags; }, resize: () => resize(), invite: async () => { const u = `${location.origin}/town/${gid}`; try { if (navigator.share && phone) await navigator.share({ title: H.town.name, url: u }); else { await navigator.clipboard.writeText(u); toast("Link copied. Anyone in the server can join with it."); } } catch { toast(u); } } }, panels = makePanels(X);
+  el.map.onclick = () => panels.map(); el.quest.onclick = () => panels.quests(); el.online.onclick = () => { const L = [...people.values()].map(p => p.name).join(", "); toast(`Here now: ${L}`); };
+  function fullTv(on) { X.full = on; screens.big(on); wrap.classList.toggle("watching", on); if (on) { const b = $("button", { class: "btn unwatch", type: "button", onclick: () => { fullTv(false); b.remove(); } }, icon("close", 16), "Back to the island"); wrap.append(b); document.exitPointerLock?.(); } }
+
+  // ----- your hands: what you're holding -----
+  let slots = [], held = "pick", emote = null, emoteT = 0, ammo = {}, loadT = 0, busy = null, aiming = false, fireDown = false, lastFire = 0, building = false, pieceK = "wall", sort = "wood", turnR = 0, fishing = null, swingAt = 0, recoil = 0, swingN = 0, lookYaw = H.me.yaw ?? PI, lookPitch = -0.12, camD = 4.4;
+  const KIT = { hands: ["Hands", "hand"], rod: ["Fishing rod", "rod"], net: ["Critter net", "net"], snow: ["Snowballs", "snow"], build: ["Blocks", "block"] };
+  function fillSlots() { const B = S.bag; slots = [...Object.keys(G.TOOLS).filter(k => B.gear[k]), ...["bandage", "potion", "bomb", "torch"].filter(k => B.items[k] > 0), "rod", "net", "snow", "hands"]; if (S.myPlot !== null) slots.push("build"); if (!slots.includes(held)) hold(slots[0]); drawBar(); }
+  function hold(k) { if (!slots.includes(k)) { if (!["rod", "net", "snow", "build", "hands"].includes(k)) return; if (k === "build" && S.myPlot === null) return toast("Claim a homestead first. Walk up to any green sign."); slots.push(k); } if (fishing) stopFishing(true); if (building) setBuild(false); held = k; busy = null; loadT = 0; hold_(self, k); emote = null; sound.play(G.TOOLS[k]?.melee ? "sword_unsheath" : G.TOOLS[k] ? "weapon_equip" : "item_equip", 0.2); drawBar(); }
+  const nextSlot = d => { const i = slots.indexOf(held); hold(slots[(i + d + slots.length) % slots.length]); };
+  function drawBar() {
+    if (building) { el.bar.className = "hotbar forts"; el.bar.replaceChildren(...Object.entries(G.PIECES).map(([k, n], i) => $("button", { type: "button", class: "slot" + (pieceK === k ? " on" : ""), "aria-label": n, onpointerdown: e => { e.stopPropagation(); pieceK = k; drawBar(); } }, icon(k, 26), $("kbd", { text: String(i + 1) }))), $("button", { type: "button", class: "slot sort", "aria-label": "Material", onpointerdown: e => { e.stopPropagation(); nextSort(); } }, icon(sort === "iron" ? "iron" : sort, 26), $("kbd", { text: "F" }))); }
+    else { el.bar.className = "hotbar"; el.bar.replaceChildren(...slots.map((k, i) => { const t = G.TOOLS[k], it = G.ITEMS[k], lv = S.bag.gear[k], n = it ? S.bag.items[k] ?? 0 : 0; return $("button", { type: "button", class: "slot" + (held === k ? " on" : ""), "aria-label": t?.name ?? it?.name ?? KIT[k][0], vars: { "--c": lv ? G.LEVELS[lv - 1][1] : "#8fa3c4" }, onpointerdown: e => { e.stopPropagation(); if (held === k && k === "build") return panels.blocks(); hold(k); } }, k === "build" && S.block ? $("i", { class: "blk", css: { background: BLOCKS[S.block][1] } }) : icon(t?.model ?? it?.model ?? KIT[k][1], 26), it ? $("b", { text: String(n) }) : null, i < 9 ? $("kbd", { text: String(i + 1) }) : null); })); const on = el.bar.querySelector(".on"); if (on) el.bar.scrollLeft = on.offsetLeft - el.bar.clientWidth / 2; }
+    el.mats.replaceChildren(...(building || held === "pick" ? ["wood", "stone", "iron"] : []).map(k => $("span", { class: k === sort && building ? "on" : "" }, icon(k, 18), String(S.bag.inv[k] ?? 0)))); drawAmmo();
+  }
+  function drawAmmo() { const t = G.TOOLS[held]; if (building || !t?.mag) { el.ammo.textContent = ""; return; } el.ammo.replaceChildren($("b", { text: loadT > 0 ? "..." : String(ammo[held] ?? t.mag) }), $("small", { text: `/ ${t.mag}` })); }
+  const nextSort = () => { const L = Object.keys(G.SORTS); sort = L[(L.indexOf(sort) + 1) % L.length]; drawBar(); }; function setBuild(on) { building = on; if (!on) F.preview(null); drawBar(); if (on) toastOnce("fort", phone ? "Tap the big button to put a piece down." : "Click to put a piece down. Right-click turns it, F changes what it's made of."); }
+  const told = store.get("told", {}); function toastOnce(k, t) { if (told[k]) return; told[k] = 1; store.set("told", told); toast(t); }
+  function reload() { const t = G.TOOLS[held]; if (!t?.mag || loadT > 0 || (ammo[held] ?? t.mag) >= t.mag) return; loadT = t.load / 1000; sound.play("weapon_pick_up", 0.3); drawAmmo(); }
+
+  // where you're looking, and the first thing in the way
+  const eye = V(), dir = V(), look3 = () => { cam.getWorldDirection(dir); eye.copy(cam.position); const back = V(me.x, me.y + 1.5, me.z).sub(eye).dot(dir); if (back > 0) eye.addScaledVector(dir, back - 0.2); return [eye.clone(), dir.clone()]; };
+  const muzzle = () => { const p = V(); (self.tool ?? self.body.grip).getWorldPosition(p); return p.addScaledVector(dir, 0.5); };
+  function strike() { // the pickaxe lands: whatever's nearest where you're looking
+    const [o, d] = look3(); if (F.swing(o, d, "pick")) return true; let best = null, bd = 9; const reach = 4.2, test = (x, y, z, r, fn) => { const dx = x - me.x, dz = z - me.z, l = hypot(dx, dz); if (l > reach + r || abs(y - me.y) > 3) return; const f = (dx * d.x + dz * d.z) / (l * hypot(d.x, d.z) || 1); if (f < 0.55 && l > 1.4) return; const s = l - r + (1 - f) * 3; if (s < bd) { bd = s; best = fn; } };
+    for (const q of F.ores) if (q.live) test(q.x, q.y, q.z, 0.6, () => { send({ t: "ore", i: q.i }); q.shake = 1; sound.play("stone_on_stone", 0.55, { rate: 0.9 + random() * 0.2 }); bits.burst({ x: q.x, y: q.y + 0.6, z: q.z }, G.MATS[q.k][1], { n: 9, v: 3.4, s: 0.09, hot: 1.4 }); });
+    if (d.y > -0.72) for (const q of view.things.close?.(me.x, me.z) ?? []) test(q.x, q.y, q.z, q.hit, () => { send({ t: "chop", i: q.i }); const tree = !["rock", "boulder", "redrock"].includes(q.k); sound.play(tree ? "wood_on_wood" : "stone_on_stone", 0.55, { rate: 0.9 + random() * 0.2 }); const p = V(me.x + d.x * 1.2, me.y + 1.2, me.z + d.z * 1.2); bits.burst(p, tree ? "#c98a4e" : "#a2a9b4", { n: 9, v: 3, s: 0.09 }); if (tree) for (let i = 0; i < 6; i++) bits.add({ x: q.x + (random() - 0.5) * 3, y: q.y + 4 + random() * 2, z: q.z + (random() - 0.5) * 3, vy: -0.6, vx: (random() - 0.5), l: 2.4, s0: 0.13, s1: 0.1, c: bits.rgb(q.k === "cherry" ? "#ffb3d1" : q.k === "autumn" ? "#ff9a3a" : "#7ccf3f"), a: 1, hard: 1 }); view.things.shake?.(q.i); });
+    const far = F.wallAt(o, d, 5.6), p = o.clone().addScaledVector(d, far); if (far < 5.6 && F.wall(p, d, "pick")) { sound.play("wood_2", 0.5); return true; } if (best && !(d.y < -0.72 && far < 3)) { best(); return true; } if (far >= 5.6) return false;
+    const g = p.addScaledVector(d, 0.45); if (g.y > height(g.x, g.z) + 0.6) { sound.play("metal_clang", 0.2, { rate: 1.4 }); F.spark(p); return true; } const why = mayDig(g.x, g.y, g.z, S.myPlot ?? -1); if (why) { sound.play("stone_on_stone", 0.3); F.spark(p); if (real() - (me.why ?? 0) > 4000) { me.why = real(); toast(why); } return true; } send({ t: "dig", x: g.x, y: g.y, z: g.z }); sound.play("shovel_dig", 0.5, { rate: 0.9 + random() * 0.2 }); bits.burst(p, height(g.x, g.z) - g.y < 1.5 ? "#8a6238" : "#8d8794", { n: 16, v: 3.6, up: 3.4, s: 0.13 }); bits.puff(p, "#b9a68a", { n: 5, s: 0.5 }); return true;
+  }
+  function useHeld(first) { // the trigger
+    const now = performance.now(); if (panels.open || me.stunned > 0 || S.hp <= 0) return; if (me.mode === "ride" || ["sky", "glide", "zip"].includes(me.mode)) return; if (me.mode === "seat") { if (first && me.play) playNote(floor(random() * 12)); return; } emote = null;
+    if (building) { if (first || now - lastFire > 160) { lastFire = now; const q = pieceSpot(); if (q) { send({ t: "piece", ...q }); } } return; }
+    const t = G.TOOLS[held]; if (t) { if (loadT > 0 || now - lastFire < t.gap || (!first && !t.auto && !t.melee)) return; if (t.mag && (ammo[held] ?? t.mag) <= 0) return reload(); lastFire = now; look3(); if (t.melee) { self.swing = 0; swingN++; sound.shot(held); send({ t: "fire", k: held, o: [me.x, me.y + 1.4, me.z], d: dir.toArray() }); swingAt = held === "pick" ? 0.19 : 0.15; return; } ammo[held] = (ammo[held] ?? t.mag) - 1; const [o, d] = [eye.clone(), dir.clone()], m = muzzle(); send({ t: "fire", k: held, o: m.toArray(), d: d.toArray() }); F.shoot(held, m, o, d, true); recoil = 1; lookPitch += { blaster: 0.006, scatter: 0.035, longshot: 0.05, boomer: 0.04, bow: 0.008 }[held] ?? 0; shake = max(shake, { scatter: 0.12, longshot: 0.16, boomer: 0.14 }[held] ?? 0.02); rumble({ blaster: 0.15, scatter: 0.6, longshot: 0.7, boomer: 0.7 }[held] ?? 0.2); if (ammo[held] <= 0) setTimeout(reload, 250); drawAmmo(); return; }
+    if (!first) { if (held === "build" && now - lastFire > 190) return buildBlock(aiming); return; }
+    if (held === "bandage" || held === "potion") { const it = G.ITEMS[held]; if (busy) return; if (it.heal && S.hp >= 100) return toast("You're already in one piece."); if (it.shield && S.sh >= 100) return toast("Your shield's full."); busy = { t: 0, l: it.use / 1000, k: held }; sound.play(held === "potion" ? "drink_slurp" : "item_equip", 0.4); return; }
+    if (held === "bomb" || held === "snow") { if (now - lastFire < 450) return; lastFire = now; look3(); self.fire = 0; const o = V(me.x - sin(lookYaw) * 0.4, me.y + 1.7, me.z - cos(lookYaw) * 0.4), v = dir.clone().multiplyScalar(held === "bomb" ? 15 : 23); v.y += held === "bomb" ? 4 : 2.6; F.throwIt(held === "bomb" ? "bomb" : "ball", o, v, true); send({ t: "throw", k: held === "bomb" ? "bomb" : "ball", o: o.toArray(), v: v.toArray() }); if (held === "snow") send({ t: "snow", vx: 0, vy: 0, vz: 0 }); if (T_boss()) send({ t: "bosshit", id: H.boss.id }); return; }
+    if (held === "torch") { const [o, d] = look3(), far = F.wallAt(o, d, 6); if (far >= 6) return; const p = o.addScaledVector(d, far - 0.05); send({ t: "torch", x: p.x, y: p.y, z: p.z }); sound.play("fire_lighting", 0.5); return; }
+    if (held === "rod") return rod(); if (held === "net") { self.swing = 0; sound.play("whoosh_1", 0.3); const c = F.critters.filter(q => hypot(q.x - me.x, q.z - me.z) < 3.4 && abs(q.y - me.y) < 3).sort((a, b) => hypot(a.x - me.x, a.z - me.z) - hypot(b.x - me.x, b.z - me.z))[0]; if (c) { c.caught = true; send({ t: "critter", k: c.k }); bits.burst(c.g.position, "#ffe27a", { n: 10, hot: 2, s: 0.07 }); } return; } if (held === "build") return buildBlock(aiming); if (held === "hands") { me.hitBall = true; self.kick = 0; }
+  }
+  const T_boss = () => H.boss && hypot(me.x - H.boss.x, me.z - H.boss.z) < 42;
+  // fort pieces snap to a grid that covers the whole island
+  function pieceSpot() { look3(); const f = V(-sin(lookYaw), 0, -cos(lookYaw)), out = pieceK === "wall" ? 1.9 : 2.6, px = me.x + f.x * out, pz = me.z + f.z * out, x = floor(px / 4), z = floor(pz / 4), a = ((round(lookYaw / (PI / 2)) % 4) + 4) % 4, lift = lookPitch > 0.42 ? 1 : lookPitch < -0.62 && pieceK !== "wall" ? -0.35 : 0; let y = floor((me.y + 0.7) / G.RISE + max(0, lift)); if (pieceK === "floor" || pieceK === "roof") y = lift > 0 ? floor((me.y + 0.7) / G.RISE) + 1 : round((me.y - 0.2) / G.RISE); let r = pieceK === "ramp" || pieceK === "wall" ? (a + turnR) % 4 : turnR; const q = { k: pieceK, x, y, z, r, s: sort }; if (pieceK === "wall") { const near = [[0, x * 4 + 2, z * 4], [1, x * 4, z * 4 + 2], [2, x * 4 + 2, z * 4 + 4], [3, x * 4 + 4, z * 4 + 2]][(a + turnR) % 4]; void near; const cx = floor(me.x / 4), cz = floor(me.z / 4); q.x = cx; q.z = cz; if (turnR % 2 === 0 && turnR === 0) { q.r = a; } } return F.pieces.has(G.pieceKey(q)) ? null : q; }
+  // blocks on your own land
+  function buildBlock(remove) { const k = S.myPlot; if (k === null) return; lastFire = performance.now(); const [o, d] = look3(), q = pick(k, o, d, 9); if (!q) { if (homeOf(me.x, me.z) !== k) toastOnce("land", "You can only build on your own homestead. The map shows where it is."); return; } if (S.seed && !S.block) { if (q.next) { send({ t: "plant", slot: k, x: q.next[0], y: q.next[1], z: q.next[2], c: S.seed }); } return; } const c = remove ? q.hit : q.next; if (!c) return; const [ox, oz, oy] = homeAt(k); if (!remove && abs(ox + c[0] + 0.5 - me.x) < 0.75 && abs(oz + c[2] + 0.5 - me.z) < 0.75 && oy + c[1] + 1 > me.y + 0.1 && oy + c[1] < me.y + 1.8) return; const key = c.join(","), B = blocksOf(k); remove ? B.delete(key) : B.set(key, S.block); view.lot(k); send({ t: "place", x: c[0], y: c[1], z: c[2], b: remove ? 0 : S.block }); sound.play(remove ? "brick_on_brick" : "bricks_place", 0.35, { rate: 0.95 + random() * 0.1 }); bits.puff({ x: ox + c[0] + 0.5, y: oy + c[1] + 0.5, z: oz + c[2] + 0.5 }, "#ffffff", { n: 4, s: 0.4, a: 0.3 }); }
+  const blockGhost = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.01, 1.01, 1.01)), new T.LineBasicMaterial({ color: "#ffffff" })); blockGhost.visible = false; scene.add(blockGhost);
+
+  // ----- fishing -----
+  const floatM = new T.Mesh(new T.SphereGeometry(0.09, 14, 10), new T.MeshStandardMaterial({ color: "#e8413c", roughness: 0.3 })), lineG = new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(new Float32Array(36), 3)), lineM = new T.Line(lineG, new T.LineBasicMaterial({ color: "#f2f6ff", transparent: true, opacity: 0.7 })); floatM.visible = lineM.visible = false; lineM.frustumCulled = false; scene.add(floatM, lineM);
+  function rod() { if (fishing) { if (fishing.bite) { send({ t: "reel" }); fishing.reel = true; sound.play("water_splashing", 0.4); } else stopFishing(); return; } look3(); let hit = null; for (let r = 3; r < 20; r += 0.5) { const x = me.x - sin(lookYaw) * r, z = me.z - cos(lookYaw) * r; if (waterAt(x, z)) { hit = [x, z]; if (r > 7 + max(0, lookPitch + 0.4) * 22) break; } else if (hit) break; } if (!hit) return toast("Face some water to fish. The lake, the river and the sea all have different fish."); fishing = { x: hit[0], z: hit[1], t: 0, bite: false }; send({ t: "cast", x: hit[0], z: hit[1], night: nightAt(view.mood.hour) }); sound.play("whoosh_1", 0.3); setTimeout(() => { if (fishing) { sound.play("splash_quick", 0.35); M.splash(hit[0], hit[1], 0.5); } }, 550); }
+  function stopFishing(quiet) { if (fishing && !quiet) send({ t: "uncast" }); else if (fishing) send({ t: "uncast" }); fishing = null; floatM.visible = lineM.visible = false; }
+
+  // ----- things to do nearby -----
+  let act = null; const near = (x, y, z, r) => { const dx = x - me.x, dz = z - me.z, d = hypot(dx, dz); return d < r && abs(y - me.y) < 2.6 ? d + (1 - (dx * -sin(lookYaw) + dz * -cos(lookYaw)) / (d || 1)) * 0.7 : 99; };
+  function lookAround() {
+    let best = null, bd = 90; const add = (d, text, fn, ic = "hand") => { if (d < bd) { bd = d; best = { text, fn, ic }; } }; if (S.hp <= 0) return null; if (me.mode === "ride") return { text: "Get out", ic: "door", fn: getOff }; if (me.mode === "seat") return { text: "Get up", ic: "up", fn: () => { me.mode = "foot"; me.seat = null; me.play = null; me.x -= sin(me.yaw) * 0.75; me.z -= cos(me.yaw) * 0.75; me.y += 0.3; } }; if (!["foot", "swim", "board"].includes(me.mode)) return null;
+    for (const n of folkN) add(near(n.x, n.y, n.z, 3.2) - 0.8, `Talk to ${n.F.name}`, () => { n.b.talk = 2.5; panels.talk(n.id); }, "chat"); for (const r of rides) if (!r.by || !r.with) add(near(r.x, r.y, r.z, 3.8) - 0.6, r.by ? "Hop in" : { buggy: "Drive", boat: "Take the boat", gyro: "Fly" }[r.k], () => send({ t: "ride", id: r.id }), "car"); for (const c of F.chests) if (!c.open) add(near(c.x, c.y, c.z, 2.3) - 0.5, "Open the chest", () => send({ t: "chest", i: c.i }), "star");
+    for (const l of lots) if (abs(l.x - me.x) < 14 && abs(l.z - me.z) < 14) { const d = near(l.x, height(l.x, l.z - 11.2), l.z - 11.2, 2.8); if (!l.owner) add(d, S.myPlot === null ? "Claim this homestead" : "Move your homestead here", () => { if (S.myPlot === null || confirm_("move")) send({ t: "claim", slot: l.k }); }, "home"); else if (l.owner === H.you) add(d, "Build", () => panels.blocks(), "block"); }
+    for (const c of crops.values()) { const d = near(c.x, c.y, c.z, 2); if (d > 9) continue; const mine = c.slot === S.myPlot, q = { slot: c.slot, x: c.k[0], y: c.k[1], z: c.k[2] }; if (c.c.st === 3 && mine) add(d - 0.4, "Pick it", () => { send({ t: "harvest", ...q }); sound.play("leaf_scrunch_1", 0.4); }, "leaf"); else if (c.c.st < 3 && !c.c.w) add(d - 0.4, "Water it", () => { send({ t: "water", ...q }); sound.play("water_splashing", 0.3); }, "leaf"); }
+    for (const u of P0.use) { const def = USE[u.k]; if (!def) continue; const d = near(u.x, u.y, u.z, u.k === "bed" || u.k === "pooltable" ? 2.4 : 1.9); if (d < bd && (u.k !== "bench" || !taken(u))) add(d, def[0], () => useThing(u, def), { sit: "hand", watch: "tv", radio: "radio", craft: "gear", ad: "star", book: "quest" }[def[1]] ?? "hand"); } for (const z of P0.live.zips) for (const e of [z.A, z.B]) add(near(e.x, e.y - 6, e.z, 2.6), "Ride the zipline", () => mover.zip(z, e === z.B), "up"); for (const s of screens.list) { const d = hypot(s.C.x - me.x, s.C.z - me.z); if (d < 11 && abs(s.C.y - me.y) < 9) add(4 + d * 0.3, "Put a video on", () => panels.tv(), "tv"); }
+    for (const a of signs) add(near(a.x, a.y, a.z, 4.2) + 1.2, a.ad.b, () => openAd(a.ad), "star"); for (const q of F.torches) add(near(q[0], q[1], q[2], 1.3) + 0.5, "Take the torch", () => send({ t: "untorch", x: q[0], y: q[1], z: q[2] }), "g_torch"); if (H.crate) add(near(H.crate.x, me.y, H.crate.z, 3.6) - 2, "Open the supply crate", () => send({ t: "grab", id: H.crate.id }), "star"); if (P0.live.carousel && me.mode === "foot") add(near(P0.live.carousel[0].x, P0.live.carousel[0].y, P0.live.carousel[0].z, 5), "Ride the carousel", () => { me.horse = 1; }, "up"); if (P0.live.ferris) { const f = P0.live.ferris[0]; add(near(f.x, f.y, f.z + 3, 4), "Ride the big wheel", () => { me.cabin = P0.live.cabins.reduce((a, c) => (c.position.y < a.position.y ? c : a)); }, "wheel"); } return best;
+  }
+  let sure = 0; const confirm_ = () => { if (performance.now() - sure < 6000) return true; sure = performance.now(); toast("Everything you've built comes with you. Press it again to move."); return false; }; const openAd = a => { document.exitPointerLock?.(); window.open(a.u.startsWith("/") ? location.origin + a.u : a.u, "_blank", "noopener"); }; const taken = u => [...people.values()].some(p => !p.mine && p.moves === "sit" && hypot(p.x - u.x, p.z - u.z) < 0.5);
+  function useThing(u, [, k, seat]) {
+    const yaw = u.q * PI / 2; if (["sit", "bed", "bath"].includes(k)) { mover.sit(u.x, u.y + (k === "sit" ? seat - 0.5 : 0), u.z, k === "bath" ? yaw : yaw, k, u.y); if (k === "bed") { me.seat.y = u.y + 0.02; } sound.play("wood_creak_1", 0.2); return; } if (k === "watch") return screens.tv?.now ? fullTv(true) : panels.tv(); if (k === "radio") return panels.tv(); if (k === "craft") return panels.bag("gear"); if (k === "ad") return u.ad ? openAd(u.ad) : null; if (k === "arcade") { document.exitPointerLock?.(); return window.open(`${location.origin}/#/arcade`, "_blank", "noopener"); }
+    if (k === "piano" || k === "drums") { const back = k === "piano" ? -0.8 : 0.7; mover.sit(u.x + sin(yaw) * back, u.y - 0.02, u.z + cos(yaw) * back, k === "piano" ? yaw + PI : yaw, "play", u.y); me.play = k; return toast(phone ? "Tap the big button to play." : "Play it with the number keys, or click."); } if (k === "riff") { const n = floor(random() * 5); [0, 3, 5, 0, 3, 6, 5].forEach((q, i) => setTimeout(() => playNote(q + n, "riff"), i * 190)); return setEmote("pose"); } if (k === "pool") { sound.play("chips_place_1", 0.7, { rate: 0.8 }); setTimeout(() => sound.play("chips_place_2", 0.5, { rate: 1.2 }), 240); return setEmote("point"); } if (k === "book") { sound.play("book_open", 0.6); return toast(["Page 12: the first settlers dug down before they built up.", "Page 40: golden scarabs come out where it's darkest.", "Page 7: a barrel of boom opens a hole four strides wide.", "Page 88: the Old Guardian hates being hit from behind.", "Page 3: whoever hid the coin put their own face on it."][floor(random() * 5)]); } if (k === "warm") { setEmote("floor"); send({ t: "snack", k: "warm" }); return; }
+    drink(k);
+  }
+  function drink(k) { if (performance.now() - (me.sip ?? -1e9) < 5000) return toast("Finish this one first."); me.sip = performance.now(); send({ t: "snack", k: k === "cocoa" ? "coffee" : k }); setEmote("drink", 1.6); sound.play(k === "cook" || k === "snack" ? "munching_food" : "drink_slurp", 0.5); if (k === "coffee" || k === "soda") { me.fast = 40; toast("That woke you up. You're faster for a bit.", "good"); } if (k === "cocoa") { me.bouncy = 40; toast("Warm and springy. You jump higher for a bit.", "good"); } if (k === "cook" || k === "snack") toast("That hit the spot.", "good"); }
+  function playNote(n, k = me.play) { if (!k) return; sound.note(k === "drums" ? "drums" : k === "riff" ? "riff" : "piano", n); send({ t: "note", k, n }); }
+  function setEmote(k, l = null) { if (me.mode !== "foot" || !POSES[k]) return; emote = k; emoteT = l ?? (LONG.has(k) ? 1e9 : { wave: 2.2, point: 1.6, bow: 1.8, five: 1.1, drink: 1.6 }[k] ?? 2); self.body.since = 0; send({ t: "emote", k }); if (k === "five") { const o = [...people.values()].find(p => !p.mine && hypot(p.x - me.x, p.z - me.z) < 1.9); if (o && ["five"].includes(o.moves)) { sound.play("punch", 0.5, { rate: 1.6 }); send({ t: "sparkle", x: (o.x + me.x) / 2, y: me.y + 1.6, z: (o.z + me.z) / 2, c: 2 }); sparkle((o.x + me.x) / 2, me.y + 1.6, (o.z + me.z) / 2, 2); } } }
+  const sparkle = (x, y, z, c) => bits.burst({ x, y, z }, ["#ffe27a", "#ff8fbd", "#7fe8ff", "#a0ff8a"][c % 4], { n: 24, v: 4, up: 3, s: 0.1, hot: 3, floor: y - 3 });
+  function wheel(on) { el.wheel.hidden = !on; if (!on) return; document.exitPointerLock?.(); el.wheel.replaceChildren($("div", { class: "shade", onclick: () => wheel(false) }), $("div", { class: "wbox" }, EMOTES.map(([k, n], i) => $("button", { type: "button", onclick: () => { wheel(false); setEmote(k); X.closed(); } }, $("b", { text: n }), i < 9 && !phone ? $("kbd", { text: String(i + 1) }) : null)))); el.wheel.querySelector("button")?.focus(); }
+
+  // ----- vehicles -----
+  const rides = H.rides.map(q => { const r = {}; setRide(r, q); r.mesh = mover.rideMesh(r.k, r.c); scene.add(r.mesh); r.tx = r.x; r.ty = r.y; r.tz = r.z; r.tyaw = r.yaw; r.tp = r.p; r.tr = r.r; return r; });
+  function setRide(r, q) { [r.id, r.k, r.c, r.x, r.y, r.z, r.yaw, r.p, r.r, r.by, r.with] = q; } function getOff() { const r = me.ride; send({ t: "off" }); if (!r) return; const s = r.by === H.you ? -1 : 1; const x = r.x + cos(r.yaw) * 1.7 * s, z = r.z - sin(r.yaw) * 1.7 * s; mover.put(x, r.k === "boat" ? max(0.4, groundAt(x, z, r.y + 1)) : max(r.y + 0.3, groundAt(x, z, r.y + 1)), z); r.speed = 0; sound.engine(null); }
+  function rideNews(q) { const r = rides[q[0]], mine = me.ride === r; if (!mine || q[9] !== H.you) { setRide(r, q); [r.tx, r.ty, r.tz, r.tyaw, r.tp, r.tr] = q.slice(3, 9); } r.by = q[9]; r.with = q[10]; if (r.by === H.you || r.with === H.you) { if (!mine) { me.mode = "ride"; me.ride = r; r.speed = 0; r.vx = r.vz = r.vy = 0; emote = null; if (fishing) stopFishing(); if (building) setBuild(false); sound.play("door_close", 0.4); toastOnce(r.k, { buggy: "W and S to drive, A and D to steer, Space to hop, C to drift.", boat: "W to go, A and D to steer.", gyro: "Space goes up, C goes down, W goes forward." }[r.k]); } } else if (mine) { me.ride = null; if (me.mode === "ride") me.mode = "foot"; } }
+
+  // ----- a ball to kick about -----
+  const balls = [[-46, 44], [2, 360], [230, 30], [-72, 146]].map(([x, z], i) => { const m = new T.Mesh(geo("ball"), folkBall()); m.castShadow = true; scene.add(m); const y = i === 3 ? -24 : height(x, z); return { x, y: y + 0.4, z, vx: 0, vy: 0, vz: 0, m, home: [x, y + 0.4, z] }; }); function folkBall() { const g = P0.g.children.find(o => o.isMesh && !o.isInstancedMesh && o.material?.userData?.u?.uPaint); return g ? g.material.clone && toolBall() : toolBall(); } function toolBall() { return toolMesh("bomb").material; }
+  function rollBalls(dt) { for (const [i, b] of balls.entries()) { const d = hypot(b.x - me.x, b.z - me.z); b.m.visible = d < 120; if (d > 160) continue; if (d < 0.85 && abs(b.y - me.y - 0.4) < 1.2 && me.mode === "foot") { const v = max(4, hypot(me.vx, me.vz) * 1.35) * (me.hitBall ? 1.8 : 1), a = me.hitBall ? lookYaw : atan2(-(b.x - me.x), -(b.z - me.z)); if (performance.now() - (b.at ?? 0) > 160) { b.at = performance.now(); b.vx = -sin(a) * v; b.vz = -cos(a) * v; b.vy = me.hitBall ? 7 : 2.4; sound.play("punch_2", 0.3, { rate: 1.3 }); self.kick = 0; send({ t: "kick", i, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz }); } } b.vy -= 20 * dt; const f = Math.exp(-0.55 * dt); b.vx *= f; b.vz *= f; const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt; if (inside(nx, b.y, b.z)) b.vx *= -0.65; else b.x = nx; if (inside(b.x, b.y, nz)) b.vz *= -0.65; else b.z = nz; b.y += b.vy * dt; const g = max(groundAt(b.x, b.z, b.y), -0.2) + 0.36; if (b.y < g) { if (b.vy < -4) sound.play("impact_heavy_dull", 0.15, { at: b }); b.vy = abs(b.vy) > 1.4 ? -b.vy * 0.58 : 0; b.y = g; } b.m.position.set(b.x, b.y, b.z); b.m.rotation.x += b.vz * dt / 0.36; b.m.rotation.z -= b.vx * dt / 0.36; if (b.y < -20 && i !== 3 || abs(b.x) > 500 || abs(b.z) > 500) Object.assign(b, { x: b.home[0], y: b.home[1], z: b.home[2], vx: 0, vy: 0, vz: 0 }); } me.hitBall = false; }
+  balls.forEach(b => { const m = new T.MeshStandardMaterial({ color: "#ffffff", roughness: 0.4 }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 tint; varying vec3 vT;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvT = tint.rgb;"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vT;").replace("#include <color_fragment>", "diffuseColor.rgb = pow(vT, vec3(2.2));"); }; b.m.material = m; });
+
+  // ---------- keys, mouse, fingers and controllers ----------
+  const keys = new Set(), typing = () => document.activeElement?.matches?.("input:not([type=range]):not([type=checkbox]), textarea"), pressed = {}, inp = { mx: 0, my: 0, run: false, jump: false, jumpHeld: false, slide: false, slideHeld: false, aim: false, yaw: 0, pitch: 0, face: false, busy: false, brake: false }, locked = () => document.pointerLockElement === canvas;
+  function interact() { act = lookAround(); act?.fn(); }
+  function key(c) { // one press, whatever it came from
+    if (c === "Escape") { if (X.full) { fullTv(false); wrap.querySelector(".unwatch")?.remove(); } else if (!el.wheel.hidden) wheel(false); else if (panels.open) panels.close(); else if (building) setBuild(false); else panels.menu(); return; } const P = { KeyM: "map", Tab: "bag", KeyI: "bag", KeyJ: "quests", KeyO: "wear", KeyV: "tv" }[c]; if (P) { if (panels.open === P) panels.close(); else panels[P](); return; } if (panels.open) return; if (!el.wheel.hidden) { const n = /^Digit([1-9])$/.exec(c); if (n && EMOTES[n[1] - 1]) { wheel(false); setEmote(EMOTES[n[1] - 1][0]); X.closed(); } else if (c === "KeyG") { wheel(false); X.closed(); } return; }
+    const n = /^Digit([0-9])$/.exec(c); if (n) { const i = (Number(n[1]) + 9) % 10; if (me.mode === "seat" && me.play) return playNote([0, 2, 4, 5, 7, 9, 11, 12, 14, 16][i]); if (building) { const k = Object.keys(G.PIECES)[i]; if (k) { pieceK = k; drawBar(); } return; } if (slots[i]) hold(slots[i]); return; }
+    switch (c) { case "KeyE": interact(); break; case "KeyR": if (building) { turnR = (turnR + 1) % 4; } else reload(); break; case "KeyQ": setBuild(!building); break; case "KeyF": if (building) nextSort(); else if ((S.bag.items.torch ?? 0) > 0) { const was = held; hold("torch"); useHeld(true); hold(was); } break; case "KeyB": if (S.myPlot === null) toast("Claim a homestead first. Walk up to any green sign."); else if (held === "build") panels.blocks(); else hold("build"); break; case "KeyG": wheel(true); break; case "KeyH": board(); break; case "KeyT": case "Enter": case "Slash": el.say.focus(); document.exitPointerLock?.(); break; case "KeyP": photo(); break; case "KeyX": if (me.mode === "sky" || me.mode === "glide") break; send({ t: "warp", to: "sky" }); break; }
+  }
+  function board() { if (!(S.bag.items.board > 0)) return toast("Craft a hoverboard at any workbench, or from your bag."); if (me.mode === "board") { me.mode = "foot"; me.on = false; sound.engine(null); } else if (me.mode === "foot" || me.mode === "swim") { me.mode = "board"; me.v = hypot(me.vx, me.vz); me.dir = lookYaw; me.y += 0.3; emote = null; if (building) setBuild(false); sound.beep(200, { to: 480, vol: 0.12, len: 0.3 }); } send({ t: "board", on: me.mode === "board" }); }
+  addEventListener("keydown", e => { if (typing()) { if (e.code === "Escape") document.activeElement.blur(); return; } if (["Tab", "Space", "ArrowUp", "ArrowDown", "Slash"].includes(e.code) && !(panels.open && e.code !== "Tab")) e.preventDefault(); if (e.repeat) return; X.pad = false; keys.add(e.code); if (e.code === "Space") pressed.jump = true; if (e.code === "KeyC" || e.code === "ControlLeft") pressed.slide = true; key(e.code); }); addEventListener("keyup", e => keys.delete(e.code)); addEventListener("blur", () => { keys.clear(); fireDown = false; });
+  canvas.addEventListener("pointerdown", e => { if (e.pointerType === "touch") return; if (!locked()) { canvas.requestPointerLock?.()?.catch?.(() => {}); if (panels.open) return; if (!X.once) { X.once = true; return; } } if (e.button === 0) { fireDown = true; useHeld(true); } if (e.button === 2) { if (building) turnR = (turnR + 1) % 4; else { aiming = true; if (held === "build") useHeld(true); } } }); addEventListener("pointerup", e => { if (e.pointerType === "touch") return; if (e.button === 0) fireDown = false; if (e.button === 2) aiming = false; }); canvas.addEventListener("contextmenu", e => e.preventDefault());
+  addEventListener("mousemove", e => { if (!locked()) return; const k = 0.0022 * opts.sens * (cam.fov / 62); lookYaw -= e.movementX * k; lookPitch = min(1.35, max(-1.4, lookPitch - e.movementY * k * (opts.invert ? -1 : 1))); }); canvas.addEventListener("wheel", e => { e.preventDefault(); if (building) { const L = Object.keys(G.PIECES); pieceK = L[(L.indexOf(pieceK) + (e.deltaY > 0 ? 1 : 3)) % 4]; drawBar(); } else nextSlot(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+  el.chat.addEventListener("submit", e => { e.preventDefault(); const t = el.say.value.trim(); if (t) send({ t: "chat", text: t }); el.say.value = ""; el.say.blur(); if (!phone) canvas.requestPointerLock?.()?.catch?.(() => {}); }); el.prompt.addEventListener("click", interact);
+  // fingers: left half moves, right half looks, buttons do the rest
+  const stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 }, looker = { id: null, x: 0, y: 0 }; if (phone) {
+    const knob = $("i"), pad = $("div", { class: "stick" }, knob), B = (cls, ic, down, up, name) => { const b = $("button", { type: "button", class: "tb " + cls, "aria-label": name }, icon(ic, 26)); b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); sound.ctx(); b.classList.add("on"); down(); looker.id = e.pointerId; looker.x = e.clientX; looker.y = e.clientY; }); const end = () => { b.classList.remove("on"); up?.(); }; b.addEventListener("pointerup", end); b.addEventListener("pointercancel", end); return b; };
+    const tb = $("div", { class: "tbs" }, B("fire", "g_sword", () => { fireDown = true; useHeld(true); }, () => { fireDown = false; }, "Use"), B("jump", "up", () => { pressed.jump = true; X.jumpHeld = true; }, () => { X.jumpHeld = false; }, "Jump"), B("slide", "run", () => { pressed.slide = true; X.slideHeld = true; }, () => { X.slideHeld = false; }, "Slide"), B("aim", "crystal", () => { if (building) { turnR = (turnR + 1) % 4; } else aiming = !aiming; }, null, "Aim"), B("fort", "wall", () => setBuild(!building), null, "Build a fort"), B("load", "swap", () => reload(), null, "Reload")); hud.append(pad, tb);
+    canvas.addEventListener("pointerdown", e => { sound.ctx(); if (e.clientX < innerWidth * 0.42 && stick.id === null) { stick.id = e.pointerId; stick.x = e.clientX; stick.y = e.clientY; pad.style.left = `${e.clientX}px`; pad.style.top = `${e.clientY}px`; pad.classList.add("on"); } else { looker.id = e.pointerId; looker.x = e.clientX; looker.y = e.clientY; } }); addEventListener("pointermove", e => { if (e.pointerId === stick.id) { const dx = e.clientX - stick.x, dy = e.clientY - stick.y, l = hypot(dx, dy), m = min(1, l / 52); stick.dx = dx / (l || 1) * m; stick.dy = dy / (l || 1) * m; X.touchRun = l > 78; knob.style.transform = `translate(${stick.dx * 44}px,${stick.dy * 44}px)`; } else if (e.pointerId === looker.id) { const k = 0.0062 * opts.sens * (cam.fov / 62); lookYaw -= (e.clientX - looker.x) * k; lookPitch = min(1.35, max(-1.4, lookPitch - (e.clientY - looker.y) * k * (opts.invert ? -1 : 1))); looker.x = e.clientX; looker.y = e.clientY; } }); const up = e => { if (e.pointerId === stick.id) { stick.id = null; stick.dx = stick.dy = 0; X.touchRun = false; pad.classList.remove("on"); knob.style.transform = ""; } if (e.pointerId === looker.id) looker.id = null; }; addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  }
+  // controllers: the same layout most games use, and the windows can be steered with them too
+  let pads = [], padWas = [], navT = 0; function rumble(k) { if (!X.pad || !opts.rumble) return; try { navigator.getGamepads()[X.padI]?.vibrationActuator?.playEffect("dual-rumble", { duration: 90 + k * 160, strongMagnitude: min(1, k), weakMagnitude: min(1, k * 0.7) }); } catch { /* fine */ } }
+  addEventListener("gamepadconnected", e => { toast("Controller ready. Press the menu button to see what does what.", "good"); X.padI = e.gamepad.index; });
+  function steer(dir) { const box = !el.wheel.hidden ? el.wheel : panels.open ? panels.host : null; if (!box) return; const L = [...box.querySelectorAll("button:not(:disabled), a, input, textarea")].filter(b => b.offsetParent), cur = document.activeElement, a = L.includes(cur) ? cur.getBoundingClientRect() : null; if (!a) return L[0]?.focus(); if (cur.type === "range" && dir[0]) { cur.value = String(Number(cur.value) + dir[0] * Number(cur.step || 1)); cur.dispatchEvent(new Event("input", { bubbles: true })); return; } let best = null, bd = 1e9; const cx = a.x + a.width / 2, cy = a.y + a.height / 2; for (const b of L) { if (b === cur) continue; const r = b.getBoundingClientRect(), dx = r.x + r.width / 2 - cx, dy = r.y + r.height / 2 - cy, f = dx * dir[0] + dy * dir[1]; if (f < 4) continue; const d = f + abs(dx * dir[1] + dy * dir[0]) * 2.4; if (d < bd) { bd = d; best = b; } } best?.focus(); best?.scrollIntoView({ block: "nearest" }); }
+  function padStep(dt) {
+    pads = navigator.getGamepads?.() ?? []; const g = [...pads].find(p => p?.connected && p.buttons.length > 9); if (!g) { inp.pad = null; return; } const dz = v => (abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84), b = g.buttons.map(q => q.pressed || q.value > 0.4), hit = i => b[i] && !padWas[i], [lx, ly, rx, ry] = [0, 1, 2, 3].map(i => dz(g.axes[i] ?? 0)); if (b.some(Boolean) || lx || ly || rx || ry) { X.pad = true; X.padI = g.index; }
+    if (panels.open || !el.wheel.hidden) { navT -= dt; const d = [(b[15] ? 1 : 0) - (b[14] ? 1 : 0) || Math.sign(lx) * (abs(lx) > 0.5), (b[13] ? 1 : 0) - (b[12] ? 1 : 0) || Math.sign(ly) * (abs(ly) > 0.5)]; if ((d[0] || d[1]) && navT <= 0) { navT = 0.17; steer(d[1] ? [0, d[1]] : [d[0], 0]); } else if (!d[0] && !d[1]) navT = 0; if (ry) (panels.host.querySelector(".pbody") ?? el.wheel).scrollTop += ry * 900 * dt; if (hit(0)) document.activeElement?.click?.(); if (hit(1) || hit(9)) { if (!el.wheel.hidden) wheel(false); else panels.close(); } if (hit(4) || hit(5)) { const L = [...panels.host.querySelectorAll(".tabs button, .side button")], i = L.findIndex(q => q.classList.contains("on")); L[(i + (b[5] ? 1 : L.length - 1)) % L.length]?.click(); } padWas = b; inp.pad = { x: 0, y: 0 }; return; }
+    const k = 2.9 * opts.padSens * (cam.fov / 62) * dt; lookYaw -= rx * abs(rx) ** 0.6 * k; lookPitch = min(1.35, max(-1.4, lookPitch - ry * abs(ry) ** 0.6 * k * 0.72 * (opts.invert ? -1 : 1))); inp.pad = { x: lx, y: -ly, jump: b[0], slide: b[1], run: X.padRun, aim: b[6] }; if (hit(0)) pressed.jump = true; if (hit(1)) { if (X.full) key("Escape"); else pressed.slide = true; } if (hit(2)) { act = lookAround(); if (act) act.fn(); else if (building) turnR = (turnR + 1) % 4; else reload(); } if (hit(3)) setBuild(!building); if (hit(4) || hit(5)) { const s = b[5] ? 1 : -1; if (building) { const L = Object.keys(G.PIECES); pieceK = L[(L.indexOf(pieceK) + s + 4) % 4]; drawBar(); } else nextSlot(s); } if (hit(10)) X.padRun = !X.padRun; if (hypot(lx, ly) < 0.3) X.padRun = false; if (hit(11)) { if (building) nextSort(); else board(); } if (hit(12)) wheel(true); if (hit(13)) panels.quests(); if (hit(14)) panels.bag(); if (hit(15)) panels.map(); if (hit(8)) panels.map(); if (hit(9)) panels.menu(); if (b[7] && !padWas[7]) { useHeld(true); X.padFire = true; } if (!b[7]) X.padFire = false; if (hit(6) && held === "build") { aiming = true; useHeld(true); aiming = false; } padWas = b;
+  }
+  function photo() { hud.style.visibility = "hidden"; X.snap = true; }
+
+  // ---------- word from the server ----------
+  const on = m => {
+    if (m.t === "s") { const now = performance.now(); for (const [id, x, y, z, yaw, a, p, g, h] of m.p) { if (id === H.you) continue; const q = people.get(id); if (!q) continue; q.buf.push({ t: now, x, y, z, yaw, p }); if (q.buf.length > 8) q.buf.shift(); q.moves = G.MOVES[a] ?? "idle"; q.go = g; if (h !== q.held) hold_(q, h); } if (m.m) F.mobState(m.m); for (const [id, x, y, z, yaw, p, r] of m.v ?? []) { const q = rides[id]; if (!q || q.by === H.you) continue; q.speed = hypot(x - q.tx, z - q.tz) / 0.08; Object.assign(q, { tx: x, ty: y, tz: z, tyaw: yaw, tp: p, tr: r }); } return; }
+    switch (m.t ?? m.e) {
+      case "pong": break; case "fix": if (me.mode !== "ride") mover.put(m.x, m.y + 0.3, m.z); break; case "warp": m.sky ? dropIn(m.x, m.y, m.z) : (mover.put(m.x, m.y, m.z), bits.puff({ x: m.x, y: m.y + 1, z: m.z }, "#9fe8ff", { n: 14, v: 3, s: 0.8 }), sound.chime(-5)); lastPlace = null; break;
+      case "toast": toast(m.text); break; case "quest": setCredits(m.credits); if (m.id !== "daily") S.done[m.id] = Date.now(); toast(`${m.title}: ${m.pay} credits`, "good"); sound.play("vibraphone_level_complete", 0.35); drawQuest(); break; case "stats": S.stats = m.stats; drawQuest(); if (panels.open === "quests") panels.quests(); break;
+      case "bag": S.bag = m.bag; setCredits(m.credits); if (m.got) { const t = Object.entries(m.got).map(([k, n]) => [k, n]); for (const [k, n] of t) loot(k, n); if (m.chest !== undefined) { const c = F.chests[m.chest]; c.open = 1; c.until = real() + G.CHEST_MS; sound.play("chest_open", 0.6); sparkle(c.x, c.y + 0.8, c.z, 0); } if (m.at) for (const [k, n] of t) for (let i = 0; i < min(5, n); i++) bits.add({ x: m.at[0], y: m.at[1], z: m.at[2], vx: (random() - 0.5) * 4, vy: 4 + random() * 2, vz: (random() - 0.5) * 4, g: 12, l: 0.9, s0: 0.2, s1: 0.1, c: bits.rgb(G.MATS[k]?.[1] ?? "#fff", 1.4), a: 1, hard: 1, floor: m.at[1] - 0.5 }); } if (m.made) { sound.play("harpsichord_chime_positive", 0.4); toast(m.up ? `Your ${G.TOOLS[m.made].name.toLowerCase()} is now ${G.LEVELS[m.up - 1][0].toLowerCase()}` : `${(G.TOOLS[m.made] ?? G.ITEMS[m.made]).name} made`, "good"); if (m.made === held) hold_(self, held); } fillSlots(); if (panels.open === "bag") panels.bag(); break;
+      case "found": setCredits(m.credits); if (m.kind === "place") { S.places.push(m.id); } else if (m.kind === "cave") { S.caves.push(m.id); } else if (m.kind === "card") { S.cards.push(m.id); const c = F.cards[m.id]; if (c) { scene.remove(c.o); F.cards[m.id] = null; sparkle(c.x, c.y, c.z, 1); } sound.play("gem_collect", 0.5); toast(`Postcard ${m.count} of ${G.CARDS.length}`, "good"); } else if (m.kind === "star") { S.stars.push(m.id); const c = F.stars[m.id]; if (c) { scene.remove(c.o); F.stars[m.id] = null; sparkle(c.x, c.y, c.z, 0); } sound.play("coin_collect", 0.4); toast(m.count === 20 ? "That's all of today's stardust!" : `Stardust ${m.count} of 20`, "good"); } else if (m.kind === "critter") { S.critters[m.id] = m.count; sound.play("pop_2", 0.5); toast(`Caught a ${G.CRITTERS[m.id][0].toLowerCase()}!`, "good"); } if (["place", "cave"].includes(m.kind)) { sound.play("xylophone_chime_quick", 0.5); lastPlace = null; } break;
+      case "coin": F.setCoin(m, coinTex); sound.chime(7); break; case "coingone": F.setCoin(null); break; case "coinwon": F.setCoin(null); wonCoin(m.text); break;
+      case "bought": S.credits = m.credits; setCredits(m.credits); S.owned = new Set(m.owned); sound.play("coin_collect", 0.4); if (X.want) { const n = { ...look, ...X.want }; X.want = null; send({ t: "look", look: n }); X.wear(n); } if (panels.open === "wear") panels.wear(); break;
+      case "built": setCredits(m.credits); break; case "buildfail": toast(m.text); break; case "planted": setCredits(m.credits); sound.play("leaves_rustle", 0.4); break; case "harvested": S.basket = m.basket; sound.play("pop_2", 0.4); break; case "soldcrops": setCredits(m.credits); S.basket = {}; toast(`Sold ${m.count} crops for ${m.total} credits`, "good"); sound.play("coin_collect", 0.5); panels.close(); break; case "sold": setCredits(m.credits); S.fishBag = []; toast(`Sold ${m.count} fish for ${m.total} credits`, "good"); sound.play("coin_collect", 0.5); panels.close(); break;
+      case "cast": if (m.t) break; else { const q = people.get(m.id); if (q) q.line = [m.x, m.z]; } break; case "uncast": { const q = people.get(m.id); if (q) q.line = null; } break; case "bite": if (m.t && fishing) { fishing.bite = true; fishing.at = performance.now(); sound.play("splash_quick", 0.5); M.splash(fishing.x, fishing.z, 0.7); rumble(0.8); } break; case "miss": fishing = null; floatM.visible = lineM.visible = false; toast(m.text); break; case "catch": { fishing = null; floatM.visible = lineM.visible = false; const f = H.fishing.list.find(q => q.id === m.fish.f); S.fishBag.push(m.fish); const j = (S.journal[f.id] ??= { n: 0, best: 0 }); j.n++; j.best = max(j.best, m.fish.s); sound.play("gem_collect", 0.5); banner(f.name, `${m.fish.s} cm${m.isNew ? ". That's a new one!" : m.record ? ". Your biggest yet!" : ""}`, f.tier); break; } case "caught": { const q = people.get(m.id); if (q) q.line = null; if (m.id !== H.you) { const f = H.fishing.list.find(k => k.id === m.f); if (["rare", "epic", "legendary"].includes(f?.tier)) chatLine("", `${m.name} caught a ${f.name}, ${m.s} cm`, "sys"); } break; }
+      case "join": if (m.id !== H.you) { dropPerson(m.id); addPerson(m); chatLine("", `${m.name} dropped in`, "sys"); count(); } break; case "leave": { const p = people.get(m.id); if (p) chatLine("", `${p.name} left`, "sys"); dropPerson(m.id); count(); break; } case "chat": { chatLine(m.name, m.text, m.id === H.you ? "me" : ""); const p = people.get(m.id); if (p) { p.body.talk = min(4, 0.8 + m.text.length * 0.05); p.bubble?.remove(); p.bubble = $("div", { class: "bubble", text: m.text }); el.tags.append(p.bubble); p.bubT = 5 + m.text.length * 0.04; if (m.id !== H.you) sound.play("pop_2", 0.2); } break; } case "say": chatLine("", m.text, "sys big"); break;
+      case "emote": { const p = people.get(m.id); if (p && !p.mine) { p.emote = m.k; p.emT = LONG.has(m.k) ? 1e9 : 2; } break; } case "look": { const p = people.get(m.id); if (p) { p.look = { ...DEFAULT_LOOK, ...m.look }; p.body.wear(p.look); dressPet(p); } break; } case "splat": { const p = people.get(m.id); if (p) bits.puff({ x: p.x, y: p.y + 1.4, z: p.z }, "#ffffff", { n: 10, s: 0.4 }); if (m.id === H.you) { shake = max(shake, 0.12); sound.play("splat_quick", 0.5); } break; }
+      case "throw": if (m.id !== H.you) { F.throwIt(m.k, V(...m.o), V(...m.v), false); const p = people.get(m.id); if (p) p.fire = 0; } break; case "fire": { const p = people.get(m.id); if (p) { if (G.TOOLS[m.k].melee) p.swing = 0; p.kickT = 1; } F.shoot(m.k, V(...m.o), V(...m.o), V(...m.d), false); break; } case "boom": F.boom(m.x, m.y, m.z, m.r); break;
+      case "dig": { const p = V(m.d[0], m.d[1], m.d[2]); view.dug([m.d]); view.things.hideOver?.(m.d); if (m.id !== H.you) sound.play("shovel_dig", 0.4, { at: p }); break; } case "fill": view.dug(m.list, true); break; case "digs": view.dug([...allDigs()].map(d => [...d]), true); view.dug(m.digs); break;
+      case "chop": if (m.id !== H.you) { view.things.shake?.(m.i); const q = view.things.all[m.i]; sound.play("wood_on_wood", 0.4, { at: q }); } break; case "cut": { const q = view.things.all[m.i]; view.things.fell?.(m.i); sound.play(["rock", "boulder", "redrock"].includes(q.k) ? "bricks_crunchy" : "wood_small_drop", 0.7, { at: q }); bits.puff({ x: q.x, y: q.y + 1, z: q.z }, "#cfe0b0", { n: 12, s: 0.9, v: 3 }); break; } case "grow": view.things.back?.(m.i); break; case "orehit": { const q = F.ores[m.i]; q.shake = 1; if (m.last) { q.live = false; bits.burst({ x: q.x, y: q.y + 0.5, z: q.z }, G.MATS[q.k][1], { n: 24, v: 5, s: 0.14, hot: 1.5 }); sound.play("bricks_crunchy", 0.5, { at: q }); } break; } case "oreback": F.ores[m.i].live = true; break; case "chest": F.chests[m.i] && sound.play("chest_open", 0.4, { at: F.chests[m.i] }); break;
+      case "piece": F.addPiece(m.q); break; case "unpiece": F.dropPiece(m.key, m.smash); break; case "piecehp": break; case "torches": F.setTorches(m.torches); break; case "mobhp": F.mobHit(m.i, m.hp, m.d, m.by); if (m.by === H.you) mark(false); break; case "mobdown": F.mobDown(m.i); if (m.by === H.you) mark(true); break;
+      case "hp": { const p = people.get(m.id); if (!p) break; const less = m.hp + m.sh < p.hp + p.sh; p.hp = m.hp; p.sh = m.sh; if (m.id === H.you) { S.hp = m.hp; S.sh = m.sh; if (less && m.d) { shake = max(shake, 0.2); el.hurt.classList.remove("on"); void el.hurt.offsetWidth; el.hurt.classList.add("on"); sound.play("punch", 0.5); rumble(0.6); if (busy) busy = null; } vitals(); } else if (m.d) { number(p.x, p.y + 2, p.z, m.d, m.by === H.you ? "#ffe27a" : "#9fb2cc"); if (m.by === H.you) mark(false); } break; }
+      case "down": { const p = people.get(m.id); if (p) p.down = true; chatLine("", m.by ? `${m.how} beat ${m.name}` : `${m.name} was beaten by ${m.how}`, "sys"); if (m.id === H.you) { me.stunned = 99; emote = null; if (me.mode === "ride") { me.ride = null; me.mode = "foot"; } if (building) setBuild(false); el.down.hidden = false; let n = 5; const f = () => { el.down.replaceChildren($("strong", { text: "You're down" }), $("span", { text: m.by ? `${m.how} got you` : `${m.how} got you` }), $("small", { text: `Back up in ${n}` })); if (n-- > 0 && me.stunned > 0) setTimeout(f, 1000); }; f(); sound.play("vibraphone_defeated", 0.4); } break; } case "up": { const p = people.get(m.id); if (p) { p.down = false; p.hp = 100; } if (m.id === H.you) { me.stunned = 0; el.down.hidden = true; mover.put(m.x, m.y, m.z); S.hp = 100; vitals(); } break; } case "won": toast(`You beat ${m.over}`, "good"); mark(true); break; case "spar": break;
+      case "ride": rideNews(m.r); break; case "board": { const p = people.get(m.id); if (p) p.board = m.on; break; } case "tv": screens.set(m.tv); if (m.say) chatLine("", m.say, "sys"); if (panels.open === "tv") panels.tv(); break; case "radio": screens.tune(m.radio); if (m.radio) chatLine("", `${m.radio.by} put on ${m.radio.name}`, "sys"); if (panels.open === "tv") panels.tv(); break; case "note": { const p = people.get(m.id); if (p) sound.note(m.k === "drums" ? "drums" : m.k === "riff" ? "riff" : "piano", m.n, p); break; } case "kick": { const [i, x, y, z, vx, vy, vz] = m.b, b = balls[i]; if (b) Object.assign(b, { x, y, z, vx, vy, vz }); break; } case "sparkle": sparkle(m.x, m.y, m.z, m.c); break;
+      case "plot": { if (m.from !== null && m.from !== undefined) { const l = lots[m.from]; l.owner = null; l.name = ""; blocksOf(m.from).clear(); view.lot(m.from); l.sign.material.userData.u.uPaint.value.set("#7ccf3f"); for (const [k, c] of crops) if (c.slot === m.from) { c.g.removeFromParent(); crops.delete(k); } } setPlot(m); if (m.owner === H.you) { fillSlots(); banner("Home sweet home", "Press B to build, or let the Forge do it"); sound.play("vibraphone_level_complete", 0.5); sparkle(lots[m.slot].x, lots[m.slot].y + 3, lots[m.slot].z, 0); } else chatLine("", `${m.name} settled in`, "sys"); break; }
+      case "set": { const B = blocksOf(m.slot), k = `${m.x},${m.y},${m.z}`; m.b ? B.set(k, m.b) : B.delete(k); view.lot(m.slot); break; } case "undo": blocksOf(S.myPlot).delete(`${m.x},${m.y},${m.z}`); view.lot(S.myPlot); break; case "crop": cropMesh(m.slot, m.k, m.crop); break; case "buildstart": if (m.id === H.you) banner("The Forge is on it", "Give it a few seconds"); break; case "buildplan": if (m.clear) { const B = blocksOf(m.slot); for (const k of [...B.keys()]) if (Number(k.split(",")[1]) >= 0) B.delete(k); view.lot(m.slot); } if (m.id === H.you) banner(m.name, m.description); break; case "buildpart": { const B = blocksOf(m.slot), l = lots[m.slot]; for (const [x, y, z, b] of m.blocks) B.set(`${x},${y},${z}`, b); view.lot(m.slot); sound.play("bricks_place", 0.4, { at: l }); const [ox, oz, oy] = homeAt(m.slot); for (const [x, y, z] of m.blocks.filter((_, i) => i % 6 === 0)) bits.puff({ x: ox + x, y: oy + y, z: oz + z }, "#ffffff", { n: 1, s: 0.6 }); break; } case "builddone": break;
+      case "crate": H.crate = m.crate; crateMesh(); if (m.crate) banner("A supply crate landed", m.crate.title); break; case "grabbed": toast(m.text.replace(/^🎁\s*/, ""), "good"); sound.play("chest_open", 0.6); break; case "crategrab": chatLine("", `${m.name} got the supply crate`, "sys big"); break; case "boss": H.boss = m.boss; bossMesh(); if (m.boss) banner(m.boss.name, "Hit it with snowballs. Everyone's hits count."); break; case "bosshp": if (H.boss) H.boss.hp = m.hp; if (m.defeated) banner("It's down!", `${m.name} landed the last hit`); break; case "bosshit": number(H.boss?.x ?? 0, (bossO?.position.y ?? 0) + 5, H.boss?.z ?? 0, m.crit ? "Big hit!" : "Hit!", "#ffe27a"); mark(false); break;
+    }
+  };
+  const lootQ = new Map(); function loot(k, n) { const q = lootQ.get(k); if (q) { q.n += n; q.b.textContent = `+${q.n}`; clearTimeout(q.to); q.to = setTimeout(q.end, 1600); return; } const b = $("b", { text: `+${n}` }), e = $("div", { class: "loot", vars: { "--c": G.MATS[k]?.[1] ?? "#4da3ff" } }, icon(G.MATS[k] ? k : G.ITEMS[k]?.model ?? "star", 20), b, $("small", { text: G.MATS[k]?.[0] ?? G.ITEMS[k]?.name ?? k })); el.toasts.append(e); const o = { n, b, end: () => { lootQ.delete(k); e.classList.add("out"); setTimeout(() => e.remove(), 400); } }; o.to = setTimeout(o.end, 1600); lootQ.set(k, o); }
+  function wonCoin(text) { document.exitPointerLock?.(); sound.play("vibraphone_level_complete", 0.8); for (let i = 0; i < 5; i++) setTimeout(() => sparkle(me.x + (random() - 0.5) * 3, me.y + 2, me.z + (random() - 0.5) * 3, i), i * 250); const b = $("div", { class: "won" }, $("div", { class: "wcard" }, $("div", { class: "wcoin" }, $("img", { src: "/creator.png", alt: "The logo coin" })), $("h2", { text: "You found the coin!" }), $("p", { text }), $("div", { class: "row" }, $("a", { class: "btn", href: "https://x.com/intent/follow?screen_name=twit_user69", target: "_blank", rel: "noopener" }, "Follow Jacob on X"), $("button", { type: "button", class: "btn alt", onclick: () => { b.remove(); X.closed(); } }, "Back to the island")))); wrap.append(b); }
+  let markT = 0; const mark = big => { el.cross.classList.remove("hit", "kill"); void el.cross.offsetWidth; el.cross.classList.add(big ? "kill" : "hit"); clearTimeout(markT); markT = setTimeout(() => el.cross.classList.remove("hit", "kill"), 260); if (big) sound.beep(700, { to: 1200, type: "triangle", vol: 0.12, len: 0.16 }); else sound.beep(1300, { to: 900, type: "square", vol: 0.03, len: 0.05 }); };
+  const vitals = () => { el.hpB.style.width = `${S.hp}%`; el.shB.style.width = `${S.sh}%`; el.hpN.textContent = String(round(S.hp)); el.shN.textContent = String(round(S.sh)); el.vitals.classList.toggle("low", S.hp < 30); }, count = () => { el.online.replaceChildren(icon("users", 16), String(people.size)); };
+  function drawQuest() { const q = H.questList.find(q => !S.done[q.id] && (S.stats[q.stat] ?? 0) > 0) ?? H.questList.find(q => !S.done[q.id]); if (!q) { el.quest.hidden = true; return; } const n = min(q.goal, S.stats[q.stat] ?? 0); el.quest.replaceChildren(icon("quest", 18), $("span", {}, $("b", { text: q.title }), $("span", { class: "bar" }, $("u", { css: { width: `${n / q.goal * 100}%` } })), $("small", { text: `${n} of ${q.goal}` }))); }
+  let crateO = null, bossO = null; function crateMesh() { crateO?.removeFromParent(); crateO = null; if (!H.crate) return; crateO = new T.Group(); const c = toolMesh("bomb"); void c; const m = new T.Mesh(new T.BoxGeometry(1.5, 1.5, 1.5), new T.MeshStandardMaterial({ color: "#3a7bf0", roughness: 0.4 })), r = new T.Mesh(new T.BoxGeometry(1.56, 0.3, 1.56), new T.MeshStandardMaterial({ color: "#ffcf33", emissive: "#7a5200", roughness: 0.3 })), beam = new T.Mesh(new T.CylinderGeometry(0.5, 0.7, 120, 16, 1, true).translate(0, 60, 0), new T.MeshBasicMaterial({ color: "#6fdcff", transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); m.castShadow = true; m.position.y = r.position.y = 0.75; crateO.add(m, r, beam); crateO.position.set(H.crate.x, height(H.crate.x, H.crate.z), H.crate.z); scene.add(crateO); } function bossMesh() { bossO?.removeFromParent(); bossO = null; if (!H.boss) return; bossO = new T.Mesh(geo("m_slime"), new T.MeshStandardMaterial({ color: "#c86bff", roughness: 0.15, emissive: "#3a0f5a" })); bossO.scale.setScalar(5); bossO.castShadow = true; bossO.position.set(H.boss.x, height(H.boss.x, H.boss.z), H.boss.z); scene.add(bossO); } crateMesh(); bossMesh();
+
+  // ---------- once a frame ----------
+  const kite = () => { const m = toolMesh("bomb"); m.geometry = geo("glider"); m.rotation.set(0, 0, 0); m.scale.setScalar(1); return m; }; function kiteOn(p, on, c) { if (on && !p.kite) { p.kite = kite(); p.kite.material.userData.u.uPaint.value.set(c); p.kite.castShadow = true; scene.add(p.kite); } if (p.kite) { p.kite.visible = on; if (on) { p.kite.position.set(p.x - sin(p.yaw) * 0.1, p.y + 3.42, p.z - cos(p.yaw) * 0.1); p.kite.rotation.set(0.05, p.yaw, (p.lean ?? 0) * 0.35, "YXZ"); } } } function boardOn(p, on) { if (on && !p.deck) { p.deck = toolMesh("board"); p.deck.rotation.set(0, 0, 0); p.deck.material.userData.u.uPaint.value.set(p.look.shirtColor); p.deck.castShadow = true; scene.add(p.deck); } if (p.deck) { p.deck.visible = on; if (on) { p.deck.position.set(p.x, p.y - 0.26, p.z); p.deck.rotation.set(0, p.yaw, (p.lean ?? 0) * 0.3, "YXZ"); } } }
+  let whale = null; function dropIn(x, y, z) { mover.drop(x, y, z); dropT = 2.6; if (!whale) { whale = toolMesh("bomb"); whale.geometry = geo("whale"); whale.rotation.set(0, 0, 0); whale.castShadow = false; scene.add(whale); } whale.visible = true; whale.scale.setScalar(1.3); whale.position.set(x, y + 9, z); whale.rotation.y = lookYaw; lookPitch = -0.55; banner(H.town.name, phone ? "Push forward to steer. Your glider opens by itself." : "Steer with W A S D. Shift to dive. Your glider opens by itself."); sound.play("whoosh_1", 0.6, { rate: 0.6 }); }
+  let lastT = performance.now(), sendT = 0, lastPlace = null, miniT = 0, stopped = false, promptT = 0, hudT = 0, zoneIn = false; const camP = V(me.x, me.y + 3, me.z + 6), tmp = V(), lineP = V();
+  function animatePerson(p, dt, st) {
+    p.body.root.position.set(p.x, p.y, p.z); p.body.root.rotation.set(0, p.yaw, 0); if (p.tilt) p.body.root.rotation.set(p.tilt[0], p.yaw, p.tilt[1], "YXZ"); p.fire += dt; p.swing += dt; p.kickT = max(0, (p.kickT ?? 0) - dt * 6); if (p.kick !== undefined) { p.kick += dt; if (p.kick > 0.4) p.kick = undefined; else st.pose = "kick"; }
+    const gun = ["blaster", "scatter", "longshot", "boomer"].includes(p.held), able = ["move", "idle", "jump", "fall", "slide"].includes(st.pose); if (able && gun) st.aim = st.aiming || p.kickT > 0 || p.recent > 0 ? "gun" : "low"; if (able && p.held === "bow") st.aim = "bow"; if (able && !st.aim && ["torch", "potion", "bandage", "bomb"].includes(p.held)) st.hold = true; if (p.swing < 0.5) { st.swing = p.swing; st.swing2 = p.swN % 2; } if (p.fire < 0.45) st.fire = p.fire; st.kick = p.kickT; if (p.tool) p.tool.visible = able || ["cast", "fish", "reel", "drink"].includes(st.pose); p.body.update(dt, st); const deep = ["glide"].includes(st.pose); kiteOn(p, deep, p.look.backColor); boardOn(p, st.pose === "board");
+    if (p.pet) { const q = p.pet, tx = p.x + sin(p.yaw + 0.7) * 1.3, tz = p.z + cos(p.yaw + 0.7) * 1.3, d = hypot(tx - q.at.x, tz - q.at.z), was = q.at.clone(); q.root.visible = !["glide", "dive", "drive", "zip", "swim", "board"].includes(st.pose); if (d > 25 || !q.root.visible) q.at.set(tx, p.y, tz); else if (d > 0.9) { const v = min(d * 2.6, 11) * dt / d; q.at.x += (tx - q.at.x) * v; q.at.z += (tz - q.at.z) * v; } q.at.y = damp(q.at.y, groundAt(q.at.x, q.at.z, p.y + 0.9), 14, dt); const go = hypot(q.at.x - was.x, q.at.z - was.z) / dt; if (go > 0.4) q.yaw = turnTo(q.yaw ?? 0, atan2(-(q.at.x - was.x), -(q.at.z - was.z)), 10, dt); q.root.position.copy(q.at); q.root.rotation.y = q.yaw ?? 0; q.update(dt, go); }
+  }
+  function frame(now) {
+    if (stopped) return; requestAnimationFrame(frame); const dt = min(0.05, max(0.001, (now - lastT) / 1000)); lastT = now; const t = now / 1000; padStep(dt); const pd = inp.pad, free = !panels.open && el.wheel.hidden && !typing() && !X.full, K = c => free && keys.has(c);
+    inp.mx = (K("KeyD") || K("ArrowRight") ? 1 : 0) - (K("KeyA") || K("ArrowLeft") ? 1 : 0) + stick.dx + (free && pd ? pd.x : 0); inp.my = (K("KeyW") || K("ArrowUp") ? 1 : 0) - (K("KeyS") || K("ArrowDown") ? 1 : 0) - stick.dy + (free && pd ? pd.y : 0); inp.mx = max(-1, min(1, inp.mx)); inp.my = max(-1, min(1, inp.my)); inp.run = K("ShiftLeft") || K("ShiftRight") || X.touchRun || Boolean(pd?.run) || (me.mode === "ride" && Boolean(pd?.aim)); inp.jump = free && Boolean(pressed.jump); inp.jumpHeld = K("Space") || X.jumpHeld || Boolean(pd?.jump); inp.slide = free && Boolean(pressed.slide); inp.slideHeld = K("KeyC") || K("ControlLeft") || X.slideHeld || Boolean(pd?.slide); inp.brake = inp.slideHeld; pressed.jump = pressed.slide = false; const gunIn = G.TOOLS[held] && !G.TOOLS[held].melee, aimNow = (aiming || pd?.aim) && Boolean(G.TOOLS[held]) && !building && me.mode === "foot"; me.aiming = aimNow; inp.aim = aimNow; inp.yaw = lookYaw; inp.pitch = lookPitch; inp.face = building || held === "build" || (gunIn && (fireDown || X.padFire || now - lastFire < 700)) || self.swing < 0.4; inp.busy = Boolean(busy);
+    if ((fireDown || X.padFire) && free) useHeld(false); if (loadT > 0) { loadT -= dt; if (loadT <= 0) { ammo[held] = G.TOOLS[held]?.mag; sound.play("weapon_equip", 0.3); drawAmmo(); } } if (busy) { busy.t += dt; if (busy.k !== held) busy = null; else if (busy.t >= busy.l) { send({ t: "use", k: busy.k }); busy = null; sound.play("heart_collect", 0.4); } } if (swingAt > 0) { swingAt -= dt; if (swingAt <= 0) { look3(); if (held === "pick") strike(); else { const far = F.wallAt(eye, dir, 4); if (!F.swing(eye, dir, held) && far < 4) F.wall(eye.clone().addScaledVector(dir, far), dir, held); } } }
+    if (emote) { emoteT -= dt; if (emoteT < 0 || hypot(inp.mx, inp.my) > 0.2 || inp.jump) emote = null; } if (fishing && (hypot(inp.mx, inp.my) > 0.4 || inp.jump)) stopFishing();
+    // the wheel and the carousel carry you
+    if (me.cabin || me.horse) { const o = me.cabin ?? P0.live.horses[me.horse % 8]; if (inp.jump || hypot(inp.mx, inp.my) > 0.7) { const c = me.cabin ? P0.live.ferris[0] : P0.live.carousel[0]; me.cabin = me.horse = null; mover.put(c.x, c.y + 0.6, c.z + 5.2); } else { mover.sit(o.position.x, o.position.y + (me.cabin ? -2.0 : -0.02), o.position.z, me.cabin ? 0 : o.rotation.y, "sit", o.position.y); inp.mx = inp.my = 0; me.seat.y = o.position.y + (me.cabin ? -1.98 : -0.06); } }
+    if (dropT > 0) { dropT -= dt; me.x -= sin(lookYaw) * 9 * dt; me.z -= cos(lookYaw) * 9 * dt; me.moves = "sit"; me.yaw = lookYaw; if (inp.jump || dropT <= 0) { dropT = 0; me.vy = -6; } } else { let left = dt; while (left > 0.0005) { const s = min(left, 1 / 60); mover.step(inp, s); inp.jump = inp.slide = false; left -= s; } } if (whale?.visible) { whale.position.x -= sin(whale.rotation.y) * 9 * dt; whale.position.z -= cos(whale.rotation.y) * 9 * dt; whale.position.y += (dropT > 0 ? 0 : 3) * dt; if (dropT > 0) { me.y = whale.position.y - 6.1; me.x = whale.position.x; me.z = whale.position.z; } if (whale.position.y > me.y + 260 || me.mode === "foot") whale.visible = false; }
+    let pose = me.moves; if (dropT > 0) pose = "sit"; if (me.mode === "foot" && me.on && emote) pose = emote; if (fishing) { fishing.t += dt; pose = fishing.reel ? "reel" : fishing.t < 0.6 ? "cast" : "fish"; } if (busy) pose = busy.k === "potion" ? "drink" : pose; Object.assign(self, { x: me.x, y: me.y, z: me.z, yaw: me.yaw, lean: me.lean, tilt: me.tilt, recent: now - lastFire < 900 ? 1 : 0, kickT: recoil, swN: swingN }); recoil = max(0, recoil - dt * 7); animatePerson(self, dt, { pose, go: me.go, lean: me.lean, up: lookPitch, aiming: aimNow, snap: aimNow ? 22 : 14 });
+
+    // ----- the camera -----
+    const ride = me.mode === "ride" ? me.ride : null, air = ["sky", "glide"].includes(me.mode), scope = aimNow && held === "longshot", want = ride ? { buggy: 7.6, boat: 9, gyro: 9.5 }[ride.k] : dropT > 0 ? 22 : air ? 6.4 : me.mode === "board" ? 6 : aimNow ? 2.1 : building ? 5.6 : 4.3, side = ride || air || me.mode === "seat" ? 0 : aimNow ? 0.62 : 0.5, up = ride ? 2 : aimNow ? 1.62 : me.moves === "slide" ? 1.1 : me.mode === "swim" ? 1.5 : 1.66; camD = damp(camD, want, 9, dt); if (ride && free && now - (me.looked ?? 0) > 1400 && abs(ride.speed ?? 0) > 4) { lookYaw = turnTo(lookYaw, ride.yaw, 1.7, dt); lookPitch = damp(lookPitch, ride.k === "gyro" ? -0.22 : -0.16, 1.2, dt); } if (abs(lookYaw - (me.ly ?? lookYaw)) > 0.0005 && !(ride && now - (me.looked ?? 0) > 1400)) me.looked = now; if (locked() && me.ly !== lookYaw && ride) { /* the mouse moved it */ } me.ly = lookYaw;
+    const fx = -sin(lookYaw) * cos(lookPitch), fy = sin(lookPitch), fz = -cos(lookYaw) * cos(lookPitch), hx = me.x + cos(lookYaw) * side, hy = me.y + up, hz = me.z - sin(lookYaw) * side; tmp.set(me.x, hy, me.z); lineP.set(hx, hy, hz); const s = clearTo(tmp, lineP), head = V(mix(me.x, hx, max(0, s - 0.15)), hy, mix(me.z, hz, max(0, s - 0.15))), end = V(head.x - fx * camD, head.y - fy * camD, head.z - fz * camD), k = clearTo(head, end), dd = max(0.25, camD * k - (k < 1 ? 0.28 : 0)); X.dist = dd < (X.dist ?? dd) ? dd : damp(X.dist ?? dd, dd, 6, dt); const cd = X.dist; if (scope) cam.position.set(me.x, me.y + 1.66, me.z); else cam.position.set(head.x - fx * cd, head.y - fy * cd, head.z - fz * cd); if (cam.position.y < 0.25 && height(cam.position.x, cam.position.z) < 0 && !hollow(cam.position.x, cam.position.z)) cam.position.y = 0.25; shake = max(0, shake - dt * 1.4); const sh = shake * shake * 0.6; cam.rotation.set(lookPitch + (random() - 0.5) * sh, lookYaw + (random() - 0.5) * sh, (random() - 0.5) * sh * 0.6, "YXZ"); const fov = scope ? 62 * G.TOOLS.longshot.zoom : aimNow ? 44 : me.mode === "sky" ? 78 : air ? 70 : ride ? 64 + min(12, abs(ride.speed ?? 0) * 0.42) : me.go > 7 && me.mode === "foot" ? 68 : 62; cam.fov = damp(cam.fov, cam.aspect < 0.8 ? min(82, fov + 12) : fov, 9, dt); cam.updateProjectionMatrix(); self.body.root.visible = !scope && (cd > 0.75 || me.mode === "seat"); el.scope.hidden = !scope; cam.updateMatrixWorld();
+
+    // ----- everyone else -----
+    const rt = now - 130; for (const p of people.values()) { if (!p.mine) { const B = p.buf; if (B.length) { let i = B.length - 1; while (i > 0 && B[i].t > rt) i--; const a = B[i], b = B[min(B.length - 1, i + 1)], kk = b.t > a.t ? min(1, max(0, (rt - a.t) / (b.t - a.t))) : 1; if (hypot(b.x - a.x, b.z - a.z) > 14) { p.x = b.x; p.y = b.y; p.z = b.z; } else { p.x = mix(a.x, b.x, kk); p.y = mix(a.y, b.y, kk); p.z = mix(a.z, b.z, kk); } const dy = Math.atan2(sin(b.yaw - a.yaw), cos(b.yaw - a.yaw)); p.yaw = a.yaw + dy * kk; p.pitch = b.p; } const d = hypot(p.x - me.x, p.z - me.z); p.body.root.visible = d < 220; if (p.emote) { p.emT -= dt; if (p.emT < 0 || p.moves !== "idle" && !LONG.has(p.moves)) p.emote = null; } const pose = p.down ? "down" : p.moves === "idle" && p.emote ? p.emote : p.moves, r = pose === "drive" ? rides.find(q => q.by === p.id || q.with === p.id) : null; if (r) { const s = mover.seatAt(r, r.by === p.id ? 0 : 1); p.x = s.x; p.y = s.y; p.z = s.z; p.yaw = r.yaw; p.tilt = [r.p, r.r]; } else p.tilt = null; if (d < 220) animatePerson(p, d > 60 ? dt : dt, { pose, go: p.go, up: p.pitch, aiming: false }); } if (p.tag) { place(p.tag, p.x, p.y + 2.25, p.z, p.mine ? 0 : 60); } if (p.bubble) { p.bubT -= dt; place(p.bubble, p.x, p.y + 2.55, p.z, 40); if (p.bubT < 0) { p.bubble.remove(); p.bubble = null; } } }
+    for (const n of folkN) { const d = hypot(n.x - me.x, n.z - me.z); n.b.root.visible = d < 130; if (d < 130) { n.t += dt; const near_ = d < 7 && abs(n.y - me.y) < 4, want = near_ ? atan2(-(me.x - n.x), -(me.z - n.z)) : n.yaw; n.b.root.rotation.y = turnTo(n.b.root.rotation.y, want, 4, dt); n.b.update(dt, { pose: n.id === "rowan" ? (near_ ? "idle" : "fish") : n.id === "nova" || n.id === "biscuit" ? (near_ ? "idle" : "dance") : n.t % 14 < 2.2 ? n.F.idle : "idle" }); } place(n.tag, n.x, n.y + 2.3, n.z, 18); }
+    for (const r of rides) { if (r.by !== H.you) { r.x = damp(r.x, r.tx, 12, dt); r.y = damp(r.y, r.ty, 12, dt); r.z = damp(r.z, r.tz, 12, dt); r.yaw = turnTo(r.yaw, r.tyaw, 12, dt); r.p = damp(r.p, r.tp, 10, dt); r.r = damp(r.r, r.tr, 10, dt); if (!r.by) r.speed = damp(r.speed ?? 0, 0, 3, dt); if (r.k === "boat" && !r.by) r.y = -0.12 + sin(t * 1.2 + r.id) * 0.05; } const d = hypot(r.x - me.x, r.z - me.z); r.mesh.visible = d < 260; if (d < 260) mover.poseRide(r, dt); }
+    F.step(dt, now, nightAt(view.mood.hour)); rollBalls(dt); bits.step(dt, view.r.domElement.height); for (let i = nums.length; i--;) { const n = nums[i]; n.t += dt; place(n.e, n.x, n.y + n.t * 1.1, n.z, 90); if (n.t > 0.8) { n.e.remove(); nums.splice(i, 1); } } if (bossO) { bossO.scale.set(5 + sin(t * 2) * 0.15, 5 - sin(t * 2) * 0.2, 5 + sin(t * 2) * 0.15); bossO.rotation.y = atan2(-(me.x - H.boss.x), -(me.z - H.boss.z)); }
+    if (fishing && fishing.t > 0.55) { floatM.visible = lineM.visible = true; const dip = fishing.bite ? -0.16 + sin(t * 30) * 0.05 : sin(t * 2.4) * 0.03; floatM.position.set(fishing.x, dip, fishing.z); const a = V(); self.tool?.localToWorld(a.set(0, 2, -0.12)); const q = lineG.attributes.position; for (let i = 0; i < 12; i++) { const u = i / 11; q.setXYZ(i, mix(a.x, fishing.x, u), mix(a.y, dip, u) - sin(u * PI) * (fishing.bite ? 0.1 : 0.7), mix(a.z, fishing.z, u)); } q.needsUpdate = true; }
+    // what you're about to build
+    if (building) { const q = pieceSpot(); F.preview(q, q && (S.bag.inv[sort] ?? 0) >= G.PIECE_COST); } blockGhost.visible = false; if (held === "build" && S.myPlot !== null && !panels.open && me.mode === "foot") { const [o, d] = look3(), q = pick(S.myPlot, o, d, 9), c = q && (aiming ? q.hit : q.next); if (c) { const [ox, oz, oy] = homeAt(S.myPlot); blockGhost.position.set(ox + c[0] + 0.5, oy + c[1] + 0.5, oz + c[2] + 0.5); blockGhost.material.color.set(aiming ? "#ff6a5a" : "#ffffff"); blockGhost.visible = true; } }
+
+    // ----- sound, picture, and what's written on it -----
+    sound.hear(cam.position.x, cam.position.y, cam.position.z, lookYaw); let loud = me.mode === "ride" ? 1 : 0; if (screens.radio) for (const o of [...(P0.live.stage ?? []), ...(P0.live.jukebox ?? [])]) loud = max(loud, (1 - hypot(o.x - me.x, o.z - me.z, (o.y - me.y) * 2) / (o.k === "stage" ? 75 : 16)) * (o.k === "stage" ? 1 : 0.7)); screens.draw(cam, view.g.grade, max(0, loud), dt); view.draw({ x: me.x, y: me.y, z: me.z, look: lookYaw }, t, real(), dt, { focus: scope ? 60 : aimNow ? 16 : max(8, cd + 6), speed: me.mode === "sky" ? 0.5 : ride ? min(0.6, max(0, abs(ride.speed ?? 0) - 12) / 30) : me.moves === "slide" ? 0.3 : 0, spread: scope ? 0 : 0.12, hour: X.hour, all: X.all }); if (X.snap) { X.snap = false; canvas.toBlob(b => { const a = $("a", { href: URL.createObjectURL(b), download: "hometown.png" }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); hud.style.visibility = ""; toast("Picture saved"); }); }
+    promptT -= dt; if (promptT < 0) { promptT = 0.12; act = free ? lookAround() : null; el.prompt.hidden = !act; if (act && el.prompt.dataset.t !== act.text) { el.prompt.dataset.t = act.text; el.prompt.replaceChildren($("kbd", { text: X.pad ? "X" : phone ? "Tap" : "E" }), icon(act.ic, 18), act.text); } el.cross.classList.toggle("wide", Boolean(building || held === "pick" || held === "build")); el.cross.hidden = !free || scope || me.mode === "ride" || air || (!G.TOOLS[held] && !building && !["build", "torch", "snow", "bomb"].includes(held)); }
+    hudT -= dt; if (hudT < 0) { hudT = 0.4; const u = underAt(me.x, me.y, me.z), g = !u && me.y > height(me.x, me.z) - 2 ? placeAt(me.x, me.z) : null, id = u?.id ?? g?.id ?? null, name = u?.name ?? g?.name; if (id !== lastPlace) { lastPlace = id; if (id && !air) banner(name, (u ? UNDER_SUBS : SUBS)[id]); } const hr = view.mood.hour, h12 = floor(hr) % 12 || 12; el.where.replaceChildren($("b", { text: name ?? (me.y < height(me.x, me.z) - 3 ? "Underground" : "The wild") }), $("small", { text: `${h12}:${String(floor(hr % 1 * 60)).padStart(2, "0")} ${hr < 12 ? "AM" : "PM"}` })); const z = Boolean(G.brawlAt(me.x, me.z)); if (z !== zoneIn) { zoneIn = z; wrap.classList.toggle("brawl", z); toast(z ? "You're in a fighting zone. Other players can hit you here." : "You're out of the fighting zone."); } const b = F.boss(); if (b || (H.boss && T_boss())) { const nm = b ? b.d.name : H.boss.name, k2 = b ? b.hp / b.d.hp : H.boss.hp / H.boss.max; el.boss.hidden = false; el.boss.replaceChildren($("b", { text: nm }), $("span", {}, $("u", { css: { width: `${max(0, k2) * 100}%` } }))); } else el.boss.hidden = true; sound.bed("ambient_night", view.mood.night > 0.5 && view.mood.deep < 0.5 ? 0.16 : 0); sound.bed("ambient_wind", view.mood.deep < 0.5 ? (air ? 0.5 : 0.07) : 0); sound.bed("cave_drips", view.mood.deep > 0.5 ? 0.4 : 0); sound.bed("rain_loop", view.mood.rain * (view.mood.deep < 0.5 ? 0.3 : 0.05)); if (random() < 0.05 && view.mood.night < 0.4 && view.mood.deep < 0.4) sound.play("bird_tweet", 0.12, { rate: 0.9 + random() * 0.3 }); }
+    miniT -= dt; if (miniT < 0) { miniT = 0.1; drawMini(); }
+    sendT -= dt; if (sendT < 0) { sendT = 0.08; send({ t: "in", x: me.x, y: me.y, z: me.z, yaw: me.yaw, a: max(0, G.MOVES.indexOf(pose)), p: lookPitch, g: me.go, h: held }); if (ride && ride.by === H.you) send({ t: "v", id: ride.id, x: ride.x, y: ride.y, z: ride.z, yaw: ride.yaw, p: ride.p, r: ride.r }); }
+  }
+  function drawMini() { const g = el.mini.getContext("2d"), z = me.mode === "ride" || ["sky", "glide"].includes(me.mode) ? 1.0 : 1.75, deep = view.mood.deep > 0.5; g.save(); g.clearRect(0, 0, 200, 200); g.beginPath(); g.arc(100, 100, 98, 0, 7); g.clip(); g.fillStyle = deep ? "#181426" : "#1e76c8"; g.fillRect(0, 0, 200, 200); g.translate(100, 100); g.rotate(lookYaw); g.scale(z, z); g.translate(-me.x, -me.z); if (deep) { g.lineCap = "round"; for (const [r, pts] of TUNNELS) { g.beginPath(); pts.forEach(([x, , zz], i) => g[i ? "lineTo" : "moveTo"](x, zz)); g.strokeStyle = "#6a5f92"; g.lineWidth = r * 2; g.stroke(); } for (const u of UNDERS) { g.beginPath(); g.ellipse(u.x, u.z, u.rx, u.rz, 0, 0, 7); g.fillStyle = "#6a5f92"; g.fill(); } } else g.drawImage(mapC, -512, -512); const dot = (x, zz, c, r) => { g.beginPath(); g.arc(x, zz, r / z, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 1.5 / z; g.strokeStyle = "rgba(0,0,0,.5)"; g.stroke(); }; if (S.myPlot !== null) dot(I.homes[S.myPlot][0], I.homes[S.myPlot][1], "#ffcf33", 5); for (const r of rides) if (!r.by && abs(r.x - me.x) < 120 && abs(r.z - me.z) < 120) dot(r.x, r.z, "#ffffff", 3); for (const m of F.mobs.values()) if (m.st !== 3 && abs(m.at.y - me.y) < 14) dot(m.at.x, m.at.z, "#ff5a5a", 3.4); for (const p of people.values()) if (!p.mine) dot(p.x, p.z, "#6fe8ff", 4.4); if (H.crate) dot(H.crate.x, H.crate.z, "#ff8a2b", 5); g.restore(); g.save(); g.translate(100, 100); g.rotate(lookYaw - me.yaw); g.beginPath(); g.moveTo(0, -9); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fillStyle = "#fff"; g.strokeStyle = "#10203a"; g.lineWidth = 2; g.stroke(); g.fill(); g.restore(); const n = el.map.querySelector(".north"); n.style.transform = `rotate(${lookYaw}rad) translateY(-52px) rotate(${-lookYaw}rad)`; }
+  const UNDERS = X.UNDERS = (() => { const L = []; return L; })(); import("./under.js").then(m => UNDERS.push(...m.UNDER));
+  function resize() { const w = wrap.clientWidth, h = wrap.clientHeight; view.size(w, h); } addEventListener("resize", resize); new ResizeObserver(resize).observe(wrap); resize(); fillSlots(); vitals(); count(); drawQuest(); for (const i of H.cut) view.things.fell?.(i, true); hold("pick"); requestAnimationFrame(frame); setInterval(() => send({ t: "ping" }), 10_000);
+  if (H.fresh || !store.get("landed", false)) { store.set("landed", true); dropIn(-6, 230, 60); send({ t: "in", x: -6, y: 230, z: 60, yaw: 0, a: 5, h: "pick" }); } else banner(H.town.name, `${people.size} here`); if (!phone) toastOnce("click", "Click the picture to take control. Esc lets go.");
+  if (location.hostname === "localhost") Object.assign(window, { TOWN: { me, S, H, X, F, view, panels, people, mover, send, hold, useHeld, setEmote, setBuild, dropIn, key, rides, look: (y, p) => { lookYaw = y; lookPitch = p; }, frame: () => frame(performance.now()), stop: () => { stopped = true; } } });
+  return { on, closed(code) { stopped = true; screens.stop(); sound.engine(null); document.exitPointerLock?.(); wrap.append($("div", { class: "won" }, $("div", { class: "wcard" }, $("h2", { text: code === 4000 ? "You dropped in somewhere else" : "The connection dropped" }), $("p", { text: code === 4000 ? "This island is open in another window." : "Everything you did is saved." }), $("button", { type: "button", class: "btn", onclick: () => location.reload() }, "Drop back in")))); } };
 }
-
-function start(ws, H, info) {
-  const L = makeLayout(H);
-  const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
-  const coarse = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
-
-  // ---------- page ----------
-  const canvas = $("canvas", { class: "view" });
-  const credEl = $("b", { class: "creds", text: String(H.credits) }), onlineEl = $("span", { class: "online" });
-  const questBox = $("div", { class: "quests" }), toasts = $("div", { class: "toasts" }), prompt = $("div", { class: "prompt", hidden: true });
-  const chatLog = $("div", { class: "chatlog" }), chatIn = $("input", { class: "chatin", type: "text", maxlength: "160", placeholder: "Press Enter to chat", "aria-label": "Chat" });
-  const palette = $("div", { class: "palette", hidden: true }), panel = $("div", { class: "panel", hidden: true }), emotes = $("div", { class: "emotes", hidden: true });
-  const tools = $("div", { class: "tools" }), muteBtn = $("button", { class: "chip", type: "button", text: audio.muted ? "🔇" : "🔊", title: "Sound" });
-  const inviteBtn = $("button", { class: "chip", type: "button", text: "Invite" });
-  const timeBtn = $("button", { class: "chip", type: "button", title: "Time of day" }), qualBtn = $("button", { class: "chip", type: "button", title: "Graphics quality" });
-  const stick = $("div", { class: "stick" }, $("div", { class: "knob" })), jumpBtn = $("button", { class: "jump", type: "button", text: "Jump" });
-  app.replaceChildren(canvas,
-    $("div", { class: "hud" },
-      $("div", { class: "topl" }, $("div", { class: "town" }, info.icon ? $("img", { src: info.icon, alt: "" }) : null, $("b", { text: H.town.name }), onlineEl), inviteBtn, muteBtn, timeBtn, qualBtn, $("a", { class: "chip", href: "/town", text: "Towns" })),
-      $("div", { class: "topr" }, $("div", { class: "wallet" }, "🪙 ", credEl, $("small", { text: " credits" })), questBox),
-      toasts, prompt, panel, emotes,
-      $("div", { class: "chat" }, chatLog, chatIn),
-      $("div", { class: "bottom" }, palette, tools),
-      coarse ? $("div", { class: "touch" }, stick, jumpBtn) : $("div", { class: "keys" }, ...[["WASD", "Move"], ["Space", "Jump"], ["Shift", "Run"], ["Drag", "Look"], ["F", "Talk"], ["E", "Emotes"], ["M", "Map"], ["P", "Photo"]].map(([k, v]) => $("span", {}, $("kbd", { text: k }), " " + v)))));
-  muteBtn.onclick = () => { muteBtn.textContent = audio.toggle() ? "🔇" : "🔊"; };
-  inviteBtn.onclick = async () => { try { await navigator.clipboard.writeText(location.origin + "/town/" + gid); toast("Town link copied. Share it with the server!"); } catch { toast(location.origin + "/town/" + gid); } };
-
-  // ---------- 3D ----------
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.outputColorSpace = T.SRGBColorSpace;
-  const scene = new T.Scene(), camera = new T.PerspectiveCamera(55, 1, 0.1, 700);
-  const W = buildWorld(scene, L, { icon: info?.icon ? String(info.icon).replace(/\?.*$/, "") + "?size=128" : null });
-  const atmos = makeAtmosphere(scene, renderer, W);
-  let quality = coarse ? "medium" : "high";
-  try { const q = localStorage.getItem("town:quality"); if (QUALITIES.some(([k]) => k === q)) quality = q; } catch { /* no storage */ }
-  let post = null;
-  const setQuality = q => {
-    quality = q; post?.dispose(); post = makePost(renderer, scene, camera, q);
-    W.sun.shadow.mapSize.set(q === "high" ? 4096 : 2048, q === "high" ? 4096 : 2048); W.sun.shadow.map?.dispose(); W.sun.shadow.map = null;
-    qualBtn.textContent = (QUALITIES.find(([k]) => k === q) ?? QUALITIES[0])[1]; resize();
-  };
-  const resize = () => { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); post?.setSize(); };
-  addEventListener("resize", resize);
-  setQuality(quality);
-  timeBtn.textContent = atmos.label();
-  timeBtn.onclick = () => { timeBtn.textContent = atmos.cycle(); };
-  qualBtn.onclick = () => { const i = QUALITIES.findIndex(([k]) => k === quality), q = QUALITIES[(i + 1) % QUALITIES.length][0]; try { localStorage.setItem("town:quality", q); } catch { /* no storage */ } setQuality(q); toast(`Graphics: ${QUALITIES.find(([k]) => k === q)[1].replace("✨ ", "")}`); };
-
-  // ---------- blocks on plots ----------
-  const blockLayer = createBlocks(scene);
-  const setBlock = (x, y, z, b) => blockLayer.set(x, y, z, b);
-  const plots = new Map(); // slot -> { owner, name, sign }
-  function showPlot(slot, owner, name) {
-    const [ox, oz] = L.plotOrigin(slot), was = plots.get(slot);
-    if (was?.sign) scene.remove(was.sign);
-    const sign = labelSprite(owner === H.you ? "Your plot" : `${name}'s plot`, { bg: owner === H.you ? "rgba(255,150,40,.92)" : "rgba(255,255,255,.92)", fg: owner === H.you ? "#fff" : "#1d2f4f", w: 3.4 });
-    sign.position.set(ox + L.plotSize / 2, 2.2, oz - 0.2); scene.add(sign);
-    plots.set(slot, { owner, name, sign });
-    W.pads[slot].material = owner === H.you ? W.padMine : W.padMat;
-  }
-  let myPlot = H.myPlot;
-  for (const p of H.plots) { showPlot(p.slot, p.owner, p.name); const [ox, oz] = L.plotOrigin(p.slot); for (const [x, y, z, b] of p.blocks) setBlock(ox + x, y, oz + z, b); }
-  const solidAt = (x, y, z) => y < L.terrain(x, z) || blockLayer.has(`${x},${y},${z}`);
-
-  // ---------- people ----------
-  const me = { id: H.you, x: H.me.x, y: H.me.y, z: H.me.z, vx: 0, vy: 0, vz: 0, yaw: H.me.yaw ?? Math.PI, ground: true, look: H.me.look, C: null, sendAt: 0, anim: 0 };
-  me.C = makeCharacter(me.look, H.me.name ?? "You", { mine: true }); scene.add(me.C.root);
-  const others = new Map();
-  function addOther(p) { if (others.has(p.id) || p.id === me.id) return; const C = makeCharacter(p.look, p.name); C.root.position.set(p.x, p.y, p.z); scene.add(C.root); others.set(p.id, { ...p, C, tx: p.x, ty: p.y, tz: p.z, tyaw: p.yaw ?? 0, speed: 0, anim: 0 }); }
-  for (const p of H.roster) addOther(p);
-  const npcs = L.npcs.map(n => { const C = makeCharacter(n.look, n.name, { npc: true }); C.root.position.set(n.x, 0, n.z); C.root.rotation.y = n.yaw; scene.add(C.root); const mark = labelSprite("!", { bg: "#ffd43b", fg: "#1d2f4f", w: 0.9 }); mark.position.y = 3.15; C.root.add(mark); return { ...n, C, mark }; });
-  const updateOnline = () => { onlineEl.textContent = ` · ${others.size + 1} online`; };
-  updateOnline();
-
-  // ---------- quests ----------
-  let quests = H.quests, owned = new Set(H.owned), credits = H.credits;
-  const QUESTS = H.questList;
-  function drawQuests() {
-    const open = QUESTS.filter(q => !quests.done[q.id]), done = QUESTS.length - open.length;
-    questBox.replaceChildren($("div", { class: "qhead" }, $("b", { text: "Quests" }), $("span", { text: ` ${done} / ${QUESTS.length}` })),
-      ...open.slice(0, 4).map(q => { const n = Math.min(q.goal, quests.stats[q.stat] ?? 0); return $("div", { class: "q" }, $("span", { class: "box" }), $("div", {}, $("div", { text: q.title }), $("small", { text: `${q.goal > 1 ? `${n} / ${q.goal} · ` : ""}+${q.pay} credits · ${L.npcs.find(x => x.id === q.npc)?.name ?? ""}` }))); }),
-      ...(open.length ? [] : [$("div", { class: "q done", text: "Every quest done. Nice!" })]));
-    for (const n of npcs) n.mark.visible = QUESTS.some(q => q.npc === n.id && !quests.done[q.id]);
-  }
-  drawQuests();
-  function toast(text, kind = "") { const t = $("div", { class: "toast " + kind, text }); toasts.append(t); setTimeout(() => t.classList.add("out"), 3600); setTimeout(() => t.remove(), 4200); }
-
-  // ---------- chat ----------
-  function say(id, name, text) {
-    const line = $("div", { class: "line" }, $("b", { text: name + ": " }), text); chatLog.append(line); while (chatLog.children.length > 8) chatLog.firstChild.remove();
-    setTimeout(() => line.classList.add("old"), 12000);
-    const who = id === me.id ? me : others.get(id); if (!who) return;
-    if (who.C.bubble) who.C.root.remove(who.C.bubble);
-    const b = bubbleSprite(text); b.position.y = 3.2; who.C.root.add(b); who.C.bubble = b; who.C.bubbleT = 6;
-  }
-  chatIn.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { const t = chatIn.value.trim(); if (t) send({ t: "chat", text: t }); chatIn.value = ""; chatIn.blur(); } if (e.key === "Escape") chatIn.blur(); });
-
-  // ---------- tools ----------
-  const TOOLS = [["hand", "✋", "Hand"], ["forge", "🔨", "Forge"], ["garden", "🌱", "Garden"], ["snow", "❄️", "Snowball"], ["rod", "🎣", "Fishing"], ["emote", "😀", "Emotes"]];
-  let tool = "hand", brush = 6, erase = false;
-  function setTool(t) {
-    tool = t; tools.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
-    palette.hidden = t !== "forge"; emotes.hidden = t !== "emote"; seeds.hidden = t !== "garden"; ghost.visible = false;
-    if (t === "garden" && myPlot === null) toast("Get a plot from Pip, buy seeds here and plant them on it. You can water anyone's plants.");
-    if (t !== "rod") stopFishing(true);
-    if (t === "rod" && Math.hypot(me.x - L.pond.x, me.z - L.pond.z) > L.pond.r + 6) toast("Head to the pond east of the plaza, then click the water to cast.");
-    if (t === "forge" && myPlot === null) toast("Talk to Pip at the Plots booth to get a plot, then build here with the Forge.");
-  }
-  TOOLS.forEach(([id, icon, label], i) => tools.append($("button", { type: "button", "data-t": id, title: `${label} (${i + 1})`, onclick: () => setTool(id) }, $("span", { class: "ic", text: icon }), $("small", { text: label }))));
-  palette.append(...BLOCKS.slice(1).map((B, i) => { const btn = $("button", { type: "button", title: B.name, class: i + 1 === brush ? "on" : "", onclick: () => { brush = i + 1; erase = false; palette.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === btn)); } }); btn.style.background = "#" + B.c.toString(16).padStart(6, "0"); return btn; }),
-    $("button", { type: "button", class: "erase", title: "Remove blocks (or right-click)", text: "⌫", onclick: e => { erase = !erase; e.currentTarget.classList.toggle("on", erase); } }),
-    $("button", { type: "button", class: "auto", title: "Describe something and the Forge builds it", onclick: () => autoPanel() }, "✨ Auto-build"));
-  emotes.append(...[["wave", "👋"], ["dance", "💃"], ["cheer", "🙌"], ["clap", "👏"], ["sit", "🪑"]].map(([k, ic]) => $("button", { type: "button", title: k, onclick: () => emote(k) }, $("span", { text: ic }), $("small", { text: k }))));
-  function emote(k) { send({ t: "emote", k }); me.C.emote = k; me.C.emoteT = 0; }
-
-  // forge ghost
-  const ghost = new T.Mesh(new T.BoxGeometry(1.02, 1.02, 1.02), new T.MeshBasicMaterial({ color: 0x4dabf7, transparent: true, opacity: 0.35, depthWrite: false }));
-  ghost.add(new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.02, 1.02, 1.02)), new T.LineBasicMaterial({ color: 0xffffff }))); ghost.visible = false; scene.add(ghost);
-  setTool("hand");
-  const ray = new T.Raycaster(), mouse = new T.Vector2(), groundPlane = new T.Plane(new T.Vector3(0, 1, 0), 0), hitPt = new T.Vector3();
-  let target = null; // { x, y, z, place: [x,y,z], ok }
-  const inMyPlot = (x, z) => { if (myPlot === null) return false; const [ox, oz] = L.plotOrigin(myPlot); return x >= ox && x < ox + L.plotSize && z >= oz && z < oz + L.plotSize; };
-  function aim() {
-    ray.setFromCamera(mouse, camera); target = null;
-    const h = blockLayer.raycast(ray);
-    if (h && h.distance < 30) {
-      const [bx, by, bz] = h.key.split(",").map(Number), n = h.normal;
-      target = { hit: [bx, by, bz], place: [bx + Math.round(n.x), by + Math.round(n.y), bz + Math.round(n.z)] };
-    } else if (ray.ray.intersectPlane(groundPlane, hitPt) && hitPt.distanceTo(camera.position) < 40) {
-      const x = Math.floor(hitPt.x), z = Math.floor(hitPt.z); target = { hit: null, place: [x, 0, z] };
-    }
-    if (target && tool === "garden") { const [x, y, z] = target.place; target.ok = inMyPlot(x, z) && y >= 0 && y < L.plotH - 1; ghost.position.set(x + 0.5, y + 0.5, z + 0.5); ghost.visible = true; ghost.material.color.setHex(target.ok ? 0x51cf66 : 0xff4d4d); return; }
-    if (!target || tool !== "forge") { ghost.visible = false; return; }
-    const [x, y, z] = erase && target.hit ? target.hit : target.place;
-    target.ok = inMyPlot(x, z) && y >= 0 && y < L.plotH && (!erase || Boolean(target.hit));
-    ghost.position.set(x + 0.5, y + 0.5, z + 0.5); ghost.visible = true; ghost.material.color.setHex(target.ok ? (erase ? 0xff6b6b : 0x4dabf7) : 0xff4d4d);
-  }
-  function forge(remove) {
-    if (!target) return;
-    const [x, y, z] = remove ? (target.hit ?? []) : target.place;
-    if (x === undefined || !inMyPlot(x, z) || y < 0 || y >= L.plotH) { if (myPlot === null) toast("Get a plot from Pip first."); else toast("You can only build on your own plot."); return; }
-    if (!remove && Math.abs(x + 0.5 - me.x) < 0.7 && Math.abs(z + 0.5 - me.z) < 0.7 && y >= Math.floor(me.y) && y < me.y + 1.8) return; // not inside yourself
-    setBlock(x, y, z, remove ? 0 : brush); send({ t: "place", x, y, z, b: remove ? 0 : brush });
-    audio.play(remove ? "crunch_quick" : "bricks_place", 0.35, 0.9 + Math.random() * 0.2);
-  }
-
-  // snowballs
-  const snowballs = [], snowGeo = new T.SphereGeometry(0.16, 10, 8), snowMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
-  function throwFrom(x, y, z, vx, vy, vz, mine, by) { const s = new T.Mesh(snowGeo, snowMat); s.position.set(x, y, z); s.castShadow = true; scene.add(s); snowballs.push({ s, vx, vy, vz, mine, by, t: 0 }); }
-  function throwSnow() {
-    ray.setFromCamera(mouse, camera);
-    const dir = ray.ray.direction.clone(); dir.y += 0.12; dir.normalize();
-    const v = dir.multiplyScalar(20);
-    throwFrom(me.x, me.y + 1.4, me.z, v.x, v.y, v.z, true, me.id); send({ t: "snow", vx: v.x, vy: v.y, vz: v.z });
-    me.yaw = Math.atan2(v.x, v.z); audio.play("whoosh_1", 0.3, 1.3);
-  }
-  const puffs = [];
-  function puff(x, y, z) { for (let i = 0; i < 10; i++) { const p = new T.Mesh(snowGeo, snowMat); p.scale.setScalar(0.5); p.position.set(x, y, z); scene.add(p); puffs.push({ p, v: [(Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4], t: 0 }); } }
-
-  // ---------- talking to the townsfolk ----------
-  let nearNpc = null;
-  function openNpc(n) {
-    const qs = QUESTS.filter(q => q.npc === n.id);
-    const rows = qs.map(q => { const v = Math.min(q.goal, quests.stats[q.stat] ?? 0), done = Boolean(quests.done[q.id]); return $("div", { class: "nq" + (done ? " done" : "") }, $("span", { class: "box" }, done ? "✓" : ""), $("div", {}, $("div", { text: q.title }), $("div", { class: "bar" }, $("i", { style: `width:${(v / q.goal) * 100}%` }))), $("small", { text: done ? "Done" : `+${q.pay}` })); });
-    const acts = [];
-    if (n.id === "pip") acts.push(myPlot === null ? $("button", { class: "btn", type: "button", text: "Claim a plot", onclick: () => { send({ t: "claim" }); closePanel(); } }) : $("button", { class: "btn", type: "button", text: "Take me to my plot", onclick: () => { goPlot(); closePanel(); } }));
-    if (n.id === "pip" && myPlot !== null) acts.push($("button", { class: "btn ghost", type: "button", text: "✨ Auto-build", onclick: () => autoPanel() }));
-    if (n.id === "juniper") acts.push($("button", { class: "btn", type: "button", text: "Open the wardrobe", onclick: () => wardrobe() }));
-    if (n.id === "biscuit") acts.push($("button", { class: "btn", type: "button", text: "Give me snowballs", onclick: () => { setTool("snow"); closePanel(); toast("Snowball ready. Click to throw!"); } }));
-    if (n.id === "fern") {
-      const items = Object.entries(garden.basket), count = items.reduce((t, [, v]) => t + v, 0), worth = items.reduce((t, [c, v]) => t + (CROP[c]?.sell ?? 0) * v, 0);
-      acts.push($("button", { class: "btn", type: "button", text: count ? `Sell my harvest (${count} for ${worth} 🪙)` : "Give me the Garden tool", onclick: () => { if (count) send({ t: "sellcrops" }); else { setTool("garden"); closePanel(); } } }));
-      acts.push($("button", { class: "btn ghost", type: "button", text: "🌱 Seed prices", onclick: () => seedBook() }));
-    }
-    if (n.id === "rowan") {
-      const worth = fishing.bag.reduce((t, b) => t + (b.v || 0), 0);
-      acts.push($("button", { class: "btn", type: "button", text: fishing.bag.length ? `Sell my catch (${fishing.bag.length} for ${worth} 🪙)` : "Give me a rod", onclick: () => { if (fishing.bag.length) send({ t: "sell" }); else { setTool("rod"); closePanel(); toast("Rod ready! Click the water to cast."); } } }));
-      acts.push($("button", { class: "btn ghost", type: "button", text: "📖 Fish journal", onclick: () => journal() }));
-    }
-    if (n.id === "maple") acts.push($("button", { class: "btn ghost", type: "button", text: "Copy the town link", onclick: () => inviteBtn.click() }));
-    panel.replaceChildren($("div", { class: "npc" }, $("div", { class: "nh" }, $("b", { text: n.name }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })), $("p", { class: "say", text: n.hi }), ...rows, $("div", { class: "acts" }, ...acts)));
-    panel.hidden = false; audio.play("pop_2", 0.25, 1.4);
-  }
-  function closePanel() { panel.hidden = true; panel.replaceChildren(); }
-  function goPlot() { if (myPlot === null) return; const [ox, oz] = L.plotOrigin(myPlot); me.x = ox + L.plotSize / 2; me.z = oz - 1.2; me.y = 0; me.yaw = 0; camYaw = Math.PI; }
-
-  // ---------- auto-build: describe it, the Forge builds it ----------
-  const BUILD = H.build ?? { cost: 60, daily: 12 };
-  const IDEAS = ["a cozy log cabin with a red roof", "a stone castle tower", "a giant snowman in a top hat", "a cherry blossom tree", "a little pyramid", "a fountain with blue water", "a lighthouse by the sea", "a candy-colored ice cream shop"];
-  let lastIdea = "", autoMode = "replace", autoBusy = false;
-  function autoPanel() {
-    if (myPlot === null) { toast("Talk to Pip at the Plots booth to get a plot first."); return; }
-    const box = $("textarea", { class: "abin", maxlength: "240", rows: "3", placeholder: "What should the Forge build? Try \"a snowy cabin with a red roof and a chimney\"" });
-    box.value = lastIdea;
-    const go = $("button", { class: "btn", type: "button", text: `Build it · ${BUILD.cost} 🪙` });
-    const note = $("small", { class: "abnote", text: credits < BUILD.cost ? `You have ${credits} credits. Quests pay more.` : `You have ${credits} credits. Up to ${BUILD.daily} builds a day.` });
-    const modes = $("div", { class: "opts" }, ...[["replace", "Replace my plot"], ["add", "Add to what's there"]].map(([v, t]) => $("button", { type: "button", class: autoMode === v ? "on" : "", text: t, onclick: e => { autoMode = v; modes.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } })));
-    const ideas = $("div", { class: "opts ideas" }, ...IDEAS.slice().sort(() => Math.random() - 0.5).slice(0, 4).map(t => $("button", { type: "button", text: t, onclick: () => { box.value = t; box.focus(); } })));
-    go.onclick = () => {
-      const text = box.value.trim(); if (text.length < 3) { box.focus(); return; }
-      if (autoBusy) return;
-      lastIdea = text; autoBusy = true; go.disabled = true; go.textContent = "Designing…";
-      send({ t: "autobuild", prompt: text, mode: autoMode });
-    };
-    box.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go.click(); } if (e.key === "Escape") box.blur(); });
-    panel.replaceChildren($("div", { class: "npc ab" },
-      $("div", { class: "nh" }, $("b", { text: "✨ Auto-build" }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })),
-      $("p", { class: "say", text: "Say what you want and the Forge designs it and builds it on your plot, block by block." }),
-      box, $("small", { class: "ablabel", text: "Ideas" }), ideas, $("small", { class: "ablabel", text: "Where it goes" }), modes,
-      $("div", { class: "acts" }, go), note));
-    panel.hidden = false; setTimeout(() => box.focus(), 30);
-  }
-  // the yellow scaffolding that stands over a plot while a build goes up
-  const scaffolds = new Map(); // slot -> { g, t, label, h }
-  function scaffoldGeo(w, h, d) {
-    const pts = [], add = (a, b) => pts.push(...a, ...b);
-    for (let x = 0; x <= w; x += 2) for (const z of [0, d]) add([x, 0, z], [x, h, z]);
-    for (let z = 2; z < d; z += 2) for (const x of [0, w]) add([x, 0, z], [x, h, z]);
-    for (let y = 0; y <= h; y += 2) { add([0, y, 0], [w, y, 0]); add([0, y, d], [w, y, d]); add([0, y, 0], [0, y, d]); add([w, y, 0], [w, y, d]); }
-    for (let y = 0; y < h; y += 4) { add([0, y, 0], [w, y + 4 > h ? h : y + 4, d]); add([w, y, 0], [0, y + 4 > h ? h : y + 4, d]); }
-    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pts, 3)); return g;
-  }
-  const scaffMat = new T.LineBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.85 });
-  function scaffoldOn(slot, name) {
-    scaffoldOff(slot);
-    const [ox, oz] = L.plotOrigin(slot), w = L.plotSize, h = L.plotH;
-    const g = new T.LineSegments(scaffoldGeo(w, h, w), scaffMat); g.position.set(ox, 0, oz); scene.add(g);
-    const label = labelSprite(name ? `${name} is building…` : "Building…", { bg: "rgba(255,212,59,.95)", fg: "#1d2f4f", w: 4.2 }); label.position.set(ox + w / 2, h + 1.6, oz + w / 2); label.userData.y = h + 1.6; scene.add(label);
-    scaffolds.set(slot, { g, label, t: 0 });
-  }
-  function scaffoldResize(slot, size, title) {
-    const s = scaffolds.get(slot); if (!s) return;
-    const [w, h, d] = [Math.max(2, size[0]), Math.max(2, size[1] + 1), Math.max(2, size[2])];
-    s.g.geometry.dispose(); s.g.geometry = scaffoldGeo(w, h, d);
-    if (title) { const [ox, oz] = L.plotOrigin(slot); scene.remove(s.label); s.label = labelSprite(title, { bg: "rgba(255,212,59,.95)", fg: "#1d2f4f", w: 4.6 }); s.label.position.set(ox + w / 2, h + 1.6, oz + d / 2); s.label.userData.y = h + 1.6; scene.add(s.label); }
-  }
-  function scaffoldOff(slot) { const s = scaffolds.get(slot); if (!s) return; scene.remove(s.g); scene.remove(s.label); s.g.geometry.dispose(); scaffolds.delete(slot); }
-  function scaffoldTick(dt) { for (const s of scaffolds.values()) { s.t += dt; s.g.material.opacity = 0.55 + Math.sin(s.t * 6) * 0.3; s.label.position.y = s.label.userData.y + Math.sin(s.t * 3) * 0.15; } }
-  let lastBuild = null;
-  function buildCard(m) {
-    panel.replaceChildren($("div", { class: "npc ab" },
-      $("div", { class: "nh" }, $("b", { text: m.name }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })),
-      m.description ? $("p", { class: "say", text: m.description }) : null,
-      $("div", { class: "abstats" }, ...[[`${m.size[0]}W × ${m.size[2]}L × ${m.size[1]}H`, "Size"], [m.count.toLocaleString(), "Blocks"], [`${BUILD.cost} 🪙`, "Cost"]].map(([v, k]) => $("div", {}, $("b", { text: v }), $("small", { text: k })))),
-      $("div", { class: "acts" }, $("button", { class: "btn", type: "button", text: "Build something else", onclick: () => autoPanel() }), $("button", { class: "btn ghost", type: "button", text: "Done", onclick: closePanel }))));
-    panel.hidden = false;
-  }
-
-  // ---------- wardrobe ----------
-  const PARTS = { pet: ["none", "duck", "bunny", "cat", "dog", "fox", "penguin"], hair: ["short", "bald", "spiky", "long", "bun", "mohawk"], shirt: ["tee", "hoodie", "jacket", "stripes"], pants: ["jeans", "shorts"], hat: ["none", "beanie", "cap", "party", "cowboy", "headphones", "tophat", "crown", "halo"] };
-  const SWATCH = { skin: ["#ffe0c4", "#f2c6a0", "#e7b48a", "#c98c62", "#9a6440", "#6b4128"], hairColor: ["#1f1a17", "#5a3a22", "#c96b2c", "#e8c26a", "#f2f2f2", "#8c5ad8", "#e5484d", "#3d7be0"], shirtColor: ["#4da3ff", "#e5484d", "#f0bf3a", "#2fb5a6", "#8c5ad8", "#f08cc0", "#2b2d33", "#f2f2f2"], pantsColor: ["#3b4a6b", "#2b2d33", "#8a5a36", "#4b5a7a", "#2f6f5e"], hatColor: ["#ff7a3d", "#e5484d", "#3d7be0", "#2b2d33", "#f2f2f2", "#2fb5a6", "#f08cc0"] };
-  const FREE = new Set(["pet_none", "hat_none", "hair_short", "hair_bald", "shirt_tee", "pants_jeans", "pants_shorts"]);
-  function wardrobe() {
-    let draft = { ...me.look };
-    const preview = () => me.C.setLook(draft);
-    const body = $("div", { class: "wr" });
-    const draw = () => {
-      body.replaceChildren(
-        ...Object.entries(SWATCH).map(([k, list]) => $("div", { class: "wrow" }, $("small", { text: { skin: "Skin", hairColor: "Hair color", shirtColor: "Shirt color", pantsColor: "Pants color", hatColor: "Hat color" }[k] }), $("div", { class: "sw" }, ...list.map(c => { const b = $("button", { type: "button", class: draft[k] === c ? "on" : "", onclick: () => { draft[k] = c; preview(); draw(); } }); b.style.background = c; return b; })))),
-        ...Object.entries(PARTS).map(([kind, list]) => $("div", { class: "wrow" }, $("small", { text: { pet: "Pet 🐾", hair: "Hair", shirt: "Shirt", pants: "Pants", hat: "Hat" }[kind] }), $("div", { class: "opts" }, ...list.map(v => {
-          const key = `${kind}_${v}`, price = H.shop[key], has = FREE.has(key) || owned.has(key);
-          return $("button", { type: "button", class: (draft[kind] === v ? "on " : "") + (has ? "" : "lock"), onclick: () => { if (!has) { if (confirm(`Buy ${v} for ${price} credits?`)) send({ t: "buy", item: key }); return; } draft[kind] = v; preview(); draw(); } }, v, has ? null : $("em", { text: ` 🪙${price}` }));
-        })))));
-    };
-    draw();
-    panel.replaceChildren($("div", { class: "npc wardrobe" }, $("div", { class: "nh" }, $("b", { text: "Wardrobe" }), $("button", { class: "x", type: "button", text: "×", onclick: () => { me.C.setLook(me.look); closePanel(); wardrobeOpen = false; } })),
-      $("p", { class: "say", text: "Pick a look. Locked items cost credits; do quests to earn more." }), body,
-      $("div", { class: "acts" }, $("button", { class: "btn", type: "button", text: "Wear it", onclick: () => { send({ t: "look", look: draft }); me.look = draft; closePanel(); wardrobeOpen = false; audio.play("item_equip", 0.4); } }))));
-    panel.hidden = false; wardrobeOpen = true; wardrobeRedraw = draw;
-  }
-  let wardrobeOpen = false, wardrobeRedraw = null;
-
-  // ---------- gardening ----------
-  const CROP = Object.fromEntries((H.garden?.list ?? []).map(c => [c.id, c]));
-  const garden = { basket: H.garden?.basket ?? {}, max: H.garden?.basketMax ?? 80, seed: (H.garden?.list ?? [])[0]?.id ?? "carrot", skew: (H.garden?.now ?? Date.now()) - Date.now() };
-  const crops = new Map(); // "x,y,z" -> { c, st, w, g, tag }
-  const cropGroup = new T.Group(); scene.add(cropGroup);
-  const emojiTex = {}; const emojiSprite = (e, size = 0.55) => { const tex = emojiTex[e] ??= (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.font = "48px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(e, 32, 36); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })(); const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthWrite: false })); sp.scale.setScalar(size); return sp; };
-  const seeds = $("div", { class: "palette seeds", hidden: true });
-  seeds.append(...Object.values(CROP).map(c => $("button", { type: "button", class: "seed" + (c.id === garden.seed ? " on" : ""), title: `${c.name}: ${c.seed} credits, sells for ${c.sell}, about ${c.mins} min`, onclick: e => { garden.seed = c.id; seeds.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }, $("span", { text: c.icon }), $("small", { text: `${c.seed}🪙` }))));
-  document.querySelector(".bottom").prepend(seeds);
-  function drawCrop(k, data) {
-    const old = crops.get(k); if (old) { cropGroup.remove(old.g); }
-    if (!data) { crops.delete(k); return; }
-    const [x, y, z] = k.split(",").map(Number), g = cropModel(data.c, data.st);
-    g.position.set(x, y, z); g.userData.key = k;
-    const thirsty = data.st < 3 && !data.w, ready = data.st >= 3;
-    if (thirsty || ready) { const tag = emojiSprite(ready ? "✨" : "💧", 0.5); tag.position.set(0.5, data.c === "goldcorn" || data.c === "sunflower" ? 1.9 : 1.1, 0.5); g.add(tag); g.userData.tag = tag; }
-    cropGroup.add(g); crops.set(k, { ...data, g });
-  }
-  for (const pl of H.plots) { const [ox, oz] = L.plotOrigin(pl.slot); for (const [key, c] of Object.entries(pl.crops ?? {})) { const [lx, y, lz] = key.split(",").map(Number); drawCrop(`${ox + lx},${y},${oz + lz}`, c); } }
-  const plotAt = (x, z) => { for (const [slot, pl] of plots) { const [ox, oz] = L.plotOrigin(slot); if (x >= ox && x < ox + L.plotSize && z >= oz && z < oz + L.plotSize) return pl; } return null; };
-  function cropEvent(m) {
-    const before = crops.get(m.k); drawCrop(m.k, m.crop);
-    const [x, y, z] = m.k.split(",").map(Number);
-    if (m.by) { droplets(x + 0.5, y + 0.6, z + 0.5); if (m.by !== me.id && plotAt(x, z)?.owner === me.id) toast(`💧 ${others.get(m.by)?.name ?? "A neighbor"} watered your ${CROP[m.crop?.c]?.name.toLowerCase() ?? "plant"}`); }
-    if (m.crop && before && m.crop.st > before.st && plotAt(x, z)?.owner === me.id && m.crop.st >= 3) toast(`✨ Your ${CROP[m.crop.c]?.name.toLowerCase()} is ready to pick!`);
-    if (!m.crop && m.picked && m.picked !== me.id) { /* someone else picked their own */ }
-  }
-  const drops = [];
-  function droplets(x, y, z) { for (let i = 0; i < 10; i++) { const d = new T.Mesh(snowGeo, new T.MeshBasicMaterial({ color: 0x74c0fc, transparent: true, opacity: 0.9 })); d.scale.setScalar(0.25); d.position.set(x + (Math.random() - 0.5) * 0.5, y + 0.8 + Math.random() * 0.4, z + (Math.random() - 0.5) * 0.5); scene.add(d); drops.push({ d, vy: -1 - Math.random(), t: 0.8 }); } }
-  function gardenTick(dt, now) {
-    for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.t -= dt; d.vy -= 9 * dt; d.d.position.y += d.vy * dt; d.d.material.opacity = Math.max(0, d.t); if (d.t <= 0) { scene.remove(d.d); d.d.material.dispose(); drops.splice(i, 1); } }
-    for (const c of crops.values()) if (c.g.userData.tag) c.g.userData.tag.position.y += Math.sin(now * 0.004 + c.g.position.x) * 0.002;
-  }
-  function gardenClick() {
-    ray.setFromCamera(mouse, camera);
-    const hit = ray.intersectObject(cropGroup, true).find(h => h.distance < 14);
-    if (hit) {
-      let o = hit.object; while (o && !o.userData.key) o = o.parent;
-      const c = o && crops.get(o.userData.key); if (!c) return;
-      const [x, y, z] = o.userData.key.split(",").map(Number), mine = plotAt(x, z)?.owner === me.id, C = CROP[c.c];
-      if (Math.hypot(me.x - x - 0.5, me.z - z - 0.5) > 6.5) { toast("Walk a little closer."); return; }
-      if (c.st >= 3) { if (mine) send({ t: "harvest", x, y, z }); else toast("That's a neighbor's plant. Only they can pick it."); return; }
-      if (!c.w) { send({ t: "water", x, y, z }); audio.play("water_splashing", 0.3, 1.3); droplets(x + 0.5, y + 0.6, z + 0.5); me.yaw = Math.atan2(x + 0.5 - me.x, z + 0.5 - me.z); return; }
-      const left = Math.max(0, C.mins * 60000 / 3 - (Date.now() + garden.skew - c.w)), mins = Math.ceil(left / 60000);
-      toast(`${C.icon} ${C.name}: stage ${c.st + 1} of 3, ${mins <= 1 ? "under a minute" : `about ${mins} min`} until it's thirsty again.`);
-      return;
-    }
-    aim();
-    if (!target) return;
-    const [x, y, z] = target.place;
-    if (!inMyPlot(x, z)) { toast(myPlot === null ? "Get a plot from Pip first." : "Plant on your own plot. You can water anyone's plants though!"); return; }
-    if (crops.has(`${x},${y},${z}`)) return;
-    send({ t: "plant", x, y, z, c: garden.seed }); audio.play("shovel_dig", 0.4);
-  }
-  function seedBook() {
-    panel.replaceChildren($("div", { class: "npc journal" },
-      $("div", { class: "nh" }, $("b", { text: "🌱 Seeds" }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })),
-      $("p", { class: "say", text: "Pick the Garden tool (press 3), choose a seed below the toolbar and click your plot's lawn (or a grass or dirt block) to plant. Water it when you see 💧. Three drinks and it's ready to pick (✨)." }),
-      $("div", { class: "jgrid" }, ...Object.values(CROP).map(c => $("div", { class: "jcell" }, $("div", { class: "ji", text: c.icon }), $("b", { text: c.name }), $("small", { text: `Seed ${c.seed} · sells ${c.sell} · ~${c.mins} min` })))),
-      $("p", { class: "say", text: `Basket: ${Object.values(garden.basket).reduce((a, b) => a + b, 0)} / ${garden.max}` })));
-    panel.hidden = false;
-  }
-  // background sound: wind and birds by day, crickets at night
-  let ambAt = 0, birdAt = 0;
-  function ambience(now) {
-    if (now - ambAt < 1000) return; ambAt = now;
-    const night = isNight();
-    audio.bed("ambient_wind", night ? 0.05 : 0.14); audio.bed("ambient_night", night ? 0.22 : 0);
-    if (!night && now > birdAt) { birdAt = now + 6000 + Math.random() * 14000; audio.play("bird_tweet", 0.12 + Math.random() * 0.1, 0.85 + Math.random() * 0.4); }
-  }
-
-  // ---------- fishing ----------
-  const FISH = Object.fromEntries((H.fishing?.list ?? []).map(f => [f.id, f]));
-  const TIER = { junk: ["Junk", "#8a8f98"], common: ["Common", "#6b7c93"], uncommon: ["Uncommon", "#2fb36b"], rare: ["Rare", "#3d7be0"], epic: ["Epic", "#8c5ad8"], legendary: ["Legendary", "#f0a020"] };
-  const fishing = { bag: H.fishing?.bag ?? [], journal: H.fishing?.journal ?? {}, max: H.fishing?.bagMax ?? 30 };
-  const bubble = (who, text) => { if (who.C.bubble) who.C.root.remove(who.C.bubble); const b = bubbleSprite(text); b.position.y = 3.2; who.C.root.add(b); who.C.bubble = b; who.C.bubbleT = 1.6; };
-  const bobGeo = new T.SphereGeometry(0.13, 12, 8), bobMat = new T.MeshStandardMaterial({ color: 0xe5484d, roughness: 0.4 }), bobTop = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
-  const makeBob = () => { const g = new T.Group(); g.add(new T.Mesh(bobGeo, bobMat)); const b = new T.Mesh(bobGeo, bobTop); b.scale.setScalar(0.7); b.position.y = 0.09; g.add(b); scene.add(g); return g; };
-  const fish = { state: "idle", bob: null, c: null, at: [0, 0], from: null, to: null, line: null };
-  const bobs = new Map(); // other people's bobbers
-  const theirBob = id => { let b = bobs.get(id); if (!b) { b = makeBob(); b.userData.bite = 0; bobs.set(id, b); } return b; };
-  const dropBob = id => { const b = bobs.get(id); if (b) { scene.remove(b); bobs.delete(id); } };
-  const rod = new T.Group();
-  {
-    const pole = new T.Mesh(new T.CylinderGeometry(0.018, 0.035, 1.9, 6), new T.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.6 })); pole.position.y = 0.95; rod.add(pole);
-    const reel = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 0.06, 10), new T.MeshStandardMaterial({ color: 0x2b2d33, metalness: 0.5, roughness: 0.4 })); reel.rotation.z = Math.PI / 2; reel.position.y = 0.25; rod.add(reel);
-    const tip = new T.Object3D(); tip.position.y = 1.9; rod.add(tip); rod.userData.tip = tip; rod.rotation.x = 1.15; rod.position.set(0, -0.52, 0.05);
-  }
-  fish.line = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]), new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
-  fish.line.visible = false; fish.line.frustumCulled = false; scene.add(fish.line);
-  const splashes = [];
-  function splash(x, z) { for (let i = 0; i < 8; i++) { const d = new T.Mesh(snowGeo, new T.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: 0.9 })); d.scale.setScalar(0.35); d.position.set(x, W.waterY + 0.1, z); scene.add(d); splashes.push({ d, v: [(Math.random() - 0.5) * 2.4, 2 + Math.random() * 2, (Math.random() - 0.5) * 2.4], t: 0.7 }); } }
-  function stopFishing(tell) {
-    if (fish.state !== "idle" && tell) send({ t: "uncast" });
-    fish.state = "idle"; fish.c = null; if (fish.bob) { scene.remove(fish.bob); fish.bob = null; } fish.line.visible = false;
-  }
-  const isNight = () => { const d = new Date(), mode = atmos.mode, h = mode === "auto" ? d.getHours() + d.getMinutes() / 60 : mode; return h >= 20 || h < 5.5; };
-  function fishClick() {
-    if (fish.state !== "idle") { send({ t: "reel" }); if (fish.state === "bite") audio.play("water_splashing", 0.35); return; }
-    if (Math.hypot(me.x - L.pond.x, me.z - L.pond.z) > L.pond.r + 3.2) { toast("Walk up to the pond (or out on the dock) to fish."); return; }
-    if (fishing.bag.length >= fishing.max) { toast("Your bucket is full. Sell your catch to Captain Rowan."); return; }
-    ray.setFromCamera(mouse, camera);
-    const hit = new T.Vector3(); if (!ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -W.waterY), hit)) return;
-    if (Math.hypot(hit.x - L.pond.x, hit.z - L.pond.z) > L.pond.r - 0.6 || Math.hypot(hit.x - me.x, hit.z - me.z) > 9.5) { toast("Aim at the water, not too far out."); return; }
-    me.yaw = Math.atan2(hit.x - me.x, hit.z - me.z);
-    fish.state = "wait"; fish.c = null; fish.at = [me.x, me.z];
-    fish.bob = makeBob(); fish.bob.userData.fly = 0;
-    fish.from = new T.Vector3(me.x, me.y + 2.2, me.z); fish.to = new T.Vector3(hit.x, W.waterY + 0.05, hit.z); fish.bob.position.copy(fish.from);
-    send({ t: "cast", x: Math.round(hit.x * 100) / 100, z: Math.round(hit.z * 100) / 100, night: isNight() });
-    audio.play("whoosh_1", 0.3, 0.8);
-  }
-  const tipPos = new T.Vector3();
-  function fishTick(dt, now) {
-    const arm = me.C.rig.arms?.[1];
-    if (arm) { if (tool === "rod" && rod.parent !== arm) arm.add(rod); if (tool !== "rod" && rod.parent) rod.parent.remove(rod); }
-    if (tool === "rod" && arm && !me.C.emote && Math.hypot(me.vx, me.vz) < 0.4) arm.rotation.x = fish.state === "idle" ? -0.5 : -0.9;
-    if (fish.bob) {
-      const b = fish.bob, u = b.userData;
-      if (u.fly < 1) { u.fly = Math.min(1, u.fly + dt * 2.2); b.position.lerpVectors(fish.from, fish.to, u.fly); b.position.y += Math.sin(u.fly * Math.PI) * 2.2; if (u.fly === 1) { audio.play("pop_2", 0.25); splash(b.position.x, b.position.z); } }
-      else b.position.y = W.waterY + 0.05 + (fish.state === "bite" ? -0.12 + Math.sin(now * 0.05) * 0.05 : Math.sin(now * 0.004) * 0.025);
-      rod.userData.tip.getWorldPosition(tipPos);
-      const pos = fish.line.geometry.attributes.position; pos.setXYZ(0, tipPos.x, tipPos.y, tipPos.z); pos.setXYZ(1, b.position.x, b.position.y + 0.08, b.position.z); pos.needsUpdate = true; fish.line.visible = true;
-      if (Math.hypot(me.x - fish.at[0], me.z - fish.at[1]) > 2) { stopFishing(true); toast("You walked off and reeled in."); }
-    }
-    for (const b of bobs.values()) { const u = b.userData; if (u.bite > 0) u.bite -= dt; b.position.y = W.waterY + 0.05 + (u.bite > 0 ? -0.12 : Math.sin(now * 0.004 + b.position.x) * 0.025); }
-    for (let i = splashes.length - 1; i >= 0; i--) { const s = splashes[i]; s.t -= dt; s.v[1] -= 9 * dt; s.d.position.x += s.v[0] * dt; s.d.position.y += s.v[1] * dt; s.d.position.z += s.v[2] * dt; s.d.material.opacity = Math.max(0, s.t); if (s.t <= 0) { scene.remove(s.d); s.d.material.dispose(); splashes.splice(i, 1); } }
-  }
-  function landed(m) {
-    stopFishing(false);
-    const F = FISH[m.fish.f] ?? { name: "Something", icon: "🐟", tier: "common" }, [tierName, tierColor] = TIER[F.tier] ?? TIER.common;
-    fishing.bag.push(m.fish); const page = fishing.journal[m.fish.f] ??= { n: 0, best: 0 }; page.n++; page.best = Math.max(page.best, m.fish.s);
-    audio.play(F.tier === "legendary" || F.tier === "epic" ? "vibraphone_level_complete" : "coin_collect", 0.45);
-    me.C.emote = "cheer"; me.C.emoteT = 0;
-    const tier = $("div", { class: "tier", text: tierName }); tier.style.color = tierColor;
-    panel.replaceChildren($("div", { class: "npc catch" },
-      $("div", { class: "nh" }, $("b", { text: F.tier === "junk" ? "Oh well..." : "Got one!" }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })),
-      $("div", { class: "fishbig", text: F.icon }),
-      $("div", { class: "fishname" }, $("b", { text: F.name }), m.isNew ? $("span", { class: "newtag", text: "NEW" }) : m.record ? $("span", { class: "newtag", text: "RECORD" }) : null),
-      tier,
-      $("div", { class: "abstats" }, ...[[`${m.fish.s} cm`, "Size"], [`${m.fish.v} 🪙`, "Worth"], [`${m.bag} / ${fishing.max}`, "Bucket"]].map(([v, k]) => $("div", {}, $("b", { text: v }), $("small", { text: k })))),
-      $("div", { class: "acts" }, $("button", { class: "btn", type: "button", text: "Keep fishing", onclick: closePanel }), $("button", { class: "btn ghost", type: "button", text: "📖 Journal", onclick: () => journal() }))));
-    panel.hidden = false;
-  }
-  function journal() {
-    const list = Object.values(FISH), found = list.filter(f => fishing.journal[f.id]).length;
-    panel.replaceChildren($("div", { class: "npc journal" },
-      $("div", { class: "nh" }, $("b", { text: `📖 Fish journal  ${found} / ${list.length}` }), $("button", { class: "x", type: "button", text: "×", onclick: closePanel })),
-      $("div", { class: "jgrid" }, ...list.map(f => {
-        const pg = fishing.journal[f.id], [tn, tc] = TIER[f.tier];
-        const cell = $("div", { class: "jcell" + (pg ? "" : " unk") }, $("div", { class: "ji", text: pg ? f.icon : "❓" }), $("b", { text: pg ? f.name : "???" }), $("small", { text: pg ? `Best ${pg.best} cm · ×${pg.n}` : f.night ? "🌙 Bites at night" : tn }));
-        cell.style.borderColor = tc; return cell;
-      })),
-      $("p", { class: "say", text: `Bucket: ${fishing.bag.length} / ${fishing.max}. Sell to Captain Rowan by the dock.` })));
-    panel.hidden = false;
-  }
-
-  // ---------- minimap ----------
-  const mapCanvas = $("canvas", { class: "minimap", width: "360", height: "360", title: "Map (M)" });
-  document.querySelector(".hud").append(mapCanvas);
-  let mapOn = !coarse; try { const v = localStorage.getItem("town:map"); if (v) mapOn = v === "1"; } catch { /* no storage */ }
-  mapCanvas.hidden = !mapOn;
-  function toggleMap() { mapOn = !mapOn; mapCanvas.hidden = !mapOn; try { localStorage.setItem("town:map", mapOn ? "1" : "0"); } catch { /* no storage */ } }
-  mapCanvas.addEventListener("click", toggleMap);
-  let mapAt = 0;
-  function mapTick(now) {
-    if (!mapOn || now - mapAt < 120) return; mapAt = now;
-    const x = mapCanvas.getContext("2d"), S = 360, sc = S / 110, cx = me.x, cz = me.z;
-    const P = (wx, wz) => [S / 2 + (wx - cx) * sc, S / 2 + (wz - cz) * sc];
-    const disc = (wx, wz, r, c) => { const [a, b] = P(wx, wz); x.fillStyle = c; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
-    x.save(); x.clearRect(0, 0, S, S); x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 4, 0, 7); x.clip();
-    x.fillStyle = "#79b85a"; x.fillRect(0, 0, S, S);
-    disc(0, -2, 17 * sc, "#c9c5bb");
-    x.fillStyle = "#c9c5bb";
-    for (const [x0, z0, x1, z1] of [[-3, 14, 3, L.plotsZ0], [-L.width / 2 - 3, L.plotsZ0 - 3, L.width / 2 + 3, L.plotsZ0], [-34, -2, -16, 2], [16, -2, 34, 2], [-3, -20, 3, -15], [39.5, -2, 42.5, L.pond.z - 1.2]]) { const [a, b] = P(x0, z0); x.fillRect(a, b, (x1 - x0) * sc, (z1 - z0) * sc); }
-    for (let sl = 0; sl < L.plotCols * L.plotRows; sl++) { const [ox, oz] = L.plotOrigin(sl), [a, b] = P(ox, oz); x.fillStyle = sl === myPlot ? "#ffd43b" : plots.get(sl) ? "#a8d88a" : "#94c77a"; x.fillRect(a, b, L.plotSize * sc, L.plotSize * sc); }
-    disc(L.pond.x, L.pond.z, L.pond.r * sc, "#3d9ae0");
-    { const [a, b] = P(L.dock.x0, L.dock.z0); x.fillStyle = "#c9a06e"; x.fillRect(a, b, (L.dock.x1 - L.dock.x0) * sc, (L.dock.z1 - L.dock.z0) * sc); }
-    disc(-42, 10, 12 * sc, "#f4f8ff");
-    { const [a, b] = P(-9, -31); x.fillStyle = "#e8e4da"; x.fillRect(a, b, 18 * sc, 11 * sc); }
-    x.font = "bold 18px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
-    for (const n of npcs) { disc(n.x, n.z, 8, "#ffd43b"); const [a, b] = P(n.x, n.z); x.fillStyle = "#1d2f4f"; x.fillText("!", a, b + 1); }
-    for (const o of others.values()) { const [a, b] = P(o.x, o.z); x.fillStyle = "#ffffff"; x.beginPath(); x.arc(a, b, 6, 0, 7); x.fill(); x.strokeStyle = "#1d2f4f"; x.lineWidth = 2; x.stroke(); }
-    x.restore();
-    x.save(); x.translate(S / 2, S / 2); x.rotate(Math.PI - me.yaw); x.fillStyle = "#ff8a3d"; x.strokeStyle = "#fff"; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -14); x.lineTo(10, 10); x.lineTo(0, 5); x.lineTo(-10, 10); x.closePath(); x.fill(); x.stroke(); x.restore();
-    x.strokeStyle = "rgba(255,255,255,.9)"; x.lineWidth = 6; x.beginPath(); x.arc(S / 2, S / 2, S / 2 - 4, 0, 7); x.stroke();
-  }
-
-  // ---------- photos ----------
-  let snapQ = false;
-  function takePhoto() { document.body.classList.add("snapping"); snapQ = true; }
-  function savePhoto() {
-    try {
-      const url = renderer.domElement.toDataURL("image/png"), a = document.createElement("a");
-      a.href = url; a.download = `hometown-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.png`; document.body.append(a); a.click(); a.remove();
-      audio.play("pop_2", 0.4, 1.4); toast("📸 Photo saved");
-    } catch { toast("Couldn't save the photo on this device."); }
-    const flash = $("div", { class: "flash" }); document.body.append(flash); setTimeout(() => flash.remove(), 400);
-    document.body.classList.remove("snapping");
-  }
-
-  // ---------- input ----------
-  const keys = new Set(); let camYaw = (me.yaw ?? Math.PI) + Math.PI, camPitch = 0.42, camDist = 9, drag = null, joy = null, jumpQ = 0;
-  const typing = () => { const a = document.activeElement; return a === chatIn || a?.tagName === "TEXTAREA" || a?.tagName === "INPUT"; };
-  addEventListener("keydown", e => {
-    if (typing()) return;
-    const k = e.key.toLowerCase();
-    if (k === "enter") { e.preventDefault(); chatIn.focus(); return; }
-    if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "shift"].includes(k)) { e.preventDefault(); keys.add(k); }
-    if (k === " ") jumpQ = 0.15;
-    if (k === "f" && nearNpc) openNpc(nearNpc);
-    if (k === "e") setTool(tool === "emote" ? "hand" : "emote");
-    if (k === "escape") { closePanel(); setTool("hand"); }
-    if (["1", "2", "3", "4", "5", "6"].includes(k)) setTool(TOOLS[Number(k) - 1][0]);
-    if (k === "m") toggleMap();
-    if (k === "p") takePhoto();
-  });
-  addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
-  addEventListener("blur", () => keys.clear());
-  canvas.addEventListener("contextmenu", e => e.preventDefault());
-  canvas.addEventListener("pointerdown", e => {
-    canvas.setPointerCapture?.(e.pointerId);
-    if (coarse && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.45) { joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 }; return; }
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, button: e.button };
-  });
-  canvas.addEventListener("pointermove", e => {
-    mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-    if (joy && e.pointerId === joy.id) { const dx = e.clientX - joy.x0, dy = e.clientY - joy.y0, m = Math.hypot(dx, dy), lim = 60; joy.x = (m > lim ? dx / m * lim : dx) / lim; joy.y = (m > lim ? dy / m * lim : dy) / lim; stick.firstChild.style.transform = `translate(${joy.x * 30}px,${joy.y * 30}px)`; return; }
-    if (drag && e.pointerId === drag.id) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); if (drag.moved > 6) { camYaw -= dx * 0.006; camPitch = Math.max(0.08, Math.min(1.25, camPitch + dy * 0.004)); } drag.x = e.clientX; drag.y = e.clientY; }
-  });
-  canvas.addEventListener("pointerup", e => {
-    if (joy && e.pointerId === joy.id) { joy = null; stick.firstChild.style.transform = ""; return; }
-    if (drag && e.pointerId === drag.id) {
-      if (drag.moved <= 6) { // a click, not a look-around drag
-        mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); aim();
-        if (tool === "forge") forge(drag.button === 2 || erase);
-        else if (tool === "snow") throwSnow();
-        else if (tool === "rod") fishClick();
-        else if (tool === "garden") gardenClick();
-        else { // clicking a townsperson talks to them
-          ray.setFromCamera(mouse, camera);
-          const hit = npcs.find(n => ray.ray.distanceToPoint(new T.Vector3(n.x, 1.2, n.z)) < 1 && Math.hypot(n.x - me.x, n.z - me.z) < 10);
-          if (hit) openNpc(hit);
-        }
-      }
-      drag = null;
-    }
-  });
-  canvas.addEventListener("wheel", e => { e.preventDefault(); camDist = Math.max(4, Math.min(22, camDist + Math.sign(e.deltaY) * 0.9)); }, { passive: false });
-  jumpBtn.addEventListener("pointerdown", e => { e.preventDefault(); jumpQ = 0.15; });
-
-  // ---------- movement ----------
-  const GRAV = 26, JUMP = 9, WALK = 4.6, RUN = 7.4;
-  const groundAt = (x, z, feet) => {
-    const xi = Math.floor(x), zi = Math.floor(z); let top = L.terrain(xi, zi);
-    for (let y = Math.floor(feet + 1.05); y >= 0; y--) if (blockLayer.has(`${xi},${y},${zi}`)) { top = Math.max(top, y + 1); break; }
-    return top;
-  };
-  const blockedAt = (x, z, feet) => {
-    for (const [x0, z0, x1, z1, top] of L.walls) if (x > x0 - 0.3 && x < x1 + 0.3 && z > z0 - 0.3 && z < z1 + 0.3 && feet < top) return true;
-    for (const n of npcs) if (Math.hypot(x - n.x, z - n.z) < 0.6) return true;
-    const xi = Math.floor(x), zi = Math.floor(z);
-    if (L.terrain(xi, zi) - feet > 1.05) return true;
-    for (let y = Math.floor(feet + 1.05); y <= Math.floor(feet + 1.7); y++) if (solidAt(xi, y, zi)) return true;
-    return Math.abs(x) > 115 || z < -110 || z > L.plotsEnd + 60;
-  };
-  const fwd = new T.Vector3(), right = new T.Vector3();
-  function moveMe(dt) {
-    let ix = 0, iz = 0;
-    if (!typing()) {
-      if (keys.has("w") || keys.has("arrowup")) iz += 1; if (keys.has("s") || keys.has("arrowdown")) iz -= 1;
-      if (keys.has("a") || keys.has("arrowleft")) ix -= 1; if (keys.has("d") || keys.has("arrowright")) ix += 1;
-    }
-    if (joy) { ix += joy.x; iz -= joy.y; }
-    const im = Math.hypot(ix, iz); if (im > 1) { ix /= im; iz /= im; }
-    fwd.set(-Math.sin(camYaw), 0, -Math.cos(camYaw)); right.set(-fwd.z, 0, fwd.x);
-    const wx = fwd.x * iz + right.x * ix, wz = fwd.z * iz + right.z * ix, speed = keys.has("shift") ? RUN : WALK;
-    const k = Math.min(1, dt * (me.ground ? 14 : 4));
-    me.vx += (wx * speed - me.vx) * k; me.vz += (wz * speed - me.vz) * k;
-    if (Math.hypot(wx, wz) > 0.1) me.yaw = Math.atan2(wx, wz);
-    jumpQ = Math.max(0, jumpQ - dt);
-    if (jumpQ > 0 && me.ground) { me.vy = JUMP; me.ground = false; jumpQ = 0; audio.play("pop_2", 0.18, 1.2); }
-    me.vy -= GRAV * dt;
-    // sideways, one axis at a time, with a free step up onto anything a block high
-    const nx = me.x + me.vx * dt; if (!blockedAt(nx, me.z, me.y)) me.x = nx; else me.vx = 0;
-    const nz = me.z + me.vz * dt; if (!blockedAt(me.x, nz, me.y)) me.z = nz; else me.vz = 0;
-    const floor = groundAt(me.x, me.z, me.y);
-    me.y += me.vy * dt;
-    if (me.y <= floor) { if (floor - me.y < 1.1) { me.y = floor; me.vy = 0; me.ground = true; } }
-    else if (me.y > floor + 0.05) me.ground = false;
-    if (me.ground && floor > me.y) me.y = floor;
-  }
-
-  // ---------- hidden supply crates: a giveaway prize somewhere in town, first to walk into it wins ----------
-  let crate = null, crateObj = null, grabAt = 0;
-  function makeCrate() {
-    const g = new T.Group(), wood = new T.MeshStandardMaterial({ color: 0xc27a2c, roughness: 0.7, emissive: 0x5a2a00, emissiveIntensity: 0.35 });
-    const band = new T.MeshStandardMaterial({ color: 0xffd34d, metalness: 0.6, roughness: 0.3, emissive: 0xffb02e, emissiveIntensity: 0.6 });
-    const box = new T.Group();
-    const body = new T.Mesh(new T.BoxGeometry(1.1, 0.9, 1.1), wood); body.castShadow = true; box.add(body);
-    for (const y of [-0.3, 0.3]) { const b = new T.Mesh(new T.BoxGeometry(1.16, 0.12, 1.16), band); b.position.y = y; box.add(b); }
-    const lid = new T.Mesh(new T.BoxGeometry(1.2, 0.18, 1.2), band); lid.position.y = 0.52; box.add(lid);
-    box.position.y = 0.9; g.add(box);
-    // A tall beam you can spot from across town, like a supply drop flare.
-    const beam = new T.Mesh(new T.CylinderGeometry(0.35, 0.9, 60, 16, 1, true), new T.MeshBasicMaterial({ color: 0xffc04d, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
-    beam.position.y = 30; g.add(beam);
-    const glow = new T.PointLight(0xffb02e, 6, 14, 1.6); glow.position.y = 1.6; g.add(glow);
-    g.userData = { box, beam, glow };
-    return g;
-  }
-  function setCrate(c, announce) {
-    if (crateObj) { scene.remove(crateObj); crateObj.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); crateObj = null; }
-    crate = c || null;
-    if (!crate) return;
-    crateObj = makeCrate();
-    crateObj.position.set(crate.x, groundAt(crate.x, crate.z, 40), crate.z);
-    scene.add(crateObj);
-    if (announce) { toast(`🎁 A supply crate just dropped in town! Follow the beam of light.`, "big"); audio.play("pop_2", 0.4, 0.7); }
-  }
-  function crateTick(dt, now) {
-    if (!crateObj) return;
-    const u = crateObj.userData;
-    u.box.rotation.y += dt * 1.4; u.box.position.y = 0.9 + Math.sin(now * 0.003) * 0.18;
-    u.beam.material.opacity = 0.16 + Math.sin(now * 0.004) * 0.06; u.glow.intensity = 5 + Math.sin(now * 0.006) * 2;
-    const d = Math.hypot(me.x - crate.x, me.z - crate.z);
-    if (d < 2.6 && now - grabAt > 1500) { grabAt = now; send({ t: "grab", id: crate.id }); }
-  }
-  if (H.crate) setTimeout(() => { setCrate(H.crate, false); toast(`🎁 There's a supply crate hidden in town! Look for the beam of light.`); }, 1200);
-
-  // ---------- boss fights: the server's boss shows up in town, and snowballs hurt it ----------
-  let boss = null, bossObj = null, bossReady = 0, bossHurt = 0;
-  const bossBar = $("div", { class: "bossbar", hidden: true });
-  app.append(bossBar);
-  function makeBoss(name) {
-    const g = new T.Group(), skin = new T.MeshStandardMaterial({ color: 0x3b1f4a, roughness: 0.6, emissive: 0x2a0030, emissiveIntensity: 0.5 });
-    const body = new T.Mesh(new T.SphereGeometry(2.6, 28, 20), skin); body.scale.set(1, 1.15, 1); body.position.y = 4; body.castShadow = true; g.add(body);
-    const eyeMat = new T.MeshBasicMaterial({ color: 0xff2d2d });
-    for (const s of [-1, 1]) {
-      const eye = new T.Mesh(new T.SphereGeometry(0.42, 12, 10), eyeMat); eye.position.set(s * 0.9, 4.7, 2.3); g.add(eye);
-      const horn = new T.Mesh(new T.ConeGeometry(0.45, 1.8, 12), new T.MeshStandardMaterial({ color: 0xf4e6c8, roughness: 0.5 })); horn.position.set(s * 1.5, 6.6, 0); horn.rotation.z = -s * 0.5; g.add(horn);
-      const arm = new T.Mesh(new T.CapsuleGeometry(0.5, 1.8, 6, 10), skin); arm.position.set(s * 2.9, 3.4, 0.3); arm.rotation.z = s * 0.7; g.add(arm);
-    }
-    const mouth = new T.Mesh(new T.BoxGeometry(1.6, 0.25, 0.3), new T.MeshBasicMaterial({ color: 0x120008 })); mouth.position.set(0, 3.6, 2.45); g.add(mouth);
-    const aura = new T.PointLight(0xff3355, 8, 22, 1.5); aura.position.y = 5; g.add(aura);
-    const tag = labelSprite(`👹 ${name}`, { bg: "rgba(120,10,30,.8)", w: 4.4 }); tag.position.y = 8.6; g.add(tag);
-    g.userData = { body, aura };
-    return g;
-  }
-  function drawBossBar() {
-    if (!boss) { bossBar.hidden = true; return; }
-    const pct = Math.max(0, Math.round(boss.hp / boss.max * 100)), wait = Math.max(0, Math.ceil((bossReady - Date.now()) / 1000));
-    bossBar.hidden = false;
-    bossBar.replaceChildren($("b", { text: `👹 ${boss.name}` }), $("span", { class: "hp" }, (() => { const i = $("i"); i.style.width = pct + "%"; return i; })()),
-      $("span", { class: "sub", text: `${boss.hp} / ${boss.max} HP · ${wait ? `catching your breath (${wait}s)` : "throw snowballs at it! (4)"}` }));
-  }
-  function setBoss(b, announce) {
-    if (bossObj && (!b || b.id !== boss?.id)) { scene.remove(bossObj); bossObj.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); bossObj = null; }
-    boss = b || null;
-    if (boss && !bossObj) {
-      bossObj = makeBoss(boss.name); bossObj.position.set(boss.x, groundAt(boss.x, boss.z, 40), boss.z); scene.add(bossObj);
-      if (announce) { toast(`👹 ${boss.name} just showed up in town! Grab snowballs (4) and fight it.`, "big"); audio.play("pop_2", 0.5, 0.5); }
-    }
-    drawBossBar();
-  }
-  function bossTick(dt, now) {
-    if (!bossObj) return;
-    const u = bossObj.userData;
-    bossObj.position.y = groundAt(boss.x, boss.z, 40) + Math.sin(now * 0.0016) * 0.5;
-    bossObj.rotation.y += angle(bossObj.rotation.y, Math.atan2(me.x - boss.x, me.z - boss.z)) * Math.min(1, dt * 2);
-    bossHurt = Math.max(0, bossHurt - dt * 3);
-    u.body.material.emissive.setHex(bossHurt > 0 ? 0xff2244 : 0x2a0030); u.body.material.emissiveIntensity = 0.5 + bossHurt;
-    u.aura.intensity = 7 + Math.sin(now * 0.005) * 2;
-    if (Math.floor(now / 1000) !== bossTick.s) { bossTick.s = Math.floor(now / 1000); drawBossBar(); }
-  }
-  /** A snowball of mine reached the boss. */
-  function snowHitsBoss(p) {
-    if (!boss || !bossObj) return false;
-    const c = bossObj.position;
-    if (Math.hypot(p.x - c.x, p.z - c.z) > 3.2 || p.y < c.y || p.y > c.y + 7.5) return false;
-    bossHurt = 1;
-    if (Date.now() >= bossReady) { bossReady = Date.now() + 2500; send({ t: "bosshit", id: boss.id }); } // the server's 20s pause is the real limit
-    return true;
-  }
-  if (H.boss) setTimeout(() => { setBoss(H.boss, false); toast(`👹 ${H.boss.name} is in town! Throw snowballs (4) to fight it.`); }, 1600);
-
-  // ---------- messages from the server ----------
-  function onMessage(m) {
-    if (m.t === "s") { for (const [id, x, y, z, yaw, a] of m.p) { const o = others.get(id); if (o) { o.tx = x; o.ty = y; o.tz = z; o.tyaw = yaw; o.anim = a; } } return; }
-    if (m.t === "fix") { me.x = m.x; me.y = m.y; me.z = m.z; return; }
-    if (m.t === "bosshit") { bossReady = Date.now() + 20_000; toast(m.defeated ? "💀 You landed the final blow!" : `${m.crit ? "💥 Critical hit!" : "⚔️ Hit!"} You have ${m.entries} entr${m.entries === 1 ? "y" : "ies"}.`, m.crit || m.defeated ? "big" : ""); drawBossBar(); return; }
-    if (m.e === "boss") { if (!m.boss && boss && m.down) toast("💀 The boss is down! Winners are being drawn in Discord.", "big"); setBoss(m.boss, Boolean(m.boss) && !boss); return; }
-    if (m.e === "bosshp") { if (boss) { boss.hp = m.hp; bossHurt = 1; drawBossBar(); } if (m.crit && m.name !== me.name) toast(`💥 ${m.name} landed a critical hit!`); if (m.defeated) toast(`💀 ${m.name} took down the boss!`, "big"); return; }
-    if (m.t === "grabbed") { toast(m.text, "big"); audio.play("pop_2", 0.5, 1.4); if (crateObj) puff(crate.x, 1.5, crate.z); return; }
-    if (m.e === "crate") { if (!m.crate && crate && m.gone) toast("The supply crate is empty. Nice hunting, everyone!"); setCrate(m.crate, Boolean(m.crate)); return; }
-    if (m.e === "crategrab") { toast(`🎁 ${m.name} found the crate!`); return; }
-    if (m.t === "toast") { if (fish.state === "wait" && !fish.c) stopFishing(false); return toast(m.text); }
-    if (m.t === "cast") { fish.c = m.c; return; }
-    if (m.e === "crop") { cropEvent(m); return; }
-    if (m.t === "planted") { credits = m.credits; credEl.textContent = String(credits); return; }
-    if (m.t === "harvested") { garden.basket = m.basket; const C = CROP[m.c]; audio.play("leaf_scrunch_" + (1 + Math.floor(Math.random() * 3)), 0.5); toast(`${C?.icon ?? "🌱"} +1 ${C?.name ?? "crop"}`); return; }
-    if (m.t === "soldcrops") { garden.basket = {}; credits = m.credits; credEl.textContent = String(credits); audio.play("coin_collect", 0.5); toast(`Sold ${m.count} crops for ${m.total} credits!`, "gold"); closePanel(); return; }
-    if (m.t === "bite") { if (fish.state !== "wait") return; fish.state = "bite"; audio.play("splash_quick", 0.5); if (fish.bob) splash(fish.bob.position.x, fish.bob.position.z); bubble(me, "❗ Click!"); navigator.vibrate?.(80); return; }
-    if (m.t === "miss") { stopFishing(false); toast(m.text); return; }
-    if (m.t === "catch") { landed(m); return; }
-    if (m.t === "sold") { fishing.bag = []; credits = m.credits; credEl.textContent = String(credits); audio.play("coin_collect", 0.5); toast(`Sold ${m.count} for ${m.total} credits!`, "gold"); closePanel(); return; }
-    if (m.e === "cast") { if (others.has(m.id)) theirBob(m.id).position.set(m.x, W.waterY + 0.05, m.z); return; }
-    if (m.e === "bite") { const b = bobs.get(m.id); if (b) { b.userData.bite = 1.2; splash(b.position.x, b.position.z); } return; }
-    if (m.e === "uncast") { dropBob(m.id); return; }
-    if (m.e === "caught") { if (m.id !== me.id) { dropBob(m.id); const F = FISH[m.f]; if (F && ["rare", "epic", "legendary"].includes(F.tier)) toast(`${m.name} caught a ${F.name} ${F.icon}`, F.tier === "legendary" ? "gold" : ""); } return; }
-    if (m.t === "undo") return toast("That block can't go there.");
-    if (m.t === "stats") { quests = { ...quests, stats: m.stats }; drawQuests(); return; }
-    if (m.t === "quest") { quests.done[m.id] = Date.now(); credits = m.credits; credEl.textContent = String(credits); drawQuests(); toast(`✨ ${m.title}  +${m.pay} credits`, "gold"); audio.play("xylophone_chime_quick", 0.45, 1.1); return; }
-    if (m.t === "bought") { owned = new Set(m.owned); credits = m.credits; credEl.textContent = String(credits); toast("Bought! Pick it and press Wear it.", "gold"); audio.play("coin_collect", 0.4); if (wardrobeOpen) wardrobeRedraw?.(); return; }
-    if (m.e === "join") { addOther(m); updateOnline(); toast(`${m.name} walked into town`); return; }
-    if (m.e === "leave") { const o = others.get(m.id); if (o) { dropBob(m.id); o.C.dispose?.(); scene.remove(o.C.root); others.delete(m.id); updateOnline(); } return; }
-    if (m.e === "chat") return say(m.id, m.name, m.text);
-    if (m.e === "emote") { const o = m.id === me.id ? null : others.get(m.id); if (o) { o.C.emote = m.k; o.C.emoteT = 0; } return; }
-    if (m.e === "look") { const o = others.get(m.id); if (o) { o.look = m.look; o.C.setLook(m.look); } return; }
-    if (m.e === "snow") { throwFrom(m.x, m.y, m.z, m.vx, m.vy, m.vz, false, m.id); return; }
-    if (m.e === "splat") { const o = m.id === me.id ? me : others.get(m.id); if (o) { puff((o.x ?? 0), (o.y ?? 0) + 1.3, (o.z ?? 0)); audio.play("splat_quick", 0.4); if (m.id === me.id) toast(`${others.get(m.by)?.name ?? "Someone"} got you with a snowball!`); } return; }
-    if (m.e === "set") { setBlock(m.x, m.y, m.z, m.b); return; }
-    if (m.t === "buildfail") { autoBusy = false; toast(m.text); if (!panel.hidden && panel.querySelector(".ab")) autoPanel(); return; }
-    if (m.t === "built") { credits = m.credits; credEl.textContent = String(credits); return; }
-    if (m.e === "buildstart") { scaffoldOn(m.slot, m.id === me.id ? null : m.name); if (m.id === me.id) audio.play("bricks_crunchy", 0.35); return; }
-    if (m.e === "buildplan") {
-      for (const [x, y, z] of m.clear) setBlock(x, y, z, 0);
-      scaffoldResize(m.slot, m.size, m.name);
-      if (m.id === me.id) { lastBuild = m; closePanel(); toast(`🔨 Building "${m.name}"…`, "gold"); }
-      return;
-    }
-    if (m.e === "buildpart") { for (const [x, y, z, b] of m.blocks) setBlock(x, y, z, b); if (plots.get(m.slot)?.owner === me.id || Math.random() < 0.3) audio.play("bricks_place", 0.12, 0.9 + Math.random() * 0.3); return; }
-    if (m.e === "builddone") {
-      scaffoldOff(m.slot);
-      if (m.id === me.id) { autoBusy = false; if (m.name && lastBuild) { audio.play("vibraphone_level_complete", 0.4); buildCard(lastBuild); } }
-      else if (m.name) toast(`${plots.get(m.slot)?.name ?? "Someone"} built "${m.name}"`);
-      return;
-    }
-    if (m.e === "plot") { showPlot(m.slot, m.owner, m.name); if (m.owner === me.id) { myPlot = m.slot; toast("The plot is yours! Pick the Forge and start building.", "gold"); goPlot(); setTool("forge"); } return; }
-  }
-  function closed(code) {
-    const why = code === 4000 ? "You opened this town in another tab." : code === 4001 ? "You were away for a while." : "The connection dropped.";
-    const box = $("div", { class: "gone" }, $("b", { text: "Disconnected" }), $("p", { text: why }), $("button", { class: "btn", type: "button", text: "Rejoin", onclick: () => location.reload() }));
-    app.append(box);
-  }
-
-  // ---------- loop ----------
-  audio.preload(["pop_2", "whoosh_1", "splat_quick", "xylophone_chime_quick", "bricks_place", "crunch_quick", "coin_collect", "item_equip"]);
-  let last = performance.now();
-  const camPos = new T.Vector3(me.x, me.y + 6, me.z + 9);
-  function frame() {
-    requestAnimationFrame(frame);
-    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
-    moveMe(dt); scaffoldTick(dt);
-    me.C.root.position.set(me.x, me.y, me.z);
-    me.C.root.rotation.y += angle(me.C.root.rotation.y, me.yaw) * Math.min(1, dt * 14);
-    const mySpeed = Math.hypot(me.vx, me.vz);
-    animate(me.C, { speed: mySpeed, air: !me.ground, dt, now });
-    me.anim = !me.ground ? 3 : mySpeed > 5.5 ? 2 : mySpeed > 0.4 ? 1 : 0;
-    if (now - me.sendAt > 100) { me.sendAt = now; send({ t: "in", x: Math.round(me.x * 100) / 100, y: Math.round(me.y * 100) / 100, z: Math.round(me.z * 100) / 100, yaw: Math.round(me.yaw * 100) / 100, a: me.anim }); }
-    for (const o of others.values()) {
-      const k = Math.min(1, dt * 10), px = o.x, pz = o.z;
-      o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; o.z += (o.tz - o.z) * k;
-      o.C.root.position.set(o.x, o.y, o.z); o.C.root.rotation.y += angle(o.C.root.rotation.y, o.tyaw) * Math.min(1, dt * 10);
-      o.speed += (Math.hypot(o.x - px, o.z - pz) / Math.max(dt, 1e-3) - o.speed) * 0.25;
-      animate(o.C, { speed: o.speed, air: o.anim === 3, dt, now }); updatePet(o.C, dt, now);
-    }
-    updatePet(me.C, dt, now); fishTick(dt, now); mapTick(now); gardenTick(dt, now); ambience(now); crateTick(dt, now); bossTick(dt, now);
-    for (const C of [me.C, ...[...others.values()].map(o => o.C)]) if (C.bubble) { C.bubbleT -= dt; if (C.bubbleT <= 0) { C.root.remove(C.bubble); C.bubble = null; } }
-    // townsfolk look at you when you're close
-    nearNpc = null;
-    for (const n of npcs) {
-      const d = Math.hypot(n.x - me.x, n.z - me.z);
-      animate(n.C, { speed: 0, dt, now }); updatePet(n.C, dt, now);
-      if (d < 7) n.C.root.rotation.y += angle(n.C.root.rotation.y, Math.atan2(me.x - n.x, me.z - n.z)) * Math.min(1, dt * 4);
-      if (d < 3.6 && (!nearNpc || d < Math.hypot(nearNpc.x - me.x, nearNpc.z - me.z))) nearNpc = n;
-      n.mark.position.y = 3.15 + Math.sin(now * 0.004) * 0.1;
-    }
-    if (nearNpc && panel.hidden) { prompt.hidden = false; prompt.textContent = coarse ? `Tap ${nearNpc.name} to talk` : `Press F to talk to ${nearNpc.name}`; } else prompt.hidden = true;
-    // snowballs and puffs
-    for (let i = snowballs.length - 1; i >= 0; i--) {
-      const b = snowballs[i]; b.t += dt; b.vy -= 18 * dt; b.s.position.x += b.vx * dt; b.s.position.y += b.vy * dt; b.s.position.z += b.vz * dt;
-      const p = b.s.position; let done = p.y < groundAt(p.x, p.z, p.y) || b.t > 4 || solidAt(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z));
-      if (!done && b.mine && snowHitsBoss(p)) done = true;
-      if (!done && b.mine) for (const o of others.values()) if (Math.hypot(o.x - p.x, o.z - p.z) < 0.6 && p.y > o.y && p.y < o.y + 2.1) { send({ t: "hit", id: o.id }); done = true; break; }
-      if (done) { puff(p.x, Math.max(p.y, 0.2), p.z); scene.remove(b.s); snowballs.splice(i, 1); }
-    }
-    for (let i = puffs.length - 1; i >= 0; i--) { const f = puffs[i]; f.t += dt; f.v[1] -= 9 * dt; f.p.position.x += f.v[0] * dt; f.p.position.y += f.v[1] * dt; f.p.position.z += f.v[2] * dt; f.p.scale.setScalar(Math.max(0, 0.5 - f.t * 0.6)); if (f.t > 0.8) { scene.remove(f.p); puffs.splice(i, 1); } }
-    if (tool === "forge" || tool === "garden") aim();
-    // world bits
-    W.clouds.children.forEach((c, i) => { c.position.x += dt * (0.6 + (i % 3) * 0.2); if (c.position.x > 200) c.position.x = -200; });
-    // camera: behind you, over the shoulder
-    const tx = me.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist, ty = me.y + 1.6 + Math.sin(camPitch) * camDist, tz = me.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-    camPos.x += (tx - camPos.x) * Math.min(1, dt * 9); camPos.y += (ty - camPos.y) * Math.min(1, dt * 7); camPos.z += (tz - camPos.z) * Math.min(1, dt * 9);
-    camera.position.copy(camPos); camera.lookAt(me.x, me.y + 1.3, me.z);
-    wind.value = now / 1000; W.tick(now / 1000);
-    atmos.update(dt, me, post);
-    if (post) post.render(); else renderer.render(scene, camera);
-    if (snapQ) { snapQ = false; savePhoto(); }
-  }
-  const angle = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
-  requestAnimationFrame(frame);
-  setInterval(() => send({ t: "ping", c: Date.now() }), 15000);
-  return { onMessage, closed };
-}
-
 boot();

@@ -1,0 +1,62 @@
+// Fighting, gathering and crafting: every number both sides need. The server decides who got hurt, from this list.
+export const MATS = { wood: ["Wood", "#c98a4e"], stone: ["Stone", "#a2a9b4"], iron: ["Iron", "#d98e6a"], crystal: ["Crystal", "#5ff2d8"], gold: ["Gold", "#ffc93c"], slime: ["Goo", "#7ddc4a"], bone: ["Bone", "#efe6d0"] };
+export const MAT_MAX = 999;
+/** dmg per hit, gap in ms, range in meters. mag: shots before a reload. */
+export const TOOLS = {
+  pick: { name: "Pickaxe", model: "g_pick", dmg: 18, gap: 480, range: 3.4, melee: true, info: "Digs, chops and mines. Swings at monsters in a pinch." },
+  sword: { name: "Sword", model: "g_sword", dmg: 38, gap: 520, range: 3.6, melee: true, cost: { wood: 10, stone: 15 }, info: "Quick, close and it never runs dry." },
+  bow: { name: "Bow", model: "g_bow", dmg: 62, gap: 900, range: 90, speed: 55, drop: 12, mag: 1, load: 450, cost: { wood: 30, slime: 3 }, info: "Hits hard. Aim a little high." },
+  blaster: { name: "Blaster", model: "g_blaster", dmg: 17, gap: 150, range: 80, mag: 26, load: 1700, spread: 0.018, auto: true, cost: { iron: 12, crystal: 4 }, info: "Hold it down and keep it steady." },
+  scatter: { name: "Scatter", model: "g_scatter", dmg: 11, pellets: 9, gap: 820, range: 26, mag: 6, load: 2400, spread: 0.075, cost: { iron: 18, crystal: 6 }, info: "For when they're right there." },
+  longshot: { name: "Longshot", model: "g_longshot", dmg: 98, gap: 1350, range: 260, mag: 4, load: 2600, zoom: 0.28, cost: { iron: 24, crystal: 10, gold: 2 }, info: "One shot, far away. Hold aim to zoom." },
+  boomer: { name: "Boomer", model: "g_boomer", dmg: 66, splash: 4.2, gap: 1200, range: 120, speed: 34, drop: 9, mag: 3, load: 3000, cost: { iron: 30, crystal: 12, gold: 5, slime: 8 }, info: "Goes bang. Opens the ground up too." }
+};
+export const LEVELS = [["Common", "#a9b4c4", 1], ["Rare", "#4da3ff", 1.18], ["Epic", "#b06bff", 1.36], ["Golden", "#ffb52e", 1.58]];
+/** What the next level of a tool costs. */
+export const upCost = (id, lv) => ({ stone: 20 * lv, iron: 8 * lv + (id === "pick" ? 2 : 6), crystal: 4 * lv, ...(lv >= 2 ? { gold: 3 * (lv - 1) } : {}) });
+export const ITEMS = {
+  bandage: { name: "Bandage", model: "g_bandage", heal: 40, use: 1600, max: 15, make: 2, cost: { slime: 2, wood: 5 }, info: "40 health back." },
+  potion: { name: "Shield drink", model: "g_potion", shield: 50, use: 1700, max: 6, make: 1, cost: { crystal: 2, slime: 2 }, info: "50 shield." },
+  bomb: { name: "Boom barrel", model: "g_bomb", max: 10, make: 2, cost: { stone: 20, crystal: 1, wood: 6 }, info: "Throw it. Blows a big hole in the ground." },
+  torch: { name: "Torch", model: "g_torch", max: 40, make: 4, cost: { wood: 4 }, info: "Lights up a tunnel. Stays where you put it." },
+  board: { name: "Hoverboard", model: "hover", max: 1, make: 1, cost: { iron: 20, crystal: 10, gold: 3 }, info: "Yours for good. Press H to ride it anywhere." }
+};
+export const HP = 100, SHIELD = 100, RESPAWN_MS = 5000, REGEN_AFTER = 9000;
+/** Fort pieces: snapped to a grid, thrown up in a second, and they can take a beating. */
+export const CELL = 4, RISE = 3.2;
+export const PIECES = { wall: "Wall", floor: "Floor", ramp: "Ramp", roof: "Roof" };
+export const SORTS = { wood: { hp: 140, tint: "#d3a066" }, stone: { hp: 280, tint: "#aeb4be" }, iron: { hp: 460, tint: "#c3cbd8" } };
+export const PIECE_COST = 10, PIECE_MS = 45 * 60_000, PIECE_MAX = 600;
+export const pieceKey = p => `${p.k}:${p.x}:${p.y}:${p.z}:${p.r}`;
+/** Monsters. zone: where they live; they never leave it. */
+export const MOBS = {
+  slime: { name: "Goob", model: "m_slime", hp: 45, dmg: 6, speed: 3.2, sees: 15, reach: 1.7, gap: 1400, drop: { slime: [1, 3] }, credits: 1, tint: ["#7ddc4a", "#4ad9c8", "#c86bff", "#ff7fae"] },
+  mite: { name: "Rock mite", model: "m_mite", hp: 60, dmg: 8, speed: 4.6, sees: 17, reach: 1.8, gap: 1100, drop: { stone: [4, 9], iron: [1, 2] }, credits: 2, tint: ["#c26a3a", "#7a6cc8", "#4f8fa8"] },
+  bones: { name: "Bone guard", model: "m_bones", hp: 110, dmg: 14, speed: 4, sees: 20, reach: 2.4, gap: 1500, drop: { bone: [2, 4], iron: [1, 3] }, credits: 3, tint: ["#ffffff"] },
+  golem: { name: "The Old Guardian", model: "m_golem", hp: 900, dmg: 32, speed: 2.7, sees: 26, reach: 4, gap: 2100, drop: { gold: [5, 8], crystal: [8, 14] }, credits: 25, tint: ["#8fa0b8"], boss: true }
+};
+/** [monster, how many, x, z, y or null for the surface, how far they roam, only at night] */
+export const DENS = [
+  ["mite", 5, 262, 268, -10, 17], ["slime", 3, 262, 268, -10, 17], ["mite", 5, 222, 292, -21, 15], ["bones", 2, 222, 292, -21, 14], ["slime", 7, 256, -232, -19, 24], ["mite", 2, 256, -232, -19, 22], ["golem", 1, -380, 74, -11, 14], ["bones", 4, -380, 74, -11, 16], ["bones", 3, 346, -58, -15, 12], ["mite", 3, -92, -232, 12, 14], ["slime", 3, -92, -232, 12, 14],
+  ["slime", 5, 150, -130, null, 26, true], ["slime", 4, -150, 40, null, 24, true], ["bones", 4, -372, 70, null, 24, true], ["mite", 4, 330, 200, null, 24], ["slime", 4, 60, 130, null, 22, true], ["bones", 3, -80, -120, null, 22, true]
+];
+/** Where players may fight each other: x, z, how far. Below ground counts too when the room is listed. */
+export const BRAWL = [["Rusty Mesa", 316, 236, 62], ["Forgotten Ruins", -372, 70, 44]];
+export const brawlAt = (x, z) => BRAWL.find(b => Math.hypot(x - b[1], z - b[2]) < b[3]) ?? null;
+/** Ore: [what, x, z, y or null]. Baked spots in the caves, a few out on the rock. */
+export function oreSpots(rooms, rng, floorAt) {
+  const r = rng(4177), out = [], mix = { mine: ["iron", "iron", "stone", "gold"], pit: ["iron", "gold", "crystal", "iron"], glow: ["crystal", "crystal", "crystal", "iron"], vault: ["gold", "crystal"], hold: ["iron", "stone"], frost: ["crystal", "iron", "stone"], pocket: ["gold"], village: ["stone"] };
+  for (const q of rooms) { const n = { mine: 15, pit: 14, glow: 14, vault: 7, hold: 6, frost: 10, pocket: 3, village: 0 }[q.id] ?? 0; for (let i = 0; i < n; i++) { const a = r() * 6.283, d = 0.72 + r() * 0.16, x = q.x + Math.cos(a) * q.rx * d, z = q.z + Math.sin(a) * q.rz * d; out.push([mix[q.id][Math.floor(r() * mix[q.id].length)], Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(floorAt(x, z, q.y + 2.5) * 10) / 10]); } } return out;
+}
+export const ORE_HP = 4, ORE_MS = 8 * 60_000, TREE_MS = 6 * 60_000;
+/** Chests: good ones underground, plain ones up top. Each refills for you after 25 minutes. */
+export const CHESTS = [[-94, 136, -24], [-52, 170, -24], [-70, 128, -24], [272, 280, -10], [246, 262, -10], [214, 300, -21], [234, 284, -21], [-390, 84, -11], [-370, 88, -11], [-392, 64, -11], [268, -246, -19], [240, -220, -19], [274, -222, -19], [340, -64, -15], [354, -52, -15], [30, 78, -27], [-100, -238, 12], [-84, -226, 12], [-39, -265.4, null], [226, -26, null], [-376, 60, null], [320, 250.4, null], [380, -6, null], [-318, 338, null], [-226, 171, null], [-268, -96, null], [40, -200, null], [-150, 320, null], [180, 330, null], [140, -60, null]];
+export const CHEST_MS = 25 * 60_000;
+/** Postcards: one for each place, up top and down below. */
+export const CARDS = [["plaza", 6, 66.5, null], ["neon", 212, -36, null], ["acres", -222, 171, null], ["blossom", -276, -88, null], ["peak", -36, -258, null], ["grove", 238, -226, null], ["lake", 34, 206, null], ["boardwalk", -62, 384, null], ["ruins", -376, 66, null], ["mesa", 318, 249, null], ["harbor", 384, -8, null], ["light", -318, 328, null], ["lodge", -146, -198, null], ["village", -72, 160, -24], ["mine", 262, 262, -10], ["pit", 222, 298, -21], ["vault", -380, 84, -11], ["glow", 262, -238, -19], ["hold", 346, -54, -15], ["frost", -90, -238, 12]];
+export const canPay = (inv, cost) => Object.entries(cost).every(([k, n]) => (inv[k] ?? 0) >= n);
+export const pay = (inv, cost) => { for (const [k, n] of Object.entries(cost)) inv[k] = (inv[k] ?? 0) - n; };
+/** Every way a body can be posed, by number: this is what goes over the wire. */
+export const MOVES = ["idle", "move", "jump", "fall", "glide", "dive", "swim", "slide", "sit", "floor", "drive", "board", "zip", "wave", "cheer", "clap", "dance", "spin", "robotdance", "worm", "flex", "point", "laugh", "think", "pose", "bow", "five", "fish", "cast", "reel", "hammer", "sleep", "bed", "bath", "down", "crouch", "swing", "aim", "play", "drink", "kick"];
+export const CRITTERS = { butterfly: ["Butterfly", 2], beetle: ["Shiny beetle", 3], frog: ["Tree frog", 3], crab: ["Sand crab", 3], firefly: ["Firefly", 4], glowmoth: ["Glow moth", 5], snowbug: ["Snow bug", 4], goldbug: ["Golden scarab", 15] };
+export const SNACK_MS = 15_000;
