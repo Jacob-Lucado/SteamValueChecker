@@ -450,7 +450,7 @@ export function mountFps(host, { h, match, token, clock, onLeave }) {
     const own = new Map(marks.map(k => [k.id, [k.own, k.cap]])); marks = makeMarks(def.points, grp); showMarks();
     for (const k of marks) { const [o, c] = own.get(k.id) ?? [0, 0]; paintMark(k, o); k.cap = c; }
     const L = LIGHT[def.id] ?? LIGHT.town;
-    gfx.sky.set({ ...L.dome, sun: [L.sun[2] - SX / 2, L.sun[3], L.sun[4] - SZ / 2] }); gfx.grade.shaftC.value.copy(gfx.sky.u.sunC.value); scene.fog = new T.Fog(...L.fog); scene.environmentIntensity = L.env; motes.mesh.material.uniforms.col.value.set(L.motes ?? L.dome.sunColor).multiplyScalar(1.6);
+    gfx.sky.set({ ...L.dome, sun: [L.sun[2] - SX / 2, L.sun[3], L.sun[4] - SZ / 2] }); { const q = gfx.sky.u.sunC.value; gfx.grade.shaftC.value.set(q.r, q.g, q.b); } scene.fog = new T.Fog(...L.fog); scene.environmentIntensity = L.env; motes.mesh.material.uniforms.col.value.set(L.motes ?? L.dome.sunColor).multiplyScalar(1.6);
     hemi.color.setHex(L.hemi[0]); hemi.groundColor.setHex(L.hemi[1]); hemi.intensity = L.hemi[2] * 0.62;
     sun.color.setHex(L.sun[0]); sun.intensity = L.sun[1] * 1.75; sun.position.set(L.sun[2], L.sun[3], L.sun[4]);
   }

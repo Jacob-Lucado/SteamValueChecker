@@ -7,7 +7,8 @@ export const CHANGELOG = [
         "**The Loop:** a train that runs over the whole island with 11 stops. Hop off anywhere and glide down.",
         "**Things happen now:** meteor showers, a supply balloon, a giant called King Goob, and a golden hour where XP counts double.",
         "**Furnish your homestead:** 49 pieces, from sofas and pianos to fountains and launch pads, and most of them work. Neighbors can like your place.",
-        "**Deliveries and daily goals:** carry packages across the island against the clock, and pick up three new goals every day. There are 11 new quests too."
+        "**Deliveries and daily goals:** carry packages across the island against the clock, and pick up three new goals every day. There are 11 new quests too.",
+        "**Fixed:** looking toward the sun on the best picture setting could turn the screen black, here and in Voxel Strike. Trees between you and the camera thin out now, so they don't block the view."
     ] },
     { version: "2026.12.356", date: "2026-12-25", title: "Hometown: pick your character", items: [
         "**19 characters to play as,** from Rook, Vex, Kestrel and Juno to a pirate, a ninja, a yeti, a cactus and a golem with a fire inside. Five are free, the rest cost credits you earn on the island.",
