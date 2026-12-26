@@ -449,6 +449,7 @@ pre.logs { max-height: 220px; overflow: auto; font-size: 12px; white-space: pre-
 .card-link.unread { border-color: var(--accent); }
 .notice.news { display: flex; gap: 8px; align-items: center; padding-block: 4px; padding-right: 6px; }
 .notice.news a { flex: 1; min-width: 0; padding: 7px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .notice.news a { white-space: normal; line-height: 1.35; } }
 .news-x { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--muted); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
 .news-x:hover { background: var(--soft-2); color: var(--text); }
 :root[data-theme="light"] .notice a { color: #0f4fa6; }
