@@ -1,6 +1,6 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
-    { version: "2026.12.358", date: "2026-12-25", title: "Hometown everywhere, and Wildbound grows up", items: [
+    { version: "2026.12.358", date: "2026-12-25", title: "Hometown everywhere, and more to do in the Arcade", items: [
         "**Storm runs in pairs:** team up with a friend or an islander. You see your partner on the map with their health, and if one of you wins, you both do.",
         "**Watch the rest:** knocked out early? Stay and watch from behind whoever's left.",
         "**Pictures:** press P in Hometown, write a line and post it straight to Game Junkies, or save it.",
@@ -8,7 +8,8 @@ export const CHANGELOG = [
         "**On your Game Junkies page:** your level, storm runs won and race medals show up by themselves. First wins, gold medals and every tenth level go in your feed.",
         "**On your stream:** a new Hometown overlay follows your storm run, race time or level. Find it in the Overlay studio under Stream.",
         "**In Discord:** /together town now shows who's on the island, what's going on, the highest levels and the race records.",
-        "**Wildbound:** eight rivals to battle, critters that grow into a bigger form, rare golden ones, and a critter book that remembers everything you've caught. Each new kind pays credits for Hometown."
+        "**Wildbound:** eight rivals to battle, critters that grow into a bigger form, rare golden ones, and a critter book that remembers everything you've caught. Each new kind pays credits for Hometown.",
+        "**Blocklands:** tame a horse with apples or wheat and ride it, row a boat across the water, and craft a glider for the way down. Your wolves and horses come back with you now when you leave and return."
     ] },
     { version: "2026.12.357", date: "2026-12-25", title: "Hometown: storm runs, races, a train and 50 levels", items: [
         "**Storm runs:** sixteen drop in with a pickaxe each, the storm closes in, and one is left standing. Grab weapons off the ground, build cover and stay in the circle. Nobody on? Islanders fill the empty spots, so you can play any time.",

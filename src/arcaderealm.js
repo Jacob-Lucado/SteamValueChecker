@@ -42,7 +42,7 @@ async function save(W) {
 }
 // what we remember about someone between visits
 function keepPlayer(W, p) {
-  W.people[p.id] = { name: p.name, look: p.look, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(2), hp: p.hp, inv: p.inv, armor: p.armor, held: p.held, spawn: p.spawn ?? null, stats: p.stats };
+  W.people[p.id] = { name: p.name, look: p.look, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(2), hp: p.hp, inv: p.inv, armor: p.armor, held: p.held, spawn: p.spawn ?? null, stats: p.stats, pets: p.pets };
 }
 
 async function openWorld(key, persist) {
@@ -81,11 +81,21 @@ const emit = (W, ev) => W.events.push(ev);
 const live = W => [...W.players.values()].filter(p => p.sock && !p.dead);
 const lookOf = id => LOOKS[parseInt(createHash("sha1").update(String(id)).digest("hex").slice(0, 6), 16) % LOOKS.length];
 
+const PETS = 6; // how many animals one person can keep
+/** Your animals wait for you: they come back beside you when you do. */
+function callPets(W, p) {
+  for (const pet of p.pets) {
+    if ([...W.mobs.values()].some(m => m.pet === pet && m.state !== "dead")) continue;
+    const A = ANIMALS[pet.k], a = Math.random() * 6.28; let x = p.x + Math.cos(a) * 2, z = p.z + Math.sin(a) * 2; if (solid(W.world.get(Math.floor(x), Math.floor(p.y + 0.5), Math.floor(z)))) { x = p.x; z = p.z; }
+    const m = { id: W.seq++, type: pet.k, x, y: p.y + 0.2, z, vx: 0, vy: 0, vz: 0, yaw: a, hp: A.hp, max: A.hp, state: "walk", look: pet.look, ground: false, burn: 0, hitAt: 0, wanderAt: 0, wx: 0, wz: 0, fleeUntil: 0, tame: true, owner: p.id, pet };
+    W.mobs.set(m.id, m);
+  }
+}
 function player(W, u) {
   const was = W.people[u.id];
   const p = { id: u.id, name: u.name ?? was?.name ?? "Player", avatar: u.avatar ?? null, look: was?.look ?? lookOf(u.id), x: 0, y: 0, z: 0, yaw: was?.yaw ?? 0, pitch: 0,
     hp: Math.max(4, was?.hp ?? MAX_HP), inv: Array.isArray(was?.inv) ? was.inv.slice(0, SLOTS) : null, armor: was?.armor && typeof was.armor === "object" ? was.armor : {}, held: was?.held ?? 0, spawn: was?.spawn ?? null,
-    stats: { kills: 0, mined: 0, placed: 0, deaths: 0, ...(was?.stats ?? {}) }, sock: null, seen: 0, lastIn: 0, dead: false, deadUntil: 0, hurtAt: 0, atkAt: 0, eatAt: 0, act: null, actAt: 0, pend: [] };
+    stats: { kills: 0, mined: 0, placed: 0, deaths: 0, ...(was?.stats ?? {}) }, sock: null, seen: 0, lastIn: 0, dead: false, deadUntil: 0, hurtAt: 0, atkAt: 0, eatAt: 0, act: null, actAt: 0, pend: [], ride: null, pets: Array.isArray(was?.pets) ? was.pets.filter(q => ANIMALS[q?.k]?.tamable).slice(0, PETS).map(q => ({ k: q.k, look: Number(q.look) || 0 })) : [] };
   if (was && Number.isFinite(was.x)) Object.assign(p, { x: was.x, y: was.y, z: was.z });
   else {
     // new faces show up in a little circle around spawn, not all on the same block
@@ -296,11 +306,15 @@ function animalTick(W, m, now, dt) {
   const owner = m.tame ? W.players.get(m.owner) : null;
   if (m.tame && !owner?.sock) { W.mobs.delete(m.id); return; }
   if (!m.tame && ![...W.players.values()].some(p => p.sock && Math.hypot(p.x - m.x, p.z - m.z) < 80)) { W.mobs.delete(m.id); return; }
+  if (m.rider) {
+    // somebody's in the saddle: go where they go
+    const r = W.players.get(m.rider); if (r?.sock && !r.dead && r.ride === m.id) { m.x = r.x; m.y = r.y; m.z = r.z; m.yaw = r.yaw; m.vx = m.vy = m.vz = 0; return; } m.rider = null; if (r?.ride === m.id) r.ride = null;
+  }
   let speed = A.speed;
   if (owner) {
     // a good dog: stay close, and go after anything nasty near you
     let prey = null, pd = 9;
-    for (const o of W.mobs.values()) { if (o === m || o.state === "dead" || o.state === "rise" || MOBS[o.type]?.passive) continue; const d = Math.hypot(o.x - owner.x, o.z - owner.z); if (d < pd) { pd = d; prey = o; } }
+    if (A.fights) for (const o of W.mobs.values()) { if (o === m || o.state === "dead" || o.state === "rise" || MOBS[o.type]?.passive) continue; const d = Math.hypot(o.x - owner.x, o.z - owner.z); if (d < pd) { pd = d; prey = o; } }
     const goal = prey ?? owner, gx = goal.x - m.x, gz = goal.z - m.z, gd = Math.hypot(gx, gz) || 1;
     if (!prey && gd > 26) { m.x = owner.x + 1; m.y = owner.y + 0.5; m.z = owner.z + 1; m.vx = m.vz = 0; }
     if (prey ? gd > 1.2 : gd > 3) { m.wx = gx / gd; m.wz = gz / gd; speed = A.speed * (prey ? 3 : gd > 6 ? 3 : 1.8); } else { m.wx = m.wz = 0; }
@@ -464,7 +478,7 @@ function tick(W, now) {
 function snapshot(W, now) {
   return { t: "s", now, f: +dayFrac(W.t0, now).toFixed(5), day: W.day, blood: W.blood ? 1 : 0, wx: W.weather.kind,
     ps: [...W.players.values()].filter(p => p.sock).map(p => [p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.yaw.toFixed(2), +p.pitch.toFixed(2), p.hp, heldOf(p), p.act, p.actAt, p.dead ? 1 : 0, p.look]),
-    ms: [...W.mobs.values()].map(m => [m.id, m.type, +m.x.toFixed(2), +m.y.toFixed(2), +m.z.toFixed(2), +m.yaw.toFixed(2), Math.max(0, Math.ceil(m.hp)), m.max, m.tame && m.state !== "dead" ? "tame" : m.state, m.look, m.act, m.actAt, m.burn > 0 ? 1 : 0]),
+    ms: [...W.mobs.values()].map(m => [m.id, m.type, +m.x.toFixed(2), +m.y.toFixed(2), +m.z.toFixed(2), +m.yaw.toFixed(2), Math.max(0, Math.ceil(m.hp)), m.max, m.tame && m.state !== "dead" ? "tame" : m.state, m.look, m.act, m.actAt, m.burn > 0 ? 1 : 0, m.rider ?? 0]),
     ar: W.arrows.map(a => [a.id, +a.x.toFixed(2), +a.y.toFixed(2), +a.z.toFixed(2), +a.vx.toFixed(1), +a.vy.toFixed(1), +a.vz.toFixed(1)]) };
 }
 // what other people see in your hand
@@ -541,7 +555,7 @@ function damageMob(W, m, p, dmg, now, crit = false, from = p) {
   if (MOBS[m.type]?.passive) { m.fleeUntil = now + 4000; m.wx = dx / L; m.wz = dz / L; }
   emit(W, { e: "hit", id: m.id, dmg, by: p.id, crit });
   if (m.hp <= 0) {
-    m.state = "dead"; m.until = now + 1500;
+    m.state = "dead"; m.until = now + 1500; if (m.pet) { const o = W.players.get(m.owner); if (o) { o.pets = o.pets.filter(q => q !== m.pet); if (o.ride === m.id) o.ride = null; } m.rider = null; }
     if (!MOBS[m.type]?.passive) { p.stats.kills++; W.killLog.set(p.id, (W.killLog.get(p.id) ?? 0) + 1); } // animals don't count toward the monster prize
     emit(W, { e: "kill", id: m.id, by: p.id, type: m.type });
     if (m.type === "slime") for (let k = 0; k < 2; k++) { const S = MOBS.slimelet, add = { id: W.seq++, type: "slimelet", x: m.x + (k ? 0.4 : -0.4), y: m.y + 0.3, z: m.z, vx: 0, vy: 4, vz: 0, yaw: 0, hp: S.hp, max: S.hp, atkAt: now + 900, state: "walk", look: 0, ground: false, burn: 0, hitAt: 0, hopAt: now + 400 }; W.mobs.set(add.id, add); }
@@ -720,7 +734,7 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
       for (const g of W.tgs) g.base[user.id] ??= { ...p.stats };
       ws.send(JSON.stringify({ ...snapshot(W, Date.now()), t: "hello", you: p.id, seed: W.world.seed, classic: W.classic, spawn: W.spawn, edits: W.world.packEdits(), me: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, inv: p.inv, armor: p.armor, held: p.held, v: p.iv ?? 0, look: p.look, stats: p.stats, admin: p.admin, cheat: p.admin ? (p.cheat ?? {}) : {}, home: p.spawn ?? W.spawn },
         roster: [...W.players.values()].map(o => ({ id: o.id, name: o.name, look: o.look })) }));
-      emit(W, { e: "join", id: p.id, name: p.name, look: p.look });
+      p.ride = null; callPets(W, p); emit(W, { e: "join", id: p.id, name: p.name, look: p.look });
       ws.on("message", raw => {
         let d; try { d = JSON.parse(raw); } catch { return; }
         const now = Date.now(); p.seen = now;
@@ -730,7 +744,7 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
           const span = Math.max(0.05, (now - (p.lastIn || now - 100)) / 1000);
           // fast enough to sprint and fall, not fast enough to teleport
           const free = p.admin && (p.cheat?.fly || p.cheat?.noclip || (p.cheat?.speed ?? 1) > 1);
-          if (p.lastIn && !free && (Math.hypot(x - p.x, z - p.z) > PLAYER.sprint * 1.8 * span + 1.2 || Math.abs(y - p.y) > 45 * span + 1.5)) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });
+          if (p.lastIn && !free && (Math.hypot(x - p.x, z - p.z) > PLAYER.sprint * (p.ride ? 3.2 : [148, 149].includes(p.inv?.[p.held]?.id) ? 2.6 : 1.8) * span + 1.2 || Math.abs(y - p.y) > 45 * span + 1.5)) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });
           p.vx = (x - p.x) / span; p.vz = (z - p.z) / span; p.vy = (y - p.y) / span;
           p.x = x; p.y = y; p.z = z; p.yaw = Number(d.yaw) || 0; p.pitch = Number(d.pitch) || 0; p.lastIn = now;
           if (Number.isInteger(d.held) && d.held >= 0 && d.held < 9) p.held = d.held;
@@ -832,11 +846,17 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
         }
         if (d.t === "tame") {
           const m = W.mobs.get(Number(d.id)); const held = p.inv?.[p.held];
-          if (!m || p.dead || m.tame || !ANIMALS[m.type]?.tamable || m.state === "dead" || Math.hypot(m.x - p.x, m.z - p.z) > 5 || (held?.id !== 116 && held?.id !== 117)) return;
+          if (!m || p.dead || m.tame || !ANIMALS[m.type]?.tamable || m.state === "dead" || Math.hypot(m.x - p.x, m.z - p.z) > 5 || !ANIMALS[m.type].feeds.includes(held?.id)) return;
+          if (p.pets.length >= PETS) return send(p, { t: "note", text: `You already have ${PETS} animals. That's a full house.` });
           held.n--; if (held.n <= 0) p.inv[p.held] = null; W.dirty = true;
-          if (Math.random() < 0.65) { m.tame = true; m.owner = p.id; m.fleeUntil = 0; m.hp = m.max; emit(W, { e: "tame", id: m.id, by: p.id, name: p.name }); }
-          else emit(W, { e: "untamed", id: m.id, by: p.id });
+          if (Math.random() < 0.65) { m.tame = true; m.owner = p.id; m.fleeUntil = 0; m.hp = m.max; m.pet = { k: m.type, look: m.look }; p.pets.push(m.pet); emit(W, { e: "tame", id: m.id, by: p.id, name: p.name, k: m.type }); }
+          else emit(W, { e: "untamed", id: m.id, by: p.id, k: m.type });
           return;
+        }
+        if (d.t === "ride") {
+          const on = p.ride ? W.mobs.get(p.ride) : null; if (on) on.rider = null; if (p.ride) { p.ride = null; return; }
+          const m = W.mobs.get(Number(d.id)); if (!m || p.dead || !m.tame || m.owner !== p.id || m.rider || m.state === "dead" || !ANIMALS[m.type]?.rides || Math.hypot(m.x - p.x, m.z - p.z) > 5) return;
+          m.rider = p.id; p.ride = m.id; return;
         }
         if (d.t === "home") { if (!p.dead) { p.spawn = [p.x, p.y, p.z]; send(p, { t: "note", text: "Home set. You'll wake up here from now on." }); W.dirty = true; } return; }
         if (d.t === "chat" && String(d.text ?? "").trim().startsWith("/")) return command(W, p, String(d.text).replace(/\s+/g, " ").trim().slice(0, 140), now);

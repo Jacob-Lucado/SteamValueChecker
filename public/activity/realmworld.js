@@ -173,7 +173,10 @@ export const ITEMS = {
   144: { name: "Bone", tex: [4, 6] },
   145: { name: "Slimeball", tex: [5, 6] },
   146: { name: "String", tex: [6, 6] },
-  147: { name: "Blast Powder", tex: [7, 6] }
+  147: { name: "Blast Powder", tex: [7, 6] },
+  // hold these to use them: the boat floats you over water, the glider opens when you fall
+  148: { name: "Boat", icon: "boat", iconColor: "#c98a4b", stack: 1, boat: true, dmg: 1 },
+  149: { name: "Glider", icon: "glider", iconColor: "#ff8a5c", stack: 1, glider: true, dmg: 1 }
 };
 export const ARMOR_SLOTS = ["head", "chest", "legs", "feet"];
 export const STACK = 64;
@@ -233,6 +236,8 @@ export const RECIPES = [
   { out: [136, 1], need: [[126, 4]] },
   { out: ["w", 1, "21", "epic"], need: [[126, 3], [103, 2], [100, 1]] },
   { out: [143, 1], need: [[100, 3], [146, 2]] },
+  { out: [148, 1], need: [[B.PLANKS, 6], [100, 2]] },
+  { out: [149, 1], need: [[100, 4], [120, 5]] },
   { out: [123, 1], need: [[100, 3], [146, 3]] },
   { out: [B.TNT, 1], need: [[147, 4], [B.SAND, 4]] },
   { out: [B.STONE_BRICK, 4], need: [[B.STONE, 4]] },
@@ -294,7 +299,9 @@ export const ANIMALS = {
   sheep: { name: "Sheep", hp: 8, speed: 1.1, w: 0.9, h: 1.3, drops: [[120, 1, 3, 1], [116, 1, 2, 0.8]] },
   chicken: { name: "Chicken", hp: 4, speed: 1.3, w: 0.5, h: 0.7, drops: [[116, 1, 1, 1], [118, 1, 2, 0.5]] },
   // give a wolf some meat and it's yours: it follows you and bites whatever's after you
-  wolf: { name: "Wolf", hp: 16, speed: 1.6, w: 0.6, h: 0.85, drops: [[144, 0, 2, 0.6]], tamable: true, wild: ["forest", "tundra", "plains", "cherry"] }
+  wolf: { name: "Wolf", hp: 16, speed: 1.6, w: 0.6, h: 0.85, drops: [[144, 0, 2, 0.6]], tamable: true, feeds: [116, 117], fights: true, wild: ["forest", "tundra", "plains", "cherry"] },
+  // apples or wheat win a horse over; then climb on
+  horse: { name: "Horse", hp: 24, speed: 1.5, w: 0.9, h: 1.7, drops: [[116, 1, 2, 0.6]], tamable: true, feeds: [137, 107], rides: true, wild: ["plains", "savanna", "desert", "cherry"] }
 };
 // villagers live in villages and trade rubies (they're never spawned out in the wild)
 export const PEOPLE = { villager: { name: "Villager", hp: 20, speed: 0.9, w: 0.6, h: 1.85, drops: [], villager: true } };
