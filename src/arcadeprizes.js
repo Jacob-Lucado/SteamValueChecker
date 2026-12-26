@@ -4,6 +4,7 @@
 // player who reaches a number of Arcade wins after the prize was posted, "runner" to the week's farthest Relic Rush run,
 // "strike" to the week's most Voxel Strike eliminations, "crypt" to the deepest Crypt Crawl run and "realm" to the most
 // monsters slain in Blocklands. Keys are encrypted and only shown to the winner.
+import { createDaily } from "./arcadedaily.js";
 import { levelFromXp } from "./communitystore.js";
 import { UserError } from "./errors.js";
 
@@ -95,6 +96,7 @@ export function arcadeRewardStore({ run, get, all }) {
 export function createArcadeRewards({ db, vault = null, dm = null, announce = null, playUrl = null, publicUrl = null, guildName = () => null, serverXp = null, now = () => Date.now(), log = () => {} }) {
     const base = publicUrl ? String(publicUrl).replace(/\/$/, "") : null;
     const day = t => new Date(t).toISOString().slice(0, 10);
+    const daily = createDaily({ db, now });
     const level = user => { const row = db.arcadeXp(user); const L = levelFromXp(row?.xp ?? 0); return { xp: row?.xp ?? 0, level: L.level, into: L.into, need: L.need, games: row?.games ?? 0, wins: row?.wins ?? 0 }; };
 
     function tell(prize) {
@@ -153,6 +155,7 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
             } catch (e) { log(`arcade xp: ${e.message}`); continue; }
             const after = level(p.id);
             out.players[p.id] = { xp, firstToday, level: after.level, into: after.into, need: after.need, leveled: after.level > before.level };
+            try { const d = daily.played(p.id, { game, score: p.score, won, dist: p.dist, kills: p.kills, rooms: p.rooms, wins: p.wins }); if (d) out.players[p.id].daily = d; } catch (e) { log(`arcade daily: ${e.message}`); }
             if (guildId && serverXp) Promise.resolve(serverXp(guildId, p.id, Math.round(xp / 2))).catch(() => {});
         }
         if (guildId) {
@@ -244,5 +247,5 @@ export function createArcadeRewards({ db, vault = null, dm = null, announce = nu
     /** What the Activity shows: this server's open prizes (no keys). */
     const showcase = guildId => (guildId ? db.arcadePrizes(guildId, ["open"]).map(p => ({ title: p.title, rule: p.rule, target: p.target, endsAt: p.ends_at, leader: leader(p) })) : []);
 
-    return { onFinish, tick, add, shelf, remove, mine, reveal, showcase, level, standings };
+    return { daily: daily.view, onFinish, tick, add, shelf, remove, mine, reveal, showcase, level, standings };
 }

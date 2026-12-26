@@ -20,6 +20,7 @@ Make things happen by themselves. An Action has something that starts it and a l
 - **Time:** every few minutes, or when a countdown ends
 - **Games:** a game or program opens or closes
 - **OBS:** when the scene changes
+- **Hometown:** you drop into a storm run, win it, go out, win gold in a race, or climb ten levels
 
 ## What it can do
 
@@ -44,12 +45,17 @@ Make things happen by themselves. An Action has something that starts it and a l
 | `%specs%` | Your graphics card, processor and memory |
 | `%fps%` and `%playtime%` | Your FPS, and how long you've been in the game |
 | `%gpu%`, `%cpu%`, `%ram%` and `%temp%` | What's in your PC, and how warm the graphics card is |
+| `%town%` | How you're doing in [Hometown](https://steamvaluechecker.com/town): your level, your wins, or the storm run you're in |
+| `%townlevel%`, `%townwins%` and `%townplace%` | Just the level, the wins, or where you are on the island |
+| `%news%` | What just happened, for the Hometown triggers |
 | `%counter:Deaths%` | A counter's number |
 | `%timer:Break%` | A timer's time |
 
 The FPS and PC words come from [Lucado Booster](https://steamvaluechecker.com/booster) 1.5 or newer, open on the same PC. It also fills in `%game%` for any launcher, and lets **A game or program opens** work for every game when you leave it blank. Nothing to connect. Try the ready-made **!specs**, **!fps** and **Say what I'm playing**.
 
 If you use these, leave the `!specs and !game` switch in Lucado Booster off, or chat gets two answers.
+
+The Hometown words and triggers need Streamify 2.10 or newer, signed in, with **Upload song info** on under Settings → Output. Try the ready-made **!town**, **Hometown news** and **Storm run music**.
 
 ## Connect OBS
 

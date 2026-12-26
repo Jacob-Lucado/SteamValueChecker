@@ -582,6 +582,7 @@ export function createArcade({ db = null, loadFacts, pool = ARCADE_POOL, now = (
             turn: r.phase === "table" && r.tg ? TURN_GAMES[r.tg.kind].view(r.tg, me) : null,
             results: r.phase === "results" && r.last ? { game: r.last.game, note: r.last.note ?? null, ranked: r.last.ranked, mine: r.last.rewards?.players?.[me] ?? null, prizes: r.last.rewards?.prizes ?? [] } : null,
             level: rewards && !String(me).startsWith("bot:") ? rewards.level(me) : null,
+            daily: (r.phase === "lobby" || r.phase === "results") && !String(me).startsWith("bot:") ? rewards?.daily?.(me) ?? null : null,
             prizes: r.phase === "lobby" || r.phase === "results" ? (rewards?.showcase(r.guildId) ?? []) : [],
             you: mine ? { answer: mine.answer === null ? null : fmtAns(mine) ?? mine.answer, raw: mine.answer, gained: open && !TEXTISH.has(q?.kind) ? null : mine.gained, guesses: mine.guesses } : null
         };

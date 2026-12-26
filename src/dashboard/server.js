@@ -1001,7 +1001,13 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     };
     // Streamify's online side (the desktop music app's API and its public pages)
     const streamifyPage = createStreamifyPage({ db, now });
-    const streamifyApi = createStreamifyApi({ page: streamifyPage, db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin, square, tickets, shareMusic: (id, body) => junkies.shareFromApp(id, "music", body) });
+    // Hometown for Streamify: how they're doing, and what they just pulled off, handed out once
+    const townFeats = new Map(), townForApp = id => {
+        const live = town?.liveFor(id) ?? null, c = town?.cardOf(id) ?? null, feats = townFeats.get(id) ?? []; townFeats.delete(id); if (!c && !live) return null;
+        return { on: Boolean(live), level: live?.level ?? c?.level ?? 1, rank: live?.rank ?? c?.rank ?? "", wins: live?.wins ?? c?.wins ?? 0, runs: c?.runs ?? 0, best: c?.best ?? 0, place: live?.place ?? "", event: live?.event ?? "", race: live?.race?.name ?? "",
+            run: live?.run ? { drop: live.run.lobby !== undefined, left: live.run.left ?? 0, of: live.run.of ?? 0, kills: live.run.kills ?? 0, over: Boolean(live.run.over) } : null, feats: feats.filter(f => now() - f.at < 60_000) };
+    };
+    const streamifyApi = createStreamifyApi({ townOf: townForApp, page: streamifyPage, db, readJson, send, json, clientIp, limiter: streamifyLimit, now, publicDir: PUBLIC_DIR, origin, square, tickets, shareMusic: (id, body) => junkies.shareFromApp(id, "music", body) });
     const shortLinks = createShortLinks({ db, session, send, origin, shortUrl: config.shortUrl ?? null, limiter: shortLinkLimit, clientIp, ownerId: config.ownerId, now });
     // ----- Hometown: who may walk into a server's town (members of that server, where the bot is too) -----
     let town = null;
@@ -2391,6 +2397,19 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
                 return json(res, 200, { gifts: await giftRows(gid, uid) });
             }
 
+            if (key === "POST /api/grabber/haul") {
+                // "Look what I picked up": a Game Junkies post from the extension. Only names come in, and only names that match a real game go out.
+                const m = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? "")), uid = m ? db.grabberUserForToken(m[1]) : null;
+                if (!uid) throw new HttpError(401, "That link code is not valid. Make a new one with /me library grabber.");
+                if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) throw new HttpError(400, "Bad request.");
+                cooldown(uid, "grabbercompare");
+                const body = await readJson(req, 8_000), titles = [...new Set((Array.isArray(body.titles) ? body.titles : []).map(t => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean))].slice(0, 40);
+                if (!titles.length) throw new HttpError(400, "Pick at least one game.");
+                const hits = (await itad.lookupTitles(titles)).filter(r => r.id), seen = new Set(), games = hits.filter(r => !seen.has(r.id) && seen.add(r.id)); if (!games.length) throw new HttpError(400, "None of those matched a game we know.");
+                const [prices, apps] = await Promise.all([itad.getPrices(games.map(g => g.id), "US"), itad.steamAppIds(games.map(g => g.id))]); let worth = 0; const list = games.map(g => { const s = summarize(prices.get(g.id)); worth += Number(s.msrp) || 0; return { t: g.matched ?? g.title, p: Number(s.msrp) || 0, app: apps.get(g.id) ?? null }; }).sort((a, b) => b.p - a.p);
+                return json(res, 200, junkies.shareFromApp(uid, "haul", { text: body.text, store: body.store, worth, list }));
+            }
+
             if (key === "POST /api/grabber/compare") {
                 // The extension's cross-store card, used on other shops' pages: prices for games found by title, in every store we track.
                 const m = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""));
@@ -2542,7 +2561,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     } : null;
     const songFor = id => { const n = streamifyApi.npFor(id); return (n?.on && n.playing && n.title && n.artist !== "Live radio" ? n : null) ?? liveNow?.song?.(id) ?? null; };
     town = attachTown(server, { songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
-        onFeat: (id, ref, data) => { if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
+        onFeat: (id, ref, data) => { if (db.streamifyLink?.(id)) { if (townFeats.size > 2000) townFeats.clear(); townFeats.set(String(id), [...(townFeats.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
 
     return {
         server,

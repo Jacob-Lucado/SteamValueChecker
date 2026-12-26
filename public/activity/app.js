@@ -225,7 +225,15 @@ function lobby(v) {
         v.prizes?.length ? h("div", { class: "prizebar" }, h("b", { text: "🏆 Up for grabs" }), ...v.prizes.map(p => h("span", { class: "chip", text: `${p.title} · ${PRIZE_FOR(p)}` }))) : null,
         chips, list, h("div", { class: "startbar" }, h("div", { class: "picked" }, cover(v.game, now, "mini"), h("b", { text: now.name })), rounds, start),
         host ? h("p", { class: "hint", text: "Everyone in the voice channel can join by opening the Activity." }) : null),
-      h("div", { class: "side" }, racesPanel(), hotelCard(), playersPanel(v), board)));
+      h("div", { class: "side" }, dailyPanel(v, host ? pick : null), racesPanel(), townCard(), hotelCard(), playersPanel(v), board)));
+}
+
+// ---------- today's three: the day's small jobs, and what they pay ----------
+function dailyPanel(v, tap) {
+  const d = v.daily; if (!d) return null; const left = Math.max(0, d.ends - serverNow()), hrs = Math.floor(left / 3600000), all = d.jobs.every(j => j.done);
+  return h("section", { class: "daily" }, h("div", { class: "dhead" }, h("h3", { text: "Today's three" }), d.streak ? h("span", { class: "chip", title: `Your best is ${d.best}`, text: `🔥 ${d.streak} day${d.streak === 1 ? "" : "s"}` }) : null),
+    h("ul", {}, d.jobs.map(j => h("li", { class: j.done ? "done" : "" }, h("i", { text: j.done ? "✓" : "" }), h("div", {}, j.game && tap && !j.done ? h("button", { type: "button", text: j.text, onclick: () => tap(j.game) }) : h("span", { text: j.text }), j.n > 1 && !j.done ? h("span", { class: "dbar" }, h("u", { style: { width: Math.round(100 * Math.min(1, j.p / j.n)) + "%" } })) : null), h("small", { text: j.done ? "Done" : j.n > 1 && j.p ? `${j.p.toLocaleString("en-US")} of ${j.n.toLocaleString("en-US")}` : `+${d.pay}` })))),
+    h("p", { text: all ? `All done. New ones in ${hrs ? `${hrs}\u00a0h` : "under an hour"}.` : `Finish all three for ${d.full} more. Credits are for Hometown, and new jobs come in ${hrs ? `${hrs}\u00a0h` : "under an hour"}.` }));
 }
 
 // ---------- prize races: who's ahead for each prize this server has up, live ----------
@@ -252,6 +260,12 @@ function racesPanel(only = null) {
   const list = only ? races.filter(p => p.game === only || (!p.game && only !== "realm")) : races;
   if (!list.length) return null;
   return h("section", { class: "races" }, h("h3", { text: "🏆 Prize races" }), ...list.map(p => raceCard(p)));
+}
+
+// ---------- Hometown: the server's 3D island. It's its own page, so Discord opens it in the browser ----------
+function townCard() {
+  if (!guild) return null; const url = `${location.hostname.endsWith("discordsays.com") ? "https://steamvaluechecker.com" : location.origin}/town/${guild}`;
+  return h("section", { class: "towncard" }, h("h3", { text: "Hometown" }), h("p", { text: "This server's own 3D island. Build a home, race, or drop into a storm run. It opens in your browser." }), h("button", { class: "btn", text: "🏝️ Drop in", onclick: () => (window.__svcOpenLink ? window.__svcOpenLink(url) : open(url, "_blank", "noopener")) }));
 }
 
 // ---------- Lucado Hotel: the server's hangout, opened over the Arcade ----------
@@ -507,6 +521,7 @@ function results(v) {
     alone ? h("div", { class: "solo" }, avatar(a, 96), h("b", { text: a.score.toLocaleString("en-US") + " pts" })) : h("div", { class: "podium" }, pod(b, 2), pod(a, 1), pod(c, 3)),
     ...(v.results?.prizes || []).map(p => h("div", { class: "prizewin" }, `🏆 ${p.winner} won `, h("b", { text: p.title }), "! The key is waiting on their dashboard.")),
     (() => { if (racesFor !== tag) { racesFor = tag; setTimeout(loadRaces, 1500); } const game = { runner: "runner", derby: "derby", gp: "gp", stick: "stick", fps: "fps", crypt: "crypt", realm: "realm" }[v.results?.game] ?? null; const panel = racesPanel(game); return panel ? h("div", { class: "results-races" }, panel) : null; })(),
+    v.results?.mine?.daily ? h("div", { class: "prizewin dailywin" }, h("b", { text: v.results.mine.daily.all ? `Today's three, all done! ` : "Done: " }), v.results.mine.daily.all ? `${v.results.mine.daily.streak} day${v.results.mine.daily.streak === 1 ? "" : "s"} in a row. ` : `${v.results.mine.daily.got.join(", ")}. `, `+${v.results.mine.daily.credits} Hometown credits`) : null,
     v.results?.mine ? h("div", { class: "xpgain" }, h("strong", { text: `+${v.results.mine.xp} XP` }), v.results.mine.firstToday ? h("span", { class: "chip", text: "First game today +50" }) : null,
       h("span", { class: "lvl big" }, h("b", { text: `LV ${v.results.mine.level}` }), h("span", { class: "lvlbar" }, h("i", { style: { width: Math.round(100 * v.results.mine.into / v.results.mine.need) + "%" } }))),
       v.results.mine.leveled ? h("span", { class: "levelup", text: "LEVEL UP!" }) : null) : null,

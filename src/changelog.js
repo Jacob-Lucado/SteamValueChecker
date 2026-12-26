@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.359", date: "2026-12-26", title: "Today's three, and your apps talk to each other", items: [
+        "**Arcade, Today's three:** three small jobs every day. Each pays credits for Hometown, and finishing all three keeps a streak going that pays more.",
+        "**Hometown in the Arcade:** the lobby has a button to drop into your server's island.",
+        "**Streamify 2.10:** chat can ask !town, and winning a storm run can switch your scene, play a sound or change the music.",
+        "**Lucado Booster 1.9:** sessions remember the songs you played to and the frame rate during each one, the overlay can show the song, and the Sessions page starts with your week.",
+        "**FanaticalGrabber 2.19:** post a haul of new games to your Game Junkies page, and find the games you have two keys for.",
+        "**Game Junkies:** session cards show what you played to, and hauls get their own card."
+    ] },
     { version: "2026.12.358", date: "2026-12-25", title: "Hometown everywhere, and more to do in the Arcade", items: [
         "**Storm runs in pairs:** team up with a friend or an islander. You see your partner on the map with their health, and if one of you wins, you both do.",
         "**Watch the rest:** knocked out early? Stay and watch from behind whoever's left.",

@@ -28,7 +28,7 @@ const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&
 export const requestView = (r, uuid) => ({ queueid: r.id, uuid, trackid: r.trackid ?? "", artist: r.artist, title: r.title, length: r.length ?? "", requester: r.requester ?? "",
     albumcover: r.albumcover ?? "", playerType: r.player ?? "", streamId: r.stream_id ?? "" });
 
-export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter, square = null, tickets = null, page = null, now = () => Date.now(), publicDir, twitchClientId = process.env.TWITCH_CLIENT_ID ?? "", fetchImpl = globalThis.fetch, origin = "https://steamvaluechecker.com", shareMusic = null }) {
+export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter, square = null, tickets = null, page = null, now = () => Date.now(), publicDir, twitchClientId = process.env.TWITCH_CLIENT_ID ?? "", fetchImpl = globalThis.fetch, origin = "https://steamvaluechecker.com", townOf = null, shareMusic = null }) {
     // Short-lived access tokens handed out by /auth. Memory only: after a restart the app gets a 401 and signs in again by itself.
     const access = new Map();
     // sign-ins have their own allowance, so a burst of them can't use up the one song updates rely on
@@ -579,7 +579,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
             case "POST /webrequests/take": { // the app asks for new requests from the web request page every few seconds
                 const a = who(req);
                 // "page" asks the app to share its queue and songs, and "soon" to look again in a second or two because someone has the page open
-                const open = db.getMeta?.(`sfyreq:${a.userId}`) === "1", more = { page: open, soon: (page?.watching(a.userId) ?? 0) > 0, taps: page?.takeTaps(a.userId) ?? [], path: `/streamify/request/${a.uuid}` };
+                const open = db.getMeta?.(`sfyreq:${a.userId}`) === "1", more = { page: open, soon: (page?.watching(a.userId) ?? 0) > 0, taps: page?.takeTaps(a.userId) ?? [], path: `/streamify/request/${a.uuid}`, town: townOf?.(a.userId) ?? null };
                 if (!open) { ok(res, { requests: [], ...more }); return true; }
                 ok(res, { requests: db.takeWebRequests(a.userId, 5).map(r => ({ id: r.id, track: r.track, requester: r.by_name })), ...more }); return true;
             }
