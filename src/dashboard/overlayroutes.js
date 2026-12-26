@@ -13,7 +13,7 @@ import { upcomingSales, salesBefore } from "../salescal.js";
 import { isDlc } from "../freemenu.js";
 import { want as wantTwitch, since as twitchSince, currentSeq as twitchSeq, onEvent as onTwitchEvent, record as recordTwitch } from "../twitchevents.js";
 
-export function createOverlayRoutes({ db, rest, itad, now, remember, session, streamAccess, mayStream, clientIp, overlayLimit, origin, botGuilds, guildList, nowPlaying }) {
+export function createOverlayRoutes({ db, rest, itad, now, remember, session, streamAccess, mayStream, clientIp, overlayLimit, origin, botGuilds, guildList, nowPlaying, townLive = () => null }) {
     // Studio overlays: when each link was last opened (so the studio can say "connected"), and the live feed the alerts overlay reads.
     // The feed is worked out from member and boost counts every time an overlay asks, so nothing runs while nobody is streaming.
     const ovSeen = new Map(), ovFeed = new Map(), ovTest = new Map(), ovPolls = new Map();
@@ -81,6 +81,8 @@ export function createOverlayRoutes({ db, rest, itad, now, remember, session, st
                     if (b) { fight = { on: true, name: b.name, hp: Math.max(0, b.hp), max: b.max, hits: b.hits ?? 0, title: g.title, endsAt: g.ends_at, prizes: db.listKeys(g.id).length, fighters: db.countEntries(g.id) }; break; }
                 }
                 data = fight ?? { on: false, server: Boolean(o.guild_id) };
+            } else if (o.kind === "hometown") {
+                data = townLive(o.user_id) ?? { off: true };
             } else if (o.kind === "uptime") {
                 const live = db.streamLiveFor?.(o.user_id);
                 data = live ? { live: true, started: live.started, title: live.title ?? "", game: live.game ?? "" } : { live: false };

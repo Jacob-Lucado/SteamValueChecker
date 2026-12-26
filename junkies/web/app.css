@@ -300,3 +300,6 @@ html:has(body.gj) { scrollbar-gutter: auto; } body:has(#gj-wall) .gj-top { backg
 .gj-slow { font: 500 14px var(--font-body, inherit); opacity: .75; }
 @media (prefers-reduced-motion: reduce) { .gj-load i { animation: none; } }
 @media (pointer: coarse) { .gj-foot a { padding: 8px 2px; } }
+
+/* Hometown on somebody's page */
+.gj-townt { display: flex; gap: 14px; align-items: flex-end; color: inherit; text-decoration: none; } .gj-townt img { width: 92px; height: 108px; object-fit: cover; object-position: top; border-radius: 10px; flex: none; } .gj-townt > div { flex: 1; min-width: 0; } .gj-townt h2 { margin: 0 0 4px; } .gj-townt b { display: block; font-size: 1.25em; line-height: 1.15; } .gj-townt small { display: block; margin-bottom: 6px; } .gj-town .gj-dl { margin-top: 12px; } .gj-medals { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0 0; }

@@ -68,6 +68,14 @@ export const SPECIES = {
 };
 export const SPECIES_LIST = Object.keys(SPECIES);
 export const STARTERS = ["snapjaw", "bulbub", "capling"];
+/** From this level a critter is all grown up: a new name, a bigger body and better numbers. */
+export const GROWN = 16;
+const ADULT = { snapjaw: "Infernaw", bulbub: "Bulbarge", capling: "Capsworn", thornjaw: "Briarmaw", frostjaw: "Glaciermaw", voltbulb: "Stormbulb", emberbulb: "Kilnbulb", gnashra: "Gnashadon", rimegnash: "Frostadon", tidecap: "Tsunacap", zapcap: "Boltcrown", rimecap: "Blizzcap", mossbark: "Eldermoss", tidebark: "Reefbark", cinderbark: "Pyrebark", crystbark: "Prismbark" };
+export const adultOf = sp => ADULT[sp] ?? SPECIES[sp].name;
+/** What a critter goes by at its level. */
+export const nameAt = (sp, lv) => (lv >= GROWN ? adultOf(sp) : SPECIES[sp].name);
+/** One wild critter in this many is golden. */
+export const GOLD_ODDS = 32;
 export const MAX_TEAM = 3, MAX_LEVEL = 40;
 
 /** the moves a critter knows at a level: up to four, newest first in mind but listed in learn order */
@@ -79,8 +87,8 @@ export function movesAt(sp, lv) {
 export const learnsAt = (sp, lv) => movesAt(sp, lv).filter(m => !movesAt(sp, lv - 1).includes(m));
 
 export function stats(sp, lv) {
-  const S = SPECIES[sp];
-  return { hp: Math.floor((S.hp * 2 * lv) / 100) + lv + 12, atk: Math.floor((S.atk * 2 * lv) / 100) + 6, def: Math.floor((S.def * 2 * lv) / 100) + 6, spd: Math.floor((S.spd * 2 * lv) / 100) + 6 };
+  const S = SPECIES[sp], k = lv >= GROWN ? 1.14 : 1, n = v => Math.floor((v * 2 * lv * k) / 100) + 6;
+  return { hp: n(S.hp) + lv + 6, atk: n(S.atk), def: n(S.def), spd: n(S.spd) };
 }
 /** a fresh critter, full health */
 export function critter(sp, lv, nick) { const st = stats(sp, lv); return { s: sp, lv, xp: 0, hp: st.hp, nick: nick ?? null }; }
@@ -98,7 +106,7 @@ export function damage(a, b, mv, rand) {
   const base = (((2 * a.c.lv) / 5 + 2) * M.power * (atk / def)) / 50 + 2;
   return { dmg: Math.max(1, Math.floor(base * stab * mult * crit * (0.85 + rand() * 0.15))), mult, crit: crit > 1 };
 }
-const nameOf = f => f.c.nick || SPECIES[f.c.s].name;
+const nameOf = f => f.c.nick || nameAt(f.c.s, f.c.lv);
 /** One fighter uses a move on the other. Returns lines of text and what happened, and changes hp and stages. */
 export function useMove(a, b, mv, rand, foeWord = "the foe") {
   const M = MOVES[mv], out = { lines: [`${nameOf(a)} used ${M.name}!`], hit: false, dmg: 0, mult: 1, fainted: false };
@@ -401,10 +409,39 @@ function makeCave(id, seed, w, h, opts) {
 }
 
 /** the whole world: the overworld plus every area you can walk into */
+// Trainers standing about the world who'd like a battle: [name, look, voice, where, team of [critter, level], what they say]
+export const RIVALS = [
+  ["Tess", "peasant", "karen", "meadow", [["zapcap", 6], ["capling", 7]], "I've been practicing all morning. Got a minute?"],
+  ["Corin", "rogue", "sean", "lake", [["bulbub", 8], ["tidecap", 9]], "The lake raised me. Let's see what raised you."],
+  ["Hazel", "wizard", "meghan", "forest", [["mossbark", 11], ["thornjaw", 11], ["capling", 12]], "These woods don't like strangers. Neither do my critters."],
+  ["Brock Snow", "knight", "ian", "snow", [["rimecap", 12], ["frostjaw", 13]], "Cold hands, warm heart, mean Frostjaw."],
+  ["Ginny", "peasant", "meghan", "crag", [["voltbulb", 14], ["snapjaw", 14], ["gnashra", 15]], "Mind the edge. And mind Gnashra."],
+  ["Sahir", "wizard", "sean", "dunes", [["emberbulb", 15], ["cinderbark", 16]], "Out here the sun does half the work for me."],
+  ["Mordy", "rogue", "ian", "blight", [["gnashra", 16], ["rimegnash", 17], ["emberbulb", 17]], "You walked in here on purpose? I like you already."],
+  ["Champion Vale", "knight", "sean", "far", [["tidebark", 19], ["crystbark", 20], ["cinderbark", 21]], "Every trainer finds me in the end. Ready?"]
+];
+function placeRivals(O, seed) {
+  const r = rng(seed + 717), open = new Set([T.GRASS, T.SNOW, T.SAND, T.FLOWER]);
+  RIVALS.forEach(([name, look, voice, where, team, line], i) => {
+    for (let n = 0; n < 6000; n++) {
+      const x = 4 + Math.floor(r() * (O.w - 8)), y = 4 + Math.floor(r() * (O.h - 8)), b = biomeAt(x, y);
+      if (where === "far" ? Math.hypot(x - 96, y - 80) < 84 : b !== where || Math.hypot(x - 96, y - 80) < 16) continue;
+      let ok = open.has(O.get(x, y)); for (let q = -1; q <= 1 && ok; q++) for (let k = -1; k <= 1 && ok; k++) ok = !SOLID.has(O.get(x + k, y + q)) && !O.warps.has(`${x + k},${y + q}`) && !O.props.npcs.some(p => Math.abs(p.x - x) + Math.abs(p.y - y) < 6) && !O.props.decor.some(p => p.x === x + k && p.y === y + q);
+      // there has to be a way to walk up to them
+      if (!ok || !reach(O, x, y)) continue;
+      O.props.npcs.push({ x, y, look, name, voice, role: "rival", i, team, line }); for (const [k, q] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (open.has(O.get(x + k, y + q)) || O.get(x + k, y + q) === T.TALL) O.set(x + k, y + q, T.PATH); break;
+    }
+  });
+}
+let reachOf = null, reachMap = null;
+function reach(O, x, y) {
+  if (reachOf !== O) { reachOf = O; reachMap = new Uint8Array(O.w * O.h); const q = [[96, 81]]; reachMap[81 * O.w + 96] = 1; while (q.length) { const [a, b] = q.pop(); for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = a + i, v = b + j; if (u < 1 || v < 1 || u >= O.w - 1 || v >= O.h - 1 || reachMap[v * O.w + u] || SOLID.has(O.get(u, v)) || O.get(u, v) === T.DOOR) continue; reachMap[v * O.w + u] = 1; q.push([u, v]); } } }
+  return Boolean(reachMap[(y + 1) * O.w + x]);
+}
 export function makeWorld(seed) {
   const world = {}, W = { areas: world };
   const { A: O, doors } = makeOverworld(seed);
-  world.world = O; O.name = "Overworld";
+  world.world = O; O.name = "Overworld"; placeRivals(O, seed);
   for (const d of doors) {
     if (d.inside) { const room = makeRoom(d.inside, d); world[d.inside] = room; warp(O, d.x, d.y, d.inside, room.spawn.x, room.spawn.y, "up"); }
   }

@@ -42,6 +42,7 @@ import { attachCrypt } from "../arcadecrypt.js";
 import { attachRealm } from "../arcaderealm.js";
 import { attachGp } from "../arcadegp.js";
 import { attachStick } from "../arcadestick.js";
+import { keepBooksIn } from "../arcadewild.js";
 import { createHotel } from "../arcadehotel.js";
 import { createMiscRoutes } from "./miscroutes.js";
 import { createModRoutes } from "./modroutes.js";
@@ -1274,7 +1275,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     }
 
     // ---------- API ----------
-    const overlayRoutes = createOverlayRoutes({ db, rest, itad, now, remember, session, streamAccess, mayStream, clientIp, overlayLimit, origin, botGuilds, guildList, nowPlaying });
+    const overlayRoutes = createOverlayRoutes({ db, rest, itad, now, remember, session, streamAccess, mayStream, clientIp, overlayLimit, origin, botGuilds, guildList, nowPlaying, townLive: id => town?.liveFor(id) ?? null });
     const CRAWLER = /bot|crawl|spider|preview|discord|twitter|x\.com|facebook|slack|telegram|whatsapp|linkedin|embed|curl|python|node|go-http|headless/i;
     const devSession = req => {
         const s = session(req);
@@ -1332,7 +1333,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     const indieRoutes = createIndieRoutes({ CRAWLER, adminRoutes, clientIp, config, db, decideKeyRequest, devSession, indieApi, indieHerald, indieKeyLimit, indieLookupLimit, indiePublic, indieReportLimit, indieSyncLimit, indieUpdateLimit, indieVerifyLimit, indieWriteLimit, isOwner, now, origin, session, socialWrite, softSession, syncIndieDev });
     const liveNow = createLiveNow({ now }), boosterApi = createBoosterApi({ db, live: liveNow, login: streamifyApi.appLogin, readJson, json, HttpError, limit: createLimiter({ windowMs: 60_000, max: 90, now }), clientIp, people: id => junkies.rightNow(id, 8), squads: id => junkies.squadsOf(id), chatReady: () => config.twitchChatReady?.() ?? false, share: (id, body) => junkies.shareFromApp(id, "session", body), now,
         freeGames: () => remember("boosterfree", 15 * 60_000, async () => (await enrichFree(await itad.getGiveawayList())).filter(g => /^https:\/\//i.test(g.url ?? "") && !isDlc(g)).slice(0, 12).map(g => ({ title: g.title, shop: g.shop, url: g.url, art: freeArt(g) ?? null, ends: g.expiry ? new Date(g.expiry).getTime() || null : null }))) });
-    const junkies = createJunkiesRoutes({ yearOf: (userId, year) => wrappedData({ db, userId, year, now: now() }), gameName: k => ARCADE_GAMES[k]?.name ?? null, rooms: squadRooms, live: liveNow, nowPlaying, songOf: id => { const n = streamifyApi.npFor(id); return n.on && n.playing && n.title && n.artist !== "Live radio" ? { title: n.title, artist: n.artist, cover: n.thumb || "", from: n.source || "Streamify" } : null; }, HttpError, REACTIONS, achIcon: (icon, appid) => achDirect(icon, appid), authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts, isOwner, isSupporter: id => isSupporter(db, id, now()), itad, log, mayPost, notifySocial, now, peopleList, reactSeen, session,
+    const junkies = createJunkiesRoutes({ townOf: id => { const c = town?.cardOf(id); if (!c) return null; const s = town.lookOf(id).suit; return { ...c, face: /^[a-z]{2,12}$/.test(s) && !["none", "custom"].includes(s) ? `/town/chars/${s}.webp` : null, here: Boolean(town.liveFor(id)) }; }, yearOf: (userId, year) => wrappedData({ db, userId, year, now: now() }), gameName: k => ARCADE_GAMES[k]?.name ?? null, rooms: squadRooms, live: liveNow, nowPlaying, songOf: id => { const n = streamifyApi.npFor(id); return n.on && n.playing && n.title && n.artist !== "Live radio" ? { title: n.title, artist: n.artist, cover: n.thumb || "", from: n.source || "Streamify" } : null; }, HttpError, REACTIONS, achIcon: (icon, appid) => achDirect(icon, appid), authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts, isOwner, isSupporter: id => isSupporter(db, id, now()), itad, log, mayPost, notifySocial, now, peopleList, reactSeen, session,
         setPageName: (id, slug) => setProfile(db, id, { enabled: true, slug }), slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow });
     const junkiesPages = createJunkiesPages({ api: junkies, db, origin, resolveArt, authorCard });
     const socialRoutes = createSocialRoutes({ bumps, cooldown, authorCard, clientIp, config, db, directory, guildList, isManager, isOwner, mayPost, notifySocial, now, peopleList, reactSeen, serverFilter, session, shapeItems, slugOwner, socialRead, socialWrite, softSession, userRow });
@@ -2527,7 +2528,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     attachFps(server, { verify: arcadeHttp.verify, log });
     attachCrypt(server, { verify: arcadeHttp.verify, log });
     attachGp(server, { verify: arcadeHttp.verify, log });
-    attachStick(server, { verify: arcadeHttp.verify, log });
+    attachStick(server, { verify: arcadeHttp.verify, log }); keepBooksIn(db);
     attachRealm(server, { verify: arcadeHttp.verify, log, ownerId: config.ownerId, kills: (guildId, userId, n, name) => { db.logArcade(guildId, userId, "realm", 0, false, Date.now(), n); if (name) { try { db.setMeta(`arcade:name:${userId}`, String(name).slice(0, 64)); } catch { /* the board just says "a player" */ } } } });
     hotel.attach(server);
     // Hometown: the live side of every server's town, signed in with the website's own session cookie
@@ -2539,10 +2540,13 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             messages: [{ role: "user", content: `Build this: ${prompt}` }] });
         return r.ok ? townParsePlan(r.text) : null;
     } : null;
-    town = attachTown(server, { db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
+    const songFor = id => { const n = streamifyApi.npFor(id); return (n?.on && n.playing && n.title && n.artist !== "Live radio" ? n : null) ?? liveNow?.song?.(id) ?? null; };
+    town = attachTown(server, { songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
+        onFeat: (id, ref, data) => { if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
 
     return {
         server,
+        townBoard: gid => town.board(gid), // who is on a server's island and who holds the records, for Discord
         arcadeFinish: r => arcadeRewards.onFinish(r), // channel trivia reports finished games here
         listen: (port = config.port, host = config.host) => new Promise(resolve => server.listen(port, host, () => resolve(server.address()))),
         studioTick: () => studio.tick(), // sends scheduled studio posts that are due (runs on its own every 30 seconds)

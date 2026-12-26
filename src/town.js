@@ -14,6 +14,7 @@ import * as G from "../public/town/gear.js";
 import { SHOP, DEFAULT_LOOK, cleanLook } from "../public/town/wear.js";
 import { RIDES, STANDS, inTheWay } from "../public/town/plan.js";
 import { makeModes } from "./townmodes.js";
+import { RACES, clock } from "../public/town/modes.js";
 import { isHidden } from "./hidden.js";
 
 export { SHOP, DEFAULT_LOOK, cleanLook };
@@ -155,7 +156,7 @@ const plain = s => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replac
 
 export const BUILD_COST = 60, BUILD_DAILY = 12, BUILD_GAP_MS = 45_000;
 
-export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [] }) {
+export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null }) {
     const towns = new Map(); // guild id -> live town
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
@@ -276,7 +277,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
 
     const send = (p, m) => { try { if (p.sock.readyState === 1) p.sock.send(JSON.stringify(m)); } catch { /* gone */ } };
     const emit = (T, m, except = null) => { const s = JSON.stringify(m); for (const p of T.players.values()) if (p !== except) { try { if (p.sock.readyState === 1) p.sock.send(s); } catch { /* gone */ } } };
-    const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, held: p.held, board: p.board, lv: p.lv ?? 1, bot: p.bot ? 1 : 0 });
+    const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, held: p.held, board: p.board, lv: p.lv ?? 1, song: p.song ?? null, bot: p.bot ? 1 : 0 });
 
     // ----- quests -----
     function person(T, uid) {
@@ -662,14 +663,14 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     }
 
     const count = (T, p, stat) => progress(T, p, stat);
-    const modes = makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count });
+    const modes = makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count, onFeat });
 
     // ----- the live room -----
     function tick(T) {
         if (!T.players.size) return;
         const now = Date.now(), dt = Math.min(0.25, (now - (T.last ?? now - TICK_MS)) / 1000); T.last = now; T.beat = (T.beat ?? 0) + 1;
         for (const p of T.players.values()) { if (now - p.seen > 30_000) { try { p.sock.close(4001, "idle"); } catch { /* fine */ } } if (!p.dead && p.hp < G.HP && now - p.hurt > G.REGEN_AFTER && T.beat % 12 === 0) { p.hp = Math.min(G.HP, p.hp + 4); tell(T, p); } }
-        mobsStep(T, now, dt); modes.tick(T, now, dt);
+        mobsStep(T, now, dt); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
         const people = [...T.players.values(), ...modes.bots(T)].map(p => [p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held]), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
         for (const p of T.players.values()) { const m = T.beat % 2 ? null : T.mobs.filter(q => Math.abs(q.x - p.x) < 95 && Math.abs(q.z - p.z) < 95 && Math.abs(q.y - p.y) < 45 && !(q.night && !nightAt(hourAt(now)))).map(q => [q.i, q.k, r1(q.x), r1(q.y), r1(q.z), r1(q.yaw), q.st, Math.max(0, Math.round(q.hp)), q.tint]); send(p, { t: "s", p: people, ...(moved.length ? { v: moved } : {}), ...(m ? { m } : {}) }); }
     }
@@ -776,5 +777,13 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         });
     });
 
-    return { flush, modes, towns, online: gid => towns.get(String(gid))?.players.size ?? 0 };
+    /** The state of a server's island, for the message in Discord and the lobby page. */
+    async function board(gid) {
+        const T = towns.get(String(gid)); let d = T; if (!T) { try { d = JSON.parse(await readFile(fileOf(gid), "utf8")); } catch { d = null; } } const people = d?.people ?? {}, name = (id, P) => P.name ?? T?.players.get(id)?.name ?? null;
+        const top = s => Object.entries(people).filter(([id, P]) => P.stats?.[s] > 0 && name(id, P)).sort((a, b) => b[1].stats[s] - a[1].stats[s]).slice(0, 3).map(([id, P]) => ({ id, name: name(id, P), n: P.stats[s] }));
+        const levels = Object.entries(people).filter(([id, P]) => name(id, P)).map(([id, P]) => ({ id, name: name(id, P), n: modes.cardOf(id)?.level ?? 1 })).filter(q => q.n > 1).sort((a, b) => b.n - a.n).slice(0, 5);
+        return { online: T ? [...T.players.values()].map(p => p.name) : [], people: Object.keys(people).length, homes: Object.keys(d?.plots ?? {}).length, wins: top("runwins"), levels, records: Object.entries(d?.boards ?? {}).filter(([, L]) => L?.length).map(([k, L]) => ({ race: RACES[k]?.name ?? k, name: L[0][1], time: clock(L[0][2]) })), run: T?.run?.st ?? null, event: T?.event?.k ?? null };
+    }
+    const liveFor = uid => { for (const T of towns.values()) { const p = T.players.get(String(uid)); if (p) return { town: townInfo(T.gid)?.name ?? "Hometown", gid: T.gid, ...modes.liveOf(T, p) }; } return null; };
+    return { flush, modes, towns, board, liveFor, cardOf: modes.cardOf, lookOf, online: gid => towns.get(String(gid))?.players.size ?? 0 };
 }

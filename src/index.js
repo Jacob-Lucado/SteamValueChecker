@@ -149,6 +149,7 @@ import { createCanIRunHandler } from "./canihandlers.js";
 import { bestTimes, createInsights } from "./insights.js";
 import { createShop } from "./shop.js";
 import { createShopHandlers } from "./shophandlers.js";
+import { EVENTS as TOWN_EVENTS } from "../public/town/modes.js";
 import { createDashboard, restrictedText } from "./dashboard/server.js";
 import { createDiscordRest } from "./dashboard/discord.js";
 import { createVault } from "./vault.js";
@@ -1476,9 +1477,17 @@ async function onInteraction(i, again = false) {
                 const base = cfg.dashboard?.publicUrl?.replace(/\/$/, "");
                 if (!base || !i.guildId) return await i.reply({ content: "Hometown opens from a server, once the dashboard is set up.", flags: MessageFlags.Ephemeral });
                 const url = `${base}/town/${i.guildId}`;
+                const b = await dashboard.townBoard(i.guildId).catch(() => null), clean = s => String(s).replace(/[\\*_~`|>\[\]()#@<]/g, "").slice(0, 40) || "Somebody", medal = ["🥇", "🥈", "🥉"], now = [];
+                if (b?.online.length) now.push(`**${b.online.length} on the island:** ${b.online.slice(0, 8).map(clean).join(", ")}${b.online.length > 8 ? ` and ${b.online.length - 8} more` : ""}`);
+                if (b?.run) now.push(b.run === "lobby" ? "⚡ A storm run is about to drop. Get in quick." : "⚡ A storm run is on right now.");
+                if (b?.event) now.push(`✨ ${TOWN_EVENTS[b.event]?.[0] ?? "Something"} is happening.`);
+                const boards = [];
+                if (b?.levels.length) boards.push({ name: "Highest levels", value: b.levels.map((q, n) => `${medal[n] ?? "▫️"} ${clean(q.name)}, level ${q.n}`).join("\n"), inline: true });
+                if (b?.wins.length) boards.push({ name: "Storm runs won", value: b.wins.map((q, n) => `${medal[n]} ${clean(q.name)}, ${q.n}`).join("\n"), inline: true });
+                if (b?.records.length) boards.push({ name: "Race records", value: b.records.map(q => `🏁 **${q.race}** ${q.time}, ${clean(q.name)}`).join("\n") });
                 return await i.reply({ embeds: [{ color: 0x4da3ff, title: `🏡 ${i.guild?.name ?? "This server"}'s Hometown`,
-                    description: "Your server's own 3D island, right in the browser. Drop in from the sky and look around: a city, a beach, a snowy peak and a whole town under the ground.\n\n**Do what you like:** dig, chop and mine, craft gear, fight cave monsters, build on your own homestead, drive, fly, fish and farm. Put a video on the big screen and everyone in town watches together.",
-                    fields: [{ name: "Getting in", value: "Open the link and sign in with Discord. Anyone in this server can visit. Works with a keyboard, a controller or a phone." }] }],
+                    description: (now.length ? now.join("\n") + "\n\n" : "") + "Your server's own 3D island, right in the browser. Drop in from the sky and look around: a city, a beach, a snowy peak and a whole town under the ground.\n\n**Do what you like:** dig, chop and mine, craft gear, fight cave monsters, build on your own homestead, drive, fly, fish and farm. Put a video on the big screen and everyone in town watches together.", footer: b?.people ? { text: `${b.people} ${b.people === 1 ? "person has" : "people have"} been here, ${b.homes} ${b.homes === 1 ? "homestead" : "homesteads"} claimed` } : undefined,
+                    fields: [...boards, { name: "Getting in", value: "Open the link and sign in with Discord. Anyone in this server can visit. Works with a keyboard, a controller or a phone." }] }],
                     components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel("Drop in").setStyle(ButtonStyle.Link).setURL(url))] });
             }
             case "club": return await clubUi.handle(i);

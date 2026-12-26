@@ -485,6 +485,18 @@
       const tick = () => { const now = new Date(Date.now() + offset); try { t.textContent = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: c.seconds ? "2-digit" : undefined, hour12: c.hour12 !== false, timeZone: tz }); dt.textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: tz }); } catch { t.textContent = now.toLocaleTimeString(); } };
       tick(); timers.push(setInterval(tick, 1000)); return card;
     }
+    if (kind === "hometown") {
+      card.classList.add("town");
+      if (d.off) { if (c.hideIdle !== false) card.style.display = "none"; card.append(el("div", "label", "Not in Hometown right now")); return card; }
+      const top = el("div", "ttop"); if (c.showLevel !== false) top.append(el("span", "tlv", String(d.level))); const who = el("div", "twho"); who.append(el("b", "", c.label || d.town), el("span", "label", d.run && !d.run.lobby ? "Storm run" : d.race ? d.race.name : d.event || d.place)); top.append(who); card.append(top);
+      const cell = (v, t, cls) => { const q = el("div", "tcell " + (cls || "")); q.append(el("b", "", v), el("span", "", t)); return q; }, row = el("div", "trow");
+      const mmss = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+      if (d.run && d.run.lobby !== undefined) row.append(cell(String(Math.ceil(d.run.lobby / 1000)), "until the drop"));
+      else if (d.run) { row.append(cell(String(d.run.left), "left"), cell(String(d.run.kills), "knocked out"), cell(d.run.over ? "Over" : mmss(d.run.next), d.run.closing ? "storm closing" : "to the storm", d.run.closing ? "hot" : "")); const hp = el("div", "thp"), a = el("i", "sh"), b = el("i", "hp"); a.style.width = d.sh + "%"; b.style.width = d.hp + "%"; hp.append(a, b); card.append(row, hp); return card; }
+      else if (d.race) { const t = el("b"), q = el("div", "tcell wide"); q.append(t, el("span", "", `gate ${Math.min(d.race.i, d.race.of - 1)} of ${d.race.of - 1}`)); row.append(q, cell(mmss(d.race.gold), "gold time")); const tick = () => { const ms = Math.max(0, Date.now() + offset - d.race.start); t.textContent = Math.floor(ms / 60000) + ":" + (ms % 60000 / 1000).toFixed(1).padStart(4, "0"); }; tick(); timers.push(setInterval(tick, 100)); }
+      else row.append(cell(d.rank, d.need ? `${d.need - d.have} XP to level ${d.level + 1}` : "top level"), cell(String(d.wins), d.wins === 1 ? "storm run won" : "storm runs won"));
+      card.append(row); return card;
+    }
     if (kind === "boss") {
       card.classList.add("boss");
       if (!d.on) { if (c.hideIdle !== false) card.style.display = "none"; card.append(el("div", "label", d.server === false ? "Pick your server for this overlay" : "No boss fight right now")); bossLast = null; return card; }
@@ -774,7 +786,7 @@
   } else if (demo) {
     // The studio preview: everything comes from the address, nothing is fetched.
     let c = {}, v = {}; try { c = JSON.parse(q.get("c") || "{}"); v = JSON.parse(q.get("v") || "{}"); } catch { /* an empty preview is fine */ }
-    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat", "clock", "uptime", "twalerts", "subathon", "effects", "focus", "songvote", "boss"].includes(q.get("k")) ? q.get("k") : "goal";
+    const kind = ["goal", "stats", "timer", "alerts", "sale", "scene", "board", "playing", "poll", "free", "deals", "price", "requests", "history", "topsongs", "chat", "socials", "counter", "ticker", "emotes", "hype", "chatvote", "screen", "wheel", "welcome", "topchat", "clock", "uptime", "twalerts", "subathon", "effects", "focus", "songvote", "boss", "hometown"].includes(q.get("k")) ? q.get("k") : "goal";
     const demoSongs = [["Midnight City", "M83", "alex"], ["Blinding Lights", "The Weeknd", "sam"], ["Levitating", "Dua Lipa", null], ["Mr. Brightside", "The Killers", "riley"], ["Take On Me", "a-ha", null], ["Dreams", "Fleetwood Mac", "jordan"], ["Sweater Weather", "The Neighbourhood", null], ["Electric Feel", "MGMT", "alex"], ["Heat Waves", "Glass Animals", null], ["Riptide", "Vance Joy", "sam"]];
     const target = Math.max(1, Number(c.target) || 100), current = Number(v.current) || 0;
     if (kind === "alerts") {
@@ -794,6 +806,7 @@
         : kind === "topsongs" ? { rows: c.what === "artists" ? demoSongs.slice(0, c.limit || 5).map(([, artist], i) => ({ title: artist, artist: "", n: 9 - i })) : c.what === "requesters" ? ["alex", "sam", "riley", "jordan", "casey", "morgan", "taylor", "drew", "jamie", "kai"].slice(0, c.limit || 5).map((r, i) => ({ title: r, artist: "", n: 12 - i * 2 })) : demoSongs.slice(0, c.limit || 5).map(([title, artist], i) => ({ title, artist, n: 6 - Math.min(i, 5) })) }
         : kind === "counter" ? { value: Number(v.current) || 7 }
         : kind === "subathon" ? (c.paused ? { endsAt: 0, paused: true, left: c.left || 7200000 } : { endsAt: Date.now() + 3 * 3600000 + 1234000, paused: false })
+        : kind === "hometown" ? { town: "My server", level: 23, rank: "Adventurer", have: 520, need: 790, wins: 4, place: "Neon Heights", hp: 86, sh: 50, run: { left: 6, of: 16, kills: 4, next: 24, closing: false } }
         : kind === "boss" ? { on: true, name: "Lord of Lootboxes", hp: 37, max: 60, hits: 29, title: "Boss fight", endsAt: Date.now() + 1800000, prizes: 2, fighters: 14 }
         : kind === "uptime" ? { live: true, started: Date.now() - 5025000, title: "Chill stream, come hang out", game: "Stardew Valley" }
         : kind === "ticker" || kind === "screen" || kind === "songvote" ? { song: { title: "Midnight City", artist: "M83" } }

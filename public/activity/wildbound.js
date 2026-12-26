@@ -2,11 +2,12 @@
 // so everyone walks the same map and sees each other wandering it. Wild battles run right here in the browser; when the
 // Showdown starts, the server referees and this file just shows the battle and sends your picks.
 import { makeLens } from "./gfx.js";
-import { SPECIES, TYPES, MOVES, STARTERS, MAX_TEAM, BIOMES, TOWNS, TILE, T, SOLID, WILD_TILE, makeWorld, biomeAt, encounter, critter, stats, movesAt, learnsAt, useMove, first, bestMove, catchChance, xpNeed, xpFrom } from "./wildworld.js";
+import { SPECIES, TYPES, MOVES, STARTERS, MAX_TEAM, BIOMES, TOWNS, TILE, T, SOLID, WILD_TILE, makeWorld, biomeAt, encounter, critter, stats, movesAt, learnsAt, useMove, first, bestMove, catchChance, xpNeed, xpFrom, nameAt, adultOf, GROWN, GOLD_ODDS, SPECIES_LIST } from "./wildworld.js";
 import { useMenu } from "./gamemenu.js";
 
-const STEP_MS = 165, VIEW_TILES = 21;
-const nm = c => c.nick || SPECIES[c.s].name;
+const RIVAL_N = 8, STEP_MS = 165, VIEW_TILES = 21;
+// a critter that just reached the grown-up level keeps its young name and size until the scene has played
+let young = null; const nm = c => c.nick || nameAt(c.s, c === young ? 1 : c.lv);
 const maxHp = c => stats(c.s, c.lv).hp;
 const hash = s => { let x = 2166136261; for (const ch of String(s)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -56,11 +57,19 @@ function critName(sp, anim, t, once) {
   const i = once ? Math.min(n - 1, Math.floor(t / speed)) : Math.floor(t / speed) % n;
   return `c_${sp}_${a}${i}`;
 }
-function drawCrit(g, sp, x, y, { anim = "side", t = 0, once = false, flip = false, scale = 1, alpha = 1 } = {}) { spr(g, critName(sp, anim, t, once), x, y, { flip, scale, alpha }); }
+const goldKept = new Map();
+/** The same frame, dipped in gold. */
+function goldOf(name) { let c = goldKept.get(name); if (c) return c; const f = ART.frames[name]; if (!f || !atlasImg) return null; c = document.createElement("canvas"); c.width = f[2]; c.height = f[3]; const q = c.getContext("2d"); q.drawImage(atlasImg, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); q.globalCompositeOperation = "color"; q.fillStyle = "#ffb81f"; q.fillRect(0, 0, f[2], f[3]); q.globalCompositeOperation = "soft-light"; q.fillStyle = "#ffe9a0"; q.fillRect(0, 0, f[2], f[3]); q.globalCompositeOperation = "destination-in"; q.drawImage(atlasImg, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); goldKept.set(name, c); return c; }
+function drawCrit(g, sp, x, y, { anim = "side", t = 0, once = false, flip = false, scale = 1, alpha = 1, gold = false } = {}) {
+  const name = critName(sp, anim, t, once), c = gold ? goldOf(name) : null; if (!c) return spr(g, name, x, y, { flip, scale, alpha });
+  const [, , w, h, ax, ay] = ART.frames[name]; g.save(); g.globalAlpha *= alpha; g.translate(Math.round(x), Math.round(y)); if (flip) g.scale(-1, 1); g.drawImage(c, Math.round(-ax * scale), Math.round(-ay * scale), w * scale, h * scale); g.restore();
+  // a few glints that come and go
+  g.fillStyle = "#fff6c8"; for (let i = 0; i < 3; i++) { const k = (t / 700 + i / 3) % 1, px = Math.round(x + Math.sin(i * 2.4 + Math.floor(t / 700 + i / 3) * 1.9) * w * 0.32 * scale), py = Math.round(y - h * scale * (0.25 + 0.2 * i)), r = Math.round(Math.sin(k * Math.PI) * 2.4 * scale); if (r > 0) { g.fillRect(px - r, py, r * 2 + 1, 1); g.fillRect(px, py - r, 1, r * 2 + 1); } }
+}
 /** a small portrait of a critter, for the HUD and menus */
-function critIcon(sp, size = 32) {
+function critIcon(sp, size = 32, gold = false) {
   const c = document.createElement("canvas"); c.width = c.height = size; c.className = "wb-icon";
-  const draw = () => { const g = c.getContext("2d"); g.imageSmoothingEnabled = false; const f = ART.frames[critName(sp, "side", 0)]; if (!f) return; const k = Math.min(size / f[2], size / f[3]); spr(g, critName(sp, "side", 0), size / 2, size - (size - f[3] * k) / 2, { scale: k }); };
+  const draw = () => { const g = c.getContext("2d"); g.imageSmoothingEnabled = false; const f = ART.frames[critName(sp, "side", 0)]; if (!f) return; const k = Math.min(size / f[2], size / f[3]); drawCrit(g, sp, size / 2, size - (size - f[3] * k) / 2, { scale: k, gold }); };
   if (atlasImg) draw(); else loadAtlas().then(draw).catch(() => {});
   return c;
 }
@@ -258,7 +267,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
 
   // ---- your adventure, saved in this browser so a reload doesn't lose it ----
   let save = null; try { save = JSON.parse(localStorage.getItem(SAVE) || "null"); } catch { save = null; }
-  const S = save && save.v === 2 ? save : { v: 2, team: [], charms: 5, berries: 2, dex: [], catches: 0, opened: [], gifts: [], beaten: [], area: "world", x: WORLD.start.x, y: WORLD.start.y, stallAt: 0 };
+  const S = save && save.v === 2 ? save : { v: 2, rivals: [], team: [], charms: 5, berries: 2, dex: [], catches: 0, opened: [], gifts: [], beaten: [], area: "world", x: WORLD.start.x, y: WORLD.start.y, stallAt: 0 };
   if (!AREAS[S.area]) { S.area = "world"; S.x = WORLD.start.x; S.y = WORLD.start.y; }
   const persist = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* fine */ } };
   const meSeat = () => getGame()?.players?.find(p => p.me);
@@ -279,20 +288,20 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   const KEYDIR = { w: "up", arrowup: "up", s: "down", arrowdown: "down", a: "left", arrowleft: "left", d: "right", arrowright: "right" };
   let running = false;
   const menu = useMenu({ id: "wild", name: "Wildbound", live: true,
-    actions: [{ id: "up", label: "Walk up", key: "w" }, { id: "down", label: "Walk down", key: "s" }, { id: "left", label: "Walk left", key: "a" }, { id: "right", label: "Walk right", key: "d" }, { id: "use", label: "Talk, rest, open", key: "e" }, { id: "run", label: "Run (hold)", key: "shift" }, { id: "map", label: "World map", key: "m" }],
-    onOpen: () => keys.clear(), escape: () => { if (bigMap) { bigMap = false; drawHud(true); return true; } if (dialog) { closeDialog(); return true; } return false; } });
+    actions: [{ id: "up", label: "Walk up", key: "w" }, { id: "down", label: "Walk down", key: "s" }, { id: "left", label: "Walk left", key: "a" }, { id: "right", label: "Walk right", key: "d" }, { id: "use", label: "Talk, rest, open", key: "e" }, { id: "run", label: "Run (hold)", key: "shift" }, { id: "map", label: "World map", key: "m" }, { id: "book", label: "Critter book", key: "b" }],
+    onOpen: () => keys.clear(), escape: () => { if (bookOpen) { bookOpen = false; drawHud(true); return true; } if (bigMap) { bigMap = false; drawHud(true); return true; } if (dialog) { closeDialog(); return true; } return false; } });
 
   function sendTeam(force) {
-    const sig = JSON.stringify(S.team.map(c => [c.s, c.lv])) + S.catches + ":" + S.dex.length;
+    const sig = JSON.stringify(S.team.map(c => [c.s, c.lv, c.g])) + S.catches + ":" + S.dex.length;
     if (!force && sig === teamSig) return; teamSig = sig;
-    report({ type: "wb-team", team: S.team.map(c => ({ s: c.s, lv: c.lv })), dex: S.dex.length, catches: S.catches });
+    report({ type: "wb-team", team: S.team.map(c => ({ s: c.s, lv: c.lv, g: c.g ? 1 : 0 })), dex: S.dex.length, catches: S.catches });
   }
   const leadIdx = () => S.team.findIndex(c => c.hp > 0);
   const addDex = sp => { if (!S.dex.includes(sp)) S.dex.push(sp); };
   const healAll = () => { for (const c of S.team) c.hp = maxHp(c); persist(); };
 
   // ---- input ----
-  let bigMap = false;
+  let bigMap = false, bookOpen = false;
   const onKey = e => {
     if (!alive || e.target?.tagName === "INPUT" || e.target?.tagName === "SELECT") return;
     const k = (e.key ?? "").toLowerCase();
@@ -302,6 +311,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     if (dialog && (k === "e" || k === " " || k === "enter")) { e.preventDefault(); closeDialog(); return; }
     if (mode !== "walk") return;
     if (k === "m") { bigMap = !bigMap; drawHud(true); return; }
+    if (k === "b") { bookOpen = !bookOpen; bigMap = false; drawHud(true); return; }
     if (KEYDIR[k]) { keys.add(KEYDIR[k]); e.preventDefault(); }
     else if (k === "e" || k === " " || k === "enter") { e.preventDefault(); interact(); }
   };
@@ -330,13 +340,18 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   const chestKey = c => `${A.id}:${c.id}`;
   const TIPS = ["Wild critters hide in tall grass, reeds, snow drifts, dry brush and glowing cave moss.", "Knock a critter's health down before you toss a charm. The weaker it is, the better your odds.",
     "The Glimmer Caves are northeast, past Crag Camp. Go down the stairs inside for the Crystal Depths.", "The Sunken Ruins are at the far south end of the Hollow Woods. Something old sleeps at the bottom.",
-    "The Showdown is three on three. Bring a mix of types so nothing walks all over you.", "Hold Shift to run. Press M for the map."];
+    "The Showdown is three on three. Bring a mix of types so nothing walks all over you.", "Hold Shift to run. Press M for the map and B for your critter book.", "A critter that makes it to level 16 grows up. New name, bigger bite.", "Trainers with a ! over their heads want a battle. Champion Vale's out at the edge of the map.", "Seen a golden one? Don't blink. They're one in thirty-two."];
   const LORE = ["Ember beats Bloom and Frost. Tide beats Ember. Bloom beats Tide.", "Spark is great against Tide and Frost, but Bloom just shrugs it off.", "Frost bites hard against Bloom, but Ember melts it.", "A critter fighting with its own type of move hits a little harder.", "Nobody knows what made the Blightmarsh. The critters there are tougher for it."];
   const pick = list => list[(Date.now() >> 12) % list.length];
   function interact() {
     const P = A.props, [fx, fy] = facing();
     const npc = npcNear();
     if (npc) {
+      if (npc.role === "rival") {
+        if (S.rivals?.includes(npc.i)) { voice(npc.voice, "greeting1"); say(`${npc.name}: "${["Good battle! You earned that one.", "I'm still thinking about our battle. Go show them at the Showdown.", "Next time I'll be ready for you."][npc.i % 3]}"`); return; }
+        if (leadIdx() < 0) { say(`${npc.name}: "Your critters look worn out. Rest up and come find me."`); return; }
+        voice(npc.voice, "confirmation7"); startRival(npc); return;
+      }
       if (npc.role === "healer") { healAll(); voice(npc.voice, "completion1"); sfx?.sample?.("harpsichord_chime_positive", { vol: 0.5 }); say(`${npc.name}: "All done! Your critters are fully healed. Come back any time."`); return; }
       if (npc.role === "shop") {
         const wait = Math.ceil((S.stallAt + 45_000 - Date.now()) / 1000);
@@ -373,7 +388,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   }
   function hint() {
     const P = A.props, npc = npcNear(), [fx, fy] = facing();
-    if (npc) return `Talk to ${npc.name}`;
+    if (npc) return npc.role === "rival" && !S.rivals?.includes(npc.i) ? `Battle ${npc.name}` : `Talk to ${npc.name}`;
     if (P.guardian && !S.beaten.includes(A.id) && Math.abs(P.guardian.x - me.x) + Math.abs(P.guardian.y - me.y) <= 1) return `Challenge ${P.guardian.name}`;
     if (P.chests.some(c => !S.opened.includes(chestKey(c)) && Math.abs(c.x - me.x) + Math.abs(c.y - me.y) <= 1)) return "Open the chest";
     if (P.fire && near(P.fire.x, P.fire.y, 1)) return "Rest by the fire";
@@ -407,7 +422,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
       arrived();
       if (mode !== "walk") return;
     }
-    if (mode !== "walk" || dialog || warping || bigMap) return;
+    if (mode !== "walk" || dialog || warping || bigMap || bookOpen) return;
     const d = ["up", "down", "left", "right"].find(x => keys.has(x)); if (!d) return;
     me.dir = d; if (d === "left") faceLeft = true; else if (d === "right") faceLeft = false;
     const [dx, dy] = DIRS[d], nx = me.x + dx, ny = me.y + dy;
@@ -430,7 +445,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     if (wild && Math.random() < 0.35) sfx?.sample?.("grass_shuffle", { vol: 0.25, rate: 0.9 + Math.random() * 0.3 });
     fightSteps -= wild ? 1 : 0.4; // bare cave floor counts for less than the moss
     if (fightSteps > 0 || leadIdx() < 0 || performance.now() - lastFight < 6000) return;
-    fightSteps = nextGap(); startWild(encounter(A, me.x, me.y, Math.random));
+    fightSteps = nextGap(); { const foe = encounter(A, me.x, me.y, Math.random); if (Math.random() < 1 / GOLD_ODDS) foe.g = 1; startWild(foe); }
   }
   const nextGap = () => 11 + Math.floor(Math.random() * 6); // 11 to 16 steps of wild ground between fights
   let fightSteps = nextGap(), lastFight = 0;
@@ -485,6 +500,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     const gd = A.props.guardian;
     if (gd && !S.beaten.includes(A.id)) ents.push({ y: gd.y * TILE + 15, draw: () => { if (!lens) { ctx.fillStyle = "rgba(160,230,255,.12)"; ctx.beginPath(); ctx.arc(gd.x * TILE + 8, gd.y * TILE + 2, 22 + Math.sin(now / 300) * 3, 0, 7); ctx.fill(); } drawCrit(ctx, gd.s, gd.x * TILE + 8, gd.y * TILE + 15, { t: now, scale: 1.1, flip: me.x < gd.x }); } });
     for (const n of A.props.npcs) ents.push({ y: n.y * TILE + 15, draw: () => person(ctx, n.look, n.x * TILE + 8, n.y * TILE + 15, false, Boolean(n.flip) !== (me.x < n.x), now + n.x * 97) });
+    for (const n of A.props.npcs) if (n.role === "rival" && !S.rivals?.includes(n.i)) ents.push({ y: 1e6, draw: () => { const x = n.x * TILE + 8, y = n.y * TILE - 15 + Math.round(Math.sin(now / 260 + n.i) * 1.5); ctx.fillStyle = "#2a2140"; ctx.fillRect(x - 5, y - 10, 11, 13); ctx.fillStyle = "#ffd23f"; ctx.fillRect(x - 4, y - 9, 9, 11); ctx.fillStyle = "#c0302d"; ctx.fillRect(x - 1, y - 8, 3, 6); ctx.fillRect(x - 1, y - 1, 3, 2); } });
     const g = getGame();
     for (const p of g?.players ?? []) {
       if (p.me || p.bot || p.gone || g.phase !== "explore" || (p.area ?? "world") !== A.id) continue;
@@ -534,7 +550,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     if (sig === hudSig) return; hudSig = sig;
     if (g.phase !== "explore") { fill(hud); return; }
     const team = h("div", { class: "wb-team" }, ...S.team.map((c, i) => {
-      const mx = maxHp(c), pct = Math.round((c.hp / mx) * 100), ic = critIcon(c.s, 32);
+      const mx = maxHp(c), pct = Math.round((c.hp / mx) * 100), ic = critIcon(c.s, 32, c.g);
       return h("div", { class: "wb-tc" + (i === leadIdx() ? " lead" : "") + (c.hp <= 0 ? " out" : "") }, ic,
         h("div", {}, h("b", { text: `${nm(c)} ` }, h("small", { text: `Lv ${c.lv}` })), h("div", { class: "wb-hp" }, h("i", { style: { width: pct + "%", background: pct > 50 ? "#5fd067" : pct > 20 ? "#ffd23f" : "#ff5a5a" } })), h("small", { text: `${c.hp}/${mx} HP` })));
     }));
@@ -542,14 +558,20 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     const ready = meSeat()?.ready;
     const side = h("div", { class: "wb-stats" },
       h("div", { class: "wb-clock" + (left <= 30 ? " soon" : "") }, h("small", { text: "Showdown in" }), h("b", { text: `${mm}:${ss}` })),
-      h("div", { class: "wb-bag" }, h("span", { title: "Charms (catch critters)", text: `🔮 ${S.charms}` }), h("span", { title: "Berries (heal in battle)", text: `🫐 ${S.berries}` }), h("span", { title: "Critters seen and caught", text: `📖 ${S.dex.length}` })),
+      h("div", { class: "wb-bag" }, h("span", { title: "Charms (catch critters)", text: `🔮 ${S.charms}` }), h("span", { title: "Berries (heal in battle)", text: `🫐 ${S.berries}` }), h("button", { class: "wb-bookb", type: "button", title: "Your critter book (B)", onclick: () => { bookOpen = !bookOpen; drawHud(true); } }, `📖 ${S.dex.length}`)),
       h("button", { class: "btn small" + (ready ? " on" : ""), disabled: ready, text: ready ? "Ready ✓" : "Ready for the Showdown", onclick: () => report({ type: "wb-ready" }) }));
     const hn = hint();
     fill(hud, team, side, minimap(),
       hn && !dialog ? h("div", { class: "wb-hint" }, h("kbd", { text: touch ? "A" : "E" }), hn) : null,
       dialog ? h("div", { class: "wb-dialog", role: "status", onclick: closeDialog }, dialog, h("small", { text: touch ? "Tap to close" : "E to close" })) : null,
       leadIdx() < 0 && S.team.length ? h("div", { class: "wb-hint warn", text: "Your critters are worn out. Rest by a fire or visit a clinic." }) : null,
-      bigMap ? worldMap() : null);
+      bigMap ? worldMap() : null, bookOpen ? bookPage(g) : null);
+  }
+  /** Every critter there is, and how you've done with each, across all your adventures. */
+  function bookPage(g) {
+    const b = g.book ?? { c: {} }, have = SPECIES_LIST.filter(s => b.c[s]?.n || b.c[s]?.a).length, sum = k => SPECIES_LIST.reduce((n, s) => n + (b.c[s]?.[k] ?? 0), 0);
+    return h("div", { class: "wb-book", role: "dialog", "aria-label": "Critter book" }, h("header", {}, h("h2", { text: "Critter book" }), h("p", { text: `${have} of ${SPECIES_LIST.length} kinds. ${sum("g")} golden, ${b.rivals ?? 0} ${b.rivals === 1 ? "rival" : "rivals"} beaten, ${b.crowns ?? 0} perfect ${b.crowns === 1 ? "Showdown" : "Showdowns"}.` }), h("button", { class: "btn small", type: "button", text: "Close", onclick: () => { bookOpen = false; drawHud(true); } })),
+      h("ul", {}, ...SPECIES_LIST.map(s => { const e = b.c[s], ty = TYPES[SPECIES[s].type], got = e?.n || e?.a, seen = got || S.dex.includes(s), ic = critIcon(s, 64, Boolean(e?.g)); return h("li", { class: got ? "got" : seen ? "seen" : "none" }, ic, h("b", { text: seen ? (e?.a ? `${SPECIES[s].name}, ${adultOf(s)}` : SPECIES[s].name) : "???" }), seen ? h("span", { class: "wb-type", style: { background: ty.color }, text: ty.name.toUpperCase() }) : null, h("small", { text: got ? !e.n ? `Raised ${e.a}` : `Caught ${e.n}${e.g ? `, ${e.g} golden` : ""}${e.a ? `, raised ${e.a}` : ""}` : seen ? "Seen, not caught yet" : "Not found yet" })); })));
   }
   // the minimap in the corner, and the big map on M
   const MMCOL = { [T.GRASS]: "#6fbf4f", [T.TALL]: "#3f8f3a", [T.PATH]: "#d8b77a", [T.DOOR]: "#d8b77a", [T.PLAZA]: "#bdb7aa", [T.WATER]: "#3f8fd6", [T.BRIDGE]: "#a8763e", [T.TREE]: "#2f6b35", [T.PINE]: "#2c6b4f", [T.SNOW]: "#eef5fb", [T.DRIFT]: "#cfe0ee", [T.ICE]: "#bfe6f7",
@@ -596,7 +618,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   }
   function panel(el, c, shownHp, isMine, extra) {
     const mx = maxHp(c), pct = Math.max(0, Math.round((shownHp / mx) * 100)), ty = TYPES[SPECIES[c.s].type];
-    fill(el, h("div", { class: "wb-ptop" }, h("b", { text: nm(c) }), h("span", { class: "wb-type", style: { background: ty.color }, text: ty.name.toUpperCase() }), h("span", { class: "wb-lv", text: `Lv ${c.lv}` })),
+    fill(el, h("div", { class: "wb-ptop" }, h("b", { class: c.g ? "gold" : "", text: nm(c) }), h("span", { class: "wb-type", style: { background: ty.color }, text: ty.name.toUpperCase() }), h("span", { class: "wb-lv", text: `Lv ${c.lv}` })),
       h("div", { class: "wb-hp big" }, h("i", { style: { width: pct + "%", background: pct > 50 ? "#5fd067" : pct > 20 ? "#ffd23f" : "#ff5a5a" } })),
       isMine ? h("div", { class: "wb-pbot" }, h("small", { text: `${Math.max(0, Math.round(shownHp))} / ${mx} HP` }), c.xp !== undefined ? h("div", { class: "wb-xp" }, h("i", { style: { width: Math.round(((c.xp ?? 0) / xpNeed(c.lv)) * 100) + "%" } })) : null) : null,
       extra ?? null);
@@ -653,7 +675,9 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
       if (fx?.kind === "gone" || (c2.hp <= 0 && !fx)) return;
       if (fx?.kind === "charm") { g.fillStyle = "#c8b6ff"; g.beginPath(); g.arc(x, y - 10, 7, 0, 7); g.fill(); g.fillStyle = "#ffffff"; g.fillRect(x - 2, y - 14, 3, 3); return; }
       g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(x + dx, y, 16, 4, 0, 0, 7); g.fill();
-      drawCrit(g, c2.s, Math.round(x + dx), y, { anim, t, once, flip, scale: 1.6, alpha });
+      let big = c2.lv >= GROWN && c2 !== young ? 2.05 : 1.6; if (fx?.kind === "grow") { const k = Math.min(1, (now - fx.t) / fx.ms), pulse = Math.sin(k * 40) > 0; big = pulse || k > 0.85 ? 2.05 : 1.6; }
+      drawCrit(g, c2.s, Math.round(x + dx), y, { anim, t, once, flip, scale: big, alpha, gold: c2.g });
+      if (fx?.kind === "grow") { const k = Math.min(1, (now - fx.t) / fx.ms); g.save(); g.globalCompositeOperation = "lighter"; const q = g.createRadialGradient(x, y - 20, 2, x, y - 20, 46); q.addColorStop(0, `rgba(255,255,255,${0.9 * Math.sin(k * Math.PI)})`); q.addColorStop(1, "rgba(255,220,120,0)"); g.fillStyle = q; g.fillRect(x - 50, y - 70, 100, 90); g.restore(); }
     };
     put("mine", 64, 114, false); put("foe", 178, 80, true);
   }
@@ -682,15 +706,19 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     if (A.kind !== "world") return A.id === "deep" ? "deep" : A.kind === "ruins" ? "ruins" : "cave";
     const b = biomeAt(me.x, me.y); return ["bramble", "reed", "camp"].includes(b) ? "meadow" : b === "frost" ? "snow" : b;
   }
+  /** A trainer's whole team, one after the other. */
+  async function startRival(n) {
+    const team = n.team.map(([s, lv]) => critter(s, lv)); await startWild(team[0], { rival: { name: n.name, i: n.i, line: n.line, team, at: 0 } });
+  }
   async function startWild(foe, opts = {}) {
     mode = "battle"; keys.clear(); addDex(foe.s); persist();
     sfx?.sample?.("whoosh_1", { vol: 0.5 });
-    const B = battleUI("wild"); battle = B; B.bg = bgKey(); B.guardian = Boolean(opts.guardian);
+    const B = battleUI("wild"); battle = B; B.bg = bgKey(); B.guardian = Boolean(opts.guardian); B.rival = opts.rival ?? null; const dots = () => { B.foeExtra = B.rival ? h("small", { class: "wb-left", text: `${B.rival.name} · ${"●".repeat(B.rival.team.length - B.rival.at)}${"○".repeat(B.rival.at)}` }) : null; }; B.dots = dots; dots();
     const ai = leadIdx(); B.act = ai; B.mine = S.team[ai]; B.foe = foe; B.shown = { mine: B.mine.hp, foe: foe.hp };
     B.me = { c: B.mine, st: { atk: 0, def: 0 } }; B.them = { c: foe, st: { atk: 0, def: 0 } };
     B.fx.foe = { kind: "in", t: performance.now(), ms: 500 }; B.fx.mine = { kind: "in", t: performance.now(), ms: 500 };
     refreshPanels(B); drawHud();
-    await line(B, opts.guardian ? `${opts.name[0].toUpperCase() + opts.name.slice(1)} rises to face you!` : `A wild ${SPECIES[foe.s].name} appeared!`, 1300);
+    if (B.rival) { await line(B, `${B.rival.name}: "${B.rival.line}"`, 2200); await line(B, `${B.rival.name} sent out ${nm(foe)}!`, 1100); } else if (foe.g) { sfx?.sample?.("gem_collect", { vol: 0.7 }); await line(B, `A golden ${nm(foe)} appeared! They almost never show themselves.`, 2000); } else await line(B, opts.guardian ? `${opts.name[0].toUpperCase() + opts.name.slice(1)} rises to face you!` : `A wild ${nm(foe)} appeared!`, 1300);
     await line(B, `Go, ${nm(B.mine)}!`, 800);
     wildMenu(B);
   }
@@ -699,7 +727,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     B.msg.textContent = `What will ${nm(B.mine)} do?`;
     fill(B.menuEl, 
       h("button", { class: "wb-b fight", text: "Fight", onclick: () => moveMenu(B) }),
-      h("button", { class: "wb-b charm", text: `Charm (${S.charms})`, disabled: S.charms <= 0, onclick: () => throwCharm(B) }),
+      h("button", { class: "wb-b charm", text: `Charm (${S.charms})`, disabled: S.charms <= 0 || Boolean(B.rival), onclick: () => throwCharm(B) }),
       h("button", { class: "wb-b berry", text: `Berry (${S.berries})`, disabled: S.berries <= 0 || B.mine.hp >= maxHp(B.mine), onclick: () => eatBerry(B) }),
       h("button", { class: "wb-b swap", text: "Swap", disabled: S.team.filter((c, i) => c.hp > 0 && i !== B.act).length === 0, onclick: () => swapMenu(B, false) }),
       h("button", { class: "wb-b run", text: "Run", onclick: () => runAway(B) }));
@@ -727,7 +755,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   async function attack(B, who, mv) {
     const a = who === "mine" ? B.me : B.them, d = who === "mine" ? B.them : B.me, dw = who === "mine" ? "foe" : "mine";
     B.fx[who] = { kind: "lunge", t: performance.now(), ms: 320 };
-    const r = useMove(a, d, mv, Math.random, who === "mine" ? `the wild ${SPECIES[B.foe.s].name}` : nm(B.mine));
+    const r = useMove(a, d, mv, Math.random, who === "mine" ? `${B.rival ? `${B.rival.name}'s` : "the wild"} ${nm(B.foe)}` : nm(B.mine));
     await line(B, r.lines[0], 700);
     if (r.hit) { B.fx[dw] = { kind: "hit", t: performance.now(), ms: 420 }; sfx?.sample?.(r.mult > 1 ? "punch_2" : "punch", { vol: 0.5 }); await tweenHp(B, dw, d.c.hp); }
     for (const l of r.lines.slice(1)) { if (/fainted/.test(l)) { B.fx[dw] = { kind: "faint", t: performance.now(), ms: 600 }; sfx?.sample?.("pop_2", { vol: 0.5 }); } await line(B, l, 1000); }
@@ -751,12 +779,17 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     }
     wildMenu(B);
   }
+  async function growUp(B, c) {
+    await line(B, `Something's happening to ${c.nick || SPECIES[c.s].name}…`, 1300); B.fx.mine = { kind: "grow", t: performance.now(), ms: 1500 }; sfx?.sample?.("harpsichord_chime_positive", { vol: 0.7 }); report({ type: "wb-grew", s: c.s }); await sleep(1300); young = null;
+    refreshPanels(B); await line(B, `It grew into ${adultOf(c.s)}!`, 1900);
+  }
   async function gainXp(B, c, amount) {
     c.xp = (c.xp ?? 0) + amount; await line(B, `${nm(c)} gained ${amount} XP!`, 900);
     while (c.xp >= xpNeed(c.lv) && c.lv < 40) {
-      c.xp -= xpNeed(c.lv); const was = maxHp(c); c.lv++; c.hp = Math.min(maxHp(c), c.hp + (maxHp(c) - was));
+      c.xp -= xpNeed(c.lv); const was = maxHp(c); c.lv++; if (c.lv === GROWN) young = c; c.hp = Math.min(maxHp(c), c.hp + (maxHp(c) - was));
       sfx?.sample?.("xylophone_chime_quick", { vol: 0.6 }); refreshPanels(B);
       await line(B, `${nm(c)} grew to level ${c.lv}!`, 1100);
+      if (c.lv === GROWN) await growUp(B, c);
       for (const m of learnsAt(c.s, c.lv)) await line(B, `${nm(c)} learned ${MOVES[m].name}!`, 1100);
     }
     refreshPanels(B);
@@ -765,7 +798,13 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     const xp = xpFrom(B.foe.lv);
     await gainXp(B, B.mine, xp);
     // the rest of the team picks up a little too
-    for (const c of S.team) if (c !== B.mine && c.hp > 0) { c.xp = (c.xp ?? 0) + Math.floor(xp / 3); while (c.xp >= xpNeed(c.lv) && c.lv < 40) { c.xp -= xpNeed(c.lv); c.lv++; } }
+    for (const c of S.team) if (c !== B.mine && c.hp > 0) { c.xp = (c.xp ?? 0) + Math.floor(xp / 3); while (c.xp >= xpNeed(c.lv) && c.lv < 40) { c.xp -= xpNeed(c.lv); c.lv++; if (c.lv === GROWN) { report({ type: "wb-grew", s: c.s }); sfx?.sample?.("harpsichord_chime_positive", { vol: 0.6 }); await line(B, `${c.nick || SPECIES[c.s].name} was watching, and grew into ${adultOf(c.s)}!`, 1700); } } }
+    if (B.rival) {
+      const V = B.rival; V.at++; B.dots();
+      if (V.at < V.team.length) { B.foe = V.team[V.at]; addDex(B.foe.s); B.them = { c: B.foe, st: { atk: 0, def: 0 } }; B.shown.foe = B.foe.hp; B.fx.foe = { kind: "in", t: performance.now(), ms: 500 }; refreshPanels(B); await line(B, `${V.name} sent out ${nm(B.foe)}!`, 1100); return wildMenu(B); }
+      (S.rivals ??= []).push(V.i); const c = 2 + Math.ceil(V.i / 2), b = 1 + (V.i > 3); S.charms += c; S.berries += b; persist(); report({ type: "wb-rival", i: V.i }); sfx?.play?.("win"); voice(myVoice, "completion1");
+      return endWild(`You beat ${V.name}! They hand over ${c} charms and ${b === 1 ? "a berry" : `${b} berries`}. ${S.rivals.length} of ${RIVAL_N} rivals beaten.`);
+    }
     if (B.guardian) { S.beaten.push(A.id); S.charms += 5; S.berries += 3; persist(); voice(myVoice, "completion1"); endWild(`The guardian is calm now. You found 5 charms and 3 berries where it slept.`); return; }
     endWild(null);
   }
@@ -773,15 +812,15 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     fill(B.menuEl); S.charms--; persist();
     await line(B, "You tossed a charm!", 700);
     B.fx.foe = { kind: "charm", t: performance.now(), ms: 2600 }; sfx?.sample?.("glass_ping_small", { vol: 0.5 });
-    const chance = catchChance(B.foe), ok = Math.random() < chance, wobbles = ok ? 3 : Math.max(0, Math.min(2, Math.floor(chance * 4 + Math.random())));
+    const chance = Math.min(0.95, catchChance(B.foe) * (B.foe.g ? 1.25 : 1)), ok = Math.random() < chance, wobbles = ok ? 3 : Math.max(0, Math.min(2, Math.floor(chance * 4 + Math.random())));
     for (let i = 0; i < wobbles; i++) { await line(B, "…", 550); }
     B.fx.foe = null;
     if (!ok) { B.fx.foe = { kind: "shake", t: performance.now(), ms: 400 }; await line(B, ["Oh no, it broke free!", "Almost had it!", "It shook the charm off!"][wobbles] ?? "It broke free!", 1000); const r = await foeAttacks(B); return afterTurn(B, r, null); }
     sfx?.sample?.("gem_collect", { vol: 0.7 });
     B.fx.foe = { kind: "gone", t: performance.now(), ms: 1e9 };
     S.catches++; addDex(B.foe.s);
-    const caught = { s: B.foe.s, lv: B.foe.lv, xp: 0, hp: B.foe.hp, nick: null };
-    await line(B, `Gotcha! ${SPECIES[caught.s].name} is yours!`, 1300);
+    const caught = { s: B.foe.s, lv: B.foe.lv, xp: 0, hp: B.foe.hp, nick: null, ...(B.foe.g ? { g: 1 } : {}) }; report({ type: "wb-caught", s: caught.s, g: caught.g ? 1 : 0 });
+    await line(B, `Gotcha! ${caught.g ? "The golden " : ""}${nm(caught)} is yours!`, 1300);
     if (B.guardian) { S.beaten.push(A.id); persist(); }
     if (S.team.length < MAX_TEAM) { S.team.push(caught); await line(B, `${SPECIES[caught.s].name} joined your team.`, 1000); return endWild(null); }
     // the team's full: swap someone out, or let it go
@@ -797,7 +836,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
   }
   async function runAway(B) {
     fill(B.menuEl);
-    if (B.guardian) { await line(B, "There's no running from this one!", 1000); return wildMenu(B); }
+    if (B.guardian || B.rival) { await line(B, B.rival ? `You can't walk out on ${B.rival.name} now!` : "There's no running from this one!", 1000); return wildMenu(B); }
     const fast = stats(B.mine.s, B.mine.lv).spd >= stats(B.foe.s, B.foe.lv).spd;
     if (fast || Math.random() < 0.6) { sfx?.sample?.("whoosh_1", { vol: 0.4 }); await line(B, "You got away safely!", 900); return endWild(null); }
     await line(B, "Couldn't get away!", 900); const r = await foeAttacks(B); return afterTurn(B, r, null);
@@ -887,7 +926,7 @@ export function mountWild(el, { h, sfx, clock, getGame, report }) {
     const sig = JSON.stringify([g.round, g.breakUntil > 0, g.bye, g.fights, g.players.map(p => [p.wins, p.losses])]);
     if (sig === standSig && over.firstChild?.classList?.contains("wb-stand")) return; standSig = sig; sd = null; battle = null;
     const rows = [...g.players].sort((a, b) => b.wins - a.wins || b.score - a.score).map(p => h("li", { class: p.me ? "me" : "" },
-      h("span", { class: "wb-st-team" }, ...p.team.map(c => { const ic = critIcon(c.s, 32); ic.title = `${SPECIES[c.s].name}, Lv ${c.lv}`; return ic; })),
+      h("span", { class: "wb-st-team" }, ...p.team.map(c => { const ic = critIcon(c.s, 32, c.g); ic.title = `${c.g ? "Golden " : ""}${nm(c)}, Lv ${c.lv}`; return ic; })),
       h("b", { text: p.name }), h("small", { text: `${p.wins}–${p.losses} · 📖 ${p.dex}` })));
     const title = g.breakUntil ? (g.round + 1 >= g.rounds ? "That's the last round!" : `Round ${g.round + 1} done. Next round soon…`) : g.bye ? "You sit this round out. Here's how the others are doing:" : "Showdown";
     fill(over, h("div", { class: "wb-stand" }, h("h2", { text: `⚔️ Showdown · Round ${Math.min(g.round + 1, g.rounds)} of ${g.rounds}` }), h("p", { text: title }),

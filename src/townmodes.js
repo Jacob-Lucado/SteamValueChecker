@@ -23,15 +23,18 @@ const feet = (x, z, y) => { const g = groundAt(x, z, y); return g < -0.9 && !hol
 /** Nothing standing there, and you can walk there. */
 const clear = (x, z) => { const h = height(x, z); if (h < 1.2 || hollow(x, z) || inTheWay(x, z, 2)) return false; const p = { x, z }, o = push(p, h, 0.5, 1.8); return !o.hit && Math.abs(groundAt(x, z, h + 0.3) - h) < 0.4; };
 
-export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count }) {
+export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count, onFeat = () => {} }) {
     putUpWalls();
+    // What somebody's done on any island: their page on Game Junkies and the stream overlay read this
+    const fame = (uid, fn) => { let f; try { f = JSON.parse(db.getMeta(`townme:${uid}`) || "{}"); } catch { f = {}; } if (fn) { fn(f); db.setMeta(`townme:${uid}`, JSON.stringify(f)); } return f; };
+    const feat = (p, k, d) => { try { onFeat(p.id, k, d); } catch (e) { log(`[town] ${e.message}`); } };
     // ---------- levels ----------
     const levelRow = uid => { try { const v = JSON.parse(db.getMeta(`townxp:${uid}`) || "null"); return v?.x >= 0 ? v : { x: 0, l: 1 }; } catch { return { x: 0, l: 1 }; } };
     function addXp(T, p, n, why = null) {
         if (!p || p.bot || !(n > 0)) return; p.xp ??= levelRow(p.id); if (T.event?.k === "rush" && Date.now() < T.event.end) n *= 2; p.xp.x += Math.round(n); const now = W.levelOf(p.xp.x), got = [];
         while (p.xp.l < now.l) { p.xp.l++; const R = W.REWARDS[p.xp.l]; if (!R) continue; got.push([p.xp.l, R]); if (R.c) addCredits(p.id, R.c); if (R.own) { const have = owned(p.id); have.add(R.own); db.setMeta(`townown:${p.id}`, JSON.stringify([...have])); } if (R.m || R.i) give(T, p, { ...R.m, ...R.i }, "level", {}, true); }
         db.setMeta(`townxp:${p.id}`, JSON.stringify(p.xp));
-        if (got.length) { p.lv = p.xp.l; emit(T, { e: "level", id: p.id, l: p.xp.l, name: p.name }); }
+        if (got.length) { p.lv = p.xp.l; for (const [l] of got) if (l % 10 === 0) feat(p, `lv${l}`, { what: "level", n: l, rank: W.rankOf(l) }); emit(T, { e: "level", id: p.id, l: p.xp.l, name: p.name }); }
         send(p, { t: "xp", x: p.xp.x, add: Math.round(n), why, ...(got.length ? { got, credits: Number(db.getMeta(`towncr:${p.id}`)) || 0, owned: [...owned(p.id)] } : {}) });
     }
     // ---------- three goals a day ----------
@@ -46,13 +49,13 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
     }
 
     // ---------- the storm run ----------
-    const seats = R => [...R.who.values()], alive = R => seats(R).filter(s => !s.out);
-    const runView = R => R && { st: R.st, at: R.at, storm: R.storm ?? null, left: R.who.size ? alive(R).length : 0, of: R.who.size, who: seats(R).map(s => [s.id, s.name, s.out ? 1 : 0, s.kills ?? 0]) };
-    function joinRun(T, p) {
+    const seats = R => [...R.who.values()], alive = R => seats(R).filter(s => !s.out), teams = R => new Set(alive(R).map(s => s.team)).size, mates = (R, o) => seats(R).filter(s => s !== o && s.team === o.team);
+    const runView = R => R && { st: R.st, at: R.at, storm: R.storm ?? null, duo: Boolean(R.duo), left: R.who.size ? alive(R).length : 0, of: R.who.size, who: seats(R).map(s => [s.id, s.name, s.out ? 1 : 0, s.kills ?? 0, s.team ?? null]) };
+    function joinRun(T, p, duo = false) {
         const now = Date.now(); if (p.run) return; if (p.dead) return; const R = T.run;
         if (R && R.st !== "lobby") return send(p, { t: "toast", text: `A storm run is on. ${alive(R).length} still standing. You can get into the next one.` });
         if (T.heat && T.heat.who.has(p.id)) return send(p, { t: "toast", text: "Finish your race first." });
-        if (!R) { T.run = { st: "lobby", at: now + W.RUN.lobby, who: new Map(), bots: new Map(), loot: [], opened: new Set() }; for (const o of T.players.values()) if (o !== p) send(o, { t: "invite", k: "run", name: p.name, at: T.run.at }); }
+        if (!R) { T.run = { duo, st: "lobby", at: now + W.RUN.lobby, who: new Map(), bots: new Map(), loot: [], opened: new Set() }; for (const o of T.players.values()) if (o !== p) send(o, { t: "invite", k: "run", duo, name: p.name, at: T.run.at }); }
         T.run.who.set(p.id, p); p.run = true; emit(T, { e: "run", run: runView(T.run) }); if (T.players.size === T.run.who.size) T.run.at = Math.min(T.run.at, now + 5000), emit(T, { e: "run", run: runView(T.run) });
     }
     function bot(T, i) {
@@ -64,8 +67,8 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
         for (const p of [...R.who.values()]) { if (T.players.get(p.id) !== p || p.dead) { R.who.delete(p.id); p.run = false; } } if (!R.who.size) { T.run = null; return emit(T, { e: "run", run: null }); }
         // the whale flies one straight line over the island; everybody jumps off somewhere along it
         const a = rand() * 6.283, side = [Math.cos(a), Math.sin(a)], line = k => [side[0] * 330 * (1 - 2 * k), 20 + side[1] * 330 * (1 - 2 * k)];
-        const humans = [...R.who.values()]; humans.forEach((p, i) => { leaveRide(T, p); if (p.job) { p.job = null; send(p, { t: "joblost" }); } Object.assign(p, { kit: { inv: { wood: 30 }, gear: { pick: 1 }, items: {} }, out: false, kills: 0, dmg: 0, hp: G.HP, sh: 0, spar: false, back: [p.x, p.y, p.z], lastIn: 0 }); const [x, z] = line(0.25 + rand() * 0.5); [p.x, p.y, p.z] = [x + i * 3, 225, z]; tell(T, p); send(p, { t: "bag", bag: bagView(p.kit), run: true }); send(p, { t: "warp", x: p.x, y: p.y, z: p.z, sky: true }); });
-        for (let i = humans.length; i < W.RUN.seats; i++) { const b = bot(T, i), [x, z] = line(rand()); let to = null; for (let n = 0; n < 30 && !to; n++) { const g = pickOne(I.places), q = rand() < 0.6 ? [g.x + (rand() - 0.5) * g.r * 1.4, g.z + (rand() - 0.5) * g.r * 1.4] : [(rand() - 0.5) * 560, 20 + (rand() - 0.5) * 560]; if (clear(...q)) to = q; } to ??= [0, -30]; Object.assign(b, { x, z, y: 215 + rand() * 12, land: to, wait: now + 1500 + rand() * 7000 }); R.bots.set(b.id, b); R.who.set(b.id, b); emit(T, { e: "join", ...card(T, b), quiet: true }); }
+        const humans = [...R.who.values()]; humans.forEach((p, i) => { leaveRide(T, p); if (p.job) { p.job = null; send(p, { t: "joblost" }); } Object.assign(p, { kit: { inv: { wood: 30 }, gear: { pick: 1 }, items: {} }, team: R.duo ? i >> 1 : i, place: null, home: null, out: false, kills: 0, dmg: 0, hp: G.HP, sh: 0, spar: false, back: [p.x, p.y, p.z], lastIn: 0 }); const [x, z] = line(0.25 + rand() * 0.5); [p.x, p.y, p.z] = [x + i * 3, 225, z]; tell(T, p); send(p, { t: "bag", bag: bagView(p.kit), run: true }); send(p, { t: "warp", x: p.x, y: p.y, z: p.z, sky: true }); });
+        for (let i = humans.length; i < W.RUN.seats; i++) { const b = bot(T, i), [x, z] = line(rand()); b.team = R.duo ? i >> 1 : i; let to = null; for (let n = 0; n < 30 && !to; n++) { const g = pickOne(I.places), q = rand() < 0.6 ? [g.x + (rand() - 0.5) * g.r * 1.4, g.z + (rand() - 0.5) * g.r * 1.4] : [(rand() - 0.5) * 560, 20 + (rand() - 0.5) * 560]; if (clear(...q)) to = q; } to ??= [0, -30]; { const m = mates(R, b)[0]; if (m?.land && rand() < 0.9) { const q = [m.land[0] + (rand() - 0.5) * 14, m.land[1] + (rand() - 0.5) * 14]; if (clear(...q)) to = q; } } Object.assign(b, { x, z, y: 215 + rand() * 12, land: to, wait: now + 1500 + rand() * 7000 }); R.bots.set(b.id, b); R.who.set(b.id, b); emit(T, { e: "join", ...card(T, b), quiet: true }); }
         // what's lying about
         const put = (x, z, k = null) => { if (!clear(x, z)) return; k ??= roll(); const L = R.loot.length, w = Boolean(G.TOOLS[k]); R.loot.push([L, k, r1(x), r1(height(x, z)), r1(z), w ? 1 + (rand() < 0.42) + (rand() < 0.2) + (rand() < 0.07) : G.MATS[k] ? 30 : k === "bandage" ? 3 : k === "bomb" ? 2 : 1]); };
         for (const g of I.places) for (let i = 0; i < 9; i++) { const q = rand() * 6.283, d = Math.sqrt(rand()) * g.r * 0.85; put(g.x + Math.cos(q) * d, g.z + Math.sin(q) * d); } for (let i = 0; i < 90; i++) { const q = rand() * 6.283, d = Math.sqrt(rand()) * 400; put(Math.cos(q) * d, 20 + Math.sin(q) * d); }
@@ -79,24 +82,27 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
     }
     /** Somebody in the run is beaten: they drop what they had and go back to town. Says true when it took care of them. */
     function beaten(T, o, by) {
-        const R = T.run; if (!R || !o.run || R.st !== "play" || o.out) return false; const place = alive(R).length; o.out = true; o.place = place;
+        const R = T.run; if (!R || !o.run || R.st !== "play" || o.out) return false; const place = teams(R); o.out = true; const done = settle(R, o, place);
         if (by && by !== o) { by.kills = (by.kills ?? 0) + 1; if (!by.bot) { count(T, by, "runkills"); addXp(T, by, 35); send(by, { t: "won", over: o.name }); } else if (by.hp < G.HP) by.hp = Math.min(G.HP, by.hp + 35); }
         if (o.bot) { if (o.gun) drop(T, o, o.gun, o.lvl ?? 1); drop(T, o, pickOne(["bandage", "potion", "wood", "stone", "bomb"]), 2); } else { const best = Object.entries(o.kit.gear).filter(([k]) => k !== "pick").sort((a, b) => b[1] - a[1])[0]; if (best) drop(T, o, best[0], best[1]); for (const k of ["potion", "bandage"]) if (o.kit.items[k]) drop(T, o, k, o.kit.items[k]); }
-        emit(T, { e: "runout", id: o.id, by: by?.id ?? null, place, left: place - 1 }); setTimeout(() => leaveRun(T, o, R), o.bot ? 2600 : 4200); if (place <= 2) endRun(T); else if (!alive(R).some(s => !s.bot)) R.fast = true; return true;
+        emit(T, { e: "runout", id: o.id, by: by?.id ?? null, place, left: alive(R).length }); setTimeout(() => leaveRun(T, o, R), o.bot ? 2600 : 4200); void done; if (teams(R) <= 1) endRun(T); else if (!alive(R).some(s => !s.bot)) R.fast = true; return true;
     }
+    /** In pairs you're only placed once both of you are out. */
+    function settle(R, o, place) { if (mates(R, o).some(m => !m.out)) return false; o.place = place; for (const m of mates(R, o)) m.place = place; return true; }
     function leaveRun(T, o, R) {
-        if (o.bot) { R.bots.delete(o.id); return emit(T, { e: "leave", id: o.id, quiet: true }); } if (o.home === R) return; o.home = R; o.run = false; o.kit = null; pay(T, o, R); if (T.players.get(o.id) !== o) return;
+        if (o.bot) { R.bots.delete(o.id); return emit(T, { e: "leave", id: o.id, quiet: true }); } if (o.home === R) return; o.home = R; o.run = false; o.kit = null; if (o.place) { pay(T, o, R); for (const m of mates(R, o)) if (!m.bot && m.home === R) pay(T, m, R); } else send(o, { t: "runwait" }); if (T.players.get(o.id) !== o) return;
         const [x, y, z] = [(Math.random() - 0.5) * 14, height(0, -20) + 0.5, -20 + Math.random() * 4]; Object.assign(o, { x, y, z, hp: G.HP, sh: 0, dead: false, lastIn: 0, safe: Date.now() + 4000 }); emit(T, { e: "up", id: o.id, x, y, z }); tell(T, o); send(o, { t: "bag", bag: bagView(person(T, o.id)), run: false });
     }
     function pay(T, o, R) {
-        const place = o.place ?? 1, win = place === 1, xp = Math.round((win ? 260 : place <= 3 ? 150 : place <= 8 ? 80 : 40)), c = (win ? 60 : place <= 3 ? 25 : place <= 8 ? 10 : 4) + (o.kills ?? 0) * 3; if (win) count(T, o, "runwins"); const total = addCredits(o.id, c), P = person(T, o.id); P.best ??= {}; P.best.run = Math.min(P.best.run ?? 99, place); P.best.runk = Math.max(P.best.runk ?? 0, o.kills ?? 0); T.dirty = true;
-        send(o, { t: "runend", place, of: R.who.size, kills: o.kills ?? 0, dmg: Math.round(o.dmg ?? 0), pay: c, xp, credits: total }); addXp(T, o, xp);
+        if (o.paid === R) return; o.paid = R;
+        const place = o.place ?? 1, win = place === 1, xp = Math.round((win ? 260 : place <= 3 ? 150 : place <= 8 ? 80 : 40)), c = (win ? 60 : place <= 3 ? 25 : place <= 8 ? 10 : 4) + (o.kills ?? 0) * 3; if (win) count(T, o, "runwins"); const f0 = fame(o.id, f => { f.runs = (f.runs ?? 0) + 1; f.kills = (f.kills ?? 0) + (o.kills ?? 0); if (win) f.wins = (f.wins ?? 0) + 1; f.best = Math.min(f.best ?? 99, place); }); if (win) feat(o, f0.wins === 1 ? "win" : `win${f0.wins}`, { what: "run", n: f0.wins, kills: o.kills ?? 0, duo: Boolean(R.duo) }); const total = addCredits(o.id, c), P = person(T, o.id); P.best ??= {}; P.best.run = Math.min(P.best.run ?? 99, place); P.best.runk = Math.max(P.best.runk ?? 0, o.kills ?? 0); T.dirty = true;
+        send(o, { t: "runend", place, of: R.duo ? 8 : R.who.size, live: R.st === "play" && T.run === R, duo: Boolean(R.duo), kills: o.kills ?? 0, dmg: Math.round(o.dmg ?? 0), pay: c, xp, credits: total }); addXp(T, o, xp);
     }
     function endRun(T) {
-        const R = T.run; if (!R || R.st === "over") return; R.st = "over"; const w = alive(R)[0]; if (w) { w.place = 1; emit(T, { e: "runwin", id: w.id, name: w.name, kills: w.kills ?? 0 }); if (!w.bot) emit(T, { e: "say", text: `${w.name} won the storm run!` }); }
-        setTimeout(() => { if (w && !w.bot) leaveRun(T, w, R); for (const b of R.bots.values()) emit(T, { e: "leave", id: b.id, quiet: true }); R.bots.clear(); if (T.run === R) T.run = null; emit(T, { e: "run", run: null }); }, 7500);
+        const R = T.run; if (!R || R.st === "over") return; R.st = "over"; const L = alive(R), w = L.find(s => !s.bot) ?? L[0]; if (w) { const pair = [w, ...mates(R, w)], who = pair.map(s => s.name).join(" and "); for (const s of pair) s.place = 1; emit(T, { e: "runwin", id: w.id, ids: pair.map(s => s.id), name: who, kills: pair.reduce((n, s) => n + (s.kills ?? 0), 0) }); if (pair.some(s => !s.bot)) emit(T, { e: "say", text: `${who} won the storm run!` }); for (const s of pair) if (!s.bot && s.home === R) pay(T, s, R); }
+        setTimeout(() => { for (const s of L) if (!s.bot) leaveRun(T, s, R); for (const b of R.bots.values()) emit(T, { e: "leave", id: b.id, quiet: true }); R.bots.clear(); if (T.run === R) T.run = null; emit(T, { e: "run", run: null }); }, 7500);
     }
-    function quitRun(T, p) { const R = T.run; if (!R || !p.run) return; if (R.st === "lobby") { R.who.delete(p.id); p.run = false; if (!R.who.size) T.run = null; return emit(T, { e: "run", run: runView(T.run) }); } if (!p.out && R.st === "play") { const place = alive(R).length; p.out = true; p.place = place; emit(T, { e: "runout", id: p.id, by: null, place, left: place - 1 }); if (place <= 2) endRun(T); else if (!alive(R).some(s => !s.bot)) R.fast = true; } leaveRun(T, p, R); }
+    function quitRun(T, p) { const R = T.run; if (!R || !p.run) return; if (R.st === "lobby") { R.who.delete(p.id); p.run = false; if (!R.who.size) T.run = null; return emit(T, { e: "run", run: runView(T.run) }); } if (!p.out && R.st === "play") { const place = teams(R); p.out = true; settle(R, p, place); emit(T, { e: "runout", id: p.id, by: null, place, left: alive(R).length }); if (teams(R) <= 1) endRun(T); else if (!alive(R).some(s => !s.bot)) R.fast = true; } leaveRun(T, p, R); }
     const sees = (T, a, b) => { const e = { x: a.x, y: a.y + 1.5, z: a.z }, t = { x: b.x, y: b.y + 1.1, z: b.z }; if (clearTo(e, t) < 0.985) return null; for (const [key, q] of T.pieces) { const s = solidsOf(q); if (cut(e, t, s)) return key; } return true; };
     const solidsOf = q => { const x = q.x * 4, z = q.z * 4, y = q.y * G.RISE; return q.k === "wall" ? (q.r % 2 ? [q.r === 1 ? x - 0.2 : x + 3.8, y, z, q.r === 1 ? x + 0.2 : x + 4.2, y + G.RISE, z + 4] : [x, y, q.r === 0 ? z - 0.2 : z + 3.8, x + 4, y + G.RISE, q.r === 0 ? z + 0.2 : z + 4.2]) : q.k === "floor" ? [x, y - 0.2, z, x + 4, y + 0.1, z + 4] : [x + 0.6, y, z + 0.6, x + 3.4, y + G.RISE * 0.6, z + 3.4]; };
     const cut = (a, b, [x0, y0, z0, x1, y1, z1]) => { let t0 = 0, t1 = 1; for (const [o, d, l, h] of [[a.x, b.x - a.x, x0, x1], [a.y, b.y - a.y, y0, y1], [a.z, b.z - a.z, z0, z1]]) { if (Math.abs(d) < 1e-6) { if (o < l || o > h) return false; continue; } let u = (l - o) / d, v = (h - o) / d; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return false; } return true; };
@@ -106,10 +112,11 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
             if (now < b.wait) { b.anim = A.sit; return; } const [tx, tz] = b.land, d = Math.hypot(tx - b.x, tz - b.z), g = feet(b.x, b.z, b.y), low = b.y - g; const open = low < 60; b.vy = open ? -8.5 : -24; if (d > 1.5) { const v = Math.min(d / dt, open ? 15 : 20); b.x += (tx - b.x) / d * v * dt; b.z += (tz - b.z) / d * v * dt; b.yaw = Math.atan2(-(tx - b.x), -(tz - b.z)); } b.y += b.vy * dt; b.anim = open ? A.glide : A.dive; if (b.y <= feet(b.x, b.z, b.y + 1.5)) { b.y = feet(b.x, b.z, b.y + 2); b.land = null; b.safe = 0; } return;
         }
         if (now > b.think) { // look round and make a plan
-            b.think = now + 320 + Math.random() * 260; let foe = null, bd = b.gun ? 72 : 16; if (now > (b.calm ?? 0)) for (const o of R.who.values()) { if (o === b || o.out || o.dead || o.land) continue; const d = dist(o, b) + (o.id === b.foe?.id ? -8 : 0) + (o.bot ? 0 : 6); if (d < bd && Math.abs(o.y - b.y) < 22 && (o.y < feet(o.x, o.z, o.y + 0.5) + 8 || !o.bot)) { const s = sees(T, b, o); if (s === null) continue; bd = d; foe = o; b.wall = s === true ? null : s; } } if (foe && foe !== b.foe) b.react = now + 380 + (1 - b.skill) * 700; b.foe = foe;
+            b.think = now + 320 + Math.random() * 260; let foe = null, bd = b.gun ? 72 : 16; if (now > (b.calm ?? 0)) for (const o of R.who.values()) { if (o === b || o.team === b.team || o.out || o.dead || o.land) continue; const d = dist(o, b) + (o.id === b.foe?.id ? -8 : 0) + (o.bot ? 0 : 6); if (d < bd && Math.abs(o.y - b.y) < 22 && (o.y < feet(o.x, o.z, o.y + 0.5) + 8 || !o.bot)) { const s = sees(T, b, o); if (s === null) continue; bd = d; foe = o; b.wall = s === true ? null : s; } } if (foe && foe !== b.foe) b.react = now + 380 + (1 - b.skill) * 700; b.foe = foe;
             const safe = S.next, out = Math.hypot(b.x - safe.x, b.z - safe.z) > Math.max(4, safe.r * 0.85), late = S.closing || S.left < 16; let goal = null;
             if (out && (late || Math.hypot(b.x - S.x, b.z - S.z) > S.r * 0.9)) { if (!b.goal || !b.goal.zone || now > b.stale) { const a = Math.random() * 6.283, d = Math.random() * safe.r * 0.6; goal = { x: safe.x + Math.cos(a) * d, z: safe.z + Math.sin(a) * d, zone: true }; } else goal = b.goal; }
             else if (!b.gun || Math.random() < 0.25 || !b.goal || now > b.stale) { let best = null, m = b.gun ? 34 : 110; for (const L of R.loot) { if (!L || (b.gun && !["potion", ...(b.lvl < 3 ? BOT_GUNS : [])].includes(L[1])) || (!b.gun && (!G.TOOLS[L[1]] || ["sword", "boomer"].includes(L[1])))) continue; const d = Math.hypot(L[2] - b.x, L[4] - b.z); if (d < m) { m = d; best = L; } } if (best) goal = { x: best[2], z: best[4], loot: best }; else if (!b.goal || now > b.stale || Math.hypot(b.goal.x - b.x, b.goal.z - b.z) < 3) { const a = Math.random() * 6.283, d = 20 + Math.random() * 40; goal = { x: b.x + Math.cos(a) * d, z: b.z + Math.sin(a) * d }; if (Math.hypot(goal.x - safe.x, goal.z - safe.z) > safe.r) goal = { x: safe.x + (Math.random() - 0.5) * safe.r, z: safe.z + (Math.random() - 0.5) * safe.r }; } }
+            if (R.duo && !goal?.zone) { const m = mates(R, b).find(s => !s.out && !s.land); if (m && dist(m, b) > (m.bot ? 16 : 9) && (!goal?.loot || dist(m, b) > 26)) { const a = Math.random() * 6.283; goal = { x: m.x + Math.cos(a) * 3.5, z: m.z + Math.sin(a) * 3.5 }; b.stale = 0; } }
             if (goal && (!b.goal || goal.x !== b.goal.x || goal.z !== b.goal.z)) { b.goal = goal; b.stale = now + 14_000; } if (Math.random() < 0.3) b.side = Math.random() < 0.5 ? -1 : 1;
             if (!foe && b.hp < 60 && now - b.hurt > 5000 && !out) { b.hp = Math.min(G.HP, b.hp + 12); tell(T, b); }
         }
@@ -131,7 +138,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
     function runStep(T, now, dt) {
         const R = T.run; if (!R) return; if (R.st === "lobby") { if (now >= R.at) startRun(T, now); return; } const S = W.stormAt(R.storm, now); if (R.st !== "play") return;
         const turns = R.fast ? 3 : 1; if (R.fast) R.storm.at -= dt * 2000; for (let k = 0; k < turns; k++) for (const b of R.bots.values()) botStep(T, R, b, now, dt, S);
-        if (now - (R.burn ?? 0) > 1000) { R.burn = now; for (const s of R.who.values()) if (!s.out && !s.dead && !s.land && Math.hypot(s.x - S.x, s.z - S.z) > S.r) { s.storm = true; hurt(T, s, S.dmg, null, "the storm", true); } if (S.n >= W.PHASES.length && now - (R.storm.at + 330_000) > 0) { const L = alive(R).sort((a, b) => b.hp + b.sh - a.hp - a.sh); for (const s of L.slice(1).reverse()) hurt(T, s, 999, null, "the storm", true); } }
+        if (now - (R.burn ?? 0) > 1000) { R.burn = now; for (const s of R.who.values()) if (!s.out && !s.dead && !s.land && Math.hypot(s.x - S.x, s.z - S.z) > S.r) { s.storm = true; hurt(T, s, S.dmg, null, "the storm", true); } if (S.n >= W.PHASES.length && now - (R.storm.at + 330_000) > 0) { const L = alive(R).sort((a, b) => b.hp + b.sh - a.hp - a.sh); for (const s of L.filter(q => q.team !== L[0].team).reverse()) hurt(T, s, 999, null, "the storm", true); } }
         for (const p of R.who.values()) if (!p.bot && !p.out && !p.dead) for (const L of R.loot) if (L && Math.abs(L[2] - p.x) < 1.7 && Math.abs(L[4] - p.z) < 1.7 && Math.abs(L[3] - p.y) < 2 && !(L[6] === p.id && now < L[7])) { take(T, p, L); break; }
     }
 
@@ -150,7 +157,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
     function gate(T, p, i) {
         const H = p.heat, q = H?.who.get(p.id), now = Date.now(); if (!q || now < H.at || i !== q.i) return; const r = W.RACES[H.k], g = r.p[i]; if (Math.hypot(p.x - g[0], p.z - g[1]) > r.wide + 14 || (r.ride && !T.rides.some(k => k.by === p.id))) return send(p, { t: "gate", i: q.i, no: true }); q.i++; if (q.i < r.p.length) return send(p, { t: "gate", i: q.i, ms: now - H.at });
         const ms = now - H.at; if (!loose && ms < r.long / 45 * 1000) return; const place = ++H.done; H.who.delete(p.id); p.heat = null; const P = person(T, p.id); P.best ??= {}; const was = P.best[H.k], best = !was || ms < was; if (best) P.best[H.k] = ms; const B = board(T, H.k), old = B.find(o => o[0] === p.id); if (!old) B.push([p.id, p.name, ms]); else if (ms < old[2]) { old[1] = p.name; old[2] = ms; } B.sort((a, b) => a[2] - b[2]); B.length = Math.min(B.length, 20); T.dirty = true;
-        const m = r.medal.findIndex(s => ms <= s * 1000), first = m >= 0 && !(P.medals?.[H.k] <= m); if (first) (P.medals ??= {})[H.k] = m; const c = 6 + (m >= 0 ? [14, 8, 4][m] : 0) + (first ? [60, 35, 20][m] : 0); send(p, { t: "finish", k: H.k, ms, best, was: was ?? null, medal: m, first, place, of: H.done + H.who.size, rank: B.findIndex(o => o[0] === p.id) + 1, pay: c, credits: addCredits(p.id, c) }); count(T, p, "races"); addXp(T, p, 40 + (m >= 0 ? [60, 35, 20][m] : 0)); if (B[0][0] === p.id && best && B.length > 1) emit(T, { e: "say", text: `${p.name} set the best time on ${r.name}: ${W.clock(ms)}` }); setTimeout(() => scrap(T, q.ride), 6000);
+        const m = r.medal.findIndex(s => ms <= s * 1000), first = m >= 0 && !(P.medals?.[H.k] <= m); if (first) (P.medals ??= {})[H.k] = m; const was0 = fame(p.id).medals?.[H.k]; fame(p.id, f => { f.races = (f.races ?? 0) + 1; f.times ??= {}; f.times[H.k] = Math.min(f.times[H.k] ?? 1e9, ms); if (m >= 0) { f.medals ??= {}; f.medals[H.k] = Math.min(f.medals[H.k] ?? 9, m); } }); if (m === 0 && was0 !== 0) feat(p, `gold:${H.k}`, { what: "race", race: r.name, time: W.clock(ms) }); const c = 6 + (m >= 0 ? [14, 8, 4][m] : 0) + (first ? [60, 35, 20][m] : 0); send(p, { t: "finish", k: H.k, ms, best, was: was ?? null, medal: m, first, place, of: H.done + H.who.size, rank: B.findIndex(o => o[0] === p.id) + 1, pay: c, credits: addCredits(p.id, c) }); count(T, p, "races"); addXp(T, p, 40 + (m >= 0 ? [60, 35, 20][m] : 0)); if (B[0][0] === p.id && best && B.length > 1) emit(T, { e: "say", text: `${p.name} set the best time on ${r.name}: ${W.clock(ms)}` }); setTimeout(() => scrap(T, q.ride), 6000);
     }
 
     // ---------- courier jobs ----------
@@ -188,7 +195,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
     /** One message from somebody's browser. Says true when it was one of these. */
     function heard(T, p, d, now) {
         switch (d.t) {
-            case "run": d.leave ? quitRun(T, p) : joinRun(T, p); return true;
+            case "run": d.leave ? quitRun(T, p) : joinRun(T, p, Boolean(d.duo)); return true;
             case "race": d.leave ? quitRace(T, p) : joinRace(T, p, String(d.k)); return true;
             case "gate": gate(T, p, Number(d.i)); return true;
             case "job": if (d.leave) { p.job = null; send(p, { t: "joblost" }); } else job(T, p); return true;
@@ -201,11 +208,21 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
         return false;
     }
     const boards = (T, p) => { const top = s => Object.entries(T.people).filter(([, P]) => P.stats?.[s] > 0).sort((a, b) => b[1].stats[s] - a[1].stats[s]).slice(0, 10).map(([id, P]) => [id, P.name ?? T.players.get(id)?.name ?? "Somebody", P.stats[s]]), P = person(T, p.id); return { races: Object.fromEntries(Object.keys(W.RACES).map(k => [k, (T.boards?.[k] ?? []).slice(0, 10)])), best: P.best ?? {}, medals: P.medals ?? {}, runs: top("runwins"), kills: top("runkills") }; };
+    /** How somebody's doing across every island. */
+    function cardOf(uid) { const x = levelRow(uid), f = fame(uid), l = W.levelOf(x.x); if (!x.x && !f.runs && !f.races) return null; return { level: l.l, rank: W.rankOf(l.l), have: l.have, need: l.need, runs: f.runs ?? 0, wins: f.wins ?? 0, kills: f.kills ?? 0, best: f.best ?? null, races: f.races ?? 0, medals: Object.entries(f.medals ?? {}).map(([k, m]) => ({ race: W.RACES[k]?.name ?? k, m, time: f.times?.[k] ? W.clock(f.times[k]) : null })) }; }
+    /** What somebody's in the middle of, for their stream. */
+    function liveOf(T, p) {
+        const now = Date.now(), R = T.run, q = p.heat?.who.get(p.id), c = cardOf(p.id), out = { level: p.xp?.l ?? 1, rank: W.rankOf(p.xp?.l ?? 1), have: c?.have ?? 0, need: c?.need ?? 100, wins: c?.wins ?? 0, place: placeAt(p.x, p.z)?.name ?? "The wild", hp: Math.ceil(p.hp), sh: Math.ceil(p.sh) };
+        if (R && p.run && !p.out) { if (R.st === "lobby") out.run = { lobby: Math.max(0, R.at - now) }; else { const s = W.stormAt(R.storm, now); out.run = { left: alive(R).length, of: R.who.size, kills: p.kills ?? 0, next: Math.max(0, Math.round(s.left)), closing: s.closing, over: R.st === "over" }; } }
+        else if (q) { const r = W.RACES[p.heat.k]; out.race = { name: r.name, start: p.heat.at, i: q.i, of: r.p.length, gold: r.medal[0] }; }
+        else if (T.event) out.event = W.EVENTS[T.event.k][0];
+        return out;
+    }
     return {
-        heard, counted, addXp, beaten, take, joined, boards,
+        cardOf, liveOf, heard, counted, addXp, beaten, take, joined, boards,
         tick(T, now, dt) { runStep(T, now, dt); if (T.beat % 6 === 0) { eventStep(T, now); for (const p of T.players.values()) jobStep(T, p, now); if (T.heats) { T.heats = T.heats.filter(H => { if (now - H.at > 8 * 60_000) for (const q of [...H.who.values()]) quitRace(T, q.p); return H.who.size > 0 || now < H.at; }); if (T.heat && !T.heats.includes(T.heat)) T.heat = null; } } },
         bots: T => (T.run ? [...T.run.bots.values()] : []), bot: (T, id) => T.run?.bots.get(id) ?? null,
-        inRun: (a, b) => Boolean(a.run && b.run && !a.out && !b.out), left(T, p) { quitRun(T, p); quitRace(T, p); },
+        inRun: (a, b) => Boolean(a.run && b.run && !a.out && !b.out && a.team !== b.team), left(T, p) { quitRun(T, p); quitRace(T, p); },
         chest(T, p, i) { const R = T.run; if (!R || R.opened.has(i)) { send(p, { t: "toast", text: "Somebody got here first." }); return; } R.opened.add(i); const k = pickOne(BOT_GUNS.concat("sword", "boomer")), lv = 2 + (Math.random() < 0.4) + (Math.random() < 0.15); p.kit.gear[k] = Math.max(lv, p.kit.gear[k] ?? 0); give(T, p, { wood: 30, bandage: 2, potion: 1 }, "chest", { chest: i }); send(p, { t: "bag", bag: bagView(p.kit), gun: k, lv: p.kit.gear[k] }); emit(T, { e: "chest", i, id: p.id }, p); },
         hello(T, p) { p.xp = levelRow(p.id); p.lv = p.xp.l; person(T, p.id).name = p.name; return { xp: p.xp.x, goals: goalView(T, p), run: runView(T.run), runloot: T.run?.st === "play" ? T.run.loot.filter(Boolean) : [], event: eventView(T), boards: boards(T, p), likes: Object.fromEntries(Object.entries(T.plots).map(([s, P]) => [s, P.likes ?? 0])), decor: Object.fromEntries(Object.entries(T.plots).filter(([, P]) => P.decor?.length).map(([s, P]) => [s, P.decor])) }; },
         startEvent, startRun
