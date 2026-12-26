@@ -6,7 +6,7 @@ const DAY = 86400_000, GOALS = { beat: "Beat it", perfect: "Every achievement", 
 const id = v => { const n = Number(v); return Number.isInteger(n) && n > 0 && n < 1e10 ? n : null; };
 
 export function createJunkiesRoutes(ctx) {
-    const { HttpError, REACTIONS, authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts = async () => null, live = null, rooms = null, nowPlaying = null, songOf = () => null, yearOf = () => null, gameName = () => null, isOwner, isSupporter = () => false, itad, log = () => {}, mayPost, notifySocial, now, peopleList, session, setPageName, slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow } = ctx;
+    const { HttpError, REACTIONS, authorCard, clientIp, config, cleanPostText, db, decodeUpload, gameFacts = async () => null, live = null, rooms = null, nowPlaying = null, songOf = () => null, townOf = () => null, yearOf = () => null, gameName = () => null, isOwner, isSupporter = () => false, itad, log = () => {}, mayPost, notifySocial, now, peopleList, session, setPageName, slugOwner, socialRead, socialWrite, softSession, steamFetch, userRow } = ctx;
     const cat = createCatalog({ db, fetchImpl: steamFetch ?? globalThis.fetch, now });
     const read = req => { if (!socialRead.hit(clientIp(req)).ok) throw new HttpError(429, "Slow down a little."); return softSession(req)?.userId ?? null; };
     const write = req => { const s = session(req); userRow(s); if (!socialWrite.hit("u" + s.userId).ok) throw new HttpError(429, "Slow down a little."); return s; };
@@ -374,7 +374,7 @@ export function createJunkiesRoutes(ctx) {
                 const me = read(req), o = slugOwner(url.searchParams.get("slug")), who = o.discord_id, open = db.gjIsOpen(who) || who === me, c = open ? db.gjCounts(who) : null;
                 const s = open ? shelfOf(who) : null; if (s && who === me) learn(s.paused);
                 const t = open ? db.gjTrophies(who) : null, pc = open ? db.boosterOf(who) : null;
-                return { now: open ? await nowFor(who, who === me) : null, rig: pc?.rig ?? null, session: pc?.last ?? null, by: card(who), mine: who === me, open, bio: db.gjPerson(who)?.bio ?? "", followCount: db.followCounts(who), following: me ? db.isFollowing(me, who) : false, followsYou: me ? db.isFollowing(who, me) : false,
+                return { now: open ? await nowFor(who, who === me) : null, town: open ? townOf(who) : null, rig: pc?.rig ?? null, session: pc?.last ?? null, by: card(who), mine: who === me, open, bio: db.gjPerson(who)?.bio ?? "", followCount: db.followCounts(who), following: me ? db.isFollowing(me, who) : false, followsYou: me ? db.isFollowing(who, me) : false,
                     mayDm: me ? db.gjMayDm(me, who) : false, page: pageOf(who, me, open), shared: me && me !== who && open ? (() => { const a = new Set(db.listLibrary(me).map(g => g.appid).filter(Boolean)); return db.listLibrary(who).filter(g => a.has(g.appid)).length; })() : 0, counts: c, level: open ? level(who) : null, playing: s?.playing.slice(0, 6) ?? [], shelves: s ? Object.fromEntries(SHELVES.map(k => [k, s[k].length])) : null, rare: t?.rare.slice(0, 8) ?? [], stickers: open ? stickersOf(c, db.gjExtras(who)).filter(x => x.got) : [], crews: db.gjCrews({ member: who }).filter(k => db.gjCrewRole(k.id, who) !== "asked").map(crewCard), days: open ? db.gjDays(who) : [], since: db.gjPerson(who)?.joined ?? null };
             },
             "GET /api/junkies/shelf": async (req, _b, url) => {

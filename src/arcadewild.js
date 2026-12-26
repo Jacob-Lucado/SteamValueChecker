@@ -2,12 +2,21 @@
 // a big shared world (towns, lakes, woods, snowfields, crags, dunes, caves and ruins), battling and charming wild critters. Then comes the
 // Showdown: everyone's team of three battles everyone else's, a round at a time, and the server referees every turn.
 // The browser runs the walking and the wild battles; it tells the server where you are and what's on your team.
-import { SPECIES, SPECIES_LIST, STARTERS, MAX_TEAM, MAX_LEVEL, critter, stats, movesAt, useMove, first, bestMove } from "../public/activity/wildworld.js";
+import { SPECIES, SPECIES_LIST, STARTERS, MAX_TEAM, MAX_LEVEL, RIVALS as WR, nameAt, critter, stats, movesAt, useMove, first, bestMove } from "../public/activity/wildworld.js";
 
 const PICK_MS = 20_000, EXPLORE_MS = 8 * 60_000, TURN_MS = 20_000, BREAK_MS = 7000, ROUND_CAP_MS = 4 * 60_000, MAX_TURNS = 16;
 const RIVALS = ["Wren", "Juniper", "Ash", "Marlow", "Pip", "Rowan"];
-const name = c => c.nick || SPECIES[c.s].name;
-export const wildScore = s => s.wins * 500 + s.dex * 40 + s.catches * 20 + s.team.reduce((n, c) => n + c.lv * 10, 0);
+const name = c => c.nick || nameAt(c.s, c.lv);
+// Everybody's critter book lasts from one adventure to the next. The dashboard hands us somewhere to keep it.
+let store = null;
+export const keepBooksIn = db => { store = db; };
+export const emptyBook = () => ({ c: {}, rivals: 0, runs: 0, wins: 0, crowns: 0 });
+export function bookOf(id, db = store) { try { const b = JSON.parse(db?.getMeta(`wildbook:${id}`) || "null"); return b?.c ? { ...emptyBook(), ...b } : emptyBook(); } catch { return emptyBook(); } }
+const write = (id, b) => { try { store?.setMeta(`wildbook:${id}`, JSON.stringify(b)); } catch { /* next time */ } };
+/** n: how many caught, g: golden ones, a: raised to full size. A new kind of critter is worth 10 credits in Hometown. */
+function note(s, sp, what) { if (s.bot || !SPECIES[sp]) return; const b = bookOf(s.id), e = b.c[sp] ??= { n: 0, g: 0, a: 0 }, fresh = !e.n && what === "n"; e[what]++; if (what === "g") e.n++; write(s.id, b); s.book = b; if (fresh || (what === "g" && e.n === 1)) try { store?.setMeta(`towncr:${s.id}`, String((Number(store.getMeta(`towncr:${s.id}`)) || 0) + 10)); } catch { /* fine */ } }
+const tally = (s, k, n = 1) => { if (s.bot) return; const b = bookOf(s.id); b[k] += n; write(s.id, b); s.book = b; };
+export const wildScore = s => s.wins * 500 + (s.rivals?.length ?? 0) * 60 + s.dex * 40 + s.catches * 20 + s.team.reduce((n, c) => n + c.lv * 10, 0);
 
 function seat(p) { return { id: p.id, name: p.name, avatar: p.avatar ?? null, bot: Boolean(p.bot), skill: p.skill ?? 0.55, starter: null, team: [], dex: 0, catches: 0, x: 96, y: 81, area: "world", ready: false, wins: 0, losses: 0, at: 0, gone: false }; }
 const say = (g, line) => { g.log.push(line); if (g.log.length > 30) g.log.shift(); };
@@ -31,7 +40,7 @@ function pairings(ids, round) {
   for (let i = 0; i < n / 2; i++) { const a = order[i], b = order[n - 1 - i]; if (a && b) pairs.push([a, b]); }
   return pairs;
 }
-function side(s) { return { team: s.team.map(c => ({ ...critter(c.s, c.lv), nick: c.nick ?? null })), act: 0, st: { atk: 0, def: 0 }, pick: null }; }
+function side(s) { return { team: s.team.map(c => ({ ...critter(c.s, c.lv), nick: c.nick ?? null, ...(c.g ? { g: 1 } : {}) })), act: 0, st: { atk: 0, def: 0 }, pick: null }; }
 function startRound(g, now, rand) {
   const ids = g.seats.filter(s => s.team.length).map(s => s.id);
   g.battles = pairings(ids, g.round).map(([a, b], i) => ({ id: `${g.round}-${i}`, a, b, sides: { [a]: side(g.seats.find(s => s.id === a)), [b]: side(g.seats.find(s => s.id === b)) }, turn: 0, deadline: now + TURN_MS + 3000, lines: [`${seatOf(g, a).name} and ${seatOf(g, b).name} face off!`], over: false, winner: null }));
@@ -110,12 +119,15 @@ export const wildGame = {
     if (m.type === "wb-team" && (g.phase === "explore" || g.phase === "pick")) {
       // levels can't run ahead of the clock, and nobody catches faster than the battles allow
       const secs = Math.max(0, (now - (g.startAt || now)) / 1000), cap = Math.min(MAX_LEVEL, 6 + Math.floor(secs / 8));
-      const team = Array.isArray(m.team) ? m.team.slice(0, MAX_TEAM).filter(c => SPECIES[c?.s]).map(c => ({ s: c.s, lv: Math.max(1, Math.min(cap, Math.floor(Number(c.lv)) || 1)), nick: null })) : [];
+      const team = Array.isArray(m.team) ? m.team.slice(0, MAX_TEAM).filter(c => SPECIES[c?.s]).map(c => ({ s: c.s, lv: Math.max(1, Math.min(cap, Math.floor(Number(c.lv)) || 1)), nick: null, ...(c.g ? { g: 1 } : {}) })) : [];
       if (team.length) s.team = team;
       const catches = Math.floor(Number(m.catches)); if (Number.isFinite(catches)) s.catches = Math.max(s.catches, Math.min(catches, Math.floor(secs / 6) + 1));
       const dex = Math.floor(Number(m.dex)); if (Number.isFinite(dex)) s.dex = Math.max(s.dex, Math.min(dex, s.catches + 1, SPECIES_LIST.length));
       return null;
     }
+    if (m.type === "wb-caught" && g.phase === "explore" && SPECIES[m.s] && now - (s.caughtAt ?? 0) > 5000) { s.caughtAt = now; note(s, m.s, m.g ? "g" : "n"); if (m.g) say(g, `✨ ${s.name} caught a golden ${SPECIES[m.s].name}!`); return null; }
+    if (m.type === "wb-grew" && g.phase === "explore" && SPECIES[m.s] && s.team.some(c => c.s === m.s) && now - (s.grewAt ?? 0) > 3000) { s.grewAt = now; note(s, m.s, "a"); say(g, `🌟 ${s.name}'s ${SPECIES[m.s].name} grew into ${nameAt(m.s, 99)}!`); return null; }
+    if (m.type === "wb-rival" && g.phase === "explore") { const i = Math.floor(Number(m.i)); s.rivals ??= []; if (!WR[i] || s.rivals.includes(i) || now - (s.rivalAt ?? 0) < 15_000) return null; s.rivalAt = now; s.rivals.push(i); tally(s, "rivals"); say(g, `${s.name} beat ${WR[i][0]}.`); return null; }
     if (m.type === "wb-ready" && g.phase === "explore") {
       s.ready = true; say(g, `${s.name} is ready for the Showdown.`);
       if (g.seats.every(x => x.bot || x.ready || x.gone)) g.exploreUntil = Math.min(g.exploreUntil, now + 3000);
@@ -156,7 +168,7 @@ export const wildGame = {
       if (g.breakUntil) {
         if (now < g.breakUntil) return false;
         g.breakUntil = 0; g.round++;
-        if (g.round >= g.rounds) { g.over = true; g.phase = "over"; return true; }
+        if (g.round >= g.rounds) { for (const s of g.seats) if (!s.bot && !s.gone) { tally(s, "runs"); if (s.wins) tally(s, "wins", s.wins); if (s.wins >= g.rounds) tally(s, "crowns"); } g.over = true; g.phase = "over"; return true; }
         startRound(g, now, rand); return true;
       }
       for (const b of g.battles) {
@@ -175,14 +187,14 @@ export const wildGame = {
       const sd = mine.sides[me], foeId = mine.a === me ? mine.b : mine.a, fd = mine.sides[foeId], fc = fd.team[fd.act];
       battle = { id: mine.id, turn: mine.turn, deadline: mine.deadline, over: mine.over, won: mine.over ? (mine.winner === me ? true : mine.winner ? false : null) : null, waiting: Boolean(sd.pick),
         foeName: seatOf(g, foeId).name, foeBot: seatOf(g, foeId).bot, act: sd.act, lines: mine.lines,
-        mine: sd.team.map(c => ({ s: c.s, lv: c.lv, hp: c.hp, max: stats(c.s, c.lv).hp, nick: c.nick })),
-        foe: { s: fc.s, lv: fc.lv, hp: fc.hp, max: stats(fc.s, fc.lv).hp }, foeLeft: alive(fd), foeTotal: fd.team.length };
+        mine: sd.team.map(c => ({ s: c.s, lv: c.lv, hp: c.hp, max: stats(c.s, c.lv).hp, nick: c.nick, g: c.g })),
+        foe: { s: fc.s, lv: fc.lv, hp: fc.hp, max: stats(fc.s, fc.lv).hp, g: fc.g }, foeLeft: alive(fd), foeTotal: fd.team.length };
     }
     return { kind: "wild", seed: g.seed, phase: g.phase, pickUntil: g.pickUntil, startAt: g.startAt, exploreUntil: g.exploreUntil, over: g.over, log: g.log.slice(-5),
-      round: g.round, rounds: g.rounds, breakUntil: g.breakUntil, bye: g.bye === me, battle,
+      round: g.round, rounds: g.rounds, breakUntil: g.breakUntil, bye: g.bye === me, battle, book: (q => (q && !q.bot ? q.book ??= bookOf(me) : null))(seatOf(g, me)),
       fights: g.battles.map(b => ({ a: seatOf(g, b.a).name, b: seatOf(g, b.b).name, over: b.over, winner: b.winner ? seatOf(g, b.winner).name : null })),
       players: g.seats.map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, x: s.x, y: s.y, area: s.area, starter: s.starter, lead: s.team[0]?.s ?? s.starter, lv: s.team[0]?.lv ?? 5,
-        team: s.team.map(c => ({ s: c.s, lv: c.lv })), dex: s.dex, catches: s.catches, wins: s.wins, losses: s.losses, ready: s.ready, gone: s.gone, score: wildScore(s), me: s.id === me })) };
+        team: s.team.map(c => ({ s: c.s, lv: c.lv, g: c.g })), rivals: s.rivals?.length ?? 0, dex: s.dex, catches: s.catches, wins: s.wins, losses: s.losses, ready: s.ready, gone: s.gone, score: wildScore(s), me: s.id === me })) };
   },
   ranked: g => (g.over ? [...g.seats].sort((a, b) => wildScore(b) - wildScore(a)).map(s => ({ id: s.id, name: s.name, avatar: s.avatar, bot: s.bot, score: wildScore(s), wins: s.wins, dex: s.dex })) : null)
 };

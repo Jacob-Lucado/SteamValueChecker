@@ -237,3 +237,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 @keyframes bosshurt { 20% { transform: translateX(-6px) rotate(-1deg); } 40% { transform: translateX(6px) rotate(1deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
 @keyframes bossdmg { from { opacity: 1; transform: translateY(0) scale(1.2); } to { opacity: 0; transform: translateY(-34px) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .ov .card.boss.hurt, .ov .card.boss .bdmg { animation: none; } }
+
+/* Hometown: what you're up to on the island */
+.ov .card.town { display: grid; gap: 10px; } .ov .town .ttop { display: flex; align-items: center; gap: 12px; } .ov .town .tlv { display: grid; place-items: center; min-width: 46px; height: 46px; background: #ffd23f; color: #14244d; font-weight: 900; font-size: 1.25em; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); } .ov .town .twho { min-width: 0; } .ov .town .twho b { display: block; font-size: 1.1em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov .town .trow { display: flex; gap: 22px; } .ov .town .tcell b { display: block; font-size: 1.7em; line-height: 1.05; font-variant-numeric: tabular-nums; } .ov .town .tcell span { font-size: .78em; opacity: .85; } .ov .town .hot b { color: #e08bff; } .ov .town .thp { display: grid; gap: 4px; } .ov .town .thp i { display: block; height: 7px; border-radius: 4px; background: #54d17a; transition: width .4s; } .ov .town .thp .sh { background: #5fb8ff; }
