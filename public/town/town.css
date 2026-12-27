@@ -165,3 +165,4 @@ kbd.pk { background: var(--ink); color: #fff; border-radius: 999px; min-width: 2
 @media (max-width: 760px) { .prh { flex-wrap: wrap; } .prh small { text-align: left; flex-basis: 100%; } .told { bottom: 30%; } }
 .cmds { grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); }
 @media (max-width: 1180px) { .rail small { display: none; } }
+.title .tcard.world small { color: #fff; }
