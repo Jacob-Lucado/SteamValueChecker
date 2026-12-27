@@ -21,6 +21,8 @@ function* around(x, z, r) { const seen = new Set(); for (const i of new Set([Mat
 const S = () => I.homeSize; let hk = -1, hx = 0, hz = 0;
 function homeNear(x, z, r = 0.5) { for (let k = 0; k < I.homes.length; k++) { const [a, b] = I.homes[k]; if (Math.abs(x - a) < S() / 2 + r && Math.abs(z - b) < S() / 2 + r) return k; } return -1; }
 
+/** Every box and ramp that reaches into this square. */
+export const boxesNear = (x, z, r) => [...around(x, z, r)].filter(o => o.x1 > x - r && o.x0 < x + r && o.z1 > z - r && o.z0 < z + r);
 /** The highest thing under your feet at a spot, no higher than a step above y. */
 export function groundAt(x, z, y, r = 0.22) {
   const top = y + STEP, under = hollow(x, z); let g = under ? floorAt(x, z, top) : height(x, z); const b = bridgeAt(x, z); if (b > g && b <= top + 0.4) g = b;

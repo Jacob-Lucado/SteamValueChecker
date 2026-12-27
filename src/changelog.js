@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.370", date: "2026-12-27", title: "Hometown: real physics", items: [
+        "**Forts fall down:** knock out the bottom, or dig away the ground under it, and everything it was holding up comes crashing down and breaks apart. Don't stand underneath. New pieces need the ground or another piece to hold on to",
+        "**Trees topple** away from you, land hard enough to flatten a monster, and break into logs. Boulders split into chunks",
+        "**Things get knocked about:** barrels, crates, bins, hay bales, chairs and more roll, tumble, stack and float. Walk into them, drive through them, or blow them up",
+        "Explosions throw you, your buggy and everything loose. Beaten players and monsters go down like rag dolls",
+        "The buggy has springs now: it leans into corners, squats when you put your foot down, and lands like it weighs something",
+        "A very long fall hurts. Roll as you land, or open your glider",
+        "**Fill holes back in:** hold right click with the pickaxe out",
+        "Staff can put the whole island back the way it was with one button, and filling in every hole reaches the caves too"
+    ] },
     { version: "2026.12.369", date: "2026-12-27", title: "Hometown: a gate to the other side, and fighting that fights back", items: [
         "**Nwotemoh:** the gate on Ember Isle works now. Walk in and you come out on the same island with everything backwards: the colors, the names, a black sun and a sea that burns. Walk back in to go home, and if you fall over there you wake up on this side of it",
         "**New monsters:** night hounds that leap, wisps that keep their distance and throw light, spitters, bloats that go off, hollow brutes, and husks that look a lot like us. Some are Savage: bigger, tougher, and worth double. A few come out at night on this side too",

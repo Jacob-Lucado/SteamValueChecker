@@ -23,7 +23,7 @@ const feet = (x, z, y) => { const g = groundAt(x, z, y); return g < -0.9 && !hol
 /** Nothing standing there, and you can walk there. */
 const clear = (x, z) => { const h = height(x, z); if (h < 1.2 || hollow(x, z) || inTheWay(x, z, 2)) return false; const p = { x, z }, o = push(p, h, 0.5, 1.8); return !o.hit && Math.abs(groundAt(x, z, h + 0.3) - h) < 0.4; };
 
-export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count, onFeat = () => {} }) {
+export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count, onFeat = () => {}, settle }) {
     putUpWalls();
     // What somebody's done on any island: their page on Game Junkies and the stream overlay read this
     const fame = (uid, fn) => { let f; try { f = JSON.parse(db.getMeta(`townme:${uid}`) || "{}"); } catch { f = {}; } if (fn) { fn(f); db.setMeta(`townme:${uid}`, JSON.stringify(f)); } return f; };
@@ -134,7 +134,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
         emit(T, { e: "fire", id: b.id, k: b.gun ?? "pick", o: o.map(r1), d: v.map(q => Math.round((q / l + (Math.random() - 0.5) * off) * 1000) / 1000) }); if (b.wall) { smash(T, b.wall, L.dmg * 1.2); b.wall = null; return; } if (!ok) return;
         const dmg = L.dmg * G.LEVELS[(b.lvl ?? 1) - 1][2] * (L.pellets ? Math.max(1, Math.round(L.pellets * Math.max(0.15, 0.8 - d / 28))) : 1) * (f.bot ? 1 : 0.5); setTimeout(() => { if (!b.out && !f.out && T.run === R) hurt(T, f, dmg, b, b.name); }, L.speed ? d / L.speed * 1000 : 30);
     }
-    const smash = (T, key, n) => { const q = T.pieces.get(key); if (!q) return; q.hp -= n; if (q.hp <= 0) { T.pieces.delete(key); emit(T, { e: "unpiece", key, smash: true }); } };
+    const smash = (T, key, n) => { const q = T.pieces.get(key); if (!q) return; q.hp -= n; if (q.hp <= 0) { T.pieces.delete(key); emit(T, { e: "unpiece", key, smash: true }); settle?.(T, q); } };
     function runStep(T, now, dt) {
         const R = T.run; if (!R) return; if (R.st === "lobby") { if (now >= R.at) startRun(T, now); return; } const S = W.stormAt(R.storm, now); if (R.st !== "play") return;
         const turns = R.fast ? 3 : 1; if (R.fast) R.storm.at -= dt * 2000; for (let k = 0; k < turns; k++) for (const b of R.bots.values()) botStep(T, R, b, now, dt, S);

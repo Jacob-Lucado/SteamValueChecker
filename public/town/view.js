@@ -2,7 +2,7 @@
 import * as T from "/activity/three-0.187-full.js";
 import { makeGfx, makeSun, makeMotes } from "/activity/gfx.js";
 import { setIsland, height, hourAt, weatherAt, I, homeAt, tide, odd } from "./land.js";
-import { openCaves, underAt, hollow, dig, fill } from "./under.js";
+import { openCaves, underAt, hollow, dig, fillAll } from "./under.js";
 import { readGround, makeTerrain, makeRoads, makeSea, makeGrass, openGround, world, kindAt } from "./ground.js";
 import { makeThings } from "./flora.js";
 import { rockAt } from "./far.js";
@@ -48,7 +48,7 @@ export function makeView(canvas, D, { digs = [], phone = false, now = Date.now()
   }
   let turned = false; const was = { x: 1e4, y: 0, z: 0 }; let foggy = 1, skyT = -99, deep = 0, wetness = 0, snowy = 0, lastDraw = 0; const C = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k), mood = { night: 0, hour: 12, rain: 0, deep: 0 };
   apply(); return {
-    apply, r, scene, cam, g, things, places, land, grass, caves, lots, mood, sun, dug(list, back) { const boxes = new Set(); for (const d of list) for (const c of back ? fill(d) : dig(d)) boxes.add(c); caves.userData.dug([...boxes]); },
+    apply, r, scene, cam, g, things, places, land, grass, caves, lots, mood, sun, dug(list, back) { const boxes = new Set(); if (back) for (const c of fillAll(list)) boxes.add(c); else for (const d of list) for (const c of dig(d)) boxes.add(c); caves.userData.dug([...boxes]); },
     lot(k) { lots[k].dirty = true; }, size(w, h) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
     /** Once a frame: what time it is, where you are, how close things need to be drawn. */
     draw(at, t, real, dt, opts = {}) {
