@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.375", date: "2026-12-27", title: "Hometown: The Game Room", items: [
+        "**Real pool:** proper 8-ball on a proper table, with a cue, spin, fouls and an aiming line. Play a friend or take on the house",
+        "**Bowling:** four lanes, five frames, and you can curve the ball",
+        "**Darts, checkers and four in a row** too, all played on the real thing with the camera right up close",
+        "It's all in The Game Room, a new hall on the boardwalk with a snack bar. There are tables in the square, the arcade and the lodge as well",
+        "Anyone walking by can watch your game, and see you lining up the shot",
+        "Winning pays credits, and there are four new badges to earn"
+    ] },
     { version: "2026.12.374", date: "2026-12-27", title: "Hometown: a whole new look on screen", items: [
         "**Stickers that fold away:** your place, quest, coins and gear pop up when something changes, then get out of the way",
         "**A compass along the top** with places, friends, your home, monsters and anything you're heading for",
