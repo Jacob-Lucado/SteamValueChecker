@@ -2,6 +2,7 @@
 // Everything they do is announced first (a wind-up, a ring on the ground, something in the air), so it can be dodged, blocked or walked out of.
 import * as G from "../public/town/gear.js";
 import { height } from "../public/town/land.js";
+import { inTheWay, reindex } from "../public/town/support.js";
 
 const { hypot, atan2, sin, cos, random, floor, min, max, abs, PI } = Math, wrap = a => atan2(sin(a), cos(a)), r1 = n => Math.round(n * 10) / 10;
 export const DODGE_MS = 420, PARRY_MS = 260, BLOCK = 0.3, ARC = 1.25;
@@ -10,7 +11,7 @@ export function defend(o, dmg, from, now) {
   if ((o.rollEnd ?? 0) > now) return { dmg: 0, how: "dodge" }; if (!o.guard || !from) return { dmg };
   const a = atan2(-(from.x - o.x), -(from.z - o.z)); if (abs(wrap(a - o.yaw)) > ARC) return { dmg }; return now - o.guard < PARRY_MS ? { dmg: 0, how: "parry" } : { dmg: dmg * BLOCK, how: "block" };
 }
-export function makeFoes({ emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes }) {
+export function makeFoes({ hitPiece = () => {}, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes }) {
   const near = (T, m, r, f) => { for (const p of T.players.values()) if ((p.dim ?? 0) === (m.dim ?? 0) && !p.dead && hypot(p.x - m.x, p.z - m.z) < r) f(p); }, away = (a, b) => hypot(a.x - b.x, a.z - b.z), hp0 = m => G.MOBS[m.k].hp * (m.el ? 2.2 : 1);
   function wake(T) { const put = ([k, n, x, z, y, r, night], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }; G.DENS.forEach((d, i) => put(d, i, 0)); G.FLIP_DENS.forEach((d, i) => put(d, 1000 + i, 1)); }
   function spawn(T, m) {
@@ -41,6 +42,7 @@ export function makeFoes({ emit, send, hurt, floorAt, nightAt, give, addCredits,
   function plan(T, m, K, t, d, now) { const low = m.hp / hp0(m), fast = low < 0.4 ? 0.68 : low < 0.7 ? 0.84 : 1; m.turnN++; const L = d < 7 ? ["slam", "slam", "ring", "charge"] : ["fan", "charge", "ring", "fan"]; if (low < 0.75 && m.turnN % 5 === 0) L.length = 0, L.push("call"); const a = L[floor(random() * L.length)]; m.next = now + K.gap * fast; wind(T, m, now, { slam: 950, ring: 800, charge: 750, fan: 620, call: 900 }[a] * fast, a, a === "slam" ? { x: m.x, z: m.z, r: K.slam } : a === "charge" ? { x: t.x, z: t.z, r: 3 } : null); }
 
   function step(T, now, dt) {
+    here = T; reindex();
     const people = [...T.players.values()].filter(p => !p.dead && !p.run && now - p.seen < 8000), dark = nightAt(now); bolts(T, now, dt); if (!people.length) return;
     for (const m of T.mobs) {
       const K = G.MOBS[m.k], dim = m.dim ?? 0; if (m.st === 3) { if (now > m.back && !m.once) spawn(T, m); continue; } if (m.night && !dark) { m.st = 0; continue; }
@@ -69,11 +71,11 @@ export function makeFoes({ emit, send, hurt, floorAt, nightAt, give, addCredits,
     // they don't stand inside each other
     for (let i = 0; i < T.mobs.length; i++) for (let j = i + 1; j < T.mobs.length && T.mobs[j].den === T.mobs[i].den; j++) { const a = T.mobs[i], b = T.mobs[j]; if (a.hx !== b.hx && !a.called && !b.called) break; const dx = b.x - a.x, dz = b.z - a.z, d = hypot(dx, dz); if (d > 0.01 && d < 1.2 && a.st !== 3 && b.st !== 3) { const k = (1.2 - d) / d / 2; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
   }
-  function walk(m, x, z, up) { const y = floorAt(x, z, m.y + max(1.3, up)); if (abs(y - m.y) > up || (m.hy === null && y < 0.6)) return false; m.x = x; m.z = z; m.y = y; return true; }
+  let here = null; function walk(m, x, z, up) { if (here?.pieces.size && !m.dim && !(m.leap > Date.now())) { const k = inTheWay(here.pieces, m.x, m.y + 0.9, m.z, x + (x - m.x) * 3, m.y + 0.9, z + (z - m.z) * 3); if (k) { if (m.on && Date.now() - (m.claw ?? 0) > 1100) { m.claw = Date.now(); hitPiece(here, k, G.MOBS[m.k].dmg * 2.2); } return false; } } const y = floorAt(x, z, m.y + max(1.3, up)); if (abs(y - m.y) > up || (m.hy === null && y < 0.6)) return false; m.x = x; m.z = z; m.y = y; return true; }
   /** Whatever they've thrown, until it lands on somebody or in the ground. */
   function bolts(T, now, dt) {
     const L = T.bolts; if (!L?.length) return; for (let i = L.length; i--;) { const b = L[i], x0 = b.x, y0 = b.y, z0 = b.z; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; let gone = now > b.end || b.y < height(b.x, b.z) - 0.2 && b.y > height(b.x, b.z) - 4;
-      for (const p of T.players.values()) { if (gone || p.dead || (p.dim ?? 0) !== b.dim) continue; const dx = b.x - x0, dy = b.y - y0, dz = b.z - z0, l2 = dx * dx + dy * dy + dz * dz || 1, k = max(0, min(1, ((p.x - x0) * dx + (p.y + 1 - y0) * dy + (p.z - z0) * dz) / l2)), d = hypot(x0 + dx * k - p.x, z0 + dz * k - p.z); if (d < b.r && abs(y0 + dy * k - p.y - 1) < 1.2) { const how = strike(T, b.from, p, b.dmg / (b.from.el ? 1.3 : 1), { x: x0 - b.vx, z: z0 - b.vz }); if (how === "dodge") continue; gone = true; if (how === "parry") { const m = b.from; if (m.st !== 3) hurtMob(T, p, m, b.dmg * 3, { crit: true }); } } }
+      if (!gone && T.pieces?.size && !b.dim) { const k = inTheWay(T.pieces, x0, y0, z0, b.x, b.y, b.z); if (k) { hitPiece(T, k, b.dmg * 1.6); gone = true; } } for (const p of T.players.values()) { if (gone || p.dead || (p.dim ?? 0) !== b.dim) continue; const dx = b.x - x0, dy = b.y - y0, dz = b.z - z0, l2 = dx * dx + dy * dy + dz * dz || 1, k = max(0, min(1, ((p.x - x0) * dx + (p.y + 1 - y0) * dy + (p.z - z0) * dz) / l2)), d = hypot(x0 + dx * k - p.x, z0 + dz * k - p.z); if (d < b.r && abs(y0 + dy * k - p.y - 1) < 1.2) { const how = strike(T, b.from, p, b.dmg / (b.from.el ? 1.3 : 1), { x: x0 - b.vx, z: z0 - b.vz }); if (how === "dodge") continue; gone = true; if (how === "parry") { const m = b.from; if (m.st !== 3) hurtMob(T, p, m, b.dmg * 3, { crit: true }); } } }
       if (gone) { L.splice(i, 1); emit(T, { e: "boltgone", i: b.i }); } }
   }
   /** crit: a lucky or well-aimed one. push: how hard it shoves. */

@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.373", date: "2026-12-27", title: "Hometown: the build arena", items: [
+        "**A build arena:** a deck out at sea where materials, weapons and shields never run out. Get there from the glowing pad in the square, or from What's on",
+        "Big red buttons in every direction clear all the builds at once and drop the lot",
+        "A score for everyone who's in there, and you're back on your feet in two seconds",
+        "**Sparring partners:** nobody around? Call in up to four who shoot back",
+        "Forts now really protect you: walls stop monsters and everything they throw, and they'll claw their way through",
+        "Your own things are waiting for you when you leave"
+    ] },
     { version: "2026.12.372", date: "2026-12-27", title: "Hometown: badges", items: [
         "**Over 60 badges:** wear up to three next to your name. Earn them by exploring, fishing, fighting, building and leveling up, and the book shows how close you are",
         "**A badge shop:** moving ones like the dancing cat, a disco ball, a storm cloud and a whole galaxy, plus smaller ones for pocket change",

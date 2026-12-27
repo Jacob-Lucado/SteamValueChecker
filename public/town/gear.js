@@ -29,7 +29,7 @@ export const PIECES = { wall: "Wall", floor: "Floor", ramp: "Ramp", roof: "Roof"
 /** Pieces that stand on the edge of a square, where only one fits. */
 export const EDGE = new Set(["wall", "door", "window", "low"]);
 export const SORTS = { wood: { hp: 140, tint: "#d3a066" }, stone: { hp: 280, tint: "#aeb4be" }, iron: { hp: 460, tint: "#c3cbd8" } };
-export const PIECE_COST = 10, PIECE_MS = 45 * 60_000, PIECE_MAX = 600;
+export const PIECE_COST = 10, PIECE_MS = 45 * 60_000, PIECE_MAX = 900;
 export const pieceKey = p => `${p.k}:${p.x}:${p.y}:${p.z}:${p.r}`;
 /** Monsters. zone: where they live; they never leave it. */
 export const MOBS = {
@@ -68,6 +68,11 @@ export const FLIP_DENS = [["odacul", 1, 0, 14, null, 30], ["husk", 4, 30, 40, nu
 DENS.push(...FAR_DENS);
 export const BRAWL = [["Rusty Mesa", 316, 236, 62], ["Forgotten Ruins", -372, 70, 44]];
 export const brawlAt = (x, z) => BRAWL.find(b => Math.hypot(x - b[1], z - b[2]) < b[3]) ?? null;
+/** The build arena: a deck out at sea where everything's free. Its middle, how far to each side, and the height of the floor. */
+export const PIT = { x: 420, z: -276, r: 48, y: 6.4 };
+export const pitAt = (x, z, y = 20) => Math.abs(x - PIT.x) < PIT.r + 1 && Math.abs(z - PIT.z) < PIT.r + 1 && y > PIT.y - 1.5 && y < 140;
+export const PIT_KIT = () => ({ inv: { wood: 999, stone: 999, iron: 999 }, gear: { pick: 1, blaster: 4, scatter: 4, longshot: 4, bow: 4, boomer: 4, sword: 4 }, items: { bandage: 9, potion: 9, bomb: 9 } });
+MOBS.sparrer = { name: "Sparring partner", model: "person", hp: 160, dmg: 9, speed: 5.6, sees: 70, reach: 46, keep: 10, gap: 1500, wind: 380, ai: "shoot", poise: 90, bolt: { speed: 34, c: "#ffb04a", y: 1.35, s: 0.14, life: 1800 }, drop: {}, credits: 0, tint: ["#ffb04a", "#46e0ff", "#ff5fb0"], plain: true };
 /** Ore: [what, x, z, y or null]. Baked spots in the caves, a few out on the rock. */
 export function oreSpots(rooms, rng, floorAt) {
   const r = rng(4177), out = [], mix = { mine: ["iron", "iron", "stone", "gold"], pit: ["iron", "gold", "crystal", "iron"], glow: ["crystal", "crystal", "crystal", "iron"], vault: ["gold", "crystal"], hold: ["iron", "stone"], frost: ["crystal", "iron", "stone"], pocket: ["gold"], village: ["stone"] };
