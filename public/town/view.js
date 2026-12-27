@@ -19,7 +19,7 @@ const { min, max, sin, cos, PI } = Math, mix = (a, b, k) => a + (b - a) * k, eas
 /** The colors of a day: hour, sky top, middle, horizon, sun, how strong, fog, everything's tint. */
 const DAY = [[0, "#0a1244", "#1b2f7e", "#3a55a8", "#a9c4ff", 1.5, "#2b3f86", 1], [5, "#101c58", "#3a4e9e", "#8f6ea6", "#b4c4ff", 1.35, "#475798", 0.9], [6.4, "#2f63c0", "#f0a27a", "#ffd9a6", "#ffb878", 2.2, "#f2c7a6", 0.15], [8.5, "#1a63d8", "#5ab0f5", "#d2ecff", "#fff0cf", 3.3, "#c2e4ff", 0], [16.5, "#1a63d8", "#58aef5", "#cfeaff", "#ffeec8", 3.4, "#bfe2ff", 0], [18.6, "#2a4fae", "#ff9a62", "#ffcf8a", "#ff9e58", 2.5, "#f5b98a", 0.12], [19.8, "#1a2266", "#8a4a96", "#f0826e", "#ff9a88", 1.5, "#7a5890", 0.6], [21, "#0b1448", "#1d3284", "#4059aa", "#a9c4ff", 1.5, "#2d4288", 1], [24, "#0a1244", "#1b2f7e", "#3a55a8", "#a9c4ff", 1.5, "#2b3f86", 1]];
 export async function loadIsland(tick = () => {}) {
-  let n = 0; const step = async (p, what) => { const r = await p; tick(++n / 7, what); return r; }, get = (u, how) => fetch("/town/world/" + u).then(r => (r.ok ? r[how]() : Promise.reject(new Error(u + " " + r.status))));
+  let n = 0; const step = async (p, what) => { const r = await p; tick(++n / 7, what); return r; }, get = (u, how) => fetch("/town/world/" + u, { cache: "no-cache" }).then(r => (r.ok ? r[how]() : Promise.reject(new Error(u + " " + r.status))));
   const [json, h, k, t, walls] = await Promise.all([step(get("island.json", "json")), step(get("height.bin", "arrayBuffer")), step(get("ground.bin", "arrayBuffer")), step(get("things.bin", "arrayBuffer")), step(get("walls.json", "json")), step(loadPlaces()), step(loadFolk())]);
   return { json, h: new Uint8Array(h), k: new Uint8Array(k), t: new Uint8Array(t), walls };
 }

@@ -1877,7 +1877,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         const etag = cache.get(file + ":etag");
         const text = /\.(js|css|html)$/.test(file);
         const pinned = !/\.html$/.test(file) && res.req?.url?.split("?")[1] === `v=${createHash("sha1").update(body).digest("hex").slice(0, 10)}`; // only when the fingerprint is this file's own // asked for by its fingerprint: this address never changes meaning
-        const headers = { "Content-Type": type, "Cache-Control": pinned ? "public, max-age=31536000, immutable" : text ? "no-cache" : "public, max-age=3600", ETag: etag, ...extra };
+        const headers = { "Content-Type": type, "Cache-Control": pinned ? "public, max-age=31536000, immutable" : text || path.startsWith("/town/") ? "no-cache" : "public, max-age=3600", ETag: etag, ...extra };
         if (res.req?.headers?.["if-none-match"] === etag) return send(res, 304, "", { ETag: etag, "Cache-Control": headers["Cache-Control"] });
         // videos: Safari won't play one without byte ranges
         const range = type.startsWith("video/") ? /^bytes=(\d*)-(\d*)$/.exec(String(res.req?.headers?.range ?? "")) : null;

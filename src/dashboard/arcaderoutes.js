@@ -100,6 +100,8 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     /** Handles anything under /activity. Returns false for everything else. */
     handle.verify = verifyToken; // the shooter's live connection signs in with the same token
     return handle;
+    // Models change with updates, so browsers ask each time and only download again when a file is different.
+    const tags = new WeakMap(), fresh = (req, res, data, h) => { let tag = tags.get(data); if (!tag) tags.set(data, tag = `"${createHash("sha1").update(data).digest("hex").slice(0, 16)}"`); h.ETag = tag; return req.headers["if-none-match"]?.replace(/^W\//, "") === tag ? send(res, 304, "", { ETag: tag, "Cache-Control": h["Cache-Control"] }) : send(res, 200, data, h); };
     async function handle(req, res, url) {
         const p = url.pathname;
         if (p !== "/activity" && !p.startsWith("/activity/")) return false;
@@ -118,14 +120,14 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
             if (req.method === "GET" && kk) {
                 const data = await file("activity/models/kaykit/" + kk[1] + ".glb").catch(() => null);
                 if (!data) return send(res, 404, "Not found.", headers("text/plain; charset=utf-8")), true;
-                return send(res, 200, data, headers("model/gltf-binary", { "Cache-Control": "public, max-age=86400" })), true;
+                return fresh(req, res, data, headers("model/gltf-binary")), true;
             }
             // Desk Derby's models (already packed with brotli), surfaces and rooms
             const dm = /^\/activity\/models\/derby\/([a-z_][a-z0-9_]{1,23}\.(bin|webp))$/.exec(p);
             if (req.method === "GET" && dm) {
                 const bin = dm[2] === "bin", data = await file(`activity/models/derby/${dm[1]}${bin ? ".br" : ""}`).catch(() => null);
                 if (!data) throw new HttpError(404, "Not found.");
-                return send(res, 200, data, headers(bin ? "application/octet-stream" : "image/webp", { "Cache-Control": "public, max-age=86400", ...(bin ? { "Content-Encoding": "br" } : {}) })), true;
+                return fresh(req, res, data, headers(bin ? "application/octet-stream" : "image/webp", { ...(bin ? { "Content-Encoding": "br" } : {}) })), true;
             }
             // The Arcade's own artwork (game emojis, launch-link covers). Anyone may load these, so the Developer Portal can too.
             const artName = /^\/activity\/art\/((?:cover|emoji|link|crypt|realm|wild|derby|vs)-[a-z0-9]+\.(png|jpg|webp))$/.exec(p);

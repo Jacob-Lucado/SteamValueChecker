@@ -176,7 +176,7 @@ export function makeGrass(phone) {
     m.customProgramCacheKey = () => `grass${size}${flower}`; drift(m); const o = new T.Mesh(geo, m); o.frustumCulled = false; o.receiveShadow = true; g.add(o); sets.push(ctr);
   }
   const q = phone ? 0.36 : 1;
-  patch({ count: Math.round(15000 * q), size: 46, n: 6, spread: 0.34, tall: 0.46, wide: 0.034, seed: 5 }); patch({ count: Math.round(17000 * q), size: 128, n: 4, spread: 0.6, tall: 0.56, wide: 0.075, seed: 8 }); patch({ count: Math.round(2600 * q), size: 90, n: 3, spread: 0.3, tall: 0.62, wide: 0.05, flower: 1, seed: 11 });
+  patch({ count: Math.round(21000 * q), size: 46, n: 6, spread: 0.34, tall: 0.46, wide: 0.034, seed: 5 }); patch({ count: Math.round(25000 * q), size: 128, n: 4, spread: 0.6, tall: 0.56, wide: 0.075, seed: 8 }); patch({ count: Math.round(2600 * q), size: 90, n: 3, spread: 0.3, tall: 0.62, wide: 0.05, flower: 1, seed: 11 });
   g.userData.at = (x, z) => { for (const c of sets) c.value.set(x, z); }; return g;
 }
 

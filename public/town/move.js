@@ -46,7 +46,7 @@ export function makeMover(M) { // M: what the island offers: pads, zips, live ri
   /** Under the glider: it sinks slowly and turns wide. Diving builds speed, and pulling out of a dive carries you back up. */
   function glider(i, dt) {
     const dive = i.slideHeld, back = i.my < -0.2, l = min(1, hypot(i.mx, i.my)), up = lift(me.x, me.y, me.z), floor_ = max(groundAt(me.x, me.z, me.y), wet(me.x, me.z) ? 0 : -99), low = me.y - floor_;
-    me.gv = damp(me.gv, dive ? 28 : back ? 6 : l > 0.05 ? (i.run ? 19 : 16) : 11, dive ? 1.1 : back ? 1.6 : 0.5, dt); const a = i.yaw - i.mx * (back ? 0.4 : 0.95), was = me.gd; me.gd = turnTo(me.gd, a, 1.9, dt); const bank = wrap(me.gd - was) / max(dt, 0.001);
+    me.gv = damp(me.gv, dive && back ? 3 : dive ? 28 : back ? 6 : l > 0.05 ? (i.run ? 19 : 16) : 11, dive && back ? 3.4 : dive ? 1.1 : back ? 1.6 : 0.5, dt); const a = i.yaw - i.mx * (back ? 0.4 : 0.95), was = me.gd; me.gd = turnTo(me.gd, a, 1.9, dt); const bank = wrap(me.gd - was) / max(dt, 0.001);
     const held = up && l < 0.05 && !dive; if (!held) { me.vx = damp(me.vx, -sin(me.gd) * me.gv, 3.2, dt); me.vz = damp(me.vz, -cos(me.gd) * me.gv, 3.2, dt); }
     if (held) { me.vx = damp(me.vx, (air_[0] - me.x) * 0.9, 2, dt); me.vz = damp(me.vz, (air_[1] - me.z) * 0.9, 2, dt); me.gd += 0.7 * dt; me.gv = damp(me.gv, 8, 1, dt); } // let go and the warm air holds you
     const sink = dive ? 11 : back ? 1.5 : i.run ? 2.5 : 1.9, swoop = dive ? 0 : max(0, me.gv - 18.5) * 1.25, flare = low < 5 && !dive ? 1.3 : 99, want = up && !dive ? up : swoop - min(sink, flare); me.vy = damp(me.vy, want, up ? 1.6 : swoop > 1 ? 2.8 : me.vy < -6 ? 3 : 1.7, dt); if (me.y > 330) me.vy = min(me.vy, 0);

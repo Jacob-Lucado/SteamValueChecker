@@ -7,6 +7,8 @@ export const CHANGELOG = [
         "**Hide and seek:** a new island event. Eight islanders pretend to be fridges, sofas and toilets out in the open. Watch for the ones that wobble, and tag them.",
         "**Fireworks** over the plaza every evening.",
         "**Cloudbreak:** real trees and long grass on the floating rocks.",
+        "**Easier landings:** hold S and C under your glider to come straight down. The Furnace moved to flat ground on Ember Isle's west shore, and gold on Thunder Laps takes some driving now.",
+        "**Updates show up right away:** your browser used to hold on to old models for up to a day, so new things could look broken or missing after an update. That goes for every game in the Arcade.",
         "**Fixed:** a video could play on a screen in the caves right under your feet, where you couldn't see it. Videos also start by themselves more reliably, stay in step for everybody, and tell you why when one won't play."
     ] },
     { version: "2026.12.362", date: "2026-12-27", title: "Hometown: eight new islands, cannons, and a glider that glides", items: [
