@@ -805,7 +805,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         res.writeHead(status, {
             "X-Content-Type-Options": "nosniff",
             ...(/^\/widget\/\d{1,9}(\?|$)/.test(path) || /^\/activity(\/|\?|$)/.test(path) ? {} : { "X-Frame-Options": "DENY" }), // the price widget is made to be embedded, and Discord frames the Activity
-            "Referrer-Policy": "no-referrer",
+            "Referrer-Policy": "strict-origin", // just the site's name, never a page: YouTube won't play in a page that hides it
             "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
             "Cross-Origin-Opener-Policy": "same-origin",
             ...(origin.startsWith("https://") ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
@@ -2116,6 +2116,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             if (key === "GET /android/download") { db.bumpUsage?.("android_download"); return await serveFile(res, url.pathname, { "Cache-Control": "no-cache", "Content-Disposition": 'attachment; filename="SteamValueChecker.apk"' }); }
             if (req.method === "GET" && FILES[url.pathname]) return await serveFile(res, url.pathname);
             if (req.method === "GET" && url.pathname === `/${indexNowKey(origin)}.txt`) return send(res, 200, indexNowKey(origin), { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+            if (req.method === "GET" && url.pathname === "/topgg") { res.writeHead(302, { Location: config.clientId ? `https://top.gg/bot/${config.clientId}/vote` : "/", "Cache-Control": "no-store" }); return res.end(); }
             if (req.method === "GET" && url.pathname === "/invite") {
                 // One address for "add the bot", so each page that offers it can say where the click came from. Link-preview robots aren't counted.
                 if (!config.clientId) throw new HttpError(404, "Not found.");

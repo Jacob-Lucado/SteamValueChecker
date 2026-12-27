@@ -11,6 +11,7 @@ import { rasterize, buildOrder, templatePlan } from "./townbuild.js";
 import { I, setIsland, height, homeAt, homeOf, waterAt, placeAt, starsFor, rng, hourAt, nightAt } from "../public/town/land.js";
 import { openCaves, floorAt, mayDig, ROOMS, UNDER, underAt, DIG_R, cAt } from "../public/town/under.js";
 import * as G from "../public/town/gear.js";
+import { isDance } from "../public/town/dances.js";
 import { SHOP, DEFAULT_LOOK, cleanLook } from "../public/town/wear.js";
 import { RIDES, STANDS, inTheWay } from "../public/town/plan.js";
 import { makeModes } from "./townmodes.js";
@@ -723,7 +724,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     if (!/^[a-z]{2,12}$/.test(String(d.k))) return;
                     emit(T, { e: "emote", id: p.id, k: String(d.k) });
                     if (d.k === "wave" && [...T.players.values()].some(o => o !== p && Math.hypot(o.x - p.x, o.z - p.z) < 14)) progress(T, p, "wave");
-                    if (d.k === "dance" && Math.hypot(p.x, p.z - 10) < 62) progress(T, p, "dance");
+                    if (isDance(String(d.k)) && Math.hypot(p.x, p.z - 10) < 62) progress(T, p, "dance");
                     return;
                 }
                 if (d.t === "snow") { // a snowball thrown: everyone sees it fly

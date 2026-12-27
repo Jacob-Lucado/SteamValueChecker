@@ -24,7 +24,7 @@ function leaves() {
 }
 
 // ---------- the material they all share ----------
-const FRONT = T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, "float faceDirection = 1.0;"); // both sides of a leaf are lit the same
+const FRONT = T.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, "float faceDirection = 1.0;").replace("normalize( vNormal )", "normalize( vNormal + vec3(1e-5, 2e-5, 1e-5) )"); // both sides of a leaf are lit the same
 /** Whatever's between the camera and you, or right on top of the camera, thins out so you can see past it. */
 const SEE = "{ vec3 a_ = uHero + vec3(0., 1.2, 0.) - cameraPosition; float h_ = length(a_); vec3 f_ = vP - cameraPosition; float t_ = dot(f_, a_) / h_, ax_ = length(f_ - a_ / h_ * t_), k_ = t_ < h_ - .4 ? smoothstep(.6, 1.25, ax_) : 1.; k_ = min(k_, smoothstep(.5, 1.5, length(f_))); if (k_ < .999 && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) >= k_) discard; }\n#include <clipping_planes_fragment>";
 export function leafy(rigid = false) {

@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.360", date: "2026-12-27", title: "Hometown: 34 dances, new roads, and nights worth staying up for", items: [
+        "**34 dances and 24 moves:** press G. Every one has a little figure showing you what it looks like, the menu stays open while you try them, and everybody on the island dances to the same beat. Walk up to somebody dancing to join in.",
+        "**Better movement:** feet stay planted, side steps look like side steps, and tools are carried properly.",
+        "**Roads, night and rain:** smooth new roads, blue moonlit nights, puddles with rings on them, and headlights on everything you drive.",
+        "**Digging:** holes have clean edges and proper layers of soil, and the camera stays out of the rock.",
+        "**Bigger screens:** menus and buttons grow with your monitor, and there's a slider for their size in the menu.",
+        "**Fixed:** videos play on the big screens again, the black squares on grass and trees in every 3D game, dark rooms, and the Vote sign, which opened the wrong page."
+    ] },
     { version: "2026.12.359", date: "2026-12-26", title: "Today's three, and your apps talk to each other", items: [
         "**Arcade, Today's three:** three small jobs every day. Each pays credits for Hometown, and finishing all three keeps a streak going that pays more.",
         "**Hometown in the Arcade:** the lobby has a button to drop into your server's island.",

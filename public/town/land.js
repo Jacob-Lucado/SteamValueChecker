@@ -13,7 +13,14 @@ export const I = { half: 512, step: 2, places: [], homes: [], homeSize: 20, lake
 export function setIsland(json, bytes) {
   Object.assign(I, json); const n = I.n = I.half * 2 / I.step + 1, H = I.H = new Float32Array(n * n), N = n * n;
   for (let j = 0, first = 0; j < n; j++) { let v = 0; for (let i = 0; i < n; i++) { const k = j * n + i, d = bytes[k] | (bytes[k + N] << 8); if (i) v = (v + d) & 65535; else v = first = (first + d) & 65535; H[k] = v / 300 - 20; } }
-  return I;
+  levelRoads(); return I;
+}
+/** Roads run level from side to side and even out over small bumps, so they look built and cars don't bounce. */
+function levelRoads() {
+  const n = I.n, H = I.H, was = H.slice(), at = (x, z) => { const u = clamp((x + I.half) / I.step, 0, n - 1.001), v = clamp((z + I.half) / I.step, 0, n - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i; return (was[k] * (1 - a) + was[k + 1] * a) * (1 - b) + (was[k + n] * (1 - a) + was[k + n + 1] * a) * b; }, sum = new Map();
+  for (const r of I.roads) { if (r.k !== "road") continue; const p = r.p, y = p.map(q => at(q[0], q[1])), even = y.map((v, i) => { if (v < 3) return v; let s = 0, w = 0; for (let k = -5; k <= 5; k++) { const q = y[i + k]; if (q === undefined || q < 3 || i + k < 0) continue; const g = 6 - Math.abs(k); s += q * g; w += g; } const end = Math.min(i, p.length - 1 - i) / 6; return v + (s / w - v) * Math.min(1, end); });
+    for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1; for (let j = Math.ceil((Math.min(az, bz) - 9 + I.half) / I.step); j <= (Math.max(az, bz) + 9 + I.half) / I.step; j++) for (let q = Math.ceil((Math.min(ax, bx) - 9 + I.half) / I.step); q <= (Math.max(ax, bx) + 9 + I.half) / I.step; q++) { if (j < 0 || q < 0 || j >= n || q >= n) continue; const x = q * I.step - I.half, z = j * I.step - I.half, t = clamp(((x - ax) * dx + (z - az) * dz) / l2), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d > 9) continue; const k = j * n + q, o = sum.get(k), h = even[i - 1] + (even[i] - even[i - 1]) * t; if (!o || d < o[0]) sum.set(k, [d, h]); } } }
+  for (const [k, [d, h]] of sum) if (was[k] > 2.4 && h > 2.4) H[k] = was[k] + (h - was[k]) * smooth(9, 4.6, d);
 }
 /** The height of the ground: the same two triangles a tile is drawn with. */
 export function height(x, z) {

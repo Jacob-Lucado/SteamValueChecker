@@ -160,7 +160,7 @@
       if ((!preview || !preview.sm) && showcase && /^[A-Za-z0-9_-]{11}$/.test(showcase)) {
         const b = h("button", { type: "button", class: "fn-sound fn-watch", "aria-label": "Watch the showcase video of " + name }, h("span", { text: "▶" }), h("b", { text: "Watch" }));
         b.addEventListener("click", () => {
-          const f = h("iframe", { class: "fn-yt", src: `https://www.youtube-nocookie.com/embed/${showcase}?autoplay=1&rel=0&modestbranding=1`, title: "Showcase video of " + name, allow: "autoplay; encrypted-media; picture-in-picture", allowfullscreen: "", loading: "lazy" });
+          const f = h("iframe", { class: "fn-yt", referrerpolicy: "strict-origin-when-cross-origin", src: `https://www.youtube-nocookie.com/embed/${showcase}?autoplay=1&rel=0&modestbranding=1`, title: "Showcase video of " + name, allow: "autoplay; encrypted-media; picture-in-picture", allowfullscreen: "", loading: "lazy" });
           art.classList.add("playing"); b.remove(); art.append(f);
         });
         art.append(b);
