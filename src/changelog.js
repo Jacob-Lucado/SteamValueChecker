@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.379", date: "2026-12-27", title: "Hometown: the big checkup, part one", items: [
+        "**Forests look like forests again:** far pines keep their needles, and every pine is fuller",
+        "**Phones and tablets:** the buttons, health and hotbar each have their own row now, and nothing sits on top of anything else",
+        "Every window fits on a phone, tabs follow the one you picked, and the close button never covers anything",
+        "The compass finds its own spot when the window's narrow, and a full hotbar shrinks to fit",
+        "Carts and tables stand on the boardwalk instead of in it, a buried dock is back at the water, and beds are out of the walls"
+    ] },
     { version: "2026.12.378", date: "2026-12-27", title: "Hometown: crafting, armor and relics", items: [
         "**39 recipes on a real crafting grid.** Press comma to see what you can make and what you're missing",
         "**Workbench, furnace, anvil, still and infuser:** use the ones around the island, or craft your own and put them down anywhere",
