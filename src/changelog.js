@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.371", date: "2026-12-27", title: "Hometown dresses up for New Year's", items: [
+        "**The ball:** it's up over the square with a live countdown. It drops in the last minute before midnight Eastern, and the whole sky goes off",
+        "**The island follows the calendar:** New Year's, Valentine's, spring, summer, the Fourth of July, Halloween, harvest and Christmas each get their own centerpiece, lights, flags and weather",
+        "Staff can pick any look from the crew panel, plus a birthday party and a disco night, and set off the fireworks whenever they like",
+        "There's a new Mayor. You might recognize him",
+        "The fountain sits in the middle of the square's rings, where it always should have been"
+    ] },
     { version: "2026.12.370", date: "2026-12-27", title: "Hometown: real physics", items: [
         "**Forts fall down:** knock out the bottom, or dig away the ground under it, and everything it was holding up comes crashing down and breaks apart. Don't stand underneath. New pieces need the ground or another piece to hold on to",
         "**Trees topple** away from you, land hard enough to flatten a monster, and break into logs. Boulders split into chunks",
