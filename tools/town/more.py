@@ -57,6 +57,10 @@ def fp(m, edge, kind):
     if kind == "floor": B(m, -2, -.18, -2, 2, 0, 2, .03, 0); [B(edge, x0, -.22, z0, x1, .02, z1, .03, 0) for x0, z0, x1, z1 in ((-2, -2, 2, -1.82), (-2, 1.82, 2, 2), (-2, -2, -1.82, 2), (1.82, -2, 2, 2))]
     if kind == "ramp": a = math.atan2(3.2, 4); L = math.hypot(3.2, 4); box(m, (0, 1.52, 0), (4, .16, L), .02, (a, 0, 0)); [box(edge, (x, 1.54, 0), (.18, .26, L), .03, (a, 0, 0)) for x in (-1.9, 1.9)]; [box(edge, (0, 1.6 + (i - 3) * .46 + .04, -(i - 3) * .575), (3.6, .07, .12), .015, (a, 0, 0)) for i in range(7)]
     if kind == "roof": lathe(m, (0, 0, 0), [(2.83, 0), (0, 1.9)], 4, (0, pi / 4, 0), smooth=8); lathe(edge, (0, -.06, 0), [(2.86, 0), (2.9, .16), (2.7, .16)], 4, (0, pi / 4, 0), smooth=8)
+    FR = lambda L: [B(edge, x0, y0, -2.16, x1, y1, -1.84, .03, 0) for x0, y0, x1, y1 in L]; W_ = lambda L: [B(m, x0, y0, -2.1, x1, y1, -1.9, .03, 0) for x0, y0, x1, y1 in L]; OUT_ = [(-2, 3.02, 2, 3.2), (-2, 0, -1.82, 3.2), (1.82, 0, 2, 3.2)]
+    if kind == "door": W_([(-2, 0, -.75, 3.2), (.75, 0, 2, 3.2), (-.75, 2.4, .75, 3.2)]); FR(OUT_ + [(-2, 0, -.62, .18), (.62, 0, 2, .18), (-.8, 0, -.62, 2.5), (.62, 0, .8, 2.5), (-.8, 2.32, .8, 2.5)])
+    if kind == "window": W_([(-2, 0, 2, 1.1), (-2, 2.3, 2, 3.2), (-2, 1.1, -.9, 2.3), (.9, 1.1, 2, 2.3)]); FR(OUT_ + [(-2, 0, 2, .18), (-1.0, 1.0, 1.0, 1.18), (-1.0, 2.22, 1.0, 2.4), (-1.0, 1.0, -.84, 2.4), (.84, 1.0, 1.0, 2.4), (-.04, 1.1, .04, 2.3)]); [box(edge, (sd * 1.42, 1.7, -2), (.12, 1.35, .28), .02, (0, 0, sd * .5)) for sd in (-1, 1)]
+    if kind == "low": W_([(-2, 0, 2, .95)] + [(x, .95, x + .7, 1.4) for x in (-2, -.35, 1.3)]); FR([(-2, 0, 2, .16), (-2, .86, 2, 1.0)] + [(x - .03, 1.32, x + .73, 1.46) for x in (-1.97, -.35, 1.27)])
 FW, FS, FI = (S(PLANK, "#d3a066"), S(0, "#8a5e38", .8)), (S(BRICK, "#b8bcc6"), S(CONC, "#8d929e")), (S(METAL, "#b9c4d4", .4, .6), M("#59627a", .4, .7))
 def f_wood_wall(): fp(*FW, "wall")
 def f_wood_floor(): fp(*FW, "floor")
@@ -70,6 +74,15 @@ def f_iron_wall(): fp(*FI, "wall")
 def f_iron_floor(): fp(*FI, "floor")
 def f_iron_ramp(): fp(*FI, "ramp")
 def f_iron_roof(): fp(*FI, "roof")
+def f_wood_door(): fp(*FW, "door")
+def f_wood_window(): fp(*FW, "window")
+def f_wood_low(): fp(*FW, "low")
+def f_stone_door(): fp(*FS, "door")
+def f_stone_window(): fp(*FS, "window")
+def f_stone_low(): fp(*FS, "low")
+def f_iron_door(): fp(*FI, "door")
+def f_iron_window(): fp(*FI, "window")
+def f_iron_low(): fp(*FI, "low")
 # ================= furniture: the front faces -z =================
 legs4 = lambda m, x, z, h, r=.035: [tube(m, [(sx * x, 0, sz * z), (sx * x * .94, h, sz * z * .94)], [r * .75, r], 8, curve=0) for sx in (-1, 1) for sz in (-1, 1)]
 def cushion(m, x0, y0, z0, x1, y1, z1, b=.1): box(m, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), b, seg=4)

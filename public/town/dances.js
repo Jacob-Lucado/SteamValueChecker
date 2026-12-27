@@ -81,7 +81,7 @@ export const LASTS = Object.fromEntries(EMOTES.map(e => [e[0], e[3]]));
 
 // ---------- walking, running and standing ----------
 /** One stride. go: meters a second. dir: which way you're moving, seen from where you face (0: forward). p: 0 to 1 through the stride. */
-export const stride = go => (go < 2.6 ? 0.82 : go < 7 ? mix(0.82, 0.56, (go - 2.6) / 4.4) : mix(0.56, 0.47, cl((go - 7) / 4)));
+export const stride = go => (go < 2.6 ? 0.62 : go < 7 ? mix(0.62, 0.44, (go - 2.6) / 4.4) : mix(0.44, 0.38, cl((go - 7) / 4)));
 export function gait(p, go, dir, o) {
   const run = cl((go - 2.2) / 3), fast = cl((go - 6.5) / 3), st = mix(0.58, 0.34, run) - fast * 0.05, side = abs(sin(dir)), F = min(0.56, go * st * stride(go) / 2) * (1 - side * 0.42), cx = -sin(dir), cz = -cos(dir), back = cos(dir) < -0.3;
   const leg = q => { q = mod(q, 1); if (q < st) { const k = q / st; return [mix(F, -F, k), 0, k > 0.55 ? ease((k - 0.55) / 0.45) * mix(0.55, 0.9, run) : 0, k]; } const k = (q - st) / (1 - st), h = sin(PI * Math.pow(k, 0.8)); return [mix(-F, F, ease(k * 1.04)) - sin(PI * k) * F * 0.25 * run, h * mix(0.13, 0.36 + fast * 0.08, run), mix(0.9, -0.25, ease(k * 1.15)) * mix(0.6, 1, run), 0]; };

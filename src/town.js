@@ -12,6 +12,7 @@ import { I, setIsland, height, homeAt, homeOf, waterAt, placeAt, starsFor, rng, 
 import { openCaves, floorAt, mayDig, ROOMS, UNDER, underAt, DIG_R, cAt } from "../public/town/under.js";
 import * as G from "../public/town/gear.js";
 import { isDance } from "../public/town/dances.js";
+import { MATS, validBlock, kindOf, shapeOf } from "../public/town/homeblocks.js";
 import { SHOP, DEFAULT_LOOK, cleanLook } from "../public/town/wear.js";
 import { RIDES, STANDS, inTheWay } from "../public/town/plan.js";
 import { makeModes } from "./townmodes.js";
@@ -22,8 +23,8 @@ export { SHOP, DEFAULT_LOOK, cleanLook };
 const WORLD = new URL("../public/town/world/", import.meta.url);
 setIsland(JSON.parse(readFileSync(new URL("island.json", WORLD), "utf8")), brotliDecompressSync(readFileSync(new URL("height.bin.br", WORLD)))); openCaves();
 const DIR = join(dirname(process.env.DATABASE_PATH || "data/steamvaluechecker.db"), "towns");
-export const PLOT = I.homeSize, PLOT_H = 24, PLOT_DEEP = 20, PLOT_MAX_BLOCKS = 4500, HOMES = I.homes.length;
-export const BLOCK_TYPES = 23; // 0 is air, 1-22 are the palette
+export const PLOT = I.homeSize, PLOT_H = 24, PLOT_DEEP = 20, PLOT_MAX_BLOCKS = 6000, HOMES = I.homes.length;
+export const BLOCK_TYPES = MATS.length; // 0 is air
 const SAVE_MS = 30_000, TICK_MS = 80, CHAT_MAX = 160, NAME_MAX = 24, DIG_MAX = 6000, DIG_MS = 48 * 3600_000, OLD_PLOT = 12;
 const ORES = G.oreSpots(UNDER, rng, floorAt);
 
@@ -325,7 +326,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     }
     function placeBlock(T, p, x, y, z, b) {
         const slot = plotOf(T, p.id); if (slot === null) return send(p, { t: "toast", text: "Claim a homestead first. Look for a free sign out on the island." });
-        if (![x, y, z, b].every(Number.isInteger) || x < 0 || x >= PLOT || z < 0 || z >= PLOT || y < -PLOT_DEEP || y >= PLOT_H || b < 0 || b >= BLOCK_TYPES) return send(p, { t: "undo", x, y, z });
+        if (![x, y, z, b].every(Number.isInteger) || x < 0 || x >= PLOT || z < 0 || z >= PLOT || y < -PLOT_DEEP || y >= PLOT_H || !validBlock(b)) return send(p, { t: "undo", x, y, z });
         const P = T.plots[slot], at = P.blocks.findIndex(k => k[0] === x && k[1] === y && k[2] === z);
         if (b !== 0 && P.crops?.[`${x},${y},${z}`]) return send(p, { t: "undo", x, y, z });
         if (b === 0) {
@@ -338,6 +339,20 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         }
         T.dirty = true;
         emit(T, { e: "set", slot, x, y, z, b }, p);
+    }
+
+    /** Many blocks at once: a wall, a roof, a whole cabin, or taking any of that back. set: [x, y, z, block] each. */
+    function placeMany(T, p, set) {
+        const slot = plotOf(T, p.id); if (slot === null || !Array.isArray(set)) return; const P = T.plots[slot], at = new Map(P.blocks.map(k => [k[0] + k[1] * 64 + k[2] * 4096, k])), done = [], gone_ = new Set(); let fresh = 0, full = false;
+        for (const q of set.slice(0, 700)) {
+            if (!Array.isArray(q) || q.length !== 4) continue; const [x, y, z, b] = q; if (![x, y, z].every(Number.isInteger) || x < 0 || x >= PLOT || z < 0 || z >= PLOT || y < -PLOT_DEEP || y >= PLOT_H || !validBlock(b)) continue;
+            const key = x + y * 64 + z * 4096, was = at.get(key); if (b === (was?.[3] ?? 0) || b && P.crops?.[`${x},${y},${z}`]) continue;
+            if (!b) { at.delete(key); gone_.add(was); if (P.crops?.[`${x},${y + 1},${z}`]) { delete P.crops[`${x},${y + 1},${z}`]; emit(T, { e: "crop", slot, k: `${x},${y + 1},${z}`, crop: null }); } }
+            else if (was) was[3] = b; else { if (at.size >= PLOT_MAX_BLOCKS) { full = true; continue; } at.set(key, [x, y, z, b]); fresh++; }
+            done.push([x, y, z, b]);
+        }
+        if (full) send(p, { t: "toast", text: `That's ${PLOT_MAX_BLOCKS} blocks, the most a homestead can hold.` });
+        if (done.length) { P.blocks = [...at.values()]; T.dirty = true; if (fresh) progress(T, p, "placed", fresh); emit(T, { e: "sets", slot, set: done }); }
     }
 
     // ----- auto-build: describe it, the Forge builds it -----
@@ -448,7 +463,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         const key = `${lx},${y},${lz}`, solid = k => P.blocks.find(b => b[0] === k[0] && b[1] === k[1] && b[2] === k[2]);
         if (P.crops[key] || solid([lx, y, lz])) return send(p, { t: "toast", text: "Something's already there." });
         const under = y === 0 ? null : solid([lx, y - 1, lz]);
-        if (y > 0 && (!under || !SOIL.has(under[3]))) return send(p, { t: "toast", text: "Seeds need soil: plant on the lawn, or on grass or dirt blocks." });
+        if (y > 0 && (!under || !SOIL.has(kindOf(under[3])) || shapeOf(under[3]) !== 0)) return send(p, { t: "toast", text: "Seeds need soil: plant on the lawn, or on grass or dirt blocks." });
         if (Object.keys(P.crops).length >= CROPS_MAX) return send(p, { t: "toast", text: `That's ${CROPS_MAX} plants, a full garden.` });
         if (credits(p.id) < C.seed) return send(p, { t: "toast", text: `${C.name} seeds cost ${C.seed} credits.` });
         const total = addCredits(p.id, -C.seed);
@@ -622,7 +637,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "torch": { const x = n("x"), y = n("y"), z = n("z"); if (![x, y, z].every(Number.isFinite) || !(B.items.torch > 0) || far(p, x, z, 8, y) || slow("lTorch", 250)) return true; const k = homeOf(x, z); if (k >= 0 && k !== plotOf(T, p.id)) return send(p, { t: "toast", text: "That's somebody's land." }), true; B.items.torch--; T.torches.push([r1(x), r1(y), r1(z)]); if (T.torches.length > 500) T.torches.shift(); T.dirty = true; emit(T, { e: "torches", torches: T.torches }); send(p, { t: "bag", bag: bagView(B) }); return true; }
             case "untorch": { const i = T.torches.findIndex(q => Math.hypot(q[0] - n("x"), q[1] - n("y"), q[2] - n("z")) < 1.2); if (i < 0 || far(p, T.torches[i][0], T.torches[i][2], 8)) return true; T.torches.splice(i, 1); T.dirty = true; emit(T, { e: "torches", torches: T.torches }); give(T, p, { torch: 1 }); return true; }
             case "piece": {
-                const q = { k: String(d.k), x: n("x"), y: n("y"), z: n("z"), r: n("r"), s: String(d.s) }, S = G.SORTS[q.s]; if (!G.PIECES[q.k] || !S || ![q.x, q.y, q.z, q.r].every(Number.isInteger) || q.r < 0 || q.r > 3 || p.dead || slow("lPiece", 70)) return true; const cx = q.x * 4 + 2, cz = q.z * 4 + 2, key = G.pieceKey(q); if (far(p, cx, cz, 13) || T.pieces.has(key)) return true;
+                const q = { k: String(d.k), x: n("x"), y: n("y"), z: n("z"), r: n("r"), s: String(d.s) }, S = G.SORTS[q.s]; if (!G.PIECES[q.k] || !S || ![q.x, q.y, q.z, q.r].every(Number.isInteger) || q.r < 0 || q.r > 3 || p.dead || slow("lPiece", 70)) return true; const cx = q.x * 4 + 2, cz = q.z * 4 + 2, key = G.pieceKey(q); if (far(p, cx, cz, 13) || (G.EDGE.has(q.k) ? [...G.EDGE] : [q.k]).some(k => T.pieces.has(G.pieceKey({ ...q, k })))) return true;
                 const g = placeAt(cx, cz), h = homeOf(cx, cz); if (g && g.flat && ["plaza", "neon"].includes(g.id) && Math.hypot(cx - g.x, cz - g.z) < g.flat && q.y * 3.2 > height(cx, cz) - 3) return send(p, { t: "toast", text: "No forts in the middle of town. Head out into the wild." }), true; if (h >= 0 && h !== plotOf(T, p.id)) return send(p, { t: "toast", text: "That's somebody's land." }), true;
                 if ((B.inv[q.s] ?? 0) < G.PIECE_COST) return send(p, { t: "toast", text: `You need ${G.PIECE_COST} ${G.MATS[q.s][0].toLowerCase()}. Chop, mine or dig for more.` }), true; B.inv[q.s] -= G.PIECE_COST; Object.assign(q, { hp: S.hp, at: now, by: p.id }); T.pieces.set(key, q); if (T.pieces.size > G.PIECE_MAX) { const old = T.pieces.keys().next().value; T.pieces.delete(old); emit(T, { e: "unpiece", key: old }); } T.dirty = true; emit(T, { e: "piece", q: pieceView(q) }); send(p, { t: "bag", bag: bagView(B) }); progress(T, p, "pieces"); return true; }
             case "hitpiece": { const q = T.pieces.get(String(d.key)); if (!q || far(p, q.x * 4 + 2, q.z * 4 + 2, 95) || slow("lHitP", 60)) return true; const L = G.TOOLS[d.k]; if (!L || !B.gear[d.k]) return true; if (q.by === p.id && L.melee) { T.pieces.delete(String(d.key)); emit(T, { e: "unpiece", key: d.key, smash: true }); give(T, p, { [q.s]: 5 }); } else hitPiece(T, String(d.key), L.dmg * (L.melee ? 2.2 : 1) * Math.min(L.pellets ?? 1, Math.max(1, n("n") || 1))); return true; }
@@ -737,6 +752,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     emit(T, { e: "splat", id: o.id, by: p.id }); progress(T, p, "snowhit"); return;
                 }
                 if (modes.heard(T, p, d, now) || extra(T, p, d, now)) return;
+                if (d.t === "blocks") return placeMany(T, p, d.set);
                 if (d.t === "place") return placeBlock(T, p, Math.floor(d.x), Math.floor(d.y), Math.floor(d.z), Math.floor(d.b));
                 if (d.t === "claim") return claim(T, p, d);
                 if (d.t === "grab") return grabCrate(T, p, d, now);

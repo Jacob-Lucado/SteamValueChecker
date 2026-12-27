@@ -2,6 +2,7 @@
 import { I, height, homeAt, HOME_H } from "./land.js";
 let bridgeAt = () => -99; /** The browser knows where the bridges are and says so here. */ export const setBridges = f => { bridgeAt = f; };
 import { cAt, hollow, floorAt } from "./under.js";
+import { hitsOf, rampAt, fills } from "./homeblocks.js";
 const CELL = 8, grid = new Map(), key = (x, z) => (x >> 3) * 4096 + (z >> 3); let trees = null; export const STEP = 0.58, HOME_DEPTH = 20;
 const homes = new Map(); // homestead -> its blocks, "x,y,z" -> kind, counted from its corner
 export const setTrees = t => { trees = t; };
@@ -10,7 +11,7 @@ export function addSolid(o, x0, z0, x1, z1) { for (let i = Math.floor(x0 / CELL)
 const turn = (x, z, q) => (q === 1 ? [z, -x] : q === 2 ? [-x, -z] : q === 3 ? [-z, x] : [x, z]);
 /** Adds a building's walls and stairs, turned by quarter turns. */
 export function addBuilding(c, x, y, z, q = 0, s = 1) {
-  const made = []; q = ((q % 4) + 4) % 4; for (const [a, b, d, e, f, g] of c.b) { const p = turn(a * s, d * s, q), r = turn(e * s, g * s, q), o = { t: 0, x0: x + Math.min(p[0], r[0]), x1: x + Math.max(p[0], r[0]), z0: z + Math.min(p[1], r[1]), z1: z + Math.max(p[1], r[1]), y0: y + b * s, y1: y + f * s }; made.push(o); addSolid(o, o.x0, o.z0, o.x1, o.z1); }
+  const made = []; q = ((Math.round(q) % 4) + 4) % 4; for (const [a, b, d, e, f, g] of c.b) { const p = turn(a * s, d * s, q), r = turn(e * s, g * s, q), o = { t: 0, x0: x + Math.min(p[0], r[0]), x1: x + Math.max(p[0], r[0]), z0: z + Math.min(p[1], r[1]), z1: z + Math.max(p[1], r[1]), y0: y + b * s, y1: y + f * s }; made.push(o); addSolid(o, o.x0, o.z0, o.x1, o.z1); }
   for (const [a, b, d, e, y0, y1, ax] of c.r) { const p = turn(a * s, b * s, q), r = turn(d * s, e * s, q), along = (ax === 0) === (q % 2 === 0) ? 0 : 1, o = { t: 1, x0: x + Math.min(p[0], r[0]), x1: x + Math.max(p[0], r[0]), z0: z + Math.min(p[1], r[1]), z1: z + Math.max(p[1], r[1]), ax: along, a: along ? z + p[1] : x + p[0], b: along ? z + r[1] : x + r[0], h0: y + y0 * s, h1: y + y1 * s }; made.push(o); addSolid(o, o.x0, o.z0, o.x1, o.z1); } return made;
 }
 /** Takes something out of the way for good. */
@@ -24,7 +25,7 @@ function homeNear(x, z, r = 0.5) { for (let k = 0; k < I.homes.length; k++) { co
 export function groundAt(x, z, y, r = 0.22) {
   const top = y + STEP, under = hollow(x, z); let g = under ? floorAt(x, z, top) : height(x, z); const b = bridgeAt(x, z); if (b > g && b <= top + 0.4) g = b;
   for (const o of around(x, z, r)) { if (x < o.x0 - r || x > o.x1 + r || z < o.z0 - r || z > o.z1 + r) continue; if (o.t === 0) { if (o.y1 <= top && o.y1 > g) g = o.y1; } else { const t = Math.min(1, Math.max(0, ((o.ax ? z : x) - o.a) / (o.b - o.a))), h = o.h0 + (o.h1 - o.h0) * t; if (h <= top + 0.15 && h > g) g = h; } }
-  const k = homeNear(x, z, r); if (k >= 0) { const B = homes.get(k); if (B?.size) { const [ox, oz, oy] = homeAt(k); for (let i = Math.floor(x - r - ox); i <= Math.floor(x + r - ox); i++) for (let j = Math.floor(z - r - oz); j <= Math.floor(z + r - oz); j++) for (let h = Math.min(HOME_H - 1, Math.floor(top - oy) - 1); h >= -HOME_DEPTH; h--) if (B.has(`${i},${h},${j}`)) { g = Math.max(g, oy + h + 1); break; } } }
+  const k = homeNear(x, z, r); if (k >= 0) { const B = homes.get(k); if (B?.size) { const [ox, oz, oy] = homeAt(k); const lx = x - ox, lz = z - oz; for (let i = Math.floor(lx - r); i <= Math.floor(lx + r); i++) for (let j = Math.floor(lz - r); j <= Math.floor(lz + r); j++) for (let h = Math.min(HOME_H, Math.floor(top - oy)); h >= -HOME_DEPTH; h--) { const v = B.get(`${i},${h},${j}`); if (!v) continue; let t = -99; const s = rampAt(v, lx - i, lz - j); if (s !== null) { if (Math.floor(lx) === i && Math.floor(lz) === j) t = h + s; } else for (const c of hitsOf(v)) if (lx + r > i + c[0] && lx - r < i + c[3] && lz + r > j + c[2] && lz - r < j + c[5]) { const q = h + c[4]; if (oy + q <= top && q > t) t = q; } if (t > -90 && oy + t <= top) { g = Math.max(g, oy + t); break; } } } }
   return g;
 }
 /** Pushes a body (a round post, r wide and h tall) out of whatever it's in. */
@@ -32,7 +33,7 @@ export function push(p, y, r, h, out = { hit: false, up: 1e9 }) {
   out.hit = false; out.up = 1e9; const lo = y + STEP - 0.03, hi = y + h;
   const box = (x0, x1, z0, z1, y0, y1) => { if (y1 <= lo || y0 >= hi) return; const cx = Math.min(x1, Math.max(x0, p.x)), cz = Math.min(z1, Math.max(z0, p.z)), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= r * r) return; if (y0 > y + h * 0.75) { out.up = Math.min(out.up, y0); return; } out.hit = true; if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (r - d) / d; p.x += dx * k; p.z += dz * k; } else { const a = p.x - x0 + r, b = x1 - p.x + r, c = p.z - z0 + r, e = z1 - p.z + r, m = Math.min(a, b, c, e); if (m === a) p.x -= a; else if (m === b) p.x += b; else if (m === c) p.z -= c; else p.z += e; } };
   for (const o of around(p.x, p.z, r)) if (o.t === 0) box(o.x0, o.x1, o.z0, o.z1, o.y0, o.y1);
-  const k = homeNear(p.x, p.z, r + 0.5); if (k >= 0) { const B = homes.get(k); if (B?.size) { const [ox, oz, oy] = homeAt(k); for (let i = Math.floor(p.x - r - ox); i <= Math.floor(p.x + r - ox); i++) for (let j = Math.floor(p.z - r - oz); j <= Math.floor(p.z + r - oz); j++) for (let q = Math.max(-HOME_DEPTH, Math.floor(lo - oy)); q <= Math.floor(hi - oy); q++) if (B.has(`${i},${q},${j}`)) box(ox + i, ox + i + 1, oz + j, oz + j + 1, oy + q, oy + q + 1); } }
+  const k = homeNear(p.x, p.z, r + 0.5); if (k >= 0) { const B = homes.get(k); if (B?.size) { const [ox, oz, oy] = homeAt(k); for (let i = Math.floor(p.x - r - ox); i <= Math.floor(p.x + r - ox); i++) for (let j = Math.floor(p.z - r - oz); j <= Math.floor(p.z + r - oz); j++) for (let q = Math.max(-HOME_DEPTH, Math.floor(lo - oy)); q <= Math.floor(hi - oy); q++) { const v = B.get(`${i},${q},${j}`); if (v) for (const c of hitsOf(v)) box(ox + i + c[0], ox + i + c[3], oz + j + c[2], oz + j + c[5], oy + q + c[1], oy + q + c[4]); } } }
   if (hollow(p.x, p.z)) for (const up of [0.75, 1.35]) { const py = y + up; if (py > height(p.x, p.z) - 0.05) continue; const d = -cAt(p.x, py, p.z); if (d < r) { const e = 0.35, gx = cAt(p.x + e, py, p.z) - cAt(p.x - e, py, p.z), gz = cAt(p.x, py, p.z + e) - cAt(p.x, py, p.z - e), l = Math.hypot(gx, gz); if (l > 0.02) { const k = Math.min(0.35, r - d) / l; p.x -= gx * k; p.z -= gz * k; out.hit = true; } } }
   if (hollow(p.x, p.z) && y + h < height(p.x, p.z) && cAt(p.x, y + h, p.z) > 0) out.up = Math.min(out.up, y + h);
   const t = trees?.(p.x, p.z, r, y); if (t) { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || 0.01, k2 = (t.hit + r - d) / d; if (k2 > 0) { p.x += dx * k2; p.z += dz * k2; out.hit = true; } }
@@ -42,16 +43,20 @@ export function push(p, y, r, h, out = { hit: false, up: 1e9 }) {
 export function clearTo(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz); let best = 1; const seen = new Set();
   for (let i = 0, n = Math.max(2, Math.ceil(L / 3)); i <= n; i++) { const t = i / n, x = a.x + dx * t, z = a.z + dz * t; for (const o of near(x, z)) { if (o.t || seen.has(o)) continue; seen.add(o); let t0 = 0, t1 = best; for (const [p, d, lo, hi] of [[a.x, dx, o.x0, o.x1], [a.y, dy, o.y0, o.y1], [a.z, dz, o.z0, o.z1]]) { if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) { t0 = 2; break; } } else { let u = (lo - p) / d, v = (hi - p) / d; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); } } if (t0 <= t1 && t0 < best && t0 > 0) best = t0; } }
-  for (let i = 1, n = Math.ceil(L / 0.4); i <= n; i++) { const t = i / n; if (t >= best) break; const x = a.x + dx * t, y = a.y + dy * t, z = a.z + dz * t; if (hollow(x, z) ? y < height(x, z) && cAt(x, y, z) > -0.3 : y < height(x, z) + 0.25) { best = Math.max(0.02, t - 0.02); break; } const k = homeNear(x, z, 0); if (k >= 0) { const B = homes.get(k), [ox, oz, oy] = homeAt(k); if (B?.has(`${Math.floor(x - ox)},${Math.floor(y - oy)},${Math.floor(z - oz)}`)) { best = t; break; } } }
+  for (let i = 1, n = Math.ceil(L / 0.4); i <= n; i++) { const t = i / n; if (t >= best) break; const x = a.x + dx * t, y = a.y + dy * t, z = a.z + dz * t; if (hollow(x, z) ? y < height(x, z) && cAt(x, y, z) > -0.3 : y < height(x, z) + 0.25) { best = Math.max(0.02, t - 0.02); break; } const k = homeNear(x, z, 0); if (k >= 0) { const B = homes.get(k), [ox, oz, oy] = homeAt(k); const u = Math.floor(x - ox), h = Math.floor(y - oy), e = Math.floor(z - oz), v0 = B?.get(`${u},${h},${e}`); if (v0 && fills(v0, x - ox - u, y - oy - h, z - oz - e)) { best = t; break; } } }
   return best;
 }
-/** Which block you're pointing at on a homestead: { hit: [x, y, z], next: [x, y, z] } counted from its corner. */
+/** Which block you're pointing at on a homestead: { hit, next, n, at }: the block, the free cell in front of it, the side you hit and
+ *  the exact spot. Counted from its corner. With nothing there, the lawn counts. */
 export function pick(k, o, d, reach = 9) {
-  const [ox, oz, oy] = homeAt(k), B = blocksOf(k), s = S(); let last = null; for (let t = 0; t < reach; t += 0.03) { const x = Math.floor(o.x + d.x * t - ox), y = Math.floor(o.y + d.y * t - oy), z = Math.floor(o.z + d.z * t - oz); if (last && last[0] === x && last[1] === y && last[2] === z) continue; const inside = x >= 0 && z >= 0 && x < s && z < s && y < HOME_H && y >= -HOME_DEPTH; if (inside && B.has(`${x},${y},${z}`)) return { hit: [x, y, z], next: last }; const rock = inside && y < 0 && cAt(ox + x + 0.5, oy + y + 0.5, oz + z + 0.5) > 0; if (rock) return last ? { hit: null, next: last } : null; last = inside ? [x, y, z] : null; } return null;
+  const [ox, oz, oy] = homeAt(k), B = blocksOf(k), s = S(); let last = null; const dt = 0.03;
+  for (let t = 0; t < reach; t += dt) { const px = o.x + d.x * t - ox, py = o.y + d.y * t - oy, pz = o.z + d.z * t - oz, x = Math.floor(px), y = Math.floor(py), z = Math.floor(pz), ok = x >= 0 && z >= 0 && x < s && z < s && y < HOME_H && y >= -HOME_DEPTH; const v = ok ? B.get(`${x},${y},${z}`) : 0, rock = ok && y < 0 && cAt(ox + px, oy + py, oz + pz) > 0;
+    if (v && fills(v, px - x, py - y, pz - z) || rock) { let n = [0, 0, 0]; const bx = px - d.x * dt, by = py - d.y * dt, bz = pz - d.z * dt, e = [[bx - x, d.x, 0], [by - y, d.y, 1], [bz - z, d.z, 2]].map(([f, dd, ax]) => [dd > 0 ? f : 1 - f, ax, dd]).filter(q => Math.abs(q[2]) > 1e-4).sort((a, b2) => a[0] - b2[0])[0]; if (e) n[e[1]] = -Math.sign(e[2]); const c = [Math.floor(bx), Math.floor(by), Math.floor(bz)], same = c[0] === x && c[1] === y && c[2] === z, next = same ? [x + n[0], y + n[1], z + n[2]] : c; const free = next[0] >= 0 && next[2] >= 0 && next[0] < s && next[2] < s && next[1] < HOME_H && !B.has(next.join(",")); return { hit: v ? [x, y, z] : null, next: free ? next : last && !B.has(last.join(",")) ? last : null, n, at: [px, py, pz], v }; }
+    last = ok ? [x, y, z] : null; } return null;
 }
 
 /** Is this point inside something solid? */
 export function inside(x, y, z) {
   if (y < height(x, z) && (!hollow(x, z) || cAt(x, y, z) > 0)) return true; for (const o of near(x, z)) { if (x < o.x0 || x > o.x1 || z < o.z0 || z > o.z1) continue; if (o.t === 0) { if (y > o.y0 && y < o.y1) return true; } else { const t = Math.min(1, Math.max(0, ((o.ax ? z : x) - o.a) / (o.b - o.a))), h = o.h0 + (o.h1 - o.h0) * t; if (y < h && y > h - 0.35) return true; } }
-  const k = homeNear(x, z, 0); if (k >= 0) { const B = homes.get(k), [ox, oz, oy] = homeAt(k); if (B?.has(`${Math.floor(x - ox)},${Math.floor(y - oy)},${Math.floor(z - oz)}`)) return true; } const b = bridgeAt(x, z); return b > -90 && y < b && y > b - 0.6;
+  const k = homeNear(x, z, 0); if (k >= 0) { const B = homes.get(k), [ox, oz, oy] = homeAt(k); const u = Math.floor(x - ox), h = Math.floor(y - oy), e = Math.floor(z - oz), v = B?.get(`${u},${h},${e}`); if (v && fills(v, x - ox - u, y - oy - h, z - oz - e)) return true; } const b = bridgeAt(x, z); return b > -90 && y < b && y > b - 0.6;
 }

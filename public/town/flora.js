@@ -2,7 +2,7 @@
 // were one soft ball, which is what makes them look full. Near trees get many small cards, far ones a few big ones.
 import * as T from "/activity/three-0.187-full.js";
 import { I, height, rng } from "./land.js";
-import { NOISE, world, lin } from "./ground.js";
+import { NOISE, world, lin, drift } from "./ground.js";
 
 // ---------- one picture with every kind of leaf, and bark ----------
 const CELL = 256; let atlas = null;
@@ -99,7 +99,7 @@ const HITS = { oak: 0.55, pine: 0.42, birch: 0.28, cherry: 0.5, palm: 0.3, cactu
 export function makeThings(bytes, { phone = false, extra = {}, extraMat = null } = {}) {
   const n = I.count, a = new Int16Array(bytes.buffer, bytes.byteOffset, n * 5), g = new T.Group(), all = [], grid = new Map(), hidden = new Set(); const by = {};
   for (let i = 0; i < n; i++) { const k = I.kinds[a[i]], x = a[n + i] / 32, z = a[2 * n + i] / 32, s = a[3 * n + i] / 1000, r = (a[4 * n + i] + 32768) / 65535 * 6.283, o = { i, k, x, z, y: height(x, z), s, r, hit: (HITS[k] ?? 0) * s }; all.push(o); (by[k] ??= []).push(o); if (o.hit) { const q = `${x >> 3},${z >> 3}`; (grid.get(q) ?? grid.set(q, []).get(q)).push(o); } }
-  const lm = leafy(), sm = stoneMat(), kinds = [];
+  const lm = drift(leafy()), sm = drift(stoneMat()), kinds = [];
   const add = (k, near, far, mat, list, { reach = 85, end = 1e9, dep = null, col = null, paint = null } = {}) => { const mk = (geo, cap) => { const im = new T.InstancedMesh(geo, mat, Math.max(1, cap)); im.count = 0; im.frustumCulled = false; if (paint) geo.setAttribute("iPaint", new T.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3)); if (dep) im.customDepthMaterial = dep; g.add(im); return im; }; const N = mk(near, Math.min(list.length, 700)), F = far ? mk(far, list.length) : null; N.castShadow = true; N.receiveShadow = true; if (F) F.receiveShadow = false; kinds.push({ k, list, N, F, reach, end, col, paint }); };
   const plant = (k, o = {}) => { const p = new Plant(), q = new Plant(); PLANTS[k](p, false); PLANTS[k](q, true); add(k, p.done(), q.done(), lm, by[k] ?? [], { dep: lm.userData.depth, ...o }); };
   const R = phone ? 0.55 : 1; for (const k of ["oak", "autumn", "birch", "cherry", "pine", "snowpine", "palm"]) plant(k, { reach: 88 * R }); plant("bush", { reach: 46 * R, end: 230 }); plant("fern", { reach: 34 * R, end: 110 }); for (const k of ["deadtree", "log", "stump"]) plant(k, { reach: 70 * R, end: 380 });

@@ -69,10 +69,12 @@ export function makeMover(M) { // M: what the island offers: pads, zips, live ri
       } }
     const s = seatAt(r, mine ? 0 : 1); me.x = s.x; me.y = s.y; me.z = s.z; me.yaw = r.yaw; me.lean = r.steer ?? 0; me.moves = "drive"; me.go = min(1, abs(r.speed ?? 0) / 25); me.on = true; me.tilt = [r.p, r.r];
   }
+  /** Building: you hang in the air and go where you like, inside a box round your land. */
+  function hover(i, dt) { const l = min(1, hypot(i.mx, i.my)), a = i.yaw + (l > 0.05 ? atan2(-i.mx, i.my) : 0), sp = (i.run ? 15 : 7.5) * l, up = (i.jumpHeld ? 1 : 0) - (i.slideHeld ? 1 : 0), k = me.box; me.vx = damp(me.vx, -sin(a) * sp, 9, dt); me.vz = damp(me.vz, -cos(a) * sp, 9, dt); me.vy = damp(me.vy, up * (i.run ? 11 : 6.5), 9, dt); me.x = clamp(me.x + me.vx * dt, k[0], k[1]); me.y = clamp(me.y + me.vy * dt, k[2], k[3]); me.z = clamp(me.z + me.vz * dt, k[4], k[5]); me.yaw = turnTo(me.yaw, i.yaw, 10, dt); me.moves = "hover"; me.go = l; me.on = false; }
   return { me, rideMesh, poseRide, seatAt, far, glide,
     step(i, dt) { if (me.stunned > 0) { me.stunned -= dt; me.moves = "down"; me.go = 0; if (me.mode === "glide") me.mode = "foot"; me.vx = me.vz = 0; me.vy -= 24 * dt; return me.mode === "foot" && body(dt); } dt = min(dt, 0.05); if (me.mode !== "ride" && me.mode !== "board") sound.engine(null); me.tilt = null;
       if (me.mode === "seat") { const s = me.seat; me.x = s.x; me.y = s.y; me.z = s.z; me.yaw = s.yaw; me.moves = s.pose; me.go = 0; me.vx = me.vy = me.vz = 0; if (hypot(i.mx, i.my) > 0.5 || i.jump) { me.mode = "foot"; me.seat = null; me.x -= sin(s.yaw) * 0.75; me.z -= cos(s.yaw) * 0.75; me.y = s.floor + 0.1; me.on = false; me.air = 0; } return; }
-      ({ foot, swim: foot, sky, glide: glider, zip: zipping, board: boarding, ride: driving })[me.mode](i, dt); if (me.y < -45) { me.y = height(me.x, me.z) + 2; me.vy = 0; } },
+      ({ foot, swim: foot, sky, glide: glider, zip: zipping, board: boarding, ride: driving, hover })[me.mode](i, dt); if (me.y < -45) { me.y = height(me.x, me.z) + 2; me.vy = 0; } },
     sit(x, y, z, yaw, pose, floor) { me.mode = "seat"; me.seat = { x, y, z, yaw, pose, floor }; me.slideT = 0; }, zip(c, from) { me.mode = "zip"; me.zip = { c, t: from ? 0.985 : 0.015, dir: from ? -1 : 1, v: 5 }; sound.play("metal_clang", 0.3, { rate: 1.6 }); }, put(x, y, z) { Object.assign(me, { x, y, z, vx: 0, vy: 0, vz: 0, mode: "foot", on: false, air: 0, seat: null, zip: null, ride: null, slideT: 0 }); }, drop(x, y, z) { Object.assign(me, { x, y, z, vx: 0, vy: -8, vz: 0, mode: "sky", on: false, seat: null, zip: null, ride: null }); }
   };
 }

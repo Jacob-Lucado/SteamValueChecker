@@ -24,7 +24,9 @@ export const ITEMS = {
 export const HP = 100, SHIELD = 100, RESPAWN_MS = 5000, REGEN_AFTER = 9000;
 /** Fort pieces: snapped to a grid, thrown up in a second, and they can take a beating. */
 export const CELL = 4, RISE = 3.2;
-export const PIECES = { wall: "Wall", floor: "Floor", ramp: "Ramp", roof: "Roof" };
+export const PIECES = { wall: "Wall", floor: "Floor", ramp: "Ramp", roof: "Roof", door: "Doorway", window: "Window", low: "Low wall" };
+/** Pieces that stand on the edge of a square, where only one fits. */
+export const EDGE = new Set(["wall", "door", "window", "low"]);
 export const SORTS = { wood: { hp: 140, tint: "#d3a066" }, stone: { hp: 280, tint: "#aeb4be" }, iron: { hp: 460, tint: "#c3cbd8" } };
 export const PIECE_COST = 10, PIECE_MS = 45 * 60_000, PIECE_MAX = 600;
 export const pieceKey = p => `${p.k}:${p.x}:${p.y}:${p.z}:${p.r}`;
@@ -58,6 +60,6 @@ export const CARDS = [["plaza", 6, 66.5, null], ["neon", 212, -36, null], ["acre
 export const canPay = (inv, cost) => Object.entries(cost).every(([k, n]) => (inv[k] ?? 0) >= n);
 export const pay = (inv, cost) => { for (const [k, n] of Object.entries(cost)) inv[k] = (inv[k] ?? 0) - n; };
 /** Every way a body can be posed, by number: this is what goes over the wire. */
-export const MOVES = ["idle", "move", "jump", "fall", "glide", "dive", "swim", "slide", "sit", "floor", "drive", "board", "zip", "wave", "cheer", "clap", "dance", "spin", "robotdance", "worm", "flex", "point", "laugh", "think", "pose", "bow", "five", "fish", "cast", "reel", "hammer", "sleep", "bed", "bath", "down", "crouch", "swing", "aim", "play", "drink", "kick"];
+export const MOVES = ["idle", "move", "jump", "fall", "glide", "dive", "swim", "slide", "sit", "floor", "drive", "board", "zip", "wave", "cheer", "clap", "dance", "spin", "robotdance", "worm", "flex", "point", "laugh", "think", "pose", "bow", "five", "fish", "cast", "reel", "hammer", "sleep", "bed", "bath", "down", "crouch", "swing", "aim", "play", "drink", "kick", "hover"];
 export const CRITTERS = { butterfly: ["Butterfly", 2], beetle: ["Shiny beetle", 3], frog: ["Tree frog", 3], crab: ["Sand crab", 3], firefly: ["Firefly", 4], glowmoth: ["Glow moth", 5], snowbug: ["Snow bug", 4], goldbug: ["Golden scarab", 15] };
 export const SNACK_MS = 15_000;

@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.361", date: "2026-12-27", title: "Hometown: a new cast, a real builder, and a city that glows", items: [
+        "**A whole new cast:** everybody on the island has been redrawn with big heads, big round eyes and round hands, and hair, skin and cloth all catch the light differently.",
+        "**Make somebody who looks like you:** 14 face sliders, 10 mouths, 9 kinds of eyes, 5 noses, face paint, 27 haircuts and more than 50 new things to wear, including scarves, chains, gloves, helmets and twin swords. Tops, bottoms and whole characters come in 20 prints, from plaid to a moving galaxy.",
+        "**The wardrobe shows you everything:** each item is a picture of it on you. Keep up to 12 outfits, or press Surprise me.",
+        "**A new builder:** press B on your land and you fly. Drag out walls, floors, whole rooms and roofs, stamp down ready-made houses, castles and pools, copy, mirror and undo. There are 57 materials and 20 shapes, with real windows, doors, stairs and lanterns.",
+        "**Forts:** doorways, windows and low walls join the wall, floor, ramp and roof.",
+        "**Neon Heights:** shopfronts, tall signs and neon murals on every tower, and light that runs across the wet streets at night.",
+        "**The island:** cloud shadows drift over the hills, meadows change color, and the mushroom houses are open, with somebody's things inside.",
+        "**Fixed:** we went through every building from above. Stools face the counter, sofas face the room, nothing blocks a doorway, the ground no longer pokes through floors, and a glowing slab no longer cuts the diner in half."
+    ] },
     { version: "2026.12.360", date: "2026-12-27", title: "Hometown: 34 dances, new roads, and nights worth staying up for", items: [
         "**34 dances and 24 moves:** press G. Every one has a little figure showing you what it looks like, the menu stays open while you try them, and everybody on the island dances to the same beat. Walk up to somebody dancing to join in.",
         "**Better movement:** feet stay planted, side steps look like side steps, and tools are carried properly.",

@@ -1,6 +1,7 @@
 // Hometown's island: the ground, the places, the homesteads and the clock. No drawing in here. The server and every
 // browser read the same baked files (tools/town/island.py makes them), so everybody walks on exactly the same ground.
 // x runs east, z runs south, y is up and the sea lies at 0. One unit is a meter.
+import { BUILT, FOOTING } from "./plan.js";
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const smooth = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 export const hash = (x, z) => { let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -13,7 +14,7 @@ export const I = { half: 512, step: 2, places: [], homes: [], homeSize: 20, lake
 export function setIsland(json, bytes) {
   Object.assign(I, json); const n = I.n = I.half * 2 / I.step + 1, H = I.H = new Float32Array(n * n), N = n * n;
   for (let j = 0, first = 0; j < n; j++) { let v = 0; for (let i = 0; i < n; i++) { const k = j * n + i, d = bytes[k] | (bytes[k + N] << 8); if (i) v = (v + d) & 65535; else v = first = (first + d) & 65535; H[k] = v / 300 - 20; } }
-  levelRoads(); return I;
+  levelRoads(); levelFloors(); return I;
 }
 /** Roads run level from side to side and even out over small bumps, so they look built and cars don't bounce. */
 function levelRoads() {
@@ -54,4 +55,10 @@ export function starsFor(day) {
   const r = rng([...String(day)].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) | 0, 7)), out = [];
   for (let q = 0; q < 20; q++) { const g = I.places[q % I.places.length]; for (let t = 0; t < 80; t++) { const a = r() * Math.PI * 2, d = (0.45 + r() * 0.75) * g.r, x = Math.round(g.x + Math.cos(a) * d), z = Math.round(g.z + Math.sin(a) * d); if (height(x, z) > 1.5 && slope(x, z) < 0.5 && homeOf(x, z) < 0 && Math.hypot(x - g.x, z - g.z) > g.flat + 6 && !out.some(o => Math.hypot(o[0] - x, o[1] - z) < 30)) { out.push([x, z]); break; } } }
   return out;
+}
+/** Flat ground under every building, and the beach kept below the boards of the boardwalk. */
+function levelFloors() {
+  const n = I.n, H = I.H, was = H.slice(), best = new Map(); for (const [m, x, z, , , lift] of BUILT) { const r = FOOTING[m]; if (!r || lift !== undefined && lift !== null) continue; const y = height(x, z) - 0.04, R = r + 6; for (let j = Math.max(0, Math.ceil((z - R + I.half) / I.step)); j <= Math.min(n - 1, (z + R + I.half) / I.step); j++) for (let q = Math.max(0, Math.ceil((x - R + I.half) / I.step)); q <= Math.min(n - 1, (x + R + I.half) / I.step); q++) { const d = Math.hypot(q * I.step - I.half - x, j * I.step - I.half - z), k = smooth(R, r, d), o = j * n + q; if (k > (best.get(o)?.[0] ?? 0)) best.set(o, [k, y]); } }
+  for (const [o, [k, y]] of best) if (was[o] > 0.2) H[o] = was[o] + (y - was[o]) * k;
+  for (let j = 0; j < n; j++) for (let q = 0; q < n; q++) { const x = q * I.step - I.half, z = j * I.step - I.half, d = Math.max(Math.abs(x + 62) - 67, Math.abs(z - 343) - 5.5, 0), o = j * n + q; if (d < 6 && H[o] > 1.9) H[o] += (1.9 - H[o]) * smooth(6, 0.5, d); }
 }
