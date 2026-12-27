@@ -51,6 +51,8 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
         return { body: packed.get(key), extra: { "Content-Encoding": enc, Vary: "Accept-Encoding" } };
     }
     const headers = (type, extra = {}) => ({ "Content-Type": type, "Content-Security-Policy": CSP, "Cache-Control": "no-cache", ...extra });
+    // Models change with updates, so browsers ask each time and only download again when a file is different.
+    const tags = new WeakMap(), fresh = (req, res, data, h) => { let tag = tags.get(data); if (!tag) tags.set(data, tag = `"${createHash("sha1").update(data).digest("hex").slice(0, 16)}"`); h.ETag = tag; return req.headers["if-none-match"]?.replace(/^W\//, "") === tag ? send(res, 304, "", { ETag: tag, "Cache-Control": h["Cache-Control"] }) : send(res, 200, data, h); };
     // every room update carries the build, so a page left open across an update knows to reload
     let buildId = null;
     const out = (res, status, data) => send(res, status, JSON.stringify(data && typeof data === "object" && data.phase ? { ...data, build: buildId } : data), headers("application/json; charset=utf-8", { "Cache-Control": "no-store" }));
@@ -100,8 +102,6 @@ export function createArcadeHttp({ arcade, rest, clientId, send, readJson, art, 
     /** Handles anything under /activity. Returns false for everything else. */
     handle.verify = verifyToken; // the shooter's live connection signs in with the same token
     return handle;
-    // Models change with updates, so browsers ask each time and only download again when a file is different.
-    const tags = new WeakMap(), fresh = (req, res, data, h) => { let tag = tags.get(data); if (!tag) tags.set(data, tag = `"${createHash("sha1").update(data).digest("hex").slice(0, 16)}"`); h.ETag = tag; return req.headers["if-none-match"]?.replace(/^W\//, "") === tag ? send(res, 304, "", { ETag: tag, "Cache-Control": h["Cache-Control"] }) : send(res, 200, data, h); };
     async function handle(req, res, url) {
         const p = url.pathname;
         if (p !== "/activity" && !p.startsWith("/activity/")) return false;
