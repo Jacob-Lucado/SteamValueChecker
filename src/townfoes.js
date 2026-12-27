@@ -11,7 +11,7 @@ export function defend(o, dmg, from, now) {
   if ((o.rollEnd ?? 0) > now) return { dmg: 0, how: "dodge" }; if (!o.guard || !from) return { dmg };
   const a = atan2(-(from.x - o.x), -(from.z - o.z)); if (abs(wrap(a - o.yaw)) > ARC) return { dmg }; return now - o.guard < PARRY_MS ? { dmg: 0, how: "parry" } : { dmg: dmg * BLOCK, how: "block" };
 }
-export function makeFoes({ hitPiece = () => {}, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes }) {
+export function makeFoes({ market = () => null, hitPiece = () => {}, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes }) {
   const near = (T, m, r, f) => { for (const p of T.players.values()) if ((p.dim ?? 0) === (m.dim ?? 0) && !p.dead && hypot(p.x - m.x, p.z - m.z) < r) f(p); }, away = (a, b) => hypot(a.x - b.x, a.z - b.z), hp0 = m => G.MOBS[m.k].hp * (m.el ? 2.2 : 1);
   function wake(T) { const put = ([k, n, x, z, y, r, night], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }; G.DENS.forEach((d, i) => put(d, i, 0)); G.FLIP_DENS.forEach((d, i) => put(d, 1000 + i, 1)); }
   function spawn(T, m) {
@@ -79,8 +79,8 @@ export function makeFoes({ hitPiece = () => {}, emit, send, hurt, floorAt, night
       if (gone) { L.splice(i, 1); emit(T, { e: "boltgone", i: b.i }); } }
   }
   /** crit: a lucky or well-aimed one. push: how hard it shoves. */
-  function hurtMob(T, p, m, dmg, { crit = false, push = 0 } = {}) {
-    if (!m || m.st === 3 || (m.dim ?? 0) !== (p.dim ?? 0)) return; const K = G.MOBS[m.k], now = Date.now(); if (p.slip > now) { dmg *= 1.5; crit = true; p.slip = 0; } if (m.st === 6) { dmg *= 1.35; } m.hp -= dmg; m.last = now; m.on = p.id; (m.by ??= {})[p.id] = (m.by[p.id] ?? 0) + dmg;
+  function hurtMob(T, p, m, dmg, { crit = false, push = 0, pal = false } = {}) {
+    if (!m || m.st === 3 || (m.dim ?? 0) !== (p.dim ?? 0)) return; const K = G.MOBS[m.k], now = Date.now(); if (!pal && !p.bot && market()) { dmg *= market().boost(T, p); market().fights(T, p, m); } if (p.slip > now) { dmg *= 1.5; crit = true; p.slip = 0; } if (m.st === 6) { dmg *= 1.35; } m.hp -= dmg; m.last = now; m.on = p.id; (m.by ??= {})[p.id] = (m.by[p.id] ?? 0) + dmg;
     if (push && !K.boss && K.ai !== "root") { const l = away(p, m) || 1; m.vx += (m.x - p.x) / l * push; m.vz += (m.z - p.z) / l * push; } m.poise -= dmg * (1 + push * 0.05);
     emit(T, { e: "mobhp", i: m.i, hp: max(0, Math.round(m.hp)), d: Math.round(dmg), by: p.id, ...(crit ? { c: 1 } : {}) }); if (m.hp <= 0) return fall(T, m, p); if (m.poise <= 0) stagger(T, m, K.boss ? 2200 : 800);
   }

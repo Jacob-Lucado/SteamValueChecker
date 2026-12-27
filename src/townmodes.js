@@ -23,7 +23,7 @@ const feet = (x, z, y) => { const g = groundAt(x, z, y); return g < -0.9 && !hol
 /** Nothing standing there, and you can walk there. */
 const clear = (x, z) => { const h = height(x, z); if (h < 1.2 || hollow(x, z) || inTheWay(x, z, 2)) return false; const p = { x, z }, o = push(p, h, 0.5, 1.8); return !o.hit && Math.abs(groundAt(x, z, h + 0.3) - h) < 0.4; };
 
-export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count, onFeat = () => {}, settle }) {
+export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count, onFeat = () => {}, settle, market = null }) {
     putUpWalls();
     // What somebody's done on any island: their page on Game Junkies and the stream overlay read this
     const fame = (uid, fn) => { let f; try { f = JSON.parse(db.getMeta(`townme:${uid}`) || "{}"); } catch { f = {}; } if (fn) { fn(f); db.setMeta(`townme:${uid}`, JSON.stringify(f)); } return f; };
@@ -31,7 +31,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
     // ---------- levels ----------
     const levelRow = uid => { try { const v = JSON.parse(db.getMeta(`townxp:${uid}`) || "null"); return v?.x >= 0 ? v : { x: 0, l: 1 }; } catch { return { x: 0, l: 1 }; } };
     function addXp(T, p, n, why = null) {
-        if (!p || p.bot || !(n > 0)) return; p.xp ??= levelRow(p.id); if (T.event?.k === "rush" && Date.now() < T.event.end) n *= 2; p.xp.x += Math.round(n); const now = W.levelOf(p.xp.x), got = [];
+        if (!p || p.bot || !(n > 0)) return; p.xp ??= levelRow(p.id); if (T.event?.k === "rush" && Date.now() < T.event.end) n *= 2; if (market) { n *= market.xp(T, p); market.grew(T, p, n); } p.xp.x += Math.round(n); const now = W.levelOf(p.xp.x), got = [];
         while (p.xp.l < now.l) { p.xp.l++; const R = W.REWARDS[p.xp.l]; if (!R) continue; got.push([p.xp.l, R]); if (R.c) addCredits(p.id, R.c); if (R.own) { const have = owned(p.id); have.add(R.own); db.setMeta(`townown:${p.id}`, JSON.stringify([...have])); } if (R.m || R.i) give(T, p, { ...R.m, ...R.i }, "level", {}, true); }
         db.setMeta(`townxp:${p.id}`, JSON.stringify(p.xp));
         if (got.length) { p.lv = p.xp.l; for (const [l] of got) if (l % 10 === 0) feat(p, `lv${l}`, { what: "level", n: l, rank: W.rankOf(l) }); emit(T, { e: "level", id: p.id, l: p.xp.l, name: p.name }); }

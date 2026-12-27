@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.376", date: "2026-12-27", title: "Hometown: Market Pier, companions and shifts", items: [
+        "**Market Pier:** a whole new place off the boardwalk with a pizzeria, a noodle bar, an animal shop, a general store and ice cream under the lights",
+        "**Food does something now:** hit harder, run faster, heal as you go, jump higher, find double, earn more XP",
+        "**Companions:** the animal at your side helps out. Dogs bite, dragons spit fire, cats save you, foxes smell treasure. They level up with you, take treats, and you can name them",
+        "Four new ones: a capybara, an owl, a slime and a little robot",
+        "**Work a shift:** ninety seconds behind the counter making burgers, pizza, noodles or coffee. Friends can join in, and tips are yours",
+        "Bits and Bobs sells supplies, has three deals a day, and buys what you dig up"
+    ] },
     { version: "2026.12.375", date: "2026-12-27", title: "Hometown: The Game Room", items: [
         "**Real pool:** proper 8-ball on a proper table, with a cue, spin, fouls and an aiming line. Play a friend or take on the house",
         "**Bowling:** four lanes, five frames, and you can curve the ball",
