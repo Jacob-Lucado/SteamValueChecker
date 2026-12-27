@@ -1,0 +1,36 @@
+// Pranks the staff can play on a whole island, and what each one is. The server and the game both read this.
+/** name, icon, what happens, how many seconds it usually lasts, and what can be picked: where, how high, whether it hurts. */
+export const CHAOS = {
+  flood: ["Flood", "fish", "The sea comes up and everybody swims. Boats work in the streets.", 120, { high: true }],
+  lava: ["The floor is lava", "bolt", "The sea turns to lava and rises. Get up high.", 90, { high: true, hurts: true }],
+  tornado: ["Tornado", "wheel", "It wanders about and throws people into the sky.", 90, { where: true }],
+  meteors: ["Meteor storm", "star", "Burning rocks everywhere. They knock you flying.", 60, { where: true }],
+  quake: ["Earthquake", "peak", "The ground shakes and people fall over.", 25, {}],
+  moon: ["Moon gravity", "up", "Everybody jumps like they're on the moon.", 90, {}],
+  ice: ["Everything's ice", "snow", "The whole island's slippery.", 90, {}],
+  blizzard: ["Blizzard", "snow", "Snow on everything, and you can't see far.", 120, {}],
+  dark: ["Lights out", "eye", "Pitch black, thick fog, and something's out there.", 90, {}],
+  disco: ["Disco", "note", "Colored lights, a giant mirror ball, and nobody can stop dancing.", 60, { where: true }],
+  flip: ["Upside down", "swap", "Everybody sees the world the wrong way up.", 30, {}],
+  sofas: ["Raining furniture", "sofa", "Toilets, fridges and sofas fall out of the sky.", 60, { where: true }],
+  money: ["Make it rain", "coin", "Coins fall around the island. First to grab one keeps it.", 45, { where: true }],
+  giants: ["Giants", "users", "Everybody's three times the size.", 90, {}],
+  ants: ["Tiny people", "users", "Everybody's the size of a mouse.", 90, {}],
+  heads: ["Big heads", "smile", "Enormous heads, all round.", 120, {}],
+  props: ["Everybody's furniture", "sofa", "People turn into toilets, barrels and fridges.", 90, {}]
+};
+/** Done once, there and then. */
+export const ONCE = { launch: ["Launch everybody", "up", "Straight up. Gliders are optional."], shuffle: ["Swap everybody", "swap", "People trade places at random."], spin: ["Spin everybody", "wheel", "Dizzy for a few seconds."], goobs: ["Goob invasion", "slime", "A crowd of monsters where you're standing."], gather: ["Bring everybody here", "users", "The whole island, right next to you."] };
+/** Done to one person. */
+export const TRICKS = { launch: "Launch", spin: "Spin", trip: "Trip over", dance: "Make them dance", giant: "Giant", tiny: "Tiny", head: "Big head", prop: "Furniture", normal: "Back to normal" };
+export const HEIGHTS = { beach: ["Beaches", 5], plaza: ["The plaza", 17.6], roofs: ["Rooftops", 25], peaks: ["Nearly everything", 40] };
+export const PROPS = ["toilet", "fridge", "barrel", "crate", "vending", "bathtub", "plantpot", "sofa", "jukebox"];
+export const rnd = (seed, i) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+const ease = k => { const q = Math.min(1, Math.max(0, k)); return q * q * (3 - 2 * q); };
+/** How high the water or the lava stands right now. */
+export const tideOf = (c, now) => (c ? (HEIGHTS[c.h]?.[1] ?? 17.6) * Math.min(ease((now - c.at) / 16_000), ease((c.end - now) / 12_000)) : 0);
+/** Where the tornado's foot is. */
+export const twisterAt = (c, now) => { const t = (now - c.at) / 1000, s = c.seed % 100; return [c.x + Math.sin(t * 0.13 + s) * 34 + Math.sin(t * 0.31 + s * 2) * 14, c.z + Math.cos(t * 0.11 + s * 1.3) * 34 + Math.cos(t * 0.27 + s) * 14]; };
+/** The nth meteor or falling thing: where it lands, and when. */
+export const fallAt = (c, i, every, reach) => [c.x + (rnd(c.seed, i) - 0.5) * reach, c.z + (rnd(c.seed, i + 500) - 0.5) * reach, c.at + 2500 + i * every];
+export const COINS = 60;

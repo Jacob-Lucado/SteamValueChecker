@@ -12,7 +12,7 @@ def main():
     """heroes.py <folder> [names]: hero.bin holds what everybody uses, h_<name>.bin holds one character"""
     base, own = {}, {}; names = sys.argv[2:] or list(LIB)
     for n in names:
-        reset(); LIB[n](); c = n[:2] in ("c_", "c2", "c3") and "_" in n; lighter(.42 if c else .62); finish(n, floor=False, ao=18, dist=.16, out=own.setdefault(n.split("_")[1], {}) if c else base)
+        reset(); LIB[n](); c = n[:2] in ("c_", "c2", "c3", "c4") and "_" in n; lighter(.42 if c else .62); finish(n, floor=False, ao=18, dist=.16, out=own.setdefault(n.split("_")[1], {}) if c else base)
     if base: kit.pack({"h_" + k: v for k, v in base.items()}, sys.argv[1] + "/hero.bin"); print("base", os.path.getsize(sys.argv[1] + "/hero.bin"))
     for k, v in own.items(): kit.pack(v, f"{sys.argv[1]}/h_{k}.bin"); print(k, os.path.getsize(f"{sys.argv[1]}/h_{k}.bin"))
 if __name__ == "__main__": main()

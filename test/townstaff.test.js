@@ -17,3 +17,7 @@ test("nobody can act on somebody of their own rank or above", () => {
 test("server managers run their own island but not the Global one", () => { const A = island("900000000000000001"), B = island(); A.p("2").manager = B.p("2").manager = true; assert.equal(A.S.rank(A.T, A.p("2")), 2); assert.equal(B.S.rank(B.T, B.p("2")), 0); });
 test("bans keep people out, and the owner can't be banned", () => { const { S, T, p } = island(); assert.equal(S.command(T, p("1"), "/ban Bob Stone 1h being rude"), true); assert.equal(T.bans["3"].why, "being rude"); assert.equal(S.door(T, { id: "3" }).why, "banned"); T.bans["1"] = { until: 0 }; assert.equal(S.door(T, { id: "1" }), null); T.bans["3"].until = 5; assert.equal(S.door(T, { id: "3" }), null); });
 test("chat rules on the Global island", () => { const { S, T, p } = island(); assert.equal(S.chat(T, p("2"), "hi there")[0], "hi there"); assert.equal(S.chat(T, p("2"), "see www.example.com")[0], null); for (let i = 0; i < 3; i++) S.chat(T, p("3"), "kys"); assert.ok(S.muted(T, "3")); });
+test("pranks and the coin: who's allowed, and they can be ended", () => {
+    const { S, T, p } = island("900000000000000001"); assert.match(S.act(T, p("2"), { a: "chaos", k: "flood" }), /staff|Admins/); assert.equal(S.act(T, p("1"), { a: "chaos", k: "flood" }), null); assert.equal(T.chaos.size, 1); assert.equal(S.act(T, p("1"), { a: "calm" }), null); assert.equal(T.chaos.size, 0);
+    assert.equal(S.act(T, p("1"), { a: "admin", id: "2" }), null); assert.match(S.act(T, p("2"), { a: "coin", do: "off" }), /owner/);
+});

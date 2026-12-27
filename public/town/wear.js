@@ -11,7 +11,7 @@ export const KINDS = {
   neck: { name: "Round your neck", list: ["none", "chain", "scarf", "bowtie", "necktie", "medal", "lei", "choker", "neckerchief"], color: "neckColor" },
   hands: { name: "Hands", list: ["none", "gloves", "fingerless", "bracelets", "watch", "boxing"], color: "handsColor" },
   back: { name: "On your back", list: ["none", "pack", "cape", "guitar", "jet", "wings", "satchel", "turtle", "crystals", "rotor", "phoenix", "teddy", "surfboard", "swords", "butterfly", "balloons"], color: "backColor" },
-  suit: { name: "Character", list: ["rook", "vex", "kestrel", "juno", "none", "sable", "brine", "taffy", "sprout", "yuki", "marrow", "cinder", "warden", "robot", "astro", "shark", "dragon", "knight", "wizard", "nimbus", "aurum"], color: "suitColor" },
+  suit: { name: "Character", list: ["rook", "vex", "kestrel", "juno", "none", "sable", "brine", "taffy", "sprout", "yuki", "marrow", "cinder", "warden", "robot", "astro", "shark", "dragon", "knight", "wizard", "nimbus", "aurum", "lucado"], color: "suitColor" },
   glider: { name: "Glider", list: ["classic", "kite", "bat", "umbrella", "manta", "dragon"], color: "gliderColor" },
   trail: { name: "Trail", list: ["none", "sparkle", "hearts", "leaves", "bubbles", "music", "fire", "rainbow"], color: "trailColor" },
   pet: { name: "Pet", list: ["none", "duck", "bunny", "cat", "dog", "fox", "penguin", "frog", "dragon"], color: "petColor" }
@@ -33,6 +33,7 @@ export const NAMES = { slick: "Slicked back", messy: "Bedhead", wavy: "Long wave
 export const COLORS = { skin: ["#ffe2cf", "#f8cfae", "#f2c6a0", "#e0a878", "#c98f5c", "#a86d40", "#84502f", "#623a24", "#432619", "#8fd17a", "#7fb6f2", "#c8a2f0", "#f29ab8", "#b9c0cc"], hairColor: ["#1f1a1c", "#5a3a22", "#8d5a2e", "#d9a24a", "#f3dfa2", "#b8391f", "#9aa0ad", "#f4f4f8", "#ff5fa2", "#3a7bf0", "#25c2b0", "#8a5cf0"], any: ["#f7f7f4", "#9aa3b5", "#3b4257", "#1d1f2b", "#e8413c", "#ff8a2b", "#ffcf33", "#7ccf3f", "#2f9a55", "#25c2b0", "#4da3ff", "#2f55d4", "#8a5cf0", "#d14fd6", "#ff6fae", "#8a5a34", "#e2c49a"], eyeColor: ["#5a3820", "#2f7fd8", "#3f9a5a", "#8a5cf0", "#7a8698", "#d08a2a", "#25c2b0", "#e8413c", "#ff6fae", "#1d1f2b"], lips: ["#c2554f", "#e0626b", "#ff5f8f", "#a8283c", "#7a2a4a", "#5a2f2a", "#8a5cf0", "#1d1f2b"] };
 /** The characters. look: how each one starts out. two: they have a second color. face: hair, skin and body type are yours to change. */
 export const CHARS = {
+  lucado: { name: "Lucado", line: "There's only one of him", face: 1, mine: 1, look: { suitColor: "#0f5563", suitColor2: "#20242f", skin: "#f8c49a", hair: "short", hairColor: "#c84f1c", beard: "beard", eyeColor: "#3a55e8", nose: "button", frame: "a", build: "strong" } },
   rook: { name: "Rook", line: "Packed for anything", face: 1, look: { suitColor: "#e8573c", suitColor2: "#eef1f7", skin: "#f2c6a0", hair: "quiff", hairColor: "#5a3a22", frame: "a", build: "fit" } },
   vex: { name: "Vex", line: "Never touches the brakes", face: 1, look: { suitColor: "#ff2f7e", suitColor2: "#2b2f45", skin: "#f2c6a0", hair: "bob", hairColor: "#25c2b0", eyeColor: "#2f6fbf", frame: "b", build: "fit" } },
   kestrel: { name: "Kestrel", line: "Flies anything with wings", face: 1, look: { suitColor: "#8a5a34", suitColor2: "#5d6b4a", skin: "#e0a878", hair: "swept", hairColor: "#1f1a1c", beard: "stubble", frame: "a", build: "strong" } },
@@ -62,7 +63,9 @@ export const SHAPE_ = [["eyes", "Eye size"], ["gap", "Eye distance"], ["tilt", "
 export const FACES = [[], [.4, .1, .3, .3, -.2, -.5, -.2, .5, .5, -.6, -.3, .3, -.2], [-.3, -.2, -.1, -.5, .8, .4, .2, -.4, -.4, .9, .6, -.3, .1], [.9, .3, .1, .6, -.4, -.8, -.3, 0, .8, -.3, -.7, .9, .3], [-.5, .2, .5, 0, .4, .1, .4, .9, .2, .2, .1, 0, -.3], [.1, -.4, -.5, .5, -.7, .9, .1, -.2, .3, -.2, .3, -.2, 1], [.5, .5, .7, .2, .6, -.6, -.5, .7, -.1, -.8, .4, .2, -.6], [-.2, .1, -.3, -.3, 0, .6, .8, .2, .9, .6, -.2, .8, .5]];
 /** Can't be bought: these come with levels. */
 export const EARNED = new Map(Object.entries(REWARDS).filter(([, r]) => r.own).map(([l, r]) => [r.own, Number(l)]));
-const FREE = new Set(Object.entries(KINDS).flatMap(([k, v]) => v.list.filter(x => !SHOP[`${k}_${x}`] && !EARNED.has(`${k}_${x}`)).map(x => `${k}_${x}`)));
+/** Nobody can buy these: they belong to one person. */
+export const MINE = new Set(["suit_lucado"]);
+const FREE = new Set(Object.entries(KINDS).flatMap(([k, v]) => v.list.filter(x => !SHOP[`${k}_${x}`] && !EARNED.has(`${k}_${x}`) && !MINE.has(`${k}_${x}`)).map(x => `${k}_${x}`)));
 const hex = v => (/^#[0-9a-f]{6}$/i.test(String(v ?? "")) ? String(v).toLowerCase() : null);
 /** A look someone sent, with anything they don't own swapped back to what they had. */
 export function cleanLook(raw, owned, prev = DEFAULT_LOOK) {

@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.366", date: "2026-12-27", title: "Hometown: staff can flood the island, every screen has its own videos", items: [
+        "Island staff have a **Pranks** page: floods, lava, tornadoes, meteors, moon gravity, disco, raining furniture and more. They all wear off by themselves, and one button puts everything back",
+        "Staff can also launch people, make them giant or tiny, or turn them into furniture, and let vehicles and monsters loose",
+        "Every big screen now has its own line of videos, and so does every TV in a house. The plaza screen is for staff unless they open it up, and a video from staff can play on every screen at once"
+    ] },
     { version: "2026.12.365", date: "2026-12-27", title: "Hometown: a Global island for everybody, mods and admins, and a new main screen", items: [
         "**The Global island:** one island anyone can join, no server needed. Press Play now at steamvaluechecker.com/town.",
         "**Mods and admins:** if you manage a Discord server, you now run its island. The shield at the top has everything: warn, mute, kick, ban, freeze, teleport, watch, announcements, events, time and weather, and switches for chat, voice, building, digging, fighting and videos. Hand out mod badges to people you trust.",
