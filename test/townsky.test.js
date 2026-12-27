@@ -1,0 +1,6 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SHIPS, SKY, shipFor, across, over, along, spotOn, lengthTo } from "../public/town/skylist.js";
+test("a ride goes in a straight line and ends at the edge of the map, never past it", () => { for (let i = 0; i < 40; i++) { const f = across(Math.random, "duck", 0), [x, , z] = spotOn(f, f.len); assert.ok(Math.abs(Math.max(Math.abs(x), Math.abs(z)) - SKY.far) < 0.01); assert.ok(f.len > 900); } });
+test("called from the ground, it comes right over your head", () => { for (const [x, z] of [[0, 0], [400, -300], [-700, 700]]) { const f = over(x, z, 1, "jet", 0), near = Math.min(...Array.from({ length: 200 }, (_, i) => { const [a, , b] = spotOn(f, i); return Math.hypot(a - x, b - z); })); assert.ok(near < 75, `${x} ${z} ${near}`); assert.ok(f.len > 40); } });
+test("staff can pin one, and otherwise it changes by itself", () => { assert.equal(shipFor("couch"), "couch"); assert.ok(SHIPS[shipFor("mix")]); const days = new Set(Array.from({ length: 10 }, (_, i) => shipFor("auto", i * 86400e3 + 6 * 3600e3))); assert.equal(days.size, 10); assert.ok(SHIPS[shipFor("constructor")]); assert.equal(along({ at: 0, v: 27 }, 1000), 27); assert.ok(lengthTo(0, 0, 0) === SKY.far); });

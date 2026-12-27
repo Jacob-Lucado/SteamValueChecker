@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.380", date: "2026-12-27", title: "Hometown: pick who you are, then jump when you like", items: [
+        "**Pick your character first.** The ride only picks you up once you're ready",
+        "**You decide when to jump.** The ride carries you right across the map, and only puts you out at the far edge",
+        "**Ten different rides in:** an airship, a flying ship, a saucer, a giant duck, a floating island, a night train, a paper plane, a flying couch, Lucado One and the sky whale. There's a new one every day",
+        "Everyone in a storm run shares one ride, and people on the ground can see it fly over",
+        "Fixed the sea showing through the roof of Deepvein Mine and the Lost Vault"
+    ] },
     { version: "2026.12.379", date: "2026-12-27", title: "Hometown: the big checkup, part one", items: [
         "**Forests look like forests again:** far pines keep their needles, and every pine is fuller",
         "**Phones and tablets:** the buttons, health and hotbar each have their own row now, and nothing sits on top of anything else",
