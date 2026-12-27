@@ -1,5 +1,16 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.362", date: "2026-12-27", title: "Hometown: eight new islands, cannons, and a glider that glides", items: [
+        "**The map is more than twice the size:** eight new islands and a handful of tiny ones sit in the sea round the old one, with 16 more homesteads to claim.",
+        "**Ember Isle and Shiverfin Shelf:** a live volcano with a lake of lava you can fall into, and a frozen shelf with igloos, a stuck ship and northern lights.",
+        "**Tanglewood and Moonfall Crater:** a treehouse village on rope bridges with a pyramid to climb, and a crater where you weigh next to nothing.",
+        "**Thunder Speedway:** a proper track over a bridge from the harbor, with a grandstand, pit garages and stunt ramps that time your air.",
+        "**Saltbone Cay, Coral Crown and Cloudbreak:** a shipwreck and a tavern under a giant skull, huts over a lagoon, and eleven rocks floating in the sky with a temple on top.",
+        "**Cannons:** climb into the one in the plaza and it fires you to any island. Each island has one to bring you back.",
+        "**The glider glides:** it sinks less than half as fast, turns wide and opens gently. Hold C to dive, let go to swoop back up, and ride the columns of warm air.",
+        "**Buried treasure:** get a map from One-Tooth Bones or a chest, find the X and dig.",
+        "**More to do:** three new races, eight new islanders with 17 new quests, five new kinds of monster including The Furnace, 25 more chests and 8 more postcards."
+    ] },
     { version: "2026.12.361", date: "2026-12-27", title: "Hometown: a new cast, a real builder, and a city that glows", items: [
         "**A whole new cast:** everybody on the island has been redrawn with big heads, big round eyes and round hands, and hair, skin and cloth all catch the light differently.",
         "**Make somebody who looks like you:** 14 face sliders, 10 mouths, 9 kinds of eyes, 5 noses, face paint, 27 haircuts and more than 50 new things to wear, including scarves, chains, gloves, helmets and twin swords. Tops, bottoms and whole characters come in 20 prints, from plaid to a moving galaxy.",

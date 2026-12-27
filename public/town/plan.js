@@ -1,4 +1,5 @@
 // What stands where on the island. Shared: the browser builds it, the server keeps crates and bosses out of the walls.
+import { FAR, FAR_FOOTING, FAR_INSIDE, FAR_RIDES, FAR_STANDS, FAR_ICON } from "./far.js";
 // A line is [model, x, z, quarter turns, paint, lift, scale]. Turn 0 faces north (-z). Lift is above the ground, or null to sit at a set height.
 const at = (cx, cz, r, n, fn, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + (i / n) * Math.PI * 2; return fn(cx + Math.cos(a) * r, cz + Math.sin(a) * r, a, i); });
 const exact = a => (Math.PI / 2 - a) / (Math.PI / 2); // turned to face the middle
@@ -109,6 +110,9 @@ export function furniture(base) { const out = []; for (const [m, x, z, q0, , lif
 /** Where a video can show: x, z, turn, height of the middle above the base, width, and the model it belongs to. */
 export const SCREENS = [["stage", 26, 10, 1, 4.65, 9.2, 4.5], ["bigscreen", 41.5, 8, 1, 5.3, 11.4, -0.22].slice(0, 0), ["bigscreen", 258, 2, 1, 5.3, 11.4, -0.22], ["bigscreen", -83, 327, 2, 5.3, 11.4, -0.22], ["bigscreen", -46, 148, 1, 5.3, 11.4, -0.22, "=-24"]].filter(l => l.length);
 RIDES.push(["gyro", 52, 6, "#e8413c"], ["gyro", 392, -96, "#ffb52e"], ["gyro", -164, -204, "#4da3ff"], ["gyro", 244, 84, "#22dcff"], ["buggy", -20, -56, "#ffcf33"], ["buggy", -340, 86, "#e2c49a"], ["buggy", 254, 230, "#c98a52"], ["boat", -300, 372, "#8a5cf0"]);
+
+// The other islands.
+BUILT.push(...FAR.filter(l => l[1] !== undefined)); Object.assign(FOOTING, FAR_FOOTING); Object.assign(INSIDE, FAR_INSIDE); RIDES.push(...FAR_RIDES); Object.assign(STANDS, FAR_STANDS); Object.assign(PLACE_ICON, FAR_ICON); SCREENS.push(["bigscreen", 690, 74, 1, 5.3, 11.4, -0.22]);
 
 // Two torches by every way down, so you can find them after dark.
 for (const [x, z] of [[24, 98], [277, 226], [-346, 50], [206, -226], [362, -110], [-166, -176]]) for (const k of [-1, 1]) BUILT.push(["torchpost", x + k * 4.6, z, 0]);

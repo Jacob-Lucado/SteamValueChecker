@@ -22,7 +22,10 @@ export const RACES = {
   loop: { name: "The Big Loop", ride: "buggy", icon: "wheel", info: "Plaza, city, mesa and back along the south road.", wide: 11, pace: 20, p: [[70, 3.5], [116, 1], [157, 14], [200, 18], [239, 64], [243, 133], [267, 182], [293, 218], [254, 245], [208, 258], [113, 268], [66, 275], [29, 253], [-10, 172], [-11, 143], [-10, 104], [-2, 86]] },
   coast: { name: "Salt Run", ride: "boat", icon: "anchor", info: "Out of the harbor and round the south coast to the boardwalk.", wide: 14, pace: 15.5, p: [[436, 10], [430, 90], [462, 205], [452, 322], [350, 400], [214, 396], [124, 402], [42, 424], [-50, 440]] },
   rings: { name: "Cloud Hoops", ride: "gyro", icon: "up", info: "Ten hoops in the sky, over the grove and round the peak.", wide: 9, pace: 21, p: [[62, -78, 40], [100, -112, 62], [168, -160, 80], [232, -206, 70], [168, -262, 98], [66, -296, 128], [-36, -300, 150], [-120, -240, 118], [-176, -160, 92], [-134, -76, 78], [-62, -36, 48]] },
-  peak: { name: "Whitecap Dash", ride: null, icon: "peak", info: "On foot from the summit to the plaza. Slide, glide, whatever works.", wide: 11, pace: 9, p: [[-36, -250], [-58, -204], [-78, -156], [-72, -104], [-42, -66], [-12, -36]] }
+  peak: { name: "Whitecap Dash", ride: null, icon: "peak", info: "On foot from the summit to the plaza. Slide, glide, whatever works.", wide: 11, pace: 9, p: [[-36, -250], [-58, -204], [-78, -156], [-72, -104], [-42, -66], [-12, -36]] },
+  speedway: { name: "Thunder Laps", ride: "buggy", icon: "car", info: "Two laps of the speedway. Hold C to slide through the corners.", wide: 11, pace: 18.5, p: [[628, 20.4], ...[0, 1].flatMap(() => [[667, 18], [706, 32], [724, 69], [704, 104], [663, 99], [657, 128], [656, 166], [617, 173], [586, 146], [571, 107], [573, 66], [588, 40], [645, 17.8]])] },
+  ladder: { name: "Sky Ladder", ride: null, icon: "up", info: "From Cloudbreak to the highest rock. Use the warm air and the clouds.", wide: 9, pace: 5.4, p: [[-552, 512], [-528, 484, 90], [-592, 522, 104], [-562, 462, 116], [-610, 484, 126], [-600, 568, 144], [-654, 570, 156], [-630, 602, 170]] },
+  tour: { name: "The Grand Tour", ride: "gyro", icon: "star", info: "Every island there is, from the air. Take a snack.", wide: 13, pace: 24, p: [[62, -78, 50], [105, -560, 80], [430, -560, 90], [575, -480, 120], [600, -200, 70], [645, 60, 60], [575, 440, 60], [330, 590, 50], [90, 635, 50], [-250, 590, 60], [-500, 420, 60], [-640, 150, 60], [-640, -130, 80], [-560, -400, 60], [-455, -560, 60], [-200, -420, 130], [0, -60, 60]] }
 };
 for (const r of Object.values(RACES)) { r.long = line(r.p); r.medal = [r.long / r.pace, r.long / r.pace * 1.25, r.long / r.pace * 1.7].map(t => round(t)); }
 export const gateY = (r, i) => (r.ride === "gyro" ? r.p[i][2] : r.ride === "boat" ? 0 : height(r.p[i][0], r.p[i][1]));
@@ -43,7 +46,7 @@ export const goalsFor = day => { const r = rng([...day].reduce((n, c) => (n * 31
 export const GOAL_XP = 180, GOAL_PAY = 40;
 
 // ---------- courier jobs ----------
-export const STOPS = [["the Town Hall", 0, 45], ["the Daily Bean", -36, 34], ["Threads & Hats", -39, 10], ["the Neon Heights diner", 222, 58], ["the city arcade", 187, 26], ["Golden Acres", -210, 150], ["the tea house", -270, -74], ["Frostbite Lodge", -138, -186], ["the mushroom house", 230, -208], ["Captain Rowan's lake", 38, 198], ["the boardwalk", -60, 334], ["the Rusty Mesa saloon", 316, 230], ["the harbor warehouse", 372, -12], ["the lighthouse", -308, 330]];
+export const STOPS = [["the Town Hall", 0, 45], ["the Daily Bean", -36, 34], ["Threads & Hats", -39, 10], ["the Neon Heights diner", 222, 58], ["the city arcade", 187, 26], ["Golden Acres", -210, 150], ["the tea house", -270, -74], ["Frostbite Lodge", -138, -186], ["the mushroom house", 230, -208], ["Captain Rowan's lake", 38, 198], ["the boardwalk", -60, 334], ["the Rusty Mesa saloon", 316, 230], ["the harbor warehouse", 372, -12], ["the lighthouse", -308, 330], ["the speedway garage", 640, 33], ["the Salty Barrel", 562, 491]];
 export const jobPay = d => round(8 + d / 14), jobTime = d => round(25 + d / 7.5);
 
 // ---------- things that happen to the whole island ----------

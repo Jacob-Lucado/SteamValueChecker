@@ -1,4 +1,5 @@
 // Fighting, gathering and crafting: every number both sides need. The server decides who got hurt, from this list.
+import { FAR_CHESTS, FAR_CARDS, FAR_DENS } from "./far.js";
 export const MATS = { wood: ["Wood", "#c98a4e"], stone: ["Stone", "#a2a9b4"], iron: ["Iron", "#d98e6a"], crystal: ["Crystal", "#5ff2d8"], gold: ["Gold", "#ffc93c"], slime: ["Goo", "#7ddc4a"], bone: ["Bone", "#efe6d0"] };
 export const MAT_MAX = 999;
 /** dmg per hit, gap in ms, range in meters. mag: shots before a reload. */
@@ -38,12 +39,18 @@ export const MOBS = {
   golem: { name: "The Old Guardian", model: "m_golem", hp: 900, dmg: 32, speed: 2.7, sees: 26, reach: 4, gap: 2100, drop: { gold: [5, 8], crystal: [8, 14] }, credits: 25, tint: ["#8fa0b8"], boss: true },
   king: { name: "King Goob", model: "m_slime", hp: 1100, dmg: 26, speed: 3.6, sees: 34, reach: 4.4, gap: 1900, drop: { gold: [4, 7], crystal: [8, 14], slime: [10, 18] }, credits: 30, tint: ["#b06bff"], boss: true }
 };
+MOBS.magma = { ...MOBS.slime, name: "Magma goob", hp: 75, dmg: 11, speed: 3.6, drop: { slime: [1, 3], iron: [1, 3] }, credits: 3, tint: ["#ff5a1f", "#ff8a2b", "#e8322b"], like: "slime" };
+MOBS.frost = { ...MOBS.slime, name: "Frost goob", hp: 70, dmg: 9, speed: 3, drop: { slime: [1, 3], crystal: [0, 2] }, credits: 3, tint: ["#9fe4ff", "#c9f1ff", "#7fb8ff"], like: "slime" };
+MOBS.moonmite = { ...MOBS.mite, name: "Moon mite", hp: 80, dmg: 10, drop: { stone: [4, 9], crystal: [1, 3] }, credits: 4, tint: ["#b48cff", "#8fa0ff", "#e08fff"], like: "mite" };
+MOBS.deckhand = { ...MOBS.bones, name: "Deckhand", hp: 120, drop: { bone: [2, 4], gold: [0, 1] }, credits: 4, tint: ["#d9e8c8", "#f0e2c4"], like: "bones" };
+MOBS.emberking = { ...MOBS.golem, name: "The Furnace", hp: 1300, dmg: 36, speed: 3, drop: { gold: [6, 10], crystal: [10, 16], iron: [10, 20] }, credits: 40, tint: ["#ff6a2a"], like: "golem" };
 /** [monster, how many, x, z, y or null for the surface, how far they roam, only at night] */
 export const DENS = [
   ["mite", 5, 262, 268, -10, 17], ["slime", 3, 262, 268, -10, 17], ["mite", 5, 222, 292, -21, 15], ["bones", 2, 222, 292, -21, 14], ["slime", 7, 256, -232, -19, 24], ["mite", 2, 256, -232, -19, 22], ["golem", 1, -380, 74, -11, 14], ["bones", 4, -380, 74, -11, 16], ["bones", 3, 346, -58, -15, 12], ["mite", 3, -92, -232, 12, 14], ["slime", 3, -92, -232, 12, 14],
   ["slime", 5, 150, -130, null, 26, true], ["slime", 4, -150, 40, null, 24, true], ["bones", 4, -372, 70, null, 24, true], ["mite", 4, 330, 200, null, 24], ["slime", 4, 60, 130, null, 22, true], ["bones", 3, -80, -120, null, 22, true]
 ];
 /** Where players may fight each other: x, z, how far. Below ground counts too when the room is listed. */
+DENS.push(...FAR_DENS);
 export const BRAWL = [["Rusty Mesa", 316, 236, 62], ["Forgotten Ruins", -372, 70, 44]];
 export const brawlAt = (x, z) => BRAWL.find(b => Math.hypot(x - b[1], z - b[2]) < b[3]) ?? null;
 /** Ore: [what, x, z, y or null]. Baked spots in the caves, a few out on the rock. */
@@ -54,9 +61,11 @@ export function oreSpots(rooms, rng, floorAt) {
 export const ORE_HP = 4, ORE_MS = 8 * 60_000, TREE_MS = 6 * 60_000;
 /** Chests: good ones underground, plain ones up top. Each refills for you after 25 minutes. */
 export const CHESTS = [[-94, 136, -24], [-52, 170, -24], [-70, 128, -24], [272, 280, -10], [246, 262, -10], [214, 300, -21], [234, 284, -21], [-390, 84, -11], [-370, 88, -11], [-392, 64, -11], [268, -246, -19], [240, -220, -19], [274, -222, -19], [340, -64, -15], [354, -52, -15], [30, 78, -27], [-100, -238, 12], [-84, -226, 12], [-39, -265.4, null], [226, -26, null], [-376, 60, null], [320, 250.4, null], [380, -6, null], [-318, 338, null], [-226, 171, null], [-268, -96, null], [40, -200, null], [-150, 320, null], [180, 330, null], [140, -60, null]];
+CHESTS.push(...FAR_CHESTS);
 export const CHEST_MS = 25 * 60_000;
 /** Postcards: one for each place, up top and down below. */
 export const CARDS = [["plaza", 6, 66.5, null], ["neon", 212, -36, null], ["acres", -222, 171, null], ["blossom", -276, -88, null], ["peak", -36, -258, null], ["grove", 238, -226, null], ["lake", 34, 206, null], ["boardwalk", -62, 384, null], ["ruins", -376, 66, null], ["mesa", 318, 249, null], ["harbor", 384, -8, null], ["light", -318, 328, null], ["lodge", -146, -198, null], ["village", -72, 160, -24], ["mine", 262, 262, -10], ["pit", 222, 298, -21], ["vault", -380, 84, -11], ["glow", 262, -238, -19], ["hold", 346, -54, -15], ["frost", -90, -238, 12]];
+CARDS.push(...FAR_CARDS);
 export const canPay = (inv, cost) => Object.entries(cost).every(([k, n]) => (inv[k] ?? 0) >= n);
 export const pay = (inv, cost) => { for (const [k, n] of Object.entries(cost)) inv[k] = (inv[k] ?? 0) - n; };
 /** Every way a body can be posed, by number: this is what goes over the wire. */

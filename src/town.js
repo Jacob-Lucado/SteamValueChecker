@@ -15,6 +15,7 @@ import { isDance } from "../public/town/dances.js";
 import { MATS, validBlock, kindOf, shapeOf } from "../public/town/homeblocks.js";
 import { SHOP, DEFAULT_LOOK, cleanLook } from "../public/town/wear.js";
 import { RIDES, STANDS, inTheWay } from "../public/town/plan.js";
+import { ARRIVE, DIGSITES, inLava } from "../public/town/far.js";
 import { makeModes } from "./townmodes.js";
 import { RACES, clock } from "../public/town/modes.js";
 import { isHidden } from "./hidden.js";
@@ -64,7 +65,8 @@ export const QUESTS = [
     { id: "harvest25", npc: "fern", title: "Harvest 25 crops", goal: 25, stat: "harvested", pay: 120 },
     { id: "pumpkin", npc: "fern", title: "Grow a giant pumpkin", goal: 1, stat: "pumpkin", pay: 80 },
     { id: "goldcorn", npc: "fern", title: "Grow golden corn", goal: 1, stat: "goldcorn", pay: 200 },
-    { id: "places", npc: "maple", title: "Visit all 13 places on the island", goal: 13, stat: "places", pay: 200 },
+    { id: "places", npc: "maple", title: "Visit 13 places", goal: 13, stat: "places", pay: 200 },
+    { id: "places21", npc: "maple", title: "Visit all 21 places, islands and all", goal: 21, stat: "places", pay: 350 },
     { id: "deep", npc: "moss", title: "Find Underhaven, the town under the town", goal: 1, stat: "village", pay: 100 },
     { id: "deepall", npc: "moss", title: "Set foot in all 8 caverns", goal: 8, stat: "caves", pay: 250 },
     { id: "dig50", npc: "moss", title: "Dig 50 holes", goal: 50, stat: "dug", pay: 60 },
@@ -75,7 +77,8 @@ export const QUESTS = [
     { id: "mob50", npc: "biscuit", title: "Beat 50 monsters", goal: 50, stat: "mobs", pay: 200 },
     { id: "guardian", npc: "moss", title: "Bring down the Old Guardian", goal: 1, stat: "guardian", pay: 300 },
     { id: "chest5", npc: "moss", title: "Open 5 chests", goal: 5, stat: "chests", pay: 70 },
-    { id: "cards", npc: "maple", title: "Collect every postcard", goal: 20, stat: "cards", pay: 400 },
+    { id: "cards", npc: "maple", title: "Collect 20 postcards", goal: 20, stat: "cards", pay: 400 },
+    { id: "cards28", npc: "maple", title: "Collect all 28 postcards", goal: 28, stat: "cards", pay: 300 },
     { id: "stars20", npc: "moss", title: "Pick up 20 stardust", goal: 20, stat: "stars", pay: 100 },
     { id: "critters", npc: "moss", title: "Net 12 critters", goal: 12, stat: "critters", pay: 100 },
     { id: "drive", npc: "nova", title: "Take a vehicle for a spin", goal: 1, stat: "drive", pay: 30 },
@@ -91,7 +94,22 @@ export const QUESTS = [
     { id: "event1", npc: "maple", title: "Join in when something happens on the island", goal: 1, stat: "events", pay: 50 },
     { id: "king", npc: "biscuit", title: "Help bring down King Goob", goal: 1, stat: "kings", pay: 120 },
     { id: "decor10", npc: "juniper", title: "Put 10 pieces of furniture in your place", goal: 10, stat: "decor", pay: 90 },
-    { id: "like5", npc: "maple", title: "Like 5 of your neighbors' homesteads", goal: 5, stat: "visits", pay: 40 }
+    { id: "like5", npc: "maple", title: "Like 5 of your neighbors' homesteads", goal: 5, stat: "visits", pay: 40 },
+    { id: "cannon1", npc: "maple", title: "Fire yourself out of a cannon", goal: 1, stat: "cannon", pay: 40 },
+    { id: "furnace", npc: "cole", title: "Put out The Furnace", goal: 1, stat: "furnace", pay: 350 },
+    { id: "magma10", npc: "cole", title: "Beat 10 magma goobs", goal: 10, stat: "mob_magma", pay: 90 },
+    { id: "lavadip", npc: "cole", title: "Fall in the lava and live", goal: 1, stat: "lava", pay: 40 },
+    { id: "frost10", npc: "skadi", title: "Beat 10 frost goobs", goal: 10, stat: "mob_frost", pay: 90 },
+    { id: "pyramid", npc: "wren", title: "Climb the pyramid", goal: 1, stat: "pyramid", pay: 50 },
+    { id: "moon8", npc: "luna", title: "Beat 8 moon mites", goal: 8, stat: "mob_moonmite", pay: 90 },
+    { id: "laps", npc: "axel", title: "Finish Thunder Laps", goal: 1, stat: "race_speedway", pay: 60 },
+    { id: "air10", npc: "axel", title: "Get big air 10 times", goal: 10, stat: "air", pay: 80 },
+    { id: "dig1", npc: "bones_", title: "Dig up buried treasure", goal: 1, stat: "treasure", pay: 60 },
+    { id: "digs10", npc: "bones_", title: "Dig up 10 treasures", goal: 10, stat: "treasure", pay: 250 },
+    { id: "hands8", npc: "bones_", title: "Send 8 deckhands back to bed", goal: 8, stat: "mob_deckhand", pay: 90 },
+    { id: "ladder", npc: "skye", title: "Finish the Sky Ladder", goal: 1, stat: "race_ladder", pay: 80 },
+    { id: "topsky", npc: "skye", title: "Stand on the highest rock over Cloudbreak", goal: 1, stat: "topsky", pay: 70 },
+    { id: "sunset", npc: "kai", title: "Dance on Coral Crown", goal: 1, stat: "beachdance", pay: 40 }
 ];
 export const DAILY_PAY = 25;
 // Where the hidden snowman sits (the browser draws it here; the server checks you were near it)
@@ -551,7 +569,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     function hurtMob(T, p, m, dmg) {
         if (!m || m.st === 3) return; const K = G.MOBS[m.k]; m.hp -= dmg; m.on = p.id; (m.by ??= {})[p.id] = (m.by[p.id] ?? 0) + dmg; emit(T, { e: "mobhp", i: m.i, hp: Math.max(0, Math.round(m.hp)), d: Math.round(dmg), by: p.id }); if (m.hp > 0) return;
         m.st = 3; m.back = Date.now() + (K.boss ? 10 * 60_000 : 26_000); emit(T, { e: "mobdown", i: m.i, by: p.id });
-        for (const [uid, n] of Object.entries(m.by)) { const o = T.players.get(uid); if (!o || n < K.hp * 0.1) continue; const got = Object.fromEntries(Object.entries(K.drop).map(([k, [a, b]]) => [k, a + Math.floor(Math.random() * (b - a + 1))])); give(T, o, got, null, { credits: addCredits(uid, K.credits), at: [m.x, m.y + 0.6, m.z] }); progress(T, o, "mobs"); if (K.boss) { if (m.k === "king") { modes.joined(T, o); progress(T, o, "kings"); modes.addXp(T, o, 150); } else progress(T, o, "guardian", 1, true); emit(T, { e: "say", text: `${o.name} brought down ${K.name}!` }); } } m.by = {};
+        for (const [uid, n] of Object.entries(m.by)) { const o = T.players.get(uid); if (!o || n < K.hp * 0.1) continue; const got = Object.fromEntries(Object.entries(K.drop).map(([k, [a, b]]) => [k, a + Math.floor(Math.random() * (b - a + 1))])); give(T, o, got, null, { credits: addCredits(uid, K.credits), at: [m.x, m.y + 0.6, m.z] }); progress(T, o, "mobs"); if (K.like) progress(T, o, `mob_${m.k}`); if (K.boss) { if (m.k === "king") { modes.joined(T, o); progress(T, o, "kings"); modes.addXp(T, o, 150); } else progress(T, o, m.k === "emberking" ? "furnace" : "guardian", 1, true); emit(T, { e: "say", text: `${o.name} brought down ${K.name}!` }); } } m.by = {};
     }
 
     // ----- getting hurt, getting better -----
@@ -562,7 +580,9 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         emit(T, { e: "down", id: o.id, by: by?.id ?? null, how: by ? by.name : how, name: o.name, run: Boolean(o.run) }); if (modes.beaten(T, o, by)) return; if (by) { progress(T, by, "wins"); send(by, { t: "won", over: o.name }); }
         setTimeout(() => { if (T.players.get(o.id) !== o) return; const [x, y, z] = backAt(T, o); Object.assign(o, { x, y, z, hp: G.HP, sh: 0, dead: false, lastIn: 0, safe: Date.now() + 4000 }); emit(T, { e: "up", id: o.id, x, y, z }); tell(T, o); }, G.RESPAWN_MS);
     }
-    function backAt(T, p) { const u = underAt(p.x, p.y, p.z), g = placeAt(p.x, p.z); if (u && u.id !== "village") { const v = ROOMS.find(r => r[0] === "village"); if (Math.hypot(p.x - v[2], p.z - v[4]) < 260) return [-72, -23.5, 143]; } const q = g ?? { x: 0, z: 10, flat: 40 }, a = Math.random() * 6.283, d = g ? Math.max(8, Math.min(g.flat || 12, 24)) : 24; let x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; if (height(x, z) < 1) { x = 0; z = -14; } return [x, height(x, z) + 0.5, z]; }
+    function backAt(T, p) { const u = underAt(p.x, p.y, p.z), g = placeAt(p.x, p.z); if (u && u.id !== "village") { const v = ROOMS.find(r => r[0] === "village"); if (Math.hypot(p.x - v[2], p.z - v[4]) < 260) return [-72, -23.5, 143]; } if (g && ARRIVE[g.id]) { const [x, z] = ARRIVE[g.id]; return [x, height(x, z) + 0.6, z]; } const q = g ?? { x: 0, z: 10, flat: 40 }, a = Math.random() * 6.283, d = g ? Math.max(8, Math.min(g.flat || 12, 24)) : 24; let x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; if (height(x, z) < 1) { x = 0; z = -14; } return [x, height(x, z) + 0.5, z]; }
+    /** A map to somewhere there's treasure: a fair walk or a cannon shot away. */
+    function newMap(T, p) { const P = person(T, p.id), L = DIGSITES.filter(s => Math.hypot(s[0] - p.x, s[1] - p.z) > 120), [x, z] = L[Math.floor(Math.random() * L.length)]; P.map = { x, z }; T.dirty = true; send(p, { t: "map", x, z }); }
     const LAND = new Set(["oak", "pine", "birch", "cherry", "palm", "snowpine", "autumn", "deadtree"]), ROCK = new Set(["rock", "boulder", "redrock"]);
 
     // ----- the big screen and the radio: the same for everyone in town -----
@@ -596,6 +616,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         if (now - (p.lastRoam ?? 0) < 900) return; p.lastRoam = now; const P = person(T, p.id), g = placeAt(p.x, p.z), u = underAt(p.x, p.y, p.z);
         if (g && !u && p.y < height(p.x, p.z) + 25) { P.places ??= []; if (!P.places.includes(g.id)) { P.places.push(g.id); T.dirty = true; send(p, { t: "found", kind: "place", id: g.id, credits: addCredits(p.id, 10) }); progress(T, p, "places", P.places.length, true); } }
         if (u) { P.caves ??= []; if (!P.caves.includes(u.id)) { P.caves.push(u.id); T.dirty = true; send(p, { t: "found", kind: "cave", id: u.id, credits: addCredits(p.id, 25) }); progress(T, p, "caves", P.caves.length, true); if (u.id === "village") progress(T, p, "village", 1, true); } }
+        if (p.x < -500 && p.z > 400 && p.y > 169.5 && p.y < 173 && Math.hypot(p.x + 630, p.z - 602) < 11) progress(T, p, "topsky", 1, true); if (p.y > 23 && Math.hypot(p.x + 616, p.z + 224) < 6) progress(T, p, "pyramid", 1, true);
         const c = isHidden(T.gid) ? null : (T.coinAt ?? 0) + 10_000 > now ? T.coin : (T.coinAt = now, T.coin = coinNow()); if (c && p.coin !== c.id && Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) < 42) { p.coin = c.id; send(p, { e: "coin", x: c.x, y: c.y, z: c.z }); }
     }
     const pieceView = q => [q.k, q.x, q.y, q.z, q.r, q.s, q.hp, q.by];
@@ -625,7 +646,11 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "fillin": { const x = n("x"), y = n("y"), z = n("z"); let b = null, bd = 2.6; for (const q of T.digs) { const e = Math.hypot(q[0] - x, q[1] - y, q[2] - z), h = homeOf(q[0], q[2]); if (e < bd && (h < 0 || h === plotOf(T, p.id))) { bd = e; b = q; } } if (!b || slow("lDig", 220) || far(p, x, z, 9, y)) return true; T.digs.splice(T.digs.indexOf(b), 1); T.dirty = true; emit(T, { e: "fill", list: [b.slice(0, 4)] }); return true; }
             case "chop": { const i = n("i"), q = THINGS[i]; if (!q || T.cut.has(i) || slow("lChop", 330) || far(p, q[1], q[2], 7)) return true; const tree = LAND.has(q[0]), rock = ROCK.has(q[0]); if (!tree && !rock) return true; T.chops ??= new Map(); const h = (T.chops.get(i) ?? 0) + 1 + 0.34 * ((B.gear.pick ?? 1) - 1), last = h >= 5; emit(T, { e: "chop", i, id: p.id, last }, p); if (last) { T.chops.delete(i); T.cut.set(i, now + G.TREE_MS); setTimeout(() => { T.cut.delete(i); emit(T, { e: "grow", i }); }, G.TREE_MS); emit(T, { e: "cut", i, by: p.id }); progress(T, p, tree ? "trees" : "rocks"); } else T.chops.set(i, h); const g = (last ? 9 : 3) + Math.floor(Math.random() * 3); give(T, p, tree ? { wood: g } : { stone: g, ...(Math.random() < 0.12 ? { iron: 1 } : {}) }); return true; }
             case "ore": { const i = n("i"), o = ORES[i]; if (!o || slow("lChop", 330) || far(p, o[1], o[2], 6, o[3])) return true; T.ore ??= new Map(); const s = T.ore.get(i) ?? { hp: G.ORE_HP, back: 0 }; if (s.back > now) return true; if (s.back) s.hp = G.ORE_HP; s.back = 0; s.hp--; T.ore.set(i, s); const last = s.hp <= 0; if (last) { s.back = now + G.ORE_MS; progress(T, p, "ore"); setTimeout(() => emit(T, { e: "oreback", i }), G.ORE_MS); } emit(T, { e: "orehit", i, last, id: p.id }); give(T, p, { [o[0]]: (o[0] === "gold" ? 1 : 2) + (last ? 2 : 0) }); return true; }
-            case "chest": { const i = n("i"), c = G.CHESTS[i]; if (!c || slow("lChest", 400) || far(p, c[0], c[1], 6, c[2] ?? height(c[0], c[1]))) return true; if (p.kit) { modes.chest(T, p, i); return true; } P.chests ??= {}; if (now - (P.chests[i] ?? 0) < G.CHEST_MS) return send(p, { t: "toast", text: `Empty. It fills back up in ${Math.ceil((G.CHEST_MS - now + P.chests[i]) / 60_000)} minutes.` }), true; P.chests[i] = now; const deep = c[2] !== null, got = { wood: 10 + Math.floor(Math.random() * 20), iron: 2 + Math.floor(Math.random() * (deep ? 7 : 3)) }; if (deep || Math.random() < 0.4) got.crystal = 1 + Math.floor(Math.random() * 4); if (deep && Math.random() < 0.5) got.gold = 1 + Math.floor(Math.random() * 3); got[["bandage", "potion", "bomb", "torch"][Math.floor(Math.random() * 4)]] = 1 + Math.floor(Math.random() * 2); give(T, p, got, "chest", { chest: i, credits: addCredits(p.id, deep ? 12 : 6) }); emit(T, { e: "chest", i, id: p.id }, p); progress(T, p, "chests"); return true; }
+            case "chest": { const i = n("i"), c = G.CHESTS[i]; if (!c || slow("lChest", 400) || far(p, c[0], c[1], 6, c[2] ?? height(c[0], c[1]))) return true; if (p.kit) { modes.chest(T, p, i); return true; } P.chests ??= {}; if (now - (P.chests[i] ?? 0) < G.CHEST_MS) return send(p, { t: "toast", text: `Empty. It fills back up in ${Math.ceil((G.CHEST_MS - now + P.chests[i]) / 60_000)} minutes.` }), true; P.chests[i] = now; const deep = c[2] !== null, got = { wood: 10 + Math.floor(Math.random() * 20), iron: 2 + Math.floor(Math.random() * (deep ? 7 : 3)) }; if (deep || Math.random() < 0.4) got.crystal = 1 + Math.floor(Math.random() * 4); if (deep && Math.random() < 0.5) got.gold = 1 + Math.floor(Math.random() * 3); got[["bandage", "potion", "bomb", "torch"][Math.floor(Math.random() * 4)]] = 1 + Math.floor(Math.random() * 2); give(T, p, got, "chest", { chest: i, credits: addCredits(p.id, deep ? 12 : 6) }); emit(T, { e: "chest", i, id: p.id }, p); progress(T, p, "chests"); if (!P.map && Math.random() < 0.18) newMap(T, p); return true; }
+            case "map": if (P.map) return send(p, { t: "map", ...P.map }), true; if (slow("lMap", 1500)) return true; if (now - (P.dugAt ?? 0) < 8 * 60_000) return send(p, { t: "toast", text: `Fresh out of maps. Try again in ${Math.ceil((8 * 60_000 - now + P.dugAt) / 60_000)} minutes, or look in a chest.` }), true; newMap(T, p); return true;
+            case "treasure": { const m = P.map; if (!m || slow("lMap", 1200) || far(p, m.x, m.z, 6)) return true; P.map = null; P.dugAt = now; T.dirty = true; const got = { gold: 2 + Math.floor(Math.random() * 4), crystal: 5 + Math.floor(Math.random() * 7), iron: 8 + Math.floor(Math.random() * 10) }, c = 40 + Math.floor(Math.random() * 30); give(T, p, got, null, { credits: addCredits(p.id, c), at: [m.x, height(m.x, m.z) + 0.6, m.z] }); send(p, { t: "map", won: `${c} credits, and what was in the chest.` }); progress(T, p, "treasure"); emit(T, { e: "say", text: `${p.name} dug up buried treasure!` }); return true; }
+            case "cannon": if (!slow("lCan", 1500)) progress(T, p, "cannon"); return true;
+            case "air": if (!slow("lAir", 1100) && Number(d.s) > 1.4 && T.rides.some(q => q.by === p.id)) progress(T, p, "air"); return true;
             case "card": { const i = n("i"), c = G.CARDS[i]; if (!c || far(p, c[1], c[2], 6)) return true; P.cards ??= []; if (P.cards.includes(i)) return true; P.cards.push(i); T.dirty = true; send(p, { t: "found", kind: "card", id: i, count: P.cards.length, credits: addCredits(p.id, 15) }); progress(T, p, "cards", P.cards.length, true); return true; }
             case "star": { const i = n("i"), day = dayOf(), s = starsFor(day)[i]; if (!s || far(p, s[0], s[1], 6)) return true; if (P.sd !== day) { P.sd = day; P.sg = []; } if (P.sg.includes(i)) return true; P.sg.push(i); T.dirty = true; send(p, { t: "found", kind: "star", id: i, count: P.sg.length, credits: addCredits(p.id, P.sg.length === 20 ? 60 : 5) }); progress(T, p, "stars"); return true; }
             case "critter": { const c = G.CRITTERS[d.k]; if (!c || slow("lCrit", 1400)) return true; P.critters ??= {}; P.critters[d.k] = (P.critters[d.k] ?? 0) + 1; T.dirty = true; send(p, { t: "found", kind: "critter", id: d.k, count: P.critters[d.k], credits: addCredits(p.id, c[1]) }); progress(T, p, "critters"); return true; }
@@ -672,7 +697,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 if (p.run && T.run?.st !== "lobby") return send(p, { t: "toast", text: "You're in a storm run. No shortcuts." }), true; if (p.heat) modes.heard(T, p, { t: "race", leave: true }, now);
                 if (slow("lWarp", 2500) || p.dead) return true; let at = null; const to = String(d.to); if (now - p.hurt < 6000) return send(p, { t: "toast", text: "Not in the middle of a fight." }), true;
                 if (to === "home") { const k = plotOf(T, p.id); if (k === null) return send(p, { t: "toast", text: "You don't have a homestead yet." }), true; const [x, z, y] = I.homes[k]; at = [x, y + 0.6, z - PLOT / 2 - 2.5]; at[1] = height(at[0], at[2]) + 0.6; } else if (to === "sky") at = [p.x, Math.max(210, height(p.x, p.z) + 150), p.z];
-                else { const g = I.places.find(q => q.id === to), u = UNDER.find(q => q.id === to); if (g && (g.id === "plaza" || (P.places ?? []).includes(to))) { const D = { plaza: [0, -20], lake: [36, 196], peak: [-33, -260], boardwalk: [-56, 333], light: [-309, 330], harbor: [392, -46] }[to] ?? [g.x + 3, g.z + (g.flat || 10) * 0.45]; at = [D[0], height(...D) + 0.8, D[1]]; } else if (u && (P.caves ?? []).includes(to)) at = [u.x + 2, u.y + 0.6, u.z - 6]; else return send(p, { t: "toast", text: "Go there once on foot, then you can travel back any time." }), true; }
+                else { const g = I.places.find(q => q.id === to), u = UNDER.find(q => q.id === to); if (g && (g.id === "plaza" || (P.places ?? []).includes(to))) { const D = { plaza: [0, -20], lake: [36, 196], peak: [-33, -260], boardwalk: [-56, 333], light: [-309, 330], harbor: [392, -46], ...ARRIVE }[to] ?? [g.x + 3, g.z + (g.flat || 10) * 0.45]; at = [D[0], height(...D) + 0.8, D[1]]; } else if (u && (P.caves ?? []).includes(to)) at = [u.x + 2, u.y + 0.6, u.z - 6]; else return send(p, { t: "toast", text: "Go there once on foot, then you can travel back any time." }), true; }
                 leaveRide(T, p); [p.x, p.y, p.z] = at; p.lastIn = 0; send(p, { t: "warp", x: at[0], y: at[1], z: at[2], sky: to === "sky" }); return true; }
         }
         return false;
@@ -709,7 +734,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             send(p, { t: "hello", you: p.id, now: now0, fresh: !keep, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values(), ...modes.bots(T)].filter(o => o !== p).map(o => card(T, o)),
                 plots: Object.entries(T.plots).map(([slot, v]) => { if (v.crops) for (const c of Object.values(v.crops)) ripen(c); return { slot: Number(slot), owner: v.owner, name: v.name, blocks: v.blocks, crops: v.crops ?? {} }; }), myPlot: plotOf(T, p.id),
                 crate: T.crate, boss: T.boss, quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, garden: { list: CROPS, basket: P.basket ?? {}, basketMax: BASKET_MAX, now: now0 }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
-                digs: T.digs.map(q => q.slice(0, 4)), torches: T.torches, pieces: [...T.pieces.values()].map(pieceView), cut: [...T.cut.keys()], rides: T.rides.map(q => (q.gone ? null : rideView(q))), tv: tvView(T), radio: T.radio, stations: stations.map(q => [q.name, q.genre, q.url]), ores: ORES, bag: bagView(P), stars, got: { stars: P.sd === dayOf() ? P.sg ?? [] : [], cards: P.cards ?? [], places: P.places ?? [], critters: P.critters ?? {}, chests: P.chests ?? {}, caves: P.caves ?? [] }, more });
+                digs: T.digs.map(q => q.slice(0, 4)), torches: T.torches, pieces: [...T.pieces.values()].map(pieceView), cut: [...T.cut.keys()], rides: T.rides.map(q => (q.gone ? null : rideView(q))), tv: tvView(T), radio: T.radio, map: P.map ?? null, stations: stations.map(q => [q.name, q.genre, q.url]), ores: ORES, bag: bagView(P), stars, got: { stars: P.sd === dayOf() ? P.sg ?? [] : [], cards: P.cards ?? [], places: P.places ?? [], critters: P.critters ?? {}, chests: P.chests ?? {}, caves: P.caves ?? [] }, more });
             emit(T, { e: "join", ...card(T, p) }, p);
             daily(T, p);
 
@@ -725,6 +750,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     if (!loose && p.lastIn && Math.hypot(x - p.x, z - p.z) > 58 * span + 3) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });
                     p.x = Math.max(-900, Math.min(900, x)); p.y = Math.max(-40, Math.min(420, y)); p.z = Math.max(-900, Math.min(900, z));
                     p.yaw = Number(d.yaw) || 0; p.anim = Math.max(0, Math.min(63, Math.floor(Number(d.a) || 0))); p.pitch = Math.max(-1.6, Math.min(1.6, Number(d.p) || 0)); p.go = Math.max(0, Math.min(60, Number(d.g) || 0)); p.lastIn = now;
+                    if (inLava(p.x, p.y, p.z) && now - (p.lava ?? 0) > 700) { p.lava = now; progress(T, p, "lava", 1, true); hurt(T, p, 16, null, "the lava"); }
                     if (G.TOOLS[d.h] || G.ITEMS[d.h] || ["hands", "rod", "net", "snow", "build"].includes(d.h)) p.held = d.h;
                     roam(T, p, now);
                     if (Math.hypot(p.x - SNOWMAN[0], p.z - SNOWMAN[2]) < 4) { const PP = person(T, p.id); if (!PP.stats.snowman) progress(T, p, "snowman", 1, true); }
@@ -740,6 +766,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     emit(T, { e: "emote", id: p.id, k: String(d.k) });
                     if (d.k === "wave" && [...T.players.values()].some(o => o !== p && Math.hypot(o.x - p.x, o.z - p.z) < 14)) progress(T, p, "wave");
                     if (isDance(String(d.k)) && Math.hypot(p.x, p.z - 10) < 62) progress(T, p, "dance");
+                    if (isDance(String(d.k)) && Math.hypot(p.x - 90, p.z - 635) < 112) progress(T, p, "beachdance");
                     return;
                 }
                 if (d.t === "snow") { // a snowball thrown: everyone sees it fly

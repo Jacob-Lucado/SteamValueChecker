@@ -1,0 +1,74 @@
+// The islands round the island: what stands on them, how you get there, and the odd things that happen there.
+// Shared by the server and the browser, so there's no drawing in here.
+const at = (cx, cz, r, n, fn, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + (i / n) * Math.PI * 2; return fn(cx + Math.cos(a) * r, cz + Math.sin(a) * r, a, i); });
+const face = a => (Math.PI / 2 - a) / (Math.PI / 2), SKY = "=";
+
+export const FAR_SUBS = { ember: "The volcano's still on", ice: "Watch your step, it's all ice", jungle: "A village up in the branches", crater: "You weigh about as much as a cat", speedway: "Two laps, no brakes", cay: "Where the ships end up", coral: "Warm water, soft sand", cloud: "Straight up and keep going" };
+export const FAR_ICON = { ember: "bolt", ice: "snow", jungle: "leaf", crater: "star", speedway: "car", cay: "chest_", coral: "fish", cloud: "up" };
+/** Where you turn up when you travel there from the map. */
+export const ARRIVE = { ember: [500, -440], ice: [-446, -578], jungle: [-632, -160], crater: [92, -584], speedway: [628, 30], cay: [566, 512], coral: [90, 700], cloud: [-548, 506] };
+
+/** Rocks that float: [size, x, z, how high the grass is]. */
+export const ROCKS = [["a", -528, 484, 90], ["b", -592, 522, 104], ["c", -562, 462, 116], ["c", -610, 484, 126], ["b", -566, 540, 118], ["c", -526, 526, 134], ["a", -604, 556, 144], ["c", -640, 520, 132], ["b", -500, 540, 112], ["c", -654, 570, 156], ["b", -630, 602, 170]];
+const R = i => ROCKS[i], on = (i, dx, dz) => [R(i)[1] + dx, R(i)[2] + dz], lift = i => `${SKY}${R(i)[3]}`;
+
+export const FAR = [
+  // the row of cannons in the plaza's corner, and one on every island to bring you back
+  ["bigcannon", 44, 14, 3.5, "#e8413c"],
+  ["bigcannon", 492, -430, 1.5, "#ff7a2e"], ["bigcannon", -396, -524, 2.6, "#4da3ff"], ["bigcannon", -566, -108, 3, "#3fae5a"], ["bigcannon", 74, -624, 3, "#8a5cf0"], ["bigcannon", 560, 74, 1, "#ffcf33"], ["bigcannon", 520, 478, 0.6, "#8c2437"], ["bigcannon", 60, 706, 0, "#25c2b0"], ["bigcannon", -520, 478, 3.4, "#ff8fbd"],
+  // Ember Isle
+  ["forge", 503, -456, 3], ["heatgate", 527, -468, 0], ["campfire", 514, -446, 0], ["bench", 517.5, -446, 1], ["bench", 510.5, -444, 3], ...[[545, -462], [600, -458], [648, -486], [662, -540], [640, -590], [585, -612], [530, -590], [500, -500], [488, -545], [612, -470], [560, -604], [655, -512]].map(([x, z], i) => [i % 3 ? "basalt" : "obsidian", x, z, i * 0.7, null, 0, 0.9 + (i % 4) * 0.25]),
+  ["lavavent", 540, -556, 0], ["lavavent", 618, -486, 0], ["lavavent", 622, -566, 0], ["lavavent", 556, -482, 0], ["launchpad", 506, -470, 0, "#ff6a1a"], ["raceboard", 496, -444, 1, "#ff6a1a"], ["crate", 511, -462, 0, "#8a5e38"], ["crateshelf", 508, -466, 0], ["torchpost", 519, -459, 0], ["torchpost", 531, -457, 0],
+  // Shiverfin Shelf
+  ["igloo", -471, -604, 2], ["igloo", -455, -611, 2], ["igloo", -474, -585, 3], ["lab", -437, -584, 1], ["campfire", -457, -592, 0], ["bench", -453.6, -592, 1], ["bench", -460.4, -592, 3], ["frozenship", -424, -622, 1, null, "=6.3"], ["icearch", -404, -537, 0.5], ...[[-500, -640], [-520, -590], [-505, -550], [-468, -530], [-420, -664], [-390, -640], [-376, -590], [-440, -650], [-482, -652], [-530, -620], [-386, -560], [-446, -545]].map(([x, z], i) => ["icespike", x, z, i * 0.9, null, 0, 0.7 + (i % 5) * 0.2]), ["launchpad", -448, -572, 0, "#8fe3ff"], ["crate", -444, -574, 0, "#c98a4e"], ["lantern", -466, -594, 0], ["lantern", -450, -600, 0],
+  // Tanglewood
+  ["bigtree", -650, -172, 0, null, "=13"], ["ropebridge", -657, -157.4, 0, null, "=13"], ["treepost", -657, -144.2, 0, null, "=13"], ["ropebridge", -669.4, -172, 1, null, "=13"], ["treepost", -682.6, -172, 3, null, "=13"], ["pyramid", -616, -224, 2], ["totem", -602, -148, 1], ["totem", -590, -132, 1], ["totem", -628, -198, 2], ["totem", -604, -198, 2], ["campfire", -638, -154, 0], ["bench", -634.6, -154, 1], ["bench", -638, -150.6, 0], ["torchpost", -645, -160, 0], ["torchpost", -630, -164, 0], ["launchpad", -628, -148, 0, "#4dff88"], ["crate", -642, -186, 0, "#a8713f"], ["bench_", -640, -188, 2], ["barrel", -637, -187, 0, "#8a5e38"],
+  // Moonfall Crater
+  ["observatory", 56, -668, 3, "#f0ece2"], ["meteorite", 112, -640, 0.4], ["lander", 92, -612, 0.6], ["dish", 70, -648, 0.3], ["dish", 80, -604, 1.2], ["dish", 138, -634, 2.6], ["launchpad", 122, -610, 0, "#b48cff"], ["crystal", 100, -650, 1, "#b48cff"], ["crystal", 126, -648, 2, "#ff8fe0"], ["crystal", 122, -630, 0, "#8fb8ff"], ["crate", 96, -606, 0, "#c3cbd8"], ["barrel", 98, -607, 0, "#e8413c"],
+  // Thunder Speedway
+  ["gantry", 645, 19, 1], ["grandstand", 648, 1, 2], ["pitgarage", 640, 41, 0], ["billboard", 610, 8, 2], ["billboard", 716, 116, 1], ["stuntramp", 624, 74, 0], ["stuntramp", 624, 112, 2], ["stuntramp", 604, 92, 1], ["stuntramp", 684, 60, 3], ["raceboard", 628, 30, 0, "#ffcf33"], ["vending", 652, 47, 2, "#e8413c"], ["foodcart", 662, 40, 0, "#ffcf33"], ["tableset", 668, 44, 0, "#e8413c"], ["tableset", 674, 42, 0, "#4da3ff"], ["launchpad", 654, 72, 0, "#ffcf33"], ["bigscreen", 690, 74, 1],
+  ...[[719, 24, 0.5], [735, 72, 1], [713, 112, 1.6], [664, 88, 2], [636, 112, 3], [674, 146, 1], [656, 182, 1.8], [608, 183, 2.2], [577, 152, 2.6], [559, 100, 3], [578, 34, 3.4]].flatMap(([x, z, q]) => [["tyres", x, z, q]]), ...[[605, 21, 0.25], [598, 24.5, 0.25], [690, 16, 3.75], [697, 19, 3.7], [622, 13, 0], [674, 11.5, 0]].map(([x, z, q], i) => ["barrier", x, z, q]),
+  // Saltbone Cay
+  ["tavern", 562, 497, 2], ["wreck", 548, 560, 0, null, "=-1.1"], ["skullrock", 594, 552, 1, null, "=16.5"], ["goldpile", 588, 548, 0], ["goldpile", 611, 553, 1], ["cannonold", 546, 502, 3], ["cannonold", 540, 512, 3], ["cannonold", 580, 484, 0.4], ["palisade", 552, 486, 0], ["palisade", 548, 486, 0], ["palisade", 574, 484, 0], ["campfire", 578, 516, 0], ["bench", 581.4, 516, 1], ["bench", 574.6, 516, 3], ["barrel", 571, 505, 0, "#8a5e38"], ["barrel", 572, 505.6, 0, "#a8713f"], ["crate", 556, 505, 0, "#c98a4e"], ["torchpost", 584, 508, 0], ["torchpost", 566, 522, 0], ["launchpad", 590, 522, 0, "#8c2437"], ["poster", 556.5, 491.5, 0], ["rowboat", 534, 548, 1, "#e8413c", null], ["bench_", 584, 500, 1],
+  // Coral Crown
+  ["stilthut", 90, 678, 2, null, "=0.2"], ["jetty", 90, 690, 0, null, "=0.2"], ["stilthut", 47, 635, 1, null, "=0.2"], ["jetty", 35, 635, 1, null, "=0.2"], ["stilthut", 133, 640, 3, null, "=0.2"], ["jetty", 145, 640, 1, null, "=0.2"], ["clam", 92, 634, 0, null, -0.2], ["tiki", 82, 708, 0], ["tiki", 98, 708, 0], ["tiki", 16, 628, 1], ["hammock", 74, 712, 0.3], ["hammock", 108, 710, 3.8], ["bar", 90, 713, 0], ["stool", 88, 711.4, 2, "#ff8a2b"], ["stool", 90, 711.4, 2, "#25c2b0"], ["stool", 92, 711.4, 2, "#ff6fae"], ["umbrella", 70, 704, 0, "#ff8a2b"], ["umbrella", 112, 703, 0, "#25c2b0"], ["campfire", 100, 716, 0], ["launchpad", 120, 706, 0, "#25c2b0"], ["icecream", 64, 716, 0, "#ffcf33"], ...at(90, 635, 24, 9, (x, z, a, i) => ["coralclump", x, z, i * 1.1, null, 0, 0.8 + (i % 3) * 0.4], 0.3), ...at(90, 635, 13, 5, (x, z, a, i) => [i % 2 ? "columnbroken" : "column", x, z, i, null, -0.6], 0.8), ["dock", 30, 672, 0.6, null, null],
+  // Cloudbreak, and everything above it
+  ["launchpad", -546, 496, 0, "#8fd8ff"], ["gazebo", -572, 512, 0, "#8fd8ff"], ["bench", -548, 512, 0], ["lantern", -552, 492, 0], ["lantern", -568, 492, 0], ["lantern", -566, 508, 0], ["lantern", -554, 508, 0], ["rainbow", -560, 560, 0, null, "=96"], ["skytemple", R(6)[1] - 2, R(6)[2] + 1, 0, null, lift(6)],
+  ...[[0, 10, -9], [0, -11, -5], [0, -5, 11], [1, -6, 3], [1, 2, -7], [2, 3, -2.5], [3, 3, 3], [4, 2, 7], [4, -7, -2], [6, 11, 5], [6, -4, -12.5], [6, 8, 11], [7, 3, -2.5], [8, -5, -4], [8, -4, 5], [9, -3, -3], [10, -6, -5], [10, 6, -4]].map(([i, dx, dz], n) => [n % 3 === 1 ? "skytree_b" : "skytree_a", ...on(i, dx, dz), n * 0.8, null, lift(i), 0.75 + (n % 4) * 0.13]),
+  ...ROCKS.map(([k, x, z, y], i) => [`skyrock_${k}`, x, z, 0, null, `=${y}`]), ["bouncecloud", ...on(0, -9, 6), 0, null, lift(0)], ["bouncecloud", ...on(1, 5, 4), 0, null, lift(1)], ["bouncecloud", ...on(2, -3, 1), 0, null, lift(2)], ["bouncecloud", ...on(4, -4, 4), 0, null, lift(4)], ["bouncecloud", ...on(6, -10, 7), 0, null, lift(6)], ["bouncecloud", ...on(9, 2, 3), 0, null, lift(9)], ["gazebo", ...on(1, -4, -2), 0, "#ff8fbd", lift(1)], ["bench", ...on(0, 4, -8), 2, null, lift(0)], ["bench", ...on(0, 9, 4), 1, null, lift(0)], ["lantern", ...on(0, -4, -6), 0, null, lift(0)], ["lantern", ...on(4, 5, -3), 0, null, lift(4)], ["torii", ...on(0, 2, 7), 0, null, lift(0)], ["lantern", ...on(10, 4, 4), 0, null, lift(10)], ["crystal", ...on(10, -5, 2), 1, "#8fd8ff", lift(10)], ["crystal", ...on(5, 2, -2), 1, "#ffd76a", lift(5)], ["bed", ...on(8, 0, 0), 0, "#8fd8ff", lift(8)], ["floorlamp", ...on(8, 1.8, 1.2), 0, null, lift(8)], ["rug", ...on(8, 0, -1.6), 0, "#ff8fbd", `=${ROCKS[8][3] + 0.01}`], ["armchair", ...on(8, 3.6, -1), 1, "#ff8fbd", lift(8)], ["statue", ...on(10, 0, -3), 0, null, lift(10)]
+];
+/** How level the ground is kept round the big ones. */
+export const FAR_FOOTING = { forge: 9.5, igloo: 5.5, lab: 8, pyramid: 17, observatory: 9, grandstand: 13, pitgarage: 10, tavern: 9, stuntramp: 5.5, gantry: 7.5, lavavent: 3.4, dish: 3, heatgate: 5, bigcannon: 2.6 };
+/** Furniture inside, like INSIDE in plan.js. */
+export const FAR_INSIDE = {
+  igloo: [["bed", -1.3, 1.2, 2, "#4da3ff", 0.1], ["rug", 0.6, 0, 1, "#8fd8ff", 0.11], ["floorlamp", 1.9, 1.3, 0, null, 0.1], ["stool", 1.6, -0.6, 1, "#e8413c", 0.1]],
+  lab: [["desk", -4.2, 1.9, 0, null, 1.0], ["gamechair", -4.2, 1.0, 2, "#ff7a2e", 1.0], ["desk", -1.6, 1.9, 0, null, 1.0], ["gamechair", -1.6, 1.0, 2, "#4da3ff", 1.0], ["bench_", 2.4, 1.9, 0, null, 1.0], ["bed", 4.4, 0.8, 2, "#ff7a2e", 1.0], ["fridge", 5, -1.9, 1, "#f2f4f8", 1.0]],
+  bigtree: [["bed", -8.0, -3.4, 3, "#3fae5a", 8.26], ["rug", -6.4, -3, 1, "#e8a45a", 8.27], ["shelf_books", -5.2, -4.5, 2, null, 8.26]],
+  treepost: [["bed", 1.7, 2.1, 2, "#e8813c", 8.26], ["dining", -1.6, 1.8, 0, "#a8713f", 8.26], ["chair", -1.6, 0.8, 2, "#a8713f", 8.26], ["guitarstand", 0, 2.9, 0, "#e8a45a", 8.26]],
+  tavern: [["piano", 5.0, 0.2, 1, null, 0.36], ["stool", -3.4, 1.3, 0, "#8c2437", 0.36], ["stool", -2.2, 1.3, 0, "#8c2437", 0.36], ["stool", -1.0, 1.3, 0, "#8c2437", 0.36], ["stool", 0.2, 1.3, 0, "#8c2437", 0.36], ["guitarstand", 5.2, -3.2, 1, "#c98a4e", 0.36]],
+  wreck: [["bed", 2.2, 7, 2, "#8c2437", 3.4], ["desk", -1.8, 7.7, 0, null, 3.4], ["barrel", -1.0, -4, 0, "#8a5e38", 0.1], ["crate", 0.9, -5, 0, "#c98a4e", 0.1]],
+  pitgarage: [["bench_", 0, 3.9, 0, null, 0.16], ["sofa", 2.8, 4.0, 0, "#e8413c", 0.16], ["vending", 7.2, 0, 1, "#4da3ff", 0.16]],
+  observatory: [["desk", -3.2, -2.6, 2.6, null, 0.45], ["armchair", 3.4, -2.4, 0.8, "#8a5cf0", 0.45], ["shelf_books", 0, 5.4, 0, null, 0.45], ["rug", 2.6, -1.8, 0.8, "#4d6bd8", 0.46]],
+  stilthut: [["bed", -2.2, 1.4, 2, "#25c2b0", 1.26], ["rug", 0.6, 0.4, 1, "#ff8a2b", 1.27], ["armchair", 2.4, 1.6, 0, "#ff8a2b", 1.26], ["plantpot", 2.8, -2, 0, null, 1.26], ["hammock", 0, -4.2, 0, null, 1.2]]
+};
+export const FAR_RIDES = [["buggy", 612, 34, "#e8413c"], ["buggy", 616, 38, "#4da3ff"], ["buggy", 608, 30, "#ffcf33"], ["buggy", 620, 42, "#7ccf3f"], ["gyro", 660, 56, "#ffcf33"], ["boat", 508, 470, "#8c2437"], ["boat", 560, 548, "#e2c49a"], ["boat", 92, 655, "#25c2b0"], ["boat", 146, 668, "#ff8a2b"], ["boat", -506, 454, "#8fd8ff"], ["boat", 474, -432, "#ff6a1a"], ["boat", -540, -112, "#3fae5a"], ["gyro", -452, -566, "#8fe3ff"], ["boat", -372, -482, "#eef4ff"], ["boat", 96, -512, "#8a5cf0"]];
+
+/** Fire yourself out of these. to: where you come down. */
+export const CANNONS = [{ x: 44, z: 14, hub: true }, ...[["ember", 492, -430], ["ice", -396, -524], ["jungle", -566, -108], ["crater", 74, -624], ["speedway", 560, 74], ["cay", 520, 478], ["coral", 60, 706], ["cloud", -520, 478]].map(([id, x, z]) => ({ id, x, z }))];
+/** Where a shot from the plaza lands. */
+export const LANDINGS = { ember: [512, -452], ice: [-450, -574], jungle: [-634, -156], crater: [100, -606], speedway: [632, 60], cay: [570, 514], coral: [90, 702], cloud: [-552, 502], plaza: [2, -8] };
+/** Warm air: open your glider in it and up you go. [x, z, how wide, from, to, push] */
+export const DRAFTS = [[-560, 500, 6.5, 6, 160, 17], [540, -556, 5, 4, 96, 13], [618, -486, 5, 4, 100, 13], [622, -566, 5, 4, 100, 13], [556, -482, 5, 4, 90, 13], [575, -520, 17, 66, 190, 20], [-636, 578, 5, 60, 190, 14], [648, 60, 5, 5, 70, 12], [-690, -230, 6, 12, 80, 12]];
+/** The lake of lava: [x, z, how wide, how high]. */
+export const LAVA = [575, -520, 18.5, 64.2];
+export const inLava = (x, y, z) => Math.hypot(x - LAVA[0], z - LAVA[1]) < LAVA[2] && y < LAVA[3] + 0.4 && y > LAVA[3] - 8;
+/** How heavy you are at a spot: 1 is normal. */
+export const weight = (x, y, z) => { const d = Math.hypot(x - 105, z + 628); return y > 90 || d > 62 ? 1 : 0.24 + 0.76 * Math.max(0, (d - 50) / 12); };
+
+export const FAR_STANDS = { cole: [512, -458, -1.2], skadi: [-450, -588, 0.8], wren: [-634, -158, -0.6], luna: [100, -604, 2.6], axel: [632, 32, 0.2], bones_: [569, 508, 0.4], kai: [86, 704, 3.1], skye: [-552, 498, 0.9] };
+export const FAR_CHESTS = [[575, -548, null], [636, -598, null], [500, -451, null], [-418, -628, null], [-528, -606, null], [-470, -606, null], [-616, -221, 24], [-683, -171, 21.3], [-700, -210, null], [118, -646, null], [56, -665, null], [150, -640, null], [640, 44, null], [700, 150, null], [608, 550, null], [548, 566, 2.5], [610, 500, null], [91, 681, 1.6], [20, 650, null], [146, 700, null], [-604, 550, 145], [-630, 604, 170], [-654, 570, 156], [-526, 528, 134], [-528, 478, 90]];
+export const FAR_CARDS = [["ember", 560, -546, null], ["ice", -430, -610, null], ["jungle", -657, -142, 21.3], ["crater", 58, -664, null], ["speedway", 648, 4, 5.2], ["cay", 604, 530, null], ["coral", 48, 637, 1.6], ["cloud", -606, 560, 145]];
+/** [monster, how many, x, z, y, how far they roam, only at night] */
+export const FAR_DENS = [["magma", 5, 560, -470, null, 24], ["magma", 5, 620, -520, null, 26], ["emberking", 1, 575, -572, null, 16], ["frost", 5, -500, -570, null, 26], ["frost", 4, -400, -610, null, 24], ["moonmite", 5, 118, -628, null, 26], ["slime", 5, -680, -140, null, 24], ["bones", 4, -616, -190, null, 18], ["deckhand", 5, 596, 540, null, 22], ["deckhand", 3, 556, 530, null, 14, true]];
+/** Places a treasure can be buried. The map in your bag shows one of them. */
+export const DIGSITES = [[-120, 90], [150, 120], [-60, 220], [-119, 5], [-300, 20], [260, 170], [-180, 250], [340, 120], [180, -100], [-20, 300], [530, -430], [640, -560], [-500, -620], [-410, -560], [-690, -130], [-600, -110], [90, -600], [130, -620], [600, 150], [700, 60], [600, 500], [530, 520], [30, 690], [150, 690], [-540, 520], [-545, -20], [-520, -330], [330, -560], [-190, -560], [545, 300], [330, 560], [-190, 560]];
