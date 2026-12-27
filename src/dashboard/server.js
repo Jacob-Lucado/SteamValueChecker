@@ -2572,7 +2572,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         return r.ok ? townParsePlan(r.text) : null;
     } : null;
     const songFor = id => { const n = streamifyApi.npFor(id); return (n?.on && n.playing && n.title && n.artist !== "Live radio" ? n : null) ?? liveNow?.song?.(id) ?? null; };
-    town = attachTown(server, { ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
+    town = attachTown(server, { isSupporter: id => isSupporter(db, id), ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
         onFeat: (id, ref, data) => { if (db.streamifyLink?.(id)) { if (townFeats.size > 2000) townFeats.clear(); townFeats.set(String(id), [...(townFeats.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
 
     return {

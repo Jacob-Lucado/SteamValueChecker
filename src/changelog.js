@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.372", date: "2026-12-27", title: "Hometown: badges", items: [
+        "**Over 60 badges:** wear up to three next to your name. Earn them by exploring, fishing, fighting, building and leveling up, and the book shows how close you are",
+        "**A badge shop:** moving ones like the dancing cat, a disco ball, a storm cloud and a whole galaxy, plus smaller ones for pocket change",
+        "**Handed out by the staff:** Playtester, Beta, Day one, Bug hunter and more",
+        "Admins can design their own from the crew panel: a shape, colors, a picture and how it moves",
+        "Be here when the ball drops for a badge you can only get once"
+    ] },
     { version: "2026.12.371", date: "2026-12-27", title: "Hometown dresses up for New Year's", items: [
         "**The ball:** it's up over the square with a live countdown. It drops in the last minute before midnight Eastern, and the whole sky goes off",
         "**The island follows the calendar:** New Year's, Valentine's, spring, summer, the Fourth of July, Halloween, harvest and Christmas each get their own centerpiece, lights, flags and weather",

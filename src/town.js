@@ -22,6 +22,7 @@ import { makeStaff, GLOBAL, foul } from "./townstaff.js";
 import { tideOf, fallAt, COINS } from "../public/town/chaos.js";
 import { isHidden } from "./hidden.js";
 import { makeTv } from "./towntv.js";
+import { makeBadges } from "./townbadges.js";
 import { falling, holds } from "../public/town/support.js";
 import { groundAt } from "../public/town/solid.js";
 import { makeFoes, defend, DODGE_MS } from "./townfoes.js";
@@ -188,7 +189,7 @@ const plain = s => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replac
 
 export const BUILD_COST = 60, BUILD_DAILY = 12, BUILD_GAP_MS = 45_000;
 
-export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null, videoOf = () => null, ads = null, noAds = () => false }) {
+export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null, videoOf = () => null, ads = null, noAds = () => false, isSupporter = () => false }) {
     const towns = new Map(); // guild id -> live town
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
@@ -309,7 +310,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
 
     const send = (p, m) => { try { if (p.sock.readyState === 1) p.sock.send(JSON.stringify(m)); } catch { /* gone */ } };
     const emit = (T, m, except = null) => { const s = JSON.stringify(m); for (const p of T.players.values()) if (p !== except) { try { if (p.sock.readyState === 1) p.sock.send(s); } catch { /* gone */ } } };
-    const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, dim: p.dim ?? 0, held: p.held, board: p.board, lv: p.lv ?? 1, song: p.song ?? null, bot: p.bot ? 1 : 0, vc: p.mic ? { on: true, mute: p.mute || Boolean(staff.muted(T, p.id)) } : null, r: p.bot || p.ghost ? 0 : staff.rank(T, p), trick: p.trick ?? null });
+    const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, dim: p.dim ?? 0, held: p.held, board: p.board, lv: p.lv ?? 1, bd: p.bot ? [] : badges.shown(p.id, T.gid), song: p.song ?? null, bot: p.bot ? 1 : 0, vc: p.mic ? { on: true, mute: p.mute || Boolean(staff.muted(T, p.id)) } : null, r: p.bot || p.ghost ? 0 : staff.rank(T, p), trick: p.trick ?? null });
 
     // ----- quests -----
     function person(T, uid) {
@@ -328,7 +329,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             const total = addCredits(p.id, q.pay);
             send(p, { t: "quest", id: q.id, title: q.title, pay: q.pay, credits: total }); modes.addXp(T, p, 30 + Math.round(q.pay / 2));
         }
-        send(p, { t: "stats", stats: P.stats }); modes.counted(T, p, stat, n, set);
+        send(p, { t: "stats", stats: P.stats }); modes.counted(T, p, stat, n, set); badges.check(T, p, P.stats, stat);
     }
     function questView(T, uid) { const P = person(T, uid); return { stats: P.stats, done: P.done }; }
     function daily(T, p) {
@@ -726,7 +727,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const adClip = a => ({ id: a.kind === "youtube" ? a.youtube : `ad_${a.id}`, ...(a.kind === "video" ? { file: a.video } : {}), title: a.title || "A word from us", by: "", name: a.sponsor || "the island", d: a.kind === "video" ? 0 : Math.min(180, a.secs || 60), ad: a.id }), clip = c => { const n = ads?.rules().tv; if (!n || !ads.rules().on || (c.since = (c.since ?? 0) + 1) < n) return null; const a = ads.clip(); if (!a) return null; c.since = 0; ads.count(a.id, "town", "seen"); return adClip(a); };
     ads?.onPlay(({ ad, raw, where, screens }) => { if (where !== "all" && where !== "town") return; for (const T of towns.values()) { if (screens && (raw.kind === "youtube" || raw.kind === "video")) { tv.cast(T, adClip(raw)); continue; } for (const o of T.players.values()) if (!noAds(o.id)) send(o, { t: "ad", ad }); } });
     const tv = makeTv({ send, emit, rank: (T, p) => staff.rank(T, p), videoOf, progress, clip });
-    const staff = makeStaff({ send, emit, ownerId, log, db, dm, person, credits, addCredits, leaveRide: (T, p) => leaveRide(T, p), card: (T, p) => card(T, p), tell: (T, o) => tell(T, o), hurt: (...a) => hurt(...a), homeOf: (x, z) => homeOf(x, z), homeFloor: h => homeAt(h)[2], ads, stopTv: (T, k) => tv.stop(T, k), coinView, coinDo, spawn, rideView, fresh: T => reset(T), get modes() { return modes; },
+    const badges = makeBadges({ db, credits, addCredits, send, emit, ownerId, isSupporter, main: GLOBAL });
+    const staff = makeStaff({ badges, send, emit, ownerId, log, db, dm, person, credits, addCredits, leaveRide: (T, p) => leaveRide(T, p), card: (T, p) => card(T, p), tell: (T, o) => tell(T, o), hurt: (...a) => hurt(...a), homeOf: (x, z) => homeOf(x, z), homeFloor: h => homeAt(h)[2], ads, stopTv: (T, k) => tv.stop(T, k), coinView, coinDo, spawn, rideView, fresh: T => reset(T), get modes() { return modes; },
         kit(T, o) { const P = bag(person(T, o.id)); for (const k of Object.keys(G.TOOLS)) P.gear[k] = 4; for (const k of ["wood", "stone", "iron", "crystal", "gold"]) if (k in G.MATS) P.inv[k] = Math.max(P.inv[k] ?? 0, 500); for (const [k, v] of Object.entries(G.ITEMS)) P.items[k] = v.max; T.dirty = true; send(o, { t: "bag", bag: bagView(P) }); } });
     const modes = makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count, onFeat, settle });
 
@@ -762,7 +764,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 crate: T.crate, boss: T.boss, quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, garden: { list: CROPS, basket: P.basket ?? {}, basketMax: BASKET_MAX, now: now0 }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
                 digs: T.digs.map(q => q.slice(0, 4)), torches: T.torches, pieces: [...T.pieces.values()].map(pieceView), cut: [...T.cut.keys()], rides: T.rides.map(q => (q.gone ? null : rideView(q))), ads: ads ? { ...ads.pace(), ads: noAds(p.id) ? [] : ads.at("town"), signs: ads.signs(), swap: ads.rules().signs } : null, tv: tv.view(T), radio: T.radio, map: P.map ?? null, stations: stations.map(q => [q.name, q.genre, q.url]), ores: ORES, bag: bagView(P), stars, pearls: pearlsFor(dayOf()), got: { pearls: P.pd === dayOf() ? P.pg ?? [] : [], stars: P.sd === dayOf() ? P.sg ?? [] : [], cards: P.cards ?? [], places: P.places ?? [], critters: P.critters ?? {}, chests: P.chests ?? {}, caves: P.caves ?? [] }, more });
             emit(T, { e: "join", ...card(T, p) }, p);
-            staff.hi(T, p); if (T.rules.hello) send(p, { t: "told", title: info.name ?? "Hometown", text: T.rules.hello, soft: 1 }); else if (gid === GLOBAL && !P.told) { P.told = 1; send(p, { t: "told", title: "Welcome to the Global island", text: "Anyone can be here, so keep it friendly: no slurs, no harassment, no advertising. If somebody's being a problem, press the people button at the top and report them.", soft: 1 }); }
+            staff.hi(T, p); badges.check(T, p, P.stats, null, true); badges.tell(T, p); if (T.rules.hello) send(p, { t: "told", title: info.name ?? "Hometown", text: T.rules.hello, soft: 1 }); else if (gid === GLOBAL && !P.told) { P.told = 1; send(p, { t: "told", title: "Welcome to the Global island", text: "Anyone can be here, so keep it friendly: no slurs, no harassment, no advertising. If somebody's being a problem, press the people button at the top and report them.", soft: 1 }); }
             daily(T, p);
 
             ws.on("message", (raw, bin) => {
@@ -800,6 +802,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     const [say, why] = staff.chat(T, p, text); if (!say) return send(p, { t: "toast", text: why });
                     p.lastChat = now; T.said.push([now, p.id, p.name, say]); if (T.said.length > 120) T.said.shift(); emit(T, { e: "chat", id: p.id, name: p.name, text: say, r: p.ghost ? 0 : staff.rank(T, p) }); progress(T, p, "chat"); return;
                 }
+                if (d.t === "badge") { if (now - (p.lastBadge ?? 0) < 150) return; p.lastBadge = now; return badges.act(T, p, d); }
                 if (d.t === "adm") { if (now - (p.lastAdm ?? 0) < 120) return; p.lastAdm = now; const wrong = staff.act(T, p, d); if (wrong) send(p, { t: "toast", text: wrong }); return staff.desk(T, p); }
                 if (d.t === "desk") { if (d.off) p.desk = false; else staff.desk(T, p); return; }
                 if (d.t === "report") return staff.report(T, p, String(d.id), d.why);
