@@ -17,5 +17,5 @@ test("every den holds a real monster that drops real things", () => {
 });
 test("the train line has no sharp corners", () => {
     const P = railPath(), N = P.length;
-    for (let i = 0; i < N; i++) { const a = P[(i + N - 6) % N], b = P[i], c = P[(i + 6) % N], s = Math.atan2((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)); assert.ok(Math.abs(s) < 0.6, `${b.x | 0}, ${b.z | 0}`); }
+    for (let i = 0; i < N; i++) { const a = P[(i + N - 6) % N], b = P[i], c = P[(i + 6) % N], s = Math.atan2((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)); assert.ok(Math.abs(s) < 0.4, `${b.x | 0}, ${b.z | 0}: ${s}`); }
 });
