@@ -8,7 +8,9 @@ export const CHANGELOG = [
         "**Two new finds:** Ember and Void shards, from what you beat, dig and open over there",
         "The Loop doesn't fold back on itself at Cargo Harbor any more, and the arcade machines face the right way",
         "The big screen in Neon Heights isn't hidden behind its own posts, and markers stay off your item bar",
-        "The camera follows you when you fly down into the sea"
+        "The camera follows you when you fly down into the sea",
+        "Full screen: press Esc or Alt once to free your mouse and use the buttons along the top. Esc again opens the menu, and a click on the island takes you back in",
+        "The Loop's track is one smooth line now, with no steps and no posts in the road"
     ] },
     { version: "2026.12.368", date: "2026-12-27", title: "Hometown fixes: ziplines, the sea floor, and the dark lines on the ground", items: [
         "The dark lines that crawled over the ground while you moved are gone, here and in every 3D Arcade game",

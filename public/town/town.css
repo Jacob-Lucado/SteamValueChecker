@@ -186,3 +186,6 @@ kbd.pk { background: var(--ink); color: #fff; border-radius: 999px; min-width: 2
 .veil { position: absolute; inset: 0; z-index: 30; pointer-events: none; opacity: 0; overflow: hidden; background: #05010c; } .veil i { position: absolute; left: 50%; top: 50%; width: 190vmax; height: 190vmax; margin: -95vmax; border-radius: 50%; background: conic-gradient(from 0deg, transparent, #46e6ff 12%, transparent 26%, #8a3aff 45%, transparent 60%, #ff3b4e 78%, transparent); mix-blend-mode: screen; opacity: .8; } .veil i:nth-child(2) { width: 110vmax; height: 110vmax; margin: -55vmax; } .veil i:nth-child(3) { width: 50vmax; height: 50vmax; margin: -25vmax; }
 .veil.on { animation: veil 1.5s ease-out; } .veil.on i { animation: whirl 1.5s cubic-bezier(.2, .6, .3, 1); } .veil.on i:nth-child(2) { animation-direction: reverse; } @keyframes veil { 0%, 35% { opacity: 1; } 100% { opacity: 0; } } @keyframes whirl { from { transform: rotate(0) scale(.4); } to { transform: rotate(560deg) scale(1.5); } } @media (prefers-reduced-motion: reduce) { .veil.on i { animation: none; } }
 .neg .hurt { filter: hue-rotate(-20deg); }
+
+/* the mouse is out: the buttons along the top are yours */
+.loose .topr button { box-shadow: 0 0 0 2px rgba(255, 210, 63, .75); }
