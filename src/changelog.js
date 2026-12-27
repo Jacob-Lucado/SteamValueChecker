@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.374", date: "2026-12-27", title: "Hometown: a whole new look on screen", items: [
+        "**Stickers that fold away:** your place, quest, coins and gear pop up when something changes, then get out of the way",
+        "**A compass along the top** with places, friends, your home, monsters and anything you're heading for",
+        "Your health is a curve under your character, with your shield above it, and what's in your hand sits next to it",
+        "Hold I to see everything at once. Or keep the stickers up for good under Menu, Game",
+        "Every window got the toy box treatment: bigger, brighter and easier to read",
+        "On a phone, one yellow button brings up the rest"
+    ] },
     { version: "2026.12.373", date: "2026-12-27", title: "Hometown: the build arena", items: [
         "**A build arena:** a deck out at sea where materials, weapons and shields never run out. Get there from the glowing pad in the square, or from What's on",
         "Big red buttons in every direction clear all the builds at once and drop the lot",
