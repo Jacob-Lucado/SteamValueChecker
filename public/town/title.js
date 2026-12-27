@@ -11,19 +11,19 @@ import { height } from "./land.js";
 const { sin, atan2, min, max, PI } = Math, ease = k => k * k * (3 - 2 * k);
 /** name, icon, what's there, the time of day, then where the camera starts and ends and what it looks at. */
 export const SHOTS = [
-  { name: "Hometown Plaza", ic: "home", say: "Where everybody ends up", h: 17.1, a: [3.2, 16.35, 17.3], b: [1.6, 16.5, 17.9], look: [-1.4, 17.1, 30], fov: 50, crew: true },
+  { name: "Hometown Plaza", ic: "home", say: "Where everybody ends up", h: 15.6, a: [-0.8, 16.2, 22.9], b: [1, 16.35, 22.7], look: [0.25, 16.25, 17.4], fov: 46, crew: true },
   { name: "Boardwalk Bay", ic: "wheel", say: "Sun, sand and a big wheel", h: 20.6, a: [-84, 2.4, 420], b: [-112, 3.4, 408], look: [-104, 13, 334], fov: 46 },
   { name: "Neon Heights", ic: "city", say: "The city that doesn't sleep", h: 21.4, a: [166, 19, 27], b: [178, 25, 21], look: [226, 38, 20], fov: 58 },
   { name: "Cloudbreak", ic: "up", say: "Eleven rocks in the sky", h: 7.4, a: [-470, 104, 432], b: [-486, 112, 440], look: [-566, 112, 498], fov: 52 },
   { name: "Ember Isle", ic: "bolt", say: "The volcano's still on", h: 19.1, a: [470, 12, -404], b: [488, 20, -414], look: [575, 44, -520], fov: 54 },
   { name: "Coral Crown", ic: "fish", say: "Warm water, soft sand", h: 10.5, a: [100, 17, 728], b: [82, 21, 718], look: [88, 2, 640], fov: 54 }
 ];
-const CREW = [[{ suit: "shark", suitColor: "#3f8fd8", suitColor2: "#eef6ff" }, -0.4, 22.6, "groove"], [{ suit: "rook" }, -1.55, 21.7, "wave"], [{ suit: "astro", suitColor: "#ff8a2b" }, -2.75, 22.5, "twist"], [{ suit: "wizard", suitColor: "#6a4be0", suitColor2: "#ffcf33" }, -3.9, 23.7, "cheer"]];
+const CREW = [[{ suit: "shark", suitColor: "#3f8fd8", suitColor2: "#eef6ff" }, -0.62, 17.35, "groove"], [{ suit: "rook" }, 0.32, 17.95, "wave"], [{ suit: "astro", suitColor: "#ff8a2b" }, 1.3, 17.75, "twist"], [{ suit: "wizard", suitColor: "#6a4be0", suitColor2: "#ffcf33" }, 2.3, 17.3, "cheer"]];
 
 export async function liveTitle(host, rail) {
   setBridges(bridgeAt); const phone = matchMedia("(pointer: coarse)").matches, still = matchMedia("(prefers-reduced-motion: reduce)").matches, opts = loadOpts(phone); if (!phone && opts.preset === "best") Object.assign(opts.pic, PRESETS.best); Object.assign(opts.pic, { auto: true, dof: 1.4 });
   const D = await loadIsland(), canvas = $("canvas", { class: "live", "aria-hidden": "true" }); if (!host.isConnected) return; const view = makeView(canvas, D, { phone, opts }), { cam, scene, g } = view; host.append(canvas); const crew = [];
-  for (const [look, x, z, pose] of CREW) { try { await fetchHero(look.suit); } catch { continue; } const p = new Person({ ...DEFAULT_LOOK, ...look }); p.root.position.set(x, height(x, z) + 0.06, z); p.root.rotation.y = atan2(-(3 - x), -(17 - z)); scene.add(p.root); crew.push({ p, pose }); }
+  for (const [look, x, z, pose] of CREW) { try { await fetchHero(look.suit); } catch { continue; } const p = new Person({ ...DEFAULT_LOOK, ...look }); p.root.position.set(x, height(x, z) + 0.06, z); p.root.rotation.y = atan2(-(0 - x), -(22.8 - z)); scene.add(p.root); crew.push({ p, pose }); }
   const size = () => view.size(host.clientWidth, host.clientHeight); new ResizeObserver(size).observe(host); size();
   let i = -1, t0 = 0, last = performance.now(), hold = 0, next = 0; const LONG = 11_000, V = new T.Vector3(), tabs = SHOTS.map((s, k) => $("button", { type: "button", onclick: () => go(k), "aria-label": `Show ${s.name}` }, icon(s.ic, 18), $("span", {}, $("b", { text: s.name }), $("small", { text: s.say })), $("u"))); rail.replaceChildren(...tabs);
   const pose = (s, k) => { const wide = cam.aspect > 1.15; V.set(...s.look); cam.position.set(s.a[0] + (s.b[0] - s.a[0]) * k, s.a[1] + (s.b[1] - s.a[1]) * k, s.a[2] + (s.b[2] - s.a[2]) * k); if (s.y) cam.position.y += s.y; cam.fov = wide ? s.fov : min(84, s.fov * 1.35); cam.lookAt(V); if (wide) cam.setViewOffset(1000, 1000, -170, 0, 1000, 1000); else cam.setViewOffset(1000, 1000, 0, 170, 1000, 1000); cam.updateMatrixWorld(); };
