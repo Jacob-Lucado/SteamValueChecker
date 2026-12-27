@@ -4,7 +4,7 @@ import * as C from "./craft.js";
 import * as G from "./gear.js";
 import { addBuilding, gone, groundAt } from "./solid.js";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { min, max, floor, round, hypot, sin, cos, PI, random, abs } = Math;
-const SHOT = new Set(["coal", "herb", "hide", "plank", "ingot", "glass", "steel", "goldbar", "essence", ...Object.keys(C.RELICS)]);
+const SHOT = new Set(["coal", "herb", "hide", "plank", "ingot", "glass", "steel", "goldbar", "essence", "meat", "fishy", "veg", "berry", ...Object.keys(C.RELICS)]);
 /** A picture of a thing: a photo of the real model when there is one, or its icon. */
 export function face($, icon, out, size = 46) { const a = C.armorOf(out), src = a ? `i_vest${a}` : G.TOOLS[out] ? `i_${G.TOOLS[out].model}` : G.ITEMS[out] ? `i_${["g_brew", "g_bubble"].includes(G.ITEMS[out].model) ? out : G.ITEMS[out].model}` : SHOT.has(out) ? `i_${C.RELICS[out] ? `x_${out}` : out}` : null; return src ? $("img", { src: `/town/shop/${src}.webp`, alt: "", class: "face", css: { width: `${size}px`, height: `${size}px` }, loading: "lazy" }) : $("span", { class: "face", css: { width: `${size}px`, height: `${size}px`, color: G.MATS[out]?.[1] ?? "#fff" } }, icon(out, round(size * 0.86))); }
 

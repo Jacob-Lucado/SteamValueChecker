@@ -8,9 +8,17 @@ export const VEHICLES = {
   boat: { name: "Motor boat", price: 400, info: "Room for a friend and a cooler.", go: "Take the boat", water: 1, top: 15, run: 20, acc: 0.8, steer: 1.15, wide: 1.1, cam: 9, seats: [[0, 0.74, 0.75], [0, 0.74, 1.75]], box: [1.1, 0.6, 2.6], wheels: [] },
   gyro: { name: "Gyro", price: 2000, info: "Straight up, then wherever you like.", go: "Fly", cam: 9.5, seats: [[-0.27, 0.6, -0.12], [0.27, 0.6, -0.12]], box: [1, 0.9, 1.8], wheels: [] }
 };
-export const afloat = k => Boolean(VEHICLES[k]?.water), ROAD = new Set(["buggy", "bike", "coupe", "horse"]);
+// The wildlings big enough to sit on. They're not bought, they're raised.
+const beast = (kind, name, more) => ({ name, go: "Get on", wild: kind, alive: 1, acc: 17, steer: 2.7, grip: 12, slide: 9, hop: 10, off: 1, wide: 0.7, long: 0.9, wheels: [], ...more });
+Object.assign(VEHICLES, {
+  w_mossback: beast("mossback", "Mossback", { top: 9, run: 15, hop: 7, wide: 0.95, long: 1.3, cam: 9, seats: [[0, 1.42, -0.5], [0, 1.5, 0.2]], box: [0.8, 1.2, 1.6] }),
+  w_duskfang: beast("duskfang", "Duskfang", { top: 14, run: 25, hop: 12, steer: 3.1, cam: 7, seats: [[0, 0.98, 0.1], [0, 0.98, 0.6]], box: [0.5, 1, 1.3] }),
+  w_solstag: beast("solstag", "Solstag", { top: 15, run: 27, hop: 14, steer: 3, cam: 8.4, seats: [[0, 1.26, 0.12], [0, 1.28, 0.6]], box: [0.5, 1.4, 1.2] }),
+  w_cloudray: beast("cloudray", "Cloudray", { fly: 1, cam: 11, seats: [[0, 1.22, -0.25], [0, 1.22, 0.45]], box: [1.2, 0.9, 1.6] })
+});
+export const afloat = k => Boolean(VEHICLES[k]?.water), ROAD = new Set(["buggy", "bike", "coupe", "horse", "w_mossback", "w_duskfang", "w_solstag"]);
 export const PAINT = ["#ff5a4a", "#ff8a2b", "#ffcf33", "#7ccf3f", "#25c2b0", "#4da3ff", "#8a5cf0", "#ff6fae", "#f7f7f4", "#2b2f45", "#8a5a34"];
-export const HOWTO = { buggy: "W and S to drive, A and D to steer, Space to hop, C to drift. Hold a drift for a boost.", bike: "W to go, A and D to lean, Space to jump. Hold C through a corner for a boost.", coupe: "Stay on the road and hold Shift. C drifts, and a long drift gives you a boost.", horse: "W to trot, Shift to gallop, Space to jump.", jetski: "W to go, Shift to open it up, Space to hop off a wave.", boat: "W to go, A and D to steer.", gyro: "Space goes up, C goes down. W flies forward." };
+export const HOWTO = { buggy: "W and S to drive, A and D to steer, Space to hop, C to drift. Hold a drift for a boost.", bike: "W to go, A and D to lean, Space to jump. Hold C through a corner for a boost.", coupe: "Stay on the road and hold Shift. C drifts, and a long drift gives you a boost.", horse: "W to trot, Shift to gallop, Space to jump.", jetski: "W to go, Shift to open it up, Space to hop off a wave.", boat: "W to go, A and D to steer.", gyro: "Space goes up, C goes down. W flies forward.", w_mossback: "W to walk, Shift to charge, Space to jump. Nothing gets in its way.", w_duskfang: "W to run, Shift to really run, Space to leap.", w_solstag: "W to trot, Shift to gallop, Space to leap.", w_cloudray: "Space goes up, C goes down. W flies forward." };
 export const HOW_BOOST = { min: 0.7, s: 1.15, add: 11 };
 /** Vehicles that are just standing around, on top of the ones that were already there. */
 export const MORE_RIDES = [["bike", 6, -40, "#25c2b0"], ["bike", 246, 8, "#ff2f9e"], ["bike", -330, 78, "#ff8a2b"], ["bike", 306, 250, "#ffcf33"], ["bike", 66, -640, "#eef4ff"], ["coupe", 174, 12, "#22dcff"], ["coupe", 604, 44, "#ff3b4e"], ["coupe", 58, -34, "#ffcf33"], ["horse", -196, 132, "#8a5a34"], ["horse", -192, 128, "#f0e6d6"], ["horse", -262, -58, "#2b2f45"], ["horse", 300, 208, "#b8763f"], ["horse", 18, -46, "#8a5a34"], ["jetski", -52, 392, "#ff6fae"], ["jetski", 64, 206, "#ffcf33"], ["jetski", 88, 660, "#25c2b0"], ["jetski", 430, 28, "#ff5a4a"]];

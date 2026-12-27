@@ -3,7 +3,7 @@ import * as W from "../public/town/wild.js";
 import * as G from "../public/town/gear.js";
 const { hypot, max, min, random, round, ceil } = Math;
 
-export function makeWild({ emit, send, person, give, bagOf, bagView, progress, plain, plotOf, hurtMob = () => {}, addXp = () => {}, credits = () => 0, crops = () => {}, rand = random }) {
+export function makeWild({ emit, send, person, give, bagOf, bagView, progress, plain, plotOf, hurtMob = () => {}, addXp = () => {}, credits = () => 0, crops = () => {}, saddle = null, rand = random }) {
     const mine = (T, uid) => { const P = person(T, uid); return (P.wild ??= { list: [], team: [], work: [], box: {}, at: 0, seen: [], got: [], n: 0 }); }, find = (R, id) => R.list.find(q => q.id === Number(id)), team = R => R.team.map(id => find(R, id)).filter(Boolean), work = R => R.work.map(id => find(R, id)).filter(Boolean);
     const cardOf = (T, p) => { const q = p.out && find(mine(T, p.id), p.out); return q ? [q.k, q.s ? 1 : 0, q.n ?? null, q.lv] : null; }, free = p => !p.pit && !p.run && !p.dead && !p.bot;
     const show = (T, p) => { const R = mine(T, p.id), got = { ...R.box }; for (const [k, v] of Object.entries(W.brought(work(R), Date.now() - R.at))) got[k] = (got[k] ?? 0) + v; send(p, { t: "wild", list: R.list, team: R.team, work: R.work, got, seen: R.seen, book: R.got, out: p.out ?? null, hp: p.out ? round(p.whp?.[p.out] ?? 0) : 0, treats: person(T, p.id).treats ?? 0 }); };
@@ -59,6 +59,7 @@ export function makeWild({ emit, send, person, give, bagOf, bagView, progress, p
         if (d.do === "out") return out(T, p, d.id ?? null); if (d.do === "next") { if (p.out) return out(T, p, null); const L = team(R).filter(o => !((o.rest ?? 0) > now)); if (!R.team.length) return send(p, { t: "toast", text: "You haven't got a wildling yet. Wear one down, then throw a friend bubble." }); if (!L.length) return send(p, { t: "toast", text: "They're all resting." }); return out(T, p, L[0].id); }
         if (d.do === "get") { bank(R, now); const got = Object.fromEntries(Object.entries(R.box).filter(([k, v]) => G.MATS[k] && v > 0)); R.box = {}; T.dirty = true; if (!Object.keys(got).length) { send(p, { t: "toast", text: "Nothing yet. Give them a while." }); return show(T, p); } give(T, p, got, "home"); progress(T, p, "wildwork"); return show(T, p); }
         if (!q) return;
+        if (d.do === "ride") { const D = W.WILDS[q.k]; if (!D.ride || !saddle || !R.team.includes(q.id)) return; if (!free(p) || p.dim || p.heat) return send(p, { t: "toast", text: "Not here." }); if (q.lv < D.ride) return send(p, { t: "toast", text: `${name(q)} will let you ride at level ${D.ride}.` }); if ((q.rest ?? 0) > now) return send(p, { t: "toast", text: `${name(q)} needs a rest first.` }); if (now - (p.calledAt ?? 0) < 1500) return; p.calledAt = now; p.out = null; tellOut(T, p); show(T, p); return saddle(T, p, q, W.mobId(q.k)); }
         if (d.do === "team") { if (R.team.includes(q.id)) { if (p.out === q.id) out(T, p, null); R.team = R.team.filter(i => i !== q.id); } else { if (R.team.length >= W.TEAM) return send(p, { t: "toast", text: `Five at a time. Take one off the team first.` }); bank(R, now); R.work = R.work.filter(i => i !== q.id); R.team.push(q.id); } }
         else if (d.do === "first") { if (!R.team.includes(q.id)) return; R.team = [q.id, ...R.team.filter(i => i !== q.id)]; }
         else if (d.do === "work") { const slot = plotOf(T, p.id); if (slot === null) return send(p, { t: "toast", text: "They need a homestead to work at. Claim one first." }); bank(R, now); if (R.work.includes(q.id)) R.work = R.work.filter(i => i !== q.id); else { if (R.work.length >= W.WORKERS) return send(p, { t: "toast", text: "Four's the most you can have working at home." }); if (p.out === q.id) out(T, p, null); R.team = R.team.filter(i => i !== q.id); R.work.push(q.id); progress(T, p, "wildjobs", R.work.length, true); } emit(T, { e: "wcrew", slot, L: crew(T, slot) }); }
@@ -69,5 +70,7 @@ export function makeWild({ emit, send, person, give, bagOf, bagView, progress, p
     }
     /** Everybody starts with a few bubbles, once. */
     function hello(T, p) { const R = mine(T, p.id); if (!R.hi) { R.hi = 1; const B = bagOf(T, p); B.items.bubble = max(6, B.items.bubble ?? 0); T.dirty = true; send(p, { t: "bag", bag: bagView(B) }); } p.whp ??= {}; const L = team(R); if (L[0] && !p.out && !((L[0].rest ?? 0) > Date.now())) p.out = L[0].id; if (p.out) { p.whp[p.out] ??= W.hpOf(find(R, p.out).k, find(R, p.out).lv); tellOut(T, p); } send(p, { t: "wildcrews", L: crews(T) }); show(T, p); }
-    return { act, step, beat, farm, hello, cardOf, caught, show, mine, crew };
+    /** Back on its own feet, next to whoever was riding it. */
+    const home = (T, p, id) => { if (!p.out && T.players.get(p.id) === p) out(T, p, id); };
+    return { home, act, step, beat, farm, hello, cardOf, caught, show, mine, crew };
 }
