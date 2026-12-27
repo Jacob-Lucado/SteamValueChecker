@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.378", date: "2026-12-27", title: "Hometown: crafting, armor and relics", items: [
+        "**39 recipes on a real crafting grid.** Press comma to see what you can make and what you're missing",
+        "**Workbench, furnace, anvil, still and infuser:** use the ones around the island, or craft your own and put them down anywhere",
+        "**The furnace keeps going without you.** Smelt iron, steel, gold and glass, then come back for them",
+        "**Five sets of armor** you can see on your character, and charms that set monsters on fire, heal you or make you swing faster",
+        "**New things to carry:** an axe, a spear, a crossbow, a staff, a grappling hook, stew, four brews and fireworks",
+        "**16 relics** buried around the island. Dig, crack ore and open chests to find them"
+    ] },
     { version: "2026.12.377", date: "2026-12-27", title: "Hometown: your own wheels", items: [
         "**Four new ways to get around:** a trail bike, a fast open-top car called the Comet, a jet ski and a horse. They're parked all over the island, free to take",
         "**Your own garage:** buy a vehicle once, pick its color, and press Y anywhere to have it show up next to you",

@@ -19,6 +19,12 @@ export function makeHud(X) {
   /** Something changed: bring its sticker up for a while. */
   const wake = (k, ms = 5000) => { const t = performance.now() + ms; if (t > up[k]) up[k] = t; };
   let lastHand = "", lastHp = -1, lastSh = -1, handAt = 0, W = 0, w0 = 0, was = "";
+  // The compass takes the room there is between the corners. With too little it goes on a line of its own.
+  let fitAt = 0; function fit() {
+    const t = performance.now(); if (t < fitAt) return; fitAt = t + 400; const c = canvas.style, R = hud.querySelector(".topr"), L = hud.querySelector(".topl"); if (innerWidth <= 760 && innerHeight > innerWidth) { c.width = c.top = ""; return; }
+    const mid = innerWidth / 2, box = (el, side) => { let e = side > 0 ? innerWidth : 0; for (const k of el?.children ?? []) { const r = k.getBoundingClientRect(); if (r.width && r.top < 74) e = side > 0 ? Math.min(e, r.left) : Math.max(e, r.right); } return e; };
+    const z = (canvas.getBoundingClientRect().width / (canvas.offsetWidth || 1)) || 1, room = Math.min(box(R, 1) - mid, mid - box(L, -1)) - 14, own = room < 120; c.width = `${Math.round((own ? Math.min(420, innerWidth * 0.46) : Math.min(620 * z, innerWidth * 0.44, room * 2)) / z)}px`; hud.classList.toggle("lowc", own); c.top = own ? `${Math.round((R?.getBoundingClientRect().bottom ?? 60) / z + 4)}px` : "";
+  }
   function size() { const w = canvas.clientWidth; if (w !== w0) { w0 = w; W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(62 * dpr); } }
   function compass(yaw) {
     size(); if (!W) return; const h = heading(yaw), k = W / SPAN; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, 62); g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
@@ -32,9 +38,9 @@ export function makeHud(X) {
     const every = !calm || hold || phoneUp > now || opts.stickers === "up", fold = !every, cls = `${fold}${panel}${busy}`;
     if (cls !== was) { was = cls; wrap.classList.toggle("folded", fold); wrap.classList.toggle("inmenu", panel); }
     for (const k in stk) stk[k].classList.toggle("away", panel || !(every || up[k] > now || (k === "bar" && (busy || phone)) || (k === "you" && phone)));
-    canvas.hidden = !opts.compass || panel; if (!canvas.hidden) compass(yaw);
+    canvas.hidden = !opts.compass || panel; if (!canvas.hidden) { fit(); compass(yaw); }
     if (hp !== lastHp || sh !== lastSh) { bits.hp.setAttribute("stroke-dasharray", `${Math.max(0, hp)} 200`); bits.was.setAttribute("stroke-dasharray", `${Math.max(0, hp)} 200`); bits.sh.setAttribute("stroke-dasharray", `${Math.max(0, sh)} 200`); curve.classList.toggle("low", hp < 30); bits.hp.style.opacity = hp > 0 ? "1" : "0"; bits.sh.style.opacity = sh > 0 ? "1" : "0"; curve.setAttribute("aria-label", `Health ${Math.round(hp)}, shield ${Math.round(sh)}`); if (lastHp >= 0 && hp < lastHp) { curve.classList.remove("ouch"); void curve.offsetWidth; curve.classList.add("ouch"); } lastHp = hp; lastSh = sh; }
-    if (now - handAt > 90) { handAt = now; const a = el.ammo.querySelector("b")?.textContent, m = el.ammo.querySelector("small")?.textContent ?? "", key = `${held.icon}|${held.name}|${a}|${held.n}`; if (key !== lastHand) { lastHand = key; hand.replaceChildren($("i", {}, icon(held.icon, 30)), $("span", {}, a !== undefined ? $("b", { text: a }) : null, $("small", { text: a !== undefined ? m : held.n ? `${held.name}, ${held.n}` : held.name }))); } }
+    if (now - handAt > 90) { handAt = now; const a = el.ammo.querySelector("b")?.textContent, m = el.ammo.querySelector("small")?.textContent ?? "", key = `${held.icon}|${held.name}|${a}|${held.n}`; if (key !== lastHand) { lastHand = key; hand.replaceChildren($("i", {}, held.face ?? icon(held.icon, 30)), $("span", {}, a !== undefined ? $("b", { text: a }) : null, $("small", { text: a !== undefined ? m : held.n ? `${held.name}, ${held.n}` : held.name }))); } }
   }
   return { wake, step, all };
 }

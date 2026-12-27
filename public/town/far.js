@@ -13,6 +13,7 @@ export const ROCKS = [["a", -528, 484, 90], ["b", -592, 522, 104], ["c", -562, 4
 const R = i => ROCKS[i], on = (i, dx, dz) => [R(i)[1] + dx, R(i)[2] + dz], lift = i => `${SKY}${R(i)[3]}`;
 
 export const FAR = [
+  ["w_anvil", 508.6, -455.4, 1], ["w_furnace", 508.4, -452.6, 1], ["w_still", -446.4, -586.6, 3], ["w_table", -443.8, -587.4, 2],
   // the row of cannons in the plaza's corner, and one on every island to bring you back
   ["bigcannon", 44, 14, 3.5, "#e8413c"],
   ["bigcannon", 492, -430, 1.5, "#ff7a2e"], ["bigcannon", -396, -524, 2.6, "#4da3ff"], ["bigcannon", -566, -108, 3, "#3fae5a"], ["bigcannon", 74, -624, 3, "#8a5cf0"], ["bigcannon", 560, 74, 1, "#ffcf33"], ["bigcannon", 520, 478, 0.6, "#8c2437"], ["bigcannon", 60, 706, 0, "#25c2b0"], ["bigcannon", -520, 478, 3.4, "#ff8fbd"],
