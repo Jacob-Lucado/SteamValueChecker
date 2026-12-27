@@ -1,6 +1,6 @@
 // Which key or button does what. The game only ever hears about its own keys: this file turns whatever you've picked into those.
 export const ACTIONS = [
-  ["Moving", [["KeyW", "Forward"], ["KeyS", "Back"], ["KeyA", "Left"], ["KeyD", "Right"], ["Space", "Jump, open the glider, swim up"], ["ShiftLeft", "Sprint"], ["KeyC", "Roll out of the way, slide when sprinting, dive"], ["KeyH", "Hoverboard"], ["KeyX", "Up to the sky whale"]]],
+  ["Moving", [["KeyW", "Forward"], ["KeyS", "Back"], ["KeyA", "Left"], ["KeyD", "Right"], ["Space", "Jump, open the glider, swim up"], ["ShiftLeft", "Sprint"], ["KeyC", "Roll out of the way, slide when sprinting, dive"], ["KeyH", "Hoverboard"], ["KeyY", "Call your ride"], ["KeyX", "Up to the sky whale"]]],
   ["Doing", [["KeyE", "Use, talk, get in"], ["KeyR", "Reload, turn a piece"], ["KeyQ", "Build a fort"], ["KeyF", "Torch, change wood or stone"], ["KeyB", "Fly and build on your land"], ["KeyG", "Emotes and dances"], ["KeyZ", "Point something out"], ["KeyN", "Join what's starting"], ["AltLeft", "Free the mouse, or take it back"]]],
   ["Talking", [["KeyU", "Voice: mute, or hold to talk"], ["KeyT", "Type in chat"]]],
   ["Windows", [["KeyM", "Map"], ["Tab", "Bag"], ["KeyJ", "Quests"], ["KeyO", "Wardrobe"], ["KeyV", "Big screen and radio"], ["KeyL", "Runs, races, levels"], ["KeyP", "Take a picture"], ["KeyI", "Hold to see everything"], ["KeyK", "Full screen"]]]

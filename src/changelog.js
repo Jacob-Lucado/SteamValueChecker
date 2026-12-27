@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.377", date: "2026-12-27", title: "Hometown: your own wheels", items: [
+        "**Four new ways to get around:** a trail bike, a fast open-top car called the Comet, a jet ski and a horse. They're parked all over the island, free to take",
+        "**Your own garage:** buy a vehicle once, pick its color, and press Y anywhere to have it show up next to you",
+        "**Drift boost:** hold C through a corner until it sparks, then let go",
+        "Horses trot, gallop and jump fences. Jet skis bounce off the waves",
+        "Click anywhere on the map to put a mark on your compass"
+    ] },
     { version: "2026.12.376", date: "2026-12-27", title: "Hometown: Market Pier, companions and shifts", items: [
         "**Market Pier:** a whole new place off the boardwalk with a pizzeria, a noodle bar, an animal shop, a general store and ice cream under the lights",
         "**Food does something now:** hit harder, run faster, heal as you go, jump higher, find double, earn more XP",

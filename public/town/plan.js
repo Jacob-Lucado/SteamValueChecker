@@ -1,4 +1,5 @@
 // What stands where on the island. Shared: the browser builds it, the server keeps crates and bosses out of the walls.
+import { MORE_RIDES } from "./garage.js";
 import { FAR, FAR_FOOTING, FAR_INSIDE, FAR_RIDES, FAR_STANDS, FAR_ICON } from "./far.js";
 // A line is [model, x, z, quarter turns, paint, lift, scale]. Turn 0 faces north (-z). Lift is above the ground, or null to sit at a set height.
 const at = (cx, cz, r, n, fn, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + (i / n) * Math.PI * 2; return fn(cx + Math.cos(a) * r, cz + Math.sin(a) * r, a, i); });
@@ -115,7 +116,7 @@ export const SCREENS = [["stage", 26, 10, 1, 4.65, 9.2, 4.5], ["bigscreen", 41.5
 RIDES.push(["gyro", 52, 6, "#e8413c"], ["gyro", 392, -96, "#ffb52e"], ["gyro", -164, -204, "#4da3ff"], ["gyro", 244, 84, "#22dcff"], ["buggy", -20, -56, "#ffcf33"], ["buggy", -340, 86, "#e2c49a"], ["buggy", 254, 230, "#c98a52"], ["boat", -300, 372, "#8a5cf0"]);
 
 // The other islands.
-BUILT.push(...FAR.filter(l => l[1] !== undefined)); Object.assign(FOOTING, FAR_FOOTING); Object.assign(INSIDE, FAR_INSIDE); RIDES.push(...FAR_RIDES); Object.assign(STANDS, FAR_STANDS); Object.assign(PLACE_ICON, FAR_ICON); SCREENS.push(["bigscreen", 690, 74, 1, 5.3, 11.4, -0.22]);
+BUILT.push(...FAR.filter(l => l[1] !== undefined)); Object.assign(FOOTING, FAR_FOOTING); Object.assign(INSIDE, FAR_INSIDE); RIDES.push(...FAR_RIDES, ...MORE_RIDES); Object.assign(STANDS, FAR_STANDS); Object.assign(PLACE_ICON, FAR_ICON); SCREENS.push(["bigscreen", 690, 74, 1, 5.3, 11.4, -0.22]);
 
 // Two torches by every way down, so you can find them after dark.
 for (const [x, z] of [[24, 98], [277, 226], [-346, 50], [206, -226], [362, -110], [-166, -176]]) for (const k of [-1, 1]) BUILT.push(["torchpost", x + k * 4.6, z, 0]);

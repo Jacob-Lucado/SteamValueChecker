@@ -4,6 +4,7 @@ import * as M from "./market.js";
 import { SHOP } from "./wear.js";
 import * as G from "./gear.js";
 import { Pet } from "./folk.js";
+import { VEHICLES, PAINT } from "./garage.js";
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { min, max, hypot, floor, round, sin, cos } = Math, PALNAME = { dog: "Dog", dragon: "Baby dragon", cat: "Cat", fox: "Fox", owl: "Owl", bunny: "Bunny", penguin: "Penguin", duck: "Duck", frog: "Frog", capybara: "Capybara", robot: "Little robot", slime: "Slime" };
 
 // ---------- pictures of the food you're making ----------
@@ -44,6 +45,15 @@ export function makeShops(X) {
     body.append($("p", { class: "hint", text: "Good Company on the Market Pier has more animals looking for a home, and treats." }), $("button", { type: "button", class: "btn", onclick: () => { panels.close(); send({ t: "warp", to: "market" }); } }, icon("map", 18), "Go to the Market Pier")); panels.show("pals", "Companions", body, { wide: true });
   }
 
+  // ---------- the garage ----------
+  let pick = null; const mineRides = () => Object.keys(VEHICLES).filter(k => own().has(`ride_${k}`)), paints = JSON.parse(localStorage.getItem("town:paint") || "{}");
+  function garage() {
+    const have = own(), body = $("div", {}, $("p", { class: "hint shopline", text: `Buy it once and it's yours for good. Press ${X.keyName("KeyY")} anywhere and it shows up next to you.` }), $("div", { class: "scards rides" }, Object.entries(VEHICLES).map(([k, v]) => { const got = have.has(`ride_${k}`), price = SHOP[`ride_${k}`]; return $("article", { class: "scard ride" }, pic(`v_${k}`), $("h3", { text: v.name }), $("p", { text: v.info }), got ? $("div", { class: "paints" }, PAINT.map(c => $("button", { type: "button", "aria-label": "Paint it", class: (paints[k] ?? PAINT[5]) === c ? "on" : "", css: { background: c }, onclick: () => { paints[k] = c; try { localStorage.setItem("town:paint", JSON.stringify(paints)); } catch { /* fine */ } send({ t: "myride", do: "paint", k, c }); garage(); } }))) : null, $("button", { type: "button", class: "btn", disabled: !got && S.credits < price, onclick: () => { if (got) { call(k); panels.close(); } else { send({ t: "buy", item: `ride_${k}` }); setTimeout(() => panels.open === "garage" && garage(), 500); } } }, got ? "Call it here" : cost(price))); }))); panels.show("garage", "Garage", body, { wide: true, tools: $("span", { class: "coins" }, icon("coin", 18), String(S.credits)) });
+  }
+  function call(k) { pick = k; try { localStorage.setItem("town:ride", k); } catch { /* fine */ } send({ t: "myride", k, c: paints[k] ?? PAINT[5] }); }
+  /** One press: the last one you used, or a boat when you're standing by the sea and that's what fits. */
+  function callRide() { if (me.mode === "ride") return; const L = mineRides(); if (!L.length) return garage(); if (!pick) { try { pick = localStorage.getItem("town:ride"); } catch { /* fine */ } } const wet = me.mode === "swim", sea = L.filter(k => VEHICLES[k].water); call(wet && sea.length ? (sea.includes(pick) ? pick : sea[0]) : L.includes(pick) ? pick : L[0]); }
+
   // ---------- behind the counter ----------
   const parts = () => M.stationOf(J.s);
   function shiftDraw() {
@@ -73,7 +83,7 @@ export function makeShops(X) {
   }
   const play_ = () => X.inRun(), pw = k => (kind() === k && !me.pit && !play_() ? M.palPower(P.L[k], real()) : 0);
   return {
-    shop, pals, step, key, busy: () => Boolean(J), data: P, power: pw,
+    shop, pals, garage, callRide, step, key, busy: () => Boolean(J), data: P, power: pw,
     /** How an animal changes the way you move. */
     legs: () => ({ run: 1 + (pw("penguin") ? (4 + pw("penguin")) / 100 : 0), swim: 1 + (pw("duck") ? (20 + pw("duck") * 5) / 100 : 0), jump: 1 + (pw("bunny") ? (8 + pw("bunny") * 2) / 200 : 0) }),
     acts: id => { const s = Object.entries(M.SHOPS).find(q => q[1].npc === id); if (!s) return []; const L = [[s[1].pals ? "Meet the animals" : s[1].buys ? "Buy or sell" : "See the menu", () => shop(s[0])]]; if (s[1].job) L.push(["Work a shift", () => { panels.close(); send({ t: "shift", do: "join", s: s[0] }); }]); if (s[1].pals && kind()) L.push([`About ${nameOf(kind())}`, () => pals()]); return L; },
