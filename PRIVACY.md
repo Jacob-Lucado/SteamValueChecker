@@ -1,6 +1,6 @@
 # Privacy Policy: Steam Value Checker
 
-Last updated: December 27, 2026 (voice chat in Hometown)
+Last updated: December 27, 2026 (voice chat, staff and the Global island in Hometown)
 
 Steam Value Checker is a Discord bot that prices a list of games and, if you choose, watches your wishlist and tells you when a game goes on sale. This page explains what it does with your data.
 
@@ -140,6 +140,12 @@ If this policy changes, the date above will be updated.
 - **Top.gg votes:** if you vote for the bot on Top.gg, your Discord ID, the time of the vote and a running count of your votes are kept so the bonus XP is paid once. `/me mydata delete` removes them.
 - **Control:** `/me mydata export` includes this data and `/me mydata delete` removes your XP, joins and links (invites you made stay as counts without your name). If the bot leaves a server, that server's community data is deleted.
 - **Cross-server giveaways:** the post shows the host (the bot owner or a partner) and the partner's public links, and optional steps such as following an account. The bot cannot see whether you did them.
+
+## Hometown islands and their staff
+
+- Chat on an island is shown to the people there and is not saved, with one exception: when somebody is reported, the last few things they said are kept with the report for the island's staff.
+- An island keeps a list of its staff, the last 200 reports, who is muted or banned and why, and a log of the last 300 things its staff did.
+- On the Global island your Discord display name and your character are visible to anyone who joins.
 
 ## Voice chat in Hometown
 

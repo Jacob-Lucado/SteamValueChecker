@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.365", date: "2026-12-27", title: "Hometown: a Global island for everybody, mods and admins, and a new main screen", items: [
+        "**The Global island:** one island anyone can join, no server needed. Press Play now at steamvaluechecker.com/town.",
+        "**Mods and admins:** if you manage a Discord server, you now run its island. The shield at the top has everything: warn, mute, kick, ban, freeze, teleport, watch, announcements, events, time and weather, and switches for chat, voice, building, digging, fighting and videos. Hand out mod badges to people you trust.",
+        "**Commands in chat:** /help lists them all, and it only shows the ones you can use.",
+        "**Reports:** press the people button to see who's here, report somebody or mute their voice. Staff see what was said.",
+        "**A new main screen:** the real island, live behind the title, drifting between six places. Pick one along the bottom to go and look."
+    ] },
     { version: "2026.12.364", date: "2026-12-27", title: "Hometown: voice chat, a real controller setup, full screen, and the sea", items: [
         "**Voice chat:** press the microphone at the top, or U. People near you hear you, louder the closer you get, from the direction you're standing in. Talk to the whole island if you'd rather, hold a key to talk, and turn anyone down or off. It's off until you turn it on, and nothing's recorded.",
         "**Controllers, done properly:** Xbox, PlayStation and Switch Pro, with the right button names on screen. Every button can be moved, building on your land works, and there's aim help, dead zones, fine control and vibration strength.",

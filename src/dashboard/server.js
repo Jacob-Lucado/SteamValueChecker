@@ -159,6 +159,7 @@ import { HELP_GROUPS } from "../streamifyhelp.js";
 import { createRegionShare } from "./regionshare.js";
 import { createShortLinks } from "./shortlinks.js";
 import { attachTown, PLOT_H as TOWN_PLOT_H } from "../town.js";
+import { GLOBAL as GLOBAL_ISLAND } from "../townstaff.js";
 import { STATIONS } from "../stations.js";
 import { chat as aiChat, PROVIDERS as AI_PROVIDERS } from "../aiproviders.js";
 import { aiPrompt as townAiPrompt, parsePlan as townParsePlan } from "../townbuild.js";
@@ -1012,10 +1013,10 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     // ----- Hometown: who may walk into a server's town (members of that server, where the bot is too) -----
     let town = null;
     const townSession = req => { const s = sessions.get(cookies(req)[COOKIE]); return s && s.expires > now() && !s.adminOnly && s.userId && !db.isBanned(s.userId) ? s : null; };
-    const townInfo = id => { const g = (guildList ? guildList() : []).find(x => x.id === id); return g ? { name: g.name, icon: g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=128` : null } : null; };
-    const townUser = (req, gid) => { const s = townSession(req); if (!s || !s.guilds?.some(g => g.id === gid) || (botGuilds && !botGuilds(gid))) return null; return { id: s.userId, name: s.globalName || s.username || "Visitor" }; };
+    const townInfo = id => { if (id === GLOBAL_ISLAND) return { name: "Global island", icon: null }; const g = (guildList ? guildList() : []).find(x => x.id === id); return g ? { name: g.name, icon: g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=128` : null } : null; };
+    const townUser = (req, gid) => { const s = townSession(req), g = s?.guilds?.find(q => q.id === gid); if (!s || (gid !== GLOBAL_ISLAND && (!g || (botGuilds && !botGuilds(gid))))) return null; return { id: s.userId, name: s.globalName || s.username || "Visitor", manager: Boolean(g && isManager(g)) }; };
     const townCheck = (req, gid) => { const s = townSession(req), info = townInfo(gid); return { signedIn: Boolean(s), member: Boolean(townUser(req, gid)), name: info?.name ?? null, icon: info?.icon ?? null, online: town?.online(gid) ?? 0 }; };
-    const townList = req => { const s = townSession(req); if (!s) return { signedIn: false, towns: [] }; return { signedIn: true, towns: (s.guilds ?? []).filter(g => !botGuilds || botGuilds(g.id)).map(g => ({ id: g.id, name: g.name, icon: townInfo(g.id)?.icon ?? null, online: town?.online(g.id) ?? 0 })) }; };
+    const townList = req => { const s = townSession(req), global = { id: GLOBAL_ISLAND, online: town?.online(GLOBAL_ISLAND) ?? 0 }; if (!s) return { signedIn: false, global, towns: [] }; return { signedIn: true, global, towns: (s.guilds ?? []).filter(g => !botGuilds || botGuilds(g.id)).map(g => ({ id: g.id, name: g.name, icon: townInfo(g.id)?.icon ?? null, online: town?.online(g.id) ?? 0 })) }; };
     const regionShare = createRegionShare({ db, readJson, send, json, clientIp, limiter: regionShareLimit, origin, session, shorten: shortLinks.shorten, countryLookup: id => fetchSteamCountry(id, config.steamApiKey ?? null) });
 
     const managedGuild = (req, guildId) => {
@@ -1978,6 +1979,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             }
             if (shortLinks.handle(req, res, url)) return; // /s/CODE, or anything on the short domain
             // Hometown: the town page itself, and what it needs to know before it connects
+            if (req.method === "GET" && /^\/(town\/)?global\/?$/.test(url.pathname)) return send(res, 302, "", { Location: `/town/${GLOBAL_ISLAND}` });
             if (req.method === "GET" && /^\/town(\/\d{5,25})?\/?$/.test(url.pathname)) return await serveFile(res, "/town/index.html");
             { const wm = req.method === "GET" && /^\/town\/world\/(height|ground|things)\.bin$/.exec(url.pathname); if (wm) { const body = await loadFile(`town/world/${wm[1]}.bin.br`), etag = cache.get(`town/world/${wm[1]}.bin.br:etag`); if (!body) return send(res, 404, "Not found", { "Content-Type": "text/plain" }); if (req.headers["if-none-match"] === etag) return send(res, 304, "", { ETag: etag }); return send(res, 200, body, { "Content-Type": "application/octet-stream", "Content-Encoding": "br", "Cache-Control": "no-cache", ETag: etag }); } }
             if (req.method === "GET" && url.pathname === "/api/towns") return json(res, 200, townList(req));
