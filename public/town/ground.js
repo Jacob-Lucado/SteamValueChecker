@@ -101,13 +101,16 @@ export function makeTerrain(renderer) {
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ vec3 wn = normalize(mix(N0, vec3(0., 1., 0.), pool * .9) + vec3(bump.x, 0., bump.y) * (.25 + .75 * close)); if (!gl_FrontFacing) wn = -wn; normal = normalize((viewMatrix * vec4(wn, 0.)).xyz); }")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += lit;");
   }; drift(m);
-  const g = new T.Group(), CH = 64, near = 32, far = 8, tiles = [];
+  const g = new T.Group(), CH = 64, near = 32, far = 8, tiles = [], deeps = [];
   function tile(cx, cz, q) { // one square of land, with a skirt so the coarse ones don't leave gaps
     const st = CH / q, V = [], ix = []; for (let j = -1; j <= q + 1; j++) for (let i = -1; i <= q + 1; i++) { const x = cx + Math.min(q, Math.max(0, i)) * st, z = cz + Math.min(q, Math.max(0, j)) * st, sk = i < 0 || j < 0 || i > q || j > q; V.push(x, height(x, z) - (sk ? (q === near ? 1.2 : 5) : 0), z); }
     const w = q + 3; for (let j = 0; j < w - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i; ix.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
     const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(V, 3)); geo.setAttribute("normal", new T.Float32BufferAttribute(new Float32Array(V.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); geo.setIndex(ix); geo.computeBoundingSphere(); const o = new T.Mesh(geo, m); o.receiveShadow = true; return o;
   }
-  for (let z = -I.half; z < I.half; z += CH) for (let x = -I.half; x < I.half; x += CH) { let top = -99; for (let b = 0; b <= CH; b += 8) for (let a = 0; a <= CH; a += 8) top = Math.max(top, height(x + a, z + b)); if (top < -13) continue; const lo = tile(x, z, far); g.add(lo); tiles.push({ x: x + CH / 2, z: z + CH / 2, lo, hi: null, k: [x, z] }); }
+  for (let z = -I.half; z < I.half; z += CH) for (let x = -I.half; x < I.half; x += CH) { let top = -99; for (let b = 0; b <= CH; b += 8) for (let a = 0; a <= CH; a += 8) top = Math.max(top, height(x + a, z + b)); const lo = tile(x, z, top < -13 ? 2 : far); g.add(lo); if (top < -13) { lo.visible = false; deeps.push(lo); continue; } tiles.push({ x: x + CH / 2, z: z + CH / 2, lo, hi: null, k: [x, z] }); }
+  // the bottom of the open sea, out past the last island: only there when you're down in the water
+  { let low = 0; for (let i = 0; i < I.H.length; i += 97) low = Math.min(low, I.H[i]); const o = new T.Mesh(new T.PlaneGeometry(9000, 9000, 1, 1).rotateX(-Math.PI / 2), m); o.position.y = low - 0.6; o.visible = false; g.add(o); deeps.push(o); }
+  g.userData.deep = on => { if (deeps[0]?.visible !== on) for (const o of deeps) o.visible = on; };
   /** The fine version of what's close by. Builds a few at a time, so walking never hitches. */
   g.userData.near = (x, z, reach = 190, budget = 2) => { for (const t of tiles) { const d = Math.max(Math.abs(t.x - x), Math.abs(t.z - z)) - 32; const want = d < reach; if (want && !t.hi && budget > 0) { t.hi = tile(...t.k, near); t.hi.castShadow = false; g.add(t.hi); budget--; } if (t.hi) { t.hi.visible = want; t.lo.visible = !want; if (d > reach + 260) { g.remove(t.hi); t.hi.geometry.dispose(); t.hi = null; t.lo.visible = true; } } } };
   return g;

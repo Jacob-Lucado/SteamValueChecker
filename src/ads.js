@@ -20,6 +20,7 @@ export const STARTERS = [
     own("streamify", "Make your stream sing", "Song requests, now playing and overlays that move to the music.", "Get Streamify", "/streamify", ["#04210f", "#0f9a4c"]),
     own("booster", "Give your games some room", "Lucado Booster clears out what's slowing your PC down.", "Get the Booster", "/booster", ["#26080a", "#d8321f"]),
     own("wishlist", "Your wishlist, on sale", "Get a message the moment a game hits your price.", "Set an alert", "/#/wishlist", ["#101a4a", "#4b43d8"]),
+    own("custom", "Want a custom made character?", "Tell us who you are and we'll build you, mask and all.", "Talk to a staff member", "/livechat?about=character", ["#2a0f3f", "#ff7a4d"]),
     own("vote", "Got a second to help?", "A vote on Top.gg helps other people find the bot.", "Vote", "/topgg", ["#5a0f45", "#e8316e"])
 ];
 const RULES = { on: true, first: 4, every: 12, cap: 8, quiet: 60, supporters: true, tv: 0, signs: 25, places: { town: true, site: true, arcade: true, junkies: true }, google: { on: false, client: "", slot: "" } };

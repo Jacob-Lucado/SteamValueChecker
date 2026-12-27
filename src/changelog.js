@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.368", date: "2026-12-27", title: "Hometown fixes: ziplines, the sea floor, and the dark lines on the ground", items: [
+        "The dark lines that crawled over the ground while you moved are gone, here and in every 3D Arcade game",
+        "Ziplines have their posts back, they're quicker, and you can grab them from a little further away",
+        "The sea floor goes all the way out now. There used to be big holes in it",
+        "Want a character that's all yours? Look for the sign on the island, or open the live chat and ask"
+    ] },
     { version: "2026.12.367", date: "2026-12-27", title: "New signs around Hometown, and a small ad now and then", items: [
         "The billboards, posters and notice boards on the island have new artwork, and they take turns showing it",
         "Now and then a small window in the corner of Hometown, the Arcade, Game Junkies or the website tells you about something else we make. Close it and it leaves you alone for an hour",

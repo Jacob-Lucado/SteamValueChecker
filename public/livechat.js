@@ -23,7 +23,7 @@
   }
 
   /** The conversation itself. `onNews` hears about answers that arrive while it's closed. */
-  function build(box, { page = "", popped = false, onNews = () => {}, onClose = null } = {}) {
+  function build(box, { page = "", popped = false, start = null, onNews = () => {}, onClose = null } = {}) {
     let last = 0, chat = null, timer = 0, dead = false, visible = true, typedAt = 0, first = true, st = null, sending = false;
     const status = el("span", { class: "lc-status" }), log = el("div", { class: "lc-log", role: "log", "aria-live": "polite" }), typing = el("div", { class: "lc-typing", "aria-live": "polite" });
     const name = el("input", { type: "text", maxlength: "32", placeholder: "Your name (optional)", "aria-label": "Your name", class: "lc-name", value: store.get("lc-name") || "" });
@@ -61,7 +61,7 @@
         const r = await call("/api/public/live?after=" + last + "&page=" + encodeURIComponent(page)); st = r;
         if (chat && r.chat && chat.id !== r.chat.id) { last = 0; log.replaceChildren(); chat = r.chat; return poll(); }
         chat = r.chat; status.textContent = !r.on ? "Closed" : r.online ? "Online now" : "Away, but we read everything"; status.className = "lc-status" + (r.on && r.online ? " on" : "");
-        if (first && !r.messages.length) log.replaceChildren(hello()); if (r.messages.length && !last) log.replaceChildren();
+        if (first && !r.messages.length) { log.replaceChildren(start ? el("p", { class: "lc-hello", text: start.hello }) : hello()); if (start) { input.value = start.words; grow(); input.setSelectionRange(input.value.length, input.value.length); } } if (r.messages.length && !last) log.replaceChildren();
         for (const m of r.messages) if (m.id > last) { add(m); last = m.id; if (!first && m.role !== "user" && m.role !== "system") { onNews(m, visible); } }
         const open = chat?.status === "open"; human.hidden = !(r.on && open && r.bot && !r.waiting && !r.agent && last); chips.replaceChildren(...(!r.on || open ? [] : r.suggest || []).map(q => el("button", { type: "button", text: q, onclick: () => submit(q) })));
         typing.textContent = r.typing ? "Typing…" : ""; name.hidden = r.signedIn || Boolean(chat && chat.status === "open"); end.hidden = !(chat && chat.status === "open"); form.hidden = !r.on && !(chat && chat.status === "open");
@@ -70,7 +70,7 @@
       } catch { status.textContent = "Reconnecting…"; }
       timer = setTimeout(poll, document.hidden ? 15000 : visible && st?.typing ? 1200 : chat?.status === "open" ? 2500 : visible ? 8000 : chat?.status === "open" ? 6000 : 60000);
     }
-    const submit = async body => { if (!body || sending) return; const typed = body === input.value.trim(); sending = true; send.disabled = true; oops(""); store.set("lc-name", name.value.trim()); try { await call("/api/public/live/send", { body, name: name.value, page }); if (typed) { input.value = ""; grow(); } await poll(); } catch (x) { oops(x.message); } sending = false; send.disabled = false; input.focus({ preventScroll: true }); };
+    const submit = async body => { if (!body || sending) return; const typed = body === input.value.trim(); sending = true; send.disabled = true; oops(""); store.set("lc-name", name.value.trim()); try { await call("/api/public/live/send", { body, name: name.value, page }); if (start) { start = null; await call("/api/public/live/person", {}).catch(() => {}); } if (typed) { input.value = ""; grow(); } await poll(); } catch (x) { oops(x.message); } sending = false; send.disabled = false; input.focus({ preventScroll: true }); };
     form.addEventListener("submit", e => { e.preventDefault(); submit(input.value.trim()); });
     human.addEventListener("click", async () => { human.disabled = true; try { await call("/api/public/live/person", {}); await poll(); } catch (x) { oops(x.message); } human.disabled = false; });
     const grow = () => { input.rows = Math.min(5, Math.max(1, input.value.split("\n").length)); };
@@ -91,7 +91,9 @@
     btn.addEventListener("click", () => set(true)); panel.addEventListener("keydown", e => { if (e.key === "Escape") set(false); }); document.body.append(dock.root); dock.set = set;
     if (location.hash === "#chat" || /[?&]chat=1/.test(location.search)) set(true);
   }
+  /** Things people come here to ask for. The chat goes straight to a person instead of the quick answers. */
+  const ABOUT = { character: { page: "Custom character", hello: "Want a character that's all yours? Tell us what you have in mind: their look, their colors, anything they should wear. You can send pictures too. A staff member answers right here.", words: "Hi! I'd like a custom made character. " } }, about = ABOUT[new URLSearchParams(location.search).get("about")] ?? null;
   root.LiveChat = { shrink, show, hide: () => { if (dock) dock.root.hidden = true; }, open: page => { show(page); dock.set(true); }, ask: (page, q) => { show(page); dock.set(true); dock.chat.ask(q); } };
-  const own = document.getElementById("livechat"); if (own) build(own, { page: (new URLSearchParams(location.search).get("from") || "Chat window").slice(0, 60), popped: true, onNews: () => { if (document.hidden) document.title = "New message · Live chat"; } }).focus();
+  const own = document.getElementById("livechat"); if (own) build(own, { start: about, page: about?.page ?? (new URLSearchParams(location.search).get("from") || "Chat window").slice(0, 60), popped: true, onNews: () => { if (document.hidden) document.title = "New message · Live chat"; } }).focus();
   if (own) document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "Live chat · Steam Value Checker"; });
 })(window);
