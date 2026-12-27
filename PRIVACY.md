@@ -1,6 +1,6 @@
 # Privacy Policy: Steam Value Checker
 
-Last updated: December 23, 2026 (Game Junkies added, with crews and squads)
+Last updated: December 27, 2026 (voice chat in Hometown)
 
 Steam Value Checker is a Discord bot that prices a list of games and, if you choose, watches your wishlist and tells you when a game goes on sale. This page explains what it does with your data.
 
@@ -140,6 +140,13 @@ If this policy changes, the date above will be updated.
 - **Top.gg votes:** if you vote for the bot on Top.gg, your Discord ID, the time of the vote and a running count of your votes are kept so the bonus XP is paid once. `/me mydata delete` removes them.
 - **Control:** `/me mydata export` includes this data and `/me mydata delete` removes your XP, joins and links (invites you made stay as counts without your name). If the bot leaves a server, that server's community data is deleted.
 - **Cross-server giveaways:** the post shows the host (the bot owner or a partner) and the partner's public links, and optional steps such as following an account. The bot cannot see whether you did them.
+
+## Voice chat in Hometown
+
+- Voice chat in Hometown is off until you turn it on, and your browser asks before it shares your microphone.
+- What you say is sent to our server and passed straight on to the players who can hear you. It is not recorded, stored or read by anything.
+- Other players never see your IP address.
+- Your voice settings (which microphone, volumes, and who you have muted) are kept in your own browser.
 
 ## Support tickets, notifications and language
 - **Tickets:** what you write in a ticket and the replies are stored with your Discord ID and name. They are visible to you, to the bot owner, and, if you picked a server that set up a ticket channel, to that server's staff. Never put a game key in a ticket; staff cannot see giveaway keys. Closed tickets are deleted after 6 months, and `/me mydata delete` removes yours. `/me mydata export` includes them.

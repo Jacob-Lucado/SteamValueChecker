@@ -806,7 +806,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             "X-Content-Type-Options": "nosniff",
             ...(/^\/widget\/\d{1,9}(\?|$)/.test(path) || /^\/activity(\/|\?|$)/.test(path) ? {} : { "X-Frame-Options": "DENY" }), // the price widget is made to be embedded, and Discord frames the Activity
             "Referrer-Policy": "strict-origin", // just the site's name, never a page: YouTube won't play in a page that hides it
-            "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+            "Permissions-Policy": `camera=(), microphone=${/^\/town(\/\d{5,25})?\/?(\?|$)/.test(path) ? "(self)" : "()"}, geolocation=(), payment=(), usb=(), interest-cohort=()`,
             "Cross-Origin-Opener-Policy": "same-origin",
             ...(origin.startsWith("https://") ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
             // The data and sign-in endpoints never belong in a search result, even if something links to them.

@@ -57,6 +57,12 @@ export function starsFor(day) {
   for (let q = 0; q < 20; q++) { const g = I.places[q % 13]; for (let t = 0; t < 80; t++) { const a = r() * Math.PI * 2, d = (0.45 + r() * 0.75) * g.r, x = Math.round(g.x + Math.cos(a) * d), z = Math.round(g.z + Math.sin(a) * d); if (height(x, z) > 1.5 && slope(x, z) < 0.5 && homeOf(x, z) < 0 && Math.hypot(x - g.x, z - g.z) > g.flat + 6 && !out.some(o => Math.hypot(o[0] - x, o[1] - z) < 30)) { out.push([x, z]); break; } } }
   return out;
 }
+/** Where today's sixteen clams are lying: out in the shallows round the islands, deep enough that you have to dive. */
+export function pearlsFor(day) {
+  const r = rng([...String(day)].reduce((n, c) => (Math.imul(n, 33) + c.charCodeAt(0)) | 0, 11)), out = [], coast = ["coral", "boardwalk", "cay", "light", "harbor", "jungle", "ice", "speedway"].map(id => I.places.find(p => p.id === id)).filter(Boolean);
+  for (let q = 0; q < 16; q++) { for (let t = 0; t < 900; t++) { const g = coast[(q + (t >> 5)) % coast.length], a = r() * Math.PI * 2, d = g.r * (0.3 + r() * 1.1), x = Math.round(g.x + Math.cos(a) * d), z = Math.round(g.z + Math.sin(a) * d), y = height(x, z); if (Math.max(Math.abs(x), Math.abs(z)) < I.half - 20 && y < -2.8 && y > -10 && slope(x, z) < 0.6 && !out.some(o => Math.hypot(o[0] - x, o[1] - z) < 22)) { out.push([x, z]); break; } } }
+  return out;
+}
 /** Flat ground under every building, and the beach kept below the boards of the boardwalk. */
 function levelFloors() {
   const n = I.n, H = I.H, was = H.slice(), best = new Map(); for (const [m, x, z, , , lift] of BUILT) { const r = FOOTING[m]; if (!r || lift !== undefined && lift !== null) continue; const y = height(x, z) - 0.04, R = r + 6; for (let j = Math.max(0, Math.ceil((z - R + I.half) / I.step)); j <= Math.min(n - 1, (z + R + I.half) / I.step); j++) for (let q = Math.max(0, Math.ceil((x - R + I.half) / I.step)); q <= Math.min(n - 1, (x + R + I.half) / I.step); q++) { const d = Math.hypot(q * I.step - I.half - x, j * I.step - I.half - z), k = smooth(R, r, d), o = j * n + q; if (k > (best.get(o)?.[0] ?? 0)) best.set(o, [k, y]); } }

@@ -1,5 +1,16 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.364", date: "2026-12-27", title: "Hometown: voice chat, a real controller setup, full screen, and the sea", items: [
+        "**Voice chat:** press the microphone at the top, or U. People near you hear you, louder the closer you get, from the direction you're standing in. Talk to the whole island if you'd rather, hold a key to talk, and turn anyone down or off. It's off until you turn it on, and nothing's recorded.",
+        "**Controllers, done properly:** Xbox, PlayStation and Switch Pro, with the right button names on screen. Every button can be moved, building on your land works, and there's aim help, dead zones, fine control and vibration strength.",
+        "**Full screen** with K, the button at the top, or by itself every time you drop in.",
+        "**A real settings menu:** graphics from Fast to Ultra or piece by piece, separate volumes, every key, the camera, the crosshair, the small map, chat, and a Comfort page with color-blind colors, less movement and sounds shown as words.",
+        "**Reflections:** lakes, rivers and the sea mirror what stands behind them. The Ferris wheel at night is worth the trip.",
+        "**Dive:** hold C while you swim. There's a whole seabed down there now, with kelp, coral, shoals of fish, and sixteen clams a day with pearls in them.",
+        "**Point things out** with Z: everyone sees a marker, and it knows an enemy from a chest from a car.",
+        "**Better looking:** morning mist, a sharper picture, thicker grass on Ultra, and no more faint stripes on flat ground, in every 3D game in the Arcade.",
+        "**Nicer to play:** a jump pressed a moment before you land still counts."
+    ] },
     { version: "2026.12.363", date: "2026-12-27", title: "Hometown: videos wherever you are, movie nights at home, and hide and seek", items: [
         "**Videos follow you:** put a YouTube video on from anywhere. Near a big screen it plays there, and everywhere else it plays in a small window in the corner.",
         "**A TV of your own:** buy a TV or a full movie screen for your homestead and it shows whatever the town is watching.",
