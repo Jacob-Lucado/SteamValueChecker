@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.363", date: "2026-12-27", title: "Hometown: videos wherever you are, movie nights at home, and hide and seek", items: [
+        "**Videos follow you:** put a YouTube video on from anywhere. Near a big screen it plays there, and everywhere else it plays in a small window in the corner.",
+        "**A TV of your own:** buy a TV or a full movie screen for your homestead and it shows whatever the town is watching.",
+        "**Can't think of anything?** The TV window has a dozen videos ready to go, and Streamify users can put on the video of the song they're playing.",
+        "**Hide and seek:** a new island event. Eight islanders pretend to be fridges, sofas and toilets out in the open. Watch for the ones that wobble, and tag them.",
+        "**Fireworks** over the plaza every evening.",
+        "**Cloudbreak:** real trees and long grass on the floating rocks.",
+        "**Fixed:** a video could play on a screen in the caves right under your feet, where you couldn't see it. Videos also start by themselves more reliably, stay in step for everybody, and tell you why when one won't play."
+    ] },
     { version: "2026.12.362", date: "2026-12-27", title: "Hometown: eight new islands, cannons, and a glider that glides", items: [
         "**The map is more than twice the size:** eight new islands and a handful of tiny ones sit in the sea round the old one, with 16 more homesteads to claim.",
         "**Ember Isle and Shiverfin Shelf:** a live volcano with a lake of lava you can fall into, and a frozen shelf with igloos, a stuck ship and northern lights.",

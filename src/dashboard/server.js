@@ -748,7 +748,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     const squeeze = (buf, enc, quality) => (enc === "br" ? brotliCompressSync(buf, { params: { [zc.BROTLI_PARAM_QUALITY]: quality } }) : gzipSync(buf, { level: Math.min(9, quality) }));
     const CSP =
 "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://cdn.discordapp.com https://cdn.akamai.steamstatic.com https://shared.akamai.steamstatic.com https://cdn.cloudflare.steamstatic.com https://shared.akamai.steamstatic.com https://assets.isthereanydeal.com https://media.discordapp.net https: data:; " +
-        "font-src 'self'; media-src 'self' blob: https:; connect-src 'self' wss://irc-ws.chat.twitch.tv ws://127.0.0.1:* ws://localhost:*; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-src 'self' https://www.youtube-nocookie.com https://w.soundcloud.com https://open.spotify.com; object-src 'self'; frame-ancestors 'none'";
+        "font-src 'self'; media-src 'self' blob: https:; connect-src 'self' wss://irc-ws.chat.twitch.tv ws://127.0.0.1:* ws://localhost:*; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://w.soundcloud.com https://open.spotify.com; object-src 'self'; frame-ancestors 'none'";
     // ---------- public game pages ----------
     // The sitemap only lists a game page by its official address. Library titles differ from the store's (those links just redirect) and
     // some apps have no page at all, so each app is looked up once in the background and the answer is remembered ("-" = no page).
@@ -2561,7 +2561,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         return r.ok ? townParsePlan(r.text) : null;
     } : null;
     const songFor = id => { const n = streamifyApi.npFor(id); return (n?.on && n.playing && n.title && n.artist !== "Live radio" ? n : null) ?? liveNow?.song?.(id) ?? null; };
-    town = attachTown(server, { songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
+    town = attachTown(server, { videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
         onFeat: (id, ref, data) => { if (db.streamifyLink?.(id)) { if (townFeats.size > 2000) townFeats.clear(); townFeats.set(String(id), [...(townFeats.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
 
     return {

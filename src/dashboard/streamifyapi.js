@@ -664,7 +664,9 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
 
     /** Whether a game is on that viewers can play along with from the page. */
     const crowdOn = userId => { const c = crowds.get(String(userId)) ?? crowds.get(userId); return Boolean(c && now() - c.at < 10 * 60_000 && ["boss", "vote", "bingo", "aux", "cup", "sing", "bet"].some(k => c.s[k])); };
-    return { handle, npFor, latestRelease, lyricsForNp, appLogin, crowdOn, readLooks, saveLooks, watchLooks, followStudio };
+    /** The YouTube video of the song somebody's playing, if Streamify knows it. */
+    const videoFor = id => { const c = crowds.get(id); return c && Date.now() - c.at < 90_000 ? c.s?.video?.id ?? null : null; };
+    return { handle, npFor, videoFor, latestRelease, lyricsForNp, appLogin, crowdOn, readLooks, saveLooks, watchLooks, followStudio };
 }
 
 /** A tight policy for our own self-contained pages: only their exact inline script and style may run. */

@@ -1,38 +1,66 @@
 // The big screens and the town radio. A video plays in a frame behind the picture, and the picture has a hole in it
 // exactly where the screen hangs, so people standing in front of it cover it up like they should.
 import * as T from "/activity/three-0.187-full.js";
-import { $, store } from "./kit.js";
+import { $, store, icon } from "./kit.js";
 import { SCREENS } from "./plan.js";
 import { spotY } from "./places.js";
 const W = 1280, H = 720, a = new T.Vector3();
+/** Screens you can own: how wide and tall the picture is, how high its middle hangs, and how far it sits in front of the middle of the thing. */
+const SETS = { tv: [1.7, 0.956, 1.14, 0.045, 13], cinema: [4.4, 2.475, 1.95, 0.075, 34] };
 export function makeScreens(scene, wrap, send) {
   const list = SCREENS.map(([m, x, z, q, up, w, off, lift]) => { const y = spotY(x, z, lift) + up, r = q * Math.PI / 2, h = w * 9 / 16, U = new T.Vector3(-Math.cos(r), 0, Math.sin(r)), N = new T.Vector3(-Math.sin(r), 0, -Math.cos(r)), C = new T.Vector3(x, y, z).addScaledVector(N, m === "stage" ? -off + 0.01 : -off + 0.02), card = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: "#0c0d18" })); card.position.copy(C); card.rotation.y = r + Math.PI; scene.add(card); return { m, C, U, N, w, h, card, O: C.clone().addScaledVector(U, -w / 2).add(new T.Vector3(0, -h / 2, 0)) }; });
   { const back = new T.MeshStandardMaterial({ map: backing(), roughness: 0.6 }); for (const s of list) if (s.m === "bigscreen") { const o = new T.Mesh(new T.PlaneGeometry(s.w, s.h), back); o.position.copy(s.C).addScaledVector(s.N, -0.49); o.rotation.y = s.card.rotation.y + Math.PI; o.receiveShadow = true; scene.add(o); } }
   const idle = poster(), box = $("div", { class: "vid", hidden: true }), radio = new Audio(); radio.preload = "none"; for (const s of list) { s.card.material.map = idle; s.card.material.color.set("#cfd6e6"); s.card.material.needsUpdate = true; } wrap.prepend(box);
-  let tv = null, skew = 0, frame = null, id = null, vol = -1, info = {}, vols = { tv: store.get("tvvol", 0.8), radio: store.get("radiovol", 0.6) }, lastSync = 0, ready = false, station = null, big = false;
-  const say = (func, ...args) => frame?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
-  addEventListener("message", e => { if (!frame || e.source !== frame.contentWindow) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m.event === "onError") return failed(Number(m.info)); if (m.event === "onReady" || m.event === "initialDelivery") ready = true; if (m.info) { Object.assign(info, m.info); if (m.info.duration > 1 && tv?.now && !tv.now.d) { tv.now.d = Math.round(m.info.duration); send({ t: "tv", dur: tv.now.d, id }); } if (m.info.playerState === 0 && tv?.now?.id === id) send({ t: "tv", end: id }); } });
-  /** Only a video its owner has locked to YouTube gets taken off for everybody. Anything else gets another go, then you're told. */
-  let tries = 0; function failed(code) { const bad = id; if ([100, 101, 150].includes(code)) return send({ t: "tv", bad }); if (tries++ < 2) return void setTimeout(() => { if (tv?.now?.id === bad) load(tv.now, where()); }, 1800); say_?.("YouTube won't load the video for you. An ad blocker or a private window can cause that."); }
-  let say_ = null; function load(v, at) { if (v?.id !== id) tries = 0;  frame?.remove(); frame = null; id = v?.id ?? null; info = {}; ready = false; vol = -1; if (!v) { box.hidden = true; return; } frame = $("iframe", { src: `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&controls=0&disablekb=1&fs=0&rel=0&playsinline=1&iv_load_policy=3&enablejsapi=1&start=${Math.max(0, Math.floor(at))}&origin=${encodeURIComponent(location.origin)}`, allow: "autoplay; encrypted-media", referrerpolicy: "strict-origin-when-cross-origin", title: v.title, tabindex: "-1" }); frame.addEventListener("load", () => frame?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")); box.replaceChildren(frame); }
+  let tv = null, skew = 0, frame = null, id = null, vol = -1, info = {}, vols = { tv: store.get("tvvol", 0.8), radio: store.get("radiovol", 0.6) }, lastSync = 0, ready = false, station = null, big = false, sets = [], home = null;
+  let host = 0, born = 0, knock = 0, hush = false, dead = null, away = store.get("tvmini", true), shut = null, stopped = false, was = "";
+  const mini = $("div", { class: "vmini", hidden: true }, $("b", {}), $("button", { type: "button", title: "Watch it full size", "aria-label": "Watch it full size", onclick: () => full_?.() }, icon("tv", 16)), $("button", { type: "button", title: "Hide", "aria-label": "Hide the small screen", onclick: () => { shut = tv?.now?.id ?? null; say_?.("Hidden for this video. The TV button brings it back."); } }, icon("close", 16))); wrap.append(mini);
+  const post = m => frame?.contentWindow?.postMessage(JSON.stringify(m), "*"), say = (func, ...args) => post({ event: "command", func, args });
+  addEventListener("message", e => {
+    if (!frame || e.source !== frame.contentWindow) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m.event === "onError") return failed(Number(m.info)); if (m.event === "onReady" || m.event === "initialDelivery") ready = true;
+    if (m.info && typeof m.info === "object") { Object.assign(info, m.info); if (m.info.playerState === 1) tries = 0; if (m.info.duration > 1 && tv?.now && tv.now.id === id && !tv.now.d) { tv.now.d = Math.round(m.info.duration); send({ t: "tv", dur: tv.now.d, id }); } if (m.info.playerState === 0 && tv?.now?.id === id) send({ t: "tv", end: id }); }
+  });
+  /** The browser only lets it make noise after a click, so the first click turns the sound on. */
+  const wake = () => { if (!hush || !frame) return; hush = false; vol = -1; say("unMute"); say("playVideo"); }; for (const k of ["pointerdown", "keydown"]) addEventListener(k, wake, true);
+  /** Only a video its owner has locked to YouTube gets taken off for everybody. Anything else gets another go from YouTube's other address, then you're told. */
+  let tries = 0; function failed(code) { const bad = id; if ([100, 101, 150].includes(code)) { send({ t: "tv", bad }); dead = bad; load(null); say_?.(code === 100 ? "That video's gone or private." : "Whoever made that video only lets it play on YouTube itself. Try another one."); return; } if (tries++ < 2) { host = 1 - host; return void setTimeout(() => { if (tv?.now?.id === bad) load(tv.now, where()); }, 900); } dead = bad; load(null); say_?.("YouTube won't load for you. An ad blocker or a private window can cause that."); }
+  let say_ = null, full_ = null;
+  function load(v, at) {
+    if (v?.id !== id && v) tries = 0; frame?.remove(); frame = null; id = v?.id ?? null; info = {}; ready = false; vol = -1; hush = false; knock = 0; if (!v) { box.hidden = true; return; } born = performance.now();
+    frame = $("iframe", { src: `https://www.youtube${host ? "" : "-nocookie"}.com/embed/${v.id}?autoplay=1&controls=0&disablekb=1&fs=0&rel=0&playsinline=1&iv_load_policy=3&enablejsapi=1&start=${Math.max(0, Math.floor(at))}&origin=${encodeURIComponent(location.origin)}`, allow: "autoplay; encrypted-media", referrerpolicy: "strict-origin-when-cross-origin", title: v.title, tabindex: "-1" }); box.replaceChildren(frame);
+  }
   const where = () => (tv ? (Date.now() + skew - tv.at) / 1000 : 0);
+  /** Keep knocking until the player answers, get it going if the browser held it back, and keep everybody at the same second. */
+  function mind(dt) {
+    if (!frame) return; const now = performance.now(), age = now - born;
+    if (!ready) { knock -= dt; if (knock <= 0) { knock = 0.35; post({ event: "listening", id: 1, channel: "widget" }); } if (age > 14_000) failed(-1); return; }
+    lastSync += dt; if (lastSync < 2) return; lastSync = 0; const st = info.playerState, t = where(); if (st === 1) { if (info.duration > 0 && info.currentTime !== undefined && Math.abs(info.currentTime - t) > 3.5 && t < info.duration - 1) say("seekTo", t, true); return; } if (st === 3 || st === 0) return;
+    if (age > 3500 && !hush) { hush = true; vol = 0; say("mute"); if (tv?.now) say_?.("Click anywhere to hear the video."); } say("playVideo");
+  }
   return {
-    list, get tv() { return tv; }, get radio() { return station; }, vols, setVol(k, v) { vols[k] = v; store.set(k + "vol", v); vol = -1; }, big(on) { big = on; box.classList.toggle("full", on); if (on) box.style.transform = ""; },
-    set(v) { skew = v.t - Date.now(); const same = tv?.now?.id === v.now?.id && tv?.at === v.at; tv = v; if (!same && (id !== null || v.now)) { if (id !== null || big) load(v.now, where()); } },
+    list, get tv() { return tv; }, get radio() { return station; }, vols, setVol(k, v) { vols[k] = v; store.set(k + "vol", v); vol = -1; }, get mini() { return away; }, setMini(on) { away = on; shut = null; store.set("tvmini", on); }, get state() { return was; },
+    big(on) { big = on; if (on && dead === tv?.now?.id) dead = null; box.classList.toggle("full", on); if (on) box.style.transform = ""; }, onFull(f) { full_ = f; },
+    /** Every TV in a house, as a list that can change while you play. */
+    owned(L) { home = L; },
+    set(v) { skew = v.t - Date.now(); const same = tv?.now?.id === v.now?.id && tv?.at === v.at; tv = v; if (!same) { dead = null; if (shut !== v.now?.id) shut = null; if (id !== null || big) load(v.now, where()); } },
     tune(r) { station = r; if (!r) { radio.pause(); radio.removeAttribute("src"); radio.load(); return; } radio.src = r.url; radio.play().catch(() => {}); },
     /** The hole in the picture, where the frame goes, and how loud everything is. ears: where you are; near: how close to a radio (0 to 1). */
     draw(cam, grade, near, dt) {
-      const p = cam.position; let best = null, bd = 85; for (const s of list) { const d = p.distanceTo(s.C); if (d < bd) { bd = d; best = s; } } const on = Boolean(tv?.now) && (best || big), U = grade; U.hOn.value = 0; if (tv?.now && on && id !== tv.now.id) load(tv.now, where()); if (!on && frame) load(null);
-      for (const s of list) s.card.material.color.set(tv?.now ? "#8f98b0" : "#cfd6e6");
-      if (on && best && !big) {
+      const p = cam.position, now = tv?.now && tv.now.id !== dead ? tv.now : null, U = grade; let best = null, bs = 9, bd = 85;
+      for (const s of list) { const d = p.distanceTo(s.C); if (Math.abs(p.y - s.C.y) > (s.C.y < 0 ? 14 : 45) || (p.x - s.C.x) * s.N.x + (p.z - s.C.z) * s.N.z < 0.1) continue; if (d < 85 && d / s.w < bs) { bs = d / s.w; bd = d; best = s; } }
+      if (now && home) for (const o of home) { const S = SETS[o.k]; if (!S) continue; const d = Math.hypot(o.x - p.x, o.y + S[2] - p.y, o.z - p.z); if (d > S[4] || d / S[0] >= bs) continue; const s = setOf(o, S); if (p.clone().sub(s.C).dot(s.N) < 0.1) continue; bs = d / S[0]; bd = d; best = s; }
+      const small = Boolean(now) && !best && !big && away && shut !== now.id, on = Boolean(now) && (best || big || small) && !stopped; U.hOn.value = 0; if (on && id !== now.id) load(now, where()); if (!on && frame) load(null);
+      for (const s of list) s.card.material.color.set(now ? "#8f98b0" : "#cfd6e6"); const mode = !on ? "" : big ? "big" : best ? "screen" : "mini"; if (mode !== was) { was = mode; box.classList.toggle("small", mode === "mini"); mini.hidden = mode !== "mini"; if (mode === "mini") { box.style.transform = ""; mini.firstChild.textContent = now.title; } }
+      if (mode === "mini" && mini.firstChild.textContent !== now.title) mini.firstChild.textContent = now.title;
+      if (mode === "screen") {
         const V = cam.matrixWorldInverse, o = a.copy(best.O).applyMatrix4(V).clone(), u = best.U.clone().transformDirection(V).multiplyScalar(best.w), v = new T.Vector3(0, 1, 0).transformDirection(V).multiplyScalar(best.h), front = p.clone().sub(best.C).dot(best.N) > 0.1, pts = [[0, 1], [1, 1], [1, 0], [0, 0]].map(([i, j]) => o.clone().addScaledVector(u, i).addScaledVector(v, j)); box.hidden = !front || pts.some(q => q.z > -0.15);
         if (!box.hidden) { U.hOn.value = 1; U.hO.value.copy(o); U.hU.value.copy(u); U.hV.value.copy(v); const w = wrap.clientWidth, h = wrap.clientHeight, s = pts.map(q => { q.applyMatrix4(cam.projectionMatrix); return [(q.x * 0.5 + 0.5) * w, (0.5 - q.y * 0.5) * h]; }); box.style.transform = square(s); }
-      } else if (!big) box.hidden = true; else box.hidden = !tv?.now;
-      const loud = on ? (big ? 1 : Math.max(0, 1 - bd / 80) ** 1.3) * vols.tv : 0, V100 = Math.round(loud * 100); if (frame && ready && Math.abs(V100 - vol) > 1) { vol = V100; say("unMute"); say("setVolume", V100); } lastSync += dt; if (frame && ready && lastSync > 6) { lastSync = 0; const t = where(); if (info.currentTime !== undefined && info.playerState === 1 && Math.abs(info.currentTime + 0 - t) > 3 && t < (tv.now?.d || 1e9)) say("seekTo", t, true); if (info.playerState === 2 || info.playerState === 5 || info.playerState === -1) say("playVideo"); frame.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); }
-      if (station) radio.volume = Math.max(0, Math.min(1, near * vols.radio * (1 - loud * 0.9)));
+      } else box.hidden = !on;
+      const loud = on ? (mode === "big" ? 1 : mode === "mini" ? 0.55 : Math.max(0, 1 - bd / (best.reach ?? 80)) ** 1.3) * vols.tv : 0, V100 = Math.round(loud * 100); if (frame && ready && !hush && Math.abs(V100 - vol) > 1) { vol = V100; say("unMute"); say("setVolume", V100); } mind(dt);
+      if (station) radio.volume = Math.max(0, Math.min(1, near * vols.radio * (1 - Math.min(1, loud * 1.6) * 0.9)));
     },
-    stop() { radio.pause(); load(null); }, tell(f) { say_ = f; }
+    stop() { stopped = true; radio.pause(); load(null); mini.hidden = true; }, tell(f) { say_ = f; }
   };
+  function setOf(o, [w, h, up, off, reach]) { let s = sets.find(q => q.o === o); if (s) return s; const r = o.q * Math.PI / 2, U = new T.Vector3(-Math.cos(r), 0, Math.sin(r)), N = new T.Vector3(-Math.sin(r), 0, -Math.cos(r)), C = new T.Vector3(o.x, o.y + up, o.z).addScaledVector(N, off); s = { o, w, h, U, N, C, reach: reach * 1.5, O: C.clone().addScaledVector(U, -w / 2).add(new T.Vector3(0, -h / 2, 0)) }; sets.push(s); if (sets.length > 40) sets.shift(); return s; }
 }
 /** The turn, tilt and stretch that lays a flat box over four corners. */
 function square(s) {

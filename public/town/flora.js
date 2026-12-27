@@ -1,5 +1,6 @@
 // Everything that grows on the island, and the rocks between it. Trees are clumps of leaf cards lit as if each clump
 // were one soft ball, which is what makes them look full. Near trees get many small cards, far ones a few big ones.
+import { SKY_PLANTS } from "./far.js";
 import * as T from "/activity/three-0.187-full.js";
 import { I, height, rng } from "./land.js";
 import { NOISE, world, lin, drift } from "./ground.js";
@@ -99,6 +100,8 @@ const HITS = { oak: 0.55, pine: 0.42, birch: 0.28, cherry: 0.5, palm: 0.3, cactu
 export function makeThings(bytes, { phone = false, extra = {}, extraMat = null } = {}) {
   const n = I.count, a = new Int16Array(bytes.buffer, bytes.byteOffset, n * 5), g = new T.Group(), all = [], grid = new Map(), hidden = new Set(); const by = {};
   for (let i = 0; i < n; i++) { const k = I.kinds[a[i]], x = a[n + i] / 32, z = a[2 * n + i] / 32, s = a[3 * n + i] / 1000, r = (a[4 * n + i] + 32768) / 65535 * 6.283, o = { i, k, x, z, y: height(x, z), s, r, hit: (HITS[k] ?? 0) * s }; all.push(o); (by[k] ??= []).push(o); if (o.hit) { const q = `${x >> 3},${z >> 3}`; (grid.get(q) ?? grid.set(q, []).get(q)).push(o); } }
+  // what grows on the rocks in the sky
+  SKY_PLANTS.forEach(([k, x, z, y, s], n) => { const o = { i: -1 - n, k, x, z, y, s, r: (n * 1.7) % 6.283, hit: (HITS[k] ?? 0) * s, sky: true }; (by[k] ??= []).push(o); if (o.hit) { const q = `${x >> 3},${z >> 3}`; (grid.get(q) ?? grid.set(q, []).get(q)).push(o); } });
   const lm = drift(leafy()), sm = drift(stoneMat()), kinds = [];
   const add = (k, near, far, mat, list, { reach = 85, end = 1e9, dep = null, col = null, paint = null } = {}) => { const mk = (geo, cap) => { const im = new T.InstancedMesh(geo, mat, Math.max(1, cap)); im.count = 0; im.frustumCulled = false; if (paint) geo.setAttribute("iPaint", new T.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3), 3)); if (dep) im.customDepthMaterial = dep; g.add(im); return im; }; const N = mk(near, Math.min(list.length, 700)), F = far ? mk(far, list.length) : null; N.castShadow = true; N.receiveShadow = true; if (F) F.receiveShadow = false; kinds.push({ k, list, N, F, reach, end, col, paint }); };
   const plant = (k, o = {}) => { const p = new Plant(), q = new Plant(); PLANTS[k](p, false); PLANTS[k](q, true); add(k, p.done(), q.done(), lm, by[k] ?? [], { dep: lm.userData.depth, ...o }); };
@@ -112,8 +115,8 @@ export function makeThings(bytes, { phone = false, extra = {}, extraMat = null }
   /** Sorts what's near from what's far, whenever you've moved a bit. */
   function near(x, z, force = false) { if (!force && last && Math.hypot(x - last[0], z - last[1]) < 9) return; last = [x, z]; for (const K of kinds) { K.N.count = 0; if (K.F) K.F.count = 0; for (const o of K.list) { if (hidden.has(o.i)) continue; const d = Math.hypot(o.x - x, o.z - z); if (d > K.end) continue; if ((d < K.reach || !K.F) && K.N.count < K.N.instanceMatrix.count) put(K.N, o, K.col, K.paint); else if (K.F) put(K.F, o, K.col, K.paint); } for (const im of [K.N, K.F]) if (im) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; if (K.paint) im.geometry.attributes.iPaint.needsUpdate = true; im.visible = im.count > 0; } } }
   /** Trunks and rocks in the way at a spot. */
-  const hit = (x, z, r, y) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of grid.get(`${(x >> 3) + i},${(z >> 3) + j}`) ?? []) { if (hidden.has(o.i)) continue; const d = Math.hypot(o.x - x, o.z - z); if (d < o.hit + r && y < o.y + (["boulder", "redrock"].includes(o.k) ? o.s * 1.25 : o.k === "rock" ? o.s * 0.45 : o.k === "stump" ? 0.6 : 5)) return o; } return null; };
+  const hit = (x, z, r, y) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of grid.get(`${(x >> 3) + i},${(z >> 3) + j}`) ?? []) { if (hidden.has(o.i)) continue; const d = Math.hypot(o.x - x, o.z - z); if (d < o.hit + r && !(o.sky && y < o.y - 4) && y < o.y + (["boulder", "redrock"].includes(o.k) ? o.s * 1.25 : o.k === "rock" ? o.s * 0.45 : o.k === "stump" ? 0.6 : 5)) return o; } return null; };
   /** What stands within reach of a pickaxe. */
-  const close = (x, z) => { const L = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of grid.get(`${(x >> 3) + i},${(z >> 3) + j}`) ?? []) if (!hidden.has(o.i)) L.push(o); return L; };
+  const close = (x, z) => { const L = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of grid.get(`${(x >> 3) + i},${(z >> 3) + j}`) ?? []) if (!hidden.has(o.i) && !o.sky) L.push(o); return L; };
   return { g, near, hit, all, close, hide(test) { for (const o of all) if (test(o)) hidden.add(o.i); last = null; }, fell(i) { hidden.add(i); last = null; }, back(i) { hidden.delete(i); last = null; }, hideOver(d) { let n = 0; for (const o of close(d[0], d[2])) if (Math.hypot(o.x - d[0], o.z - d[2]) < d[3] * 0.8 && Math.abs(o.y - d[1]) < d[3] + 0.6) { hidden.add(o.i); n++; } if (n) last = null; } };
 }

@@ -95,6 +95,7 @@ export const QUESTS = [
     { id: "king", npc: "biscuit", title: "Help bring down King Goob", goal: 1, stat: "kings", pay: 120 },
     { id: "decor10", npc: "juniper", title: "Put 10 pieces of furniture in your place", goal: 10, stat: "decor", pay: 90 },
     { id: "like5", npc: "maple", title: "Like 5 of your neighbors' homesteads", goal: 5, stat: "visits", pay: 40 },
+    { id: "tags5", npc: "juniper", title: "Tag 5 islanders playing hide and seek", goal: 5, stat: "tags", pay: 60 },
     { id: "cannon1", npc: "maple", title: "Fire yourself out of a cannon", goal: 1, stat: "cannon", pay: 40 },
     { id: "furnace", npc: "cole", title: "Put out The Furnace", goal: 1, stat: "furnace", pay: 350 },
     { id: "magma10", npc: "cole", title: "Beat 10 magma goobs", goal: 10, stat: "mob_magma", pay: 90 },
@@ -176,7 +177,7 @@ const plain = s => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replac
 
 export const BUILD_COST = 60, BUILD_DAILY = 12, BUILD_GAP_MS = 45_000;
 
-export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null }) {
+export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null, videoOf = () => null }) {
     const towns = new Map(); // guild id -> live town
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
@@ -587,7 +588,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
 
     // ----- the big screen and the radio: the same for everyone in town -----
     const tvView = T => ({ now: T.tv.list[0] ?? null, at: T.tv.at, next: T.tv.list.slice(1), t: Date.now() });
-    function tvNext(T) { T.tv.list.shift(); T.tv.at = Date.now(); T.tv.skip = new Set(); emit(T, { e: "tv", tv: tvView(T) }); }
+    function tvNext(T) { T.tv.list.shift(); T.tv.at = Date.now(); T.tv.skip = new Set(); T.tv.cant = null; emit(T, { e: "tv", tv: tvView(T) }); }
 
     // ----- the logo coin: one on every island, in the same secret spot, and only the first to touch it wins -----
     const coinNow = () => meta("towncoin", null);
@@ -676,17 +677,18 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "v": { const r = T.rides[n("id")]; if (!r || r.by !== p.id) return true; const q = ["x", "y", "z", "yaw", "p", "r"].map(n); if (!q.every(Number.isFinite)) return true; [r.x, r.y, r.z, r.yaw, r.p, r.r] = [Math.max(-900, Math.min(900, q[0])), Math.max(-40, Math.min(300, q[1])), Math.max(-900, Math.min(900, q[2])), q[3], q[4], q[5]]; r.moved = true; return true; }
             case "board": p.board = Boolean(d.on) && B.items.board > 0; emit(T, { e: "board", id: p.id, on: p.board }); return true;
             case "tv": {
+                if (d.mine) { d.add = videoOf(p.id); if (!d.add) return send(p, { t: "toast", text: "Streamify hasn't told us which video that is. Paste its link instead." }), true; }
                 if (d.add) {
                     const id = String(d.add); if (!/^[A-Za-z0-9_-]{11}$/.test(id) || slow("lTv", 1500)) return true;
                     if (T.tv.list.length >= 25 || T.tv.list.filter(v => v.by === p.id).length >= 5) return send(p, { t: "toast", text: "The line's full. Let a few play first." }), true;
                     // YouTube says what it's called, and whether it may play outside its own site
-                    fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { signal: AbortSignal.timeout(6000) }).then(async r => { if (!r.ok) throw new Error(String(r.status)); return plain((await r.json()).title).slice(0, 90); }).then(title => {
+                    fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { signal: AbortSignal.timeout(6000) }).then(async r => { if ([400, 401, 403, 404].includes(r.status)) throw new Error("no"); if (!r.ok) return ""; return plain((await r.json()).title).slice(0, 90); }).catch(e => { if (e.message === "no") throw e; return ""; }).then(title => {
                         if (T.players.get(p.id) !== p) return; T.tv.list.push({ id, title: title || "A video", by: p.id, name: p.name, d: 0 }); if (T.tv.list.length === 1) { T.tv.at = Date.now(); T.tv.skip = new Set(); } emit(T, { e: "tv", tv: tvView(T), say: `${p.name} put on ${title || "a video"}` }); progress(T, p, "video", 1, true);
                     }).catch(() => send(p, { t: "toast", text: "That video can't be played here. Try another link." }));
                 }
                 else if (d.dur) { const v = T.tv.list[0]; if (v && v.id === d.id && !v.d) v.d = Math.max(5, Math.min(6 * 3600, Math.round(Number(d.dur)) || 0)); }
                 else if (d.end) { const v = T.tv.list[0]; if (v && v.id === d.end && now - T.tv.at > Math.max(4000, (v.d || 20) * 1000 - 6000)) tvNext(T); }
-                else if (d.bad) { const v = T.tv.list[0]; if (v && v.id === d.bad && now - T.tv.at < 20_000 && v.by === p.id) { send(p, { t: "toast", text: "That video can't be played outside YouTube. Try another one." }); tvNext(T); } }
+                else if (d.bad) { const v = T.tv.list[0]; if (!v || v.id !== d.bad) return true; (T.tv.cant ??= new Set()).add(p.id); if (v.by === p.id || T.tv.cant.size >= Math.ceil(T.players.size / 2)) tvNext(T); }
                 else if (d.skip) { const v = T.tv.list[0]; if (!v) return true; (T.tv.skip ??= new Set()).add(p.id); const need = Math.ceil(T.players.size / 2); if (v.by === p.id || T.tv.skip.size >= need) tvNext(T); else emit(T, { e: "say", text: `${p.name} wants to skip this one (${T.tv.skip.size} of ${need})` }); }
                 return true; }
             case "radio": { if (slow("lRadio", 900)) return true; const i = n("i"); T.radio = stations[i] ? { i, name: stations[i].name, url: stations[i].url, by: p.name } : null; emit(T, { e: "radio", radio: T.radio }); return true; }
