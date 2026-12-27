@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.367", date: "2026-12-27", title: "New signs around Hometown, and a small ad now and then", items: [
+        "The billboards, posters and notice boards on the island have new artwork, and they take turns showing it",
+        "Now and then a small window in the corner of Hometown, the Arcade, Game Junkies or the website tells you about something else we make. Close it and it leaves you alone for an hour",
+        "Supporters don't see the corner window at all"
+    ] },
     { version: "2026.12.366", date: "2026-12-27", title: "Hometown: staff can flood the island, every screen has its own videos", items: [
         "Island staff have a **Pranks** page: floods, lava, tornadoes, meteors, moon gravity, disco, raining furniture and more. They all wear off by themselves, and one button puts everything back",
         "Staff can also launch people, make them giant or tiny, or turn them into furniture, and let vehicles and monsters loose",

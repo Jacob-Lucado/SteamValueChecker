@@ -770,3 +770,6 @@ async function send(value) {
 }
 
 boot();
+
+// A little ad now and then while you're in the lobby or looking at the results, never during a game. Not inside Discord.
+if (!/discordsays\.com$/.test(location.hostname)) import("/ads/box.js").then(m => m.makeAds({ place: "arcade", embeds: false, busy: () => !["lobby", "results"].includes(view?.phase) })).catch(() => {});

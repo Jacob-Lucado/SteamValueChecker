@@ -2514,3 +2514,4 @@ window.SVC_SITE = envIn => {
   }
 };
 window.SVC_SITE(); // the normal page starts its own copy; every LucadoOS window then starts one more of its own
+if (document.documentElement.dataset.mode !== "admin" && window.top === window && !window.Capacitor) import("/ads/box.js").then(m => m.makeAds({ place: "site", busy: () => Boolean(document.querySelector("dialog[open], .lc-panel:not([hidden]), .wiz")) || /^(input|textarea)$/i.test(document.activeElement?.tagName ?? "") })).catch(() => {});

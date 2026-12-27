@@ -8,7 +8,7 @@ export function screenOf(key) {
   if (key === PLAZA) return { key, x: SCREENS[0][1], z: SCREENS[0][2], plaza: true }; const s = /^s([1-9])$/.exec(key ?? ""); if (s && SCREENS[s[1]]) return { key, x: SCREENS[s[1]][1], z: SCREENS[s[1]][2] };
   const o = /^o(-?\d{1,3})_(-?\d{1,3})$/.exec(key ?? ""); return o ? { key, x: Number(o[1]), z: Number(o[2]), own: true } : null;
 }
-export function makeTv({ send, emit, rank, videoOf = () => null, progress = () => {}, fetcher = fetch }) {
+export function makeTv({ send, emit, rank, videoOf = () => null, progress = () => {}, clip = () => null, fetcher = fetch }) {
   const fresh = () => ({ list: [], at: 0, skip: new Set(), cant: null }), all = T => (T.tvs ??= new Map()), chan = (T, key) => (key === "cast" ? T.cast : all(T).get(key)) ?? null;
   const show = c => ({ now: c.list[0] ?? null, at: c.at, next: c.list.slice(1) }), view = T => ({ t: Date.now(), cast: T.cast ? show(T.cast) : null, ch: Object.fromEntries([...all(T)].filter(([, c]) => c.list.length).map(([k, c]) => [k, show(c)])) });
   const tell = (T, say) => emit(T, { e: "tv", tv: view(T), ...(say ? { say } : {}) });
@@ -16,7 +16,7 @@ export function makeTv({ send, emit, rank, videoOf = () => null, progress = () =
   const may = (T, p, key) => rank(T, p) > 0 || Boolean(key === PLAZA ? T.rules.plaza : T.rules.tv);
   /** The next one in line. When a video for every screen ends, each screen picks up where it was. */
   function next(T, key) {
-    const c = chan(T, key); if (!c) return; c.list.shift(); Object.assign(c, { at: Date.now(), skip: new Set(), cant: null });
+    const c = chan(T, key); if (!c) return; const was = c.list.shift(), ad = c.list.length && !was?.ad ? clip(c) : null; if (ad) c.list.unshift(ad); Object.assign(c, { at: Date.now(), skip: new Set(), cant: null });
     if (!c.list.length) { if (key === "cast") { T.cast = null; for (const q of all(T).values()) q.at = Date.now() - (q.held ?? 0); } else all(T).delete(key); } tell(T);
   }
   function put(T, key, v, first = false) {

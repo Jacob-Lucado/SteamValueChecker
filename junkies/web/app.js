@@ -747,3 +747,4 @@
     if (S.me.signedIn && S.me.steam ? !S.me.steam.synced || linked : false) { toast("Reading your Steam library. Give it a moment."); try { await api("/api/steam/sync", {}); shelfHit = null; await boot(); toast("Your shelves are ready."); if (!document.querySelector("dialog")) route(); } catch (e) { fail(e); } }
   })();
 })();
+import("/ads/box.js").then(m => m.makeAds({ place: "junkies", busy: () => Boolean(document.querySelector("dialog[open]")) || /^(input|textarea)$/i.test(document.activeElement?.tagName ?? "") })).catch(() => {});

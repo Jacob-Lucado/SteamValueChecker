@@ -8,6 +8,8 @@ import { randomBytes, createHash } from "node:crypto";
 import { indexNowKey } from "../indexnow.js";
 import { PAGE_SEO } from "../pageseo.js";
 import { createAdminGiveawayRoutes } from "./admingiveaways.js";
+import { createAdRoutes, googleCsp } from "./adroutes.js";
+import { makeAds } from "../ads.js";
 import { createLiveRoutes } from "./liveroutes.js";
 import { SEO_PAGES, seoSlugs, seoIsLive, renderSeoPage } from "../seopages.js";
 import { pickDeals } from "../weeklydeals.js";
@@ -431,6 +433,7 @@ const FILES = {
     "/admin": ["admin.html", "text/html; charset=utf-8"],
     "/adminradio.js": ["adminradio.js", "text/javascript; charset=utf-8"],
     "/adminchat.js": ["adminchat.js", "text/javascript; charset=utf-8"],
+    "/adminads.js": ["adminads.js", "text/javascript; charset=utf-8"],
     "/admingiveaways.js": ["admingiveaways.js", "text/javascript; charset=utf-8"],
     "/ticketcard.js": ["ticketcard.js", "text/javascript; charset=utf-8"],
     "/adminhelp.js": ["adminhelp.js", "text/javascript; charset=utf-8"],
@@ -480,6 +483,7 @@ const FILES = {
 // The Creator Studio's drawing engine and fonts, served from the site so the page needs nothing from elsewhere.
 // Hometown: every script and style in its folder, and the baked island (kept compressed, sent as it is)
 for (const f of readdirSync(join(PUBLIC_DIR, "town"))) if (/^[a-z]+\.(js|css|html)$/.test(f)) FILES[`/town/${f}`] = [`town/${f}`, f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".css") ? "text/css; charset=utf-8" : "text/html; charset=utf-8"];
+for (const f of readdirSync(join(PUBLIC_DIR, "ads"))) FILES[`/ads/${f}`] = [`ads/${f}`, f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".css") ? "text/css; charset=utf-8" : "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/chars"))) FILES[`/town/chars/${f}`] = [`town/chars/${f}`, "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/world"))) if (f.endsWith(".json")) FILES[`/town/world/${f}`] = [`town/world/${f}`, "application/json; charset=utf-8"];
 FILES["/studio/fabric.min.js"] = ["studio/fabric.min.js", "text/javascript; charset=utf-8"];
@@ -790,6 +794,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         widgets.set(appid, { at: Date.now(), data });
         return data;
     }
+    let googleOn = () => false; // set once the ads are up
     const send = (res, status, body, headers = {}) => {
         const type = String(headers["Content-Type"] ?? "");
         // Someone opened a dead link in their browser: show the site's own "not here" page instead of a line of plain text.
@@ -812,7 +817,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             ...(origin.startsWith("https://") ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
             // The data and sign-in endpoints never belong in a search result, even if something links to them.
             ...(/^\/(api|auth)\//.test(path) || /^\/(admin|music|overlay|streamcard|giveawayoverlay|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|alerts|requestalerts|scene|chatkit|credits|camframe|gamecard|chatgame|breakroom|chattags|upnext|scan|wall|board|voicecrew|queueboard)(\.css|\.js)?(\?|$)/.test(path) || onAdminHost(res.req) || onMusicHost(res.req) ? { "X-Robots-Tag": "noindex, nofollow" } : {}),
-            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|gamecard|chatgame|breakroom|chattags|upnext|scan|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP,
+            "Content-Security-Policy": /^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|gamecard|chatgame|breakroom|chattags|upnext|scan|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : type.startsWith("text/html") && googleOn() && !/^\/(town|activity|admin|junkies|streamify-help|music)/.test(path) && !onAdminHost(res.req) && !onMusicHost(res.req) ? googleCsp(CSP) : CSP,
             ...(/^\/(overlay|giveawayoverlay|ov|visualizer|pet|lyrics|hype|vote|crowdstage|videoscreen|requestalerts|scene|credits|camframe|gamecard|chatgame|breakroom|chattags|upnext|scan|wall|board|voicecrew|queueboard)(\?|$)/.test(path) || ownFrame ? { "X-Frame-Options": "SAMEORIGIN" } : {}),
             // The terms and privacy PDFs are shown in a frame on our own pages, so they may be framed by us and by no one else.
             ...(/^\/[a-z-]+\.pdf(\?|$)/.test(path) ? { "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'", "Content-Disposition": "inline" } : {}),
@@ -1144,6 +1149,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { kind: "video", mime: "video/webm", ext: "webm" };
         return null;
     }
+    const ads = makeAds({ db, now, log }), adRoutes = createAdRoutes({ ads, dir: joinPath(dirnameOf(mediaDir), "ads"), session, softSession, isOwner, isSupporter: id => isSupporter(db, id), sniff: sniffMedia, limiter: o => createLimiter({ ...o, now }), clientIp, origins: [origin, adminOrigin] }); googleOn = () => { const g = ads.rules().google; return g.on && Boolean(g.slot); }; setInterval(() => { try { ads.tick(); } catch (e) { log("ads", e); } }, 15_000).unref?.();
     const mediaPath = m => joinPath(mediaDir, `${m.id}.${m.ext}`);
     const dropFiles = list => { for (const m of list) { try { unlinkSync(mediaPath(m)); } catch { /* already gone */ } try { db.dropStaffMedia(m.id); } catch { /* best effort */ } } };
     const chatTyping = new Map(); // room -> Map(person key -> when they last typed)
@@ -1394,6 +1400,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         ...indieRoutes,
         ...socialRoutes,
         ...junkies.routes,
+        ...adRoutes.routes,
         ...serverRoutes,
         ...streamRoutes,
         ...musicRoutes,
@@ -1978,6 +1985,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
                 return send(res, ok ? 200 : 503, JSON.stringify({ ok, database: dbOk, discord }), { "Content-Type": "application/json", "Cache-Control": "no-store" });
             }
             if (shortLinks.handle(req, res, url)) return; // /s/CODE, or anything on the short domain
+            if ((url.pathname === "/ads.txt" || /^\/ads\/(go|m|frame)\//.test(url.pathname)) && await adRoutes.raw(req, res, url, send)) return;
             // Hometown: the town page itself, and what it needs to know before it connects
             if (req.method === "GET" && /^\/(town\/)?global\/?$/.test(url.pathname)) return send(res, 302, "", { Location: `/town/${GLOBAL_ISLAND}` });
             if (req.method === "GET" && /^\/town(\/\d{5,25})?\/?$/.test(url.pathname)) return await serveFile(res, "/town/index.html");
@@ -2248,6 +2256,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
                 if (req.headers["x-requested-with"] !== "dashboard" || (req.headers.origin && req.headers.origin !== origin && req.headers.origin !== adminOrigin)) throw new HttpError(403, "Request blocked.");
                 return json(res, 200, await liveRaw[key](req, res, url));
             }
+            if (url.pathname === "/api/admin/ads/upload" && await adRoutes.raw(req, res, url, send)) return;
             if (key === "POST /api/admin/chat/upload") {
                 const s = chatSession(req); const me = chatMe(s);
                 if (req.headers["x-requested-with"] !== "dashboard" || (req.headers.origin && req.headers.origin !== origin && req.headers.origin !== adminOrigin)) throw new HttpError(403, "Request blocked.");
@@ -2563,7 +2572,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         return r.ok ? townParsePlan(r.text) : null;
     } : null;
     const songFor = id => { const n = streamifyApi.npFor(id); return (n?.on && n.playing && n.title && n.artist !== "Live radio" ? n : null) ?? liveNow?.song?.(id) ?? null; };
-    town = attachTown(server, { videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
+    town = attachTown(server, { ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
         onFeat: (id, ref, data) => { if (db.streamifyLink?.(id)) { if (townFeats.size > 2000) townFeats.clear(); townFeats.set(String(id), [...(townFeats.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
 
     return {
