@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.381", date: "2026-12-27", title: "Hometown: wildlings", items: [
+        "**Fifteen kinds of wildling** now live all over the island. Some run, some mind their own business, and some don't want you there",
+        "**Make friends with them:** wear one down, hold a friend bubble and throw it. You start with six, and can craft or buy more",
+        "**They fight beside you,** level up as you play, and each has a big move of its own. Fire beats leaf, water beats fire, and so on",
+        "**Put them to work at home.** They water and pick your crops, dig up stone, make coal and find crystals, even while you're away",
+        "One in fifty turns up in a rare color, and there's only ever one Solstag on the island",
+        "Press the period key for your team, the key under Escape to send one out, and Alt for its big move"
+    ] },
     { version: "2026.12.380", date: "2026-12-27", title: "Hometown: pick who you are, then jump when you like", items: [
         "**Pick your character first.** The ride only picks you up once you're ready",
         "**You decide when to jump.** The ride carries you right across the map, and only puts you out at the far edge",

@@ -24,6 +24,7 @@ import { isHidden } from "./hidden.js";
 import { makeTv } from "./towntv.js";
 import { VEHICLES, afloat, PAINT } from "../public/town/garage.js";
 import { makeCraft } from "./towncraft.js";
+import { makeWild } from "./townwild.js";
 import { across, over, shipFor } from "../public/town/skylist.js";
 import { makeMarket } from "./townmarket.js";
 import { makeTables } from "./towntables.js";
@@ -88,6 +89,10 @@ export const QUESTS = [
     { id: "armor2", npc: "pip", title: "Wear iron armor or better", goal: 2, stat: "armor", pay: 150 },
     { id: "charm1", npc: "moss", title: "Put a charm on something at the Forgotten Ruins", goal: 1, stat: "charms", pay: 200 },
     { id: "recipes20", npc: "pip", title: "Make 20 different things", goal: 20, stat: "recipes", pay: 300 },
+    { id: "wild1", npc: "fern", title: "Make friends with a wildling", goal: 1, stat: "caught", pay: 60 },
+    { id: "wild5", npc: "fern", title: "Make friends with 5 kinds of wildling", goal: 5, stat: "wilds", pay: 150 },
+    { id: "wildhome", npc: "fern", title: "Put a wildling to work at home", goal: 1, stat: "wildjobs", pay: 80 },
+    { id: "wild15", npc: "fern", title: "Make friends with all 15 kinds", goal: 15, stat: "wilds", pay: 600 },
     { id: "relics8", npc: "moss", title: "Dig up 8 different relics", goal: 8, stat: "relics", pay: 250 },
     { id: "fort", npc: "pip", title: "Put up 20 fort pieces", goal: 20, stat: "pieces", pay: 60 },
     { id: "mob1", npc: "biscuit", title: "Beat your first monster", goal: 1, stat: "mobs", pay: 40 },
@@ -221,7 +226,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 if (d?.plots) Object.assign(T, { plots: d.plots, owners: d.owners ?? {}, people: d.people ?? {}, boards: d.boards ?? {}, digs: d.digs ?? [], torches: d.torches ?? [], benches: d.benches ?? [], staff: d.staff, bans: d.bans, mutes: d.mutes, reports: d.reports, logs: d.logs, rules: d.rules });
             } catch { /* a brand new town */ }
             staff.fresh(T); wake(T); T.timer = setInterval(() => tick(T), TICK_MS); T.slow = setInterval(() => tidy(T), 20_000);
-            T.grower = setInterval(() => grow(T), 4000);
+            T.grower = setInterval(() => { grow(T); if ((T.farmed = (T.farmed ?? 0) + 1) % 4 === 0) wild.farm(T); }, 4000);
             T.saver = setInterval(() => save(T), SAVE_MS);
             T.crate = crateOf(gid); T.boss = bossOfTown(gid); T.crater = setInterval(() => { syncCrate(T); syncBoss(T); }, 8000);
             return T;
@@ -320,7 +325,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
 
     const send = (p, m) => { try { if (p.sock.readyState === 1) p.sock.send(JSON.stringify(m)); } catch { /* gone */ } };
     const emit = (T, m, except = null) => { const s = JSON.stringify(m); for (const p of T.players.values()) if (p !== except) { try { if (p.sock.readyState === 1) p.sock.send(s); } catch { /* gone */ } } };
-    const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, dim: p.dim ?? 0, held: p.held, board: p.board, lv: p.lv ?? 1, bd: p.bot ? [] : badges.shown(p.id, T.gid), pn: p.bot ? null : market.nameOf(T, p), song: p.song ?? null, bot: p.bot ? 1 : 0, vc: p.mic ? { on: true, mute: p.mute || Boolean(staff.muted(T, p.id)) } : null, r: p.bot || p.ghost ? 0 : staff.rank(T, p), trick: p.trick ?? null });
+    const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, dim: p.dim ?? 0, held: p.held, board: p.board, lv: p.lv ?? 1, bd: p.bot ? [] : badges.shown(p.id, T.gid), pn: p.bot ? null : market.nameOf(T, p), w: p.bot ? null : wild.cardOf(T, p), song: p.song ?? null, bot: p.bot ? 1 : 0, vc: p.mic ? { on: true, mute: p.mute || Boolean(staff.muted(T, p.id)) } : null, r: p.bot || p.ghost ? 0 : staff.rank(T, p), trick: p.trick ?? null });
 
     // ----- quests -----
     function person(T, uid) {
@@ -586,7 +591,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     function leaveRide(T, p) { for (const r of T.rides) if (r.by === p.id || r.with === p.id) { if (r.by === p.id) { r.by = r.with; r.with = null; } else r.with = null; r.left = Date.now(); emit(T, { e: "ride", r: rideView(r) }); } }
 
     // ----- monsters: they live in dens and wake up when somebody's near -----
-    const foes = makeFoes({ market: () => market, emit, send, hurt: (...a) => hurt(...a), hitPiece: (...a) => hitPiece(...a), floorAt: (x, z, top) => (top > 300 ? floorAt(x, z, top) : Math.max(floorAt(x, z, top), groundAt(x, z, top - 0.58))), nightAt: now => nightAt(hourAt(now)), give: (...a) => give(...a), addCredits, progress, modes: () => modes }), { wake, spawn, hurtMob } = foes;
+    const foes = makeFoes({ market: () => market, wild: () => wild, emit, send, hurt: (...a) => hurt(...a), hitPiece: (...a) => hitPiece(...a), floorAt: (x, z, top) => (top > 300 ? floorAt(x, z, top) : Math.max(floorAt(x, z, top), groundAt(x, z, top - 0.58))), nightAt: now => nightAt(hourAt(now)), give: (...a) => give(...a), addCredits, progress, modes: () => modes }), { wake, spawn, hurtMob } = foes;
     /** Through the gate, or back out of it. */
     function flip(T, p, d) { if ((p.dim ?? 0) === d) return; p.dim = d; p.dimAt = Date.now(); p.guard = 0; leaveRide(T, p); emit(T, { e: "dim", id: p.id, d }); if (d) progress(T, p, "gate", 1, true); }
 
@@ -757,6 +762,9 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     ads?.onPlay(({ ad, raw, where, screens }) => { if (where !== "all" && where !== "town") return; for (const T of towns.values()) { if (screens && (raw.kind === "youtube" || raw.kind === "video")) { tv.cast(T, adClip(raw)); continue; } for (const o of T.players.values()) if (!noAds(o.id)) send(o, { t: "ad", ad }); } });
     const tv = makeTv({ send, emit, rank: (T, p) => staff.rank(T, p), videoOf, progress, clip });
     const market = makeMarket({ emit, send, person, credits, addCredits, give, bagOf, bagView, tell, progress, plain: s => (foul(plain(s)) ? "" : plain(s)), hurtMob: (...a) => hurtMob(...a) });
+    /** The help at home: waters what's dry, picks what's ripe and plants it again. */
+    function tend(T, slot, P, water_, pick) { const own = T.people[P.owner], p = T.players.get(P.owner); for (const [key, c] of Object.entries(P.crops)) { if (water_ > 0 && c.st < 3 && !c.w) { c.w = Date.now(); water_--; T.dirty = true; emit(T, { e: "crop", slot, k: key, crop: cropView(c) }); } else if (pick > 0 && c.st >= 3) { own.basket ??= {}; if (Object.values(own.basket).reduce((n, v) => n + v, 0) >= BASKET_MAX) { pick = 0; continue; } pick--; own.basket[c.c] = (own.basket[c.c] ?? 0) + 1; P.crops[key] = { c: c.c, st: 0, w: Date.now() }; T.dirty = true; emit(T, { e: "crop", slot, k: key, crop: cropView(P.crops[key]) }); if (p) send(p, { t: "harvested", c: c.c, basket: own.basket, by: "wild" }); } } }
+    const wild = makeWild({ emit, send, person, give, bagOf, bagView, progress, plain: s => (foul(plain(s)) ? "" : plain(s)), plotOf, hurtMob: (...a) => hurtMob(...a), addXp: (T, p, n) => modes.addXp(T, p, n), crops: tend });
     const craft = makeCraft({ emit, send, person, bagOf, bagView, addCredits, progress, hurtMob: (...a) => hurtMob(...a), tell, plotOf });
     const tables = makeTables({ emit, send, person, addCredits, progress, onWin(T, p, k) { if (!p) return; progress(T, p, `win_${k}`); if (!["bull", "bowl100"].includes(k)) modes.addXp(T, p, 40); } });
     const badges = makeBadges({ db, credits, addCredits, send, emit, ownerId, isSupporter, main: GLOBAL });
@@ -769,7 +777,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         if (!T.players.size) return;
         const now = Date.now(), dt = Math.min(0.25, (now - (T.last ?? now - TICK_MS)) / 1000); T.last = now; T.beat = (T.beat ?? 0) + 1;
         for (const p of T.players.values()) { if (now - p.seen > 30_000) { try { p.sock.close(4001, "idle"); } catch { /* fine */ } } if (!p.dead && p.hp < G.HP && now - p.hurt > G.REGEN_AFTER && T.beat % 12 === 0) { p.hp = Math.min(G.HP, p.hp + 4); tell(T, p); } }
-        staff.tick(T, now); foes.step(T, now, dt); if (T.beat % 2) tables.step(T, now); market.step(T, now); if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
+        staff.tick(T, now); foes.step(T, now, dt); if (T.beat % 2) tables.step(T, now); market.step(T, now); if (T.beat % 4 === 2) wild.step(T, now); if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
         const people = [...T.players.values(), ...modes.bots(T)].filter(p => !p.ghost).map(p => [p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held, p.dim ?? 0]), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
         for (const p of T.players.values()) { const m = T.beat % 2 ? null : foes.view(T, p, nightAt(hourAt(now))); send(p, { t: "s", p: people, ...(moved.length ? { v: moved } : {}), ...(m ? { m } : {}) }); }
     }
@@ -796,7 +804,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 crate: T.crate, boss: T.boss, quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, garden: { list: CROPS, basket: P.basket ?? {}, basketMax: BASKET_MAX, now: now0 }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
                 digs: T.digs.map(q => q.slice(0, 4)), torches: T.torches, pieces: [...T.pieces.values()].map(pieceView), cut: [...T.cut.keys()], rides: T.rides.map(q => (q.gone ? null : rideView(q))), ads: ads ? { ...ads.pace(), ads: noAds(p.id) ? [] : ads.at("town"), signs: ads.signs(), swap: ads.rules().signs } : null, tv: tv.view(T), radio: T.radio, map: P.map ?? null, stations: stations.map(q => [q.name, q.genre, q.url]), ores: ORES, bag: bagView(P), stars, pearls: pearlsFor(dayOf()), got: { pearls: P.pd === dayOf() ? P.pg ?? [] : [], stars: P.sd === dayOf() ? P.sg ?? [] : [], cards: P.cards ?? [], places: P.places ?? [], critters: P.critters ?? {}, chests: P.chests ?? {}, caves: P.caves ?? [] }, more });
             emit(T, { e: "join", ...card(T, p) }, p);
-            staff.hi(T, p); badges.check(T, p, P.stats, null, true); badges.tell(T, p); market.show(T, p); craft.hello(T, p); { const L = tables.hello(T); if (L.length) send(p, { t: "tables", L }); } if (T.rules.hello) send(p, { t: "told", title: info.name ?? "Hometown", text: T.rules.hello, soft: 1 }); else if (gid === GLOBAL && !P.told) { P.told = 1; send(p, { t: "told", title: "Welcome to the Global island", text: "Anyone can be here, so keep it friendly: no slurs, no harassment, no advertising. If somebody's being a problem, press the people button at the top and report them.", soft: 1 }); }
+            staff.hi(T, p); badges.check(T, p, P.stats, null, true); badges.tell(T, p); market.show(T, p); craft.hello(T, p); wild.hello(T, p); { const L = tables.hello(T); if (L.length) send(p, { t: "tables", L }); } if (T.rules.hello) send(p, { t: "told", title: info.name ?? "Hometown", text: T.rules.hello, soft: 1 }); else if (gid === GLOBAL && !P.told) { P.told = 1; send(p, { t: "told", title: "Welcome to the Global island", text: "Anyone can be here, so keep it friendly: no slurs, no harassment, no advertising. If somebody's being a problem, press the people button at the top and report them.", soft: 1 }); }
             daily(T, p);
 
             ws.on("message", (raw, bin) => {
@@ -835,6 +843,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     p.lastChat = now; T.said.push([now, p.id, p.name, say]); if (T.said.length > 120) T.said.shift(); emit(T, { e: "chat", id: p.id, name: p.name, text: say, r: p.ghost ? 0 : staff.rank(T, p) }); progress(T, p, "chat"); return;
                 }
                 if (d.t === "shop" || d.t === "pal" || d.t === "shift") { if (now - (p.lastShop ?? 0) < 50) return; p.lastShop = now; return market.act(T, p, d); }
+                if (["wild", "bubble", "wmove"].includes(d.t)) { if (now - (p.lastWild ?? 0) < 80) return; p.lastWild = now; return wild.act(T, p, d); }
                 if (["make", "cook", "charm", "bench", "unbench", "launch"].includes(d.t)) { if (now - (p.lastMake ?? 0) < 90) return; p.lastMake = now; return craft.act(T, p, { ...d, staff: staff.rank(T, p) >= 2 }); }
                 if (d.t === "myride") return myRide(T, p, d);
                 if (d.t === "table") { if (now - (p.lastTable ?? 0) < 60) return; p.lastTable = now; return tables.act(T, p, d); }

@@ -1,5 +1,6 @@
 // Fighting, gathering and crafting: every number both sides need. The server decides who got hurt, from this list.
 import { FAR_CHESTS, FAR_CARDS, FAR_DENS } from "./far.js";
+import { WILDS, HOMES, mobId } from "./wild.js";
 export const MATS = { wood: ["Wood", "#c98a4e"], stone: ["Stone", "#a2a9b4"], iron: ["Iron", "#d98e6a"], crystal: ["Crystal", "#5ff2d8"], gold: ["Gold", "#ffc93c"], slime: ["Goo", "#7ddc4a"], bone: ["Bone", "#efe6d0"], ember: ["Ember", "#ff7a2e"], void: ["Void shard", "#b06bff"] };
 export const MAT_MAX = 999;
 /** dmg per hit, gap in ms, range in meters. mag: shots before a reload. */
@@ -66,6 +67,12 @@ export const FLIP_DENS = [["odacul", 1, 0, 14, null, 30], ["husk", 4, 30, 40, nu
 { const PACK = [[["husk", 4], ["hound", 3]], [["wisp", 3], ["husk", 3], ["bloat", 2]], [["spitter", 3], ["hound", 4]], [["brute", 1], ["husk", 4]], [["wisp", 4], ["bloat", 3]], [["brute", 1], ["wisp", 2], ["hound", 2]]]; [[226, 24], [-205, 150], [-268, -78], [-36, -250], [232, -214], [64, 196], [-62, 350], [-372, 70], [316, 236], [384, -20], [-318, 330], [-140, -190], [575, -455], [-455, -590], [-645, -170], [105, -628], [640, 90], [575, 520], [60, 660], [-560, 500], [120, 60], [-120, -60], [120, -120], [-140, 260]].forEach(([x, z], i) => { for (const [k, n] of PACK[i % PACK.length]) FLIP_DENS.push([k, n, x, z, null, 26]); }); }
 /** Where players may fight each other: x, z, how far. Below ground counts too when the room is listed. */
 DENS.push(...FAR_DENS);
+// What the monsters are made of, for the wildlings that are good or bad against them.
+for (const [k, el] of Object.entries({ slime: "leaf", mite: "stone", bones: "shade", golem: "stone", king: "leaf", magma: "fire", frost: "frost", moonmite: "spark", deckhand: "water", emberking: "fire", hound: "shade", wisp: "spark", spitter: "leaf", husk: "shade", brute: "stone", bloat: "leaf", odacul: "shade" })) if (MOBS[k]) MOBS[k].el = el;
+// Wildlings live among them. They're only trouble if you start it, most of them.
+const LEAVES = { leaf: { herb: [1, 3], hide: [0, 1] }, fire: { coal: [2, 4], hide: [0, 1] }, water: { hide: [0, 2] }, spark: { crystal: [0, 2] }, frost: { hide: [1, 2] }, stone: { stone: [6, 12], iron: [1, 3] }, wind: { hide: [0, 1], herb: [0, 2] }, shade: { hide: [1, 2], crystal: [0, 1] } };
+for (const [k, q] of Object.entries(WILDS)) MOBS[mobId(k)] = { name: q.name, model: mobId(k), hp: q.hp, dmg: q.dmg, speed: q.speed, sees: q.temper === "angry" ? 13 : 0, reach: 1 + q.wide, gap: 1700, wind: 460, drop: { ...LEAVES[q.el], ...(q.big ? { hide: [2, 5] } : {}) }, credits: q.big ? 3 : 1, tint: [q.color, q.shiny], wild: k, el: q.el, poise: q.big ? 140 : 60, float: q.way === "float", rare: q.rare };
+DENS.push(...HOMES.map(([k, n, x, z, r, a, b]) => [mobId(k), n, x, z, null, r, WILDS[k].night, [a, b]]));
 export const BRAWL = [["Rusty Mesa", 316, 236, 62], ["Forgotten Ruins", -372, 70, 44]];
 export const brawlAt = (x, z) => BRAWL.find(b => Math.hypot(x - b[1], z - b[2]) < b[3]) ?? null;
 /** The build arena: a deck out at sea where everything's free. Its middle, how far to each side, and the height of the floor. */

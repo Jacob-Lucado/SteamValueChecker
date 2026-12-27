@@ -1,0 +1,51 @@
+// The wildlings: who they are, where they live, what they're good at, and the sums behind catching and raising them.
+// The server and the browser both read this.
+export const ELS = { leaf: ["Leaf", "#5fc443"], fire: ["Fire", "#ff7a2e"], water: ["Water", "#3f9cf0"], spark: ["Spark", "#ffcf1f"], frost: ["Frost", "#7fd4ff"], stone: ["Stone", "#a08a78"], wind: ["Wind", "#58c8c0"], shade: ["Shade", "#8a5cf0"] };
+const STRONG = { leaf: ["water", "stone"], fire: ["leaf", "frost"], water: ["fire", "stone"], spark: ["water", "wind"], frost: ["leaf", "wind"], stone: ["spark", "fire"], wind: ["leaf", "shade"], shade: ["spark", "frost"] };
+/** How well one kind does against another. */
+export const versus = (a, b) => (!a || !b ? 1 : STRONG[a]?.includes(b) ? 1.5 : STRONG[b]?.includes(a) ? 0.7 : 1);
+
+export const JOBS = { water: ["Waters your crops", "water"], pick: ["Picks what's ripe and plants it again", "leaf"], mine: ["Digs up stone and iron", "g_pick"], wood: ["Gathers wood", "wood"], heat: ["Makes coal", "ember"], herbs: ["Finds herbs", "herb"], gems: ["Finds crystals", "crystal"], hides: ["Brings back hides", "hide"] };
+/** What a job brings in an hour, per point somebody has in it. */
+export const YIELD = { mine: { stone: 26, iron: 7 }, wood: { wood: 34 }, heat: { coal: 9 }, herbs: { herb: 6 }, gems: { crystal: 2.5 }, hides: { hide: 1.6 } }, WORK_CAP = 10, WORKERS = 4;
+
+/** legs: [model, x, y, front z, back z]; wing: [model, x, y, z]; way: how it gets about. temper: shy runs, calm minds its own business, angry doesn't. */
+const W = (name, el, hp, dmg, speed, temper, catchy, color, shiny, more) => ({ name, el, hp, dmg, speed, temper, catchy, color, shiny, ...more });
+export const WILDS = {
+  sproutle: W("Sproutle", "leaf", 60, 8, 3.6, "calm", 1.5, "#a8e05a", "#ff9ad0", { way: "hop", tall: 0.8, wide: 0.42, jobs: { herbs: 1, pick: 1 }, move: "Leaf storm", say: "Sleeps in flowerbeds. If one follows you home, your garden just got better." }),
+  emberkit: W("Emberkit", "fire", 65, 11, 5.4, "calm", 1.1, "#ff8a3a", "#5fb8ff", { legs: ["w_paw", 0.1, 0.24, -0.1, 0.22], tall: 0.8, wide: 0.42, jobs: { heat: 2 }, move: "Hot paws", say: "The tail's really on fire. It doesn't mind." }),
+  puddlepup: W("Puddlepup", "water", 70, 9, 5, "calm", 1.2, "#4f9fe8", "#ffb04a", { legs: ["w_paw", 0.11, 0.24, -0.18, 0.2], tall: 0.7, wide: 0.42, jobs: { water: 2 }, move: "Big splash", say: "Shakes itself dry on whoever's closest." }),
+  voltoad: W("Voltoad", "spark", 75, 11, 3.8, "calm", 1, "#2fc4b0", "#ff6fae", { way: "leap", tall: 0.7, wide: 0.48, jobs: { gems: 1 }, move: "Static croak", say: "Your hair stands up a second before it croaks." }),
+  snowbun: W("Snowbun", "frost", 55, 8, 6.4, "shy", 1, "#cfe6ff", "#ffc9e2", { way: "hop", tall: 0.85, wide: 0.38, jobs: { herbs: 2 }, move: "Snowdrift", say: "All ears. Runs first and thinks later." }),
+  pebblor: W("Pebblor", "stone", 120, 10, 2.4, "calm", 0.9, "#c9a27a", "#8fe0a8", { legs: ["w_paw", 0.22, 0.2, -0.16, 0.28], tall: 0.75, wide: 0.55, jobs: { mine: 2 }, move: "Rock roll", say: "People have sat on one for hours without noticing." }),
+  mossback: W("Mossback", "leaf", 260, 20, 3.2, "calm", 0.45, "#a87c52", "#e8e2d8", { legs: ["w_mossleg", 0.42, 0.68, -0.5, 0.62], tall: 1.9, wide: 1, big: true, ride: 9, jobs: { wood: 3, pick: 2 }, move: "Stampede", say: "Carries a whole garden on its back. Birds nest in it." }),
+  gustling: W("Gustling", "wind", 50, 8, 6, "shy", 1.1, "#8fd8e8", "#ffe07a", { way: "hop", wing: ["w_gustwing", 0.24, 0.42, 0], tall: 0.85, wide: 0.4, jobs: { herbs: 1 }, move: "Whirlwind", say: "Too round to fly far. It has never let that stop it." }),
+  glimmoth: W("Glimmoth", "shade", 60, 10, 4.6, "shy", 0.9, "#8a6ae0", "#ffb8e8", { way: "float", wing: ["w_mothwing", 0.1, 0.62, 0.02], tall: 1.1, wide: 0.45, night: true, jobs: { gems: 2 }, move: "Stardust", say: "Only comes out after dark. Follows lanterns." }),
+  thornboar: W("Thornboar", "leaf", 140, 17, 6, "angry", 0.7, "#8a5a3c", "#6a7ac8", { legs: ["w_boarleg", 0.19, 0.38, -0.28, 0.34], tall: 1, wide: 0.55, jobs: { hides: 1, wood: 1 }, move: "Thorn charge", say: "Was here first and wants you to know it." }),
+  duskfang: W("Duskfang", "shade", 190, 24, 8.4, "angry", 0.4, "#4a3a8a", "#f2f0ff", { legs: ["w_wolfleg", 0.18, 0.72, -0.24, 0.5], tall: 1.5, wide: 0.7, big: true, night: true, ride: 14, jobs: { hides: 3 }, move: "Night howl", say: "Wears the night sky round its neck." }),
+  magmole: W("Magmole", "fire", 130, 16, 3.6, "angry", 0.7, "#5a4550", "#c8f0ff", { way: "waddle", tall: 0.65, wide: 0.5, jobs: { mine: 3, heat: 1 }, move: "Eruption", say: "Digs through rock like it's cake." }),
+  clampet: W("Clampet", "water", 100, 12, 3, "calm", 1, "#ff6a5a", "#5a8aff", { way: "scuttle", tall: 0.75, wide: 0.55, jobs: { water: 1, mine: 1 }, move: "Double pinch", say: "Changes shells when it's in a new mood." }),
+  cloudray: W("Cloudray", "wind", 170, 18, 6.5, "shy", 0.3, "#9fc4ff", "#ffb0a0", { way: "float", wing: ["w_raywing", 0.55, 1.2, -0.05], tall: 1.7, wide: 1.1, big: true, ride: 15, fly: true, jobs: { water: 3 }, move: "Thunderhead", say: "Rains when it's sad. Swims through the sky the rest of the time." }),
+  solstag: W("Solstag", "spark", 320, 30, 9, "calm", 0.15, "#f0a83a", "#c8d8ff", { legs: ["w_stagleg", 0.18, 1.02, -0.26, 0.5], tall: 2.6, wide: 0.8, big: true, ride: 15, rare: true, jobs: { gems: 3, pick: 3 }, move: "Sunrise", say: "There's one on the island at a time. If you see it, don't blink." })
+};
+export const mobId = k => `w_${k}`, isWild = k => k?.startsWith?.("w_") && Object.hasOwn(WILDS, k.slice(2)), kindOf = k => k.slice(2);
+
+/** Where they live: [kind, how many, x, z, how far they roam, levels from, to, height or null]. */
+export const HOMES = [
+  ["sproutle", 5, 60, 110, 34, 1, 4], ["sproutle", 4, -150, 90, 32, 1, 5], ["puddlepup", 4, 40, 215, 24, 1, 5], ["puddlepup", 3, 160, 205, 22, 2, 6], ["gustling", 4, -120, 210, 34, 1, 5], ["thornboar", 3, -90, 60, 26, 3, 7],
+  ["snowbun", 5, -160, -215, 32, 3, 8], ["snowbun", 3, -40, -215, 26, 4, 9], ["voltoad", 4, 215, -180, 28, 4, 9], ["glimmoth", 4, 262, -240, 34, 5, 10], ["glimmoth", 3, -235, -90, 30, 4, 9], ["gustling", 3, -205, -60, 30, 3, 8],
+  ["pebblor", 4, 290, 200, 30, 4, 9], ["thornboar", 3, 340, 250, 26, 6, 11], ["pebblor", 3, -350, 110, 26, 5, 10], ["mossback", 2, -300, 40, 34, 9, 14], ["mossback", 2, 130, -120, 34, 8, 13], ["duskfang", 2, 90, -170, 36, 10, 16], ["duskfang", 2, -300, 170, 36, 11, 17],
+  ["clampet", 4, -60, 356, 26, 2, 6], ["clampet", 4, 70, 640, 24, 6, 12], ["emberkit", 4, 560, -470, 34, 7, 13], ["magmole", 4, 620, -520, 34, 10, 16], ["emberkit", 3, 330, 175, 24, 4, 8], ["snowbun", 4, -440, -600, 36, 8, 14], ["mossback", 2, -650, -170, 34, 13, 19],
+  ["voltoad", 4, -620, -120, 34, 9, 15], ["cloudray", 2, 60, -650, 34, 15, 22], ["cloudray", 2, 590, 520, 34, 14, 20], ["thornboar", 3, 560, 500, 28, 11, 16], ["solstag", 1, -36, -225, 40, 20, 25]
+];
+export const TOP = 40, TEAM = 5, BOX = 80, REST_MS = 90_000;
+/** xp to get from one level to the next. */
+export const needAt = l => Math.round(18 + l * 14 + l * l * 0.9);
+export function levelUp(q, xp) { let up = 0; q.x = (q.x ?? 0) + xp; while (q.lv < TOP && q.x >= needAt(q.lv)) { q.x -= needAt(q.lv); q.lv++; up++; } if (q.lv >= TOP) q.x = 0; return up; }
+export const hpOf = (k, lv) => Math.round(WILDS[k].hp * (1 + (lv - 1) * 0.11)), hitOf = (k, lv) => WILDS[k].dmg * (1 + (lv - 1) * 0.085), powerOf = q => Math.round((hpOf(q.k, q.lv) * 0.5 + hitOf(q.k, q.lv) * 6) * (q.s ? 1.1 : 1));
+export const BUBBLES = { bubble: ["Friend bubble", 1, "#ff8fc4"], bubble2: ["Strong bubble", 1.9, "#6fb8ff"], bubble3: ["Golden bubble", 3.6, "#ffcf33"] };
+/** The odds of a bubble holding: better when it's worn down, dazed, or not much of a level. */
+export function chance(k, lv, hp, kind, dazed = false) { const q = WILDS[k], low = 1 - Math.max(0, Math.min(1, hp / hpOf(k, lv))); return Math.max(0.02, Math.min(0.97, (0.12 + low * 0.55) * q.catchy * (BUBBLES[kind]?.[1] ?? 1) * (dazed ? 1.5 : 1) * (1.12 - Math.min(0.5, lv * 0.014)))); }
+/** What everybody you've left at home has brought in since you last looked. */
+export function brought(list, ms) { const h = Math.min(WORK_CAP, Math.max(0, ms) / 3600_000), out = {}; for (const q of list) for (const [j, n] of Object.entries(WILDS[q.k].jobs)) for (const [m, per] of Object.entries(YIELD[j] ?? {})) out[m] = (out[m] ?? 0) + per * n * (0.7 + q.lv * 0.03) * h; return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Math.floor(v)]).filter(q => q[1] > 0)); }
+export const jobOf = (list, j) => list.reduce((n, q) => n + (WILDS[q.k].jobs[j] ?? 0) * (0.7 + q.lv * 0.03), 0);
