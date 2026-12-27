@@ -81,7 +81,7 @@ export function skinMat() {
   const m = toy("#ffffff", { soft: 0.1 }), was = m.onBeforeCompile, f = m.userData.face = { uBlink: { value: 0 }, uTalk: { value: 0 }, uMo: { value: new T.Vector4(0, 1, 0, 1) }, uPrint: { value: V(0, 0, 0) }, uTop2: { value: lin("#ffffff") }, uLeg2: { value: lin("#ffffff") }, uSuit2: { value: lin("#ffffff") }, uMark: { value: 0 }, uMarkC: { value: lin("#ffffff") }, uLip: { value: new T.Vector4(0, 0, 0, 0) }, uEye: { value: new T.Vector4(0, 0.0549, 1.687, 1) }, uIris: { value: lin("#5a3820") }, uLid: { value: new T.Vector2() }, uSkin: { value: lin("#f2c6a0") } };
   m.onBeforeCompile = s => { was(s); Object.assign(s.uniforms, f); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float face; attribute vec3 rest; uniform float uBlink; varying float vPart;").replace("#include <skinning_vertex>", "vPart = face; vL = rest; if (face > .5 && face < 1.5) transformed *= step(uBlink, .5); if (face > 3.5 && face < 4.5) transformed *= step(.5, uBlink);\n#include <skinning_vertex>");
     s.fragmentShader = s.fragmentShader.replace("#include <clipping_planes_fragment>", SKINFX + "\n#include <clipping_planes_fragment>").replace("#include <common>", "#include <common>\nvarying float vPart; uniform vec3 uPrint; uniform vec3 uTop2; uniform vec3 uLeg2; uniform vec3 uSuit2; uniform float uMark; uniform vec3 uMarkC; uniform vec4 uLip; uniform vec4 uEye; uniform vec4 uMo; uniform float uTalk; uniform vec2 uLid; uniform vec3 uSkin; uniform vec3 uIris;"); s.fragmentShader = partColor(s.fragmentShader); s.fragmentShader = LIGHTFX(s.fragmentShader); };
-  m.customProgramCacheKey = () => "townfolk2"; return drift(m);
+  m.customProgramCacheKey = () => "townfolk2"; m.userData.flip = { value: 0 }; return drift(m);
 }
 /** Everything about a look that the shader draws, rather than the model. */
 export function paintLook(mat, look) {
@@ -112,6 +112,10 @@ export const POSES = {
   board(t, o, p) { const w = S(t * 3) * 0.04, s = p.lean ?? 0; o.hips = [0, -1.15, s * 0.3]; o.up = -0.16 + w * 0.4; o.tL = [0.35, 0, -0.3]; o.tR = [0.35, 0, 0.3]; o.kL = 0.75; o.kR = 0.75; o.spine = [-0.12, 0.3, 0]; o.chest = [0, 0.35, 0]; o.head = [0, 0.55, 0]; o.aL = [0.1 + w, 0, -0.35]; o.aR = [-0.1 - w, 0, 0.35]; o.eL = 0.5; o.eR = 0.5; },
   hover(t, o, p) { const s = S(t * 1.8); o.up = 0.05 + s * 0.05; o.hips = [-0.12 - (p.go ?? 0) * 0.3, 0, 0]; o.tL = [0.28 + s * 0.05, 0, 0.03]; o.tR = [0.05 - s * 0.05, 0, -0.03]; o.kL = 0.75; o.kR = 0.45; o.fL = o.fR = -0.6; o.aL = [0.25, 0, 0.2 + s * 0.06]; o.aR = [1.25, 0.1, -0.55]; o.eL = 0.6; o.eR = 0.5; o.head = [0.12, 0, 0]; },
   zip(t, o) { o.aL = [0.1, 0, -2.25]; o.aR = [0.1, 0, 2.25]; o.eL = 0.1; o.eR = 0.1; o.tL = [0.5, 0, 0]; o.tR = [0.25, 0, 0]; o.kL = 0.9; o.kR = 0.7; o.fL = o.fR = -0.6; o.hips = [0.2, 0, S(t * 3) * 0.08]; },
+  // fighting
+  roll(t, o) { const k = cl(t / 0.44); o.flip = -6.283 * ease(k); o.up = -0.3 * S(k * Math.PI); o.tL = [1.7, 0, 0.1]; o.tR = [1.7, 0, -0.1]; o.kL = o.kR = 2.1; o.spine = [-0.6, 0, 0]; o.chest = [-0.4, 0, 0]; o.head = [-0.5, 0, 0]; o.aL = [1.1, 0, 0.4]; o.aR = [1.1, 0, -0.4]; o.eL = o.eR = 1.7; },
+  guard(t, o, p) { POSES.idle(t, o); const b = (p.go ?? 0) > 0.3 ? S(t * 9) * 0.35 : 0; o.up = -0.07; o.aR = [1.25, 0.75, -0.5]; o.eR = 1.45; o.wR = [0.5, 0, 1.1]; o.aL = [0.9, -0.3, 0.5]; o.eL = 1.35; o.chest = [-0.06, 0.32, 0]; o.head = [0.02, -0.3, 0]; o.tL = [0.24 + b, 0, -0.12]; o.tR = [-0.2 - b, 0, 0.12]; o.kL = 0.34; o.kR = 0.42; },
+  reel_(t, o) { POSES.idle(t, o); o.spine = [0.3, S(t * 7) * 0.2, S(t * 5) * 0.2]; o.head = [0.4, S(t * 6) * 0.4, 0]; o.aL = [0.3, 0, 0.9]; o.aR = [0.3, 0, -0.9]; o.kL = 0.5; o.kR = 0.4; o.up = -0.1; },
   // emotes
   worm(t, o) { const b = t * 7; o.hips = [-1.45 + S(b) * 0.28, 0, 0]; o.up = -0.72 + Math.max(0, S(b + 0.8)) * 0.2; o.spine = [S(b + 1) * 0.35, 0, 0]; o.chest = [S(b + 1.8) * 0.4, 0, 0]; o.head = [0.6 + S(b + 2) * 0.3, 0, 0]; o.tL = o.tR = [S(b - 0.9) * 0.45, 0, 0]; o.kL = o.kR = 0.5 + S(b - 1.5) * 0.45; o.aL = [1.2, 0, 0.1]; o.aR = [1.2, 0, -0.1]; o.eL = o.eR = 1.2; o.fL = o.fR = -0.8; },
   flex(t, o) { POSES.idle(t, o); const k = ease(cl(t * 4)), p = S(t * 6) * 0.08; o.aL = [0, 0, mix(0.6, -0.95, k)]; o.aR = [0, 0, mix(-0.6, 0.95, k)]; o.wL = o.wR = [0, 0, 0]; o.eL = 0; o.eR = 0; o.flexL = o.flexR = k * (1.75 + p); o.chest = [0.08, S(t * 1.5) * 0.25, 0]; o.head = [0, S(t * 1.5) * 0.4, 0]; },
@@ -136,7 +140,7 @@ export const POSES = {
   sleep(t, o) { o.hips = [1.5, 0, 0]; o.up = -0.84; o.head = [-0.1, 0.4, 0]; o.aL = [0.2, 0, 0.3]; o.aR = [0.3, 0, -0.5]; o.kL = 0.3; o.tL = [0.2, 0, 0]; }
 };
 for (const [k, d] of Object.entries(DANCES)) if (d[1]) POSES[k] = (b, o) => d[1](b, o); for (const [k, d] of Object.entries(MOVES_)) if (d[1]) POSES[k] = (t, o) => { idle(t, o); d[1](t, o); };
-const SINCE = new Set(["jump", "cast", ...EMOTES.filter(e => e[2] === "move").map(e => e[0])]), BEAT = new Set(Object.keys(DANCES).filter(k => DANCES[k][1]));
+const SINCE = new Set(["roll", "jump", "cast", ...EMOTES.filter(e => e[2] === "move").map(e => e[0])]), BEAT = new Set(Object.keys(DANCES).filter(k => DANCES[k][1]));
 /** The island's beat, set once a frame. */
 export const clock = { beat: 0 };
 /** Lays a pose onto a set of bones. */

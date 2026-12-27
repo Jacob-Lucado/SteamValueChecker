@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.369", date: "2026-12-27", title: "Hometown: a gate to the other side, and fighting that fights back", items: [
+        "**Nwotemoh:** the gate on Ember Isle works now. Walk in and you come out on the same island with everything backwards: the colors, the names, a black sun and a sea that burns. Walk back in to go home, and if you fall over there you wake up on this side of it",
+        "**New monsters:** night hounds that leap, wisps that keep their distance and throw light, spitters, bloats that go off, hollow brutes, and husks that look a lot like us. Some are Savage: bigger, tougher, and worth double. A few come out at night on this side too",
+        "**Odacul** is waiting in the square over there. Bring friends",
+        "**Better fighting:** monsters wind up before they hit, so you can see it coming. Tap C to roll through it. Hold aim with a sword to block, and block at the last moment to parry and leave them wide open. Every third swing is a big one, and beating a few in a row pays extra",
+        "**Two new finds:** Ember and Void shards, from what you beat, dig and open over there",
+        "The Loop doesn't fold back on itself at Cargo Harbor any more, and the arcade machines face the right way",
+        "The big screen in Neon Heights isn't hidden behind its own posts, and markers stay off your item bar",
+        "The camera follows you when you fly down into the sea"
+    ] },
     { version: "2026.12.368", date: "2026-12-27", title: "Hometown fixes: ziplines, the sea floor, and the dark lines on the ground", items: [
         "The dark lines that crawled over the ground while you moved are gone, here and in every 3D Arcade game",
         "Ziplines have their posts back, they're quicker, and you can grab them from a little further away",

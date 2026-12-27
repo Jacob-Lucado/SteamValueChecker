@@ -36,7 +36,7 @@ export const placeOf = id => I.places.find(p => p.id === id);
 export function placeAt(x, z) { let best = null, bd = 1; for (const p of I.places) { const d = Math.hypot(x - p.x, z - p.z) / p.r; if (d < bd) { bd = d; best = p; } } return best; }
 /** Which water a spot belongs to: "lake", "river", "sea", or null on dry land. */
 /** Where the sea stands, and the odd things the staff can do to the world. Only your own game changes these. */
-export const tide = { y: 0, lava: false }, odd = { g: 1, ice: 0 };
+export const tide = { y: 0, lava: false }, odd = { g: 1, ice: 0, neg: 0 };
 export function waterAt(x, z) {
   if (height(x, z) > -0.3) return null; const L = I.lake; if (Math.hypot((x - L.x) / L.rx, (z - L.z) / L.rz) < 1.2) return "lake";
   for (let i = 0; i < I.river.length - 1; i++) { const [ax, az] = I.river[i], [bx, bz] = I.river[i + 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 17 && Math.hypot(x, z) < 400) return "river"; } return "sea";

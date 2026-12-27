@@ -17,7 +17,7 @@ export const FAR = [
   ["bigcannon", 44, 14, 3.5, "#e8413c"],
   ["bigcannon", 492, -430, 1.5, "#ff7a2e"], ["bigcannon", -396, -524, 2.6, "#4da3ff"], ["bigcannon", -566, -108, 3, "#3fae5a"], ["bigcannon", 74, -624, 3, "#8a5cf0"], ["bigcannon", 560, 74, 1, "#ffcf33"], ["bigcannon", 520, 478, 0.6, "#8c2437"], ["bigcannon", 60, 706, 0, "#25c2b0"], ["bigcannon", -520, 478, 3.4, "#ff8fbd"],
   // Ember Isle
-  ["forge", 503, -456, 3], ["heatgate", 527, -468, 0], ["campfire", 514, -446, 0], ["bench", 517.5, -446, 1], ["bench", 510.5, -444, 3], ...[[545, -462], [600, -458], [648, -486], [662, -540], [640, -590], [585, -612], [530, -590], [500, -500], [488, -545], [612, -470], [560, -604], [655, -512]].map(([x, z], i) => [i % 3 ? "basalt" : "obsidian", x, z, i * 0.7, null, 0, 0.9 + (i % 4) * 0.25]),
+  ["forge", 503, -456, 3], ["riftgate", 527, -468, 0], ["campfire", 514, -446, 0], ["bench", 517.5, -446, 1], ["bench", 510.5, -444, 3], ...[[545, -462], [600, -458], [648, -486], [662, -540], [640, -590], [585, -612], [530, -590], [500, -500], [488, -545], [612, -470], [560, -604], [655, -512]].map(([x, z], i) => [i % 3 ? "basalt" : "obsidian", x, z, i * 0.7, null, 0, 0.9 + (i % 4) * 0.25]),
   ["lavavent", 540, -556, 0], ["lavavent", 618, -486, 0], ["lavavent", 622, -566, 0], ["lavavent", 556, -482, 0], ["launchpad", 506, -470, 0, "#ff6a1a"], ["raceboard", 496, -444, 1, "#ff6a1a"], ["crate", 511, -462, 0, "#8a5e38"], ["crateshelf", 508, -466, 0], ["torchpost", 519, -459, 0], ["torchpost", 531, -457, 0],
   // Shiverfin Shelf
   ["igloo", -471, -604, 2], ["igloo", -455, -611, 2], ["igloo", -474, -585, 3], ["lab", -437, -584, 1], ["campfire", -457, -592, 0], ["bench", -453.6, -592, 1], ["bench", -460.4, -592, 3], ["frozenship", -424, -622, 1, null, "=6.3"], ["icearch", -404, -537, 0.5], ...[[-500, -640], [-520, -590], [-505, -550], [-468, -530], [-420, -664], [-390, -640], [-376, -590], [-440, -650], [-482, -652], [-530, -620], [-386, -560], [-446, -545]].map(([x, z], i) => ["icespike", x, z, i * 0.9, null, 0, 0.7 + (i % 5) * 0.2]), ["launchpad", -448, -572, 0, "#8fe3ff"], ["crate", -444, -574, 0, "#c98a4e"], ["lantern", -466, -594, 0], ["lantern", -450, -600, 0],
@@ -41,7 +41,7 @@ export const SKY_PLANTS = [["cherry", 0, 10, -9, 0.8], ["oak", 0, -11, -5, 0.75]
 /** The floating rock you're standing on or close to, if any: [x, z, y, how wide]. */
 export const rockAt = (x, y, z) => { let b = null, bd = 16; for (const [k, X, Z, Y] of ROCKS) { const r = { a: 16, b: 10.5, c: 6.2 }[k], d = Math.hypot(x - X, z - Z) - r; if (d < bd && y > Y - 14 && y < Y + 60) { bd = d; b = [X, Z, Y, r]; } } return b; };
 /** How level the ground is kept round the big ones. */
-export const FAR_FOOTING = { forge: 9.5, igloo: 5.5, lab: 8, pyramid: 17, observatory: 9, grandstand: 13, pitgarage: 10, tavern: 9, stuntramp: 5.5, gantry: 7.5, lavavent: 3.4, dish: 3, heatgate: 5, bigcannon: 2.6 };
+export const FAR_FOOTING = { forge: 9.5, igloo: 5.5, lab: 8, pyramid: 17, observatory: 9, grandstand: 13, pitgarage: 10, tavern: 9, stuntramp: 5.5, gantry: 7.5, lavavent: 3.4, dish: 3, riftgate: 8, bigcannon: 2.6 };
 /** Furniture inside, like INSIDE in plan.js. */
 export const FAR_INSIDE = {
   igloo: [["bed", -1.3, 1.2, 2, "#4da3ff", 0.1], ["rug", 0.6, 0, 1, "#8fd8ff", 0.11], ["floorlamp", 1.9, 1.3, 0, null, 0.1], ["stool", 1.6, -0.6, 1, "#e8413c", 0.1]],

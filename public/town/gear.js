@@ -1,6 +1,6 @@
 // Fighting, gathering and crafting: every number both sides need. The server decides who got hurt, from this list.
 import { FAR_CHESTS, FAR_CARDS, FAR_DENS } from "./far.js";
-export const MATS = { wood: ["Wood", "#c98a4e"], stone: ["Stone", "#a2a9b4"], iron: ["Iron", "#d98e6a"], crystal: ["Crystal", "#5ff2d8"], gold: ["Gold", "#ffc93c"], slime: ["Goo", "#7ddc4a"], bone: ["Bone", "#efe6d0"] };
+export const MATS = { wood: ["Wood", "#c98a4e"], stone: ["Stone", "#a2a9b4"], iron: ["Iron", "#d98e6a"], crystal: ["Crystal", "#5ff2d8"], gold: ["Gold", "#ffc93c"], slime: ["Goo", "#7ddc4a"], bone: ["Bone", "#efe6d0"], ember: ["Ember", "#ff7a2e"], void: ["Void shard", "#b06bff"] };
 export const MAT_MAX = 999;
 /** dmg per hit, gap in ms, range in meters. mag: shots before a reload. */
 export const TOOLS = {
@@ -44,11 +44,26 @@ MOBS.frost = { ...MOBS.slime, name: "Frost goob", hp: 70, dmg: 9, speed: 3, drop
 MOBS.moonmite = { ...MOBS.mite, name: "Moon mite", hp: 80, dmg: 10, drop: { stone: [4, 9], crystal: [1, 3] }, credits: 4, tint: ["#b48cff", "#8fa0ff", "#e08fff"], like: "mite" };
 MOBS.deckhand = { ...MOBS.bones, name: "Deckhand", hp: 120, drop: { bone: [2, 4], gold: [0, 1] }, credits: 4, tint: ["#d9e8c8", "#f0e2c4"], like: "bones" };
 MOBS.emberking = { ...MOBS.golem, name: "The Furnace", hp: 1300, dmg: 36, speed: 3, drop: { gold: [6, 10], crystal: [10, 16], iron: [10, 20] }, credits: 40, tint: ["#ff6a2a"], like: "golem" };
+Object.assign(MOBS.golem, { wind: 950, slam: 5.2, poise: 260 }); Object.assign(MOBS.king, { wind: 900, slam: 6, poise: 300 }); Object.assign(MOBS.emberking, { wind: 850, slam: 5.6, poise: 300 }); MOBS.bones.wind = 460; MOBS.bones.poise = 80; MOBS.mite.wind = 320;
+// The ones that do something other than walk up and bite. ai: how they fight; wind: how long you get to see it coming.
+MOBS.hound = { name: "Night hound", model: "m_hound", hp: 85, dmg: 15, speed: 7.4, sees: 26, reach: 1.9, gap: 2400, wind: 480, ai: "lunge", poise: 45, drop: { bone: [1, 2], ember: [0, 1] }, credits: 4, tint: ["#5a4a78", "#6e3a4a", "#3f4a6e"] };
+MOBS.wisp = { name: "Wisp", model: "m_wisp", hp: 60, dmg: 11, speed: 4.4, sees: 28, reach: 24, keep: 11, gap: 2600, wind: 620, ai: "shoot", float: true, poise: 30, bolt: { speed: 15, c: "#7fe9ff", y: 1.5 }, drop: { crystal: [1, 2], ember: [0, 1] }, credits: 4, tint: ["#7fe9ff", "#c9a0ff", "#a0ffb8"] };
+MOBS.spitter = { name: "Spitter", model: "m_spitter", hp: 150, dmg: 10, speed: 0, sees: 30, reach: 28, gap: 2900, wind: 700, ai: "root", poise: 120, bolt: { speed: 17, n: 3, spread: 0.36, c: "#ff9a3a", y: 1.4 }, drop: { slime: [2, 4], ember: [1, 2] }, credits: 5, tint: ["#b06bff", "#ff5fa2", "#4fd8a0"] };
+MOBS.bloat = { ...MOBS.slime, name: "Bloat", hp: 55, dmg: 40, speed: 5, sees: 24, wind: 900, ai: "bomb", poise: 999, drop: { slime: [2, 4], ember: [1, 1] }, credits: 4, tint: ["#ff4a3a", "#ff7a1a"], like: "slime" };
+MOBS.husk = { name: "Husk", model: "person", hp: 130, dmg: 16, speed: 5.4, sees: 26, reach: 2.4, gap: 1500, wind: 430, ai: "melee", poise: 70, drop: { bone: [0, 2], void: [0, 1] }, credits: 5, tint: ["#ff3b4e", "#46e6ff", "#c25cff", "#ffd23f"] };
+MOBS.brute = { ...MOBS.golem, name: "Hollow brute", hp: 460, dmg: 28, speed: 3.4, wind: 950, slam: 5, gap: 2600, poise: 200, boss: false, ai: "slam", drop: { iron: [4, 8], void: [1, 2] }, credits: 12, tint: ["#4a3f66", "#66404a"], like: "golem" };
+MOBS.odacul = { name: "Odacul", model: "person", hp: 5200, dmg: 22, speed: 5, sees: 48, reach: 4, gap: 2300, wind: 900, slam: 8, poise: 520, bolt: { speed: 19, c: "#ff3b4e", y: 3.4, r: 0.9, s: 0.36 }, drop: { void: [12, 18], gold: [10, 16], crystal: [15, 25] }, credits: 150, tint: ["#ff3b4e"], boss: true };
+/** The gate on Ember Isle, and how close you have to be to walk through. */
+export const GATE = { x: 527, z: -468, r: 9 };
 /** [monster, how many, x, z, y or null for the surface, how far they roam, only at night] */
 export const DENS = [
   ["mite", 5, 262, 268, -10, 17], ["slime", 3, 262, 268, -10, 17], ["mite", 5, 222, 292, -21, 15], ["bones", 2, 222, 292, -21, 14], ["slime", 7, 256, -232, -19, 24], ["mite", 2, 256, -232, -19, 22], ["golem", 1, -380, 74, -11, 14], ["bones", 4, -380, 74, -11, 16], ["bones", 3, 346, -58, -15, 12], ["mite", 3, -92, -232, 12, 14], ["slime", 3, -92, -232, 12, 14],
   ["slime", 5, 150, -130, null, 26, true], ["slime", 4, -150, 40, null, 24, true], ["bones", 4, -372, 70, null, 24, true], ["mite", 4, 330, 200, null, 24], ["slime", 4, 60, 130, null, 22, true], ["bones", 3, -80, -120, null, 22, true]
 ];
+DENS.push(["hound", 3, 90, -110, null, 26, true], ["hound", 3, -260, 10, null, 26, true], ["hound", 4, 300, 160, null, 26, true], ["wisp", 3, 262, -240, -19, 18], ["wisp", 2, 170, -230, null, 22, true], ["spitter", 2, 256, -190, null, 14], ["bloat", 3, 222, 292, -21, 14], ["brute", 1, 340, 270, null, 18, true]);
+/** Who's waiting on the other side: something at every place, and the big one in the square. */
+export const FLIP_DENS = [["odacul", 1, 0, 14, null, 30], ["husk", 4, 30, 40, null, 26], ["hound", 3, -34, -20, null, 26]];
+{ const PACK = [[["husk", 4], ["hound", 3]], [["wisp", 3], ["husk", 3], ["bloat", 2]], [["spitter", 3], ["hound", 4]], [["brute", 1], ["husk", 4]], [["wisp", 4], ["bloat", 3]], [["brute", 1], ["wisp", 2], ["hound", 2]]]; [[226, 24], [-205, 150], [-268, -78], [-36, -250], [232, -214], [64, 196], [-62, 350], [-372, 70], [316, 236], [384, -20], [-318, 330], [-140, -190], [575, -455], [-455, -590], [-645, -170], [105, -628], [640, 90], [575, 520], [60, 660], [-560, 500], [120, 60], [-120, -60], [120, -120], [-140, 260]].forEach(([x, z], i) => { for (const [k, n] of PACK[i % PACK.length]) FLIP_DENS.push([k, n, x, z, null, 26]); }); }
 /** Where players may fight each other: x, z, how far. Below ground counts too when the room is listed. */
 DENS.push(...FAR_DENS);
 export const BRAWL = [["Rusty Mesa", 316, 236, 62], ["Forgotten Ruins", -372, 70, 44]];
@@ -69,6 +84,6 @@ CARDS.push(...FAR_CARDS);
 export const canPay = (inv, cost) => Object.entries(cost).every(([k, n]) => (inv[k] ?? 0) >= n);
 export const pay = (inv, cost) => { for (const [k, n] of Object.entries(cost)) inv[k] = (inv[k] ?? 0) - n; };
 /** Every way a body can be posed, by number: this is what goes over the wire. */
-export const MOVES = ["idle", "move", "jump", "fall", "glide", "dive", "swim", "slide", "sit", "floor", "drive", "board", "zip", "wave", "cheer", "clap", "dance", "spin", "robotdance", "worm", "flex", "point", "laugh", "think", "pose", "bow", "five", "fish", "cast", "reel", "hammer", "sleep", "bed", "bath", "down", "crouch", "swing", "aim", "play", "drink", "kick", "hover"];
+export const MOVES = ["idle", "move", "jump", "fall", "glide", "dive", "swim", "slide", "sit", "floor", "drive", "board", "zip", "wave", "cheer", "clap", "dance", "spin", "robotdance", "worm", "flex", "point", "laugh", "think", "pose", "bow", "five", "fish", "cast", "reel", "hammer", "sleep", "bed", "bath", "down", "crouch", "swing", "aim", "play", "drink", "kick", "hover", "roll", "guard"];
 export const CRITTERS = { butterfly: ["Butterfly", 2], beetle: ["Shiny beetle", 3], frog: ["Tree frog", 3], crab: ["Sand crab", 3], firefly: ["Firefly", 4], glowmoth: ["Glow moth", 5], snowbug: ["Snow bug", 4], goldbug: ["Golden scarab", 15] };
 export const SNACK_MS = 15_000;

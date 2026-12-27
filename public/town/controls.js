@@ -1,6 +1,6 @@
 // Which key or button does what. The game only ever hears about its own keys: this file turns whatever you've picked into those.
 export const ACTIONS = [
-  ["Moving", [["KeyW", "Forward"], ["KeyS", "Back"], ["KeyA", "Left"], ["KeyD", "Right"], ["Space", "Jump, open the glider, swim up"], ["ShiftLeft", "Sprint"], ["KeyC", "Slide, dive"], ["KeyH", "Hoverboard"], ["KeyX", "Up to the sky whale"]]],
+  ["Moving", [["KeyW", "Forward"], ["KeyS", "Back"], ["KeyA", "Left"], ["KeyD", "Right"], ["Space", "Jump, open the glider, swim up"], ["ShiftLeft", "Sprint"], ["KeyC", "Roll out of the way, slide when sprinting, dive"], ["KeyH", "Hoverboard"], ["KeyX", "Up to the sky whale"]]],
   ["Doing", [["KeyE", "Use, talk, get in"], ["KeyR", "Reload, turn a piece"], ["KeyQ", "Build a fort"], ["KeyF", "Torch, change wood or stone"], ["KeyB", "Fly and build on your land"], ["KeyG", "Emotes and dances"], ["KeyZ", "Point something out"], ["KeyN", "Join what's starting"]]],
   ["Talking", [["KeyU", "Voice: mute, or hold to talk"], ["KeyT", "Type in chat"]]],
   ["Windows", [["KeyM", "Map"], ["Tab", "Bag"], ["KeyJ", "Quests"], ["KeyO", "Wardrobe"], ["KeyV", "Big screen and radio"], ["KeyL", "Runs, races, levels"], ["KeyP", "Take a picture"], ["KeyK", "Full screen"]]]
@@ -8,7 +8,7 @@ export const ACTIONS = [
 const FIXED = new Set(["Escape", "Enter", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0"]);
 const NICE = { Space: "Space", ShiftLeft: "Shift", ShiftRight: "Right Shift", ControlLeft: "Ctrl", ControlRight: "Right Ctrl", AltLeft: "Alt", AltRight: "Right Alt", Tab: "Tab", CapsLock: "Caps", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", Backspace: "Back", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", MetaLeft: "Win", Mouse3: "Mouse 4", Mouse4: "Mouse 5" };
 export const keyText = c => NICE[c] ?? c.replace(/^Key|^Digit/, "").replace(/^Numpad/, "Num ");
-export const PAD_DO = [[7, "Use what you're holding"], [6, "Aim"], [0, "Jump, open the glider, swim up"], [1, "Slide, dive, back"], [2, "Use, talk, reload"], [3, "Build a fort"], [4, "Last item"], [5, "Next item"], [10, "Sprint"], [11, "Hoverboard"], [12, "Emotes and dances"], [13, "Point something out"], [14, "Bag"], [15, "Voice: mute, or hold to talk"], [8, "Map"], [9, "Menu"]];
+export const PAD_DO = [[7, "Use what you're holding"], [6, "Aim, block with a blade"], [0, "Jump, open the glider, swim up"], [1, "Roll, slide, dive, back"], [2, "Use, talk, reload"], [3, "Build a fort"], [4, "Last item"], [5, "Next item"], [10, "Sprint"], [11, "Hoverboard"], [12, "Emotes and dances"], [13, "Point something out"], [14, "Bag"], [15, "Voice: mute, or hold to talk"], [8, "Map"], [9, "Menu"]];
 const GLYPHS = {
   xbox: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "L3", "R3", "Up", "Down", "Left", "Right", "Home"],
   ps: ["✕", "○", "□", "△", "L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "Up", "Down", "Left", "Right", "PS"],
