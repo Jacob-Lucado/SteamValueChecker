@@ -98,6 +98,7 @@ def horn(fs, sec, bright=6, vib=0):
         for h in range(1, bright * 2): a += np.sin(2 * np.pi * f * h * t + vib * np.sin(2 * np.pi * 5 * t) * h * .1 + h) / h ** 1.15 * math.exp(-h / bright)
     return a * np.minimum(1, t / .04) * np.minimum(1, (sec - t) / (.09 if sec < 1 else .5))
 save("horn_car", horn((392, 494), .55, 6)); save("horn_truck", horn((185, 233, 277), .9, 8)); save("horn_ship", horn((73.4, 110), 3.2, 7)); save("horn_train", horn((311, 370, 466, 554), 1.7, 5)); save("horn_fog", horn((61.7, 92.5), 4.2, 6))
+qs = T(2.8); sf = 760 + 360 * np.sin(2 * np.pi * .72 * qs - 1.57); save("siren", np.tanh(sum(np.sin(h * 2 * np.pi * np.cumsum(sf) / SR) / h for h in (1, 2, 3, 5)) * 1.3) * np.minimum(1, qs * 20) * np.minimum(1, (2.8 - qs) * 6))
 def bell(f, sec): t = T(sec); return sum(g * np.sin(2 * np.pi * f * k * t) * np.exp(-t * d) for k, g, d in ((.5, .5, .7), (1, 1, 1.1), (1.19, .5, 1.6), (1.5, .35, 2), (2, .55, 2.6), (2.74, .3, 3.6), (4.1, .16, 6)))
 save("bell", bell(262, 5)); save("chime_a", mixd((bell(784, 1.6), .5, 0), (bell(988, 1.6), .5, .09), (bell(1175, 1.8), .6, .18)))
 t8 = 1.6; ch = np.zeros(int(t8 * SR * 2))

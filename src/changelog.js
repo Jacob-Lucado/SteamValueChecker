@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.399", date: "2026-12-28", title: "Hometown: four new islands, one road round all of them, and a map you can use", items: [
+        "**Four new islands.** Uptown is a downtown with streets, offices, flats, a park and places to eat. Rustbucket Flats is a scrapyard with a racetrack in it. The Sunken Court went under a long time ago. Windmill Key is quiet, has land going, and bakes good bread",
+        "**The Long Road joins every island to the next one.** You can now drive the whole way round, over 24 new bridges. There's a race for it",
+        "New roads and trails on the big island too: along both coasts, down to the Grindstone, round the lake, and up through the hills",
+        "**Five new places underground**, from an abandoned subway station to a dragon's gold. The ways in are out there somewhere",
+        "**17 new things to drive.** Dex sells them at Uptown Motors: a taxi, a police car with a siren, a fire truck, race cars, a tractor, a sailboat and more",
+        "**26 more homesteads** to claim, on islands that never had any",
+        "**The map got rebuilt.** Drag it, zoom it, search it, and press anything on it to see what it is, travel there or get the way there drawn along the roads",
+        "The small map zooms too: scroll on it, or press + and -. Right-click it to mark a spot, and follow the pink line"
+    ] },
     { version: "2026.12.398", date: "2026-12-28", title: "Hometown: a new main screen, and a whole new set of sounds", items: [
         "**A new main screen**, with your islands along the bottom and one big Play button. It remembers which island you played last",
         "**Every sound in the game was redone.** Footsteps change with what you're standing on, no two hits sound the same, and guns, explosions, building and buttons all have proper sounds now",

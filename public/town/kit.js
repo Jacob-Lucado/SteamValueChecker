@@ -56,8 +56,9 @@ export const sound = (() => {
   function around(list) { const top = {}; for (const [n, x, y, z, far, v = 1] of list) { const [k, pan] = place({ x, y, z }, far), q = k * v; if (q > (top[n]?.[0] ?? 0)) top[n] = [q, pan]; } return top; }
   // [recording, pitch standing still, pitch flat out, loudness]
   const ENG = { bike: ["bed_bike", 0.62, 1.75, 0.5], jetski: ["bed_bike", 0.75, 1.55, 0.45], boat: ["bed_engine", 0.42, 0.95, 0.55], gyro: ["bed_bike", 0.36, 0.66, 0.6], board: null, coupe: ["bed_engine", 0.68, 1.9, 0.45], car: ["bed_engine", 0.62, 1.6, 0.45], heavy: ["bed_engine", 0.45, 1.05, 0.6] };
+  const LIKE = k => (!k || ENG[k] !== undefined ? k : /sail/.test(k) ? null : /boat/.test(k) ? "boat" : /tractor|digger|truck|van|hauler|ambul/.test(k) ? "heavy" : /racer|halcyon|hatch|police/.test(k) ? "coupe" : "car");
   let eng = null; function engine(kind, k, vol) {
-    if (!ac) return; if (eng && eng.kind !== kind) { const e = eng; eng = null; e.g.gain.setTargetAtTime(0, ac.currentTime, 0.14); setTimeout(() => { e.s?.stop(); e.g.disconnect(); }, 800); }
+    if (!ac) return; kind = LIKE(kind); if (eng && eng.kind !== kind) { const e = eng; eng = null; e.g.gain.setTargetAtTime(0, ac.currentTime, 0.14); setTimeout(() => { e.s?.stop(); e.g.disconnect(); }, 800); }
     if (!kind) return; const D = kind in ENG ? ENG[kind] : ENG.car, t = ac.currentTime;
     if (!eng) { const e = eng = { kind, g: ac.createGain(), q: ac.createBiquadFilter(), rev: 0 }; e.g.gain.value = 0; e.q.type = "lowpass"; e.q.connect(e.g); e.g.connect(veh); if (D) load(`/town/sfx/${D[0]}`).then(b => { if (b && eng === e) e.s = ring(b, e.q, D[1]); }); else { e.s = ac.createOscillator(); e.s.type = "triangle"; e.s.connect(e.q); e.s.start(); } }
     // gears: the note climbs, drops back and climbs again

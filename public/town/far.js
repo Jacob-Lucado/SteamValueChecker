@@ -1,13 +1,14 @@
 // The islands round the island: what stands on them, how you get there, and the odd things that happen there.
 // Shared by the server and the browser, so there's no drawing in here.
 import { ISLE_SUBS, ISLE_ICON, ISLE_ARRIVE, ISLE_CANNONS, ISLE_LANDINGS, ISLE_CHESTS, ISLE_CARDS, ISLE_DENS, ISLE_DIGS, ISLE_RIDES } from "./isles.js";
+import { OUTER_SUBS, OUTER_ICON, OUTER_ARRIVE, OUTER_CANNONS, OUTER_LANDINGS, OUTER_CHESTS, OUTER_CARDS, OUTER_DENS, OUTER_DIGS, OUTER_RIDES, OUTER_STANDS } from "./outer.js";
 const at = (cx, cz, r, n, fn, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + (i / n) * Math.PI * 2; return fn(cx + Math.cos(a) * r, cz + Math.sin(a) * r, a, i); });
 const face = a => (Math.PI / 2 - a) / (Math.PI / 2), SKY = "=";
 
-export const FAR_SUBS = { ember: "The volcano's still on", ice: "Watch your step, it's all ice", jungle: "A village up in the branches", crater: "You weigh about as much as a cat", speedway: "Two laps, no brakes", cay: "Where the ships end up", coral: "Warm water, soft sand", cloud: "Straight up and keep going", ...ISLE_SUBS };
-export const FAR_ICON = { ember: "bolt", ice: "snow", jungle: "leaf", crater: "star", speedway: "car", cay: "chest_", coral: "fish", cloud: "up", ...ISLE_ICON };
+export const FAR_SUBS = { ember: "The volcano's still on", ice: "Watch your step, it's all ice", jungle: "A village up in the branches", crater: "You weigh about as much as a cat", speedway: "Two laps, no brakes", cay: "Where the ships end up", coral: "Warm water, soft sand", cloud: "Straight up and keep going", ...ISLE_SUBS, ...OUTER_SUBS };
+export const FAR_ICON = { ember: "bolt", ice: "snow", jungle: "leaf", crater: "star", speedway: "car", cay: "chest_", coral: "fish", cloud: "up", ...ISLE_ICON, ...OUTER_ICON };
 /** Where you turn up when you travel there from the map. */
-export const ARRIVE = { ember: [500, -440], ice: [-446, -578], jungle: [-632, -160], crater: [92, -584], speedway: [628, 30], cay: [566, 512], coral: [90, 700], cloud: [-548, 506], ...ISLE_ARRIVE };
+export const ARRIVE = { ember: [500, -440], ice: [-446, -578], jungle: [-632, -160], crater: [92, -584], speedway: [628, 30], cay: [566, 512], coral: [90, 700], cloud: [-548, 506], ...ISLE_ARRIVE, ...OUTER_ARRIVE };
 
 /** Rocks that float: [size, x, z, how high the grass is]. */
 export const ROCKS = [["a", -528, 484, 90], ["b", -592, 522, 104], ["c", -562, 462, 116], ["c", -610, 484, 126], ["b", -566, 540, 118], ["c", -526, 526, 134], ["a", -604, 556, 144], ["c", -640, 520, 132], ["b", -500, 540, 112], ["c", -654, 570, 156], ["b", -630, 602, 170]];
@@ -59,9 +60,9 @@ export const FAR_INSIDE = {
 export const FAR_RIDES = [["buggy", 612, 34, "#e8413c"], ["buggy", 616, 38, "#4da3ff"], ["buggy", 608, 30, "#ffcf33"], ["buggy", 620, 42, "#7ccf3f"], ["gyro", 660, 56, "#ffcf33"], ["boat", 508, 470, "#8c2437"], ["boat", 560, 548, "#e2c49a"], ["boat", 92, 655, "#25c2b0"], ["boat", 146, 668, "#ff8a2b"], ["boat", -506, 454, "#8fd8ff"], ["boat", 474, -432, "#ff6a1a"], ["boat", -540, -112, "#3fae5a"], ["gyro", -452, -566, "#8fe3ff"], ["boat", -372, -482, "#eef4ff"], ["boat", 96, -512, "#8a5cf0"]];
 
 /** Fire yourself out of these. to: where you come down. */
-export const CANNONS = [{ x: 44, z: 14, hub: true }, ...[["ember", 504, -436], ["ice", -396, -524], ["jungle", -566, -108], ["crater", 74, -624], ["speedway", 560, 74], ["cay", 520, 478], ["coral", 60, 706], ["cloud", -520, 478], ...ISLE_CANNONS].map(([id, x, z]) => ({ id, x, z }))];
+export const CANNONS = [{ x: 44, z: 14, hub: true }, ...[["ember", 504, -436], ["ice", -396, -524], ["jungle", -566, -108], ["crater", 74, -624], ["speedway", 560, 74], ["cay", 520, 478], ["coral", 60, 706], ["cloud", -520, 478], ...ISLE_CANNONS, ...OUTER_CANNONS].map(([id, x, z]) => ({ id, x, z }))];
 /** Where a shot from the plaza lands. */
-export const LANDINGS = { ember: [512, -452], ice: [-450, -574], jungle: [-634, -156], crater: [100, -606], speedway: [632, 60], cay: [570, 514], coral: [90, 702], cloud: [-552, 502], ...ISLE_LANDINGS, plaza: [2, -8] };
+export const LANDINGS = { ember: [512, -452], ice: [-450, -574], jungle: [-634, -156], crater: [100, -606], speedway: [632, 60], cay: [570, 514], coral: [90, 702], cloud: [-552, 502], ...ISLE_LANDINGS, ...OUTER_LANDINGS, plaza: [2, -8] };
 /** Warm air: open your glider in it and up you go. [x, z, how wide, from, to, push] */
 export const DRAFTS = [[-560, 500, 6.5, 6, 160, 17], [540, -556, 5, 4, 96, 13], [618, -486, 5, 4, 100, 13], [622, -566, 5, 4, 100, 13], [556, -482, 5, 4, 90, 13], [575, -520, 17, 66, 190, 20], [-636, 578, 5, 60, 190, 14], [648, 60, 5, 5, 70, 12], [-690, -230, 6, 12, 80, 12]];
 /** The lake of lava: [x, z, how wide, how high]. */
@@ -77,4 +78,4 @@ export const FAR_CARDS = [["ember", 560, -546, null], ["ice", -430, -610, null],
 export const FAR_DENS = [["magma", 5, 560, -470, null, 24], ["magma", 5, 620, -520, null, 26], ["emberking", 1, 490, -567, null, 14], ["frost", 5, -500, -570, null, 26], ["frost", 4, -400, -610, null, 24], ["moonmite", 5, 118, -628, null, 26], ["slime", 5, -680, -140, null, 24], ["bones", 4, -616, -190, null, 18], ["deckhand", 5, 596, 540, null, 22], ["deckhand", 3, 556, 530, null, 14, true]];
 /** Places a treasure can be buried. The map in your bag shows one of them. */
 export const DIGSITES = [[-120, 90], [150, 120], [-60, 220], [-119, 5], [-300, 20], [260, 170], [-180, 250], [340, 120], [180, -100], [-20, 300], [530, -430], [640, -560], [-500, -620], [-410, -560], [-690, -130], [-600, -110], [90, -600], [130, -620], [600, 150], [700, 60], [600, 500], [530, 520], [30, 690], [150, 690], [-540, 520], [-545, -20], [-520, -330], [330, -560], [-190, -560], [545, 300], [330, 560], [-190, 560]];
-FAR_CHESTS.push(...ISLE_CHESTS); FAR_CARDS.push(...ISLE_CARDS); FAR_DENS.push(...ISLE_DENS); DIGSITES.push(...ISLE_DIGS); FAR_RIDES.push(...ISLE_RIDES);
+FAR_CHESTS.push(...ISLE_CHESTS, ...OUTER_CHESTS); FAR_CARDS.push(...ISLE_CARDS, ...OUTER_CARDS); FAR_DENS.push(...ISLE_DENS, ...OUTER_DENS); DIGSITES.push(...ISLE_DIGS, ...OUTER_DIGS); FAR_RIDES.push(...ISLE_RIDES, ...OUTER_RIDES); Object.assign(FAR_STANDS, OUTER_STANDS);

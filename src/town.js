@@ -88,9 +88,9 @@ export const QUESTS = [
     { id: "pumpkin", npc: "fern", title: "Grow a giant pumpkin", goal: 1, stat: "pumpkin", pay: 80 },
     { id: "goldcorn", npc: "fern", title: "Grow golden corn", goal: 1, stat: "goldcorn", pay: 200 },
     { id: "places", npc: "maple", title: "Visit 13 places", goal: 13, stat: "places", pay: 200 },
-    { id: "places21", npc: "maple", title: "Visit all 27 places, islands and all", goal: 27, stat: "places", pay: 350 },
+    { id: "places21", npc: "maple", title: "Visit all 31 places, islands and all", goal: 31, stat: "places", pay: 350 },
     { id: "deep", npc: "moss", title: "Find Underhaven, the town under the town", goal: 1, stat: "village", pay: 100 },
-    { id: "deepall", npc: "moss", title: "Set foot in all 8 caverns", goal: 8, stat: "caves", pay: 250 },
+    { id: "deepall", npc: "moss", title: "Set foot in all 14 caverns", goal: 14, stat: "caves", pay: 250 },
     { id: "dig50", npc: "moss", title: "Dig 50 holes", goal: 50, stat: "dug", pay: 60 },
     { id: "ore10", npc: "moss", title: "Mine 10 ore veins", goal: 10, stat: "ore", pay: 90 },
     { id: "craft1", npc: "pip", title: "Craft something (press comma)", goal: 1, stat: "crafted", pay: 50 },
@@ -160,6 +160,8 @@ export const QUESTS = [
     { id: "frost10", npc: "skadi", title: "Beat 10 frost goobs", goal: 10, stat: "mob_frost", pay: 90 },
     { id: "pyramid", npc: "wren", title: "Climb the pyramid", goal: 1, stat: "pyramid", pay: 50 },
     { id: "moon8", npc: "luna", title: "Beat 8 moon mites", goal: 8, stat: "mob_moonmite", pay: 90 },
+    { id: "rust3", npc: "rusty", title: "Finish the Rust Rally", goal: 1, stat: "race_rust", pay: 70 },
+    { id: "longroad", npc: "dex", title: "Drive the whole Long Road", goal: 1, stat: "race_long", pay: 300 },
     { id: "laps", npc: "axel", title: "Finish Thunder Laps", goal: 1, stat: "race_speedway", pay: 60 },
     { id: "air10", npc: "axel", title: "Get big air 10 times", goal: 10, stat: "air", pay: 80 },
     { id: "dig1", npc: "bones_", title: "Dig up buried treasure", goal: 1, stat: "treasure", pay: 60 },
@@ -809,7 +811,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "ride": { const r = T.rides[n("id")]; if (!r || r.gone || r.temp || p.dead || far(p, r.x, r.z, 9)) return true; if (r.by === p.id || r.with === p.id) return true; if (r.own && r.own !== p.id && !r.by) return send(p, { t: "toast", text: "That one belongs to somebody." }), true; leaveRide(T, p); if (!r.by) r.by = p.id; else if (!r.with) r.with = p.id; else return send(p, { t: "toast", text: "It's full." }), true; emit(T, { e: "ride", r: rideView(r) }); progress(T, p, "drive", 1, true); return true; }
             case "off": if (p.heat && T.rides.some(r => r.temp && r.by === p.id)) { modes.heard(T, p, { t: "race", leave: true }, now); return true; } leaveRide(T, p); return true;
             case "v": { const r = T.rides[n("id")]; if (!r || r.by !== p.id) return true; const q = ["x", "y", "z", "yaw", "p", "r"].map(n); if (!q.every(Number.isFinite)) return true; [r.x, r.y, r.z, r.yaw, r.p, r.r] = [Math.max(-900, Math.min(900, q[0])), Math.max(-40, Math.min(300, q[1])), Math.max(-900, Math.min(900, q[2])), q[3], q[4], q[5]]; r.moved = true; return true; }
-            case "honk": if (now - (p.lHonk ?? 0) < 600) return true; p.lHonk = now; emit(T, { e: "honk", id: p.id, h: Math.max(0, Math.min(2, d.h | 0)) }, p); return true;
+            case "honk": if (now - (p.lHonk ?? 0) < 600) return true; p.lHonk = now; emit(T, { e: "honk", id: p.id, h: Math.max(0, Math.min(3, d.h | 0)) }, p); return true;
             case "board": p.board = Boolean(d.on) && B.items.board > 0; emit(T, { e: "board", id: p.id, on: p.board }); return true;
             case "tv": void tv.on(T, p, d, slow); return true;
             case "radio": { if (slow("lRadio", 900)) return true; radio.town(T, p, d); return true; }
