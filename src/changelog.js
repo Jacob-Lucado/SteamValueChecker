@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.418", date: "2026-12-28", title: "Hometown: people with things to do, and proper knockdowns", items: [
+        "**The townspeople have lives.** They find their own way round, sit on benches, walk and talk in pairs, take calls, line up at the carts, jog and dance by the stage. Everybody sees them in the same places",
+        "**They notice you.** They step aside, look at you, wave, jump out of the way of cars and run when something blows up. Shopkeepers fidget and watch you too",
+        "**Undertown has people** now, and there are a lot more in the plaza, Neon Heights, Uptown and on the boardwalk",
+        "**Hard knocks send you tumbling.** Cars, explosions, long falls and pranks knock you off your feet, then you get up from wherever you landed. Comfort has a switch if you'd rather just stumble"
+    ] },
     { version: "2026.12.417", date: "2026-12-28", title: "Hometown: the plaza is safe", items: [
         "**Nothing hostile gets into the plaza.** Monsters, summoned ones and everything in the nightmare stop at the ring road, and so does whatever they throw",
         "In the nightmare they gather round the edge and wait for you to come out"

@@ -123,6 +123,6 @@ CARDS.push(...FAR_CARDS);
 export const canPay = (inv, cost) => Object.entries(cost).every(([k, n]) => (inv[k] ?? 0) >= n);
 export const pay = (inv, cost) => { for (const [k, n] of Object.entries(cost)) inv[k] = (inv[k] ?? 0) - n; };
 /** Every way a body can be posed, by number: this is what goes over the wire. */
-export const MOVES = ["idle", "move", "jump", "fall", "glide", "dive", "swim", "slide", "sit", "floor", "drive", "board", "zip", "wave", "cheer", "clap", "dance", "spin", "robotdance", "worm", "flex", "point", "laugh", "think", "pose", "bow", "five", "fish", "cast", "reel", "hammer", "sleep", "bed", "bath", "down", "crouch", "swing", "aim", "play", "drink", "kick", "hover", "roll", "guard"];
+export const MOVES = ["idle", "move", "jump", "fall", "glide", "dive", "swim", "slide", "sit", "floor", "drive", "board", "zip", "wave", "cheer", "clap", "dance", "spin", "robotdance", "worm", "flex", "point", "laugh", "think", "pose", "bow", "five", "fish", "cast", "reel", "hammer", "sleep", "bed", "bath", "down", "crouch", "swing", "aim", "play", "drink", "kick", "hover", "roll", "guard", "getup"];
 export const CRITTERS = { butterfly: ["Butterfly", 2], beetle: ["Shiny beetle", 3], frog: ["Tree frog", 3], crab: ["Sand crab", 3], firefly: ["Firefly", 4], glowmoth: ["Glow moth", 5], snowbug: ["Snow bug", 4], goldbug: ["Golden scarab", 15] };
 export const SNACK_MS = 15_000;

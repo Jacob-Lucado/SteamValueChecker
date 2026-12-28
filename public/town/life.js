@@ -3,7 +3,7 @@
 import * as T from "/activity/three-0.187-full.js";
 import { $, icon, sound } from "./kit.js";
 import { height, I } from "./land.js";
-import { groundAt, push } from "./solid.js";
+import { groundAt } from "./solid.js";
 import { bridgeAt } from "./ground.js";
 import { Beast } from "./beasts.js";
 import { Person } from "./folk.js";
@@ -16,19 +16,15 @@ const LONG = [[632, -160], [656, 10], [640, 206], [626, 352], [594, 452], [522, 
 const RING = [[-56, -32], [-48, -40], [48, -40], [56, -32], [56, 32], [48, 40], [-48, 40], [-56, 32], [-56, -32]].map(([x, z]) => [632 + x, -215 + z]);
 const SOUTH = [[316, 232], [308, 290], [222, 338], [96, 334], [-58, 314], [-10, 172], [66, 275], [254, 245], [316, 232]];
 const CARS = ["cr_sedan", "cr_suv", "cr_taxi", "cr_van", "cr_hatchback_sports", "cr_delivery", "cr_sedan_sports", "cr_truck", "cr_suv_luxury", "cr_garbage_truck"], HUE = ["#e8413c", "#3a7bf0", "#ffcf33", "#3fae5a", "#8a5cf0", "#f7f7f4", "#25c2b0", "#ff8a2b", "#ff6fae"];
-/** Walks: laps of the blocks in Uptown, the square, Neon Heights and the boardwalk. [points, how many people] */
-const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]], WALKS = [[box(632 - 51, -215 - 35.4, 632 - 5.6, -215 - 4.6), 3], [box(632 + 5.6, -215 - 35.4, 632 + 51, -215 - 4.6), 3], [box(632 + 5.6, -215 + 4.6, 632 + 51, -215 + 35.6), 3], [box(632 - 51, -215 + 4.6, 632 - 5.6, -215 + 35.4), 3], [Array.from({ length: 25 }, (_, i) => [cos(i / 24 * 2 * PI) * 27, 10 + sin(i / 24 * 2 * PI) * 27]), 4], [Array.from({ length: 25 }, (_, i) => [226 + cos(i / 24 * 2 * PI) * 30, 24 + sin(i / 24 * 2 * PI) * 30]), 4], [[[-120, 343], [-20, 343], [-120, 343]], 3]];
-const SAY = ["Nice day for it.", "Have you tried the pizza on the corner?", "I heard there's a train under Neon Heights.", "Mind the traffic.", "You've got a good face for this town.", "Somebody told me a dragon lives under that temple. Sure.", "My cousin moved to the backwards place. Says the rent's great.", "I'm only out here for the exercise.", "That mountain's further away than it looks.", "Dex tried to sell me a tugboat.", "If you see a floating coin, it's mine. Kidding. Unless.", "I've lived here my whole life. All three days of it."];
 const line = p => { const S = [0]; for (let i = 1; i < p.length; i++) S.push(S[i - 1] + hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { p, S, len: S.at(-1) }; };
 function on(L, s) { s = (s % L.len + L.len) % L.len; let a = 0, b = L.S.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (L.S[m] <= s) a = m; else b = m; } const k = (s - L.S[a]) / (L.S[b] - L.S[a] || 1), p = L.p[a], q = L.p[b], l = L.S[b] - L.S[a] || 1; return { x: p[0] + (q[0] - p[0]) * k, z: p[1] + (q[1] - p[1]) * k, dx: (q[0] - p[0]) / l, dz: (q[1] - p[1]) / l, y: p[2] === undefined ? null : p[2] + (q[2] - p[2]) * k }; }
 
-export function makeLife({ scene, me, bits, send, toast, banner, chatLine, X, play, phone, real, flip, tag, place, setCredits, bubble }) {
-  const cars = [], folk = [], beasts = []; let ready = false, fare = null, person = null, fareT = 0, asked = 0, was = 0;
+export function makeLife({ scene, me, bits, send, toast, banner, chatLine, X, play, phone, real, flip, tag, place, setCredits }) {
+  const cars = [], beasts = []; let ready = false, fare = null, person = null, fareT = 0, asked = 0, was = 0;
   function build() {
     ready = true; const join = P => { const o = []; for (let i = 0; i < P.length - 1; i++) { const w = wayTo(...P[i], ...P[i + 1]).p; o.push(...(i ? w.slice(1) : w)); } return o; }, up = p => line(p.map(([x, z]) => [x, z, max(height(x, z), bridgeAt(x, z))])), fine = p => { const L = line(p), n = max(2, floor(L.len / 3)); return Array.from({ length: n + 1 }, (_, i) => { const q = on(L, min(L.len - 0.001, i / n * L.len)); return [q.x, q.z]; }); };
     const long = up(fine(join([...LONG, LONG[0]]))), ring = up(fine(RING)), south = up(fine(join(SOUTH))); let n = 0;
     for (const [L, count, v] of [[long, phone ? 14 : 26, 13], [ring, phone ? 2 : 5, 7], [south, phone ? 4 : 8, 12]]) for (let i = 0; i < count; i++) { const way = L !== ring && i % 2 ? -1 : 1; cars.push({ L, way, v: v * (0.9 + (i * 7 % 5) * 0.05), at: i / count * L.len, m: CARS[n % CARS.length], c: HUE[(n * 5) % HUE.length], lag: 0, sp: 1, o: null, n: n++ }); }
-    let k = 0; for (const [p, count] of WALKS) { const L = line(p); for (let i = 0; i < count; i++) folk.push({ L, way: i % 2 ? -1 : 1, v: 1.25 + (k * 3 % 5) * 0.1, at: i / count * L.len + 7, k: k++, b: null, stop: 0, side: i % 2 ? 0.8 : -0.8, name: ["Nell", "Arlo", "Bea", "Cass", "Dov", "Etta", "Finn", "Gigi", "Hank", "Iris", "Jude", "Kit", "Lou", "Mabel", "Ned", "Opal", "Pete", "Quinn", "Remy", "Saul", "Tess", "Uma", "Vic", "Wren"][k % 24] }); }
     HERD.forEach(([kind], i) => beasts.push({ i, kind, b: null, love: 0 }));
   }
   const pickOf = (L, k) => L[(k * 7919 + 13) % L.length], lookFor = k => ({ ...DEFAULT_LOOK, frame: k % 2 ? "b" : "a", skin: pickOf(COLORS.skin.slice(0, 9), k), hair: pickOf(KINDS.hair.list.filter(h => h !== "none"), k * 3 + 1), hairColor: pickOf(COLORS.hairColor, k + 2), shirt: pickOf(KINDS.shirt.list, k * 5 + 2), shirtColor: pickOf(HUE, k * 3), pants: pickOf(KINDS.pants.list, k + 4), pantsColor: pickOf(["#3b4a6b", "#2b2f45", "#6a5a48", "#4a6a5a", "#8a5a34"], k), hat: k % 3 ? "none" : pickOf(["cap", "beanie", "bucket", "beret", "straw"], k), hatColor: pickOf(HUE, k + 5), suit: "none", pet: "none" });
@@ -42,17 +38,9 @@ export function makeLife({ scene, me, bits, send, toast, banner, chatLine, X, pl
       // they wait for you, and they're not quiet about it
       const fx = q.dx * c.way, fz = q.dz * c.way, ax = me.x - x, az = me.z - z, ahead = ax * fx + az * fz, off = abs(ax * fz - az * fx), blocked = ahead > 0 && ahead < 10 && off < 2.4 && abs(me.y - c.o.position.y) < 3; c.sp += ((blocked ? 0 : 1) - c.sp) * min(1, dt * (blocked ? 7 : 2)); c.lag += (1 - c.sp) * c.v * dt; if (!blocked && c.lag > 0) c.lag = max(0, c.lag - dt * 2.2);
       if (blocked && now > (c.horn ?? 0) && c.sp < 0.2) { c.horn = now + 3500 + random() * 4000; sound.play(/truck|van|delivery/.test(c.m) ? "horn_truck" : "horn_car", 0.35, { at: { x, y: 1, z }, far: 70 }); }
-      if (off < 1.5 && abs(ahead) < 2.6 && c.sp > 0.25 && me.mode === "foot" && abs(me.y - c.o.position.y) < 1.6) { const k = ax * fz - az * fx > 0 ? 1 : -1; me.vx += (fz * k * 5 + fx * 3) * 0.6; me.vz += (-fx * k * 5 + fz * 3) * 0.6; me.vy = max(me.vy, 3); me.on = false; if (now > was) { was = now + 1500; sound.play("harsh_thud", 0.5); } }
+      if (off < 1.5 && abs(ahead) < 2.6 && c.sp > 0.25 && me.mode === "foot" && abs(me.y - c.o.position.y) < 1.6) { const k = ax * fz - az * fx > 0 ? 1 : -1, hit = c.v * c.sp; if (now > was) { was = now + 2500; sound.play("harsh_thud", 0.6); if (!X.flop?.(fz * k * 3 + fx * hit * 0.8, 3.4 + hit * 0.18, -fx * k * 3 + fz * hit * 0.8, 1.5)) { me.vx += (fz * k * 5 + fx * 3) * 0.6; me.vz += (-fx * k * 5 + fz * 3) * 0.6; me.vy = max(me.vy, 3); me.on = false; } } }
       const y = (q.y ?? height(x, z)) + 0.07, yaw = atan2(-fx, -fz); c.o.position.set(x, c.y === undefined || abs(c.y - y) > 3 ? (c.y = y) : (c.y += (y - c.y) * min(1, dt * 8)), z); const e = on(c.L, s + 3 * c.way); c.p = (c.p ?? 0) + ((e.y !== null ? atan2(e.y - q.y, 3) : 0) - (c.p ?? 0)) * min(1, dt * 6); c.o.rotation.set(c.p, c.yaw === undefined ? (c.yaw = yaw) : (c.yaw += atan2(sin(yaw - c.yaw), cos(yaw - c.yaw)) * min(1, dt * 6)), 0, "YXZ");
       if (d < 34 && c.sp > 0.5 && now > (c.hum ?? 0)) { c.hum = now + 2200; sound.play("whoosh_1", 0.14, { at: { x, y, z }, far: 36, rate: 0.55 }); }
-    }
-  }
-  // ----- walking -----
-  function walk(dt, now) {
-    let shown = 0; const cap = phone ? 5 : 12; for (const f of folk) {
-      const s = f.way * (now / 1000 % 1e6 * f.v) + f.at - f.way * f.stop, q = on(f.L, s), x0 = q.x - q.dz * f.side, z0 = q.z + q.dx * f.side, x = x0 + (f.ox ?? 0), z = z0 + (f.oz ?? 0), d = hypot(x - me.x, z - me.z), want = d < 85 && !flip.on && !me.pit && shown < cap && abs(me.y - height(x, z)) < 40; if (!want) { if (f.b) { f.b.root.visible = false; f.t.style.display = "none"; } continue; } shown++;
-      if (!f.b) { f.b = new Person(lookFor(f.k + 3)); f.t = tag("npc", f.name); scene.add(f.b.root); } f.b.root.visible = true; const y = groundAt(x, z, height(x, z) + 1, 0.2), near = d < 2.6 && abs(me.y - y) < 3, fx = q.dx * f.way, fz = q.dz * f.way; if (near || f.busy > now) f.stop += f.v * dt;
-      { const p = { x: x0, z: z0 }; push(p, y, 0.4, 1.7); const k = min(1, dt * 3); f.ox = (f.ox ?? 0) + (p.x - x0 - (f.ox ?? 0)) * k; f.oz = (f.oz ?? 0) + (p.z - z0 - (f.oz ?? 0)) * k; } f.b.root.position.set(x, y, z); const yaw = near ? atan2(-(me.x - x), -(me.z - z)) : atan2(-fx, -fz); f.yaw = f.yaw === undefined ? yaw : f.yaw + atan2(sin(yaw - f.yaw), cos(yaw - f.yaw)) * min(1, dt * 6); f.b.root.rotation.y = f.yaw; f.b.update(dt, { pose: near ? (X.dancing ? "disco" : "idle") : "move", go: near ? 0 : f.v }); f.x = x; f.y = y; f.z = z; f.d = d; place(f.t, x, y + 2.25, z, 12);
     }
   }
   // ----- the farms -----
@@ -77,10 +65,8 @@ export function makeLife({ scene, me, bits, send, toast, banner, chatLine, X, pl
     const e = play.marks.get("fare")?.e?.querySelector("small"); if (e) { const l = Math.ceil(left); if (fare.st === 2) e.textContent = WORK[w].hold ? `${max(0, l)}` : l > 0 ? `${w === "haul" ? "The load" : fare.name}, ${floor(l / 60)}:${String(l % 60).padStart(2, "0")}` : "Running late"; else if (d < 16 && v >= FARE.slow) e.textContent = "Slow down"; }
   }
   return {
-    /** For the checks: every sidewalk people use. */
-    walks: () => [...new Map(folk.map(f => [`${folk.indexOf(f)}`, { len: f.L.len, at: s => { const q = on(f.L, s); return [q.x - q.dz * f.side, q.z + q.dx * f.side]; } }])).values()],
-    step(dt) { if (!ready) { if (X.rail) build(); return; } const now = real(); drive(dt, now); walk(dt, now); graze(dt, now); cab(dt, now); },
-    around(add, near) { if (flip.on) return; for (const a of beasts) if (a.d < 6) add(near(a.x, a.y, a.z, a.kind === "cow" ? 3 : 2.4) - 0.2, ANIMAL[a.kind][0], () => send({ t: "herd", i: a.i }), "paw"); for (const f of folk) if (f.b?.root.visible && f.d < 4) add(near(f.x, f.y, f.z, 2.6) + 0.8, `Talk to ${f.name}`, () => { f.busy = real() + 5000; chatLine(f.name, SAY[floor(random() * SAY.length)]); bubble?.(f); sound.play("ui_ask", 0.3); }, "chat"); },
+    step(dt) { if (!ready) { if (X.rail) build(); return; } const now = real(); drive(dt, now); graze(dt, now); cab(dt, now); },
+    around(add, near) { if (flip.on) return; for (const a of beasts) if (a.d < 6) add(near(a.x, a.y, a.z, a.kind === "cow" ? 3 : 2.4) - 0.2, ANIMAL[a.kind][0], () => send({ t: "herd", i: a.i }), "paw"); },
     on(m) {
       if (m.t === "fare") { setFare(m.f, m.why); return true; }
       if (m.t === "farepaid") { setCredits(m.credits); banner(m.late ? "Late, but there" : m.tip && m.w === "taxi" ? `${m.tip} credit tip!` : WORK[m.w].done, `${m.pay} credits${m.n > 1 ? `. ${m.n} in a row` : ""}`); sound.play("coin_collect", 0.6); return true; }
