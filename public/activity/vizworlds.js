@@ -8,7 +8,7 @@ import * as st from "./stickart.js";
 import { AREAS, BOSSES, MOBS, bossAt, height } from "./stickworld.js";
 import { LOOK, buildWorld, canvasTex, makeCourse } from "./derbyworld.js";
 import { makeFx, makeKart } from "./derbykart.js";
-import { makeTrack } from "./gptrack.js";
+import { makeTrack } from "./gpcourse.js";
 import { buildRoad } from "./gproad.js";
 
 const TAU = Math.PI * 2, HERE = new URL("./", import.meta.url).href, lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));

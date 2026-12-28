@@ -15,6 +15,7 @@ export const CHAOS = {
   flip: ["Upside down", "swap", "Everybody sees the world the wrong way up.", 30, {}],
   sofas: ["Raining furniture", "sofa", "Toilets, fridges and sofas fall out of the sky.", 60, { where: true }],
   money: ["Make it rain", "coin", "Coins fall around the island. First to grab one keeps it.", 45, { where: true }],
+  crowd: ["A crowd drops in", "users", "Fills the island with made-up people who walk, drive, dance and chat. They make room for real ones.", 600, {}],
   giants: ["Giants", "users", "Everybody's three times the size.", 90, {}],
   ants: ["Tiny people", "users", "Everybody's the size of a mouse.", 90, {}],
   heads: ["Big heads", "smile", "Enormous heads, all round.", 120, {}],

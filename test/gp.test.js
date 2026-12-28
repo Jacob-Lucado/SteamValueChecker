@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { gpGame, gpMatch, gpInput, POINTS } from "../src/arcadegp.js";
-import { makeTrack, TRACKS, HALF, WALL } from "../public/activity/gptrack.js";
+import { makeTrack, TRACKS, HALF, WALL } from "../public/activity/gpcourse.js";
 
 test("every circuit closes, bends gently enough for the rails and keeps its things on the road", () => {
     TRACKS.forEach((t, i) => {

@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.410", date: "2026-12-28", title: "Hometown loads with an ad blocker, and pages load faster", items: [
+        "**Stuck on Loading? Fixed.** Some ad blockers stopped one of the game's own files, and the whole game waited for it. Desk Derby GP had the same problem coming",
+        "If a file does get blocked, the game says so instead of sitting there",
+        "**The Arcade button on Hometown's front page works**",
+        "**Game price pages never hang.** When the stores are slow to answer, you get the last prices we had, or a page that tries again by itself",
+        "**New staff prank: a crowd drops in.** Fills the island with made-up people who walk, drive, dance, throw snowballs and chat. They leave as real people join"
+    ] },
     { version: "2026.12.409", date: "2026-12-28", title: "Hometown: a real free fall", items: [
         "**Your glider stays shut until you open it.** Fall as long as you like, all the way to the ground if you want. Press jump to open it, and again to close it and keep falling",
         "**Steer on the way down.** Any long drop turns into a free fall now, off a roof, a launch pad, a train or out of a cannon",

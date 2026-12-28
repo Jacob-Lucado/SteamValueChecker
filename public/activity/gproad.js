@@ -1,8 +1,8 @@
-// Desk Derby GP: draws a circuit from gptrack.js, with everything standing on it and round it.
+// Desk Derby GP: draws a circuit from gpcourse.js, with everything standing on it and round it.
 import * as T from "./three-0.187-full.js";
 import * as art from "./derbyart.js";
 import { LOOK, PROPS, canvasTex, chev, rng } from "./derbyworld.js";
-import { HALF, WALL } from "./gptrack.js";
+import { HALF, WALL } from "./gpcourse.js";
 
 const W0 = 2024 / 2048, CAP = 90, EDGE = WALL + 0.25; // W0 is the plain white corner of the picture every model shares
 export function buildRoad(scene, G, ground) {

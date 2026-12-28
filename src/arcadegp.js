@@ -2,7 +2,7 @@
 // server counts laps, drives the bots, hands out items and decides what they hit. A Grand Prix is three races.
 import { careful } from "./careful.js";
 import { WebSocketServer } from "ws";
-import { makeTrack, TRACKS, LAPS, HALF, ahead } from "../public/activity/gptrack.js";
+import { makeTrack, TRACKS, LAPS, HALF, ahead } from "../public/activity/gpcourse.js";
 import { payRace } from "./arcadederby.js";
 
 const TICK = 20, RACES = 3, PICK = 30_000, BOARD = 13_000, LEAD = 6500, GRACE = 30_000, SEATS = 8, FIELD = 6;

@@ -12,7 +12,7 @@ export function makeProfiles({ db, send, emit, person, badges, credits, plotOf, 
             badges: badges.shown(o.id, T.gid), owned: badges.has(o.id).length, pal: palOf(T, o), wild: wildOf(T, o), home: slot, junkies: j?.handle ?? j?.name ?? null,
             stats: show ? { wins: L?.wins ?? 0, runs: L?.runs ?? 0, kills: L?.kills ?? 0, races: L?.races ?? 0, quests: Object.keys(P.done ?? {}).length, fish: Object.keys(P.fish ?? {}).length, wilds: P.wild?.got?.length ?? S.wilds ?? 0, crops: S.harvested ?? 0, built: S.placed ?? 0, treasure: S.dug ?? S.treasure ?? 0 } : null, medals: show ? (L?.medals ?? []).slice(0, 8) : [] };
     }
-    function look(T, p, id) { const o = T.players.get(id); if (!o || o.bot || (o.ghost && o !== p && !rank(T, p))) return send(p, { t: "toast", text: "They've left the island." }); send(p, { t: "who", card: card(T, o, o === p) }); }
+    function look(T, p, id) { const o = T.players.get(id); if (T.crowd?.has(id)) return send(p, { t: "toast", text: "Their profile's set to private." }); if (!o || o.bot || (o.ghost && o !== p && !rank(T, p))) return send(p, { t: "toast", text: "They've left the island." }); send(p, { t: "who", card: card(T, o, o === p) }); }
     function save(T, p, d) {
         const q = { ...read(p.id) }; for (const [k, n] of [["bio", BIO], ["status", STATUS], ["spot", SPOT]]) if (d[k] !== undefined) { const s = words(d[k], n); if (s === null) return send(p, { t: "toast", text: "Keep it friendly. Try different words." }); q[k] = s; }
         if (d.c !== undefined) q.c = HEX.test(d.c ?? "") ? d.c.toLowerCase() : null; if (d.pat !== undefined) q.pat = Math.max(0, Math.min(PATTERNS, Math.floor(Number(d.pat)) || 0)); if (d.pose !== undefined && /^[a-z]{2,12}$/.test(String(d.pose))) q.pose = String(d.pose);

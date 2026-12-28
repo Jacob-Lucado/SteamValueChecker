@@ -11,3 +11,8 @@ test("every world file the game asks for is on disk and handed out by the server
     const asked = readdirSync(new URL("../public/town/", import.meta.url)).filter(f => f.endsWith(".js")).flatMap(f => [...read(`public/town/${f}`).matchAll(/\/town\/world\/([a-z]+)\.bin/g)].map(m => m[1]));
     for (const f of asked) assert.ok(list.includes(f), `${f}.bin isn't handed out`);
 });
+test("no game file has a name that ad blockers stop", async () => {
+    const { readdirSync } = await import("node:fs"); const bad = [];
+    for (const d of ["town", "activity"]) for (const f of readdirSync(new URL(`../public/${d}/`, import.meta.url))) if (/\.(js|css)$/.test(f) && /beacon|track|analytic|advert|banner|sponsor|pixel|metric|telemetry|affiliate|popup|(^|[-_.])ads?[-_.]/i.test(f)) bad.push(`${d}/${f}`);
+    assert.deepEqual(bad, []);
+});

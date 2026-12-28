@@ -1,12 +1,12 @@
 // Desk Derby GP: the kart racer. Your own kart runs here and tells the server where it is; everyone else's arrives from
-// the server a moment later and is drawn smoothly in between. gptrack.js holds the roads, arcadegp.js the race itself.
+// the server a moment later and is drawn smoothly in between. gpcourse.js holds the roads, arcadegp.js the race itself.
 import * as T from "./three-0.187-full.js";
 import { useMenu, settings } from "./gamemenu.js";
 import * as art from "./derbyart.js";
 import { PAINT, DRIVER, makeKart, makeFx } from "./derbykart.js";
 import { LOOK, labelSprite } from "./derbyworld.js";
 import { buildRoad } from "./gproad.js";
-import { makeTrack, TRACKS, LAPS, HALF, WALL, ahead } from "./gptrack.js";
+import { makeTrack, TRACKS, LAPS, HALF, WALL, ahead } from "./gpcourse.js";
 
 const BODY = [["Soapbox", 2, 5, 4], ["Buggy", 3, 3, 5], ["Street racer", 5, 2, 3], ["Monster", 4, 3, 2], ["Comet", 4, 4, 2]]; // top speed, pickup, handling
 const ITEM = { can: ["Night Shift", "A shot of speed"], rocket: ["Rocket", "Chases the kart ahead"], key: ["Keycap", "Drops behind you"], bubble: ["Bubble", "Takes one hit for you"], magnet: ["Magnet", "Tows you to the kart ahead"], lag: ["Lag spike", "Slows everyone in front"] };

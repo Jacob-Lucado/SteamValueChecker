@@ -7,8 +7,8 @@ import { gameFacts } from "./gamefacts.js";
 
 const MAX_HISTORY_POINTS = 180;
 
-/** Everything about one Steam app's price, or null when IsThereAnyDeal does not know it. Never throws. */
-export async function loadGameData(itad, appid, { country = "US", now = Date.now() } = {}) {
+/** Everything about one Steam app's price, or null when IsThereAnyDeal does not know it. Never throws, unless `strict` is on: then a failed lookup is an error, so it isn't taken for a game that doesn't exist. */
+export async function loadGameData(itad, appid, { country = "US", now = Date.now(), strict = false } = {}) {
     try {
         const id = (await itad.lookupShopIds(61, [`app/${appid}`])).get(`app/${appid}`);
         if (!id) return null;
@@ -25,5 +25,5 @@ export async function loadGameData(itad, appid, { country = "US", now = Date.now
             points: history.filter((_, i) => i % step === 0 || i === history.length - 1).map(p => ({ t: p.t, price: p.price })),
             advice: price !== null ? buyOrWait(history, price, { now, sales: upcomingSales(now), past: salesBefore(), money: fmt }) : null
         };
-    } catch { return null; }
+    } catch (err) { if (strict) throw err; return null; }
 }

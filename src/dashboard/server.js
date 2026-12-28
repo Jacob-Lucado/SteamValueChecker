@@ -781,11 +781,20 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         } finally { resolvingPaths = false; }
     }
     const gamePages = new Map(); // appid -> { at, page }; a few hundred at most, an hour or three old at most
+    const gameLoads = new Map(); // appid -> the page being put together right now, so ten visitors share one lookup
+    /** An older copy beats a wait: it's shown while a fresh one is made. With no copy to show, nobody waits longer than nine seconds. */
     async function publicGamePage(appid) {
-        const hit = gamePages.get(appid);
+        const hit = gamePages.get(appid), busyNow = () => new HttpError(503, "Prices are slow to load right now.");
         if (hit && Date.now() - hit.at < 3 * 3600_000) return hit.page;
+        let job = gameLoads.get(appid);
+        if (!job && gameLoads.size < 40) { job = buildGamePage(appid).finally(() => gameLoads.delete(appid)); job.catch(() => {}); gameLoads.set(appid, job); }
+        if (hit) return hit.page;
+        if (!job) throw busyNow();
+        let timer; try { return await Promise.race([job.catch(() => { throw busyNow(); }), new Promise((_, no) => { timer = setTimeout(() => no(busyNow()), 9000); })]); } finally { clearTimeout(timer); }
+    }
+    async function buildGamePage(appid) {
         let page = null;
-        const [data, proton, deck, reviews] = await Promise.all([loadGameData(itad, appid), protonTier(Number(appid)).catch(() => null), deckStatus(Number(appid)).catch(() => null), steamReviews(Number(appid)).catch(() => null)]);
+        const [data, proton, deck, reviews] = await Promise.all([loadGameData(itad, appid, { strict: true }), protonTier(Number(appid)).catch(() => null), deckStatus(Number(appid)).catch(() => null), steamReviews(Number(appid)).catch(() => null)]);
         if (data) data.compat = { proton, deck, critic: data.facts?.critic ?? null, hours: data.facts?.hours ?? null, earlyAccess: Boolean(data.facts?.store?.earlyAccess), controller: data.facts?.store?.controller ?? null, vr: data.facts?.store?.vr ?? null, modes: data.facts?.store?.modes ?? null, dip: reviews?.dip ?? null };
         if (data) page = { path: `/game/${appid}-${slugify(data.title)}`, html: renderGamePage(data, { origin }) };
         if (page) { if (gamePages.size >= 400) gamePages.delete(gamePages.keys().next().value); gamePages.set(appid, { at: Date.now(), page }); }
@@ -796,7 +805,8 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     async function widgetData(appid) {
         const hit = widgets.get(appid);
         if (hit && Date.now() - hit.at < 10 * 60_000) return hit.data;
-        const data = await loadGameData(itad, appid);
+        const data = await loadGameData(itad, appid, { strict: true }).catch(() => hit?.data ?? undefined); // undefined: couldn't ask, so it isn't kept
+        if (!data && data !== null) throw new HttpError(503, "Prices are slow to load right now. Try again in a minute.");
         if (widgets.size >= 400) widgets.delete(widgets.keys().next().value);
         widgets.set(appid, { at: Date.now(), data });
         return data;
@@ -2109,7 +2119,10 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             if (req.method === "GET" && /^\/game\/\d{1,9}(-[a-z0-9-]{0,80})?$/.test(url.pathname)) {
                 if (!shareLimit.hit(clientIp(req)).ok) return send(res, 429, "Slow down a little.", { "Content-Type": "text/plain" });
                 const appid = url.pathname.split("/")[2].split("-")[0];
-                const page = await publicGamePage(appid);
+                let page; try { page = await publicGamePage(appid); } catch (err) {
+                    if (err?.status !== 503) throw err;
+                    return send(res, 503, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="8"><title>Getting the prices | Steam Value Checker</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;background:#0f1722;color:#e6edf5;font:17px/1.55 system-ui,sans-serif;padding:20px}h1{margin:0 0 6px;font-size:1.8rem}p{color:#aab8c8;margin:0 0 18px}a{color:#66c0f4}</style></head><body><h1>Getting the prices</h1><p>The stores are slow to answer right now. This page tries again by itself.</p><a href="/deals">Look at today's deals</a></body></html>`, { "Content-Type": "text/html; charset=utf-8", "Retry-After": "30", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });
+                }
                 if (!page) return send(res, 404, "That game was not found.", { "Content-Type": "text/plain; charset=utf-8" });
                 if (url.pathname !== page.path) return send(res, 301, "", { Location: page.path });
                 return send(res, 200, page.html, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=1800", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src https: data: 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" });

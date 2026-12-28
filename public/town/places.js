@@ -1,7 +1,7 @@
 // Puts every building, bench and lamp on the island, and keeps the wheel, the mill and the beacon turning.
 import { MORE } from "./uses.js";
 import { OUTER, OUTER_SHOPS } from "./outer.js";
-import { makeBeacon } from "./beacon.js";
+import { makeBeacon } from "./lighthouse.js";
 import * as T from "/activity/three-0.187-full.js";
 import { geo, loadSet } from "/activity/stickart.js";
 import { addGeo } from "/activity/derbyart.js";
