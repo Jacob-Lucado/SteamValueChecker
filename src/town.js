@@ -42,6 +42,7 @@ import { makeRadio } from "./townradio.js";
 import { groundAt } from "../public/town/solid.js";
 import { makeCity } from "./towncity.js";
 import { homeTables } from "../public/town/tablelist.js";
+import { makeHunt } from "./townhunt.js";
 import { makeParty } from "./townparty.js";
 import { makeFoes, defend, DODGE_MS } from "./townfoes.js";
 
@@ -163,6 +164,7 @@ export const QUESTS = [
     { id: "frost10", npc: "skadi", title: "Beat 10 frost goobs", goal: 10, stat: "mob_frost", pay: 90 },
     { id: "pyramid", npc: "wren", title: "Climb the pyramid", goal: 1, stat: "pyramid", pay: 50 },
     { id: "moon8", npc: "luna", title: "Beat 8 moon mites", goal: 8, stat: "mob_moonmite", pay: 90 },
+    { id: "hunt10", npc: "biscuit", title: "Find 10 hidden islanders in prop hunt", goal: 10, stat: "propfinds", pay: 80 },
     { id: "farm10", npc: "millie", title: "Look after 10 farm animals", goal: 10, stat: "farmhand", pay: 90 },
     { id: "fares5", npc: "dex", title: "Finish 5 driving jobs", goal: 5, stat: "fares", pay: 120 },
     { id: "smolder", npc: "ines", title: "Beat what sleeps under the Sunken Court", goal: 1, stat: "mob_smolder", pay: 300 },
@@ -641,7 +643,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     // ----- getting hurt, getting better -----
     const tell = (T, o, by = null, d = 0) => emit(T, { e: "hp", id: o.id, hp: Math.round(o.hp), sh: Math.round(o.sh), by, d: Math.round(d) });
     const mayFight = (a, b) => (a.dim ?? 0) !== (b.dim ?? 0) ? false : a.pit || b.pit ? Boolean(a.pit && b.pit) : a.run || b.run ? modes.inRun(a, b) : (G.brawlAt(a.x, a.z) && G.brawlAt(b.x, b.z)) || (a.spar && b.spar);
-    function hurt(T, o, dmg, by, how, pierce = false, from = null) {
+    function hurt(T, o, dmg, by, how, pierce = false, from = null) { if (o.hunt && o.hunt !== "wait") return;
         if (o.dead || o.god || Date.now() < (o.safe ?? 0) || (by && !by.bot && !by.run && !by.pit && T.rules && !T.rules.pvp) || (by && (by.dim ?? 0) !== (o.dim ?? 0))) return;
         if (!pierce && (from || by)) { const now = Date.now(), q = defend(o, dmg, from ?? by, now); if (q.how) { emit(T, { e: "saved", id: o.id, k: q.how }); if (q.how !== "block") { o.slip = now + 2200; return q.how; } dmg = q.dmg; o.blocked = q.how; } }
         let d = dmg * (by || pierce ? 1 : market.soft(T, o) * (1 - craft.armor(T, o)) * (1 - 0.08 * wild.power(T, o, "hide"))); if (by && !by.bot) by.dmg = (by.dmg ?? 0) + dmg; const s = pierce ? 0 : Math.min(o.sh, d); o.sh -= s; d -= s; o.hp -= d; o.hurt = Date.now(); if (o.hp <= 0 && !by && !o.bot && market.saved(T, o)) { o.hp = 25; o.safe = Date.now() + 1500; } if (o.hp > 0) return tell(T, o, by?.id ?? how, dmg); o.hp = 0; o.dead = true; tell(T, o, by?.id ?? how, dmg); leaveRide(T, o);
@@ -869,6 +871,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const party = makeParty({ emit, send, person, credits, addCredits, progress, addXp: (...a) => modes.addXp(...a), foul,
         giveItem(T, p, k, n) { const B = bagOf(T, p); B.items[k] = Math.min(G.ITEMS[k].max, (B.items[k] ?? 0) + n); send(p, { t: "bag", bag: bagView(B) }); },
         give(uid, item) { const have = owned(uid); have.add(item); db.setMeta(`townown:${uid}`, JSON.stringify([...have])); return [...have]; } });
+    const hunt = makeHunt({ emit, send, card, addCredits, addXp: (...a) => modes.addXp(...a), progress, leaveRide: (T, p) => leaveRide(T, p), modes,
+        busy: p => (p.run ? "Finish your storm run first." : p.heat ? "Finish your race first." : p.dead ? "Get back on your feet first." : p.dim ? "Come back to the island first." : p.duel || p.shift ? "Finish what you're doing first." : null) });
     const profiles = makeProfiles({ db, send, emit, person, badges, credits, plotOf, foul, plain, levelOf: id => modes.cardOf(id), rank: (T, p) => staff.rank(T, p), palOf: (T, p) => { const k = p.look?.pet; if (!k || k === "none") return null; const q = person(T, p.id).pals?.[k]; return { k, n: q?.n ?? null, x: q?.x ?? 0 }; }, wildOf: (T, p) => wild.cardOf(T, p), isSupporter, junkie: id => { const u = db.gjPerson?.(id) ? db.getUser?.(id) : null; return u?.profile_public && u.profile_slug ? { handle: u.profile_slug } : null; } });
 
     // ----- the live room -----
@@ -876,8 +880,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         if (!T.players.size) return;
         const now = Date.now(), dt = Math.min(0.25, (now - (T.last ?? now - TICK_MS)) / 1000); T.last = now; T.beat = (T.beat ?? 0) + 1;
         for (const p of T.players.values()) { if (now - p.seen > 30_000) { try { p.sock.close(4001, "idle"); } catch { /* fine */ } } if (!p.dead && p.hp < G.HP && now - p.hurt > G.REGEN_AFTER && T.beat % 12 === 0 && !hungry(T, p)) { p.hp = Math.min(G.HP, p.hp + 4); tell(T, p); } }
-        staff.tick(T, now); foes.step(T, now, dt); if (T.beat % 2) tables.step(T, now); else if (T.beat % 20 === 0) golf.step(T); market.step(T, now); if (T.beat % 10 === 3) city.step(T); if (T.beat % 25 === 7) bolt.step(T, now); if (T.beat % 4 === 2) wild.step(T, now); if (now > (T.spikeAt ?? 0)) { T.spikeAt = now + 1000; spikes(T); } if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); yellow.tick(T, now); T.sandY ??= height(ARENA.x, ARENA.z); arena.tick(T, now); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
-        const people = [...T.players.values(), ...modes.bots(T)].filter(p => !p.ghost).map(p => [p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held, p.dim ?? 0]), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
+        staff.tick(T, now); foes.step(T, now, dt); if (T.beat % 2) tables.step(T, now); else if (T.beat % 20 === 0) golf.step(T); market.step(T, now); if (T.beat % 10 === 3) city.step(T); hunt.step(T, now); if (T.beat % 25 === 7) bolt.step(T, now); if (T.beat % 4 === 2) wild.step(T, now); if (now > (T.spikeAt ?? 0)) { T.spikeAt = now + 1000; spikes(T); } if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); yellow.tick(T, now); T.sandY ??= height(ARENA.x, ARENA.z); arena.tick(T, now); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
+        const people = [...T.players.values(), ...modes.bots(T), ...hunt.bots(T)].filter(p => !p.ghost && !p.hid).map(p => [p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held, p.dim ?? 0]), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
         for (const p of T.players.values()) { const m = T.beat % 2 ? null : foes.view(T, p, nightAt(hourAt(now))); send(p, { t: "s", p: people, ...(moved.length ? { v: moved } : {}), ...(m ? { m } : {}) }); }
     }
 
@@ -898,12 +902,12 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             T.players.set(user.id, p);
             const info = townInfo(gid) ?? {}, more = modes.hello(T, p);
             const now0 = Date.now(), stars = starsFor(dayOf());
-            send(p, { t: "hello", you: p.id, now: now0, fresh: !keep, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values(), ...modes.bots(T)].filter(o => o !== p && !o.ghost).map(o => card(T, o)),
+            send(p, { t: "hello", you: p.id, now: now0, fresh: !keep, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values(), ...modes.bots(T), ...hunt.bots(T)].filter(o => o !== p && !o.ghost && !o.hid).map(o => card(T, o)),
                 plots: Object.entries(T.plots).map(([slot, v]) => { if (v.crops) for (const c of Object.values(v.crops)) ripen(c); return { slot: Number(slot), owner: v.owner, name: v.name, blocks: v.blocks, crops: v.crops ?? {} }; }), myPlot: plotOf(T, p.id),
                 crate: T.crate, boss: T.boss, quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, garden: { list: CROPS, basket: P.basket ?? {}, basketMax: BASKET_MAX, now: now0 }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
                 digs: T.digs.map(q => q.slice(0, 4)), torches: T.torches, pieces: [...T.pieces.values()].map(pieceView), cut: [...T.cut.keys()], rides: T.rides.map(q => (q.gone ? null : rideView(q))), ads: ads ? { ...ads.pace(), ads: noAds(p.id) ? [] : ads.at("town"), signs: ads.signs(), swap: ads.rules().signs } : null, tv: tv.view(T), radio: T.radio, map: P.map ?? null, stations: stations.map(q => [q.name, q.genre, q.url]), ores: ORES, bag: bagView(P), stars, pearls: pearlsFor(dayOf()), guide: P.guide ?? [], got: { pearls: P.pd === dayOf() ? P.pg ?? [] : [], stars: P.sd === dayOf() ? P.sg ?? [] : [], cards: P.cards ?? [], places: P.places ?? [], critters: P.critters ?? {}, chests: P.chests ?? {}, caves: P.caves ?? [] }, more });
             emit(T, { e: "join", ...card(T, p) }, p);
-            staff.hi(T, p); { const L = claims(p); if (L.length) send(p, { t: "claims", list: L }); } mapedit.hello(T, p); badges.check(T, p, P.stats, null, true); badges.tell(T, p); market.show(T, p); bolt.see(T, p); send(p, { t: "hradios", L: radio.all(T) }); craft.hello(T, p); wild.hello(T, p); party.hello(T, p); if (!P.gl) { P.gl = 6; for (const k of Object.keys(P.gear ?? {})) if (k !== "pick" || P.gear[k] > 1) P.gear[k] = { 1: 1, 2: 3, 3: 4, 4: 5 }[P.gear[k]] ?? P.gear[k]; T.dirty = true; send(p, { t: "bag", bag: bagView(P) }); } send(p, { t: "food", n: T.rules.hunger ? Math.round(P.food ??= 70) : null }); { const L = tables.hello(T); if (L.length) send(p, { t: "tables", L }); } if (T.rules.hello) send(p, { t: "told", title: info.name ?? "Hometown", text: T.rules.hello, soft: 1 }); else if (gid === GLOBAL && !P.told) { P.told = 1; send(p, { t: "told", title: "Welcome to the Global island", text: "Anyone can be here, so keep it friendly: no slurs, no harassment, no advertising. If somebody's being a problem, press the people button at the top and report them.", soft: 1 }); }
+            staff.hi(T, p); { const L = claims(p); if (L.length) send(p, { t: "claims", list: L }); } mapedit.hello(T, p); badges.check(T, p, P.stats, null, true); badges.tell(T, p); market.show(T, p); bolt.see(T, p); send(p, { t: "hradios", L: radio.all(T) }); craft.hello(T, p); wild.hello(T, p); party.hello(T, p); hunt.hello(T, p); if (!P.gl) { P.gl = 6; for (const k of Object.keys(P.gear ?? {})) if (k !== "pick" || P.gear[k] > 1) P.gear[k] = { 1: 1, 2: 3, 3: 4, 4: 5 }[P.gear[k]] ?? P.gear[k]; T.dirty = true; send(p, { t: "bag", bag: bagView(P) }); } send(p, { t: "food", n: T.rules.hunger ? Math.round(P.food ??= 70) : null }); { const L = tables.hello(T); if (L.length) send(p, { t: "tables", L }); } if (T.rules.hello) send(p, { t: "told", title: info.name ?? "Hometown", text: T.rules.hello, soft: 1 }); else if (gid === GLOBAL && !P.told) { P.told = 1; send(p, { t: "told", title: "Welcome to the Global island", text: "Anyone can be here, so keep it friendly: no slurs, no harassment, no advertising. If somebody's being a problem, press the people button at the top and report them.", soft: 1 }); }
             daily(T, p);
 
             ws.on("message", (raw, bin) => {
@@ -973,6 +977,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     const o = T.players.get(String(d.id)); if (!o || o === p || Math.hypot(o.x - p.x, o.z - p.z) > 60) return;
                     emit(T, { e: "splat", id: o.id, by: p.id }); progress(T, p, "snowhit"); return;
                 }
+                if (d.t === "hunt") { if (now - (p.lastHunt ?? 0) < 120) return; p.lastHunt = now; return hunt.act(T, p, d); }
+                if (p.hunt && p.hunt !== "wait" && ["ride", "warp", "run", "race", "golf", "myride", "job", "claim", "piece", "dig"].includes(d.t)) return ["piece", "dig"].includes(d.t) ? undefined : send(p, { t: "toast", text: "Not while you're playing prop hunt. You can leave from the top of the screen." });
                 if (d.t === "party") { if (now - (p.lastParty ?? 0) < 250) return; p.lastParty = now; return party.act(T, p, d); }
                 if (d.t === "herd" || d.t === "fare") { if (now - (p.lastCity ?? 0) < 250) return; p.lastCity = now; return city.act(T, p, d); }
                 if (modes.heard(T, p, d, now) || extra(T, p, d, now)) return;
@@ -1010,7 +1016,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             ws.on("close", () => {
                 clearTimeout(p.castTimer);
                 if (T.players.get(p.id) !== p) return;
-                modes.left(T, p); tables.leave(T, p); golf.out(T, p); market.out(T, p); leaveRide(T, p); noRide(T, p.id);
+                modes.left(T, p); hunt.out(T, p); tables.leave(T, p); golf.out(T, p); market.out(T, p); leaveRide(T, p); noRide(T, p.id);
                 person(T, p.id).seen = Date.now(); if (p.dim === 2 && p.back) [p.x, p.y, p.z] = p.back; person(T, p.id).pos = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10]; T.dirty = true;
                 T.players.delete(p.id);
                 if (!p.ghost) emit(T, { e: "leave", id: p.id });

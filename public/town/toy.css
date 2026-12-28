@@ -245,3 +245,13 @@
 .nyg canvas { grid-column: 1 / -1; width: 100%; height: 100px; object-fit: cover; margin-bottom: 7px; background: #0d1030; } .nyg .ny_words canvas { object-fit: contain; } .nyg b { font: 400 17px var(--display); padding-left: 11px; } .nyg button span { display: inline-flex; align-items: center; gap: 4px; padding-right: 11px; font-weight: 900; color: #ffd84a; } .nyg input { width: 100%; box-sizing: border-box; min-height: 44px; border-radius: 13px; border: 3px solid #fff; padding: 0 12px; font: 400 18px var(--display); color: #fff; }
 .nyl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .nyl span { padding: 7px 13px; border-radius: 12px; background: #45207f; font-weight: 800; }
 @media (max-width: 480px) { .nyg { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- prop hunt ---------- */
+.huntbar .btn { padding: 7px 13px; min-height: 36px; } .huntbar .btn[hidden] { display: none; }
+.blind { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 6px; text-align: center; padding: 20px; background: radial-gradient(circle at 50% 45%, #3b1f7e, #150a33 75%); color: #fff; } .blind[hidden] { display: none; } .blind b { font: 400 min(30vh, 38vw)/1 var(--display); color: #ffd84a; } .blind span { font-weight: 900; font-size: 18px; color: #e2d3ff; }
+@media (max-width: 560px) { .huntbar { width: calc(100vw - 24px); box-sizing: border-box; } .huntbar > svg { display: none; } .huntbar div { flex: 1; min-width: 0; } .huntbar span { font-size: 12px; } }
+.huntbar { top: 76px; } @media (max-width: 720px), (max-height: 470px) { .huntbar { top: 60px; } }
+.run.nycard { background: linear-gradient(100deg, #ffcf4a, #ff9a5a) !important; }
+/* small windows with a keyboard: the health card gets out of the way of the prompt */
+@media (max-width: 1080px), (max-height: 600px) { .game:not(.touch) .vitals { zoom: calc(var(--z, 1) * .7); } }
+.game:has(.huntbar:not([hidden])) .banner, body:has(.huntbar:not([hidden])) .banner { top: max(20%, 150px); margin-top: 0; }

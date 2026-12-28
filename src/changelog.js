@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.405", date: "2026-12-28", title: "Hometown: prop hunt", items: [
+        "**Prop hunt.** Turn into a fridge, a barrel or ten other things and hide among real furniture, while somebody else checks every last fridge. Seven places to play, under What's on",
+        "**It works on your own.** The island hides six for you to find, or you can do the hiding while two islanders search the place. They'll come running if they see you move",
+        "Two new badges and a quest to go with it",
+        "**What's on** starts with New Year's now, and shows which gold balloons you still need",
+        "On small windows, the health card no longer covers the button prompt"
+    ] },
     { version: "2026.12.404", date: "2026-12-28", title: "Hometown: New Year's Eve", items: [
         "**The countdown.** Meet at the plaza on New Year's Eve. The ball drops at midnight Eastern, and the sky goes off for a good minute",
         "**New fireworks**, all of them. Set one off yourself from the rack by the ball: hearts, cats, crowns, or **your own words written in the sky**",

@@ -61,6 +61,8 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
         if (!R) { T.run = { duo, st: "lobby", at: now + W.RUN.lobby, who: new Map(), bots: new Map(), loot: [], opened: new Set() }; for (const o of T.players.values()) if (o !== p) send(o, { t: "invite", k: "run", duo, name: p.name, at: T.run.at }); }
         T.run.who.set(p.id, p); p.run = true; emit(T, { e: "run", run: runView(T.run) }); if (T.players.size === T.run.who.size) T.run.at = Math.min(T.run.at, now + 5000), emit(T, { e: "run", run: runView(T.run) });
     }
+    /** One of the islanders, for games that need somebody to play against. */
+    function islander(i, used = []) { const b = bot({ run: { names: W.BOTS.filter(n => !used.includes(n)) } }, i); return Object.assign(b, { run: false, anim: A.idle, held: "none" }); }
     function bot(T, i) {
         const c = pickOne(RUNNERS), id = `b${Date.now().toString(36)}${i}`, look = { ...DEFAULT_LOOK, ...CHARS[c]?.look, suit: c === "custom" ? "none" : c, skin: pickOne(SKINS), frame: Math.random() < 0.5 ? "a" : "b", backColor: pickOne(BRIGHT), gliderColor: pickOne(BRIGHT), glider: pickOne(["classic", "kite", "bat", "umbrella", "manta"]), pet: "none" };
         return { id, bot: true, name: T.run.names.splice(Math.floor(Math.random() * T.run.names.length), 1)[0] ?? "Runner", look, x: 0, y: 200, z: 0, yaw: 0, pitch: 0, anim: A.dive, go: 0, held: "pick", hp: G.HP, sh: 0, hurt: 0, dead: false, run: true, board: false, skill: 0.55 + Math.random() * 0.45, kills: 0, think: 0, next: 0, gun: null, sock: null };
@@ -264,7 +266,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
         inRun: (a, b) => Boolean(a.run && b.run && !a.out && !b.out && a.team !== b.team), left(T, p) { quitRun(T, p); quitRace(T, p); },
         chest(T, p, i) { const R = T.run; if (!R || R.opened.has(i)) { send(p, { t: "toast", text: "Somebody got here first." }); return; } R.opened.add(i); const k = pickOne(BOT_GUNS.concat("sword", "boomer")), lv = 3 + (Math.random() < 0.45) + (Math.random() < 0.18) + (Math.random() < 0.04); p.kit.gear[k] = Math.max(lv, p.kit.gear[k] ?? 0); give(T, p, { wood: 30, bandage: 2, potion: 1 }, "chest", { chest: i }); send(p, { t: "bag", bag: bagView(p.kit), gun: k, lv: p.kit.gear[k] }); emit(T, { e: "chest", i, id: p.id }, p); },
         hello(T, p) { p.xp = levelRow(p.id); p.lv = p.xp.l; person(T, p.id).name = p.name; return { xp: p.xp.x, goals: goalView(T, p), run: runView(T.run), runloot: T.run?.st === "play" ? T.run.loot.filter(Boolean) : [], event: eventView(T), boards: boards(T, p), likes: Object.fromEntries(Object.entries(T.plots).map(([s, P]) => [s, P.likes ?? 0])), decor: Object.fromEntries(Object.entries(T.plots).filter(([, P]) => P.decor?.length).map(([s, P]) => [s, P.decor])) }; },
-        startEvent, stopEvent, startRun
+        startEvent, stopEvent, startRun, islander, feet, still: A.idle, walking: A.move
     };
 }
 void homeAt; void placeAt; void SHOP;
