@@ -1,5 +1,17 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.383", date: "2026-12-27", title: "Hometown: every wildling has a skill", items: [
+        "**World skills:** whoever's out with you helps in their own way. Lanternix lights up the dark, Puddlepup smells buried treasure, Fizzbee makes you faster, Hootle spots nests, and so on for all 23",
+        "**Buried treasure:** 16 spots around the island at a time, marked on the map. Dig them up for credits, crystals, bubbles, and now and then an egg",
+        "**Rarities and stars:** common up to legendary. Give a wildling up to five stars and its skill gets twice as strong",
+        "**Trading:** walk up to somebody and swap wildlings and credits. You both have to say yes, and any change takes the yes back",
+        "**Eight new kinds,** including Frostmane, which you can ride, and Emberdrake, which you can fly. There's only one of those",
+        "**Eggs:** take one from a nest or let two at home make one. They hatch as you walk",
+        "**Traits:** each one is Strong, Lucky, Clever or one of seven others. Yours have been given theirs",
+        "**Rangers and duels:** eight people with teams to beat, and you can duel other players too",
+        "**Alphas:** nine giants, always in the same places. Beat them, or catch one if you can",
+        "The map has buttons to pick what it shows"
+    ] },
     { version: "2026.12.382", date: "2026-12-27", title: "Hometown: ride them, cook, and mind your stomach", items: [
         "**Ride the big ones.** Mossback, Duskfang and Solstag carry two of you once they're grown, and Cloudray flies",
         "**Cooking:** seven dishes over a campfire, from skewers to a full feast. Each fills you up, and most do something extra",

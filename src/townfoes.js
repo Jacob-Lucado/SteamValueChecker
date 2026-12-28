@@ -2,7 +2,7 @@
 // Everything they do is announced first (a wind-up, a ring on the ground, something in the air), so it can be dodged, blocked or walked out of.
 import * as G from "../public/town/gear.js";
 import { height } from "../public/town/land.js";
-import { WILDS, hpOf, hitOf } from "../public/town/wild.js";
+import { WILDS, ALPHA, hpOf, hitOf } from "../public/town/wild.js";
 import { inTheWay, reindex } from "../public/town/support.js";
 
 const { hypot, atan2, sin, cos, random, floor, min, max, abs, PI } = Math, wrap = a => atan2(sin(a), cos(a)), r1 = n => Math.round(n * 10) / 10;
@@ -13,24 +13,24 @@ export function defend(o, dmg, from, now) {
   const a = atan2(-(from.x - o.x), -(from.z - o.z)); if (abs(wrap(a - o.yaw)) > ARC) return { dmg }; return now - o.guard < PARRY_MS ? { dmg: 0, how: "parry" } : { dmg: dmg * BLOCK, how: "block" };
 }
 export function makeFoes({ market = () => null, wild = () => null, hitPiece = () => {}, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes }) {
-  const near = (T, m, r, f) => { for (const p of T.players.values()) if ((p.dim ?? 0) === (m.dim ?? 0) && !p.dead && hypot(p.x - m.x, p.z - m.z) < r) f(p); }, away = (a, b) => hypot(a.x - b.x, a.z - b.z), hp0 = m => (G.MOBS[m.k].wild ? hpOf(G.MOBS[m.k].wild, m.lv) : G.MOBS[m.k].hp * (m.el ? 2.2 : 1)), dm = m => (G.MOBS[m.k].wild ? hitOf(G.MOBS[m.k].wild, m.lv) * 0.7 : G.MOBS[m.k].dmg);
-  function wake(T) { const put = ([k, n, x, z, y, r, night, lvs], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), lvs, hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }; G.DENS.forEach((d, i) => put(d, i, 0)); G.FLIP_DENS.forEach((d, i) => put(d, 1000 + i, 1)); }
+  const near = (T, m, r, f) => { for (const p of T.players.values()) if ((p.dim ?? 0) === (m.dim ?? 0) && !p.dead && hypot(p.x - m.x, p.z - m.z) < r) f(p); }, away = (a, b) => hypot(a.x - b.x, a.z - b.z), hp0 = m => (G.MOBS[m.k].wild ? hpOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.hp : 1) : G.MOBS[m.k].hp * (m.el ? 2.2 : 1)), dm = m => (G.MOBS[m.k].wild ? hitOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.dmg : 0.7) : G.MOBS[m.k].dmg);
+  function wake(T) { const put = ([k, n, x, z, y, r, night, lvs, alpha], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), lvs, ...(alpha ? { alpha: true } : {}), hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }; G.DENS.forEach((d, i) => put(d, i, 0)); G.FLIP_DENS.forEach((d, i) => put(d, 1000 + i, 1)); }
   function spawn(T, m) {
-    const K = G.MOBS[m.k], a = random() * 6.283, d = Math.sqrt(random()) * m.r * 0.8, old = T.mobs.includes(m); Object.assign(m, { x: m.hx + cos(a) * d, z: m.hz + sin(a) * d, yaw: a, st: 0, next: 0, back: 0, on: null, tx: null, hit: 0, busy: 0, vx: 0, vz: 0, turnN: 0, el: !K.boss && !m.once && !K.wild && random() < 0.08 }); if (K.wild) { const [a_, b_] = m.lvs ?? [1, 5]; m.lv = a_ + floor(random() * (b_ - a_ + 1)); m.tint = random() < 0.02 ? 1 : 0; m.mad = 0; } m.hp = hp0(m); m.poise = K.poise ?? 60;
+    const K = G.MOBS[m.k], a = random() * 6.283, d = Math.sqrt(random()) * m.r * 0.8, old = T.mobs.includes(m); Object.assign(m, { x: m.hx + cos(a) * d, z: m.hz + sin(a) * d, yaw: a, st: 0, next: 0, back: 0, on: null, tx: null, hit: 0, busy: 0, vx: 0, vz: 0, turnN: 0, el: !K.boss && !m.once && !K.wild && random() < 0.08 }); if (K.wild) { const [a_, b_] = m.lvs ?? [1, 5]; m.lv = a_ + floor(random() * (b_ - a_ + 1)); m.tint = random() < 0.02 ? 1 : 0; m.mad = 0; } m.hp = hp0(m); m.poise = (K.poise ?? 60) * (m.alpha ? 3 : 1); if (m.alpha) wild()?.alpha(T, m, true);
     m.y = floorAt(m.x, m.z, m.hy === null ? 400 : m.hy + 3); if (!old) T.mobs.push(m);
   }
   const bolt = (T, m, t, c) => { const y = m.y + (c.y ?? 1.3), dx = t.x - m.x, dy = t.y + 1 - y, dz = t.z - m.z, l = hypot(dx, dy, dz) || 1, n = c.n ?? 1; for (let i = 0; i < n; i++) { const a = atan2(dx, dz) + (n > 1 ? (i / (n - 1) - 0.5) * (c.spread ?? 0) : 0), h = hypot(dx, dz) / l; shoot(T, m, m.x, y, m.z, sin(a) * h * c.speed, dy / l * c.speed, cos(a) * h * c.speed, c); } };
   function shoot(T, m, x, y, z, vx, vy, vz, c) { T.bolts ??= []; if (T.bolts.length > 160) return; const b = { i: (T.bid = (T.bid ?? 0) + 1), x, y, z, vx, vy, vz, r: c.r ?? 0.7, dmg: G.MOBS[m.k].dmg * (c.k ?? 1) * (m.el ? 1.3 : 1), end: Date.now() + (c.life ?? 3200), dim: m.dim ?? 0, from: m }; T.bolts.push(b); emit(T, { e: "bolt", i: b.i, x: r1(x), y: r1(y), z: r1(z), vx: r1(vx), vy: r1(vy), vz: r1(vz), c: c.c, r: c.s ?? 0.24, d: b.dim }); }
   /** A blow on everybody inside a circle. */
   function slam(T, m, x, z, r, dmg, up) { emit(T, { e: "slam", x: r1(x), y: r1(m.y), z: r1(z), r, d: m.dim ?? 0, c: G.MOBS[m.k].tint[0] }); near(T, { x, z, dim: m.dim }, r + 0.3, p => { if (p.y < m.y + (up ?? 1.6) && p.y > m.y - 3) strike(T, m, p, dmg, { x, z }); }); }
-  function strike(T, m, p, dmg, from = m) { const how = hurt(T, p, dmg * (m.el ? 1.3 : 1), null, G.MOBS[m.k].name, false, from); if (how === "parry" && !G.MOBS[m.k].boss) stagger(T, m, 1500); else if (how === "parry") m.poise -= 120; return how; }
+  function strike(T, m, p, dmg, from = m) { const how = hurt(T, p, dmg * (m.el ? 1.3 : 1), null, G.MOBS[m.k].name, false, from); if (how === "parry" && !G.MOBS[m.k].boss) stagger(T, m, 1500); else if (how === "parry") m.poise -= 120; else if (!G.MOBS[m.k].boss && wild() && random() < 0.2 * wild().power(T, p, "cold")) stagger(T, m, 1300); return how; }
   function stagger(T, m, ms) { m.st = 6; m.hit = 0; m.busy = Date.now() + ms; m.poise = G.MOBS[m.k].poise ?? 60; emit(T, { e: "stagger", i: m.i }); }
   function wind(T, m, now, ms, act, ring) { m.st = 5; m.act = act; m.hit = now + ms; m.busy = now + ms + 260; if (ring) emit(T, { e: "warn", x: r1(ring.x), y: r1(m.y), z: r1(ring.z), r: ring.r, ms, d: m.dim ?? 0 }); }
 
   /** What a wind-up turns into. */
   function act(T, m, K, t, now) {
     const a = m.act; m.hit = 0; m.st = 2;
-    if (a === "bite") { if (t && away(t, m) < K.reach + 0.9 && abs(t.y - m.y) < 3) strike(T, m, t, dm(m)); }
+    if (a === "bite") { if (t && away(t, m) < K.reach * (m.alpha ? 1.5 : 1) + 0.9 && abs(t.y - m.y) < 3) strike(T, m, t, dm(m)); }
     else if (a === "leap") { m.leap = now + 380; m.lx = -sin(m.yaw) * 21; m.lz = -cos(m.yaw) * 21; m.bit = new Set(); m.busy = now + 760; }
     else if (a === "bolt" && t) bolt(T, m, t, K.bolt); else if (a === "slam") slam(T, m, m.x, m.z, K.slam, K.dmg);
     else if (a === "burst") { emit(T, { e: "boom", x: r1(m.x), y: r1(m.y + 0.5), z: r1(m.z), r: 3.6, d: m.dim ?? 0 }); near(T, m, 4.2, p => strike(T, m, p, K.dmg * (1 - away(p, m) / 6))); for (const o of T.mobs) if (o !== m && o.st !== 3 && (o.dim ?? 0) === (m.dim ?? 0) && away(o, m) < 4) { o.hp -= 60; if (o.hp <= 0) fall(T, o, null); } fall(T, m, null); }
@@ -67,7 +67,7 @@ export function makeFoes({ market = () => null, wild = () => null, hitPiece = ()
         else if (K.ai === "bomb" && d < 2.4) { wind(T, m, now, K.wind, "burst", { x: m.x, z: m.z, r: 3.6 }); m.st = 7; continue; }
         else if (K.ai === "lunge" && ready && d > 2.4 && d < 8) { m.next = now + K.gap; wind(T, m, now, K.wind, "leap"); continue; }
         else if (K.slam && ready && d < K.slam * 0.8) { m.next = now + K.gap; wind(T, m, now, K.wind, "slam", { x: m.x, z: m.z, r: K.slam }); continue; }
-        else if (d < K.reach) { m.st = 0; if (ready && K.ai !== "bomb") { m.next = now + K.gap; wind(T, m, now, K.wind ?? 380, "bite"); } continue; }
+        else if (d < K.reach * (m.alpha ? 1.5 : 1)) { m.st = 0; if (ready && K.ai !== "bomb") { m.next = now + K.gap; wind(T, m, now, K.wind ?? 380, "bite"); } continue; }
         if (gx === undefined) { // they come at you from different sides rather than in one line
           const q = d > 3.5 && d < 14 ? (m.i % 5 - 2) * 0.32 : 0, a = atan2(t.x - m.x, t.z - m.z) + q; gx = m.x + sin(a) * d; gz = m.z + cos(a) * d; }
       } else { if (K.ai === "root") { m.st = 0; continue; } if (m.tx === null || hypot(m.tx - m.x, m.tz - m.z) < 1 || now > m.turn) { const a = random() * 6.283, d = random() * m.r * 0.8; m.tx = m.hx + cos(a) * d; m.tz = m.hz + sin(a) * d; m.turn = now + 4000 + random() * 7000; m.rest = now + random() * 3500; } if (now < m.rest) { m.st = 0; continue; } gx = m.tx; gz = m.tz; sp *= 0.4; m.yaw = atan2(-(gx - m.x), -(gz - m.z)); }
@@ -85,20 +85,20 @@ export function makeFoes({ market = () => null, wild = () => null, hitPiece = ()
   }
   /** crit: a lucky or well-aimed one. push: how hard it shoves. */
   function hurtMob(T, p, m, dmg, { crit = false, push = 0, pal = false } = {}) {
-    if (!m || m.st === 3 || m.st === 8 || (m.dim ?? 0) !== (p.dim ?? 0)) return; const K = G.MOBS[m.k], now = Date.now(); if (!pal && !p.bot && market()) { dmg *= market().boost(T, p); market().fights(T, p, m); } if (p.slip > now) { dmg *= 1.5; crit = true; p.slip = 0; } if (m.st === 6) { dmg *= 1.35; } m.hp -= dmg; m.last = now; m.on = p.id; (m.by ??= {})[p.id] = (m.by[p.id] ?? 0) + dmg;
-    if (push && !K.boss && K.ai !== "root") { const l = away(p, m) || 1; m.vx += (m.x - p.x) / l * push; m.vz += (m.z - p.z) / l * push; } m.poise -= dmg * (1 + push * 0.05);
+    if (!m || m.st === 3 || m.st === 8 || (m.dim ?? 0) !== (p.dim ?? 0)) return; const K = G.MOBS[m.k], now = Date.now(); if (!pal && !p.bot && market()) { dmg *= market().boost(T, p); market().fights(T, p, m); } if (p.slip > now) { dmg *= 1.5; crit = true; p.slip = 0; } if (m.st === 6) { dmg *= 1.35; } if (!pal && wild()) dmg *= 1 + 0.16 * wild().power(T, p, "fire") + 0.09 * wild().power(T, p, "hunt") * (nightAt(now) ? 2 : 1); m.hp -= dmg; m.last = now; m.on = p.id; (m.by ??= {})[p.id] = (m.by[p.id] ?? 0) + dmg;
+    if (push && !K.boss && !m.alpha && K.ai !== "root") { const l = away(p, m) || 1; m.vx += (m.x - p.x) / l * push; m.vz += (m.z - p.z) / l * push; } m.poise -= dmg * (1 + push * 0.05);
     emit(T, { e: "mobhp", i: m.i, hp: max(0, Math.ceil(m.hp)), d: Math.round(dmg), by: p.id, ...(crit ? { c: 1 } : {}) }); if (m.hp <= 0) return fall(T, m, p); if (m.poise <= 0) stagger(T, m, K.boss ? 2200 : 800);
   }
   function fall(T, m, p) {
-    const K = G.MOBS[m.k], now = Date.now(); if (m.st === 3) return; m.st = 3; m.hp = 0; m.hit = 0; m.leap = 0; m.back = now + (K.rare ? 25 * 60_000 : K.wild ? 75_000 : K.boss ? 10 * 60_000 : m.dim ? 45_000 : 26_000); emit(T, { e: "mobdown", i: m.i, by: p?.id ?? null });
+    const K = G.MOBS[m.k], now = Date.now(); if (m.st === 3) return; m.st = 3; m.hp = 0; m.hit = 0; m.leap = 0; m.back = now + (m.alpha ? ALPHA.back : K.rare ? 25 * 60_000 : K.wild ? 75_000 : K.boss ? 10 * 60_000 : m.dim ? 45_000 : 26_000); emit(T, { e: "mobdown", i: m.i, by: p?.id ?? null }); if (m.alpha) wild()?.alpha(T, m, false);
     if (p) { p.chain = now - (p.chainAt ?? 0) < 9000 ? (p.chain ?? 0) + 1 : 1; p.chainAt = now; if (p.chain > 1) { const extra = p.chain % 5 === 0 ? p.chain : 0; send(p, { t: "chain", n: p.chain, ...(extra ? { extra, credits: addCredits(p.id, extra) } : {}) }); } }
     for (const [uid, n] of Object.entries(m.by ?? {})) {
-      const o = T.players.get(uid); if (!o || n < hp0(m) * 0.1) continue; const k = m.el ? 2 : 1, got = Object.fromEntries(Object.entries(K.drop).map(([q, [a, b]]) => [q, (a + floor(random() * (b - a + 1))) * k]).filter(q => q[1] > 0)); if (m.dim && !got.void && (m.el || random() < 0.35)) got.void = 1; if (m.el) got.gold = (got.gold ?? 0) + 1;
-      give(T, o, got, null, { credits: addCredits(uid, K.credits * k), at: [m.x, m.y + 0.6, m.z] }); progress(T, o, "mobs"); wild()?.beat(T, o, m); if (K.like || K.ai) progress(T, o, `mob_${m.k}`); if (m.dim) progress(T, o, "flipmobs");
+      const o = T.players.get(uid); if (!o || n < hp0(m) * 0.1) continue; const k = m.alpha ? 5 : m.el ? 2 : 1, got = Object.fromEntries(Object.entries(K.drop).map(([q, [a, b]]) => [q, (a + floor(random() * (b - a + 1))) * k]).filter(q => q[1] > 0)); if (m.dim && !got.void && (m.el || random() < 0.35)) got.void = 1; if (m.el) got.gold = (got.gold ?? 0) + 1;
+      give(T, o, got, null, { credits: addCredits(uid, K.credits * k), at: [m.x, m.y + 0.6, m.z] }); progress(T, o, "mobs"); wild()?.beat(T, o, m); if (m.alpha) progress(T, o, "alphas"); if (K.like || K.ai) progress(T, o, `mob_${m.k}`); if (m.dim) progress(T, o, "flipmobs");
       if (K.boss) { if (m.k === "king") { modes().joined(T, o); progress(T, o, "kings"); modes().addXp(T, o, 150); } else if (m.k === "odacul") { progress(T, o, "odacul", 1, true); modes().addXp(T, o, 400); } else progress(T, o, m.k === "emberking" ? "furnace" : "guardian", 1, true); emit(T, { e: "say", text: `${o.name} brought down ${K.name}!` }); }
     } m.by = {}; if (K.boss) for (const q of T.mobs) if (q.called === m.i && q.st !== 3) { q.st = 3; q.back = now + 1e9; emit(T, { e: "mobdown", i: q.i, by: null }); }
     if (T.mobs.length > 420) T.mobs = T.mobs.filter(q => !(q.once && q.st === 3));
   }
-  const view = (T, p, night) => { const d = p.dim ?? 0; return T.mobs.filter(q => (q.dim ?? 0) === d && abs(q.x - p.x) < 95 && abs(q.z - p.z) < 95 && abs(q.y - p.y) < 55 && !(q.night && !night)).map(q => [q.i, q.k, r1(q.x), r1(q.y), r1(q.z), r1(q.yaw), q.st, max(0, Math.ceil(q.hp)), q.tint, q.el ? 1 : 0, ...(q.lv ? [q.lv] : [])]); };
+  const view = (T, p, night) => { const d = p.dim ?? 0; return T.mobs.filter(q => (q.dim ?? 0) === d && abs(q.x - p.x) < 95 && abs(q.z - p.z) < 95 && abs(q.y - p.y) < 55 && !(q.night && !night)).map(q => [q.i, q.k, r1(q.x), r1(q.y), r1(q.z), r1(q.yaw), q.st, max(0, Math.ceil(q.hp)), q.tint, q.el ? 1 : 0, ...(q.lv ? [q.lv, ...(q.alpha ? [1] : [])] : [])]); };
   return { wake, spawn, step, hurtMob, view, fall };
 }

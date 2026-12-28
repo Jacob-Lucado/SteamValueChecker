@@ -1,6 +1,6 @@
 // Fighting, gathering and crafting: every number both sides need. The server decides who got hurt, from this list.
 import { FAR_CHESTS, FAR_CARDS, FAR_DENS } from "./far.js";
-import { WILDS, HOMES, mobId } from "./wild.js";
+import { WILDS, ALPHAS, HOMES, mobId } from "./wild.js";
 export const MATS = { wood: ["Wood", "#c98a4e"], stone: ["Stone", "#a2a9b4"], iron: ["Iron", "#d98e6a"], crystal: ["Crystal", "#5ff2d8"], gold: ["Gold", "#ffc93c"], slime: ["Goo", "#7ddc4a"], bone: ["Bone", "#efe6d0"], ember: ["Ember", "#ff7a2e"], void: ["Void shard", "#b06bff"] };
 export const MAT_MAX = 999;
 /** dmg per hit, gap in ms, range in meters. mag: shots before a reload. */
@@ -72,6 +72,7 @@ for (const [k, el] of Object.entries({ slime: "leaf", mite: "stone", bones: "sha
 // Wildlings live among them. They're only trouble if you start it, most of them.
 const LEAVES = { leaf: { herb: [1, 3], hide: [0, 1] }, fire: { coal: [2, 4], hide: [0, 1] }, water: { fishy: [1, 2], hide: [0, 1] }, spark: { crystal: [0, 2] }, frost: { hide: [1, 2] }, stone: { stone: [6, 12], iron: [1, 3] }, wind: { hide: [0, 1], herb: [0, 2] }, shade: { hide: [1, 2], crystal: [0, 1] } };
 for (const [k, q] of Object.entries(WILDS)) MOBS[mobId(k)] = { name: q.name, model: mobId(k), hp: q.hp, dmg: q.dmg, speed: q.speed, sees: q.temper === "angry" ? 13 : 0, reach: 1 + q.wide, gap: 1700, wind: 460, drop: { ...LEAVES[q.el], ...(q.big ? { hide: [2, 5], meat: [3, 5] } : ["thornboar", "snowbun", "gustling", "magmole"].includes(k) ? { meat: [1, 2] } : {}) }, credits: q.big ? 3 : 1, tint: [q.color, q.shiny], wild: k, el: q.el, poise: q.big ? 140 : 60, float: q.way === "float", rare: q.rare };
+DENS.push(...ALPHAS.map(([k, lv, x, z]) => [mobId(k), 1, x, z, null, 14, WILDS[k].night, [lv, lv], true]));
 DENS.push(...HOMES.map(([k, n, x, z, r, a, b]) => [mobId(k), n, x, z, null, r, WILDS[k].night, [a, b]]));
 export const BRAWL = [["Rusty Mesa", 316, 236, 62], ["Forgotten Ruins", -372, 70, 44]];
 export const brawlAt = (x, z) => BRAWL.find(b => Math.hypot(x - b[1], z - b[2]) < b[3]) ?? null;

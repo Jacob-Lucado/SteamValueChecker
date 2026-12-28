@@ -1,0 +1,15 @@
+// The trading table: what you're giving, what you're getting, and two people who both have to say yes.
+import * as W from "./wild.js";
+export function makeSwap(X, { pic, small, D, nameOf }) {
+  const { $, icon, S, send, toast, sound, panels, real } = X; let V_ = null, ready = 0, timer = null;
+  const b = (t, fn, cls = "alt", off = false) => $("button", { type: "button", class: `btn ${cls}`, disabled: off, onclick: fn }, t), mine = () => V_.give[V_.me];
+  const put = (ids, credits = mine().credits) => send({ t: "swap", do: "set", ids, credits });
+  function open() {
+    if (!V_) return; const me = V_.me, they = 1 - me, ids = mine().list.map(q => q.id), wait = Math.ceil((ready - real()) / 1000), cash = $("input", { type: "number", min: 0, max: S.credits, value: String(mine().credits), "aria-label": "Credits to add", onchange: e => put(ids, Number(e.target.value) || 0) });
+    const col = (i, title) => { const g = V_.give[i]; return $("section", { class: `swcol${V_.ok[i] ? " ok" : ""}` }, $("h3", { text: title }), $("div", { class: "wcards" }, g.list.length ? g.list.map(q => small(q, i === me ? () => put(ids.filter(n => n !== q.id)) : null)) : $("p", { class: "hint", text: i === me ? "Pick from your wildlings below." : "Nothing yet." })), i === me ? $("label", { class: "swcash" }, icon("coin", 20), "Add credits", cash) : g.credits ? $("p", { class: "swcash" }, icon("coin", 20), `${g.credits} credits`) : null, V_.ok[i] ? $("em", { class: "swok" }, icon("check", 18), "Said yes") : null); };
+    panels.show("swap", `Trading with ${V_.names[they]}`, $("div", { class: "swap" }, $("div", { class: "swcols" }, col(me, "You give"), col(they, "You get")), $("div", { class: "row swgo" }, b(V_.ok[me] ? "Take my yes back" : wait > 0 ? `Have a look first (${wait})` : "Yes, trade", () => send({ t: "swap", do: "ok" }), "", wait > 0 && !V_.ok[me]), b("Call it off", () => send({ t: "swap", do: "off" }), "bad")), $("p", { class: "hint", text: "If either of you changes anything, you both have to say yes again. A trade can't be undone." }), $("h3", { text: "Your wildlings" }), $("div", { class: "wcards" }, D.list.filter(q => !ids.includes(q.id)).sort((a, c) => W.powerOf(c) - W.powerOf(a)).map(q => small(q, () => (ids.length >= 6 ? toast("Six at a time.") : put([...ids, q.id])))))), { wide: true, shut: () => V_ && send({ t: "swap", do: "off" }) });
+    clearTimeout(timer); if (wait > 0) timer = setTimeout(() => V_ && panels.open === "swap" && open(), 1000);
+  }
+  return { get on() { return Boolean(V_); }, on_(m) { if (m.t !== "swap") return false; if (m.off) { V_ = null; clearTimeout(timer); if (panels.open === "swap") panels.close(); toast(m.text, m.text === "Traded!" ? "good" : undefined); if (m.text === "Traded!") sound.play("vibraphone_level_complete", 0.4); return true; } const first = !V_; V_ = m; ready = real() + m.wait; if (first) { X.free?.(); sound.play("glass_ping_big", 0.3); } open(); return true; }, step() { if (V_ && panels.open !== "swap") { send({ t: "swap", do: "off" }); V_ = null; } } };
+}
+void 0;
