@@ -20,6 +20,7 @@ q = isle("castle", "Kingsreach", -250, 590, 100, 108, 66, 4.6, 157, 7); d = np.m
 q = isle("graves", "Hollow Rest", -165, -600, 78, 90, 44, 7, 163, 7, .26); h += 5 * np.exp(-((X + 165) / 24) ** 2 - ((Z + 632) / 14) ** 2)
 q = isle("maple", "Maple Row", 330, -590, 92, 100, 62, 6, 171, 7)
 q = isle("camp", "Castaway Camp", -580, 190, 72, 84, 34, 5.4, 183, 7, .3)
+POI.append(dict(id="arena", name="The Grindstone", x=380, z=244, r=46, flat=33))  # on ground that was already flat
 for x, z, r in ((330, 560, 26), (-190, 560, 24), (-190, -560, 22), (330, -560, 24)): pass
 
 # ----- streets and trails -----

@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.396", date: "2026-12-27", title: "Hometown: the Grindstone", items: [
+        "**A colosseum opened** southeast of the plaza, up behind the mesa. Walk in through any of the four gates and start a fight from the middle of the sand",
+        "Waves keep coming and keep getting worse, with a big one every five. Anybody on the sand is in the fight, and everybody still standing gets paid when a wave is cleared",
+        "Watch from the stands instead: the launch pads outside each gate will get you up there",
+        "Every island keeps its own record. Two new badges, for five waves and for twelve"
+    ] },
     { version: "2026.12.395", date: "2026-12-27", title: "Hometown: the map editor, and one grid for everything", items: [
         "**Map editor.** Server owners and admins can move, copy, turn, resize, recolor or remove nearly anything on their island, and add new things from a catalog of over a thousand. Switch it on in the staff tools under Island and it goes in your backpack",
         "Pick up a building and everything inside comes with it. Undo goes back 120 steps, and Start over puts the island back the way it came",

@@ -6,7 +6,7 @@ import kit, sys, json, os, glob, struct, bmesh, colorsys
 from PIL import Image
 add = T_.add
 # short name: folder, size, what gets a pattern, how shiny
-KITS = dict(sw=("swords-kit", .066), cs=("castle-kit", 5), gy=("graveyard-kit", 2.4), dg=("mini-dungeon", 4), gf=("minigolf-kit", 3), sv=("survival-kit", 4), wc=("watercraft-pack", 1.5), cr=("car-kit", 1.7), md=("modular-buildings", 5), bk=("building-kit", 1.3), fd=("food-kit", 1), hh=("household", .22), hs=("vnb", 1.3), cn=("construction", .85))
+KITS = dict(sw=("swords-kit", .066), cs=("castle-kit", 5), gy=("graveyard-kit", 2.4), dg=("mini-dungeon", 4), gf=("minigolf-kit", 3), sv=("survival-kit", 4), wc=("watercraft-pack", 1.5), cr=("car-kit", 1.7), md=("modular-buildings", 5), bk=("building-kit", 1.3), fd=("food-kit", 1), hh=("household", .22), hs=("vnb", 1.3), cn=("construction", .85), ar=("arena", 1.3))
 WALL = dict(painting=1.35, poster=1.3, mirror_b=1.2, wall_shelf=1.35, wall_light=1.7, clock=1.8, towel_holder=.8, ceiling=2.55)
 FLIP = {"cr", "wc"}
 def glb(f):
@@ -58,17 +58,18 @@ def look(k, name, c, big):
     if k == "bk": return S(PLASTER, x, .9) if "wall" in name and grey else M(x, .7)
     if k == "hh": return S(PLANK, x, .7) if warm and s > .35 and v < .9 and big else M(x, .2, .55) if grey and v < .75 and any(q in name for q in ("sink", "oven", "kettle", "toaster", "pan", "fridge")) else M(x, .85) if any(q in name for q in ("sofa", "bed", "carpet", "curtain")) else M(x, .5)
     if k == "cn": return S(PLANK, x, .85) if warm and s > .35 and v < .9 and any(q in name for q in ("plank", "wood", "pallet", "spool", "box")) else S(METAL, x, .5, .4) if grey and big else M(x, .5)
+    if k == "ar": return S(BRICK if "8c" in x[:3] else STONE, x, .93) if not (h < .1 and s > .45) else M(x, .96)
     if k == "sw":
         if s > .5 and (.45 < h < .56 or h > .85 or h < .01) and v > .5: return M(x, .12, 0, .5)
         if .52 < h < .66 and v > .3: return M(hexs(colorsys.hsv_to_rgb(h, s * .38, min(1, v * 1.45))), .3, .35)
         return M(hexs(colorsys.hsv_to_rgb(h, s * .92, min(1, v * 1.18))), .32, .35) if warm and s > .5 and v > .45 else M(x, .8)
     return M(x, .55)
 PAINTED = {"cr": lambda n: not any(q in n for q in ("ambulance", "police", "firetruck", "taxi", "debris", "wheel", "cone", "box")), "wc": lambda n: any(q in n for q in ("boat-speed", "boat-sail", "boat-row", "container", "boat-fan")), "md": lambda n: n.startswith("building"), "hh": lambda n: n.startswith(("sofa", "chair", "bed", "bunk", "carpet", "curtain", "drawer", "cupboard", "shelf", "table", "desk", "lamp", "fridge", "triple", "rounded")), "hs": lambda n: n in ("radio", "puff", "outside-sofa", "outside-umbrella", "mailbox", "vase-1", "chair-outside")}
-def boxes(P, s0):
+def boxes(P, s0, fine=None):
     """what you bump into: the surface in little cubes, joined into as few boxes as will do"""
     lo, hi = P.min(0), P.max(0); D = hi - lo
     if D[1] < .3 or D.max() < .5: return []
-    r = float(np.clip(D.max() / 22, .22, 1.1)); n = np.maximum(1, np.ceil(D / r).astype(int)); c = np.minimum(((P - lo) / r).astype(int), n - 1); key = c[:, 0] * 1000000 + c[:, 1] * 1000 + c[:, 2]; o = np.argsort(key); key, Q = key[o], P[o]; u, st = np.unique(key, return_index=True); mn, mx = np.minimum.reduceat(Q, st), np.maximum.reduceat(Q, st)
+    r = fine or float(np.clip(D.max() / 22, .22, 1.1)); n = np.maximum(1, np.ceil(D / r).astype(int)); c = np.minimum(((P - lo) / r).astype(int), n - 1); key = c[:, 0] * 1000000 + c[:, 1] * 1000 + c[:, 2]; o = np.argsort(key); key, Q = key[o], P[o]; u, st = np.unique(key, return_index=True); mn, mx = np.minimum.reduceat(Q, st), np.maximum.reduceat(Q, st)
     cells = {(int(k // 1000000), int(k // 1000 % 1000), int(k % 1000)): [a, b] for k, a, b in zip(u, mn, mx)}
     # what's shut in on every side is solid all the way through
     out = []; left = dict(cells)
@@ -87,7 +88,7 @@ def boxes(P, s0):
     for a, b, f, y in out:
         if up and up[-1][2] == f and up[-1][3] + 1 == y and np.abs(up[-1][0][[0, 2]] - a[[0, 2]]).max() < .12 and np.abs(up[-1][1][[0, 2]] - b[[0, 2]]).max() < .12: up[-1][0], up[-1][1], up[-1][3] = np.minimum(up[-1][0], a), np.maximum(up[-1][1], b), y
         else: up.append([a, b, f, y])
-    if len(up) > 60: return "more"
+    if len(up) > 60 and not fine: return "more"
     return [[round(float(v), 2) for v in (*a, *b)] for a, b, _, _ in up if (b - a).max() > .12]
 def points(V, F, r):
     A, B_, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; L = np.maximum(np.linalg.norm(B_ - A, axis=1), np.maximum(np.linalg.norm(C - A, axis=1), np.linalg.norm(C - B_, axis=1))); out = []
@@ -98,12 +99,13 @@ def model(k, f, part=None):
     if k == "gf" and "windmill" in f: L = [(V - ((0, .957, -.45) if part else (0, 0, 0)), F, C, n) for V, F, C, n in L if (n == "blades") == bool(part)]
     if k in ("hh", "hs", "cn"): A = np.vstack([q[0] for q in L]); lo, hi = A.min(0), A.max(0); up = next((v for w, v in WALL.items() if name.replace("-", "_").startswith(w) and name != "alarm-clock"), 0) / s; L = [(V - ((lo[0] + hi[0]) / 2, lo[1] - up, (lo[2] + hi[2]) / 2), F, C, n) for V, F, C, n in L]
     if k == "sw": L = [(np.stack([V[:, 0], -V[:, 2], V[:, 1] + 2.4], 1), F, C, n) for V, F, C, n in L]  # lying in the hand, blade forward
+    if k == "ar": L = [(V + (0, .07, 0), F, C, n) for V, F, C, n in L]  # the sand sits just over the ground
     reset(); tally = {}
     if k == "cr" and not name.startswith("wheel"): L = [q for q in L]
     Vs = np.vstack([q[0] for q in L]); size = (Vs.max(0) - Vs.min(0)) * s; big = size.max() > 1.6; pts = []; tris = 0; sg = -1
     groups = {}
     for V, F, C, nn in L:
-        V = V * (sg * s, s, sg * s); q = np.round(C * 14).astype(int); A = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); tris += len(F); pts.append(points(V, F, .16 if size.max() < 9 else .4))
+        V = V * (sg * s, s, sg * s); q = np.round(C * 14).astype(int); A = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); tris += len(F); pts.append(points(V, F, .22 if k == "ar" else .16 if size.max() < 9 else .4))
         for t in np.unique(q, axis=0): m = (q == t).all(1); g = groups.setdefault(tuple(t), [[], np.zeros(3), 0.]); g[0].append((V, F[m])); g[1] = g[1] + (C[m] * A[m][:, None]).sum(0); g[2] += A[m].sum()
     paint = None
     if k in PAINTED and PAINTED[k](name):
@@ -128,7 +130,7 @@ def model(k, f, part=None):
                     except ValueError: pass
             bmesh.ops.remove_doubles(b, verts=b.verts[:], dist=.0012 * s)
         add(bme(mk), mt, smooth=34)
-    P = np.vstack(pts); bx = [] if k == "fd" or any(q in name for q in ("grass", "patch", "coin", "flag-", "ball-", "club-")) and "tower" not in name else boxes(P, s)
+    P = np.vstack(pts); bx = [] if k == "fd" or any(q in name for q in ("grass", "patch", "coin", "flag-", "ball-", "club-")) and "tower" not in name else boxes(P, s, .5 if k == "ar" else None)
     if bx == "more":
         for g in (1.5, 2.2, 3.2, 5):
             globals()["COARSE"] = g; lo = P.min(0); Q = P.copy(); D = (P.max(0) - lo); r = D.max() / 22 * g; bx = boxes2(P, r)

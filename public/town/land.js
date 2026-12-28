@@ -31,7 +31,7 @@ export function height(x, z) {
 }
 export const slope = (x, z) => Math.hypot(height(x + 1.5, z) - height(x - 1.5, z), height(x, z + 1.5) - height(x, z - 1.5)) / 3;
 
-export const SUBS = { plaza: "Where everybody ends up", neon: "It never gets dark up here", acres: "Corn, sunflowers and Fern", blossom: "Petals all year round", peak: "Hold on to your hat", grove: "It wakes up at night", lake: "Captain Rowan's fishing spot", boardwalk: "Sun, sand and a big wheel", ruins: "Nobody remembers who built them", mesa: "Hot rocks and long drops", harbor: "Smells like fish and diesel", light: "The far end of everything", lodge: "Cocoa's on the stove", ...FAR_SUBS };
+export const SUBS = { arena: "Step on the sand and see how long you last", plaza: "Where everybody ends up", neon: "It never gets dark up here", acres: "Corn, sunflowers and Fern", blossom: "Petals all year round", peak: "Hold on to your hat", grove: "It wakes up at night", lake: "Captain Rowan's fishing spot", boardwalk: "Sun, sand and a big wheel", ruins: "Nobody remembers who built them", mesa: "Hot rocks and long drops", harbor: "Smells like fish and diesel", light: "The far end of everything", lodge: "Cocoa's on the stove", ...FAR_SUBS };
 export const placeOf = id => I.places.find(p => p.id === id);
 export function placeAt(x, z) { let best = null, bd = 1; for (const p of I.places) { const d = Math.hypot(x - p.x, z - p.z) / p.r; if (d < bd) { bd = d; best = p; } } return best; }
 /** Which water a spot belongs to: "lake", "river", "sea", or null on dry land. */

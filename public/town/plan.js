@@ -45,12 +45,12 @@ export const ZIPS = [[[-30, -256], [-122, -196]], [[-30, -256], [210, -196]], [[
 /** Where the townsfolk stand, and which way they look (radians). */
 export const STANDS = { tully: [-21.4, 55.4, 3.14], brook: [71.9, 146.5, 3.14], sorrel: [-202.2, 148.2, 3.14], eira: [-125.8, -211.5, 3.14], vesper: [226.5, -205.6, 3.14], flint_: [311.7, 222.6, 3.14], blaise: [491, -570.4, 3.14], sable_: [72.9, -637.2, 3.14], maple: [0, 68.2, 0, 16.02], pip: [12, -18, 0.4], biscuit: [-132, -186, 0.6], juniper: [-46, 10, -1.57], rowan: [40, 196, 1.2], fern: [-186, 119, 0], nova: [26.4, 10, 1.57], olive: [-46.2, 34, -1.57], moss: [230, -209, 0.3] };
 /** Places to sit: x, z, height above the ground, facing. */
-export const PLACE_ICON = { plaza: "home", neon: "city", acres: "leaf", blossom: "flower", peak: "peak", grove: "mushroom", lake: "fish", boardwalk: "wheel", ruins: "column", mesa: "sun", harbor: "anchor", light: "light", lodge: "flake" };
+export const PLACE_ICON = { arena: "g_sword", plaza: "home", neon: "city", acres: "leaf", blossom: "flower", peak: "peak", grove: "mushroom", lake: "fish", boardwalk: "wheel", ruins: "column", mesa: "sun", harbor: "anchor", light: "light", lodge: "flake" };
 /** Is there something standing here? Used to keep crates and bosses in the open. */
 export const inTheWay = (x, z, r = 9) => BUILT.some(([m, a, b]) => !["corn", "fence", "bollard"].includes(m) && Math.hypot(a - x, b - z) < r + (["townhall", "barn", "temple", "warehouse", "ship", "lodge"].includes(m) ? 6 : 0));
 
 /** The ground under a building is level this far out, or it pokes up through the floor. */
-export const FOOTING = { townhall: 20, cafe: 7, boutique: 7, arcade: 9, house: 7, house2: 7, diner: 9.5, barn: 10.5, lodge: 11, saloon: 9.5, warehouse: 12.5, tower_a: 9, tower_b: 8, tower_c: 9.5, tea: 9, shroomhouse: 5.5, stage: 9, silo: 3.5, mill: 4.5, gazebo: 5, carousel: 6, w_ring: 6.4, block_a: 14, block_b: 12, block_c: 11 };
+export const FOOTING = { townhall: 20, cafe: 7, boutique: 7, arcade: 9, house: 7, house2: 7, diner: 9.5, barn: 10.5, lodge: 11, saloon: 9.5, warehouse: 12.5, tower_a: 9, tower_b: 8, tower_c: 9.5, tea: 9, shroomhouse: 5.5, stage: 9, ar_colosseum: 33, silo: 3.5, mill: 4.5, gazebo: 5, carousel: 6, w_ring: 6.4, block_a: 14, block_b: 12, block_c: 11 };
 // ----- where storm runs, races and deliveries start -----
 BUILT.push(["runboard", 14, -49, 2], ["raceboard", 53, 1, 1, "#e8413c"], ["mailbox", -58, 20, 3, "#3a7bf0"], ["parcelstack", -58, 24.5, 3]);
 /** Behind the counters. The last number is the floor, because these stand on decks. */
@@ -125,6 +125,7 @@ for (const b of BUILT) if (b[5] === undefined && b[2] > 339.2 && b[2] < 346.8 &&
 // The other islands.
 // downtown: brick between the neon
 const TOWNHOUSES = [["block_b", 170.6, -3.1, 3, "#b8584a"], ["block_a", 191.1, -31, 2, "#8f4a44"], ["block_c", 222.1, -12.2, 2, "#c98a5e"], ["block_b", 283.4, -14.2, 1, "#a8655a"], ["block_c", 292.6, 24.5, 1, "#8a6a7a"], ["block_a", 275, 64.5, 1, "#a05a4c"], ["block_c", 164.5, 38, 3, "#b87a58"], ["block_b", 214.9, 92.9, 0, "#94605c"]];
+BUILT.push(["ar_colosseum", 380, 244, 0, null, undefined, 1.3], ["w_ring", 380, 244, 0, "#ff5a3a", 0.12, 0.62], ...[0, 1, 2, 3].map(q => ["launchpad", 380 + [36, 0, -36, 0][q], 244 + [0, 36, 0, -36][q] + (q % 2 ? 0 : 7), 0]), ...[0, 1, 2, 3].flatMap(q => [-3.4, 3.4].map(s => ["torchpost", 380 + (q % 2 ? s : q ? -32.4 : 32.4), 244 + (q % 2 ? (q === 1 ? 32.4 : -32.4) : s), 0])));
 BUILT.push(...TOWNHOUSES, ...FAR.filter(l => l[1] !== undefined), ...ISLES, ...Object.values(RANGERS).map((r, i) => ["w_ring", ...r.ring, 0, ["#5fc443", "#3f9cf0", "#e8a02a", "#9fdcff", "#8a5cf0", "#a08a78", "#ff6a2e", "#ff3f8a"][i]])); Object.assign(FOOTING, FAR_FOOTING); DEEP.push(...ISLES_DEEP); Object.assign(INSIDE, FAR_INSIDE); RIDES.push(...FAR_RIDES, ...MORE_RIDES); Object.assign(STANDS, FAR_STANDS); Object.assign(PLACE_ICON, FAR_ICON); SCREENS.push(["bigscreen", 690, 74, 1, 5.3, 11.4, -0.22]);
 
 // Two torches by every way down, so you can find them after dark.
