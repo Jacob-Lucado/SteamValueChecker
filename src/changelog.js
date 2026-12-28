@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.400", date: "2026-12-28", title: "Hometown: you can live in Nwotemoh now", items: [
+        "**22 homesteads that only exist in the other world.** You can have one there and keep the one you've got, so that's two homes. Nothing comes for you while you're standing on your own lawn",
+        "**Things work over there.** Sit down, cook, craft, play pool and the arcade machines, watch TV, take the train, and travel from the map",
+        "**Bring your own wheels.** Press Y in Nwotemoh and your car shows up there too",
+        "Xed set up shop just through the gate. He buys rocks. He might be related to Dex"
+    ] },
     { version: "2026.12.399", date: "2026-12-28", title: "Hometown: four new islands, one road round all of them, and a map you can use", items: [
         "**Four new islands.** Uptown is a downtown with streets, offices, flats, a park and places to eat. Rustbucket Flats is a scrapyard with a racetrack in it. The Sunken Court went under a long time ago. Windmill Key is quiet, has land going, and bakes good bread",
         "**The Long Road joins every island to the next one.** You can now drive the whole way round, over 24 new bridges. There's a race for it",

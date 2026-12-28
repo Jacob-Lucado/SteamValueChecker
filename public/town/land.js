@@ -43,6 +43,8 @@ export function waterAt(x, z) {
 }
 /** The corner of a homestead and the height of its lawn: blocks are counted from there. */
 export const homeAt = k => { const [x, z, y] = I.homes[k], s = I.homeSize / 2; return [x - s, z - s, y]; };
+/** Some homesteads only exist in the other world: 1 for those, 0 for the rest. */
+export const homeSide = k => I.homes[k]?.[3] ?? 0;
 export const homeOf = (x, z) => I.homes.findIndex(([a, b]) => Math.abs(x - a) <= I.homeSize / 2 && Math.abs(z - b) <= I.homeSize / 2);
 
 // ---------- the island's clock: a day lasts 40 minutes and it's the same for everybody ----------

@@ -61,7 +61,7 @@ export function makeTables({ emit, send, person, addCredits, progress = () => {}
     function act(T, p, d) {
         const now = Date.now(), have = mine(T, p); if (d.do === "leave") return leave(T, p);
         if (d.do === "sit") {
-            const t = tableOf(T, String(d.id)); if (!t || p.dead || p.dim || p.run || Math.hypot(p.x - t.x, p.z - t.z) > 9) return; if (have) { if (have.id === t.id) return send(p, { t: "tablesit", v: view(have) }); leave(T, p, have); } let g = at(T, t.id); if (g && g.st !== "wait") return send(p, { t: "toast", text: "There's a game going. You can watch, or wait for the next one." }); if (!g) games(T).set(t.id, g = { id: t.id, k: t.k, st: "wait", seats: [], turn: 0, win: null, G: null }); if (g.seats.length >= R.GAMES[g.k].seats) return; g.G ??= fresh(g, 2); g.seats.push({ id: p.id, name: p.name, bot: false }); send(p, { t: "tablesit", v: view(g) });
+            const t = tableOf(T, String(d.id)); if (!t || p.dead || p.dim === 2 || p.run || Math.hypot(p.x - t.x, p.z - t.z) > 9) return; if (have) { if (have.id === t.id) return send(p, { t: "tablesit", v: view(have) }); leave(T, p, have); } let g = at(T, t.id); if (g && g.st !== "wait") return send(p, { t: "toast", text: "There's a game going. You can watch, or wait for the next one." }); if (!g) games(T).set(t.id, g = { id: t.id, k: t.k, st: "wait", seats: [], turn: 0, win: null, G: null }); if (g.seats.length >= R.GAMES[g.k].seats) return; g.G ??= fresh(g, 2); g.seats.push({ id: p.id, name: p.name, bot: false }); send(p, { t: "tablesit", v: view(g) });
             if (g.seats.length === R.GAMES[g.k].seats) return begin(T, g, now); show(T, g); g.call = now + 5000; return;
         }
         const g = have; if (!g) return; const i = seatOf(g, p.id);

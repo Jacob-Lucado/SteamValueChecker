@@ -1,5 +1,5 @@
 // What you can stand on and what stops you: the ground, walls, floors, stairs, bridges, trees and everybody's blocks.
-import { I, height, homeAt, HOME_H } from "./land.js";
+import { I, height, homeAt, HOME_H, odd } from "./land.js";
 let bridgeAt = () => -99; /** The browser knows where the bridges are and says so here. */ export const setBridges = f => { bridgeAt = f; };
 import { cAt, hollow, floorAt } from "./under.js";
 import { hitsOf, rampAt, fills } from "./homeblocks.js";
@@ -21,7 +21,7 @@ export function dropSolid(o) { for (let i = Math.floor(o.x0 / CELL); i <= Math.f
 const near = (x, z) => grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) ?? [];
 function* around(x, z, r) { const seen = new Set(); for (const i of new Set([Math.floor((x - r) / CELL), Math.floor((x + r) / CELL)])) for (const j of new Set([Math.floor((z - r) / CELL), Math.floor((z + r) / CELL)])) for (const o of grid.get(i * 4096 + j) ?? []) if (!seen.has(o)) { seen.add(o); yield o; } }
 const S = () => I.homeSize; let hk = -1, hx = 0, hz = 0;
-function homeNear(x, z, r = 0.5) { for (let k = 0; k < I.homes.length; k++) { const [a, b] = I.homes[k]; if (Math.abs(x - a) < S() / 2 + r && Math.abs(z - b) < S() / 2 + r) return k; } return -1; }
+function homeNear(x, z, r = 0.5) { for (let k = 0; k < I.homes.length; k++) { const [a, b, , side] = I.homes[k]; if (side && !odd.neg) continue; if (Math.abs(x - a) < S() / 2 + r && Math.abs(z - b) < S() / 2 + r) return k; } return -1; }
 
 /** Every box and ramp that reaches into this square. */
 export const boxesNear = (x, z, r) => [...around(x, z, r)].filter(o => o.x1 > x - r && o.x0 < x + r && o.z1 > z - r && o.z0 < z + r);

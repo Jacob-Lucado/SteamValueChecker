@@ -78,7 +78,10 @@ def plot(cx, cz, r, n, gap=33):
         if one(dist, x, z) < 19 or h[q].min() < 3 or np.ptp(h[q]) > 6.5 or h[m < 17].min() < 1.6: continue
         y = round(float(np.median(h[q])), 2); h = mix(h, y, sm(17, 11.5, m)); homes.append([x, z, y]); taken_h.append((x, z)); keep[:] = np.maximum(keep, sm(17, 12, m)); n -= 1
 for q in ((-640, 336, 66, 6), (-652, -396, 74, 3), (626, 318, 70, 2), (632, -215, 104, 2), (-455, -590, 110, 1), (105, -628, 104, 1), (330, 590, 104, 2), (-250, 590, 106, 2), (90, 635, 110, 1), (575, 520, 104, 1), (-645, -170, 110, 2), (640, 90, 126, 2), (200, 290, 90, 3), (300, -210, 120, 4), (-330, 180, 110, 3), (-200, -300, 130, 3), (330, 60, 90, 3)): plot(*q)
-print("homes", HOME, "->", len(homes))
+MAIN = len(homes)
+for q in ((0, 60, 330, 12), (-60, -30, 330, 8), (632, -215, 104, 1), (-645, -170, 110, 1), (-250, 590, 106, 1), (640, 90, 126, 1)): plot(*q, gap=29)
+for q in homes[MAIN:]: q.append(1)
+print("homes", HOME, "->", MAIN, "and", len(homes) - MAIN, "on the other side")
 
 # ----- what the ground is made of -----
 gz, gx = np.gradient(h, 2); slope = np.hypot(gx, gz); nz = fbm(18, 330); land = new & (h > -1); I = {k: v > -20 for k, v in ISL.items()}

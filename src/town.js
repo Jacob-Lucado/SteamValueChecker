@@ -12,7 +12,7 @@ import { brotliDecompressSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { WebSocketServer } from "ws";
 import { rasterize, buildOrder, templatePlan } from "./townbuild.js";
-import { I, setIsland, height, homeAt, homeOf, waterAt, placeAt, starsFor, pearlsFor, rng, hourAt, nightAt } from "../public/town/land.js";
+import { I, setIsland, height, homeAt, homeOf, homeSide, waterAt, placeAt, starsFor, pearlsFor, rng, hourAt, nightAt } from "../public/town/land.js";
 import { openCaves, floorAt, mayDig, ROOMS, UNDER, underAt, DIG_R, cAt } from "../public/town/under.js";
 import * as G from "../public/town/gear.js";
 import { isDance } from "../public/town/dances.js";
@@ -160,6 +160,7 @@ export const QUESTS = [
     { id: "frost10", npc: "skadi", title: "Beat 10 frost goobs", goal: 10, stat: "mob_frost", pay: 90 },
     { id: "pyramid", npc: "wren", title: "Climb the pyramid", goal: 1, stat: "pyramid", pay: 50 },
     { id: "moon8", npc: "luna", title: "Beat 8 moon mites", goal: 8, stat: "mob_moonmite", pay: 90 },
+    { id: "otherhome", npc: "maple", title: "Claim a homestead in Nwotemoh", goal: 1, stat: "netemoh", pay: 150 },
     { id: "rust3", npc: "rusty", title: "Finish the Rust Rally", goal: 1, stat: "race_rust", pay: 70 },
     { id: "longroad", npc: "dex", title: "Drive the whole Long Road", goal: 1, stat: "race_long", pay: 300 },
     { id: "laps", npc: "axel", title: "Finish Thunder Laps", goal: 1, stat: "race_speedway", pay: 60 },
@@ -388,16 +389,18 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     }
 
     // ----- plots -----
-    function plotOf(T, uid) { const s = T.owners[uid]; return s === undefined ? null : s; }
+    /** Everybody can have two homes: one here and one in the other world. You get the one for the side you're on. */
+    const ownKey = (uid, side) => (side ? `~${uid}` : uid);
+    function plotOf(T, uid, side = T.players.get(uid)?.dim === 1 ? 1 : 0) { const s = T.owners[ownKey(uid, side)]; return s === undefined ? null : s; }
     /** Claims a homestead, or moves the one you have (build, garden and all) to a free spot. */
     function claim(T, p, d) {
-        let slot = Number(d.slot); const mine = plotOf(T, p.id), free = k => Number.isInteger(k) && k >= 0 && k < HOMES && !T.plots[k];
+        if (p.dim === 2) return; const side = p.dim === 1 ? 1 : 0; let slot = Number(d.slot); const mine = plotOf(T, p.id), free = k => Number.isInteger(k) && k >= 0 && k < HOMES && !T.plots[k] && homeSide(k) === side;
         if (!Number.isInteger(slot)) { slot = 0; while (slot < HOMES && !free(slot)) slot++; }
         if (slot === mine) return;
         if (!free(slot)) return send(p, { t: "toast", text: slot >= HOMES ? "Every homestead is taken. Ask a manager to free one up." : "Somebody already lives here." });
         if (mine !== null) { const [ax, az] = homeAt(mine), [bx, bz, by] = homeAt(slot), ay = homeAt(mine)[2]; T.plots[slot] = { ...T.plots[mine], name: p.name }; delete T.plots[mine]; for (const q of T.digs) if (homeOf(q[0], q[2]) === mine) { q[0] += bx - ax; q[1] += by - ay; q[2] += bz - az; } }
         else T.plots[slot] = { owner: p.id, name: p.name, blocks: [] };
-        T.owners[p.id] = slot; T.dirty = true;
+        T.owners[ownKey(p.id, side)] = slot; T.dirty = true; if (side) progress(T, p, "netemoh", 1, true);
         emit(T, { e: "plot", slot, from: mine, owner: p.id, name: p.name, blocks: T.plots[slot].blocks, crops: T.plots[slot].crops ?? {} });
         if (mine !== null) emit(T, { e: "digs", digs: T.digs.map(q => q.slice(0, 4)) });
         progress(T, p, "plot", 1, true);
@@ -610,15 +613,15 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         for (const r of T.rides) if (!r.by && !r.with && !r.temp && !r.gone && !r.own) { Object.assign(r, { x: r.hx, z: r.hz, y: afloat(r.k) ? 0 : height(r.hx, r.hz), yaw: 0, p: 0, r: 0, left: 0 }); emit(T, { e: "ride", r: rideView(r) }); } for (const m of T.mobs) if (!m.once) spawn(T, m); T.mobs = T.mobs.filter(m => !m.once); T.dirty = true; return n;
     }
     function freshRides() { return RIDES.map(([k, x, z, c], id) => ({ id, k, c, x, y: afloat(k) ? 0 : height(x, z), z, yaw: 0, p: 0, r: 0, by: null, with: null, hx: x, hz: z, left: 0 })); }
-    const rideView = r => [r.id, r.k, r.c, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r), r.by, r.with];
+    const rideView = r => [r.id, r.k, r.c, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r), r.by, r.with, r.dim ?? 0];
     // your own wheels: called to wherever you are, and gone when you are
     const sendHome = (T, r) => { for (const o of T.players.values()) if (r.by === o.id || r.with === o.id) leaveRide(T, o); r.gone = true; r.own = null; if (r.prop) { mapedit.out(T, r.prop, false); r.prop = null; } emit(T, { e: "rideoff", id: r.id }); }, noRide = (T, uid) => { for (const r of T.rides) if (r.own === uid && !r.gone) sendHome(T, r); };
     function myRide(T, p, d) {
         if (d.do === "away") return noRide(T, p.id); const k = String(d.k), V = Object.hasOwn(VEHICLES, k) ? VEHICLES[k] : null, now = Date.now(), P = person(T, p.id); if (!V || p.dead) return; const c = PAINT.includes(d.c) ? d.c : (P.paint ?? {})[k] ?? PAINT[5]; if (d.do === "paint") { (P.paint ??= {})[k] = c; T.dirty = true; const mine = T.rides.find(r => r.own === p.id && !r.gone && r.k === k); if (mine) { mine.c = c; emit(T, { e: "ride", r: rideView(mine) }); } return; }
-        if (!owned(p.id).has(`ride_${k}`)) return; if (p.run || p.pit || p.dim || p.heat) return send(p, { t: "toast", text: "Not here. Try again when you're back out on the island." }); if (now - (p.calledAt ?? 0) < 3000) return; let at = null; const y0 = p.y;
+        if (!owned(p.id).has(`ride_${k}`)) return; if (p.run || p.pit || p.dim === 2 || p.heat) return send(p, { t: "toast", text: "Not here. Try again when you're back out on the island." }); if (now - (p.calledAt ?? 0) < 3000) return; let at = null; const y0 = p.y;
         if (V.water) { for (let r0 = 4; r0 < 26 && !at; r0 += 3) for (let i = 0; i < 12 && !at; i++) { const a = p.yaw + i / 12 * 6.283, x = p.x - Math.sin(a) * r0, z = p.z - Math.cos(a) * r0; if (height(x, z) < -1) at = [x, 0, z]; } if (!at) return send(p, { t: "toast", text: `The ${V.name.toLowerCase()} needs water. Get closer to the shore.` }); }
         else { const u = underAt(p.x, p.y, p.z); if (u && u.id !== "village") return send(p, { t: "toast", text: "It won't fit down here." }); for (const [a, r0] of [[0, 3.4], [0.8, 3.4], [-0.8, 3.4], [1.6, 3], [-1.6, 3], [3.14, 3.4], [0, 6]]) { const x = p.x - Math.sin(p.yaw + a) * r0, z = p.z - Math.cos(p.yaw + a) * r0, g = Math.max(height(x, z), groundAt(x, z, y0 + 1)); if (Math.abs(g - y0) < 2.5 && g > -0.5 && !inTheWay(x, z, 1.4)) { at = [x, g + 0.1, z]; break; } } at ??= [p.x, y0 + 0.2, p.z]; }
-        p.calledAt = now; leaveRide(T, p); noRide(T, p.id); let id = T.rides.findIndex(q => q.gone); if (id < 0) id = T.rides.length; const r = T.rides[id] = { id, k, c, x: at[0], y: at[1], z: at[2], yaw: p.yaw, p: 0, r: 0, by: null, with: null, hx: at[0], hz: at[2], left: now, own: p.id }; P.lastRide = k; emit(T, { e: "ride", r: rideView(r) }); emit(T, { e: "called", id: p.id, x: at[0], y: at[1], z: at[2], k });
+        p.calledAt = now; leaveRide(T, p); noRide(T, p.id); let id = T.rides.findIndex(q => q.gone); if (id < 0) id = T.rides.length; const r = T.rides[id] = { id, k, c, x: at[0], y: at[1], z: at[2], yaw: p.yaw, p: 0, r: 0, by: null, with: null, hx: at[0], hz: at[2], left: now, own: p.id, dim: p.dim ?? 0 }; P.lastRide = k; emit(T, { e: "ride", r: rideView(r) }); emit(T, { e: "called", id: p.id, x: at[0], y: at[1], z: at[2], k });
     }
     function leaveRide(T, p) { for (const r of T.rides) if (r.by === p.id || r.with === p.id) { if (r.by === p.id) { r.by = r.with; r.with = null; } else r.with = null; r.left = Date.now(); if (r.wild && !r.by && !r.gone) { const o = T.players.get(r.own), id = r.wild; r.gone = true; r.own = r.wild = null; emit(T, { e: "rideoff", id: r.id }); if (o) wild.home(T, o, id); } else emit(T, { e: "ride", r: rideView(r) }); } }
     /** Up on a wildling. Two can sit on one. */
@@ -627,7 +630,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     // ----- monsters: they live in dens and wake up when somebody's near -----
     const foes = makeFoes({ market: () => market, wild: () => wild, findGun: (...a) => findGun(...a), emit, send, hurt: (...a) => hurt(...a), hitPiece: (...a) => hitPiece(...a), floorAt: (x, z, top) => (top > 300 ? floorAt(x, z, top) : Math.max(floorAt(x, z, top), groundAt(x, z, top - 0.58))), nightAt: now => nightAt(hourAt(now)), give: (...a) => give(...a), addCredits, progress, modes: () => modes }), { wake, spawn, hurtMob } = foes;
     /** Through the gate, or back out of it. */
-    function flip(T, p, d) { if ((p.dim ?? 0) === d) return; p.dim = d; p.dimAt = Date.now(); p.guard = 0; leaveRide(T, p); emit(T, { e: "dim", id: p.id, d }); if (d) progress(T, p, "gate", 1, true); }
+    function flip(T, p, d) { if ((p.dim ?? 0) === d) return; p.dim = d; p.dimAt = Date.now(); p.guard = 0; leaveRide(T, p); noRide(T, p.id); emit(T, { e: "dim", id: p.id, d }); if (d) progress(T, p, "gate", 1, true); }
 
     // ----- getting hurt, getting better -----
     const tell = (T, o, by = null, d = 0) => emit(T, { e: "hp", id: o.id, hp: Math.round(o.hp), sh: Math.round(o.sh), by, d: Math.round(d) });
@@ -808,7 +811,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "pitbot": { if (!p.pit || slow("lPitbot", 1500)) return true; const n = T.mobs.filter(m => m.k === "sparrer" && m.st !== 3).length; if (d.off || n >= 4) { T.mobs = T.mobs.filter(m => m.k !== "sparrer"); return send(p, { t: "toast", text: "Sent the sparring partners home." }), true; } const [x, , z] = pitSpot(T, p); spawn(T, { i: T.mid++, k: "sparrer", den: -2, r: 46, dim: 0, hx: G.PIT.x, hz: G.PIT.z, hy: G.PIT.y, tint: n % 3, once: true }); const m = T.mobs.at(-1); m.x = x; m.z = z; m.y = G.PIT.y; m.on = p.id; send(p, { t: "toast", text: "A sparring partner dropped in. Call up to four, then press again to send them home." }); return true; }
             case "guide": { const k = String(d.k), P = person(T, p.id); if (!GUIDE.some(q => q.id === k) || (P.guide ??= []).includes(k)) return true; P.guide.push(k); T.dirty = true; progress(T, p, "guide", P.guide.length, true); if (P.guide.length === GUIDE.length) { addCredits(p.id, REWARD); send(p, { t: "toast", text: `You've read every board. +${REWARD} credits.`, credits: true }); } return true; }
             case "spar": p.spar = Boolean(d.on); emit(T, { e: "spar", id: p.id, on: p.spar }); return true;
-            case "ride": { const r = T.rides[n("id")]; if (!r || r.gone || r.temp || p.dead || far(p, r.x, r.z, 9)) return true; if (r.by === p.id || r.with === p.id) return true; if (r.own && r.own !== p.id && !r.by) return send(p, { t: "toast", text: "That one belongs to somebody." }), true; leaveRide(T, p); if (!r.by) r.by = p.id; else if (!r.with) r.with = p.id; else return send(p, { t: "toast", text: "It's full." }), true; emit(T, { e: "ride", r: rideView(r) }); progress(T, p, "drive", 1, true); return true; }
+            case "ride": { const r = T.rides[n("id")]; if (!r || r.gone || r.temp || p.dead || (r.dim ?? 0) !== (p.dim ?? 0) || far(p, r.x, r.z, 9)) return true; if (r.by === p.id || r.with === p.id) return true; if (r.own && r.own !== p.id && !r.by) return send(p, { t: "toast", text: "That one belongs to somebody." }), true; leaveRide(T, p); if (!r.by) r.by = p.id; else if (!r.with) r.with = p.id; else return send(p, { t: "toast", text: "It's full." }), true; emit(T, { e: "ride", r: rideView(r) }); progress(T, p, "drive", 1, true); return true; }
             case "off": if (p.heat && T.rides.some(r => r.temp && r.by === p.id)) { modes.heard(T, p, { t: "race", leave: true }, now); return true; } leaveRide(T, p); return true;
             case "v": { const r = T.rides[n("id")]; if (!r || r.by !== p.id) return true; const q = ["x", "y", "z", "yaw", "p", "r"].map(n); if (!q.every(Number.isFinite)) return true; [r.x, r.y, r.z, r.yaw, r.p, r.r] = [Math.max(-900, Math.min(900, q[0])), Math.max(-40, Math.min(300, q[1])), Math.max(-900, Math.min(900, q[2])), q[3], q[4], q[5]]; r.moved = true; return true; }
             case "honk": if (now - (p.lHonk ?? 0) < 600) return true; p.lHonk = now; emit(T, { e: "honk", id: p.id, h: Math.max(0, Math.min(3, d.h | 0)) }, p); return true;
@@ -823,7 +826,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 if (p.dim === 2) return send(p, { t: "toast", text: "The map's blank in here. Find the way out." }), true;
                 if (p.run && T.run?.st !== "lobby") return send(p, { t: "toast", text: "You're in a storm run. No shortcuts." }), true; if (p.heat) modes.heard(T, p, { t: "race", leave: true }, now);
                 if (slow("lWarp", 2500) || p.dead) return true; let at = null, sky = null; const to = String(d.to); if (now - p.hurt < 6000 && !p.pit) return send(p, { t: "toast", text: "Not in the middle of a fight." }), true;
-                if (to === "home") { const k = plotOf(T, p.id); if (k === null) return send(p, { t: "toast", text: "You don't have a homestead yet." }), true; const [x, z, y] = I.homes[k]; at = [x, y + 0.6, z - PLOT / 2 - 2.5]; at[1] = height(at[0], at[2]) + 0.6; } else if (to === "sky" || to === "drop") { p.dim && flip(T, p, 0); const k = shipFor(T.rules.ship, now); sky = to === "drop" ? across(Math.random, k, now) : over(p.x, p.z, p.yaw, k, now); at = [sky.x, sky.y, sky.z]; } else if (to === "pit") { p.dim && flip(T, p, 0); at = pitSpot(T, p); } else if (to === "market") { p.dim && flip(T, p, 0); at = [-92 + (Math.random() - 0.5) * 3, 2.9, 362]; } else if (to === "games") { p.dim && flip(T, p, 0); at = [36 + (Math.random() - 0.5) * 4, 2.8, 356]; }
+                if (to === "home") { const k = plotOf(T, p.id); if (k === null) return send(p, { t: "toast", text: "You don't have a homestead on this side yet." }), true; const [x, z, y] = I.homes[k]; at = [x, y + 0.6, z - PLOT / 2 - 2.5]; at[1] = height(at[0], at[2]) + 0.6; } else if (to === "sky" || to === "drop") { p.dim && flip(T, p, 0); const k = shipFor(T.rules.ship, now); sky = to === "drop" ? across(Math.random, k, now) : over(p.x, p.z, p.yaw, k, now); at = [sky.x, sky.y, sky.z]; } else if (to === "pit") { p.dim && flip(T, p, 0); at = pitSpot(T, p); } else if (to === "market") { p.dim && flip(T, p, 0); at = [-92 + (Math.random() - 0.5) * 3, 2.9, 362]; } else if (to === "games") { p.dim && flip(T, p, 0); at = [36 + (Math.random() - 0.5) * 4, 2.8, 356]; }
                 else { const g = I.places.find(q => q.id === to), u = UNDER.find(q => q.id === to); if (g && (g.id === "plaza" || (P.places ?? []).includes(to))) { const D = { plaza: [0, -20], lake: [36, 196], peak: [-33, -260], boardwalk: [-56, 333], light: [-309, 330], harbor: [392, -46], ...ARRIVE }[to] ?? [g.x + 3, g.z + (g.flat || 10) * 0.45]; at = [D[0], height(...D) + 0.8, D[1]]; } else if (u && (P.caves ?? []).includes(to)) at = [u.x + 2, u.y + 0.6, u.z - 6]; else return send(p, { t: "toast", text: "Go there once on foot, then you can travel back any time." }), true; }
                 leaveRide(T, p); [p.x, p.y, p.z] = at; p.lastIn = 0; if (sky) emit(T, { e: "ship", id: `me${p.id}`, f: sky }, p); send(p, { t: "warp", x: at[0], y: at[1], z: at[2], sky }); return true; }
         }
@@ -853,7 +856,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         park(T, id) { const r = T.rides.find(q => q.prop === id && !q.gone); if (r) sendHome(T, r); },
         drive(T, p, e, k) { leaveRide(T, p); noRide(T, p.id); let id = T.rides.findIndex(q => q.gone); if (id < 0) id = T.rides.length; const [, m, x, y, z, deg, s] = e, r = T.rides[id] = { id, k, c: `m:${m}:${s}`, x, y: afloat(k) ? 0 : y + 0.1, z, yaw: deg / 180 * Math.PI, p: 0, r: 0, by: p.id, with: null, hx: x, hz: z, left: Date.now(), own: p.id, prop: e[0] }; mapedit.out(T, e[0], true); emit(T, { e: "ride", r: rideView(r) }); progress(T, p, "drive", 1, true); },
         loot(T, p) { const got = { wood: 8 + Math.floor(Math.random() * 14), stone: 6 + Math.floor(Math.random() * 10), iron: 1 + Math.floor(Math.random() * 5) }; if (Math.random() < 0.35) got.crystal = 1 + Math.floor(Math.random() * 3); if (Math.random() < 0.2) got.bandage = 1; give(T, p, got); } });
-    const staff = makeStaff({ bagUp: (T, p) => send(p, { t: "bag", bag: bagView(bagOf(T, p)) }), flip: (...a) => flip(...a), yellow: () => yellow, badges, send, emit, ownerId, log, db, dm, person, credits, addCredits, leaveRide: (T, p) => leaveRide(T, p), card: (T, p) => card(T, p), tell: (T, o) => tell(T, o), hurt: (...a) => hurt(...a), homeOf: (x, z) => homeOf(x, z), homeFloor: h => homeAt(h)[2], ads, stopTv: (T, k) => tv.stop(T, k), coinView, coinDo, spawn, rideView, fresh: T => reset(T), get modes() { return modes; },
+    const staff = makeStaff({ bagUp: (T, p) => send(p, { t: "bag", bag: bagView(bagOf(T, p)) }), flip: (...a) => flip(...a), yellow: () => yellow, badges, send, emit, ownerId, log, db, dm, person, credits, addCredits, leaveRide: (T, p) => leaveRide(T, p), card: (T, p) => card(T, p), tell: (T, o) => tell(T, o), hurt: (...a) => hurt(...a), homeOf: (x, z) => homeOf(x, z), homeSide, homeFloor: h => homeAt(h)[2], ads, stopTv: (T, k) => tv.stop(T, k), coinView, coinDo, spawn, rideView, fresh: T => reset(T), get modes() { return modes; },
         kit(T, o) { const P = bag(person(T, o.id)); for (const k of Object.keys(G.TOOLS)) P.gear[k] = G.LEVELS.length; for (const k of ["wood", "stone", "iron", "crystal", "gold"]) if (k in G.MATS) P.inv[k] = Math.max(P.inv[k] ?? 0, 500); for (const [k, v] of Object.entries(G.ITEMS)) P.items[k] = v.max; T.dirty = true; send(o, { t: "bag", bag: bagView(P) }); } });
     const modes = makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count, onFeat, settle, market });
     const profiles = makeProfiles({ db, send, emit, person, badges, credits, plotOf, foul, plain, levelOf: id => modes.cardOf(id), rank: (T, p) => staff.rank(T, p), palOf: (T, p) => { const k = p.look?.pet; if (!k || k === "none") return null; const q = person(T, p.id).pals?.[k]; return { k, n: q?.n ?? null, x: q?.x ?? 0 }; }, wildOf: (T, p) => wild.cardOf(T, p), isSupporter, junkie: id => { const u = db.gjPerson?.(id) ? db.getUser?.(id) : null; return u?.profile_public && u.profile_slug ? { handle: u.profile_slug } : null; } });

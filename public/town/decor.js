@@ -1,7 +1,7 @@
 // Everything people put on their homesteads, from sofas to whole roofs: showing it, bumping into it, sitting on it, and doors that open as you walk up.
 import * as T from "/activity/three-0.187-full.js";
 import { geo, loadSet } from "/activity/stickart.js";
-import { homeAt, I } from "./land.js";
+import { homeAt, I, homeSide, odd } from "./land.js";
 import { stuff, glass } from "./stuff.js";
 import { addBuilding, dropSolid } from "./solid.js";
 import { packOf } from "./kits.js";
@@ -43,7 +43,7 @@ export function makeDecor({ scene, places, walls, me, H, pads, sound }) {
   function step(dt, cam, people) {
     if (late.size) { for (const R of late) draw(R); late.clear(); } t -= dt; const look = t <= 0; if (look) t = 0.3;
     for (const R of rooms.values()) {
-      const d = hypot(R.x - cam.x, R.z - cam.z); if (look) { R.g.visible = d < 230; const near = d < 62; if (R.near !== near || R.fresh !== R.sets.size) { R.near = near; R.fresh = R.sets.size; for (const L of R.sets.values()) for (const m of L) if (m.userData.small) m.visible = near; } }
+      const d = hypot(R.x - cam.x, R.z - cam.z); if (look) { R.g.visible = d < 230 && (!homeSide(R.slot) || Boolean(odd.neg)); const near = d < 62; if (R.near !== near || R.fresh !== R.sets.size) { R.near = near; R.fresh = R.sets.size; for (const L of R.sets.values()) for (const m of L) if (m.userData.small) m.visible = near; } }
       if (d > 46 || !R.doors.length) continue; let moved = null; for (const o of R.doors) { let to = 0; for (const p of people.values()) if (abs(p.x - o.cx) < 1.9 && abs(p.z - o.cz) < 1.9 && abs(p.y - o.y) < 2) { to = 1; break; } if (abs(to - o.open) < 0.004) continue; if (to && o.open < 0.02) sound.play("wood_creak_1", 0.16, { at: { x: o.cx, y: o.y, z: o.cz }, rate: 1.25 }); o.open += (to - o.open) * min(1, dt * 7); if (abs(to - o.open) < 0.005) o.open = to; (moved ??= new Set()).add(o.k); const L = R.sets.get(o.k); if (L) { M.compose(P.set(o.x, o.y, o.z), Q.setFromAxisAngle(Y, o.a + o.open * 1.75), ONE); for (const m of L) if (o.i < m.count) m.setMatrixAt(o.i, M); } } if (moved) for (const k of moved) for (const m of R.sets.get(k) ?? []) m.instanceMatrix.needsUpdate = true;
     }
   }

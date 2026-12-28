@@ -1,7 +1,7 @@
 // The monsters' side of things: where they are, what they're up to, how they hit, and what stops them.
 // Everything they do is announced first (a wind-up, a ring on the ground, something in the air), so it can be dodged, blocked or walked out of.
 import * as G from "../public/town/gear.js";
-import { height } from "../public/town/land.js";
+import { height, homeOf, homeSide } from "../public/town/land.js";
 import { WILDS, ALPHA, hpOf, hitOf } from "../public/town/wild.js";
 import { inTheWay, reindex } from "../public/town/support.js";
 
@@ -14,6 +14,8 @@ export function defend(o, dmg, from, now) {
   const a = atan2(-(from.x - o.x), -(from.z - o.z)); if (abs(wrap(a - o.yaw)) > ARC) return { dmg }; return now - o.guard < PARRY_MS ? { dmg: 0, how: "parry" } : { dmg: dmg * BLOCK, how: "block" };
 }
 export function makeFoes({ market = () => null, wild = () => null, findGun = () => {}, hitPiece = () => {}, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes }) {
+  /** The lawn of a claimed homestead in the other world: nothing over there comes for you on it. */
+  const atHome = (T, p) => { const k = homeOf(p.x, p.z); return k >= 0 && homeSide(k) === 1 && Boolean(T.plots?.[k]); };
   const near = (T, m, r, f) => { for (const p of T.players.values()) if ((p.dim ?? 0) === (m.dim ?? 0) && !p.dead && hypot(p.x - m.x, p.z - m.z) < r) f(p); }, away = (a, b) => hypot(a.x - b.x, a.z - b.z), hp0 = m => (G.MOBS[m.k].wild ? hpOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.hp : 1) : G.MOBS[m.k].hp * (m.el ? 2.2 : 1)), dm = m => (G.MOBS[m.k].wild ? hitOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.dmg : 0.7) : G.MOBS[m.k].dmg);
   function wake(T) { const put = ([k, n, x, z, y, r, night, lvs, alpha], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), lvs, ...(alpha ? { alpha: true } : {}), hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }; G.DENS.forEach((d, i) => put(d, i, 0)); G.FLIP_DENS.forEach((d, i) => put(d, 1000 + i, 1)); }
   function spawn(T, m) {
@@ -46,7 +48,7 @@ export function makeFoes({ market = () => null, wild = () => null, findGun = () 
 
   function step(T, now, dt) {
     here = T; reindex();
-    const people = [...T.players.values()].filter(p => !p.dead && !p.run && now - p.seen < 8000), dark = nightAt(now); bolts(T, now, dt); if (!people.length) return;
+    const people = [...T.players.values()].filter(p => !p.dead && !(p.dim === 1 && atHome(T, p)) && !p.run && now - p.seen < 8000), dark = nightAt(now); bolts(T, now, dt); if (!people.length) return;
     for (const m of T.mobs) {
       const K = G.MOBS[m.k], dim = m.dim ?? 0; if (m.st === 3) { if (now > m.back && !m.once) spawn(T, m); continue; } if (m.night && !dark) { m.st = 0; continue; }
       if (!people.some(p => (p.dim ?? 0) === dim && abs(p.x - m.x) < 75 && abs(p.z - m.z) < 75 && abs(p.y - m.y) < 40)) { m.on = null; if (m.called) { m.st = 3; m.back = now + 1e9; } continue; }
