@@ -4,7 +4,7 @@ import * as C from "../public/town/craft.js";
 import * as G from "../public/town/gear.js";
 import { BUILT, DEEP, furniture } from "../public/town/plan.js";
 import { height, homeOf } from "../public/town/land.js";
-const spot = (x, z, lift) => (typeof lift === "string" ? Number(lift.slice(1)) : lift === null ? 0 : height(x, z) + (lift ?? 0)), r1 = v => Math.round(v * 100) / 100;
+const spot = (x, z, lift) => (typeof lift === "string" ? Number(lift.slice(1)) : lift === null ? Math.max(0, height(x, z)) : height(x, z) + (lift ?? 0)), r1 = v => Math.round(v * 100) / 100;
 
 export function makeCraft({ emit, send, person, bagOf, bagView, addCredits, progress, hurtMob, tell, plotOf, placed = () => [], rand = Math.random }) {
     const STAND = [...BUILT, ...DEEP, ...furniture(spot)].filter(b => C.COUNTS[b[0]]).map(([m, x, z, , , lift]) => ({ k: C.COUNTS[m], x, y: spot(x, z, lift), z })), REACH = 6.5, MINE = 5, ALL = 60;

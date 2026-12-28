@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.425", date: "2026-12-28", title: "Hometown: real surf, Undertown lets you stay, and a haunted hall nobody had seen", items: [
+        "**Better water.** Waves break over the shallows, fall apart into proper foam and slide back off the sand. Light ripples across the bottom on sunny days, and the sea round Dreadmoor is as murky as it should be",
+        "**Undertown works.** The street down there is so deep that a safety net was throwing people back up to the surface the moment they arrived. It doesn't any more",
+        "**Dreadmoor's haunted hall was buried in the hill**, along with its towers, fences and crypts. It's standing now, and you can go in",
+        "**Nearly 200 other things** were stuck under the ground too: Uptown's skyline and its trees, the tires round Rustbucket Flats and the columns at The Sunken Court"
+    ] },
     { version: "2026.12.424", date: "2026-12-28", title: "Hometown: ten new swords, and somebody to talk to about the altar", items: [
         "**Ten new swords** to find in chests and take off bosses: Frostbite, Ember edge, Thornwood, Blood moon, Sunlance, Stormcaller, Old faithful, Nightglass, Sugar rush and Tidebreaker. Each one swings differently",
         "**Old Merrin** has set up by the altar on Blossom Ridge. He knows what it's for, and he'll tell you whether it's a good idea",

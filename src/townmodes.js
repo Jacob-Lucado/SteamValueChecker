@@ -16,7 +16,7 @@ import { hollow } from "../public/town/under.js";
 let walled = false;
 function putUpWalls() {
     if (walled) return; walled = true;
-    const read = f => JSON.parse(readFileSync(new URL(`../public/town/world/${f}.json`, import.meta.url), "utf8")), walls = setKits(read("kits"), read("walls")), spotY = (x, z, lift) => (typeof lift === "string" ? Number(lift.slice(1)) : lift === null ? 0 : height(x, z) + (lift ?? 0));
+    const read = f => JSON.parse(readFileSync(new URL(`../public/town/world/${f}.json`, import.meta.url), "utf8")), walls = setKits(read("kits"), read("walls")), spotY = (x, z, lift) => (typeof lift === "string" ? Number(lift.slice(1)) : lift === null ? Math.max(0, height(x, z)) : height(x, z) + (lift ?? 0));
     for (const [m, x, z, q = 0, , lift, s = 1] of [...BUILT, ...DEEP, ...furniture(spotY)]) if (walls[m] && m !== "xmastree") addBuilding(walls[m], x, spotY(x, z, lift), z, q, s);
 }
 const A = Object.fromEntries(G.MOVES.map((m, i) => [m, i])), r1 = v => Math.round(v * 100) / 100, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), pickOne = L => L[Math.floor(Math.random() * L.length)];
