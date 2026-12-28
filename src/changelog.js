@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.398", date: "2026-12-28", title: "Hometown: a new main screen, and a whole new set of sounds", items: [
+        "**A new main screen**, with your islands along the bottom and one big Play button. It remembers which island you played last",
+        "**Every sound in the game was redone.** Footsteps change with what you're standing on, no two hits sound the same, and guns, explosions, building and buttons all have proper sounds now",
+        "**Places sound like themselves.** Waves on the shore, birds by day and crickets at night, crackling fires, waterfalls, the lava lake, the town in the square, and a crowd at the Grindstone when there's a fight on",
+        "Caves echo, being underwater sounds like it, and things far off are quieter and duller than things next to you",
+        "**Cars have real engines that change gear**, tires that squeal, and a horn on H. Everybody nearby can hear it",
+        "**The lighthouse has a proper light**, with two soft beams that sweep around at night"
+    ] },
     { version: "2026.12.397", date: "2026-12-28", title: "Hometown: everything you put down works, a new menu, and a place to claim prizes", items: [
         "**Things from the map editor are usable.** Sit on the sofas, watch the TVs and big screens, drive the cars and boats, open the chests, play the table games, shop at the shops, craft at the workbenches, bounce on the pads, and doors open when you walk up. Food can be eaten too",
         "Placing things quickly no longer loses some of them",
@@ -7,8 +15,7 @@ export const CHANGELOG = [
         "**The menu got a full redesign**, with pages grouped down the side, settings in cards, and a search that finds any setting",
         "**The staff window matches it**, and opens on an overview with quick buttons. Rules, looks and summoning have pages of their own",
         "**More staff commands:** /car police, /summon goob 5, /warp neon, /day, /rain, /freezeall, /gather, /clearcars and plenty more. /help lists them all",
-        "Staff can call up 23 more cars and boats, from fire trucks to sailboats",
-        "**A new main screen**, with your islands along the bottom and one big Play button. It remembers which island you played last"
+        "Staff can call up 23 more cars and boats, from fire trucks to sailboats"
     ] },
     { version: "2026.12.396", date: "2026-12-27", title: "Hometown: the Grindstone", items: [
         "**A colosseum opened** southeast of the plaza, up behind the mesa. Walk in through any of the four gates and start a fight from the middle of the sand",

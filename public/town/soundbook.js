@@ -1,0 +1,26 @@
+// What everything sounds like. A name the game asks for is made of one or more layers, and each layer
+// picks a different recording every time, so ten footsteps in a row are ten different footsteps.
+// A layer is [recordings, how many of them, loudness, pitch, seconds to wait].
+const L = (f, n = 1, v = 1, r = 1, d = 0) => ({ f, n, v, r, d });
+export const BOOK = {
+  // menus
+  select_2: [L("ui_select", 8, 0.55)], ui_tap: [L("ui_click", 5, 0.5)], ui_open: [L("ui_maximize", 9, 0.45)], ui_close: [L("ui_minimize", 9, 0.4)], ui_tick: [L("ui_scroll", 5, 0.35)], ui_yes: [L("ui_confirmation", 4, 0.6)], ui_ask: [L("ui_question", 4, 0.5)], ui_toggle: [L("ui_switch", 7, 0.5)],
+  synth_error: [L("ui_error", 8, 0.55)], book_open: [L("ui_open", 4, 0.6), L("st_soft", 5, 0.5)],
+  // getting things
+  coin_collect: [L("kk_coin", 1, 0.8), L("ui_glass", 6, 0.22, 1.2, 0.03)], gem_collect: [L("ui_glass", 6, 0.6, 1.1), L("dg_powerUp7", 1, 0.2, 1.25, 0.04)], heart_collect: [L("ui_confirmation", 4, 0.6, 1.15)], item_equip: [L("ui_drop", 4, 0.7), L("st_soft", 5, 0.4)], xylophone_chime_quick: [L("chime_a", 1, 0.7, 1.12)], harpsichord_chime_positive: [L("chime_a", 1, 0.8)],
+  chest_open: [L("woodm", 4, 0.7, 0.8), L("*wood_creak_1", 1, 0.6, 1.2, 0.05), L("ui_glass", 6, 0.35, 1.2, 0.35), L("chime_a", 1, 0.45, 1.2, 0.42)],
+  // wood, stone, metal, glass
+  wood_small_drop: [L("woodl", 4, 0.8)], wood_on_wood: [L("woodm", 4, 1)], wood_2: [L("plank", 4, 0.9)], wood: [L("woodh", 4, 0.9)], bricks_place: [L("kk_placement-a", 1, 0.6), L("platem", 4, 0.6)], brick_on_brick: [L("mine", 5, 0.6), L("plateh", 4, 0.4, 0.9)], bricks_crunchy: [L("mine", 5, 0.8, 0.85), L("kk_break", 1, 0.5)], stone_on_stone: [L("mine", 5, 1)], metal_clang: [L("metalh", 4, 0.75), L("metall", 4, 0.3, 1.1, 0.02)], glass_ping_big: [L("glassh", 4, 0.7)], glass_ping_small: [L("glassl", 4, 0.7)], shovel_dig: [L("*shovel_dig", 1, 0.8), L("softm", 4, 0.6, 0.8)],
+  // people and fighting
+  punch: [L("punchm", 4, 1)], punch_2: [L("punchm", 4, 0.8, 1.1), L("softm", 4, 0.4)], harsh_thud: [L("punchh", 4, 1), L("softh", 4, 0.6)], impact_heavy_dull: [L("softh", 4, 1, 0.8), L("punchh", 4, 0.7, 0.7)], throw: [L("swish", 3, 0.8, 1.1)], whoosh_1: [L("*whoosh_1", 1, 0.55), L("swish", 3, 0.6)], sword_slice: [L("swish", 3, 0.9, 1.15), L("*sword_slice", 1, 0.5)], weapon_equip: [L("kk_weapon_change", 1, 0.8), L("metall", 4, 0.3, 1.2)], weapon_pick_up: [L("kk_weapon_change", 1, 0.8, 1.1)],
+  jump: [L("st_soft", 5, 0.8, 1.15), L("swish", 3, 0.22, 1.2)], land_in_grass: [L("st_grass", 5, 1, 0.75), L("softm", 4, 0.8)], land_in_dirt: [L("softm", 4, 0.9), L("*land_in_dirt", 1, 0.5)], jump_roll: [L("st_grass", 5, 0.8, 0.8), L("swish", 3, 0.5, 0.8), L("st_grass", 5, 0.7, 0.9, 0.16)], pop_2: [L("ui_pluck", 2, 0.8), L("*pop_2", 1, 0.4)],
+  // water and big things
+  splash_quick: [L("splash", 3, 0.8, 1.15)], water_splash: [L("splash", 3, 1)], water_splashing: [L("splash", 3, 0.7, 0.8), L("splash", 3, 0.4, 1.1, 0.22)],
+  explosion_small: [L("boom", 3, 0.7, 1.4)], explosion_medium: [L("boom", 3, 1, 1.12), L("kk_break", 1, 0.3, 0.8, 0.05)], explosion_large: [L("boom", 3, 1.25, 0.85), L("thunder", 3, 0.5, 1.2, 0.1)], stone_rumble: [L("thunder", 3, 0.6, 0.85), L("mine", 5, 0.5, 0.7), L("mine", 5, 0.4, 0.8, 0.14)], thunder: [L("thunder", 3, 1)],
+  golf_hit: [L("woodl", 4, 0.9, 1.4), L("tin", 4, 0.5, 1.5)], bell: [L("bell")], chime_a: [L("chime_a")], horn_fog: [L("horn_fog")], horn_ship: [L("horn_ship")], horn_train: [L("horn_train")], horn_car: [L("horn_car")], horn_truck: [L("horn_truck")], skid: [L("kk_skid", 1, 0.5)], tick3: [L("ui_select", 8, 0.7)], gate: [L("dg_powerUp5", 1, 0.35), L("ui_glass", 6, 0.4, 1.2)], dodge: [L("dg_phaseJump1", 1, 0.3), L("swish", 3, 0.7)],
+  // guns
+  shot_blaster: [L("kk_blaster_repeater", 1, 0.55)], shot_gatling: [L("gun_auto", 3, 0.6)], shot_sidekick: [L("gun_auto", 3, 0.6, 0.85)], shot_buzzer: [L("gun_auto", 3, 0.5, 1.15)], shot_stinger: [L("kk_blaster_repeater", 1, 0.5, 1.2)], shot_scatter: [L("gun_scatter", 3, 0.95)], shot_pepper: [L("gun_scatter", 3, 0.75, 1.2)], shot_longshot: [L("gun_long", 3, 1)], shot_marksman: [L("gun_mark", 3, 0.85)], shot_boomer: [L("gun_boom", 3, 0.9)], shot_thumper: [L("gun_boom", 3, 1, 0.82)], shot_frostray: [L("dg_phaserUp3", 1, 0.25, 1.3), L("glassl", 4, 0.3, 1.3)], shot_arccoil: [L("dg_zap1", 1, 0.45), L("dg_zap2", 1, 0.3, 0.8, 0.03)], shot_wand: [L("dg_phaserDown3", 1, 0.3, 1.2), L("*fire_lighting", 1, 0.4, 1.6)], shot_bow: [L("*elastic_twang", 1, 0.55, 1.3), L("swish", 3, 0.5, 1.3, 0.02)], shot_sword: [L("swish", 3, 0.9)], shot_pick: [L("swish", 3, 0.7, 0.85)],
+};
+for (const [k, f] of [["grass", "st_grass"], ["stone", "st_stone"], ["wood", "st_wood"], ["soft", "st_snow"]]) for (let i = 1; i < 5; i++) BOOK[`step_${k}_${i}`] = [L(f, 5, 0.9)];
+/** The sounds a place makes all day. [recording, how loud] */
+export const BEDS = { sea: ["bed_sea", 0.55], wind: ["bed_wind", 0.5], gale: ["bed_gale", 0.6], leaves: ["bed_leaves", 0.2], birds: ["bed_birds", 0.28], crickets: ["bed_crickets", 0.16], fire: ["bed_fire", 0.75], fountain: ["bed_fountain", 0.4], falls: ["bed_falls", 0.6], under: ["bed_under", 0.7], cave: ["bed_cave", 0.6], lava: ["bed_lava", 0.8], other: ["bed_other", 0.6], crowd: ["bed_crowd", 0.45], rain: ["bed_rain", 0.6], town: ["bed_town", 0.22], train: ["bed_train", 0.7] };
