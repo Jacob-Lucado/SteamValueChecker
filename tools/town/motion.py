@@ -21,7 +21,7 @@ def slerp(a, b, k):
     if d < 0: b, d = -b, -d
     if d > .9995: q = a + (b - a) * k; return q / np.linalg.norm(q)
     t = math.acos(d); return (math.sin((1 - k) * t) * a + math.sin(k * t) * b) / math.sin(t)
-def load(f):
+def load(f, rest=False):
     raw = open(f, "rb").read(); n = struct.unpack("<I", raw[12:16])[0]; j = json.loads(raw[20:20 + n]); bin_ = raw[28 + n:]
     def acc(i): a = j["accessors"][i]; v = j["bufferViews"][a["bufferView"]]; k = dict(SCALAR=1, VEC3=3, VEC4=4, MAT4=16)[a["type"]]; return np.frombuffer(bin_, np.float32, a["count"] * k, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, k)
     N = j["nodes"]; par = {c: i for i, q in enumerate(N) for c in q.get("children", [])}; ids = {q.get("name"): i for i, q in enumerate(N)}; sk = j["skins"][0]; ib = acc(sk["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1); bind = {N[k]["name"]: np.linalg.inv(ib[i]) for i, k in enumerate(sk["joints"])}
@@ -31,14 +31,17 @@ def load(f):
         t, r = pose[i]; R, P = qm(r), t
         if i in par: Rp, Pp = world(pose, par[i], memo); R, P = Rp @ R, Rp @ t + Pp
         memo[i] = (R, P); return memo[i]
+    if rest:  # some files keep their resting pose on the bones themselves
+        m0, bind = {}, {}
+        for i, q in enumerate(N): R, P = world(base, i, m0); m = np.eye(4); m[:3, :3] = R; m[:3, 3] = P; bind[q.get("name")] = m
     out = {}; rot = lambda m: m[:3, :3] / np.linalg.norm(m[:3, :3], axis=0); B = {k: (Y @ rot(m) @ Y, Y @ m[:3, 3]) for k, m in bind.items()}
     A = [np.eye(3)] * 16
     for i, (tip, c) in TIP.items(): A[i] = between(AT[c] - AT[i], B[tip][1] - B[SRC[i]][1])
     A[6], A[9] = A[5], A[8]; k = LEGS / (B["thigh_l"][1][1] - B["foot_l"][1][1])
     for an in j["animations"]:
-        ch = [(c["target"]["node"], c["target"]["path"], acc(an["samplers"][c["sampler"]]["input"])[:, 0], acc(an["samplers"][c["sampler"]]["output"])) for c in an["channels"] if c["target"]["path"] in ("translation", "rotation")]; T = max(c[2][-1] for c in ch); n = max(2, int(round(T * FPS)) + 1); fr = []; last = [None] * 16
+        ch = [(c["target"]["node"], c["target"]["path"], acc(an["samplers"][c["sampler"]]["input"])[:, 0], acc(an["samplers"][c["sampler"]]["output"])) for c in an["channels"] if c["target"]["path"] in ("translation", "rotation")]; T0 = min(c[2][0] for c in ch); T = max(c[2][-1] for c in ch) - T0; n = max(2, int(round(T * FPS)) + 1); fr = []; last = [None] * 16
         for f in range(n):
-            t = f / (n - 1) * T; pose = [list(q) for q in base]
+            t = T0 + f / (n - 1) * T; pose = [list(q) for q in base]
             for node, path, ts, vs in ch:
                 i = int(np.clip(np.searchsorted(ts, t) - 1, 0, max(0, len(ts) - 2))); u = 0 if len(ts) < 2 else float(np.clip((t - ts[i]) / (ts[i + 1] - ts[i]), 0, 1)); a, b = vs[i].astype(float), vs[min(i + 1, len(vs) - 1)].astype(float); pose[node][0 if path == "translation" else 1] = a + (b - a) * u if path == "translation" else slerp(a, b, u)
             memo = {}; W = []; row = []

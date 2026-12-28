@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.419", date: "2026-12-28", title: "Hometown: you can shoot while you aim, and 93 new moves", items: [
+        "**Shooting while aiming works.** Holding right click to aim used to swallow the left click, so nothing fired. It does now, and letting go of the trigger keeps you aimed. Crypt had the same problem with its two attacks",
+        "**Six new dances** by real dancers, kept to the island's beat: Side Street, Loose Change, The Lowdown, Big Sweep, Easy Does It and After Party",
+        "**Fourteen new gestures**, from Tinker and Type away to Big magic, Drift and an army crawl. Waving, clapping, push-ups, naps and a few others have been redone too",
+        "**Better footwork.** Walking backwards and sideways, fishing, hammering, spears, big swords, staffs, reloads and getting hit all move like they should. Stand still for a bit and you'll shift your weight and look around",
+        "**Townspeople do more.** Some sit on the ground, some work out, some are fixing things, and joggers stop to catch their breath"
+    ] },
     { version: "2026.12.418", date: "2026-12-28", title: "Hometown: people with things to do, and proper knockdowns", items: [
         "**The townspeople have lives.** They find their own way round, sit on benches, walk and talk in pairs, take calls, line up at the carts, jog and dance by the stage. Everybody sees them in the same places",
         "**They notice you.** They step aside, look at you, wave, jump out of the way of cars and run when something blows up. Shopkeepers fidget and watch you too",

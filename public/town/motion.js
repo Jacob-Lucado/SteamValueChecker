@@ -1,14 +1,16 @@
 // Moves recorded from real people, laid over the bodies we pose by hand. The file comes from tools/town/motion.py.
 // Motion capture: Universal Animation Library 1 and 2 by Quaternius (CC0).
 import * as T from "/activity/three-0.187-full.js";
-const { min, max, floor, exp } = Math, W = 67, HEAD = new Map(); let D = null, F = 0;
-export const loadMotion = () => fetch("/town/world/motion.bin", { cache: "no-cache" }).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("motion")))).then(b => {
-  const n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), a = new Int16Array(b.slice(4 + n)); F = a.length / W; D = new Float32Array(a.length); for (let c = 0; c < W; c++) { let v = 0; for (let f = 0; f < F; f++) { v = (v + a[c * F + f]) << 16 >> 16; D[f * W + c] = v / (c < 64 ? 32000 : 10000); } } for (const [k, q] of Object.entries(h)) HEAD.set(k, q);
+const { min, max, floor, exp } = Math, W = 67, HEAD = new Map(); let D = null;
+// The second file: KayKit Character Animations by Kay Lousberg, Human Animations by Kevin Iglesias, and the Mythic Dragon Games animation library (tools/town/motion2.py).
+const take = f => fetch(`/town/world/${f}.bin`, { cache: "no-cache" }).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f)))).then(b => {
+  const n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), a = new Int16Array(b.slice(4 + n)), F = a.length / W, d = new Float32Array(a.length); for (let c = 0; c < W; c++) { let v = 0; for (let f_ = 0; f_ < F; f_++) { v = (v + a[c * F + f_]) << 16 >> 16; d[f_ * W + c] = v / (c < 64 ? 32000 : 10000); } } for (const [k, q] of Object.entries(h)) HEAD.set(k, [...q, d]); D ??= d;
 }).catch(() => {});
+export const loadMotion = () => take("motion").then(() => { void take("motionb"); });
 export const hasMove = k => HEAD.has(k), longOf = k => HEAD.get(k)?.[2] ?? 1;
 const qa = new T.Quaternion(), qb = new T.Quaternion(), va = new T.Vector3();
 /** Reads one move at a moment into sixteen turns and where the hips are. u: 0 to 1 through it. */
-function read(k, u, Q, P) { const [at, n] = HEAD.get(k), f = max(0, min(n - 1, u * (n - 1))), i = floor(f), t = f - i, a = (at + i) * W, b = (at + min(n - 1, i + 1)) * W; for (let j = 0; j < 16; j++) { qa.fromArray(D, a + j * 4); qb.fromArray(D, b + j * 4); Q[j].copy(qa).slerp(qb, t); } P.set(D[a + 64] + (D[b + 64] - D[a + 64]) * t, D[a + 65] + (D[b + 65] - D[a + 65]) * t, D[a + 66] + (D[b + 66] - D[a + 66]) * t); }
+function read(k, u, Q, P) { const [at, n, , D] = HEAD.get(k), f = max(0, min(n - 1, u * (n - 1))), i = floor(f), t = f - i, a = (at + i) * W, b = (at + min(n - 1, i + 1)) * W; for (let j = 0; j < 16; j++) { qa.fromArray(D, a + j * 4); qb.fromArray(D, b + j * 4); Q[j].copy(qa).slerp(qb, t); } P.set(D[a + 64] + (D[b + 64] - D[a + 64]) * t, D[a + 65] + (D[b + 65] - D[a + 65]) * t, D[a + 66] + (D[b + 66] - D[a + 66]) * t); }
 const LEGS = new Set([10, 11, 12, 13, 14, 15]), TOP = new Set([2, 3, 4, 5, 6, 7, 8, 9]), four = () => Array.from({ length: 16 }, () => new T.Quaternion());
 /** Sits on one body: what it's doing underneath, and what its arms are doing on top. */
 export class Mover {

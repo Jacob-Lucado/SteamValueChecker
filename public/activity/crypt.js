@@ -300,8 +300,10 @@ export function mountCrypt(host, { h, match, token, clock, sfx, onLeave }) {
   const ray = new T.Raycaster(), floor = new T.Plane(new T.Vector3(0, 1, 0), 0), hitP = new T.Vector3(), ndc = new T.Vector2();
   const onMove = e => { const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); if (ray.ray.intersectPlane(floor, hitP)) { aim.x = hitP.x; aim.z = hitP.z; } };
   canvas.addEventListener("pointermove", onMove);
-  canvas.addEventListener("pointerdown", e => { sfx?.unlock?.(); if (e.pointerType === "touch") return; onMove(e); if (e.button === 0) { mouseDown = true; attack(); } if (e.button === 2) special(); });
-  window.addEventListener("pointerup", () => { mouseDown = false; });
+  // Mouse events see a second button while the first is held. Pointer events don't.
+  let fingerAt = -1e9; canvas.addEventListener("pointerdown", e => { sfx?.unlock?.(); if (e.pointerType === "touch") fingerAt = performance.now(); });
+  canvas.addEventListener("mousedown", e => { if (performance.now() - fingerAt < 1000) return; onMove(e); if (e.button === 0) { mouseDown = true; attack(); } if (e.button === 2) special(); });
+  const letGo = e => { if (e.button === 0) mouseDown = false; }; window.addEventListener("mouseup", letGo);
   canvas.addEventListener("contextmenu", e => e.preventDefault());
   if (touchy()) {
     const btn = (cls, text, fn, hold) => { const b = h("button", { class: "cc-b " + cls, type: "button", text }); b.addEventListener("pointerdown", e => { e.preventDefault(); fn(); if (hold) mouseDown = true; }); b.addEventListener("pointerup", () => { if (hold) mouseDown = false; }); return b; };
