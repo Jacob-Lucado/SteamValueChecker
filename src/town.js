@@ -231,7 +231,7 @@ const plain = s => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replac
 
 export const BUILD_COST = 60, BUILD_DAILY = 12, BUILD_GAP_MS = 45_000;
 
-export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null, videoOf = () => null, ads = null, noAds = () => false, isSupporter = () => false }) {
+export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null, videoOf = () => null, prizes = null, ads = null, noAds = () => false, isSupporter = () => false }) {
     const towns = new Map(); // guild id -> live town
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
@@ -492,7 +492,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             if (p.cast?.id !== id) return;
             p.cast.biteAt = Date.now(); send(p, { t: "bite", c: id }); emit(T, { e: "bite", id: p.id }, p);
             p.castTimer = setTimeout(() => { if (p.cast?.id === id) { stopCast(T, p); send(p, { t: "miss", text: "It got away. Click as soon as the bobber dips!" }); } }, 1500);
-        }, (2600 + Math.random() * 6500) * (1 - Math.min(0.6, 0.22 * wild.power(T, p, "fish"))));
+        }, (2600 + Math.random() * 6500) * (1 - Math.min(0.6, 0.22 * wild.power(T, p, "fish"))) * (T.event?.k === "fish" ? 0.22 : 1));
         send(p, { t: "cast", c: id });
     }
     function reel(T, p) {
@@ -500,7 +500,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         if (!c.biteAt) { stopCast(T, p); return send(p, { t: "miss", text: "Too soon! Wait for the bobber to dip, then click." }); }
         if (Date.now() - c.biteAt > 1700) { stopCast(T, p); return send(p, { t: "miss", text: "Too slow, it got away." }); }
         stopCast(T, p, true);
-        const P = person(T, p.id), got = rollFish(c.night, c.where), fish = FISH.find(f => f.id === got.f);
+        const P = person(T, p.id), tier = g => RANK[FISH.find(f => f.id === g.f).tier], got = T.event?.k === "fish" ? [0, 1, 2].map(() => rollFish(c.night, c.where)).sort((a, b) => tier(b) - tier(a))[0] : rollFish(c.night, c.where), fish = FISH.find(f => f.id === got.f);
         P.bag ??= []; P.fish ??= {};
         const page = P.fish[got.f] ??= { n: 0, best: 0 }, isNew = page.n === 0, record = got.s > page.best;
         page.n++; if (record) page.best = got.s;
@@ -665,7 +665,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     }
     const coinWhere = c => { const u = underAt(c.x, c.y, c.z), g = placeAt(c.x, c.z); return `${u ? u.name : g ? `near ${g.name}` : "out in the wild"} (${Math.round(c.x)}, ${Math.round(c.z)})`; };
     if (!db.getMeta("towncoin") && !db.getMeta("towncoinwon")) { try { hideCoin(); } catch (e) { log("town coin", e?.message ?? e); } }
-    const coinView = () => { const c = coinNow(); return { set: coinSet(), says: COIN_SAYS, at: c ? { x: c.x, y: c.y, z: c.z, where: coinWhere(c), since: c.hid, found: (c.found ?? []).length } : null, wins: meta("towncoinwins", []).slice(-25).reverse() }; };
+    const coinView = () => { const c = coinNow(); return { set: coinSet(), says: COIN_SAYS, at: c ? { x: c.x, y: c.y, z: c.z, where: coinWhere(c), since: c.hid, found: (c.found ?? []).length } : null, wins: meta("towncoinwins", []).slice(-25).reverse(), prizes: prizes?.list() ?? [], canKey: Boolean(prizes) }; };
     /** The owner's coin controls. Returns what happened, or null when there was nothing to do. */
     function coinDo(T, p, d) {
         const save = more => { db.setMeta("towncoinset", JSON.stringify({ ...coinSet(), ...more })); coinForget(); };
@@ -678,6 +678,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "only": save({ only: d.v === "global" ? "global" : d.v === "here" ? T.gid : "all" }); return "changed where the logo coin shows up"; case "most": save({ most: Math.max(0, Math.min(100, Math.floor(Number(d.v)) || 0)) }); return "changed how many can find the logo coin";
             case "credits": save({ credits: Math.max(0, Math.min(50_000, Math.floor(Number(d.v)) || 0)) }); return "changed what the logo coin pays"; case "text": save({ text: plain(d.v).slice(0, 160) }); return "changed what the logo coin says";
             case "hint": { const c = coinFor(T); if (!c) return null; const u = underAt(c.x, c.y, c.z), g = placeAt(c.x, c.z); emit(T, { e: "shout", name: "A hint about the hidden coin", text: u ? "It's somewhere under the ground." : height(c.x, c.z) < 0 ? "It's under the water." : g ? `Somebody saw something shiny near ${g.name}.` : `It's out in the wild, ${c.z < -100 ? "up north" : c.z > 100 ? "down south" : "around the middle"}${c.x < -100 ? ", over to the west" : c.x > 100 ? ", over to the east" : ""}.` }); return "gave a hint about the logo coin"; }
+            case "prize": { const wrong = prizes ? prizes.add(d) : "Prizes aren't set up here."; send(p, wrong ? { t: "toast", text: wrong } : { t: "prizesaved" }); return wrong ? true : "added a prize to the coin"; }
+            case "unprize": return prizes?.remove(String(d.v)) ? "took a prize off the coin" : null; case "reprize": void prizes?.again(String(d.v)).then(ok => send(p, { t: "toast", text: ok ? "Sent. They have the link again." : "That message didn't go through. Their DMs may be closed." })); return "sent a prize link again";
             case "forget": db.setMeta("towncoinwins", "[]"); return "cleared the list of coin finders"; default: return null;
         }
     }
@@ -686,12 +688,12 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     }
     function grabCoin(T, p) {
         const c = coinFor(T), Q = coinSet(); if (!c || Math.hypot(p.x - c.x, p.y + 1 - c.y, p.z - c.z) > 4.5) return; c.found ??= []; const mine = ownerId && p.id === String(ownerId); if (!mine && c.found.includes(p.id)) return send(p, { t: "toast", text: "You already found this one. Leave it for somebody else." });
-        send(p, { t: "coinwon", text: Q.text || COIN_SAYS }); if (mine) return; // the owner can look at it without using it up
-        if (Q.credits) send(p, { t: "paid", credits: addCredits(p.id, Q.credits) }); const w = { id: p.id, name: p.name, guild: T.gid, town: townInfo(T.gid)?.name ?? T.gid, at: Date.now(), where: coinWhere(c) }; c.found.push(p.id); const out = Q.most && c.found.length >= Q.most; if (out) { db.setMeta("towncoin", ""); db.setMeta("towncoinwon", "1"); } else db.setMeta("towncoin", JSON.stringify(c)); db.setMeta("towncoinwins", JSON.stringify([...meta("towncoinwins", []), w].slice(-100)));
+        const won = mine ? prizes?.next() : prizes?.award(p); send(p, { t: "coinwon", text: Q.text || (won ? `It was hiding a copy of ${won.game}, and it's yours.` : COIN_SAYS), ...(won ? { prize: won } : {}) }); if (mine) return; // the owner can look at it without using it up
+        if (Q.credits) send(p, { t: "paid", credits: addCredits(p.id, Q.credits) }); const w = { id: p.id, name: p.name, guild: T.gid, town: townInfo(T.gid)?.name ?? T.gid, at: Date.now(), where: coinWhere(c), ...(won ? { game: won.game } : {}) }; c.found.push(p.id); const out = Q.most && c.found.length >= Q.most; if (out) { db.setMeta("towncoin", ""); db.setMeta("towncoinwon", "1"); } else db.setMeta("towncoin", JSON.stringify(c)); db.setMeta("towncoinwins", JSON.stringify([...meta("towncoinwins", []), w].slice(-100)));
         log(`town coin: ${p.name} (${p.id}) found the logo coin in ${w.town} (${T.gid}), ${w.where}`);
         for (const O of towns.values()) { O.coinAt = 0; if (out) emit(O, { e: "coingone" }); emit(O, { e: "say", text: `${p.name} found the hidden logo coin!` }); }
         if (ownerId) { try { db.addNotification?.(ownerId, { type: "town", title: "Somebody found the logo coin", body: `${p.name} (${p.id}) in ${w.town}, ${w.where}` }); } catch { /* the DM still goes out */ }
-            dm?.(ownerId, { embeds: [{ color: 0xffc93c, title: "🪙 Somebody found your logo coin!", description: `<@${p.id}> grabbed the hidden coin in Hometown${Q.text ? "" : " and was told to DM you for a prize"}.`, fields: [{ name: "Who", value: `${p.name}\n\`${p.id}\``, inline: true }, { name: "Server", value: `${w.town}\n\`${T.gid}\``, inline: true }, { name: "Where it was", value: w.where, inline: true }], footer: { text: "The shield in the game has a Coin page for hiding the next one." }, timestamp: new Date(w.at).toISOString() }] })?.catch?.(e => log("town coin dm", e?.message ?? e)); }
+            dm?.(ownerId, { embeds: [{ color: 0xffc93c, title: "🪙 Somebody found your logo coin!", description: `<@${p.id}> grabbed the hidden coin in Hometown${won ? ` and won **${won.game}**. They have their claim link` : Q.text ? "" : " and was told to DM you for a prize"}.`, fields: [{ name: "Who", value: `${p.name}\n\`${p.id}\``, inline: true }, { name: "Server", value: `${w.town}\n\`${T.gid}\``, inline: true }, { name: "Where it was", value: w.where, inline: true }], footer: { text: "The shield in the game has a Coin page for hiding the next one." }, timestamp: new Date(w.at).toISOString() }] })?.catch?.(e => log("town coin dm", e?.message ?? e)); }
     }
     /** What somebody walks into: places, caverns, and the coin once they're close. */
     function roam(T, p, now) {

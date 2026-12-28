@@ -178,14 +178,34 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
         else if (k === "drop") { const c = nearOne(70, 170); E.x = c[0]; E.z = c[1]; E.land = now + W.BALLOON_MS; E.end = now + W.BALLOON_MS + 4 * 60_000; E.got = []; }
         else if (k === "king") { const c = nearOne(60, 140); E.x = c[0]; E.z = c[1]; E.end = now + 6 * 60_000; const m = { i: T.mid++, k: "king", den: -1, r: 26, night: false, hx: c[0], hz: c[1], hy: null, tint: 0, once: true }; spawn(T, m); m.x = c[0]; m.z = c[1]; E.mob = m.i; }
         else if (k === "hide") { const c = nearOne(45, 120), names = [...W.PRETENDERS].sort(() => Math.random() - 0.5), look = [...W.DISGUISES].sort(() => Math.random() - 0.5); E.x = c[0]; E.z = c[1]; E.spots = []; for (let i = 0; i < 160 && E.spots.length < W.HIDERS; i++) { const a = Math.random() * 6.283, d = 6 + Math.random() * 40, x = r1(c[0] + Math.cos(a) * d), z = r1(c[1] + Math.sin(a) * d); if (clear(x, z) && !inTheWay(x, z, 3) && homeOf(Math.round(x), Math.round(z)) < 0 && Math.abs(height(x + 1, z) - height(x - 1, z)) + Math.abs(height(x, z + 1) - height(x, z - 1)) < 0.9 && E.spots.every(q => Math.hypot(q[2] - x, q[3] - z) > 7)) { const n = E.spots.length; E.spots.push([n, look[n], x, z, Math.floor(Math.random() * 4), names[n]]); } } E.found = new Set(); E.end = now + W.HIDE_MS; if (E.spots.length < 4) return; }
+        else if (k === "goldgoob" || k === "titan") { const c = nearOne(45, 120), kind = k === "titan" ? pickOne(["emberking", "golem", "brood"]) : "goldgoob"; E.x = c[0]; E.z = c[1]; E.end = now + (k === "titan" ? 7 : 4) * 60_000; const m = { i: T.mid++, k: kind, den: -1, r: k === "titan" ? 30 : 130, night: false, hx: c[0], hz: c[1], hy: null, tint: 0, once: true }; spawn(T, m); m.x = c[0]; m.z = c[1]; E.mob = m.i; }
+        else if (k === "horde") { const c = nearOne(30, 80); E.x = c[0]; E.z = c[1]; E.wave = 0; E.next = now + 7000; E.end = now + 8 * 60_000; }
+        else if (k === "potato") { const L = holders(T); if (L.length < 2) return "Hot potato needs at least two people up on the island."; E.it = pickOne(L).id; E.held = new Set([E.it]); E.hold = now + 2500; E.end = now + W.POTATO_MS; }
+        else if (k === "bloom") { E.end = now + 25_000; for (const [slot, P] of Object.entries(T.plots ?? {})) for (const [key, c] of Object.entries(P.crops ?? {})) if (c.st < 3) { c.st = 3; c.w = 0; T.dirty = true; emit(T, { e: "crop", slot: Number(slot), k: key, crop: { c: c.c, st: 3, w: 0 } }); } }
         else E.end = now + W.RUSH_MS;
         E.joined = new Set(); T.event = E; emit(T, { e: "event", ev: eventView(T) });
     }
-    const eventView = T => { const E = T.event; return E ? { id: E.id, k: E.k, x: E.x ?? null, z: E.z ?? null, at: E.at, end: E.end, land: E.land ?? null, rocks: E.rocks?.filter((_, i) => E.hp[i] > 0) ?? null, mob: E.mob ?? null, spots: E.spots?.filter(q => !E.found.has(q[0])) ?? null, got: E.got?.length ?? 0 } : null; };
+    const holders = T => [...T.players.values()].filter(q => !q.run && !q.dead && !q.dim && !q.pit && !q.heat && !q.ghost && !q.bot);
+    /** The parts of an event that change while it's on. Says when it's over. */
+    function eventWork(T, E, now) {
+        if (E.k === "horde") {
+            const left = T.mobs.some(m => m.den === -9 && m.st !== 3); if (left || now < E.next) return false; if (E.wave >= W.WAVES.length) { for (const id of E.joined) { const o = T.players.get(id); if (!o) continue; send(o, { t: "paid", credits: addCredits(id, 90) }); addXp(T, o, 160); } emit(T, { e: "say", text: E.joined.size ? "That's all of them. The island's quiet again." : "The pack lost interest and wandered off." }); return true; }
+            const near = Math.max(0, holders(T).filter(q => Math.hypot(q.x - E.x, q.z - E.z) < 90).length - 1); for (const [kind, n, more] of W.WAVES[E.wave]) for (let i = 0; i < Math.min(9, n + more * near); i++) { const a = Math.random() * 6.283, x = E.x + Math.cos(a) * 14, z = E.z + Math.sin(a) * 14, m = { i: T.mid++, k: kind, den: -9, r: 60, night: false, hx: x, hz: z, hy: null, tint: i, once: true }; spawn(T, m); } E.wave++; E.next = now + 4000; emit(T, { e: "event", ev: eventView(T) }); emit(T, { e: "say", text: `Wave ${E.wave} of ${W.WAVES.length}` });
+        }
+        if (E.k === "potato") {
+            const L = holders(T); let it = L.find(q => q.id === E.it); if (L.length < 2) return true; if (!it) { it = pickOne(L); E.it = it.id; E.hold = now + 2000; emit(T, { e: "event", ev: eventView(T) }); }
+            if (now > E.end) { emit(T, { e: "boom", x: r1(it.x), y: r1(it.y + 0.6), z: r1(it.z), r: 2.5 }); send(it, { t: "prank", k: "launch" }); for (const q of L) if (q !== it && (E.held.has(q.id) || Math.hypot(q.x - it.x, q.z - it.z) < 90)) { send(q, { t: "paid", credits: addCredits(q.id, 40) }); joined(T, q); } emit(T, { e: "say", text: `It went off on ${it.name}. Everybody else gets 40 credits.` }); return true; }
+            if (now > E.hold) { const o = L.filter(q => q !== it && Math.abs(q.y - it.y) < 2.5).map(q => [Math.hypot(q.x - it.x, q.z - it.z), q]).sort((a, b) => a[0] - b[0])[0]; if (o && o[0] < 2.3) { E.it = o[1].id; E.held.add(E.it); E.hold = now + 1600; emit(T, { e: "event", ev: eventView(T) }); } }
+        }
+        return false;
+    }
+    /** Ends whatever's going on. */
+    function stopEvent(T) { const E = T.event; if (!E) return false; T.mobs = T.mobs.filter(m => m.i !== E.mob && m.den !== -9); T.event = null; T.nextEvent = Date.now() + 5 * 60_000; emit(T, { e: "event", ev: null, was: E.k }); return true; }
+    const eventView = T => { const E = T.event; return E ? { id: E.id, k: E.k, x: E.x ?? null, z: E.z ?? null, at: E.at, end: E.end, land: E.land ?? null, rocks: E.rocks?.filter((_, i) => E.hp[i] > 0) ?? null, mob: E.mob ?? null, spots: E.spots?.filter(q => !E.found.has(q[0])) ?? null, got: E.got?.length ?? 0, wave: E.wave ?? null, it: E.it ?? null } : null; };
     const joined = (T, p) => { const E = T.event; if (E && !E.joined.has(p.id)) { E.joined.add(p.id); count(T, p, "events"); } };
     function eventStep(T, now) {
-        const E = T.event; if (E) { const gone = now > E.end || (E.k === "meteor" && E.hp.every(h => h <= 0)) || (E.k === "king" && !T.mobs.some(m => m.i === E.mob && m.st !== 3)) || (E.k === "hide" && E.found.size >= E.spots.length) || (E.k === "drop" && E.got.length >= 5); if (gone) { if (E.mob) T.mobs = T.mobs.filter(m => m.i !== E.mob); T.event = null; T.nextEvent = now + (4 + Math.random() * 3.5) * 60_000; emit(T, { e: "event", ev: null, was: E.k }); } return; }
-        T.nextEvent ??= now + 100_000; if (now < T.nextEvent) return; const L = Object.keys(W.EVENTS).filter(k => k !== T.lastEvent), k = pickOne(L); T.lastEvent = k; T.nextEvent = now + 60_000; startEvent(T, k, now);
+        const E = T.event; if (E) { const gone = eventWork(T, E, now) || now > E.end || (E.k === "meteor" && E.hp.every(h => h <= 0)) || (E.mob && !T.mobs.some(m => m.i === E.mob && m.st !== 3)) || (E.k === "hide" && E.found.size >= E.spots.length) || (E.k === "drop" && E.got.length >= 5); if (gone) { T.mobs = T.mobs.filter(m => m.i !== E.mob && m.den !== -9); T.event = null; T.nextEvent = now + (4 + Math.random() * 3.5) * 60_000; emit(T, { e: "event", ev: null, was: E.k }); } return; }
+        T.nextEvent ??= now + 100_000; if (now < T.nextEvent) return; const L = Object.keys(W.EVENTS).filter(k => k !== T.lastEvent && (k !== "potato" || holders(T).length > 1)), k = pickOne(L); T.lastEvent = k; T.nextEvent = now + 60_000; startEvent(T, k, now);
     }
 
     // ---------- furniture ----------
@@ -244,7 +264,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
         inRun: (a, b) => Boolean(a.run && b.run && !a.out && !b.out && a.team !== b.team), left(T, p) { quitRun(T, p); quitRace(T, p); },
         chest(T, p, i) { const R = T.run; if (!R || R.opened.has(i)) { send(p, { t: "toast", text: "Somebody got here first." }); return; } R.opened.add(i); const k = pickOne(BOT_GUNS.concat("sword", "boomer")), lv = 3 + (Math.random() < 0.45) + (Math.random() < 0.18) + (Math.random() < 0.04); p.kit.gear[k] = Math.max(lv, p.kit.gear[k] ?? 0); give(T, p, { wood: 30, bandage: 2, potion: 1 }, "chest", { chest: i }); send(p, { t: "bag", bag: bagView(p.kit), gun: k, lv: p.kit.gear[k] }); emit(T, { e: "chest", i, id: p.id }, p); },
         hello(T, p) { p.xp = levelRow(p.id); p.lv = p.xp.l; person(T, p.id).name = p.name; return { xp: p.xp.x, goals: goalView(T, p), run: runView(T.run), runloot: T.run?.st === "play" ? T.run.loot.filter(Boolean) : [], event: eventView(T), boards: boards(T, p), likes: Object.fromEntries(Object.entries(T.plots).map(([s, P]) => [s, P.likes ?? 0])), decor: Object.fromEntries(Object.entries(T.plots).filter(([, P]) => P.decor?.length).map(([s, P]) => [s, P.decor])) }; },
-        startEvent, startRun
+        startEvent, stopEvent, startRun
     };
 }
 void homeAt; void placeAt; void SHOP;

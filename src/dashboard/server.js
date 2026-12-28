@@ -161,6 +161,7 @@ import { HELP_GROUPS } from "../streamifyhelp.js";
 import { createRegionShare } from "./regionshare.js";
 import { createShortLinks } from "./shortlinks.js";
 import { attachTown, PLOT_H as TOWN_PLOT_H } from "../town.js";
+import { createPrizes } from "../townprize.js";
 import { GLOBAL as GLOBAL_ISLAND } from "../townstaff.js";
 import { STATIONS } from "../stations.js";
 import { chat as aiChat, PROVIDERS as AI_PROVIDERS } from "../aiproviders.js";
@@ -182,6 +183,9 @@ const FILES = {
     "/logo.png": ["logo.png", "image/png"],
     "/favicon.ico": ["logo.png", "image/png"], // browsers and link previews ask for this by name
     "/creator.png": ["creator.png", "image/png"],
+    "/prize.js": ["prize.js", "text/javascript; charset=utf-8"],
+    "/prize.css": ["prize.css", "text/css; charset=utf-8"],
+    "/prize.html": ["prize.html", "text/html; charset=utf-8"],
     "/town/key.jpg": ["town/key.jpg", "image/jpeg"],
     "/creator-bg.webp": ["creator-bg.webp", "image/webp"],
     "/banner.png": ["banner.png", "image/png"],
@@ -1316,6 +1320,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         try { const key = config.aiKeyVault.decrypt(c.ai_key); return key ? { key, provider: c.ai_provider || "anthropic", model: c.ai_model || null } : null; } catch { return null; }
     };
     // Arcade rewards: XP (and server XP where levels are on) and the prize shelf
+    const prizes = createPrizes({ db, vault: config.aiKeyVault ?? null, dm, publicUrl: config.publicUrl || origin, now, log }), prizeHits = createLimiter({ windowMs: 60_000, max: 40, now });
     const arcadeRewards = createArcadeRewards({ db, vault: config.aiKeyVault ?? null, dm, publicUrl: config.publicUrl, now,
         // winners are announced in the server's giveaway channel (from the giveaway setup); no channel set, no post
         announce: async (guildId, payload) => { const ch = db.getGiveawaySettings?.(guildId)?.giveaway_channel_id; if (ch && rest?.sendMessage) await rest.sendMessage(ch, payload); },
@@ -1427,6 +1432,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         if (next === "admin" || next === "music" || next === "indie") setCookie(res, NEXT_COOKIE, next, 600);
         else if (/^regions-[A-Za-z0-9_-]{6,16}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a giveaway region page
         else if (/^(town-\d{5,25}|towns)$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a Hometown
+        else if (/^prize-[A-Za-z0-9_-]{30,40}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a prize
         else if (/^sfyreq-[A-Za-z0-9-]{8,64}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to a streamer's song request page
         else if (/^sfylink-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(next ?? "")) setCookie(res, NEXT_COOKIE, next, 600); // back to approving the Streamify app's sign-in
         else if (next === "dock" || next === "streamify") setCookie(res, NEXT_COOKIE, next, 600); // back to the stream control panel or the Streamify page
@@ -1554,6 +1560,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         if (cookies(req)[NEXT_COOKIE] === "streamify") { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: "/streamify" }); }
         { const back = /^sfylink-([A-Z0-9]{4}-[A-Z0-9]{4})$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: `/link-app?code=${back[1]}` }); } }
         { const back = /^sfyreq-([A-Za-z0-9-]{8,64})$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: `/streamify/request/${back[1]}` }); } }
+        { const back = /^prize-([A-Za-z0-9_-]{30,40})$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: `/prize/${back[1]}` }); } }
         { const back = /^town-(\d{5,25})$|^towns$/.exec(cookies(req)[NEXT_COOKIE] ?? ""); if (back) { setCookie(res, NEXT_COOKIE, "", 0); return send(res, 302, "", { Location: back[1] ? `/town/${back[1]}` : "/town" }); } }
         send(res, 302, "", { Location: "/#/mypage" });
     }
@@ -1989,6 +1996,9 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             }
             if (shortLinks.handle(req, res, url)) return; // /s/CODE, or anything on the short domain
             if ((url.pathname === "/ads.txt" || /^\/ads\/(go|m|frame)\//.test(url.pathname)) && await adRoutes.raw(req, res, url, send)) return;
+            // a prize from the hidden coin: the page, what it is, and the key for the one person it belongs to
+            if (req.method === "GET" && /^\/prize\/[A-Za-z0-9_-]{30,40}$/.test(url.pathname)) return await serveFile(res, "/prize.html");
+            { const pz = /^\/api\/prize\/([A-Za-z0-9_-]{30,40})$/.exec(url.pathname); if (pz && ["GET", "POST"].includes(req.method)) { if (!prizeHits.hit(clientIp(req)).ok) throw new HttpError(429, "Give it a minute, then try again."); const me = softSession(req)?.userId ?? null; res.setHeader("Cache-Control", "no-store"); if (req.method === "GET") { const v = prizes.look(pz[1], me); if (!v) throw new HttpError(404, "Not found."); return json(res, 200, { ...v, signedIn: Boolean(me) }); } checkWrite(req); const k = prizes.open(pz[1], me); if (!k) throw new HttpError(403, "This prize isn't yours."); return json(res, 200, k); } }
             // Hometown: the town page itself, and what it needs to know before it connects
             if (req.method === "GET" && /^\/(town\/)?global\/?$/.test(url.pathname)) return send(res, 302, "", { Location: `/town/${GLOBAL_ISLAND}` });
             if (req.method === "GET" && /^\/town(\/\d{5,25})?\/?$/.test(url.pathname)) return await serveFile(res, "/town/index.html");
@@ -2575,7 +2585,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         return r.ok ? townParsePlan(r.text) : null;
     } : null;
     const songFor = id => { const n = streamifyApi.npFor(id); return (n?.on && n.playing && n.title && n.artist !== "Live radio" ? n : null) ?? liveNow?.song?.(id) ?? null; };
-    town = attachTown(server, { isSupporter: id => isSupporter(db, id), ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
+    town = attachTown(server, { prizes, isSupporter: id => isSupporter(db, id), ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
         onFeat: (id, ref, data) => { if (db.streamifyLink?.(id)) { if (townFeats.size > 2000) townFeats.clear(); townFeats.set(String(id), [...(townFeats.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
 
     return {

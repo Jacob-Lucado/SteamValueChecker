@@ -149,7 +149,6 @@ import { createCanIRunHandler } from "./canihandlers.js";
 import { bestTimes, createInsights } from "./insights.js";
 import { createShop } from "./shop.js";
 import { createShopHandlers } from "./shophandlers.js";
-import { EVENTS as TOWN_EVENTS } from "../public/town/modes.js";
 import { createDashboard, restrictedText } from "./dashboard/server.js";
 import { createDiscordRest } from "./dashboard/discord.js";
 import { createVault } from "./vault.js";
@@ -1480,7 +1479,7 @@ async function onInteraction(i, again = false) {
                 const b = await dashboard.townBoard(i.guildId).catch(() => null), clean = s => String(s).replace(/[\\*_~`|>\[\]()#@<]/g, "").slice(0, 40) || "Somebody", medal = ["🥇", "🥈", "🥉"], now = [];
                 if (b?.online.length) now.push(`**${b.online.length} on the island:** ${b.online.slice(0, 8).map(clean).join(", ")}${b.online.length > 8 ? ` and ${b.online.length - 8} more` : ""}`);
                 if (b?.run) now.push(b.run === "lobby" ? "⚡ A storm run is about to drop. Get in quick." : "⚡ A storm run is on right now.");
-                if (b?.event) now.push(`✨ ${TOWN_EVENTS[b.event]?.[0] ?? "Something"} is happening.`);
+                if (b?.event) now.push(`✨ ${b.event} is happening.`);
                 const boards = [];
                 if (b?.levels.length) boards.push({ name: "Highest levels", value: b.levels.map((q, n) => `${medal[n] ?? "▫️"} ${clean(q.name)}, level ${q.n}`).join("\n"), inline: true });
                 if (b?.wins.length) boards.push({ name: "Storm runs won", value: b.wins.map((q, n) => `${medal[n]} ${clean(q.name)}, ${q.n}`).join("\n"), inline: true });
