@@ -350,7 +350,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     /** Write every open town now (the site is about to stop). */
     function flush() { for (const T of towns.values()) { T.dirty = true; save(T); } }
 
-    const send = (p, m) => { try { if (p.sock.readyState === 1) p.sock.send(JSON.stringify(m)); } catch { /* gone */ } };
+    const send = (p, m) => { if (m.t === "warp" && !p.bot) p.going = { x: m.x, y: m.y, z: m.z, until: Date.now() + 2500 }; try { if (p.sock.readyState === 1) p.sock.send(JSON.stringify(m)); } catch { /* gone */ } };
     const emit = (T, m, except = null) => { const s = JSON.stringify(m); for (const p of T.players.values()) if (p !== except) { try { if (p.sock.readyState === 1) p.sock.send(s); } catch { /* gone */ } } };
     const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, dim: p.dim ?? 0, held: p.held, board: p.board, lv: p.lv ?? 1, bd: p.bot ? [] : badges.shown(p.id, T.gid), pn: p.bot ? null : market.nameOf(T, p), w: p.bot ? null : wild.cardOf(T, p), song: p.song ?? null, ba: !p.bot && bolt.away(T, p.id) ? 1 : 0, pc: p.bot ? null : profiles.color(p.id), bot: p.bot ? 1 : 0, vc: p.mic ? { on: true, mute: p.mute || Boolean(staff.muted(T, p.id)) } : null, r: p.bot || p.ghost ? 0 : staff.rank(T, p), trick: p.trick ?? null });
 
@@ -633,7 +633,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         let d = dmg * (by || pierce ? 1 : market.soft(T, o) * (1 - craft.armor(T, o)) * (1 - 0.08 * wild.power(T, o, "hide"))); if (by && !by.bot) by.dmg = (by.dmg ?? 0) + dmg; const s = pierce ? 0 : Math.min(o.sh, d); o.sh -= s; d -= s; o.hp -= d; o.hurt = Date.now(); if (o.hp <= 0 && !by && !o.bot && market.saved(T, o)) { o.hp = 25; o.safe = Date.now() + 1500; } if (o.hp > 0) return tell(T, o, by?.id ?? how, dmg); o.hp = 0; o.dead = true; tell(T, o, by?.id ?? how, dmg); leaveRide(T, o);
         emit(T, { e: "down", id: o.id, by: by?.id ?? null, how: by ? by.name : how, name: o.name, run: Boolean(o.run) }); if (modes.beaten(T, o, by)) return; if (by) { progress(T, by, "wins"); send(by, { t: "won", over: o.name }); }
         if (o.pit) { const S = T.pit ??= new Map(), row = q => S.get(q.id) ?? S.set(q.id, { name: q.name, k: 0, d: 0, run: 0 }).get(q.id), a = row(o); a.d++; a.run = 0; if (by && by !== o && by.pit) { const b = row(by); b.k++; b.run++; if ([3, 5, 10, 15, 20].includes(b.run)) emit(T, { e: "say", text: `${by.name} has ${b.run} in a row in the build arena` }); by.sh = Math.min(G.SHIELD, by.sh + 50); by.hp = Math.min(G.HP, by.hp + 30); tell(T, by); } pitScore(T); }
-        setTimeout(() => { if (T.players.get(o.id) !== o) return; const was = o.dim; if (was === 1) flip(T, o, 0); const [x, y, z] = was === 2 ? yellow.start() : was ? [G.GATE.x, height(G.GATE.x, G.GATE.z + 9) + 0.6, G.GATE.z + 9] : o.pit ? pitSpot(T, o) : backAt(T, o); Object.assign(o, { x, y, z, hp: G.HP, sh: o.pit ? G.SHIELD : 0, dead: false, lastIn: 0, safe: Date.now() + 4000 }); emit(T, { e: "up", id: o.id, x, y, z }); tell(T, o); }, o.pit ? 2500 : G.RESPAWN_MS);
+        setTimeout(() => { if (T.players.get(o.id) !== o) return; const was = o.dim; if (was === 1) flip(T, o, 0); const [x, y, z] = was === 2 ? yellow.start() : was ? [G.GATE.x, height(G.GATE.x, G.GATE.z + 9) + 0.6, G.GATE.z + 9] : o.pit ? pitSpot(T, o) : backAt(T, o); Object.assign(o, { x, y, z, hp: G.HP, sh: o.pit ? G.SHIELD : 0, dead: false, lastIn: 0, safe: Date.now() + 4000, going: { x, y, z, until: Date.now() + 2500 } }); emit(T, { e: "up", id: o.id, x, y, z }); tell(T, o); }, o.pit ? 2500 : G.RESPAWN_MS);
     }
     // ----- the build arena -----
     const pitScore = T => { const L = [...(T.pit ?? new Map())].map(([id, q]) => [id, q.name, q.k, q.d]).filter(q => T.players.get(q[0])?.pit).sort((a, b) => b[2] - a[2] || a[3] - b[3]).slice(0, 8); for (const p of T.players.values()) if (p.pit) send(p, { t: "pit", on: true, score: L }); };
@@ -893,6 +893,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     const x = Number(d.x), y = Number(d.y), z = Number(d.z);
                     if (![x, y, z].every(Number.isFinite)) return;
                     if (p.dead) return;
+                    // Just moved somewhere: whatever was sent from the old spot is still on its way here, and doesn't count.
+                    if (p.going) { const g = p.going; if (Math.hypot(x - g.x, z - g.z) < 45) p.going = null; else if (now < g.until) return; else { p.going = null; p.lastIn = 0; Object.assign(p, { x: g.x, y: g.y, z: g.z }); return send(p, { t: "warp", x: g.x, y: g.y, z: g.z }); } }
                     if (p.frozen) { const s = p.still; if (Math.hypot(x - s[0], z - s[2]) > 0.6) send(p, { t: "fix", x: s[0], y: s[1], z: s[2] }); return; }
                     const span = Math.max(0.05, (now - (p.lastIn || now - 100)) / 1000);
                     if (!loose && p.lastIn && Math.hypot(x - p.x, z - p.z) > 58 * span + 3) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });

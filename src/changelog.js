@@ -2,6 +2,7 @@
 export const CHANGELOG = [
     { version: "2026.12.394", date: "2026-12-27", title: "Hometown: ten new blades", items: [
         "**Ten new swords,** from the little Dewdrop dagger to Old Notch, which is mostly nicks at this point. Each one swings, reaches and hits differently",
+        "Fixed ending up over the sea after getting out of the yellow rooms, or after any trip on a slow connection. The hounds in there are a good bit slower too",
         "Make them at a workbench or an anvil, or find them in chests, storm runs and off the big monsters"
     ] },
     { version: "2026.12.393", date: "2026-12-27", title: "Hometown: games to win, and more going on", items: [

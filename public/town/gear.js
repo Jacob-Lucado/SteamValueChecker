@@ -95,8 +95,8 @@ export const BRAWL = [["Rusty Mesa", 316, 236, 62], ["Forgotten Ruins", -372, 70
 export const brawlAt = (x, z) => BRAWL.find(b => Math.hypot(x - b[1], z - b[2]) < b[3]) ?? null;
 /** The build arena: a deck out at sea where everything's free. Its middle, how far to each side, and the height of the floor. */
 MOBS.goldgoob = { ...MOBS.slime, name: "Golden goob", hp: 380, dmg: 0, speed: 7.4, sees: 24, ai: "flee", poise: 999, drop: { gold: [6, 10], crystal: [6, 10] }, credits: 120, tint: ["#ffd23f"], like: "slime" };
-MOBS.hollow = { name: "Hollow hound", model: "beast", beast: ["hollow", 1.12], hp: 120, dmg: 13, speed: 5.4, sees: 17, reach: 2.1, gap: 2300, wind: 560, ai: "lunge", poise: 60, drop: { bone: [1, 3], hide: [0, 2], void: [0, 1] }, credits: 6, tint: ["#7a2a24"] };
-MOBS.hollowking = { ...MOBS.hollow, name: "The big one", beast: ["hollow", 1.75], hp: 420, dmg: 21, speed: 4.6, sees: 22, reach: 2.9, gap: 2600, wind: 700, poise: 170, drop: { bone: [4, 7], void: [2, 4], essence: [1, 2] }, credits: 25 };
+MOBS.hollow = { name: "Hollow hound", model: "beast", beast: ["hollow", 1.12], hp: 120, dmg: 12, speed: 3.6, sees: 15, reach: 2.1, gap: 2900, wind: 700, ai: "lunge", poise: 60, drop: { bone: [1, 3], hide: [0, 2], void: [0, 1] }, credits: 6, tint: ["#7a2a24"] };
+MOBS.hollowking = { ...MOBS.hollow, name: "The big one", beast: ["hollow", 1.75], hp: 420, dmg: 19, speed: 3.1, sees: 19, reach: 2.9, gap: 3200, wind: 850, poise: 170, drop: { bone: [4, 7], void: [2, 4], essence: [1, 2] }, credits: 25 };
 export const PIT = { x: 420, z: -276, r: 48, y: 6.4 };
 export const pitAt = (x, z, y = 20) => Math.abs(x - PIT.x) < PIT.r + 1 && Math.abs(z - PIT.z) < PIT.r + 1 && y > PIT.y - 1.5 && y < 140;
 export const PIT_KIT = () => ({ inv: { wood: 999, stone: 999, iron: 999 }, gear: { pick: 1, blaster: 4, scatter: 4, longshot: 4, bow: 4, boomer: 4, sword: 4, buzzer: 4, hammer: 4 }, items: { bandage: 9, potion: 9, bomb: 9, freeze: 9 } });
