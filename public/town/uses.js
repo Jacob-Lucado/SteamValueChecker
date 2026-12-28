@@ -12,4 +12,4 @@ export function placedUse(k, use) {
   if (use[k]) return use[k]; const d = driveOf(k); if (d) return [d === "boat" ? "Take the boat" : "Drive", "drive"]; if (isChest(k)) return ["Look inside", "chest"]; if (SHOPS[k]) return ["See what's for sale", "shop"]; if (k === "bigcannon" || k === "cannonold") return ["Climb into the cannon", "cannon"]; if (k === "bigscreen") return ["Put a video on", "watch"]; if (k.startsWith("fd_") && !NOFOOD.test(k)) return DRINK.test(k) ? ["Drink it", "soda"] : ["Take a bite", "snack"]; if (k === "goal" || k === "hoop") return ["Take a shot", "kick"]; return null;
 }
 /** How close you have to be: big things reach further than their middle. */
-export const reachOf = (k, s = 1) => (SHOPS[k] ? 9 : driveOf(k) || k === "bigscreen" ? 5 : k === "bigcannon" || k === "cannonold" ? 4.2 : 1.9) * Math.max(1, s);
+export const reachOf = (k, s = 1) => (SHOPS[k] ? 9 : driveOf(k) || k === "bigscreen" ? 5 : k === "maptable" ? 3.3 : k === "bigcannon" || k === "cannonold" ? 4.2 : 1.9) * Math.max(1, s);

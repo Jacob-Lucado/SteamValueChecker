@@ -5,7 +5,8 @@ export const CHANGELOG = [
         "**The journal has pictures.** Some only bite at sea, some in the river, some after dark. Fill 40 pages for a badge, or all 135 for a better one",
         "**Shoals in the water.** Fish swim about in the lake, the river and round the shore, and scatter if you dive into them",
         "**A fishing pier** on the south shore, past the mesa road, with boats tied up alongside. Bites come sooner out there",
-        "**A pirate ship** is lying off Saltbone Cay"
+        "**A pirate ship** is lying off Saltbone Cay",
+        "Fixed the flickering floors round the towers in Neon Heights, Uptown and everywhere else buildings sit flush with the ground, the map table in the Town Hall, and the help board in Dreadmoor"
     ] },
     { version: "2026.12.422", date: "2026-12-28", title: "Hometown: the Ophanim, Hogarth, and things that wake up at night", items: [
         "**The Ophanim.** There's an altar on Blossom Ridge now. Bring it 8 void shards, 30 crystal and 15 gold and something comes down out of the sky. It has two health bars, and the second half is worse",

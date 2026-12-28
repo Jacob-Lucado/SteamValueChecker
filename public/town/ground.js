@@ -59,7 +59,7 @@ const reads = () => ({ mA: { value: tex.A }, mB: { value: tex.B }, mC: { value: 
 const GREEN = `vec3 lawn(vec2 w, vec4 b, vec4 c, float n){ vec3 g = mix(${v3("#4c9a2a")}, ${v3("#8ac43a")}, n); g = mix(g, ${v3("#b7cf4a")}, smoothstep(.55, .9, gn(vec3(w * .021, 3.))) * .55); g = mix(g, mix(${v3("#b39a2c")}, ${v3("#e2c654")}, n), c.y * .85); g = mix(g, mix(${v3("#6fa83a")}, ${v3("#a8d060")}, n), b.z * .7); { float ma = gn(vec3(w * .0075, 11.)), mb = gn(vec3(w * .017, 23.)); g *= mix(vec3(.72, .84, .7), vec3(1.12, 1.06, .96), smoothstep(.3, .7, ma)); g = mix(g, g * vec3(1.35, 1.12, .62), smoothstep(.62, .78, mb) * .55); } return mix(g, mix(${v3("#1f6a5c")}, ${v3("#3aa28a")}, n), b.y * .92); }\n`;
 
 export function makeTerrain(renderer) {
-  const P = patterns(renderer), m = new T.MeshStandardMaterial({ roughness: 0.92, metalness: 0, side: T.DoubleSide });
+  const P = patterns(renderer), m = new T.MeshStandardMaterial({ roughness: 0.92, metalness: 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 6 }) /* anything laid flush with the ground wins */;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, reads(), { mN: { value: tex.N }, tC: { value: P.c }, tG: { value: P.g }, uTime: world.time, uWet: world.wet, uNight: world.night, uSnow: world.snow, uUnder: world.under, uTide: world.tide, uSunC: world.sunC });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;");
