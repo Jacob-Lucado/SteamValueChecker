@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.409", date: "2026-12-28", title: "Hometown: a real free fall", items: [
+        "**Your glider stays shut until you open it.** Fall as long as you like, all the way to the ground if you want. Press jump to open it, and again to close it and keep falling",
+        "**Steer on the way down.** Any long drop turns into a free fall now, off a roof, a launch pad, a train or out of a cannon",
+        "A fast dive into the ground hurts, but it won't knock you out. Roll as you land to take the sting out",
+        "Liked it the old way? Turn on Open my glider for me in Settings, under Game"
+    ] },
     { version: "2026.12.408", date: "2026-12-28", title: "Hometown: what 160 testers found", items: [
         "**Sturdier games.** A broken message from one player gets thrown away now. It can't trip up anybody else, in Hometown or in the arcade",
         "**The Underkeep fights back.** Monsters get tougher faster as you go down and as your party grows, and the one at the end takes a real beating",
