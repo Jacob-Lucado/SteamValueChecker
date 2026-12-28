@@ -108,7 +108,7 @@ def bleed(pic, mi, skip):
     mask = cv2.erode(mask, np.ones((3, 3), np.uint8)); y, x = distance_transform_edt(mask == 0, return_distances=False, return_indices=True); return Image.fromarray(np.asarray(pic)[y, x])
 mats_ = []; done = {}
 for m in J["materials"]:
-    pb = m.get("pbrMetallicRoughness", {}); e = {"c": pb.get("baseColorFactor", [1, 1, 1, 1]), "m": pb.get("metallicFactor", 1), "r": pb.get("roughnessFactor", 1), "e": m.get("emissiveFactor", [0, 0, 0]), **({"cut": 1} if m.get("alphaMode", "OPAQUE") != "OPAQUE" and "Pig" in m["name"] else {})}
+    pb = m.get("pbrMetallicRoughness", {}); e = {"c": pb.get("baseColorFactor", [1, 1, 1, 1]), "m": pb.get("metallicFactor", 1), "r": pb.get("roughnessFactor", 1), "e": m.get("emissiveFactor", [0, 0, 0]), **({"cut": 1} if m.get("alphaMode", "OPAQUE") != "OPAQUE" else {})}
     for n, t, size in (("tc", pb.get("baseColorTexture"), SIZE), ("tn", m.get("normalTexture"), SIZE), ("tr", pb.get("metallicRoughnessTexture"), SIZE // 2), ("te", m.get("emissiveTexture"), SIZE // 2)):
         if not t: continue
         im = J["textures"][t["index"]]["source"]

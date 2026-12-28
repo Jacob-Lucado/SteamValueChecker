@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.424", date: "2026-12-28", title: "Hometown: ten new swords, and somebody to talk to about the altar", items: [
+        "**Ten new swords** to find in chests and take off bosses: Frostbite, Ember edge, Thornwood, Blood moon, Sunlance, Stormcaller, Old faithful, Nightglass, Sugar rush and Tidebreaker. Each one swings differently",
+        "**Old Merrin** has set up by the altar on Blossom Ridge. He knows what it's for, and he'll tell you whether it's a good idea"
+    ] },
     { version: "2026.12.423", date: "2026-12-28", title: "Hometown: 130 kinds of fish, a fishing pier and a pirate ship", items: [
         "**Every fish is a real one now.** There are 130 of them, from anchovies and clownfish to blue marlin, anglerfish and a whale shark, and what you catch is what comes flying out of the water",
         "**The journal has pictures.** Some only bite at sea, some in the river, some after dark. Fill 40 pages for a badge, or all 135 for a better one",

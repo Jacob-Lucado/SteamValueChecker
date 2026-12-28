@@ -29,6 +29,16 @@ Object.assign(G.TOOLS, {
   pepper: { name: "Pepperbox", model: "b_pepper", dmg: 10, pellets: 6, gap: 520, range: 22, mag: 5, load: 1400, spread: 0.07, at: 1, info: "A tiny scatter you can keep in your pocket." },
   stinger: { name: "Stinger", model: "b_stinger", dmg: 21, gap: 135, range: 64, mag: 22, load: 1450, spread: 0.02, auto: true, at: 1, info: "Two barrels, taking turns." },
   thumper: { name: "Thumper", model: "b_thumper", dmg: 44, splash: 3, gap: 680, range: 90, speed: 30, drop: 15, mag: 5, load: 2300, at: 1, info: "Lobs little bangs over walls." },
+  frostbite: { name: "Frostbite", model: "s10", dmg: 44, gap: 430, range: 3.9, melee: true, push: 0.9, at: 1, info: "Cold to the touch. Colder to be touched by." },
+  emberedge: { name: "Ember edge", model: "s11", dmg: 52, gap: 540, range: 3.9, melee: true, push: 1.1, at: 1, info: "Never needs sharpening. Never stops glowing." },
+  thornwood: { name: "Thornwood", model: "s12", dmg: 39, gap: 380, range: 3.8, melee: true, push: 0.7, at: 1, info: "Grown, not made. Water it now and then." },
+  bloodmoon: { name: "Blood moon", model: "s13", dmg: 61, gap: 640, range: 4, melee: true, push: 1.3, at: 1, info: "Heavier at night, some say." },
+  sunlance: { name: "Sunlance", model: "s14", dmg: 47, gap: 450, range: 4.4, melee: true, push: 0.9, at: 1, info: "The longest reach of anything with an edge." },
+  stormcall: { name: "Stormcaller", model: "s15", dmg: 43, gap: 410, range: 3.9, melee: true, push: 1.5, at: 1, info: "Knocks things back like a gust of wind." },
+  oldfaithful: { name: "Old faithful", model: "s16", dmg: 56, gap: 580, range: 3.9, melee: true, push: 1, at: 1, info: "Somebody's grandfather's. It shows, and it doesn't matter." },
+  nightglass: { name: "Nightglass", model: "s17", dmg: 34, gap: 310, range: 3.6, melee: true, push: 0.5, at: 1, info: "So thin you lose it if you turn it sideways." },
+  sugarrush: { name: "Sugar rush", model: "s18", dmg: 29, gap: 270, range: 3.5, melee: true, push: 0.4, at: 1, info: "Pink, fast and nothing to laugh at." },
+  tidebreaker: { name: "Tidebreaker", model: "s19", dmg: 66, gap: 720, range: 4.1, melee: true, push: 1.7, at: 1, info: "Hits like a wave." },
   vigil: { name: "The Unblinking", model: "vigil", dmg: 27, gap: 210, range: 140, mag: 40, load: 1500, spread: 0.003, auto: true, arc: 2, focus: 0.05, heal: 0.05, won: true, at: 1, info: "Taken from the Ophanim. Keep it on one target and it hits harder and harder, and some of what it takes comes back to you." },
   arccoil: { name: "Arc coil", model: "b_arccoil", dmg: 40, gap: 460, range: 42, mag: 14, load: 2300, spread: 0.01, arc: 2, at: 1, info: "The lightning jumps to whoever's standing next to them." }
 });
