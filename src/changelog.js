@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.404", date: "2026-12-28", title: "Hometown: New Year's Eve", items: [
+        "**The countdown.** Meet at the plaza on New Year's Eve. The ball drops at midnight Eastern, and the sky goes off for a good minute",
+        "**New fireworks**, all of them. Set one off yourself from the rack by the ball: hearts, cats, crowns, or **your own words written in the sky**",
+        "**27 gold balloons** are tied up around the island until January 6. Pop them all for 400 credits and a badge",
+        "**A present by the ball.** It opens at midnight and stays open until January 6. There are 2027 glasses in it",
+        "**Your own pool table works.** Put one in your home and play friends or the house on it",
+        "Staff can run a practice countdown from the staff window, or with `/countdown 30`",
+        "Fixed the wardrobe: pictures were squashed so you only saw foreheads, and the names were missing"
+    ] },
     { version: "2026.12.403", date: "2026-12-28", title: "Downloads from one place", items: [
         "**Streamify and Lucado Booster download straight from this site now**, and so do their updates. The links haven't changed",
         "**Lucado Services has moved in** at `/lucado-services`, with the rest of the projects",

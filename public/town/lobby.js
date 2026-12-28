@@ -1,10 +1,14 @@
 // The main screen: the island live behind it, your islands along the bottom, and one big button.
 import { $, icon, store } from "./kit.js";
 import { SHOTS } from "./title.js";
+import { newYear, themeOf } from "./seasons.js";
 const { max, min } = Math;
 export async function lobby(app, word) {
   const live = $("div", { class: "art", "aria-hidden": "true" }), dock = $("section", { class: "lbd", "aria-label": "Pick an island" }), place = $("div", { class: "lbp" }), top = $("nav", { class: "lbt", "aria-label": "Links" });
   app.replaceChildren($("main", { class: "lby" }, live, $("div", { class: "lbs", "aria-hidden": "true" }), $("div", { class: "lbl" }, word(), $("p", { text: "Build it, race it, dig under it, and bring everybody." })), top, place, dock));
+  if (themeOf(null, Date.now()) === "newyear") { // how long till midnight
+    const b = $("b"), n = $("div", { class: "lbny" }, icon("star", 22), $("span", {}, b, $("small", { text: "Fireworks over the plaza at midnight, Eastern" }))), two = x => String(x).padStart(2, "0"), go = () => { const c = newYear(Date.now()), s = Math.ceil(c.left / 1000); b.textContent = s <= 0 ? `Happy New Year ${c.year}!` : `${c.year} in ${s >= 86400 ? `${Math.floor(s / 86400)}d ` : ""}${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; n.hidden = c.left > 6 * 86_400_000; }; go(); setInterval(go, 1000); app.querySelector(".lbl").append(n);
+  }
   const fit = () => document.documentElement.style.setProperty("--t", max(0.62, min(2.1, innerWidth / 1500, innerHeight / 830)).toFixed(3)); addEventListener("resize", fit); fit();
   // where the camera is, and the way to somewhere else
   let go = null, now = 0; const sign = $("b"), say = $("small"), dots = SHOTS.map((s, k) => $("button", { type: "button", "aria-label": `Show ${s.name}`, onclick: () => go?.(k) }, $("u"))), step = d => go?.((now + d + SHOTS.length) % SHOTS.length);
