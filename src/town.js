@@ -35,7 +35,7 @@ import { makeTv } from "./towntv.js";
 import { VEHICLES, afloat, PAINT } from "../public/town/garage.js";
 import { makeCraft } from "./towncraft.js";
 import { makeWild } from "./townwild.js";
-import { across, over, shipFor } from "../public/town/skylist.js";
+import { across, besides, over, shipFor } from "../public/town/skylist.js";
 import { makeMarket } from "./townmarket.js";
 import { makeTables } from "./towntables.js";
 import { makeGolf } from "./towngolf.js";
@@ -381,7 +381,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     /** Write every open town now (the site is about to stop). */
     function flush() { for (const T of towns.values()) { T.dirty = true; save(T); } }
 
-    const send = (p, m) => { if (m.t === "warp" && !p.bot) p.going = { x: m.x, y: m.y, z: m.z, until: Date.now() + 2500 }; try { if (p.sock.readyState === 1) p.sock.send(JSON.stringify(m)); } catch { /* gone */ } };
+    const send = (p, m) => { if (m.t === "warp" && !p.bot) p.going = { x: m.x, y: m.y, z: m.z, sky: m.sky ?? null, until: Date.now() + (m.sky ? 9000 : 2500) }; try { if (p.sock.readyState === 1) p.sock.send(JSON.stringify(m)); } catch { /* gone */ } };
     const emit = (T, m, except = null) => { const s = JSON.stringify(m); for (const p of T.players.values()) if (p !== except) { try { if (p.sock.readyState === 1) p.sock.send(s); } catch { /* gone */ } } };
     const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, dim: p.dim ?? 0, held: p.held, board: p.board, lv: p.lv ?? 1, bd: p.bot ? [] : badges.shown(p.id, T.gid), pn: p.bot ? null : market.nameOf(T, p), w: p.bot ? null : wild.cardOf(T, p), song: p.song ?? null, ba: !p.bot && bolt.away(T, p.id) ? 1 : 0, pc: p.bot ? null : profiles.color(p.id), bot: p.bot && !p.crowd ? 1 : 0, np: p.crowd ? 1 : 0, vc: p.mic ? { on: true, mute: p.mute || Boolean(staff.muted(T, p.id)) } : null, r: p.bot || p.ghost ? 0 : staff.rank(T, p), trick: p.trick ?? null });
 
@@ -977,7 +977,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     if (![x, y, z].every(Number.isFinite)) return;
                     if (p.dead) return;
                     // Just moved somewhere: whatever was sent from the old spot is still on its way here, and doesn't count.
-                    if (p.going) { const g = p.going; if (Math.hypot(x - g.x, z - g.z) < 45) p.going = null; else if (now < g.until) return; else { p.going = null; p.lastIn = 0; Object.assign(p, { x: g.x, y: g.y, z: g.z }); return send(p, { t: "warp", x: g.x, y: g.y, z: g.z }); } }
+                    if (p.going) { const g = p.going; if (g.sky ? besides(g.sky, x, z) < 60 : Math.hypot(x - g.x, z - g.z) < 45) { p.going = null; if (g.sky) { p.lastIn = 0; Object.assign(p, { x, y: g.y, z }); } } else if (now < g.until) return; else { p.going = null; p.lastIn = 0; Object.assign(p, { x: g.x, y: g.y, z: g.z }); return send(p, { t: "warp", x: g.x, y: g.y, z: g.z, ...(g.sky && now < g.sky.at + g.sky.len / g.sky.v * 1000 ? { sky: g.sky } : {}) }); } }
                     if (p.frozen) { const s = p.still; if (Math.hypot(x - s[0], z - s[2]) > 0.6) send(p, { t: "fix", x: s[0], y: s[1], z: s[2] }); return; }
                     const span = Math.max(0.05, (now - (p.lastIn || now - 100)) / 1000);
                     if (!loose && p.lastIn && Math.hypot(x - p.x, z - p.z) > 58 * span + 3) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });

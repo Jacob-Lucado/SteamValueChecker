@@ -26,4 +26,6 @@ export function across(rand = Math.random, k = "whale", now = Date.now(), R = 60
 /** Over the top of somebody, coming in from just behind them. */
 export function over(px, pz, yaw, k, now = Date.now()) { const far = Math.hypot(px, pz - 20) > 170, a = far ? Math.atan2(px, pz - 20) : yaw, e = SKY.far - 90, X = Math.max(-e, Math.min(e, px)), Z = Math.max(-e, Math.min(e, pz)), x = X + Math.sin(a) * 45, z = Z + Math.cos(a) * 45; return { k, x, z, y: SKY.high, a, v: SKY.v, at: now, len: lengthTo(x, z, a) }; }
 export const along = (f, now) => Math.max(0, (now - f.at) / 1000 * f.v);
+/** How far somebody is from the line a ride flies along. */
+export const besides = (f, x, z) => { const dx = -Math.sin(f.a), dz = -Math.cos(f.a), k = Math.max(0, Math.min(f.len, (x - f.x) * dx + (z - f.z) * dz)); return Math.hypot(x - f.x - dx * k, z - f.z - dz * k); };
 export const spotOn = (f, d) => [f.x - Math.sin(f.a) * d, f.y, f.z - Math.cos(f.a) * d];

@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.426", date: "2026-12-28", title: "Hometown: no more freezing, a ride you stay on, and monsters that don't belong here", items: [
+        "**The freezing is fixed.** A lamp switching on anywhere on the island made your graphics card rebuild every surface in sight. It doesn't any more, and new places get ready in the background before you see them",
+        "**The ride in keeps you aboard**, even when your game takes a few seconds to catch up",
+        "**The monsters look real now.** The Ophanim, Hogarth, the Clump, the plants and the smilers have all their detail back and light of their own, like something from another game got in",
+        "**The smilers look at you.** They had their backs turned the whole time",
+        "**Updates put you back in by themselves**, right where you were, instead of leaving you on a connection message"
+    ] },
     { version: "2026.12.425", date: "2026-12-28", title: "Hometown: real surf, Undertown lets you stay, and a haunted hall nobody had seen", items: [
         "**Better water.** Waves break over the shallows, fall apart into proper foam and slide back off the sand. Light ripples across the bottom on sunny days, and the sea round Dreadmoor is as murky as it should be",
         "**Undertown works.** The street down there is so deep that a safety net was throwing people back up to the surface the moment they arrived. It doesn't any more",

@@ -13,7 +13,10 @@ def glb(f):
     return j, b, acc
 J, B, A = glb(SRC)
 # ---- the moves, straight from the file ----
-nodes = J["nodes"]; up = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}; skin = J.get("skins", [{"joints": []}])[0]; own = [i for i, n in enumerate(nodes) if "mesh" in n and "skin" not in n]; joints = skin["joints"] + own; inv = np.concatenate([A(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1) if skin["joints"] else np.zeros((0, 4, 4)), np.tile(np.eye(4), (len(own), 1, 1))]); names = [nodes[i].get("name", str(i)) for i in joints]
+nodes = J["nodes"]
+for n_ in nodes:  # some files keep a whole matrix where others have a spot, a turn and a size
+    if "matrix" in n_: M_ = np.array(n_.pop("matrix"), float).reshape(4, 4).T; s_ = np.linalg.norm(M_[:3, :3], axis=0); s_[0] *= np.sign(np.linalg.det(M_[:3, :3])) or 1; from_ = __import__("scipy.spatial.transform", fromlist=["Rotation"]).Rotation; n_.update(translation=M_[:3, 3].tolist(), scale=s_.tolist(), rotation=from_.from_matrix(M_[:3, :3] / s_).as_quat().tolist())
+up = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}; skin = J.get("skins", [{"joints": []}])[0]; own = [i for i, n in enumerate(nodes) if "mesh" in n and "skin" not in n]; joints = skin["joints"] + own; inv = np.concatenate([A(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1) if skin["joints"] else np.zeros((0, 4, 4)), np.tile(np.eye(4), (len(own), 1, 1))]); names = [nodes[i].get("name", str(i)) for i in joints]
 order = []; [order.append(i) for i in range(len(nodes)) if False]
 def walk(i): order.append(i); [walk(c) for c in nodes[i].get("children", [])]
 for i in range(len(nodes)):
@@ -108,11 +111,11 @@ def bleed(pic, mi, skip):
     mask = cv2.erode(mask, np.ones((3, 3), np.uint8)); y, x = distance_transform_edt(mask == 0, return_distances=False, return_indices=True); return Image.fromarray(np.asarray(pic)[y, x])
 mats_ = []; done = {}
 for m in J["materials"]:
-    pb = m.get("pbrMetallicRoughness", {}); e = {"c": pb.get("baseColorFactor", [1, 1, 1, 1]), "m": pb.get("metallicFactor", 1), "r": pb.get("roughnessFactor", 1), "e": m.get("emissiveFactor", [0, 0, 0]), **({"cut": 1} if m.get("alphaMode", "OPAQUE") != "OPAQUE" else {})}
+    pb = m.get("pbrMetallicRoughness", {}); e = {"c": pb.get("baseColorFactor", [1, 1, 1, 1]), "m": pb.get("metallicFactor", 1), "r": pb.get("roughnessFactor", 1), "e": m.get("emissiveFactor", [0, 0, 0]), **({"cut": 1} if m.get("alphaMode", "OPAQUE") != "OPAQUE" else {}), **({"blend": 1} if m.get("alphaMode") == "BLEND" else {}), **({"at": m.get("alphaCutoff", 0.5)} if m.get("alphaMode") == "MASK" else {}), **({"ao": m["occlusionTexture"].get("strength", 1)} if "occlusionTexture" in m else {}), **({"ns": m["normalTexture"]["scale"]} if "scale" in m.get("normalTexture", {}) else {}), **({"cc": m["extensions"]["KHR_materials_clearcoat"].get("clearcoatFactor", 0)} if "KHR_materials_clearcoat" in m.get("extensions", {}) else {})}
     for n, t, size in (("tc", pb.get("baseColorTexture"), SIZE), ("tn", m.get("normalTexture"), SIZE), ("tr", pb.get("metallicRoughnessTexture"), SIZE // 2), ("te", m.get("emissiveTexture"), SIZE // 2)):
         if not t: continue
         im = J["textures"][t["index"]]["source"]
-        if (im, size) not in done: v = J["bufferViews"][J["images"][im]["bufferView"]]; pic = Image.open(io.BytesIO(B[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).convert("RGBA" if n == "tc" and "cut" in e else "RGB"); pic.thumbnail((size, size), Image.LANCZOS); pic = bleed(pic, len(mats_), "cut" in e); o = io.BytesIO(); pic.save(o, "WEBP", quality=84); done[(im, size)] = put(o.getvalue())
+        if (im, size) not in done: v = J["bufferViews"][J["images"][im]["bufferView"]]; pic = Image.open(io.BytesIO(B[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).convert("RGBA" if n == "tc" and "cut" in e else "RGB"); pic.thumbnail((size, size), Image.LANCZOS); pic = bleed(pic, len(mats_), "cut" in e); o = io.BytesIO(); pic.save(o, "WEBP", quality=90); done[(im, size)] = put(o.getvalue())
         e[n] = done[(im, size)]
     mats_.append(e)
 f = Q.reshape(len(Q), -1).astype(np.int32); f = np.diff(np.vstack([np.zeros((1, f.shape[1]), np.int32), f]), axis=0).astype(np.int16)
