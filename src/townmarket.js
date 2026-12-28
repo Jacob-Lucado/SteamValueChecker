@@ -11,7 +11,9 @@ export function makeMarket({ emit, send, person, credits, addCredits, give, bagO
     const mine = (T, p) => { const P = person(T, p.id); pal(T, p); return { t: "pals", L: Object.fromEntries(Object.entries(P.pals ?? {}).map(([k, q]) => [k, { x: q.x, n: q.n ?? null, fed: q.fed }])), treats: P.treats ?? 0, buff: p.buff && p.buff.until > Date.now() ? p.buff : null, sold: P.sold?.day === today() ? P.sold.n : 0, shifts: P.shift?.day === today() ? P.shift.n : 0 }; }, show = (T, p) => send(p, mine(T, p));
 
     // ----- what food and animals change -----
-    const boost = (T, p) => (buff(p, "dmg") || 1), soft = (T, p) => (buff(p, "tough") || 1) * (power(T, p, "slime") ? 1 - (5 + power(T, p, "slime")) / 100 : 1), xp = (T, p) => buff(p, "xp") || 1;
+    const boost = (T, p) => (buff(p, "dmg") || 1), soft = (T, p) => (buff(p, "tough") || 1) * (power(T, p, "slime") ? 1 - (5 + power(T, p, "slime")) / 100 : 1), xp = (T, p) => (buff(p, "xp") || 1) * (power(T, p, "pug") ? 1.05 + power(T, p, "pug") * 0.02 : 1);
+    /** A llama carries a bit more wood and stone home. */
+    const loads = (T, p, what) => { const l = power(T, p, "llama"); if (!l || !(what.wood > 0 || what.stone > 0)) return what; const w = { ...what }; for (const k of ["wood", "stone"]) if (w[k] > 0) { const n = w[k] * (0.1 + l * 0.03); w[k] += Math.floor(n) + (rand() < n % 1 ? 1 : 0); } return w; };
     /** Whether something you picked up counts twice. */
     const twice = (T, p) => rand() < (buff(p, "luck") || 0) + (power(T, p, "robot") ? (8 + power(T, p, "robot") * 2) / 100 : 0);
     const bugs = (T, p) => { const l = power(T, p, "frog"); return l ? 1 + Math.ceil(l / 2) : 0; };
@@ -21,6 +23,7 @@ export function makeMarket({ emit, send, person, credits, addCredits, give, bagO
     const fights = (T, p, m) => { p.palOn = { i: m.i, at: Date.now() }; };
     function pals(T, now) {
         for (const p of T.players.values()) { if (p.dead || p.bot || p.pit || p.run) continue; const k = kindOf(p), heal = (buff(p, "regen") || 0) + (now - p.hurt > 4000 && k === "capybara" ? 0.6 + power(T, p, k) * 0.15 : 0); if (heal && p.hp < G.HP) { p.healed = (p.healed ?? 0) + heal * 0.32; if (p.healed >= 2) { p.hp = Math.min(G.HP, p.hp + p.healed); p.healed = 0; tell(T, p); } }
+            if (k === "sheep" && now - p.hurt > 5000) { const top = 15 + power(T, p, k) * 3; if ((p.sh ?? 0) < top) { p.wool = (p.wool ?? 0) + 0.5; if (p.wool >= 2) { p.sh = Math.min(top, (p.sh ?? 0) + p.wool); p.wool = 0; tell(T, p); } } }
             if (k !== "dog" && k !== "dragon") continue; const on = p.palOn; if (!on || now - on.at > 9000 || now < (p.palAt ?? 0)) continue; const m = T.mobs.find(q => q.i === on.i); if (!m || m.st === 3 || Math.hypot(m.x - p.x, m.z - p.z) > (k === "dog" ? 13 : 20)) continue; const l = power(T, p, k); p.palAt = now + (k === "dog" ? 1700 : 3000); emit(T, { e: "pal", id: p.id, k: k === "dog" ? "bite" : "fire", i: m.i }); const at = on.at; hurtMob(T, p, m, k === "dog" ? 6 + l * 2 : 12 + l * 3, { pal: true }); p.palOn = { i: m.i, at }; }
     }
 
@@ -50,12 +53,12 @@ export function makeMarket({ emit, send, person, credits, addCredits, give, bagO
         const shop = M.SHOPS[s]; if (!shop) return; if (!by(p, s)) return send(p, { t: "toast", text: `You'll have to go to ${shop.name} for that.` });
         if (d.do === "buy") {
             const id = String(d.i), price = M.priceOf(id, today()); if (!shop.sells.includes(id) || price === null) return; if (credits(p.id) < price) return send(p, { t: "toast", text: `That's ${price} credits, and you're a bit short.` }); if (now - (p.boughtAt ?? 0) < 250) return; p.boughtAt = now; const total = addCredits(p.id, -price), meal = M.MEALS[id], q = M.GOODS[id]; progress(T, p, "spent", price);
-            if (meal) { p.buff = { k: meal.buff, n: meal.name, until: now + meal.mins * 60_000, ms: meal.mins * 60_000 }; p.hp = Math.min(G.HP, p.hp + 35); tell(T, p); P.food = Math.min(100, (P.food ?? 70) + (["coffee", "cone", "shake"].includes(id) ? 25 : 55)); send(p, { t: "food", n: Math.round(P.food) }); emit(T, { e: "eat", id: p.id, m: meal.model }); P.ate = [...new Set([...(P.ate ?? []), id])]; progress(T, p, "meals"); if (P.ate.length >= Object.keys(M.MEALS).length) progress(T, p, "foodie", 1, true); send(p, { t: "paid", credits: total }); return show(T, p); }
+            if (meal) { const ms = Math.round(meal.mins * 60_000 * (power(T, p, "pig") ? 1.1 + power(T, p, "pig") * 0.04 : 1)); p.buff = { k: meal.buff, n: meal.name, until: now + ms, ms }; p.hp = Math.min(G.HP, p.hp + 35); tell(T, p); P.food = Math.min(100, (P.food ?? 70) + (["coffee", "cone", "shake"].includes(id) ? 25 : 55)); send(p, { t: "food", n: Math.round(P.food) }); emit(T, { e: "eat", id: p.id, m: meal.model }); P.ate = [...new Set([...(P.ate ?? []), id])]; progress(T, p, "meals"); if (P.ate.length >= Object.keys(M.MEALS).length) progress(T, p, "foodie", 1, true); send(p, { t: "paid", credits: total }); return show(T, p); }
             if (q.treats) { P.treats = (P.treats ?? 0) + q.treats; T.dirty = true; send(p, { t: "paid", credits: total }); return show(T, p); } give(T, p, q.give, "shop", { credits: total }); return;
         }
         if (d.do === "sell" && shop.buys) {
             const k = String(d.k), per = M.SELLS[k], B = bagOf(T, p), have = B.inv[k] ?? 0; if (!per || p.kit) return; const day = today(); if (P.sold?.day !== day) P.sold = { day, n: 0 }; const room = M.SELL_MOST - P.sold.n; if (room <= 0) return send(p, { t: "toast", text: "Bitsy's out of coins for today. Try again tomorrow." }); const c = Math.min(room, Math.floor(Math.min(have, Math.max(1, Number(d.n) || 1)) / per)); if (c < 1) return send(p, { t: "toast", text: `It takes at least ${Math.ceil(per)} to make a credit.` }); B.inv[k] = have - Math.ceil(c * per); P.sold.n += c; T.dirty = true; send(p, { t: "bag", bag: bagView(B), credits: addCredits(p.id, c) }); send(p, { t: "toast", text: `Sold for ${c} credit${c === 1 ? "" : "s"}. She can take ${room - c} more today.` }); return show(T, p);
         }
     }
-    return { act, step, show, boost, soft, xp, twice, bugs, saved, grew, fights, out, pal, nameOf: (T, p) => { const k = kindOf(p); return k ? T.people[p.id]?.pals?.[k]?.n ?? null : null; } };
+    return { act, step, show, boost, soft, xp, twice, loads, bugs, saved, grew, fights, out, pal, nameOf: (T, p) => { const k = kindOf(p); return k ? T.people[p.id]?.pals?.[k]?.n ?? null : null; } };
 }

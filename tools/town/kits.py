@@ -1,11 +1,13 @@
-# Whole packs of Kenney's models (CC0, kenney.nl), in Hometown's own materials. Run: python3 kits.py <pack folder> <out folder> [kit ...]
+# Whole packs of models in Hometown's own materials: Kenney's (kenney.nl), Ankers Assets' household and construction sets (ankersassets.itch.io), all CC0, and VNB-Leo's home set.
+# The FBX and OBJ ones go through Blender into .glb first (fbx2glb.py). Run: python3 kits.py <pack folder> <out folder> [kit ...]
 # Each kit is a file of its own, and the browser only fetches the ones an island uses.
 import more as M_; import build as T_; from more import *; from build import *; from kit import *
 import kit, sys, json, os, glob, struct, bmesh, colorsys
 from PIL import Image
 add = T_.add
 # short name: folder, size, what gets a pattern, how shiny
-KITS = dict(cs=("castle-kit", 5), gy=("graveyard-kit", 2.4), dg=("mini-dungeon", 4), gf=("minigolf-kit", 3), sv=("survival-kit", 4), wc=("watercraft-pack", 1.5), cr=("car-kit", 1.7), md=("modular-buildings", 5), bk=("building-kit", 1.3), fd=("food-kit", 1))
+KITS = dict(cs=("castle-kit", 5), gy=("graveyard-kit", 2.4), dg=("mini-dungeon", 4), gf=("minigolf-kit", 3), sv=("survival-kit", 4), wc=("watercraft-pack", 1.5), cr=("car-kit", 1.7), md=("modular-buildings", 5), bk=("building-kit", 1.3), fd=("food-kit", 1), hh=("household", .22), hs=("vnb", 1.3), cn=("construction", .85))
+WALL = dict(painting=1.35, poster=1.3, mirror_b=1.2, wall_shelf=1.35, wall_light=1.7, clock=1.8, towel_holder=.8, ceiling=2.55)
 FLIP = {"cr", "wc"}
 def glb(f):
     d = open(f, "rb").read(); n = struct.unpack("<I", d[12:16])[0]; j = json.loads(d[20:20 + n]); raw = d[28 + n:]
@@ -54,8 +56,10 @@ def look(k, name, c, big):
     if k == "cr": return M(x, .12, .1) if blue and s < .45 and v > .5 else M(x, .7) if v < .4 else M(x, .3, .55) if grey and v < .8 else M(x, .22, .12)
     if k == "md": return S(PLASTER, x, .9) if grey and v > .6 else S(SHINGLE, x, .8) if warm and "roof" in name or "house" in name and warm else M(x, .7)
     if k == "bk": return S(PLASTER, x, .9) if "wall" in name and grey else M(x, .7)
+    if k == "hh": return S(PLANK, x, .7) if warm and s > .35 and v < .9 and big else M(x, .2, .55) if grey and v < .75 and any(q in name for q in ("sink", "oven", "kettle", "toaster", "pan", "fridge")) else M(x, .85) if any(q in name for q in ("sofa", "bed", "carpet", "curtain")) else M(x, .5)
+    if k == "cn": return S(PLANK, x, .85) if warm and s > .35 and v < .9 and any(q in name for q in ("plank", "wood", "pallet", "spool", "box")) else S(METAL, x, .5, .4) if grey and big else M(x, .5)
     return M(x, .55)
-PAINTED = {"cr": lambda n: not any(q in n for q in ("ambulance", "police", "firetruck", "taxi", "debris", "wheel", "cone", "box")), "wc": lambda n: any(q in n for q in ("boat-speed", "boat-sail", "boat-row", "container", "boat-fan")), "md": lambda n: n.startswith("building")}
+PAINTED = {"cr": lambda n: not any(q in n for q in ("ambulance", "police", "firetruck", "taxi", "debris", "wheel", "cone", "box")), "wc": lambda n: any(q in n for q in ("boat-speed", "boat-sail", "boat-row", "container", "boat-fan")), "md": lambda n: n.startswith("building"), "hh": lambda n: n.startswith(("sofa", "chair", "bed", "bunk", "carpet", "curtain", "drawer", "cupboard", "shelf", "table", "desk", "lamp", "fridge", "triple", "rounded")), "hs": lambda n: n in ("radio", "puff", "outside-sofa", "outside-umbrella", "mailbox", "vase-1", "chair-outside")}
 def boxes(P, s0):
     """what you bump into: the surface in little cubes, joined into as few boxes as will do"""
     lo, hi = P.min(0), P.max(0); D = hi - lo
@@ -88,6 +92,7 @@ def points(V, F, r):
 def model(k, f, part=None):
     name = part or os.path.basename(f)[:-4]; s = KITS[k][1]; L = glb(f)
     if k == "gf" and "windmill" in f: L = [(V - ((0, .957, -.45) if part else (0, 0, 0)), F, C, n) for V, F, C, n in L if (n == "blades") == bool(part)]
+    if k in ("hh", "hs", "cn"): A = np.vstack([q[0] for q in L]); lo, hi = A.min(0), A.max(0); up = next((v for w, v in WALL.items() if name.replace("-", "_").startswith(w) and name != "alarm-clock"), 0) / s; L = [(V - ((lo[0] + hi[0]) / 2, lo[1] - up, (lo[2] + hi[2]) / 2), F, C, n) for V, F, C, n in L]
     reset(); tally = {}
     if k == "cr" and not name.startswith("wheel"): L = [q for q in L]
     Vs = np.vstack([q[0] for q in L]); size = (Vs.max(0) - Vs.min(0)) * s; big = size.max() > 1.6; pts = []; tris = 0; sg = -1

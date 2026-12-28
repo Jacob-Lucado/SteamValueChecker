@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.389", date: "2026-12-27", title: "Hometown: Bolt the builder, profiles and home radios", items: [
+        "**Meet Bolt,** a robot who builds what you tell him to. Say \"Bolt, build a blue cottage with a black roof and a pool\" and watch him put it up on your land. He also fetches wood and stone, looks after your garden, stays, follows and dances",
+        "**Pets are Companions now.** The wardrobe shows each one next to you and says what they're good at, now and at level 10. New ones: a pug, a pig, a sheep and a llama",
+        "**Look at somebody to see their name, right click for their profile:** level, badges, companion, numbers, and buttons to trade, duel or visit. Edit your own with a color, a pattern, a status and a few words",
+        "**Computers work, and they're private.** Watch YouTube, SoundCloud, Spotify or a video file that only you can see, and keep it playing in a corner",
+        "**Radio links:** paste a link to any station, for the island or for your own place. Put a boombox at home and everybody who visits hears what you picked",
+        "**About 80 new pieces of furniture,** from bunk beds to a coffee machine",
+        "Sofas face their TVs now, beds have their backs to the wall, and a check makes sure it stays that way"
+    ] },
     { version: "2026.12.388", date: "2026-12-27", title: "Hometown: a proper town hall", items: [
         "**The town hall's been torn down and rebuilt,** twice the size, with two staircases, a gallery, a games corner and a clock that tells the island's time",
         "**Ten guide boards inside** cover everything from moving around to the things most people miss. Read them all for 150 credits and a badge",

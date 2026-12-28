@@ -5,7 +5,7 @@ import { SHOP } from "./wear.js";
 import * as G from "./gear.js";
 import { Pet } from "./folk.js";
 import { VEHICLES, PAINT } from "./garage.js";
-const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { min, max, hypot, floor, round, sin, cos } = Math, PALNAME = { dog: "Dog", dragon: "Baby dragon", cat: "Cat", fox: "Fox", owl: "Owl", bunny: "Bunny", penguin: "Penguin", duck: "Duck", frog: "Frog", capybara: "Capybara", robot: "Little robot", slime: "Slime" };
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { min, max, hypot, floor, round, sin, cos } = Math, PALNAME = M.PALNAME;
 
 // ---------- pictures of the food you're making ----------
 const C = k => M.PARTS[k][1], dots = (n, r, k, s, seed) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283 + seed * 1.3, d = r * (i % 2 ? 0.9 : 0.48); return `<circle cx="${(50 + Math.cos(a) * d).toFixed(1)}" cy="${(50 + Math.sin(a) * d).toFixed(1)}" r="${s}" fill="${C(k)}" stroke="rgba(0,0,0,.18)" stroke-width="1"/>`; }).join("");
@@ -86,6 +86,7 @@ export function makeShops(X) {
     shop, pals, garage, callRide, step, key, busy: () => Boolean(J), data: P, power: pw,
     /** How an animal changes the way you move. */
     legs: () => ({ run: 1 + (pw("penguin") ? (4 + pw("penguin")) / 100 : 0), swim: 1 + (pw("duck") ? (20 + pw("duck") * 5) / 100 : 0), jump: 1 + (pw("bunny") ? (8 + pw("bunny") * 2) / 200 : 0) }),
+    palInfo: k => { const q = P.L[k]; return { x: q?.x ?? 0, n: q?.n ?? null, fed: q?.fed ?? 0 }; }, palName: nameOf, pals,
     acts: id => { const s = Object.entries(M.SHOPS).find(q => q[1].npc === id); if (!s) return []; const L = [[s[1].pals ? "Meet the animals" : s[1].buys ? "Buy or sell" : "See the menu", () => shop(s[0])]]; if (s[1].job) L.push(["Work a shift", () => { panels.close(); send({ t: "shift", do: "join", s: s[0] }); }]); if (s[1].pals && kind()) L.push([`About ${nameOf(kind())}`, () => pals()]); return L; },
     on(m) { if (m.t === "pals") { Object.assign(P, m); if (panels.open === "pals") return; } if (m.t === "shift") { if (m.v) { if (!J) { make = []; end = null; X.busyOn?.(); toast("Match a ticket from the bottom up, then serve it."); sound.play("glass_ping_big", 0.4); } J = m.v; } else { J = null; make = []; if (m.done) { end = m.done; if (m.done.pay) sound.play("vibraphone_level_complete", 0.45); X.setCredits(m.done.credits); } } shiftDraw(); } if (m.t === "shiftyes") { make = []; sound.play("coin_collect", 0.45, { rate: m.quick ? 1.2 : 1 }); if (m.quick) toast("Quick! Bigger tip.", "good"); shiftDraw(); } if (m.t === "shiftno") { sound.play("synth_error", 0.25); work.querySelector(".splate")?.animate([{ transform: "translateX(-7px)" }, { transform: "translateX(7px)" }, { transform: "none" }], { duration: 180 }); toast("Nobody ordered that. Bin it, or keep adding."); } if (m.e === "eat") { const p = people.get(m.id); if (p) { eat(p, m.m); sound.play(["f_shake", "f_coffee"].includes(m.m) ? "drink_slurp" : "munching_food", 0.4, { at: p }); if (p.mine) X.emote("drink", 3); } } if (m.e === "pal") palDo(m); if (m.e === "palname") { const p = people.get(m.id); if (p) p.pn = m.n; } }
   };

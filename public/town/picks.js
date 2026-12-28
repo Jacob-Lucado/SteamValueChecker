@@ -1,0 +1,2 @@
+// Something to put on when nobody can think of anything. [YouTube video, name]
+export const PICKS = [["4NRXx6U8ABQ", "Blinding Lights"], ["OPf0YbXqDm0", "Uptown Funk"], ["9bZkp7q19f0", "Gangnam Style"], ["fJ9rUzIMcZQ", "Bohemian Rhapsody"], ["hTWKbfoikeg", "Smells Like Teen Spirit"], ["dQw4w9WgXcQ", "You know the one"], ["_cMxraX_5RE", "Sprite Fright, a short film"], ["mN0zPOpADL4", "Agent 327, a short film"], ["WhWc3b3KhnY", "Spring, a short film"], ["LXb3EKWsInQ", "Costa Rica from up close"], ["L_LUpnjgPso", "A fireplace"], ["aqz-KE-bpKQ", "Big Buck Bunny"]];

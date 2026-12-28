@@ -25,10 +25,14 @@ export const priceOf = (id, day) => { const q = MEALS[id] ?? GOODS[id]; return !
 
 // ---------- companions ----------
 export const PALS = {
+  bolt: { does: "Builds what you tell him to", say: l => `${3 + Math.floor(l / 2)} builds a day. Fetches wood, stone and more, and looks after your garden`, icon: "hammer" },
   dog: { does: "Bites whatever you're fighting", say: l => `${6 + l * 2} damage a bite`, icon: "bone" }, dragon: { does: "Spits fire at whatever you're fighting", say: l => `${12 + l * 3} damage a shot`, icon: "ember" }, cat: { does: "Saves you from being knocked out", say: l => `Once every ${Math.round(6 - l * 0.35)} minutes`, icon: "heart" }, fox: { does: "Smells treasure", say: l => `Chests within ${80 + l * 20} m show on your compass`, icon: "star" },
   owl: { does: "Sees everything coming", say: l => `Monsters within ${60 + l * 12} m show on your compass`, icon: "eye" }, bunny: { does: "Puts a spring in your step", say: l => `Jump ${8 + l * 2}% higher`, icon: "up" }, penguin: { does: "Keeps you moving", say: l => `Run ${4 + l}% faster`, icon: "run" }, duck: { does: "Teaches you to swim", say: l => `Swim ${20 + l * 5}% faster`, icon: "pearl" },
-  frog: { does: "Catches bugs with you", say: l => `${1 + Math.ceil(l / 2)} more credits a critter`, icon: "critter" }, capybara: { does: "Calms everything down", say: l => `Heals ${(0.6 + l * 0.15).toFixed(1)} a second out of a fight`, icon: "heart2" }, robot: { does: "Lends a hand", say: l => `${8 + l * 2}% chance to find double`, icon: "gear" }, slime: { does: "Soaks up hits", say: l => `Take ${5 + l}% less damage`, icon: "slime" }
+  frog: { does: "Catches bugs with you", say: l => `${1 + Math.ceil(l / 2)} more credits a critter`, icon: "critter" }, capybara: { does: "Calms everything down", say: l => `Heals ${(0.6 + l * 0.15).toFixed(1)} a second out of a fight`, icon: "heart2" }, robot: { does: "Lends a hand", say: l => `${8 + l * 2}% chance to find double`, icon: "gear" }, slime: { does: "Soaks up hits", say: l => `Take ${5 + l}% less damage`, icon: "slime" },
+  pug: { does: "Cheers you on", say: l => `${5 + l * 2}% more XP from everything`, icon: "star" }, pig: { does: "Makes a good meal last", say: l => `Food keeps working ${10 + l * 4}% longer`, icon: "food" }, sheep: { does: "Wraps you up in wool", say: l => `Fills your shield up to ${15 + l * 3} between fights`, icon: "shield" }, llama: { does: "Carries the heavy stuff", say: l => `${10 + l * 3}% more wood and stone`, icon: "wood" }
 };
+/** What people call them. */
+export const PALNAME = { bolt: "Bolt", dog: "Dog", dragon: "Baby dragon", cat: "Cat", fox: "Fox", owl: "Owl", bunny: "Bunny", penguin: "Penguin", duck: "Duck", frog: "Frog", capybara: "Capybara", robot: "Tin robot", slime: "Slime", pug: "Pug", pig: "Pig", sheep: "Sheep", llama: "Llama" };
 export const PAL_TOP = 10, FED_MS = 4 * 3600_000;
 export const palLevel = x => { const l = Math.min(PAL_TOP, 1 + Math.floor(Math.sqrt((x ?? 0) / 45))); return { l, have: (x ?? 0) - 45 * (l - 1) ** 2, need: l >= PAL_TOP ? 0 : 45 * (l * l - (l - 1) ** 2) }; };
 /** Hungry animals still help, at half strength. */

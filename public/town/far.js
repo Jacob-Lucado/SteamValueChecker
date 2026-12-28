@@ -46,15 +46,15 @@ export const rockAt = (x, y, z) => { let b = null, bd = 16; for (const [k, X, Z,
 export const FAR_FOOTING = { forge: 9.5, igloo: 5.5, lab: 8, pyramid: 17, observatory: 9, grandstand: 13, pitgarage: 10, tavern: 9, stuntramp: 5.5, gantry: 7.5, lavavent: 3.4, dish: 3, riftgate: 8, bigcannon: 2.6 };
 /** Furniture inside, like INSIDE in plan.js. */
 export const FAR_INSIDE = {
-  igloo: [["bed", -1.05, 0.95, 2, "#4da3ff", 0.1], ["rug", 0.6, 0, 1, "#8fd8ff", 0.11], ["floorlamp", 1.9, 1.3, 0, null, 0.1], ["stool", 1.6, -0.6, 1, "#e8413c", 0.1]],
-  lab: [["desk", -4.2, 1.9, 0, null, 1.0], ["gamechair", -4.2, 1.0, 2, "#ff7a2e", 1.0], ["desk", -1.6, 1.9, 0, null, 1.0], ["gamechair", -1.6, 1.0, 2, "#4da3ff", 1.0], ["bench_", 2.4, 1.9, 0, null, 1.0], ["bed", 4.4, 0.8, 2, "#ff7a2e", 1.0], ["fridge", 5, -1.9, 1, "#f2f4f8", 1.0]],
+  igloo: [["bed", -1.05, 0.95, 0, "#4da3ff", 0.1], ["rug", 0.6, 0, 1, "#8fd8ff", 0.11], ["floorlamp", 1.9, 1.3, 0, null, 0.1], ["stool", 1.6, -0.6, 1, "#e8413c", 0.1]],
+  lab: [["desk", -4.2, 1.9, 0, null, 1.0], ["gamechair", -4.2, 1.0, 2, "#ff7a2e", 1.0], ["desk", -1.6, 1.9, 0, null, 1.0], ["gamechair", -1.6, 1.0, 2, "#4da3ff", 1.0], ["bench_", 2.4, 1.9, 0, null, 1.0], ["bed", 4.4, 1.2, 0, "#ff7a2e", 1.0], ["fridge", 5, -1.9, 1, "#f2f4f8", 1.0]],
   bigtree: [["bed", -8.0, -3.4, 3, "#3fae5a", 8.26], ["rug", -6.4, -3, 1, "#e8a45a", 8.27], ["shelf_books", -5.2, -4.5, 2, null, 8.26]],
-  treepost: [["bed", 1.7, 2.1, 2, "#e8813c", 8.26], ["dining", -1.6, 1.8, 0, "#a8713f", 8.26], ["chair", -1.6, 0.8, 2, "#a8713f", 8.26], ["guitarstand", 0, 2.9, 0, "#e8a45a", 8.26]],
+  treepost: [["bed", 1.7, 1.9, 0, "#e8813c", 8.26], ["dining", -1.6, 1.8, 0, "#a8713f", 8.26], ["chair", -1.6, 0.8, 2, "#a8713f", 8.26], ["guitarstand", 0, 2.9, 0, "#e8a45a", 8.26]],
   tavern: [["piano", 5.0, 0.2, 1, null, 0.36], ["stool", -3.4, 1.3, 0, "#8c2437", 0.36], ["stool", -2.2, 1.3, 0, "#8c2437", 0.36], ["stool", -1.0, 1.3, 0, "#8c2437", 0.36], ["stool", 0.2, 1.3, 0, "#8c2437", 0.36], ["guitarstand", 5.2, -3.2, 1, "#c98a4e", 0.36]],
-  wreck: [["bed", 1.7, 6.3, 2, "#8c2437", 3.4], ["desk", -1.8, 7.7, 0, null, 3.4], ["barrel", -1.0, -4, 0, "#8a5e38", 0.1], ["crate", 0.9, -5, 0, "#c98a4e", 0.1]],
+  wreck: [["bed", 1.7, 6.5, 0, "#8c2437", 3.4], ["desk", -1.8, 7.7, 0, null, 3.4], ["barrel", -1.0, -4, 0, "#8a5e38", 0.1], ["crate", 0.9, -5, 0, "#c98a4e", 0.1]],
   pitgarage: [["bench_", 0, 3.9, 0, null, 0.16], ["sofa", 2.8, 4.0, 0, "#e8413c", 0.16], ["vending", 7.2, 0, 1, "#4da3ff", 0.16]],
   observatory: [["desk", -3.2, -2.6, 2.6, null, 0.45], ["armchair", 3.4, -2.4, 0.8, "#8a5cf0", 0.45], ["shelf_books", 0, 5.4, 0, null, 0.45], ["rug", 2.6, -1.8, 0.8, "#4d6bd8", 0.46]],
-  stilthut: [["bed", -2.2, 1.4, 2, "#25c2b0", 1.26], ["rug", 0.6, 0.4, 1, "#ff8a2b", 1.27], ["armchair", 2.4, 1.6, 0, "#ff8a2b", 1.26], ["plantpot", 2.8, -2, 0, null, 1.26], ["hammock", 0, -4.2, 0, null, 1.2]]
+  stilthut: [["bed", -2.2, 1.4, 0, "#25c2b0", 1.26], ["rug", 0.6, 0.4, 1, "#ff8a2b", 1.27], ["armchair", 2.4, 1.6, 0, "#ff8a2b", 1.26], ["plantpot", 2.8, -2, 0, null, 1.26], ["hammock", 0, -4.2, 0, null, 1.2]]
 };
 export const FAR_RIDES = [["buggy", 612, 34, "#e8413c"], ["buggy", 616, 38, "#4da3ff"], ["buggy", 608, 30, "#ffcf33"], ["buggy", 620, 42, "#7ccf3f"], ["gyro", 660, 56, "#ffcf33"], ["boat", 508, 470, "#8c2437"], ["boat", 560, 548, "#e2c49a"], ["boat", 92, 655, "#25c2b0"], ["boat", 146, 668, "#ff8a2b"], ["boat", -506, 454, "#8fd8ff"], ["boat", 474, -432, "#ff6a1a"], ["boat", -540, -112, "#3fae5a"], ["gyro", -452, -566, "#8fe3ff"], ["boat", -372, -482, "#eef4ff"], ["boat", 96, -512, "#8a5cf0"]];
 
