@@ -1,0 +1,9 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { makeBar, owns, SLOTS } from "../public/town/bar.js";
+import { makeAds, STARTERS } from "../src/ads.js";
+const B = { gear: { pick: 1, sword: 3, bow: 1, blaster: 2, moonblade: 4, fangs: 1, gatling: 1 }, items: { bandage: 3, potion: 1, torch: 9 } };
+test("the bar has eight slots and starts with a mix", () => { const b = makeBar(); b.sync(B, false); const v = b.view(B, false); assert.equal(v.length, SLOTS); assert.equal(v[0], "pick"); assert.ok(v.includes("bandage") && v.includes("rod")); assert.equal(new Set(v).size, 8); });
+test("putting something in a slot swaps, and used up things come back to their slot", () => { const b = makeBar(); b.sync(B, false); const [a, c] = b.at; b.put(c, 0); assert.equal(b.at[0], c); assert.equal(b.at[1], a); b.put("torch", 7); const none = { ...B, items: {} }; assert.equal(b.view(none, false)[7], null); assert.equal(b.view(B, false)[7], "torch"); const again = makeBar(b.save()); assert.deepEqual(again.at, b.at); assert.equal(again.sync(B, false), false); });
+test("new finds only take free slots", () => { const b = makeBar(); b.sync(B, false); const was = [...b.at]; b.sync({ ...B, gear: { ...B.gear, frostray: 5 } }, false); assert.deepEqual(b.at, was); b.drop(3); b.sync({ ...B, gear: { ...B.gear, frostray: 5, scatter: 5 } }, false); assert.equal(b.at[3], "scatter"); assert.equal(owns(B, "build", false), false); });
+test("deleted ads can come back", () => { const m = new Map(), ads = makeAds({ db: { getMeta: k => m.get(k) ?? null, setMeta: (k, v) => m.set(k, v) } }); ads.remove("bot"); assert.equal(ads.all().length, STARTERS.length - 1); assert.equal(ads.restore(), 1); assert.ok(ads.find("bot")); assert.ok(ads.save({ kind: "card", title: "Hi", url: "example.com", places: ["town"] }).ad.url.startsWith("https://")); });

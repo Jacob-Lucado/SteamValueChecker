@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.391", date: "2026-12-27", title: "Hometown: a real backpack", items: [
+        "**Eight slots on your bar, and you pick what goes in them.** Press Tab for your backpack, then drag anything onto the bar, or point at it and press 1 to 8",
+        "Drag slots around to swap them, or drag one off to put it away. Double-click anything to hold it right now",
+        "Every weapon, tool, potion and gadget has a big picture, its damage, what it does and its upgrade, all in one place",
+        "Staff can add, edit and delete ads from inside the game, with links you can click, and see how each one's doing"
+    ] },
     { version: "2026.12.390", date: "2026-12-27", title: "Hometown: building, all new", items: [
         "**Ten ready-made homes you can walk around in,** furnished: a cottage, a two-story house, an inn, a glass villa with a pool, log cabins, a castle, a wizard's tower and more. Pick one, point, click",
         "**Drag out a room** and it comes with walls, a floor, windows and a door. **Point at it with the Roof tool** and the right roof snaps on. Village, stone, modern, log and castle looks all fit together",

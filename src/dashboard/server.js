@@ -1970,6 +1970,8 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             // Link checkers (Discord's developer portal among them) ask with HEAD first. Answer it like a GET; Node drops the body.
             if (req.method === "HEAD") req.method = "GET";
             const url = new URL(req.url, origin);
+            // The staff panel's own way to the same pictures, so an ad blocker doesn't empty it.
+            if (url.pathname.startsWith("/town/pic/")) url.pathname = `/ads/${url.pathname.slice(10)}`; else if (url.pathname === "/api/admin/pics/upload") url.pathname = "/api/admin/ads/upload";
             const key = `${req.method} ${url.pathname}`;
             // the hotel's paths, as the Activity asks for them (Discord puts its root at /activity) or directly
             if (url.pathname.startsWith("/activity/") && hotel.wanted(url.pathname.slice(9), true)) { const inner = new URL(url.pathname.slice(9) + url.search, origin); if (await hotel.proxy(req, res, inner, true)) return; }

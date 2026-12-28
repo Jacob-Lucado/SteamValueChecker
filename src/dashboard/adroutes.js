@@ -10,7 +10,7 @@ export function createAdRoutes({ ads, dir, session, softSession, isOwner, isSupp
     const owner = req => { if (!isOwner(session(req))) throw new HttpError(403, "Only the bot owner can see this."); }, path = f => join(dir, f), hits = limiter({ windowMs: 60_000, max: 60 });
     const none = req => { const s = softSession(req); return Boolean(ads.rules().supporters && s?.userId && isSupporter(s.userId) && !isOwner(s)); };
     const desk = () => ({ rules: ads.rules(), places: PLACES, ads: ads.all().map(a => ({ ...a, open: ads.open(a, null), stats: ads.total(a.id), by: ads.byPlace(a.id) })), days: ads.report(30) }), done = r => { if (r?.error) throw new HttpError(400, r.error); return desk(); };
-    const drop = v => { const f = /^\/ads\/m\/([a-f0-9]{24}\.[a-z0-9]{2,4})$/.exec(v ?? "")?.[1]; if (f && !ads.all().some(a => a.image === v || a.video === v)) try { unlinkSync(path(f)); } catch { /* gone already */ } };
+    const drop = ads.sweep = v => { const f = /^\/ads\/m\/([a-f0-9]{24}\.[a-z0-9]{2,4})$/.exec(v ?? "")?.[1]; if (f && !ads.all().some(a => a.image === v || a.video === v)) try { unlinkSync(path(f)); } catch { /* gone already */ } };
     return {
         routes: {
             "GET /api/ads": async (req, _b, url) => { const at = url.searchParams.get("at"); if (!PLACES[at]) throw new HttpError(400, "Bad request."); if (none(req)) return { off: true }; const g = ads.rules().google; return { ...ads.pace(), ads: ads.at(at), ...(at === "site" && g.on && g.slot ? { google: { client: g.client, slot: g.slot } } : {}) }; },
