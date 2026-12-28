@@ -42,6 +42,8 @@ function roadMap() {
 }
 /** Notes where a tunnel or a dug hole breaks through the ground, so the grass and dirt over it aren't drawn. */
 export function openGround(list) { for (const c of list ?? allChunks()) for (let j = 0; j < 17; j++) for (let i = 0; i < 17; i++) { const x = c.x * 16 + i, z = c.z * 16 + j; const O = I.half; if (x < -O || z < -O || x >= O || z >= O) continue; const h = height(x, z); if (h < c.y * 16 - 1.5 || h > c.y * 16 + 17.5) continue; tex.cd[(z + O) * O * 2 + x + O] = Math.round((cAt(x, h, z) / 1.5 * 0.5 + 0.5) * 255); } tex.cut.needsUpdate = true; }
+/** Keeps the grass off a square meter, or lets it grow back. The ground itself stays where it is. */
+export function mow(cells, on) { const O = I.half; for (const [x, z] of cells) { const i = (Math.floor(z) + O) * O * 2 + Math.floor(x) + O; if (i < 0 || i >= tex.cd.length) continue; if (on && tex.cd[i] > 158) tex.cd[i] = 158; else if (!on && tex.cd[i] === 158) tex.cd[i] = 255; } tex.cut.needsUpdate = true; }
 openGround.at = (x, z) => tex.cd[Math.min(I.half * 2 - 1, Math.max(0, Math.round(z) + I.half)) * I.half * 2 + Math.min(I.half * 2 - 1, Math.max(0, Math.round(x) + I.half))] < 165;
 export const kindAt = (x, z, plane) => tex.kinds[plane * I.half * I.half + Math.min(I.half - 1, Math.max(0, Math.round((z + I.half) / 2))) * I.half + Math.min(I.half - 1, Math.max(0, Math.round((x + I.half) / 2)))] / 255;
 const READ = `uniform sampler2D mA; uniform sampler2D mB; uniform sampler2D mC; uniform highp sampler2D mH; uniform sampler2D mCut; uniform sampler2D mRoad; vec4 roadAt(vec2 w){ return texture2D(mRoad, (w + ${I.half}.5) / ${I.half * 2}.); } float openAt(vec2 w){ return texture2D(mCut, (w + ${I.half}.5) / ${I.half * 2}.).r; }

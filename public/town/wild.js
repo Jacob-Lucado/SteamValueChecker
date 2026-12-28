@@ -25,7 +25,7 @@ export const WILDS = {
   duskfang: W("Duskfang", "shade", 190, 24, 8.4, "angry", 0.4, "#4a3a8a", "#f2f0ff", { legs: ["w_wolfleg", 0.18, 0.72, -0.24, 0.5], tall: 1.5, wide: 0.7, big: true, night: true, ride: 14, jobs: { hides: 3 }, move: "Night howl", say: "Wears the night sky round its neck." }),
   magmole: W("Magmole", "fire", 130, 16, 3.6, "angry", 0.7, "#5a4550", "#c8f0ff", { way: "waddle", tall: 0.65, wide: 0.5, jobs: { mine: 3, heat: 1 }, move: "Eruption", say: "Digs through rock like it's cake." }),
   clampet: W("Clampet", "water", 100, 12, 3, "calm", 1, "#ff6a5a", "#5a8aff", { way: "scuttle", tall: 0.75, wide: 0.55, jobs: { water: 1, mine: 1 }, move: "Double pinch", say: "Changes shells when it's in a new mood." }),
-  cloudray: W("Cloudray", "wind", 170, 18, 6.5, "shy", 0.3, "#9fc4ff", "#ffb0a0", { way: "float", wing: ["w_raywing", 0.55, 1.2, -0.05], tall: 1.7, wide: 1.1, big: true, ride: 15, fly: true, jobs: { water: 3 }, move: "Thunderhead", say: "Rains when it's sad. Swims through the sky the rest of the time." }),
+  cloudray: W("Cloudray", "wind", 170, 18, 6.5, "shy", 0.3, "#9fc4ff", "#ffb0a0", { way: "float", wing: ["w_raywing", 0.55, 1.2, -0.05], tall: 1.7, wide: 1.1, big: true, ride: 15, fly: true, sea: true, jobs: { water: 3 }, move: "Thunderhead", say: "Rains when it's sad. Swims through the sky the rest of the time." }),
   bramblecub: W("Bramblecub", "leaf", 90, 12, 4.6, "calm", 1, "#a8683f", "#f0e0c8", { legs: ["w_paw", 0.13, 0.24, -0.12, 0.22], tall: 0.95, wide: 0.48, jobs: { pick: 1, herbs: 1 }, move: "Berry barrage", say: "Grows its own snacks. Won't share, but doesn't notice if you take one." }),
   finnick: W("Finnick", "water", 80, 11, 4.2, "shy", 0.9, "#8fb8d8", "#ffb8d0", { way: "waddle", tall: 1, wide: 0.5, jobs: { water: 1, gems: 1 }, move: "Ice breaker", say: "The horn's for poking holes in the ice, and now and then for poking you." }),
   fizzbee: W("Fizzbee", "spark", 60, 11, 5.6, "calm", 0.95, "#ffc93a", "#7ae0c0", { way: "float", wing: ["w_beewing", 0.1, 0.76, 0.06], tall: 1, wide: 0.45, jobs: { pick: 2 }, move: "Buzz bolt", say: "The hum is really about two hundred volts." }),
@@ -45,7 +45,7 @@ export const HOMES = [
   ["pebblor", 4, 290, 200, 30, 4, 9], ["thornboar", 3, 340, 250, 26, 6, 11], ["pebblor", 3, -350, 110, 26, 5, 10], ["mossback", 2, -300, 40, 34, 9, 14], ["mossback", 2, 130, -120, 34, 8, 13], ["duskfang", 2, 90, -170, 36, 10, 16], ["duskfang", 2, -300, 170, 36, 11, 17],
   ["clampet", 4, -60, 356, 26, 2, 6], ["clampet", 4, 70, 640, 24, 6, 12], ["emberkit", 4, 560, -470, 34, 7, 13], ["magmole", 4, 620, -520, 34, 10, 16], ["emberkit", 3, 330, 175, 24, 4, 8], ["snowbun", 4, -440, -600, 36, 8, 14], ["mossback", 2, -650, -170, 34, 13, 19],
   ["bramblecub", 4, -40, 80, 30, 2, 6], ["bramblecub", 3, -640, -190, 32, 10, 15], ["finnick", 4, -430, -610, 34, 8, 14], ["fizzbee", 4, -210, 130, 34, 3, 8], ["fizzbee", 3, -270, -70, 30, 5, 10], ["quillow", 3, 320, 225, 30, 5, 10], ["quillow", 3, -370, 80, 28, 6, 11], ["hootle", 4, -260, -95, 34, 5, 11], ["hootle", 3, 120, 150, 30, 4, 9], ["lanternix", 3, 230, -220, 32, 8, 14], ["frostmane", 2, -470, -590, 38, 16, 23], ["emberdrake", 1, 580, -500, 40, 26, 32],
-  ["voltoad", 4, -620, -120, 34, 9, 15], ["cloudray", 2, 60, -650, 34, 15, 22], ["cloudray", 2, 590, 520, 34, 14, 20], ["thornboar", 3, 560, 500, 28, 11, 16], ["solstag", 1, -36, -225, 40, 20, 25]
+  ["voltoad", 4, -620, -120, 34, 9, 15], ["cloudray", 3, 8, -598, 40, 15, 22], ["cloudray", 3, 668, 548, 42, 14, 20], ["cloudray", 2, 138, 738, 40, 13, 19], ["thornboar", 3, 560, 500, 28, 11, 16], ["solstag", 1, -36, -225, 40, 20, 25]
 ];
 export const TOP = 40, TEAM = 5, BOX = 80, REST_MS = 90_000;
 /** xp to get from one level to the next. */
@@ -101,7 +101,7 @@ export const NESTS = [["sproutle", 57.3, 107], ["sproutle", -130.3, 95.7], ["pud
 
 // ---------- alphas ----------
 /** The big ones. One of each, always in the same place: [kind, level, x, z]. */
-export const ALPHAS = [["thornboar", 14, -84, 64], ["voltoad", 17, 224, -190], ["mossback", 20, -300, 50], ["clampet", 21, 60, 660], ["pebblor", 23, 304, 212], ["duskfang", 26, 90, -170], ["magmole", 28, 590, -508], ["frostmane", 31, -450, -585], ["cloudray", 34, 583, 520]];
+export const ALPHAS = [["thornboar", 14, -84, 64], ["voltoad", 17, 224, -190], ["mossback", 20, -300, 50], ["clampet", 21, 60, 660], ["pebblor", 23, 304, 212], ["duskfang", 26, 90, -170], ["magmole", 28, 590, -508], ["frostmane", 31, -450, -585], ["cloudray", 34, 672, 520]];
 export const ALPHA = { hp: 4, dmg: 1.45, size: 1.8, back: 15 * 60_000 };
 
 // ---------- rangers and duels ----------

@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.390", date: "2026-12-27", title: "Hometown: building, all new", items: [
+        "**Ten ready-made homes you can walk around in,** furnished: a cottage, a two-story house, an inn, a glass villa with a pool, log cabins, a castle, a wizard's tower and more. Pick one, point, click",
+        "**Drag out a room** and it comes with walls, a floor, windows and a door. **Point at it with the Roof tool** and the right roof snaps on. Village, stone, modern, log and castle looks all fit together",
+        "**One catalog for everything,** with a picture of all 1,100 pieces and a search box: walls, roofs, furniture, farm buildings, castle parts, cars, camping gear, spooky things and blocks",
+        "**Click a door onto a wall** and it swaps in. Paint, move, copy, remove and undo all work on every piece, and your last nine picks sit on the number keys",
+        "Doors open as you walk up, rooms have their own light, and grass stays out of the house",
+        "Keep a copy of your whole place and put it back any time. Bolt builds the new homes too",
+        "Furniture pays back everything it cost when you put it away. Walls, floors and roofs are free",
+        "Cloudrays hang out over the sea now"
+    ] },
     { version: "2026.12.389", date: "2026-12-27", title: "Hometown: Bolt the builder, profiles and home radios", items: [
         "**Meet Bolt,** a robot who builds what you tell him to. Say \"Bolt, build a blue cottage with a black roof and a pool\" and watch him put it up on your land. He also fetches wood and stone, looks after your garden, stays, follows and dances",
         "**Pets are Companions now.** The wardrobe shows each one next to you and says what they're good at, now and at level 10. New ones: a pug, a pig, a sheep and a llama",

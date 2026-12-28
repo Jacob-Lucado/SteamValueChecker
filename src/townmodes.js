@@ -1,6 +1,7 @@
 // What people do together in Hometown: storm runs with stand-in players, races, island levels, daily goals, courier
 // jobs, events for the whole island, and furniture for homesteads. town.js runs the room and calls in here.
 import { setKits } from "../public/town/kits.js";
+import * as K from "../public/town/homekit.js";
 import { across, spotOn, along, shipFor, SKY } from "../public/town/skylist.js";
 import { readFileSync } from "node:fs";
 import { I, height, homeOf, homeAt, placeAt } from "../public/town/land.js";
@@ -193,6 +194,19 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
         const slot = plotOf(T, p.id), D = W.DECOR[d.k], x = Number(d.x), y = Number(d.y), z = Number(d.z), q = Number(d.q); if (slot === null) return send(p, { t: "toast", text: "Claim a homestead first. Walk up to any green sign." }); if (!D || ![x, y, z, q].every(Number.isFinite) || q < 0 || q > 3 || x < 0 || z < 0 || x > I.homeSize || z > I.homeSize || y < -19 || y > 24) return;
         const L = decorOf(T.plots[slot]); if (L.length >= W.DECOR_MAX) return send(p, { t: "toast", text: `That's ${W.DECOR_MAX} pieces, a full house.` }); const have = Number(db.getMeta(`towncr:${p.id}`)) || 0; if (have < D[1]) return send(p, { t: "toast", text: `That costs ${D[1]} credits.` }); const it = [d.k, r1(x), r1(y), r1(z), Math.floor(q), /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : D[2]]; L.push(it); T.dirty = true; send(p, { t: "paid", credits: addCredits(p.id, -D[1]) }); emit(T, { e: "decor", slot, list: L }); count(T, p, "decor");
     }
+    /** Puts pieces down and takes pieces away, all in one go. Moving something costs nothing, and taking it away pays back what it cost. */
+    const pieceKey = q => `${q[0]}|${q[1]}|${q[2]}|${q[3]}|${q[4]}`, r2 = v => Math.round(v * 100) / 100;
+    function build(T, p, d) {
+        const slot = plotOf(T, p.id); if (slot === null) return send(p, { t: "toast", text: "Claim a homestead first. Walk up to any green sign." }); const L = decorOf(T.plots[slot]), at = new Map(L.map(q => [pieceKey(q), q])), size = I.homeSize, free = d.home && Object.hasOwn(K.HOMES, String(d.home)), del = [], add = [], back = new Map();
+        for (const k of (Array.isArray(d.del) ? d.del : []).slice(0, 900)) { const q = at.get(String(k)); if (!q) continue; at.delete(String(k)); del.push(String(k)); if (!q[6]) back.set(q[0], (back.get(q[0]) ?? 0) + 1); }
+        let cost = 0; for (const [k, c] of back) cost -= K.priceOf(k) * c;
+        for (const q of (Array.isArray(d.add) ? d.add : []).slice(0, 900)) {
+            if (!Array.isArray(q) || typeof q[0] !== "string" || !K.okPiece(q[0])) continue; const [x, y, z] = [r2(Number(q[1])), r2(Number(q[2])), r2(Number(q[3]))], t = Number(q[4]); if (![x, y, z, t].every(Number.isFinite) || t < 0 || t > 3 || x < -0.6 || z < -0.6 || x > size + 0.6 || z > size + 0.6 || y < -19 || y > 26) continue;
+            const it = [q[0], x, y, z, Math.floor(t), /^#[0-9a-f]{6}$/i.test(q[5] ?? "") ? q[5].toLowerCase() : null]; if (free || q[6]) it.push(1); const key = pieceKey(it); if (at.has(key)) continue; if (at.size >= K.PIECES_MAX) { send(p, { t: "toast", text: `That's ${K.PIECES_MAX} pieces, a full homestead.` }); break; } at.set(key, it); add.push(it); if (!it[6]) cost += K.priceOf(it[0]);
+        }
+        if (cost > 0 && (Number(db.getMeta(`towncr:${p.id}`)) || 0) < cost) { send(p, { t: "toast", text: `That costs ${cost} credits. Walls, floors and roofs are free, furniture isn't.` }); return send(p, { t: "decorall", slot, list: L }); }
+        if (!add.length && !del.length) return; T.plots[slot].decor = [...at.values()]; T.dirty = true; if (cost) send(p, { t: "paid", credits: addCredits(p.id, -cost) }); emit(T, { e: "pieces", slot, add, del, by: p.id }); if (add.length) count(T, p, "decor");
+    }
     function unfurnish(T, p, i) { const slot = plotOf(T, p.id); if (slot === null) return; const L = decorOf(T.plots[slot]), it = L[i]; if (!it) return; L.splice(i, 1); T.dirty = true; send(p, { t: "paid", credits: addCredits(p.id, Math.floor((W.DECOR[it[0]]?.[1] ?? 0) / 2)) }); emit(T, { e: "decor", slot, list: L }); }
     function like(T, p, slot) { const P = T.plots[slot], me = person(T, p.id), day = today(); if (!P || P.owner === p.id) return; const [x, z] = I.homes[slot]; if (Math.hypot(p.x - x, p.z - z) > 24) return; if (me.liked?.day !== day) me.liked = { day, who: [] }; if (me.liked.who.includes(P.owner)) return send(p, { t: "toast", text: "You already liked this one today." }); if (me.liked.who.length >= 10) return; me.liked.who.push(P.owner); P.likes = (P.likes ?? 0) + 1; T.dirty = true; emit(T, { e: "liked", slot, n: P.likes, id: p.id }); count(T, p, "visits"); const o = T.players.get(P.owner), c = addCredits(P.owner, 3); if (o) { send(o, { t: "paid", credits: c }); send(o, { t: "toast", text: `${p.name} likes your place. That's 3 credits.` }); addXp(T, o, 15); } }
 
@@ -206,7 +220,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
             case "rock": { const E = T.event, i = Number(d.i), q = E?.rocks?.[i]; if (E?.k !== "meteor" || !q || !(E.hp[i] > 0) || now < q[3] || now - (p.lChop ?? 0) < 330 || Math.hypot(q[1] - p.x, q[2] - p.z) > 7) return true; p.lChop = now; E.hp[i]--; const last = E.hp[i] <= 0; emit(T, { e: "rockhit", i, last, id: p.id }); give(T, p, last ? { crystal: 4, gold: 1 + Math.floor(Math.random() * 2) } : { crystal: 1, stone: 2 }); joined(T, p); if (last) addXp(T, p, 20); return true; }
             case "tag": { const E = T.event, i = Number(d.i), q = E?.spots?.[i]; if (E?.k !== "hide" || !q || E.found.has(i) || Math.hypot(q[2] - p.x, q[3] - p.z) > 5) return true; E.found.add(i); const left = E.spots.length - E.found.size; give(T, p, { gold: 1 }, null, { credits: addCredits(p.id, left ? 5 : 20) }); joined(T, p); count(T, p, "tags"); addXp(T, p, left ? 20 : 60); emit(T, { e: "tagged", i, id: p.id, name: p.name, who: q[5], k: q[1], left }); return true; }
             case "supply": { const E = T.event; if (E?.k !== "drop" || now < E.land || E.got.includes(p.id) || Math.hypot(E.x - p.x, E.z - p.z) > 6) return true; const n = E.got.push(p.id), first = n === 1; give(T, p, first ? { iron: 25, crystal: 12, gold: 5, bomb: 3, potion: 3 } : { iron: 10, crystal: 4, gold: 1, bandage: 3 }, null, { credits: addCredits(p.id, first ? 40 : 12) }); joined(T, p); addXp(T, p, first ? 90 : 35); emit(T, { e: "supplied", id: p.id, name: p.name, first, n }); return true; }
-            case "furnish": furnish(T, p, d); return true; case "unfurnish": unfurnish(T, p, Number(d.i)); return true; case "like": like(T, p, Number(d.slot)); return true;
+            case "furnish": furnish(T, p, d); return true; case "unfurnish": unfurnish(T, p, Number(d.i)); return true; case "pieces": build(T, p, d); return true; case "like": like(T, p, Number(d.slot)); return true;
             case "rail": if (now - (p.lRail ?? 0) > 1500 && now - p.hurt > 4000 && !p.run) { p.lRail = now; p.lastIn = 0; } return true;
             case "boards": send(p, { t: "boards", ...boards(T, p) }); return true;
         }

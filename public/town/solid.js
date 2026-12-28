@@ -16,6 +16,8 @@ export function addBuilding(c, x, y, z, q = 0, s = 1) {
 }
 /** Takes something out of the way for good. */
 export const gone = o => { o.x0 = o.z0 = 1e9; o.x1 = o.z1 = -1e9; };
+/** Takes something out completely, for things that come and go a lot. */
+export function dropSolid(o) { for (let i = Math.floor(o.x0 / CELL); i <= Math.floor(o.x1 / CELL); i++) for (let j = Math.floor(o.z0 / CELL); j <= Math.floor(o.z1 / CELL); j++) { const L = grid.get(i * 4096 + j), k = L?.indexOf(o) ?? -1; if (k >= 0) L.splice(k, 1); } gone(o); }
 const near = (x, z) => grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) ?? [];
 function* around(x, z, r) { const seen = new Set(); for (const i of new Set([Math.floor((x - r) / CELL), Math.floor((x + r) / CELL)])) for (const j of new Set([Math.floor((z - r) / CELL), Math.floor((z + r) / CELL)])) for (const o of grid.get(i * 4096 + j) ?? []) if (!seen.has(o)) { seen.add(o); yield o; } }
 const S = () => I.homeSize; let hk = -1, hx = 0, hz = 0;
