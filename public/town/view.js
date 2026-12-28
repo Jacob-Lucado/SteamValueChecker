@@ -15,6 +15,8 @@ import { lin } from "./ground.js";
 import { loadFolk } from "./folk.js";
 import { geo } from "/activity/stickart.js";
 import { BUILT, FOOTING } from "./plan.js";
+import { loadMotion } from "./motion.js";
+import { loadBeasts } from "./beasts.js";
 import { NESTS } from "./wild.js";
 const { min, max, sin, cos, PI } = Math, mix = (a, b, k) => a + (b - a) * k, ease = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 /** The colors of a day: hour, sky top, middle, horizon, sun, how strong, fog, everything's tint. */
@@ -23,7 +25,7 @@ const DAY = [[0, "#0a1244", "#1b2f7e", "#3a55a8", "#a9c4ff", 1.5, "#2b3f86", 1],
 const EYES = (() => { const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], mul = (a, b) => a.map((_, i) => [0, 1, 2].reduce((s, k) => s + a[Math.floor(i / 3) * 3 + k] * b[k * 3 + i % 3], 0)), fix = (sim, shift) => mul(shift, I3.map((v, i) => v - sim[i])).map((v, i) => v + I3[i]), rg = [0, 0, 0, 0.7, 1, 0, 0.7, 0, 1], by = [1, 0, 0.7, 0, 1, 0.7, 0, 0, 0]; return { red: fix([0.567, 0.433, 0, 0.558, 0.442, 0, 0, 0.242, 0.758], rg), green: fix([0.625, 0.375, 0, 0.7, 0.3, 0, 0, 0.3, 0.7], rg), blue: fix([0.95, 0.05, 0, 0, 0.433, 0.567, 0, 0.475, 0.525], by) }; })();
 export async function loadIsland(tick = () => {}) {
   let n = 0; const step = async (p, what) => { const r = await p; tick(++n / 7, what); return r; }, get = (u, how) => fetch("/town/world/" + u, { cache: "no-cache" }).then(r => (r.ok ? r[how]() : Promise.reject(new Error(u + " " + r.status))));
-  const [json, h, k, t, walls] = await Promise.all([step(get("island.json", "json")), step(get("height.bin", "arrayBuffer")), step(get("ground.bin", "arrayBuffer")), step(get("things.bin", "arrayBuffer")), step(get("walls.json", "json")), step(loadPlaces()), step(loadFolk())]);
+  const [json, h, k, t, walls] = await Promise.all([step(get("island.json", "json")), step(get("height.bin", "arrayBuffer")), step(get("ground.bin", "arrayBuffer")), step(get("things.bin", "arrayBuffer")), step(get("walls.json", "json")), step(loadPlaces()), step(Promise.all([loadFolk(), loadMotion(), loadBeasts()]))]);
   return { json, h: new Uint8Array(h), k: new Uint8Array(k), t: new Uint8Array(t), walls };
 }
 export function makeView(canvas, D, { digs = [], phone = false, now = Date.now(), opts: o = {} }) {

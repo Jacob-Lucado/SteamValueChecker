@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.385", date: "2026-12-27", title: "Hometown: real movement, a living sea and a proper downtown", items: [
+        "**Everybody moves better:** walking, running, rolling, sliding, swimming, sword swings, chopping, reloading, eating, throwing and more now use motion recorded from real people",
+        "**17 new emotes,** from Shadow box and Sword practice to Take a call, Zombie and Lean",
+        "**Life in the ocean:** whales that come up to breathe, dolphins that jump, sharks, manta rays and bright fish by the reefs. They're there to enjoy",
+        "**Six new monsters:** bog hoppers, gnaw rats, hissers, weavers, buzzwings and the Broodmother, a giant spider under the Glowcap Grove",
+        "**Neon Heights is a real downtown now,** with brick hotels, record shops and lofts between the towers",
+        "Husks on the other side shuffle like they should"
+    ] },
     { version: "2026.12.384", date: "2026-12-27", title: "Hometown: weapon rarities and a bigger arsenal", items: [
         "**Six rarities that matter:** Common, Uncommon (+25% damage), Rare (+55%), Epic (+95%), Legendary (+145%) and Mythic (+210%). What you already own kept its rank or went up",
         "**Every gun has a new look,** in the color of its rarity",

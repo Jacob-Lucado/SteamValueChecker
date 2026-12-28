@@ -102,6 +102,7 @@ export const QUESTS = [
     { id: "ranger1", npc: "tully", title: "Beat a ranger in a duel", goal: 1, stat: "rangers", pay: 80 },
     { id: "ranger4", npc: "tully", title: "Beat 4 different rangers", goal: 4, stat: "rangers", pay: 300 },
     { id: "ranger8", npc: "tully", title: "Beat all 8 rangers", goal: 8, stat: "rangers", pay: 1500 },
+    { id: "brood1", npc: "moss", title: "Beat the Broodmother under the Glowcap Grove", goal: 1, stat: "brood", pay: 300 },
     { id: "rare1", npc: "pip", title: "Own something Rare or better", goal: 3, stat: "toprarity", pay: 80 },
     { id: "legend1", npc: "pip", title: "Own something Legendary", goal: 5, stat: "toprarity", pay: 400 },
     { id: "mythic1", npc: "pip", title: "Own something Mythic", goal: 6, stat: "toprarity", pay: 1000 },
