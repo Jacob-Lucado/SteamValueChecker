@@ -14,7 +14,7 @@ export function stormAt(s, now) {
 }
 export const BOTS = ["Sir Naps", "Waffles", "Doc Pickle", "Bram", "Tilly", "Mister Mango", "Zuzu", "Crumbs", "Old Pete", "Pogo", "Marzipan", "Gus", "Lady Fern", "Bandit", "Noodle", "Clover", "Hux", "Peaches", "Turnip", "Dottie"];
 /** What can lie on the ground in a storm run: [thing, how likely]. */
-export const LOOT = [["blaster", 9], ["scatter", 8], ["bow", 6], ["longshot", 4], ["sword", 6], ["boomer", 1.6], ["bandage", 9], ["potion", 8], ["bomb", 5], ["wood", 7], ["stone", 6], ["iron", 4]];
+export const LOOT = [["blaster", 9], ["scatter", 8], ["bow", 6], ["longshot", 4], ["sword", 5], ["boomer", 1.6], ["sidekick", 7], ["pepper", 5], ["stinger", 5], ["thumper", 2], ["buzzer", 7], ["marksman", 4], ["gatling", 1.6], ["arccoil", 2], ["fangs", 3], ["hammer", 3], ["moonblade", 2], ["crossbow", 3], ["medkit", 2], ["bigshield", 2.4], ["rocket", 4], ["bandage", 9], ["potion", 8], ["bomb", 5], ["wood", 7], ["stone", 6], ["iron", 4]];
 
 // ---------- races ----------
 const line = p => p.reduce((n, q, i) => n + (i ? hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1], (q[2] ?? 0) - (p[i - 1][2] ?? 0)) : 0), 0);

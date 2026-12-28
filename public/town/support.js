@@ -1,16 +1,16 @@
 // What holds a fort up. A piece stands if it touches the ground, or touches something that stands. The server and the browser both ask here.
-import { RISE } from "./gear.js";
+import { RISE, EDGE, SLOPE } from "./gear.js";
 const memo = new WeakMap();
 /** Where a piece can join another one: its edges, and for walls the two upright ones. */
 export function joins(q) {
   let L = memo.get(q); if (L) return L; const { x, y, z, r, k } = q, h = (x_, z_, l) => `h${x_},${z_},${l}`, v = (x_, z_, l) => `v${x_},${z_},${l}`, up = (x_, z_) => `u${x_},${z_},${y}`, side = (n, l) => [h(x, z, l), v(x, z, l), h(x, z + 1, l), v(x + 1, z, l)][n & 3];
-  if (["wall", "door", "window", "low"].includes(k)) { L = [side(r, y), ...(k === "low" ? [] : [side(r, y + 1)]), ...[[up(x, z), up(x + 1, z)], [up(x, z), up(x, z + 1)], [up(x, z + 1), up(x + 1, z + 1)], [up(x + 1, z), up(x + 1, z + 1)]][r & 3]]; }
-  else if (k === "ramp") L = [0, 1, 2, 3].map(n => side(n, y)).concat(side(r, y + 1)); else L = [0, 1, 2, 3].map(n => side(n, y));
+  if (EDGE.has(k)) { L = [side(r, y), ...(k === "low" || k === "fence" ? [] : [side(r, y + 1)]), ...[[up(x, z), up(x + 1, z)], [up(x, z), up(x, z + 1)], [up(x, z + 1), up(x + 1, z + 1)], [up(x + 1, z), up(x + 1, z + 1)]][r & 3]]; }
+  else if (SLOPE.has(k)) L = [0, 1, 2, 3].map(n => side(n, y)).concat(side(r, y + 1)); else if (k === "pillar") L = [0, 1, 2, 3].flatMap(n => [side(n, y), side(n, y + 1)]); else L = [0, 1, 2, 3].map(n => side(n, y));
   memo.set(q, L); return L;
 }
 /** Is it resting on the ground (or a rooftop, or a road)? floor(x, z, y): the highest thing to stand on near y. */
 export function grounded(q, floor) {
-  const x = q.x * 4, z = q.z * 4, y = q.y * RISE, P = ["wall", "door", "window", "low"].includes(q.k) ? [[[0.4, 0], [2, 0], [3.6, 0]], [[0, 0.4], [0, 2], [0, 3.6]], [[0.4, 4], [2, 4], [3.6, 4]], [[4, 0.4], [4, 2], [4, 3.6]]][q.r & 3] : q.k === "ramp" ? [[[0.5, 3.8], [2, 3.8], [3.5, 3.8]], [[3.8, 0.5], [3.8, 2], [3.8, 3.5]], [[0.5, 0.2], [2, 0.2], [3.5, 0.2]], [[0.2, 0.5], [0.2, 2], [0.2, 3.5]]][q.r & 3].concat([[2, 2]]) : [[0.3, 0.3], [2, 0.3], [3.7, 0.3], [0.3, 2], [2, 2], [3.7, 2], [0.3, 3.7], [2, 3.7], [3.7, 3.7]];
+  const x = q.x * 4, z = q.z * 4, y = q.y * RISE, P = EDGE.has(q.k) ? [[[0.4, 0], [2, 0], [3.6, 0]], [[0, 0.4], [0, 2], [0, 3.6]], [[0.4, 4], [2, 4], [3.6, 4]], [[4, 0.4], [4, 2], [4, 3.6]]][q.r & 3] : SLOPE.has(q.k) ? [[[0.5, 3.8], [2, 3.8], [3.5, 3.8]], [[3.8, 0.5], [3.8, 2], [3.8, 3.5]], [[0.5, 0.2], [2, 0.2], [3.5, 0.2]], [[0.2, 0.5], [0.2, 2], [0.2, 3.5]]][q.r & 3].concat([[2, 2]]) : [[0.3, 0.3], [2, 0.3], [3.7, 0.3], [0.3, 2], [2, 2], [3.7, 2], [0.3, 3.7], [2, 3.7], [3.7, 3.7]];
   return P.some(([a, b]) => floor(x + a, z + b, y + 0.6) >= y - 1.1);
 }
 /** Everything that's lost its footing: the keys, nearest to the break first. */

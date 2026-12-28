@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.384", date: "2026-12-27", title: "Hometown: weapon rarities and a bigger arsenal", items: [
+        "**Six rarities that matter:** Common, Uncommon (+25% damage), Rare (+55%), Epic (+95%), Legendary (+145%) and Mythic (+210%). What you already own kept its rank or went up",
+        "**Every gun has a new look,** in the color of its rarity",
+        "**Thirteen new weapons:** Sidekick, Pepperbox, Buzzer, Stinger, Marksman, Gatling, Thumper, Frost ray, Arc coil, Slingshot, Twin fangs, Warhammer and Moonblade",
+        "**Find them:** chests, buried treasure, alphas and bosses can drop a weapon, and tougher ones give better odds",
+        "**New supplies:** med kit, big shield, freeze bomb, fire flask, sky rocket, trail bar, treasure map, training whistle and egg warmer",
+        "**Eight new fort pieces:** archway, fence, stairs, platform, pillar, spire, spikes and a jump pad",
+        "**On your homestead:** six new shapes and five new materials, including gold, obsidian and lava"
+    ] },
     { version: "2026.12.383", date: "2026-12-27", title: "Hometown: every wildling has a skill", items: [
         "**World skills:** whoever's out with you helps in their own way. Lanternix lights up the dark, Puddlepup smells buried treasure, Fizzbee makes you faster, Hootle spots nests, and so on for all 23",
         "**Buried treasure:** 16 spots around the island at a time, marked on the map. Dig them up for credits, crystals, bubbles, and now and then an egg",

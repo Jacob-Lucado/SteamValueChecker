@@ -5,7 +5,7 @@ import { makeDuels } from "./townduel.js";
 import { makeSwaps } from "./townswap.js";
 const { hypot, max, min, random, round, ceil } = Math;
 
-export function makeWild({ emit, send, person, give, bagOf, bagView, progress, plain, plotOf, hurtMob = () => {}, addXp = () => {}, tell = () => {}, credits = () => 0, addCredits = () => 0, crops = () => {}, saddle = null, relic = () => {}, spotFor = () => null, rand = random }) {
+export function makeWild({ emit, send, person, give, bagOf, bagView, progress, plain, plotOf, hurtMob = () => {}, addXp = () => {}, tell = () => {}, credits = () => 0, addCredits = () => 0, crops = () => {}, saddle = null, relic = () => {}, spotFor = () => null, findGun = () => {}, rand = random }) {
     const mine = (T, uid) => { const P = person(T, uid); return (P.wild ??= { list: [], team: [], work: [], box: {}, at: 0, seen: [], got: [], n: 0 }); }, find = (R, id) => R.list.find(q => q.id === Number(id)), team = R => R.team.map(id => find(R, id)).filter(Boolean), work = R => R.work.map(id => find(R, id)).filter(Boolean);
     const cardOf = (T, p) => { const q = p.out && find(mine(T, p.id), p.out); return q ? [q.k, q.s ? 1 : 0, q.n ?? null, q.lv, q.a ? 1 : 0, q.u ?? 0] : null; }, free = p => !p.pit && !p.run && !p.dead && !p.bot;
     /** Two at work with something in common, who might leave an egg. */
@@ -37,7 +37,7 @@ export function makeWild({ emit, send, person, give, bagOf, bagView, progress, p
     function dig(T, p, i) {
         const s = T.spots?.[i], now = Date.now(); if (!s || s.x === null || !free(p) || p.dim || now - (p.lSpot ?? 0) < 380 || hypot(p.x - s.x, p.z - s.z) > 4) return; p.lSpot = now; const k = power(T, p, "dig"); s.n += k ? W.SPOT_DIGS : 1; emit(T, { e: "spotdig", i, id: p.id, n: s.n }); if (s.n < W.SPOT_DIGS) return;
         const n = W.LOOT[s.tier][1] * (1 + k * 0.5), some = (a, b) => ceil((a + rand() * (b - a)) * n), at = [s.x, p.y + 0.6, s.z], pay = some(14, 26); s.x = s.z = null; s.back = now + W.SPOT_MS; const B = bagOf(T, p), extra = s.tier === 2 ? "bubble3" : s.tier === 1 ? "bubble2" : rand() < 0.5 ? "bubble" : null; if (extra) { B.items[extra] = (B.items[extra] ?? 0) + (s.tier ? 2 : 3); send(p, { t: "bag", bag: bagView(B) }); }
-        give(T, p, { gold: some(0.6, 1.6), crystal: some(1, 3), iron: some(2, 5) }, "spot", { credits: addCredits(p.id, pay), at }); relic(T, p, 0.12 * n); progress(T, p, "treasure"); progress(T, p, "spots"); emit(T, { e: "spots", L: spotsOf(T) });
+        give(T, p, { gold: some(0.6, 1.6), crystal: some(1, 3), iron: some(2, 5) }, "spot", { credits: addCredits(p.id, pay), at }); relic(T, p, 0.12 * n); if (rand() < [0.12, 0.45, 1][s.tier]) findGun(T, p, s.tier); progress(T, p, "treasure"); progress(T, p, "spots"); emit(T, { e: "spots", L: spotsOf(T) });
         const R = mine(T, p.id); if (rand() < 0.07 * n && (R.eggs?.length ?? 0) < W.EGGS) { const L = Object.keys(W.WILDS).filter(q => W.WILDS[q].rarity !== "legendary" || s.tier === 2), kk = L[Math.floor(rand() * L.length)]; born(T, R, kk, W.rollTraits(rand, true), rand() < 0.08); send(p, { t: "toast", text: "There was an egg down there, and it's still warm!" }); show(T, p); } send(p, { t: "toast", text: `${W.LOOT[s.tier][0]}! ${pay} credits, and what was in it.${extra ? ` ${W.BUBBLES[extra][0]}s too.` : ""}` }); if (s.tier === 2) emit(T, { e: "say", text: `${p.name} dug up a golden chest!` });
     }
 
@@ -120,5 +120,7 @@ export function makeWild({ emit, send, person, give, bagOf, bagView, progress, p
     /** Changes who works at home and lets everybody see. */
     function crewed(T, p, f) { const R = mine(T, p.id), was = R.work.length; bank(R); f(); if (R.work.length !== was) { const slot = plotOf(T, p.id); if (slot !== null) emit(T, { e: "wcrew", slot, L: crew(T, slot) }); } }
     const swaps = makeSwaps({ emit, send, person, mine, show, out, credits, addCredits, progress, crewed });
-    return { power, lucky, home, alpha, act, step, beat, farm, hello, cardOf, caught, show, mine, crew };
+    /** Things from the bag that are for them. */
+    function use(T, p, what) { const R = mine(T, p.id); if (what === "train") { const q = p.out && find(R, p.out); if (!q) { bagOf(T, p).items.whistle++; return send(p, { t: "toast", text: "Send a wildling out first." }); } grow(T, p, q, ceil(W.needAt(q.lv) * 0.8)); show(T, p); } else if (what === "warm") { if (!R.eggs?.length) { bagOf(T, p).items.warmer++; return send(p, { t: "toast", text: "You're not carrying an egg." }); } for (const g of R.eggs) g.w = min(g.need - 0.5, g.w + 400); T.dirty = true; show(T, p); } }
+    return { use, power, lucky, home, alpha, act, step, beat, farm, hello, cardOf, caught, show, mine, crew };
 }

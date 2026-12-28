@@ -12,7 +12,7 @@ export function defend(o, dmg, from, now) {
   if ((o.rollEnd ?? 0) > now) return { dmg: 0, how: "dodge" }; if (!o.guard || !from) return { dmg };
   const a = atan2(-(from.x - o.x), -(from.z - o.z)); if (abs(wrap(a - o.yaw)) > ARC) return { dmg }; return now - o.guard < PARRY_MS ? { dmg: 0, how: "parry" } : { dmg: dmg * BLOCK, how: "block" };
 }
-export function makeFoes({ market = () => null, wild = () => null, hitPiece = () => {}, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes }) {
+export function makeFoes({ market = () => null, wild = () => null, findGun = () => {}, hitPiece = () => {}, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes }) {
   const near = (T, m, r, f) => { for (const p of T.players.values()) if ((p.dim ?? 0) === (m.dim ?? 0) && !p.dead && hypot(p.x - m.x, p.z - m.z) < r) f(p); }, away = (a, b) => hypot(a.x - b.x, a.z - b.z), hp0 = m => (G.MOBS[m.k].wild ? hpOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.hp : 1) : G.MOBS[m.k].hp * (m.el ? 2.2 : 1)), dm = m => (G.MOBS[m.k].wild ? hitOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.dmg : 0.7) : G.MOBS[m.k].dmg);
   function wake(T) { const put = ([k, n, x, z, y, r, night, lvs, alpha], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), lvs, ...(alpha ? { alpha: true } : {}), hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }; G.DENS.forEach((d, i) => put(d, i, 0)); G.FLIP_DENS.forEach((d, i) => put(d, 1000 + i, 1)); }
   function spawn(T, m) {
@@ -24,6 +24,7 @@ export function makeFoes({ market = () => null, wild = () => null, hitPiece = ()
   /** A blow on everybody inside a circle. */
   function slam(T, m, x, z, r, dmg, up) { emit(T, { e: "slam", x: r1(x), y: r1(m.y), z: r1(z), r, d: m.dim ?? 0, c: G.MOBS[m.k].tint[0] }); near(T, { x, z, dim: m.dim }, r + 0.3, p => { if (p.y < m.y + (up ?? 1.6) && p.y > m.y - 3) strike(T, m, p, dmg, { x, z }); }); }
   function strike(T, m, p, dmg, from = m) { const how = hurt(T, p, dmg * (m.el ? 1.3 : 1), null, G.MOBS[m.k].name, false, from); if (how === "parry" && !G.MOBS[m.k].boss) stagger(T, m, 1500); else if (how === "parry") m.poise -= 120; else if (!G.MOBS[m.k].boss && wild() && random() < 0.2 * wild().power(T, p, "cold")) stagger(T, m, 1300); return how; }
+  const chill = (T, m, ms) => { stagger(T, m, ms); emit(T, { e: "frozen", i: m.i, ms }); };
   function stagger(T, m, ms) { m.st = 6; m.hit = 0; m.busy = Date.now() + ms; m.poise = G.MOBS[m.k].poise ?? 60; emit(T, { e: "stagger", i: m.i }); }
   function wind(T, m, now, ms, act, ring) { m.st = 5; m.act = act; m.hit = now + ms; m.busy = now + ms + 260; if (ring) emit(T, { e: "warn", x: r1(ring.x), y: r1(m.y), z: r1(ring.z), r: ring.r, ms, d: m.dim ?? 0 }); }
 
@@ -94,11 +95,11 @@ export function makeFoes({ market = () => null, wild = () => null, hitPiece = ()
     if (p) { p.chain = now - (p.chainAt ?? 0) < 9000 ? (p.chain ?? 0) + 1 : 1; p.chainAt = now; if (p.chain > 1) { const extra = p.chain % 5 === 0 ? p.chain : 0; send(p, { t: "chain", n: p.chain, ...(extra ? { extra, credits: addCredits(p.id, extra) } : {}) }); } }
     for (const [uid, n] of Object.entries(m.by ?? {})) {
       const o = T.players.get(uid); if (!o || n < hp0(m) * 0.1) continue; const k = m.alpha ? 5 : m.el ? 2 : 1, got = Object.fromEntries(Object.entries(K.drop).map(([q, [a, b]]) => [q, (a + floor(random() * (b - a + 1))) * k]).filter(q => q[1] > 0)); if (m.dim && !got.void && (m.el || random() < 0.35)) got.void = 1; if (m.el) got.gold = (got.gold ?? 0) + 1;
-      give(T, o, got, null, { credits: addCredits(uid, K.credits * k), at: [m.x, m.y + 0.6, m.z] }); progress(T, o, "mobs"); wild()?.beat(T, o, m); if (m.alpha) progress(T, o, "alphas"); if (K.like || K.ai) progress(T, o, `mob_${m.k}`); if (m.dim) progress(T, o, "flipmobs");
+      give(T, o, got, null, { credits: addCredits(uid, K.credits * k), at: [m.x, m.y + 0.6, m.z] }); progress(T, o, "mobs"); wild()?.beat(T, o, m); if (m.alpha) progress(T, o, "alphas"); if (K.boss || (m.alpha && random() < 0.6)) findGun(T, o, K.boss ? 3 : 2); if (K.like || K.ai) progress(T, o, `mob_${m.k}`); if (m.dim) progress(T, o, "flipmobs");
       if (K.boss) { if (m.k === "king") { modes().joined(T, o); progress(T, o, "kings"); modes().addXp(T, o, 150); } else if (m.k === "odacul") { progress(T, o, "odacul", 1, true); modes().addXp(T, o, 400); } else progress(T, o, m.k === "emberking" ? "furnace" : "guardian", 1, true); emit(T, { e: "say", text: `${o.name} brought down ${K.name}!` }); }
     } m.by = {}; if (K.boss) for (const q of T.mobs) if (q.called === m.i && q.st !== 3) { q.st = 3; q.back = now + 1e9; emit(T, { e: "mobdown", i: q.i, by: null }); }
     if (T.mobs.length > 420) T.mobs = T.mobs.filter(q => !(q.once && q.st === 3));
   }
   const view = (T, p, night) => { const d = p.dim ?? 0; return T.mobs.filter(q => (q.dim ?? 0) === d && abs(q.x - p.x) < 95 && abs(q.z - p.z) < 95 && abs(q.y - p.y) < 55 && !(q.night && !night)).map(q => [q.i, q.k, r1(q.x), r1(q.y), r1(q.z), r1(q.yaw), q.st, max(0, Math.ceil(q.hp)), q.tint, q.el ? 1 : 0, ...(q.lv ? [q.lv, ...(q.alpha ? [1] : [])] : [])]); };
-  return { wake, spawn, step, hurtMob, view, fall };
+  return { chill, wake, spawn, step, hurtMob, view, fall };
 }

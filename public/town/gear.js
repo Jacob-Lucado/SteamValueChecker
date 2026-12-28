@@ -8,14 +8,21 @@ export const TOOLS = {
   pick: { name: "Pickaxe", model: "g_pick", dmg: 18, gap: 480, range: 3.4, melee: true, info: "Digs, chops and mines. Swings at monsters in a pinch." },
   sword: { name: "Sword", model: "g_sword", dmg: 38, gap: 520, range: 3.6, melee: true, cost: { wood: 10, stone: 15 }, info: "Quick, close and it never runs dry." },
   bow: { name: "Bow", model: "g_bow", dmg: 62, gap: 900, range: 90, speed: 55, drop: 12, mag: 1, load: 450, cost: { wood: 30, slime: 3 }, info: "Hits hard. Aim a little high." },
-  blaster: { name: "Blaster", model: "g_blaster", dmg: 17, gap: 150, range: 80, mag: 26, load: 1700, spread: 0.018, auto: true, cost: { iron: 12, crystal: 4 }, info: "Hold it down and keep it steady." },
-  scatter: { name: "Scatter", model: "g_scatter", dmg: 11, pellets: 9, gap: 820, range: 26, mag: 6, load: 2400, spread: 0.075, cost: { iron: 18, crystal: 6 }, info: "For when they're right there." },
-  longshot: { name: "Longshot", model: "g_longshot", dmg: 98, gap: 1350, range: 260, mag: 4, load: 2600, zoom: 0.28, cost: { iron: 24, crystal: 10, gold: 2 }, info: "One shot, far away. Hold aim to zoom." },
-  boomer: { name: "Boomer", model: "g_boomer", dmg: 66, splash: 4.2, gap: 1200, range: 120, speed: 34, drop: 9, mag: 3, load: 3000, cost: { iron: 30, crystal: 12, gold: 5, slime: 8 }, info: "Goes bang. Opens the ground up too." }
+  blaster: { name: "Blaster", model: "b_blaster", dmg: 17, gap: 150, range: 80, mag: 26, load: 1700, spread: 0.018, auto: true, cost: { iron: 12, crystal: 4 }, info: "Hold it down and keep it steady." },
+  scatter: { name: "Scatter", model: "b_scatter", dmg: 11, pellets: 9, gap: 820, range: 26, mag: 6, load: 2400, spread: 0.075, cost: { iron: 18, crystal: 6 }, info: "For when they're right there." },
+  longshot: { name: "Longshot", model: "b_longshot", dmg: 98, gap: 1350, range: 260, mag: 4, load: 2600, zoom: 0.28, cost: { iron: 24, crystal: 10, gold: 2 }, info: "One shot, far away. Hold aim to zoom." },
+  boomer: { name: "Boomer", model: "b_boomer", dmg: 66, splash: 4.2, gap: 1200, range: 120, speed: 34, drop: 9, mag: 3, load: 3000, cost: { iron: 30, crystal: 12, gold: 5, slime: 8 }, info: "Goes bang. Opens the ground up too." }
 };
-export const LEVELS = [["Common", "#a9b4c4", 1], ["Rare", "#4da3ff", 1.18], ["Epic", "#b06bff", 1.36], ["Golden", "#ffb52e", 1.58]];
+/** Rarities: what they're called, their color, and how much harder they hit monsters. */
+export const LEVELS = [["Common", "#a9b4c4", 1], ["Uncommon", "#4fc95a", 1.25], ["Rare", "#3f9dff", 1.55], ["Epic", "#b45cff", 1.95], ["Legendary", "#ffa51e", 2.45], ["Mythic", "#ff3d74", 3.1]];
+/** Against other players a better one still helps, only not as much, so a fight stays a fight. */
+export const versusPlayers = lv => 1 + (LEVELS[lv - 1][2] - 1) * 0.35;
+export const moreOf = lv => Math.round((LEVELS[lv - 1][2] - 1) * 100);
+/** The odds of each rarity for something you find. 0: an ordinary chest, 1: a good one, 2: a golden chest or an alpha, 3: a boss. */
+export const FIND_ODDS = [[46, 32, 15, 5.5, 1.4, 0.1], [18, 34, 29, 14, 4.5, 0.5], [0, 14, 36, 31, 15, 4], [0, 0, 28, 39, 25, 8]];
+export function rollRarity(tier, rand = Math.random) { const L = FIND_ODDS[tier]; let r = rand() * L.reduce((a, b) => a + b, 0); for (let i = 0; i < L.length; i++) { r -= L[i]; if (r < 0) return i + 1; } return 1; }
 /** What the next level of a tool costs. */
-export const upCost = (id, lv) => ({ stone: 20 * lv, iron: 8 * lv + (id === "pick" ? 2 : 6), crystal: 4 * lv, ...(lv >= 2 ? { gold: 3 * (lv - 1) } : {}) });
+export const upCost = (id, lv) => ({ stone: 20 * lv, iron: 8 * lv + (id === "pick" ? 2 : 6), crystal: 4 * lv, ...(lv >= 2 ? { gold: 3 * (lv - 1) } : {}), ...(lv >= 4 ? { essence: 3 * (lv - 3) } : {}), ...(lv >= 5 ? { void: 8 } : {}) });
 export const ITEMS = {
   bandage: { name: "Bandage", model: "g_bandage", heal: 40, use: 1600, max: 15, make: 2, cost: { slime: 2, wood: 5 }, info: "40 health back." },
   potion: { name: "Shield drink", model: "g_potion", shield: 50, use: 1700, max: 6, make: 1, cost: { crystal: 2, slime: 2 }, info: "50 shield." },
@@ -26,9 +33,11 @@ export const ITEMS = {
 export const HP = 100, SHIELD = 100, RESPAWN_MS = 5000, REGEN_AFTER = 9000;
 /** Fort pieces: snapped to a grid, thrown up in a second, and they can take a beating. */
 export const CELL = 4, RISE = 3.2;
-export const PIECES = { wall: "Wall", floor: "Floor", ramp: "Ramp", roof: "Roof", door: "Doorway", window: "Window", low: "Low wall" };
+export const PIECES = { wall: "Wall", floor: "Floor", ramp: "Ramp", roof: "Roof", door: "Doorway", window: "Window", low: "Low wall", arch: "Archway", fence: "Fence", stairs: "Stairs", half: "Platform", pillar: "Pillar", spire: "Spire", spikes: "Spikes", pad: "Jump pad" };
 /** Pieces that stand on the edge of a square, where only one fits. */
-export const EDGE = new Set(["wall", "door", "window", "low"]);
+export const EDGE = new Set(["wall", "door", "window", "low", "arch", "fence"]), SLOPE = new Set(["ramp", "stairs"]);
+/** What a square of spikes does to whatever walks over it, each second. */
+export const SPIKES = 16;
 export const SORTS = { wood: { hp: 140, tint: "#d3a066" }, stone: { hp: 280, tint: "#aeb4be" }, iron: { hp: 460, tint: "#c3cbd8" } };
 export const PIECE_COST = 10, PIECE_MS = 45 * 60_000, PIECE_MAX = 900;
 export const pieceKey = p => `${p.k}:${p.x}:${p.y}:${p.z}:${p.r}`;
@@ -79,7 +88,7 @@ export const brawlAt = (x, z) => BRAWL.find(b => Math.hypot(x - b[1], z - b[2]) 
 /** The build arena: a deck out at sea where everything's free. Its middle, how far to each side, and the height of the floor. */
 export const PIT = { x: 420, z: -276, r: 48, y: 6.4 };
 export const pitAt = (x, z, y = 20) => Math.abs(x - PIT.x) < PIT.r + 1 && Math.abs(z - PIT.z) < PIT.r + 1 && y > PIT.y - 1.5 && y < 140;
-export const PIT_KIT = () => ({ inv: { wood: 999, stone: 999, iron: 999 }, gear: { pick: 1, blaster: 4, scatter: 4, longshot: 4, bow: 4, boomer: 4, sword: 4 }, items: { bandage: 9, potion: 9, bomb: 9 } });
+export const PIT_KIT = () => ({ inv: { wood: 999, stone: 999, iron: 999 }, gear: { pick: 1, blaster: 4, scatter: 4, longshot: 4, bow: 4, boomer: 4, sword: 4, buzzer: 4, hammer: 4 }, items: { bandage: 9, potion: 9, bomb: 9, freeze: 9 } });
 MOBS.sparrer = { name: "Sparring partner", model: "person", hp: 160, dmg: 9, speed: 5.6, sees: 70, reach: 46, keep: 10, gap: 1500, wind: 380, ai: "shoot", poise: 90, bolt: { speed: 34, c: "#ffb04a", y: 1.35, s: 0.14, life: 1800 }, drop: {}, credits: 0, tint: ["#ffb04a", "#46e0ff", "#ff5fb0"], plain: true };
 /** Ore: [what, x, z, y or null]. Baked spots in the caves, a few out on the rock. */
 export function oreSpots(rooms, rng, floorAt) {
