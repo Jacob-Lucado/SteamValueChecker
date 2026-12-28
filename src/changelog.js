@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.401", date: "2026-12-28", title: "Hometown: forty bots checked everything, and here's what they found", items: [
+        "The cave floor in the Glowdeep was hidden under a flat sheet. You can see where you're walking again",
+        "The shops in Uptown and on Windmill Key sell you things now",
+        "Uptown's ring road no longer runs through its own office blocks, and the coast road goes round the harbor containers instead of through them",
+        "Steep roads and trails were smoothed out, so cars don't get stuck on them",
+        "Parked cars, bikes and boats that started out inside something, or on dry land, were moved",
+        "The sand that had buried part of the boardwalk got swept off",
+        "On short windows the chat sits next to your health, not on top of your quest",
+        "The list from /help has proper spacing"
+    ] },
     { version: "2026.12.400", date: "2026-12-28", title: "Hometown: you can live in Nwotemoh now", items: [
         "**22 homesteads that only exist in the other world.** You can have one there and keep the one you've got, so that's two homes. Nothing comes for you while you're standing on your own lawn",
         "**Things work over there.** Sit down, cook, craft, play pool and the arcade machines, watch TV, take the train, and travel from the map",

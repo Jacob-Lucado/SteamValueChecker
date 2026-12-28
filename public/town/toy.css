@@ -228,3 +228,9 @@
 .mesize { align-self: center; min-width: 52px; text-align: center; color: #fff; font-weight: 800; } .melay button { height: 34px; } .melay button:first-child svg { transform: none; }
 .hbclear { margin-top: 12px; }
 .building .power { display: none; }
+/* A short window: the chat moves next to your health instead of over the quest card. */
+@media (max-height: 730px) and (min-width: 900px) {
+  .game:not(.touch) .botl { display: grid; grid-template-columns: 296px clamp(180px, calc((100vw - 820px) / var(--z, 1)), 320px); grid-template-rows: 1fr auto; gap: 7px 12px; width: auto; align-items: end; }
+  .game:not(.touch) .botl > * { grid-column: 1; grid-row: 1 / span 2; } .game:not(.touch) .botl > .log { grid-column: 2; grid-row: 1; max-height: 118px; } .game:not(.touch) .botl > .chat { grid-column: 2; grid-row: 2; }
+}
+.panel.cmds .keys { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }

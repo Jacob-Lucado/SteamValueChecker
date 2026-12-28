@@ -29,24 +29,26 @@ def spline(p, n=16):
     return np.array(o + [p[-1]])
 def even(p, st): ln = np.array(p, float); s = np.r_[0, np.cumsum(np.hypot(*np.diff(ln, axis=0).T))]; m = max(2, int(round(s[-1] / st)) + 1); t = np.linspace(0, s[-1], m); return np.stack([np.interp(t, s, ln[:, 0]), np.interp(t, s, ln[:, 1])], 1)
 U = lambda p: [(632 + a, -215 + b) for a, b in p]
-box = lambda r, c: [(-r, -c), (-c, -r), (c, -r), (r, -c), (r, c), (c, r), (-c, r), (-r, c), (-r, -c)]
+BOARDS = [(-110, 343), (-122, 343)]; BUILT = np.array(json.load(open(BASE + "/built.json")))     # what already stands there: [x, z, how far it reaches]
 LANES = [
     # the coast road, from the harbor round to the north shore, and down past the Grindstone
-    ("road", [(366, -38), (386, -92), (384, -150), (356, -218), (308, -278), (240, -322), (176, -344), (128, -372)]), ("road", [(366, -38), (374, 4), (386, 48), (404, 96), (424, 150), (434, 200), (426, 244)]), ("road", [(316, 232), (328, 240), (336, 244)]),
+    ("road", [(366, -38), (350, -64), (342, -100), (350, -148), (344, -212), (308, -278), (240, -322), (176, -344), (128, -372)]), ("road", [(366, -38), (374, 4), (386, 48), (404, 96), (424, 150), (434, 200), (426, 244)]), ("road", [(316, 232), (328, 240), (336, 244)]),
     # the south shore, and the farm down to the beach
     ("road", [(308, 246), (308, 290), (276, 328), (222, 338), (160, 332), (96, 334), (30, 314), (-18, 302), (-58, 314)]), ("road", [(-170, 200), (-160, 254), (-126, 292), (-92, 310), (-58, 314)]),
     # the Long Road: every island to the next
-    ("road", [(128, -372), (116, -420), (100, -490), (92, -554)]), ("road", [(92, -554), (30, -548), (-50, -556), (-122, -560)]), ("road", [(-198, -606), (-262, -596), (-324, -566), (-386, -528)]), ("road", [(-536, -540), (-588, -486), (-624, -446), (-640, -436)]), ("road", [(-652, -352), (-654, -312), (-650, -272), (-640, -236)]),
-    ("road", [(-616, -86), (-618, -10), (-606, 76), (-588, 142)]), ("road", [(-596, 232), (-616, 272), (-634, 312)]), ("road", [(-634, 366), (-622, 408), (-596, 446), (-574, 470)]), ("road", [(-524, 506), (-456, 528), (-380, 534), (-310, 522), (-256, 512)]), ("road", [(-244, 512), (-226, 456), (-190, 384), (-140, 332), (-126, 294)]),
-    ("road", [(-176, 604), (-130, 616), (-60, 622), (10, 624)]), ("road", [(158, 594), (206, 576), (250, 556), (276, 540)]), ("road", [(330, 512), (314, 460), (278, 396), (246, 334)]), ("road", [(398, 552), (446, 532), (490, 500), (522, 470)]), ("road", [(594, 452), (616, 414), (628, 384), (626, 352)]), ("road", [(630, 284), (640, 240), (640, 206), (632, 184)]),
-    ("road", [(656, 10), (658, -48), (646, -104), (632, -140)]), ("road", [(632, -290), (618, -340), (590, -384), (556, -412)]), ("road", [(468, -556), (436, -584), (404, -592), (374, -590)]), ("road", [(286, -558), (228, -530), (160, -520), (92, -554)]), ("road", [(-404, 96), (-446, 128), (-496, 160), (-548, 184)]), ("road", [(-394, 38), (-428, -10), (-476, -76), (-556, -122)]),
+    ("road", [(128, -372), (116, -420), (100, -490), (92, -554)]), ("road", [(92, -554), (30, -548), (-50, -556), (-122, -560)]), ("road", [(-206, -604), (-262, -596), (-324, -566), (-386, -528)]), ("road", [(-536, -540), (-588, -486), (-624, -446), (-640, -436)]), ("road", [(-652, -352), (-654, -312), (-650, -272), (-640, -236)]),
+    ("road", [(-616, -86), (-618, -10), (-606, 76), (-588, 142)]), ("road", [(-596, 232), (-616, 272), (-634, 312)]), ("road", [(-634, 366), (-622, 408), (-596, 446), (-574, 470)]), ("road", [(-524, 506), (-456, 528), (-380, 534), (-310, 522), (-256, 512)]), ("road", [(-244, 512), (-226, 456), (-196, 390), (-186, 340), (-178, 300), (-150, 280), (-124, 292)]),
+    ("road", [(-176, 604), (-130, 616), (-60, 622), (10, 624)]), ("road", [(158, 594), (204, 596), (246, 588), (268, 562), (280, 542)]), ("road", [(330, 512), (314, 460), (278, 396), (246, 334)]), ("road", [(398, 552), (446, 532), (490, 500), (522, 470)]), ("road", [(594, 452), (616, 414), (628, 384), (626, 352)]), ("road", [(630, 284), (640, 240), (640, 206), (632, 184)]),
+    ("road", [(670, 15), (670, -40), (650, -104), (632, -140)]), ("road", [(632, -290), (618, -340), (590, -384), (556, -412)]), ("road", [(468, -556), (436, -584), (404, -592), (374, -590)]), ("road", [(286, -558), (228, -530), (160, -520), (92, -554)]), ("road", [(-404, 96), (-446, 128), (-496, 160), (-548, 184)]), ("road", [(-394, 38), (-428, -10), (-476, -76), (-556, -122)]),
     # Uptown's streets
-    ("road", U(box(56, 40))), ("road", U([(0, -56), (0, 0), (0, 56)])), ("road", U([(-56, 0), (0, 0), (56, 0)])), ("road", U([(0, 56), (0, 66), (0, 75)])), ("road", U([(0, -56), (0, -66), (0, -75)])),
+    ("street", U([(-56, -32), (-48, -40), (48, -40), (56, -32), (56, 32), (48, 40), (-48, 40), (-56, 32), (-56, -32)])), ("road", U([(0, -40), (0, 0), (0, 40)])), ("road", U([(-56, 0), (0, 0), (56, 0)])), ("road", U([(0, 40), (0, 58), (0, 75)])), ("road", U([(0, -40), (0, -58), (0, -75)])),
     # the yard's oval
     ("road", [(-652 + 32 * math.cos(a), -396 + 21 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)]), ("road", [(-640, -436), (-644, -426), (-648, -417.4)]), ("road", [(-652, -374.6), (-652, -364), (-652, -352)]),
     # trails
     ("trail", [(96 + 65 * math.cos(a), 197 + 62 * math.sin(a)) for a in np.linspace(.35, 2 * math.pi - .35, 26)]), ("trail", [(-292, -106), (-300, -158), (-268, -206), (-214, -214), (-166, -204)]), ("trail", [(204, -230), (150, -262), (100, -272), (58, -276)]), ("trail", [(-326, 300), (-352, 250), (-384, 190), (-392, 140), (-384, 106)]), ("trail", [(-12, -72), (0, -116), (-2, -168), (-24, -214)]), ("trail", [(286, 62), (304, 92), (312, 128), (350, 158), (378, 204)]), ("trail", [(-640, 366), (-662, 352), (-668, 326), (-646, 306), (-622, 316)]), ("trail", [(626, 352), (626, 346), (626, 343)]),
 ]
+J["roads"][3]["p"] = J["roads"][3]["p"][2:]      # it started inside somebody's kitchen
+for x, z in BOARDS: k = (np.abs(X - x) < 7.5) & (np.abs(Z - z) < 5.5); h[k] = np.minimum(h[k], 1.7)      # sand had drifted over the boards
 nr = []; dist = np.full((N, N), 1e3, np.float32); keep = np.zeros((N, N), np.float32)
 for p in J["places"] + POI: keep = np.maximum(keep, sm(p["flat"] + 9, p["flat"] + 1, D(p["x"], p["z"])) if p["flat"] else 0)
 for x, z, *_ in J["homes"]: keep = np.maximum(keep, sm(17, 12, np.maximum(np.abs(X - x), np.abs(Z - z))))
@@ -54,11 +56,11 @@ for r in J["roads"]:
     m = np.ones((N, N), bool)
     for a_, b_ in zip(r["p"], r["p"][1:]):
         for t in np.linspace(0, 1, 4): m[int(round((a_[1] + (b_[1] - a_[1]) * t + H) / 2)), int(round((a_[0] + (b_[0] - a_[0]) * t + H) / 2))] = False
-    keep = np.maximum(keep, sm(9, 4, distance_transform_edt(m) * 2))
+    dd = distance_transform_edt(m) * 2; keep = np.maximum(keep, sm(9, 4, dd)); dist = np.minimum(dist, dd + (1.5 if r["k"] == "road" else 5))
 for kind, L in LANES:
-    s = even(spline(L) if len(L) > 3 or kind == "trail" else L, 3); f = even(s, 1); W = 5.4 if kind == "road" else 2.6
+    s = even(spline(L) if kind != "street" and (len(L) > 3 or kind == "trail") else L, 3); f = even(s, 1); street = kind == "street"; kind = "road" if street else kind; W = 5.4 if kind == "road" else 2.6
     # the ground under it: cut through the bumps, fill the dips, and leave deep water to the bridges
-    y = at(h, f[:, 0], f[:, 1]); wet = y < -1.2; g = np.where(wet, np.nan, np.maximum(y, 2.9 if kind == "road" else y)); ok = ~np.isnan(g); ok[[0, -1]] = True; g = np.where(np.isnan(g), 2.9, g); [print("wet end", kind, f[q].round(), round(float(y[q]), 1)) for q in (0, -1) if y[q] < 1.5]; g = np.interp(np.arange(len(g)), np.nonzero(ok)[0], g[ok]); g = np.concatenate([np.full(1, g[0]), gaussian_filter1d(g, 9 if kind == "road" else 5, mode="nearest")[1:]]); e = np.minimum(1, np.minimum(np.arange(len(g)), np.arange(len(g))[::-1]) / 14); g = mix(np.maximum(y, 2.9 if kind == "road" else -9), g, e)
+    y = at(h, f[:, 0], f[:, 1]); wet = y < -1.2; g = np.where(wet, np.nan, np.maximum(y, 2.9 if kind == "road" else y)); ok = ~np.isnan(g); ok[[0, -1]] = True; g = np.where(np.isnan(g), 2.9, g); [print("wet end", kind, f[q].round(), round(float(y[q]), 1)) for q in (0, -1) if y[q] < 1.5]; g = np.interp(np.arange(len(g)), np.nonzero(ok)[0], g[ok]); g = np.concatenate([np.full(1, g[0]), gaussian_filter1d(g, 18 if kind != "trail" else 14, mode="nearest")[1:]]); e = np.minimum(1, np.minimum(np.arange(len(g)), np.arange(len(g))[::-1]) / 14); g = mix(np.maximum(y, 2.9 if kind == "road" else -9), g, e)
     i = np.clip(np.round((f + H) / 2).astype(int), 0, N - 1); m = np.ones((N, N), bool); P_ = np.zeros((N, N), np.float32); w_ = np.zeros((N, N), bool)
     for (cx, cz), gy, we in zip(i, g, wet): m[cz, cx] = False; P_[cz, cx] = gy; w_[cz, cx] = we
     dd, (iz, ix) = distance_transform_edt(m, return_indices=True); dd = dd * 2; k = sm(W + 9, W, dd) * (~w_[iz, ix]) * (1 - keep); h = mix(h, P_[iz, ix], k); dist = np.minimum(dist, dd + (0 if kind == "road" else 2.5)); nr.append(dict(k=kind, p=[[round(float(a_), 2), round(float(b_), 2)] for a_, b_ in s]))
@@ -74,6 +76,7 @@ def plot(cx, cz, r, n, gap=33):
         if n <= 0: return
         a, d_ = rs.rand() * 6.283, r * math.sqrt(rs.rand()); x, z = round((cx + math.cos(a) * d_) / 2) * 2, round((cz + math.sin(a) * d_) / 2) * 2
         if any(math.hypot(x - a_, z - b_) < gap for a_, b_ in taken_h) or any(math.hypot(x - p["x"], z - p["z"]) < max(p["flat"], 26) + 15 for p in J["places"] + POI): continue
+        if (np.maximum(np.abs(BUILT[:, 0] - x), np.abs(BUILT[:, 1] - z)) < 12.5 + BUILT[:, 2]).any(): continue
         m = np.maximum(np.abs(X - x), np.abs(Z - z)); q = m < 12
         if one(dist, x, z) < 19 or h[q].min() < 3 or np.ptp(h[q]) > 6.5 or h[m < 17].min() < 1.6: continue
         y = round(float(np.median(h[q])), 2); h = mix(h, y, sm(17, 11.5, m)); homes.append([x, z, y]); taken_h.append((x, z)); keep[:] = np.maximum(keep, sm(17, 12, m)); n -= 1
