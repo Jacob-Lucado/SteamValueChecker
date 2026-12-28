@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.407", date: "2026-12-28", title: "Hometown: the Underkeep", items: [
+        "**A dungeon under Kingsreach.** It's laid out differently every time, and it keeps going down. Take the purple door inside the castle walls, or go from What's on",
+        "**Seven rooms a floor.** Fights, spikes to cross, runes to remember, a chest, and something big at the end",
+        "**Go together.** Everyone who goes down is in one party, and the monsters get tougher with more of you",
+        "**Pick one of three.** After each floor, take something with you: harder hits, a spare life, health for every monster, seven more",
+        "**Leave or go deeper.** What you earn waits in a purse. Walk out and it's all yours. Lose your last life and half of it stays down there",
+        "Three badges, a quest, and a list of who's been deepest"
+    ] },
     { version: "2026.12.406", date: "2026-12-28", title: "Hometown: music lights and Wobblewalk", items: [
         "**Everything follows the music.** Big screens and TVs show moving pictures while the radio or SoundCloud is on, with seven to pick from. Bars of light and beams go with any video or song",
         "**The northern lights dance.** They're redrawn, and with music on at night they spread over the whole island, change color and ripple with the song",
