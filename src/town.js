@@ -25,6 +25,7 @@ import { ARRIVE, DIGSITES, inLava } from "../public/town/far.js";
 import { makeModes } from "./townmodes.js";
 import { RACES, clock } from "../public/town/modes.js";
 import { makeStaff, GLOBAL, foul } from "./townstaff.js";
+import { makeNightmare } from "./townnightmare.js";
 import { tideOf, fallAt, COINS } from "../public/town/chaos.js";
 import { isHidden } from "./hidden.js";
 import { makeTv } from "./towntv.js";
@@ -882,7 +883,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         park(T, id) { const r = T.rides.find(q => q.prop === id && !q.gone); if (r) sendHome(T, r); },
         drive(T, p, e, k) { leaveRide(T, p); noRide(T, p.id); let id = T.rides.findIndex(q => q.gone); if (id < 0) id = T.rides.length; const [, m, x, y, z, deg, s] = e, r = T.rides[id] = { id, k, c: `m:${m}:${s}`, x, y: afloat(k) ? 0 : y + 0.1, z, yaw: deg / 180 * Math.PI, p: 0, r: 0, by: p.id, with: null, hx: x, hz: z, left: Date.now(), own: p.id, prop: e[0] }; mapedit.out(T, e[0], true); emit(T, { e: "ride", r: rideView(r) }); progress(T, p, "drive", 1, true); },
         loot(T, p) { const got = { wood: 8 + Math.floor(Math.random() * 14), stone: 6 + Math.floor(Math.random() * 10), iron: 1 + Math.floor(Math.random() * 5) }; if (Math.random() < 0.35) got.crystal = 1 + Math.floor(Math.random() * 3); if (Math.random() < 0.2) got.bandage = 1; give(T, p, got); } });
-    const staff = makeStaff({ bagUp: (T, p) => send(p, { t: "bag", bag: bagView(bagOf(T, p)) }), flip: (...a) => flip(...a), yellow: () => yellow, badges, send, emit, ownerId, log, db, dm, person, credits, addCredits, leaveRide: (T, p) => leaveRide(T, p), card: (T, p) => card(T, p), tell: (T, o) => tell(T, o), hurt: (...a) => hurt(...a), homeOf: (x, z) => homeOf(x, z), homeSide, homeFloor: h => homeAt(h)[2], ads, stopTv: (T, k) => tv.stop(T, k), get tv() { return tv; }, coinView, coinDo, spawn, rideView, fresh: T => reset(T), get modes() { return modes; }, get party() { return party; },
+    const dread = makeNightmare({ foes, emit, addCredits, floorAt, over: T => { T.chaos.delete("nightmare"); emit(T, { e: "chaos", list: [...T.chaos.values()].map(c => ({ ...c })) }); } });
+    const staff = makeStaff({ dread, bagUp: (T, p) => send(p, { t: "bag", bag: bagView(bagOf(T, p)) }), flip: (...a) => flip(...a), yellow: () => yellow, badges, send, emit, ownerId, log, db, dm, person, credits, addCredits, leaveRide: (T, p) => leaveRide(T, p), card: (T, p) => card(T, p), tell: (T, o) => tell(T, o), hurt: (...a) => hurt(...a), homeOf: (x, z) => homeOf(x, z), homeSide, homeFloor: h => homeAt(h)[2], ads, stopTv: (T, k) => tv.stop(T, k), get tv() { return tv; }, coinView, coinDo, spawn, rideView, fresh: T => reset(T), get modes() { return modes; }, get party() { return party; },
         kit(T, o) { const P = bag(person(T, o.id)); for (const k of Object.keys(G.TOOLS)) P.gear[k] = G.LEVELS.length; for (const k of ["wood", "stone", "iron", "crystal", "gold"]) if (k in G.MATS) P.inv[k] = Math.max(P.inv[k] ?? 0, 500); for (const [k, v] of Object.entries(G.ITEMS)) P.items[k] = v.max; T.dirty = true; send(o, { t: "bag", bag: bagView(P) }); } });
     const modes = makeModes({ emit, send, person, addCredits, hurt, tell, bagView, give, leaveRide, rideView, plotOf, spawn, card, owned, db, log, loose, openSpot, count, onFeat, settle, market });
     const city = makeCity({ emit, send, person, addCredits, progress, addXp: (...a) => modes.addXp(...a) });

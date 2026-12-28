@@ -1,6 +1,6 @@
 // The main screen: the island live behind it, one big button for the Global one, and a list of server islands behind another.
 import { $, icon, store } from "./kit.js";
-import { SHOTS } from "./title.js";
+import { SHOTS } from "./shots.js";
 import { newYear, themeOf } from "./seasons.js";
 const { min, max } = Math;
 export async function lobby(app, word) {
@@ -13,7 +13,11 @@ export async function lobby(app, word) {
   // where the camera is, and the way to somewhere else
   let go = null, now = 0; const sign = $("b"), say = $("small"), dots = SHOTS.map((s, k) => $("button", { type: "button", "aria-label": `Show ${s.name}`, onclick: () => go?.(k) }, $("u"))), step = d => go?.((now + d + SHOTS.length) % SHOTS.length);
   place.append($("div", { class: "lbsign" }, sign, say), $("div", { class: "lbn" }, $("button", { type: "button", "aria-label": "The place before", onclick: () => step(-1) }, "\u2039"), dots, $("button", { type: "button", "aria-label": "The next place", onclick: () => step(1) }, "\u203a"))); place.hidden = true;
-  import("./title.js").then(m => m.liveTitle(live, { show(k) { now = k; place.hidden = false; sign.textContent = SHOTS[k].name; say.textContent = SHOTS[k].say; dots.forEach((d, i) => d.classList.toggle("on", i === k)); }, tick(k) { dots[now].firstChild.style.transform = `scaleX(${k})`; } })).then(f => { go = f; }).catch(e => console.warn(e));
+  // Pictures first, right away, one after another. The live island takes over once it's ready.
+  const small = innerWidth < 800 ? "-s" : "", pics = [$("div", { class: "still on" }), $("div", { class: "still" })]; let live_ = false, flip = 0, turn = 0; live.append(...pics);
+  const show = k => { now = k; place.hidden = false; sign.textContent = SHOTS[k].name; say.textContent = SHOTS[k].say; dots.forEach((d, i) => d.classList.toggle("on", i === k)); const src = `/town/load/${SHOTS[k].pic}${small}.webp`, im = new Image(); im.onload = () => { if (now !== k) return; flip = 1 - flip; pics[flip].style.backgroundImage = `url("${src}")`; pics[flip].classList.add("on"); pics[1 - flip].classList.remove("on"); }; im.src = src; };
+  go = k => { turn = performance.now(); show(k); }; go(0); const roll = setInterval(() => { if (live_ || !live.isConnected) return clearInterval(roll); const k = (performance.now() - turn) / 9000; dots[now].firstChild.style.transform = `scaleX(${min(1, k)})`; if (k >= 1) step(1); }, 100);
+  setTimeout(() => import("./title.js").then(m => m.liveTitle(live, { at: () => now, show(k) { live_ = true; show(k); }, tick(k) { dots[now].firstChild.style.transform = `scaleX(${k})`; } })).then(f => { if (f) go = f; }).catch(e => console.warn(e)), 60);
   let r = null; try { r = await (await fetch("/api/towns", { headers: { Accept: "application/json" } })).json(); } catch { /* the buttons below still work */ }
   const link = (href, ic, t) => $("a", { href }, icon(ic, 19), $("span", { text: t })), full = $("button", { type: "button", onclick: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {}) }, icon("full", 19), $("span", { text: "Full screen" }));
   top.append(link("/", "home", "Steam Value Checker"), link("/activity/", "pad", "Arcade"), document.fullscreenEnabled ? full : "");

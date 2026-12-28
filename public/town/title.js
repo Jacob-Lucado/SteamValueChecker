@@ -8,16 +8,8 @@ import { bridgeAt } from "./ground.js";
 import { Person, fetchHero } from "./folk.js";
 import { DEFAULT_LOOK } from "./wear.js";
 import { height } from "./land.js";
+import { SHOTS } from "./shots.js";
 const { sin, atan2, min, max, PI } = Math, ease = k => k * k * (3 - 2 * k);
-/** name, icon, what's there, the time of day, then where the camera starts and ends and what it looks at. */
-export const SHOTS = [
-  { name: "Hometown Plaza", ic: "home", say: "Where everybody ends up", h: 15.6, a: [-0.8, 16.2, 22.9], b: [1, 16.35, 22.7], look: [0.25, 16.25, 17.4], fov: 46, crew: true },
-  { name: "Boardwalk Bay", ic: "wheel", say: "Sun, sand and a big wheel", h: 20.6, a: [-152, 3.2, 398], b: [-138, 5, 404], look: [-102, 10, 334], fov: 50 },
-  { name: "Neon Heights", ic: "city", say: "The city that doesn't sleep", h: 21.4, a: [166, 19, 27], b: [178, 25, 21], look: [226, 38, 20], fov: 58 },
-  { name: "Cloudbreak", ic: "up", say: "Eleven rocks in the sky", h: 7.4, a: [-470, 104, 432], b: [-486, 112, 440], look: [-566, 112, 498], fov: 52 },
-  { name: "Ember Isle", ic: "bolt", say: "The volcano's still on", h: 19.1, a: [470, 12, -404], b: [488, 20, -414], look: [575, 44, -520], fov: 54 },
-  { name: "Coral Crown", ic: "fish", say: "Warm water, soft sand", h: 10.5, a: [100, 17, 728], b: [82, 21, 718], look: [88, 2, 640], fov: 54 }
-];
 const CREW = [[{ suit: "shark", suitColor: "#3f8fd8", suitColor2: "#eef6ff" }, -0.62, 17.35, "groove"], [{ suit: "rook" }, 0.32, 17.95, "wave"], [{ suit: "astro", suitColor: "#ff8a2b" }, 1.3, 17.75, "twist"], [{ suit: "wizard", suitColor: "#6a4be0", suitColor2: "#ffcf33" }, 2.3, 17.3, "cheer"]];
 
 export async function liveTitle(host, rail) {
@@ -32,7 +24,9 @@ export async function liveTitle(host, rail) {
   const draw = (s, t, dt, force) => view.draw(at(s), t, Date.now(), dt, { hour: s.h, weather: "clear", focus: s.crew ? 5 : 40, spread: s.crew ? 0.3 : 0.05, force });
   /** Off to another place: dip to dark, get the ground and trees there ready, and fade back in. */
   function go(k) { if (hold) return; hold = 1; rail.show(k); canvas.classList.add("out"); setTimeout(() => { i = k; const s = SHOTS[i]; pose(s, 0); const real = g.draw; g.draw = () => {}; for (let q = 0; q < 26; q++) draw(s, 1 + q * 0.05, 1, true); g.draw = real; t0 = performance.now(); hold = 0; canvas.classList.remove("out"); }, i < 0 ? 0 : 520); next = 0; }
-  go(0);
-  function frame(now) { if (!host.isConnected) return; requestAnimationFrame(frame); const dt = min(0.05, (now - last) / 1000); last = now; if (i < 0) return; const s = SHOTS[i], k = max(0, (now - t0) / LONG), e = still ? 0.5 : ease(min(1, k * 0.5 + 0.25)) * 1.45 - 0.225; for (const c of crew) { c.p.root.visible = Boolean(s.crew); if (s.crew) c.p.update(dt, { pose: c.pose === "cheer" && now % 9000 > 3000 ? "idle" : c.pose === "wave" && now % 8000 > 3600 ? "idle" : c.pose, go: 0 }); } pose(s, e); if (!still) cam.rotateZ(sin(now / 5200) * 0.004); cam.updateMatrixWorld(); draw(s, now / 1000 % 3600, dt); rail.tick(min(1, k)); if (k >= 1 && !next && !still) { next = 1; go((i + 1) % SHOTS.length); } }
-  requestAnimationFrame(frame); host.classList.add("alive"); void PI; return go;
+  // Everything's drawn a few times behind the picture first, so what fades in is already moving smoothly.
+  { const s = SHOTS[0]; pose(s, 0); const real = g.draw; g.draw = () => {}; for (let q = 0; q < 26; q++) draw(s, 1 + q * 0.05, 1, true); g.draw = real; try { await view.r?.compileAsync?.(scene, cam); } catch { /* it compiles as it goes */ } if (!host.isConnected) return; }
+  go(rail.at?.() ?? 0); let shown = 0;
+  function frame(now) { if (!host.isConnected) return; requestAnimationFrame(frame); const dt = min(0.05, (now - last) / 1000); last = now; if (i < 0) return; const s = SHOTS[i], k = max(0, (now - t0) / LONG), e = still ? 0.5 : ease(min(1, k * 0.5 + 0.25)) * 1.45 - 0.225; for (const c of crew) { c.p.root.visible = Boolean(s.crew); if (s.crew) c.p.update(dt, { pose: c.pose === "cheer" && now % 9000 > 3000 ? "idle" : c.pose === "wave" && now % 8000 > 3600 ? "idle" : c.pose, go: 0 }); } pose(s, e); if (!still) cam.rotateZ(sin(now / 5200) * 0.004); cam.updateMatrixWorld(); draw(s, now / 1000 % 3600, dt); if (shown < 6 && !hold && ++shown === 6) { t0 = now; host.classList.add("alive"); } rail.tick(min(1, k)); if (k >= 1 && !next && !still) { next = 1; go((i + 1) % SHOTS.length); } }
+  requestAnimationFrame(frame); void PI; return go;
 }

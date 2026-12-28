@@ -9,7 +9,7 @@ export const CHAOS = {
   moon: ["Moon gravity", "up", "Everybody jumps like they're on the moon.", 90, {}],
   ice: ["Everything's ice", "snow", "The whole island's slippery.", 90, {}],
   blizzard: ["Blizzard", "snow", "Snow on everything, and you can't see far.", 120, {}],
-  dark: ["Lights out", "eye", "Pitch black, thick fog, and something's out there.", 90, {}],
+  nightmare: ["The nightmare", "skull", "Pulls the whole island somewhere it shouldn't be. Things climb out of the ground, and in half a minute Old Hollowell gets up. Beat him, or wait it out.", 300, { where: true }],
   disco: ["Disco", "note", "Colored lights, a giant mirror ball, and nobody can stop dancing.", 60, { where: true }],
   groove: ["Everything dances", "note", "Buildings, trees and people move to a song you put in.", 180, { song: true }],
   flip: ["Upside down", "swap", "Everybody sees the world the wrong way up.", 30, {}],

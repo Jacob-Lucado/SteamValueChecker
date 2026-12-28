@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.416", date: "2026-12-28", title: "Hometown: the nightmare", items: [
+        "**A new staff prank, and it isn't cute.** The nightmare takes the whole island somewhere else: no color, a red eye for a moon, arms reaching out of the grass and things climbing out of the ground. It replaces Lights out and the Something big woke up event",
+        "**Old Hollowell.** Half a minute in, he gets up. Beat him and everybody wakes up with 150 credits, or hold on until morning",
+        "**Somebody's standing in the fog.** Keep an eye on them. Settings has a switch for the jump scares, under Comfort",
+        "**The main screen shows up right away.** Pictures of the island come first and the live view fades in once it's ready",
+        "**Sharing a Hometown link looks like it should,** with a new picture"
+    ] },
     { version: "2026.12.415", date: "2026-12-28", title: "Hometown: a city underground, a haunted island, and every road joined up", items: [
         "**Undertown.** A whole city under the island, with neon shops, a stage and a big screen. Drive in through the tunnel off the plaza's ring road or the one under Blossom Ridge",
         "**Dreadmoor.** A new island in the northwest with its own fog, a village nobody lives in, a graveyard, and a house on the hill with the lights on",
