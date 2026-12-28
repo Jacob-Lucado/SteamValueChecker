@@ -7,7 +7,8 @@ export const CHANGELOG = [
         "**The menu got a full redesign**, with pages grouped down the side, settings in cards, and a search that finds any setting",
         "**The staff window matches it**, and opens on an overview with quick buttons. Rules, looks and summoning have pages of their own",
         "**More staff commands:** /car police, /summon goob 5, /warp neon, /day, /rain, /freezeall, /gather, /clearcars and plenty more. /help lists them all",
-        "Staff can call up 23 more cars and boats, from fire trucks to sailboats"
+        "Staff can call up 23 more cars and boats, from fire trucks to sailboats",
+        "**A new main screen**, with your islands along the bottom and one big Play button. It remembers which island you played last"
     ] },
     { version: "2026.12.396", date: "2026-12-27", title: "Hometown: the Grindstone", items: [
         "**A colosseum opened** southeast of the plaza, up behind the mesa. Walk in through any of the four gates and start a fight from the middle of the sand",

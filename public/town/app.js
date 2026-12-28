@@ -1,4 +1,5 @@
 // Hometown: every Discord server's own island. This file is the game itself: joining, the loop, your hands, and the talk with the server.
+import { lobby } from "./lobby.js";
 import { makeClaims } from "./claims.js";
 import { placedUse, driveOf, reachOf, shopOf } from "./uses.js";
 import { makeEditLayer } from "./editlayer.js";
@@ -72,16 +73,7 @@ async function boot() {
   if (!gid) return directory(); let info; try { info = await (await fetch(`/api/town/${gid}`, { headers: { Accept: "application/json" } })).json(); } catch { info = null; }
   if (!info) return message("Couldn't reach the island", "Check your connection and refresh."); if (!info.signedIn) return message(info.name ?? "Your server's island", "Sign in with Discord to drop in with everyone from the server.", $("a", { class: "btn big", href: `/auth/login?next=town-${gid}`, text: "Sign in with Discord" })); if (!info.member) return message("This island is for members", "You need to be in that Discord server, and the bot needs to be there too.", $("a", { class: "btn", href: "/town", text: "See your islands" })); play(info);
 }
-async function directory() { // the main screen
-  const pane = $("div", { class: "pane" }, $("p", { class: "lead", text: "One island. Everybody's on it." })), live = $("div", { class: "art", "aria-hidden": "true" }), rail = $("nav", { class: "rail", "aria-label": "Places on the island" }), box = $("div", { class: "tbox" }, word(), pane), back = $("a", { class: "back", href: "/", text: "Steam Value Checker" });
-  app.replaceChildren($("div", { class: "front title" }, live, $("div", { class: "veil", "aria-hidden": "true" }), back, box, rail)); const fit = () => document.documentElement.style.setProperty("--t", max(0.86, min(2.1, innerWidth / 1500, innerHeight / 820)).toFixed(3)); addEventListener("resize", fit); fit();
-  import("./title.js").then(m => m.liveTitle(live, rail)).catch(e => { console.warn(e); rail.remove(); });
-  let r = null; try { r = await (await fetch("/api/towns", { headers: { Accept: "application/json" } })).json(); } catch { /* shown below */ }
-  const about = $("p", { text: "27 places to explore, a home to build, races, storm runs, caves, a whole seabed, and videos you watch together. It runs right here in your browser." }), perks = $("ul", { class: "perks" }, [["coin", "Free"], ["mic", "Voice chat"], ["pad", "Controller or phone"]].map(([i, t]) => $("li", {}, icon(i, 17), t)));
-  if (!r?.signedIn) return pane.append(about, $("div", { class: "row" }, $("a", { class: "btn big", href: `/auth/login?next=town-${r?.global?.id ?? 100000}` }, icon("play", 20), "Play now"), $("a", { class: "btn big alt", href: "/auth/login?next=towns", text: "My server's island" })), $("p", { class: "fine", text: r?.global?.online ? `${r.global.online} ${r.global.online === 1 ? "person's" : "people are"} on the Global island right now. You'll sign in with Discord first.` : "Play now takes you to the Global island, where anyone can join. You'll sign in with Discord first." }), perks);
-  const spot = (href, name, n, pic, cls = "") => $("a", { class: "tcard " + cls, href }, pic, $("span", {}, $("b", { text: name }), $("small", { class: n ? "live" : "", text: n ? `${n} ${n === 1 ? "person" : "people"} there now` : cls ? "Open to everybody" : "Nobody there yet" })), $("i", {}, icon("play", 18)));
-  pane.append($("h2", { text: "Where to?" }), $("div", { class: "towns" }, r.global ? spot(`/town/${r.global.id}`, "Global island", r.global.online, $("span", { class: "ph" }, icon("sun", 26)), "world") : null, (r.towns ?? []).sort((a, b) => b.online - a.online).map(t => spot(`/town/${t.id}`, t.name, t.online, t.icon ? $("img", { src: t.icon, alt: "" }) : $("span", { class: "ph", text: (t.name || "?").slice(0, 1) })))), $("a", { class: "more", href: "/invite?src=town", text: r.towns?.length ? "Add the bot to another server" : "Give your own server an island: add the bot" }));
-}
+const directory = () => lobby(app, word);
 const until = t => (t ? ` until ${new Date(t).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit", ...(t - Date.now() > 6 * 86_400_000 ? { month: "short", day: "numeric" } : {}) })}` : "");
 const outText = m => ({ banned: [`You're banned here${until(m.until)}`, m.text ? `What the staff said: ${m.text}` : "The staff didn't leave a reason."], kicked: ["You were sent out", m.text || "You can come back in a minute."], locked: ["Staff only right now", "The people who run this island closed it for a bit. Try again later."], full: ["The Global island's full", "Give it a minute, or play on your own server's island."] }[m.why] ?? ["You were sent out", m.text ?? ""]);
 function play(info) {
