@@ -1,9 +1,10 @@
 // The radio at somebody's place, the list of stations with room for your own link, and asking before anything comes from a stranger's link.
 import { $, icon, store } from "./kit.js";
 import { homeOf } from "./land.js";
+import { makeEar } from "./pulse.js";
 const { max, min, hypot } = Math, RADIOS = new Set(["hs_radio", "jukebox"]);
 export function makeHomeRadio(X, { me, places, screens, send, toast, panels, H, S }) {
-  const L = {}, hosts = new Set(store.get("radiohosts", [])), a = new Audio(); a.preload = "none"; let on = null, near = 0, t = 0, asked = "", testing = null; a.addEventListener("error", () => { if (on && a.src) { on = { ...on, bad: true }; } });
+  const L = {}, hosts = new Set(store.get("radiohosts", [])), a = makeEar(); let on = null, near = 0, t = 0, asked = "", testing = null; a.onBad(() => { if (on) on = { ...on, bad: true }; });
   /** Links from the list always play. Anybody else's needs your yes once, since your browser goes to that website for it. */
   const okay = r => !r || r.i >= 0 || r.id === H.you || hosts.has(r.host), allow = r => { hosts.add(r.host); store.set("radiohosts", [...hosts].slice(-60)); };
   const mine = () => S.myPlot;
@@ -25,9 +26,9 @@ export function makeHomeRadio(X, { me, places, screens, send, toast, panels, H, 
     on(m) { if (m.t === "hradios") Object.assign(L, m.L); if (m.e === "hradio") { if (m.radio) L[m.slot] = m.radio; else delete L[m.slot]; if (panels.open === "hradio") open(m.slot); } },
     /** How much of the town's radio is left over once the one next to you is playing. */
     step(dt) {
-      t -= dt; if (t <= 0) { t = 0.25; let best = null, bd = 17; const s = homeOf(me.x, me.z), r = s >= 0 ? L[s] : null; near = 0; if (r) for (const u of places.use) if (RADIOS.has(u.k) && !u.home && homeOf(u.x, u.z) === s) { const d = hypot(u.x - me.x, (u.y - me.y) * 1.6, u.z - me.z); if (d < bd) { bd = d; best = r; } } if (best && !okay(best)) { ask(best, " here"); best = null; } if (best) near = max(0, 1 - bd / 17); if ((best?.url ?? null) !== (on?.url ?? null)) { on = best; if (on) { a.src = on.url; a.play().catch(() => {}); } else { a.pause(); a.removeAttribute("src"); a.load(); } } }
+      t -= dt; if (t <= 0) { t = 0.25; let best = null, bd = 17; const s = homeOf(me.x, me.z), r = s >= 0 ? L[s] : null; near = 0; if (r) for (const u of places.use) if (RADIOS.has(u.k) && !u.home && homeOf(u.x, u.z) === s) { const d = hypot(u.x - me.x, (u.y - me.y) * 1.6, u.z - me.z); if (d < bd) { bd = d; best = r; } } if (best && !okay(best)) { ask(best, " here"); best = null; } if (best) near = max(0, 1 - bd / 17); if ((best?.url ?? null) !== (on?.url ?? null)) { on = best; if (on) a.play(on.url); else a.stop(); } }
       if (on) a.volume = max(0, min(1, near * screens.vols.radio * screens.quiet)); return on ? 1 - min(1, near * 2.5) : 1;
     },
-    stop() { a.pause(); }
+    stop() { a.stop(); }, get playing() { return on && !on.bad ? { ear: a, near: a.on ? near : 0, name: on.name } : null; }
   };
 }

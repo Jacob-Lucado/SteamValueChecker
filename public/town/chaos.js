@@ -11,6 +11,7 @@ export const CHAOS = {
   blizzard: ["Blizzard", "snow", "Snow on everything, and you can't see far.", 120, {}],
   dark: ["Lights out", "eye", "Pitch black, thick fog, and something's out there.", 90, {}],
   disco: ["Disco", "note", "Colored lights, a giant mirror ball, and nobody can stop dancing.", 60, { where: true }],
+  groove: ["Everything dances", "note", "Buildings, trees and people move to a song you put in.", 180, { song: true }],
   flip: ["Upside down", "swap", "Everybody sees the world the wrong way up.", 30, {}],
   sofas: ["Raining furniture", "sofa", "Toilets, fridges and sofas fall out of the sky.", 60, { where: true }],
   money: ["Make it rain", "coin", "Coins fall around the island. First to grab one keeps it.", 45, { where: true }],

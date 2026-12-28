@@ -3,7 +3,7 @@ import * as T from "/activity/three-0.187-full.js";
 import { height, I } from "./land.js";
 import { $, icon, sound } from "./kit.js";
 import { DRAFTS, CANNONS, LANDINGS, LAVA, ROCKS, FAR_ICON } from "./far.js";
-import { lin } from "./ground.js";
+import { lin, world } from "./ground.js";
 const { sin, cos, min, max, hypot, random, floor, PI } = Math;
 const NOISE = "float h2(vec2 p){ return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); } float fb(vec2 p){ return n2(p) * .55 + n2(p * 2.1 + 3.) * .3 + n2(p * 4.3 + 7.) * .15; }";
 
@@ -32,9 +32,16 @@ export function makeWonders({ scene, cam, me, mover, send, bits, toast, banner, 
   function eruption() { next = 34 + random() * 40; const d = hypot(me.x - LAVA[0], me.z - LAVA[1]); if (d > 420) return; for (let i = 0; i < 46; i++) { const a = random() * 6.283, v = 5 + random() * 15; bits.add({ x: LAVA[0], y: LAVA[3] + 1, z: LAVA[1], vx: cos(a) * v, vy: 22 + random() * 22, vz: sin(a) * v, g: 15, l: 3 + random() * 1.6, s0: 0.9 + random(), s1: 0.25, c: [6, 1.9, 0.3], a: 1, hard: 1 }); } sound.play("stone_rumble", 0.9, { at: { x: LAVA[0], y: LAVA[3], z: LAVA[1] }, far: 420, rate: 0.7 }); sound.play("explosion_large", 0.7, { at: { x: LAVA[0], y: LAVA[3], z: LAVA[1] }, far: 420, rate: 0.6 }); shake?.(max(0, 0.7 - d / 420)); }
 
   // ----- northern lights over the ice -----
-  const au = new T.PlaneGeometry(420, 70, 90, 1); { const p = au.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, sin(p.getX(i) * 0.021) * 34 + sin(p.getX(i) * 0.053) * 11); }
-  const auM = mat(VUV, "uniform float t; uniform float n; varying vec2 q; void main(){ float r = fb(vec2(q.x * 26. + t * .1, t * .06)), s = fb(vec2(q.x * 7. - t * .05, 2.)), y = q.y; float k = smoothstep(0., .12, y) * pow(max(0., 1. - y), 1.6) * (.35 + r * 1.1) * smoothstep(.25, .6, s) * smoothstep(0., .1, q.x) * smoothstep(1., .9, q.x); vec3 c = mix(vec3(.1, 1.5, .75), vec3(.7, .25, 1.6), smoothstep(.1, .8, y + (s - .5) * .5)); gl_FragColor = vec4(c * k * n * .75, 1.); }", { side: T.DoubleSide, blending: T.AdditiveBlending });
-  for (const [x, z, r] of [[-455, -860, 0.12], [-760, -640, 1.2], [-250, -800, -0.5]]) { const o = add(au, auM, x, 128, z, 900); o.rotation.y = r; o.userData.night = true; }
+  const au = new T.PlaneGeometry(460, 96, 110, 1); { const p = au.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, sin(p.getX(i) * 0.021) * 34 + sin(p.getX(i) * 0.053) * 11); }
+  const auM = mat("varying vec2 q; uniform float t; uniform vec4 pulse; uniform float song; uniform float dance; void main(){ q = uv; vec3 p = position; p.z += sin(p.x * .017 + t * .12) * 9. + dance * sin(p.x * .05 + song * 2.2) * (6. + pulse.x * 26.); p.y += dance * sin(p.x * .034 - song * 1.6) * (3. + pulse.y * 14.); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }",
+    `uniform float t; uniform float n; uniform vec4 pulse; uniform float song; uniform float dance; varying vec2 q; vec3 hue(float h){ return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }
+    void main(){ float x = q.x, fold = fb(vec2(x * 5. - t * .03, 2. + t * .01)), ray = fb(vec2(x * 60. + fold * 9. + t * .12, t * .05)), fine = fb(vec2(x * 170. + fold * 20., t * .11)), foot = .1 + (fold - .5) * .22 + .05 * sin(x * 17. + t * .2), y = (q.y - foot) / (1. - foot), up = .32 + ray * .5 + dance * (pulse.x * .28 + pulse.w * .08);
+    float k = smoothstep(0., .1, y) * exp(-max(0., y) / max(.08, up) * 2.1) * (.25 + ray * .95 + fine * .3) * smoothstep(.2, .62, fold) * smoothstep(0., .3, x) * smoothstep(1., .7, x) * smoothstep(1., .55, q.y);
+    vec3 calm = mix(vec3(.1, 1.45, .7), vec3(.65, .22, 1.5), smoothstep(.05, .7, y + (fold - .5) * .5)); calm = mix(calm, vec3(1.3, .25, .6), smoothstep(.07, .0, y) * .5); vec3 loud = mix(hue(song * .035 + x * .55), hue(song * .035 + x * .55 + .28), smoothstep(0., .7, y)) * 1.35;
+    gl_FragColor = vec4(mix(calm, loud, dance * .85) * k * n * (.85 + dance * (pulse.y * 1.1 + pulse.w * .5)), 1.); }`, { side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { pulse: world.pulse, song: world.song, dance: X.dance ??= { value: 0 } } });
+  for (const [x, z, r] of [[-455, -860, 0.12], [-760, -640, 1.2], [-250, -800, -0.5]]) { const o = add(au, auM, x, 136, z, 900); o.rotation.y = r; o.userData.night = true; }
+  // two more follow you around the sky, and only come out while there's music on
+  const sky = [[0, -430, 0], [-390, -210, 1.05]].map(([x, z, r]) => { const o = new T.Mesh(au, auM); o.rotation.y = r; o.userData.at = [x, z]; o.scale.set(1.5, 1.25, 1.5); o.renderOrder = 2; o.frustumCulled = false; o.visible = false; g.add(o); return o; }); X.skyLights = (k, p) => { X.dance.value = k; for (const o of sky) { o.visible = k > 0.03 && night.value > 0.05; if (o.visible) o.position.set(p.x + o.userData.at[0], 205 + (1 - k) * 90, p.z + o.userData.at[1]); } };
 
   // ----- the X where something's buried -----
   const xm = new T.Mesh(new T.PlaneGeometry(2.6, 2.6).rotateX(-PI / 2), mat(VUV, "varying vec2 q; uniform float t; void main(){ vec2 p = q - .5; p += (vec2(n2(q * 9.), n2(q * 9. + 4.)) - .5) * .05; float a = abs(p.x - p.y), b = abs(p.x + p.y), k = max(smoothstep(.13, .09, a), smoothstep(.13, .09, b)) * smoothstep(.5, .4, max(abs(p.x), abs(p.y))); gl_FragColor = vec4(vec3(1.1, .12, .08) * (.8 + .2 * sin(t * 4.)), k * .92); }", { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); xm.visible = false; g.add(xm);

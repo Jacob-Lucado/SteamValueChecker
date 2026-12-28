@@ -1,7 +1,7 @@
 // What Hometown's buildings are made of. One material draws every surface: boards, bricks, shingles, corrugated metal,
 // lit office windows. The pattern comes from a number each part carries, so a whole house is one draw.
 import * as T from "/activity/three-0.187-full.js";
-import { world, NOISE, drift } from "./ground.js";
+import { world, NOISE, drift, GROOVE, grooves } from "./ground.js";
 
 const PATTERN = `
   // t: tint, b: bump along (side, up), r: roughness, g: glow
@@ -31,9 +31,9 @@ const PATTERN = `
 export function stuff({ solo = false, block = false } = {}) {
   const m = new T.MeshStandardMaterial({ roughness: 0.7 }), u = m.userData.u = { uPaint: { value: new T.Color("#ffffff") }, uHot: { value: 1 } };
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, { uNight: world.night, uWet: world.wet, uSnow: world.snow });
-    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 tint; attribute vec4 orm; ${solo ? "" : "attribute vec3 iPaint;"} varying vec3 vPaint; varying vec4 vTint; varying vec4 vOrm; varying float vKind; varying vec3 vL; varying vec3 vN; varying vec3 vWn; varying vec3 vW; varying vec3 vSeed; uniform vec3 uPaint;`)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvTint = tint; vOrm = orm; vKind = uv.x * 32.; vL = position; vN = normal; vPaint = ${solo ? "uPaint" : "iPaint"}; { vec4 wp = vec4(position, 1.); vec3 wn = normal; vSeed = vec3(1.);\n#ifdef USE_INSTANCING\nwp = instanceMatrix * wp; wn = mat3(instanceMatrix) * wn; vSeed = vec3(instanceMatrix[3].x * .37, instanceMatrix[3].z * .23, floor(instanceMatrix[3].x + instanceMatrix[3].z));\n#endif\nvW = (modelMatrix * wp).xyz; vWn = normalize(mat3(modelMatrix) * wn); }`);
+    Object.assign(s.uniforms, u, { uNight: world.night, uWet: world.wet, uSnow: world.snow }); if (!solo) grooves(s);
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 tint; attribute vec4 orm; ${solo ? "" : "attribute vec3 iPaint;"} varying vec3 vPaint; varying vec4 vTint; varying vec4 vOrm; varying float vKind; varying vec3 vL; varying vec3 vN; varying vec3 vWn; varying vec3 vW; varying vec3 vSeed; uniform vec3 uPaint; ${solo ? "" : GROOVE}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvTint = tint; vOrm = orm; vKind = uv.x * 32.; vL = position; vN = normal; vPaint = ${solo ? "uPaint" : "iPaint"}; { vec4 wp = vec4(position, 1.); vec3 wn = normal; vSeed = vec3(1.);\n#ifdef USE_INSTANCING\nwp = instanceMatrix * wp; wn = mat3(instanceMatrix) * wn; vSeed = vec3(instanceMatrix[3].x * .37, instanceMatrix[3].z * .23, floor(instanceMatrix[3].x + instanceMatrix[3].z));\n#endif\nvW = (modelMatrix * wp).xyz; vWn = normalize(mat3(modelMatrix) * wn); }${solo ? "" : "\n#ifdef USE_INSTANCING\ntransformed = groove(transformed, instanceMatrix[3].xyz, .1);\n#endif"}`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vPaint; varying vec4 vTint; varying vec4 vOrm; varying float vKind; varying vec3 vL; varying vec3 vN; varying vec3 vWn; varying vec3 vW; varying vec3 vSeed; uniform float uNight; uniform float uWet; uniform float uSnow; uniform float uHot; ${NOISE}${PATTERN} vec3 glow_ = vec3(0.); vec2 bmp = vec2(0.); float rgh = .7;`)
       .replace("#include <color_fragment>", `#include <color_fragment>\nvec3 col = pow(vTint.rgb, vec3(2.2)) * mix(vec3(1.), vPaint, vOrm.w); rgh = vOrm.x; { vec3 n = normalize(vN), a = abs(n); vec2 q; if (a.y > .97) q = vL.xz; else { vec3 up = normalize(vec3(0., 1., 0.) - n * n.y), sd = cross(up, n); q = vec2(dot(vL, sd), dot(vL, up)); } surf(int(vKind) == 10 && a.y > .9 ? 6 : int(vKind), q, length(vViewPosition), vSeed, col, bmp, rgh, glow_); }
         float up_ = vWn.y; col = mix(col, vec3(.93, .96, 1.), smoothstep(.55, .8, up_ + (gn(vW * 1.3) - .5) * .3) * uSnow * step(.35, vTint.a)); rgh = mix(rgh, .25, uWet * .5 * step(.3, up_)); diffuseColor.rgb = col * (1. - uWet * .16);`)

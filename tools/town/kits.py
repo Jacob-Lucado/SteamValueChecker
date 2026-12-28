@@ -1,4 +1,4 @@
-# Whole packs of models in Hometown's own materials: Kenney's (kenney.nl), Ankers Assets' household and construction sets (ankersassets.itch.io), all CC0, and VNB-Leo's home set.
+# Whole packs of models in Hometown's own materials: Kenney's (kenney.nl), Kay Lousberg's platformer set (kaylousberg.com), Ankers Assets' household and construction sets (ankersassets.itch.io), all CC0, and VNB-Leo's home set.
 # The FBX and OBJ ones go through Blender into .glb first (fbx2glb.py). Run: python3 kits.py <pack folder> <out folder> [kit ...]
 # Each kit is a file of its own, and the browser only fetches the ones an island uses.
 import more as M_; import build as T_; from more import *; from build import *; from kit import *
@@ -6,7 +6,7 @@ import kit, sys, json, os, glob, struct, bmesh, colorsys
 from PIL import Image
 add = T_.add
 # short name: folder, size, what gets a pattern, how shiny
-KITS = dict(sw=("swords-kit", .066), cs=("castle-kit", 5), gy=("graveyard-kit", 2.4), dg=("mini-dungeon", 4), gf=("minigolf-kit", 3), sv=("survival-kit", 4), wc=("watercraft-pack", 1.5), cr=("car-kit", 1.7), md=("modular-buildings", 5), bk=("building-kit", 1.3), fd=("food-kit", 1), hh=("household", .22), hs=("vnb", 1.3), cn=("construction", .85), ar=("arena", 1.3))
+KITS = dict(sw=("swords-kit", .066), cs=("castle-kit", 5), gy=("graveyard-kit", 2.4), dg=("mini-dungeon", 4), gf=("minigolf-kit", 3), sv=("survival-kit", 4), wc=("watercraft-pack", 1.5), cr=("car-kit", 1.7), md=("modular-buildings", 5), bk=("building-kit", 1.3), fd=("food-kit", 1), hh=("household", .22), hs=("vnb", 1.3), cn=("construction", .85), ar=("arena", 1.3), pf=("platformer", 1))
 WALL = dict(painting=1.35, poster=1.3, mirror_b=1.2, wall_shelf=1.35, wall_light=1.7, clock=1.8, towel_holder=.8, ceiling=2.55)
 FLIP = {"cr", "wc"}
 def glb(f):
@@ -58,13 +58,14 @@ def look(k, name, c, big):
     if k == "bk": return S(PLASTER, x, .9) if "wall" in name and grey else M(x, .7)
     if k == "hh": return S(PLANK, x, .7) if warm and s > .35 and v < .9 and big else M(x, .2, .55) if grey and v < .75 and any(q in name for q in ("sink", "oven", "kettle", "toaster", "pan", "fridge")) else M(x, .85) if any(q in name for q in ("sofa", "bed", "carpet", "curtain")) else M(x, .5)
     if k == "cn": return S(PLANK, x, .85) if warm and s > .35 and v < .9 and any(q in name for q in ("plank", "wood", "pallet", "spool", "box")) else S(METAL, x, .5, .4) if grey and big else M(x, .5)
+    if k == "pf": return S(PLANK, x, .8) if "wood" in name else M(x, .35, .4) if grey and v < .8 else M(x, .32)
     if k == "ar": return S(BRICK if "8c" in x[:3] else STONE, x, .93) if not (h < .1 and s > .45) else M(x, .96)
     if k == "sw":
         if s > .5 and (.45 < h < .56 or h > .85 or h < .01) and v > .5: return M(x, .12, 0, .5)
         if .52 < h < .66 and v > .3: return M(hexs(colorsys.hsv_to_rgb(h, s * .38, min(1, v * 1.45))), .3, .35)
         return M(hexs(colorsys.hsv_to_rgb(h, s * .92, min(1, v * 1.18))), .32, .35) if warm and s > .5 and v > .45 else M(x, .8)
     return M(x, .55)
-PAINTED = {"cr": lambda n: not any(q in n for q in ("ambulance", "police", "firetruck", "taxi", "debris", "wheel", "cone", "box")), "wc": lambda n: any(q in n for q in ("boat-speed", "boat-sail", "boat-row", "container", "boat-fan")), "md": lambda n: n.startswith("building"), "hh": lambda n: n.startswith(("sofa", "chair", "bed", "bunk", "carpet", "curtain", "drawer", "cupboard", "shelf", "table", "desk", "lamp", "fridge", "triple", "rounded")), "hs": lambda n: n in ("radio", "puff", "outside-sofa", "outside-umbrella", "mailbox", "vase-1", "chair-outside")}
+PAINTED = {"cr": lambda n: not any(q in n for q in ("ambulance", "police", "firetruck", "taxi", "debris", "wheel", "cone", "box")), "wc": lambda n: any(q in n for q in ("boat-speed", "boat-sail", "boat-row", "container", "boat-fan")), "md": lambda n: n.startswith("building"), "pf": lambda n: True, "hh": lambda n: n.startswith(("sofa", "chair", "bed", "bunk", "carpet", "curtain", "drawer", "cupboard", "shelf", "table", "desk", "lamp", "fridge", "triple", "rounded")), "hs": lambda n: n in ("radio", "puff", "outside-sofa", "outside-umbrella", "mailbox", "vase-1", "chair-outside")}
 def boxes(P, s0, fine=None):
     """what you bump into: the surface in little cubes, joined into as few boxes as will do"""
     lo, hi = P.min(0), P.max(0); D = hi - lo
@@ -153,6 +154,17 @@ def boxes2(P, r):
         for q in cs: del left[q]
         out.append([round(float(v), 2) for v in (*a, *b)])
     return out
+def plain(info):
+    """the platformer set is all blocks and slopes, so what you stand on can be exact"""
+    for n, i in info.items():
+        if not i["b"]: continue
+        lo = [min(b[q] for b in i["b"]) for q in range(3)]; hi = [max(b[q + 3] for b in i["b"]) for q in range(3)]; w, h, d = i["s"]
+        if "hole" in n: i["b"] = [[-3, lo[1], -3, -.95, hi[1], 3], [.95, lo[1], -3, 3, hi[1], 3], [-.95, lo[1], -3, .95, hi[1], -.95], [-.95, lo[1], .95, .95, hi[1], 3]]
+        elif "slope" in n:
+            back = [b for b in i["b"] if b[4] > hi[1] - .4]; up = 1 if sum(b[2] + b[5] for b in back) > 0 else -1; t = 2. if d > 3 and d < 5 else 1.; i["r"] = [[-w / 2, -d / 2 * up, w / 2, d / 2 * up, lo[1] + t, hi[1], 1]]
+            st = 6; i["b"] = [[-w / 2, lo[1], min(a, b), w / 2, round(lo[1] + t + (hi[1] - lo[1] - t) * q / st - .02, 2), max(a, b)] for q in range(st) for a, b in [((-d / 2 + d * q / st) * up, (-d / 2 + d * (q + 1) / st) * up)]]
+        elif n.startswith(("pf_platform", "pf_floor", "pf_barrier")) or n.startswith("pf_pillar"): i["b"] = [[*lo, *hi]]
+        i["b"] = [[round(v, 2) for v in b] for b in i["b"]]
 OUT = {}
 if __name__ == "__main__":
     src, dst = sys.argv[1:3]
@@ -163,4 +175,5 @@ if __name__ == "__main__":
             try: n, sz, paint, bx, tr = model(k, f); info[n] = dict(s=sz, b=bx, t=tr, **(dict(c=paint) if paint else {}))
             except Exception as e: import traceback; bad.append(f); print("BAD", f, repr(e)[:200], traceback.format_exc()[-300:], flush=True)
         if k == "gf": n, sz, paint, bx, tr = model(k, next(f for f in fs if f.endswith("/windmill.glb")), "blades"); info[n] = dict(s=sz, b=[], t=tr)
+        if k == "pf": plain(info)
         pack(OUT, f"{dst}/kit_{k}.bin"); json.dump(info, open(f"{dst}/kit_{k}.json", "w"), separators=(",", ":")); print("KIT", k, len(info), "size", os.path.getsize(f"{dst}/kit_{k}.bin"), "boxes", sum(len(i["b"]) for i in info.values()), "bad", len(bad), flush=True)

@@ -1,6 +1,6 @@
-// Whole packs of pieces to build places from: Kenney's (kenney.nl), Ankers Assets' and VNB-Leo's. Shared by the server and the browser.
+// Whole packs of pieces to build places from: Kenney's (kenney.nl), Ankers Assets', VNB-Leo's and Kay Lousberg's. Shared by the server and the browser.
 // Every piece is named after its pack: cs_wall, gy_crypt, wc_ship_large and so on. tools/town/kits.py makes them.
-export const PACKS = { cs: "Castle", gy: "Graveyard", dg: "Dungeon", gf: "Mini golf", sv: "Survival", wc: "Boats", cr: "Cars", md: "Buildings", bk: "Rooms", fd: "Food", hh: "Household", hs: "Home extras", cn: "Construction", hb: "Homes", sw: "Swords", ar: "Arena" };
+export const PACKS = { cs: "Castle", gy: "Graveyard", dg: "Dungeon", gf: "Mini golf", sv: "Survival", wc: "Boats", cr: "Cars", md: "Buildings", bk: "Rooms", fd: "Food", hh: "Household", hs: "Home extras", cn: "Construction", hb: "Homes", sw: "Swords", ar: "Arena", pf: "Obstacles" };
 export let KIT = {};
 /** Hands over what tools/town/kits.py wrote down: how big each piece is and what you bump into. */
 export const setKits = (j, walls) => { KIT = j; if (walls) for (const [k, v] of Object.entries(j)) if (v.b.length || v.r?.length) walls[k] = { b: v.b, r: v.r ?? [] }; return walls; };

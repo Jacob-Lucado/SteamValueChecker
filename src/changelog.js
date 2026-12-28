@@ -1,5 +1,16 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.406", date: "2026-12-28", title: "Hometown: music lights and Wobblewalk", items: [
+        "**Everything follows the music.** Big screens and TVs show moving pictures while the radio or SoundCloud is on, with seven to pick from. Bars of light and beams go with any video or song",
+        "**The northern lights dance.** They're redrawn, and with music on at night they spread over the whole island, change color and ripple with the song",
+        "**SoundCloud on every screen.** Paste a song's link where YouTube links go",
+        "**Tap the beat.** Whoever put a song on can tap along to line up everybody's lights",
+        "**New staff prank: Everything dances.** Paste a song and the buildings, trees and people all move to it",
+        "**Wobblewalk.** An obstacle course in the sky with swinging balls, moving floors and tiles that fall away. New layout every Monday, weekly best times, medals and four badges",
+        "97 obstacle course pieces to build with at home",
+        "The staff window fits phones on every page now, and Reports opens when there's nothing to report",
+        "Choose how strong the music lights are, or turn them off, under Menu, Sound"
+    ] },
     { version: "2026.12.405", date: "2026-12-28", title: "Hometown: prop hunt", items: [
         "**Prop hunt.** Turn into a fridge, a barrel or ten other things and hide among real furniture, while somebody else checks every last fridge. Seven places to play, under What's on",
         "**It works on your own.** The island hides six for you to find, or you can do the hiding while two islanders search the place. They'll come running if they see you move",

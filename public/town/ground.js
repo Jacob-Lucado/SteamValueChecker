@@ -6,7 +6,10 @@ import { cAt, hollow, allChunks } from "./under.js";
 
 export const lin = c => new T.Color(c);
 const v3 = c => { const k = lin(c); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; };
-export const world = { rock: { value: new T.Vector4() }, time: { value: 0 }, wind: { value: 1 }, hero: { value: new T.Vector3() }, sunD: { value: new T.Vector3(0, 1, 0) }, sunC: { value: lin("#fff0d0") }, night: { value: 0 }, wet: { value: 0 }, snow: { value: 0 }, under: { value: 0 }, tide: { value: 0 }, lava: { value: 0 }, neg: { value: 0 } };
+export const world = { rock: { value: new T.Vector4() }, time: { value: 0 }, wind: { value: 1 }, hero: { value: new T.Vector3() }, sunD: { value: new T.Vector3(0, 1, 0) }, sunC: { value: lin("#fff0d0") }, night: { value: 0 }, wet: { value: 0 }, snow: { value: 0 }, under: { value: 0 }, tide: { value: 0 }, lava: { value: 0 }, neg: { value: 0 }, /* the music: low, middle, high, and the kick */ pulse: { value: new T.Vector4() }, song: { value: 0 }, /* how much everything moves to it */ groove: { value: 0 } };
+/** Squash, stretch and sway to the music, for anything that stands on the ground. sz is how much, o_ is where its foot is. */
+export const GROOVE = "uniform vec4 uPulse; uniform float uSong; uniform float uGroove; vec3 groove(vec3 p, vec3 o_, float sz){ if (uGroove < .001) return p; float s_ = fract(sin(dot(o_.xz, vec2(12.99, 78.23))) * 43758.5) * 6.28, k = (uPulse.w - .28) * sz * uGroove, sw = sin(uSong * 2.6 + s_ * .35) * sz * .42 * uGroove * (.4 + uPulse.y); p.y *= 1. - k * .75; p.xz *= 1. + k * .42; p.x += sw * p.y; p.z += cos(uSong * 2.1 + s_) * sz * .22 * uGroove * p.y; return p; }";
+export const grooves = s => Object.assign(s.uniforms, { uPulse: world.pulse, uSong: world.song, uGroove: world.groove });
 export const NOISE = "float gh(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); } float gn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(gh(i), gh(i + vec3(1,0,0)), f.x), mix(gh(i + vec3(0,1,0)), gh(i + vec3(1,1,0)), f.x), f.y), mix(mix(gh(i + vec3(0,0,1)), gh(i + vec3(1,0,1)), f.x), mix(gh(i + vec3(0,1,1)), gh(i + vec3(1,1,1)), f.x), f.y), f.z); }\n";
 
 /** Slow cloud shadows over anything the sun reaches. Every piece of the world goes through this, so they line up. */

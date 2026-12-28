@@ -3,7 +3,7 @@
 import { SKY_PLANTS } from "./far.js";
 import * as T from "/activity/three-0.187-full.js";
 import { I, height, rng } from "./land.js";
-import { NOISE, world, lin, drift } from "./ground.js";
+import { NOISE, world, lin, drift, GROOVE, grooves } from "./ground.js";
 
 // ---------- one picture with every kind of leaf, and bark ----------
 const CELL = 256; let atlas = null;
@@ -33,9 +33,9 @@ const THICK = `{ vec2 a_ = dFdx(vMapUv) * vec2(${CELL * 4}., ${CELL * 2}.), b_ =
 export function leafy(rigid = false) {
   const m = new T.MeshStandardMaterial({ map: leaves(), alphaTest: 0.42, side: T.DoubleSide, roughness: 0.78, vertexColors: true }); m.alphaToCoverage = false;
   const change = s => {
-    Object.assign(s.uniforms, { uTime: world.time, uWind: world.wind, uSunD: world.sunD, uSunC: world.sunC, uSnow: world.snow, uHero: world.hero });
-    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute float give; varying vec3 vP; varying float vG; varying vec3 vWn; uniform float uTime; uniform float uWind;`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvG = give;
-      { vec4 o = vec4(0., 0., 0., 1.); vec4 q = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\no = instanceMatrix * o; q = instanceMatrix * q;\n#endif\nfloat ph = o.x * .13 + o.z * .11; float sway = (sin(uTime * .9 + ph) + .5 * sin(uTime * 2.1 + ph * 2.)) * .012 * position.y * uWind; transformed.x += sway; transformed.z += sway * .6; float fl = give * uWind; transformed += vec3(sin(uTime * 3.1 + q.x * 2.3 + q.y * 1.7), sin(uTime * 2.7 + q.z * 2.1 + q.y), cos(uTime * 2.9 + q.x * 1.9 + q.z)) * .035 * fl; vP = q.xyz; }`)
+    Object.assign(s.uniforms, { uTime: world.time, uWind: world.wind, uSunD: world.sunD, uSunC: world.sunC, uSnow: world.snow, uHero: world.hero }); grooves(s);
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute float give; varying vec3 vP; varying float vG; varying vec3 vWn; uniform float uTime; uniform float uWind; ${GROOVE}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvG = give;
+      { vec4 o = vec4(0., 0., 0., 1.); vec4 q = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\no = instanceMatrix * o; q = instanceMatrix * q;\n#endif\ntransformed = groove(transformed, o.xyz, .3); float ph = o.x * .13 + o.z * .11; float sway = (sin(uTime * .9 + ph) + .5 * sin(uTime * 2.1 + ph * 2.)) * .012 * position.y * uWind; transformed.x += sway; transformed.z += sway * .6; float fl = give * uWind; transformed += vec3(sin(uTime * 3.1 + q.x * 2.3 + q.y * 1.7), sin(uTime * 2.7 + q.z * 2.1 + q.y), cos(uTime * 2.9 + q.x * 1.9 + q.z)) * .035 * fl; vP = q.xyz; }`)
       .replace("#include <defaultnormal_vertex>", "#include <defaultnormal_vertex>\nvWn = objectNormal;");
     if (s.fragmentShader.includes("#include <map_fragment>") && s.fragmentShader.includes("totalEmissiveRadiance")) s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP; varying float vG; varying vec3 vWn; uniform vec3 uSunD; uniform vec3 uSunC; uniform float uSnow; uniform vec3 uHero; ${NOISE}`).replace("#include <clipping_planes_fragment>", SEE).replace("#include <normal_fragment_begin>", FRONT).replace("#include <alphatest_fragment>", THICK)
       .replace("#include <color_fragment>", `#include <color_fragment>\n{ float up = vWn.y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .96, 1.), smoothstep(.15, .75, up + gn(vP * 1.5) * .3 - .2) * uSnow * step(.01, vG)); }`)
