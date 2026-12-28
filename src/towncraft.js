@@ -6,9 +6,9 @@ import { BUILT, DEEP, furniture } from "../public/town/plan.js";
 import { height, homeOf } from "../public/town/land.js";
 const spot = (x, z, lift) => (typeof lift === "string" ? Number(lift.slice(1)) : lift === null ? 0 : height(x, z) + (lift ?? 0)), r1 = v => Math.round(v * 100) / 100;
 
-export function makeCraft({ emit, send, person, bagOf, bagView, addCredits, progress, hurtMob, tell, plotOf, rand = Math.random }) {
+export function makeCraft({ emit, send, person, bagOf, bagView, addCredits, progress, hurtMob, tell, plotOf, placed = () => [], rand = Math.random }) {
     const STAND = [...BUILT, ...DEEP, ...furniture(spot)].filter(b => C.COUNTS[b[0]]).map(([m, x, z, , , lift]) => ({ k: C.COUNTS[m], x, y: spot(x, z, lift), z })), REACH = 6.5, MINE = 5, ALL = 60;
-    const near = (T, p, k) => k === "hand" || [...STAND, ...(T.benches ?? []).map(b => ({ ...b, k: C.COUNTS[b.k] }))].some(s => s.k === k && Math.hypot(s.x - p.x, s.z - p.z) < REACH && Math.abs(s.y - p.y) < 4);
+    const near = (T, p, k) => k === "hand" || [...STAND, ...placed(T).filter(e => C.COUNTS[e[1]]).map(e => ({ k: C.COUNTS[e[1]], x: e[2], y: e[3], z: e[4] })), ...(T.benches ?? []).map(b => ({ ...b, k: C.COUNTS[b.k] }))].some(s => s.k === k && Math.hypot(s.x - p.x, s.z - p.z) < REACH && Math.abs(s.y - p.y) < 4);
     const bag = (T, p, more = {}) => send(p, { t: "bag", bag: bagView(bagOf(T, p)), ...more }), can = (B, need, n = 1) => Object.entries(need).every(([k, v]) => (B.inv[k] ?? 0) >= v * n), take = (B, need, n = 1) => { for (const [k, v] of Object.entries(need)) B.inv[k] -= v * n; };
     /** Puts what came out in the bag. False when there's no room or no point. */
     function put(B, out, n) { const a = C.armorOf(out); if (a) { if ((B.armor ?? 0) >= a) return false; B.armor = a; return true; } if (G.TOOLS[out]) { if (B.gear[out]) return false; B.gear[out] = rand() < 0.06 ? 3 : rand() < 0.28 ? 2 : 1; return true; } const it = G.ITEMS[out]; if (it) { if ((B.items[out] ?? 0) >= it.max) return false; B.items[out] = Math.min(it.max, (B.items[out] ?? 0) + n); return true; } B.inv[out] = Math.min(G.MAT_MAX, (B.inv[out] ?? 0) + n); return true; }

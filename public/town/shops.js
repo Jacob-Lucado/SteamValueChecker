@@ -83,6 +83,7 @@ export function makeShops(X) {
   }
   const play_ = () => X.inRun(), pw = k => (kind() === k && !me.pit && !play_() ? M.palPower(P.L[k], real()) : 0);
   return {
+    shop,
     shop, pals, garage, callRide, step, key, busy: () => Boolean(J), data: P, power: pw,
     /** How an animal changes the way you move. */
     legs: () => ({ run: 1 + (pw("penguin") ? (4 + pw("penguin")) / 100 : 0), swim: 1 + (pw("duck") ? (20 + pw("duck") * 5) / 100 : 0), jump: 1 + (pw("bunny") ? (8 + pw("bunny") * 2) / 200 : 0) }),

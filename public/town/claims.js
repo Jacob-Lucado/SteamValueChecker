@@ -1,0 +1,18 @@
+// The Claim page in the menu: everything you've won here, and the way to get it.
+import { $, icon, sound } from "./kit.js";
+const pic = v => (v?.startsWith("/ads/") ? v.replace("/ads/", "/town/pic/") : v), day = t => new Date(t).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+export function makeClaims(X, { send, toast }) {
+  let L = null; const keys = new Map(), open = () => (L ?? []).filter(q => q.kind === "game" && !q.claimed).length;
+  async function reveal(q, b) {
+    b.disabled = true; b.textContent = "One second"; const r = await fetch(`/api/prize/${q.token}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "dashboard" }, body: "{}" }).catch(() => null), j = await r?.json().catch(() => null);
+    if (!r?.ok || !j?.key) { b.disabled = false; b.textContent = "Get my key"; window.open(`/prize/${q.token}`, "_blank", "noopener"); return toast("Your prize opened in a new tab. Sign in there to get it."); } keys.set(q.id, j); q.claimed ??= Date.now(); sound.play("vibraphone_level_complete", 0.5); X.redrawMenu?.();
+  }
+  const card = q => { const j = keys.get(q.id), b = $("button", { type: "button", class: "btn", text: q.claimed ? "Show my key" : "Get my key", onclick: () => reveal(q, b) });
+    return $("article", { class: "clm" + (q.kind === "game" && !q.claimed ? " new" : "") }, q.image ? $("img", { src: pic(q.image), alt: "" }) : $("span", { class: "clmi" }, icon(q.kind === "game" ? "gift" : "coin", 44)), $("div", {}, $("h4", { text: q.name }), $("p", { text: q.kind === "game" ? `You found the hidden coin on ${day(q.at)}, and this was inside.` : `You found it on ${day(q.at)}.${q.credits ? ` It paid ${q.credits} credits, and they're already yours.` : ""}` }), q.say ? $("p", { class: "clms", text: q.say }) : null,
+      q.kind !== "game" ? null : j ? $("div", { class: "clmk" }, $("code", { text: j.key }), $("div", { class: "row tight" }, $("button", { type: "button", class: "btn small", onclick: async e => { const t = e.currentTarget; try { await navigator.clipboard.writeText(j.key); t.textContent = "Copied"; } catch { getSelection().selectAllChildren(t.closest(".clmk").firstChild); } } }, "Copy it"), j.steam ? $("a", { class: "btn small alt", href: `https://store.steampowered.com/account/registerkey?key=${encodeURIComponent(j.key)}`, target: "_blank", rel: "noopener noreferrer" }, "Add it on Steam") : /^https:/i.test(j.key) ? $("a", { class: "btn small alt", href: j.key, target: "_blank", rel: "noopener noreferrer" }, "Open the link") : null)) : $("div", { class: "row tight" }, b, X.rank > 2 && !q.claimed ? $("button", { type: "button", class: "btn alt", onclick: () => send({ t: "claims", back: q.id }) }, "Put it back for somebody else") : null))); };
+  return {
+    get count() { return open(); },
+    set(list) { const was = open(); L = list; if (open() !== was || X.panels?.open === "menu") X.redrawMenu?.(); X.badgeMenu?.(open()); },
+    page() { if (!L) { L = []; send({ t: "claims" }); } const wait = L.filter(q => q.kind === "game" && !q.claimed), rest = L.filter(q => !wait.includes(q)); return [wait.length ? $("section", { class: "og" }, $("h3", { text: "Waiting for you" }), $("div", { class: "clms_" }, wait.map(card))) : null, rest.length ? $("section", { class: "og" }, $("h3", { text: "Already yours" }), $("div", { class: "clms_" }, rest.map(card))) : null, L.length ? null : $("div", { class: "clm0" }, icon("gift", 72), $("h3", { text: "Nothing to claim yet" }), $("p", { text: "There's a gold coin hidden somewhere on the islands. Whoever finds it wins what's inside, and it lands right here." }))]; }
+  };
+}

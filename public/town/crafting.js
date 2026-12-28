@@ -11,7 +11,7 @@ export function face($, icon, out, size = 46) { const a = C.armorOf(out), src = 
 export function makeCrafting(X) {
   const { $, icon, S, H, send, toast, sound, bits, scene, solo, people, me, panels, real, hud, places, walls, F, look3 } = X, D = { relics: {}, L: [] }, benches = new Map(), pic = (o, s) => face($, icon, o, s), now = () => real(); let st = "hand", sel = "plank", n = 1, only = false;
   const has = k => S.bag.inv[k] ?? 0, can = (r, c = 1) => Object.entries(r.need).every(([k, v]) => has(k) >= v * c), most = r => max(0, min(C.COOK_MOST, ...Object.entries(r.need).map(([k, v]) => floor(has(k) / v)))), single = r => Boolean(C.armorOf(r.out) || G.TOOLS[r.out]), got = r => (C.armorOf(r.out) ? (S.bag.armor ?? 0) >= C.armorOf(r.out) : G.TOOLS[r.out] ? Boolean(S.bag.gear[r.out]) : G.ITEMS[r.out] ? (S.bag.items[r.out] ?? 0) >= G.ITEMS[r.out].max : false);
-  const STAND = X.stands.filter(b => C.COUNTS[b[0]]).map(([m, x, y, z]) => ({ k: C.COUNTS[m], x, y, z })), here = () => { const L = new Set(["hand"]); for (const s of [...STAND, ...[...benches.values()].map(b => ({ ...b.b, k: C.COUNTS[b.b.k] }))]) if (hypot(s.x - me.x, s.z - me.z) < 6 && abs(s.y - me.y) < 4) L.add(s.k); return L; };
+  const STAND = X.stands.filter(b => C.COUNTS[b[0]]).map(([m, x, y, z]) => ({ k: C.COUNTS[m], x, y, z })), here = () => { const L = new Set(["hand"]); for (const s of [...STAND, ...[...X.layer?.live.values() ?? []].filter(v => C.COUNTS[v.o.k]).map(v => ({ ...v.o, k: C.COUNTS[v.o.k] })), ...[...benches.values()].map(b => ({ ...b.b, k: C.COUNTS[b.b.k] }))]) if (hypot(s.x - me.x, s.z - me.z) < 6 && abs(s.y - me.y) < 4) L.add(s.k); return L; };
 
   // ---------- the window ----------
   function open(at = null) {

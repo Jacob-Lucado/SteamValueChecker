@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.397", date: "2026-12-28", title: "Hometown: everything you put down works, a new menu, and a place to claim prizes", items: [
+        "**Things from the map editor are usable.** Sit on the sofas, watch the TVs and big screens, drive the cars and boats, open the chests, play the table games, shop at the shops, craft at the workbenches, bounce on the pads, and doors open when you walk up. Food can be eaten too",
+        "Placing things quickly no longer loses some of them",
+        "**Claim** is a new page in the menu. Anything you win from the hidden coin waits there, and you can get your key without leaving the game",
+        "**The menu got a full redesign**, with pages grouped down the side, settings in cards, and a search that finds any setting",
+        "**The staff window matches it**, and opens on an overview with quick buttons. Rules, looks and summoning have pages of their own",
+        "**More staff commands:** /car police, /summon goob 5, /warp neon, /day, /rain, /freezeall, /gather, /clearcars and plenty more. /help lists them all",
+        "Staff can call up 23 more cars and boats, from fire trucks to sailboats"
+    ] },
     { version: "2026.12.396", date: "2026-12-27", title: "Hometown: the Grindstone", items: [
         "**A colosseum opened** southeast of the plaza, up behind the mesa. Walk in through any of the four gates and start a fight from the middle of the sand",
         "Waves keep coming and keep getting worse, with a big one every five. Anybody on the sand is in the fight, and everybody still standing gets paid when a wave is cleared",

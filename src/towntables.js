@@ -1,11 +1,11 @@
 // Table games in Hometown: pool, bowling, darts, four in a row and checkers. The server keeps the score and works out
 // every shot; the browser plays the same shot back. A table forgets its game when everybody's left it.
 import * as R from "../public/town/tablegames.js";
-import { tables } from "../public/town/tablelist.js";
+import { tables, placedTables } from "../public/town/tablelist.js";
 const day = () => new Date().toISOString().slice(0, 10), clamp = (v, a, b) => Math.min(b, Math.max(a, Number.isFinite(v) ? v : 0)), HOUSE = ["The house", "Old Rusty", "Lucky Lou", "Slow Sally", "Mister Pickles"], r4 = v => Math.round(v * 1e4) / 1e4;
 
-export function makeTables({ emit, send, person, addCredits, progress = () => {}, onWin = () => {}, rand = Math.random }) {
-    const ALL = new Map(tables().map(t => [t.id, t])), games = T => (T.tables ??= new Map()), at = (T, id) => games(T).get(id), seatOf = (g, id) => g.seats.findIndex(s => s?.id === id), mine = (T, p) => { for (const g of games(T).values()) if (seatOf(g, p.id) >= 0) return g; return null; };
+export function makeTables({ emit, send, person, addCredits, progress = () => {}, onWin = () => {}, placed = () => [], rand = Math.random }) {
+    const ALL = new Map(tables().map(t => [t.id, t])), tableOf = (T, id) => ALL.get(id) ?? (String(id).startsWith("e:") ? placedTables(placed(T).filter(e => `e:${e[0]}` === id))[0] : undefined), games = T => (T.tables ??= new Map()), at = (T, id) => games(T).get(id), seatOf = (g, id) => g.seats.findIndex(s => s?.id === id), mine = (T, p) => { for (const g of games(T).values()) if (seatOf(g, p.id) >= 0) return g; return null; };
     const packed = g => (g.k === "pool" ? { B: g.G.B.map(b => b && [r4(b[0]), r4(b[1])]), of: g.G.of, hand: g.G.hand, broke: g.G.broke } : g.k === "darts" ? { left: g.G.left, thrown: g.G.thrown } : g.G);
     const view = g => ({ id: g.id, k: g.k, st: g.st, turn: g.turn, seats: g.seats.map(s => s && { id: s.id, name: s.name, bot: s.bot, on: !s.out }), G: packed(g), win: g.win, solo: g.solo, dl: g.dl, why: g.why ?? null }), show = (T, g) => emit(T, { e: "table", v: view(g) });
     const fresh = (g, n) => ({ pool: () => R.newPool(rand), bowl: () => R.newBowl(n), darts: () => R.newDarts(n), four: R.newFour, checkers: R.newCheckers })[g.k](), alive = g => g.seats.map((s, i) => (s && !s.out ? i : -1)).filter(i => i >= 0), humans = g => g.seats.filter(s => s && !s.bot && !s.out);
@@ -52,7 +52,7 @@ export function makeTables({ emit, send, person, addCredits, progress = () => {}
     /** Runs every tick: finished shots, the house's turn, people who wandered off or fell asleep. */
     function step(T, now) {
         if (!T.tables?.size) return; for (const g of [...T.tables.values()]) {
-            const t = ALL.get(g.id); for (const s of [...g.seats]) if (s && !s.bot && !s.out) { const p = T.players.get(s.id); if (!p || p.dim || p.run || Math.hypot(p.x - t.x, p.z - t.z) > 22) leave(T, p ?? { id: s.id, name: s.name }, g); } if (!T.tables.has(g.id)) continue;
+            const t = tableOf(T, g.id); if (!t) { games(T).delete(g.id); emit(T, { e: "tablegone", id: g.id }); continue; } for (const s of [...g.seats]) if (s && !s.bot && !s.out) { const p = T.players.get(s.id); if (!p || p.dim || p.run || Math.hypot(p.x - t.x, p.z - t.z) > 22) leave(T, p ?? { id: s.id, name: s.name }, g); } if (!T.tables.has(g.id)) continue;
             if (g.busy) { if (now < g.busy) continue; g.busy = 0; const f = g.after; g.after = null; f?.(); continue; } if (g.st === "done") { if (now > g.dl) { T.tables.delete(g.id); emit(T, { e: "tablegone", id: g.id }); } continue; } if (g.st === "wait" && g.call && now > g.call && g.seats[0]) { g.call = 0; emit(T, { e: "say", text: `${g.seats[0].name} wants a game of ${R.GAMES[g.k].name.toLowerCase()}. Come and join` }); } if (g.st !== "play") continue;
             const s = g.seats[g.turn]; if (!s || s.out) { next(T, g); show(T, g); continue; } if (s.bot) { if (now > g.think && !house(T, g)) { next(T, g); show(T, g); } continue; }
             if (now > g.dl) { if (g.solo) { mayGo(g, now); continue; } s.slow = (s.slow ?? 0) + 1; if (s.slow >= 2) { const p = T.players.get(s.id); if (p) { send(p, { t: "toast", text: "You ran out of time twice, so you're up from the table." }); send(p, { t: "tableup" }); } leave(T, p ?? { id: s.id, name: s.name }, g); continue; } if (g.k === "pool") { g.G.hand = true; next(T, g); show(T, g); } else { s.skill = 0.1; house(T, g); } }
@@ -61,7 +61,7 @@ export function makeTables({ emit, send, person, addCredits, progress = () => {}
     function act(T, p, d) {
         const now = Date.now(), have = mine(T, p); if (d.do === "leave") return leave(T, p);
         if (d.do === "sit") {
-            const t = ALL.get(String(d.id)); if (!t || p.dead || p.dim || p.run || Math.hypot(p.x - t.x, p.z - t.z) > 9) return; if (have) { if (have.id === t.id) return send(p, { t: "tablesit", v: view(have) }); leave(T, p, have); } let g = at(T, t.id); if (g && g.st !== "wait") return send(p, { t: "toast", text: "There's a game going. You can watch, or wait for the next one." }); if (!g) games(T).set(t.id, g = { id: t.id, k: t.k, st: "wait", seats: [], turn: 0, win: null, G: null }); if (g.seats.length >= R.GAMES[g.k].seats) return; g.G ??= fresh(g, 2); g.seats.push({ id: p.id, name: p.name, bot: false }); send(p, { t: "tablesit", v: view(g) });
+            const t = tableOf(T, String(d.id)); if (!t || p.dead || p.dim || p.run || Math.hypot(p.x - t.x, p.z - t.z) > 9) return; if (have) { if (have.id === t.id) return send(p, { t: "tablesit", v: view(have) }); leave(T, p, have); } let g = at(T, t.id); if (g && g.st !== "wait") return send(p, { t: "toast", text: "There's a game going. You can watch, or wait for the next one." }); if (!g) games(T).set(t.id, g = { id: t.id, k: t.k, st: "wait", seats: [], turn: 0, win: null, G: null }); if (g.seats.length >= R.GAMES[g.k].seats) return; g.G ??= fresh(g, 2); g.seats.push({ id: p.id, name: p.name, bot: false }); send(p, { t: "tablesit", v: view(g) });
             if (g.seats.length === R.GAMES[g.k].seats) return begin(T, g, now); show(T, g); g.call = now + 5000; return;
         }
         const g = have; if (!g) return; const i = seatOf(g, p.id);

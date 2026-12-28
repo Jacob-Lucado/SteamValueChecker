@@ -1,11 +1,12 @@
 // The shops in Hometown: buying and selling, meals that do something, the animal at your side, and shifts behind the counter.
+import { shopModels } from "../public/town/uses.js";
 import * as M from "../public/town/market.js";
 import * as G from "../public/town/gear.js";
 import { STANDS } from "../public/town/plan.js";
 const today = () => new Date().toISOString().slice(0, 10);
 
-export function makeMarket({ emit, send, person, credits, addCredits, give, bagOf, bagView, tell, progress, plain, hurtMob = () => {}, rand = Math.random }) {
-    const shifts = T => (T.shifts ??= new Map()), by = (p, s, r = 9) => { const q = STANDS[M.SHOPS[s]?.npc]; return q && !p.dim && Math.hypot(p.x - q[0], p.z - q[1]) < r; }, kindOf = p => (p.look?.pet && p.look.pet !== "none" ? p.look.pet : null);
+export function makeMarket({ placed = () => [], emit, send, person, credits, addCredits, give, bagOf, bagView, tell, progress, plain, hurtMob = () => {}, rand = Math.random }) {
+    const shifts = T => (T.shifts ??= new Map()), by = (T, p, s, r = 9) => { const q = STANDS[M.SHOPS[s]?.npc]; if (!q || p.dim) return false; if (Math.hypot(p.x - q[0], p.z - q[1]) < r) return true; const K = shopModels(s); return placed(T).some(e => K.includes(e[1]) && Math.hypot(p.x - e[2], p.z - e[4]) < Math.max(r, 11 * e[6])); }, kindOf = p => (p.look?.pet && p.look.pet !== "none" ? p.look.pet : null);
     const pal = (T, p) => { const k = kindOf(p); if (!k || p.bot || !M.PALS[k]) return null; const P = person(T, p.id); P.pals ??= {}; return P.pals[k] ??= { x: 0, fed: Date.now() }; }, power = (T, p, k) => (kindOf(p) === k && !p.pit && !p.run ? M.palPower(pal(T, p)) : 0);
     const buff = (p, k) => (!p.pit && !p.run && p.buff?.k === k && p.buff.until > Date.now() ? M.BUFFS[k][2] : 0);
     const mine = (T, p) => { const P = person(T, p.id); pal(T, p); return { t: "pals", L: Object.fromEntries(Object.entries(P.pals ?? {}).map(([k, q]) => [k, { x: q.x, n: q.n ?? null, fed: q.fed }])), treats: P.treats ?? 0, buff: p.buff && p.buff.until > Date.now() ? p.buff : null, sold: P.sold?.day === today() ? P.sold.n : 0, shifts: P.shift?.day === today() ? P.shift.n : 0 }; }, show = (T, p) => send(p, mine(T, p));
@@ -34,7 +35,7 @@ export function makeMarket({ emit, send, person, credits, addCredits, give, bagO
     function out(T, p) { for (const S of [...shifts(T).values()]) if (S.crew.delete(p.id)) { if (!S.crew.size) shifts(T).delete(S.s); else board(T, S.s); send(p, { t: "shift", v: null }); } }
     function step(T, now) {
         if (T.beat % 4 === 0) pals(T, now); if (!T.shifts?.size) return;
-        for (const S of [...T.shifts.values()]) { for (const id of [...S.crew.keys()]) { const p = T.players.get(id); if (!p || !by(p, S.s, 16)) out(T, p ?? { id }); } if (!T.shifts.has(S.s)) continue; if (now > S.end) { finish(T, S); continue; } const n = S.orders.length; S.orders = S.orders.filter(o => now - o.at < M.SHIFT.late); if (S.orders.length < M.SHIFT.open && now > S.next && now < S.end - 4000) order(S, now); else if (!S.orders.length && now < S.end - 4000) order(S, now); if (S.orders.length !== n) board(T, S.s); }
+        for (const S of [...T.shifts.values()]) { for (const id of [...S.crew.keys()]) { const p = T.players.get(id); if (!p || !by(T, p, S.s, 16)) out(T, p ?? { id }); } if (!T.shifts.has(S.s)) continue; if (now > S.end) { finish(T, S); continue; } const n = S.orders.length; S.orders = S.orders.filter(o => now - o.at < M.SHIFT.late); if (S.orders.length < M.SHIFT.open && now > S.next && now < S.end - 4000) order(S, now); else if (!S.orders.length && now < S.end - 4000) order(S, now); if (S.orders.length !== n) board(T, S.s); }
     }
 
     function act(T, p, d) {
@@ -46,11 +47,11 @@ export function makeMarket({ emit, send, person, credits, addCredits, give, bagO
             if (d.do === "name") { q.n = plain(String(d.n ?? "")).slice(0, 16) || null; T.dirty = true; emit(T, { e: "palname", id: p.id, n: q.n }); return show(T, p); } return void k;
         }
         if (d.t === "shift") {
-            if (d.do === "leave") return out(T, p); if (d.do === "join") { if (!M.JOBS[s] || !by(p, s) || p.pit || p.run) return; out(T, p); let S = shifts(T).get(s); if (!S) { S = { s, end: now + M.SHIFT.ms + 2500, orders: [], crew: new Map(), n: 0, made: 0, next: 0 }; shifts(T).set(s, S); order(S, now); order(S, now); S.next = now + 7000; } S.crew.set(p.id, { name: p.name, n: 0, pts: 0 }); return board(T, s); }
+            if (d.do === "leave") return out(T, p); if (d.do === "join") { if (!M.JOBS[s] || !by(T, p, s) || p.pit || p.run) return; out(T, p); let S = shifts(T).get(s); if (!S) { S = { s, end: now + M.SHIFT.ms + 2500, orders: [], crew: new Map(), n: 0, made: 0, next: 0 }; shifts(T).set(s, S); order(S, now); order(S, now); S.next = now + 7000; } S.crew.set(p.id, { name: p.name, n: 0, pts: 0 }); return board(T, s); }
             if (d.do === "serve") { const S = [...shifts(T).values()].find(q => q.crew.has(p.id)); if (!S) return; const make = (Array.isArray(d.make) ? d.make : []).slice(0, 10).map(String).join(), i = S.orders.findIndex(o => o.want.join() === make); if (i < 0) return send(p, { t: "shiftno" }); const [o] = S.orders.splice(i, 1), c = S.crew.get(p.id), quick = now - o.at < 11_000; c.n++; c.pts += 1 + o.want.length * 0.35 + (quick ? 0.8 : 0); S.made++; send(p, { t: "shiftyes", quick }); return board(T, S.s); } return;
         }
         // the counter
-        const shop = M.SHOPS[s]; if (!shop) return; if (!by(p, s)) return send(p, { t: "toast", text: `You'll have to go to ${shop.name} for that.` });
+        const shop = M.SHOPS[s]; if (!shop) return; if (!by(T, p, s)) return send(p, { t: "toast", text: `You'll have to go to ${shop.name} for that.` });
         if (d.do === "buy") {
             const id = String(d.i), price = M.priceOf(id, today()); if (!shop.sells.includes(id) || price === null) return; if (credits(p.id) < price) return send(p, { t: "toast", text: `That's ${price} credits, and you're a bit short.` }); if (now - (p.boughtAt ?? 0) < 250) return; p.boughtAt = now; const total = addCredits(p.id, -price), meal = M.MEALS[id], q = M.GOODS[id]; progress(T, p, "spent", price);
             if (meal) { const ms = Math.round(meal.mins * 60_000 * (power(T, p, "pig") ? 1.1 + power(T, p, "pig") * 0.04 : 1)); p.buff = { k: meal.buff, n: meal.name, until: now + ms, ms }; p.hp = Math.min(G.HP, p.hp + 35); tell(T, p); P.food = Math.min(100, (P.food ?? 70) + (["coffee", "cone", "shake"].includes(id) ? 25 : 55)); send(p, { t: "food", n: Math.round(P.food) }); emit(T, { e: "eat", id: p.id, m: meal.model }); P.ate = [...new Set([...(P.ate ?? []), id])]; progress(T, p, "meals"); if (P.ate.length >= Object.keys(M.MEALS).length) progress(T, p, "foodie", 1, true); send(p, { t: "paid", credits: total }); return show(T, p); }

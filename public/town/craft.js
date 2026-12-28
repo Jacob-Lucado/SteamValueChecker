@@ -48,7 +48,7 @@ Object.assign(G.ITEMS, {
 });
 export const STATIONS = { hand: ["By hand", null], table: ["Workbench", "w_table"], furnace: ["Furnace", "w_furnace"], anvil: ["Anvil", "w_anvil"], still: ["Still", "w_still"], infuser: ["Infuser", "w_infuser"], fire: ["Campfire", "w_fire"] };
 /** What counts as each station out in the world. */
-export const COUNTS = { w_table: "table", bench_: "table", w_furnace: "furnace", w_anvil: "anvil", w_still: "still", w_infuser: "infuser", w_fire: "fire", campfire: "fire", kitchen: "fire" };
+export const COUNTS = { w_table: "table", bench_: "table", w_furnace: "furnace", w_anvil: "anvil", w_still: "still", w_infuser: "infuser", w_fire: "fire", campfire: "fire", sv_workbench: "table", sv_workbench_grind: "table", sv_workbench_anvil: "anvil", hh_oven: "fire", sv_campfire_pit: "fire", kitchen: "fire" };
 export const ARMOR = [["Nothing", 0, "#6a5f92"], ["Hide vest", 0.1, "#a8683f"], ["Iron plate", 0.17, "#d9a184"], ["Steel plate", 0.24, "#8fa3c4"], ["Ember plate", 0.31, "#ff6a2a"], ["Void plate", 0.38, "#8a4be0"]];
 export const CHARMS = { sharp: ["Sharp", "Hits 15% harder", { essence: 3, crystal: 6 }, "#ff5a76"], swift: ["Swift", "15% quicker between hits", { essence: 3, goldbar: 1 }, "#4fd0ff"], blaze: ["Blaze", "Sets them on fire", { essence: 3, ember: 6 }, "#ff8a2b"], leech: ["Leech", "Heals you a little with every hit", { essence: 4, void: 2 }, "#8ee06a"], lucky: ["Lucky", "Finds double a quarter of the time", { essence: 3, gold: 8 }, "#ffd23f"] };
 /** id: [where, what it takes, what comes out, how many, seconds in the furnace, the pattern on the grid]. Letters in a pattern stand for the ingredients in order. */

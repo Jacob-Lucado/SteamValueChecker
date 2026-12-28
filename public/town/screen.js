@@ -6,7 +6,7 @@ import { SCREENS } from "./plan.js";
 import { spotY } from "./places.js";
 const W = 1280, H = 720, a = new T.Vector3();
 /** Screens you can own: how wide and tall the picture is, how high its middle hangs, and how far it sits in front of the middle of the thing. */
-const SETS = { hh_tv_b: [1.92, 1.08, 0.75, 0.06, 13], tv: [1.7, 0.956, 1.14, 0.045, 13], cinema: [4.4, 2.475, 1.95, 0.075, 34] };
+const SETS = { hh_tv_a: [0.62, 0.35, 0.44, -0.46, 9], bigscreen: [11.4, 6.41, 5.3, 0.28, 85], hh_tv_b: [1.92, 1.08, 0.75, 0.06, 13], tv: [1.7, 0.956, 1.14, 0.045, 13], cinema: [4.4, 2.475, 1.95, 0.075, 34] };
 export function makeScreens(scene, wrap, send) {
   const list = SCREENS.map(([m, x, z, q, up, w, off, lift], i) => { const y = spotY(x, z, lift) + up, r = q * Math.PI / 2, h = w * 9 / 16, U = new T.Vector3(-Math.cos(r), 0, Math.sin(r)), N = new T.Vector3(-Math.sin(r), 0, -Math.cos(r)), C = new T.Vector3(x, y, z).addScaledVector(N, m === "stage" ? -off + 0.01 : -off + 0.06), card = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: "#0c0d18" })); card.position.copy(C); card.rotation.y = r + Math.PI; scene.add(card); return { m, key: i ? `s${i}` : "plaza", C, U, N, w, h, card, O: C.clone().addScaledVector(U, -w / 2).add(new T.Vector3(0, -h / 2, 0)) }; });
   { const back = new T.MeshStandardMaterial({ map: backing(), roughness: 0.6 }); for (const s of list) if (s.m === "bigscreen") { const o = new T.Mesh(new T.PlaneGeometry(s.w, s.h), back); o.position.copy(s.C).addScaledVector(s.N, -0.57); o.rotation.y = s.card.rotation.y + Math.PI; o.receiveShadow = true; scene.add(o); } }
@@ -48,7 +48,7 @@ export function makeScreens(scene, wrap, send) {
   return {
     list, get tv() { return tv; }, get key() { return key; }, get all() { return all; }, on: on_,
     /** The screen you're standing at, if there is one. */
-    here(p) { let k = null, bd = 1; for (const s of list) { const d = Math.hypot(p.x - s.C.x, p.y - s.C.y, p.z - s.C.z) / 60; if (d < bd) { bd = d; k = s.key; } } for (const o of home ?? []) if (SETS[o.k]) { const d = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) / 14; if (d < bd) { bd = d; k = keyOf(o); } } return k; }, get radio() { return station; }, vols, duck(k) { quiet = k; }, hushFor(k) { own = k; }, get quiet() { return quiet * own; }, mayPlay(f) { okay = f; }, setVol(k, v) { vols[k] = v; store.set(k + "vol", v); vol = -1; }, get mini() { return away; }, setMini(on) { away = on; shut = null; store.set("tvmini", on); }, get state() { return was; },
+    here(p) { let k = null, bd = 1; for (const s of list) { const d = Math.hypot(p.x - s.C.x, p.y - s.C.y, p.z - s.C.z) / 60; if (d < bd) { bd = d; k = s.key; } } for (const o of home ?? []) if (SETS[o.k] && !o.cutOut) { const d = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) / (o.k === "bigscreen" ? 60 : 14); if (d < bd) { bd = d; k = keyOf(o); } } return k; }, get radio() { return station; }, vols, duck(k) { quiet = k; }, hushFor(k) { own = k; }, get quiet() { return quiet * own; }, mayPlay(f) { okay = f; }, setVol(k, v) { vols[k] = v; store.set(k + "vol", v); vol = -1; }, get mini() { return away; }, setMini(on) { away = on; shut = null; store.set("tvmini", on); }, get state() { return was; },
     big(on) { big = on; if (on && dead === tv?.now?.id) dead = null; box.classList.toggle("full", on); if (on) box.style.transform = ""; }, onFull(f) { full_ = f; },
     /** Every TV in a house, as a list that can change while you play. */
     owned(L) { home = L; },
@@ -58,7 +58,7 @@ export function makeScreens(scene, wrap, send) {
     draw(cam, grade, near, dt) {
       const p = cam.position, U = grade, some = Boolean(on_("plaza")) || Object.keys(all.ch).length > 0; let best = null, bs = 9, bd = 85;
       for (const s of list) { const d = p.distanceTo(s.C); if (Math.abs(p.y - s.C.y) > (s.C.y < 0 ? 14 : 45) || (p.x - s.C.x) * s.N.x + (p.z - s.C.z) * s.N.z < 0.1) continue; if (d < 85 && d / s.w < bs && on_(s.key)) { bs = d / s.w; bd = d; best = s; } }
-      if (some && home) for (const o of home) { const S = SETS[o.k]; if (!S) continue; const d = Math.hypot(o.x - p.x, o.y + S[2] - p.y, o.z - p.z); if (d > S[4] || d / S[0] >= bs) continue; const s = setOf(o, S); if (!on_(s.key)) continue; if (p.clone().sub(s.C).dot(s.N) < 0.1) continue; bs = d / S[0]; bd = d; best = s; }
+      if (some && home) for (const o of home) { const S = SETS[o.k]; if (!S || o.cutOut) continue; const d = Math.hypot(o.x - p.x, o.y + S[2] - p.y, o.z - p.z); if (d > S[4] || d / S[0] >= bs) continue; const s = setOf(o, S); if (!on_(s.key)) continue; if (p.clone().sub(s.C).dot(s.N) < 0.1) continue; bs = d / S[0]; bd = d; best = s; }
       if (best) last = best.key; pick(last); const now = tv?.now && tv.now.id !== dead ? tv.now : null; if (!now) best = null;
       const small = Boolean(now) && !best && !big && away && shut !== now.id, on = Boolean(now) && (best || big || small) && !stopped; U.hOn.value = 0; if (on && (id !== now.id || ranAt !== tv.at)) load(now, where()); if (!on && frame) load(null);
       for (const s of list) s.card.material.color.set(on_(s.key) ? "#8f98b0" : "#cfd6e6"); const mode = !on ? "" : big ? "big" : best ? "screen" : "mini"; if (mode !== was) { was = mode; box.classList.toggle("small", mode === "mini"); mini.hidden = mode !== "mini"; wrap.classList.toggle("withmini", mode === "mini"); if (mode === "mini") { box.style.transform = ""; mini.firstChild.textContent = now.title; } }
@@ -72,7 +72,7 @@ export function makeScreens(scene, wrap, send) {
     },
     stop() { stopped = true; radio.pause(); load(null); mini.hidden = true; }, tell(f) { say_ = f; }
   };
-  function setOf(o, [w, h, up, off, reach]) { let s = sets.find(q => q.o === o); if (s) return s; const r = o.q * Math.PI / 2, U = new T.Vector3(-Math.cos(r), 0, Math.sin(r)), N = new T.Vector3(-Math.sin(r), 0, -Math.cos(r)), C = new T.Vector3(o.x, o.y + up, o.z).addScaledVector(N, off); s = { o, key: keyOf(o), w, h, U, N, C, reach: reach * 1.5, O: C.clone().addScaledVector(U, -w / 2).add(new T.Vector3(0, -h / 2, 0)) }; sets.push(s); if (sets.length > 40) sets.shift(); return s; }
+  function setOf(o, [w, h, up, off, reach]) { let s = sets.find(q => q.o === o); if (s) return s; { const z = o.s ?? 1; w *= z; h *= z; up *= z; off *= z; } const r = o.q * Math.PI / 2, U = new T.Vector3(-Math.cos(r), 0, Math.sin(r)), N = new T.Vector3(-Math.sin(r), 0, -Math.cos(r)), C = new T.Vector3(o.x, o.y + up, o.z).addScaledVector(N, off); s = { o, key: keyOf(o), w, h, U, N, C, reach: reach * 1.5, O: C.clone().addScaledVector(U, -w / 2).add(new T.Vector3(0, -h / 2, 0)) }; sets.push(s); if (sets.length > 40) sets.shift(); return s; }
 }
 /** The turn, tilt and stretch that lays a flat box over four corners. */
 function square(s) {

@@ -47,7 +47,7 @@ export function makeWonders({ scene, cam, me, mover, send, bits, toast, banner, 
   function pick(c) { const seen = new Set(S.places ?? []); panels.show("cannon", "Where to?", $("div", { class: "cannons" }, $("p", { class: "hint", text: "Climb in, hold on, and don't look down. Every island has a cannon that brings you back." }), $("div", { class: "blocks" }, Object.keys(LANDINGS).filter(k => k !== "plaza" && k !== c.id).map(k => $("button", { type: "button", onclick: () => fire(c, k) }, icon(FAR_ICON[k] ?? "star", 24), names[k], $("small", { text: seen.has(k) ? `${Math.round(hypot(LANDINGS[k][0] - c.x, LANDINGS[k][1] - c.z))} m away` : "You haven't been here yet" })))), c.hub ? null : $("button", { type: "button", class: "btn", onclick: () => fire(c, "plaza") }, icon("home", 18), "Back to the plaza"))); }
 
   let burn = 0, show = 0; const rockets = [], SKY_ = [[4, 0.8, 0.6], [0.6, 1.6, 4.4], [4, 2.8, 0.6], [0.7, 3.6, 1.2], [3.4, 0.8, 3.4], [0.6, 3.2, 3.6]];
-  return { setMap, fire,
+  return { setMap, fire, pick,
     around(addTo, near) {
       if (play.inRun()) return; for (const c of CANNONS) { const d = hypot(c.x - me.x, c.z - me.z); if (d < 4.4) addTo(d * 0.3, "Climb into the cannon", () => (play.race ? toast("Finish your race first.") : pick(c)), "up"); }
       if (buried && !digging) { const d = hypot(buried.x - me.x, buried.z - me.z); if (d < 3) addTo(-3, "Dig here", () => { digging = 1.5; sound.play("shovel_dig", 0.5); }, "g_pick"); }

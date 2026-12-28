@@ -1,0 +1,11 @@
+// The layout the menu and the staff window share: pages grouped down the side, one page at a time in cards, and a search across all of them.
+import { $, icon } from "./kit.js";
+/** groups: [[title, [[key, name, icon, color, count]]]]. say: what the page is for. */
+export function shell({ groups, tab, go, say, body, search = null, head = null, foot = null }) {
+  const all = groups.flatMap(g => g[1]), now = all.find(q => q[0] === tab) ?? all[0];
+  const side = $("nav", { class: "side pks", "aria-label": "Pages" }, head, groups.map(([t, L]) => $("div", { class: "pkg", role: "group", "aria-label": t }, $("h4", { text: t }), L.map(([k, n, ic, c, count]) => $("button", { type: "button", class: k === tab ? "on" : "", "aria-current": k === tab ? "page" : null, "data-k": k, onclick: () => go(k), vars: { "--c": c } }, $("i", {}, icon(ic, 18)), $("span", { text: n }), count ? $("em", { text: String(count) }) : null)))), foot);
+  return $("div", { class: "set pk" }, side, $("div", { class: "pkm" }, $("header", { class: "pkh", vars: { "--c": now?.[3] ?? "#ffd21f" } }, $("i", {}, icon(now?.[2] ?? "gear", 30)), $("div", {}, $("h3", { text: now?.[1] ?? "" }), say ? $("p", { text: say }) : null), search), body));
+}
+/** A box that finds any setting by its words. pages: () => [[key, name, nodes]]. */
+export function finder(get, set, label) { return $("label", { class: "pkf" }, icon("find", 17), $("input", { type: "text", value: get(), placeholder: label, "aria-label": label, oninput: e => set(e.target.value), onkeydown: e => e.stopPropagation() })); }
+export function hits(q, pages) { const w = q.toLowerCase().split(/\s+/).filter(Boolean), out = []; for (const [, name, nodes] of pages) { const L = []; for (const n of nodes.flat(9)) if (n?.querySelectorAll) for (const o of [...(n.matches(".opt") ? [n] : []), ...n.querySelectorAll(".opt")]) { const t = `${name} ${o.closest(".og")?.querySelector("h3")?.textContent ?? ""} ${o.textContent}`.toLowerCase(); if (w.every(x => t.includes(x))) L.push(o); } if (L.length) out.push($("section", { class: "og" }, $("h3", { text: name }), L)); } return out.length ? out : [$("p", { class: "hint", text: "Nothing by that name. Try one word, like shadow, mouse or volume." })]; }
