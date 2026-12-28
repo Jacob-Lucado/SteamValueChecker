@@ -83,6 +83,7 @@ for ni, no in enumerate(nodes):
     nm_ = no.get("name", str(ni)); ratio = next((float(v) for k, v in SOME.items() if k in nm_), KEEP)
     if EXTRA == "pigman" and nm_ == "Object_32" : continue  # a patch of leg fur saved forty times too big
     for p in J["meshes"][no["mesh"]]["primitives"]:
+        if any(q and MATS[p["material"]].startswith(q) for q in os.environ.get("DROP", "").split(",")): continue
         at_ = p["attributes"]; IX = A(p["indices"]).reshape(-1).astype(int); use, IX = np.unique(IX, return_inverse=True); P1 = A(at_["POSITION"])[use].astype(float); N1 = A(at_["NORMAL"])[use].astype(float); mi = p["material"]; P1 = P1 * (0.026 if EXTRA == "pigman" and MATS[mi] == "PigMan_Axe" else 1); tc = J["materials"][mi].get("pbrMetallicRoughness", {}).get("baseColorTexture", {}).get("texCoord", 0); U1 = A(at_.get(f"TEXCOORD_{tc}", at_.get("TEXCOORD_0", at_["POSITION"])))[use][:, :2].astype(float); UVS.setdefault(mi, []).append((U1, IX)); size = np.ptp(P1, axis=0).max() or 1; X1 = P1 / size
         if "skin" in no: J1 = A(at_["JOINTS_0"])[use].astype(int); W1 = A(at_["WEIGHTS_0"])[use].astype(float)
         else: J1 = np.zeros((len(P1), 4), int); J1[:, 0] = len(skin["joints"]) + own.index(ni); W1 = np.zeros((len(P1), 4)); W1[:, 0] = 1

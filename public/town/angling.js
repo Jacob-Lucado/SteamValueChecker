@@ -1,5 +1,7 @@
 // Fishing poles, and everything that happens on the end of them: the blank bends with whatever's pulling, the reel turns,
 // the line runs through the guides and out to the float, and whatever you catch comes flying out of the water.
+import { bodyOf } from "./fishlist.js";
+import { bodyGeo, fishMat } from "./reef.js";
 import * as T from "/activity/three-0.187-full.js";
 import { POLES } from "./gear.js";
 const { sin, cos, PI, min, max, hypot, random, abs } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V(0, 1, 0);
@@ -49,6 +51,7 @@ export function makePole(lv = 1) {
 }
 
 /** Floats, lines and flying fish for everybody who's fishing. */
+let caught = null;
 export function makeAngling({ scene, bits, splash }) {
   const red = std("#e8413c", 0.25, 0, { clearcoat: 1 }), white = std("#f7f7f4", 0.3, 0, { clearcoat: 1 }), wet = [], a = V(), b = V();
   const makeFloat = () => { const g = new T.Group(); for (const [p, m] of [[[[-0.1, 0], [-0.07, 0.045], [-0.02, 0.078], [0, 0.082]], white], [[[0, 0.084], [0.03, 0.08], [0.075, 0.05], [0.1, 0.016], [0.1, 0]], red], [[[-0.004, 0.087], [0.004, 0.087]], std("#1c2029", 0.5)], [[[0.1, 0.009], [0.25, 0.006], [0.25, 0]], white]]) g.add(new T.Mesh(turned(p, 20), m)); g.add(new T.Mesh(new T.SphereGeometry(0.018, 10, 8).translate(0, 0.255, 0), std("#ffe14a", 0.3, 0, { emissive: "#ffb400", emissiveIntensity: 1.2 }))); g.scale.setScalar(1.15); return g; };
@@ -57,7 +60,7 @@ export function makeAngling({ scene, bits, splash }) {
   function fishMesh(tier) { const c = HUES[tier] ?? HUES.common, m = std(c, 0.22, 0.45, { clearcoat: 1, ...(["epic", "legendary"].includes(tier) ? { emissive: c, emissiveIntensity: 0.6 } : {}) }), g = new T.Group(), body = new T.Mesh(new T.SphereGeometry(0.17, 20, 14).scale(0.42, 0.72, 1.35), m), tail = new T.Group(), T_ = new T.Shape([[0, 0], [0.17, 0.15], [0.12, 0], [0.17, -0.15]].map(q => new T.Vector2(...q))), fin = new T.ExtrudeGeometry(T_, { depth: 0.012, bevelEnabled: false }).rotateY(-PI / 2); tail.add(new T.Mesh(fin, m)); tail.position.z = 0.2; const top = new T.Mesh(new T.ConeGeometry(0.07, 0.14, 4).scale(0.18, 1, 1).translate(0, 0.14, 0.02), m); g.add(body, tail, top); for (const s of [-1, 1]) { g.add(new T.Mesh(new T.SphereGeometry(0.024, 10, 8).translate(s * 0.052, 0.035, -0.14), white), new T.Mesh(new T.SphereGeometry(0.013, 8, 6).translate(s * 0.068, 0.036, -0.148), std("#14161d", 0.2))); } g.userData.tail = tail; g.traverse(o => { o.castShadow = true; }); return g; }
   return {
     /** Something's coming out of the water at a point and landing in somebody's hands. */
-    land(p, x, z, tier, size = 40) { const m = fishMesh(tier); m.scale.setScalar(0.65 + min(1.6, size / 90)); scene.add(m); wet.push({ m, p, x, z, t: 0, tier }); splash(x, z, 0.9); p.hauled = 0.9; bits.burst({ x, y: 0.2, z }, ["#dff4ff", "#ffffff"], { n: 26, v: 5, up: 5, s: 0.09, l: 0.8 }); },
+    land(p, x, z, tier, size = 40, id = null) { const m = fishMesh(tier), body = bodyOf(id); m.scale.setScalar(0.65 + min(1.6, size / 90)); if (body !== null) { const tail = m.userData.tail; m.visible = false; bodyGeo(body).then(g => { m.clear(); m.add(new T.Mesh(g, (caught ??= fishMat(4)))); m.userData.tail = tail; m.scale.setScalar(max(0.34, min(1.9, size / 100))); m.visible = true; }).catch(() => { m.visible = true; }); } scene.add(m); wet.push({ m, p, x, z, t: 0, tier }); splash(x, z, 0.9); p.hauled = 0.9; bits.burst({ x, y: 0.2, z }, ["#dff4ff", "#ffffff"], { n: 26, v: 5, up: 5, s: 0.09, l: 0.8 }); },
     /** p.line: [x, z] once the float's in the water. p.bite: something's on it. */
     step(dt, t, list) {
       for (const p of list) {

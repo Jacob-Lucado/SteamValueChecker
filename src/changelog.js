@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.423", date: "2026-12-28", title: "Hometown: 130 kinds of fish, a fishing pier and a pirate ship", items: [
+        "**Every fish is a real one now.** There are 130 of them, from anchovies and clownfish to blue marlin, anglerfish and a whale shark, and what you catch is what comes flying out of the water",
+        "**The journal has pictures.** Some only bite at sea, some in the river, some after dark. Fill 40 pages for a badge, or all 135 for a better one",
+        "**Shoals in the water.** Fish swim about in the lake, the river and round the shore, and scatter if you dive into them",
+        "**A fishing pier** on the south shore, past the mesa road, with boats tied up alongside. Bites come sooner out there",
+        "**A pirate ship** is lying off Saltbone Cay"
+    ] },
     { version: "2026.12.422", date: "2026-12-28", title: "Hometown: the Ophanim, Hogarth, and things that wake up at night", items: [
         "**The Ophanim.** There's an altar on Blossom Ridge now. Bring it 8 void shards, 30 crystal and 15 gold and something comes down out of the sky. It has two health bars, and the second half is worse",
         "**The Unblinking.** Everybody who does the Ophanim any damage at all goes home with this: a mythic staff that hits harder the longer you keep it on one target, and gives some of it back to you as health. You can't make it or find it anywhere else",

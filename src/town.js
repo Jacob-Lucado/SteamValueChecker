@@ -199,7 +199,9 @@ export const DAILY_PAY = 25;
 export const SNOWMAN = [-62, 0, -300];
 
 // ---------- fishing ----------
+import { BODY, MORE, onPier } from "../public/town/fishlist.js";
 export const FISH = [
+    ...MORE,
     { id: "boot", name: "Old boot", icon: "🥾", tier: "junk", price: 1, min: 25, max: 32 },
     { id: "can", name: "Soggy can", icon: "🥫", tier: "junk", price: 1, min: 8, max: 12 },
     { id: "minnow", name: "Minnow", icon: "🐟", tier: "common", price: 4, min: 4, max: 10 },
@@ -224,6 +226,7 @@ export const FISH = [
     { id: "tuna", name: "Bluefin tuna", icon: "🐟", tier: "epic", price: 105, min: 120, max: 280, in: "sea" },
     { id: "salmon", name: "River salmon", icon: "🐟", tier: "uncommon", price: 21, min: 40, max: 90, in: "river" }
 ];
+for (const f of FISH) if (BODY[f.id] !== undefined) f.s = BODY[f.id];
 const TIER_W = { junk: 7, common: 54, uncommon: 26, rare: 9.5, epic: 3, legendary: 0.6 };
 const RANK = { junk: 0, common: 1, uncommon: 2, rare: 3, epic: 4, legendary: 5 };
 export function rollFish(night, where = "lake", rand = Math.random) {
@@ -522,7 +525,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             if (p.cast?.id !== id) return;
             p.cast.biteAt = Date.now(); send(p, { t: "bite", c: id }); emit(T, { e: "bite", id: p.id }, p);
             p.castTimer = setTimeout(() => { if (p.cast?.id === id) { stopCast(T, p); send(p, { t: "miss", text: "It got away. Click as soon as the bobber dips!" }); } }, 1500 + Q.slack);
-        }, (1 - Q.fast) * (2600 + Math.random() * 6500) * (1 - Math.min(0.6, 0.22 * wild.power(T, p, "fish"))) * (T.event?.k === "fish" ? 0.22 : 1));
+        }, (1 - Q.fast) * (2600 + Math.random() * 6500) * (onPier(p.x, p.z) ? 0.7 : 1) * (1 - Math.min(0.6, 0.22 * wild.power(T, p, "fish"))) * (T.event?.k === "fish" ? 0.22 : 1));
         send(p, { t: "cast", c: id });
     }
     function reel(T, p) {
