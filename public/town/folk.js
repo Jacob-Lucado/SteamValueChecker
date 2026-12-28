@@ -10,7 +10,7 @@ import { SKINFX, partColor, LIGHTFX } from "./skin.js";
 import { DANCES, MOVES_, EMOTES, LONG, LASTS, isDance, gait, stride, idle, plant, beatAt } from "./dances.js";
 export { EMOTES, LONG, LASTS, isDance, beatAt };
 
-export const loadFolk = () => Promise.all([loadSet("townfolk"), loadSet("townhero"), loadSet("townwear"), loadSet("towncloset"), fetchHero("rook")]);
+export const loadFolk = () => Promise.all([loadSet("townfolk"), loadSet("townhero"), loadSet("townwear"), loadSet("towncloset"), loadSet("kitsw"), fetchHero("rook")]);
 const V = (x, y, z) => new T.Vector3(x, y, z), lin = c => new T.Color(c);
 // hips spine chest head | armL foreL handL armR foreR handR | thighL shinL footL thighR shinR footR
 const AT = [[0, 0.98, 0], [0, 1.13, 0], [0, 1.27, 0], [0, 1.52, 0.012], [-0.185, 1.425, 0.005], [-0.375, 1.215, 0.015], [-0.55, 1.02, -0.005], [0.185, 1.425, 0.005], [0.375, 1.215, 0.015], [0.55, 1.02, -0.005], [-0.1, 0.925, 0], [-0.115, 0.49, -0.012], [-0.12, 0.09, 0.02], [0.1, 0.925, 0], [0.115, 0.49, -0.012], [0.12, 0.09, 0.02]];

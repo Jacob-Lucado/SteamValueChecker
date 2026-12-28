@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.394", date: "2026-12-27", title: "Hometown: ten new blades", items: [
+        "**Ten new swords,** from the little Dewdrop dagger to Old Notch, which is mostly nicks at this point. Each one swings, reaches and hits differently",
+        "Make them at a workbench or an anvil, or find them in chests, storm runs and off the big monsters"
+    ] },
     { version: "2026.12.393", date: "2026-12-27", title: "Hometown: games to win, and more going on", items: [
         "**The hidden logo coin can be worth a real game now.** Find it and you'll see what you won, plus a private link to your key. Only you can open it",
         "**The golden goob** is quick, shy and worth a fortune. **The pack** comes at you in three waves. Sometimes **something big** wakes up and wanders the island",

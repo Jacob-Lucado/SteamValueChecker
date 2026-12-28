@@ -6,7 +6,7 @@ import kit, sys, json, os, glob, struct, bmesh, colorsys
 from PIL import Image
 add = T_.add
 # short name: folder, size, what gets a pattern, how shiny
-KITS = dict(cs=("castle-kit", 5), gy=("graveyard-kit", 2.4), dg=("mini-dungeon", 4), gf=("minigolf-kit", 3), sv=("survival-kit", 4), wc=("watercraft-pack", 1.5), cr=("car-kit", 1.7), md=("modular-buildings", 5), bk=("building-kit", 1.3), fd=("food-kit", 1), hh=("household", .22), hs=("vnb", 1.3), cn=("construction", .85))
+KITS = dict(sw=("swords-kit", .066), cs=("castle-kit", 5), gy=("graveyard-kit", 2.4), dg=("mini-dungeon", 4), gf=("minigolf-kit", 3), sv=("survival-kit", 4), wc=("watercraft-pack", 1.5), cr=("car-kit", 1.7), md=("modular-buildings", 5), bk=("building-kit", 1.3), fd=("food-kit", 1), hh=("household", .22), hs=("vnb", 1.3), cn=("construction", .85))
 WALL = dict(painting=1.35, poster=1.3, mirror_b=1.2, wall_shelf=1.35, wall_light=1.7, clock=1.8, towel_holder=.8, ceiling=2.55)
 FLIP = {"cr", "wc"}
 def glb(f):
@@ -58,6 +58,10 @@ def look(k, name, c, big):
     if k == "bk": return S(PLASTER, x, .9) if "wall" in name and grey else M(x, .7)
     if k == "hh": return S(PLANK, x, .7) if warm and s > .35 and v < .9 and big else M(x, .2, .55) if grey and v < .75 and any(q in name for q in ("sink", "oven", "kettle", "toaster", "pan", "fridge")) else M(x, .85) if any(q in name for q in ("sofa", "bed", "carpet", "curtain")) else M(x, .5)
     if k == "cn": return S(PLANK, x, .85) if warm and s > .35 and v < .9 and any(q in name for q in ("plank", "wood", "pallet", "spool", "box")) else S(METAL, x, .5, .4) if grey and big else M(x, .5)
+    if k == "sw":
+        if s > .5 and (.45 < h < .56 or h > .85 or h < .01) and v > .5: return M(x, .12, 0, .5)
+        if .52 < h < .66 and v > .3: return M(hexs(colorsys.hsv_to_rgb(h, s * .38, min(1, v * 1.45))), .3, .35)
+        return M(hexs(colorsys.hsv_to_rgb(h, s * .92, min(1, v * 1.18))), .32, .35) if warm and s > .5 and v > .45 else M(x, .8)
     return M(x, .55)
 PAINTED = {"cr": lambda n: not any(q in n for q in ("ambulance", "police", "firetruck", "taxi", "debris", "wheel", "cone", "box")), "wc": lambda n: any(q in n for q in ("boat-speed", "boat-sail", "boat-row", "container", "boat-fan")), "md": lambda n: n.startswith("building"), "hh": lambda n: n.startswith(("sofa", "chair", "bed", "bunk", "carpet", "curtain", "drawer", "cupboard", "shelf", "table", "desk", "lamp", "fridge", "triple", "rounded")), "hs": lambda n: n in ("radio", "puff", "outside-sofa", "outside-umbrella", "mailbox", "vase-1", "chair-outside")}
 def boxes(P, s0):
@@ -93,6 +97,7 @@ def model(k, f, part=None):
     name = part or os.path.basename(f)[:-4]; s = KITS[k][1]; L = glb(f)
     if k == "gf" and "windmill" in f: L = [(V - ((0, .957, -.45) if part else (0, 0, 0)), F, C, n) for V, F, C, n in L if (n == "blades") == bool(part)]
     if k in ("hh", "hs", "cn"): A = np.vstack([q[0] for q in L]); lo, hi = A.min(0), A.max(0); up = next((v for w, v in WALL.items() if name.replace("-", "_").startswith(w) and name != "alarm-clock"), 0) / s; L = [(V - ((lo[0] + hi[0]) / 2, lo[1] - up, (lo[2] + hi[2]) / 2), F, C, n) for V, F, C, n in L]
+    if k == "sw": L = [(np.stack([V[:, 0], -V[:, 2], V[:, 1] + 2.4], 1), F, C, n) for V, F, C, n in L]  # lying in the hand, blade forward
     reset(); tally = {}
     if k == "cr" and not name.startswith("wheel"): L = [q for q in L]
     Vs = np.vstack([q[0] for q in L]); size = (Vs.max(0) - Vs.min(0)) * s; big = size.max() > 1.6; pts = []; tris = 0; sg = -1
