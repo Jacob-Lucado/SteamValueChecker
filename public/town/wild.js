@@ -113,7 +113,7 @@ export const RANGERS = {
   eira: { name: "Eira", ring: [-125.8, -206.1], pay: 140, team: [["snowbun", 17, "quick"], ["finnick", 17], ["snowbun", 18], ["frostmane", 19]] },
   vesper: { name: "Vesper", ring: [226.5, -200.2], pay: 180, team: [["glimmoth", 21, "lucky"], ["lanternix", 22], ["hootle", 22, "quick"], ["duskfang", 24]] },
   flint_: { name: "Old Flint", ring: [311.7, 228], pay: 210, team: [["quillow", 26, "steady"], ["pebblor", 27, "tough"], ["magmole", 28], ["pebblor", 29, "steady"]] },
-  blaise: { name: "Blaise", ring: [567.6, -516.3], pay: 260, team: [["emberkit", 31, "quick"], ["magmole", 32, "tough"], ["emberkit", 33, "lucky"], ["emberdrake", 34]] },
+  blaise: { name: "Blaise", ring: [491, -565], pay: 260, team: [["emberkit", 31, "quick"], ["magmole", 32, "tough"], ["emberkit", 33, "lucky"], ["emberdrake", 34]] },
   sable_: { name: "Sable", ring: [72.9, -631.8], pay: 400, team: [["frostmane", 38, "strong"], ["cloudray", 38, "steady"], ["solstag", 39, "lucky"], ["duskfang", 39, "brave"], ["emberdrake", 40, "golden"]] }
 };
 export const AGAIN_MS = 20 * 3600_000, TURN_MS = 25_000, BIG_COST = 2, FULL = 4;

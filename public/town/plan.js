@@ -43,7 +43,7 @@ export const RIDES = [["buggy", 24, -30, "#ff5a4a"], ["buggy", 40, -4, "#4da3ff"
 /** Ziplines: from one pole to another, the high end first. */
 export const ZIPS = [[[-30, -256], [-122, -196]], [[-30, -256], [210, -196]], [[338, 228], [232, 52]]];
 /** Where the townsfolk stand, and which way they look (radians). */
-export const STANDS = { tully: [-21.4, 55.4, 3.14], brook: [71.9, 146.5, 3.14], sorrel: [-202.2, 148.2, 3.14], eira: [-125.8, -211.5, 3.14], vesper: [226.5, -205.6, 3.14], flint_: [311.7, 222.6, 3.14], blaise: [567.6, -521.7, 3.14], sable_: [72.9, -637.2, 3.14], maple: [0, 68.2, 0, 16.02], pip: [12, -18, 0.4], biscuit: [-132, -186, 0.6], juniper: [-46, 10, -1.57], rowan: [40, 196, 1.2], fern: [-186, 119, 0], nova: [26.4, 10, 1.57], olive: [-46.2, 34, -1.57], moss: [230, -209, 0.3] };
+export const STANDS = { tully: [-21.4, 55.4, 3.14], brook: [71.9, 146.5, 3.14], sorrel: [-202.2, 148.2, 3.14], eira: [-125.8, -211.5, 3.14], vesper: [226.5, -205.6, 3.14], flint_: [311.7, 222.6, 3.14], blaise: [491, -570.4, 3.14], sable_: [72.9, -637.2, 3.14], maple: [0, 68.2, 0, 16.02], pip: [12, -18, 0.4], biscuit: [-132, -186, 0.6], juniper: [-46, 10, -1.57], rowan: [40, 196, 1.2], fern: [-186, 119, 0], nova: [26.4, 10, 1.57], olive: [-46.2, 34, -1.57], moss: [230, -209, 0.3] };
 /** Places to sit: x, z, height above the ground, facing. */
 export const PLACE_ICON = { plaza: "home", neon: "city", acres: "leaf", blossom: "flower", peak: "peak", grove: "mushroom", lake: "fish", boardwalk: "wheel", ruins: "column", mesa: "sun", harbor: "anchor", light: "light", lodge: "flake" };
 /** Is there something standing here? Used to keep crates and bosses in the open. */

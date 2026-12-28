@@ -3,6 +3,8 @@ export const CHANGELOG = [
     { version: "2026.12.393", date: "2026-12-27", title: "Hometown: games to win, and more going on", items: [
         "**The hidden logo coin can be worth a real game now.** Find it and you'll see what you won, plus a private link to your key. Only you can open it",
         "**The golden goob** is quick, shy and worth a fortune. **The pack** comes at you in three waves. Sometimes **something big** wakes up and wanders the island",
+        "Fixed the other side of the gate going pitch black when you looked toward the sun",
+        "Ranger Blaise moved out of the volcano. You can get to him now without being blown into the sky",
         "**Hot potato:** pass it on before it goes off. **Feeding frenzy:** everything bites and the rare fish are hungry. **Growth spurt:** every garden's ready to pick"
     ] },
     { version: "2026.12.392", date: "2026-12-27", title: "Hometown: a strange door", items: [

@@ -43,7 +43,7 @@ export function makeTheme({ scene, bits, me, real, walls, X, banner, flip, cam }
   return {
     get id() { return id; }, set, show,
     step(dt, t, night) {
-      const want = flip.on ? "plain" : themeOf(X.rules?.theme, real()); if ((last -= dt) < 0) { last = 1; void set(want); } if (!root) { flash.intensity = 0; return; } if (!greeted && GREET[id] && hypot(me.x, me.z - 10) < 90 && me.mode === "foot" && me.on) { greeted = true; setTimeout(() => banner(...GREET[id], "epic"), 5200); } const L = LOOK[id]; for (const f of tick) f(dt, t); if (L.air) drift(L.air, dt);
+      const want = flip.on ? "plain" : themeOf(X.rules?.theme, real()); if ((last -= dt) < 0) { last = 1; void set(want); } if (!root) { flash.intensity = 0; return; } if (!greeted && GREET[id] && hypot(me.x, me.z - 10) < 90 && me.mode === "foot" && me.on) { greeted = true; const hi = GREET[id]; setTimeout(() => banner(...hi, "epic"), 5200); } const L = LOOK[id]; for (const f of tick) f(dt, t); if (L.air) drift(L.air, dt);
       flash.intensity *= Math.exp(-dt * 7); for (let i = shells.length; i--;) if (shells[i](dt)) shells.splice(i, 1); showing = max(0, showing - dt); const live = showing > 0; if ((live || (L.sky && night > 0.4)) && hypot(me.x, me.z - 10) < 420 && (showT -= dt) < 0) { showT = live ? (X.bigShow ? 0.22 : 0.5) + random() * 0.3 : 2.2 + random() * 5; const a = random() * 6.283, r = 40 + random() * 55; rocket(sin(a) * r, 40 + cos(a) * r, hue2(), live && X.bigShow ? 1.25 : 1); } void cam; void I;
     }
   };
