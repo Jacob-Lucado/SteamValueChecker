@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.413", date: "2026-12-28", title: "Hometown: TVs that play the radio, and a beat that lands", items: [
+        "**TVs take radio stations.** Put a station on any screen, or your own link. A TV with nothing on carries the town radio",
+        "**You can always get back to a TV.** V opens the one you're near, even from the sofa and while something's playing. Walking behind it doesn't cut the sound off",
+        "**The beat lines up.** SoundCloud songs get matched to where the beat really falls, and Settings has a slider for wireless headphones",
+        "**Everything dances means everything.** People, animals, cars and buildings all move, and rings of light run over the ground",
+        "**New lighthouse beam**, soft all the way out with nothing at the end of it, and a quiet fountain",
+        "Rest the mouse on a button and its name and key fade in",
+        "Two ready-made homes had rooms you couldn't walk into: upstairs in Miller's House, and the Glasshouse terrace"
+    ] },
     { version: "2026.12.412", date: "2026-12-28", title: "Hometown: roads over bridges, and time to find your feet", items: [
         "**Twenty safe seconds.** When you land, nothing can hurt you for 20 seconds, with a countdown on screen. Hitting another player ends it early",
         "**The road goes over the bridges.** They were bare gray slabs with ragged ends",

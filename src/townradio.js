@@ -18,5 +18,5 @@ export function makeRadio({ emit, send, rank, plotOf, stations, foul, plain, pro
     }
     async function town(T, p, d) { if (!T.rules.radio && !rank(T, p)) return say(p, "Only the staff can change the radio here."); const r = await read(p, d); if (r === undefined) return; T.radio = r; emit(T, { e: "radio", radio: view(r) }); }
     async function home(T, p, d) { const slot = d.slot === undefined ? plotOf(T, p.id) : Number(d.slot), P = T.plots[slot]; if (!P) return; if (P.owner !== p.id && !rank(T, p)) return say(p, `Only ${P.name} can change the music here.`); const r = await read(p, d); if (r === undefined) return; if (r) P.radio = r; else delete P.radio; T.dirty = true; emit(T, { e: "hradio", slot, radio: view(r) }); if (r) progress(T, p, "homeradio"); }
-    return { town, home, all };
+    return { town, home, all, read };
 }

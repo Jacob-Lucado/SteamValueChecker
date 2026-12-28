@@ -58,7 +58,8 @@ def bubbles(sec, n, lo, hi, g=.5):
     a = np.zeros(int(sec * SR))
     for _ in range(n): d = .03 + rs.rand() * .06; t = T(d); f = lo * (hi / lo) ** rs.rand(); lay(a, np.sin(2 * np.pi * np.cumsum(f * (1 + t / d * .45) / SR)) * np.exp(-t / d * 3.5) * np.minimum(1, t * 900) * rs.rand() * g, rs.rand() * sec)
     return a
-loop("bed_fountain", noise(10, bp(700, 6500, 1)) * .5 + bubbles(10, 900, 500, 2300, .5))
+# soft water: a low lapping wash that comes and goes, with a few round drops well under it
+loop("bed_fountain", noise(12, bp(180, 1100, 1)) * (.42 + .3 * np.clip(slow(12, .7), -1, 1)) + noise(12, bp(900, 2200, 1)) * .07 + bubbles(12, 90, 260, 700, .16))
 loop("bed_falls", noise(12, bp(70, 3200, 1)) * slow(12, .7, .8, 1) + noise(12, bp(2500, 9000, 1)) * .22)
 loop("bed_under", noise(14, bp(40, 210, 2)) * slow(14, .5, .5, 1) + bubbles(14, 46, 260, 900, .35))
 def ring(sec, f): return np.round(f * sec) / sec      # a pitch that fits the loop
