@@ -1,7 +1,7 @@
 // The picture: loads the island, lights it for the time of day, and keeps what's near you sharp.
 import * as T from "/activity/three-0.187-full.js";
 import { makeGfx, makeSun, makeMotes } from "/activity/gfx.js";
-import { setIsland, homeSide, height, hourAt, weatherAt, I, homeAt, tide, odd } from "./land.js";
+import { DAY_MS, setIsland, homeSide, height, hourAt, weatherAt, I, homeAt, tide, odd } from "./land.js";
 import { openCaves, underAt, hollow, dig, fillAll } from "./under.js";
 import { readGround, makeTerrain, makeRoads, makeSea, makeGrass, openGround, world, kindAt } from "./ground.js";
 import { makeThings } from "./flora.js";
@@ -17,6 +17,7 @@ import { KIT, setKits } from "./kits.js";
 import { geo } from "/activity/stickart.js";
 import { BUILT, FOOTING } from "./plan.js";
 import { loadMotion } from "./motion.js";
+import { makeSkies } from "./skies.js";
 import { loadBeasts } from "./beasts.js";
 import { NESTS } from "./wild.js";
 import { STOPS } from "./railpath.js";
@@ -54,7 +55,7 @@ export function makeView(canvas, D, { digs = [], phone = false, now = Date.now()
     const q = o.pic; Object.assign(tune, { scale: q.scale, auto: q.auto, aa: q.aa, ao: q.ao, mirror: q.mirror, plain: q.scale < 0.55 && q.aa < 2 }); const S = sun.light, size = [0, 1024, phone ? 1536 : 2048, 4096][q.shadow], on = q.shadow > 0; if (S.castShadow !== on) S.castShadow = on; if (on && S.shadow.mapSize.x !== size) { S.shadow.mapSize.setScalar(size); S.shadow.map?.dispose(); S.shadow.map = null; } S.shadow.radius = q.shadow === 1 ? 1.5 : 3;
     grass.userData.much(q.grass); things.reach(q.far); const G = g.grade; G.glow.value = 0.16 * q.bloom; G.expo.value = 1.28 * q.bright; G.con.value = 0.22 * q.contrast; G.sat.value = satB = 1.18 * q.color; G.crisp.value = q.crisp * 0.9; const M = EYES[o.eyes]; G.eyesOn.value = M ? 1 : 0; if (M) G.eyes.value.set(...M); g.refresh();
   }
-  let turned = false, pallT = 0, satB = 1.18, dreadT = -9, dreaded = false; const was = { x: 1e4, y: 0, z: 0 }; let foggy = 1, skyT = -99, deep = 0, wetness = 0, snowy = 0, lastDraw = 0; const C = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k), mood = { night: 0, hour: 12, rain: 0, deep: 0 };
+  const skies = makeSkies(g.sky); let turned = false, pallT = 0, satB = 1.18, dreadT = -9, dreaded = false; const was = { x: 1e4, y: 0, z: 0 }; let foggy = 1, skyT = -99, deep = 0, wetness = 0, snowy = 0, lastDraw = 0; const C = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k), mood = { night: 0, hour: 12, rain: 0, deep: 0 };
   apply(); return { sided,
     apply, r, scene, cam, g, things, places, land, grass, caves, lots, mood, sun, dug(list, back) { const boxes = new Set(); if (back) for (const c of fillAll(list)) boxes.add(c); else for (const d of list) for (const c of dig(d)) boxes.add(c); caves.userData.dug([...boxes]); },
     lot(k) { lots[k].dirty = true; }, size(w, h) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
@@ -78,6 +79,7 @@ export function makeView(canvas, D, { digs = [], phone = false, now = Date.now()
         if (!glowing) { const l = beams[0], f = cam.getWorldDirection(bq), n = Math.sin(t * 47) * Math.sin(t * 3.1) > 0.82 ? 0.25 : 1; l.intensity = 120 * d * n; l.position.set(at.x + f.x * 0.5, at.y + 1.65, at.z + f.z * 0.5); l.target.position.set(l.position.x + f.x * 12, l.position.y + f.y * 12 + 0.4, l.position.z + f.z * 12); l.target.updateMatrixWorld(); }
       } else if (dreaded) { dreaded = false; g.grade.sat.value = satB; skyT = -99; }
       if (opts.inside) { const q = opts.inside === true ? null : opts.inside; sun.light.intensity = 0; hemi.color.set(q?.hemi ?? "#fff0b8"); hemi.groundColor.set(q?.low ?? "#a88a3a"); hemi.intensity = q ? 2 : 2.1; scene.environmentIntensity = q ? 0.35 : 0.12; if (q) { world.night.value = 1; scene.background = scene.fog.color; } scene.fog.color.set(q?.fog ?? "#5c4a16"); scene.fog.near = 8; scene.fog.far = 62; g.sky.dome.visible = rain.visible = motes.mesh.visible = grass.visible = sea.visible = false; if (!q) lamp.intensity = 0; g.grade.hz.value = 0; world.sunC.value.setRGB(0, 0, 0); if (cam.far !== 90) { was.far = cam.far; cam.far = 90; cam.updateProjectionMatrix(); } } else if (was.far) { cam.far = was.far; was.far = 0; cam.updateProjectionMatrix(); grass.visible = true; }
+      { const q = skies.step(dt, { hour, day: Math.floor(real / DAY_MS), wet: wetness * (1 - snowy * 0.5), moor: mood.moor ?? 0, neg: odd.neg, dread: opts.dread ?? 0, night }, odd.neg ? g.sky.dir : D3); if (q > 0 && deep < 0.9 && !sunk) { const f = q * (1 - deep) * (odd.neg || mood.moor > 0.3 ? 0.35 : 0.75); scene.fog.color.lerp(skies.hor, f); sea.userData.u.fogC.value.copy(scene.fog.color); g.grade.hzC.value.lerp(skies.hor, f * 0.6); } g.sky.u.disc.value = 1 - (night > 0.5 && !odd.neg ? 0 : q); }
       g.draw({ focus: opts.focus ?? 12, speed: (opts.speed ?? 0) * o.pic.blur, spread: sunk ? 0 : (opts.spread ?? 0.35) * o.pic.dof, now: performance.now(), power: 0.3 * (1 - deep) * o.pic.shafts });
     }, spotY
   };

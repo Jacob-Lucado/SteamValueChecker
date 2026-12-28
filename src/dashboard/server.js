@@ -491,6 +491,7 @@ const FILES = {
 for (const f of readdirSync(join(PUBLIC_DIR, "town"))) if (/^[a-z]+\.(js|css|html)$/.test(f)) FILES[`/town/${f}`] = [`town/${f}`, f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".css") ? "text/css; charset=utf-8" : "text/html; charset=utf-8"];
 for (const f of readdirSync(join(PUBLIC_DIR, "ads"))) FILES[`/ads/${f}`] = [`ads/${f}`, f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".css") ? "text/css; charset=utf-8" : "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/load"))) FILES[`/town/load/${f}`] = [`town/load/${f}`, "image/webp"];
+for (const f of readdirSync(join(PUBLIC_DIR, "town/sky"))) FILES[`/town/sky/${f}`] = [`town/sky/${f}`, "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/chars"))) FILES[`/town/chars/${f}`] = [`town/chars/${f}`, "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/sfx"))) FILES[`/town/sfx/${f}`] = [`town/sfx/${f}`, "audio/mpeg"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/shop"))) FILES[`/town/shop/${f}`] = [`town/shop/${f}`, "image/webp"];
