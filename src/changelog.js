@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.408", date: "2026-12-28", title: "Hometown: what 160 testers found", items: [
+        "**Sturdier games.** A broken message from one player gets thrown away now. It can't trip up anybody else, in Hometown or in the arcade",
+        "**The Underkeep fights back.** Monsters get tougher faster as you go down and as your party grows, and the one at the end takes a real beating",
+        "**Fairer prop hunts.** With lots of hunters, a wrong guess costs each of them less",
+        "**Leaving works first time.** Walking out of Wobblewalk or the Underkeep always goes through"
+    ] },
     { version: "2026.12.407", date: "2026-12-28", title: "Hometown: the Underkeep", items: [
         "**A dungeon under Kingsreach.** It's laid out differently every time, and it keeps going down. Take the purple door inside the castle walls, or go from What's on",
         "**Seven rooms a floor.** Fights, spikes to cross, runes to remember, a chest, and something big at the end",

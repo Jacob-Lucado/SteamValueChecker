@@ -1,5 +1,6 @@
 // Desk Derby GP: the kart racer. Everyone drives in their own browser and says where they are twenty times a second; the
 // server counts laps, drives the bots, hands out items and decides what they hit. A Grand Prix is three races.
+import { careful } from "./careful.js";
 import { WebSocketServer } from "ws";
 import { makeTrack, TRACKS, LAPS, HALF, ahead } from "../public/activity/gptrack.js";
 import { payRace } from "./arcadederby.js";
@@ -154,7 +155,7 @@ export function attachGp(server, { verify, path = "/activity/gp", log = () => {}
         wss.handleUpgrade(req, socket, head, ws => {
             try { k.sock?.close(4000, "joined again"); } catch { /* fine */ } k.sock = ws; k.seen = Date.now(); k.auto = false; k.lastIn = 0;
             ws.send(JSON.stringify({ t: "hello", you: k.id, now: Date.now(), who: roster(m), races: RACES, kart: [k.x, k.y, k.z, k.h, k.s, k.prog] }));
-            ws.on("message", raw => { let d; try { d = JSON.parse(raw); } catch { return; } const now = Date.now(); if (d?.t === "ping") return ws.send(JSON.stringify({ t: "pong", c: d.c, now })); if (d && typeof d === "object") gpInput(m, k, d, now); });
+            careful(ws, "gp"); ws.on("message", raw => { let d; try { d = JSON.parse(raw); } catch { return; } const now = Date.now(); if (d?.t === "ping") return ws.send(JSON.stringify({ t: "pong", c: d.c, now })); if (d && typeof d === "object") gpInput(m, k, d, now); });
             ws.on("close", () => { if (k.sock === ws) { k.sock = null; k.seen = Date.now() - 9000; } });
         });
     });

@@ -74,7 +74,7 @@ export function cleanLook(raw, owned, prev = DEFAULT_LOOK) {
   const out = { ...DEFAULT_LOOK, ...prev };
   if (FRAMES[raw?.frame]) out.frame = raw.frame; if (BUILDS[raw?.build]) out.build = raw.build; const tall = Number(raw?.tall); if (tall >= 0.88 && tall <= 1.1) out.tall = Math.round(tall * 100) / 100;
   for (const k of ["skin", "eyeColor", "suitColor2", ...new Set(Object.values(KINDS).map(v => v.color))]) { const c = hex(raw?.[k]); if (c) out[k] = c; }
-  for (const k of ["shirtColor2", "pantsColor2", "markColor"]) { const c = hex(raw?.[k]); if (c) out[k] = c; } if (raw && "lips" in raw) out.lips = hex(raw.lips) ?? "";
+  for (const k of ["shirtColor2", "pantsColor2", "markColor"]) { const c = hex(raw?.[k]); if (c) out[k] = c; } if (raw && typeof raw === "object" && "lips" in raw) out.lips = hex(raw.lips) ?? "";
   for (const k of ["shirtPrint", "pantsPrint", "suitPrint"]) if (Object.hasOwn(PRINTS, raw?.[k] ?? "")) out[k] = raw[k]; if (Object.hasOwn(MARKS, raw?.mark ?? "")) out.mark = raw.mark; if (Object.hasOwn(MOUTHS, raw?.mouth ?? "")) out.mouth = raw.mouth; if (Object.hasOwn(NOSES, raw?.nose ?? "")) out.nose = raw.nose; if (Object.hasOwn(EYES, raw?.eyeKind ?? "")) out.eyeKind = raw.eyeKind;
   if (Array.isArray(raw?.shape)) out.shape = SHAPE_.map((_, i) => Math.round(Math.min(1, Math.max(-1, Number(raw.shape[i]) || 0)) * 100) / 100);
   for (const [kind, { list }] of Object.entries(KINDS)) { const v = String(raw?.[kind] ?? ""); if (list.includes(v) && (FREE.has(`${kind}_${v}`) || owned.has(`${kind}_${v}`))) out[kind] = v; }

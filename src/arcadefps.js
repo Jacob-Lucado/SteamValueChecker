@@ -1,6 +1,7 @@
 // Voxel Strike: the live side of the Arcade's shooter. Each match runs here at 30 updates a second over a WebSocket.
 // Players move on their own screens and tell us where they are (we check it's possible); every shot is decided here,
 // against where everyone was at the moment the shooter saw them (we keep a second of history for that).
+import { careful } from "./careful.js";
 import { WebSocketServer } from "ws";
 import { makeWorld, hitboxes, rayBox, raySphere, falloff, dirFrom, WEAPONS, WEAPON_LIST, MAPS, MAP_LIST, SX, SY, SZ, B, breakCells, REGROW_MS, CAP_R, CAP_MS, KILL_PTS, P, TICK, MATCH_MS, MODES, MODE_LIST, gunFor, RESPAWN_MS, SHIELD_MS, MAX_HP } from "../public/activity/fpsworld.js";
 
@@ -342,7 +343,7 @@ export function attachFps(server, { verify, path = "/activity/ws", log = () => {
       try { f.sock?.close(4000, "joined again"); } catch { /* fine */ }
       f.sock = ws; f.seen = Date.now();
       ws.send(JSON.stringify({ you: f.id, color: f.color, roster: [...m.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, bot: p.bot, team: p.team, skin: p.skin })), team: f.team, ...snapshot(m, Date.now()), t: "hello" })); // "t" last: the snapshot carries its own
-      ws.on("message", raw => {
+      careful(ws, "fps"); ws.on("message", raw => {
         let d; try { d = JSON.parse(raw); } catch { return; }
         const now = Date.now(); f.seen = now;
         if (d.t === "ping") return ws.send(JSON.stringify({ t: "pong", c: d.c, now }));

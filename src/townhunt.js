@@ -44,7 +44,7 @@ export function makeHunt({ emit, send, card, addCredits, addXp, progress, leaveR
     }
     function check(T, p, id) {
         const H = T.hunt, now = clock(), q = H.props.get(id); if (H.st !== "seek" || p.hunt !== "seek" || !q || now - (p.huntHit ?? 0) < 700 || Math.hypot(q.x - p.x, q.z - p.z) > HUNT.reach + 1.6) return; p.huntHit = now; H.props.delete(id);
-        if (!q.fake) { H.at -= HUNT.wrong; emit(T, { e: "huntno", id, by: p.id, who: p.name }); return show(T); } const o = q.pid ? T.players.get(q.pid) : null; if (o) { vanish(T, o, false); o.hunt = "out"; send(o, { t: "toast", text: `${p.name} found you.` }); }
+        if (!q.fake) { const cost = Math.round(Math.max(2, HUNT.wrong / 1000 / Math.max(1, role(H, "seek").length) ** 0.7)); H.at -= cost * 1000; emit(T, { e: "huntno", id, by: p.id, who: p.name, cost }); return show(T); } const o = q.pid ? T.players.get(q.pid) : null; if (o) { vanish(T, o, false); o.hunt = "out"; send(o, { t: "toast", text: `${p.name} found you.` }); }
         emit(T, { e: "huntgot", id, by: p.id, who: p.name, name: o?.name ?? null }); if (p.bot) { if (!hiding(H) || !live(H).length) return finish(T, H, "seek", now); return show(T); } send(p, { t: "paid", credits: addCredits(p.id, HUNT.find) }); progress(T, p, "propfinds"); addXp(T, p, 25); if (!live(H).length) finish(T, H, "seek", now); else show(T);
     }
     /** An islander on the hunt: walks from spot to spot, pokes at things now and then, and comes running if it sees or hears one of them move. */

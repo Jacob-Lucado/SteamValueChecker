@@ -7,7 +7,7 @@ export default async function({bots,bad,GE,PL,FA,U,W,MO,WE,CR,TL,MA,GU,GAR,OUT,I
  for(const q of bots)q.keep=setInterval(()=>q.pos(),400);
  // homes, both sides
  const main=I.homes.map((h,k)=>[k,h]).filter(q=>!q[1][3]),neg=I.homes.map((h,k)=>[k,h]).filter(q=>q[1][3]);
- await Promise.all(bots.slice(1).map(async(q,i)=>{const [k,hm]=main[(i*2+7)%main.length];await q.at(hm[0],hm[2]+0.5,hm[1]-12);const r=await q.ask({t:"claim",slot:k},m=>m.e==="plot"&&m.owner===q.id,6000);if(!r)bad("claim",`home ${k} at ${hm}: ${toastOf(q)}`);else{q.slot=k;const w=await q.ask({t:"blocks",set:[[3,0,3,1],[4,0,3,2]]},m=>m.e==="sets"&&m.slot===k);if(!w)bad("build",`home ${k}`)}}));
+ await Promise.all(bots.slice(1,1+main.length).map(async(q,i)=>{const [k,hm]=main[(i+7)%main.length];await q.at(hm[0],hm[2]+0.5,hm[1]-12);const r=await q.ask({t:"claim",slot:k},m=>m.e==="plot"&&m.owner===q.id,6000);if(!r)bad("claim",`home ${k} at ${hm}: ${toastOf(q)}`);else{q.slot=k;const w=await q.ask({t:"blocks",set:[[3,0,3,1],[4,0,3,2]]},m=>m.e==="sets"&&m.slot===k);if(!w)bad("build",`home ${k}`)}}));
  // rides
  await each(PL.RIDES.map((r,i)=>[i,r]),async(q,[i,[k,x,z]])=>{const wet=GAR.afloat(k);await q.at(x+1.5,wet?0:Y(x,z),z+1.5);const r=await q.ask({t:"ride",id:i},m=>m.e==="ride"&&m.r?.[0]===i&&m.r?.[9]===q.id,1500);if(!r)bad("ride",`${i} ${k} at ${x},${z} ground ${ht(x,z).toFixed(1)}: ${toastOf(q)}`);q.send({t:"off"});await zz(300);if(wet&&ht(x,z)>-0.9)bad("ride",`${k} ${x},${z} is on dry land (${ht(x,z).toFixed(1)})`);if(!wet&&ht(x,z)<0.2&&k!=="gyro")bad("ride",`${k} ${x},${z} is in the water`)});
  // chests

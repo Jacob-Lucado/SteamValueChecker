@@ -1,5 +1,6 @@
 // Stat Stick: every monster you beat makes you stronger for good. The server runs the monsters, decides every hit and
 // keeps each person's save; browsers move their own hero and say what they swung at. One world per game, shared by all.
+import { careful } from "./careful.js";
 import { WebSocketServer } from "ws";
 import { AREAS, BOSSES, HARD, MOBS, RARE, SLOTS, UP_MAX, WEAPONS, bossAt, edge, fmt, gainOf, height, landAt, layout, nameOf, power, scrapOf, settle, rebirthPay, soften, start, upCost, worth, CAMP_AT, CHEST } from "../public/activity/stickworld.js";
 
@@ -192,7 +193,7 @@ export function attachStick(server, { verify, path = "/activity/stick", log = ()
         if (!p || m.over) { socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); socket.destroy(); return; }
         wss.handleUpgrade(req, socket, head, ws => {
             try { p.sock?.close(4000, "joined again"); } catch { /* fine */ } p.sock = ws; p.seen = now; p.lastIn = 0; p.fresh = p.needWho = true; m.looks = null; ws.send(JSON.stringify({ t: "hello", you: p.id, now: Date.now(), x: p.x, z: p.z, h: p.h }));
-            let n = 0, at = 0; ws.on("message", raw => { const t = Date.now(); if (t - at > 1000) { at = t; n = 0; } if (++n > 70) return; let d; try { d = JSON.parse(raw); } catch { return; } if (d?.t === "ping") return ws.send(JSON.stringify({ t: "pong", c: d.c, now: t })); if (d && typeof d === "object") try { stickInput(m, p, d, t); } catch (e) { log(`stick: ${e.message}`); } });
+            let n = 0, at = 0; careful(ws, "stick"); ws.on("message", raw => { const t = Date.now(); if (t - at > 1000) { at = t; n = 0; } if (++n > 70) return; let d; try { d = JSON.parse(raw); } catch { return; } if (d?.t === "ping") return ws.send(JSON.stringify({ t: "pong", c: d.c, now: t })); if (d && typeof d === "object") try { stickInput(m, p, d, t); } catch (e) { log(`stick: ${e.message}`); } });
             ws.on("close", () => { if (p.sock === ws) { p.sock = null; p.seen = Date.now() - 6000; if (p.dirty) keep(m, p, Date.now()); } }); ws.on("error", () => {});
         });
     });

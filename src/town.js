@@ -2,6 +2,7 @@
 // homestead with the Forge, fish, farm, dig, craft, drive, and fight what lives underground. The browser draws the island
 // and moves your character; this keeps the live room, decides who got hurt and what was found, runs the monsters, checks
 // everything that's built or dug, saves each town, and pays out quests.
+import { careful, guard } from "./careful.js";
 import { makeEdit } from "./townedit.js";
 import { makeArena } from "./townarena.js";
 import { ARENA } from "../public/town/arenadata.js";
@@ -271,7 +272,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 const d = bringOver(JSON.parse(await readFile(fileOf(gid), "utf8")));
                 if (d?.plots) Object.assign(T, { plots: d.plots, owners: d.owners ?? {}, people: d.people ?? {}, boards: d.boards ?? {}, digs: d.digs ?? [], torches: d.torches ?? [], benches: d.benches ?? [], staff: d.staff, bans: d.bans, mutes: d.mutes, reports: d.reports, logs: d.logs, rules: d.rules, edits: d.edits });
             } catch { /* a brand new town */ }
-            staff.fresh(T); wake(T); T.timer = setInterval(() => tick(T), TICK_MS); T.slow = setInterval(() => tidy(T), 20_000);
+            staff.fresh(T); wake(T); T.timer = setInterval(guard("town clock", () => tick(T)), TICK_MS); T.slow = setInterval(guard("town tidy", () => tidy(T)), 20_000);
             T.grower = setInterval(() => { grow(T); if ((T.farmed = (T.farmed ?? 0) + 1) % 4 === 0) wild.farm(T); }, 4000);
             T.saver = setInterval(() => save(T), SAVE_MS);
             T.crate = crateOf(gid); T.boss = bossOfTown(gid); T.crater = setInterval(() => { syncCrate(T); syncBoss(T); }, 8000);
@@ -810,7 +811,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 if (L.arc) for (const o of T.mobs.filter(q => q !== m && q.st !== 3 && q.st !== 8 && (q.dim ?? 0) === (m.dim ?? 0) && Math.hypot(q.x - m.x, q.z - m.z) < 7 && (q.on || !G.MOBS[q.k].wild)).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z)).slice(0, L.arc)) { emit(T, { e: "arc", a: m.i, b: o.i }); hurtMob(T, p, o, dmg * 0.6); }
             } return true; } const o = T.players.get(String(d.id)) ?? modes.bot(T, String(d.id)); if (!o || o === p || Math.hypot(o.x - p.x, o.z - p.z) > L.range + 6 || !mayFight(p, o)) return true; hurt(T, o, dmg, p, p.name); return true; }
             case "boom": { const x = n("x"), y = n("y"), z = n("z"); if (![x, y, z].every(Number.isFinite) || p.dead) return true; if (d.k === "bomb") { if (!(B.items.bomb > 0) || far(p, x, z, 45) || slow("lBoom", 500)) return true; B.items.bomb--; T.dirty = true; send(p, { t: "bag", bag: bagView(B) }); boom(T, p, x, y, z, 5, 90, 3.3); } else if (G.ITEMS[d.k]?.toss) { if (!(B.items[d.k] > 0) || far(p, x, z, 60) || slow("lBoom", 400)) return true; B.items[d.k]--; T.dirty = true; send(p, { t: "bag", bag: bagView(B) }); burstOf(T, p, G.ITEMS[d.k].toss, x, y, z); } else if (G.TOOLS[p.shot?.k]?.splash && p.shot.left > 0 && !far(p, x, z, 130)) { const k = p.shot.k, L = G.TOOLS[k]; p.shot.left = 0; boom(T, p, x, y, z, L.splash, L.dmg * G.LEVELS[(B.gear[k] ?? 1) - 1][2] * craft.sharp(T, p, k), k === "boomer" ? 1.9 : 0, G.versusPlayers(B.gear[k] ?? 1) / G.LEVELS[(B.gear[k] ?? 1) - 1][2]); } return true; }
-            case "throw": { const o = (d.o ?? []).map(Number), v = (d.v ?? []).map(Number); if (o.length !== 3 || v.length !== 3 || ![...o, ...v].every(Number.isFinite) || slow("lThrow", 300)) return true; emit(T, { e: "throw", id: p.id, k: d.k === "bomb" || G.ITEMS[d.k]?.toss ? d.k : "ball", o, v }, p); return true; }
+            case "throw": { const o = Array.isArray(d.o) ? d.o.map(Number) : [], v = Array.isArray(d.v) ? d.v.map(Number) : []; if (o.length !== 3 || v.length !== 3 || ![...o, ...v].every(Number.isFinite) || slow("lThrow", 300)) return true; emit(T, { e: "throw", id: p.id, k: d.k === "bomb" || G.ITEMS[d.k]?.toss ? d.k : "ball", o, v }, p); return true; }
             case "fell": { const v = n("v"); if (!(v > 27) || p.dead || slow("lFell", 900)) return true; const d_ = Math.min(60, (v - 27) * 3.4), left = p.hp + p.sh - d_; hurt(T, p, left < 1 ? Math.max(0, p.hp + p.sh - 1) : d_, null, "the ground", true); return true; }
             case "roll": if (p.dead || now - (p.lRoll ?? 0) < 520) return true; p.lRoll = now; p.rollEnd = now + DODGE_MS; p.guard = 0; emit(T, { e: "roll", id: p.id }, p); return true;
             case "guard": if (d.on && (p.dead || !G.TOOLS[p.held]?.melee)) return true; p.guard = d.on ? now : 0; emit(T, { e: "guard", id: p.id, on: Boolean(d.on) }, p); return true;
@@ -829,7 +830,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "v": { const r = T.rides[n("id")]; if (!r || r.by !== p.id) return true; const q = ["x", "y", "z", "yaw", "p", "r"].map(n); if (!q.every(Number.isFinite)) return true; [r.x, r.y, r.z, r.yaw, r.p, r.r] = [Math.max(-900, Math.min(900, q[0])), Math.max(-40, Math.min(300, q[1])), Math.max(-900, Math.min(900, q[2])), q[3], q[4], q[5]]; r.moved = true; return true; }
             case "honk": if (now - (p.lHonk ?? 0) < 600) return true; p.lHonk = now; emit(T, { e: "honk", id: p.id, h: Math.max(0, Math.min(3, d.h | 0)) }, p); return true;
             case "board": p.board = Boolean(d.on) && B.items.board > 0; emit(T, { e: "board", id: p.id, on: p.board }); return true;
-            case "tv": void tv.on(T, p, d, slow); return true;
+            case "tv": guard("town tv", tv.on)(T, p, d, slow); return true;
             case "radio": { if (slow("lRadio", 900)) return true; radio.town(T, p, d); return true; }
             case "hradio": if (!slow("lRadio", 900)) radio.home(T, p, d); return true;
             case "note": if (!slow("lNote", 35)) emit(T, { e: "note", id: p.id, k: String(d.k).slice(0, 6), n: Math.max(0, Math.min(40, Math.floor(n("n")) || 0)) }, p); return true;
@@ -918,9 +919,9 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             staff.hi(T, p); { const L = claims(p); if (L.length) send(p, { t: "claims", list: L }); } mapedit.hello(T, p); badges.check(T, p, P.stats, null, true); badges.tell(T, p); market.show(T, p); bolt.see(T, p); send(p, { t: "hradios", L: radio.all(T) }); craft.hello(T, p); wild.hello(T, p); party.hello(T, p); hunt.hello(T, p); wob.top(T, p); vaults.top(T, p); if (!P.gl) { P.gl = 6; for (const k of Object.keys(P.gear ?? {})) if (k !== "pick" || P.gear[k] > 1) P.gear[k] = { 1: 1, 2: 3, 3: 4, 4: 5 }[P.gear[k]] ?? P.gear[k]; T.dirty = true; send(p, { t: "bag", bag: bagView(P) }); } send(p, { t: "food", n: T.rules.hunger ? Math.round(P.food ??= 70) : null }); { const L = tables.hello(T); if (L.length) send(p, { t: "tables", L }); } if (T.rules.hello) send(p, { t: "told", title: info.name ?? "Hometown", text: T.rules.hello, soft: 1 }); else if (gid === GLOBAL && !P.told) { P.told = 1; send(p, { t: "told", title: "Welcome to the Global island", text: "Anyone can be here, so keep it friendly: no slurs, no harassment, no advertising. If somebody's being a problem, press the people button at the top and report them.", soft: 1 }); }
             daily(T, p);
 
-            ws.on("message", (raw, bin) => {
+            careful(ws, "town"); ws.on("message", (raw, bin) => {
                 if (bin) return voice(T, p, raw);
-                let d; try { d = JSON.parse(raw); } catch { return; }
+                let d; try { d = JSON.parse(raw); } catch { return; } if (!d || typeof d !== "object" || typeof d.t !== "string" || Object.values(d).some(v => typeof v === "string" && v in Object.prototype)) return;
                 const now = Date.now(); p.seen = now;
                 if (d.t === "ping") return send(p, { t: "pong", c: d.c });
                 if (d.t === "vc") { // the microphone's on or off, or muted; and whether they want to hear anyone
@@ -986,9 +987,9 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     emit(T, { e: "splat", id: o.id, by: p.id }); progress(T, p, "snowhit"); return;
                 }
                 if (d.t === "hunt") { if (now - (p.lastHunt ?? 0) < 120) return; p.lastHunt = now; return hunt.act(T, p, d); }
-                if (d.t === "keep") { if (now - (p.lastKeep ?? 0) < 60) return; p.lastKeep = now; return vaults.act(T, p, d); }
+                if (d.t === "keep") { if (now - (p.lastKeep ?? 0) < 60 && d.do !== "leave") return; p.lastKeep = now; return vaults.act(T, p, d); }
                 if (p.keep && ["ride", "warp", "run", "race", "golf", "myride", "job", "claim", "piece", "dig", "hunt", "wob", "torch"].includes(d.t)) return ["piece", "dig"].includes(d.t) ? undefined : send(p, { t: "toast", text: "Not down here. You can leave from the top of the screen." });
-                if (d.t === "wob") { if (now - (p.lastWob ?? 0) < 100) return; p.lastWob = now; return wob.act(T, p, d); }
+                if (d.t === "wob") { if (now - (p.lastWob ?? 0) < 100 && d.do !== "leave") return; p.lastWob = now; return wob.act(T, p, d); }
                 if (p.wob && d.t === "warp") wob.leave(T, p, false); if (p.wob && !p.wob.done && ["ride", "run", "race", "golf", "myride", "job", "claim", "piece", "dig", "hunt"].includes(d.t)) return ["piece", "dig"].includes(d.t) ? undefined : send(p, { t: "toast", text: "Not while you're on Wobblewalk. You can leave from the top of the screen." });
                 if (p.hunt && p.hunt !== "wait" && ["ride", "warp", "run", "race", "golf", "myride", "job", "claim", "piece", "dig"].includes(d.t)) return ["piece", "dig"].includes(d.t) ? undefined : send(p, { t: "toast", text: "Not while you're playing prop hunt. You can leave from the top of the screen." });
                 if (d.t === "party") { if (now - (p.lastParty ?? 0) < 250) return; p.lastParty = now; return party.act(T, p, d); }

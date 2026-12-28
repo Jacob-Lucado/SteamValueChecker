@@ -2,6 +2,7 @@
 // room by room: waves of the dead rise from the floor, the last room holds the Draugr, and then it goes deeper.
 // The server runs the dead, the projectiles, the damage and the rooms at 20 updates a second; each browser moves its
 // own hero and says where it is and when it swings.
+import { careful } from "./careful.js";
 import { readFileSync } from "node:fs";
 import { WebSocketServer } from "ws";
 import { makeRoom, downhill, faceTo, angDiff, dirOf, CLASSES, CLASS_LIST, FOES, BOSSES, PERK_LIST, SHOP, SHOP_R, LOOT, LOOT_LIST, RARITY, RARITY_LIST, KINDS, fits, isWeapon, DODGE, BLEED_S, REVIVE_S, REVIVE_R, TICK, SIZE, R } from "../public/activity/cryptworld.js";
@@ -375,7 +376,7 @@ export function attachCrypt(server, { verify, path = "/activity/crypt", log = ()
       try { h.sock?.close(4000, "joined again"); } catch { /* fine */ }
       h.sock = ws; h.seen = Date.now();
       ws.send(JSON.stringify({ ...snapshot(m, Date.now()), t: "hello", you: h.id, roster: [...m.heroes.values()].map(o => ({ id: o.id, name: o.name, cls: o.cls, bot: o.bot })) }));
-      ws.on("message", raw => {
+      careful(ws, "crypt"); ws.on("message", raw => {
         let d; try { d = JSON.parse(raw); } catch { return; }
         const now = Date.now(); h.seen = now;
         if (d.t === "ping") return ws.send(JSON.stringify({ t: "pong", c: d.c, now }));

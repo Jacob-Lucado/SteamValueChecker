@@ -3,6 +3,7 @@
 // the time of day, runs the monsters that come out at night (and their arrows), checks every block that's broken or
 // placed, and passes it all on to everyone else in the world at 10 updates a second. Each browser builds the terrain
 // itself from the same seed and moves its own player.
+import { careful } from "./careful.js";
 import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
@@ -735,7 +736,7 @@ export function attachRealm(server, { verify, path = "/activity/realm", log = ()
       ws.send(JSON.stringify({ ...snapshot(W, Date.now()), t: "hello", you: p.id, seed: W.world.seed, classic: W.classic, spawn: W.spawn, edits: W.world.packEdits(), me: { x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, inv: p.inv, armor: p.armor, held: p.held, v: p.iv ?? 0, look: p.look, stats: p.stats, admin: p.admin, cheat: p.admin ? (p.cheat ?? {}) : {}, home: p.spawn ?? W.spawn },
         roster: [...W.players.values()].map(o => ({ id: o.id, name: o.name, look: o.look })) }));
       p.ride = null; callPets(W, p); emit(W, { e: "join", id: p.id, name: p.name, look: p.look });
-      ws.on("message", raw => {
+      careful(ws, "realm"); ws.on("message", raw => {
         let d; try { d = JSON.parse(raw); } catch { return; }
         const now = Date.now(); p.seen = now;
         if (d.t === "ping") return ws.send(JSON.stringify({ t: "pong", c: d.c, now }));
