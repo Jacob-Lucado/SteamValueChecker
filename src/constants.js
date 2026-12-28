@@ -38,7 +38,7 @@ export const ALERT_TYPES = [
 export const EXTENSION_LATEST = "2.7.0";
 /** Where people install FanaticalGrabber: the Chrome Web Store only. */
 export const EXTENSION_STORE_URL = "https://chromewebstore.google.com/detail/fanaticalgrabber/kmbpdeglijkfbkifilcckkeljagcdbnb";
-export const SUPPORT_PAGE_URL = "https://jacob-lucado.github.io/LucadoServices/support.html";
+export const SUPPORT_PAGE_URL = "https://steamvaluechecker.com/lucado-services/support.html";
 export const FANATICAL_GRABBER_URL = "https://steamvaluechecker.com/grabber";
 
 // /me wishlist view: what to show and how to order it.

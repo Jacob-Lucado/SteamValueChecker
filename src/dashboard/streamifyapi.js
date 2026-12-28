@@ -10,6 +10,7 @@ import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HttpError } from "./http.js";
+import { createReleaseFiles, ownUrl } from "./releasefiles.js";
 import { createStreamifyHelp } from "../streamifyhelp.js";
 
 const REPO = "Jacob-Lucado/Streamify";
@@ -42,6 +43,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
     const windowed = (max, retryS) => { const hits = new Map(); return { hit(k) { const t = now(), arr = (hits.get(k) ?? []).filter(x => t - x < 60_000); arr.push(t); hits.set(k, arr); if (hits.size > 5000) hits.clear(); return arr.length > max ? { ok: false, retryAfterS: retryS } : { ok: true }; } }; };
     // a signed-in app gets 600 calls a minute (it normally uses well under 100); supporters get three times that. Song changes are never counted.
     const appLimit = windowed(600, 10), proLimit = windowed(1800, 10), feedLimit = windowed(600, 10);
+    const releaseFile = createReleaseFiles({ fetchImpl, clientIp, limit: windowed(60, 10) });
     const isPro = uid => Number(db.getMeta?.("supporter:" + uid)) > now();
     const help = createStreamifyHelp({ publicDir });
     const sweep = () => { const t = now(); for (const [k, v] of access) if (v.exp < t) access.delete(k); };
@@ -238,7 +240,7 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             const list = r.ok ? await r.json() : [];
             for (const d of Array.isArray(list) ? list : []) {
                 const find = arch => d.assets?.find(a => a.name === `${app}-mac-${arch}.dmg`) ?? null, arm = find("arm64"), intel = find("intel");
-                if (!d.draft && !d.prerelease && arm && intel) return { arm: arm.browser_download_url, intel: intel.browser_download_url, size: arm.size ?? null };
+                if (!d.draft && !d.prerelease && arm && intel) { const at = f => ownUrl(origin, app === "Streamify" ? "streamify" : "booster", d.tag_name, f.name); return { arm: at(arm), intel: at(intel), size: arm.size ?? null }; }
             }
         } catch { /* the button says to try again */ }
         return null;
@@ -251,8 +253,9 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             const d = r.ok ? await r.json() : null;
             const find = name => d?.assets?.find(a => a.name === name) ?? null;
             const exe = find("Streamify.exe"), zip = find("Streamify.zip"), macArm = find("Streamify-mac-arm64.dmg"), macIntel = find("Streamify-mac-intel.dmg");
-            rel = { at: now(), data: d ? { tag: d.tag_name, name: d.name, url: d.html_url, exe: exe?.browser_download_url ?? null, zip: zip?.browser_download_url ?? null,
-                macArm: macArm?.browser_download_url ?? null, macIntel: macIntel?.browser_download_url ?? null, macSize: macArm?.size ?? null,
+            const at = f => ownUrl(origin, "streamify", d.tag_name, f?.name);
+            rel = { at: now(), data: d ? { tag: d.tag_name, name: d.name, url: `${origin}/streamify`, exe: at(exe), zip: at(zip),
+                macArm: at(macArm), macIntel: at(macIntel), macSize: macArm?.size ?? null,
                 size: (exe ?? zip)?.size ?? null, updateXml: find("update.xml")?.browser_download_url ?? null, published: d.published_at } : rel.data };
             if (d && !macArm) { rel.data.oldMac = await olderMac(REPO, "Streamify"); rel.at -= 4 * 60_000; } // look again in a minute
         } catch { rel = { at: now() - 4 * 60_000, data: rel.data }; } // try again in a minute, keep what we had
@@ -310,9 +313,10 @@ export function createStreamifyApi({ db, readJson, send, json, clientIp, limiter
             const find = test => d?.assets?.find(a => test.test(a.name)) ?? null;
             const exe = find(/^LucadoBooster\.exe$/), sum = find(/^LucadoBooster\.exe\.sha256$/), zip = find(/win64\.zip$/) ?? find(/\.zip$/);
             const macArm = find(/^LucadoBooster-mac-arm64\.dmg$/), macIntel = find(/^LucadoBooster-mac-intel\.dmg$/);
-            boost = { at: now(), data: d ? { version: String(d.tag_name ?? "").replace(/^v/, ""), name: d.name ?? "", notes: String(d.body ?? "").slice(0, 4000), published: d.published_at,
-                exe: exe?.browser_download_url ?? null, sha256: sum?.browser_download_url ?? null, zip: zip?.browser_download_url ?? null, size: exe?.size ?? null,
-                mac_arm64: macArm?.browser_download_url ?? null, mac_intel: macIntel?.browser_download_url ?? null, macSize: macArm?.size ?? null } : boost.data };
+            const at = f => ownUrl(origin, "booster", d.tag_name, f?.name);
+            boost = { at: now(), data: d ? { version: String(d.tag_name ?? "").replace(/^v/, ""), name: d.name ?? "", notes: String(d.body ?? "").split("\n").filter(l => !/github\.com/i.test(l)).join("\n").slice(0, 4000), published: d.published_at,
+                exe: at(exe), sha256: at(sum), zip: at(zip), size: exe?.size ?? null,
+                mac_arm64: at(macArm), mac_intel: at(macIntel), macSize: macArm?.size ?? null } : boost.data };
             if (d && !macArm) { boost.data.oldMac = await olderMac("Jacob-Lucado/LucadoBooster", "LucadoBooster"); boost.at -= 4 * 60_000; }
         } catch { boost = { at: now() - 4 * 60_000, data: boost.data }; }
         return boost.data;
@@ -388,7 +392,7 @@ ${err ? `<p class="err">${escHtml(err)}</p>` : ""}<div class="amts">${amounts.ma
             if (body) body = body.replace(/<version>\s*v?([\d.]+)[^<]*<\/version>/i, (_, v) => `<version>${v.split(".").concat(["0", "0", "0"]).slice(0, Math.max(3, v.split(".").length)).join(".")}</version>`);
         }
         // No release yet: a version nobody is below, so the app never offers an update that isn't there
-        body ??= `<?xml version="1.0" encoding="UTF-8"?>\n<item>\n    <version>0.0.0.0</version>\n    <url>https://github.com/${REPO}/releases</url>\n    <mandatory>false</mandatory>\n</item>\n`;
+        body ??= `<?xml version="1.0" encoding="UTF-8"?>\n<item>\n    <version>0.0.0.0</version>\n    <url>${origin}/streamify/download</url>\n    <mandatory>false</mandatory>\n</item>\n`;
         xmlCache = { at: now(), body };
         return body;
     }
@@ -425,6 +429,17 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
     /** Handles Streamify's addresses. Returns true when it answered. */
     async function handle(req, res, url) {
         const path = url.pathname;
+        if (/^\/(streamify|booster)\/get\//.test(path)) return releaseFile(req, res, path);
+        if (req.method === "GET" && path === "/streamify/releases.json") { // the app's release notes window
+            const list = (await releaseNotes()).map(x => ({ tag_name: x.tag, html_url: `${origin}/streamify/notes`, body_html: x.html.replace(/<a [^>]*href="https:\/\/github\.com[^"]*"[^>]*>(.*?)<\/a>/gi, "$1").replace(/<p>\s*<strong>Full Changelog[\s\S]*?<\/p>/gi, ""), prerelease: false }));
+            send(res, 200, JSON.stringify(list), { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex" }); return true;
+        }
+        if (req.method === "GET" && path === "/streamify/ai-artists.csv") { res.writeHead(302, { Location: "https://raw.githubusercontent.com/CennoxX/spotify-ai-blocker/refs/heads/main/SpotifyAiArtists.csv", "Cache-Control": "no-store" }); res.end(); return true; } // a community list of AI artists
+        if (req.method === "GET" && path === "/streamify/pear") { res.writeHead(302, { Location: "https://github.com/pear-devs/pear-desktop/releases/latest", "Cache-Control": "no-store" }); res.end(); return true; } // Pear only comes from its makers
+        if (req.method === "GET" && path === "/streamify/source") { // Streamify is GPL, so its source has to be on offer next to the app
+            const r = await latestRelease(); if (!r) throw new HttpError(503, "The source isn't available right now. Try again in a minute.");
+            res.writeHead(302, { Location: ownUrl(origin, "streamify", r.tag, "Streamify-source.zip"), "Cache-Control": "no-store" }); res.end(); return true;
+        }
         if (path.startsWith("/booster/")) return boosterRoute(req, res, path);
         if (!path.startsWith("/api/streamify/v1/") && !path.startsWith("/streamify/") && path !== "/api/premium-status") return false;
 
@@ -484,7 +499,7 @@ else if(q.get("error")){document.getElementById("start").hidden=true;document.ge
         if (req.method === "GET" && path === "/streamify/download") {
             const r = await latestRelease();
             // The single Streamify.exe when the release has one; older releases only had the zip
-            res.writeHead(302, { Location: r?.exe ?? r?.zip ?? `https://github.com/${REPO}/releases`, "Cache-Control": "no-store" }); res.end(); return true;
+            res.writeHead(302, { Location: r?.exe ?? r?.zip ?? "/streamify", "Cache-Control": "no-store" }); res.end(); return true;
         }
         if (req.method === "GET" && path === "/streamify/live") return overlayFeed(req, res, url);
         if (req.method === "GET" && path === "/streamify/lyrics") return lyricsFor(req, res, url);

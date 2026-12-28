@@ -23,6 +23,10 @@ Steam is a trademark of Valve Corporation. Fortnite and Epic Games are trademark
 - **yt-dlp** (Unlicense): Runs as a separate program to find playable streams. [github.com/yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp)
 - **Chromium** (BSD-3-Clause and others): Opens pages that have no API, for a few seconds at a time. [www.chromium.org/](https://www.chromium.org/)
 
+## Streamify
+
+Streamify is a modified version of Songify, copyright its authors, and is shared under the GNU General Public License v3. The full source for the current version is at [steamvaluechecker.com/streamify/source](https://steamvaluechecker.com/streamify/source).
+
 ## Libraries
 
 93 packages, each under its own license. The full text of each license is below the list.

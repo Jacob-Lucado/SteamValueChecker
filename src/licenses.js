@@ -66,6 +66,7 @@ export function licensesMarkdown(root = process.cwd()) {
     for (const c of CREDITS) out.push(`- **${c.name}** (${c.by}): ${c.note} [${c.url.replace(/^https:\/\//, "")}](${c.url})`);
     out.push("", "## Programs it runs", "");
     for (const t of TOOLS) out.push(`- **${t.name}** (${t.license}): ${t.note} [${t.url.replace(/^https:\/\//, "")}](${t.url})`);
+    out.push("", "## Streamify", "", "Streamify is a modified version of Songify, copyright its authors, and is shared under the GNU General Public License v3. The full source for the current version is at [steamvaluechecker.com/streamify/source](https://steamvaluechecker.com/streamify/source).");
     out.push("", "## Libraries", "", `${pk.length} packages, each under its own license. The full text of each license is below the list.`, "");
     const kinds = new Map();
     for (const p of pk) {

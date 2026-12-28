@@ -468,6 +468,7 @@ const FILES = {
     "/img/ai/achievements.png": ["img/ai/achievements.png", "image/png"],
     "/img/ai/guide.png": ["img/ai/guide.png", "image/png"],
     "/grabber": ["grabber.html", "text/html; charset=utf-8"],
+    "/grabber/privacy": ["grabber-privacy.html", "text/html; charset=utf-8"],
     "/grabber.html": ["grabber.html", "text/html; charset=utf-8"],
     "/grabber.css": ["grabber.css", "text/css; charset=utf-8"],
     "/grabber.js": ["grabber.js", "text/javascript; charset=utf-8"],
@@ -1887,7 +1888,18 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         }
         return pageNames.has(pathname.split("/")[1]);
     }
+    // Lucado Services: a small static site of its own, in public/lucado-services.
+    const SHOP_TYPES = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", ico: "image/x-icon", woff: "font/woff", webmanifest: "application/manifest+json" };
+    const SHOP_CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    async function serveShop(res, pathname) {
+        if (["/lucado-services", "/lucado-services/shop"].includes(pathname)) { res.writeHead(301, { Location: pathname + "/" }); return res.end(); }
+        const rel = pathname.slice(1) + (pathname.endsWith("/") ? "index.html" : ""), ok = /^lucado-services(\/[\w-]+)*\/[\w-]+(\.[\w-]+)*$/.test(rel), type = SHOP_TYPES[rel.split(".").pop()];
+        let body = ok && type ? await readFile(join(PUBLIC_DIR, rel)).catch(() => null) : null; const found = Boolean(body);
+        if (!found) body = await readFile(join(PUBLIC_DIR, "lucado-services/404.html")).catch(() => "Not found");
+        return send(res, found ? 200 : 404, body, { "Content-Type": found ? type : SHOP_TYPES.html, "Cache-Control": found && !/\.(html|css|js)$/.test(rel) ? "public, max-age=86400" : "no-cache", "Content-Security-Policy": SHOP_CSP });
+    }
     async function serveFile(res, path, extra = {}) {
+        if (path === "/grabber/privacy") extra = { "Content-Security-Policy": SHOP_CSP, ...extra };
         const [file, type] = FILES[path];
         const body = await loadFile(file);
         if (!body) return send(res, 404, "Not found", { "Content-Type": "text/plain" });
@@ -1924,8 +1936,8 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         return new HttpError(500, "Something went wrong. Try again in a moment.");
     }
 
-    // Visit counter for the FanaticalGrabber web page (GitHub Pages). Public, tiny, totals only, and only that site may call it.
-    const VISIT_SITES = { fanaticalgrabber: ["https://jacob-lucado.github.io", origin], dashboard: [origin] }; // the first is where the counter answers by default; the grabber page lives on the old GitHub address and on this site
+    // Visit counter for the FanaticalGrabber web page. Public, tiny, totals only, and only that site may call it.
+    const VISIT_SITES = { fanaticalgrabber: [origin], dashboard: [origin] };
     const seenVisitors = new Map(); // ip -> time, in memory only, so one address counts as a new visitor once a day
     const visitLimit = createLimiter({ windowMs: 3600_000, max: 40, now });
     const presentBySite = new Map(); // site -> (random per-tab id -> last seen). In memory only; nothing about a person is kept.
@@ -1934,8 +1946,8 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     const ONLINE_MS = 75_000;
     const online = site => { const present = presentFor(site), t = now(); for (const [k, at] of present) if (t - at > ONLINE_MS) present.delete(k); return present.size; };
     const markPresent = (site, id) => { const present = presentFor(site); if (/^[a-z0-9]{8,32}$/i.test(id ?? "") && (present.size < 5000 || present.has(id))) present.set(id, now()); };
-    // Read-only numbers and the changelog for the LucadoServices shop site on GitHub Pages. Counts only, nothing about any person.
-    const SHOP_ORIGINS = ["https://jacob-lucado.github.io"];
+    // Read-only numbers and the changelog for the Lucado Services pages. Counts only, nothing about any person.
+    const SHOP_ORIGINS = [origin];
     function siteFeed(req, res) {
         const allowed = SHOP_ORIGINS.includes(req.headers.origin) ? req.headers.origin : SHOP_ORIGINS[0];
         const cors = { "Access-Control-Allow-Origin": allowed, "Vary": "Origin", "Cross-Origin-Resource-Policy": "cross-origin" };
@@ -2114,6 +2126,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
                 if (referrals.ownerOf(url.pathname.slice(3))) setCookie(res, REF_COOKIE, url.pathname.slice(3), 30 * 86400);
                 return send(res, 302, "", { Location: "/" });
             }
+            if (req.method === "GET" && (url.pathname === "/lucado-services" || url.pathname.startsWith("/lucado-services/")) && !onMusicHost(req)) return serveShop(res, url.pathname);
             if (req.method === "GET" && (url.pathname === "/junkies" || url.pathname.startsWith("/junkies/")) && !onMusicHost(req)) { const r = await junkiesPages(url, req); return send(res, r.status, r.body, r.headers); }
             { if (req.method === "GET" && url.pathname === "/fortnite" && !onAdminHost(req) && !onMusicHost(req)) {
                 // Its own title and answers, and today's shop written out as plain text with the creator code up front, for search and link cards.

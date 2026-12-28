@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { APP_EMOJI, LAUNCH_LINKS, ACTIVITY_LINK } from "./arcadebot.js";
 export const PROMO_OFF_ID = "promo_off";
 
-export function grabberPromo({ base = null, url = "https://jacob-lucado.github.io/FanaticalGrabber/", dashboardUrl = null }) {
+export function grabberPromo({ base = null, url = "https://steamvaluechecker.com/grabber", dashboardUrl = null }) {
     const root = base ? String(base).replace(/\/$/, "") : null;
     const img = n => (root ? { image: { url: `${root}/grabber-ad-${n}.png` } } : {});
     const page = url; // the same url on every embed makes Discord show them as one gallery

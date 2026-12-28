@@ -32,9 +32,12 @@ export function mdToHtml(md) {
 
 const DOCS = { terms: { title: "Terms of Service", file: "TERMS.md" }, privacy: { title: "Privacy Policy", file: "PRIVACY.md" }, licenses: { title: "Licenses", file: "LICENSES.md" } };
 
+/** What visitors read: no code-host links. The licenses keep every name and notice. */
+const publicText = (kind, t) => (kind === "licenses" ? t.replace(/\[([^\]]*)\]\(https:\/\/github\.com[^)]*\)/gi, (m, t) => (/^github\.com/i.test(t) ? m : t)).replace(/ ?\[github\.com\/[^\]]*\]\([^)]*\)/gi, "") : t.split("\n").filter(l => !/github\.com/i.test(l)).join("\n"));
+
 export function legalPage(kind, origin) {
     const d = DOCS[kind]; if (!d) return null;
-    const body = mdToHtml(read(d.file).split("\n").filter(l => kind === "licenses" || !/github\.com/i.test(l)).join("\n"));
+    const body = mdToHtml(publicText(kind, read(d.file)));
     if (!body) return null;
     const other = kind === "terms" ? ["privacy", "Privacy Policy"] : kind === "privacy" ? ["terms", "Terms of Service"] : ["terms", "Terms of Service"];
     return `<!doctype html>
@@ -65,7 +68,7 @@ ${body}
 /** A self-contained, print-ready version of one document: the source for the PDF (scripts/legal-pdf.mjs). */
 export function legalPrintHtml(kind) {
     const d = DOCS[kind]; if (!d) return null;
-    const body = mdToHtml(read(d.file).split("\n").filter(l => kind === "licenses" || !/github\.com/i.test(l)).join("\n"));
+    const body = mdToHtml(publicText(kind, read(d.file)));
     if (!body) return null;
     return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>${d.title} - Steam Value Checker</title>

@@ -620,7 +620,7 @@ const nowplayingCmd = new SlashCommandBuilder()
 
 const THEME_CHOICES = ["steam", "night", "forest", "sunset", "light", "mono", "rose", "ocean"].map(v => ({ name: v[0].toUpperCase() + v.slice(1), value: v }));
 const PROFILE_SECTIONS = [["about", "About me (bio and links)"], ["favorites", "Favorite games"], ["nowplaying", "Playing now"], ["wishlist", "Wishlist"], ["recent", "Recently finished"], ["trophies", "Trophies"], ["steam", "Steam stats"], ["streams", "Streaming"]].map(([value, name]) => ({ name, value }));
-const LINK_KIND_CHOICES = ["twitch", "kick", "youtube", "x", "bluesky", "steam", "github", "website"].map(v => ({ name: v === "x" ? "X" : v[0].toUpperCase() + v.slice(1), value: v }));
+const LINK_KIND_CHOICES = ["twitch", "kick", "youtube", "x", "bluesky", "steam", "website"].map(v => ({ name: v === "x" ? "X" : v[0].toUpperCase() + v.slice(1), value: v }));
 const profileCmd = new SlashCommandBuilder()
     .setName("profile")
     .setDescription("Your public profile: bio, look, links, favorites, song")

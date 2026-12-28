@@ -1,12 +1,12 @@
 # Pear (YouTube Music)
 
-Streamify supports **YouTube Music** through **[Pear Desktop](https://github.com/pear-devs/pear-desktop)** (formerly the th-ch YouTube Music client).
+Streamify supports **YouTube Music** through **[Pear Desktop](/streamify/pear)** (formerly the th-ch YouTube Music client).
 
 ---
 
 ## 1. Install Pear Desktop
 
-Download and install from the [Pear Desktop releases](https://github.com/pear-devs/pear-desktop/releases).
+Download and install from the [Pear Desktop releases](/streamify/pear).
 
 ---
 

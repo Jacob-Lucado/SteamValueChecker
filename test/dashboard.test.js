@@ -894,9 +894,9 @@ test("the page has share-preview tags with the real address, plus robots and sit
     await t.close();
 });
 
-test("visit counter for the FanaticalGrabber page: only that origin counts, one new visitor per address, totals only", async () => {
+test("visit counter for the FanaticalGrabber page: only this site's origin counts, one new visitor per address, totals only", async () => {
     const t = await setup();
-    const SITE = "https://jacob-lucado.github.io";
+    const SITE = ORIGIN;
     try {
         let r = await t.request("/api/visits/fanaticalgrabber");
         assert.equal(r.data.views, 0);
@@ -2280,7 +2280,7 @@ test("the terms and privacy policy are public pages on the bot's own site", asyn
     const { legalPage, mdToHtml } = await import("../src/legal.js");
     assert.match(mdToHtml("# T\n\n1. **Bold** [x](https://a.example) <b>\n- item"), /<h2>T<\/h2>[\s\S]*<strong>Bold<\/strong>[\s\S]*href="https:\/\/a.example"[\s\S]*&lt;b&gt;[\s\S]*<ul>\n<li>item/);
     assert.equal(mdToHtml("[bad](javascript:alert(1))").includes("href"), false);
-    for (const k of ["terms", "privacy", "licenses"]) { const html = legalPage(k, "https://bot.example"); assert.match(html, /<title>/); assert.ok(k === "licenses" ? !/Jacob-Lucado/i.test(html) : !/github\.com/i.test(html)); assert.match(html, new RegExp(`canonical" href="https://bot.example/${k}.html"`)); }
+    for (const k of ["terms", "privacy", "licenses"]) { const html = legalPage(k, "https://bot.example"); assert.match(html, /<title>/); assert.ok(!/github/i.test(html)); assert.match(html, new RegExp(`canonical" href="https://bot.example/${k}.html"`)); }
     assert.equal(legalPage("nope", "x"), null);
 });
 
@@ -3158,14 +3158,14 @@ test("the owner can make the bot leave a server and block it, then unblock it", 
 
 test("the shop site feed gives counts and the changelog to its own origin only", async () => {
     const t = await signedIn({ extra: () => ({ botInfo: () => ({ servers: 3, gamesWatched: 322, alerts24h: 33, members: 999, secret: "x" }) }) });
-    const r = await fetch(t.base + "/api/public/site", { headers: { Origin: "https://jacob-lucado.github.io" } });
+    const r = await fetch(t.base + "/api/public/site", { headers: { Origin: ORIGIN } });
     assert.equal(r.status, 200);
-    assert.equal(r.headers.get("access-control-allow-origin"), "https://jacob-lucado.github.io");
+    assert.equal(r.headers.get("access-control-allow-origin"), ORIGIN);
     const d = await r.json();
     assert.deepEqual(d.stats, { servers: 3, gamesWatched: 322, alerts24h: 33 });
     assert.ok(d.changelog.length > 0 && d.changelog[0].items.length > 0);
     const other = await fetch(t.base + "/api/public/site", { headers: { Origin: "https://evil.example" } });
-    assert.equal(other.headers.get("access-control-allow-origin"), "https://jacob-lucado.github.io", "never echoes another origin");
+    assert.equal(other.headers.get("access-control-allow-origin"), ORIGIN, "never echoes another origin");
     await t.close();
 });
 
@@ -4846,4 +4846,13 @@ test("streamify app sign-in: a code from the app, approved on the site, hands th
         assert.equal((await t.request("/streamify/recap?sid=" + "0".repeat(32))).status, 404);
         assert.equal((await t.request("/streamify/lyrics?sid=" + "0".repeat(32))).status, 404);
     } finally { await t.close?.(); }
+});
+
+test("Lucado Services and the grabber's privacy page live on this site", async () => {
+    const t = await setup();
+    try {
+        for (const [p, code] of [["/lucado-services", 301], ["/lucado-services/", 200], ["/lucado-services/privacy.html", 200], ["/lucado-services/shop/", 200], ["/lucado-services/assets/css/site.css", 200], ["/lucado-services/assets/img/icon-192.png", 200], ["/lucado-services/nope.html", 404], ["/lucado-services/..%2findex.html", 404], ["/grabber/privacy", 200]]) {
+            const r = await fetch(t.base + p, { redirect: "manual" }), body = await r.text(); assert.equal(r.status, code, p); assert.ok(!/github/i.test(body) && !/github/i.test(JSON.stringify([...r.headers])), p);
+        }
+    } finally { await t.close(); }
 });

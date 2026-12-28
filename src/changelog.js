@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.403", date: "2026-12-28", title: "Downloads from one place", items: [
+        "**Streamify and Lucado Booster download straight from this site now**, and so do their updates. The links haven't changed",
+        "**Lucado Services has moved in** at `/lucado-services`, with the rest of the projects",
+        "The FanaticalGrabber privacy policy has its own page again at `/grabber/privacy`"
+    ] },
     { version: "2026.12.402", date: "2026-12-28", title: "Hometown: traffic, driving jobs, farm animals and a dragon", items: [
         "**There's traffic now.** Cars drive the Long Road, the south loop and the streets of Uptown. They stop for you, and they honk about it",
         "**People out walking** in Uptown, the plaza, Neon Heights and on the boardwalk. Stop one and talk to them",
@@ -2245,7 +2250,7 @@ export const CHANGELOG = [
         "**Command descriptions in your Discord language:** the main commands now show their descriptions in the language your Discord app is set to. Discord decides that from your own app setting, so the bot cannot switch it per person. Command names stay the same everywhere.",
     ] },
     { version: "2026.11.14", date: "2026-11-03", title: "Public profiles", items: [
-        "**Your own profile page:** build it under Account, My profile, with a live preview. Pick a theme and accent color, background, layout and banner, write a bio, add up to six links (Twitch, Kick, YouTube, X, Bluesky, Steam, GitHub or a website) and pin up to five favorite games. Share it at `/u/yourname`; it shows a proper preview card when pasted into Discord.",
+        "**Your own profile page:** build it under Account, My profile, with a live preview. Pick a theme and accent color, background, layout and banner, write a bio, add up to six links (Twitch, Kick, YouTube, X, Bluesky, Steam or a website) and pin up to five favorite games. Share it at `/u/yourname`; it shows a proper preview card when pasted into Discord.",
         "**Profile song:** set a YouTube, SoundCloud or Spotify link, or the address of a live radio stream, and visitors get a play button on your page. Turn on the optional **Click to enter** screen and the song starts the moment they click it.",
         "**You choose who sees each part:** about, favorites, wishlist, recently finished, trophies, Steam stats, streaming and playing now are each public, server only or hidden, and can be reordered. Hidden parts are never sent to visitors.",
         "**Live ban counter in the trap channel:** the do-not-type-here notice now shows how many accounts it has banned so far, and updates itself within a few seconds of each ban.",

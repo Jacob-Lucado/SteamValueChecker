@@ -50,7 +50,6 @@ const LINK_KINDS = {
     x: { label: "X", hosts: ["x.com", "www.x.com", "twitter.com", "www.twitter.com"] },
     bluesky: { label: "Bluesky", hosts: ["bsky.app"] },
     steam: { label: "Steam", hosts: ["steamcommunity.com", "www.steamcommunity.com"] },
-    github: { label: "GitHub", hosts: ["github.com", "www.github.com"] },
     website: { label: "Website", hosts: null }
 };
 export const LINK_KIND_NAMES = Object.entries(LINK_KINDS).map(([k, v]) => [k, v.label]);
@@ -285,7 +284,7 @@ export async function buildProfile({ db, itad, nowPlaying = null }, owner, viewe
         theme: { key: themeKey, style: st === PROFILE_STYLES.classic ? "classic" : cfg.style, fx: st.fx ?? null, bg: theme.bg, accent: cfg.accent ?? theme.accent, light: theme.light, bgstyle: cfg.bgstyle, layout: cfg.layout },
         banner: { kind: cfg.banner, art: bannerGame },
         pagebg: pageBgFor(db, owner, cfg.pagebg),
-        links: cfg.links.map(l => ({ kind: l.kind, label: LINK_KINDS[l.kind]?.label ?? l.kind, url: l.url })),
+        links: cfg.links.filter(l => LINK_KINDS[l.kind]).map(l => ({ kind: l.kind, label: LINK_KINDS[l.kind]?.label ?? l.kind, url: l.url })),
         song, sections, owner: Boolean(viewer.owner), since: owner.created_at ?? null
     };
 }
