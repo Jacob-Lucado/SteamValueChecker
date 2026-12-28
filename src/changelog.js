@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.386", date: "2026-12-27", title: "Hometown: make the screen your own", items: [
+        "**Resize everything:** Settings has a new Screen page with a size for the whole screen and one for each part, from the map to the names over people's heads",
+        "**Arrange my screen** lets you drag each part where you want it, right on the game, and pull a corner to make it bigger or smaller. It works on phones too",
+        "Tower lobbies are properly lit, grass stopped growing through the garage and tavern floors, and the party flags don't run through houses anymore"
+    ] },
     { version: "2026.12.385", date: "2026-12-27", title: "Hometown: real movement, a living sea and a proper downtown", items: [
         "**Everybody moves better:** walking, running, rolling, sliding, swimming, sword swings, chopping, reloading, eating, throwing and more now use motion recorded from real people",
         "**17 new emotes,** from Shadow box and Sword practice to Take a call, Zombie and Lean",
