@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.420", date: "2026-12-28", title: "Hometown: proper fishing poles", items: [
+        "**A new fishing pole**, built from scratch: cork handle, a reel that turns, and a pole that bends with whatever's on the line. The line runs through the guides and out to a proper float",
+        "**Five of them to earn.** Start with bamboo and work up through glass, carbon and Deepwater to Captain's gold by catching more fish. Better poles get bites sooner, find rarer fish and give you longer to react. Your backpack shows how far off the next one is",
+        "**Your catch comes flying out of the water**, and you can see everybody else's lines and floats too"
+    ] },
     { version: "2026.12.419", date: "2026-12-28", title: "Hometown: you can shoot while you aim, and 93 new moves", items: [
         "**Shooting while aiming works.** Holding right click to aim used to swallow the left click, so nothing fired. It does now, and letting go of the trigger keeps you aimed. Crypt had the same problem with its two attacks",
         "**Six new dances** by real dancers, kept to the island's beat: Side Street, Loose Change, The Lowdown, Big Sweep, Easy Does It and After Party",

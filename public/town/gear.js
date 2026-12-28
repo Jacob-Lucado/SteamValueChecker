@@ -123,6 +123,15 @@ CARDS.push(...FAR_CARDS);
 export const canPay = (inv, cost) => Object.entries(cost).every(([k, n]) => (inv[k] ?? 0) >= n);
 export const pay = (inv, cost) => { for (const [k, n] of Object.entries(cost)) inv[k] = (inv[k] ?? 0) - n; };
 /** Every way a body can be posed, by number: this is what goes over the wire. */
+/** Fishing poles. Yours gets better as you land more: from is how many fish it takes. fast: how much sooner they bite. luck: how often you get the better of two. slack: extra time to react, in ms. */
+export const POLES = [
+  { name: "Bamboo pole", from: 0, fast: 0, luck: 0, slack: 0, blank: "#d8b45a", wrap: "#b23a2e", metal: "#c9a24a", line: "#f2f6ff", bamboo: true },
+  { name: "Glass pole", from: 10, fast: 0.08, luck: 0.08, slack: 100, blank: "#e2483d", wrap: "#fff3d8", metal: "#c8d0dc", line: "#f2f6ff" },
+  { name: "Carbon pole", from: 30, fast: 0.16, luck: 0.16, slack: 200, blank: "#20242e", wrap: "#2fa8ff", metal: "#aeb8c8", line: "#9fe0ff" },
+  { name: "Deepwater pole", from: 75, fast: 0.24, luck: 0.24, slack: 300, blank: "#123f6b", wrap: "#19d3c5", metal: "#e6edf5", line: "#7dffe6", glow: "#0a5a7a" },
+  { name: "Captain's gold", from: 150, fast: 0.32, luck: 0.35, slack: 400, blank: "#5a1230", wrap: "#ffc02e", metal: "#ffc648", line: "#ffe48a", glow: "#5a1a10" }
+];
+export const poleOf = n => { let l = 1; POLES.forEach((p, i) => { if ((n ?? 0) >= p.from) l = i + 1; }); return l; };
 export const MOVES = ["idle", "move", "jump", "fall", "glide", "dive", "swim", "slide", "sit", "floor", "drive", "board", "zip", "wave", "cheer", "clap", "dance", "spin", "robotdance", "worm", "flex", "point", "laugh", "think", "pose", "bow", "five", "fish", "cast", "reel", "hammer", "sleep", "bed", "bath", "down", "crouch", "swing", "aim", "play", "drink", "kick", "hover", "roll", "guard", "getup"];
 export const CRITTERS = { butterfly: ["Butterfly", 2], beetle: ["Shiny beetle", 3], frog: ["Tree frog", 3], crab: ["Sand crab", 3], firefly: ["Firefly", 4], glowmoth: ["Glow moth", 5], snowbug: ["Snow bug", 4], goldbug: ["Golden scarab", 15] };
 export const SNACK_MS = 15_000;

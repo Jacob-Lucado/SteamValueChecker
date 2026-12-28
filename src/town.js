@@ -514,25 +514,25 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         stopCast(T, p, true);
         const id = Math.random().toString(36).slice(2, 8);
         p.cast = { id, bx, bz, where: waterAt(bx, bz), night: Boolean(d.night), biteAt: 0 };
-        emit(T, { e: "cast", id: p.id, x: bx, z: bz }, p);
+        const pole = G.poleOf(P.stats.fish), Q = G.POLES[pole - 1]; emit(T, { e: "cast", id: p.id, x: bx, z: bz, pole }, p);
         p.castTimer = setTimeout(() => {
             if (p.cast?.id !== id) return;
             p.cast.biteAt = Date.now(); send(p, { t: "bite", c: id }); emit(T, { e: "bite", id: p.id }, p);
-            p.castTimer = setTimeout(() => { if (p.cast?.id === id) { stopCast(T, p); send(p, { t: "miss", text: "It got away. Click as soon as the bobber dips!" }); } }, 1500);
-        }, (2600 + Math.random() * 6500) * (1 - Math.min(0.6, 0.22 * wild.power(T, p, "fish"))) * (T.event?.k === "fish" ? 0.22 : 1));
+            p.castTimer = setTimeout(() => { if (p.cast?.id === id) { stopCast(T, p); send(p, { t: "miss", text: "It got away. Click as soon as the bobber dips!" }); } }, 1500 + Q.slack);
+        }, (1 - Q.fast) * (2600 + Math.random() * 6500) * (1 - Math.min(0.6, 0.22 * wild.power(T, p, "fish"))) * (T.event?.k === "fish" ? 0.22 : 1));
         send(p, { t: "cast", c: id });
     }
     function reel(T, p) {
         const c = p.cast; if (!c) return;
         if (!c.biteAt) { stopCast(T, p); return send(p, { t: "miss", text: "Too soon! Wait for the bobber to dip, then click." }); }
-        if (Date.now() - c.biteAt > 1700) { stopCast(T, p); return send(p, { t: "miss", text: "Too slow, it got away." }); }
+        if (Date.now() - c.biteAt > 1700 + G.POLES[G.poleOf(person(T, p.id).stats.fish) - 1].slack) { stopCast(T, p); return send(p, { t: "miss", text: "Too slow, it got away." }); }
         stopCast(T, p, true);
-        const P = person(T, p.id), tier = g => RANK[FISH.find(f => f.id === g.f).tier], got = T.event?.k === "fish" ? [0, 1, 2].map(() => rollFish(c.night, c.where)).sort((a, b) => tier(b) - tier(a))[0] : rollFish(c.night, c.where), fish = FISH.find(f => f.id === got.f);
+        const P = person(T, p.id), had = G.poleOf(P.stats.fish), tier = g => RANK[FISH.find(f => f.id === g.f).tier], got = T.event?.k === "fish" || Math.random() < G.POLES[had - 1].luck ? (T.event?.k === "fish" ? [0, 1, 2] : [0, 1]).map(() => rollFish(c.night, c.where)).sort((a, b) => tier(b) - tier(a))[0] : rollFish(c.night, c.where), fish = FISH.find(f => f.id === got.f);
         P.bag ??= []; P.fish ??= {};
         const page = P.fish[got.f] ??= { n: 0, best: 0 }, isNew = page.n === 0, record = got.s > page.best;
         page.n++; if (record) page.best = got.s;
         P.bag.push(got); T.dirty = true;
-        send(p, { t: "catch", fish: got, isNew, record: record && !isNew, bag: P.bag.length });
+        const next = G.poleOf((P.stats.fish ?? 0) + (fish.tier !== "junk" ? 1 : 0)); send(p, { t: "catch", fish: got, isNew, record: record && !isNew, bag: P.bag.length, ...(next > had ? { pole: next } : {}) });
         emit(T, { e: "caught", id: p.id, name: p.name, f: got.f, s: got.s }, null);
         if (fish.tier !== "junk") { progress(T, p, "fish", 1); give(T, p, { fishy: 1 + (RANK[fish.tier] >= 3 ? 2 : 0) }); }
         if (RANK[fish.tier] >= 3) progress(T, p, "fishrare", 1);
