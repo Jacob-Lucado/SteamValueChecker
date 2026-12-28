@@ -4,13 +4,20 @@ import { sound } from "./kit.js";
 import { world } from "./ground.js";
 const { min, max, exp, floor, abs, pow, sin } = Math, N = 32, rnd = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - floor(v); };
 
+/** Stations that come as a list of short pieces (links ending in .m3u8) need putting together. Safari does it alone, everything else gets help. */
+export const inPieces = u => { try { return /\.m3u8$/i.test(new URL(u).pathname); } catch { return false; } };
+export async function piece(el, url, bad) {
+  const { default: Hls } = await import("./hls.js"); if (!Hls.isSupported()) { el.src = url; el.play().catch(() => {}); return () => {}; }
+  const h = new Hls({ enableWorker: false, liveDurationInfinity: true, backBufferLength: 20, maxBufferLength: 20 }); let tries = 0; h.on(Hls.Events.ERROR, (_, e) => { if (!e.fatal) return; if (tries++ > 3 || e.details === "manifestLoadError" || e.details === "manifestParsingError") { h.destroy(); bad(); } else if (e.type === Hls.ErrorTypes.MEDIA_ERROR) h.recoverMediaError(); else h.startLoad(); });
+  h.on(Hls.Events.FRAG_BUFFERED, () => { tries = 0; }); h.on(Hls.Events.MANIFEST_PARSED, () => el.play().catch(() => {})); h.loadSource(url); h.attachMedia(el); return () => h.destroy();
+}
 /** Something that plays a station. Asks for it in a way that lets us listen, and settles for just playing it when the station says no. */
 export function makeEar() {
-  const open = new Audio(), plain = new Audio(); open.crossOrigin = "anonymous"; open.preload = plain.preload = "none"; let el = open, url = "", an = null, vol = 0, bad = null; const start = () => { el.src = url; el.play().catch(() => {}); };
-  open.addEventListener("error", () => { if (el === open && url) { el = plain; plain.volume = vol; start(); } }); plain.addEventListener("error", () => { if (el === plain && url) bad?.(); });
+  const open = new Audio(), plain = new Audio(); open.crossOrigin = "anonymous"; open.preload = plain.preload = "none"; let el = open, url = "", an = null, vol = 0, bad = null, done = null, turn = 0; const quit = () => { turn++; done?.(); done = null; }, start = () => { if (!inPieces(url)) { el.src = url; el.play().catch(() => {}); return; } const my = ++turn; piece(el, url, () => { if (my === turn) { done = null; bad?.(); } }).then(f => { if (my === turn) done = f; else f(); }).catch(() => bad?.()); };
+  open.addEventListener("error", () => { if (el === open && url && !inPieces(url)) { el = plain; plain.volume = vol; start(); } }); plain.addEventListener("error", () => { if (el === plain && url) bad?.(); });
   return {
-    play(u) { url = u; plain.pause(); plain.removeAttribute("src"); el = open; el.volume = vol; start(); }, again() { if (url && el.paused) el.play().catch(() => {}); },
-    stop() { url = ""; for (const a of [open, plain]) { a.pause(); a.removeAttribute("src"); a.load(); } }, pause() { open.pause(); plain.pause(); },
+    play(u) { quit(); url = u; plain.pause(); plain.removeAttribute("src"); el = open; el.volume = vol; start(); }, again() { if (url && el.paused) el.play().catch(() => {}); },
+    stop() { quit(); url = ""; for (const a of [open, plain]) { a.pause(); a.removeAttribute("src"); a.load(); } }, pause() { open.pause(); plain.pause(); },
     get on() { return Boolean(url) && !el.paused; }, get volume() { return vol; }, set volume(v) { vol = v; el.volume = v; }, onBad(f) { bad = f; },
     /** Only once there's sound to be had: hooking up too early would silence it. */
     listen() { const ac = sound.ac; if (!an && el === open && !open.paused && open.currentTime > 0.2 && ac?.state === "running") { try { const s = ac.createMediaElementSource(open); an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.55; s.connect(an); an.connect(ac.destination); } catch { an = null; } } if (an && ac.state !== "running") ac.resume?.().catch(() => {}); return el === open ? an : null; }

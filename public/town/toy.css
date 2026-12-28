@@ -260,3 +260,7 @@
 .keepbar .coins, .khearts { display: inline-flex; align-items: center; gap: 4px; font: 400 18px var(--display); color: #ffd21f; } .khearts { color: #ff8a9c; }
 .boons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px; } .bcard { display: grid; justify-items: center; align-content: start; gap: 8px; padding: 22px 16px 18px; border-radius: 22px; background: #45207f; color: #fff; text-align: center; border: 4px solid transparent; } .bcard:hover, .bcard:focus-visible { border-color: #ffd21f; background: #35186b; } .bcard svg { color: #ffd21f; } .bcard b { font: 400 22px var(--display); } .bcard small { font-size: 15px; line-height: 1.35; } .bcard em { font-style: normal; font-weight: 900; color: #ffd21f; }
 .deep .boss { top: 140px; } .deep .banner { top: 200px !important; }
+
+/* Every box you can type in, whatever kind it is. Without this the browser's own white shows up behind our white writing. */
+:where(.game, .panel, .layout) :where(input:not([type=range], [type=checkbox], [type=radio], [type=color], [type=file]), textarea, select) { background-color: #45207f; color: #fff; border: 2px solid rgba(255, 255, 255, .18); border-radius: 11px; padding: 11px 13px; } :where(.panel) :where(input, textarea)::placeholder { color: #cdb4f5; opacity: 1; } :where(.panel) select option { background: #fff; color: #1d1040; }
+.panel input:-webkit-autofill { -webkit-text-fill-color: #fff; box-shadow: inset 0 0 0 99px #45207f; caret-color: #fff; }

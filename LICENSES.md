@@ -201,6 +201,10 @@ The full Apache-2.0 text is long, so it's linked here instead: [www.apache.org/l
 
 The full MPL-2.0 text is long, so it's linked here instead: [www.mozilla.org/MPL/2.0/](https://www.mozilla.org/MPL/2.0/)
 
+## hls.js
+
+Live radio in Hometown (`public/town/hls.js`) uses hls.js 1.7.5 by its contributors, https://hlsjs.video-dev.org, under the Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
 ## Rapier
 
 The physics in Hometown (`public/town/rapier.js` and `public/town/world/physics.bin.br`) is Rapier 0.21.0 by Dimforge, https://rapier.rs, under the Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

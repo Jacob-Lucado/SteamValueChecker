@@ -83,6 +83,21 @@ export function openRadio(address, { allowPrivate = false, maxRedirects = 3, tim
     });
 }
 
+/** Opens a little .m3u or .pls file and gives back the address of the station inside. The same rules as for a stream: public addresses only, checked at every hop. */
+export function readPlaylist(address, { allowPrivate = false, timeoutMs = 7000, mods = { "http:": http, "https:": https }, lookupImpl = dns.lookup } = {}) {
+    return new Promise((resolve, reject) => {
+        const fail = msg => reject(new UserError(msg)), go = (target, left) => {
+            const u = allowPrivate ? new URL(target) : parseRadioUrl(target); if (!u) return fail("That doesn't look like a link I can open.");
+            const req = mods[u.protocol].get(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; SteamValueChecker)", Accept: "*/*", Connection: "close" }, lookup: safeLookup(allowPrivate, lookupImpl), timeout: timeoutMs }, res => {
+                const code = res.statusCode ?? 0; if (code >= 300 && code < 400 && res.headers.location) { res.resume(); req.destroy(); if (left <= 0) return fail("That address redirects too many times."); let next; try { next = new URL(res.headers.location, u).toString(); } catch { return fail("That address redirects somewhere I can't use."); } return go(next, left - 1); }
+                if (code !== 200) { res.resume(); req.destroy(); return fail("There's nothing at that link."); } let text = "", over = false; const end = () => { if (over) return; over = true; clearTimeout(late); req.destroy(); if (/#EXT-X-/.test(text)) return resolve(u.href);
+                    const hit = text.split(/[\r\n]+/).map(l => l.trim().replace(/^File\d+=/i, "")).find(l => /^https?:\/\/\S+$/i.test(l)); if (!hit) return fail("There's no station in that playlist file."); resolve(hit); }, late = setTimeout(end, timeoutMs);
+                res.setEncoding("utf8"); res.on("data", d => { text += d; if (text.length > 16_000) end(); }); res.on("end", end); res.on("error", end);
+            }); req.on("timeout", () => { req.destroy(); fail("That link didn't answer in time."); }); req.on("error", e => fail(e?.code === "EPRIVATE" ? "That address isn't public." : "I couldn't open that link."));
+        }; go(address, 3);
+    });
+}
+
 /** Checks a pasted address is a working audio stream and describes it as a queue entry. */
 export async function probeRadio(address, opts = {}) {
     const r = await openRadio(address, opts);

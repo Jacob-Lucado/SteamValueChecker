@@ -669,7 +669,7 @@ const calendar = createCalendarService({ db, discord: gwDiscord, log: m => conso
 const clubUi = createClubHandlers({ db });
 const santaUi = createSantaHandlers({ db, itad, sendDm: (id, p) => discord.sendDm(id, p), nameOf: async id => { const u = await client.users.fetch(id).catch(() => null); return u ? (u.globalName || u.username) : `<@${id}>`; } });
 // Channel trivia feeds Arcade XP and prizes; the Arcade side lives in the dashboard, which is set up further down.
-let arcadeFinish = null;
+let arcadeFinish = null; let townBoardOf = null;
 const trivia = createTrivia({ db, onFinish: r => arcadeFinish?.(r), sendMessage: (c, p) => botRest.sendMessage(c, p), editMessage: (c, m, p) => botRest.editMessage(c, m, p), log: m => console.log(`[trivia] ${m}`) });
 const hilo = createHilo({ db });
 const hiloUi = createHiloHandlers({ hilo, db });
@@ -1401,8 +1401,9 @@ async function onInteraction(i, again = false) {
     if (i.isMessageContextMenuCommand()) return void handlers.handleMessageContext(i).catch(err => console.error(`[context] ${err.stack ?? err.message}`));
     if (i.isUserContextMenuCommand()) return void handlers.handleContextMenu(i).catch(err => console.error(`[context] ${err.stack ?? err.message}`));
     if (!i.isChatInputCommand()) return;
-    if (!again && i.options.getSubcommand(false) === "menu" && panels.has(`hub-${i.commandName}`)) {
-        return void panels.open(i, `hub-${i.commandName}`).catch(err => console.error(`[menu] ${err.message}`));
+    const hub = i.hubName ?? i.commandName; // "/games menu" has turned into "menu" with nothing after it by now
+    if (!again && (i.hubName ? i.commandName : i.options.getSubcommand(false)) === "menu" && panels.has(`hub-${hub}`)) {
+        return void panels.open(i, `hub-${hub}`).catch(err => console.error(`[menu] ${err.message}`));
     }
     console.log(`[command] /${i.hubName ? i.hubName + " " : ""}${i.commandName}${i.options?.getSubcommand?.(false) ? " " + i.options.getSubcommand(false) : ""}`);
     const known = db.getUser(i.user.id);
@@ -1476,7 +1477,7 @@ async function onInteraction(i, again = false) {
                 const base = cfg.dashboard?.publicUrl?.replace(/\/$/, "");
                 if (!base || !i.guildId) return await i.reply({ content: "Hometown opens from a server, once the dashboard is set up.", flags: MessageFlags.Ephemeral });
                 const url = `${base}/town/${i.guildId}`;
-                const b = await dashboard.townBoard(i.guildId).catch(() => null), clean = s => String(s).replace(/[\\*_~`|>\[\]()#@<]/g, "").slice(0, 40) || "Somebody", medal = ["🥇", "🥈", "🥉"], now = [];
+                const b = await Promise.resolve(townBoardOf?.(i.guildId)).catch(() => null), clean = s => String(s).replace(/[\\*_~`|>\[\]()#@<]/g, "").slice(0, 40) || "Somebody", medal = ["🥇", "🥈", "🥉"], now = [];
                 if (b?.online.length) now.push(`**${b.online.length} on the island:** ${b.online.slice(0, 8).map(clean).join(", ")}${b.online.length > 8 ? ` and ${b.online.length - 8} more` : ""}`);
                 if (b?.run) now.push(b.run === "lobby" ? "⚡ A storm run is about to drop. Get in quick." : "⚡ A storm run is on right now.");
                 if (b?.event) now.push(`✨ ${b.event} is happening.`);
@@ -1523,6 +1524,8 @@ async function onInteraction(i, again = false) {
             await i.followUp({ embeds: [quickStart(publicBase)], flags: MessageFlags.Ephemeral }).catch(() => {});
         }
     } catch (err) {
+        // "Slow down a little" and the like are for the person who pressed it, not for the log.
+        if (err instanceof UserError) { const say = { content: err.message, flags: MessageFlags.Ephemeral }; try { if (i.deferred && !i.replied) await i.editReply({ content: err.message }); else if (i.replied) await i.followUp(say); else await i.reply(say); } catch { /* the interaction may already be gone */ } return; }
         // The reply, the message or the channel is gone (someone deleted it, or the bot was removed mid-command). Nothing to fix, so a short line instead of a stack trace.
         if ([10003, 10008, 10062, 40060].includes(Number(err?.code))) console.warn(`[${i.commandName}] Discord says it's gone (${err.code} ${String(err.message).slice(0, 40)}) in server ${i.guildId ?? "DM"}`);
         else console.error(`[${i.commandName}] in server ${i.guildId ?? "DM"}: ${err.stack ?? `${err.name}: ${err.message}`}`);
@@ -1560,7 +1563,7 @@ const dashboard = createDashboard({ squadRooms, crowdGames, crowdSync: () => twi
         return inv.url;
     },
     guildList: () => client.guilds.cache.map(g => ({ id: g.id, name: g.name, icon: g.icon ?? null, members: humanCount(g), boosts: g.premiumSubscriptionCount ?? 0 })), lfg, pact, pledge, calendar, community, moderation, automod, membersIntent: () => MEMBERS_INTENT, rt, ai, config: { ...d, steamApiKey: cfg.steamApiKey, backupDir: cfg.backupDir, creator: cfg.creator, clientId: cfg.clientId, ownerId: cfg.ownerId, trustProxy: cfg.trustProxy, twitchChatReady: () => twitchChat.canSay, get aiAvailable() { return Boolean(botKey.key()); }, get aiKey() { return botKey.key(); }, botKey, aiLite: true, aiKeyVault: keyVault, mainGuild, aiCheckKey: (k, o) => ai.checkKey(k, o), aiPhrase: CONTENT_INTENT, aiDailyCap: cfg.aiDailyCap }, log: (m, level = "activity") => (level === "error" ? console.error(`[dashboard] ${m}`) : level === "warn" ? console.warn(`[dashboard] ${m}`) : console.log(`${ACTIVITY}[dashboard] ${m}`)) });
-    arcadeFinish = dashboard.arcadeFinish;
+    arcadeFinish = dashboard.arcadeFinish; townBoardOf = id => dashboard.townBoard(id);
     dashboard.listen().then(a => { console.log(`Dashboard listening on ${a.address}:${a.port} (public address ${d.publicUrl})`); setTimeout(() => pingIndexNow({ origin: new URL(d.publicUrl).origin, db }), 30_000).unref(); })
         .catch(err => console.error(`[dashboard] could not start: ${err.message}`));
 } else {

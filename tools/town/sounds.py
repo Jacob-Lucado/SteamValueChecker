@@ -76,7 +76,12 @@ loop("bed_other", ng)
 cr = np.zeros(12 * SR)
 for k in range(46): f0 = 110 + rs.rand() * 190; d = 1.4 + rs.rand() * 1.8; q = T(d); src = np.sign(np.sin(2 * np.pi * np.cumsum(f0 * (1 + .1 * np.sin(2 * np.pi * (3 + rs.rand() * 3) * q + rs.rand() * 6)) / SR))) + rs.randn(len(q)) * .5; F = np.fft.rfft(src); fr = np.fft.rfftfreq(len(src), 1 / SR); F *= np.exp(-((fr - 640) / 210) ** 2) + .7 * np.exp(-((fr - 1150) / 260) ** 2) + .16 * np.exp(-((fr - 2700) / 500) ** 2); lay(cr, np.fft.irfft(F, len(src)) * np.hanning(len(q)) * (.3 + rs.rand()), rs.rand() * 12)
 loop("bed_crowd", cr / np.abs(cr).max() + noise(12, bp(900, 5000, 1)) * slow(12, 1.2, .1, .3))
-loop("bed_rain", noise(12, bp(900, 8500, 1)) * .55 + noise(12, bp(200, 900, 1)) * .25 + bubbles(12, 1300, 1100, 4200, .3))
+def rain(sec):  # soft and low: a hush that breathes, and drops you can hear one at a time. No bright hiss, that's what grates.
+    a = noise(sec, lambda f: bp(140, 900, 1)(f) / np.sqrt(f / 140 + 1)) * slow(sec, .12, .5, 1) * .5 + noise(sec, bp(700, 2300, 2)) * slow(sec, .2, .1, .4) * .16
+    for n, lo, hi, g in ((sec * 34, 420, 1500, .1), (sec * 5, 260, 760, .3)):
+        for _ in range(int(n)): d = .012 + rs.rand() * .03; t = T(d); f = lo * (hi / lo) ** rs.rand(); lay(a, (np.sin(2 * np.pi * f * t * (1 + t / d * .16)) + .25 * rs.randn(len(t)) * np.exp(-t * 700)) * np.exp(-t / d * 4) * np.minimum(1, t * 700) * (.2 + rs.rand() ** 3) * g, rs.rand() * sec)
+    return a
+loop("bed_rain", rain(38), .7, "72k")
 # one-shots
 def crack(sec, lo, hi, decay, o=1): a = noise(sec, bp(lo, hi, o)); return a * np.exp(-np.arange(len(a)) / SR * decay)
 def thump(sec, f0, f1, decay): t = T(sec); return np.sin(2 * np.pi * np.cumsum((f1 + (f0 - f1) * np.exp(-t * 34)) / SR)) * np.exp(-t * decay)

@@ -832,8 +832,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "honk": if (now - (p.lHonk ?? 0) < 600) return true; p.lHonk = now; emit(T, { e: "honk", id: p.id, h: Math.max(0, Math.min(3, d.h | 0)) }, p); return true;
             case "board": p.board = Boolean(d.on) && B.items.board > 0; emit(T, { e: "board", id: p.id, on: p.board }); return true;
             case "tv": guard("town tv", tv.on)(T, p, d, slow); return true;
-            case "radio": { if (slow("lRadio", 900)) return true; radio.town(T, p, d); return true; }
-            case "hradio": if (!slow("lRadio", 900)) radio.home(T, p, d); return true;
+            case "radio": { if (slow("lRadio", 900)) return true; radio.town(T, p, d).catch(e => log(`town radio: ${e.message}`)); return true; }
+            case "hradio": if (!slow("lRadio", 900)) radio.home(T, p, d).catch(e => log(`town radio: ${e.message}`)); return true;
             case "note": if (!slow("lNote", 35)) emit(T, { e: "note", id: p.id, k: String(d.k).slice(0, 6), n: Math.max(0, Math.min(40, Math.floor(n("n")) || 0)) }, p); return true;
             case "kick": { const v = [d.i, d.x, d.y, d.z, d.vx, d.vy, d.vz].map(Number); if (v.every(Number.isFinite) && !slow("lKick", 120)) emit(T, { e: "kick", b: v.map(r1), id: p.id }, p); return true; }
             case "sparkle": if (!slow("lSpark", 700)) emit(T, { e: "sparkle", x: n("x") || 0, y: n("y") || 0, z: n("z") || 0, c: Math.floor(n("c")) || 0 }, p); return true;

@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.411", date: "2026-12-28", title: "A new way in, softer rain, and menus that open", items: [
+        "**New loading screen in Hometown.** Eight pictures of the island, somebody hopping along the bar, tips, and the keys you'll need",
+        "**The guided menus work.** /games menu, /me menu, /together menu, /server menu and /manage menu never answered. They open now",
+        "/together town answers again too, and going too fast says how long to wait instead of \"Something went wrong\"",
+        "**More radio stations play.** Links ending in .m3u8 work in Hometown, and .m3u and .pls files get opened for you",
+        "**Softer rain.** It was a loud hiss. Now it's a low patter you can leave on",
+        "Every box you type in has writing you can read"
+    ] },
     { version: "2026.12.410", date: "2026-12-28", title: "Hometown loads with an ad blocker, and pages load faster", items: [
         "**Stuck on Loading? Fixed.** Some ad blockers stopped one of the game's own files, and the whole game waited for it. Desk Derby GP had the same problem coming",
         "If a file does get blocked, the game says so instead of sitting there",

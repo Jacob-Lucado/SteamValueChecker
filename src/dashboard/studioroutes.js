@@ -352,7 +352,7 @@ export function createStudioRoutes(ctx) {
             // ---- the community gallery ----
             "GET /api/studio/gallery": async (req, _b, url) => {
                 const viewer = softSession(req)?.userId ?? null;
-                const items = db.galleryList({ sort: url.searchParams.get("sort") || "top", q: clean(url.searchParams.get("q"), 60), kind: url.searchParams.get("kind") || "", offset: Number(url.searchParams.get("offset")) || 0, viewer });
+                const items = db.galleryList({ sort: url.searchParams.get("sort") || "top", q: clean(url.searchParams.get("q"), 60), kind: url.searchParams.get("kind") || "", offset: Math.max(0, Math.min(100_000, Math.floor(Number(url.searchParams.get("offset")) || 0))), viewer });
                 return { items: items.map(r => ({ id: r.id, name: r.name, tags: r.tags, w: r.w, h: r.h, preset: r.preset, thumb: r.thumb, animated: Boolean(r.animated), likes: r.likes, remixes: r.remixes, created: r.created, author: r.author, avatar: r.avatar, liked: Boolean(r.liked), mine: viewer === r.user_id })) };
             },
             "GET /api/studio/gallery/item": async (req, _b, url) => {
