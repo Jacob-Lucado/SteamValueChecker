@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.395", date: "2026-12-27", title: "Hometown: the map editor, and one grid for everything", items: [
+        "**Map editor.** Server owners and admins can move, copy, turn, resize, recolor or remove nearly anything on their island, and add new things from a catalog of over a thousand. Switch it on in the staff tools under Island and it goes in your backpack",
+        "Pick up a building and everything inside comes with it. Undo goes back 120 steps, and Start over puts the island back the way it came",
+        "**Building lines up now.** Ready-made homes sit on the same squares as the walls and floors you place yourself, so you can add rooms straight onto them. Older homes still line up too",
+        "The squares on the ground are easier to see, follow the story you're on, and show exactly where a piece will land. N changes how finely furniture lines up",
+        "A ready-made home won't go down on top of another one anymore, and there's a button to clear your land",
+        "The companion card only shows while a companion is out"
+    ] },
     { version: "2026.12.394", date: "2026-12-27", title: "Hometown: ten new blades", items: [
         "**Ten new swords,** from the little Dewdrop dagger to Old Notch, which is mostly nicks at this point. Each one swings, reaches and hits differently",
         "Fixed ending up over the sea after getting out of the yellow rooms, or after any trip on a slow connection. The hounds in there are a good bit slower too",

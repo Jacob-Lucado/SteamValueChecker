@@ -1,0 +1,38 @@
+// Shows what staff have added to the island, and takes away what they've removed.
+import * as T from "/activity/three-0.187-full.js";
+import { geo } from "/activity/stickart.js";
+import { stuff, glass } from "./stuff.js";
+import { lin } from "./ground.js";
+import { addBuilding, addSolid, dropSolid } from "./solid.js";
+import { need, LIGHT } from "./decor.js";
+import { KIT } from "./kits.js";
+import { blank, change, markOf } from "./editdata.js";
+const { PI, sin, cos, max, min, hypot, ceil, abs, round } = Math, Y = new T.Vector3(0, 1, 0);
+/** Walls and floors for something turned any which way: quarter turns are exact, the rest is made of small upright blocks. */
+export function solidsFor(w, x, y, z, deg, s) {
+  if (!w) return []; const q = deg / 90; if (abs(q - round(q)) < 0.04) return addBuilding(w, x, y, z, round(q), s); const a = q * PI / 2, C = cos(a), S = sin(a), out = [], put = (cx, cz, h, y0, y1) => { const px = x + cx * C + cz * S, pz = z - cx * S + cz * C, o = { t: 0, x0: px - h, x1: px + h, z0: pz - h, z1: pz + h, y0, y1 }; addSolid(o, o.x0, o.z0, o.x1, o.z1); out.push(o); };
+  for (const [a0, b0, d0, a1, b1, d1] of w.b) { const L = (a1 - a0) * s, W = (d1 - d0) * s, g = max(0.3, min(1.6, max(min(L, W), Math.sqrt(L * W / 60)))), n = max(1, ceil(L / g)), m = max(1, ceil(W / g)), h = max(L / n, W / m) * 0.54; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) put(a0 * s + (i + 0.5) * L / n, d0 * s + (j + 0.5) * W / m, h, y + b0 * s, y + b1 * s); }
+  for (const [a0, d0, a1, d1, h0, h1, ax] of w.r ?? []) { const n = 8, L = (ax === 0 ? a1 - a0 : d1 - d0) * s, W = (ax === 0 ? d1 - d0 : a1 - a0) * s, m = max(1, ceil(abs(W) / 0.7)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const u = (i + 0.5) / n, v = (j + 0.5) / m, cx = ax === 0 ? a0 * s + L * u : a0 * s + W * v, cz = ax === 0 ? d0 * s + W * v : d0 * s + L * u; put(cx, cz, max(abs(L) / n, abs(W) / m) * 0.54, y + min(h0, h1) * s, y + (h0 + (h1 - h0) * (i + 1) / n) * s); } }
+  return out;
+}
+export function makeEditLayer({ view, places, walls }) {
+  const L = { base: blank(), own: blank() }, live = new Map(), sets = new Map(), stale = new Set(), g = new T.Group(), mat = stuff(), gm = glass(), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Sc = new T.Vector3(); view.scene.add(g); let at = [1e9, 0], waiting = false; const cut = (A, o) => { const i = A.indexOf(o); if (i >= 0) A.splice(i, 1); };
+  const marks = new Map(); for (const list of Object.values(places.live)) if (Array.isArray(list)) for (const o of list) if (o?.k && o.x !== undefined) marks.set(markOf(o.k, o.x, o.y, o.z), o);
+  function put(e) { take(e[0]); const [id, k, x, y, z, deg, s, c] = e, o = { k, x, y, z, q: deg / 90, c: c ?? KIT[k]?.c ?? "#ffffff", s, edit: id }, v = { e, o, solid: solidsFor(walls[k], x, y, z, deg, s), bulb: null }; live.set(id, v); places.use.push(o); if (LIGHT[k]) { const [h, col, fire] = LIGHT[k]; v.bulb = { x, y: y + h * s, z, c: lin(col), fire: Boolean(fire), low: false }; places.bulbs.push(v.bulb); } stale.add(k); }
+  function take(id) { const v = live.get(id); if (!v) return; live.delete(id); v.solid.forEach(dropSolid); cut(places.use, v.o); if (v.bulb) cut(places.bulbs, v.bulb); stale.add(v.e[1]); }
+  function hide(m, on) { if (m.startsWith("t:")) { const i = Number(m.slice(2)); on ? view.things.fell(i) : view.things.back(i); return; } const o = marks.get(m); if (o && Boolean(o.cutOut) !== on) { o.cutOut = on; places.lift(o, on); places.blot(o, on); } }
+  function redo() { // builds each changed kind again
+    const w = need(stale); if (w) { if (!waiting) { waiting = true; w.then(() => { waiting = false; at = [1e9, 0]; }).catch(() => { waiting = false; }); } return; }
+    for (const k of stale) { for (const m of sets.get(k)?.ims ?? []) { m.removeFromParent(); if (!sets.get(k).plant || sets.get(k).own) m.geometry.dispose(); m.dispose(); } sets.delete(k); const list = [...live.values()].filter(v => v.e[1] === k); if (!list.length) continue; const plant = geo(k) || geo(k, 1) ? null : view.things.all.find(o => o.k === k); if (plant) { const p = view.things.part(plant), im = new T.InstancedMesh(p.geo, p.mat, list.length); if (p.dep) im.customDepthMaterial = p.dep; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; if (p.paint) { im.geometry = p.geo.clone(); im.geometry.setAttribute("iPaint", new T.InstancedBufferAttribute(new Float32Array(list.length * 3), 3)); } g.add(im); sets.set(k, { ims: [im], list, end: 700, plant: p, own: Boolean(p.paint) }); continue; } const size = max(1, ...(KIT[k]?.s ?? [6])) * max(...list.map(v => v.e[6])), ims = []; for (const part of [0, 1]) { const ge = geo(k, part); if (!ge) continue; const im = new T.InstancedMesh(ge.clone(), part ? gm : mat, list.length); im.geometry.setAttribute("iPaint", new T.InstancedBufferAttribute(new Float32Array(list.length * 3), 3)); im.castShadow = !part; im.receiveShadow = true; im.frustumCulled = false; if (part) im.renderOrder = 3; g.add(im); ims.push(im); } sets.set(k, { ims, list, end: size < 1 ? 80 : size < 3 ? 200 : size < 8 ? 420 : 1400 }); } stale.clear(); at = [1e9, 0];
+  }
+  return {
+    L, live, marks,
+    set(which, list, hides) { const E = L[which] = blank(); for (const e of list) { E.a[e[0]] = e; put(e); } for (const m of hides) { E.h[m] = 1; hide(m, true); } },
+    /** One change, from here or from the server. */
+    apply(which, op) { const E = L[which], r = change(E, op); for (const id of r.del) take(id); for (const e of r.add) put(e); for (const m of r.hide) hide(m, true); for (const m of r.show) if (!L.base.h[m] && !L.own.h[m]) hide(m, false); return r; },
+    wipe(which) { const E = L[which]; for (const id of Object.keys(E.a)) take(id); const h = Object.keys(E.h); L[which] = blank(); for (const m of h) if (!L.base.h[m] && !L.own.h[m]) hide(m, false); },
+    /** What came with the island and stands close to a line of sight. */
+    boxOf: k => { const ge = geo(k) ?? geo(k, 1); if (!ge) return null; if (!ge.boundingBox) ge.computeBoundingBox(); return ge.boundingBox; },
+    step(x, z) { if (stale.size) redo(); if (hypot(x - at[0], z - at[1]) < 10) return; at = [x, z]; for (const s of sets.values()) { let n = 0; for (const v of s.list) { const [, , ex, ey, ez, deg, sc] = v.e; if (hypot(ex - x, ez - z) > s.end) continue; M.compose(P.set(ex, ey, ez), Q.setFromAxisAngle(Y, deg / 180 * PI), s.plant ? Sc.copy(s.plant.scale).multiplyScalar(sc / s.plant.s) : Sc.setScalar(sc)); const c = s.plant?.paint ?? lin(v.o.c); for (const im of s.ims) { im.setMatrixAt(n, M); if (s.plant?.col) im.setColorAt(n, s.plant.col); im.geometry.attributes.iPaint?.setXYZ(n, c.r, c.g, c.b); } n++; } for (const im of s.ims) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; if (im.geometry.attributes.iPaint) im.geometry.attributes.iPaint.needsUpdate = true; } } }
+  };
+}

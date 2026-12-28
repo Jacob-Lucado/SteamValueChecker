@@ -1,0 +1,8 @@
+// The squares on the ground while you build: strong lines where walls and floors go, faint ones in between for furniture.
+import * as T from "/activity/three-0.187-full.js";
+export function makeGrid(scene, size) {
+  const h = size / 2, lines = every => { const a = []; for (let i = -h; i <= h + 0.001; i += every) a.push(i, 0, -h, i, 0, h, -h, 0, i, h, 0, i); return new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(a, 3)); }, mat = (c, o) => new T.LineBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }), g = new T.Group(), main = new T.LineSegments(lines(2), mat("#ffffff", 0.5)), edge = new T.LineLoop(new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute([-h, 0, -h, h, 0, -h, h, 0, h, -h, 0, h], 3)), mat("#ffd21f", 0.95)); let fine = null, step = 0; const see = new T.LineSegments(main.geometry, mat("#ffffff", 0.16)); see.material.depthTest = false; see.renderOrder = 7; main.add(see); edge.material.depthTest = false; edge.renderOrder = 7; g.add(main, edge); g.visible = false; g.renderOrder = 3; scene.add(g);
+  return { g, get visible() { return g.visible; }, set visible(v) { g.visible = v; },
+    /** Puts the squares at a height, lined up with what's standing there, with the small ones only when they'd help. */
+    at(x, y, z, ph = [0, 0], small = 0) { g.position.set(x, y, z); main.position.set(ph[0], 0, ph[1]); if (small !== step) { fine?.geometry.dispose(); fine?.removeFromParent(); fine = small >= 0.25 ? new T.LineSegments(lines(small), mat("#ffffff", 0.13)) : null; if (fine) g.add(fine); step = small; } main.material.opacity = small ? 0.3 : 0.5; } };
+}
