@@ -57,6 +57,8 @@ setIsland(JSON.parse(readFileSync(new URL("island.json", WORLD), "utf8")), brotl
 const DIR = join(dirname(process.env.DATABASE_PATH || "data/steamvaluechecker.db"), "towns");
 export const PLOT = I.homeSize, PLOT_H = 24, PLOT_DEEP = 20, PLOT_MAX_BLOCKS = 6000, HOMES = I.homes.length;
 export const BLOCK_TYPES = MATS.length; // 0 is air
+/** How long nobody can hurt you once you're in and on your feet, and the longest that waits for you to land. */
+const NEW_IN = 20_000, NEW_WAIT = 180_000;
 const SAVE_MS = 30_000, TICK_MS = 80, CHAT_MAX = 160, NAME_MAX = 24, VOICE_REACH = 46, DIG_MAX = 6000, DIG_MS = 48 * 3600_000, OLD_PLOT = 12;
 const ORES = G.oreSpots(UNDER, rng, floorAt);
 
@@ -649,8 +651,10 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
 
     // ----- getting hurt, getting better -----
     const tell = (T, o, by = null, d = 0) => emit(T, { e: "hp", id: o.id, hp: Math.round(o.hp), sh: Math.round(o.sh), by, d: Math.round(d) });
+    const DIVE = G.MOVES.indexOf("dive"), GLIDE = G.MOVES.indexOf("glide");
     const mayFight = (a, b) => (a.dim ?? 0) !== (b.dim ?? 0) ? false : a.pit || b.pit ? Boolean(a.pit && b.pit) : a.run || b.run ? modes.inRun(a, b) : (G.brawlAt(a.x, a.z) && G.brawlAt(b.x, b.z)) || (a.spar && b.spar);
     function hurt(T, o, dmg, by, how, pierce = false, from = null) { if ((o.hunt && o.hunt !== "wait") || (o.wob && by !== o)) return;
+        if (by && by !== o && by.safeIn > Date.now()) { by.safeIn = by.safe = 0; send(by, { t: "safe", ms: 0 }); } // hit somebody and you're fair game too
         if (o.dead || o.god || Date.now() < (o.safe ?? 0) || (by && !by.bot && !by.run && !by.pit && T.rules && !T.rules.pvp) || (by && (by.dim ?? 0) !== (o.dim ?? 0))) return;
         if (!pierce && (from || by)) { const now = Date.now(), q = defend(o, dmg, from ?? by, now); if (q.how) { emit(T, { e: "saved", id: o.id, k: q.how }); if (q.how !== "block") { o.slip = now + 2200; return q.how; } dmg = q.dmg; o.blocked = q.how; } }
         let d = dmg * (by || pierce ? 1 : market.soft(T, o) * (1 - craft.armor(T, o)) * (o.keep?.soft ?? 1) * (1 - 0.08 * wild.power(T, o, "hide"))); if (by && !by.bot) by.dmg = (by.dmg ?? 0) + dmg; const s = pierce ? 0 : Math.min(o.sh, d); o.sh -= s; d -= s; o.hp -= d; o.hurt = Date.now(); if (o.hp <= 0 && !by && !o.bot && market.saved(T, o)) { o.hp = 25; o.safe = Date.now() + 1500; } if (o.hp > 0) return tell(T, o, by?.id ?? how, dmg); o.hp = 0; o.dead = true; tell(T, o, by?.id ?? how, dmg); leaveRide(T, o);
@@ -663,7 +667,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     /** The corner furthest from everybody else. */
     function pitSpot(T, p) { const C = [[-44, -44], [44, -44], [-44, 44], [44, 44], [0, -40], [0, 40]].map(([a, b]) => [G.PIT.x + a, G.PIT.z + b]), far_ = c => Math.min(200, ...[...T.players.values()].filter(q => q !== p && q.pit && !q.dead).map(q => Math.hypot(q.x - c[0], q.z - c[1]))), [x, z] = C.map(c => [c, far_(c) + Math.random() * 8]).sort((a, b) => b[1] - a[1])[0][0]; return [x, G.PIT.y + 0.4, z]; }
     /** In or out: everything's free inside, and you get your own things back when you leave. */
-    function pitCheck(T, p) { const on = !p.run && !p.dim && !p.bot && G.pitAt(p.x, p.z, p.y); if (on === Boolean(p.pit)) { if (on) { const K = G.PIT_KIT(); p.kit.inv = K.inv; Object.assign(p.kit.items, K.items); } return; } p.pit = on; if (on) { p.kit = G.PIT_KIT(); p.hp = G.HP; p.sh = G.SHIELD; p.safe = Date.now() + 2500; (T.pit ??= new Map()).set(p.id, { name: p.name, k: 0, d: 0, run: 0 }); } else { if (!p.run) p.kit = null; p.sh = 0; T.pit?.delete(p.id); send(p, { t: "pit", on: false }); } tell(T, p); send(p, { t: "bag", bag: bagView(bagOf(T, p)) }); pitScore(T); }
+    function pitCheck(T, p) { const on = !p.run && !p.dim && !p.bot && G.pitAt(p.x, p.z, p.y); if (on === Boolean(p.pit)) { if (on) { const K = G.PIT_KIT(); p.kit.inv = K.inv; Object.assign(p.kit.items, K.items); } return; } p.pit = on; if (on) { p.kit = G.PIT_KIT(); p.hp = G.HP; p.sh = G.SHIELD; p.safe = Math.max(p.safe ?? 0, Date.now() + 2500); (T.pit ??= new Map()).set(p.id, { name: p.name, k: 0, d: 0, run: 0 }); } else { if (!p.run) p.kit = null; p.sh = 0; T.pit?.delete(p.id); send(p, { t: "pit", on: false }); } tell(T, p); send(p, { t: "bag", bag: bagView(bagOf(T, p)) }); pitScore(T); }
     const inPit = q => Math.max(Math.abs(q.x * 4 + 2 - G.PIT.x), Math.abs(q.z * 4 + 2 - G.PIT.z)) < G.PIT.r + 14 && q.y * G.RISE > G.PIT.y - 4;
     function backAt(T, p) { const u = underAt(p.x, p.y, p.z), g = placeAt(p.x, p.z); if (u && u.id !== "village") { const v = ROOMS.find(r => r[0] === "village"); if (Math.hypot(p.x - v[2], p.z - v[4]) < 260) return [-72, -23.5, 143]; } if (g && ARRIVE[g.id]) { const [x, z] = ARRIVE[g.id]; return [x, height(x, z) + 0.6, z]; } const q = g ?? { x: 0, z: 10, flat: 40 }, a = Math.random() * 6.283, d = g ? Math.max(8, Math.min(g.flat || 12, 24)) : 24; let x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; if (height(x, z) < 1) { x = 0; z = -14; } return [x, height(x, z) + 0.5, z]; }
     /** A map to somewhere there's treasure: a fair walk or a cannon shot away. */
@@ -887,10 +891,16 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const profiles = makeProfiles({ db, send, emit, person, badges, credits, plotOf, foul, plain, levelOf: id => modes.cardOf(id), rank: (T, p) => staff.rank(T, p), palOf: (T, p) => { const k = p.look?.pet; if (!k || k === "none") return null; const q = person(T, p.id).pals?.[k]; return { k, n: q?.n ?? null, x: q?.x ?? 0 }; }, wildOf: (T, p) => wild.cardOf(T, p), isSupporter, junkie: id => { const u = db.gjPerson?.(id) ? db.getUser?.(id) : null; return u?.profile_public && u.profile_slug ? { handle: u.profile_slug } : null; } });
 
     // ----- the live room -----
+    /** Picking a character and riding in don't use up the time: it starts when you land and take a step. */
+    function settleIn(p, now) {
+        const landed = Math.hypot(p.x - p.newIn[0], p.z - p.newIn[1]) > 0.6 && p.y - Math.max(height(p.x, p.z), 0) < 40 && ![DIVE, GLIDE].includes(p.anim); p.safe = Math.max(p.safe ?? 0, now + NEW_IN); if (!landed && now - p.came < NEW_WAIT) return;
+        p.newIn = null; p.safeIn = p.safe = now + NEW_IN; send(p, { t: "safe", ms: NEW_IN });
+    }
     function tick(T) {
         if (!T.players.size) return;
         const now = Date.now(), dt = Math.min(0.25, (now - (T.last ?? now - TICK_MS)) / 1000); T.last = now; T.beat = (T.beat ?? 0) + 1;
         for (const p of T.players.values()) { if (now - p.seen > 30_000) { try { p.sock.close(4001, "idle"); } catch { /* fine */ } } if (!p.dead && p.hp < G.HP && now - p.hurt > G.REGEN_AFTER && T.beat % 12 === 0 && !hungry(T, p)) { p.hp = Math.min(G.HP, p.hp + 4); tell(T, p); } }
+        if (T.beat % 3 === 0) for (const p of T.players.values()) if (p.newIn) settleIn(p, now);
         staff.tick(T, now); foes.step(T, now, dt); if (T.beat % 2) tables.step(T, now); else if (T.beat % 20 === 0) golf.step(T); market.step(T, now); if (T.beat % 10 === 3) city.step(T); hunt.step(T, now); crowd.tick(T, now, dt); vaults.tick(T, now); if (T.beat % 25 === 7) bolt.step(T, now); if (T.beat % 4 === 2) wild.step(T, now); if (now > (T.spikeAt ?? 0)) { T.spikeAt = now + 1000; spikes(T); } if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); yellow.tick(T, now); T.sandY ??= height(ARENA.x, ARENA.z); arena.tick(T, now); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
         const people = [...T.players.values(), ...modes.bots(T), ...hunt.bots(T), ...crowd.bots(T)].filter(p => !p.ghost && !p.hid).map(p => [p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held, p.dim ?? 0]), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
         for (const p of T.players.values()) { const m = T.beat % 2 ? null : foes.view(T, p, nightAt(hourAt(now))); send(p, { t: "s", p: people, ...(moved.length ? { v: moved } : {}), ...(m ? { m } : {}) }); }
@@ -910,7 +920,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             if (old) { try { old.sock.close(4000, "joined again"); } catch { /* fine */ } }
             const P = person(T, user.id), keep = P.pos;
             const called = plain(user.name).slice(0, NAME_MAX), p = { id: user.id, name: called && !(gid === GLOBAL && foul(called)) ? called : "Visitor", manager: Boolean(user.manager), came: Date.now(), sock: ws, seen: Date.now(), x: keep?.[0] ?? (Math.random() - 0.5) * 6, y: keep?.[1] ?? 16, z: keep?.[2] ?? -14 + Math.random() * 3, yaw: Math.PI, anim: 0, pitch: 0, go: 0, held: "pick", board: false, hp: G.HP, sh: 0, hurt: 0, dead: false, look: lookOf(user.id), lastChat: 0, lastSnow: 0, lastIn: 0 };
-            T.players.set(user.id, p);
+            T.players.set(user.id, p); p.newIn = [p.x, p.z]; p.safe = Date.now() + NEW_IN;
             const info = townInfo(gid) ?? {}, more = modes.hello(T, p);
             const now0 = Date.now(), stars = starsFor(dayOf());
             send(p, { t: "hello", you: p.id, now: now0, fresh: !keep, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values(), ...modes.bots(T), ...hunt.bots(T), ...crowd.bots(T)].filter(o => o !== p && !o.ghost && !o.hid).map(o => card(T, o)),

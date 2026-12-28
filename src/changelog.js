@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.412", date: "2026-12-28", title: "Hometown: roads over bridges, and time to find your feet", items: [
+        "**Twenty safe seconds.** When you land, nothing can hurt you for 20 seconds, with a countdown on screen. Hitting another player ends it early",
+        "**The road goes over the bridges.** They were bare gray slabs with ragged ends",
+        "**The lighthouse shines right.** On some graphics cards the end of its beam was a blinding white shape in the sky",
+        "The sea has no square patches from above, train stops glow softly and have no grass growing through them, and grass gets out of the way of your camera",
+        "In Wobblewalk you never end up looking out from inside an arch"
+    ] },
     { version: "2026.12.411", date: "2026-12-28", title: "A new way in, softer rain, and menus that open", items: [
         "**New loading screen in Hometown.** Eight pictures of the island, somebody hopping along the bar, tips, and the keys you'll need",
         "**The guided menus work.** /games menu, /me menu, /together menu, /server menu and /manage menu never answered. They open now",

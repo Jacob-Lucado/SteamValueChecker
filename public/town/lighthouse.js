@@ -5,8 +5,8 @@ const LONG = 210, OPEN = 0.075;
 /** Light is thickest where you look along the beam, so each pixel works out how close its line of sight comes to the middle. */
 const VERT = "varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }";
 const FRAG = `varying vec3 w; uniform vec3 o; uniform vec3 d; uniform float n, t; void main(){ vec3 r = normalize(w - cameraPosition), q = cameraPosition - o; float b = dot(r, d), e = dot(r, q), f = dot(d, q), k = max(1. - b * b, 1e-4);
-  float s = clamp((f - b * e) / k, 0., ${LONG}.), u = max(0., b * s - e); float far = length(q + r * u - d * s), wide = .55 + s * ${OPEN}, x = far / wide; float along = s / ${LONG}.;
-  float a = exp(-x * x * 3.2) * pow(1. - along, 2.2) * min(1. / sqrt(k), 3.2) * smoothstep(0., .02, along + .012); a *= .94 + .06 * sin(s * .5 - t * 1.6 + w.y);
+  float s = clamp((f - b * e) / k, 0., ${LONG}.), u = max(0., b * s - e); float far = length(q + r * u - d * s), wide = .55 + s * ${OPEN}, x = min(far / wide, 9.); float along = clamp(s / ${LONG}., 0., 1.);
+  float a = exp(-x * x * 3.2) * pow(max(1. - along, 0.), 2.2) * min(1. / sqrt(k), 3.2) * smoothstep(0., .02, along + .012); a *= .94 + .06 * sin(s * .5 - t * 1.6 + w.y); if (!(a > .0004)) discard; a = min(a, 3.2); // some cards make "nothing" here into the brightest white there is
   gl_FragColor = vec4(mix(vec3(1., .82, .5), vec3(1., .95, .8), exp(-x * x * 6.)) * a * n * .42, 1.); }`;
 export function makeBeacon(at, world) {
   const g = new T.Group(), night = { value: 0 }, arms = [0, 1].map(i => { const d = new T.Vector3(), m = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.FrontSide, blending: T.AdditiveBlending, uniforms: { n: night, t: world.time, o: { value: new T.Vector3(at.x, at.y, at.z) }, d: { value: d } }, vertexShader: VERT, fragmentShader: FRAG }); const o = new T.Mesh(new T.CylinderGeometry(1.2, 1.2 + LONG * OPEN * 1.7, LONG, 20, 1, false).translate(0, -LONG / 2, 0).rotateX(Math.PI / 2), m); o.position.copy(at); o.frustumCulled = false; o.renderOrder = 6; g.add(o); return { o, d, i }; });
