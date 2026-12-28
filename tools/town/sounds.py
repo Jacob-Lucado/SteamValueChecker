@@ -99,6 +99,13 @@ def horn(fs, sec, bright=6, vib=0):
     return a * np.minimum(1, t / .04) * np.minimum(1, (sec - t) / (.09 if sec < 1 else .5))
 save("horn_car", horn((392, 494), .55, 6)); save("horn_truck", horn((185, 233, 277), .9, 8)); save("horn_ship", horn((73.4, 110), 3.2, 7)); save("horn_train", horn((311, 370, 466, 554), 1.7, 5)); save("horn_fog", horn((61.7, 92.5), 4.2, 6))
 qs = T(2.8); sf = 760 + 360 * np.sin(2 * np.pi * .72 * qs - 1.57); save("siren", np.tanh(sum(np.sin(h * 2 * np.pi * np.cumsum(sf) / SR) / h for h in (1, 2, 3, 5)) * 1.3) * np.minimum(1, qs * 20) * np.minimum(1, (2.8 - qs) * 6))
+def throat(f0s, sec, forms, buzz=.25, trem=0, rate=0):  # a voice: a buzzing note through a mouth that's this shape
+    q = T(sec); f = np.interp(q, np.linspace(0, sec, len(f0s)), f0s) * (1 + trem * np.sin(2 * np.pi * rate * q)); ph = np.cumsum(f) / SR; src = 2 * (ph % 1) - 1 + rs.randn(len(q)) * buzz; F = np.fft.rfft(src); fr = np.fft.rfftfreq(len(src), 1 / SR); F *= sum(g * np.exp(-((fr - c) / w) ** 2) for c, w, g in forms); return np.fft.irfft(F, len(src)) * np.minimum(1, q * 14) * np.minimum(1, (sec - q) * 7) * (1 - .35 * trem * 10 * (.5 + .5 * np.sin(2 * np.pi * rate * q)))
+for i in range(2):
+    save(f"moo_{i+1}", throat([118 + i * 9, 142 + i * 8, 136, 104], 1.5 + i * .3, [(300, 120, 1), (680, 160, .55), (2100, 400, .08)], .12))
+    save(f"baa_{i+1}", throat([330 + i * 60, 372 + i * 50, 330, 300], .75 + i * .1, [(620, 180, 1), (1500, 300, .8), (2700, 400, .25)], .3, .06, 13))
+    save(f"oink_{i+1}", np.concatenate([throat([150, 210 + i * 30, 120], .16, [(500, 200, 1), (1300, 350, .7)], 1.4), np.zeros(int(.07 * SR)), throat([140, 190, 110], .2, [(460, 200, 1), (1200, 350, .7)], 1.5)]))
+    save(f"yap_{i+1}", np.concatenate([throat([420 + i * 50, 640 + i * 60, 360], .12, [(800, 260, 1), (1700, 400, .8)], .5), np.zeros(int(.09 * SR)), throat([440, 660, 340], .13, [(800, 260, 1), (1700, 400, .8)], .5)]))
 def bell(f, sec): t = T(sec); return sum(g * np.sin(2 * np.pi * f * k * t) * np.exp(-t * d) for k, g, d in ((.5, .5, .7), (1, 1, 1.1), (1.19, .5, 1.6), (1.5, .35, 2), (2, .55, 2.6), (2.74, .3, 3.6), (4.1, .16, 6)))
 save("bell", bell(262, 5)); save("chime_a", mixd((bell(784, 1.6), .5, 0), (bell(988, 1.6), .5, .09), (bell(1175, 1.8), .6, .18)))
 t8 = 1.6; ch = np.zeros(int(t8 * SR * 2))

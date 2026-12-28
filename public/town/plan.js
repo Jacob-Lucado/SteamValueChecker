@@ -55,7 +55,7 @@ export const FOOTING = { townhall: 20, cafe: 7, boutique: 7, arcade: 9, house: 7
 // ----- where storm runs, races and deliveries start -----
 BUILT.push(["runboard", 14, -49, 2], ["raceboard", 53, 1, 1, "#e8413c"], ["mailbox", -58, 20, 3, "#3a7bf0"], ["parcelstack", -58, 24.5, 3]);
 /** Behind the counters. The last number is the floor, because these stand on decks. */
-Object.assign(STANDS, { marco: [-111.7, 373.2, -Math.PI / 2, 2.34], miso: [-111.2, 386, -Math.PI / 2, 2.34], paige: [-71.6, 371.2, Math.PI / 2, 2.34], bitsy: [-72.2, 386.3, Math.PI / 2, 2.34], gelo: [-92, 391.7, 0, 2.2], dot: [221, 71.9, 0] });
+Object.assign(STANDS, { marco: [-111.7, 373.2, -Math.PI / 2, 2.34], miso: [-111.2, 386, -Math.PI / 2, 2.34], paige: [-71.6, 371.2, Math.PI / 2, 2.34], bitsy: [-72.2, 386.3, Math.PI / 2, 2.34], gelo: [-92, 392.05, 0, 2.2], dot: [221, 71.9, 0] });
 STANDS.gale = [10.6, -45.6, 3.14]; STANDS.dash = [48.5, 5.2, 1.57]; STANDS.poppy = [-55.4, 22.2, -1.57];
 // ----- more life in the plaza, and the big screens -----
 BUILT.push(

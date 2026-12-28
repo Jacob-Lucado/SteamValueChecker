@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.402", date: "2026-12-28", title: "Hometown: traffic, driving jobs, farm animals and a dragon", items: [
+        "**There's traffic now.** Cars drive the Long Road, the south loop and the streets of Uptown. They stop for you, and they honk about it",
+        "**People out walking** in Uptown, the plaza, Neon Heights and on the boardwalk. Stop one and talk to them",
+        "**Driving jobs.** Get in your cab, ambulance, fire truck, van or hauler and work finds you: fares, rescues, fires to put out and freight to deliver. Be early for a tip",
+        "**Farm animals** on the farm and on Windmill Key. Milk the cows, shear the sheep, scratch the pigs",
+        "**Old Smolder**, a dragon, has moved into Dragon's Hoard. Bring friends. Some of the caves have bats in them too",
+        "**Elevators.** Most towers in Neon Heights and Uptown have one, so you can get to the rooftop bars without a glider",
+        "We sent forty bots round the island again and fixed what they ran into: the cannon on Maple Row was sticking out into the road, Gelo was standing in his own ice cream counter, markers sat on top of your quest, and the welcome note opened behind the character picker"
+    ] },
     { version: "2026.12.401", date: "2026-12-28", title: "Hometown: forty bots checked everything, and here's what they found", items: [
         "The cave floor in the Glowdeep was hidden under a flat sheet. You can see where you're walking again",
         "The shops in Uptown and on Windmill Key sell you things now",

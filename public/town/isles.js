@@ -5,7 +5,7 @@ let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return see
 export const ISLE_SUBS = { golf: "Nine holes, one windmill", castle: "Mind the moat", graves: "Something's buried here. Lots of things", maple: "The quiet part of town", camp: "Whoever was here left in a hurry" };
 export const ISLE_ICON = { golf: "flag", castle: "shield", graves: "skull", maple: "home", camp: "bench" };
 export const ISLE_ARRIVE = { golf: [330, 538], castle: [-250, 534], graves: [-158, -577], maple: [330, -588], camp: [-572, 196] };
-export const ISLE_CANNONS = [["golf", 344, 532], ["castle", -226, 520], ["graves", -140, -566], ["maple", 372, -604], ["camp", -556, 208]];
+export const ISLE_CANNONS = [["golf", 344, 532], ["castle", -226, 520], ["graves", -140, -566], ["maple", 381.5, -606], ["camp", -556, 208]];
 export const ISLE_LANDINGS = { golf: [330, 541], castle: [-250, 538], graves: [-165, -580], maple: [336, -588], camp: [-576, 194] };
 
 // ----- Kingsreach -----
