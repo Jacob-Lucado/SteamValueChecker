@@ -2,7 +2,8 @@
 export const CHANGELOG = [
     { version: "2026.12.424", date: "2026-12-28", title: "Hometown: ten new swords, and somebody to talk to about the altar", items: [
         "**Ten new swords** to find in chests and take off bosses: Frostbite, Ember edge, Thornwood, Blood moon, Sunlance, Stormcaller, Old faithful, Nightglass, Sugar rush and Tidebreaker. Each one swings differently",
-        "**Old Merrin** has set up by the altar on Blossom Ridge. He knows what it's for, and he'll tell you whether it's a good idea"
+        "**Old Merrin** has set up by the altar on Blossom Ridge. He knows what it's for, and he'll tell you whether it's a good idea",
+        "**Install Hometown as an app.** There's a button on the title screen. It gets its own icon and its own window, with no address bar in the way"
     ] },
     { version: "2026.12.423", date: "2026-12-28", title: "Hometown: 130 kinds of fish, a fishing pier and a pirate ship", items: [
         "**Every fish is a real one now.** There are 130 of them, from anchovies and clownfish to blue marlin, anglerfish and a whale shark, and what you catch is what comes flying out of the water",

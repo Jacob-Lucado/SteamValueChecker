@@ -1,4 +1,5 @@
 // The main screen: the island live behind it, one big button for the Global one, and a list of server islands behind another.
+import { installButton } from "./install.js";
 import { $, icon, store } from "./kit.js";
 import { SHOTS } from "./shots.js";
 import { newYear, themeOf } from "./seasons.js";
@@ -20,7 +21,7 @@ export async function lobby(app, word) {
   setTimeout(() => import("./title.js").then(m => m.liveTitle(live, { at: () => now, show(k) { live_ = true; show(k); }, tick(k) { dots[now].firstChild.style.transform = `scaleX(${k})`; } })).then(f => { if (f) go = f; }).catch(e => console.warn(e)), 60);
   let r = null; try { r = await (await fetch("/api/towns", { headers: { Accept: "application/json" } })).json(); } catch { /* the buttons below still work */ }
   const link = (href, ic, t) => $("a", { href }, icon(ic, 19), $("span", { text: t })), full = $("button", { type: "button", onclick: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {}) }, icon("full", 19), $("span", { text: "Full screen" }));
-  top.append(link("/", "home", "Steam Value Checker"), link("/activity/", "pad", "Arcade"), document.fullscreenEnabled ? full : "");
+  top.append(link("/", "home", "Steam Value Checker"), installButton(), document.fullscreenEnabled ? full : "");
   const people = n => (n ? `${n} ${n === 1 ? "person" : "people"} there now` : "Nobody there yet, so it's all yours"), G = r?.global ?? { id: 100000, online: 0 };
   // one island up front: the Global one. Everybody's own servers are a button away.
   const coin = r?.global?.coin, T = [...(r?.towns ?? [])].sort((a, b) => b.online - a.online), on = T.reduce((n, t) => n + (t.online || 0), 0), signed = r?.signedIn === true;

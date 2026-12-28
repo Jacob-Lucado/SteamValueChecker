@@ -478,6 +478,7 @@ const FILES = {
     "/grabber-favicon-32.png": ["grabber-favicon-32.png", "image/png"],
     "/grabber-apple-touch-icon.png": ["grabber-apple-touch-icon.png", "image/png"],
     "/favicon.png": ["favicon.png", "image/png"],
+    "/hometown.webmanifest": ["hometown.webmanifest", "application/manifest+json; charset=utf-8"], "/hometown-192.png": ["hometown-192.png", "image/png"], "/hometown-512.png": ["hometown-512.png", "image/png"], "/hometown-maskable.png": ["hometown-maskable.png", "image/png"],
     "/manifest.webmanifest": ["manifest.webmanifest", "application/manifest+json; charset=utf-8"],
     "/icon-192.png": ["icon-192.png", "image/png"],
     "/icon-512.png": ["icon-512.png", "image/png"],
