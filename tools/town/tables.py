@@ -37,15 +37,44 @@ def lane():
     [B(NAVY, s * (W + .42) - .16, 0, L - .8, s * (W + .42) + .16, 1.9, L + 1.9, .04) for s in (-1, 1)]; B(NAVY, -W - .58, 1.0, L - .8, W + .58, 1.9, L + 1.9, .06); B(PNK, -W - .5, 1.06, L - .84, W + .5, 1.12, L - .79, .01, 0); B(CYA, -W - .5, 1.78, L - .84, W + .5, 1.84, L - .79, .01, 0); B(INK, -W - .3, 0, L + 1.7, W + .3, 1, L + 1.85, .02); [sph([RED, TEAL, LEM, PINK, BLUE][i], (-.36 + i * .18, 1.45, L - .84), .085, seg=16) for i in range(5)]
     x = W + .57; B(PLUM, x - .22, 0, -2.6, x + .22, .55, -1.2, .1); B(CHR, x - .17, .55, -2.5, x + .17, .6, -1.3, .03, 0); [sph(c, (x, .7, -2.3 + i * .27), .115, seg=20) for i, c in enumerate([M("#ff3f7f", .1), M("#2fc7ff", .1), M("#ffb020", .1), M("#6fe08a", .1)])]; [B(MAPLE, -W - .26, -.001, -4.4, W + .26, .004, -.05, .001, 0)]
 def bowlball(): sph(P(0, .08), (0, 0, 0), .115, seg=36); [cyl(INK, (dx, .105, dz), .014, .022, seg=12, b=0) for dx, dz in ((-.022, .0), (.022, .0), (0, .042))]
+def carve(k, cuts):
+    """cuts shapes out of the last part. cuts: functions that each add one part"""
+    import bpy
+    o = PARTS[k][0]
+    for fn in cuts:
+        n = len(PARTS); fn(); c = PARTS[n][0]; del PARTS[n:]; m = o.modifiers.new("cut", "BOOLEAN"); m.operation = "DIFFERENCE"; m.solver = "EXACT"; m.object = c; dg = bpy.context.evaluated_depsgraph_get(); d = bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg); o.modifiers.clear(); o.data = d; bpy.data.objects.remove(c, do_unlink=True)
+    d = o.data; d.polygons.foreach_set("use_smooth", [True] * len(d.polygons)); d.set_sharp_from_angle(angle=.6)
+MAHO, MAHD, BRASS, HIDE, CLOTH, CUSH, PEARL = M("#7a3216", .17), M("#451a0e", .25), M("#d9a441", .22, .9), M("#1c130f", .75), M("#0f8a4f", .97), M("#12a05c", .9), M("#fff6e2", .15, 0, .1)
 def pooltbl():
-    B(OAKD, -1.36, .5, -.76, 1.36, .84, .76, .05); B(FELT, -1.23, .8, -.63, 1.23, .868, .63, .004, 0); k = S(PLANK, "#5b2f18", .28)
-    for s in (-1, 1): # the long rails have a gap in the middle, the short ones don't
-        for a, b in ((-1.14, -.065), (.065, 1.14)): B(k, a - .03, .84, s * .66 - .07, b + .03, .925, s * .66 + .1 * (1 if s > 0 else 1), .025, 0); plate(FELT, [(a, s * .6), (b, s * .6), (b + .03, s * .645), (a - .03, s * .645)], .036, (0, .89, 0), (pi / 2, 0, 0), b=.004)
-        B(k, s * 1.26 - .07, .84, -.55, s * 1.26 + .1, .925, .55, .025, 0) if s > 0 else B(k, s * 1.26 - .1, .84, -.55, s * 1.26 + .07, .925, .55, .025, 0); plate(FELT, [(s * 1.2, -.54), (s * 1.2, .54), (s * 1.245, .57), (s * 1.245, -.57)], .036, (0, .89, 0), (pi / 2, 0, 0), b=.004)
-    for x in (-1.235, 0, 1.235):
-        for z in (-.64, .64): d = 0 if x else .012; zz = z + (d if z > 0 else -d); cyl(INK, (x, .8715, zz), .068, .006, seg=28, b=0); ring(CHR, (x, .925, zz + (.02 if z > 0 else -.02)), .083, .014, (pi / 2, 0, 0), seg=28, rs=8); cyl(INK, (x, .7, zz + (.03 if z > 0 else -.03)), .075, .28, seg=20)
-    [cyl(WHITE_, (x, .9265, s * .712), .009, .003, seg=10, b=0) for x in (-.9, -.6, -.3, .3, .6, .9) for s in (-1, 1)]; [cyl(WHITE_, (s * 1.312, .9265, z), .009, .003, seg=10, b=0) for z in (-.3, 0, .3) for s in (-1, 1)]; cyl(WHITE_, (.6, .8685, 0), .008, .001, seg=10, b=0); cyl(WHITE_, (-.6, .8685, 0), .008, .001, seg=10, b=0); B(M("#e8fff4", .9), -.602, .868, -.6, -.598, .8686, .6, 0, 0)
-    [lathe(OAKD, (x, 0, z), rnd([(0, 0), (.09, 0), (.1, .1), (.06, .18), (.11, .46), (.11, .54), (0, .54)], .02, 3), 20) for x in (-1.12, 1.12) for z in (-.54, .54)]
+    PK = [(x, z) for x in (-1.225, 0, 1.225) for z in (-1, 1)]; pk = [(x, s * (.645 if x == 0 else .625)) for x, s in PK]
+    # the slate and its cloth
+    k = len(PARTS); B(CLOTH, -1.262, .79, -.662, 1.262, .868, .662, .003, 0); carve(k, [lambda x=x, z=z: cyl(CLOTH, (x, .84, z + (.03 if z > 0 else -.03)), .083, .2, seg=30, b=0) for x, z in pk])
+    # one frame of polished wood, cut away round every pocket
+    k = len(PARTS); B(MAHO, -1.5, .845, -.9, 1.5, .938, .9, .034, 0, seg=4); carve(k, [lambda: B(MAHO, -1.252, .7, -.652, 1.252, 1.1, .652, 0, 0)] + [lambda x=x, z=z: cyl(MAHO, (x + (.022 if x > 0 else -.022 if x < 0 else 0), .9, z + (.03 if z > 0 else -.03)), .084, .3, seg=34, b=0) for x, z in pk])
+    B(BRASS, -1.488, .832, -.888, 1.488, .847, .888, .004, 0)
+    # cushions: a sloped nose that leans over the cloth
+    for s in (-1, 1):
+        for a, b, ea, eb in ((-1.135, -.072, -.05, .022), (.072, 1.135, -.022, .05)): plate(CUSH, [(a, s * .6), (b, s * .6), (b + eb, s * .656), (a + ea, s * .656)], .05, (0, .9, 0), (pi / 2, 0, 0), b=.012, seg=3)
+        plate(CUSH, [(s * 1.2, -.535), (s * 1.2, .535), (s * 1.256, .585), (s * 1.256, -.585)], .05, (0, .9, 0), (pi / 2, 0, 0), b=.012, seg=3)
+    # pockets: a leather lip, a dark drop and a stitched bag under the rail
+    for x, z in pk:
+        ox, oz = x + (.022 if x > 0 else -.022 if x < 0 else 0), z + (.03 if z > 0 else -.03); a = math.atan2(oz * 2 if x else oz, ox if x else 0) if x else (pi / 2 if z > 0 else -pi / 2); w = 2.25 if x else 1.75
+        ring(HIDE, (ox, .934, oz), .084, .0165, (pi / 2, 0, 0), a0=a - w if 0 else a - w, a1=a + w, seg=40, rs=10); lathe(HIDE, (ox, .62, oz), [(.05, 0), (.078, .1), (.083, .31), (.076, .31), (.07, .1), (.0, .02)], 30); cyl(M("#050404", 1), (ox, .73, oz), .068, .01, seg=26, b=0)
+        ring(BRASS, (ox, .9405, oz), .104, .0045, (pi / 2, 0, 0), a0=a - w + .25, a1=a + w - .25, seg=36, rs=6)
+        [ring(BRASS, (ox, y, oz), .081 if y > .7 else .07, .004, (pi / 2, 0, 0), seg=26, rs=6) for y in (.68, .78)]
+    # the sides, with a raised panel, and a plate at the end
+    k = len(PARTS); B(MAHD, -1.42, .56, -.82, 1.42, .84, .82, .03, 0, seg=3); carve(k, [lambda x=x, z=z: cyl(MAHD, (x * 1.02, .8, z + (.03 if z > 0 else -.03)), .088, .8, seg=26, b=0) for x, z in pk])
+    for s in (-1, 1):
+        for x0, x1 in ((-1.12, -.16), (.16, 1.12)): B(MAHO, x0, .605, s * .812, x1, .795, s * .842, .02, 0); [B(BRASS, *q, .003, 0) for q in ((x0 + .04, .632, s * .838, x1 - .04, .638, s * .846), (x0 + .04, .762, s * .838, x1 - .04, .768, s * .846))]
+        B(MAHO, s * 1.412, .605, -.5, s * 1.442, .795, .5, .02, 0); B(BRASS, s * 1.436, .655, -.17, s * 1.452, .745, .17, .012, 0)
+    # four turned legs on brass feet
+    for x in (-1.16, 1.16):
+        for z in (-.6, .6): B(MAHO, x - .13, .44, z - .13, x + .13, .62, z + .13, .03, 0); lathe(MAHO, (x, .03, z), rnd([(0, 0), (.075, 0), (.09, .05), (.055, .1), (.075, .17), (.115, .27), (.095, .34), (.06, .37), (.105, .43), (0, .43)], .012, 3), 30); lathe(BRASS, (x, 0, z), rnd([(0, 0), (.1, 0), (.095, .035), (.07, .055), (0, .055)], .008, 3), 28); ring(BRASS, (x, .4, z), .066, .008, (pi / 2, 0, 0), seg=26, rs=6)
+    # sights along the rails, the spots and the head line
+    dia = lambda x, z, r=0: plate(PEARL, [(-.02, 0), (0, .011), (.02, 0), (0, -.011)], .003, (x, .9385, z), (pi / 2, 0, r), b=0)
+    [dia(x, s * .782) for x in (-.9, -.6, -.3, .3, .6, .9) for s in (-1, 1)]; [dia(s * 1.38, z, pi / 2) for z in (-.3, 0, .3) for s in (-1, 1)]; [cyl(PEARL, (x, .8685, 0), .009, .001, seg=14, b=0) for x in (-.6, .6)]; B(M("#c9f2dc", .95), -.6016, .868, -.6, -.5984, .8685, .6, 0, 0)
+    [box(M("#2f7fd8", .9), (x, .95, z), (.026, .024, .026), .003, (0, r, 0)) for x, z, r in ((.45, .81, .4), (-1.4, -.2, .9))]; hit(-1.5, 0, -.9, 1.5, .938, .9)
+def pooltable(): pooltbl()
 def cue(): # lies along -z, the tip at the front
     tube(S(PLANK, "#f0cf98", .3), [(0, 0, 0), (0, 0, .75)], .0065, 10, curve=0); lathe(M("#7a1f3d", .25), (0, 0, .74), [(.0068, 0), (.0135, .7), (.0135, .72), (0, .72)], 16, (pi / 2, 0, 0)); cyl(M("#4aa3d8", .8), (0, 0, -.004), .0062, .008, "z", 0, 12); ring(LEM, (0, 0, .75), .008, .0022, seg=16, rs=6)
 def dartboard():
@@ -71,7 +100,7 @@ def checktable():
     topper(.56, .56, OAKD); g = .115; B(S(PLANK, "#4a2a18", .4), -.5, .76, -.5, .5, .775, .5, .006, 0); [B(M("#2f2540", .5) if (x + y) % 2 else M("#f3dfb8", .5), (x - 4) * g, .775, (y - 4) * g, (x - 3) * g, .7775, (y - 3) * g, 0, 0) for x in range(8) for y in range(8)]
 def checker(): lathe(P(0, .3), (0, 0, 0), rnd([(0, 0), (.045, 0), (.045, .02), (.034, .02), (.032, .016), (0, .016)], .004, 3), 32)
 def checkking(): checker(); k = len(PARTS); lathe(P(0, .3), (0, .02, 0), rnd([(0, 0), (.045, 0), (.045, .02), (0, .02)], .004, 3), 32); plate(LEM, [(-.024, -.012), (.024, -.012), (.028, .016), (.013, .002), (0, .022), (-.013, .002), (-.028, .016)], .004, (0, .042, 0), (pi / 2, 0, 0), b=.001)
-SHOW = "gamehall lane pin bowlball pooltbl cue dartboard dart fourgame fourdisc checktable checker checkking".split()
+SHOW = "gamehall lane pin bowlball pooltbl pooltable cue dartboard dart fourgame fourdisc checktable checker checkking".split()
 if __name__ == "__main__":
     bad = []
     for n in sys.argv[3:] or SHOW:

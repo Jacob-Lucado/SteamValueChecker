@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.388", date: "2026-12-27", title: "Hometown: a proper town hall", items: [
+        "**The town hall's been torn down and rebuilt,** twice the size, with two staircases, a gallery, a games corner and a clock that tells the island's time",
+        "**Ten guide boards inside** cover everything from moving around to the things most people miss. Read them all for 150 credits and a badge",
+        "**A model of every island** sits on the big table in the middle",
+        "**New pool tables,** with real pockets, cushions and polished wood. **The fountains run now,** and yes, the duck spits"
+    ] },
     { version: "2026.12.387", date: "2026-12-27", title: "Hometown: five new islands, and golf", items: [
         "**Kingsreach:** a castle with a moat, a drawbridge, walls you can walk on and a throne room",
         "**Putter's Cove:** nine holes of mini golf you can really play. Windmill, castle gate, gaps, a scorecard, and everybody else's balls rolling past yours",

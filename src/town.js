@@ -29,6 +29,7 @@ import { across, over, shipFor } from "../public/town/skylist.js";
 import { makeMarket } from "./townmarket.js";
 import { makeTables } from "./towntables.js";
 import { makeGolf } from "./towngolf.js";
+import { PAGES as GUIDE, REWARD } from "../public/town/guide.js";
 import { makeBadges } from "./townbadges.js";
 import { falling, holds } from "../public/town/support.js";
 import { groundAt } from "../public/town/solid.js";
@@ -80,7 +81,7 @@ export const QUESTS = [
     { id: "pumpkin", npc: "fern", title: "Grow a giant pumpkin", goal: 1, stat: "pumpkin", pay: 80 },
     { id: "goldcorn", npc: "fern", title: "Grow golden corn", goal: 1, stat: "goldcorn", pay: 200 },
     { id: "places", npc: "maple", title: "Visit 13 places", goal: 13, stat: "places", pay: 200 },
-    { id: "places21", npc: "maple", title: "Visit all 21 places, islands and all", goal: 21, stat: "places", pay: 350 },
+    { id: "places21", npc: "maple", title: "Visit all 26 places, islands and all", goal: 26, stat: "places", pay: 350 },
     { id: "deep", npc: "moss", title: "Find Underhaven, the town under the town", goal: 1, stat: "village", pay: 100 },
     { id: "deepall", npc: "moss", title: "Set foot in all 8 caverns", goal: 8, stat: "caves", pay: 250 },
     { id: "dig50", npc: "moss", title: "Dig 50 holes", goal: 50, stat: "dug", pay: 60 },
@@ -125,7 +126,7 @@ export const QUESTS = [
     { id: "guardian", npc: "moss", title: "Bring down the Old Guardian", goal: 1, stat: "guardian", pay: 300 },
     { id: "chest5", npc: "moss", title: "Open 5 chests", goal: 5, stat: "chests", pay: 70 },
     { id: "cards", npc: "maple", title: "Collect 20 postcards", goal: 20, stat: "cards", pay: 400 },
-    { id: "cards28", npc: "maple", title: "Collect all 28 postcards", goal: 28, stat: "cards", pay: 300 },
+    { id: "cards28", npc: "maple", title: "Collect all 33 postcards", goal: 33, stat: "cards", pay: 300 },
     { id: "stars20", npc: "moss", title: "Pick up 20 stardust", goal: 20, stat: "stars", pay: 100 },
     { id: "pearl1", npc: "kai", title: "Dive for a pearl", goal: 1, stat: "pearls", pay: 40 },
     { id: "pearls25", npc: "kai", title: "Bring up 25 pearls", goal: 25, stat: "pearls", pay: 200 },
@@ -787,6 +788,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "cross": if (p.dead || p.run || now - (p.dimAt ?? 0) < 2500 || Math.hypot(p.x - G.GATE.x, p.z - G.GATE.z) > G.GATE.r) return true; flip(T, p, p.dim ? 0 : 1); return true;
             case "pitclear": { if (!p.pit || now - (T.pitAt ?? 0) < 8000) { if (p.pit) send(p, { t: "toast", text: "Give it a few seconds between clears." }); return true; } T.pitAt = now; const keys = [...T.pieces].filter(([, q]) => inPit(q)).map(([k]) => k); if (!keys.length) return send(p, { t: "toast", text: "There's nothing to clear." }), true; for (const k of keys) T.pieces.delete(k); emit(T, { e: "collapse", keys, x: G.PIT.x, y: G.PIT.y, z: G.PIT.z }); emit(T, { e: "say", text: `${p.name} cleared the build arena` }); return true; }
             case "pitbot": { if (!p.pit || slow("lPitbot", 1500)) return true; const n = T.mobs.filter(m => m.k === "sparrer" && m.st !== 3).length; if (d.off || n >= 4) { T.mobs = T.mobs.filter(m => m.k !== "sparrer"); return send(p, { t: "toast", text: "Sent the sparring partners home." }), true; } const [x, , z] = pitSpot(T, p); spawn(T, { i: T.mid++, k: "sparrer", den: -2, r: 46, dim: 0, hx: G.PIT.x, hz: G.PIT.z, hy: G.PIT.y, tint: n % 3, once: true }); const m = T.mobs.at(-1); m.x = x; m.z = z; m.y = G.PIT.y; m.on = p.id; send(p, { t: "toast", text: "A sparring partner dropped in. Call up to four, then press again to send them home." }); return true; }
+            case "guide": { const k = String(d.k), P = person(T, p.id); if (!GUIDE.some(q => q.id === k) || (P.guide ??= []).includes(k)) return true; P.guide.push(k); T.dirty = true; progress(T, p, "guide", P.guide.length, true); if (P.guide.length === GUIDE.length) { addCredits(p.id, REWARD); send(p, { t: "toast", text: `You've read every board. +${REWARD} credits.`, credits: true }); } return true; }
             case "spar": p.spar = Boolean(d.on); emit(T, { e: "spar", id: p.id, on: p.spar }); return true;
             case "ride": { const r = T.rides[n("id")]; if (!r || r.gone || r.temp || p.dead || far(p, r.x, r.z, 9)) return true; if (r.by === p.id || r.with === p.id) return true; if (r.own && r.own !== p.id && !r.by) return send(p, { t: "toast", text: "That one belongs to somebody." }), true; leaveRide(T, p); if (!r.by) r.by = p.id; else if (!r.with) r.with = p.id; else return send(p, { t: "toast", text: "It's full." }), true; emit(T, { e: "ride", r: rideView(r) }); progress(T, p, "drive", 1, true); return true; }
             case "off": if (p.heat && T.rides.some(r => r.temp && r.by === p.id)) { modes.heard(T, p, { t: "race", leave: true }, now); return true; } leaveRide(T, p); return true;
@@ -854,7 +856,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             send(p, { t: "hello", you: p.id, now: now0, fresh: !keep, town: { name: info.name ?? "Hometown", icon: info.icon ?? null }, me: card(T, p), roster: [...T.players.values(), ...modes.bots(T)].filter(o => o !== p && !o.ghost).map(o => card(T, o)),
                 plots: Object.entries(T.plots).map(([slot, v]) => { if (v.crops) for (const c of Object.values(v.crops)) ripen(c); return { slot: Number(slot), owner: v.owner, name: v.name, blocks: v.blocks, crops: v.crops ?? {} }; }), myPlot: plotOf(T, p.id),
                 crate: T.crate, boss: T.boss, quests: questView(T, p.id), credits: credits(p.id), build: { cost: BUILD_COST, daily: BUILD_DAILY }, fishing: { ...fishView(T, p.id), list: FISH, bagMax: BAG_MAX }, garden: { list: CROPS, basket: P.basket ?? {}, basketMax: BASKET_MAX, now: now0 }, owned: [...owned(p.id)], shop: SHOP, questList: QUESTS, snowman: SNOWMAN,
-                digs: T.digs.map(q => q.slice(0, 4)), torches: T.torches, pieces: [...T.pieces.values()].map(pieceView), cut: [...T.cut.keys()], rides: T.rides.map(q => (q.gone ? null : rideView(q))), ads: ads ? { ...ads.pace(), ads: noAds(p.id) ? [] : ads.at("town"), signs: ads.signs(), swap: ads.rules().signs } : null, tv: tv.view(T), radio: T.radio, map: P.map ?? null, stations: stations.map(q => [q.name, q.genre, q.url]), ores: ORES, bag: bagView(P), stars, pearls: pearlsFor(dayOf()), got: { pearls: P.pd === dayOf() ? P.pg ?? [] : [], stars: P.sd === dayOf() ? P.sg ?? [] : [], cards: P.cards ?? [], places: P.places ?? [], critters: P.critters ?? {}, chests: P.chests ?? {}, caves: P.caves ?? [] }, more });
+                digs: T.digs.map(q => q.slice(0, 4)), torches: T.torches, pieces: [...T.pieces.values()].map(pieceView), cut: [...T.cut.keys()], rides: T.rides.map(q => (q.gone ? null : rideView(q))), ads: ads ? { ...ads.pace(), ads: noAds(p.id) ? [] : ads.at("town"), signs: ads.signs(), swap: ads.rules().signs } : null, tv: tv.view(T), radio: T.radio, map: P.map ?? null, stations: stations.map(q => [q.name, q.genre, q.url]), ores: ORES, bag: bagView(P), stars, pearls: pearlsFor(dayOf()), guide: P.guide ?? [], got: { pearls: P.pd === dayOf() ? P.pg ?? [] : [], stars: P.sd === dayOf() ? P.sg ?? [] : [], cards: P.cards ?? [], places: P.places ?? [], critters: P.critters ?? {}, chests: P.chests ?? {}, caves: P.caves ?? [] }, more });
             emit(T, { e: "join", ...card(T, p) }, p);
             staff.hi(T, p); badges.check(T, p, P.stats, null, true); badges.tell(T, p); market.show(T, p); craft.hello(T, p); wild.hello(T, p); if (!P.gl) { P.gl = 6; for (const k of Object.keys(P.gear ?? {})) if (k !== "pick" || P.gear[k] > 1) P.gear[k] = { 1: 1, 2: 3, 3: 4, 4: 5 }[P.gear[k]] ?? P.gear[k]; T.dirty = true; send(p, { t: "bag", bag: bagView(P) }); } send(p, { t: "food", n: T.rules.hunger ? Math.round(P.food ??= 70) : null }); { const L = tables.hello(T); if (L.length) send(p, { t: "tables", L }); } if (T.rules.hello) send(p, { t: "told", title: info.name ?? "Hometown", text: T.rules.hello, soft: 1 }); else if (gid === GLOBAL && !P.told) { P.told = 1; send(p, { t: "told", title: "Welcome to the Global island", text: "Anyone can be here, so keep it friendly: no slurs, no harassment, no advertising. If somebody's being a problem, press the people button at the top and report them.", soft: 1 }); }
             daily(T, p);
