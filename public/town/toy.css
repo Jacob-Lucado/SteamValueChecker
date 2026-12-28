@@ -213,3 +213,8 @@
 .pkmain { grid-template-columns: minmax(0, 1fr); justify-items: stretch; } .pkmain > .btn, .pkmain > .seg { justify-self: start; } .pkmain > .seg { max-width: 100%; box-sizing: border-box; } @media (max-width: 860px) { .pkmain > .seg { gap: 3px; } .pkmain > .seg button { padding: 8px 10px; font-size: 13px; } .pkgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .touch .hotbar { gap: 4px; } .touch .hotbar .slot { flex: 0 0 auto; width: calc((100vw - 60px) / 8 / var(--z, 1)); height: calc((100vw - 60px) / 8 / var(--z, 1)); min-width: 0; border-width: 3px; border-radius: 13px; } }
 .pk .pkinfo .max { color: #7a4fd0; } @media (pointer: coarse) { .pkgrid .pkc { touch-action: pan-y; } }
+
+/* the yellow rooms */
+.ystrip { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 14px; background: #2b2208e0; color: #ffe98a; font-weight: 800; text-align: left; z-index: 3; } .ystrip[hidden] { display: none; } .yveil { position: absolute; inset: 0; z-index: 40; pointer-events: none; background: repeating-linear-gradient(0deg, #e9d36a 0 3px, #c9ab3a 3px 6px); animation: yveil 1.4s steps(9) forwards; } @keyframes yveil { 0% { opacity: 0; transform: scaleY(.02); } 14% { opacity: 1; transform: scaleY(1); } 55% { opacity: 1; filter: hue-rotate(-12deg) contrast(1.6); } 100% { opacity: 0; } } .game.yellow .mini { filter: sepia(1) brightness(.5); } @media (prefers-reduced-motion: reduce) { .yveil { animation: none; opacity: .0; } }
+.game.yellow .chaos { display: none; }
+.chaos { top: 100px; }

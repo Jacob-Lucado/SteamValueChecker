@@ -17,6 +17,7 @@ export const CHAOS = {
   giants: ["Giants", "users", "Everybody's three times the size.", 90, {}],
   ants: ["Tiny people", "users", "Everybody's the size of a mouse.", 90, {}],
   heads: ["Big heads", "smile", "Enormous heads, all round.", 120, {}],
+  door: ["A strange door", "door", "It hums. Whoever opens it ends up somewhere yellow, with company.", 600, { where: true, spot: true }],
   props: ["Everybody's furniture", "sofa", "People turn into toilets, barrels and fridges.", 90, {}]
 };
 /** Done once, there and then. */

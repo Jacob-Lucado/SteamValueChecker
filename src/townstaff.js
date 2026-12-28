@@ -40,6 +40,8 @@ export function makeStaff(K) { // K: what the town lends out
   const main = (T, p) => boss(p.id) || (T.gid === GLOBAL && rank(T, p) > 1);
   const me = (T, p) => send(p, { t: "staff", r: rank(T, p), rules: T.rules, sky: T.sky ?? null, god: Boolean(p.god), ghost: Boolean(p.ghost) }), hi = (T, p) => { me(T, p); if (T.chaos?.size) send(p, { e: "chaos", list: chaosOf(T) }); };
   // ----- pranks -----
+  /** Right in front of somebody, facing them, or at the bottom of the plaza. */
+  const spotFor = o => { if (!o) return { x: 5, z: -13, y: height(5, -13), yaw: 0 }; const x = o.x - Math.sin(o.yaw) * 4.5, z = o.z - Math.cos(o.yaw) * 4.5, g = height(x, z); return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, y: Math.round((o.y - g > 1.2 || g - o.y > 3 ? o.y : g) * 10) / 10, yaw: Math.round(o.yaw * 100) / 100 }; };
   const chaosOf = T => [...(T.chaos ?? new Map()).values()].map(c => ({ ...c })), storm = T => emit(T, { e: "chaos", list: chaosOf(T) });
   /** Ends whatever's run its course, and takes the extra monsters away with it. */
   function tick(T, now) { if (T.chaos?.size) { let n = 0; for (const [k, c] of T.chaos) if (now > c.end) { T.chaos.delete(k); n++; } if (n) storm(T); } if (T.pests?.length && now > T.pestsEnd) { T.mobs = T.mobs.filter(m => !T.pests.includes(m.i)); T.pests = []; } }
@@ -49,7 +51,7 @@ export function makeStaff(K) { // K: what the town lends out
 
   // ----- everything staff can do. need: the lowest rank for it; who: it's done to somebody of a lower rank -----
   const name = (T, id) => T.players.get(id)?.name ?? T.people[id]?.name ?? T.bans[id]?.name ?? T.staff[id]?.name ?? id;
-  const put = (T, o, x, y, z) => { K.leaveRide(T, o); Object.assign(o, { x, y, z, lastIn: 0, still: [x, y, z] }); send(o, { t: "warp", x, y, z }); };
+  const put = (T, o, x, y, z, dim = 0) => { K.leaveRide(T, o); if ((o.dim ?? 0) !== dim) K.flip?.(T, o, dim); Object.assign(o, { x, y, z, lastIn: 0, still: [x, y, z] }); send(o, { t: "warp", x, y, z }); };
   const DO = {
     warn: { need: 1, who: 1, fn(T, p, d, o) { const P = K.person(T, o.id); P.warns = (P.warns ?? 0) + 1; send(o, { t: "told", title: "A warning from the island's staff", text: d.why || "Please keep it friendly." }); return ["warned", d.why]; } },
     mute: { need: 1, who: 1, off: 1, fn(T, p, d, o, id) { T.mutes[id] = { name: name(T, id), until: d.ms ? Date.now() + d.ms : 0, why: d.why, by: p.name }; if (o) { send(o, { t: "told", title: `You're muted ${long(d.ms)}`, text: d.why || "Nobody can see your chat or hear your voice until then." }); if (o.mic) emit(T, { e: "vc", id, on: true, mute: true }); } return ["muted", [long(d.ms), d.why].filter(Boolean).join(", ")]; } },
@@ -58,8 +60,8 @@ export function makeStaff(K) { // K: what the town lends out
     ban: { need: 2, who: 1, off: 1, fn(T, p, d, o, id) { const nm = name(T, id); T.bans[id] = { name: nm, until: d.ms ? Date.now() + d.ms : 0, why: d.why, by: p.name, at: Date.now() }; delete T.staff[id]; if (o) out(o, "banned", d.why, T.bans[id].until); return ["banned", [long(d.ms), d.why].filter(Boolean).join(", ")]; } },
     unban: { need: 2, off: 1, fn(T, p, d, o, id) { if (!T.bans[id]) return null; d.was = T.bans[id].name; delete T.bans[id]; return ["unbanned"]; } },
     freeze: { need: 1, who: 1, fn(T, p, d, o) { o.frozen = !o.frozen; o.still = [o.x, o.y, o.z]; K.leaveRide(T, o); send(o, { t: "frozen", on: o.frozen }); return [o.frozen ? "froze" : "unfroze"]; } },
-    goto: { need: 1, fn(T, p, d, o) { put(T, p, o.x + 1.5, o.y + 0.5, o.z + 1.5); return []; } },
-    bring: { need: 1, who: 1, fn(T, p, d, o) { put(T, o, p.x + 1.5, p.y + 0.5, p.z + 1.5); return ["brought over"]; } },
+    goto: { need: 1, fn(T, p, d, o) { put(T, p, o.x + (o.dim === 2 ? 0 : 1.5), o.y + 0.5, o.z + (o.dim === 2 ? 0 : 1.5), o.dim ?? 0); return []; } },
+    bring: { need: 1, who: 1, fn(T, p, d, o) { put(T, o, p.x + (p.dim === 2 ? 0 : 1.5), p.y + 0.5, p.z + (p.dim === 2 ? 0 : 1.5), p.dim ?? 0); return ["brought over"]; } },
     done: { need: 1, fn(T, p, d) { const q = T.reports.find(r => r.id === Number(d.k)); if (!q || q.done) return null; q.done = p.name; d.was = q.name; return ["closed the report about"]; } },
     clear: { need: 1, fn(T) { T.said = []; emit(T, { e: "wipe" }); return ["cleared the chat"]; } },
     skip: { need: 1, fn(T, p, d) { if (d.k === "all") { K.stopTv(T); return ["turned every screen off"]; } K.stopTv(T, T.cast ? "cast" : /^(plaza|s\d|o-?\d+_-?\d+)$/.test(d.k ?? "") ? d.k : "plaza"); return ["stopped the video"]; } },
@@ -83,11 +85,11 @@ export function makeStaff(K) { // K: what the town lends out
     chaos: { need: 2, fn(T, p, d) {
         const C = Object.hasOwn(CHAOS, d.k) ? CHAOS[d.k] : null; if (!C) return null; T.chaos ??= new Map(); if (T.chaos.has(d.k)) { T.chaos.delete(d.k); storm(T); return [`stopped the ${C[0].toLowerCase()}`]; }
         const secs = Math.max(10, Math.min(600, Math.round(Number(d.secs)) || C[3])), now = Date.now(), o = d.at ? T.players.get(String(d.at)) : null, at = o ?? (d.at === "plaza" ? { x: 0, z: 12 } : p); for (const [a, b] of [["flood", "lava"], ["giants", "ants"]]) if (d.k === a) T.chaos.delete(b); else if (d.k === b) T.chaos.delete(a);
-        T.chaos.set(d.k, { k: d.k, at: now, end: now + secs * 1000, x: Math.round(at.x), z: Math.round(at.z), seed: now % 9973, by: p.name, ...(C[4].high ? { h: Object.hasOwn(HEIGHTS, d.h ?? "") ? d.h : "plaza" } : {}), ...(C[4].hurts ? { hurts: d.hurts !== false } : {}), ...(d.k === "money" ? { got: [] } : {}) }); storm(T); return [`started a prank, ${C[0]}`];
+        T.chaos.set(d.k, { k: d.k, at: now, end: now + secs * 1000, x: Math.round(at.x), z: Math.round(at.z), ...(C[4].spot ? spotFor(o ?? (d.at === "plaza" ? null : p)) : {}), seed: now % 9973, by: p.name, ...(C[4].high ? { h: Object.hasOwn(HEIGHTS, d.h ?? "") ? d.h : "plaza" } : {}), ...(C[4].hurts ? { hurts: d.hurts !== false } : {}), ...(d.k === "money" ? { got: [] } : {}) }); storm(T); return [`started a prank, ${C[0]}`];
     } },
-    calm: { need: 1, fn(T) { const n = T.chaos?.size ?? 0; T.chaos?.clear(); storm(T); if (T.pests?.length) T.pestsEnd = 0; let m = 0; for (const o of T.players.values()) if (o.trick) { trick(T, o, "normal"); m++; } return n || m || T.pests?.length ? ["put everything back to normal"] : null; } },
+    calm: { need: 1, fn(T) { K.yellow?.().empty(T); const n = T.chaos?.size ?? 0; T.chaos?.clear(); storm(T); if (T.pests?.length) T.pestsEnd = 0; let m = 0; for (const o of T.players.values()) if (o.trick) { trick(T, o, "normal"); m++; } return n || m || T.pests?.length ? ["put everything back to normal"] : null; } },
     once: { need: 2, fn(T, p, d) {
-        if (!Object.hasOwn(ONCE, d.k)) return null; const L = [...T.players.values()].filter(o => !o.dead && !o.run && !o.heat && !o.ghost); if (d.k === "launch" || d.k === "spin") { for (const o of L) send(o, { t: "prank", k: d.k }); return [d.k === "launch" ? "launched everybody" : "spun everybody round"]; }
+        if (!Object.hasOwn(ONCE, d.k)) return null; const L = [...T.players.values()].filter(o => !o.dead && !o.run && !o.heat && !o.ghost && !o.dim); if (d.k === "launch" || d.k === "spin") { for (const o of L) send(o, { t: "prank", k: d.k }); return [d.k === "launch" ? "launched everybody" : "spun everybody round"]; }
         if (d.k === "goobs") { pests(T, p, "slime", 14); return ["let the goobs loose"]; } if (d.k === "gather") { L.filter(o => o !== p).forEach((o, i) => { const a = i * 2.4, r = 2.5 + Math.sqrt(i) * 1.2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; put(T, o, x, Math.max(p.y, height(x, z)) + 0.6, z); }); return ["brought everybody over"]; }
         if (L.length < 2) return null; const spots = L.map(o => [o.x, o.y, o.z]), n = 1 + Math.floor(Math.random() * (L.length - 1)); L.forEach((o, i) => put(T, o, ...spots[(i + n) % L.length].map((v, q) => (q === 1 ? v + 0.4 : v)))); return ["swapped everybody around"];
     } },

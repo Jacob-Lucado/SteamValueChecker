@@ -5,6 +5,7 @@ import { height } from "../public/town/land.js";
 import { WILDS, ALPHA, hpOf, hitOf } from "../public/town/wild.js";
 import { inTheWay, reindex } from "../public/town/support.js";
 
+import { Y0, slide, way } from "../public/town/yellow.js";
 const { hypot, atan2, sin, cos, random, floor, min, max, abs, PI } = Math, wrap = a => atan2(sin(a), cos(a)), r1 = n => Math.round(n * 10) / 10;
 export const DODGE_MS = 420, PARRY_MS = 260, BLOCK = 0.3, ARC = 1.25;
 /** What happens when somebody's hit while rolling or holding their guard up. from: where it came from. */
@@ -63,7 +64,8 @@ export function makeFoes({ market = () => null, wild = () => null, findGun = () 
       let gx, gz, sp = K.speed * (m.el ? 1.1 : 1);
       if (t) {
         const d = away(t, m); m.yaw = atan2(-(t.x - m.x), -(t.z - m.z)); let ready = now > m.next; if (ready && !K.boss) { let n = 0; for (const o of T.mobs) if (o !== m && o.on === t.id && o.st === 5) n++; if (n >= 2) ready = false; } /* two at a time, so a pack is a fight and not a pile-on */
-        if (K.boss && K.slam && K.bolt) { if (ready && d < 34) { plan(T, m, K, t, d, now); continue; } if (d < 4.5) { m.st = 0; continue; } }
+        const path = dim === 2 ? way(m.x, m.z, t.x, t.z) : null; if (path) { [gx, gz] = path; m.yaw = atan2(-(gx - m.x), -(gz - m.z)); }
+        else if (K.boss && K.slam && K.bolt) { if (ready && d < 34) { plan(T, m, K, t, d, now); continue; } if (d < 4.5) { m.st = 0; continue; } }
         else if (K.ai === "shoot" || K.ai === "root") { if (ready && d < K.reach) { m.next = now + K.gap * (0.8 + random() * 0.4); wind(T, m, now, K.wind, "bolt"); continue; } if (K.ai === "root") { m.st = 0; continue; } const want = K.keep; if (d < want - 2) { gx = m.x * 2 - t.x; gz = m.z * 2 - t.z; } else if (d > want + 3) { gx = t.x; gz = t.z; } else { m.side ??= random() < 0.5 ? 1 : -1; if (random() < dt * 0.3) m.side *= -1; gx = m.x + (t.z - m.z) * m.side; gz = m.z - (t.x - m.x) * m.side; sp *= 0.6; } }
         else if (K.ai === "bomb" && d < 2.4) { wind(T, m, now, K.wind, "burst", { x: m.x, z: m.z, r: 3.6 }); m.st = 7; continue; }
         else if (K.ai === "lunge" && ready && d > 2.4 && d < 8) { m.next = now + K.gap; wind(T, m, now, K.wind, "leap"); continue; }
@@ -79,7 +81,7 @@ export function makeFoes({ market = () => null, wild = () => null, findGun = () 
   }
   /** Rays glide over the sea as easily as over land. */
   const sea = m => Boolean(WILDS[G.MOBS[m.k].wild]?.sea), over = (m, y) => (sea(m) ? max(y, -0.15) : y);
-  let here = null; function walk(m, x, z, up) { if (here?.pieces.size && !m.dim && !(m.leap > Date.now())) { const k = inTheWay(here.pieces, m.x, m.y + 0.9, m.z, x + (x - m.x) * 3, m.y + 0.9, z + (z - m.z) * 3); if (k) { if (m.on && Date.now() - (m.claw ?? 0) > 1100) { m.claw = Date.now(); hitPiece(here, k, G.MOBS[m.k].dmg * 2.2); } return false; } } const w = sea(m), y = over(m, floorAt(x, z, m.y + max(1.3, up))); if (abs(y - m.y) > (w ? max(up, 2) : up) || (m.hy === null && y < 0.6 && !w)) return false; m.x = x; m.z = z; m.y = y; return true; }
+  let here = null; function walk(m, x, z, up) { if (m.dim === 2) { const [a, b] = slide(m.x, m.z, x, z), d = hypot(a - m.x, b - m.z); m.x = a; m.z = b; m.y = Y0; return d > 0.01; } if (here?.pieces.size && !m.dim && !(m.leap > Date.now())) { const k = inTheWay(here.pieces, m.x, m.y + 0.9, m.z, x + (x - m.x) * 3, m.y + 0.9, z + (z - m.z) * 3); if (k) { if (m.on && Date.now() - (m.claw ?? 0) > 1100) { m.claw = Date.now(); hitPiece(here, k, G.MOBS[m.k].dmg * 2.2); } return false; } } const w = sea(m), y = over(m, floorAt(x, z, m.y + max(1.3, up))); if (abs(y - m.y) > (w ? max(up, 2) : up) || (m.hy === null && y < 0.6 && !w)) return false; m.x = x; m.z = z; m.y = y; return true; }
   /** Whatever they've thrown, until it lands on somebody or in the ground. */
   function bolts(T, now, dt) {
     const L = T.bolts; if (!L?.length) return; for (let i = L.length; i--;) { const b = L[i], x0 = b.x, y0 = b.y, z0 = b.z; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; let gone = now > b.end || b.y < height(b.x, b.z) - 0.2 && b.y > height(b.x, b.z) - 4;
@@ -97,7 +99,7 @@ export function makeFoes({ market = () => null, wild = () => null, findGun = () 
     if (p) { p.chain = now - (p.chainAt ?? 0) < 9000 ? (p.chain ?? 0) + 1 : 1; p.chainAt = now; if (p.chain > 1) { const extra = p.chain % 5 === 0 ? p.chain : 0; send(p, { t: "chain", n: p.chain, ...(extra ? { extra, credits: addCredits(p.id, extra) } : {}) }); } }
     for (const [uid, n] of Object.entries(m.by ?? {})) {
       const o = T.players.get(uid); if (!o || n < hp0(m) * 0.1) continue; const k = m.alpha ? 5 : m.el ? 2 : 1, got = Object.fromEntries(Object.entries(K.drop).map(([q, [a, b]]) => [q, (a + floor(random() * (b - a + 1))) * k]).filter(q => q[1] > 0)); if (m.dim && !got.void && (m.el || random() < 0.35)) got.void = 1; if (m.el) got.gold = (got.gold ?? 0) + 1;
-      give(T, o, got, null, { credits: addCredits(uid, K.credits * k), at: [m.x, m.y + 0.6, m.z] }); progress(T, o, "mobs"); wild()?.beat(T, o, m); if (m.alpha) progress(T, o, "alphas"); if (K.boss || (m.alpha && random() < 0.6)) findGun(T, o, K.boss ? 3 : 2); if (K.like || K.ai) progress(T, o, `mob_${m.k}`); if (m.dim) progress(T, o, "flipmobs");
+      give(T, o, got, null, { credits: addCredits(uid, K.credits * k), at: [m.x, m.y + 0.6, m.z] }); progress(T, o, "mobs"); wild()?.beat(T, o, m); if (m.alpha) progress(T, o, "alphas"); if (K.boss || (m.alpha && random() < 0.6)) findGun(T, o, K.boss ? 3 : 2); if (K.like || K.ai) progress(T, o, `mob_${m.k}`); if (m.dim === 1) progress(T, o, "flipmobs");
       if (K.boss) { if (m.k === "king") { modes().joined(T, o); progress(T, o, "kings"); modes().addXp(T, o, 150); } else if (m.k === "odacul") { progress(T, o, "odacul", 1, true); modes().addXp(T, o, 400); } else progress(T, o, m.k === "emberking" ? "furnace" : m.k === "brood" ? "brood" : "guardian", 1, true); emit(T, { e: "say", text: `${o.name} brought down ${K.name}!` }); }
     } m.by = {}; if (K.boss) for (const q of T.mobs) if (q.called === m.i && q.st !== 3) { q.st = 3; q.back = now + 1e9; emit(T, { e: "mobdown", i: q.i, by: null }); }
     if (T.mobs.length > 420) T.mobs = T.mobs.filter(q => !(q.once && q.st === 3));

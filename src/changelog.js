@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.392", date: "2026-12-27", title: "Hometown: a strange door", items: [
+        "**Sometimes a door turns up where there wasn't one.** Nobody's making you open it",
+        "If you do, you'll want to find the way out, or make sure nothing else in there is left standing. It pays either way",
+        "Two new badges for people who make it back"
+    ] },
     { version: "2026.12.391", date: "2026-12-27", title: "Hometown: a real backpack", items: [
         "**Eight slots on your bar, and you pick what goes in them.** Press Tab for your backpack, then drag anything onto the bar, or point at it and press 1 to 8",
         "Drag slots around to swap them, or drag one off to put it away. Double-click anything to hold it right now",
