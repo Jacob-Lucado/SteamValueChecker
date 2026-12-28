@@ -145,7 +145,7 @@ export const QUESTS = [
     { id: "guardian", npc: "moss", title: "Bring down the Old Guardian", goal: 1, stat: "guardian", pay: 300 },
     { id: "chest5", npc: "moss", title: "Open 5 chests", goal: 5, stat: "chests", pay: 70 },
     { id: "cards", npc: "maple", title: "Collect 20 postcards", goal: 20, stat: "cards", pay: 400 },
-    { id: "cards28", npc: "maple", title: "Collect all 37 postcards", goal: 37, stat: "cards", pay: 300 },
+    { id: "cards28", npc: "maple", title: "Collect all 38 postcards", goal: 38, stat: "cards", pay: 300 },
     { id: "stars20", npc: "moss", title: "Pick up 20 stardust", goal: 20, stat: "stars", pay: 100 },
     { id: "pearl1", npc: "kai", title: "Dive for a pearl", goal: 1, stat: "pearls", pay: 40 },
     { id: "pearls25", npc: "kai", title: "Bring up 25 pearls", goal: 25, stat: "pearls", pay: 200 },
@@ -628,9 +628,9 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     function reset(T) {
         const mine = d => { const h = homeOf(d[0], d[2]); return h >= 0 && T.plots[h] && d[1] > homeAt(h)[2] - 12; }, holes = T.digs.filter(d => !mine(d)), n = { holes: holes.length, trees: T.cut.size, forts: T.pieces.size };
         T.digs = T.digs.filter(mine); if (holes.length) emit(T, { e: "fill", list: holes.map(d => d.slice(0, 4)) }); for (const i of T.cut.keys()) emit(T, { e: "grow", i }); T.cut.clear(); T.chops?.clear(); if (T.pieces.size) { T.pieces.clear(); emit(T, { e: "cleared" }); } T.torches = []; emit(T, { e: "torches", torches: [] }); if (T.ore) { for (const i of T.ore.keys()) emit(T, { e: "oreback", i }); T.ore.clear(); } for (const P of Object.values(T.people)) if (P.chests) P.chests = {}; emit(T, { e: "chestsback" });
-        for (const r of T.rides) if (!r.by && !r.with && !r.temp && !r.gone && !r.own) { Object.assign(r, { x: r.hx, z: r.hz, y: afloat(r.k) ? 0 : height(r.hx, r.hz), yaw: 0, p: 0, r: 0, left: 0 }); emit(T, { e: "ride", r: rideView(r) }); } for (const m of T.mobs) if (!m.once) spawn(T, m); T.mobs = T.mobs.filter(m => !m.once); T.dirty = true; return n;
+        for (const r of T.rides) if (!r.by && !r.with && !r.temp && !r.gone && !r.own) { Object.assign(r, { x: r.hx, z: r.hz, y: r.hy ?? (afloat(r.k) ? 0 : height(r.hx, r.hz)), yaw: 0, p: 0, r: 0, left: 0 }); emit(T, { e: "ride", r: rideView(r) }); } for (const m of T.mobs) if (!m.once) spawn(T, m); T.mobs = T.mobs.filter(m => !m.once); T.dirty = true; return n;
     }
-    function freshRides() { return RIDES.map(([k, x, z, c], id) => ({ id, k, c, x, y: afloat(k) ? 0 : height(x, z), z, yaw: 0, p: 0, r: 0, by: null, with: null, hx: x, hz: z, left: 0 })); }
+    function freshRides() { return RIDES.map(([k, x, z, c, hy], id) => ({ id, k, c, x, y: hy ?? (afloat(k) ? 0 : height(x, z)), z, yaw: 0, p: 0, r: 0, by: null, with: null, hx: x, hz: z, hy, left: 0 })); }
     const rideView = r => [r.id, r.k, r.c, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r), r.by, r.with, r.dim ?? 0];
     // your own wheels: called to wherever you are, and gone when you are
     const sendHome = (T, r) => { for (const o of T.players.values()) if (r.by === o.id || r.with === o.id) leaveRide(T, o); r.gone = true; r.own = null; if (r.prop) { mapedit.out(T, r.prop, false); r.prop = null; } emit(T, { e: "rideoff", id: r.id }); }, noRide = (T, uid) => { for (const r of T.rides) if (r.own === uid && !r.gone) sendHome(T, r); };
@@ -670,7 +670,9 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     /** In or out: everything's free inside, and you get your own things back when you leave. */
     function pitCheck(T, p) { const on = !p.run && !p.dim && !p.bot && G.pitAt(p.x, p.z, p.y); if (on === Boolean(p.pit)) { if (on) { const K = G.PIT_KIT(); p.kit.inv = K.inv; Object.assign(p.kit.items, K.items); } return; } p.pit = on; if (on) { p.kit = G.PIT_KIT(); p.hp = G.HP; p.sh = G.SHIELD; p.safe = Math.max(p.safe ?? 0, Date.now() + 2500); (T.pit ??= new Map()).set(p.id, { name: p.name, k: 0, d: 0, run: 0 }); } else { if (!p.run) p.kit = null; p.sh = 0; T.pit?.delete(p.id); send(p, { t: "pit", on: false }); } tell(T, p); send(p, { t: "bag", bag: bagView(bagOf(T, p)) }); pitScore(T); }
     const inPit = q => Math.max(Math.abs(q.x * 4 + 2 - G.PIT.x), Math.abs(q.z * 4 + 2 - G.PIT.z)) < G.PIT.r + 14 && q.y * G.RISE > G.PIT.y - 4;
-    function backAt(T, p) { const u = underAt(p.x, p.y, p.z), g = placeAt(p.x, p.z); if (u && u.id !== "village") { const v = ROOMS.find(r => r[0] === "village"); if (Math.hypot(p.x - v[2], p.z - v[4]) < 260) return [-72, -23.5, 143]; } if (g && ARRIVE[g.id]) { const [x, z] = ARRIVE[g.id]; return [x, height(x, z) + 0.6, z]; } const q = g ?? { x: 0, z: 10, flat: 40 }, a = Math.random() * 6.283, d = g ? Math.max(8, Math.min(g.flat || 12, 24)) : 24; let x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; if (height(x, z) < 1) { x = 0; z = -14; } return [x, height(x, z) + 0.5, z]; }
+    /** Whether somebody's built enough on their land to call it home. */
+    const homeOf_ = (T, p) => { const k = plotOf(T, p.id), P = T.plots[k]; if (k === null || k === undefined || !P || I.homes[k][3] || p.wake === false || (P.decor?.length ?? 0) + (P.blocks?.length ?? Object.keys(P.blocks ?? {}).length) < 12) return null; const [x, z] = I.homes[k], a = z - PLOT / 2 - 2.5; return [x, height(x, a) + 0.6, a]; };
+    function backAt(T, p) { const home = homeOf_(T, p); if (home) { if (!p.toldHome) { p.toldHome = true; send(p, { t: "toast", text: "Home sweet home. You'll wake up here from now on." }); } return home; } const u = underAt(p.x, p.y, p.z), g = placeAt(p.x, p.z); if (u && u.id !== "village") { const v = ROOMS.find(r => r[0] === "village"); if (Math.hypot(p.x - v[2], p.z - v[4]) < 260) return [-72, -23.5, 143]; } if (g && ARRIVE[g.id]) { const [x, z] = ARRIVE[g.id]; return [x, height(x, z) + 0.6, z]; } const q = g ?? { x: 0, z: 10, flat: 40 }, a = Math.random() * 6.283, d = g ? Math.max(8, Math.min(g.flat || 12, 24)) : 24; let x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d; if (height(x, z) < 1) { x = 0; z = -14; } return [x, height(x, z) + 0.5, z]; }
     /** A map to somewhere there's treasure: a fair walk or a cannon shot away. */
     function newMap(T, p) { const P = person(T, p.id), L = DIGSITES.filter(s => Math.hypot(s[0] - p.x, s[1] - p.z) > 120), [x, z] = L[Math.floor(Math.random() * L.length)]; P.map = { x, z }; T.dirty = true; send(p, { t: "map", x, z }); }
     const ROADS = I.roads.flatMap(r => r.p.flatMap(([x, z], i) => { const q = r.p[i + 1]; if (!q) return [[x, z]]; const n = Math.ceil(Math.hypot(q[0] - x, q[1] - z) / 5) || 1; return Array.from({ length: n }, (_, k) => [x + (q[0] - x) * k / n, z + (q[1] - z) * k / n]); }));
@@ -694,6 +696,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const coinWhere = c => { const u = underAt(c.x, c.y, c.z), g = placeAt(c.x, c.z); return `${u ? u.name : g ? `near ${g.name}` : "out in the wild"} (${Math.round(c.x)}, ${Math.round(c.z)})`; };
     if (!db.getMeta("towncoin") && !db.getMeta("towncoinwon")) { try { hideCoin(); } catch (e) { log("town coin", e?.message ?? e); } }
     const coinView = () => { const c = coinNow(); return { set: coinSet(), says: COIN_SAYS, at: c ? { x: c.x, y: c.y, z: c.z, where: coinWhere(c), since: c.hid, found: (c.found ?? []).length } : null, wins: meta("towncoinwins", []).slice(-25).reverse(), prizes: prizes?.list() ?? [], canKey: Boolean(prizes) }; };
+    /** The coin for the giveaways page: that there's one out, what's in it and which island to go to. Never where it is. */
+    const coinOut = () => { const q = coinSet(), c = coinNow(); if (!q.on || !c || (/^\d+$/.test(q.only) && isHidden(q.only))) return null; const on = /^\d+$/.test(q.only) ? q.only : GLOBAL, win = prizes?.next() ?? null; return { island: on, name: on === GLOBAL ? "the Global island" : townInfo(on)?.name ?? "its island", everywhere: q.only === "all", since: c.hid, left: q.most ? Math.max(1, q.most - (c.found ?? []).length) : null, game: win?.game ?? null, image: win?.image ?? null, credits: q.credits || 0, online: towns.get(on)?.players.size ?? 0 }; };
     /** The owner's coin controls. Returns what happened, or null when there was nothing to do. */
     function coinDo(T, p, d) {
         const save = more => { db.setMeta("towncoinset", JSON.stringify({ ...coinSet(), ...more })); coinForget(); };
@@ -742,7 +746,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         digest(T);
         const now = Date.now(); for (const [k, q] of T.pieces) if (now - q.at > (inPit(q) ? 8 * 60_000 : G.PIECE_MS)) { T.pieces.delete(k); emit(T, { e: "unpiece", key: k }); settle(T, q); }
         const gone = T.digs.filter(d => d[4] && now - d[4] > DIG_MS && homeOf(d[0], d[2]) < 0).slice(0, 60); if (gone.length) { T.digs = T.digs.filter(d => !gone.includes(d)); T.dirty = true; emit(T, { e: "fill", list: gone.map(d => d.slice(0, 4)) }); }
-        for (const r of T.rides) if (r.own && !r.gone && !r.by && !r.with && now - r.left > 5 * 60_000) sendHome(T, r); for (const r of T.rides) if (!r.own && !r.gone && !r.temp && !r.by && !r.with && r.left && now - r.left > 6 * 60_000 && ![...T.players.values()].some(p => Math.hypot(p.x - r.x, p.z - r.z) < 60)) { Object.assign(r, { x: r.hx, z: r.hz, y: afloat(r.k) ? 0 : height(r.hx, r.hz), yaw: 0, p: 0, r: 0, left: 0 }); emit(T, { e: "ride", r: rideView(r) }); }
+        for (const r of T.rides) if (r.own && !r.gone && !r.by && !r.with && now - r.left > 5 * 60_000) sendHome(T, r); for (const r of T.rides) if (!r.own && !r.gone && !r.temp && !r.by && !r.with && r.left && now - r.left > 6 * 60_000 && ![...T.players.values()].some(p => Math.hypot(p.x - r.x, p.z - r.z) < 60)) { Object.assign(r, { x: r.hx, z: r.hz, y: r.hy ?? (afloat(r.k) ? 0 : height(r.hx, r.hz)), yaw: 0, p: 0, r: 0, left: 0 }); emit(T, { e: "ride", r: rideView(r) }); }
         staff.tidy(T); tv.tick(T, now);
     }
     function digAt(T, p, x, y, z, r, gain) {
@@ -833,8 +837,9 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "spar": p.spar = Boolean(d.on); emit(T, { e: "spar", id: p.id, on: p.spar }); return true;
             case "ride": { const r = T.rides[n("id")]; if (!r || r.gone || r.temp || p.dead || (r.dim ?? 0) !== (p.dim ?? 0) || far(p, r.x, r.z, 9)) return true; if (r.by === p.id || r.with === p.id) return true; if (r.own && r.own !== p.id && !r.by) return send(p, { t: "toast", text: "That one belongs to somebody." }), true; leaveRide(T, p); if (!r.by) r.by = p.id; else if (!r.with) r.with = p.id; else return send(p, { t: "toast", text: "It's full." }), true; emit(T, { e: "ride", r: rideView(r) }); progress(T, p, "drive", 1, true); return true; }
             case "off": if (p.heat && T.rides.some(r => r.temp && r.by === p.id)) { modes.heard(T, p, { t: "race", leave: true }, now); return true; } leaveRide(T, p); return true;
-            case "v": { const r = T.rides[n("id")]; if (!r || r.by !== p.id) return true; const q = ["x", "y", "z", "yaw", "p", "r"].map(n); if (!q.every(Number.isFinite)) return true; [r.x, r.y, r.z, r.yaw, r.p, r.r] = [Math.max(-900, Math.min(900, q[0])), Math.max(-40, Math.min(300, q[1])), Math.max(-900, Math.min(900, q[2])), q[3], q[4], q[5]]; r.moved = true; return true; }
+            case "v": { const r = T.rides[n("id")]; if (!r || r.by !== p.id) return true; const q = ["x", "y", "z", "yaw", "p", "r"].map(n); if (!q.every(Number.isFinite)) return true; [r.x, r.y, r.z, r.yaw, r.p, r.r] = [Math.max(-900, Math.min(900, q[0])), Math.max(-70, Math.min(300, q[1])), Math.max(-900, Math.min(900, q[2])), q[3], q[4], q[5]]; r.moved = true; return true; }
             case "honk": if (now - (p.lHonk ?? 0) < 600) return true; p.lHonk = now; emit(T, { e: "honk", id: p.id, h: Math.max(0, Math.min(3, d.h | 0)) }, p); return true;
+            case "wake": p.wake = d.on !== false; return true;
             case "board": p.board = Boolean(d.on) && B.items.board > 0; emit(T, { e: "board", id: p.id, on: p.board }); return true;
             case "tv": guard("town tv", tv.on)(T, p, d, slow); return true;
             case "mix": if (!slow("lMix", 500)) guard("town playlist", links.mix)(T, p, d, send); return true;
@@ -900,12 +905,18 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     }
     function tick(T) {
         if (!T.players.size) return;
-        const now = Date.now(), dt = Math.min(0.25, (now - (T.last ?? now - TICK_MS)) / 1000); T.last = now; T.beat = (T.beat ?? 0) + 1;
+        const now = Date.now(), dt = Math.min(0.25, (now - (T.last ?? now - TICK_MS)) / 1000); T.late = (T.late ?? 0) * 0.97 + Math.max(0, now - (T.last ?? now) - TICK_MS) * 0.03; T.last = now; T.beat = (T.beat ?? 0) + 1;
         for (const p of T.players.values()) { if (now - p.seen > 30_000) { try { p.sock.close(4001, "idle"); } catch { /* fine */ } } if (!p.dead && p.hp < G.HP && now - p.hurt > G.REGEN_AFTER && T.beat % 12 === 0 && !hungry(T, p)) { p.hp = Math.min(G.HP, p.hp + 4); tell(T, p); } }
         if (T.beat % 3 === 0) for (const p of T.players.values()) if (p.newIn) settleIn(p, now);
         staff.tick(T, now); foes.step(T, now, dt); if (T.beat % 2) tables.step(T, now); else if (T.beat % 20 === 0) golf.step(T); market.step(T, now); if (T.beat % 10 === 3) city.step(T); hunt.step(T, now); crowd.tick(T, now, dt); vaults.tick(T, now); if (T.beat % 25 === 7) bolt.step(T, now); if (T.beat % 4 === 2) wild.step(T, now); if (now > (T.spikeAt ?? 0)) { T.spikeAt = now + 1000; spikes(T); } if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); yellow.tick(T, now); T.sandY ??= height(ARENA.x, ARENA.z); arena.tick(T, now); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
-        const people = [...T.players.values(), ...modes.bots(T), ...hunt.bots(T), ...crowd.bots(T)].filter(p => !p.ghost && !p.hid).map(p => [p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held, p.dim ?? 0]), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
-        for (const p of T.players.values()) { const m = T.beat % 2 ? null : foes.view(T, p, nightAt(hourAt(now))); send(p, { t: "s", p: people, ...(moved.length ? { v: moved } : {}), ...(m ? { m } : {}) }); }
+        const people = [...T.players.values(), ...modes.bots(T), ...hunt.bots(T), ...crowd.bots(T)].filter(p => !p.ghost && !p.hid).map(p => ({ x: p.x, z: p.z, dim: p.dim ?? 0, id: p.id, s: JSON.stringify([p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held, p.dim ?? 0]) })), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
+        // Who's close comes every time, and who's far away now and then. In a big crowd only the nearest are smooth, so it never grows out of hand.
+        const slow = T.beat % 9 === 0, mid_ = T.beat % 3 === 0, v = moved.length ? `,"v":${JSON.stringify(moved)}` : "", all = people.length <= 24 ? people.map(q => q.s).join() : null;
+        for (const p of T.players.values()) {
+            if (p.sock.readyState !== 1 || p.sock.bufferedAmount > 400_000) continue; /* a slow line skips a beat instead of piling up */ const m = T.beat % 2 ? null : foes.view(T, p, nightAt(hourAt(now))); let who = all;
+            if (who === null) { const dim = p.dim ?? 0, L = []; for (const q of people) { if (q.id === p.id) continue; const d = q.dim === dim ? (q.x - p.x) ** 2 + (q.z - p.z) ** 2 : 1e9; if (d < 57_600 || slow) L.push([d, q.s]); } if (L.length > 48) { L.sort((a, b) => a[0] - b[0]); if (!mid_ && !slow) L.length = 48; } who = L.map(q => q[1]).join(); }
+            try { p.sock.send(`{"t":"s","p":[${who}]${v}${m ? `,"m":${JSON.stringify(m)}` : ""}}`); } catch { /* gone */ }
+        }
     }
 
     server.on("upgrade", async (req, socket, head) => {
@@ -955,7 +966,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     if (p.frozen) { const s = p.still; if (Math.hypot(x - s[0], z - s[2]) > 0.6) send(p, { t: "fix", x: s[0], y: s[1], z: s[2] }); return; }
                     const span = Math.max(0.05, (now - (p.lastIn || now - 100)) / 1000);
                     if (!loose && p.lastIn && Math.hypot(x - p.x, z - p.z) > 58 * span + 3) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });
-                    p.x = Math.max(-900, Math.min(900, x)); p.y = Math.max(-40, Math.min(420, y)); p.z = Math.max(-900, Math.min(900, z));
+                    p.x = Math.max(-900, Math.min(900, x)); p.y = Math.max(-70, Math.min(420, y)); p.z = Math.max(-900, Math.min(900, z));
                     p.yaw = Number(d.yaw) || 0; p.anim = Math.max(0, Math.min(63, Math.floor(Number(d.a) || 0))); p.pitch = Math.max(-1.6, Math.min(1.6, Number(d.p) || 0)); p.go = Math.max(0, Math.min(60, Number(d.g) || 0)); p.lastIn = now;
                     if (inLava(p.x, p.y, p.z) && now - (p.lava ?? 0) > 700) { p.lava = now; progress(T, p, "lava", 1, true); hurt(T, p, 16, null, "the lava"); }
                     if (p.dim && p.y < 0.6 && height(p.x, p.z) < 0 && now - (p.lava ?? 0) > 800) { p.lava = now; hurt(T, p, 10, null, "the burning sea"); } { const c = T.chaos?.get("lava"); if (c?.hurts && !p.run && !p.dead && now - (p.lava ?? 0) > 800) { const lv = tideOf(c, now), g = height(p.x, p.z); if (lv > 0.3 && g < lv && p.y < lv + 0.5 && p.y > g - 1.5) { p.lava = now; hurt(T, p, 9, null, "the lava"); } } }
@@ -1070,5 +1081,5 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const liveFor = uid => { for (const T of towns.values()) { const p = T.players.get(String(uid)); if (p) return { town: townInfo(T.gid)?.name ?? "Hometown", gid: T.gid, ...modes.liveOf(T, p) }; } return null; };
     /** Somebody really did get their prize: everybody hears about it, wherever they are. */
     const claimed = q => { for (const T of towns.values()) { if (T.players.size) emit(T, { e: "claimed", name: q.name, game: q.game, image: q.image ?? null }); T.said.push([Date.now(), "0", "The island", `${q.name} claimed ${q.game}`]); } };
-    return { claimed, linkPic: links.pic, flush, modes, staff, towns, board, liveFor, cardOf: modes.cardOf, lookOf, online: gid => towns.get(String(gid))?.players.size ?? 0 };
+    return { claimed, coinOut, linkPic: links.pic, flush, modes, staff, towns, board, liveFor, cardOf: modes.cardOf, lookOf, online: gid => towns.get(String(gid))?.players.size ?? 0 };
 }

@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.415", date: "2026-12-28", title: "Hometown: a city underground, a haunted island, and every road joined up", items: [
+        "**Undertown.** A whole city under the island, with neon shops, a stage and a big screen. Drive in through the tunnel off the plaza's ring road or the one under Blossom Ridge",
+        "**Dreadmoor.** A new island in the northwest with its own fog, a village nobody lives in, a graveyard, and a house on the hill with the lights on",
+        "**The roads all connect.** The plaza and Neon Heights have a road all the way round, and nothing stops in the middle of a field anymore",
+        "**You drop in from the sky** every time you come in. Once you've built a home, that's where you wake up. Both have a switch in Settings",
+        "**One big Play button.** The main screen goes straight to the Global island. Your servers' islands are behind Server islands",
+        "**Room for 300 on the Global island**, up from 80. It slows the door down by itself if it ever gets too busy",
+        "**Coin out?** The Giveaways page says when there's a coin hidden on the island and what it's worth, with a button to join the hunt"
+    ] },
     { version: "2026.12.414", date: "2026-12-28", title: "Hometown: links in chat you can play, and fireworks for winners", items: [
         "**Links in chat turn into cards.** They come out short, with the page's title and picture. Known scam links don't get sent",
         "**Play what people post.** A video, song or station has buttons for the TV you're at, any big screen, your radio at home, or only you",

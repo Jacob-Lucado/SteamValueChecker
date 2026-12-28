@@ -14,7 +14,7 @@ const hex = n => (Number.isInteger(n) ? "#" + (n & 0xffffff).toString(16).padSta
 const createdAtOf = id => { try { return Number((BigInt(id) >> 22n) + 1420070400000n); } catch { return null; } };
 
 export function createGiveawayPublicRoutes(ctx) {
-    const { clientIp, cooldown, db, directory, giveaways, guildList, itad = null, giveawayArt = null, now, rest, session, socialRead, softSession } = ctx;
+    const { coin = () => null, clientIp, cooldown, db, directory, giveaways, guildList, itad = null, giveawayArt = null, now, rest, session, socialRead, softSession } = ctx;
     const lookArt = giveawayArt ?? (title => autoImage(itad, title));
     // Cards without their own picture get the game's Steam art. autoImage remembers what it found, so this is quick after the first look.
     const art = g => (g.image_url || !(g.game_title || g.title) ? Promise.resolve(null)
@@ -69,7 +69,7 @@ export function createGiveawayPublicRoutes(ctx) {
                     from: net ? String(r.host_name).slice(0, 60) : (s?.name ?? "A server"), server: !net && s ? { id: s.id, icon: s.icon ?? null } : null };
             });
             return {
-                redeemed, redeemedTotal: db.redeemedCount?.() ?? 0,
+                coin: coin(), redeemed, redeemedTotal: db.redeemedCount?.() ?? 0,
                 signedIn: Boolean(sess), canEnter: Boolean(giveaways), now: now(),
                 stats: { live: live.length, prizes: live.reduce((n, x) => n + x.prize_count, 0), entries: live.reduce((n, x) => n + x.entries, 0), servers: new Set(live.map(x => x.server?.id).filter(Boolean)).size },
                 giveaways: live, upcoming: out.filter(x => x.status === "soon").slice(0, 12)

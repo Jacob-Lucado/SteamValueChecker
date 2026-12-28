@@ -7,7 +7,7 @@ export function makeChatCards(X, { log, send, toast }) {
   /** A chat message with its links picked out. */
   const words = (text, L) => { let out = [text]; for (const q of L ?? []) out = out.flatMap(s => { if (typeof s !== "string" || !q.s) return [s]; const P = s.split(q.s); return P.flatMap((v, i) => (i ? [link(q), v] : [v])); }); return out.filter(v => v !== ""); };
   /** Where it can go right now: the TV you're at, and every big screen you're allowed to use. */
-  const screens = () => { const own = X.screens.close(X.me), staff = X.rank > 0, may = staff || X.rules?.tv !== false; return [own && may ? [own, "This TV"] : null, ...(staff || X.rules?.plaza ? [["plaza", "Plaza stage"]] : []), ...(may ? [["s1", "Neon Heights"], ["s2", "The beach"], ["s3", "The caves"], ["s4", "The speedway"]] : [])].filter(Boolean); };
+  const screens = () => { const own = X.screens.close(X.me), staff = X.rank > 0, may = staff || X.rules?.tv !== false; return [own && may ? [own, "This TV"] : null, ...(staff || X.rules?.plaza ? [["plaza", "Plaza stage"]] : []), ...(may ? [["s1", "Neon Heights"], ["s2", "The beach"], ["s3", "The caves"], ["s4", "The speedway"], ["s5", "Undertown"]] : [])].filter(Boolean); };
   const put = (c, on) => { if (c.kind === "radio") send({ t: "tv", url: c.src, name: c.title, on }); else send({ t: "tv", add: c.src, on }); };
   function menu(at, c) {
     const old = at.parentElement.querySelector(".chmenu"); if (old) return old.remove(); const L = screens(), b = (name, ic, f) => $("button", { type: "button", onclick: () => { f(); m.remove(); } }, icon(ic, 15), name), m = $("div", { class: "chmenu" }, ...L.map(([k, n]) => b(n, "tv", () => put(c, k))),

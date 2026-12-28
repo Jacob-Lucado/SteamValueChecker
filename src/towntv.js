@@ -1,7 +1,7 @@
 // What's playing where. The plaza has its own line of videos, so does every other screen, and staff can put one on all of them at once.
 import { SCREENS } from "../public/town/plan.js";
 
-export const PLAZA = "plaza", SCREEN_NAMES = ["Plaza stage", "Neon Heights", "The beach", "The caves", "The speedway"];
+export const PLAZA = "plaza", SCREEN_NAMES = ["Plaza stage", "Neon Heights", "The beach", "The caves", "The speedway", "Undertown"];
 const LINE = 25, EACH = 5, SETS = 60, clean = s => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
 const hash = s => { let h = 7; for (const c of String(s)) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h.toString(36); };
 /** Which screen a key means: the plaza, another big screen, or a TV somebody put in a house (named by where it stands). */

@@ -3,6 +3,8 @@ import { MORE_RIDES } from "./garage.js";
 import { RANGERS } from "./wild.js";
 import { ISLES, ISLES_DEEP } from "./isles.js";
 import { OUTER, OUTER_DEEP } from "./outer.js";
+import { MOOR, MOOR_FOOTING } from "./moor.js";
+import { CITY, CITY_DEEP } from "./undercity.js";
 import { FAR, FAR_FOOTING, FAR_INSIDE, FAR_RIDES, FAR_STANDS, FAR_ICON } from "./far.js";
 // A line is [model, x, z, quarter turns, paint, lift, scale]. Turn 0 faces north (-z). Lift is above the ground, or null to sit at a set height.
 const at = (cx, cz, r, n, fn, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + (i / n) * Math.PI * 2; return fn(cx + Math.cos(a) * r, cz + Math.sin(a) * r, a, i); });
@@ -59,10 +61,10 @@ Object.assign(STANDS, { marco: [-111.7, 373.2, -Math.PI / 2, 2.34], miso: [-111.
 STANDS.gale = [10.6, -45.6, 3.14]; STANDS.dash = [48.5, 5.2, 1.57]; STANDS.poppy = [-55.4, 22.2, -1.57];
 // ----- more life in the plaza, and the big screens -----
 BUILT.push(
-  ["carousel", -26, -14, 0], ["statue", 0, -34, 2], ["billboard", 48, -46, 1], ["billboard", -118, 62, 3], ["billboard", 150, -6, 2],
+  ["carousel", -26, -14, 0], ["statue", 0, -34, 2], ["billboard", 57, -56, 1], ["billboard", -118, 62, 3], ["billboard", 150, -6, 2],
   ...at(0, 10, 30, 8, (x, z, a) => ["flowerbed", x, z, 0], 0.18).filter(([, x, z]) => Math.hypot(x + 26, z + 14) > 8 && Math.hypot(x - 26, z - 10) > 12 && Math.hypot(x, z - 60) > 10 && Math.hypot(x, z - 30) > 6),
   ["foodcart", 14, 34, 2, "#ff8a2b"], ["foodcart", -12, 36, 2, "#25c2b0"], ["foodcart", 20, -14, 2, "#ff5fa2"], ["tableset", 10, 38, 0, "#ff8a2b"], ["tableset", 16, 39.5, 0, "#4da3ff"], ["tableset", -9, 40, 0, "#25c2b0"], ["tableset", -15, 40.5, 0, "#e8413c"], ["tableset", 24, -10, 0, "#ff5fa2"], ["tableset", -34, 24, 0, "#ffcf33"], ["tableset", -34, 40, 0, "#8a5cf0"],
-  ["stall", 16, -30, 2, "#ffcf33"], ["stall", 9.5, -30, 2, "#8a5cf0"], ["stall", -34, 48, 3, "#ff6fae"], ["kiosk", -8, -24, 0, "#4da3ff"], ["kiosk", 30, 38, 0, "#ff6fae"], ["hoop", 36, -30, 1], ["hoop", 22, -30, 3], ["goal", -52, 46, 1], ["trashcan", 11, -20, 0], ["trashcan", -13, 30, 0], ["trashcan", 34, 24, 0], ["bikerack", -36, -30, 1], ["bikerack", 38, 24, 1],
+  ["stall", 16, -30, 2, "#ffcf33"], ["stall", 9.5, -30, 2, "#8a5cf0"], ["stall", -34, 48, 3, "#ff6fae"], ["kiosk", -8, -24, 0, "#4da3ff"], ["kiosk", 30, 38, 0, "#ff6fae"], ["hoop", 36, -30, 1], ["hoop", 22, -30, 3], ["goal", -26, -84, 1], ["trashcan", 11, -20, 0], ["trashcan", -13, 30, 0], ["trashcan", 34, 24, 0], ["bikerack", -36, -30, 1], ["bikerack", 38, 24, 1],
   // the city and the coast get the same care
   ["kiosk", 214, 8, 0, "#8a5cf0"], ["kiosk", 240, 44, 0, "#22c3dd"], ["vending", 206, 56, 0, "#e8413c"], ["vending", 207.3, 56, 0, "#3a7bf0"], ["foodcart", 218, 50, 2, "#8a5cf0"], ["foodcart", 236, 0, 0, "#ff2f9e"], ["tableset", 214, 54, 0, "#22dcff"], ["tableset", 220, 56, 0, "#ff2f9e"], ["tableset", 240, -4, 0, "#ffd52e"], ["flowerbed", 226, 60, 0], ["flowerbed", 202, 38, 0], ["bikerack", 244, 58, 0], ["bigscreen", 258, 2, 1], ["billboard", 176, -20, 3],
   ["bigscreen", -83, 327, 2], ["foodcart", -52, 341, 2, "#4da3ff"], ["tableset", -34, 342, 0, "#ff8fbd"], ["tableset", -46, 342.6, 0, "#25c2b0"], ["bench", -70, 338, 2], ["bench", -54, 338, 2], ["poster", -84, 339, 2], ["bikerack", -112, 338, 0], ["foodcart", 397, -23, 1, "#ffb52e"], ["barrel", 392, -36, 0, "#e8413c"], ["barrel", 392.9, -35.6, 0, "#3a7bf0"], ["poster", 372, -30, 1], ["barrel", 310, 239.5, 0, "#a8713f"], ["poster", 300, 246, 3], ["flowerbed", -272, -66, 0], ["poster", -160, -184, 0], ["stall", -127, -192, 2, "#4da3ff"]
@@ -127,7 +129,9 @@ for (const b of BUILT) if (b[5] === undefined && b[2] > 339.2 && b[2] < 346.8 &&
 // downtown: brick between the neon
 const TOWNHOUSES = [["block_b", 170.6, -3.1, 3, "#b8584a"], ["block_a", 191.1, -31, 2, "#8f4a44"], ["block_c", 222.1, -12.2, 2, "#c98a5e"], ["block_b", 283.4, -14.2, 1, "#a8655a"], ["block_c", 292.6, 24.5, 1, "#8a6a7a"], ["block_a", 275, 64.5, 1, "#a05a4c"], ["block_c", 164.5, 38, 3, "#b87a58"], ["block_b", 214.9, 92.9, 0, "#94605c"]];
 BUILT.push(["ar_colosseum", 380, 244, 0, null, undefined, 1.3], ["w_ring", 380, 244, 0, "#ff5a3a", 0.12, 0.62], ...[0, 1, 2, 3].map(q => ["launchpad", 380 + [36, 0, -36, 0][q], 244 + [0, 36, 0, -36][q] + (q % 2 ? 0 : 7), 0]), ...[0, 1, 2, 3].flatMap(q => [-3.4, 3.4].map(s => ["torchpost", 380 + (q % 2 ? s : q ? -32.4 : 32.4), 244 + (q % 2 ? (q === 1 ? 32.4 : -32.4) : s), 0])));
-BUILT.push(...TOWNHOUSES, ...FAR.filter(l => l[1] !== undefined), ...ISLES, ...OUTER, ...Object.values(RANGERS).map((r, i) => ["w_ring", ...r.ring, 0, ["#5fc443", "#3f9cf0", "#e8a02a", "#9fdcff", "#8a5cf0", "#a08a78", "#ff6a2e", "#ff3f8a"][i]])); Object.assign(FOOTING, FAR_FOOTING); DEEP.push(...ISLES_DEEP, ...OUTER_DEEP); Object.assign(INSIDE, FAR_INSIDE); RIDES.push(...FAR_RIDES, ...MORE_RIDES); Object.assign(STANDS, FAR_STANDS); Object.assign(PLACE_ICON, FAR_ICON); SCREENS.push(["bigscreen", 690, 74, 1, 5.3, 11.4, -0.22]);
+BUILT.push(...TOWNHOUSES, ...FAR.filter(l => l[1] !== undefined), ...ISLES, ...OUTER, ...MOOR, ...Object.values(RANGERS).map((r, i) => ["w_ring", ...r.ring, 0, ["#5fc443", "#3f9cf0", "#e8a02a", "#9fdcff", "#8a5cf0", "#a08a78", "#ff6a2e", "#ff3f8a"][i]])); Object.assign(FOOTING, FAR_FOOTING); DEEP.push(...ISLES_DEEP, ...OUTER_DEEP, ...CITY_DEEP); Object.assign(INSIDE, FAR_INSIDE); RIDES.push(...FAR_RIDES, ...MORE_RIDES); Object.assign(STANDS, FAR_STANDS); Object.assign(PLACE_ICON, FAR_ICON); SCREENS.push(["bigscreen", 690, 74, 1, 5.3, 11.4, -0.22], ["bigscreen", CITY.x + 60.6, CITY.z, 1, 5.3, 11.4, -0.22, `=${CITY.y}`]);
+// Undertown's own cars: kind, x, z, color, and how deep.
+RIDES.push(...[["taxi", 3.1, 20, "#ffd52e"], ["hatch", -3.1, -24, "#ff2f9e"], ["bike", 22, 3, "#22dcff"], ["coupe", -28, -3, "#8a5cf0"], ["racer", -36, 29.6, "#e8413c"], ["suv", 30, 29.8, "#25c2b0"]].map(([k, x, z, c]) => [k, CITY.x + x, CITY.z + z, c, CITY.y]));
 
 // Two torches by every way down, so you can find them after dark.
 for (const [x, z] of [[24, 98], [277, 226], [-346, 50], [206, -226], [362, -110], [-166, -176]]) for (const k of [-1, 1]) BUILT.push(["torchpost", x + k * 4.6, z, 0]);

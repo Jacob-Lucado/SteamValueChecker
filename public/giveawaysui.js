@@ -13,6 +13,7 @@
     if (hr) return `${hr}h ${String(m).padStart(2, "0")}m`;
     return `${m}m ${String(sec).padStart(2, "0")}s`;
   }
+  const since = ms => { const m = Math.round(ms / 60000), n = m < 60 ? [m, "minute"] : m < 2880 ? [Math.round(m / 60), "hour"] : [Math.round(m / 1440), "day"]; return m < 2 ? "just now" : `${n[0]} ${n[1]}${n[0] === 1 ? "" : "s"} ago`; };
   const kindOf = g => {
     const t = (g.theme || "").toLowerCase();
     return t.includes("nitro") ? "nitro" : t.includes("gift") ? "gift" : t.includes("money") || t.includes("other") ? "cash" : "key";
@@ -130,6 +131,16 @@
       return el;
     }
 
+    /** The logo coin hidden in Hometown, while there's one to find. */
+    function coinCard() {
+      const c = d.coin; if (!c) return null;
+      const prize = c.game ? h("b", { class: "gv-coin-win", text: c.game }) : null;
+      return h("section", { class: "gv-coin" }, h("div", { class: "gv-coin-face", "aria-hidden": "true" }, h("img", { src: "/creator.png", alt: "" })),
+        h("div", { class: "gv-coin-say" }, h("h2", { text: "There's a coin hidden on the island" }),
+          h("p", {}, prize ? "The first to touch it wins " : c.credits ? `Whoever touches it gets ${c.credits.toLocaleString()} credits. ` : "Find it and there's a prize in it for you. ", prize, prize ? (c.credits ? ` and ${c.credits.toLocaleString()} credits. ` : ". ") : "", "It's somewhere in Hometown, our free 3D island game. It could be up a mountain, down a mine or behind somebody's house. Nothing to install."),
+          h("div", { class: "gv-coin-go" }, h("a", { class: "btn", href: d.signedIn ? `/town/${c.island}` : `/auth/login?next=town-${c.island}`, text: d.signedIn ? "Join the hunt" : "Sign in and join the hunt" }), h("span", { class: "small", text: `${c.online ? `${c.online} ${c.online === 1 ? "person" : "people"} there now` : "Nobody's looking right now"}, hidden ${since(d.now - c.since)}` }))),
+        c.image ? h("img", { class: "gv-coin-game", src: c.image, alt: c.game || "", referrerpolicy: "no-referrer" }) : null);
+    }
     function visible() {
       const q = term.trim().toLowerCase();
       let list = d.giveaways.filter(g => {
@@ -179,7 +190,7 @@
         .map(([n, t, x]) => h("div", { class: "gv-how-step" }, h("span", { class: "gv-how-n", text: n }), h("h3", { text: t }), h("p", { class: "muted", text: x })))),
       h("div", { class: "gv-host" }, h("div", {}, h("h3", { text: "Run giveaways in your own server" }), h("p", { class: "muted", text: "Game keys, Nitro and gift cards, role and region rules, wishlist raffles for indie devs, and claims that stay private. Your giveaways show up here too once your server is in the community directory." })),
         h("a", { class: "btn blue", href: "/servers", text: "Add the bot" })));
-    shell.replaceChildren(hero, ...controls, grid, soonBox, drawRedeemed(), how,
+    shell.replaceChildren(hero, coinCard(), ...controls, grid, soonBox, drawRedeemed(), how,
       d.signedIn ? null : h("p", { class: "gv-foot muted", text: "Sign in with Discord to join. Entering uses the same rules as the button in Discord, so a server's roles and requirements still apply." }));
     draw(); drawSoon();
 
