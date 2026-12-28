@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.387", date: "2026-12-27", title: "Hometown: five new islands, and golf", items: [
+        "**Kingsreach:** a castle with a moat, a drawbridge, walls you can walk on and a throne room",
+        "**Putter's Cove:** nine holes of mini golf you can really play. Windmill, castle gate, gaps, a scorecard, and everybody else's balls rolling past yours",
+        "**Hollow Rest:** a graveyard that wakes up at night, with a whole crypt underneath. Find the hole outside the fence",
+        "**Maple Row:** a quiet street of painted houses and parked cars. **Castaway Camp:** tents, tools and a lookout",
+        "Ocean liners, cargo ships and a few pirates sit off the coast now. Every new island has a cannon back to the plaza, and chests, treasure and postcards to find"
+    ] },
     { version: "2026.12.386", date: "2026-12-27", title: "Hometown: make the screen your own", items: [
         "**Resize everything:** Settings has a new Screen page with a size for the whole screen and one for each part, from the map to the names over people's heads",
         "**Arrange my screen** lets you drag each part where you want it, right on the game, and pull a corner to make it bigger or smaller. It works on phones too",

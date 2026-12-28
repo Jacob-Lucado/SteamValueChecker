@@ -28,6 +28,7 @@ import { makeWild } from "./townwild.js";
 import { across, over, shipFor } from "../public/town/skylist.js";
 import { makeMarket } from "./townmarket.js";
 import { makeTables } from "./towntables.js";
+import { makeGolf } from "./towngolf.js";
 import { makeBadges } from "./townbadges.js";
 import { falling, holds } from "../public/town/support.js";
 import { groundAt } from "../public/town/solid.js";
@@ -817,6 +818,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const wild = makeWild({ emit, send, person, give, bagOf, bagView, progress, plain: s => (foul(plain(s)) ? "" : plain(s)), plotOf, hurtMob: (...a) => hurtMob(...a), addXp: (T, p, n) => modes.addXp(T, p, n), addCredits, credits, tell: (T, p) => tell(T, p), relic: (T, p, n) => craft.maybe(T, p, n), spotFor, findGun, crops: tend, saddle });
     const craft = makeCraft({ emit, send, person, bagOf, bagView, addCredits, progress, hurtMob: (...a) => hurtMob(...a), tell, plotOf });
     const tables = makeTables({ emit, send, person, addCredits, progress, onWin(T, p, k) { if (!p) return; progress(T, p, `win_${k}`); if (!["bull", "bowl100"].includes(k)) modes.addXp(T, p, 40); } });
+    const golf = makeGolf({ emit, send, person, addCredits, progress });
     const badges = makeBadges({ db, credits, addCredits, send, emit, ownerId, isSupporter, main: GLOBAL });
     const staff = makeStaff({ badges, send, emit, ownerId, log, db, dm, person, credits, addCredits, leaveRide: (T, p) => leaveRide(T, p), card: (T, p) => card(T, p), tell: (T, o) => tell(T, o), hurt: (...a) => hurt(...a), homeOf: (x, z) => homeOf(x, z), homeFloor: h => homeAt(h)[2], ads, stopTv: (T, k) => tv.stop(T, k), coinView, coinDo, spawn, rideView, fresh: T => reset(T), get modes() { return modes; },
         kit(T, o) { const P = bag(person(T, o.id)); for (const k of Object.keys(G.TOOLS)) P.gear[k] = G.LEVELS.length; for (const k of ["wood", "stone", "iron", "crystal", "gold"]) if (k in G.MATS) P.inv[k] = Math.max(P.inv[k] ?? 0, 500); for (const [k, v] of Object.entries(G.ITEMS)) P.items[k] = v.max; T.dirty = true; send(o, { t: "bag", bag: bagView(P) }); } });
@@ -827,7 +829,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         if (!T.players.size) return;
         const now = Date.now(), dt = Math.min(0.25, (now - (T.last ?? now - TICK_MS)) / 1000); T.last = now; T.beat = (T.beat ?? 0) + 1;
         for (const p of T.players.values()) { if (now - p.seen > 30_000) { try { p.sock.close(4001, "idle"); } catch { /* fine */ } } if (!p.dead && p.hp < G.HP && now - p.hurt > G.REGEN_AFTER && T.beat % 12 === 0 && !hungry(T, p)) { p.hp = Math.min(G.HP, p.hp + 4); tell(T, p); } }
-        staff.tick(T, now); foes.step(T, now, dt); if (T.beat % 2) tables.step(T, now); market.step(T, now); if (T.beat % 4 === 2) wild.step(T, now); if (now > (T.spikeAt ?? 0)) { T.spikeAt = now + 1000; spikes(T); } if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
+        staff.tick(T, now); foes.step(T, now, dt); if (T.beat % 2) tables.step(T, now); else if (T.beat % 20 === 0) golf.step(T); market.step(T, now); if (T.beat % 4 === 2) wild.step(T, now); if (now > (T.spikeAt ?? 0)) { T.spikeAt = now + 1000; spikes(T); } if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
         const people = [...T.players.values(), ...modes.bots(T)].filter(p => !p.ghost).map(p => [p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held, p.dim ?? 0]), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
         for (const p of T.players.values()) { const m = T.beat % 2 ? null : foes.view(T, p, nightAt(hourAt(now))); send(p, { t: "s", p: people, ...(moved.length ? { v: moved } : {}), ...(m ? { m } : {}) }); }
     }
@@ -896,6 +898,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 if (["wild", "bubble", "wmove", "duel", "swap"].includes(d.t)) { if (now - (p.lastWild ?? 0) < 80) return; p.lastWild = now; return wild.act(T, p, d); }
                 if (["make", "cook", "charm", "bench", "unbench", "launch"].includes(d.t)) { if (now - (p.lastMake ?? 0) < 90) return; p.lastMake = now; return craft.act(T, p, { ...d, staff: staff.rank(T, p) >= 2 }); }
                 if (d.t === "myride") return myRide(T, p, d);
+                if (d.t === "golf") { if (now - (p.lastGolf ?? 0) < 80) return; p.lastGolf = now; return golf.act(T, p, d); }
                 if (d.t === "table") { if (now - (p.lastTable ?? 0) < 60) return; p.lastTable = now; return tables.act(T, p, d); }
                 if (d.t === "badge") { if (now - (p.lastBadge ?? 0) < 150) return; p.lastBadge = now; return badges.act(T, p, d); }
                 if (d.t === "adm") { if (now - (p.lastAdm ?? 0) < 120) return; p.lastAdm = now; const wrong = staff.act(T, p, d); if (wrong) send(p, { t: "toast", text: wrong }); return staff.desk(T, p); }
@@ -954,7 +957,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             ws.on("close", () => {
                 clearTimeout(p.castTimer);
                 if (T.players.get(p.id) !== p) return;
-                modes.left(T, p); tables.leave(T, p); market.out(T, p); leaveRide(T, p); noRide(T, p.id);
+                modes.left(T, p); tables.leave(T, p); golf.out(T, p); market.out(T, p); leaveRide(T, p); noRide(T, p.id);
                 person(T, p.id).seen = Date.now(); person(T, p.id).pos = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.z * 10) / 10]; T.dirty = true;
                 T.players.delete(p.id);
                 if (!p.ghost) emit(T, { e: "leave", id: p.id });

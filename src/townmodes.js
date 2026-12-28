@@ -1,5 +1,6 @@
 // What people do together in Hometown: storm runs with stand-in players, races, island levels, daily goals, courier
 // jobs, events for the whole island, and furniture for homesteads. town.js runs the room and calls in here.
+import { setKits } from "../public/town/kits.js";
 import { across, spotOn, along, shipFor, SKY } from "../public/town/skylist.js";
 import { readFileSync } from "node:fs";
 import { I, height, homeOf, homeAt, placeAt } from "../public/town/land.js";
@@ -14,7 +15,7 @@ import { hollow } from "../public/town/under.js";
 let walled = false;
 function putUpWalls() {
     if (walled) return; walled = true;
-    const walls = JSON.parse(readFileSync(new URL("../public/town/world/walls.json", import.meta.url), "utf8")), spotY = (x, z, lift) => (typeof lift === "string" ? Number(lift.slice(1)) : lift === null ? 0 : height(x, z) + (lift ?? 0));
+    const read = f => JSON.parse(readFileSync(new URL(`../public/town/world/${f}.json`, import.meta.url), "utf8")), walls = setKits(read("kits"), read("walls")), spotY = (x, z, lift) => (typeof lift === "string" ? Number(lift.slice(1)) : lift === null ? 0 : height(x, z) + (lift ?? 0));
     for (const [m, x, z, q = 0, , lift, s = 1] of [...BUILT, ...DEEP, ...furniture(spotY)]) if (walls[m] && m !== "xmastree") addBuilding(walls[m], x, spotY(x, z, lift), z, q, s);
 }
 const A = Object.fromEntries(G.MOVES.map((m, i) => [m, i])), r1 = v => Math.round(v * 100) / 100, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), pickOne = L => L[Math.floor(Math.random() * L.length)];

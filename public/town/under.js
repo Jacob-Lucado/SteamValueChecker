@@ -1,12 +1,13 @@
 // What's under the island: tunnels, caverns, and every hole somebody dug. The ground is solid unless something here
 // carves it. Shared: the server walks its monsters on the same floors.
+import { CRYPT } from "./isles.js";
 import { I, height, slope, homeOf, smooth } from "./land.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), N = 16, FAR = 1.5;
 export const FLOOR = -30; // nobody digs deeper than this
 /** Caverns: [id, name, x, floor, z, rx, ry, rz]. */
 export const ROOMS = [
   ["village", "Underhaven", -72, -24, 150, 40, 19, 31], ["mine", "Deepvein Mine", 262, -10, 268, 25, 13, 19], ["pit", "The Ore Pit", 222, -21, 292, 21, 14, 16], ["vault", "The Lost Vault", -380, -11, 74, 21, 16, 21],
-  ["glow", "The Glowdeep", 256, -19, -232, 31, 17, 25], ["hold", "Smugglers' Hold", 346, -15, -58, 18, 10, 13], ["pocket", "Quiet Pocket", 30, -27, 78, 9, 7, 9], ["frost", "Icicle Hall", -92, 12, -232, 22, 14, 16]
+  ["glow", "The Glowdeep", 256, -19, -232, 31, 17, 25], ["hold", "Smugglers' Hold", 346, -15, -58, 18, 10, 13], ["pocket", "Quiet Pocket", 30, -27, 78, 9, 7, 9], ["frost", "Icicle Hall", -92, 12, -232, 22, 14, 16], CRYPT.room
 ];
 /** Tunnels: a radius and the points along the middle of the floor. A y of null starts at the surface. */
 export const TUNNELS = [
@@ -14,10 +15,10 @@ export const TUNNELS = [
   [3, [[277, null, 226], [262, 5, 221], [247, -2, 231], [247, -8, 246], [254, -10, 256]]], [2.8, [[252, -10, 278], [242, -16, 286], [232, -21, 290]]], [2.8, [[204, -21, 292], [150, -24, 280], [90, -26, 270], [20, -25, 230], [-20, -24, 190], [-44, -24, 162]]],
   [2.6, [[-346, null, 50], [-352, 9, 40], [-366, 1, 44], [-374, -8, 56], [-378, -11, 62]]], [2.6, [[-362, -11, 82], [-300, -20, 110], [-200, -26, 130], [-140, -25, 146], [-104, -24, 150]]],
   [2.8, [[206, null, -226], [214, 4, -238], [228, -8, -242], [240, -18, -238]]], [2.6, [[262, -19, -212], [280, -22, -160], [310, -21, -110], [334, -16, -72]]], [2.6, [[362, null, -110], [346, 1, -106], [332, -7, -90], [334, -14, -72]]], [2.6, [[332, -15, -50], [280, -22, -20], [180, -26, 20], [90, -27, 60], [38, -27, 76]]], [2.4, [[24, -27, 82], [-10, -26, 110], [-36, -24, 138]]],
-  [2.6, [[-166, null, -176], [-180, 40, -196], [-174, 27, -222], [-146, 17, -240], [-112, 12.5, -236]]]
+  [2.6, [[-166, null, -176], [-180, 40, -196], [-174, 27, -222], [-146, 17, -240], [-112, 12.5, -236]]], CRYPT.tunnel
 ];
 export const UNDER = ROOMS.map(([id, name, x, y, z, rx, ry, rz]) => ({ id, name, x, y, z, rx, ry, rz }));
-export const UNDER_SUBS = { village: "A town under the town", mine: "Watch the carts", pit: "Rich rock, bad company", vault: "It was sealed for a reason", glow: "Everything down here hums", hold: "You didn't see anything", pocket: "Somebody lived here once", frost: "Mind the ceiling" };
+export const UNDER_SUBS = { village: "A town under the town", mine: "Watch the carts", pit: "Rich rock, bad company", vault: "It was sealed for a reason", glow: "Everything down here hums", hold: "You didn't see anything", pocket: "Somebody lived here once", frost: "Mind the ceiling", crypt: CRYPT.sub };
 
 // ---------- the shapes, as distances: below zero is open air ----------
 const h1 = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1440662683); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
