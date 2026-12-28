@@ -21,13 +21,15 @@ export function createPrizes({ db, vault, dm = null, publicUrl = "", now = Date.
     award(p) { const L = read(), q = L.find(x => !x.to); if (!q) return null; Object.assign(q, { to: String(p.id), name: p.name, won: now(), token: randomBytes(24).toString("base64url") }); write(L); void tell(q).then(ok => mark(q.id, { sent: ok })); return { game: q.game, image: q.image ?? null, url: `/prize/${q.token}` }; },
     again: async id => { const q = read().find(x => x.id === id && x.to); return q ? tell(q).then(ok => { mark(id, { sent: ok }); return ok; }) : false; },
     /** Everything one person has won, for the Claim page in the game. */
-    mine: id => read().filter(q => q.to === String(id)).map(q => ({ id: q.id, kind: "game", name: q.game, image: q.image ?? null, at: q.won, claimed: q.claimed ?? null, token: q.token })).reverse(),
+    mine: id => read().filter(q => q.to === String(id)).map(q => ({ id: q.id, kind: "game", name: q.game, image: q.image ?? null, at: q.won, claimed: q.claimed ?? null, token: q.token, told: Boolean(q.told) })).reverse(),
     /** Puts one back that its winner hasn't opened. */
     back(id, by) { const q = read().find(x => x.id === id && x.to === String(by) && !x.claimed); if (!q) return null; const L = read(), n = L.find(x => x.id === id); for (const k of ["to", "name", "won", "token", "sent"]) delete n[k]; write(L); return q; },
     /** For the owner. The keys stay out of it. */
     list: () => read().map(({ enc, token, ...q }) => { void enc; void token; return q; }).reverse(),
     /** What the claim page shows. */
-    look(token, user) { const q = read().find(x => x.token && x.token === token); return q ? { game: q.game, image: q.image ?? null, won: q.won, claimed: q.claimed ?? null, yours: Boolean(user) && q.to === String(user) } : null; },
+    look(token, user) { const q = read().find(x => x.token && x.token === token); return q ? { game: q.game, image: q.image ?? null, won: q.won, claimed: q.claimed ?? null, told: Boolean(q.told), yours: Boolean(user) && q.to === String(user) } : null; },
+    /** The winner says they've got it. Once per prize, and only after they've seen the key. */
+    told(token, user) { const q = read().find(x => x.token && x.token === token); if (!q || !user || q.to !== String(user) || !q.claimed || q.told) return null; mark(q.id, { told: now() }); return { name: q.name, game: q.game, image: q.image ?? null }; },
     open(token, user) { const q = read().find(x => x.token && x.token === token); if (!q || !user || q.to !== String(user)) return null; const key = vault?.decrypt(q.enc); if (!key) return null; if (!q.claimed) mark(q.id, { claimed: now() }); return { key, steam: isSteamKey(key) }; }
   };
 }

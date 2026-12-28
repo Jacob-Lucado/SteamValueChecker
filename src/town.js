@@ -2,6 +2,7 @@
 // homestead with the Forge, fish, farm, dig, craft, drive, and fight what lives underground. The browser draws the island
 // and moves your character; this keeps the live room, decides who got hurt and what was found, runs the monsters, checks
 // everything that's built or dug, saves each town, and pays out quests.
+import { linksIn, makeLinks } from "./townlinks.js";
 import { careful, guard } from "./careful.js";
 import { makeEdit } from "./townedit.js";
 import { makeArena } from "./townarena.js";
@@ -254,7 +255,7 @@ const plain = s => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replac
 
 export const BUILD_COST = 60, BUILD_DAILY = 12, BUILD_GAP_MS = 45_000;
 
-export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null, videoOf = () => null, prizes = null, ads = null, noAds = () => false, isSupporter = () => false }) {
+export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null, videoOf = () => null, prizes = null, ads = null, shorten = null, noAds = () => false, isSupporter = () => false }) {
     const towns = new Map(); // guild id -> live town
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
@@ -836,6 +837,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
             case "honk": if (now - (p.lHonk ?? 0) < 600) return true; p.lHonk = now; emit(T, { e: "honk", id: p.id, h: Math.max(0, Math.min(3, d.h | 0)) }, p); return true;
             case "board": p.board = Boolean(d.on) && B.items.board > 0; emit(T, { e: "board", id: p.id, on: p.board }); return true;
             case "tv": guard("town tv", tv.on)(T, p, d, slow); return true;
+            case "mix": if (!slow("lMix", 500)) guard("town playlist", links.mix)(T, p, d, send); return true;
             case "radio": { if (slow("lRadio", 900)) return true; radio.town(T, p, d).catch(e => log(`town radio: ${e.message}`)); return true; }
             case "hradio": if (!slow("lRadio", 900)) radio.home(T, p, d).catch(e => log(`town radio: ${e.message}`)); return true;
             case "note": if (!slow("lNote", 35)) emit(T, { e: "note", id: p.id, k: String(d.k).slice(0, 6), n: Math.max(0, Math.min(40, Math.floor(n("n")) || 0)) }, p); return true;
@@ -857,7 +859,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const adClip = a => ({ id: a.kind === "youtube" ? a.youtube : `ad_${a.id}`, ...(a.kind === "video" ? { file: a.video } : {}), title: a.title || "A word from us", by: "", name: a.sponsor || "the island", d: a.kind === "video" ? 0 : Math.min(180, a.secs || 60), ad: a.id }), clip = c => { const n = ads?.rules().tv; if (!n || !ads.rules().on || (c.since = (c.since ?? 0) + 1) < n) return null; const a = ads.clip(); if (!a) return null; c.since = 0; ads.count(a.id, "town", "seen"); return adClip(a); };
     ads?.onPlay(({ ad, raw, where, screens }) => { if (where !== "all" && where !== "town") return; for (const T of towns.values()) { if (screens && (raw.kind === "youtube" || raw.kind === "video")) { tv.cast(T, adClip(raw)); continue; } for (const o of T.players.values()) if (!noAds(o.id)) send(o, { t: "ad", ad }); } });
     const radio = makeRadio({ emit, send, rank: (T, p) => staff.rank(T, p), plotOf, stations, foul, plain, progress });
-    const tv = makeTv({ beats: createBeats({ log }), send, emit, rank: (T, p) => staff.rank(T, p), videoOf, progress, clip, station: (p, d) => radio.read(p, d) });
+    const beats = createBeats({ log }), tv = makeTv({ beats, send, emit, rank: (T, p) => staff.rank(T, p), videoOf, progress, clip, station: (p, d) => radio.read(p, d) }); const links = makeLinks({ db, shorten, tv, beats, log });
     const bolt = makeBolt({ emit, send, person, give, plotOf, homeAt, size: PLOT, most: PLOT_MAX_BLOCKS, plain, progress,
         harvest: (T, p, q) => { p.byBolt = true; try { harvest(T, p, q); } finally { p.byBolt = false; } }, water: (T, p, q) => { const c = T.plots[q.slot]?.crops?.[`${q.x},${q.y},${q.z}`]; if (!c || c.w) return false; p.byBolt = true; try { water(T, p, q); } finally { p.byBolt = false; } return Boolean(c.w); },
         design: async text => { let q = designer ? await designer(text) : null, list = q ? rasterize(q.ops, FORGE, FORGE, PLOT_H, PLOT_MAX_BLOCKS) : []; if (list.length < 12) { q = templatePlan(text, FORGE, FORGE, PLOT_H); list = rasterize(q.ops, FORGE, FORGE, PLOT_H, PLOT_MAX_BLOCKS); } return { name: q.name, list: list.map(([x, y, z, b]) => [x + FORGE_IN, y, z + FORGE_IN, b]).sort((m, n) => m[1] - n[1] || m[2] - n[2] || m[0] - n[0]) }; } });
@@ -963,10 +965,10 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     return;
                 }
                 if (d.t === "chat") {
-                    const text = plain(d.text).slice(0, CHAT_MAX); if (!text || now - p.lastChat < 900) return;
+                    let text = plain(d.text).slice(0, 4000); if (!text || now - p.lastChat < 900) return; if (!linksIn(text).length) text = text.slice(0, CHAT_MAX);
                     if (text[0] === "/") { const did = staff.command(T, p, text); if (did === "coin") return coinDesk(p, text); if (did) return; }
-                    const [say, why] = staff.chat(T, p, text); if (!say) return send(p, { t: "toast", text: why });
-                    p.lastChat = now; T.said.push([now, p.id, p.name, say]); if (T.said.length > 120) T.said.shift(); emit(T, { e: "chat", id: p.id, name: p.name, text: say, r: p.ghost ? 0 : staff.rank(T, p) }); crowd.heard(T, p, say); progress(T, p, "chat"); return;
+                    const [say, why] = staff.chat(T, p, text); if (!say) return send(p, { t: "toast", text: why }); const q = links.swap(say, CHAT_MAX); if (q.why) return send(p, { t: "toast", text: q.why }); const nr = T.sayN = (T.sayN ?? 0) + 1;
+                    p.lastChat = now; T.said.push([now, p.id, p.name, say.slice(0, 400)]); if (T.said.length > 120) T.said.shift(); emit(T, { e: "chat", id: p.id, name: p.name, text: q.text, r: p.ghost ? 0 : staff.rank(T, p), ...(q.links.length ? { n: nr, l: q.links } : {}) }); if (q.urls.length) guard("chat links", links.cards)(T, nr, q.urls, q.links, emit); crowd.heard(T, p, q.text); progress(T, p, "chat"); return;
                 }
                 if (d.t === "helper") { if (now - (p.lastBolt ?? 0) < 250) return; p.lastBolt = now; return bolt.act(T, p, d); }
                 if (d.t === "who" || d.t === "profile") { if (now - (p.lastWho ?? 0) < 200) return; p.lastWho = now; return d.t === "who" ? profiles.look(T, p, String(d.id)) : profiles.save(T, p, d); }
@@ -1066,5 +1068,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         return { online: T ? [...T.players.values()].map(p => p.name) : [], people: Object.keys(people).length, homes: Object.keys(d?.plots ?? {}).length, wins: top("runwins"), levels, records: Object.entries(d?.boards ?? {}).filter(([k, L]) => L?.length && k !== "keep").map(([k, L]) => ({ race: RACES[k]?.name ?? wob.nameOf(k) ?? k, name: L[0][1], time: clock(L[0][2]) })), run: T?.run?.st ?? null, event: T?.event?.k ?? null };
     }
     const liveFor = uid => { for (const T of towns.values()) { const p = T.players.get(String(uid)); if (p) return { town: townInfo(T.gid)?.name ?? "Hometown", gid: T.gid, ...modes.liveOf(T, p) }; } return null; };
-    return { flush, modes, staff, towns, board, liveFor, cardOf: modes.cardOf, lookOf, online: gid => towns.get(String(gid))?.players.size ?? 0 };
+    /** Somebody really did get their prize: everybody hears about it, wherever they are. */
+    const claimed = q => { for (const T of towns.values()) { if (T.players.size) emit(T, { e: "claimed", name: q.name, game: q.game, image: q.image ?? null }); T.said.push([Date.now(), "0", "The island", `${q.name} claimed ${q.game}`]); } };
+    return { claimed, linkPic: links.pic, flush, modes, staff, towns, board, liveFor, cardOf: modes.cardOf, lookOf, online: gid => towns.get(String(gid))?.players.size ?? 0 };
 }

@@ -2002,6 +2002,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             if (req.method === "HEAD") req.method = "GET";
             const url = new URL(req.url, origin);
             // The staff panel's own way to the same pictures, so an ad blocker doesn't empty it.
+            { const lp = req.method === "GET" && /^\/town\/link\/([a-f0-9]{18})$/.exec(url.pathname); if (lp) { const q = await town?.linkPic(lp[1]); if (!q) return send(res, 404, "", { "Cache-Control": "no-store" }); return send(res, 200, q.buf, { "Content-Type": q.type, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" }); } }
             if (url.pathname.startsWith("/town/pic/")) url.pathname = `/ads/${url.pathname.slice(10)}`; else if (url.pathname === "/api/admin/pics/upload") url.pathname = "/api/admin/ads/upload";
             const key = `${req.method} ${url.pathname}`;
             // the hotel's paths, as the Activity asks for them (Discord puts its root at /activity) or directly
@@ -2022,7 +2023,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             if ((url.pathname === "/ads.txt" || /^\/ads\/(go|m|frame)\//.test(url.pathname)) && await adRoutes.raw(req, res, url, send)) return;
             // a prize from the hidden coin: the page, what it is, and the key for the one person it belongs to
             if (req.method === "GET" && /^\/prize\/[A-Za-z0-9_-]{30,40}$/.test(url.pathname)) return await serveFile(res, "/prize.html");
-            { const pz = /^\/api\/prize\/([A-Za-z0-9_-]{30,40})$/.exec(url.pathname); if (pz && ["GET", "POST"].includes(req.method)) { if (!prizeHits.hit(clientIp(req)).ok) throw new HttpError(429, "Give it a minute, then try again."); const me = softSession(req)?.userId ?? null; res.setHeader("Cache-Control", "no-store"); if (req.method === "GET") { const v = prizes.look(pz[1], me); if (!v) throw new HttpError(404, "Not found."); return json(res, 200, { ...v, signedIn: Boolean(me) }); } checkWrite(req); const k = prizes.open(pz[1], me); if (!k) throw new HttpError(403, "This prize isn't yours."); return json(res, 200, k); } }
+            { const pz = /^\/api\/prize\/([A-Za-z0-9_-]{30,40})(\/told)?$/.exec(url.pathname); if (pz && ["GET", "POST"].includes(req.method)) { if (!prizeHits.hit(clientIp(req)).ok) throw new HttpError(429, "Give it a minute, then try again."); const me = softSession(req)?.userId ?? null; res.setHeader("Cache-Control", "no-store"); if (req.method === "GET") { const v = prizes.look(pz[1], me); if (!v) throw new HttpError(404, "Not found."); return json(res, 200, { ...v, signedIn: Boolean(me) }); } checkWrite(req); if (pz[2]) { const q = prizes.told(pz[1], me); if (!q) throw new HttpError(409, "You've already told everybody."); town?.claimed(q); return json(res, 200, { ok: true }); } const k = prizes.open(pz[1], me); if (!k) throw new HttpError(403, "This prize isn't yours."); return json(res, 200, k); } }
             // Hometown: the town page itself, and what it needs to know before it connects
             if (req.method === "GET" && /^\/(town\/)?global\/?$/.test(url.pathname)) return send(res, 302, "", { Location: `/town/${GLOBAL_ISLAND}` });
             if (req.method === "GET" && /^\/town(\/\d{5,25})?\/?$/.test(url.pathname)) return await serveFile(res, "/town/index.html");
@@ -2613,7 +2614,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         return r.ok ? townParsePlan(r.text) : null;
     } : null;
     const songFor = id => { const n = streamifyApi.npFor(id); return (n?.on && n.playing && n.title && n.artist !== "Live radio" ? n : null) ?? liveNow?.song?.(id) ?? null; };
-    town = attachTown(server, { prizes, isSupporter: id => isSupporter(db, id), ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
+    town = attachTown(server, { shorten: u => shortLinks.shorten(u, { expires: now() + 90 * 86400_000 }), prizes, isSupporter: id => isSupporter(db, id), ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
         onFeat: (id, ref, data) => { if (db.streamifyLink?.(id)) { if (townFeats.size > 2000) townFeats.clear(); townFeats.set(String(id), [...(townFeats.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
 
     return {

@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.414", date: "2026-12-28", title: "Hometown: links in chat you can play, and fireworks for winners", items: [
+        "**Links in chat turn into cards.** They come out short, with the page's title and picture. Known scam links don't get sent",
+        "**Play what people post.** A video, song or station has buttons for the TV you're at, any big screen, your radio at home, or only you",
+        "**Your own playlist.** Press Save on a card, or paste a link in the TV window. It keeps up to 100 and plays five in a row",
+        "**Tell everybody you won.** Once you've opened a prize and it works, one button sets off fireworks and puts your name up for the whole island",
+        "The prize page has more on it than the key"
+    ] },
     { version: "2026.12.413", date: "2026-12-28", title: "Hometown: TVs that play the radio, and a beat that lands", items: [
         "**TVs take radio stations.** Put a station on any screen, or your own link. A TV with nothing on carries the town radio",
         "**You can always get back to a TV.** V opens the one you're near, even from the sofa and while something's playing. Walking behind it doesn't cut the sound off",
