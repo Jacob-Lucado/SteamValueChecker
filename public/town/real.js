@@ -16,6 +16,8 @@ export function double(o, m) {
   o.onBeforeRender = () => { if (!ready) return; d.matrixWorld.copy(o.matrixWorld); if (o.isInstancedMesh) d.count = o.count; d.visible = true; };
   Promise.resolve(prepare?.([d], world)).catch(() => {}).then(() => { ready = true; }); return { off() { d.removeFromParent(); all.delete(d); o.onBeforeRender = () => {}; } };
 }
+/** Something of its own that lives out here too, like fire. Call what comes back on every frame it should show. */
+export function beside(o, uniforms) { Object.assign(uniforms, { uDz: U.dz, uPx: U.px }); o.frustumCulled = o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; o.renderOrder = 5; o.visible = false; let ready = false; world.add(o); all.add(o); Promise.resolve(prepare?.([o], world)).catch(() => {}).then(() => { ready = true; }); return () => { o.visible = ready; }; }
 /** An evenly lit room, like the ones models get shown in. */
 function room() {
   const s = new T.Scene(), box = new T.BoxGeometry(), put = (m, p, q) => { const o = new T.Mesh(box, m); o.position.set(...p); o.scale.set(...q); s.add(o); }, lamp = k => new T.MeshBasicMaterial({ color: new T.Color(k, k, k), side: T.DoubleSide });

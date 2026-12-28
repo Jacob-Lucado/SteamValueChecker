@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.428", date: "2026-12-28", title: "Hometown: Dragonfall, a planet full of dragons", items: [
+        "**One of the planets belongs to the dragons now.** Take the rocket to Dragonfall: they circle overhead, nest in the rocks and guard piles of gold",
+        "**Redspire** sleeps at the far end on everything she's ever stolen. She breathes fire, spins her tail, takes off after you and calls the little ones when she's losing",
+        "**A whole family of them:** whelps that play rough, golden drakes, and Ashwing, who breathes purple",
+        "**Twelve dragon eggs** to find and carry home, and two new badges",
+        "**They've got their own voices**, wingbeats and a proper fight song"
+    ] },
     { version: "2026.12.427", date: "2026-12-28", title: "Hometown: a proper nightmare, and the rocket's next to the plaza", items: [
         "**The nightmare has a new cast.** Strays that hunt in threes, the Hollow Hound, Meat Ghosts, a sheet with nobody under it, and Ms. Cry, who kneels in the grass until you get too close. None of them belong here, and they all move like it",
         "**The Doll only moves when you look away.** Keep your eyes on her",

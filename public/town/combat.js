@@ -4,10 +4,11 @@ import { $, sound } from "./kit.js";
 import { height, odd } from "./land.js";
 import { groundAt } from "./solid.js";
 import * as G from "./gear.js";
+import { makeFlames } from "./flame.js";
 const { sin, cos, atan2, min, max, abs, hypot, random, PI } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lin = c => new T.Color(c);
 
 export function makeCombat({ scene, X, S, H, me, F, bits, send, el, place, people, shakeBy, rumble, toastOnce, setCredits }) {
-  let stam = 100, tired = 0, guard = false, chainT = 0, swings = 0, swingAt = 0; const bolts = new Map(), rings = [], arcs = [], bars = new Map(), here = d => (d ?? 0) === (X.dimNow?.() ?? (odd.neg ? 1 : 0));
+  const fire = makeFlames(); let stam = 100, tired = 0, guard = false, chainT = 0, swings = 0, swingAt = 0; const bolts = new Map(), rings = [], arcs = [], bars = new Map(), here = d => (d ?? 0) === (X.dimNow?.() ?? (odd.neg ? 1 : 0));
   const bar = $("div", { class: "stam", "aria-hidden": "true" }, $("i")), chain = $("div", { class: "chain", hidden: true, "aria-live": "polite" }); el.vitals.append(bar); el.tags.parentNode.append(chain);
   const flat = (r0, r1, c, o) => { const m = new T.Mesh(new T.RingGeometry(r0, r1, 56).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: lin(c), transparent: true, opacity: o, depthWrite: false, depthTest: false, side: T.DoubleSide })); m.renderOrder = 5; scene.add(m); return m; }, ballG = new T.SphereGeometry(1, 14, 10);
   /** A curved streak where the blade went. */
@@ -23,8 +24,8 @@ export function makeCombat({ scene, X, S, H, me, F, bits, send, el, place, peopl
     /** Everything the server says about a fight. True when it was one of ours. */
     on(m) {
       switch (m.e ?? m.t) {
-        case "bolt": { if (!here(m.d)) return true; const o = new T.Mesh(ballG, new T.MeshBasicMaterial({ color: lin(m.c).multiplyScalar(3.4) })); o.scale.setScalar(m.r); o.position.set(m.x, m.y, m.z); scene.add(o); bolts.set(m.i, { o, v: V(m.vx, m.vy, m.vz), c: bits.rgb(m.c, 2.6), t: 0, r: m.r }); sound.shot?.("blaster", o.position); return true; }
-        case "boltgone": { const b = bolts.get(m.i); if (b) { bits.burst(b.o.position, new T.Color(b.c[0], b.c[1], b.c[2]), { n: 12, v: 4, s: 0.1, l: 0.4, hot: 1.4 }); scene.remove(b.o); b.o.material.dispose(); bolts.delete(m.i); } return true; }
+        case "bolt": { if (!here(m.d)) return true; if (m.f) { fire.puff(m.x, m.y, m.z, m.vx, m.vy, m.vz, m.f - 1, m.r * 1.45); bolts.set(m.i, { o: new T.Object3D(), v: V(m.vx, m.vy, m.vz), t: 0, r: 0, f: m.f }); bolts.get(m.i).o.position.set(m.x, m.y, m.z); return true; } const o = new T.Mesh(ballG, new T.MeshBasicMaterial({ color: lin(m.c).multiplyScalar(3.4) })); o.scale.setScalar(m.r); o.position.set(m.x, m.y, m.z); scene.add(o); bolts.set(m.i, { o, v: V(m.vx, m.vy, m.vz), c: bits.rgb(m.c, 2.6), t: 0, r: m.r }); sound.shot?.("blaster", o.position); return true; }
+        case "boltgone": { const b = bolts.get(m.i); if (b?.f) { const p = b.o.position; for (let i = 0; i < 3; i++) fire.lick(p.x, p.y, p.z, (random() - 0.5) * 7, 1 + random() * 3, (random() - 0.5) * 7, { size: 0.8, life: 0.7, cold: b.f - 1 }); bolts.delete(m.i); } else if (b) { bits.burst(b.o.position, new T.Color(b.c[0], b.c[1], b.c[2]), { n: 12, v: 4, s: 0.1, l: 0.4, hot: 1.4 }); scene.remove(b.o); b.o.material.dispose(); bolts.delete(m.i); } return true; }
         case "warn": { if (!here(m.d)) return true; const y = max(m.y, height(m.x, m.z) > m.y + 3 ? m.y : height(m.x, m.z)) + 0.14, a = flat(m.r - 0.14, m.r, "#ff2f3f", 0.95), b = flat(0, m.r, "#ff2f3f", 0.26); a.position.set(m.x, y, m.z); b.position.set(m.x, y, m.z); b.material.depthTest = true; b.scale.setScalar(0.01); rings.push({ a, b, t: 0, l: m.ms / 1000 }); return true; }
         case "slam": { if (!here(m.d)) return true; const a = flat(0.82, 1, m.c, 0.9); a.position.set(m.x, m.y + 0.2, m.z); rings.push({ a, t: 0, l: 0.45, grow: m.r * 1.25 }); const p = V(m.x, m.y + 0.3, m.z); for (let i = 0; i < 22; i++) { const q = i / 22 * 6.283; bits.add({ x: m.x + cos(q) * m.r * 0.5, y: m.y + 0.2, z: m.z + sin(q) * m.r * 0.5, vx: cos(q) * 7, vy: 1.5 + random() * 2, vz: sin(q) * 7, drag: 3, l: 0.8, s0: 0.5, s1: 1.7, c: [0.4, 0.34, 0.32], a: 0.5 }); } sound.play("explosion_medium", 0.7, { at: p, far: 90, rate: 0.7 }); shakeBy(max(0, 0.5 * (1 - hypot(me.x - m.x, me.z - m.z) / 26))); return true; }
         case "stagger": { const q = F.mobs.get(m.i); if (q) { sound.play("metal_clang", 0.4, { at: q.at, rate: 0.8 }); bits.burst(q.at.clone().setY(q.at.y + 1.8), "#ffe27a", { n: 12, v: 3, s: 0.09, hot: 3, l: 0.6 }); } return true; }
@@ -37,7 +38,7 @@ export function makeCombat({ scene, X, S, H, me, F, bits, send, el, place, peopl
     hit(d, crit, melee) { if (melee) X.halt = crit ? 0.085 : 0.045; if (crit) shakeBy(0.09); void d; },
     step(dt, t) {
       tired -= dt; if (guard) stam = max(0, stam - dt * 5); else if (tired < 0) stam = min(100, stam + dt * 30); if (guard && stam < 4) this.hold(false); bar.firstChild.style.transform = `scaleX(${stam / 100})`; bar.classList.toggle("full", stam > 99); if (chainT > 0 && (chainT -= dt) <= 0) chain.hidden = true;
-      for (const [i, b] of bolts) { b.t += dt; const p = b.o.position; p.addScaledVector(b.v, dt); b.o.scale.setScalar(b.r * (1 + sin(t * 40) * 0.12)); bits.add({ x: p.x, y: p.y, z: p.z, l: 0.32, s0: b.r * 1.5, s1: 0.02, c: b.c, a: 0.8 }); if (b.t > 4.2) { scene.remove(b.o); bolts.delete(i); } }
+      fire.step(dt, t); for (const [i, b] of bolts) { b.t += dt; const p = b.o.position; p.addScaledVector(b.v, dt); if (b.f) { if (b.t > 1.8) bolts.delete(i); continue; } b.o.scale.setScalar(b.r * (1 + sin(t * 40) * 0.12)); bits.add({ x: p.x, y: p.y, z: p.z, l: 0.32, s0: b.r * 1.5, s1: 0.02, c: b.c, a: 0.8 }); if (b.t > 4.2) { scene.remove(b.o); bolts.delete(i); } }
       for (let i = rings.length; i--;) { const r = rings[i]; r.t += dt; const k = min(1, r.t / r.l); if (r.b) { r.b.scale.setScalar(max(0.01, k)); r.a.material.opacity = 0.6 + 0.4 * sin(r.t * 22); } else { r.a.scale.setScalar(0.4 + r.grow * k); r.a.material.opacity = 0.9 * (1 - k); } if (r.t > r.l + 0.04) { for (const o of [r.a, r.b]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } rings.splice(i, 1); } }
       for (let i = arcs.length; i--;) { const a = arcs[i]; a.t += dt; const k = a.t / a.l; a.m.material.opacity = 0.75 * (1 - k) ** 1.4; a.m.rotateY(a.dir * dt * 9); if (k > 1) { scene.remove(a.m); a.m.geometry.dispose(); a.m.material.dispose(); arcs.splice(i, 1); } }
       // names and health over whoever's in it with you
