@@ -2,6 +2,7 @@
 import { I, height, homeAt, HOME_H, odd } from "./land.js";
 let bridgeAt = () => -99; /** The browser knows where the bridges are and says so here. */ export const setBridges = f => { bridgeAt = f; };
 import { cAt, hollow, floorAt } from "./under.js";
+import { PLANETS, solids } from "./planets.js";
 import { hitsOf, rampAt, fills } from "./homeblocks.js";
 const CELL = 8, grid = new Map(), key = (x, z) => (x >> 3) * 4096 + (z >> 3); let trees = null; export const STEP = 0.58, HOME_DEPTH = 20;
 const homes = new Map(); // homestead -> its blocks, "x,y,z" -> kind, counted from its corner
@@ -64,3 +65,4 @@ export function inside(x, y, z) {
   if (y < height(x, z) && (!hollow(x, z) || cAt(x, y, z) > 0)) return true; for (const o of near(x, z)) { if (x < o.x0 || x > o.x1 || z < o.z0 || z > o.z1) continue; if (o.t === 0) { if (y > o.y0 && y < o.y1) return true; } else { const t = Math.min(1, Math.max(0, ((o.ax ? z : x) - o.a) / (o.b - o.a))), h = o.h0 + (o.h1 - o.h0) * t; if (y < h && y > h - 0.35) return true; } }
   const k = homeNear(x, z, 0); if (k >= 0) { const B = homes.get(k), [ox, oz, oy] = homeAt(k); const u = Math.floor(x - ox), h = Math.floor(y - oy), e = Math.floor(z - oz), v = B?.get(`${u},${h},${e}`); if (v && fills(v, x - ox - u, y - oy - h, z - oz - e)) return true; } const b = bridgeAt(x, z); return b > -90 && y < b && y > b - 0.6;
 }
+for (const P of PLANETS) solids(P, o => addSolid(o, o.x0, o.z0, o.x1, o.z1));

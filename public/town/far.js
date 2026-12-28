@@ -1,5 +1,6 @@
 // The islands round the island: what stands on them, how you get there, and the odd things that happen there.
 // Shared by the server and the browser, so there's no drawing in here.
+import { heavy, molten } from "./planets.js";
 import { ISLE_SUBS, ISLE_ICON, ISLE_ARRIVE, ISLE_CANNONS, ISLE_LANDINGS, ISLE_CHESTS, ISLE_CARDS, ISLE_DENS, ISLE_DIGS, ISLE_RIDES } from "./isles.js";
 import { OUTER_SUBS, OUTER_ICON, OUTER_ARRIVE, OUTER_CANNONS, OUTER_LANDINGS, OUTER_CHESTS, OUTER_CARDS, OUTER_DENS, OUTER_DIGS, OUTER_RIDES, OUTER_STANDS } from "./outer.js";
 import { CITY_CHESTS } from "./undercity.js";
@@ -69,15 +70,15 @@ export const LANDINGS = { ember: [512, -452], ice: [-450, -574], jungle: [-634, 
 export const DRAFTS = [[-560, 500, 6.5, 6, 160, 17], [540, -556, 5, 4, 96, 13], [618, -486, 5, 4, 100, 13], [622, -566, 5, 4, 100, 13], [556, -482, 5, 4, 90, 13], [575, -520, 17, 66, 190, 20], [-636, 578, 5, 60, 190, 14], [648, 60, 5, 5, 70, 12], [-690, -230, 6, 12, 80, 12]];
 /** The lake of lava: [x, z, how wide, how high]. */
 export const LAVA = [575, -520, 18.5, 64.2];
-export const inLava = (x, y, z) => Math.hypot(x - LAVA[0], z - LAVA[1]) < LAVA[2] && y < LAVA[3] + 0.4 && y > LAVA[3] - 8;
+export const inLava = (x, y, z) => (x > 1000 ? molten(x, y, z) : pool(x, y, z)), pool = (x, y, z) => Math.hypot(x - LAVA[0], z - LAVA[1]) < LAVA[2] && y < LAVA[3] + 0.4 && y > LAVA[3] - 8;
 /** How heavy you are at a spot: 1 is normal. */
-export const weight = (x, y, z) => { const d = Math.hypot(x - 105, z + 628); return y > 90 || d > 62 ? 1 : 0.24 + 0.76 * Math.max(0, (d - 50) / 12); };
+export const weight = (x, y, z) => { if (x > 1000) return heavy(x); const d = Math.hypot(x - 105, z + 628); return y > 90 || d > 62 ? 1 : 0.24 + 0.76 * Math.max(0, (d - 50) / 12); };
 
 export const FAR_STANDS = { cole: [512, -458, -1.2], skadi: [-450, -588, 0.8], wren: [-634, -158, -0.6], luna: [100, -604, 2.6], axel: [632, 32, 0.2], bones_: [569, 508, 0.4], kai: [86, 704, 3.1], skye: [-552, 498, 0.9] };
 export const FAR_CHESTS = [[575, -548, null], [636, -598, null], [500, -451, null], [-418, -628, null], [-528, -606, null], [-471.6, -603.2, null], [-616, -221, 24], [-683, -171, 21.3], [-700, -210, null], [118, -646, null], [56, -665, null], [150, -640, null], [640, 44, null], [700, 150, null], [608, 550, null], [548, 566, 2.5], [610, 500, null], [91, 681, 1.6], [20, 650, null], [146, 700, null], [-604, 550, 145], [-630, 604, 170], [-654, 570, 156], [-526, 528, 134], [-528, 478, 90]];
 export const FAR_CARDS = [["ember", 560, -546, null], ["ice", -430, -610, null], ["jungle", -657, -142, 21.3], ["crater", 58, -664, null], ["speedway", 648, 4, 5.2], ["cay", 604, 530, null], ["coral", 48, 637, 1.6], ["cloud", -606, 560, 145]];
 /** [monster, how many, x, z, y, how far they roam, only at night] */
-export const FAR_DENS = [["magma", 5, 560, -470, null, 24], ["magma", 5, 620, -520, null, 26], ["emberking", 1, 490, -567, null, 14], ["frost", 5, -500, -570, null, 26], ["frost", 4, -400, -610, null, 24], ["moonmite", 5, 118, -628, null, 26], ["slime", 5, -680, -140, null, 24], ["bones", 4, -616, -190, null, 18], ["deckhand", 5, 596, 540, null, 22], ["deckhand", 3, 556, 530, null, 14, true]];
+export const FAR_DENS = [["magma", 5, 560, -470, null, 24], ["magma", 5, 620, -520, null, 26], ["emberking", 1, 490, -567, null, 14], ["frost", 5, -500, -570, null, 26], ["frost", 4, -400, -610, null, 24], ["moonmite", 5, 78, -652, null, 15], ["slime", 5, -680, -140, null, 24], ["bones", 4, -616, -190, null, 18], ["deckhand", 5, 596, 540, null, 22], ["deckhand", 3, 556, 530, null, 14, true]];
 /** Places a treasure can be buried. The map in your bag shows one of them. */
 export const DIGSITES = [[-120, 90], [150, 120], [-60, 220], [-119, 5], [-300, 20], [260, 170], [-180, 250], [340, 120], [180, -100], [-20, 300], [530, -430], [640, -560], [-500, -620], [-410, -560], [-690, -130], [-600, -110], [90, -600], [130, -620], [600, 150], [700, 60], [600, 500], [530, 520], [30, 690], [150, 690], [-540, 520], [-545, -20], [-520, -330], [374, -540], [-190, -560], [545, 300], [330, 560], [-190, 560]];
 FAR_CHESTS.push(...ISLE_CHESTS, ...OUTER_CHESTS, ...CITY_CHESTS, ...MOOR_CHESTS); FAR_CARDS.push(...ISLE_CARDS, ...OUTER_CARDS, ...MOOR_CARDS); FAR_DENS.push(...ISLE_DENS, ...OUTER_DENS, ...MOOR_DENS); DIGSITES.push(...ISLE_DIGS, ...OUTER_DIGS, ...MOOR_DIGS); FAR_RIDES.push(...ISLE_RIDES, ...OUTER_RIDES, ...MOOR_RIDES); Object.assign(FAR_STANDS, OUTER_STANDS);

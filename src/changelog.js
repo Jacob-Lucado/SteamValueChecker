@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.421", date: "2026-12-28", title: "Hometown: four planets to fly to, and new skies", items: [
+        "**There's a rocket at The Crater.** Climb in and pick a planet: Pebble, Cinder, Glimmer or Sporeholm. Each one has its own ground, sky, plants, creatures and pull. On Pebble you can jump right over a house",
+        "**Find all twelve.** Every planet has twelve things hidden on it, worth credits each and 250 more when you've got the lot",
+        "**Something big lives on each one.** Grumbol, Vulka, the Glass Widow and Grandmother Croak keep to the north. There's ore and chests out there too",
+        "**Sporeholm's mushrooms are trampolines** and Cinder's vents throw you in the air. Five new badges go with it all",
+        "**New skies on the island.** Different dawns, sunsets and starry nights from one day to the next, storm clouds when it rains, and a sky of its own over Dreadmoor and Nwotemoh"
+    ] },
     { version: "2026.12.420", date: "2026-12-28", title: "Hometown: proper fishing poles", items: [
         "**A new fishing pole**, built from scratch: cork handle, a reel that turns, and a pole that bends with whatever's on the line. The line runs through the guides and out to a proper float",
         "**Five of them to earn.** Start with bamboo and work up through glass, carbon and Deepwater to Captain's gold by catching more fish. Better poles get bites sooner, find rarer fish and give you longer to react. Your backpack shows how far off the next one is",

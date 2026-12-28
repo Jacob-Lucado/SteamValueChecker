@@ -1,0 +1,75 @@
+// The planets you can fly to: where they are, the shape of the ground, how heavy you are and what's lying about. The server and the game both read this.
+// They sit far out past the edge of the sea, each in a world of its own (dim), so nothing on the island ever meets them.
+const { min, max, sin, cos, hypot, abs, floor, PI, sqrt } = Math, TAU = PI * 2, mix = (a, b, k) => a + (b - a) * k, ease = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+const h2 = (x, z, s) => { let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const noise = (x, z, s) => { const i = floor(x), j = floor(z), a = x - i, b = z - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return mix(mix(h2(i, j, s), h2(i + 1, j, s), u), mix(h2(i, j + 1, s), h2(i + 1, j + 1, s), u), v); };
+const fbm = (x, z, s) => noise(x, z, s) * 0.52 + noise(x * 2.1, z * 2.1, s + 1) * 0.27 + noise(x * 4.3, z * 4.3, s + 2) * 0.14 + noise(x * 8.7, z * 8.7, s + 3) * 0.07;
+const rng = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+export const R = 200, EDGE = 176, LEVEL = 40, STEP = 2, N = R * 2 / STEP + 1;
+/** Where the rocket stands on the island. */
+export const PAD = { x: 122, z: -610 };
+const SHIP = [0, 112], DEN = [0, -98]; // the landing spot and the big one's den, counted from the middle
+const craters = (n, seed) => { const r = rng(seed); return Array.from({ length: n }, () => { const a = r() * TAU, d = sqrt(r()) * 165; return [sin(a) * d, cos(a) * d, 7 + r() * r() * 26]; }); }, HOLES = craters(34, 71);
+export const PLANETS = [
+  { id: "pebble", name: "Pebble", dim: 3, x: 1600, grav: 0.3, pic: "nighta", ball: 4, sub: "One small step, then a really long one", guide: { name: "Ott", job: "Has been here a while" },
+    ground: ["#8d8a9c", "#6b6880", "#c9c5d6"], fog: "#1d1a38", sun: ["#fff4e0", 3.6, [0.55, 0.5, -0.4]], sky: "#6a6ab8", low: "#4a4460", night: 0.35, sees: ["cinder", 0.9],
+    say: ["Jump. Go on. Everybody does it, there's no shame.", "I put a flag up. Then I realized nobody was going to see it.", "The big fella up north is made of the same stuff as the ground. Don't wake him.", "If you hear something out here, you didn't. There's no air."],
+    shape(u, v) { let y = (fbm(u * 0.013, v * 0.013, 5) - 0.5) * 16 + (fbm(u * 0.05, v * 0.05, 9) - 0.5) * 2; for (const [a, b, r] of HOLES) { const d = hypot(u - a, v - b) / r; if (d < 1.5) y += d < 1 ? (d * d - 1) * r * 0.3 + r * 0.07 : r * 0.07 * ease(1.5, 1, d); } return y; } },
+  { id: "cinder", name: "Cinder", dim: 4, x: 2400, grav: 0.85, pic: "ember", ball: 8, sub: "Mind the floor, some of it's still wet", guide: { name: "Magda", job: "Came for the warmth" },
+    ground: ["#3d3036", "#241c22", "#6e4a40"], fog: "#5a2420", sun: ["#ffb88a", 3.6, [-0.5, 0.42, 0.5]], sky: "#ffb48a", low: "#8a3a28", night: 0.45, lava: 33.6, sees: ["glimmer", 0.7],
+    say: ["The vents go off every few seconds. Stand on one when it does and you'll see the whole place.", "My boots melted on day two. These are my third pair.", "There's a dragon at the far end. Vulka. She was here first and she'll tell you about it.", "It's a dry heat."],
+    shape(u, v) { const n = fbm(u * 0.016, v * 0.016, 31), step = floor(n * 9) / 9 + ease(0.55, 1, n * 9 % 1) / 9, river = abs(fbm(u * 0.009 + 7, v * 0.009, 47) - 0.5); let y = (step - 0.42) * 26; const c = hypot(u + 98, v + 6); if (c < 62) { y += ease(62, 14, c) * 46; if (c < 15) y -= ease(15, 7, c) * 16; } return mix(-13, y, ease(0.012, 0.045, river + max(0, 1 - c / 60) * 0.2)); } },
+  { id: "glimmer", name: "Glimmer", dim: 5, x: 3200, grav: 0.6, pic: "frost", ball: 7, sub: "Beautiful, freezing, mostly pointy", guide: { name: "Isolde", job: "Collects cold things" },
+    ground: ["#cfe2f7", "#8fb0dd", "#f6fbff"], fog: "#9fa8dc", sun: ["#e8f0ff", 3.1, [0.4, 0.55, 0.6]], sky: "#c8d4ff", low: "#6a7ab8", night: 0.2, ice: 38.4, sees: ["spore", 0.8],
+    say: ["The crystals hum if you're quiet. I've been quiet for six years.", "Don't lick anything.", "The Glass Widow keeps to the north. She's very neat. Everything she owns is wrapped.", "It snowed upward once. I told people. They nodded politely."],
+    shape(u, v) { const n = fbm(u * 0.012, v * 0.012, 83), r = 1 - abs(fbm(u * 0.02, v * 0.02, 88) * 2 - 1); return (n - 0.42) * 34 + r ** 4 * 10 * ease(0.4, 0.6, n); } },
+  { id: "spore", name: "Sporeholm", dim: 6, x: 4000, grav: 0.55, pic: "alien", ball: 1, sub: "The trees are mushrooms and the mushrooms are trampolines", guide: { name: "Dr. Fenn", job: "Studies this, somehow" },
+    ground: ["#5fae8e", "#8a5fb8", "#b8e07a"], fog: "#e0b0dc", sun: ["#fff0e0", 3, [-0.45, 0.6, -0.35]], sky: "#f0c8ff", low: "#7ab890", night: 0, sees: ["pebble", 0.8],
+    say: ["The big caps are springy. That isn't science, I just like it.", "Everything here is edible. Once.", "Grandmother Croak sits at the north end. She's four hundred years old and she's never been in a good mood.", "Some of the plants look at you. They're only curious."],
+    shape(u, v) { const n = fbm(u * 0.011, v * 0.011, 131); return (n - 0.45) * 30 + sin(u * 0.05) * cos(v * 0.043) * 2.2 + (fbm(u * 0.06, v * 0.06, 137) - 0.5) * 1.6; } }
+];
+export const byId = id => PLANETS.find(p => p.id === id), byDim = d => PLANETS.find(p => p.dim === d), planetAt = x => (x > 1000 ? PLANETS.find(p => abs(x - p.x) < 400) ?? null : null);
+const table = P => {
+  const T = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = i * STEP - R, v = j * STEP - R, d = hypot(u, v); let y = LEVEL + P.shape(u, v); for (const [[a, b], flat, out, lift] of [[SHIP, 13, 30, 1], [DEN, 23, 42, 0]]) { const q = hypot(u - a, v - b); if (q < out) y = mix(y, LEVEL + lift, ease(out, flat, q)); }
+    if (d > 148) y += ease(148, 192, d) * (34 + fbm(u * 0.03, v * 0.03, P.dim) * 26); T[j * N + i] = max(y, 20); } return T;
+};
+const tables = new Map();
+/** The height of the ground on a planet: the same two triangles a tile is drawn with. */
+export function planetHeight(x, z) {
+  const P = planetAt(x); if (!P) return -20; let H = tables.get(P.id); if (!H) tables.set(P.id, H = table(P)); const u = min(N - 1.001, max(0, (x - P.x + R) / STEP)), v = min(N - 1.001, max(0, (z + R) / STEP)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * N + i;
+  return a + b <= 1 ? H[k] + (H[k + 1] - H[k]) * a + (H[k + N] - H[k]) * b : H[k + N + 1] + (H[k + N] - H[k + N + 1]) * (1 - a) + (H[k + 1] - H[k + N + 1]) * (1 - b);
+}
+export const heavy = x => planetAt(x)?.grav ?? 1, molten = (x, y, z) => { const P = planetAt(x); return Boolean(P?.lava) && y < P.lava + 0.35 && planetHeight(x, z) < P.lava; };
+/** Keeps somebody on the planet: the hills round the edge are as far as it goes. */
+export const fence = (x, z) => { const P = planetAt(x); if (!P) return [x, z]; const u = x - P.x, d = hypot(u, z); return d > EDGE ? [P.x + u / d * EDGE, z / d * EDGE] : [x, z]; };
+export const landing = P => [P.x + SHIP[0], planetHeight(P.x + SHIP[0], SHIP[1]) + 0.3, SHIP[1] - 8], shipSpot = P => [P.x + SHIP[0], planetHeight(P.x + SHIP[0], SHIP[1]), SHIP[1]], denOf = P => [P.x + DEN[0], DEN[1]];
+
+// ---------- what grows and lies about there: [kind, x, y, z, size, turn] ----------
+/** kind: how many, how big (from, to), how much room it wants, what stops you (how wide, how tall, or nothing), and how steep it'll stand. */
+export const FLORA = {
+  pebble: { boulder: [90, 0.8, 4.2, 5, 0.85, 1.2, 1], spire: [40, 1.1, 3.4, 9, 0.7, 5, 0.8], moonlily: [220, 0.7, 1.5, 3, 0, 0, 0.7], hoodoo: [18, 1, 2.2, 14, 1.3, 6, 0.5] },
+  cinder: { columns: [54, 0.9, 2.6, 9, 1.6, 3.6, 0.8], emberthorn: [190, 0.9, 2.3, 4, 0.22, 2, 0.8], podplant: [260, 0.7, 1.5, 3, 0, 0, 0.7], ribs: [10, 1, 1.6, 22, 0, 0, 0.35], boulder: [36, 0.7, 2, 6, 0.85, 1.2, 1] },
+  glimmer: { cluster: [80, 0.8, 3.4, 9, 1.1, 3.4, 0.9], shard: [180, 0.7, 1.8, 4, 0.3, 1.6, 1], frostfern: [300, 0.7, 1.6, 2.6, 0, 0, 0.8], archway: [12, 1, 2.1, 22, 0, 0, 0.4], lantern: [130, 0.8, 1.5, 5, 0.12, 2, 0.6] },
+  spore: { bigcap: [74, 0.8, 2.6, 9, 0.55, 5, 0.6], puffball: [140, 0.6, 1.6, 4, 0, 0, 0.8], tendril: [200, 0.8, 1.7, 3.4, 0, 0, 0.8], peeper: [90, 0.8, 1.5, 5, 0.15, 2, 0.6], fancoral: [170, 0.7, 1.6, 4, 0, 0, 0.8] }
+};
+const cache = new Map(), slopeAt = (x, z) => hypot(planetHeight(x + 1.5, z) - planetHeight(x - 1.5, z), planetHeight(x, z + 1.5) - planetHeight(x, z - 1.5)) / 3;
+/** Everything on one planet, worked out once and the same for everybody. */
+export function layout(P) {
+  if (cache.has(P.id)) return cache.get(P.id); const r = rng(P.dim * 9973), floor_ = P.lava ? P.lava + 1.2 : P.ice ? P.ice + 0.3 : 0, spot = (gap, steep, used, far = 150) => { for (let t = 0; t < 60; t++) { const a = r() * TAU, d = sqrt(r()) * far, u = sin(a) * d, v = cos(a) * d, x = P.x + u, y = planetHeight(x, v); if (y < floor_ || hypot(u - SHIP[0], v - SHIP[1]) < 17 || hypot(u - DEN[0], v - DEN[1]) < 27 || slopeAt(x, v) > steep || used.some(q => hypot(q[1] - x, q[3] - v) < gap)) continue; return [x, y, v]; } return null; };
+  const items = [], big = []; const bits = []; for (let i = 0; i < 12; i++) { const s = spot(34 - i, 0.55, bits, 145); if (s) bits.push([i, ...s]); } const ore = []; for (let i = 0; i < 16; i++) { const s = spot(9, 0.6, [...ore, ...bits], 145); if (s) ore.push([0, ...s]); } const chests = []; for (let i = 0; i < 3; i++) { const s = spot(70 - i * 10, 0.3, [...chests, ...bits], 140); if (s) chests.push([0, ...s]); }
+  const vents = []; if (P.id === "cinder") for (let i = 0; i < 9; i++) { const s = spot(30, 0.35, [...vents, ...bits, ...ore, ...chests], 135); if (s) vents.push([i, ...s]); } const keep = [...bits, ...ore, ...chests, ...vents];
+  for (const [k, [n, a, b, gap, wide, tall, steep]] of Object.entries(FLORA[P.id])) for (let i = 0; i < n; i++) { const s = mix(a, b, r() ** 1.6), w = Math.max(gap * s * 0.55, 2.2), at = spot(w, steep, [...big, ...keep], 168); if (!at) continue; const o = [k, at[0], at[1], at[2], s, r() * TAU]; items.push(o); if (wide) big.push([0, at[0], at[1], at[2]]); }
+  const L = { items, bits, vents, ore: ore.map(q => q.slice(1)), chests: chests.map(q => q.slice(1)) }; cache.set(P.id, L); return L;
+}
+/** The springy tops: [x, y, z, how wide]. */
+export const caps = P => (P.id === "spore" ? layout(P).items.filter(o => o[0] === "bigcap").map(o => [o[1], o[2] + 5.05 * o[4], o[3], 2.5 * o[4]]) : []);
+/** What stops you there, for whoever keeps the walls. */
+export function solids(P, add) {
+  for (const [k, x, y, z, s] of layout(P).items) { const [, , , , wide, tall] = FLORA[P.id][k]; if (wide) { const w = wide * s * 0.82; add({ t: 0, x0: x - w, x1: x + w, z0: z - w, z1: z + w, y0: y - 1, y1: y + tall * s }); } }
+  for (const [x, y, z, w] of caps(P)) add({ t: 0, x0: x - w * 0.72, x1: x + w * 0.72, z0: z - w * 0.72, z1: z + w * 0.72, y0: y - 0.7, y1: y }); const [a, b, c] = shipSpot(P); add({ t: 0, x0: a - 1.1, x1: a + 1.1, z0: c - 1.1, z1: c + 1.1, y0: b, y1: b + 12 }); add({ t: 0, x0: a - 4.4, x1: a + 4.4, z0: c - 4.4, z1: c + 4.4, y0: b - 1, y1: b + 0.22 });
+}
+/** Pay for each thing you bring back, and for finding all twelve. */
+export const PAY = { bit: 15, all: 250 }, BITS = { pebble: "Moon pearl", cinder: "Live ember", glimmer: "Singing shard", spore: "Glow spore" };
+/** Who lives there: [monster, how many, x, z, y, how far they roam], the way the island's dens are written. */
+export const PLANET_DENS = PLANETS.flatMap(P => { const [dx, dz] = denOf(P), at = (k, n, u, v, r) => [P.dim, [k, n, P.x + u, v, null, r]]; return { pebble: [at("moonmite", 5, -70, 20, 34), at("moonmite", 4, 80, -30, 34), at("wisp", 3, 40, 40, 30), at("wisp", 2, -60, -60, 26)], cinder: [at("magma", 5, 60, 30, 34), at("magma", 4, -30, 60, 28), at("bloat", 3, 80, -50, 30), at("flitter", 4, -50, -60, 34)], glimmer: [at("frost", 5, 60, 30, 34), at("frost", 4, -70, 10, 34), at("weaver", 3, -40, -50, 28), at("flitter", 3, 70, -50, 34)], spore: [at("hopper", 5, 60, 30, 34), at("buzzwing", 5, -60, 20, 36), at("hisser", 3, 50, -60, 30), at("slime", 5, -20, 50, 34)] }[P.id].concat([[P.dim, [{ pebble: "grumbol", cinder: "vulka", glimmer: "widow", spore: "croak" }[P.id], 1, dx, dz, null, 14]]]); });

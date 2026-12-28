@@ -1,4 +1,5 @@
 // Fighting, gathering and crafting: every number both sides need. The server decides who got hurt, from this list.
+import { PLANETS, layout } from "./planets.js";
 import { FAR_CHESTS, FAR_CARDS, FAR_DENS } from "./far.js";
 import { WILDS, ALPHAS, HOMES, mobId } from "./wild.js";
 export const MATS = { wood: ["Wood", "#c98a4e"], stone: ["Stone", "#a2a9b4"], iron: ["Iron", "#d98e6a"], crystal: ["Crystal", "#5ff2d8"], gold: ["Gold", "#ffc93c"], slime: ["Goo", "#7ddc4a"], bone: ["Bone", "#efe6d0"], ember: ["Ember", "#ff7a2e"], void: ["Void shard", "#b06bff"] };
@@ -78,6 +79,8 @@ export const FLIP_DENS = [["odacul", 1, 0, 14, null, 30], ["husk", 4, 30, 40, nu
 MOBS.flitter = { name: "Cave bat", model: "beast", beast: ["bat", 0.62], hp: 46, dmg: 9, speed: 7.2, sees: 17, reach: 1.8, gap: 1900, wind: 360, ai: "lunge", float: true, poise: 24, drop: { hide: [0, 2], ember: [0, 1] }, credits: 3, tint: ["#ffffff"] };
 MOBS.smolder = { name: "Old Smolder", model: "beast", beast: ["drake", 0.92], hp: 4200, dmg: 26, speed: 4.4, sees: 40, reach: 5, gap: 2200, wind: 900, slam: 8, poise: 480, bolt: { speed: 20, n: 5, spread: 0.5, c: "#ff7a1a", y: 3.2, r: 0.8, s: 0.4 }, drop: { gold: [14, 22], crystal: [12, 20], ember: [6, 10] }, credits: 120, tint: ["#ffffff"], boss: true };
 DENS.push(...FAR_DENS);
+// Out on the planets. from: a planet's own, so beating it counts.
+MOBS.grumbol = { ...MOBS.golem, name: "Grumbol", hp: 1500, dmg: 30, speed: 3, sees: 30, slam: 7, drop: { crystal: [12, 18], gold: [6, 10], stone: [20, 30] }, credits: 70, tint: ["#a7a2c4"], like: "golem", planet: true };
 // Only in the nightmare. They come up out of the ground, and they don't come back by themselves.
 MOBS.risen = { name: "The risen", model: "beast", beast: ["risen", 1], hp: 95, dmg: 10, speed: 4.9, sees: 70, reach: 2.1, gap: 1500, wind: 520, poise: 50, dread: true, drop: { bone: [1, 3], void: [0, 1] }, credits: 4, tint: ["#7a1420"], el: "shade" };
 MOBS.crawler = { name: "Crawler", model: "beast", beast: ["crawler", 0.95], hp: 60, dmg: 8, speed: 6.9, sees: 70, reach: 1.9, gap: 2100, wind: 480, ai: "lunge", poise: 30, dread: true, drop: { bone: [1, 2], hide: [0, 1] }, credits: 4, tint: ["#7a1420"], el: "shade" };
@@ -110,12 +113,12 @@ MOBS.sparrer = { name: "Sparring partner", model: "person", hp: 160, dmg: 9, spe
 /** Ore: [what, x, z, y or null]. Baked spots in the caves, a few out on the rock. */
 export function oreSpots(rooms, rng, floorAt) {
   const r = rng(4177), out = [], mix = { mine: ["iron", "iron", "stone", "gold"], pit: ["iron", "gold", "crystal", "iron"], glow: ["crystal", "crystal", "crystal", "iron"], vault: ["gold", "crystal"], hold: ["iron", "stone"], frost: ["crystal", "iron", "stone"], pocket: ["gold"], village: ["stone"] };
-  for (const q of rooms) { const n = { mine: 15, pit: 14, glow: 14, vault: 7, hold: 6, frost: 10, pocket: 3, village: 0 }[q.id] ?? 0; for (let i = 0; i < n; i++) { const a = r() * 6.283, d = 0.72 + r() * 0.16, x = q.x + Math.cos(a) * q.rx * d, z = q.z + Math.sin(a) * q.rz * d; out.push([mix[q.id][Math.floor(r() * mix[q.id].length)], Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(floorAt(x, z, q.y + 2.5) * 10) / 10]); } } return out;
+  for (const q of rooms) { const n = { mine: 15, pit: 14, glow: 14, vault: 7, hold: 6, frost: 10, pocket: 3, village: 0 }[q.id] ?? 0; for (let i = 0; i < n; i++) { const a = r() * 6.283, d = 0.72 + r() * 0.16, x = q.x + Math.cos(a) * q.rx * d, z = q.z + Math.sin(a) * q.rz * d; out.push([mix[q.id][Math.floor(r() * mix[q.id].length)], Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(floorAt(x, z, q.y + 2.5) * 10) / 10]); } } for (const P of PLANETS) layout(P).ore.forEach(([x, y, z], i) => out.push([{ pebble: ["crystal", "iron", "stone"], cinder: ["iron", "gold", "iron"], glimmer: ["crystal"], spore: ["gold", "crystal", "iron"] }[P.id][i % 3] ?? "crystal", Math.round(x * 10) / 10, Math.round(z * 10) / 10, Math.round(y * 10) / 10])); return out;
 }
 export const ORE_HP = 4, ORE_MS = 8 * 60_000, TREE_MS = 6 * 60_000;
 /** Chests: good ones underground, plain ones up top. Each refills for you after 25 minutes. */
 export const CHESTS = [[-94, 136, -24], [-52, 170, -24], [-70, 128, -24], [272, 280, -10], [246, 262, -10], [214, 300, -21], [234, 284, -21], [-390, 84, -11], [-370, 88, -11], [-392, 64, -11], [268, -246, -19], [240, -220, -19], [274, -222, -19], [340, -64, -15], [354, -52, -15], [30, 78, -27], [-100, -238, 12], [-84, -226, 12], [-39, -265.4, null], [226, -26, null], [-376, 60, null], [320, 250.4, null], [380, -6, null], [-318, 338, null], [-226, 171, null], [-268, -96, null], [40, -200, null], [-150, 320, null], [180, 330, null], [140, -60, null]];
-CHESTS.push(...FAR_CHESTS);
+CHESTS.push(...FAR_CHESTS, ...PLANETS.flatMap(P => layout(P).chests.map(([x, y, z]) => [x, z, y])));
 export const CHEST_MS = 25 * 60_000;
 /** Postcards: one for each place, up top and down below. */
 export const CARDS = [["plaza", 6, 66.5, null], ["neon", 212, -36, null], ["acres", -222, 171, null], ["blossom", -276, -88, null], ["peak", -36, -258, null], ["grove", 238, -226, null], ["lake", 34, 206, null], ["boardwalk", -62, 384, null], ["ruins", -379.3, 69.3, 23], ["mesa", 318, 249, null], ["harbor", 384, -8, null], ["light", -318, 328, null], ["lodge", -146, -198, null], ["village", -72, 160, -24], ["mine", 262, 262, -10], ["pit", 222, 298, -21], ["vault", -380, 84, -11], ["glow", 262, -238, -19], ["hold", 346, -54, -15], ["frost", -90, -238, 12]];
@@ -123,6 +126,9 @@ CARDS.push(...FAR_CARDS);
 export const canPay = (inv, cost) => Object.entries(cost).every(([k, n]) => (inv[k] ?? 0) >= n);
 export const pay = (inv, cost) => { for (const [k, n] of Object.entries(cost)) inv[k] = (inv[k] ?? 0) - n; };
 /** Every way a body can be posed, by number: this is what goes over the wire. */
+MOBS.vulka = { ...MOBS.smolder, name: "Vulka", hp: 3000, dmg: 24, credits: 100, planet: true };
+MOBS.widow = { ...MOBS.brood, name: "The Glass Widow", hp: 2100, dmg: 26, credits: 80, bolt: { ...MOBS.brood.bolt, c: "#bfe8ff" }, drop: { crystal: [16, 24], gold: [6, 10], void: [2, 4] }, tint: ["#bfe4ff"], el: "frost", planet: true };
+MOBS.croak = { ...MOBS.brood, name: "Grandmother Croak", beast: ["frog", 5], hp: 2300, dmg: 26, credits: 85, bolt: { ...MOBS.brood.bolt, c: "#9fff5a" }, drop: { gold: [8, 12], slime: [16, 26], essence: [1, 3] }, tint: ["#9a6ad8"], el: "leaf", planet: true };
 /** Fishing poles. Yours gets better as you land more: from is how many fish it takes. fast: how much sooner they bite. luck: how often you get the better of two. slack: extra time to react, in ms. */
 export const POLES = [
   { name: "Bamboo pole", from: 0, fast: 0, luck: 0, slack: 0, blank: "#d8b45a", wrap: "#b23a2e", metal: "#c9a24a", line: "#f2f6ff", bamboo: true },

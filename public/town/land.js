@@ -3,6 +3,7 @@
 // x runs east, z runs south, y is up and the sea lies at 0. One unit is a meter.
 import { BUILT, FOOTING } from "./plan.js";
 import { FAR_SUBS } from "./far.js";
+import { planetHeight } from "./planets.js";
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const smooth = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 export const hash = (x, z) => { let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -26,6 +27,7 @@ function levelRoads() {
 }
 /** The height of the ground: the same two triangles a tile is drawn with. */
 export function height(x, z) {
+  if (x > 1000) return planetHeight(x, z);
   const n = I.n, u = clamp((x + I.half) / I.step, 0, n - 1.001), v = clamp((z + I.half) / I.step, 0, n - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i, H = I.H;
   return a + b <= 1 ? H[k] + (H[k + 1] - H[k]) * a + (H[k + n] - H[k]) * b : H[k + n + 1] + (H[k + n] - H[k + n + 1]) * (1 - a) + (H[k + 1] - H[k + n + 1]) * (1 - b);
 }
