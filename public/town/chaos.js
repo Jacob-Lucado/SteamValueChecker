@@ -9,7 +9,7 @@ export const CHAOS = {
   moon: ["Moon gravity", "up", "Everybody jumps like they're on the moon.", 90, {}],
   ice: ["Everything's ice", "snow", "The whole island's slippery.", 90, {}],
   blizzard: ["Blizzard", "snow", "Snow on everything, and you can't see far.", 120, {}],
-  nightmare: ["The nightmare", "skull", "Pulls the whole island somewhere it shouldn't be. Things climb out of the ground, and in half a minute Old Hollowell gets up. Beat him, or wait it out in the plaza, where nothing can follow.", 300, { where: true }],
+  nightmare: ["The nightmare", "skull", "Pulls the whole island somewhere it shouldn't be. Things climb out of the ground, smiling ones creep up on you whenever you look away, and in half a minute Old Hollowell gets up. Beat him, or wait it out in the plaza, where nothing can follow.", 300, { where: true }],
   disco: ["Disco", "note", "Colored lights, a giant mirror ball, and nobody can stop dancing.", 60, { where: true }],
   groove: ["Everything dances", "note", "Buildings, trees and people move to a song you put in.", 180, { song: true }],
   flip: ["Upside down", "swap", "Everybody sees the world the wrong way up.", 30, {}],
@@ -23,7 +23,7 @@ export const CHAOS = {
   props: ["Everybody's furniture", "sofa", "People turn into toilets, barrels and fridges.", 90, {}]
 };
 /** Done once, there and then. */
-export const ONCE = { launch: ["Launch everybody", "up", "Straight up. Gliders are optional."], shuffle: ["Swap everybody", "swap", "People trade places at random."], spin: ["Spin everybody", "wheel", "Dizzy for a few seconds."], goobs: ["Goob invasion", "slime", "A crowd of monsters where you're standing."], gather: ["Bring everybody here", "users", "The whole island, right next to you."] };
+export const ONCE = { angel: ["Call the Ophanim", "eye", "The big one, right where you're standing. Two health bars. Whoever hurts it gets The Unblinking."], launch: ["Launch everybody", "up", "Straight up. Gliders are optional."], shuffle: ["Swap everybody", "swap", "People trade places at random."], spin: ["Spin everybody", "wheel", "Dizzy for a few seconds."], goobs: ["Goob invasion", "slime", "A crowd of monsters where you're standing."], gather: ["Bring everybody here", "users", "The whole island, right next to you."] };
 /** Done to one person. */
 export const TRICKS = { launch: "Launch", spin: "Spin", trip: "Trip over", dance: "Make them dance", giant: "Giant", tiny: "Tiny", head: "Big head", prop: "Furniture", normal: "Back to normal" };
 export const HEIGHTS = { beach: ["Beaches", 5], plaza: ["The plaza", 17.6], roofs: ["Rooftops", 25], peaks: ["Nearly everything", 40] };

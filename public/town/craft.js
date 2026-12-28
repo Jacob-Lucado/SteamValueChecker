@@ -29,6 +29,7 @@ Object.assign(G.TOOLS, {
   pepper: { name: "Pepperbox", model: "b_pepper", dmg: 10, pellets: 6, gap: 520, range: 22, mag: 5, load: 1400, spread: 0.07, at: 1, info: "A tiny scatter you can keep in your pocket." },
   stinger: { name: "Stinger", model: "b_stinger", dmg: 21, gap: 135, range: 64, mag: 22, load: 1450, spread: 0.02, auto: true, at: 1, info: "Two barrels, taking turns." },
   thumper: { name: "Thumper", model: "b_thumper", dmg: 44, splash: 3, gap: 680, range: 90, speed: 30, drop: 15, mag: 5, load: 2300, at: 1, info: "Lobs little bangs over walls." },
+  vigil: { name: "The Unblinking", model: "vigil", dmg: 27, gap: 210, range: 140, mag: 40, load: 1500, spread: 0.003, auto: true, arc: 2, focus: 0.05, heal: 0.05, won: true, at: 1, info: "Taken from the Ophanim. Keep it on one target and it hits harder and harder, and some of what it takes comes back to you." },
   arccoil: { name: "Arc coil", model: "b_arccoil", dmg: 40, gap: 460, range: 42, mag: 14, load: 2300, spread: 0.01, arc: 2, at: 1, info: "The lightning jumps to whoever's standing next to them." }
 });
 const dish = (name, model, food, heal, info, buff, mins) => ({ name, model, food, heal, use: 1700, max: 8, make: 1, at: 1, info, ...(buff ? { buff, mins } : {}) });

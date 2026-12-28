@@ -45,6 +45,13 @@ export const CREDITS = [
     { name: "emoji.gg", by: "emoji.gg", url: "https://emoji.gg/", note: "Emoji packs. Each pack has its own license on emoji.gg." },
     { name: "YouTube, SoundCloud, Spotify", by: "their owners", url: "https://www.youtube.com/", note: "Players are embedded straight from each service." },
     { name: "GamerPower", by: "GamerPower", url: "https://www.gamerpower.com/", note: "Free game and giveaway listings." },
+    { name: "PigMan", by: "Grigorii Ischenko", url: "https://sketchfab.com/3d-models/pigman-f7597d3af7224f7e890710ac27d4d597", note: "Hogarth the Butcher in Hometown. CC BY 4.0, made lighter and given new moves." },
+    { name: "Cosmonaut on a rocket", by: "Yury Misiyuk", url: "https://sketchfab.com/3d-models/cosmonaut-on-a-rocket-e93cbbdb9a2144fb9f63d062566f3e63", note: "The cosmonaut round Hometown's planets. CC BY 4.0, made lighter." },
+    { name: "Cartoon flesh-eating plant", by: "Jungle Jim", url: "https://sketchfab.com/3d-models/cartoon-flesh-eating-plant-with-animations-58d86d56f74a4d34963bdec5c52bb5f9", note: "Snapjaws in Hometown. CC BY 4.0, made lighter." },
+    { name: "Plant Monster", by: "shadow798", url: "https://sketchfab.com/3d-models/plant-monster-a38d264b77e148679b364543668eb405", note: "Creeping buds in Hometown. CC BY 4.0." },
+    { name: "Monster starfish", by: "palij", url: "https://sketchfab.com/3d-models/monster-starfish-df376e67d4d7438e90ce1c6f151c0999", note: "Paddlestars in Hometown. CC BY 4.0." },
+    { name: "Smiler Entity3", by: "SamelCookie", url: "https://sketchfab.com/3d-models/smiler-entity3-backrooms-994d17d347da4806968bb8ed9af5dedd", note: "The smiling ones in Hometown's nightmare. CC BY 4.0, made lighter and given moving legs." },
+    { name: "Ophanim Angel", by: "charliecatling", url: "https://sketchfab.com/charliecatling", note: "The Ophanim in Hometown." },
     { name: "SomaFM, Radio Paradise, NTS", by: "the stations", url: "https://somafm.com/", note: "Radio streams in the music player." }
 ];
 

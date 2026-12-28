@@ -1,0 +1,41 @@
+// The altar on Blossom Ridge, the Ophanim coming down out of the sky, the light it drops on people, and what the ground does about it.
+import * as T from "/activity/three-0.187-full.js";
+import { height } from "./land.js";
+import { groundAt, addSolid } from "./solid.js";
+import { ALTAR } from "./bosses.js";
+import { eyeball } from "./vigil.js";
+const { sin, cos, min, max, hypot, random, PI, floor } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+
+export function makeAngelSide({ scene, cam, me, F, bits, send, sound, shake, banner, wrap, away, where }) {
+  const lights = [], y0 = groundAt(ALTAR.x, ALTAR.z, height(ALTAR.x, ALTAR.z) + 3), g = new T.Group(); g.position.set(ALTAR.x, y0, ALTAR.z); scene.add(g); let coming = null, hum = 0, last = null, down = 0;
+  // ----- the altar: three steps, eight stones leaning in, and the eye over the middle -----
+  const stone = new T.MeshStandardMaterial({ color: "#b9b0c4", roughness: 0.82 }), trim = new T.MeshStandardMaterial({ color: "#c99a3a", metalness: 0.9, roughness: 0.3 }), glow = new T.MeshStandardMaterial({ color: "#ffe9a8", emissive: "#ffc24a", emissiveIntensity: 1.6 }), put = (geo, m, x, y, z, ry = 0, rx = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0, "YXZ"); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  [[4.2, 0.24], [3.3, 0.48], [2.4, 0.72]].forEach(([r, t], i) => { put(new T.CylinderGeometry(r, r + 0.12, 0.9 + (i ? -0.5 : 0), 40), stone, 0, t - (0.9 + (i ? -0.5 : 0)) / 2, 0); put(new T.TorusGeometry(r - 0.1, 0.035, 6, 64).rotateX(PI / 2), trim, 0, t + 0.01, 0); });
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI, x = sin(a) * 5.4, z = cos(a) * 5.4, gy = groundAt(ALTAR.x + x, ALTAR.z + z, y0 + 4) - y0, h = 3 + (i % 3) * 0.7; const q = new T.CylinderGeometry(0.3, 0.52, h, 5); q.translate(0, h / 2, 0); put(q, stone, x, gy - 0.3, z, a, -0.16); const e = put(new T.OctahedronGeometry(0.17), glow, sin(a) * (5.4 - h * 0.16), gy + h - 0.02, cos(a) * (5.4 - h * 0.16)); e.scale.y = 1.7; }
+  put(new T.CylinderGeometry(0.62, 0.85, 1, 8), stone, 0, 1.2, 0); put(new T.CylinderGeometry(0.95, 0.72, 0.16, 8), trim, 0, 1.76, 0); const eye = eyeball(2); eye.scale.setScalar(1.7); eye.position.y = 3.1; g.add(eye);
+  for (const [r, t] of [[4.2, 0.24], [3.3, 0.48], [2.4, 0.72]]) { const s = r * 0.76, o = { t: 0, x0: ALTAR.x - s, x1: ALTAR.x + s, z0: ALTAR.z - s, z1: ALTAR.z + s, y0: y0 - 1, y1: y0 + t }; addSolid(o, o.x0, o.z0, o.x1, o.z1); } { const o = { t: 0, x0: ALTAR.x - 0.7, x1: ALTAR.x + 0.7, z0: ALTAR.z - 0.7, z1: ALTAR.z + 0.7, y0: y0, y1: y0 + 1.84 }; addSolid(o, o.x0, o.z0, o.x1, o.z1); }
+  // ----- light from above -----
+  const beamM = c => new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false, uniforms: { a: { value: 0 }, t: { value: 0 }, c: { value: new T.Color(c) } }, vertexShader: "varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "varying vec2 q; uniform float a, t; uniform vec3 c; void main(){ float s = .6 + .4 * sin(q.x * 44. + t * 5.) * sin(q.x * 17. - t * 3.); float k = pow(1. - q.y, .7) * smoothstep(0., .02, q.y); gl_FragColor = vec4(c * (1.4 + s), a * s * k); }" }), tube = new T.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0);
+  function beam(x, y, z, r, h, c, l) { const o = new T.Mesh(tube, beamM(c)), in_ = new T.Mesh(tube, beamM("#ffffff")); o.position.set(x, y, z); in_.position.copy(o.position); o.scale.set(r, h, r); in_.scale.set(r * 0.45, h, r * 0.45); o.frustumCulled = in_.frustumCulled = false; o.renderOrder = in_.renderOrder = 6; scene.add(o, in_); lights.push({ o, in_, t: 0, l, r }); }
+  const veil = document.createElement("div"); veil.className = "flashy"; veil.hidden = true; wrap.append(veil); const flash = k => { veil.hidden = false; veil.style.transition = "none"; veil.style.opacity = String(k); void veil.offsetWidth; veil.style.transition = "opacity 1.1s"; veil.style.opacity = "0"; setTimeout(() => { veil.hidden = true; }, 1200); };
+  const dist = m => hypot(me.x - m.x, me.z - m.z);
+  return {
+    around(add, near) { if (away() || me.dim) return; add(near(ALTAR.x, y0 + 0.7, ALTAR.z, ALTAR.r + 0.6) - 0.3, "Make an offering: 8 void shards, 30 crystal, 15 gold", () => { send({ t: "altar" }); sound.play("ui_ask", 0.4); }, "eye"); },
+    on(m) {
+      if (m.e === "pillar") { if ((m.d ?? 0) !== where()) return true; const c = m.k ? "#ff6a3a" : "#ffd87a"; beam(m.x, m.y - 0.3, m.z, m.r, 46, c, 0.55); if (dist(m) < 60) { bits.burst({ x: m.x, y: m.y + 0.4, z: m.z }, [c, "#fff6d8"], { n: 26, v: 8, up: 7, s: 0.16, hot: 3, l: 0.7 }); sound.play("explosion_small", 0.5, { at: m, far: 70, rate: 1.5 }); shake(max(0, 0.3 * (1 - dist(m) / 24))); } return true; }
+      if (m.e === "move") { const q = F.mobs.get(m.i); if (q) { q.how = m.a; if (q.d.rig === "ophanim" && m.a !== "slam") sound.play("nm_highs", 0.35, { at: q.at, far: 90, rate: 1.6 }); if (q.d.rig === "pigman") sound.play("nm_beast", 0.5, { at: q.at, far: 60, rate: m.a === "call" ? 1.9 : 1.5 }); } return true; }
+      if (m.e === "phase") { const q = F.mobs.get(m.i); if (q) { q.second = 1; q.hp = m.hp; beam(q.at.x, q.at.y - 1, q.at.z, 7, 120, "#ff5a2a", 4.4); if (q.at.distanceTo(cam.position) < 120) { flash(0.8); shake(0.9); sound.play("nm_horn", 1, { rate: 0.8 }); setTimeout(() => sound.play("nm_scare", 0.5, { rate: 0.6 }), 1200); banner("It opens its eyes", "That was only the first half", "legendary"); } } return true; }
+      if (m.e !== "angel") return false;
+      if (m.k === "rise") { coming = { ...m, t: 0 }; if (!away()) { sound.play("nm_horn", dist(m) < 160 ? 0.9 : 0.4, { rate: 1.25 }); if (dist(m) < 160) { flash(0.5); banner("The Ophanim", "Be not afraid", "legendary"); } } }
+      else if (m.k === "down") { if (!away() && dist(m) < 200) { flash(0.95); beam(m.x, m.y - 1, m.z, 11, 160, "#fff0b0", 6); sound.play("vibraphone_level_complete", 0.7); down = 5; last = m; banner("It's over", m.n > 1 ? `${m.n} people get The Unblinking` : "The Unblinking is yours", "legendary"); } }
+      else if (m.k === "gone") coming = null; return true;
+    },
+    step(dt, t) {
+      g.visible = !away() && !me.dim && hypot(me.x - ALTAR.x, me.z - ALTAR.z) < 420; if (g.visible) { const d = hypot(me.x - ALTAR.x, me.z - ALTAR.z); eye.position.y = 3.1 + sin(t * 1.3) * 0.12; eye.rotation.y = Math.atan2(me.x - ALTAR.x, me.z - ALTAR.z); eye.userData.fast = coming ? 7 : 1; glow.emissiveIntensity = 1.4 + sin(t * 2) * 0.4 + (coming ? 3 : 0); if (d < 30 && random() < dt * 6) { const a = random() * 2 * PI, r = 1 + random() * 3.5; bits.add({ x: ALTAR.x + cos(a) * r, y: y0 + 0.8, z: ALTAR.z + sin(a) * r, vy: 0.9 + random(), g: 0, l: 2.4, s0: 0.05, s1: 0.02, c: [3, 2.2, 0.8], a: 0.9 }); } hum -= dt; }
+      if (coming) { coming.t += dt; const c = coming; if (!c.lit && c.t > 0.4) { c.lit = true; if (!away()) beam(c.x, c.y - 1, c.z, 6, 170, "#ffd87a", 6.2); } if (!away() && dist(c) < 90) { shake(0.05 + min(0.25, c.t * 0.04)); for (let i = 0; i < 3; i++) { const a = random() * 2 * PI, r = 5 + random() * 9; bits.add({ x: c.x + cos(a) * r, y: c.y + random() * 2, z: c.z + sin(a) * r, vx: -cos(a) * 3, vy: 5 + random() * 9, vz: -sin(a) * 3, g: 0, l: 1.3, s0: 0.16, s1: 0.03, c: [5, 3.6, 1.2], a: 1 }); } } if (c.t > 7) coming = null; }
+      if (down > 0 && last) { down -= dt; for (let i = 0; i < 4; i++) { const a = random() * 2 * PI, r = random() * 9; bits.add({ x: last.x + cos(a) * r, y: last.y + random() * 9, z: last.z + sin(a) * r, vy: 1.5 + random() * 3, g: 0, l: 1.8, s0: 0.16, s1: 0.02, c: [5, 4, 1.8], a: 1 }); } }
+      for (let i = lights.length; i--;) { const q = lights[i]; q.t += dt; const k = q.t / q.l; if (k >= 1) { scene.remove(q.o, q.in_); q.o.material.dispose(); q.in_.material.dispose(); lights.splice(i, 1); continue; } const a = min(1, q.t * 14) * (1 - k * k); q.o.material.uniforms.a.value = a * 0.62; q.in_.material.uniforms.a.value = a * 0.85; q.o.material.uniforms.t.value = q.in_.material.uniforms.t.value = t % 100; const w = q.r * (1 - k * 0.35); q.o.scale.x = q.o.scale.z = w; q.in_.scale.x = q.in_.scale.z = w * 0.45 * (1 - k * 0.6); }
+      void floor; void V;
+    }
+  };
+}

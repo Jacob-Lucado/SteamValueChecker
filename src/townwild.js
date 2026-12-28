@@ -29,7 +29,7 @@ export function makeWild({ emit, send, person, give, bagOf, bagView, progress, p
     /** Twice as much, some of the time. */
     const lucky = (T, p, skill, base, got) => { const k = power(T, p, skill); if (k && rand() < base * k) { for (const m of Object.keys(got)) got[m] *= 2; } return got; };
     /** A bit of health or shield every few seconds. */
-    function tend(T, now) { for (const p of T.players.values()) { const sun = power(T, p, "sun"), sh = power(T, p, "shield"); if ((!sun && !sh) || p.dead || now - (p.tended ?? 0) < 4000) continue; p.tended = now; if (sh && p.sh < 50) { p.sh = min(50, p.sh + round(2 * sh)); tell(T, p); } if (sun) for (const o of T.players.values()) if (!o.dead && (o.dim ?? 0) === (p.dim ?? 0) && hypot(o.x - p.x, o.z - p.z) < 9 && o.hp < G.HP && !o.pit && !o.run) { o.hp = min(G.HP, o.hp + round(3 * sun)); tell(T, o); } } }
+    function tend(T, now) { for (const p of T.players.values()) { const sun = power(T, p, "sun") + power(T, p, "star") * 0.67, sh = power(T, p, "shield"); if ((!sun && !sh) || p.dead || now - (p.tended ?? 0) < 4000) continue; p.tended = now; if (sh && p.sh < 50) { p.sh = min(50, p.sh + round(2 * sh)); tell(T, p); } if (sun) for (const o of T.players.values()) if (!o.dead && (o.dim ?? 0) === (p.dim ?? 0) && hypot(o.x - p.x, o.z - p.z) < 9 && o.hp < G.HP && !o.pit && !o.run) { o.hp = min(G.HP, o.hp + round(3 * sun)); tell(T, o); } } }
 
     // ----- treasure in the ground -----
     const spotsOf = T => T.spots.filter(s => s.x !== null).map(s => [s.i, round(s.x * 10) / 10, round(s.z * 10) / 10, s.tier]);

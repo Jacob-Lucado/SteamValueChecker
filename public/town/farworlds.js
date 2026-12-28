@@ -1,4 +1,6 @@
 // The planets as you see them: the ground, everything growing on it, the sky, the rocket ride there and back, and the bits worth picking up.
+import { cosmoAt } from "./bosses.js";
+import { Rig } from "./rigged.js";
 import * as T from "/activity/three-0.187-full.js";
 import { $, icon, sound } from "./kit.js";
 import { height } from "./land.js";
@@ -67,11 +69,22 @@ export function makeFarWorlds({ scene, cam, me, X, F, bits, send, wrap, tag, pla
   function over() { const to = ride?.to; ride = null; box.hidden = true; wrap.classList.remove("flying"); X.turn?.(to ? 0 : 1.2); if (to) { banner(to.name, to.sub, "epic"); if (been.length < 2) toast(`Look for the lights: there are twelve ${BITS[to.id].toLowerCase()}s out there. The rocket takes you home whenever you like.`); } else banner("Hometown", "Good to be back", "epic"); }
 
   const show = () => { count.hidden = !on || Boolean(ride); if (on) count.replaceChildren(icon("star", 18), $("b", { text: `${(got[on.P.id] ?? []).length} of 12` }), $("span", { text: `${BITS[on.P.id]}s` })); };
+  // ----- the cosmonaut, who's just passing -----
+  let cos_ = null, spun = 0, sent = 0, trailT = 0;
+  const YELL = ["Hey!", "Watch it!", "I'm working here!", "That's coming out of your allowance!", "Rude!", "Mission control is going to hear about this!"];
+  function cosmo(dt, t) {
+    if (!on || ride) { if (cos_) cos_.root.visible = false; return; } if (!cos_) { cos_ = new Rig("cosmo"); scene.add(cos_.root); } const c = cosmoAt(on.P, real()), g = cos_.root; g.visible = true; g.position.set(c.x, c.y, c.z); spun = max(0, spun - dt); g.rotation.set(sin(t * 0.7) * 0.12 + (spun ? sin(spun * 9) * 0.5 : 0), c.yaw, sin(t * 0.9) * 0.16 + spun * spun * 5); cos_.play("Take 001", dt, 1);
+    trailT -= dt; if (trailT < 0) { trailT = 0.05; const q = cosmoAt(on.P, real() - 700); bits.puff({ x: q.x, y: q.y + 2, z: q.z }, spun ? "#3a3230" : "#ffc27a", { n: spun ? 3 : 1, v: 0.7, s: spun ? 1.6 : 0.9, l: 1.4, a: 0.5 }); }
+  }
   return {
+    /** Did that go through him? Aim a little ahead of nothing: he's a generous target. */
+    shot(o, d, L) { if (!on || ride || L.melee || performance.now() < sent) return; const c = cosmoAt(on.P, real()), dx = c.x - o.x, dy = c.y + 3 - o.y, dz = c.z - o.z, k = dx * d.x + dy * d.y + dz * d.z; if (k < 0 || k > 210) return; if (hypot(dx - d.x * k, dy - d.y * k, dz - d.z * k) < (L.pellets || L.speed ? 8 : 5.5)) { sent = performance.now() + 1600; setTimeout(() => send({ t: "space", do: "cosmo" }), 60); } },
+    get cosmo() { return cos_; },
     get on() { return on; }, get riding() { return Boolean(ride); }, choose, make,
     /** What the sky and the light should do. */
     get look() { return on?.P ?? null; },
     on_(m) {
+      if (m.e === "cosmo") { if (on && m.d === on.P.dim) { spun = 2.2; const c = cosmoAt(on.P, real()); bits.burst({ x: c.x, y: c.y + 2, z: c.z }, ["#ffd27a", "#ff7a4a", "#ffffff"], { n: 60, v: 11, up: 6, s: 0.3, hot: 3, l: 1.2 }); sound.play("metal_clang", 0.7); chatLine("Cosmonaut", YELL[floor(random() * YELL.length)]); if (m.by === you) banner("Direct hit", "He'll be fine", "epic"); } return true; }
       if (m.e === "liftoff") return liftoff(m), true; if (m.t !== "space") return false; got = m.got ?? {}; been = m.been ?? []; for (const W of made.values()) hide(W); if (m.new) { const [id, i, name, left] = m.new, b = made.get(id)?.bits.find(q => q.i === i); if (b) { bits.burst({ x: b.x, y: b.y + 1, z: b.z }, [GEM[id], "#ffffff"], { n: 34, v: 5, up: 3, s: 0.1, hot: 3, l: 0.9 }); } sound.play("gem_collect", 0.6); banner(left ? name : `That's every ${name.toLowerCase()}`, left ? `${left} more on ${byId(id).name}` : `Nobody's ever cleared ${byId(id).name} before. 250 credits.`, left ? "epic" : "legendary"); } show(); return true;
     },
     cross(d) { const P = byDim(d); if (on) { on.g.visible = false; on.guide.tag.style.display = "none"; } on = P ? make(P) : null; if (on) { on.g.visible = true; springs = on.caps; hide(on); } wrap.classList.toggle("offworld", Boolean(on)); skyG.clear(); if (P) { const add = (k, dir, size) => { const s = new T.Sprite(new T.SpriteMaterial({ map: ballOf(k), fog: false, depthWrite: false, transparent: true, toneMapped: false })); s.position.copy(dir.normalize().multiplyScalar(560)); s.scale.setScalar(size); s.renderOrder = -4; skyG.add(s); }; add(3, V(-0.55, 0.42, -0.8), P.id === "pebble" ? 210 : 74); add(byId(P.sees[0]).ball, V(0.85, 0.5, 0.25), 90 * P.sees[1]); } show(); },
@@ -81,7 +94,7 @@ export function makeFarWorlds({ scene, cam, me, X, F, bits, send, wrap, tag, pla
     /** The camera's ours while the rocket's going. */
     camera(c) { if (!ride || !ride.eye) return false; const k = ride.st === "up" ? ease(1.2, 3.5, ride.t) * 0.02 : 0; c.position.copy(ride.cam); const h = ride.st === "up" ? ease(0, 1.2, ride.t) * (1 - ease(2, 3.6, ride.t)) : ease(1.6, 3.2, ride.t) * (1 - ease(3.4, 4.2, ride.t)); c.position.x += sin(ride.t * 61) * (0.05 * h + k); c.position.y += cos(ride.t * 53) * 0.05 * h; c.lookAt(ride.eye); return true; },
     step(dt, t) {
-      if (ride) flying(dt, t); const now = real(); for (const p of people.values()) if (p.aboard) { if (now > p.aboard) p.aboard = 0; else p.body.root.visible = false; } if (ride && ride.st !== "space") { const p = people.get(you); if (p) p.body.root.visible = false; }
+      cosmo(dt, t); if (ride) flying(dt, t); const now = real(); for (const p of people.values()) if (p.aboard) { if (now > p.aboard) p.aboard = 0; else p.body.root.visible = false; } if (ride && ride.st !== "space") { const p = people.get(you); if (p) p.body.root.visible = false; }
       for (const s of ships) {
         s.g.visible = s.id === "home" ? !me.dim : on?.P.id === s.id; if (!s.st) { if (s.g.visible) s.burn(0, t); continue; } s.t += dt; const u = s.t; let y = 0, k = 0;
         if (s.st === "up") { k = ease(0.2, 1.3, u); y = max(0, u - 1.3) ** 2.5 * 7; if (u > 4.6) y = 9e3; if (u > 9) { s.st = "down"; s.t = 0; y = 200; } } else { const d = max(0, 3.4 - u); y = d ** 2.2 * 5.5; k = u < 3.4 ? 1 : 1 - ease(3.4, 3.9, u); if (u > 4.4) { s.st = null; y = 0; k = 0; } }

@@ -1,5 +1,17 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.422", date: "2026-12-28", title: "Hometown: the Ophanim, Hogarth, and things that wake up at night", items: [
+        "**The Ophanim.** There's an altar on Blossom Ridge now. Bring it 8 void shards, 30 crystal and 15 gold and something comes down out of the sky. It has two health bars, and the second half is worse",
+        "**The Unblinking.** Everybody who does the Ophanim any damage at all goes home with this: a mythic staff that hits harder the longer you keep it on one target, and gives some of it back to you as health. You can't make it or find it anywhere else",
+        "**Hogarth the Butcher** has moved in south of Rusty Mesa. He's big, he's fast, and he throws things",
+        "**The Clump** is asleep somewhere in the yellow rooms. Don't wake it. You'll have to, though, if you want to clear the place",
+        "**Night plants.** Snapjaws and creeping buds grow in Tanglewood, Glowcap Grove, Dreadmoor and round the lake. They sleep through the day and won't bother you unless you hit one. After dark they're awake",
+        "**Paddlestar, the 24th wildling.** A friendly starfish that lives in the shallows and wanders inland. Catch one and it keeps you topped up",
+        "**The nightmare has company.** Things with glowing smiles gather round you and creep closer whenever you look away. Stare at them and they back off",
+        "**A cosmonaut circles every planet.** You're not supposed to shoot him. There's a badge for it",
+        "**For island staff:** a Monsters page with a picture of everything you can call up, where every boss is and how it's doing, and buttons to bring one back, visit it or wake the plants. /ophanim and /plants work in chat too",
+        "Warnings on the ground and things thrown at you now show up on the planets and in the yellow rooms as well"
+    ] },
     { version: "2026.12.421", date: "2026-12-28", title: "Hometown: four planets to fly to, and new skies", items: [
         "**There's a rocket at The Crater.** Climb in and pick a planet: Pebble, Cinder, Glimmer or Sporeholm. Each one has its own ground, sky, plants, creatures and pull. On Pebble you can jump right over a house",
         "**Find all twelve.** Every planet has twelve things hidden on it, worth credits each and 250 more when you've got the lot",

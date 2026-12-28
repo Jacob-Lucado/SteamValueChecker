@@ -1,13 +1,13 @@
 // The strange door and what's behind it. Everybody who opens it lands in the same rooms; the way out moves every time.
 import { DOORS, N, START, Y0, cellAt, mid, within } from "../public/town/yellow.js";
-const { random, floor, hypot } = Math, DEN = -7, HOUNDS = 9;
+const { random, floor, hypot } = Math, DEN = -7, HOUNDS = 9, ALL = HOUNDS + 1;
 
 export function makeYellow({ emit, send, flip, spawn, progress, addCredits, addXp, floorAt }) {
   const inside = T => [...T.players.values()].filter(p => p.dim === 2), alive = T => T.mobs.filter(m => m.den === DEN && m.st !== 3), door = T => { const c = T.chaos?.get("door"); return c && Date.now() < c.end ? c : null; };
   const tell = (T, p) => send(p, { t: "yellow", left: alive(T).length, all: T.rooms.all, exit: T.rooms.exit });
   function fill(T) { // the first one in wakes them up
-    T.rooms = { exit: floor(random() * DOORS.length), all: HOUNDS, was: -1, clear: 0 }; const used = new Set();
-    for (let n = 0; n < HOUNDS; n++) { let i, j, k = 0; do { i = floor(random() * N); j = floor(random() * N); } while (k++ < 80 && (used.has(i * N + j) || hypot(i - 5, j - 5) < 3)); used.add(i * N + j); const [x, z] = mid(i, j), m = { i: T.mid++, k: n ? "hollow" : "hollowking", den: DEN, r: 80, dim: 2, night: false, hx: x, hz: z, hy: Y0, tint: 0, once: true, el: false }; spawn(T, m); Object.assign(m, { x, z, y: Y0, el: false, hp: m.hp }); }
+    T.rooms = { exit: floor(random() * DOORS.length), all: ALL, was: -1, clear: 0 }; const used = new Set();
+    for (let n = 0; n < ALL; n++) { let i, j, k = 0; do { i = floor(random() * N); j = floor(random() * N); } while (k++ < 80 && (used.has(i * N + j) || hypot(i - 5, j - 5) < (n === HOUNDS ? 4 : 3))); used.add(i * N + j); const [x, z] = mid(i, j), m = { i: T.mid++, k: n === HOUNDS ? "clump" : n ? "hollow" : "hollowking", den: DEN, r: 80, dim: 2, night: false, hx: x, hz: z, hy: Y0, tint: 0, once: true, el: false }; spawn(T, m); Object.assign(m, { x, z, y: Y0, el: false, hp: m.hp }); }
   }
   const place = (T, p, x, y, z, yaw) => { Object.assign(p, { x, y, z, lastIn: 0, still: [x, y, z] }); send(p, { t: "warp", x, y, z, yaw }); };
   function enter(T, p) {

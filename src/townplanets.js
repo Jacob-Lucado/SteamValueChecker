@@ -1,4 +1,5 @@
 // Flights between the island and the planets, what you bring back, and making sure nobody's left floating.
+import { cosmoAt } from "../public/town/bosses.js";
 import { BITS, EDGE, PAD, PAY, PLANETS, byDim, byId, landing, layout, shipSpot } from "../public/town/planets.js";
 const { hypot, floor } = Math, UP_MS = 4300;
 
@@ -14,10 +15,12 @@ export function makePlanets({ send, emit, flip, height, progress, person, addCre
   function arrive(T, p) {
     const P = byId(p.fly.to), S = person(T, p.id); p.fly = null; if (p.dead) return; flip(T, p, P ? P.dim : 0); put(T, p, P ? landing(P) : home(), P ? 0 : 1.2); if (!P) return; S.planets ??= []; if (!S.planets.includes(P.id)) { S.planets.push(P.id); T.dirty = true; addXp(T, p, 120); progress(T, p, "planets", S.planets.length, true); } send(p, view(S));
   }
+  /** Somebody's shot went past the cosmonaut, or through him. He's fine. */
+  function winged(T, p) { const P = byDim(p.dim), s = p.shot, now = Date.now(); if (!P || p.dead || !s || now - s.at > 1500 || now - (p.winged ?? 0) < 1500) return; const c = cosmoAt(P, now); if (hypot(c.x - p.x, c.y - p.y, c.z - p.z) > 210) return; p.winged = now; progress(T, p, "cosmo"); emit(T, { e: "cosmo", d: p.dim, by: p.id }); }
   return {
     view, spawn: d => landing(byDim(d)), isPlanet: d => Boolean(byDim(d)), home,
     act(T, p, d) {
-      if (d.do === "fly") return fly(T, p, String(d.to)); if (d.do !== "take" || p.dead) return; const P = byDim(p.dim), i = floor(Number(d.i)), b = P && layout(P).bits[i]; if (!b || hypot(b[1] - p.x, b[3] - p.z) > 5) return; const S = person(T, p.id), got = (book(S)[P.id] ??= []); if (got.includes(i)) return; got.push(i); T.dirty = true;
+      if (d.do === "fly") return fly(T, p, String(d.to)); if (d.do === "cosmo") return winged(T, p); if (d.do !== "take" || p.dead) return; const P = byDim(p.dim), i = floor(Number(d.i)), b = P && layout(P).bits[i]; if (!b || hypot(b[1] - p.x, b[3] - p.z) > 5) return; const S = person(T, p.id), got = (book(S)[P.id] ??= []); if (got.includes(i)) return; got.push(i); T.dirty = true;
       const all = !left(S, P); send(p, { t: "paid", credits: addCredits(p.id, PAY.bit + (all ? PAY.all : 0)) }); addXp(T, p, all ? 200 : 20); progress(T, p, "spacebits"); send(p, { ...view(S), new: [P.id, i, BITS[P.id], left(S, P)] }); if (all) { progress(T, p, "spacefull"); emit(T, { e: "say", text: `${p.name} found every ${BITS[P.id].toLowerCase()} on ${P.name}` }); }
     },
     tick(T, now) {
