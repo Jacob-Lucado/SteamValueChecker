@@ -1,12 +1,12 @@
 // The nightmare's own clock: who climbs out of the ground, when Old Hollowell gets up, and what everybody gets for putting him back.
-import { height } from "../public/town/land.js";
+import { height, SAFE, safeAt } from "../public/town/land.js";
 import * as G from "../public/town/gear.js";
 const { sin, cos, random, min, max, hypot, floor, PI } = Math;
 export const DREAD = { boss: 32_000, up: 1700, bossUp: 4200, each: 3, most: 34, credits: 150, den: -12 };
 export function makeNightmare({ foes, emit, addCredits, floorAt, over }) {
   const live = T => [...T.players.values()].filter(p => !p.dead && !p.dim && !p.run && !p.pit && !p.ghost && p.sock), mine = m => m.den === DREAD.den;
   /** A dry spot in the open, some way off from somebody. */
-  function spot(p, a, b) { for (let i = 0; i < 14; i++) { const q = random() * 2 * PI, d = a + random() * (b - a), x = p.x + sin(q) * d, z = p.z + cos(q) * d, y = height(x, z); if (y > 0.5 && Math.abs(y - p.y) < 9 && Math.abs(floorAt(x, z, y + 2) - y) < 0.7) return [x, y, z]; } return null; }
+  function spot(p, a, b) { const in_ = safeAt(p.x, p.y, p.z), way = Math.atan2(p.x - SAFE.x, p.z - SAFE.z); /* they can't come into the plaza, so they gather round it */ for (let i = 0; i < 24; i++) { const q = in_ ? way + (random() - 0.5) * 2.2 : random() * 2 * PI, d = in_ ? SAFE.r + 3 + random() * 9 : a + random() * (b - a), x = (in_ ? SAFE.x : p.x) + sin(q) * d, z = (in_ ? SAFE.z : p.z) + cos(q) * d, y = height(x, z); if (y > 0.5 && !safeAt(x, y, z) && (in_ || Math.abs(y - p.y) < 9) && Math.abs(floorAt(x, z, y + 2) - y) < 0.7) return [x, y, z]; } return null; }
   function climb(T, k, [x, y, z], ms, more = {}) { const m = { i: T.mid++, k, den: DREAD.den, r: 1, night: false, hx: x, hz: z, hy: null, tint: 0, once: true, ...more }; foes.spawn(T, m); Object.assign(m, { x, y, z, r: k === "hollowell" ? 90 : 60, el: false, st: 8, busy: Date.now() + ms, tough: more.tough ?? 1 }); m.hp = G.MOBS[k].hp; return m; }
   function clear(T) { for (const m of T.mobs) if (mine(m) && m.st !== 3) { m.st = 3; m.back = Infinity; emit(T, { e: "mobdown", i: m.i, by: null }); } T.mobs = T.mobs.filter(m => !mine(m)); T.dread = null; }
   return {

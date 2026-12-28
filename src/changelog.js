@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.417", date: "2026-12-28", title: "Hometown: the plaza is safe", items: [
+        "**Nothing hostile gets into the plaza.** Monsters, summoned ones and everything in the nightmare stop at the ring road, and so does whatever they throw",
+        "In the nightmare they gather round the edge and wait for you to come out"
+    ] },
     { version: "2026.12.416", date: "2026-12-28", title: "Hometown: the nightmare", items: [
         "**A new staff prank, and it isn't cute.** The nightmare takes the whole island somewhere else: no color, a red eye for a moon, arms reaching out of the grass and things climbing out of the ground. It replaces Lights out and the Something big woke up event",
         "**Old Hollowell.** Half a minute in, he gets up. Beat him and everybody wakes up with 150 credits, or hold on until morning",

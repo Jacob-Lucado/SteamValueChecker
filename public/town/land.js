@@ -73,3 +73,7 @@ function levelFloors() {
   for (const [o, [k, y]] of best) if (was[o] > 0.2) H[o] = was[o] + (y - was[o]) * k;
   for (let j = 0; j < n; j++) for (let q = 0; q < n; q++) { const x = q * I.step - I.half, z = j * I.step - I.half, d = Math.max(Math.abs(x + 62) - 67, Math.abs(z - 343) - 5.5, 0), o = j * n + q; if (d < 6 && H[o] > 1.9) H[o] += (1.9 - H[o]) * smooth(6, 0.5, d); }
 }
+
+/** The plaza, out to its ring road: nothing that bites gets in, whatever the staff are up to. Only on our side of the gate, and not in the caves underneath. */
+export const SAFE = { x: 0, z: 10, r: 68 };
+export const safeAt = (x, y, z) => Math.hypot(x - SAFE.x, z - SAFE.z) < SAFE.r && y > height(x, z) - 6;
