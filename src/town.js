@@ -141,7 +141,7 @@ export const QUESTS = [
     { id: "guardian", npc: "moss", title: "Bring down the Old Guardian", goal: 1, stat: "guardian", pay: 300 },
     { id: "chest5", npc: "moss", title: "Open 5 chests", goal: 5, stat: "chests", pay: 70 },
     { id: "cards", npc: "maple", title: "Collect 20 postcards", goal: 20, stat: "cards", pay: 400 },
-    { id: "cards28", npc: "maple", title: "Collect all 33 postcards", goal: 33, stat: "cards", pay: 300 },
+    { id: "cards28", npc: "maple", title: "Collect all 37 postcards", goal: 37, stat: "cards", pay: 300 },
     { id: "stars20", npc: "moss", title: "Pick up 20 stardust", goal: 20, stat: "stars", pay: 100 },
     { id: "pearl1", npc: "kai", title: "Dive for a pearl", goal: 1, stat: "pearls", pay: 40 },
     { id: "pearls25", npc: "kai", title: "Bring up 25 pearls", goal: 25, stat: "pearls", pay: 200 },

@@ -114,7 +114,7 @@ export const CHESTS = [[-94, 136, -24], [-52, 170, -24], [-70, 128, -24], [272, 
 CHESTS.push(...FAR_CHESTS);
 export const CHEST_MS = 25 * 60_000;
 /** Postcards: one for each place, up top and down below. */
-export const CARDS = [["plaza", 6, 66.5, null], ["neon", 212, -36, null], ["acres", -222, 171, null], ["blossom", -276, -88, null], ["peak", -36, -258, null], ["grove", 238, -226, null], ["lake", 34, 206, null], ["boardwalk", -62, 384, null], ["ruins", -376, 66, null], ["mesa", 318, 249, null], ["harbor", 384, -8, null], ["light", -318, 328, null], ["lodge", -146, -198, null], ["village", -72, 160, -24], ["mine", 262, 262, -10], ["pit", 222, 298, -21], ["vault", -380, 84, -11], ["glow", 262, -238, -19], ["hold", 346, -54, -15], ["frost", -90, -238, 12]];
+export const CARDS = [["plaza", 6, 66.5, null], ["neon", 212, -36, null], ["acres", -222, 171, null], ["blossom", -276, -88, null], ["peak", -36, -258, null], ["grove", 238, -226, null], ["lake", 34, 206, null], ["boardwalk", -62, 384, null], ["ruins", -379.3, 69.3, 23], ["mesa", 318, 249, null], ["harbor", 384, -8, null], ["light", -318, 328, null], ["lodge", -146, -198, null], ["village", -72, 160, -24], ["mine", 262, 262, -10], ["pit", 222, 298, -21], ["vault", -380, 84, -11], ["glow", 262, -238, -19], ["hold", 346, -54, -15], ["frost", -90, -238, 12]];
 CARDS.push(...FAR_CARDS);
 export const canPay = (inv, cost) => Object.entries(cost).every(([k, n]) => (inv[k] ?? 0) >= n);
 export const pay = (inv, cost) => { for (const [k, n] of Object.entries(cost)) inv[k] = (inv[k] ?? 0) - n; };

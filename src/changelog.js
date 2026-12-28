@@ -4,7 +4,8 @@ export const CHANGELOG = [
         "**Sturdier games.** A broken message from one player gets thrown away now. It can't trip up anybody else, in Hometown or in the arcade",
         "**The Underkeep fights back.** Monsters get tougher faster as you go down and as your party grows, and the one at the end takes a real beating",
         "**Fairer prop hunts.** With lots of hunters, a wrong guess costs each of them less",
-        "**Leaving works first time.** Walking out of Wobblewalk or the Underkeep always goes through"
+        "**Leaving works first time.** Walking out of Wobblewalk or the Underkeep always goes through",
+        "**Every postcard can be found.** The one at the Forgotten Ruins was sealed inside the stone. It's up on the temple steps now, and all 37 count for the badge"
     ] },
     { version: "2026.12.407", date: "2026-12-28", title: "Hometown: the Underkeep", items: [
         "**A dungeon under Kingsreach.** It's laid out differently every time, and it keeps going down. Take the purple door inside the castle walls, or go from What's on",

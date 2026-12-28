@@ -12,3 +12,6 @@ test("only the owner gets the owner's badge", () => { const { B, T, a, own } = s
 test("a badge an island makes only shows on that island, and its picture has to be ours", () => {
     const { B, T, a } = setup(), I = { gid: "5", players: new Map([["a", a]]) }, r = B.make(I, "x", { name: "Local", image: "https://evil.example/x.gif", price: 0 }); assert.equal(r.b.image, undefined); B.give(I, "a", r.b.id); assert.deepEqual(B.shown("a", "5"), [r.b.id]); assert.deepEqual(B.shown("a", T.gid), []); assert.equal(B.drop(T, r.b.id, false), null); assert.ok(B.drop(I, r.b.id, false));
 });
+test("the postcard badge and quest ask for every postcard there is", async () => {
+    const { CARDS } = await import("../public/town/gear.js"), { readFileSync } = await import("node:fs"); assert.equal(BADGES.cards28.n ?? BADGES.cards28.goal, CARDS.length); assert.match(readFileSync("src/town.js", "utf8"), new RegExp(`Collect all ${CARDS.length} postcards", goal: ${CARDS.length},`));
+});
