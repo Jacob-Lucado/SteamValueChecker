@@ -64,10 +64,10 @@ export function makeFoes({ angel = () => null, market = () => null, wild = () =>
 
   /** Plants sleep through the day, and the clump sleeps until somebody comes too close or it's nearly the last one left. */
   function asleep(T, m, K, people, dark, now) {
-    if (K.naps) { if (m.woke) return false; m.st = 9; if (people.some(p => (p.dim ?? 0) === (m.dim ?? 0) && away(p, m) < K.naps) || T.mobs.filter(o => o.den === m.den && o !== m && o.st !== 3).length < 3) stir(m, now); return true; }
+    if (K.naps) { if (m.woke) return false; m.st = 9; if (people.some(p => (p.dim ?? 0) === (m.dim ?? 0) && away(p, m) < K.naps) || K.rig === "clump" && T.mobs.filter(o => o.den === m.den && o !== m && o.st !== 3).length < 3) stir(m, now); return true; }
     if (!K.sleeps || m.dim) return false; if (!dark && now > (m.woken ?? 0)) { if (m.st !== 9) { m.st = 9; m.on = null; m.leap = m.hit = 0; m.vx = m.vz = 0; m.hp = hp0(m); } return true; } if (m.st === 9) stir(m, now); return false;
   }
-  function stir(m, now) { m.st = 8; m.woke = true; m.busy = now + (G.MOBS[m.k].naps ? 3900 : 900); }
+  function stir(m, now) { m.st = 8; m.woke = true; m.busy = now + (G.MOBS[m.k].wakes ?? (G.MOBS[m.k].naps ? 3900 : 900)); }
 
   function step(T, now, dt) {
     here = T; reindex();

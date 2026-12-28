@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.427", date: "2026-12-28", title: "Hometown: a proper nightmare, and the rocket's next to the plaza", items: [
+        "**The nightmare has a new cast.** Strays that hunt in threes, the Hollow Hound, Meat Ghosts, a sheet with nobody under it, and Ms. Cry, who kneels in the grass until you get too close. None of them belong here, and they all move like it",
+        "**The Doll only moves when you look away.** Keep your eyes on her",
+        "**The Saraph** comes down from the sky half a minute in, wings and all. Bring him down and the whole island wakes up",
+        "**Furniture turns up in the fields.** The wheelchair wasn't facing you a second ago",
+        "**The rocket moved.** It's a short walk west of the plaza now, on the way to Golden Acres, and it's on the map. Four planets, each with its own monsters, ground and gravity",
+        "**Staff can summon all of them** from the Monsters page. Old Hollowell and his friends are still in there too"
+    ] },
     { version: "2026.12.426", date: "2026-12-28", title: "Hometown: no more freezing, a ride you stay on, and monsters that don't belong here", items: [
         "**The freezing is fixed.** A lamp switching on anywhere on the island made your graphics card rebuild every surface in sight. It doesn't any more, and new places get ready in the background before you see them",
         "**The ride in keeps you aboard**, even when your game takes a few seconds to catch up",

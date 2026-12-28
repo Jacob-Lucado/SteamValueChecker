@@ -1,6 +1,6 @@
 // The planets as you see them: the ground, everything growing on it, the sky, the rocket ride there and back, and the bits worth picking up.
 import { cosmoAt } from "./bosses.js";
-import { Rig } from "./rigged.js";
+import { Rig, still } from "./rigged.js";
 import * as T from "/activity/three-0.187-full.js";
 import { $, icon, sound } from "./kit.js";
 import { height } from "./land.js";
@@ -41,7 +41,7 @@ export function makeFarWorlds({ scene, cam, me, X, F, bits, send, wrap, tag, pla
     const b = new Person({ ...DEFAULT_LOOK, ...LOOKS[P.id] }), gx = sx + 6.4, gz = sz - 4; b.root.position.set(gx, planetHeight(gx, gz), gz); b.root.rotation.y = 0.9; g.add(b.root); W.guide = { b, x: gx, y: planetHeight(gx, gz), z: gz, tag: tag("npc", P.guide.name, P.guide.job), n: 0 }; W.ship = ship(P.id, sx, sy + 0.2, sz); hide(W); return W;
   }
   const hide = W => { const have = got[W.P.id] ?? []; for (const b of W.bits) b.o.visible = !have.includes(b.i); };
-  function ship(id, x, y, z) { const q = rocket(); q.g.position.set(x, y, z); q.g.rotation.y = id === "home" ? 1.2 : 0.35; scene.add(q.g); const s = { id, ...q, x, y, z, st: null, t: 0 }; ships.push(s); return s; }
+  function ship(id, x, y, z) { const q = rocket(); still("rocket").then(L => { for (const c of [...q.g.children]) if (c.isMesh && c !== q.fire) c.visible = false; for (const [m, geo] of L) { const o = new T.Mesh(geo, m); o.castShadow = o.receiveShadow = true; q.g.add(o); } }).catch(() => { /* the plain one flies just as well */ }); q.g.position.set(x, y, z); q.g.rotation.y = id === "home" ? 1.2 : 0.35; scene.add(q.g); const s = { id, ...q, x, y, z, st: null, t: 0 }; ships.push(s); return s; }
   const homeY = height(PAD.x, PAD.z); let padY = homeY; ship("home", PAD.x, homeY + 0.5, PAD.z); setTimeout(() => { const s = ships[0]; s.y = padY = groundAt(PAD.x, PAD.z, homeY + 2) + 0.05; s.g.position.y = s.y; }, 1500);
 
   // ----- choosing where to go -----

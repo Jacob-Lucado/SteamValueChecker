@@ -51,6 +51,8 @@ export const CREDITS = [
     { name: "Plant Monster", by: "shadow798", url: "https://sketchfab.com/3d-models/plant-monster-a38d264b77e148679b364543668eb405", note: "Creeping buds in Hometown. CC BY 4.0." },
     { name: "Monster starfish", by: "palij", url: "https://sketchfab.com/3d-models/monster-starfish-df376e67d4d7438e90ce1c6f151c0999", note: "Paddlestars in Hometown. CC BY 4.0." },
     { name: "Smiler Entity3", by: "SamelCookie", url: "https://sketchfab.com/3d-models/smiler-entity3-backrooms-994d17d347da4806968bb8ed9af5dedd", note: "The smiling ones in Hometown's nightmare. CC BY 4.0, made lighter and given moving legs." },
+    { name: "Ms. Cry", by: "Frii1823", url: null, note: "The one crying in Hometown's nightmare." },
+    { name: "Ghost 3D Asset Pack", by: "G@mingAssets, from Ghost [haloween] Free by Vitaliy Melnikov", url: "https://sketchfab.com/drmiw", note: "The sheet in Hometown's nightmare. CC BY 4.0, repackaged by waleed_dev and made lighter here." },
     { name: "Ophanim Angel", by: "charliecatling", url: "https://sketchfab.com/charliecatling", note: "The Ophanim in Hometown." },
     { name: "SomaFM, Radio Paradise, NTS", by: "the stations", url: "https://somafm.com/", note: "Radio streams in the music player." }
 ];
@@ -70,7 +72,7 @@ export function licensesMarkdown(root = process.cwd()) {
     out.push("# Licenses", "", "Steam Value Checker is built on other people's work. This page credits the services and data it uses, the programs it runs, and the libraries it's made of, with their license notices.", "");
     out.push("## Trademarks", "", TRADEMARKS, "");
     out.push("## Services and data", "");
-    for (const c of CREDITS) out.push(`- **${c.name}** (${c.by}): ${c.note} [${c.url.replace(/^https:\/\//, "")}](${c.url})`);
+    for (const c of CREDITS) out.push(`- **${c.name}** (${c.by}): ${c.note}${c.url ? ` [${c.url.replace(/^https:\/\//, "")}](${c.url})` : ""}`);
     out.push("", "## Programs it runs", "");
     for (const t of TOOLS) out.push(`- **${t.name}** (${t.license}): ${t.note} [${t.url.replace(/^https:\/\//, "")}](${t.url})`);
     out.push("", "## Streamify", "", "Streamify is a modified version of Songify, copyright its authors, and is shared under the GNU General Public License v3. The full source for the current version is at [steamvaluechecker.com/streamify/source](https://steamvaluechecker.com/streamify/source).");

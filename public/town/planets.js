@@ -7,8 +7,8 @@ const fbm = (x, z, s) => noise(x, z, s) * 0.52 + noise(x * 2.1, z * 2.1, s + 1) 
 const rng = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 export const R = 200, EDGE = 176, LEVEL = 40, STEP = 2, N = R * 2 / STEP + 1;
-/** Where the rocket stands on the island. */
-export const PAD = { x: 122, z: -610 };
+/** Where the rocket stands on the island: a short walk out of the plaza, on the way to Golden Acres. */
+export const PAD = { x: -96, z: 82 };
 const SHIP = [0, 112], DEN = [0, -98]; // the landing spot and the big one's den, counted from the middle
 const craters = (n, seed) => { const r = rng(seed); return Array.from({ length: n }, () => { const a = r() * TAU, d = sqrt(r()) * 165; return [sin(a) * d, cos(a) * d, 7 + r() * r() * 26]; }); }, HOLES = craters(34, 71);
 export const PLANETS = [
