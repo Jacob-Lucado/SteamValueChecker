@@ -1,6 +1,6 @@
 // The monsters' side of things: where they are, what they're up to, how they hit, and what stops them.
 // Everything they do is announced first (a wind-up, a ring on the ground, something in the air), so it can be dodged, blocked or walked out of.
-import { PLANET_DENS } from "../public/town/planets.js";
+import { PLANETS, PLANET_DENS } from "../public/town/planets.js";
 import * as G from "../public/town/gear.js";
 import { height, homeOf, homeSide, I, SAFE, safeAt } from "../public/town/land.js";
 import { WILDS, ALPHA, hpOf, hitOf } from "../public/town/wild.js";
@@ -8,6 +8,7 @@ import { WIRE, inWire, pastWire } from "../public/town/quarplan.js";
 import { DOME_R, DUNE, SUNK, firm } from "../public/town/bigplan.js";
 import { byDim } from "../public/town/planets.js";
 import { VEHICLES } from "../public/town/garage.js";
+import { guards } from "../public/town/finds.js";
 import { boxesNear } from "../public/town/solid.js";
 import { inTheWay, reindex } from "../public/town/support.js";
 
@@ -25,7 +26,7 @@ export function makeFoes({ angel = () => null, market = () => null, wild = () =>
   /** Is this in the plaza, where nothing hostile may be? A boxed one is down in the vaults and has its own walls. */
   const calm = q => byDim(q.dim)?.calm ? true : q.dim === WIRE.dim ? inWire(q.x, q.z) : !q.dim && !q.box && !q.keep && !q.run && safeAt(q.x, q.y, q.z), edge = (x, z, r = SAFE.r + 0.6) => { if (x > 1000) return pastWire(x, z); const a = atan2(x - SAFE.x, z - SAFE.z); return [SAFE.x + sin(a) * r, SAFE.z + cos(a) * r]; };
   const near = (T, m, r, f) => { for (const p of T.players.values()) if ((p.dim ?? 0) === (m.dim ?? 0) && !p.dead && hypot(p.x - m.x, p.z - m.z) < r) f(p); }, away = (a, b) => hypot(a.x - b.x, a.z - b.z), hp0 = m => (G.MOBS[m.k].wild ? hpOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.hp : 1) : (m.second ? G.MOBS[m.k].hp2 : G.MOBS[m.k].hp) * (m.el ? 2.2 : 1)), dm = m => (G.MOBS[m.k].wild ? hitOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.dmg : 0.7) : G.MOBS[m.k].dmg);
-  function wake(T) { const put = ([k, n, x, z, y, r, night, lvs, alpha], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), lvs, ...(alpha ? { alpha: true } : {}), hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }; G.DENS.forEach((d, i) => put(d, i, 0)); G.FLIP_DENS.forEach((d, i) => put(d, 1000 + i, 1)); PLANET_DENS.forEach(([dim, d], i) => put(d, 2000 + i, dim)); }
+  function wake(T) { const put = ([k, n, x, z, y, r, night, lvs, alpha], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), lvs, ...(alpha ? { alpha: true } : {}), hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }; G.DENS.forEach((d, i) => put(d, i, 0)); G.FLIP_DENS.forEach((d, i) => put(d, 1000 + i, 1)); PLANET_DENS.forEach(([dim, d], i) => put(d, 2000 + i, dim)); /* and whoever's sitting on the nests out in the open country */ let n = 0; for (const P of PLANETS) if (!P.calm) for (const [k, many, u, v, r] of guards(P, [...new Set(PLANET_DENS.filter(q => q[0] === P.dim && q[1][1] > 2 && !G.MOBS[q[1][0]].boss).map(q => q[1][0]))])) put([k, many, P.x + u, v, null, r], 3000 + n++, P.dim); }
   /** Clears one far world of its monsters and moves the next lot in. */
   function settle(T, dim, dens) { for (let i = T.mobs.length; i--;) if (T.mobs[i].dim === dim) T.mobs.splice(i, 1); dens.forEach(([k, n, x, z, y, r], j) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den: 4000 + dim * 20 + j, r, dim, night: false, hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }); }
   /** Somewhere a plant could be growing: dry, fairly flat, out in the open, and clear of the roads and the homesteads. */
@@ -41,7 +42,7 @@ export function makeFoes({ angel = () => null, market = () => null, wild = () =>
   function shoot(T, m, x, y, z, vx, vy, vz, c) { T.bolts ??= []; if (T.bolts.length > 160) return; const b = { i: (T.bid = (T.bid ?? 0) + 1), x, y, z, vx, vy, vz, r: c.r ?? 0.7, dmg: G.MOBS[m.k].dmg * (c.k ?? 1) * (m.el ? 1.3 : 1), end: Date.now() + (c.life ?? 3200), dim: m.dim ?? 0, from: m }; T.bolts.push(b); emit(T, { e: "bolt", i: b.i, x: r1(x), y: r1(y), z: r1(z), vx: r1(vx), vy: r1(vy), vz: r1(vz), c: c.c, r: c.s ?? 0.24, d: b.dim, ...(c.f ? { f: c.f } : {}) }); }
   /** A blow on everybody inside a circle. */
   function slam(T, m, x, z, r, dmg, up) { emit(T, { e: "slam", x: r1(x), y: r1(m.y), z: r1(z), r, d: m.dim ?? 0, c: G.MOBS[m.k].tint[0] }); near(T, { x, z, dim: m.dim }, r + 0.3, p => { if (p.y < m.y + (up ?? 1.6) && p.y > m.y - 3) strike(T, m, p, dmg, { x, z }); }); }
-  function strike(T, m, p, dmg, from = m) { if (calm(p) || T.peace) return "safe"; if (T.chaos?.has("bloodmoon")) dmg *= 1.35; /* a hull between you and the teeth */ if (T.rides?.some(r => VEHICLES[r.k]?.dives && (r.by === p.id || r.with === p.id))) dmg *= 0.35; if (G.MOBS[m.k].boss && steady(T, p)) dmg *= 0.8; const how = hurt(T, p, dmg * (m.el ? 1.3 : 1) * (m.pow ?? 1), null, G.MOBS[m.k].name, false, from); if (how === "parry" && !G.MOBS[m.k].boss) stagger(T, m, 1500); else if (how === "parry") m.poise -= 120; else if (!G.MOBS[m.k].boss && wild() && random() < 0.2 * wild().power(T, p, "cold")) stagger(T, m, 1300); return how; }
+  function strike(T, m, p, dmg, from = m) { if (calm(p) || T.peace || T.rides?.some(r => r.k === "ship" && !r.gone && (r.by === p.id || r.with === p.id))) return "safe"; if (T.chaos?.has("bloodmoon")) dmg *= 1.35; /* a hull between you and the teeth */ if (T.rides?.some(r => VEHICLES[r.k]?.dives && (r.by === p.id || r.with === p.id))) dmg *= 0.35; if (G.MOBS[m.k].boss && steady(T, p)) dmg *= 0.8; const how = hurt(T, p, dmg * (m.el ? 1.3 : 1) * (m.pow ?? 1), null, G.MOBS[m.k].name, false, from); if (how === "parry" && !G.MOBS[m.k].boss) stagger(T, m, 1500); else if (how === "parry") m.poise -= 120; else if (!G.MOBS[m.k].boss && wild() && random() < 0.2 * wild().power(T, p, "cold")) stagger(T, m, 1300); return how; }
   const chill = (T, m, ms) => { stagger(T, m, ms); emit(T, { e: "frozen", i: m.i, ms }); };
   function stagger(T, m, ms) { m.st = 6; m.hit = 0; m.busy = Date.now() + ms; m.poise = G.MOBS[m.k].poise ?? 60; emit(T, { e: "stagger", i: m.i }); }
   function wind(T, m, now, ms, act, ring) { m.st = 5; m.act = act; m.hit = now + ms; m.busy = now + ms + 260; if (ring) emit(T, { e: "warn", x: r1(ring.x), y: r1(m.y), z: r1(ring.z), r: ring.r, ms, d: m.dim ?? 0 }); }

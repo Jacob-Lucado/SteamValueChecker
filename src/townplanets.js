@@ -1,7 +1,7 @@
 // Flights between the island and the planets, what you bring back, and making sure nobody's left floating.
 import { cosmoAt } from "../public/town/bosses.js";
-import { BITS, PAD, PAY, PLANETS, byDim, byId, landing, layout, shipSpot, sizeOf } from "../public/town/planets.js";
-const { hypot, floor } = Math, UP_MS = 4300;
+import { HALF, BITS, PAD, PAY, PLANETS, byDim, byId, landing, layout, shipSpot, sizeOf } from "../public/town/planets.js";
+const { hypot, floor, abs } = Math, UP_MS = 4300;
 
 export function makePlanets({ suited = () => true, send, emit, flip, height, progress, person, addCredits, addXp, leaveRide }) {
   const home = () => [PAD.x - 9, height(PAD.x - 9, PAD.z + 6) + 0.6, PAD.z + 6], book = P => (P.space ??= {}), left = (P, q) => layout(q).bits.length - (P.space?.[q.id]?.length ?? 0);
@@ -25,7 +25,7 @@ export function makePlanets({ suited = () => true, send, emit, flip, height, pro
     },
     tick(T, now) {
       for (const p of T.players.values()) {
-        if (p.fly && now > p.fly.at) arrive(T, p); const P = byDim(p.dim); if (P ? hypot(p.x - P.x, p.z) > sizeOf(P).edge + 12 || p.y < 18 : p.x > 1000) { if (p.dead) continue; if (P) put(T, p, landing(P), 0); else put(T, p, home(), 0); }
+        if (p.fly && now > p.fly.at) arrive(T, p); const P = byDim(p.dim); if (P ? abs(p.x - P.x) > HALF + 60 || p.y < 18 : p.x > 1000) { if (p.dead) continue; if (P) put(T, p, landing(P), 0); else put(T, p, home(), 0); }
       }
     }
   };

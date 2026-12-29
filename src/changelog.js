@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.445", date: "2026-12-29", title: "Hometown: fly anywhere, land anywhere", items: [
+        "**Your ship flies on planets now.** Take off, go where you like, and put it down wherever there's room. It goes where you look, and it won't fly you into a hill. It works over the island too",
+        "**No loading screens in between.** Point the nose at the sky and keep going, and you're in space. Fly straight at a planet and you go down through its clouds, over whichever side you came in on",
+        "**Every planet is miles bigger,** the unnamed ones too: mountains, plains, lakes and islands, up to seventeen times the land. They go all the way round, so fly far enough and you're back where you started",
+        "**Something to look for.** Fourteen things are out there on every planet: crashed haulers, old bones, crystal blooms, a gas station nobody can explain. Look for the light. Nests pay best, and something's guarding them",
+        "**Call your ship** with X on any planet, or from the garage, and it lands next to you. Friends can ride along",
+        "**It has guns.** Things on the ground don't like that",
+        "The small map shows the whole planet you're on, and the sky goes dark as you climb",
+        "Fixed the game freezing up when a hiding game started on a planet",
+    ] },
     { version: "2026.12.444", date: "2026-12-29", title: "Hometown: ships for sale, spacewalks, and a proper sun and moon", items: [
         "**Buy and sell ships.** Sixteen ready-built ones in the showroom, and a market where you can sell your own designs to everybody else for credits, or give them away. You get paid while you're asleep",
         "**Go outside.** Stop your ship, press G and step out on a line. Chip space rocks by hand, or patch your own hull. Mind the air",
@@ -8,7 +18,7 @@ export const CHANGELOG = [
         "**Creatures move properly.** New walks, runs, swings, flinches and falls for about sixty of them, with feet that keep up with the ground",
         "**Sharp buildings.** The towers at Port Meridian and on Colossus have real windows with rooms behind them, and lights that come on at night",
         "**New icons** all over the game",
-        "**Pranks and events work everywhere,** on every planet and out in space. Eight new pranks, and a Worlds page for staff that sends anybody anywhere",
+        "**Pranks and events work everywhere,** on every planet and out in space. Seven new pranks, and a Worlds page for staff that sends anybody anywhere",
         "**The map editor works on every planet** round our sun, with over 230 new things to put down: whole buildings, creatures, ships and plants",
         "The planets in the sky turn smoothly, the whales out in space can be seen as well as heard, and the staff label isn't stuck behind your health any more",
     ] },

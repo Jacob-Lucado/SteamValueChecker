@@ -1,8 +1,9 @@
 // The map editor's side of the server: who may change an island, and keeping what they changed.
 import { blank, change, load } from "../public/town/editdata.js";
+import { carried } from "../public/town/planets.js";
 import { CHEST_DAY, driveOf, isChest } from "../public/town/uses.js";
 export function makeEdit({ send, emit, db, rank, boss, note, towns, global = "", park = () => {}, drive = () => {}, loot = () => {} }) {
-  let base = null; const everywhere = () => (base ??= load((() => { try { return JSON.parse(db.getMeta("townbase") || "null"); } catch { return null; } })())), own = T => (T.edits?.a && Object.getPrototypeOf(T.edits.a) === null ? T.edits : (T.edits = load(T.edits)));
+  let base = null; const everywhere = () => (base ??= load((() => { try { const q = JSON.parse(db.getMeta("townbase") || "null"); /* the planets moved apart when they grew */ if (!db.getMeta("townbasev")) { for (const [k, e] of Object.entries(q?.a ?? {})) if ((e[2] = carried(e[2])) === null) delete q.a[k]; if (q) db.setMeta("townbase", JSON.stringify(q)); db.setMeta("townbasev", "2"); } return q; } catch { return null; } })())), own = T => (T.edits?.a && Object.getPrototypeOf(T.edits.a) === null ? T.edits : (T.edits = load(T.edits)));
   const may = (T, p) => rank(T, p) >= (T.gid === global ? 3 : 2) && !p.bot, wire = E => ({ a: Object.values(E.a), h: Object.keys(E.h) }), some = E => Object.keys(E.a).length + Object.keys(E.h).length > 0;
   const hello = (T, p) => { const B = everywhere(), E = own(T); if (some(B) || some(E)) send(p, { t: "edits", base: wire(B), own: wire(E) }); if (T.propsOut?.size) send(p, { t: "propouts", ids: [...T.propsOut] }); };
   function edit(T, p, d) {

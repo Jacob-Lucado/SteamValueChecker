@@ -14,7 +14,7 @@ const r = (v, n) => Math.round(v * n) / n;
 /** The name of something that came with the island: its kind and its spot. Trees and rocks go by number. */
 export const markOf = (k, x, y, z) => `${k}|${Math.round(x * 4)}|${Math.round(y * 2)}|${Math.round(z * 4)}`;
 /** Somewhere a thing can stay put: the island, or any planet that's always there. The worlds past them come and go. */
-export const okSpot = (x, z) => (x > 900 ? Boolean(planetAt(x)) && !planetAt(x).wild && Math.abs(z) < 1500 : Math.abs(x) <= 900 && Math.abs(z) <= 900);
+export const okSpot = (x, z) => (x > 900 ? Boolean(planetAt(x)) && !planetAt(x).wild && Math.abs(z) < 1995 : Math.abs(x) <= 900 && Math.abs(z) <= 900);
 /** One added thing, tidied up: [id, model, x, y, z, turn in degrees, size, color or null]. Gives null if it's no good. */
 export function clean(e) {
   if (!Array.isArray(e) || typeof e[0] !== "string" || !/^[a-z0-9]{4,12}$/.test(e[0]) || !okModel(e[1])) return null; const n = e.slice(2, 7).map(Number); if (!n.every(Number.isFinite) || !okSpot(n[0], n[2]) || n[1] < -60 || n[1] > 600) return null; const big = assetOf(e[1]) ? 140 : 12;

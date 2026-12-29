@@ -10,7 +10,9 @@ export const fbm = (x, z, s) => noise(x, z, s) * 0.52 + noise(x * 2.1, z * 2.1, 
 export const rng = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 export const R = 480, EDGE = 440, LEVEL = 40, STEP = 3, CORE = 176; // CORE: the part in the middle where people have built things
-/** Most of them are the same size. Hush is a good deal bigger. R: to the rim, edge: as far as you can walk, step: how fine the ground is, n: points along one side. */
+/** Every planet is a square of open country that joins up with itself: fly off one side and you come in on the other. HALF: from the middle to the seam. FINE: how fine the ground is out there. */
+export const HALF = 2000, ROUND = HALF * 2, FINE = 10, SKY = 860;
+/** The middle of each, where the towns and the monsters are. Hush is a good deal bigger. R: to the end of the middle, edge: how far things are spread, step: how fine the ground is, n: points along one side. */
 export const sizeOf = P => P.size_ ??= { R: P.R ?? R, edge: P.EDGE ?? EDGE, step: P.step ?? STEP, n: (P.R ?? R) * 2 / (P.step ?? STEP) + 1 };
 /** Where the rocket stands on the island: a short walk out of the plaza, on the way to Golden Acres. */
 export const PAD = { x: -96, z: 82 };
@@ -36,12 +38,14 @@ export const PLANETS = [
     shape(u, v) { const n = fbm(u * 0.011, v * 0.011, 131); return (n - 0.45) * 30 + sin(u * 0.05) * cos(v * 0.043) * 2.2 + (fbm(u * 0.06, v * 0.06, 137) - 0.5) * 1.6; } }
 ];
 PLANETS.push(...MORE({ fbm, ease, mix, craters }), ...BIG({ fbm, peaks: (...a) => peaks(...a) }), ...WIDE({ fbm, peaks: (...a) => peaks(...a) }));
+// Where each one is. The ones with the most built on them come first, where the numbers are smallest and the drawing's sharpest.
+["port", "titan", "hush", "quar", "saur", "aerie", "iron", "first", "dune", "deep", "pebble", "cinder", "glimmer", "spore", "scrap", "sugar", "sol"].forEach((id, i) => { const P = PLANETS.find(q => q.id === id); P.was = P.x; P.x = 5000 + i * 4200; });
 // ---------- worlds nobody's named yet: they borrow a place while somebody's on them ----------
-export const FAR = 10, PLOTS = 24, FAR_X = 4800, GAP = 1100, X_MAX = 53200, wildDim = d => d >= FAR && d < FAR + PLOTS; const FAR_END = FAR_X + PLOTS * GAP - GAP / 2, plots = Array(PLOTS).fill(null);
+export const FAR = 10, PLOTS = 12, FAR_X = 76400, GAP = 4200, X_MAX = 124800, wildDim = d => d >= FAR && d < FAR + PLOTS; const FAR_END = FAR_X + PLOTS * GAP - GAP / 2, plots = Array(PLOTS).fill(null);
 /** Puts a world in one of the far plots, and clears out whatever was there. */
-export function setWorld(n, P) { const was = plots[n]; if (was) { tables.delete(was.id); cache.delete(was.id); } plots[n] = P ? { ...P, dim: FAR + n, x: FAR_X + n * GAP } : null; if (P?.plants) { const has = new Set(layout(plots[n]).items.map(o => o[0])); plots[n].plants = Object.fromEntries(Object.entries(P.plants).filter(([k]) => has.has(k))); } return plots[n]; }
+export function setWorld(n, P) { const was = plots[n]; if (was) { tables.delete(was.id); wide.delete(was.id); cache.delete(was.id); } plots[n] = P ? { ...P, dim: FAR + n, x: FAR_X + n * GAP } : null; if (P?.plants) { const has = new Set(layout(plots[n]).items.map(o => o[0])); plots[n].plants = Object.fromEntries(Object.entries(P.plants).filter(([k]) => has.has(k))); } return plots[n]; }
 export const worldIn = n => plots[n] ?? null;
-export const byId = id => PLANETS.find(p => p.id === id) ?? plots.find(p => p?.id === id), byDim = d => (wildDim(d) ? plots[d - FAR] ?? undefined : PLANETS.find(p => p.dim === d)), planetAt = x => (x > 1000 ? (x >= FAR_X - GAP / 2 && x < FAR_END ? plots[Math.round((x - FAR_X) / GAP)] ?? null : PLANETS.find(p => abs(x - p.x) < (p.R ?? R) + 60) ?? null) : null);
+export const byId = id => PLANETS.find(p => p.id === id) ?? plots.find(p => p?.id === id), byDim = d => (wildDim(d) ? plots[d - FAR] ?? undefined : PLANETS.find(p => p.dim === d)), planetAt = x => (x > 1000 ? (x >= FAR_X - GAP / 2 && x < FAR_END ? plots[Math.round((x - FAR_X) / GAP)] ?? null : PLANETS.find(p => abs(x - p.x) < HALF + 90) ?? null) : null);
 /** Mountain ranges, with a lot of flat country between them. */
 export const peaks = (u, v, s, tall = 96) => { const on = ease(0.5, 0.7, noise(u * 0.0042, v * 0.0042, s) * 0.7 + noise(u * 0.011, v * 0.011, s + 3) * 0.3); if (on <= 0) return 0; const r = 1 - abs(noise(u * 0.009, v * 0.009, s + 5) * 1.3 + noise(u * 0.024, v * 0.024, s + 6) * 0.7 - 1); return on * (r ** 2.4 * tall + noise(u * 0.05, v * 0.05, s + 8) * 9 + noise(u * 0.11, v * 0.11, s + 9) * 3); };
 /** The land before anybody's flattened a spot to park on. far: how much taller the mountains get, out past where you can walk. */
@@ -54,10 +58,30 @@ const corner = (P, k) => {
     for (const [a, b] of LOTS[P.id] ?? []) { const q = max(abs(u - a), abs(v - b)); if (q < 26) y = mix(y, lotY(P, a, b), ease(26, 13.5, q)); }
     if (P.sea) y = mix(y, (P.floor ?? P.sea - 15) - fbm(u * 0.02, v * 0.02, 7) * 5, ease(R - 150, R - 46, d)); return max(y, 20);
 };
-const tables = new Map();
+const tables = new Map(), wide = new Map();
+// ----- the open country round the outside -----
+/** The land there before it's joined up with itself. */
+const open_ = (P, u, v) => { const { R } = sizeOf(P), d = hypot(u, v), q = max(abs(u), abs(v)), w = ease(R, R + 320, q); let y = w < 1 ? raw(P, u, v) : 0; if (w > 0) y = mix(y, 44 + (raw(P, u * 0.4 + 900, v * 0.4, 1.7) - 44) * (1.5 + ease(900, 2400, d) * 0.9), w); if (P.sea && d > R * 0.8) y = P.sea - 16 + max(0, y - P.sea) * ease(R + 200, R + 700, d) * 0.9; return y; };
+/** The same land with both seams blended, so there's no edge to it. */
+const joined = (P, u, v) => { const a = ease(HALF - 400, HALF, abs(u)) / 2, b = ease(HALF - 400, HALF, abs(v)) / 2, U = u - Math.sign(u) * ROUND, V = v - Math.sign(v) * ROUND, row = v_ => (a ? mix(open_(P, u, v_), open_(P, U, v_), a) : open_(P, u, v_)); return b ? mix(row(v), row(V), b) : row(v); };
+/** The places worth flying out to: [across, up, how high, which]. The ground's been leveled round each so there's somewhere to put a ship down. */
+export const spots = P => P.spots_ ??= (() => { const r = rng((P.seed ?? P.dim * 7919) * 13 + 77), out = [], { R } = sizeOf(P), wet = P.sea ? P.sea + 2.5 : P.lava ? P.lava + 3 : 26; for (let i = 0; i < 14; i++) for (let t = 0; t < 60; t++) { const u = (r() - 0.5) * 3700, v = (r() - 0.5) * 3700; if (max(abs(u), abs(v)) < R + 90 || out.some(q => hypot(q[0] - u, q[1] - v) < 420 - t * 4)) continue; const y = joined(P, u, v); if (y < wet) continue; out.push([Math.round(u), Math.round(v), y, out.length]); break; } return out; })();
+const outer = (P, i, j) => { const { R } = sizeOf(P), u = i * FINE - HALF, v = j * FINE - HALF; if (abs(u) <= R && abs(v) <= R) return planetHeight(P.x + u, v); let y = joined(P, u, v); for (const s of spots(P)) { const d = hypot(s[0] - u, s[1] - v); if (d < 48) y = mix(y, s[2], ease(48, 24, d)); } return max(y, 20); }, NN = ROUND / FINE;
+/** One corner of the big grid, counted from the bottom left. It goes round and round. */
+export const wideAt = (P, i, j) => { let H = wide.get(P.id); if (!H) wide.set(P.id, H = new Float32Array(NN * NN)); i = ((i % NN) + NN) % NN; j = ((j % NN) + NN) % NN; const k = j * NN + i; return H[k] || (H[k] = outer(P, i, j)); };
+/** Everything used to sit closer together. Turns a spot saved back then into where the same bit of ground is now, or null if it was on a world that only borrowed its place. */
+export const carried = x => { if (!(x > 1000 && x < 53300)) return x; const P = PLANETS.find(p => abs(x - p.was) < sizeOf(p).R + 60); return P ? x - P.was + P.x : null; };
+/** All of it at once, for the graphics card. */
+export const wideTable = P => { wideAt(P, 0, 0); return wide.get(P.id); };
+/** Brings a spot that's gone over the seam back in on the other side. */
+export const around_ = v => (v >= HALF ? v - ROUND : v < -HALF ? v + ROUND : v);
+export const seam = (x, z) => { const P = planetAt(x); return P ? [P.x + around_(x - P.x), around_(z)] : [x, z]; };
+/** The short way from one spot to another, over the seam if that's quicker. */
+export const shortWay = (P, dx, dz) => (P ? [around_(dx), around_(dz)] : [dx, dz]);
 /** The height of the ground on a planet: the same two triangles a tile is drawn with. */
 export function planetHeight(x, z) {
-  const P = planetAt(x); if (!P) return -20; let H = tables.get(P.id); if (!H) tables.set(P.id, H = new Float32Array(sizeOf(P).n ** 2)); /* nothing is ever as low as 0, so 0 means not yet */ const { R, step: STEP, n: N } = sizeOf(P), u = min(N - 1.001, max(0, (x - P.x + R) / STEP)), v = min(N - 1.001, max(0, (z + R) / STEP)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * N + i;
+  const P = planetAt(x); if (!P) return -20; { const { R } = sizeOf(P), u = x - P.x; if (abs(u) > R || abs(z) > R) { const a = (u + HALF) / FINE, b = (z + HALF) / FINE, i = floor(a), j = floor(b), f = a - i, g = b - j, p = wideAt(P, i + 1, j), q = wideAt(P, i, j + 1); if (f + g <= 1) { const o = wideAt(P, i, j); return o + (p - o) * f + (q - o) * g; } const o = wideAt(P, i + 1, j + 1); return o + (q - o) * (1 - f) + (p - o) * (1 - g); } }
+  let H = tables.get(P.id); if (!H) tables.set(P.id, H = new Float32Array(sizeOf(P).n ** 2)); /* nothing is ever as low as 0, so 0 means not yet */ const { R, step: STEP, n: N } = sizeOf(P), u = min(N - 1.001, max(0, (x - P.x + R) / STEP)), v = min(N - 1.001, max(0, (z + R) / STEP)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * N + i;
   const p = H[k + 1] || (H[k + 1] = corner(P, k + 1)), q = H[k + N] || (H[k + N] = corner(P, k + N)); if (a + b <= 1) { const o = H[k] || (H[k] = corner(P, k)); return o + (p - o) * a + (q - o) * b; }
   const o = H[k + N + 1] || (H[k + N + 1] = corner(P, k + N + 1)); return o + (q - o) * (1 - a) + (p - o) * (1 - b);
 }
@@ -100,7 +124,7 @@ export function clearOff(id, i, on) { const k = `${id}:${i}`; on ? cleared.add(k
 /** What stops you there, for whoever keeps the walls. */
 export function solids(P, add) {
   layout(P).items.forEach(([k, x, y, z, s], i) => { const [, , , , wide, tall] = (P.flora ?? FLORA[P.id])[k]; if (!wide) return; const key = `${P.id}:${i}`; if (cleared.has(key)) return; const w = wide * s * 0.82, o = { t: 0, x0: x - w, x1: x + w, z0: z - w, z1: z + w, y0: y - 1, y1: y + tall * s }; add(o); if (!P.wild) wallOf.set(key, o); });
-  for (const [x, y, z, w] of caps(P)) add({ t: 0, x0: x - w * 0.72, x1: x + w * 0.72, z0: z - w * 0.72, z1: z + w * 0.72, y0: y - 0.7, y1: y }); const [a, b, c] = shipSpot(P), k = P.wild ? 2.1 : 1.1; add({ t: 0, x0: a - k, x1: a + k, z0: c - k, z1: c + k, y0: b, y1: b + (P.wild ? 2.8 : 12) }); if (!P.wild) { const [u, v, w] = berth(P); add({ t: 0, x0: u - 2.1, x1: u + 2.1, z0: w - 2.1, z1: w + 2.1, y0: v, y1: v + 2.8 }); } add({ t: 0, x0: a - 4.4, x1: a + 4.4, z0: c - 4.4, z1: c + 4.4, y0: b - 1, y1: b + 0.22 });
+  for (const [x, y, z, w] of caps(P)) add({ t: 0, x0: x - w * 0.72, x1: x + w * 0.72, z0: z - w * 0.72, z1: z + w * 0.72, y0: y - 0.7, y1: y }); const [a, b, c] = shipSpot(P), k = 1.1; if (!P.wild) add({ t: 0, x0: a - k, x1: a + k, z0: c - k, z1: c + k, y0: b, y1: b + 12 }); add({ t: 0, x0: a - 4.4, x1: a + 4.4, z0: c - 4.4, z1: c + 4.4, y0: b - 1, y1: b + 0.22 });
 }
 /** Pay for each thing you bring back, and for finding all twelve. */
 export const PAY = { bit: 15, all: 250 }, BITS = { pebble: "Moon pearl", cinder: "Dragon egg", glimmer: "Singing shard", spore: "Glow spore", ...MORE_BITS };

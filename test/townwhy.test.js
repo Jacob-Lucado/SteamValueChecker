@@ -16,7 +16,7 @@ const spot = (P, [x, z]) => [x, planetHeight(x, z), z];
 
 test("every planet round our sun has one thing to do, and doing it enough gives you something for good", () => {
   const { p, T, why, out, at, go, last, P } = rig(); assert.deepEqual(Object.keys(WHY).sort(), PLANETS.filter(q => !q.calm).map(q => q.id).sort());
-  { const [x, , z] = [1700, 0, 20]; at("pebble", spot(null, [x + 30, z])); go({ do: "leap", d: 30, x, z }); assert.ok(why.has(T, p, "pebble")); go({ do: "leap", d: 200, x, z }); assert.equal(T.why.leap[1], 30, "a jump further than you went doesn't count"); }
+  { const [x, , z] = [47000, 0, 20]; at("pebble", spot(null, [x + 30, z])); go({ do: "leap", d: 30, x, z }); assert.ok(why.has(T, p, "pebble")); go({ do: "leap", d: 200, x, z }); assert.equal(T.why.leap[1], 30, "a jump further than you went doesn't count"); }
   for (let i = 0; i < 3; i++) { at("cinder", nests()[i % nests().length]); go({ do: "egg", i: i % nests().length }); assert.ok(p.egg); at("cinder", spot(null, guideAt(byId("cinder")))); go({ do: "hatch" }); } assert.equal(out.dragon, 1); assert.ok(why.has(T, p, "cinder"));
   for (let k = 0; k < 3; k++) { at("glimmer", stones()[0]); go({ do: "song" }); for (const i of last("song")) { at("glimmer", stones()[i + 1]); go({ do: "note", i }); } } assert.ok(why.has(T, p, "glimmer")); at("glimmer", stones()[0]); go({ do: "song" }); const bad = (last("song")[0] + 1) % 5; at("glimmer", stones()[bad + 1]); go({ do: "note", i: bad }); assert.equal(p.song.seq, null, "a wrong note ends it");
   at("spore", [33800, 45, 0]); go({ do: "chain", n: 4 }); assert.ok(!why.has(T, p, "spore")); go({ do: "chain", n: 8 }); assert.ok(why.has(T, p, "spore"));
