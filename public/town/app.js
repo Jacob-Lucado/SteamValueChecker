@@ -23,6 +23,7 @@ import { makeNightmare } from "./nightmare.js";
 import { makeHush, makeSunside } from "./hush.js";
 import { makeWhyPlay } from "./whyplay.js";
 import { makeHeavens } from "./heavens.js";
+import { setClock } from "./galaxy.js";
 import { makeTownies } from "./townies.js";
 import { flop, gaze } from "./flop.js";
 import { makePranks } from "./pranks.js";
@@ -115,7 +116,7 @@ function play(info) {
 
 // ---------- the game ----------
 function start(ws, H, info, D) {
-  const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); }, phone = matchMedia("(pointer: coarse)").matches, skew = H.now - Date.now(), real = () => Date.now() + skew;
+  const send = m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); }, phone = matchMedia("(pointer: coarse)").matches, skew = H.now - Date.now(), real = () => Date.now() + skew; setClock(real);
   const S = { guide: H.guide ?? [], places: H.got.places, caves: H.got.caves ?? [], cards: H.got.cards, stars: H.got.stars, critters: H.got.critters, stats: H.quests.stats, done: H.quests.done, credits: H.credits, owned: new Set(H.owned), bag: H.bag, myPlot: H.myPlot, homes2: [null, null], fishBag: H.fishing.bag, journal: H.fishing.journal, basket: H.garden.basket, block: 6, seed: null, hp: H.me.hp ?? 100, sh: H.me.sh ?? 0, plots: new Map() }; let look = { ...DEFAULT_LOOK, ...H.me.look };
   const opts = loadOpts(phone), save = () => store.set("opts", opts), ctl = makeControls(opts, save);
   const canvas = $("canvas", { class: "view" }), wrap = $("div", { class: "game" + (phone ? " touch" : "") }, canvas); app.replaceChildren(wrap);

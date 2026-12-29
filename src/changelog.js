@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.434", date: "2026-12-28", title: "Hometown: a sky that moves, and menus that stay put", items: [
+        "**The planets go round the sun now,** in space and in the sky over the island. The close ones move faster, they pass each other, and they get bigger as they come near. Each one turns, and the sun lights the side that faces it",
+        "**You can tell them apart.** Glimmer's cracked crystal, Sugarfall's striped like candy, Sporeholm's covered in giant caps, Rustbucket's all patched metal, and Hush still has a few lights on",
+        "**Fixed:** menus jumping back to the top on their own. The staff window was the worst for it. Every menu keeps its place now, and an open dropdown or a half-typed box is left alone"
+    ] },
     { version: "2026.12.433", date: "2026-12-28", title: "Hometown: a horror planet, the sun, and a reason to go anywhere", items: [
         "**Hush,** a horror planet four times the size of the others: a dead city, a graveyard, a ward you can walk through, a fair that never packed up, a black swamp and a house at the far end with somebody very tall in it. Something different goes wrong every couple of minutes, and there are seven of them",
         "**You can land on the sun.** You need a sunsuit first. It comes in three pieces, from Glimmer, Dragonfall and Rustbucket",
