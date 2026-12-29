@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.438", date: "2026-12-29", title: "Hometown: houses put right", items: [
+        "**You can see the stairs from upstairs now.** A white sheet was lying across the stairwell in every house, and it flickered through the floorboards. The town hall, the hat shop and the game room had floors fighting over the same spot too",
+        "The chimney in the houses stands on the floor next to the stairs instead of hanging over them",
+        "**The coliseum's cut from sandstone,** like everything else out in the desert",
+        "Home plots on Sugarfall moved to open ground. All six had giant food on them",
+        "The speedway grandstand faces the track and is off somebody's lawn, and the Maple mailboxes aren't inside the lamp posts",
+        "**Sandworms push up real sand** on their way to you",
+    ] },
     { version: "2026.12.437", date: "2026-12-29", title: "Hometown: a full sweep of the planets", items: [
         "**The game starts faster.** Planets are only worked out when you get close to one, instead of all thirteen while the game loads",
         "**The ground's always there when you land.** On slower computers a planet could show up before its ground did",

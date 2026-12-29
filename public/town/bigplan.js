@@ -71,7 +71,7 @@ export const PORT_ = {
   S: [["yard", -58, 40, "Stroud's Shipyard", "Build one piece by piece, or buy one off the lot"], ["trade", 58, 40, "The Exchange", "Whatever's in your hold, somebody here wants it"], ["ups", -58, -30, "Overclock", "Engines, shields, guns. Louder, better, faster"], ["map", 58, -30, "Star Charts", "Pick a star, any star"], ["food", 22, -58, "Noodle Nova", "Open since before the port was"], ["gear", -22, -58, "Last Chance Outfitters", "What you forgot to bring"], ["heal", -90, 27, "Medbay", "Patches you up while you wait"], ["jobs", 90, 27, "The Board", "Somebody always needs something moved"]]
 };
 /** Rows of homes for whoever wants to live out here. Every quiet planet has some: [x, z]. */
-export const LOTS = { pebble: [[-64, 62], [64, 62], [-92, 24], [92, 24], [-60, -24], [62, -26]], glimmer: [[-64, 62], [64, 62], [-92, 24], [92, 24], [-60, -24], [62, -26]], spore: [[-64, 62], [64, 62], [-92, 24], [92, 24], [-60, -24], [62, -26]], sugar: [[-64, 62], [64, 62], [-92, 24], [92, 24], [-60, -24], [62, -26]], port: [[-190, 130], [-150, 130], [-110, 130], [110, 130], [150, 130], [190, 130], [-190, 180], [-150, 180], [150, 180], [190, 180]] };
+export const LOTS = { pebble: [[-64, 62], [64, 62], [-92, 24], [92, 24], [-60, -24], [62, -26]], glimmer: [[-64, 62], [64, 62], [-92, 24], [92, 24], [-60, -24], [62, -26]], spore: [[-64, 62], [64, 62], [-92, 24], [92, 24], [-60, -24], [62, -26]], sugar: [[-110, 166], [112, 110], [-158, -56], [70, 164], [-80, -158], [148, -118]], port: [[-190, 130], [-150, 130], [-110, 130], [110, 130], [150, 130], [190, 130], [-190, 180], [-150, 180], [150, 180], [190, 180]] };
 
 /** The planets themselves, for planets.js. */
 export const BIG = ({ fbm, peaks }) => [

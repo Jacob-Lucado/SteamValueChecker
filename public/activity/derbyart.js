@@ -23,7 +23,7 @@ export const loadSet = name => keep("set:" + name, async () => {
   });
 });
 export const geo = (id, glass = 0) => geos[id]?.[glass] ?? null;
-export const addGeo = (id, g) => { geos[id] = [g, null]; };
+export const addGeo = (id, g, glass = null) => { geos[id] = [g, glass]; };
 const picture = (u, srgb, repeat = true) => keep("pic:" + u, async () => {
   const b = await createImageBitmap(await grab(u, "blob"), { colorSpaceConversion: "none", premultiplyAlpha: "none" }), t = new T.Texture(b); t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
 });
