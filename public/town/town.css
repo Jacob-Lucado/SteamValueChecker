@@ -206,3 +206,6 @@ kbd.pk { background: var(--ink); color: #fff; border-radius: 999px; min-width: 2
 .boss.two .over { margin-bottom: 4px; }
 .boss.two .over u { background: linear-gradient(#fff3b0, #e0a020); }
 .flashy { position: absolute; inset: 0; background: #fff8e0; pointer-events: none; opacity: 0; z-index: 4; }
+
+/* who's in range of the gun you're standing at */
+.gmark { position: absolute; z-index: 6; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 1px; padding: 5px 12px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .5); background: rgba(16, 24, 58, .62); color: #fff; font-size: 13px; line-height: 1.15; white-space: nowrap; pointer-events: none; } .gmark[hidden] { display: none; } .gmark b { font: 400 16px var(--display); } .gmark.on { border-color: #ff9a3a; background: rgba(150, 48, 10, .78); }

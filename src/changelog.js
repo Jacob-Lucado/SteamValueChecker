@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.439", date: "2026-12-29", title: "Hometown: you can bring a giant down", items: [
+        "**There are guns in the streets of Colossus.** Stand at one, look at a giant and fire. Enough hits and it topples over, takes a few buildings with it and lies there for a minute and a half. Hits to the head count double",
+        "Giants throw chunks of office block at whoever's shooting. When you see the red ring, move. The more people there are, the more it takes, and everybody who helped gets paid",
+        "Two new badges: The bigger they are, and The harder they fall",
+        "**Game Junkies pages show your planets.** Finish one and it lights up on your page. Giants, planet bosses and finished planets show up in the feed too, and in the bot's /town",
+        "**Better on phones:** what a planet's for tucks itself away until you tap it, the spaceport menus keep their close button when you hold your phone sideways, and buttons don't sit on top of each other",
+        "No more grass growing through the streets on Colossus",
+    ] },
     { version: "2026.12.438", date: "2026-12-29", title: "Hometown: houses put right", items: [
         "**You can see the stairs from upstairs now.** A white sheet was lying across the stairwell in every house, and it flickered through the floorboards. The town hall, the hat shop and the game room had floors fighting over the same spot too",
         "The chimney in the houses stands on the floor next to the stairs instead of hanging over them",

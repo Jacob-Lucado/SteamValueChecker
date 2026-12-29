@@ -56,3 +56,12 @@
 @media (max-width: 1080px) { .yard { grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .yinfo { grid-column: 1 / -1; max-height: 30vh; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); } .yshelf { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .panel.shipyard .pbody { padding: 9px; overflow-y: auto; display: block; } .yard { display: flex; flex-direction: column; height: auto; gap: 10px; } .ymid { order: -1; } .yst { flex: none; height: 46vh; min-height: 230px; } .yshelf { display: flex; overflow-x: auto; overflow-y: hidden; flex: none; padding-bottom: 8px; } .ypc { flex: 0 0 124px; } .ytabs { flex-wrap: nowrap; overflow-x: auto; } .ytabs button { white-space: nowrap; } .yinfo { max-height: none; overflow: visible; } .ytools button { min-width: 0; flex: 1 1 52px; } }
 @media (max-height: 520px) and (min-width: 721px) { .yard { grid-template-columns: 190px minmax(0, 1fr) 220px; grid-template-rows: minmax(0, 1fr); } .yinfo { grid-column: auto; max-height: none; grid-template-columns: 1fr; } .yshelf { grid-template-columns: 1fr; } .ytools span { display: none; } .ytools button { min-width: 40px; } .panel.shipyard .pbody { padding: 8px; } }
+
+/* phones: what the planet's for tucks itself away, menus keep their close button, and nothing sits on anything else */
+@media (max-width: 820px), (max-height: 470px) {
+  .cfield.why { pointer-events: auto; cursor: pointer; } .cfield.why:not(.open) :is(p) { display: none; } .cfield.why.open :is(p) { display: block; }
+}
+@media (max-width: 820px) { .cfield.why { top: 234px; } .cfield.why:not(.open) { width: 168px; } }
+@media (max-height: 470px) { .cfield.why { top: 164px; } .panel > header { flex-wrap: nowrap; } .panel > header > :is(h1, h2, h3, b) { flex: none; max-width: 30%; } .panel > header .tabs { flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; } .panel > header .tabs button { flex: none; } .panel > header .x { flex: none; } }
+@media (max-width: 760px) and (orientation: portrait) { .touch .prompt { top: 50%; bottom: auto; max-width: 92vw; } .touch .breath { bottom: auto; top: 146px; } }
+.fcount, .fcount * { white-space: nowrap; }

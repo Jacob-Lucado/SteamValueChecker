@@ -9,14 +9,14 @@ import { boxesNear } from "../public/town/solid.js";
 const { min, max, hypot, floor, random, sin, cos } = Math; void starOf;
 const HUSH = 7, SOL = 40, own = (o, k) => Object.hasOwn(o, k);
 
-export function makeWhy({ send, emit, person, give, addCredits, addXp, progress, hurt, spawn, tell, dragon, cosmos, feed }) {
+export function makeWhy({ did = () => {}, send, emit, person, give, addCredits, addXp, progress, hurt, spawn, tell, dragon, cosmos, feed }) {
   const book = P => { const w = P.why ??= {}; w.n ??= {}; w.perk ??= {}; w.suit ??= {}; return w; }, mine = (T, p) => book(person(T, p.id)), say = (p, text) => send(p, { t: "toast", text }), pay = (T, p, n) => send(p, { t: "paid", credits: addCredits(p.id, n) });
   const has = (T, p, k) => Boolean(p && !p.bot && person(T, p.id).why?.perk?.[k]);
   const view = (T, p, more = {}) => { const w = mine(T, p); send(p, { t: "why", n: w.n, perk: w.perk, suit: w.suit, all: Boolean(w.all), scrap: w.scrap ?? 0, bites: w.bites ?? [], deep: w.deep ?? [], titan: w.titan ?? [], best: T.why?.leap ?? null, gifts: w.g ?? {}, ...more }); };
   /** One more done. When that's enough, the planet's thing is yours, and maybe a piece of the suit. */
   function done(T, p, id, n = 1, xp = 40) {
     const w = mine(T, p), W = WHY[id], was = w.n[id] ?? 0; w.n[id] = was + n; T.dirty = true; addXp(T, p, xp); progress(T, p, `why_${id}`); let won = null, piece = null; if (SUIT[id] && !w.suit[SUIT[id][0]]) { w.suit[SUIT[id][0]] = 1; piece = id; if (suited(w)) progress(T, p, "sunsuit"); }
-    if (!w.perk[id] && w.n[id] >= W.goal) { w.perk[id] = 1; won = id; pay(T, p, 200); addXp(T, p, 200); progress(T, p, "perks", Object.keys(w.perk).length, true); emit(T, { e: "say", text: `${p.name} finished ${W.title.toLowerCase()} on ${byId(id).name}` }); if (id === "cinder") dragon(T, p); } view(T, p, { did: id, won, piece });
+    if (!w.perk[id] && w.n[id] >= W.goal) { w.perk[id] = 1; won = id; did(p, "planet", id, byId(id).name, { perk: W.perk }); pay(T, p, 200); addXp(T, p, 200); progress(T, p, "perks", Object.keys(w.perk).length, true); emit(T, { e: "say", text: `${p.name} finished ${W.title.toLowerCase()} on ${byId(id).name}` }); if (id === "cinder") dragon(T, p); } view(T, p, { did: id, won, piece });
   }
   const near = (p, q, r) => hypot(p.x - q[0], p.z - q[2]) < r && Math.abs(p.y - q[1]) < 9, wait = (p, k, ms) => { const L = p.whyT ??= new Map(), now = Date.now(); if ((L.get(k) ?? 0) > now) return true; L.set(k, now + ms); return false; };
   const roofed = p => boxesNear(p.x, p.z, 0.3).some(o => o.t === 0 && o.y0 > p.y + 1.6 && o.y0 < p.y + 26);

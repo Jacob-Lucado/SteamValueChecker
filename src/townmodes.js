@@ -1,5 +1,7 @@
 // What people do together in Hometown: storm runs with stand-in players, races, island levels, daily goals, courier
 // jobs, events for the whole island, and furniture for homesteads. town.js runs the room and calls in here.
+import { PLANETS } from "../public/town/planets.js";
+import { WHY } from "../public/town/purpose.js";
 import { setKits } from "../public/town/kits.js";
 import * as K from "../public/town/homekit.js";
 import { across, spotOn, along, shipFor, SKY } from "../public/town/skylist.js";
@@ -250,7 +252,10 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
     }
     const boards = (T, p) => { const top = s => Object.entries(T.people).filter(([, P]) => P.stats?.[s] > 0).sort((a, b) => b[1].stats[s] - a[1].stats[s]).slice(0, 10).map(([id, P]) => [id, P.name ?? T.players.get(id)?.name ?? "Somebody", P.stats[s]]), P = person(T, p.id); return { races: Object.fromEntries(Object.keys(W.RACES).map(k => [k, (T.boards?.[k] ?? []).slice(0, 10)])), best: P.best ?? {}, medals: P.medals ?? {}, runs: top("runwins"), kills: top("runkills") }; };
     /** How somebody's doing across every island. */
-    function cardOf(uid) { const x = levelRow(uid), f = fame(uid), l = W.levelOf(x.x); if (!x.x && !f.runs && !f.races) return null; return { level: l.l, rank: W.rankOf(l.l), have: l.have, need: l.need, runs: f.runs ?? 0, wins: f.wins ?? 0, kills: f.kills ?? 0, best: f.best ?? null, races: f.races ?? 0, medals: Object.entries(f.medals ?? {}).map(([k, m]) => ({ race: W.RACES[k]?.name ?? k, m, time: f.times?.[k] ? W.clock(f.times[k]) : null })) }; }
+    /** Something worth telling people about: a giant brought down, a planet's boss beaten, or a planet finished. It goes on their card, their page and their stream. */
+    function did(p, what, id, name, more = {}) { let n = 1; fame(p.id, f => { if (what === "giant") n = f.giants = (f.giants ?? 0) + 1; else if (what === "planet") { if (!(f.planets ??= []).includes(id)) f.planets.push(id); n = f.planets.length; } else n = (f.bosses ??= {})[id] = (f.bosses[id] ?? 0) + 1; }); feat(p, `${what}_${id}`, { what, name, n, ...more }); }
+    const stamps = f => PLANETS.filter(P => WHY[P.id]).map(P => ({ name: P.name, c: [P.ground[0], P.ground[1] ?? P.ground[0]], done: (f.planets ?? []).includes(P.id) }));
+    function cardOf(uid) { const x = levelRow(uid), f = fame(uid), l = W.levelOf(x.x); if (!x.x && !f.runs && !f.races) return null; return { level: l.l, rank: W.rankOf(l.l), have: l.have, need: l.need, runs: f.runs ?? 0, wins: f.wins ?? 0, kills: f.kills ?? 0, best: f.best ?? null, races: f.races ?? 0, giants: f.giants ?? 0, bosses: Object.keys(f.bosses ?? {}).length, planets: f.planets?.length ? stamps(f) : [], medals: Object.entries(f.medals ?? {}).map(([k, m]) => ({ race: W.RACES[k]?.name ?? k, m, time: f.times?.[k] ? W.clock(f.times[k]) : null })) }; }
     /** What somebody's in the middle of, for their stream. */
     function liveOf(T, p) {
         const now = Date.now(), R = T.run, q = p.heat?.who.get(p.id), c = cardOf(p.id), out = { level: p.xp?.l ?? 1, rank: W.rankOf(p.xp?.l ?? 1), have: c?.have ?? 0, need: c?.need ?? 100, wins: c?.wins ?? 0, place: placeAt(p.x, p.z)?.name ?? "The wild", hp: Math.ceil(p.hp), sh: Math.ceil(p.sh) };
@@ -260,7 +265,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
         return out;
     }
     return {
-        cardOf, liveOf, heard, counted, addXp, beaten, take, joined, boards,
+        did, cardOf, liveOf, heard, counted, addXp, beaten, take, joined, boards,
         tick(T, now, dt) { runStep(T, now, dt); if (T.beat % 6 === 0) { eventStep(T, now); for (const p of T.players.values()) jobStep(T, p, now); if (T.heats) { T.heats = T.heats.filter(H => { if (now - H.at > 8 * 60_000) for (const q of [...H.who.values()]) quitRace(T, q.p); return H.who.size > 0 || now < H.at; }); if (T.heat && !T.heats.includes(T.heat)) T.heat = null; } } },
         bots: T => (T.run ? [...T.run.bots.values()] : []), bot: (T, id) => T.run?.bots.get(id) ?? null,
         inRun: (a, b) => Boolean(a.run && b.run && !a.out && !b.out && a.team !== b.team), left(T, p) { quitRun(T, p); quitRace(T, p); },
