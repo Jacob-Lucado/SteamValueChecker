@@ -8,13 +8,14 @@ import { makeEdit } from "./townedit.js";
 import { makeArena } from "./townarena.js";
 import { ARENA } from "../public/town/arenadata.js";
 import { makeYellow } from "./townyellow.js";
+import { makeGiants } from "./towngiants.js";
 import { makePlanets } from "./townplanets.js";
 import { REALMS, clues, due, latest, spotAcross, spotOn, whereIs } from "./towncoin.js";
 import { makeWhy } from "./townwhy.js";
 import { raise } from "../public/town/solid.js";
 import { setKits } from "../public/town/kits.js";
 import { makeAngel } from "./townangel.js";
-import { X_MAX } from "../public/town/planets.js";
+import { PLANETS, X_MAX, planetAt } from "../public/town/planets.js";
 import { isSpace } from "../public/town/galaxy.js";
 import { makeCosmos } from "./towncosmos.js";
 import { readFile, writeFile, rename, mkdir } from "node:fs/promises";
@@ -23,7 +24,7 @@ import { brotliDecompressSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { WebSocketServer } from "ws";
 import { rasterize, buildOrder, templatePlan } from "./townbuild.js";
-import { I, setIsland, height, homeAt, homeOf, homeSide, waterAt, placeAt, starsFor, pearlsFor, rng, hourAt, nightAt } from "../public/town/land.js";
+import { I, setIsland, height, homeAt, homeOf, homeSide, sideOf, waterAt, placeAt, starsFor, pearlsFor, rng, hourAt, nightAt } from "../public/town/land.js";
 import { openCaves, floorAt, mayDig, ROOMS, UNDER, underAt, DIG_R, cAt } from "../public/town/under.js";
 import * as G from "../public/town/gear.js";
 import { isDance } from "../public/town/dances.js";
@@ -422,18 +423,18 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     }
 
     // ----- plots -----
-    /** Everybody can have two homes: one here and one in the other world. You get the one for the side you're on. */
-    const ownKey = (uid, side) => (side ? `~${uid}` : uid);
-    function plotOf(T, uid, side = T.players.get(uid)?.dim === 1 ? 1 : 0) { const s = T.owners[ownKey(uid, side)]; return s === undefined ? null : s; }
+    /** Everybody can have three homes: one here, one in the other world and one on another planet. You get the one for the side you're on. */
+    const ownKey = (uid, side) => (side === 2 ? `^${uid}` : side ? `~${uid}` : uid);
+    function plotOf(T, uid, side = sideOf(T.players.get(uid)?.dim ?? 0)) { const s = T.owners[ownKey(uid, side)]; return s === undefined ? null : s; }
     /** Claims a homestead, or moves the one you have (build, garden and all) to a free spot. */
     function claim(T, p, d) {
-        if (p.dim === 2) return; const side = p.dim === 1 ? 1 : 0; let slot = Number(d.slot); const mine = plotOf(T, p.id), free = k => Number.isInteger(k) && k >= 0 && k < HOMES && !T.plots[k] && homeSide(k) === side;
+        if (p.dim === 2 || p.dim >= 100) return; const side = sideOf(p.dim ?? 0); let slot = Number(d.slot); const mine = plotOf(T, p.id), free = k => Number.isInteger(k) && k >= 0 && k < HOMES && !T.plots[k] && homeSide(k) === side;
         if (!Number.isInteger(slot)) { slot = 0; while (slot < HOMES && !free(slot)) slot++; }
         if (slot === mine) return;
         if (!free(slot)) return send(p, { t: "toast", text: slot >= HOMES ? "Every homestead is taken. Ask a manager to free one up." : "Somebody already lives here." });
         if (mine !== null) { const [ax, az] = homeAt(mine), [bx, bz, by] = homeAt(slot), ay = homeAt(mine)[2]; T.plots[slot] = { ...T.plots[mine], name: p.name }; delete T.plots[mine]; for (const q of T.digs) if (homeOf(q[0], q[2]) === mine) { q[0] += bx - ax; q[1] += by - ay; q[2] += bz - az; } }
         else T.plots[slot] = { owner: p.id, name: p.name, blocks: [] };
-        T.owners[ownKey(p.id, side)] = slot; T.dirty = true; if (side) progress(T, p, "netemoh", 1, true);
+        T.owners[ownKey(p.id, side)] = slot; T.dirty = true; if (side === 1) progress(T, p, "netemoh", 1, true); if (side === 2) progress(T, p, "offworld", 1, true);
         emit(T, { e: "plot", slot, from: mine, owner: p.id, name: p.name, blocks: T.plots[slot].blocks, crops: T.plots[slot].crops ?? {} });
         if (mine !== null) emit(T, { e: "digs", digs: T.digs.map(q => q.slice(0, 4)) });
         progress(T, p, "plot", 1, true);
@@ -661,7 +662,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     function saddle(T, p, q, k) { leaveRide(T, p); noRide(T, p.id); let id = T.rides.findIndex(o => o.gone); if (id < 0) id = T.rides.length; const r = T.rides[id] = { id, k, c: q.s ? "rare" : "plain", x: p.x, y: p.y + (VEHICLES[k].fly ? 0.4 : 0), z: p.z, yaw: p.yaw, p: 0, r: 0, by: p.id, with: null, hx: p.x, hz: p.z, left: Date.now(), own: p.id, wild: q.id }; emit(T, { e: "ride", r: rideView(r) }); progress(T, p, "wildrides"); }
 
     // ----- monsters: they live in dens and wake up when somebody's near -----
-    const foes = makeFoes({ angel: () => angel, market: () => market, wild: () => wild, findGun: (...a) => findGun(...a), emit, send, hurt: (...a) => hurt(...a), hitPiece: (...a) => hitPiece(...a), floorAt: (x, z, top) => (top > 300 ? floorAt(x, z, top) : Math.max(floorAt(x, z, top), groundAt(x, z, top - 0.58))), nightAt: (now, T) => nightAt(T?.sky?.hour ?? hourAt(now)), give: (...a) => give(...a), addCredits, progress, modes: () => modes, keep: () => vaults }), { wake, spawn, hurtMob } = foes;
+    const foes = makeFoes({ felled: (T, o, m, K) => { if (K.why && purpose) purpose.done(T, o, K.why, 1, 60); }, steady: (T, o) => purpose.has(T, o, "titan"), angel: () => angel, market: () => market, wild: () => wild, findGun: (...a) => findGun(...a), emit, send, hurt: (...a) => hurt(...a), hitPiece: (...a) => hitPiece(...a), floorAt: (x, z, top) => (top > 300 ? floorAt(x, z, top) : Math.max(floorAt(x, z, top), groundAt(x, z, top - 0.58))), nightAt: (now, T) => nightAt(T?.sky?.hour ?? hourAt(now)), give: (...a) => give(...a), addCredits, progress, modes: () => modes, keep: () => vaults }), { wake, spawn, hurtMob } = foes;
     /** Through the gate, or back out of it. */
     function flip(T, p, d) { if ((p.dim ?? 0) === d) return; p.dim = d; p.dimAt = Date.now(); p.guard = 0; leaveRide(T, p); noRide(T, p.id); emit(T, { e: "dim", id: p.id, d }); if (d === 1) progress(T, p, "gate", 1, true); }
 
@@ -712,6 +713,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         return putCoin(...(c ?? [-380, -9.6, 60]));
     }
     const coinWhere = whereIs;
+    { const c = coinNow(), P = c?.x > 1000 ? planetAt(c.x) : null; /* planets have moved about since: if it's out in the dark or under a hill, it goes back on the same one */ if (c?.x > 1000 && (!P || P.dim !== c.dim || Math.abs(height(c.x, c.z) - c.y) > 3)) try { const id = PLANETS.find(q => q.dim === c.dim)?.id; hideCoin(id ?? null); } catch (e) { log("town coin", e?.message ?? e); } }
     if (!db.getMeta("towncoin") && !db.getMeta("towncoinwon")) { try { hideCoin(); } catch (e) { log("town coin", e?.message ?? e); } }
     const coinView = () => { const c = coinNow(); return { set: coinSet(), says: COIN_SAYS, at: c ? { x: c.x, y: c.y, z: c.z, dim: c.dim ?? 0, clues: clues(c), told: due(c, Date.now()), where: coinWhere(c), since: c.hid, found: (c.found ?? []).length } : null, wins: meta("towncoinwins", []).slice(-25).reverse(), prizes: prizes?.list() ?? [], canKey: Boolean(prizes) }; };
     /** The coin for the giveaways page: that there's one out, what's in it and which island to go to. Never where it is. */
@@ -883,7 +885,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 if (p.dim === 2) return send(p, { t: "toast", text: "The map's blank in here. Find the way out." }), true;
                 if (p.run && T.run?.st !== "lobby") return send(p, { t: "toast", text: "You're in a storm run. No shortcuts." }), true; if (p.heat) modes.heard(T, p, { t: "race", leave: true }, now);
                 if (slow("lWarp", 2500) || p.dead) return true; let at = null, sky = null; const to = String(d.to); if (now - p.hurt < 6000 && !p.pit) return send(p, { t: "toast", text: "Not in the middle of a fight." }), true;
-                if (to === "home") { const k = plotOf(T, p.id); if (k === null) return send(p, { t: "toast", text: "You don't have a homestead on this side yet." }), true; const [x, z, y] = I.homes[k]; at = [x, y + 0.6, z - PLOT / 2 - 2.5]; at[1] = height(at[0], at[2]) + 0.6; } else if (to === "sky" || to === "drop") { p.dim && flip(T, p, 0); const k = shipFor(T.rules.ship, now); sky = to === "drop" ? across(Math.random, k, now) : over(p.x, p.z, p.yaw, k, now); at = [sky.x, sky.y, sky.z]; } else if (to === "pit") { p.dim && flip(T, p, 0); at = pitSpot(T, p); } else if (to === "market") { p.dim && flip(T, p, 0); at = [-92 + (Math.random() - 0.5) * 3, 2.9, 362]; } else if (to === "games") { p.dim && flip(T, p, 0); at = [36 + (Math.random() - 0.5) * 4, 2.8, 356]; }
+                if (to === "home") { const k = plotOf(T, p.id); if (k === null) return send(p, { t: "toast", text: "You don't have a homestead on this side yet." }), true; const [x, z, y] = I.homes[k]; { const W = x > 1000 ? planetAt(x) : null; if (W && W.dim !== p.dim) flip(T, p, W.dim); } at = [x, y + 0.6, z - PLOT / 2 - 2.5]; at[1] = height(at[0], at[2]) + 0.6; } else if (to === "sky" || to === "drop") { p.dim && flip(T, p, 0); const k = shipFor(T.rules.ship, now); sky = to === "drop" ? across(Math.random, k, now) : over(p.x, p.z, p.yaw, k, now); at = [sky.x, sky.y, sky.z]; } else if (to === "pit") { p.dim && flip(T, p, 0); at = pitSpot(T, p); } else if (to === "market") { p.dim && flip(T, p, 0); at = [-92 + (Math.random() - 0.5) * 3, 2.9, 362]; } else if (to === "games") { p.dim && flip(T, p, 0); at = [36 + (Math.random() - 0.5) * 4, 2.8, 356]; }
                 else { const g = I.places.find(q => q.id === to), u = UNDER.find(q => q.id === to); if (g && (g.id === "plaza" || (P.places ?? []).includes(to))) { const D = { plaza: [0, -20], lake: [36, 196], peak: [-33, -260], boardwalk: [-56, 333], light: [-309, 330], harbor: [392, -46], ...ARRIVE }[to] ?? [g.x + 3, g.z + (g.flat || 10) * 0.45]; at = [D[0], height(...D) + 0.8, D[1]]; } else if (u && (P.caves ?? []).includes(to)) at = [u.x + 2, u.y + 0.6, u.z - 6]; else return send(p, { t: "toast", text: "Go there once on foot, then you can travel back any time." }), true; }
                 if (p.dim > 2) flip(T, p, 0); leaveRide(T, p); [p.x, p.y, p.z] = at; p.lastIn = 0; if (sky) emit(T, { e: "ship", id: `me${p.id}`, f: sky }, p); send(p, { t: "warp", x: at[0], y: at[1], z: at[2], sky }); return true; }
         }
@@ -910,6 +912,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const planets = makePlanets({ suited: (T, p) => purpose.suited(T, p), send, emit, flip, height, progress, person, addCredits, addXp: (...a) => modes.addXp(...a), leaveRide: (T, p) => leaveRide(T, p) });
     const cosmos = makeCosmos({ send, emit, flip, put: planets.put, home: planets.home, person, progress, credits, addCredits, addXp: (...a) => modes.addXp(...a), leaveRide: (T, p) => leaveRide(T, p), foul, settle: (...a) => foes.settle(...a), strike: (...a) => hurt(...a), say: (T, text) => emit(T, { e: "say", text }), rank: (T, p) => staff.rank(T, p), why: () => purpose,
         fill: (T, x) => { const L = T.digs.filter(d => Math.abs(d[0] - x) < 390); if (L.length) { T.digs = T.digs.filter(d => !L.includes(d)); T.dirty = true; emit(T, { e: "fill", list: L.map(d => d.slice(0, 4)) }); } } });
+    const giants = makeGiants({ hurt: (...a) => hurt(...a), emit });
     const purpose = makeWhy({ send, emit, person, give: (...a) => give(...a), addCredits, addXp: (...a) => modes.addXp(...a), progress, hurt: (...a) => hurt(...a), tell: (...a) => tell(...a), cosmos, dragon: (T, p) => wild.gift(T, p, "emberdrake"), feed: (T, p) => { person(T, p.id).food = 100; T.dirty = true; send(p, { t: "food", n: 100 }); },
         spawn: (T, k, x, z, dim, brought) => { if (T.mobs.filter(m => m.brought).length < 60) { const m = { i: T.mid++, k, den: 3900 + dim, r: 5, dim, night: false, hx: x, hz: z, hy: null, tint: 0, once: true, brought, until: Date.now() + 90_000 }; foes.spawn(T, m); /* they'll follow you as far as it takes */ if (brought !== "egg") m.r = 150; } } });
     const angel = makeAngel({ emit, send, spawn: (...a) => spawn(...a), bagOf, bagView, bagFor: (T, id) => bag(person(T, id)), addCredits, floorAt, progress });
@@ -946,7 +949,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         const now = Date.now(), dt = Math.min(0.25, (now - (T.last ?? now - TICK_MS)) / 1000); T.late = (T.late ?? 0) * 0.97 + Math.max(0, now - (T.last ?? now) - TICK_MS) * 0.03; T.last = now; T.beat = (T.beat ?? 0) + 1;
         for (const p of T.players.values()) { if (now - p.seen > 30_000) { try { p.sock.close(4001, "idle"); } catch { /* fine */ } } if (!p.dead && p.hp < G.HP && now - p.hurt > G.REGEN_AFTER && T.beat % 12 === 0 && !hungry(T, p)) { p.hp = Math.min(G.HP, p.hp + 4); tell(T, p); } }
         if (T.beat % 3 === 0) for (const p of T.players.values()) if (p.newIn) settleIn(p, now);
-        staff.tick(T, now); foes.step(T, now, dt); if (T.beat % 2) tables.step(T, now); else if (T.beat % 20 === 0) golf.step(T); market.step(T, now); if (T.beat % 10 === 3) city.step(T); hunt.step(T, now); crowd.tick(T, now, dt); vaults.tick(T, now); if (T.beat % 4 === 1) { planets.tick(T, now); angel.tick(T, now); } if (T.beat % 2 === 0) cosmos.tick(T, now); if (T.beat % 5 === 0) purpose.tick(T, now, Math.min(1, (now - (T.whyAt ?? now)) / 1000)), T.whyAt = now; if (T.beat % 25 === 7) bolt.step(T, now); if (T.beat % 4 === 2) wild.step(T, now); if (now > (T.spikeAt ?? 0)) { T.spikeAt = now + 1000; spikes(T); } if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); yellow.tick(T, now); T.sandY ??= height(ARENA.x, ARENA.z); arena.tick(T, now); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
+        staff.tick(T, now); foes.step(T, now, dt); giants.step(T, now); if (T.beat % 2) tables.step(T, now); else if (T.beat % 20 === 0) golf.step(T); market.step(T, now); if (T.beat % 10 === 3) city.step(T); hunt.step(T, now); crowd.tick(T, now, dt); vaults.tick(T, now); if (T.beat % 4 === 1) { planets.tick(T, now); angel.tick(T, now); } if (T.beat % 2 === 0) cosmos.tick(T, now); if (T.beat % 5 === 0) purpose.tick(T, now, Math.min(1, (now - (T.whyAt ?? now)) / 1000)), T.whyAt = now; if (T.beat % 25 === 7) bolt.step(T, now); if (T.beat % 4 === 2) wild.step(T, now); if (now > (T.spikeAt ?? 0)) { T.spikeAt = now + 1000; spikes(T); } if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); yellow.tick(T, now); T.sandY ??= height(ARENA.x, ARENA.z); arena.tick(T, now); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
         const people = [...T.players.values(), ...modes.bots(T), ...hunt.bots(T), ...crowd.bots(T)].filter(p => !p.ghost && !p.hid).map(p => ({ x: p.x, z: p.z, dim: p.dim ?? 0, id: p.id, s: JSON.stringify([p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held, p.dim ?? 0]) })), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
         // Who's close comes every time, and who's far away now and then. In a big crowd only the nearest are smooth, so it never grows out of hand.
         const slow = T.beat % 9 === 0, mid_ = T.beat % 3 === 0, v = moved.length ? `,"v":${JSON.stringify(moved)}` : "", all = people.length <= 24 ? people.map(q => q.s).join() : null;
@@ -1005,7 +1008,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     if (p.frozen) { const s = p.still; if (Math.hypot(x - s[0], z - s[2]) > 0.6) send(p, { t: "fix", x: s[0], y: s[1], z: s[2] }); return; }
                     const span = Math.max(0.05, (now - (p.lastIn || now - 100)) / 1000);
                     if (!loose && p.lastIn && Math.hypot(x - p.x, z - p.z) > 58 * span + 3) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });
-                    p.x = Math.max(-900, Math.min(p.dim > 2 ? X_MAX : 900, x)); p.y = Math.max(-70, Math.min(420, y)); p.z = Math.max(-900, Math.min(900, z));
+                    p.x = Math.max(-900, Math.min(p.dim > 2 ? X_MAX : 900, x)); p.y = Math.max(-70, Math.min(420, y)); p.z = Math.max(-1150, Math.min(1150, z));
                     p.yaw = Number(d.yaw) || 0; p.anim = Math.max(0, Math.min(63, Math.floor(Number(d.a) || 0))); p.pitch = Math.max(-1.6, Math.min(1.6, Number(d.p) || 0)); p.go = Math.max(0, Math.min(60, Number(d.g) || 0)); p.lastIn = now;
                     if (inLava(p.x, p.y, p.z) && now - (p.lava ?? 0) > 700) { p.lava = now; progress(T, p, "lava", 1, true); hurt(T, p, 16, null, "the lava"); }
                     if (p.dim && p.y < 0.6 && height(p.x, p.z) < 0 && now - (p.lava ?? 0) > 800) { p.lava = now; hurt(T, p, 10, null, "the burning sea"); } { const c = T.chaos?.get("lava"); if (c?.hurts && !p.run && !p.dead && now - (p.lava ?? 0) > 800) { const lv = tideOf(c, now), g = height(p.x, p.z); if (lv > 0.3 && g < lv && p.y < lv + 0.5 && p.y > g - 1.5) { p.lava = now; hurt(T, p, 9, null, "the lava"); } } }

@@ -1,15 +1,15 @@
 # Packs the real-looking ruins (buildings, a car, junk, a dumpster) into one file, each just as it came but lighter.
-# Usage: python3 ruins.py <folder with the .glb files> <out.bin>
+# Usage: python3 ruins.py <folder with the .glb files> <out.bin> [a file with the add() lines for another pack]
 import bpy, io, json, struct, sys, os, numpy as np
 from PIL import Image
-D, OUT = sys.argv[1:3]; CT = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}; NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}; blobs, off, items, mats, seen = [], 0, {}, [], {}
+D, OUT = sys.argv[1:3]; LIST = sys.argv[3] if len(sys.argv) > 3 else None; CT = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}; NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}; blobs, off, items, mats, seen = [], 0, {}, [], {}
 def put(b):
     global off
     b += b"\0" * (-len(b) % 4); at = [off, len(b)]; blobs.append(b); off += len(b); return at
 def mat4(n):
     if "matrix" in n: return np.array(n["matrix"], float).reshape(4, 4).T
     x, y, z, w = n.get("rotation", [0, 0, 0, 1]); R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]); M = np.eye(4); M[:3, :3] = R * np.array(n.get("scale", [1, 1, 1])); M[:3, 3] = n.get("translation", [0, 0, 0]); return M
-def add(name, file, keep, size, tall=None, long=None, drop=(), split=0, turn=0, sheet=0, clip=None):
+def add(name, file, keep, size, tall=None, long=None, drop=(), split=0, turn=0, sheet=0, clip=None, only=None, nob=False):
     r = open(f"{D}/{file}.glb", "rb").read(); n = struct.unpack("<I", r[12:16])[0]; J = json.loads(r[20:20 + n]); B = r[28 + n:]
     def acc(i):
         a = J["accessors"][i]; v = J["bufferViews"][a["bufferView"]]; o = v.get("byteOffset", 0) + a.get("byteOffset", 0); c = NC[a["type"]]; t = np.dtype(CT[a["componentType"]]); st = v.get("byteStride", 0)
@@ -22,7 +22,7 @@ def add(name, file, keep, size, tall=None, long=None, drop=(), split=0, turn=0, 
     N = J["nodes"]; by = {}
     def walk(i, M):
         M = M @ mat4(N[i])
-        if "mesh" in N[i]:
+        if "mesh" in N[i] and (only is None or i in only):
             for p in J["meshes"][N[i]["mesh"]]["primitives"]:
                 m = p.get("material", -1); nm = J["materials"][m]["name"] if m >= 0 else ""
                 if any(nm.startswith(d) for d in drop): continue
@@ -42,10 +42,14 @@ def add(name, file, keep, size, tall=None, long=None, drop=(), split=0, turn=0, 
         if sheet: mi = one
         else:
             M_ = J["materials"][m] if m >= 0 else {}; pb = M_.get("pbrMetallicRoughness", {}); e = {"n": f"{name}{m}", "k": [round(v, 3) for v in pb.get("baseColorFactor", [.6, .6, .6, 1])[:3]], "m": pb.get("metallicFactor", 1), "rr": pb.get("roughnessFactor", 1)}; cut = M_.get("alphaMode", "OPAQUE") != "OPAQUE"
+            key_ = (file, m, size, nob)
+            if key_ in seen: mi = seen[key_]
+            else: seen[key_] = len(mats); mi = None
+        if not sheet and mi is None:
             if "baseColorTexture" in pb: e["c"] = webp(pic(pb["baseColorTexture"], size, "RGBA" if cut else "RGB"))
             if cut: e["cut"] = 1
-            if "normalTexture" in M_: e["b"] = webp(pic(M_["normalTexture"], size // 2), 80)
-            if "metallicRoughnessTexture" in pb: e["r"] = webp(pic(pb["metallicRoughnessTexture"], size // 2), 78)
+            if "normalTexture" in M_ and not nob: e["b"] = webp(pic(M_["normalTexture"], size // 2), 80)
+            if "metallicRoughnessTexture" in pb and not nob: e["r"] = webp(pic(pb["metallicRoughnessTexture"], size // 2), 78)
             mats.append(e); mi = len(mats) - 1
         for P, Q, U, I in L:
             P = (P - mid) * s @ R.T; Q = Q @ R.T; T3 = I.reshape(-1, 3)
@@ -70,6 +74,8 @@ def add(name, file, keep, size, tall=None, long=None, drop=(), split=0, turn=0, 
             key, first, ix = np.unique(np.hstack([(P[I] * 1e3).round(), (Q[I] * 12).round(), (U[I] * 4e3).round()]).astype(np.int64), axis=0, return_index=True, return_inverse=True); parts.append([mi, P[I][first], Q[I][first], U[I][first], ix.reshape(-1)]); box.append(P[I]); tris += len(I) // 3
         A = np.concatenate(box); lo, hi = A.min(0), A.max(0); mv = np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) if rng else np.zeros(3); items[gname] = {"s": [round(float(max(abs((A - mv)[:, 0]))), 2), round(float(hi[1] - mv[1]), 2), round(float(max(abs((A - mv)[:, 2]))), 2)], "p": [[mi, len(P), len(ix), put((P - mv).astype("<f4").tobytes()), put(U.astype("<f4").tobytes()), put(ix.astype("<u2" if len(P) < 65536 else "<u4").tobytes()), put(np.hstack([(Q * 127).round(), np.zeros((len(Q), 1))]).astype(np.int8).tobytes())] for mi, P, Q, U, ix in parts]}; print(gname, items[gname]["s"], tris, "tris", len(parts), "parts", flush=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-add("block", "abandoned_building", 1, 1024, tall=30); add("shop", "old_building__lowpoly", 1, 1024, tall=10.5); add("flats", "nyc_building", .5, 768, tall=15); add("ruin", "a_deserted_ruined_building", 1, 1024, tall=12); add("shack", "abandoned_house", .4, 1024, tall=5.6); add("fuel", "abandoned_gas_station", .5, 0, long=60, sheet=2048)
-add("car", "abandoned_car_-_bmw_e30_sedan", .32, 1024, long=4.5); add("dumpster", "dumpster", 1, 512, tall=1.55); add("barrier", "concrete_with_fence", 1, 1024, tall=2.9); add("snag", "realistic_cracked_tree_game-ready_prop", .7, 768, tall=7); add("junk", "junk_and_scraps_package", .9, 512, tall=1.5, drop=("Root",), sheet=1024)
+if LIST: exec(open(LIST).read())
+else:
+    add("block", "abandoned_building", 1, 1024, tall=30); add("shop", "old_building__lowpoly", 1, 1024, tall=10.5); add("flats", "nyc_building", .5, 768, tall=15); add("ruin", "a_deserted_ruined_building", 1, 1024, tall=12); add("shack", "abandoned_house", .4, 1024, tall=5.6); add("fuel", "abandoned_gas_station", .5, 0, long=60, sheet=2048)
+    add("car", "abandoned_car_-_bmw_e30_sedan", .32, 1024, long=4.5); add("dumpster", "dumpster", 1, 512, tall=1.55); add("barrier", "concrete_with_fence", 1, 1024, tall=2.9); add("snag", "realistic_cracked_tree_game-ready_prop", .7, 768, tall=7); add("junk", "junk_and_scraps_package", .9, 512, tall=1.5, drop=("Root",), sheet=1024)
 h = json.dumps({"mats": mats, "items": items}, separators=(",", ":")).encode(); h += b" " * (-len(h) % 4); open(OUT, "wb").write(struct.pack("<I", len(h)) + h + b"".join(blobs)); print("done", off, len(mats), "mats")

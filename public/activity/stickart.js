@@ -1,10 +1,10 @@
 // How Stat Stick looks: the materials, the ground, everything that stands on it, and the bodies that walk around.
 // The shapes come from tools/stick/models.py; people and monsters are pieces hung from joints and swung in code.
 import * as T from "./three-0.187-full.js";
-import { loadSet, geo } from "./derbyart.js";
+import { loadSet, geo, twoSided } from "./derbyart.js";
 import { AREAS, LEN, STEP, bossAt, edge, height, layout, metalOf, pathX, rng } from "./stickworld.js";
 
-export { geo, loadSet };
+export { geo, loadSet, twoSided };
 export const load = () => loadSet("stick");
 /** The lands past The Glitch come in a second file, fetched once you're close to them. */
 export const loadMore = () => loadSet("stick2").then(() => { more = true; }); export let more = false;

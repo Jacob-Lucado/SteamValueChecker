@@ -4,7 +4,7 @@ import { OUTER, OUTER_SHOPS } from "./outer.js";
 import { CITY_DEEP, CITY_SHOPS } from "./undercity.js";
 import { makeBeacon } from "./lighthouse.js";
 import * as T from "/activity/three-0.187-full.js";
-import { geo, loadSet } from "/activity/stickart.js";
+import { geo, loadSet, twoSided } from "/activity/stickart.js";
 import { addGeo } from "/activity/derbyart.js";
 import { height, I } from "./land.js";
 import { BUILT, DEEP, ZIPS, furniture } from "./plan.js";
@@ -14,6 +14,8 @@ import { world, lin } from "./ground.js";
 import { makeWater } from "./water.js";
 import { KIT, packOf } from "./kits.js";
 
+/** Found by tools/town/audit/holes.js: you could see straight through these from one side. */
+twoSided("gy_coffin_old md_building_corner_bottom sv_grass sv_grass_large sv_structure_metal_roof gf_spline_default_cap_back gf_spline_concave_cap_back gf_spline_concave_cap_front gf_spline_default_cap_front md_window_brown_narrow md_window_brown sv_metal_panel_screws sv_metal_panel_screws_narrow md_window_brown_tall sv_metal_panel_screws_half dg_banner cs_flag cs_flag_wide gf_flag_large_red sv_rock_flat_grass hh_shower gy_character_ghost bk_wall_window_wide_round bk_wall_window_wide_square cs_flag_pennant sv_tent_canvas_half gf_flag_red md_roof_flat_detail_d hb_gable_4 sw_needle hb_gable_6 gy_lightpost_single bk_wall_window_square bk_wall_window_wide_round_detailed bk_wall_window_wide_square_detailed hb_v_wall hb_v_arch hb_b_wall hb_gable_8 floorlamp wc_buoy_flag bk_wall_window_round hb_v_round hb_b_round gy_lightpost_double sv_structure_metal_floor hb_v_door hb_b_window hb_b_small hb_b_door hb_b_arch hb_v_jetty hb_b_jetty hb_beam_brace gy_character_digger hb_v_window hb_v_shutters hb_v_small hb_b_shutters sw_dewdrop sw_goldchop gf_hill_round cs_siege_ballista bk_wall_window_round_detailed bk_wall_window_square_detailed cr_debris_door_window gf_flag_blue gf_flag_green md_window_brown_detailed md_window_white_detailed hb_chimney hb_chimney_stone sw_window".split(" "));
 export const loadPlaces = () => Promise.all([loadSet("town"), loadSet("town2"), loadSet("kitpf"), loadSet("town3"), loadSet("town4"), loadSet("town5"), loadSet("town7"), loadSet("town8"), loadSet("town9"), loadSet("town10"), loadSet("town11"), loadSet("town13"), loadSet("town14"), loadSet("town15"), loadSet("town16"), loadSet("town17"), loadSet("town18"), ...new Set([...BUILT, ...DEEP].map(b => packOf(b[0])).filter(Boolean).concat("hh", "hs").map(k => `kit${k}`))].map(k => (typeof k === "string" ? loadSet(k) : k))).then(L => { addGeo("pooltable", geo("pooltbl")); return L; }); // the old pool table looks and plays like the good one
 const INNER = new Set(["sofa", "armchair", "bed", "dining", "chair", "stool", "tv", "cinema", "shelf_books", "kitchen", "fridge", "piano", "cabinet", "jukebox", "pooltable", "pooltbl", "lane", "dartboard", "bench_", "rug", "floorlamp", "bathtub", "toilet", "desk", "gamechair", "plantpot", "crateshelf", "bar", "drums", "guitarstand", "rail"]);
 /** Furniture from the packs counts as furniture too. */

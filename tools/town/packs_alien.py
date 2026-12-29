@@ -1,0 +1,1 @@
+add("twist", "alien_plants", 1, 512, tall=1, only=[2, 3]); add("fungus", "alien_plants", 1, 512, tall=1, only=[4]); add("jester", "alien_plants", 1, 512, tall=1, only=[5]); add("shelf", "mushroom_tree", .9, 1024, tall=1); add("cap", "mushroom__tree", .8, 1024, tall=1); add("flag", "exotic_pink_leafed_plant", .8, 512, tall=1); add("star", "fantasy_plant_2", .6, 512, tall=1)

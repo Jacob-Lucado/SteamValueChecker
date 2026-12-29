@@ -3,6 +3,8 @@ import { need } from "./decor.js";
 import { WildRig } from "./wildrig.js";
 import * as T from "/activity/three-0.187-full.js";
 import { height, I, tide, odd } from "./land.js";
+import { airy } from "./bigplan.js";
+import { byId, planetHeight } from "./planets.js";
 import { hollow, cAt } from "./under.js";
 import { groundAt, push, STEP } from "./solid.js";
 import { sound } from "./kit.js";
@@ -13,6 +15,9 @@ const { sin, cos, abs, max, min, hypot, atan2, PI } = Math, clamp = (v, a, b) =>
 export const turnTo = (a, b, r, dt) => a + wrap(b - a) * (1 - Math.exp(-r * dt));
 /** How far east and west you can go. Out on the planets it's the hills that stop you. */
 const sideX = x => (x > 1000 ? x : clamp(x, -880, 880));
+const D0 = byId("deep"), deepFloor = (u, v) => planetHeight(D0.x + u, v);
+/** Standing in one of the stations under the sea, where there's air. */
+export const dry = q => q.dim === D0.dim && airy(q.x - D0.x, q.y, q.z, deepFloor);
 export const wet = (x, z) => height(x, z) < tide.y - 0.9 && !(hollow(x, z) && cAt(x, -0.5, z) < 0);
 import { VEHICLES, ROAD, afloat, HOW_BOOST } from "./garage.js";
 const SEAT = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v.seats]));
@@ -24,10 +29,10 @@ export function makeMover(M) { // M: what the island offers: pads, zips, live ri
   const me = { x: 0, y: 20, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, mode: "foot", on: true, go: 0, lean: 0, air: 0, slideT: 0, coyote: 0, step: 0, fast: 0, bouncy: 0, seat: null, zip: null, ride: null, moves: "idle", stunned: 0, up: 0 }, p = new T.Vector3(), hitB = { hit: false, up: 1e9 };
   const far = () => me.y - max(height(me.x, me.z), 0);
   function body(dt, cap = 1e9) { // move, then sort out walls, ceiling and floor
-    const n = max(1, Math.ceil(hypot(me.vx, me.vz) * dt / 0.28)), d = dt / n; for (let i = 0; i < n; i++) { p.set(me.x + me.vx * d, 0, me.z + me.vz * d); push(p, me.y, R, H, hitB); me.x = sideX(p.x); me.z = clamp(p.z, -880, 880); const y1 = me.y + me.vy * d; if (me.vy > 0 && hitB.up < y1 + H) { me.vy = 0; } else me.y = y1; const g = groundAt(me.x, me.z, max(me.y, me.y - me.vy * d)); if (me.vy <= 0 && me.y <= g + 0.001) { const hard = -me.vy; me.y = g; me.vy = 0; if (!me.on && hard > 6) M.land?.(hard); me.on = true; } else if (me.on && me.vy <= 0 && me.y - g < STEP && me.y - g > 0) { me.y = g; me.vy = 0; } else if (me.y > g + 0.05) me.on = false; else if (me.y < g && g - me.y < STEP + 0.2) { me.y = g; me.on = true; me.vy = max(0, me.vy); } }
+    const n = max(1, Math.ceil(hypot(me.vx, me.vz) * dt / 0.28)), d = dt / n; for (let i = 0; i < n; i++) { p.set(me.x + me.vx * d, 0, me.z + me.vz * d); push(p, me.y, R, H, hitB); me.x = sideX(p.x); me.z = clamp(p.z, -1150, 1150); const y1 = me.y + me.vy * d; if (me.vy > 0 && hitB.up < y1 + H) { me.vy = 0; } else me.y = y1; const g = groundAt(me.x, me.z, max(me.y, me.y - me.vy * d)); if (me.vy <= 0 && me.y <= g + 0.001) { const hard = -me.vy; me.y = g; me.vy = 0; if (!me.on && hard > 6) M.land?.(hard); me.on = true; } else if (me.on && me.vy <= 0 && me.y - g < STEP && me.y - g > 0) { me.y = g; me.vy = 0; } else if (me.y > g + 0.05) me.on = false; else if (me.y < g && g - me.y < STEP + 0.2) { me.y = g; me.on = true; me.vy = max(0, me.vy); } }
   }
   function foot(i, dt) {
-    const W = tide.y, water = !tide.lava && wet(me.x, me.z) && me.y < W - 0.35 && !(W > 0.5 && me.y < height(me.x, me.z) - 1); if (water && me.mode !== "swim") { me.mode = "swim"; if (me.vy < -5) { sound.play("splash_quick", 0.6); M.splash?.(me.x, me.z, 1.4); } me.vy *= 0.2; }
+    const W = tide.y, water = !tide.lava && wet(me.x, me.z) && me.y < W - 0.35 && !(W > 0.5 && me.y < height(me.x, me.z) - 1) && !dry(me); if (me.mode === "swim" && !me.under && dry(me)) me.mode = "foot"; if (water && me.mode !== "swim") { me.mode = "swim"; if (me.y < W - 3) { me.under = true; me.breath = 45; me.gasp = false; } if (me.vy < -5) { sound.play("splash_quick", 0.6); M.splash?.(me.x, me.z, 1.4); } me.vy *= 0.2; }
     const run = i.run || M.pad, sp = me.mode === "swim" ? (run ? 5.4 : 3.6) * (me.legs?.swim ?? 1) : i.aim ? 2.6 : i.busy ? 2.4 : (run && i.my > 0.1 ? 8.4 : 5.4) * (me.fast > 0 ? 1.28 : 1) * (me.deep ?? 1) * (me.legs?.run ?? 1), l = min(1, hypot(i.mx, i.my)), a = i.yaw + (l > 0.05 ? atan2(-i.mx, i.my) : 0), wx = -sin(a) * l * sp, wz = -cos(a) * l * sp; me.fast = max(0, me.fast - dt); me.bouncy = max(0, me.bouncy - dt);
     if (me.mode === "swim" && tide.lava) me.mode = "foot"; if (me.mode === "swim") {
       if (!me.under && i.slideHeld && me.y < W - 0.25 && height(me.x, me.z) < W - 2) { me.under = true; me.breath = 45; me.gasp = false; me.vy = -3.5; sound.play("splash_quick", 0.4); M.splash?.(me.x, me.z, 0.8); } if (me.under) return dive(i, dt, run, l);
@@ -51,10 +56,10 @@ export function makeMover(M) { // M: what the island offers: pads, zips, live ri
   }
   /** Underwater: you go where you look, and come up when you run out of breath. */
   function dive(i, dt, run, l) {
-    me.breath -= dt; const sp = run ? 6.8 : 4.7, cp = cos(i.pitch), f = i.my, sy = sin(i.yaw), cy = cos(i.yaw), up = me.breath <= 0 ? 1.1 : clamp(f * sin(i.pitch) + (i.jumpHeld ? 1 : 0) - (i.slideHeld ? 1 : 0), -1, 1); me.vx = damp(me.vx, (-sy * f * cp + cy * i.mx) * sp, 2.8, dt); me.vz = damp(me.vz, (-cy * f * cp - sy * i.mx) * sp, 2.8, dt); me.vy = damp(me.vy, up * sp * 0.85 + (abs(up) < 0.05 ? 0.12 : 0), 3, dt);
-    p.set(me.x + me.vx * dt, 0, me.z + me.vz * dt); push(p, me.y, R, 1.2, hitB); me.x = sideX(p.x); me.z = clamp(p.z, -880, 880); const fl = groundAt(me.x, me.z, me.y + 0.3) + 0.35; me.y += me.vy * dt; if (me.y < fl) { me.y = fl; me.vy = max(0, me.vy); }
+    if (me.legs?.gills) me.breath = 45; else me.breath -= dt; const sp = run ? 6.8 : 4.7, cp = cos(i.pitch), f = i.my, sy = sin(i.yaw), cy = cos(i.yaw), up = me.breath <= 0 ? 1.1 : clamp(f * sin(i.pitch) + (i.jumpHeld ? 1 : 0) - (i.slideHeld ? 1 : 0), -1, 1); me.vx = damp(me.vx, (-sy * f * cp + cy * i.mx) * sp, 2.8, dt); me.vz = damp(me.vz, (-cy * f * cp - sy * i.mx) * sp, 2.8, dt); me.vy = damp(me.vy, up * sp * 0.85 + (abs(up) < 0.05 ? 0.12 : 0), 3, dt);
+    p.set(me.x + me.vx * dt, 0, me.z + me.vz * dt); push(p, me.y, R, 1.2, hitB); me.x = sideX(p.x); me.z = clamp(p.z, -1150, 1150); const fl = groundAt(me.x, me.z, me.y + 0.3) + 0.35; me.y += me.vy * dt; if (me.y < fl) { me.y = fl; me.vy = max(0, me.vy); }
     const v = hypot(me.vx, me.vz), all = hypot(v, me.vy); me.on = false; me.moves = "swim"; me.go = min(1, 0.25 + all / 4.5); if (l > 0.05) me.yaw = turnTo(me.yaw, atan2(-me.vx, -me.vz), 6, dt); me.pit = damp(me.pit ?? 0, all > 0.6 ? clamp(atan2(me.vy, max(v, 0.6)), -1.2, 1.2) : 0, 5, dt); me.tilt = [me.pit * 0.85, 0]; me.step += dt * me.go; if (me.step > 0.8) { me.step = 0; sound.play("water_splashing", 0.05, { rate: 0.6 }); }
-    if (me.y > tide.y - 0.8 && me.vy > -0.2 && !i.slideHeld) { me.under = false; me.pit = 0; sound.play("splash_quick", 0.35); M.splash?.(me.x, me.z, 0.7); } if (!wet(me.x, me.z)) { me.under = false; me.mode = "foot"; me.y = max(me.y, height(me.x, me.z)); }
+    if (me.y > tide.y - 0.8 && me.vy > -0.2 && !i.slideHeld) { me.under = false; me.pit = 0; sound.play("splash_quick", 0.35); M.splash?.(me.x, me.z, 0.7); } if (dry(me)) { me.under = false; me.pit = 0; me.mode = "foot"; me.on = false; me.air = 0; me.breath = 45; } else if (!wet(me.x, me.z)) { me.under = false; me.mode = "foot"; me.y = max(me.y, height(me.x, me.z)); }
   }
   /** How hard the air is pushing up here, or 0. */
   const lift = (x, y, z) => { for (const [a, b, r, y0, y1, push_] of DRAFTS) if (y > y0 - 6 && y < y1 && hypot(x - a, z - b) < r * 1.12) { air_ = [a, b]; return push_ * min(1, (y1 - y) / 14 + 0.12); } return 0; }; let air_ = null;

@@ -13,6 +13,9 @@ export const WHY = {
   scrap: { title: "One person's rubbish", how: "Pick through the glowing heaps, then feed ten bits of scrap to Odette's machine and see what comes out.", goal: 5, unit: "goes on the machine", perk: "Friends in the trade", gives: "Ship parts cost you a quarter less" },
   sugar: { title: "Eat the scenery", how: "Take a bite out of all eight of the big ones. Each one does something to you for a couple of minutes.", goal: 8, unit: "bites", perk: "A big lunch", gives: "You get hungry half as fast" },
   quar: { title: "Hold the line", how: "The dead come out of the city every couple of minutes. Be out past the wire for five of them, and still be standing when the siren stops.", goal: 5, unit: "sieges", perk: "Thick skin", gives: "Everything that bites, hits or spits at you does 15% less" },
+  dune: { title: "Bring one down", how: "The sandworms can't get through rock. Set off a thumper, stay on the stone, and hit whatever comes up. Three of them.", goal: 3, unit: "sandworms", perk: "Sand legs", gives: "You run a bit faster, everywhere" },
+  deep: { title: "Lights back on", how: "Five stations on the seabed still have air in them. Swim down, get inside, and turn the power back on in every one.", goal: 5, unit: "stations lit", perk: "Gills", gives: "You never run out of breath" },
+  titan: { title: "Get them out", how: "There are people stuck in the city. Light a flare in six of the streets so the ships can find them. Mind the feet.", goal: 6, unit: "flares lit", perk: "Steady feet", gives: "The big ones hit you a fifth softer" },
   sol: { title: "Carry a spark", how: "Gather ten sparks while your suit holds. Cool off under the blue roofs, and be under one when it flares.", goal: 10, unit: "sparks", perk: "Sunheart", gives: "Jumping between stars costs half as much, and you glow in the dark" }
 };
 export const LEAP = 26, CHAIN = 8, PRESS = 10, COOL_MAX = 100;

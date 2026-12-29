@@ -74,42 +74,50 @@ export const site = id => made[id] ??= ({ hush, scrap, sugar, sol, quar }[id] ??
 
 /** The planets themselves. k: the noise and the easing planets.js uses. */
 export const MORE = ({ fbm, ease, mix, craters }) => [
-  { id: "hush", name: "Hush", dim: 7, x: 25200, R: 420, EDGE: 390, step: 3, ship: [0, 330], den: [0, -312], grav: 0.92, pic: "moor", ball: 4, sub: "Somebody still lives here", radius: 168, clouds: 0.75, biome: "mire", guide: { name: "Wendell", job: "Won't say how long he's been here" },
+  { id: "hush", name: "Hush", dim: 7, x: 31400, R: 660, EDGE: 620, step: 4, core: 384, ship: [0, 330], den: [0, -312], grav: 0.92, pic: "moor", ball: 4, sub: "Somebody still lives here", radius: 168, clouds: 0.75, biome: "mire", guide: { name: "Wendell", job: "Won't say how long he's been here" },
     ground: ["#4a4640", "#2c2a2e", "#6a6456"], fog: "#3a3a3c", sun: ["#b8b0a0", 1.15, [0.3, 0.4, -0.6]], sky: "#6a6a70", low: "#2a2426", night: 0.72, sea: 33.4, seaC: "#1c2420", bed: 32.4, sees: ["pebble", 0.8],
     say: ["Welcome to Hush. Keep your voice down.", "The lights go out sometimes. When they do, don't let the smiling ones get behind you.", "There's an eye up there. When it opens, stand still. Whatever you were doing, stop.", "The city's empty. That's what I tell people.", "Her house is at the far end. She likes company. She doesn't like it when company leaves.", "I collect tapes. If you get through one of the bad nights, bring me what you heard."],
     shape(u, v) { let y = (fbm(u * 0.009, v * 0.009, 666) - 0.45) * 26 + (fbm(u * 0.05, v * 0.05, 671) - 0.5) * 1.6; for (const [k, [a, b, r]] of Object.entries(HUSH)) { const d = hypot(u - a, v - b); if (k === "wood") y = mix(y, 2 + (fbm(u * 0.03, v * 0.03, 675) - 0.5) * 5, ease(r + 40, r, d)); else if (k === "bog") y = mix(y, -7.4 + fbm(u * 0.06, v * 0.06, 679) * 3.2, ease(r + 34, r - 22, d)); else y = mix(y, { city: 0.4, yard: 2.5, ward: 1.5, fair: 1, house: 5 }[k], ease(r + 38, r, d)); } const w = toRoad(u, v); return w < 16 ? mix(y, max(y * 0.55, -4.6), ease(16, 5, w) * 0.8) : y; },
     paint(u, v) { const d = hypot(u - HUSH.city[0], v - HUSH.city[1]), w = toRoad(u, v); if (d < 100 && abs(u) < 88 && abs(v - 60) < 88) return street(u, v) < 5.2 ? ["#26262a", 0.92] : ["#57524c", 0.7]; return w < 4.5 ? ["#3a342e", 0.85] : null; } },
-  { id: "scrap", name: "Rustbucket", dim: 8, x: 26400, grav: 0.8, pic: "duskc", ball: 6, sub: "Everything anybody ever threw away", radius: 112, clouds: 0.35, biome: "dunes", guide: { name: "Odette", job: "Fixes it, sells it, breaks it, fixes it" },
+  { id: "scrap", name: "Rustbucket", dim: 8, x: 35000, grav: 0.8, pic: "duskc", ball: 6, sub: "Everything anybody ever threw away", radius: 112, clouds: 0.35, biome: "dunes", guide: { name: "Odette", job: "Fixes it, sells it, breaks it, fixes it" },
     ground: ["#9a6a4a", "#5a4238", "#c08a5a"], fog: "#c08a62", sun: ["#ffd8a8", 3, [-0.5, 0.36, 0.45]], sky: "#e8b088", low: "#7a4a34", night: 0.12, sees: ["hush", 0.6],
     say: ["If it's broken, it came here. If it's not broken, it will be.", "Dig through the heaps. Bring me ten bits of anything and I'll make you something out of it.", "I built half the ships at Port Pepperoni. The bad half.", "The Compactor's still running. Nobody remembers turning it on."],
     shape(u, v) { const n = fbm(u * 0.014, v * 0.014, 303), t = floor(n * 6) / 6 + ease(0.55, 1, n * 6 % 1) / 6; return (t - 0.42) * 24 + (fbm(u * 0.08, v * 0.08, 307) - 0.5) * 1.2; } },
-  { id: "sugar", name: "Sugarfall", dim: 9, x: 27200, grav: 0.7, pic: "duska", ball: 1, sub: "You're allowed to eat the scenery", radius: 104, clouds: 0.7, biome: "myco", guide: { name: "Chef Bruno", job: "Has never once been hungry" },
+  { id: "sugar", name: "Sugarfall", dim: 9, x: 36200, grav: 0.7, pic: "duska", ball: 1, sub: "You're allowed to eat the scenery", radius: 104, clouds: 0.7, biome: "myco", guide: { name: "Chef Bruno", job: "Has never once been hungry" },
     ground: ["#f0a8c8", "#a8684a", "#fff0e0"], fog: "#ffd0dc", sun: ["#fff4e4", 3.1, [0.45, 0.6, 0.35]], sky: "#ffc8e0", low: "#d888a8", night: 0, sea: 36.6, seaC: "#6a3a22", bed: 35.6, ring: { a: 1.4, b: 2, tilt: -0.3, c: "#ffd0e8" }, sees: ["spore", 0.7],
     say: ["Go on, take a bite. It grows back.", "The river's chocolate. The other river's also chocolate.", "Try all eight of the big ones and you'll never be properly hungry again. That's not advertising, that's biology.", "The Gumdrop isn't sweet. Don't let the name fool you."],
     shape(u, v) { const n = fbm(u * 0.012, v * 0.012, 511); return (n - 0.4) * 26 + sin(u * 0.045) * cos(v * 0.05) * 1.6; } },
-  { id: "sol", name: "Homelight", dim: 40, x: 28000, star: true, suit: true, grav: 1.15, pic: "none", ball: 8, sub: "The sun. The actual sun", radius: 230, clouds: 0, biome: "scorch", guide: { name: "Sister Ray", job: "Works the day shift" },
+  { id: "sol", name: "Homelight", dim: 40, x: 37400, star: true, suit: true, grav: 1.15, pic: "none", ball: 8, sub: "The sun. The actual sun", radius: 230, clouds: 0, biome: "scorch", guide: { name: "Sister Ray", job: "Works the day shift" },
     ground: ["#f07a14", "#8a2606", "#ffc050"], fog: "#ff9a34", sun: ["#fff0c0", 4.2, [0.1, 0.9, 0.2]], sky: "#ff9a2a", low: "#ff7a1e", night: 0, lava: 35.2, sees: ["pebble", 0],
     say: ["You're standing on the sun. Take a second.", "Watch your suit. When it's cooked, so are you. The blue roofs are cold, stand under one.", "When it flares, get under a roof. You'll hear it coming.", "It isn't always noon here. No, sorry, it is.", "Bring me ten sparks and I'll show you how to carry one."],
     shape(u, v) { let y = (fbm(u * 0.015, v * 0.015, 901) - 0.47) * 24; const s = 1 - abs(fbm(u * 0.02, v * 0.02, 907) * 2 - 1); y += s ** 5 * 7; for (const [a, b] of COOL) y = mix(y, 1.4, ease(17, 8, hypot(u - a, v - b))); return y; } }
 , quarWorld({ fbm, ease, mix })].map(P => ({ ...P, craters: undefined })).map(P => (void craters, P));
 export const MORE_FLORA = {
+  dune: { crag: [9, 6, 17, 40, 0.8, 0.9, 0.4], boulder: [60, 0.8, 3, 9, 0.85, 1.2, 0.7], ribs: [22, 1.2, 4.5, 26, 0, 0, 0.35], cactus: [40, 0.8, 2, 14, 0.4, 3.4, 0.4], bloom: [50, 0.6, 1.2, 9, 0, 0, 0.5] },
+  deep: { crag: [7, 5, 10, 26, 0.8, 0.9, 0.4], frond: [60, 0.9, 2.4, 6, 0.32, 5, 0.5], fancoral: [80, 0.8, 1.8, 4, 0, 0, 0.7], bloom: [50, 0.7, 1.6, 4, 0, 0, 0.7], boulder: [30, 0.8, 2.6, 6, 0.85, 1.2, 0.8] },
+  titan: { crag: [8, 7, 20, 40, 0.8, 0.9, 0.4], boulder: [50, 0.8, 3.4, 9, 0.85, 1.2, 0.8], frond: [30, 0.9, 2, 9, 0.32, 5, 0.5], bloom: [70, 0.7, 1.5, 5, 0, 0, 0.7] },
+  port: { crag: [7, 6, 16, 30, 0.8, 0.9, 0.5], boulder: [40, 0.8, 3, 8, 0.85, 1.2, 0.9], spire: [20, 1.1, 3, 10, 0.7, 5, 0.8] },
   quar: { gravegrass: [520, 0.8, 1.7, 3, 0, 0, 0.8], boulder: [44, 0.8, 2.4, 9, 0.85, 1.2, 1] },
   hush: { gravegrass: [900, 0.8, 1.9, 3, 0, 0, 0.8], boulder: [70, 0.8, 3, 9, 0.85, 1.2, 1], peeper: [70, 0.9, 1.7, 9, 0.15, 2, 0.5] },
   scrap: { boulder: [40, 0.7, 2.2, 8, 0.85, 1.2, 1], hoodoo: [12, 1, 1.8, 16, 1.3, 6, 0.5], ribs: [8, 1, 2.4, 26, 0, 0, 0.35] },
   sugar: { puffball: [150, 0.7, 1.8, 5, 0, 0, 0.8], fancoral: [120, 0.7, 1.5, 4, 0, 0, 0.8], bloom: [160, 0.7, 1.6, 4, 0, 0, 0.8] },
   sol: { spire: [54, 1.1, 3.2, 9, 0.7, 5, 0.8], columns: [40, 0.9, 2.6, 10, 1.6, 3.6, 0.8], emberthorn: [120, 0.9, 2.2, 4, 0.22, 2, 0.8] }
 };
-export const MORE_BITS = { hush: "Lost tape", scrap: "Brass gear", sugar: "Gold wrapper", sol: "Sunbead", quar: "Dog tag" };
-export const MORE_ORE = { hush: ["void", "iron", "stone"], scrap: ["iron", "iron", "gold"], sugar: ["gold", "crystal"], sol: ["gold", "crystal", "gold"], quar: ["iron", "stone", "iron"] };
+export const MORE_BITS = { hush: "Lost tape", scrap: "Brass gear", sugar: "Gold wrapper", sol: "Sunbead", quar: "Dog tag", dune: "Worm tooth", deep: "Black pearl", titan: "Bent sign", port: "Lost suitcase" };
+export const MORE_ORE = { hush: ["void", "iron", "stone"], scrap: ["iron", "iron", "gold"], sugar: ["gold", "crystal"], sol: ["gold", "crystal", "gold"], quar: ["iron", "stone", "iron"], dune: ["gold", "stone", "crystal"], deep: ["crystal", "gold", "iron"], titan: ["iron", "iron", "void"], port: ["iron", "stone"] };
 /** Who lives there: [who, how many, where, how far they roam]. The last line is whoever owns the place. */
 export const MORE_DENS = {
+  dune: [["sandworm", 1, 40, 240, 90], ["sandworm", 1, -60, 200, 90], ["goldworm", 2, 80, 90, 110], ["goldworm", 2, -160, 60, 120], ["sandworm", 1, 150, 40, 120], ["sandworm", 1, -120, -40, 130], ["sandworm", 2, 0, -190, 150], ["goldworm", 2, 200, -110, 120], ["sandworm", 1, -330, 40, 140], ["sandworm", 1, 330, 30, 140], ["maw", 1, -200, -240, 130], ["maw", 1, 250, -290, 130], ["sandworm", 2, 260, 270, 150], ["sandworm", 1, -300, 290, 150], ["oldmother", 1, 0, -470, 130]],
+  deep: [["jaw", 2, 150, 260, 130], ["ribbon", 2, -150, 240, 130], ["lamp", 2, 60, 80, 120], ["snatcher", 1, 180, 0, 170], ["lurker", 2, -200, -60, 150], ["jade", 1, 220, -240, 240], ["squid", 1, -60, -160, 170], ["plio", 2, 420, 60, 190], ["plio", 1, -420, 60, 190], ["snatcher", 1, -330, -260, 160], ["jade", 1, -480, 260, 230], ["bigkraken", 1, 260, -520, 180], ["jaw", 3, 330, 270, 150], ["lamp", 3, -90, -430, 160], ["ribbon", 2, 120, -400, 150], ["bigclaw", 3, 300, 90, 40], ["bigclaw", 2, 90, -210, 36], ["bigclaw", 2, -210, -330, 40], ["legshark", 2, -290, 150, 46], ["legshark", 2, 430, -330, 40], ["mothercurrent", 1, 0, -10, 420]],
+  titan: [["rubbler", 3, 40, 200, 60], ["rubbler", 3, -140, 60, 60], ["scrapbot", 5, 100, 20, 70], ["scrapbot", 5, -60, -120, 70], ["rubbler", 3, 480, -430, 80], ["scrapbot", 5, 540, 250, 80], ["rubbler", 3, -520, 320, 80], ["scrapbot", 4, -470, -420, 80], ["foreman", 1, -20, -900, 34]],
+  port: [],
   quar: QUAR_DENS,
   hush: [["risen", 5, -34, 60, 40], ["sheet", 4, 40, 90, 40], ["meatghost", 3, 34, 10, 34], ["risen", 6, -215, 120, 34], ["crawler", 4, -230, 160, 26], ["mscry", 1, 215, 128, 10], ["doll", 1, 200, 96, 14], ["meatghost", 2, 226, 92, 18], ["doll", 2, -205, -130, 30], ["risen", 4, -190, -100, 30], ["stray", 6, 205, -150, 50], ["hollowhound", 3, 180, -170, 44], ["flytrap", 4, -40, -128, 18], ["stalker", 3, 0, -200, 24], ["hollowhound", 2, -120, 20, 40], ["maiden", 1, -205, 96, 12], ["maiden", 1, 176, -186, 14], ["longlegs", 4, 205, -150, 60], ["longlegs", 3, -118, -30, 26], ["landlady", 1, 0, -312, 26]],
   scrap: [["oni", 4, 20, 60, 40], ["oni", 4, -90, 10, 36], ["gnaw", 6, 60, 30, 34], ["mite", 5, -60, 30, 34], ["spitter", 2, 90, -40, 10], ["gnaw", 5, -40, -50, 30], ["compactor", 1, 0, -98, 16]],
   sugar: [["candygoob", 6, 60, 20, 36], ["candygoob", 5, -60, 10, 36], ["buzzwing", 4, 20, -50, 30], ["hopper", 4, -30, 50, 30], ["gumdrop", 1, 0, -98, 16]],
   sol: [["magma", 4, 60, 20, 34], ["cinderhound", 4, 30, 10, 40], ["magma", 4, -50, 0, 34], ["cinderhound", 3, -60, -30, 36], ["whelp", 3, 40, -60, 30], ["wisp", 3, -70, -60, 30], ["vulka", 1, 0, -98, 18]]
 };
-export const MORE_BOSS = { hush: "The Landlady", scrap: "The Compactor", sugar: "The Gumdrop", sol: "Vulka", quar: "Patient Zero" };
+export const MORE_BOSS = { hush: "The Landlady", scrap: "The Compactor", sugar: "The Gumdrop", sol: "Vulka", quar: "Patient Zero", dune: "Old Mother", deep: "Mother Current", titan: "The Foreman", port: "Port Meridian" };
 
 // ---------- what Hush does to you ----------
 /** The bad nights, in the order they come round. at: [name, what it says, how long]. */

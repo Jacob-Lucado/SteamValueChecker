@@ -3,6 +3,7 @@ import * as T from "/activity/three-0.187-full.js";
 import { $, icon, sound } from "./kit.js";
 import { height, tide, odd } from "./land.js";
 import { groundAt } from "./solid.js";
+import { planetAt } from "./planets.js";
 import { world } from "./ground.js";
 import { CHAOS, PROPS, COINS, tideOf, twisterAt, fallAt, rnd } from "./chaos.js";
 const { sin, cos, min, max, hypot, atan2, random, floor, PI, abs } = Math, mix = (a, b, k) => a + (b - a) * k, SIZE = { giant: 3, tiny: 0.32 };
@@ -37,7 +38,7 @@ export function makePranks({ scene, cam, me, mover, view, people, bits, send, X,
     look() { const o = {}; if (on.blizzard) Object.assign(o, { snow: 1, weather: "rain", fog: 0.11 }); if (on.tornado || on.meteors) o.weather ??= "mist"; if (on.disco || on.groove) o.hour ??= on.disco ? 22 : 20.6; return { ...o, ...X.nightmare?.look() }; },
     /** Before you move: what the world's doing to you. */
     push(dt) {
-      const now = real(), W = on.flood ?? on.lava; tide.y = tideOf(W, now); tide.lava = Boolean(on.lava) || Boolean(odd.neg); odd.g = on.moon ? 0.2 : 1; odd.ice = on.ice ? 1 : 0; if (X.flying || X.frozen) return;
+      const now = real(), W = on.flood ?? on.lava; tide.y = me.dim >= 3 && me.dim < 100 ? planetAt(me.x)?.sea ?? 0 : tideOf(W, now); tide.lava = Boolean(on.lava) || Boolean(odd.neg); odd.g = on.moon ? 0.2 : 1; odd.ice = on.ice ? 1 : 0; if (X.flying || X.frozen) return;
       if (on.tornado) { const [x, z] = twisterAt(on.tornado, now), dx = x - me.x, dz = z - me.z, d = hypot(dx, dz) || 1, y0 = height(x, z), hi = me.y - y0, k = max(0, 1 - d / 46); if (k > 0 && hi < 95) { if (me.mode === "ride" && d < 15) { X.getOff?.(); toss(0, 14, 0); } if (["foot", "swim", "board", "glide"].includes(me.mode)) { if (me.mode !== "foot" && d < 22) { me.mode = "foot"; me.under = false; } const air = me.on ? 1 : 0.34, a = (18 + k * 82) * air; me.vx += (dx / d * 0.75 - dz / d * 0.9) * a * dt; me.vz += (dz / d * 0.75 + dx / d * 0.9) * a * dt; if (d < 13) { if (me.on) { me.y += 0.3; me.on = false; me.air = 0; } me.flung = true; me.air = min(me.air, 0.1); me.vy = min(24, me.vy + 74 * dt); if (hi > 62) toss(-dx / d * 24 + (random() - 0.5) * 20, 22, -dz / d * 24 + (random() - 0.5) * 20); } } if (k > 0.1) F.shake(k * 0.32); } }
       if (on.quake) { quakeS -= dt; F.shake(0.55); stumble -= dt; if (stumble < 0) { stumble = 2.5 + random() * 4; if (me.on && me.mode === "foot" && random() < 0.6 && !X.flop?.((random() - 0.5) * 5, 2, (random() - 0.5) * 5, 1)) me.stunned = 0.9; } if (quakeS < 0) { quakeS = 1.6; sound.play("stone_rumble", 0.7, { rate: 0.7 + random() * 0.3 }); for (let i = 0; i < 10; i++) { const x = me.x + (random() - 0.5) * 40, z = me.z + (random() - 0.5) * 40; bits.puff({ x, y: height(x, z) + 0.2, z }, "#b9a68a", { n: 3, s: 1.1, up: 2.2, l: 1.4 }); } } }
       if ((on.disco || on.groove) && me.mode === "foot" && me.on && !me.tight && !X.hunt?.on) { danced -= dt; if (danced < 0 && hypot(me.vx, me.vz) < 0.6) { danced = 6; dance(); } } if (X.dizzy > 0) { X.dizzy -= dt; look(11 * min(1, X.dizzy) * dt); }

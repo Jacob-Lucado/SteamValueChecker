@@ -3,7 +3,8 @@
 // x runs east, z runs south, y is up and the sea lies at 0. One unit is a meter.
 import { BUILT, FOOTING } from "./plan.js";
 import { FAR_SUBS } from "./far.js";
-import { planetHeight } from "./planets.js";
+import { byId, lotY, planetHeight } from "./planets.js";
+import { LOTS } from "./bigplan.js";
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const smooth = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 export const hash = (x, z) => { let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -16,7 +17,7 @@ export const I = { half: 768, step: 2, places: [], homes: [], homeSize: 20, lake
 export function setIsland(json, bytes) {
   Object.assign(I, json); const n = I.n = I.half * 2 / I.step + 1, H = I.H = new Float32Array(n * n), N = n * n;
   for (let j = 0, first = 0; j < n; j++) { let v = 0; for (let i = 0; i < n; i++) { const k = j * n + i, d = bytes[k] | (bytes[k + N] << 8); if (i) v = (v + d) & 65535; else v = first = (first + d) & 65535; H[k] = v / 300 - 20; } }
-  levelRoads(); levelFloors(); return I;
+  if (!I.homes.some(h => h[3] === 2)) for (const [id, L] of Object.entries(LOTS)) { const P = byId(id); for (const [a, b] of L) I.homes.push([P.x + a, b, lotY(P, a, b), 2]); } levelRoads(); levelFloors(); return I;
 }
 /** Roads run level from side to side and even out over small bumps, so they look built and cars don't bounce. */
 function levelRoads() {
@@ -45,7 +46,8 @@ export function waterAt(x, z) {
 }
 /** The corner of a homestead and the height of its lawn: blocks are counted from there. */
 export const homeAt = k => { const [x, z, y] = I.homes[k], s = I.homeSize / 2; return [x - s, z - s, y]; };
-/** Some homesteads only exist in the other world: 1 for those, 0 for the rest. */
+/** Some homesteads only exist in the other world: 1 for those, 2 for the ones on other planets, 0 for the rest. */
+export const sideOf = d => (d === 1 ? 1 : d >= 3 && d < 100 ? 2 : 0);
 export const homeSide = k => I.homes[k]?.[3] ?? 0;
 export const homeOf = (x, z) => I.homes.findIndex(([a, b]) => Math.abs(x - a) <= I.homeSize / 2 && Math.abs(z - b) <= I.homeSize / 2);
 

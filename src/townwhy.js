@@ -2,6 +2,7 @@
 import { BITES, COOL, NIGHTS, flareAt, gazeAt, nightAt } from "../public/town/farplan.js";
 import { HOLD_S, WIRE, inWire, siegeAt, siegeSpot } from "../public/town/quarplan.js";
 import { CHAIN, COOL_MAX, EGG_MS, LEAP, PRESS, SUIT, WHY, day, giftSpot, guideAt, heaps, nests, sparks, stones, suited, GIFTS } from "../public/town/purpose.js";
+import { FLARES, PORT_, SUNK, THUMPERS } from "../public/town/bigplan.js";
 import { STARS, far, starOf, system } from "../public/town/galaxy.js";
 import { byDim, byId, planetHeight } from "../public/town/planets.js";
 import { boxesNear } from "../public/town/solid.js";
@@ -11,7 +12,7 @@ const HUSH = 7, SOL = 40, own = (o, k) => Object.hasOwn(o, k);
 export function makeWhy({ send, emit, person, give, addCredits, addXp, progress, hurt, spawn, tell, dragon, cosmos, feed }) {
   const book = P => { const w = P.why ??= {}; w.n ??= {}; w.perk ??= {}; w.suit ??= {}; return w; }, mine = (T, p) => book(person(T, p.id)), say = (p, text) => send(p, { t: "toast", text }), pay = (T, p, n) => send(p, { t: "paid", credits: addCredits(p.id, n) });
   const has = (T, p, k) => Boolean(p && !p.bot && person(T, p.id).why?.perk?.[k]);
-  const view = (T, p, more = {}) => { const w = mine(T, p); send(p, { t: "why", n: w.n, perk: w.perk, suit: w.suit, all: Boolean(w.all), scrap: w.scrap ?? 0, bites: w.bites ?? [], best: T.why?.leap ?? null, gifts: w.g ?? {}, ...more }); };
+  const view = (T, p, more = {}) => { const w = mine(T, p); send(p, { t: "why", n: w.n, perk: w.perk, suit: w.suit, all: Boolean(w.all), scrap: w.scrap ?? 0, bites: w.bites ?? [], deep: w.deep ?? [], titan: w.titan ?? [], best: T.why?.leap ?? null, gifts: w.g ?? {}, ...more }); };
   /** One more done. When that's enough, the planet's thing is yours, and maybe a piece of the suit. */
   function done(T, p, id, n = 1, xp = 40) {
     const w = mine(T, p), W = WHY[id], was = w.n[id] ?? 0; w.n[id] = was + n; T.dirty = true; addXp(T, p, xp); progress(T, p, `why_${id}`); let won = null, piece = null; if (SUIT[id] && !w.suit[SUIT[id][0]]) { w.suit[SUIT[id][0]] = 1; piece = id; if (suited(w)) progress(T, p, "sunsuit"); }
@@ -34,6 +35,9 @@ export function makeWhy({ send, emit, person, give, addCredits, addXp, progress,
       case "bite": { const b = BITES[i]; if (P.id !== "sugar" || !b || hypot(p.x - P.x - b[1], p.z - b[2]) > b[3] * 0.5 + 6 || wait(p, `bite${i}`, 20_000)) return; feed(T, p); p.munch = { k: i, until: now + 120_000 }; w.bites ??= []; const new_ = !w.bites.includes(i); if (new_) { w.bites.push(i); T.dirty = true; } send(p, { t: "why", buff: [b[4], 120_000], bite: i }); if (new_) return done(T, p, "sugar", 1, 25); return view(T, p); }
       case "spark": { const q = sparks()[i]; if (P.id !== "sol" || !q || !near(p, q, 5) || wait(p, `spark${i}`, 150_000)) return; give(T, p, { ember: 2 }); send(p, { t: "why", spark: i }); return done(T, p, "sol", 1, 25); }
       case "crate": { const N = siegeAt(now), q = siegeSpot(N.i); if (P.id !== "quar" || !N.on || N.n.id !== "drop" || N.t < 7 || p.crateI === N.i || !near(p, [P.x + q[0], planetHeight(P.x + q[0], q[1]), q[1]], 7)) return; p.crateI = N.i; const n = 50 + floor(random() * 70); pay(T, p, n); give(T, p, { iron: 6 + floor(random() * 8), gold: 1 + floor(random() * 4), ember: 2 }); p.hp = 100; tell(T, p); addXp(T, p, 40); progress(T, p, "drops"); return send(p, { t: "why", crate: N.i, loot: `${n} credits, good metal and a clean bandage` }); }
+      case "patch": { const o = PORT_.S.find(q => q[0] === "heal"); if (P.id !== "port" || !near(p, [P.x + o[1], planetHeight(P.x + o[1], o[2]), o[2]], 12) || wait(p, "patch", 4000)) return; if (p.hp >= 100) return say(p, "Nothing wrong with you. Off you go."); p.hp = 100; tell(T, p); return say(p, "Good as new."); }
+      case "thump": { const q = THUMPERS[i]; if (P.id !== "dune" || !q || !near(p, [P.x + q[0], planetHeight(P.x + q[0], q[1]), q[1]], 7)) return; if (wait(p, "thump", 9000)) return; let best = null, bd = 420; for (const m of T.mobs) if (m.dim === P.dim && m.st === 10 && m.k !== "oldmother") { const d = hypot(m.x - p.x, m.z - p.z) + (m.k === "goldworm" ? 160 : 0); if (d < bd) { bd = d; best = m; } } emit(T, { e: "thump", i, d: P.dim }); if (!best) return say(p, "Nothing's listening. Give it a minute."); const a = random() * 6.283, r = q[2] + 7; setTimeout(() => { if (best.st !== 10) return; const x = P.x + q[0] + sin(a) * r, z = q[1] + cos(a) * r; Object.assign(best, { x, z, y: planetHeight(x, z), st: 11, hit: Date.now() + 1500, on: p.id, yaw: a }); emit(T, { e: "warn", x, y: best.y, z, r: 7, ms: 1500, d: P.dim }); }, 2600); return; }
+      case "power": case "flare": { const deep = d.do === "power", L = deep ? SUNK : FLARES, id = deep ? "deep" : "titan", q = L[i]; if (P.id !== id || !q || !near(p, [P.x + q[0], planetHeight(P.x + q[0], q[1]), q[1]], deep ? 9 : 7)) return; const S = w[id] ??= []; if (S.includes(i)) return; S.push(i); emit(T, { e: d.do, i, d: P.dim, by: p.name }); if (S.length >= L.length && w.perk[id]) w[id] = []; give(T, p, deep ? { crystal: 3, gold: 2 } : { iron: 6, gold: 2 }); return done(T, p, id, 1, 70); }
       case "gift": return gift(T, p, P, now); default:
     }
   }
@@ -83,7 +87,7 @@ export function makeWhy({ send, emit, person, give, addCredits, addXp, progress,
     const L = [...T.players.values()].filter(p => p.dim === SOL && !p.dead && !p.bot); if (!L.length) return; const P = byId("sol"), f = flareAt(now); for (const p of L) { const cold = COOL.some(([u, v]) => hypot(p.x - P.x - u, p.z - v) < 5); p.cool ??= COOL_MAX; p.cool = cold ? min(COOL_MAX, p.cool + 22 * dt) : max(0, p.cool - (f === 2 ? 14 : 1.15) * dt); if (p.cool <= 0 && now > (p.safe ?? 0)) hurt(T, p, 7 * dt, null, "the sun"); if (now - (p.coolAt ?? 0) > 900) { p.coolAt = now; send(p, { t: "why", cool: Math.round(p.cool) }); } }
   }
   return {
-    act, view, has, suited: (T, p) => suited(person(T, p.id).why), book: P => book(P),
+    act, view, has, done, suited: (T, p) => suited(person(T, p.id).why), book: P => book(P),
     /** What a planet does to you while you're on it. Called about twice a second. */
     tick(T, now, dt) {
       hush(T, now); quar(T, now, dt); sun(T, now, dt); for (const p of T.players.values()) { if (p.egg && (now > p.egg || p.dead || p.dim !== 4)) { p.egg = 0; send(p, { t: "why", egg: 0, cold: 1 }); } if (p.dim !== SOL) p.cool = undefined; if (p.munch) { if (now > p.munch.until) p.munch = null; else if (BITES[p.munch.k]?.[4] === "You heal faster" && !p.dead && p.hp < 100 && now - (p.hurt || 0) > 1500) { p.hp = min(100, p.hp + 4 * dt); tell(T, p); } } }

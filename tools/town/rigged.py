@@ -21,7 +21,7 @@ for m_ in J.get("materials", []):
 nodes = J["nodes"]
 for n_ in nodes:  # some files keep a whole matrix where others have a spot, a turn and a size
     if "matrix" in n_: M_ = np.array(n_.pop("matrix"), float).reshape(4, 4).T; s_ = np.linalg.norm(M_[:3, :3], axis=0); s_[0] *= np.sign(np.linalg.det(M_[:3, :3])) or 1; from_ = __import__("scipy.spatial.transform", fromlist=["Rotation"]).Rotation; n_.update(translation=M_[:3, 3].tolist(), scale=s_.tolist(), rotation=from_.from_matrix(M_[:3, :3] / s_).as_quat().tolist())
-up = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}; skin = J.get("skins", [{"joints": []}])[0]; own = [i for i, n in enumerate(nodes) if "mesh" in n and "skin" not in n]; joints = skin["joints"] + own; inv = np.concatenate([A(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1) if skin["joints"] else np.zeros((0, 4, 4)), np.tile(np.eye(4), (len(own), 1, 1))]); names = [nodes[i].get("name", str(i)) for i in joints]
+up = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}; ONE = int(os.environ.get("SKIN", -1)); [n.pop("mesh") for n in nodes if ONE >= 0 and "mesh" in n and n.get("skin") != ONE]; skin = J.get("skins", [{"joints": []}])[max(ONE, 0)]; own = [i for i, n in enumerate(nodes) if "mesh" in n and "skin" not in n]; joints = skin["joints"] + own; inv = np.concatenate([A(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1) if skin["joints"] else np.zeros((0, 4, 4)), np.tile(np.eye(4), (len(own), 1, 1))]); names = [nodes[i].get("name", str(i)) for i in joints]
 order = []; [order.append(i) for i in range(len(nodes)) if False]
 def walk(i): order.append(i); [walk(c) for c in nodes[i].get("children", [])]
 for i in range(len(nodes)):
@@ -35,9 +35,15 @@ def quat(R):
     return q
 clips, rows, at, worst = {}, [], 0, 0; WANT = dict(q.split("=") for q in os.environ.get("CLIPS", "").split(",") if q); STAY = [q for q in os.environ.get("STAY", "").split(",") if q]
 if WANT: J["animations"] = [{**a, "name": WANT[a["name"].split("|")[-1]]} for a in J["animations"] if a["name"].split("|")[-1] in WANT]; assert len(J["animations"]) == len(WANT), [a["name"] for a in J["animations"]]
+# CUT="Old name:idle=0-4,bite=49-53" takes moves out of one long one, by the second. SKIN=2 picks which of several bodies in the file to pack.
+def part(an, a, b):
+    S2 = []
+    for s in an["samplers"]: S2.append({**s, "cut": (a, b)})
+    return {**an, "samplers": S2}
+if os.environ.get("CUT"): src_, L_ = os.environ["CUT"].split(":"); was_ = next(a for a in J["animations"] if a["name"].split("|")[-1] == src_); J["animations"] = [{**part(was_, *map(float, q.split("=")[1].split("-"))), "name": q.split("=")[0]} for q in L_.split(",")]
 BASE = {}
 for an in J.get("animations") or [{"name": "rest", "samplers": [], "channels": []}]:
-    S = an["samplers"]; T_ = max([A(s["input"])[-1, 0] for s in S] or [0.05]); F = max(2, int(round(T_ * FPS)) + 1); ts = np.linspace(0, T_, F); L = {}
+    S = an["samplers"]; t0_ = S[0]["cut"][0] if S and "cut" in S[0] else 0; T_ = S[0]["cut"][1] - t0_ if S and "cut" in S[0] else max([A(s["input"])[-1, 0] for s in S] or [0.05]); F = max(2, int(round(T_ * FPS)) + 1); ts = np.linspace(0, T_, F); L = {}
     tr = {i: (np.tile(n.get("translation", [0, 0, 0]), (F, 1)).astype(float), np.tile(n.get("rotation", [0, 0, 0, 1]), (F, 1)).astype(float), np.tile(n.get("scale", [1, 1, 1]), (F, 1)).astype(float)) for i, n in enumerate(nodes)}
     for c in an["channels"]:
         s = S[c["sampler"]]; x = A(s["input"])[:, 0]; y = A(s["output"]).astype(float); k = {"translation": 0, "rotation": 1, "scale": 2}.get(c["target"]["path"]);
@@ -45,11 +51,19 @@ for an in J.get("animations") or [{"name": "rest", "samplers": [], "channels": [
         if k == 1:
             for i in range(1, len(y)):
                 if (y[i] * y[i - 1]).sum() < 0: y[i] = -y[i]
-        v = np.stack([np.interp(ts, x, y[:, d]) for d in range(y.shape[1])], 1); v = v / np.linalg.norm(v, axis=1, keepdims=True) if k == 1 else v; tr[c["target"]["node"]][k][:] = v
+        v = np.stack([np.interp(ts + t0_, x, y[:, d]) for d in range(y.shape[1])], 1); v = v / np.linalg.norm(v, axis=1, keepdims=True) if k == 1 else v; tr[c["target"]["node"]][k][:] = v
     for i in order: M = mats(tr[i][0], tr[i][1], tr[i][2]); L[i] = L[up[i]] @ M if i in up else M
     if an["name"] in STAY:
         C = np.stack([L[i][:, :3, 3] for i in skin["joints"]]).mean(0); D_ = C[-1] - C[0]; D_[1] = 0; print("  took out", D_.round(2))
         for i in L: L[i] = L[i].copy(); L[i][:, :3, 3] -= np.outer(np.arange(F) / (F - 1), D_)
+    if an["name"] in os.environ.get("PIN", "").split(","):  # PIN="swim" holds it on the spot and facing one way, however far it wandered
+        C = np.stack([L[i][:, :3, 3] for i in skin["joints"]], 1); m_ = C.mean(1); V_ = C - m_[:, None]; ax_ = []
+        for f in range(F): u_, sg_, vt_ = np.linalg.svd(V_[f][:, [0, 2]], full_matrices=False); a_ = vt_[0]; ax_.append(a_ if not ax_ or a_ @ ax_[-1] > 0 else -a_)
+        yaw_ = np.unwrap([np.arctan2(a[0], a[1]) for a in ax_]); yaw_ = np.interp(np.arange(F), *zip(*[(k, yaw_[max(0, k - 6):k + 7].mean()) for k in range(0, F, 4)])); print("  pinned", an["name"], (m_[-1] - m_[0]).round(1), "turned", np.degrees(yaw_[-1] - yaw_[0]).round())
+        turn_ = abs(yaw_[-1] - yaw_[0]) > 1
+        for f in range(F):
+            a = -(yaw_[f] - yaw_[0]) if turn_ else 0; R_ = np.eye(4); R_[0, 0] = R_[2, 2] = np.cos(a); R_[0, 2] = np.sin(a); R_[2, 0] = -np.sin(a); k0 = np.eye(4); k0[:3, 3] = -m_[f]; k1 = np.eye(4); k1[:3, 3] = m_[0]; X_ = k1 @ R_ @ k0
+            for i in L: L[i] = L[i].copy() if f == 0 else L[i]; L[i][f] = X_ @ L[i][f]
     BASE[an["name"].split("|")[-1]] = (L, F)
     for f in range(F):
         G = np.stack([L[i][f] for i in joints]) @ inv; sc = np.cbrt(np.abs(np.linalg.det(G[:, :3, :3]))); q = quat(G[:, :3, :3] / sc[:, None, None]); worst = max(worst, np.abs(G[:, :3, 3]).max()); rows.append(np.hstack([q, G[:, :3, 3], sc[:, None]]))

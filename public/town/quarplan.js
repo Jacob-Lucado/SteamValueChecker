@@ -2,7 +2,7 @@
 // Shared by the server and the browser. Spots are counted from the middle of the planet, east then south.
 const { min, max, sin, cos, hypot, abs, floor, PI } = Math, TAU = PI * 2; const mixer = seed => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
 /** The wire: a ring of concrete and fence round the landing spot. Nothing dead gets inside it. */
-export const WIRE = { dim: 41, x: 29000, u: 0, v: 236, r: 27 };
+export const WIRE = { dim: 41, x: 38600, u: 0, v: 236, r: 27 };
 export const inWire = (x, z, r = WIRE.r) => hypot(x - WIRE.x - WIRE.u, z - WIRE.v) < r;
 /** The nearest spot just outside it. */
 export const pastWire = (x, z, r = WIRE.r + 0.8) => { const a = Math.atan2(x - WIRE.x - WIRE.u, z - WIRE.v); return [WIRE.x + WIRE.u + sin(a) * r, WIRE.v + cos(a) * r]; };
@@ -41,7 +41,7 @@ export function quar() {
 }
 const FLAT = [[WIRE.u, WIRE.v, 34, 1], [...FUEL, 36, 0.5], [...SUBURB, 46, 1.5], [...CAMP, 32, 1], [...NEST, 30, -3]];
 /** What the place is like, for planets.js. */
-export const quarWorld = ({ fbm, ease, mix }) => ({ id: "quar", name: "Quarantine", dim: 41, x: 29000, R: 300, EDGE: 272, step: 3, ship: [0, 236], den: NEST, grav: 0.95, pic: "moor", ball: 4, sub: "They sealed it off with everybody inside", radius: 138, clouds: 0.5, biome: "dunes", guide: { name: "Sergeant Holt", job: "Last one holding the wire" },
+export const quarWorld = ({ fbm, ease, mix }) => ({ id: "quar", name: "Quarantine", dim: 41, x: 38600, R: 560, EDGE: 520, step: 4, core: 290, ship: [0, 236], den: NEST, grav: 0.95, pic: "moor", ball: 4, sub: "They sealed it off with everybody inside", radius: 138, clouds: 0.5, biome: "dunes", guide: { name: "Sergeant Holt", job: "Last one holding the wire" },
   ground: ["#5a5a42", "#3a3a30", "#77705a"], fog: "#6a6a56", sun: ["#ffe2b0", 2.9, [-0.5, 0.52, 0.42]], sky: "#c0b898", low: "#6a6450", night: 0.1, sees: ["hush", 0.7],
   say: ["Nothing dead gets past the wire. That's the good news. The bad news is everything out there.", "They come in waves. You'll hear the siren. Hold out till it stops and I'll put you on the board.", "Supply drops land in the open. So does everything that hears them land.", "If you hear somebody on the radio, go. We used to be a lot more than one.", "Don't hug the red ones in the ground. They pop.", "Patient Zero's up at the crater. Everybody who went to have a look is walking around down here now."],
   shape(u, v) { let y = (fbm(u * 0.01, v * 0.01, 414) - 0.45) * 22 + (fbm(u * 0.05, v * 0.05, 419) - 0.5) * 1.4; const e = max(abs(u - CITY[0]), abs(v - CITY[1])); y = mix(y, 0.4, ease(HALF + 34, HALF + 4, e)); for (const [a, b, w, h] of FLAT) y = mix(y, h, ease(w + 26, w, hypot(u - a, v - b))); const q = toRoad(u, v); return q < 15 ? mix(y, y * 0.4, ease(15, 5, q) * 0.7) : y; },

@@ -8,12 +8,18 @@ const once = new Map(), keep = (k, fn) => { if (!once.has(k)) once.set(k, fn().c
 
 // ---- models: positions, normals, picture spots, color + how shaded it is, and shine/metal/glow/paint, one after another ----
 const geos = {};
+const open_ = new Set(); /** Models with holes or thin sides in them, which want both sides drawn or you see straight through. Say so before they're loaded. */
+export const twoSided = L => { for (const id of L) { open_.add(id); const q = geos[id]; if (q) geos[id] = q.map(g => (g && !g.userData.both ? both(g) : g)); } };
+function both(g) {
+  const o = new T.BufferGeometry(), n = g.attributes.position.count, I = g.index.array, ix = new (n * 2 > 65535 ? Uint32Array : Uint16Array)(I.length * 2); for (const [k, a] of Object.entries(g.attributes)) { const w = a.itemSize, src = a.isInterleavedBufferAttribute ? a.data.array : a.array, C = src.constructor, out = new C(n * 2 * w); for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) { const v = a.isInterleavedBufferAttribute ? src[i * a.data.stride + a.offset + j] : src[i * w + j]; out[i * w + j] = v; out[(i + n) * w + j] = k === "normal" ? -v : v; } o.setAttribute(k, new T.BufferAttribute(out, w, a.normalized)); }
+  ix.set(I); for (let i = 0; i < I.length; i += 3) { ix[I.length + i] = I[i] + n; ix[I.length + i + 1] = I[i + 2] + n; ix[I.length + i + 2] = I[i + 1] + n; } o.setIndex(new T.BufferAttribute(ix, 1)); o.computeBoundingSphere(); o.userData.keep = o.userData.both = true; return o;
+}
 export const loadSet = name => keep("set:" + name, async () => {
   const buf = await grab(name + ".bin", "arrayBuffer"), hl = new Uint32Array(buf, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), at = 4 + hl;
   for (const [id, parts] of Object.entries(head)) geos[id] = parts.map(p => {
     if (!p) return null; const g = new T.BufferGeometry(), q = new Int16Array(buf, at + p.at[0], p.n * 4), pos = new Float32Array(p.n * 3), k = p.s / 32767; for (let i = 0; i < p.n; i++) { pos[i * 3] = q[i * 4] * k; pos[i * 3 + 1] = q[i * 4 + 1] * k; pos[i * 3 + 2] = q[i * 4 + 2] * k; }
     g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("normal", new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Int8Array(buf, at + p.at[1], p.n * 4), 4), 3, 0, true)); g.setAttribute("uv", new T.BufferAttribute(new Uint16Array(buf, at + p.at[2], p.n * 2), 2, true));
-    g.setAttribute("tint", new T.BufferAttribute(new Uint8Array(buf, at + p.at[3], p.n * 4), 4, true)); g.setAttribute("orm", new T.BufferAttribute(new Uint8Array(buf, at + p.at[4], p.n * 4), 4, true)); g.setIndex(new T.BufferAttribute(p.w ? new Uint32Array(buf, at + p.at[5], p.i) : new Uint16Array(buf, at + p.at[5], p.i), 1)); g.computeBoundingSphere(); g.userData.keep = true; return g;
+    g.setAttribute("tint", new T.BufferAttribute(new Uint8Array(buf, at + p.at[3], p.n * 4), 4, true)); g.setAttribute("orm", new T.BufferAttribute(new Uint8Array(buf, at + p.at[4], p.n * 4), 4, true)); g.setIndex(new T.BufferAttribute(p.w ? new Uint32Array(buf, at + p.at[5], p.i) : new Uint16Array(buf, at + p.at[5], p.i), 1)); g.computeBoundingSphere(); g.userData.keep = true; return open_.has(id) ? both(g) : g;
   });
 });
 export const geo = (id, glass = 0) => geos[id]?.[glass] ?? null;

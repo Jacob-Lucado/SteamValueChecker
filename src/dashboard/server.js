@@ -495,6 +495,7 @@ const FILES = {
 for (const f of readdirSync(join(PUBLIC_DIR, "town"))) if (/^[a-z]+\.(js|css|html)$/.test(f)) FILES[`/town/${f}`] = [`town/${f}`, f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".css") ? "text/css; charset=utf-8" : "text/html; charset=utf-8"];
 for (const f of readdirSync(join(PUBLIC_DIR, "ads"))) FILES[`/ads/${f}`] = [`ads/${f}`, f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".css") ? "text/css; charset=utf-8" : "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/load"))) FILES[`/town/load/${f}`] = [`town/load/${f}`, "image/webp"];
+for (const f of readdirSync(join(PUBLIC_DIR, "town/dirt"))) FILES[`/town/dirt/${f}`] = [`town/dirt/${f}`, "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/sky"))) FILES[`/town/sky/${f}`] = [`town/sky/${f}`, "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/chars"))) FILES[`/town/chars/${f}`] = [`town/chars/${f}`, "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/sfx"))) FILES[`/town/sfx/${f}`] = [`town/sfx/${f}`, "audio/mpeg"];
@@ -2033,7 +2034,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             // Hometown: the town page itself, and what it needs to know before it connects
             if (req.method === "GET" && /^\/(town\/)?global\/?$/.test(url.pathname)) return send(res, 302, "", { Location: `/town/${GLOBAL_ISLAND}` });
             if (req.method === "GET" && /^\/town(\/\d{5,25})?\/?$/.test(url.pathname)) return await serveFile(res, "/town/index.html");
-            { const wm = req.method === "GET" && /^\/town\/world\/(height|ground|things|physics|motion|motionb|beasts|yellow|ophanim|clump|cosmo|pigman|flytrap|stalker|starfish|smiler|reef|bay|pirate|blades|wizard|dog|hound|meat|cry|doll|saraph|sheet|rocker|wheels|bed|rocket|redspire|horror|ruins|dragon|wyvern|zed|zsol|zcop|zhaz|zold|zcrawl|blob|maiden|magma|bear|elk|spider|wolf|fox|crow|oni)\.bin$/.exec(url.pathname); if (wm) { const body = await loadFile(`town/world/${wm[1]}.bin.br`), etag = cache.get(`town/world/${wm[1]}.bin.br:etag`); if (!body) return send(res, 404, "Not found", { "Content-Type": "text/plain" }); if (req.headers["if-none-match"] === etag) return send(res, 304, "", { ETag: etag }); return send(res, 200, body, { "Content-Type": "application/octet-stream", "Content-Encoding": "br", "Cache-Control": "no-cache", ETag: etag }); } }
+            { const wm = req.method === "GET" && /^\/town\/world\/([a-z][a-z0-9]{1,14})\.bin$/.exec(url.pathname); if (wm) { const body = await loadFile(`town/world/${wm[1]}.bin.br`), etag = cache.get(`town/world/${wm[1]}.bin.br:etag`); if (!body) return send(res, 404, "Not found", { "Content-Type": "text/plain" }); if (req.headers["if-none-match"] === etag) return send(res, 304, "", { ETag: etag }); return send(res, 200, body, { "Content-Type": "application/octet-stream", "Content-Encoding": "br", "Cache-Control": "no-cache", ETag: etag }); } }
             if (req.method === "GET" && url.pathname === "/api/towns") return json(res, 200, townList(req));
             { const tm = req.method === "GET" && /^\/api\/town\/(\d{5,25})$/.exec(url.pathname); if (tm) return json(res, 200, townCheck(req, tm[1])); }
 

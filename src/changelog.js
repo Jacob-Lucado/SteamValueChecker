@@ -1,5 +1,20 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.436", date: "2026-12-29", title: "Hometown: planets you can get lost on, giants, sandworms, sea monsters and a real spaceport", items: [
+        "**Every planet's been rebuilt.** Up to 25 times bigger, with open plains, proper mountain ranges and land that carries on to the horizon. The ground's real rock, sand, snow and soil, there's grass under your feet, and the trees and boulders are real ones. The walls round the edge are gone",
+        "**Real oceans on other worlds.** Swim in them, dive to the bottom, and watch the waves break on the beach",
+        "**The Shifts,** a desert full of sandworms. They travel under the sand and come up right where you're standing. Rock's the only safe place, five of the rocks have thumpers on them, and Old Mother's out past the last one",
+        "**Leviathan,** a planet that's nearly all water, and everything in the water is bigger than you: pliosaurs, a hammerhead that shouldn't exist, the Jade leviathan, a kraken, and Mother Current, who's over 60 meters long. Whales, turtles and jellies too, and those ones are friendly",
+        "**Five stations on the seabed** with air in them. Swim in through the door, walk around, catch your breath and turn the lights back on",
+        "**Colossus,** a whole planet of cities and the four giants who keep knocking them down. 500 towers fall over for real and get built back up a few minutes later. Jets don't help. Mind the feet",
+        "**Port Meridian,** a spaceport you can walk around: Stroud's Shipyard, the Exchange, upgrades, star charts, a noodle bar, a medbay, a job board, crowds, aliens, and ships landing all day. Dock at any station out there and press Go inside",
+        "**A second home, on another planet.** Free land on Pebble, Glimmer, Sporeholm, Sugarfall and at the port",
+        "**Monsters stay out of buildings.** They walk round walls instead of through them, and don't follow you indoors unless they live there",
+        "Three more things you keep for good: sand legs, gills and steady feet. 7 new badges",
+        "**The Capfather** has moved in on Sporeholm",
+        "**Fixed:** sparks, confetti and explosions came out plain white in a lot of places. They've got their colors back",
+        "Thanks to the 48 people whose models and pictures made this possible. They're all on the credits page"
+    ] },
     { version: "2026.12.435", date: "2026-12-28", title: "Hometown: build your own ship, a zombie planet, better dragons and real animals", items: [
         "**Build your own ship, a piece at a time.** There's a bench by the landing pad, and a shipyard on every station. 37 pieces, up to 70 on one ship, both sides matched for you, any way round you like. Speed, turning, guns and hold all come from what you put on it. Keep three, swap codes with friends, or press Surprise me and see what falls out. Everybody sees the ship you made",
         "Rearranging is free. You only pay when a ship's worth more than the last one you built, and three of the pieces can't be bought at all",

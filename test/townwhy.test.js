@@ -15,18 +15,18 @@ function rig() {
 const spot = (P, [x, z]) => [x, planetHeight(x, z), z];
 
 test("every planet round our sun has one thing to do, and doing it enough gives you something for good", () => {
-  const { p, T, why, out, at, go, last, P } = rig(); assert.deepEqual(Object.keys(WHY).sort(), PLANETS.map(q => q.id).sort());
-  { const [x, , z] = [1600, 0, 20]; at("pebble", spot(null, [x + 30, z])); go({ do: "leap", d: 30, x, z }); assert.ok(why.has(T, p, "pebble")); go({ do: "leap", d: 200, x, z }); assert.equal(T.why.leap[1], 30, "a jump further than you went doesn't count"); }
+  const { p, T, why, out, at, go, last, P } = rig(); assert.deepEqual(Object.keys(WHY).sort(), PLANETS.filter(q => !q.calm).map(q => q.id).sort());
+  { const [x, , z] = [1700, 0, 20]; at("pebble", spot(null, [x + 30, z])); go({ do: "leap", d: 30, x, z }); assert.ok(why.has(T, p, "pebble")); go({ do: "leap", d: 200, x, z }); assert.equal(T.why.leap[1], 30, "a jump further than you went doesn't count"); }
   for (let i = 0; i < 3; i++) { at("cinder", nests()[i % nests().length]); go({ do: "egg", i: i % nests().length }); assert.ok(p.egg); at("cinder", spot(null, guideAt(byId("cinder")))); go({ do: "hatch" }); } assert.equal(out.dragon, 1); assert.ok(why.has(T, p, "cinder"));
   for (let k = 0; k < 3; k++) { at("glimmer", stones()[0]); go({ do: "song" }); for (const i of last("song")) { at("glimmer", stones()[i + 1]); go({ do: "note", i }); } } assert.ok(why.has(T, p, "glimmer")); at("glimmer", stones()[0]); go({ do: "song" }); const bad = (last("song")[0] + 1) % 5; at("glimmer", stones()[bad + 1]); go({ do: "note", i: bad }); assert.equal(p.song.seq, null, "a wrong note ends it");
-  at("spore", [4000, 45, 0]); go({ do: "chain", n: 4 }); assert.ok(!why.has(T, p, "spore")); go({ do: "chain", n: 8 }); assert.ok(why.has(T, p, "spore"));
+  at("spore", [33800, 45, 0]); go({ do: "chain", n: 4 }); assert.ok(!why.has(T, p, "spore")); go({ do: "chain", n: 8 }); assert.ok(why.has(T, p, "spore"));
   for (let i = 0; i < 40 && !why.has(T, p, "scrap"); i++) { at("scrap", heaps()[i % 10]); go({ do: "heap", i: i % 10 }); if (P.why.scrap >= PRESS) { at("scrap", spot(null, guideAt(byId("scrap")))); go({ do: "press" }); } } assert.ok(why.has(T, p, "scrap"));
   BITES.forEach((b, i) => { at("sugar", spot(null, [byId("sugar").x + b[1], b[2]])); go({ do: "bite", i }); go({ do: "bite", i }); }); assert.ok(why.has(T, p, "sugar")); assert.equal(P.why.n.sugar, 8, "the same bite twice counts once");
   assert.ok(suited(P.why), "three planets make a sunsuit"); assert.equal(Object.keys(SUIT).length, 3); sparks().slice(0, 10).forEach((q, i) => { at("sol", q); go({ do: "spark", i }); }); assert.ok(why.has(T, p, "sol"));
 });
 test("the bad nights come round in turn, and getting through one counts only if you were there for it", () => {
   const seen = new Set(); for (let i = 0; i < 7; i++) { const t = (i + 0.98) * NIGHT_EVERY * 1000; assert.ok(nightAt(t).on); seen.add(nightAt(t).n.id); } assert.equal(seen.size, NIGHTS.length);
-  const { p, T, why, at, P, out } = rig(); at("hush", spot(null, [25200, 300])); let i = 0; while (nightAt((i + 0.99) * NIGHT_EVERY * 1000).n.id !== "siren") i++; const t0 = i * NIGHT_EVERY * 1000; for (let s = 1; s < NIGHT_EVERY + 4; s++) why.tick(T, t0 + s * 1000, 1); assert.equal(P.why.n.hush, 1); assert.ok(out.spawned > 3); assert.equal(T.mobs.length, 0, "what came with the night leaves with it");
+  const { p, T, why, at, P, out } = rig(); at("hush", spot(null, [31400, 300])); let i = 0; while (nightAt((i + 0.99) * NIGHT_EVERY * 1000).n.id !== "siren") i++; const t0 = i * NIGHT_EVERY * 1000; for (let s = 1; s < NIGHT_EVERY + 4; s++) why.tick(T, t0 + s * 1000, 1); assert.equal(P.why.n.hush, 1); assert.ok(out.spawned > 3); assert.equal(T.mobs.length, 0, "what came with the night leaves with it");
   p.dead = true; for (let s = 1; s < NIGHT_EVERY + 4; s++) why.tick(T, t0 + (NIGHT_EVERY + s) * 1000, 1); assert.equal(P.why.n.hush, 1);
 });
 test("the sun cooks you in the open and not under a roof", () => {

@@ -8,6 +8,6 @@ export const tables = () => [...BUILT, ...DEEP, ...furniture(spot)].filter(b => 
 /** The tables among things that were put down later. Only ones about the usual size can be played on. */
 export const placedTables = L => L.filter(e => KIND[e[1]] && e[6] > 0.85 && e[6] < 1.2).map(([id, m, x, y, z, deg]) => ({ id: `e:${id}`, k: KIND[m], x, y, z, q: deg / 90 }));
 /** The ones people have in their own homes, written the way placed things are: L is [homestead, everything in it]. */
-export const homeTables = L => L.flatMap(([slot, items]) => (homeSide(Number(slot)) ? [] : (items ?? []).filter(q => KIND[q[0]]).map(q => { const [ox, oz, oy] = homeAt(Number(slot)); return [`h${slot}.${Math.round(q[1] * 10)}.${Math.round(q[2] * 10)}.${Math.round(q[3] * 10)}`, q[0], ox + q[1], oy + q[2], oz + q[3], q[4] * 90, 1]; })));
+export const homeTables = L => L.flatMap(([slot, items]) => (homeSide(Number(slot)) === 1 ? [] : (items ?? []).filter(q => KIND[q[0]]).map(q => { const [ox, oz, oy] = homeAt(Number(slot)); return [`h${slot}.${Math.round(q[1] * 10)}.${Math.round(q[2] * 10)}.${Math.round(q[3] * 10)}`, q[0], ox + q[1], oy + q[2], oz + q[3], q[4] * 90, 1]; })));
 /** From the table's own directions to the island's, and back. */
 export const outOf = (t, a, b) => { const r = t.q * Math.PI / 2, c = Math.cos(r), s = Math.sin(r); return [t.x + a * c + b * s, t.z - a * s + b * c]; };

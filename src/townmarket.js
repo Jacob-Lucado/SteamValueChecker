@@ -1,4 +1,6 @@
 // The shops in Hometown: buying and selling, meals that do something, the animal at your side, and shifts behind the counter.
+import { PORT, PORT_ } from "../public/town/bigplan.js";
+import { byId } from "../public/town/planets.js";
 import { OUTER_SHOPS, OTHER } from "../public/town/outer.js";
 import { CITY_SHOPS } from "../public/town/undercity.js";
 import { shopModels } from "../public/town/uses.js";
@@ -8,7 +10,7 @@ import { STANDS } from "../public/town/plan.js";
 const today = () => new Date().toISOString().slice(0, 10);
 
 export function makeMarket({ placed = () => [], emit, send, person, credits, addCredits, give, bagOf, bagView, tell, progress, plain, hurtMob = () => {}, rand = Math.random }) {
-    const shifts = T => (T.shifts ??= new Map()), by = (T, p, s, r = 9) => { const q = STANDS[M.SHOPS[s]?.npc]; if (p.dim === 1) return s === "bits" && Math.hypot(p.x - OTHER.shop[0], p.z - OTHER.shop[1]) < r; if (!q || p.dim) return false; if (Math.hypot(p.x - q[0], p.z - q[1]) < r) return true; const K = shopModels(s); return [...OUTER_SHOPS, ...CITY_SHOPS, ...placed(T)].some(e => K.includes(e[1]) && Math.hypot(p.x - e[2], p.z - e[4]) < Math.max(r, 11 * e[6])); }, kindOf = p => (p.look?.pet && p.look.pet !== "none" ? p.look.pet : null);
+    const shifts = T => (T.shifts ??= new Map()), by = (T, p, s, r = 9) => { const q = STANDS[M.SHOPS[s]?.npc]; if (p.dim === PORT) { const k = { noodles: "food", bits: "gear" }[s], W = byId("port"), o = k && PORT_.S.find(e => e[0] === k); return Boolean(o) && Math.hypot(p.x - W.x - o[1], p.z - o[2]) < 14; } if (p.dim === 1) return s === "bits" && Math.hypot(p.x - OTHER.shop[0], p.z - OTHER.shop[1]) < r; if (!q || p.dim) return false; if (Math.hypot(p.x - q[0], p.z - q[1]) < r) return true; const K = shopModels(s); return [...OUTER_SHOPS, ...CITY_SHOPS, ...placed(T)].some(e => K.includes(e[1]) && Math.hypot(p.x - e[2], p.z - e[4]) < Math.max(r, 11 * e[6])); }, kindOf = p => (p.look?.pet && p.look.pet !== "none" ? p.look.pet : null);
     const pal = (T, p) => { const k = kindOf(p); if (!k || p.bot || !M.PALS[k]) return null; const P = person(T, p.id); P.pals ??= {}; return P.pals[k] ??= { x: 0, fed: Date.now() }; }, power = (T, p, k) => (kindOf(p) === k && !p.pit && !p.run ? M.palPower(pal(T, p)) : 0);
     const buff = (p, k) => (!p.pit && !p.run && p.buff?.k === k && p.buff.until > Date.now() ? M.BUFFS[k][2] : 0);
     const mine = (T, p) => { const P = person(T, p.id); pal(T, p); return { t: "pals", L: Object.fromEntries(Object.entries(P.pals ?? {}).map(([k, q]) => [k, { x: q.x, n: q.n ?? null, fed: q.fed }])), treats: P.treats ?? 0, buff: p.buff && p.buff.until > Date.now() ? p.buff : null, sold: P.sold?.day === today() ? P.sold.n : 0, shifts: P.shift?.day === today() ? P.shift.n : 0 }; }, show = (T, p) => send(p, mine(T, p));
