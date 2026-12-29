@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.432", date: "2026-12-28", title: "Hometown: black screens on planets and the island in space", items: [
+        "The island doesn't hang there among the stars anymore when you're out flying",
+        "Fixed the screen going black on planets when you turned toward the sun, and made it so a bad light can't do that anywhere again"
+    ] },
     { version: "2026.12.431", date: "2026-12-28", title: "Hometown: proper tunnels down to Undertown", items: [
         "**The two roads to Undertown have real tunnels now:** a front with a neon sign, walls along the way in, and a lit, lined road all the way down",
         "Fixed: from up in the air you could see straight through the tunnel mouth to the rooftops underneath",
