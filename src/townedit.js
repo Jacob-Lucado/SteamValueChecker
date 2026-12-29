@@ -16,7 +16,7 @@ export function makeEdit({ send, emit, db, rank, boss, note, towns, global = "",
   const placed = T => [...Object.values(everywhere().a), ...Object.values(own(T).a)], one = (T, id) => own(T).a[id] ?? everywhere().a[id] ?? null;
   /** Somebody uses something the server has to know about: a parked car or boat, or a chest. */
   function prop(T, p, d, P, now = Date.now()) {
-    const id = String(d.id), e = Object.hasOwn(own(T).a, id) || Object.hasOwn(everywhere().a, id) ? one(T, id) : null; if (!e || p.dead || p.run || p.pit || p.dim || Math.hypot(p.x - e[2], p.z - e[4]) > 5 * Math.max(1, e[6]) + 3 || Math.abs(p.y - e[3]) > 8) return; const k = driveOf(e[1]);
+    const id = String(d.id), e = Object.hasOwn(own(T).a, id) || Object.hasOwn(everywhere().a, id) ? one(T, id) : null; if (!e || p.dead || p.run || p.pit || p.dim === 2 || Math.hypot(p.x - e[2], p.z - e[4]) > 5 * Math.max(1, e[6]) + 3 || Math.abs(p.y - e[3]) > 8) return; const k = driveOf(e[1]);
     if (k) return T.propsOut?.has(id) ? send(p, { t: "toast", text: "Somebody's got that one out." }) : drive(T, p, e, k);
     if (!isChest(e[1])) return; const day = new Date(now).toISOString().slice(0, 10); if (P.boxes?.day !== day) P.boxes = { day, ids: [] }; if (P.boxes.ids.includes(id)) return send(p, { t: "toast", text: "Empty. It fills up again tomorrow." }); if (P.boxes.ids.length >= CHEST_DAY) return send(p, { t: "toast", text: "You've had your fill for today. Come back tomorrow." }); P.boxes.ids.push(id); T.dirty = true; loot(T, p, e);
   }

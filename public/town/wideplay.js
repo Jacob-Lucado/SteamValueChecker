@@ -16,7 +16,7 @@ const glow = (c, k = 2, more) => new T.MeshBasicMaterial({ color: new T.Color(c)
 /** What a Strider looks like when somebody's driving it. */
 export class StriderLook {
   constructor() { this.rig = new Rig("strider"); this.root = this.rig.root; this.shot = 0; }
-  update(dt, { go = 0, back = false, air = false } = {}) { const M = this.rig.moves; if (!M.length) return; this.shot = max(0, this.shot - dt); if (air && M.includes("jump")) this.rig.play("jump", dt, 1, true); else if (this.shot > 0 && go < 0.1 && M.includes("shoot")) this.rig.play("shoot", dt, 1.4); else if (go > 0.62 && M.includes("run")) this.rig.play("run", dt, 0.5 + go * 0.6); else if (go > 0.04) this.rig.play("walk", dt, (back ? -1 : 1) * (0.5 + go * 1.1)); else this.rig.play("idle", dt, 0.8); }
+  update(dt, { go = 0, back = false, air = false, v = 0 } = {}) { const M = this.rig.moves; if (!M.length) return; const step = n => Math.max(0.35, Math.min(2.4, Math.abs(v) / (this.rig.pace(n) || 4))) * (back ? -1 : 1); this.shot = max(0, this.shot - dt); if (air && M.includes("jump")) this.rig.play("jump", dt, 1, true); else if (this.shot > 0 && go < 0.1 && M.includes("shoot")) this.rig.play("shoot", dt, 1.4); else if (go > 0.62 && M.includes("run")) this.rig.play("run", dt, step("run")); else if (go > 0.04) this.rig.play("walk", dt, step("walk")); else this.rig.play("idle", dt, 0.8); }
 }
 
 export function makeWidePlay({ scene, cam, me, X, F, bits, real, phone, send, wrap, toast, banner, shake, r }) {

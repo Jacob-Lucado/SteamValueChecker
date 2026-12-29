@@ -1,5 +1,7 @@
 // The nightmare: the same island with everything wrong with it. A red eye for a moon, furniture out in the grass, things that climb out of the ground,
 // a doll that moves when you don't look, and the Saraph. It's all here except the monsters themselves, which the server moves.
+import { onPlanet } from "./worldspots.js";
+import { isSpace } from "./galaxy.js";
 import * as T from "/activity/three-0.187-full.js";
 import { $, sound } from "./kit.js";
 import { height, tide, safeAt } from "./land.js";
@@ -63,11 +65,11 @@ export function makeNightmare({ scene, cam, me, X, bits, F, wrap, banner, real, 
     /** Word from the server: he's up, or it's over. */
     say(m) { if (m.k === "boss") { boss = true; F.shake(0.9); sound.play("nm_horn", 1, { rate: 0.7 }); setTimeout(() => sound.play("nm_voice_1", 0.9), 1300); banner("The Saraph", "He came through with the rest of them", "legendary"); } else if (m.k === "won") { sound.play("vibraphone_level_complete", 0.7); banner("You woke up", `Everybody gets ${m.credits} credits`, "legendary"); } else if (m.k === "end") banner("Only a dream", "Probably", "epic"); },
     /** What the picture needs to know. */
-    look: () => (k > 0.01 && !me.dim ? { hour: 0.4, fog: 1, weather: "clear", dread: k } : null),
+    look: () => (k > 0.01 && me.dim !== 2 ? { hour: 0.4, fog: 1, weather: "clear", dread: k } : null),
     step(dt, t) {
-      const H_ = X.hush?.mode ?? null, home = !me.dim || Boolean(H_), want = H_ ? H_.k : on && home && !X.yellow?.on ? 1 : 0; k = abs(want - k) < 0.004 ? want : mix(k, want, min(1, dt * 0.9)); sound.bed("dread", k * (boss ? 0.5 : 1)); sound.bed("hollowell", boss && on ? k : 0); veil.hidden = k < 0.02; if (k < 0.02) { moon.visible = false; if (bits_.size) clearOut(); if (shade) away(1e9); if (pack.length) noSmiles(); word.hidden = true; return; } veil.style.opacity = k;
+      const H_ = X.hush?.mode ?? null, home = !me.dim || onPlanet(me.dim) || isSpace(me.dim) || Boolean(H_), want = H_ ? H_.k : on && home && !X.yellow?.on ? 1 : 0; k = abs(want - k) < 0.004 ? want : mix(k, want, min(1, dt * 0.9)); sound.bed("dread", k * (boss ? 0.5 : 1)); sound.bed("hollowell", boss && on ? k : 0); veil.hidden = k < 0.02; if (k < 0.02) { moon.visible = false; if (bits_.size) clearOut(); if (shade) away(1e9); if (pack.length) noSmiles(); word.hidden = true; return; } veil.style.opacity = k;
       const b = F.boss?.(), hot = b?.d.dread ? 1 : 0; eyeU.t.value = t % 1000; eyeU.a.value = H_ ? 1 : k; eyeU.mad.value = mix(eyeU.mad.value, hot, dt); const blink = t % 7.3 < 0.22 ? abs(sin(t % 7.3 / 0.22 * PI - PI / 2)) : 1; if (!H_) eyeU.lid.value = blink * min(1, max(0, (real() - (on?.at ?? 0)) / 1000 - 5) / 3); if (H_) eyeU.lid.value += (H_.lid * blink - eyeU.lid.value) * min(1, dt * 6) ; moon.visible = me.y > height(me.x, me.z) - 4; moon.position.set(cam.position.x - 150, cam.position.y + 150, cam.position.z - 330); moon.lookAt(cam.position); const f = cam.getWorldDirection(P); eyeU.at.value.set(sin(t * 0.31) * 0.3 + f.x * 0.5, -0.45 + sin(t * 0.23) * 0.12);
-      if ((beat -= dt) < 0) { beat = 0.35; if (H_ ? H_.furn : on && home) spread(); else if (H_ && bits_.size) clearOut(); } furniture(dt); if (H_ ? H_.doll : on && home) fogStep(dt); else if (H_ && shade) away(6); if (H_ ? H_.smile : home) smilers(dt, t); else if (pack.length) noSmiles();
+      if (isSpace(me.dim)) { moon.scale.setScalar(150); return; } if ((beat -= dt) < 0) { beat = 0.35; if (H_ ? H_.furn : on && home) spread(); else if (H_ && bits_.size) clearOut(); } furniture(dt); if (H_ ? H_.doll : on && home) fogStep(dt); else if (H_ && shade) away(6); if (H_ ? H_.smile : home) smilers(dt, t); else if (pack.length) noSmiles();
       said -= dt; if (said < 0 && (on || H_)) { said = 11 + random() * 13; const a = random() * 6.28, at = { x: me.x + cos(a) * 13, y: me.y + 1, z: me.z + sin(a) * 13 }; sound.play(["nm_voice_1", "nm_voice_2", "nm_beast", "nm_bones", "nm_highs", "nm_breath"][floor(random() * 6)], 0.6, { at, far: 60, rate: 0.8 + random() * 0.3 }); if (random() < 0.6) whisper(WHISPERS[floor(random() * WHISPERS.length)]); } void told; void tide;
     }
   };

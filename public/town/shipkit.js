@@ -1,7 +1,7 @@
 // Ships you put together a piece at a time: what the pieces are, how they fit, and what the finished thing can do. The server reads this too.
 const { round, min, max, abs } = Math, span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 /** How far out from the middle you can build, and how much there can be of it. */
-export const ROOM = { x: 5, y0: -3, y1: 4, z: 7, most: 70 }, CELL = 1.1, YARDS = 3;
+export const ROOM = { x: 5, y0: -3, y1: 4, z: 7, most: 70 }, CELL = 1.1, YARDS = 8;
 const P = (name, say, tab, [x, y, z], price, mass, does = {}, more = {}) => ({ name, say, tab, x, y, z, price, mass, ...does, ...more });
 // Never change the order: a saved ship remembers its pieces by where they are in this list. New ones go on the end.
 export const KIT = {
@@ -81,7 +81,7 @@ export function kitStats(code) {
 }
 
 // ---------- somewhere to start from ----------
-const make = (...L) => L.flatMap(([k, x, y, z, c = 0, r = 0, two = false]) => { const p = { k, x, y, z, r, c }, m = two ? mirrored(p) : null; return m ? [p, m] : [p]; });
+export const make = (...L) => L.flatMap(([k, x, y, z, c = 0, r = 0, two = false]) => { const p = { k, x, y, z, r, c }, m = two ? mirrored(p) : null; return m ? [p, m] : [p]; });
 export const PLANS = {
   sparrow: ["Sparrow", "Small and honest", encode(make(["nose", 0, 0, -4], ["bubble", 0, 0, -2], ["beam", 0, 0, 0], ["block", 1, 0, 1, 1, 0, true], ["jet", 1, 0, 2, 2, 0, true], ["stub", 2, 0, 0, 0, 0, true], ["tip", 4, 0, 1, 1, 0, true], ["fin", 0, 1, 1, 1], ["cannon", 1, 0, -1, 2, 0, true]))],
   hauler: ["Packhorse", "Carries everything, slowly", encode(make(["prow", 0, 0, -5], ["bridge", 0, 1, -3], ["deck", 0, 0, -3], ["deck", 0, 0, -1], ["deck", 0, 0, 1], ["box", 2, 0, -2, 1, 0, true], ["box", 2, 1, -2, 3, 0, true], ["box", 0, 1, -1, 1], ["core", 2, 0, 1, 0, 0, true], ["burner", 1, 0, 3, 2, 0, true], ["jet", 0, 0, 3, 2], ["dish", 0, 2, -2, 5], ["cannon", 1, -1, -4, 2, 0, true]))],

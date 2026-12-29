@@ -1,9 +1,11 @@
 // The strange door and what's behind it. Everybody who opens it lands in the same rooms; the way out moves every time.
+import { isSpace } from "../public/town/galaxy.js";
+import { here, onPlanet } from "../public/town/worldspots.js";
 import { DOORS, N, START, Y0, cellAt, mid, within } from "../public/town/yellow.js";
 const { random, floor, hypot } = Math, DEN = -7, HOUNDS = 9, ALL = HOUNDS + 1;
 
-export function makeYellow({ emit, send, flip, spawn, progress, addCredits, addXp, floorAt }) {
-  const inside = T => [...T.players.values()].filter(p => p.dim === 2), alive = T => T.mobs.filter(m => m.den === DEN && m.st !== 3), door = T => { const c = T.chaos?.get("door"); return c && Date.now() < c.end ? c : null; };
+export function makeYellow({ cosmos, emit, send, flip, spawn, progress, addCredits, addXp, floorAt }) {
+  const inside = T => [...T.players.values()].filter(p => p.dim === 2), alive = T => T.mobs.filter(m => m.den === DEN && m.st !== 3), door = T => { const c = T.chaos?.get("door"); return c && Date.now() < c.end ? c : null; }, doorFor = (T, p) => here(door(T), p.dim ?? 0);
   const tell = (T, p) => send(p, { t: "yellow", left: alive(T).length, all: T.rooms.all, exit: T.rooms.exit });
   function fill(T) { // the first one in wakes them up
     T.rooms = { exit: floor(random() * DOORS.length), all: ALL, was: -1, clear: 0 }; const used = new Set();
@@ -11,12 +13,12 @@ export function makeYellow({ emit, send, flip, spawn, progress, addCredits, addX
   }
   const place = (T, p, x, y, z, yaw) => { Object.assign(p, { x, y, z, lastIn: 0, still: [x, y, z] }); send(p, { t: "warp", x, y, z, yaw }); };
   function enter(T, p) {
-    const c = door(T); if (!c || p.dead || p.run || p.pit || p.heat || p.dim || p.duel || p.bot || hypot(p.x - c.x, p.z - c.z) > 5.5) return; if (!inside(T).length) { T.mobs = T.mobs.filter(m => m.den !== DEN); fill(T); }
-    p.back = [p.x, p.y, p.z]; flip(T, p, 2); const a = random() * 6.28; place(T, p, START[0] + Math.cos(a), START[1], START[2] + Math.sin(a), random() * 6.28); p.safe = Date.now() + 3500; tell(T, p); progress(T, p, "yellowin");
+    const c = doorFor(T, p); if (!c || p.dead || p.run || p.pit || p.heat || p.dim && !onPlanet(p.dim) && !c.big || p.duel || p.bot || (c.big ? hypot(p.x - c.x, p.y - c.y, p.z - c.z) > 140 : hypot(p.x - c.x, p.z - c.z) > 5.5)) return; if (!inside(T).length) { T.mobs = T.mobs.filter(m => m.den !== DEN); fill(T); }
+    p.back = [p.x, p.y, p.z]; p.backDim = p.dim ?? 0; flip(T, p, 2); const a = random() * 6.28; place(T, p, START[0] + Math.cos(a), START[1], START[2] + Math.sin(a), random() * 6.28); p.safe = Date.now() + 3500; tell(T, p); progress(T, p, "yellowin");
   }
   /** Puts somebody back where they came from. how: exit, clear, or sent. */
   function out(T, p, how = "sent") {
-    if (p.dim !== 2) return; const b = p.back ?? [0, floorAt(0, -20, 60) + 0.6, -20]; p.back = null; flip(T, p, 0); place(T, p, b[0], b[1] + 0.3, b[2]); p.safe = Date.now() + 4000; send(p, { t: "yellow", off: how }); if (how === "sent") return;
+    if (p.dim !== 2) return; const b = p.back ?? [0, floorAt(0, -20, 60) + 0.6, -20]; p.back = null; const from = p.backDim; p.backDim = 0; if (isSpace(from)) { cosmos().beside(T, p, { dim: from, x: b[0], y: b[1], z: b[2] + 160, yaw: 0 }); send(p, { t: "yellow", off: how }); return; } flip(T, p, onPlanet(from) ? from : 0); place(T, p, b[0], b[1] + 0.3, b[2]); p.safe = Date.now() + 4000; send(p, { t: "yellow", off: how }); if (how === "sent") return;
     const n = how === "clear" ? 120 : 60; send(p, { t: "paid", credits: addCredits(p.id, n) }); addXp(T, p, how === "clear" ? 250 : 150); progress(T, p, "yellow"); if (how === "clear") progress(T, p, "yellowclear"); emit(T, { e: "say", text: `${p.name} made it out of the yellow rooms` });
   }
   return {

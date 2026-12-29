@@ -1,5 +1,17 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.444", date: "2026-12-29", title: "Hometown: ships for sale, spacewalks, and a proper sun and moon", items: [
+        "**Buy and sell ships.** Sixteen ready-built ones in the showroom, and a market where you can sell your own designs to everybody else for credits, or give them away. You get paid while you're asleep",
+        "**Go outside.** Stop your ship, press G and step out on a line. Chip space rocks by hand, or patch your own hull. Mind the air",
+        "**A real sun and moon.** The sun comes up, goes over and sets. The moon has craters and phases, and there are eclipses and blood moons now, when monsters hit harder and pay double",
+        "**Every planet sounds like itself.** Ice that sings, jungle that croaks, hammers on Ironfall, whales somewhere under Leviathan",
+        "**Creatures move properly.** New walks, runs, swings, flinches and falls for about sixty of them, with feet that keep up with the ground",
+        "**Sharp buildings.** The towers at Port Meridian and on Colossus have real windows with rooms behind them, and lights that come on at night",
+        "**New icons** all over the game",
+        "**Pranks and events work everywhere,** on every planet and out in space. Eight new pranks, and a Worlds page for staff that sends anybody anywhere",
+        "**The map editor works on every planet** round our sun, with over 230 new things to put down: whole buildings, creatures, ships and plants",
+        "The planets in the sky turn smoothly, the whales out in space can be seen as well as heard, and the staff label isn't stuck behind your health any more",
+    ] },
     { version: "2026.12.443", date: "2026-12-29", title: "Hometown: four new planets, and a way between them all", items: [
         "**Longtooth has dinosaurs.** Nine kinds, from longnecks that shake the ground to packs that hunt in threes. Take a photo of each one for the field guide. The Duchess lives by the lake and doesn't share it",
         "**Highreach is all sky.** Pillars of rock above the clouds, warm air to carry your glider, rings to fly through, and a storm dragon on the last pillar",

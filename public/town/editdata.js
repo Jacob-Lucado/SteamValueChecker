@@ -2,21 +2,25 @@
 import { KIT } from "./kits.js";
 import { DECOR } from "./modes.js";
 import { BUILT, DEEP } from "./plan.js";
+import { assetOf } from "./assets.js";
+import { planetAt } from "./planets.js";
 /** Things with moving parts, or that the game needs right where they are. */
 export const FIXED = new Set(["ferris", "mill", "lighthouse", "carousel", "holo", "relic", "riftgate", "fountain", "pit", "pitpad", "pitback", "pitbtn", "zip_", "rowboat", "buoy", "gamehall", "marketpier"]);
 /** What the island itself is made of, so any of it can be put somewhere else as well. */
 export const OWN = [...new Set([...BUILT, ...DEEP].map(b => b[0]))].filter(k => !FIXED.has(k) && !KIT[k]);
 const own = new Set(OWN); export const PLANTS = ["oak", "autumn", "birch", "cherry", "pine", "snowpine", "palm", "bush", "boulder", "rock", "redrock", "shroom", "crystal", "cactus", "stump", "log", "deadtree"];
-export const okModel = k => typeof k === "string" && k.length < 48 && (own.has(k) || PLANTS.includes(k) || Boolean(DECOR[k]) || Boolean(KIT[k])), MAX = 2500, MAX_HIDE = 2000, MAX_OP = 400;
+export const okModel = k => typeof k === "string" && k.length < 48 && (own.has(k) || PLANTS.includes(k) || Boolean(DECOR[k]) || Boolean(KIT[k]) || Boolean(assetOf(k))), MAX = 2500, MAX_HIDE = 2000, MAX_OP = 400;
 const r = (v, n) => Math.round(v * n) / n;
 /** The name of something that came with the island: its kind and its spot. Trees and rocks go by number. */
 export const markOf = (k, x, y, z) => `${k}|${Math.round(x * 4)}|${Math.round(y * 2)}|${Math.round(z * 4)}`;
+/** Somewhere a thing can stay put: the island, or any planet that's always there. The worlds past them come and go. */
+export const okSpot = (x, z) => (x > 900 ? Boolean(planetAt(x)) && !planetAt(x).wild && Math.abs(z) < 1500 : Math.abs(x) <= 900 && Math.abs(z) <= 900);
 /** One added thing, tidied up: [id, model, x, y, z, turn in degrees, size, color or null]. Gives null if it's no good. */
 export function clean(e) {
-  if (!Array.isArray(e) || typeof e[0] !== "string" || !/^[a-z0-9]{4,12}$/.test(e[0]) || !okModel(e[1])) return null; const n = e.slice(2, 7).map(Number); if (!n.every(Number.isFinite) || Math.abs(n[0]) > 900 || Math.abs(n[2]) > 900 || n[1] < -60 || n[1] > 400) return null;
-  return [e[0], e[1], r(n[0], 100), r(n[1], 100), r(n[2], 100), ((r(n[3], 10) % 360) + 360) % 360, Math.max(0.1, Math.min(12, r(n[4], 100))), /^#[0-9a-f]{6}$/i.test(e[7] ?? "") ? e[7] : null];
+  if (!Array.isArray(e) || typeof e[0] !== "string" || !/^[a-z0-9]{4,12}$/.test(e[0]) || !okModel(e[1])) return null; const n = e.slice(2, 7).map(Number); if (!n.every(Number.isFinite) || !okSpot(n[0], n[2]) || n[1] < -60 || n[1] > 600) return null; const big = assetOf(e[1]) ? 140 : 12;
+  return [e[0], e[1], r(n[0], 100), r(n[1], 100), r(n[2], 100), ((r(n[3], 10) % 360) + 360) % 360, Math.max(0.1, Math.min(big, r(n[4], 100))), /^#[0-9a-f]{6}$/i.test(e[7] ?? "") ? e[7] : null];
 }
-export const okMark = m => typeof m === "string" && m.length < 80 && (/^t:-?\d{1,6}$/.test(m) || /^[a-z0-9_]+\|-?\d+\|-?\d+\|-?\d+$/.test(m));
+export const okMark = m => typeof m === "string" && m.length < 80 && (/^t:-?\d{1,6}$/.test(m) || /^p:[a-z]{2,12}:\d{1,5}$/.test(m) || /^[a-z0-9_]+\|-?\d+\|-?\d+\|-?\d+$/.test(m));
 /** Puts one change into a set of edits. Returns what really changed. */
 export function change(E, op) {
   const done = { add: [], del: [], hide: [], show: [] }; for (const id of (op.del ?? []).slice(0, MAX_OP)) if (Object.hasOwn(E.a, id)) { delete E.a[id]; done.del.push(id); }

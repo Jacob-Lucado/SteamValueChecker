@@ -6,6 +6,8 @@ import { sound } from "./kit.js";
 import { BUILT, DEEP } from "./plan.js";
 import { ROCKS, LAVA } from "./far.js";
 import { ARENA } from "./arenadata.js";
+import { AIRS, OVER } from "./soundbook.js";
+import { byDim } from "./planets.js";
 const { max, min, abs, cos, sin, hypot, random, PI } = Math;
 const FIRE = new Set(["campfire", "torchpost", "forge", "bonfire", "firepit", "fireplace"]);
 const WATER = { fountain: 40 };
@@ -14,10 +16,12 @@ export function makeAirs({ me, view, flip, X }) {
   const spots = []; for (const [m, x, z, , , lift] of [...BUILT, ...DEEP]) if (FIRE.has(m) || WATER[m]) spots.push([FIRE.has(m) ? "fire" : "fountain", x, height(x, z) + (typeof lift === "number" && lift < 0 ? lift : 1), z, FIRE.has(m) ? 16 : WATER[m], 1]);
   for (const i of [0, 4, 6, 1, 10]) { const [, x, z, y] = ROCKS[i]; spots.push(["falls", x, y - 8, z, 80, 0.8]); } spots.push(["lava", LAVA[0], LAVA[3], LAVA[1], 95, 1]);
   const harbor = I.places.find(p => p.id === "harbor" || p.id === "bay" || p.id === "boardwalk"), plaza = I.places.find(p => p.id === "plaza");
-  let next = 6, hour = -1; const light = BUILT.find(b => b[0] === "lighthouse"), SPOT = ["fire", "fountain", "falls", "lava"];
+  const HOME = ["sea", "cave", "other", "birds", "crickets", "leaves", "wind", "gale", "rain", "town", "crowd", "fire", "fountain", "falls", "lava"], gone = new Map(); let next = 6, hour = -1; const light = BUILT.find(b => b[0] === "lighthouse"), SPOT = ["fire", "fountain", "falls", "lava"];
   /** How near the sea is, and which side it's on. */
   const shore = () => { let k = 0, x = 0, z = 0; for (let a = 0; a < 8; a++) for (const d of [6, 18, 38, 62]) { const dx = cos(a * PI / 4) * d, dz = sin(a * PI / 4) * d; if (height(me.x + dx, me.z + dz) < -0.4) { const w = 1 - d / 74; k = max(k, w); x += dx / d * w; z += dz / d * w; break; } } return [k * k, x, z]; };
   return function tick(dt, { air = false, fighting = false, indoors = false } = {}) {
+    const P = me.dim > 2 && me.dim < 100 ? byDim(me.dim) : null, far = P ? AIRS.includes(P.id) ? P.id : { scorch: "cinder", atoll: "deep" }[P.biome] ?? P.biome : null; for (const k of AIRS) { const n = `air_${k}`; if (k === far && !X.hush?.mode) { gone.set(k, 9); const wet = P.sea !== undefined && me.y < P.sea - 1.1; sound.bed(n, (indoors ? 0.35 : 1) * (wet ? 0.3 : 1)); } else if (gone.has(k)) { const s = gone.get(k) - dt; sound.bed(n, 0); if (s < 0) { gone.delete(k); sound.drop(n); } else gone.set(k, s); } }
+    if (P) { const O = OVER[P.wild ? P.biome : P.id] ?? {}, wet = P.sea !== undefined && me.y < P.sea - 1.1, storm = P.storm ?? 0; sound.space(indoors ? "in" : "out"); for (const n of HOME) sound.bed(n, (O[n] ?? 0) * (wet ? 0.1 : indoors ? 0.35 : 1) + (n === "gale" ? storm * 0.8 : 0)); sound.bed("under", wet ? 1 : 0); return; }
     const m = view.mood, deep = m.deep > 0.5, wet = me.mode === "swim" && me.y < -1.1, out = deep || wet ? 0 : 1, roof = indoors ? 0.35 : 1, day = 1 - m.night, high = me.y - max(0, height(me.x, me.z)), odd = flip.on;
     sound.space(deep ? "cave" : indoors ? "in" : hypot(me.x - ARENA.x, me.z - ARENA.z) < 46 ? "big" : "out");
     const [sea, sx, sz] = high < 45 ? shore() : [0, 0, 0], yaw = me.yaw ?? 0, pan = sea ? max(-0.6, min(0.6, (sx * cos(yaw) - sz * sin(yaw)) / 4)) : 0;

@@ -1,6 +1,8 @@
 // The crowd prank: fills an island with people who aren't there. They drop in, walk the roads, drive, dance, sit about, throw
 // snowballs and talk, and one of them leaves whenever somebody real needs the room.
 import { I, height } from "../public/town/land.js";
+import { heart, here, onPlanet } from "../public/town/worldspots.js";
+import { byDim } from "../public/town/planets.js";
 import * as G from "../public/town/gear.js";
 import { ARRIVE } from "../public/town/far.js";
 import { wayTo } from "../public/town/route.js";
@@ -17,9 +19,11 @@ const feet = (x, z, y) => { const g = groundAt(x, z, y); return g < -0.9 ? -0.95
 export function makeCrowd({ emit, card, modes, rideView, clock = Date.now, rand = Math.random }) {
     const all = T => (T.crowd ? [...T.crowd.values()] : []), away = b => ({ x: b.x, z: b.z }), dance = Object.keys(DANCES).filter(k => !["phone", "chat", "foldarms"].includes(k));
     const spot = () => { for (let n = 0; n < 12; n++) { const q = pick(I.places, rand), [x, z] = ARRIVE[q.id] ?? [q.x, q.z + (q.flat ?? 6) * 0.9], a = rand() * 6.283, r = rand() * 9, u = x + sin(a) * r, w = z + cos(a) * r; if (height(u, w) > 1) return [u, w]; } return [0, 30]; };
+    /** Which worlds have somebody on them to keep company. */
+    const worlds = T => { const c = T.chaos?.get("crowd"), S = new Set([...T.players.values()].filter(p => !p.bot && onPlanet(p.dim)).map(p => p.dim)); return [...S].filter(d => here(c, d)); }, out_ = d => { const [x, z] = heart(d); for (let i = 0; i < 20; i++) { const a = rand() * 6.283, r = 6 + rand() * 46, u = x + sin(a) * r, w = z + cos(a) * r; if (abs_(height(u, w) - height(x, z)) < 9) return [u, w]; } return [x, z]; }, abs_ = Math.abs;
     function add(T, now) {
-        const used = new Set([...T.players.values(), ...all(T)].map(p => p.name)), free = NAMES.filter(n => !used.has(n)), b = modes.islander(T.crowd.size, []), [x, z] = rand() < 0.45 ? [sin(rand() * 6.283) * 26, 12 + cos(rand() * 6.283) * 26] : spot();
-        Object.assign(b, { id: `c${now.toString(36)}${T.crowdN = (T.crowdN ?? 0) + 1}`, name: pick(free.length ? free : NAMES, rand), bot: true, crowd: 1, lv: 1 + Math.floor(rand() ** 2.2 * 46), x, z, y: height(x, z) + 130 + rand() * 60, vy: -24, sky: true, anim: A.dive, held: pick(["pick", "none", "none", "pick"], rand), pace: 0.85 + rand() * 0.3, path: [], rest: 0, side: (rand() - 0.5) * 5 });
+        const used = new Set([...T.players.values(), ...all(T)].map(p => p.name)), free = NAMES.filter(n => !used.has(n)), b = modes.islander(T.crowd.size, []), W = worlds(T), home = [...T.players.values()].some(p => !p.dim) && here(T.chaos?.get("crowd"), 0), dim = W.length && (!home || rand() < 0.5) ? pick(W, rand) : 0, [x, z] = dim ? out_(dim) : rand() < 0.45 ? [sin(rand() * 6.283) * 26, 12 + cos(rand() * 6.283) * 26] : spot();
+        Object.assign(b, { id: `c${now.toString(36)}${T.crowdN = (T.crowdN ?? 0) + 1}`, name: pick(free.length ? free : NAMES, rand), bot: true, crowd: 1, ...(dim ? { dim } : {}), lv: 1 + Math.floor(rand() ** 2.2 * 46), x, z, y: height(x, z) + 130 + rand() * 60, vy: -24, sky: true, anim: A.dive, held: pick(["pick", "none", "none", "pick"], rand), pace: 0.85 + rand() * 0.3, path: [], rest: 0, side: (rand() - 0.5) * 5 });
         T.crowd.set(b.id, b); emit(T, { e: "join", ...card(T, b) });
     }
     function drop(T, b) { park(T, b); T.crowd.delete(b.id); emit(T, { e: "leave", id: b.id }); }
@@ -30,17 +34,17 @@ export function makeCrowd({ emit, card, modes, rideView, clock = Date.now, rand 
     const say = (T, b, text) => { T.crowdSaid = clock(); emit(T, { e: "chat", id: b.id, name: b.name, text, r: 0 }); };
     /** What to do next, once somebody's got where they were going. */
     function plan(T, b, now) {
-        const q = rand(), real = [...T.players.values()].filter(p => !p.dead && !p.dim && !p.ghost && hypot(p.x - b.x, p.z - b.z) < 60);
+        const q = rand(), real = [...T.players.values()].filter(p => !p.dead && (p.dim ?? 0) === (b.dim ?? 0) && !p.ghost && hypot(p.x - b.x, p.z - b.z) < 60);
         if (q < 0.16) { emit(T, { e: "emote", id: b.id, k: pick(dance, rand) }); b.rest = now + 5000 + rand() * 9000; return; }
         if (q < 0.24) { emit(T, { e: "emote", id: b.id, k: pick(EMOTES, rand) }); b.rest = now + 2500 + rand() * 2000; return; }
         if (q < 0.3) { b.sit = true; b.rest = now + 6000 + rand() * 12000; return; }
         if (q < 0.36 && real.length) { const p = pick(real, rand), d = hypot(p.x - b.x, p.z - b.z) || 1; if (d < 24) { b.yaw = atan2(b.x - p.x, b.z - p.z); emit(T, { e: "throw", id: b.id, k: "ball", o: [b.x, b.y + 1.5, b.z], v: [(p.x - b.x) / d * 17, 4 + d * 0.16, (p.z - b.z) / d * 17] }); b.rest = now + 900 + rand() * 1500; return; } }
-        const near = rand() < 0.5; let to; if (real.length && rand() < 0.3) { const p = pick(real, rand), a = rand() * 6.283; to = [p.x + sin(a) * 3, p.z + cos(a) * 3]; } else if (near) { const a = rand() * 6.283, r = 6 + rand() * 24; to = [b.x + sin(a) * r, b.z + cos(a) * r]; } else to = spot();
-        if (height(to[0], to[1]) < 0.6) { b.rest = now + 500; return; } const d = hypot(to[0] - b.x, to[1] - b.z), P = d > 60 ? wayTo(b.x, b.z, ...to) : null; b.path = d < 60 ? [to] : [...(P?.p ?? P ?? [])].map(p => [p[0], p[1]]).concat([to]); b.stuck = 0; b.run = d > 25 || rand() < 0.4;
-        if (d > 160 && !b.ride && all(T).filter(o => o.ride).length < RIDES && rand() < 0.7) drive(T, b); else if (d < 60) park(T, b);
+        const near = rand() < 0.5; let to; if (real.length && rand() < 0.3) { const p = pick(real, rand), a = rand() * 6.283; to = [p.x + sin(a) * 3, p.z + cos(a) * 3]; } else if (near || b.dim) { const a = rand() * 6.283, r = 6 + rand() * 24; to = [b.x + sin(a) * r, b.z + cos(a) * r]; } else to = spot();
+        if (height(to[0], to[1]) < (b.dim ? (byDim(b.dim)?.sea ?? -99) + 0.6 : 0.6)) { b.rest = now + 500; return; } const d = hypot(to[0] - b.x, to[1] - b.z), P = d > 60 && !b.dim ? wayTo(b.x, b.z, ...to) : null; b.path = d < 60 ? [to] : [...(P?.p ?? P ?? [])].map(p => [p[0], p[1]]).concat([to]); b.stuck = 0; b.run = d > 25 || rand() < 0.4;
+        if (d > 160 && !b.dim && !b.ride && all(T).filter(o => o.ride).length < RIDES && rand() < 0.7) drive(T, b); else if (d < 60) park(T, b);
     }
     function live(T, b, now, dt) {
-        if (b.dead) { b.go = 0; if (now > (b.back ??= now + G.RESPAWN_MS)) { const [x, z] = spot(); Object.assign(b, { x, z, y: feet(x, z, height(x, z) + 1), hp: G.HP, dead: false, back: null, path: [], safe: now + 4000 }); emit(T, { e: "up", id: b.id, x: b.x, y: b.y, z: b.z }); } return; }
+        if (b.dead) { b.go = 0; if (now > (b.back ??= now + G.RESPAWN_MS)) { const [x, z] = b.dim ? out_(b.dim) : spot(); Object.assign(b, { x, z, y: feet(x, z, height(x, z) + 1), hp: G.HP, dead: false, back: null, path: [], safe: now + 4000 }); emit(T, { e: "up", id: b.id, x: b.x, y: b.y, z: b.z }); } return; }
         if (b.hp < G.HP && now - b.hurt > G.REGEN_AFTER) b.hp = min(G.HP, b.hp + 15 * dt);
         if (b.sky) { const g = feet(b.x, b.z, b.y), low = b.y - g < 55; b.vy += ((low ? -9 : -27) - b.vy) * min(1, dt * 3); b.y += b.vy * dt; b.anim = low ? A.glide : A.dive; if (low) { b.x += -sin(b.yaw) * 5 * dt; b.z += -cos(b.yaw) * 5 * dt; b.yaw += dt * 0.35; } if (b.y <= feet(b.x, b.z, b.y + 1.5)) { b.sky = false; b.y = feet(b.x, b.z, b.y + 2); b.rest = now + 400 + rand() * 1800; } return; }
         const step = b.path[0]; if (!step) { b.go = 0; if (b.ride && now > b.rest) park(T, b); b.anim = b.ride ? A.drive : b.y < -0.5 ? A.swim : b.sit ? A.floor : A.idle; if (now > b.rest) { b.sit = false; plan(T, b, now); } return; }

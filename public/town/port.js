@@ -2,6 +2,7 @@
 import * as T from "/activity/three-0.187-full.js";
 import { $, sound } from "./kit.js";
 import { openBox } from "./farbuild.js";
+import { facade } from "./facade.js";
 import { Rig } from "./rigged.js";
 import { Person } from "./folk.js";
 import { DEFAULT_LOOK } from "./wear.js";
@@ -22,7 +23,7 @@ export function makePort({ scene, me, X, bits, real, phone, cam }) {
   function up(W, group) {
     P = W; g = group; off = false; folk = []; ticks = []; lamps = []; near_ = []; const packs = { wport: new Map(), wtitan: new Map() }, put = (pack, k, u, v, q, s) => { const m = packs[pack]; (m.get(k) ?? m.set(k, []).get(k)).push([u, v, q, s]); };
     for (const [pack, k, u, v, q, s] of city()) put(pack, k, u, v, q, s); for (const q of PORT_.S) { const f = frontOf(q); put("wport", f.p, f.u, f.v, f.q, f.s); }
-    for (const [pack, m] of Object.entries(packs)) openBox(pack).then(F => { if (off) return; for (const [k, L] of m) for (const [mt0, geo] of F.items[k] ?? []) { const mt = mt0.clone(); mt.emissive.set(pack === "wtitan" ? "#ffd8a0" : "#c8d8ff"); mt.emissiveMap = mt.map; mt.emissiveIntensity = pack === "wtitan" ? 0.55 : 0.3; mt.color.multiplyScalar(1.25); const im = new T.InstancedMesh(geo, mt, L.length); L.forEach(([u, v, q, s], i) => im.setMatrixAt(i, M4.compose(A.set(P.x + u, Y(u, v) - 0.05, v), Q.setFromEuler(E.set(0, q * PI / 2, 0)), S.setScalar(s)))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); g.add(im); } if (pack === "wport") traffic(F); }).catch(e => console.warn("Port:", e));
+    for (const [pack, m] of Object.entries(packs)) openBox(pack).then(F => { if (off) return; for (const [k, L] of m) for (const [mt0, geo] of F.items[k] ?? []) { const mt = pack === "wtitan" ? facade(mt0, Number(k.replace(/\D/g, "")) || 0) : mt0.clone(); if (pack !== "wtitan") { mt.emissive.set("#c8d8ff"); mt.emissiveMap = mt.map; mt.emissiveIntensity = 0.3; mt.color.multiplyScalar(1.25); } const im = new T.InstancedMesh(geo, mt, L.length); L.forEach(([u, v, q, s], i) => im.setMatrixAt(i, M4.compose(A.set(P.x + u, Y(u, v) - 0.05, v), Q.setFromEuler(E.set(0, q * PI / 2, 0)), S.setScalar(s)))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); g.add(im); } if (pack === "wport") traffic(F); }).catch(e => console.warn("Port:", e));
     // over each door: what it is, a desk out front and somebody behind it
     PORT_.S.forEach(([id, u, v, name], i) => {
       const d = hypot(u, v), fx = -u / d, fz = -v / d, y = Y(u, v), c = NEON[i % NEON.length], s = sign(name, c, 11, 2.2); s.position.set(P.x + u * (1 + 4.4 / d), y + 7.2, v * (1 + 4.4 / d)); s.rotation.y = atan2(fx, fz); g.add(s); const post = new T.Mesh(build([[at(new T.CylinderGeometry(0.12, 0.16, 7.4, 8), -5, 3.7, 0), "#2a2c3a", "#5a5e78"], [at(new T.CylinderGeometry(0.12, 0.16, 7.4, 8), 5, 3.7, 0), "#2a2c3a", "#5a5e78"], [at(new T.BoxGeometry(5.4, 1.05, 1), 0, 0.55, 1.3), "#2c2e40", "#6a6e8c"], [at(new T.BoxGeometry(5.6, 0.1, 1.2), 0, 1.12, 1.3), c, c, 0.9, 0.9]]), mat); post.position.set(s.position.x, y, s.position.z); post.rotation.y = s.rotation.y; post.castShadow = true; g.add(post); lamps.push([s.position.x + fx * 2, y + 5, s.position.z + fz * 2, c]);
