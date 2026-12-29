@@ -15,7 +15,8 @@ test("the bot gets through start-up without a code error", async () => {
     let out = "", exited = null;
     child.stdout.on("data", d => out += d); child.stderr.on("data", d => out += d);
     child.on("exit", code => { exited = code; });
-    await new Promise(r => setTimeout(r, 6000));
+    for (let i = 0; i < 120 && exited === null && !/Bot started/.test(out); i++) await new Promise(r => setTimeout(r, 250));
+    await new Promise(r => setTimeout(r, 1500));
     child.kill("SIGKILL");
     assert.doesNotMatch(out, /ReferenceError|TypeError|SyntaxError|Cannot access/, out.slice(0, 800));
     assert.match(out, /Bot started/);

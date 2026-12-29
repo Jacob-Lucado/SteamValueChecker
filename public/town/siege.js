@@ -6,7 +6,7 @@ import { byId, planetHeight } from "./planets.js";
 import { at, build, worldMat } from "./worldart.js";
 const { sin, cos, min, max, random, floor, hypot, ceil } = Math;
 /** What each one does to the light: the air, the sky, how far you can see, how bright the sun's left, and how much of a night it is. */
-const AIR = { calm: ["#8a876e", "#c0b898", [34, 280], 2.9, 0.1], horde: ["#6e4634", "#b0704a", [14, 220], 2.1, 0.3], fast: ["#70301e", "#b04a2a", [12, 170], 1.2, 0.5], drop: ["#8a876e", "#c0b898", [30, 280], 2.8, 0.1], radio: ["#525e5c", "#8a9a98", [12, 170], 1.3, 0.45], dark: ["#10161c", "#26323e", [3, 78], 0.4, 1], big: ["#5a5a30", "#94944a", [12, 190], 1.4, 0.45] };
+const AIR = { calm: ["#625f50", "#c0b898", [34, 280], 2.9, 0.1], horde: ["#6e4634", "#b0704a", [14, 220], 2.1, 0.3], fast: ["#70301e", "#b04a2a", [12, 170], 1.2, 0.5], drop: ["#625f50", "#c0b898", [30, 280], 2.8, 0.1], radio: ["#525e5c", "#8a9a98", [12, 170], 1.3, 0.45], dark: ["#10161c", "#26323e", [3, 78], 0.4, 1], big: ["#5a5a30", "#94944a", [12, 190], 1.4, 0.45] };
 export function makeSiege({ scene, me, wrap, X, F, bits, banner, real }) {
   const box = $("div", { class: "hushbox siege", hidden: "" }, $("b"), $("span")), red = $("div", { class: "hushred", "aria-hidden": "true" }); wrap.append(red, box); let was = "", air = null, mode = null, said = 5, note = 0, g = null, crate = null, chute = null, beam = null, smoke = 0, hold = 0, opened = -1, saved = -1, wired = null, roar = 3;
   const say = (a, b) => { box.hidden = !a; if (a) { box.firstChild.textContent = a; box.lastChild.textContent = b; } };

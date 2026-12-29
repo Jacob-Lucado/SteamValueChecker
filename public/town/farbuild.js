@@ -7,7 +7,7 @@ import { KIT, packOf } from "./kits.js";
 import { lin } from "./ground.js";
 import { HUSH, WARD, site } from "./farplan.js";
 import { planetHeight } from "./planets.js";
-import { siteY } from "./solid.js";
+import { siteR, siteY } from "./solid.js";
 import { makeFire } from "./places.js";
 const { PI, hypot, max, min, sin } = Math, Y = new T.Vector3(0, 1, 0), V = new T.Vector3(), S = new T.Vector3(), Q = new T.Quaternion();
 const abs_ = Math.abs; const put = (x, y, z, turn, s) => new T.Matrix4().compose(V.set(x, y, z), Q.setFromAxisAngle(Y, turn), S.setScalar(s)).clone();
@@ -29,7 +29,7 @@ const join = L => { const g = new T.BufferGeometry(), N = L.reduce((a, q) => a +
 /** Builds a planet's place on it. What comes back keeps the far things from being drawn, and the lamps lit. */
 export function makeSite(P, g, phone) {
   const L = site(P.id), sets = [], fires = [], lamps = [], spin = []; let last = [1e9, 0], stop = false; const add = (im, list, end, always = false) => { im.frustumCulled = false; g.add(im); sets.push({ im, list, end, always }); last = [1e9, 0]; };
-  const by = {}; for (const [m, u, v, q = 0, c, lift, s = 1] of L.L) { const x = P.x + u, y = siteY(x, v, lift); (by[m] ??= []).push({ x, y, z: v, m: put(x, y, v, q * PI / 2, s), c: lin(c ?? KIT[m]?.c ?? "#ffffff"), s }); if (/lightpost/.test(m)) lamps.push([x, y + 2.05 * s, v, "#ffb45a", 15]); if (m === "gy_fire_basket") { const f = makeFire(); f.position.set(x, y + 0.7 * s, v); g.add(f); fires.push(f); lamps.push([x, y + 2, v, "#ff7a2a", 18]); } }
+  const by = {}; for (const [m, u, v, q = 0, c, lift, s = 1] of L.L) { const x = P.x + u, y = siteY(x, v, lift, siteR(KIT[m]?.s, s)); (by[m] ??= []).push({ x, y, z: v, m: put(x, y, v, q * PI / 2, s), c: lin(c ?? KIT[m]?.c ?? "#ffffff"), s }); if (/lightpost/.test(m)) lamps.push([x, y + 2.05 * s, v, "#ffb45a", 15]); if (m === "gy_fire_basket") { const f = makeFire(); f.position.set(x, y + 0.7 * s, v); g.add(f); fires.push(f); lamps.push([x, y + 2, v, "#ff7a2a", 18]); } }
   const packs = new Set(Object.keys(by).map(packOf).filter(Boolean)); Promise.all([...packs].map(k => loadSet(`kit${k}`))).then(() => {
     const mat = stuff(), gm = glass(); for (const [m, list] of Object.entries(by)) for (const part of [0, 1]) { const src = geo(m, part); if (!src) continue; const ge = src.clone(), im = new T.InstancedMesh(ge, part ? gm : mat, list.length); ge.setAttribute("iPaint", new T.InstancedBufferAttribute(new Float32Array(list.length * 3), 3)); im.castShadow = !part; im.receiveShadow = true; if (part) im.renderOrder = 3; const k = KIT[m]?.s, big = (k ? max(...k) : 6) * list[0].s; add(im, list, big > 9 ? 1e9 : big > 4 ? 230 : phone ? 70 : 120); if (m === "ferriswheel" || m === "carouseltop") spin.push({ im, o: list[0], z: m === "ferriswheel" }); }
   }).catch(e => console.warn("Site:", e));

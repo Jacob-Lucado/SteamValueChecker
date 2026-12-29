@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.437", date: "2026-12-29", title: "Hometown: a full sweep of the planets", items: [
+        "**The game starts faster.** Planets are only worked out when you get close to one, instead of all thirteen while the game loads",
+        "**The ground's always there when you land.** On slower computers a planet could show up before its ground did",
+        "**Cinder's lava lights up the banks properly,** and the ground on Colossus, Quarantine and the Hush doesn't repeat itself in squares anymore",
+        "Every planet has all twelve of its collectibles now. Leviathan, Colossus and Port Meridian were missing some, and a few were stuck inside walls",
+        "Wrecks on Rustbucket and the giant food on Sugarfall sit in the ground instead of floating over it",
+        "Nothing grows on the free home plots anymore, and homes on other planets have proper physics",
+    ] },
     { version: "2026.12.436", date: "2026-12-29", title: "Hometown: planets you can get lost on, giants, sandworms, sea monsters and a real spaceport", items: [
         "**Every planet's been rebuilt.** Up to 25 times bigger, with open plains, proper mountain ranges and land that carries on to the horizon. The ground's real rock, sand, snow and soil, there's grass under your feet, and the trees and boulders are real ones. The walls round the edge are gone",
         "**Real oceans on other worlds.** Swim in them, dive to the bottom, and watch the waves break on the beach",

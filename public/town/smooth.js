@@ -27,7 +27,7 @@ export function makeSmooth(r, scene, cam) {
   gate = (to, kids) => {
     for (const k of kids) if (k?.isObject3D && !k.isMesh) find(k);
     if (loading) return; let top = to; while (top.parent) top = top.parent; if (top !== scene) return;
-    for (const k of kids) k?.traverse?.(o => { if (drawn(o) && !o.userData.wait_ && isNew(o)) { o.userData.wait_ = o.layers.mask; o.layers.mask = 0; waiting.push(o); } });
+    for (const k of kids) k?.traverse?.(o => { if (drawn(o) && !o.userData.wait_ && isNew(o)) { o.userData.wait_ = o.layers.mask; o.layers.mask = 0; if (o.userData.first) waiting.unshift(o); else waiting.push(o); } });
   };
   const show = o => { if (o.userData.wait_ !== undefined) { o.layers.mask = o.userData.wait_; delete o.userData.wait_; } };
   return {

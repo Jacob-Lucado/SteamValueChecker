@@ -4,7 +4,7 @@ let bridgeAt = () => -99; /** The browser knows where the bridges are and says s
 import { cAt, hollow, floorAt } from "./under.js";
 import { portWalls } from "./bigplan.js";
 import { site, WARD, HUSH } from "./farplan.js";
-import { PLANETS, berth, byId, planetHeight, setWorld, solids } from "./planets.js";
+import { PLANETS, berth, byId, planetHeight, setWorld, sizeOf, solids } from "./planets.js";
 import { hitsOf, rampAt, fills } from "./homeblocks.js";
 const CELL = 8, grid = new Map(), key = (x, z) => (x >> 3) * 4096 + (z >> 3); let trees = null; export const STEP = 0.58, HOME_DEPTH = 20;
 const homes = new Map(); // homestead -> its blocks, "x,y,z" -> kind, counted from its corner
@@ -21,8 +21,11 @@ export function addBuilding(c, x, y, z, q = 0, s = 1) {
 export const gone = o => { o.x0 = o.z0 = 1e9; o.x1 = o.z1 = -1e9; };
 /** Takes something out completely, for things that come and go a lot. */
 export function dropSolid(o) { for (let i = Math.floor(o.x0 / CELL); i <= Math.floor(o.x1 / CELL); i++) for (let j = Math.floor(o.z0 / CELL); j <= Math.floor(o.z1 / CELL); j++) { const L = grid.get(i * 4096 + j), k = L?.indexOf(o) ?? -1; if (k >= 0) L.splice(k, 1); } gone(o); }
-const near = (x, z) => grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) ?? [];
-function* around(x, z, r) { const seen = new Set(); for (const i of new Set([Math.floor((x - r) / CELL), Math.floor((x + r) / CELL)])) for (const j of new Set([Math.floor((z - r) / CELL), Math.floor((z + r) / CELL)])) for (const o of grid.get(i * 4096 + j) ?? []) if (!seen.has(o)) { seen.add(o); yield o; } }
+/** A planet's rocks and trees go in the first time anybody comes near it. */
+const waiting = new Set(PLANETS); let lately = null;
+function wake(x) { if (lately && Math.abs(x - lately.x) < 400) return; for (const P of PLANETS) if (Math.abs(x - P.x) < sizeOf(P).R + 60) { if (waiting.delete(P)) solids(P, o => addSolid(o, o.x0, o.z0, o.x1, o.z1)); lately = P; return; } }
+const near = (x, z) => (x > 1000 && wake(x), grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) ?? []);
+function* around(x, z, r) { if (x > 1000) wake(x); const seen = new Set(); for (const i of new Set([Math.floor((x - r) / CELL), Math.floor((x + r) / CELL)])) for (const j of new Set([Math.floor((z - r) / CELL), Math.floor((z + r) / CELL)])) for (const o of grid.get(i * 4096 + j) ?? []) if (!seen.has(o)) { seen.add(o); yield o; } }
 const S = () => I.homeSize; let hk = -1, hx = 0, hz = 0;
 function homeNear(x, z, r = 0.5) { for (let k = 0; k < I.homes.length; k++) { const [a, b, , side] = I.homes[k]; if (side === 1 && !odd.neg) continue; if (Math.abs(x - a) < S() / 2 + r && Math.abs(z - b) < S() / 2 + r) return k; } return -1; }
 
@@ -67,20 +70,20 @@ export function inside(x, y, z) {
   if (y < height(x, z) && (!hollow(x, z) || cAt(x, y, z) > 0)) return true; for (const o of near(x, z)) { if (x < o.x0 || x > o.x1 || z < o.z0 || z > o.z1) continue; if (o.t === 0) { if (y > o.y0 && y < o.y1) return true; } else { const t = Math.min(1, Math.max(0, ((o.ax ? z : x) - o.a) / (o.b - o.a))), h = o.h0 + (o.h1 - o.h0) * t; if (y < h && y > h - 0.35) return true; } }
   const k = homeNear(x, z, 0); if (k >= 0) { const B = homes.get(k), [ox, oz, oy] = homeAt(k); const u = Math.floor(x - ox), h = Math.floor(y - oy), e = Math.floor(z - oz), v = B?.get(`${u},${h},${e}`); if (v && fills(v, x - ox - u, y - oy - h, z - oz - e)) return true; } const b = bridgeAt(x, z); return b > -90 && y < b && y > b - 0.6;
 }
-for (const P of PLANETS) solids(P, o => addSolid(o, o.x0, o.z0, o.x1, o.z1));
 { const [x, y, z] = berth(null); const o = { t: 0, x0: x - 2.1, x1: x + 2.1, z0: z - 2.1, z1: z + 2.1, y0: y - 2, y1: y + 2.6 }; addSolid(o, o.x0, o.z0, o.x1, o.z1); const f = { t: 0, x0: x - 5, x1: x + 5, z0: z - 5, z1: z + 5, y0: y - 3, y1: y + 0.05 }; addSolid(f, f.x0, f.z0, f.x1, f.z1); }
 /** Puts up everything somebody built on the planets nearest home. walls: what stops you about each piece, kits: how big the ones without any are. */
 export function raise(walls, kits = {}) {
   portWalls(byId("port"), planetHeight, o => addSolid(o, o.x0, o.z0, o.x1, o.z1));
   for (const id of ["hush", "scrap", "sugar", "sol", "quar"]) {
     const P = byId(id), S = site(id), box = (x0, y0, z0, x1, y1, z1) => { const o = { t: 0, x0, x1, z0, z1, y0, y1 }; addSolid(o, x0, z0, x1, z1); };
-    for (const [m, u, v, q = 0, , lift, s = 1] of S.L) { const x = P.x + u, y = siteY(x, v, lift), c = walls[m]; if (c?.b?.length || c?.r?.length) { addBuilding({ b: c.b, r: c.r ?? [] }, x, y, v, q, s); continue; } const k = kits[m]?.s; if (!k || k[1] * s < 0.6) continue; const w = Math.min(k[0], k[2]) * s * 0.36; box(x - w, y, v - w, x + w, y + k[1] * s * 0.94, v + w); }
+    for (const [m, u, v, q = 0, , lift, s = 1] of S.L) { const x = P.x + u, y = siteY(x, v, lift, siteR(kits[m]?.s, s)), c = walls[m]; if (c?.b?.length || c?.r?.length) { addBuilding({ b: c.b, r: c.r ?? [] }, x, y, v, q, s); continue; } const k = kits[m]?.s; if (!k || k[1] * s < 0.6) continue; const w = Math.min(k[0], k[2]) * s * 0.36; box(x - w, y, v - w, x + w, y + k[1] * s * 0.94, v + w); }
     for (const [m, u, v, t = 0, lift = 0, s = 1] of S.P) { const b = FRIGHT[m]; if (!b || s > 2 && ["table", "bed", "rocker"].includes(m)) continue; /* big enough to walk under */ const x = P.x + u, y = planetHeight(x, v) + lift, c = Math.abs(Math.cos(t)), n = Math.abs(Math.sin(t)); if (m.startsWith("room")) { box(x - 5, y, v - 5, x + 5, y + 0.7, v + 5); continue; } const w = (b[0] * c + b[2] * n) * s, d = (b[2] * c + b[0] * n) * s; box(x - w, y, v - d, x + w, y + b[1] * s, v + d); }
   }
   { const P = byId("hush"), [u, v] = HUSH.ward, x = P.x + u, y = planetHeight(x, v) + 0.12, box = (x0, y0, z0, x1, y1, z1) => { const o = { t: 0, x0: x + x0, x1: x + x1, z0: v + z0, z1: v + z1, y0: y + y0, y1: y + y1 }; addSolid(o, o.x0, o.z0, o.x1, o.z1); }; box(-WARD.X, -1.4, -WARD.Z, WARD.X, 0, WARD.Z); box(-WARD.X, WARD.high, -WARD.Z, WARD.X, WARD.high + 0.3, WARD.Z); for (const [a, b, c, d] of WARD.W) box(a, 0, b, c, WARD.high, d); for (const [m, a, b, t = 0, lift = 0] of WARD.P) { const q = FRIGHT[m]; if (!q || lift > 1) continue; const c = Math.abs(Math.cos(t)), n = Math.abs(Math.sin(t)), w = q[0] * c + q[2] * n, d = q[2] * c + q[0] * n; box(a - w, lift, b - d, a + w, lift + q[1], b + d); } }
 }
 /** How high something on a planet sits: on the ground, on something else ("+3" up from it), or a little sunk. */
-export const siteY = (x, z, lift) => planetHeight(x, z) + (lift === null || lift === undefined ? 0 : Number(lift));
+/** r: how wide the thing is, so what's on a slope is dug in instead of hanging off it. */
+export const siteY = (x, z, lift, r = 0) => { const y = planetHeight(x, z); if (lift !== null && lift !== undefined) return y + Number(lift); if (r < 1.2) return y; let lo = y; for (let i = 0; i < 8; i++) lo = Math.min(lo, planetHeight(x + Math.sin(i * 0.785) * r, z + Math.cos(i * 0.785) * r)); return Math.max(lo + 0.15, y - 2.4); }, siteR = (k, s = 1) => (k ? Math.min(6, Math.max(k[0], k[2]) * s * 0.46) : 0);
 /** Half as wide, how tall and half as deep the things from the old house are. A room is a room: you can walk round in it. */
 export const FRIGHT = { block: [6, 30, 8.4], shop: [5.1, 10.5, 5.1], flats: [4.2, 15, 3.6], ruin: [8.2, 8, 5.4], car: [2.2, 1.25, 0.86], dumpster: [1.1, 1.5, 0.62], barrier: [2.1, 2.9, 0.2], snag: [0.9, 5, 0.9], junk: [1.7, 0.9, 1.6], fuel: [6.5, 6, 6.5],  rocker: [0.39, 1.1, 0.46], chair: [0.22, 1, 0.3], table: [1.03, 0.8, 0.63], bed: [0.49, 0.6, 1.09], nightstand: [0.3, 0.72, 0.3], cabinet: [0.95, 2.1, 0.31], clock: [0.33, 2.3, 0.22], drawer: [0.79, 1, 0.46], wheels: [0.41, 1.1, 0.54], shelf: [0.7, 2.1, 0.3], tree: [0.55, 6, 0.55], tomb_a: [0.45, 1.5, 0.45], tomb_b: [0.6, 1.3, 0.5], tomb_c: [0.75, 1.4, 0.4], fence: [0.89, 1.7, 0.13], pillar: [0.28, 2.6, 0.23], igor: [0.4, 1.9, 0.4], bones: [0.8, 0.5, 0.8], room_thirst: [5.5, 11, 5.5], room_throne: [5.5, 11, 5.5], room_boss: [5.5, 11, 5.5], room_trap: [5.5, 11, 5.5] };
 const walls = new Map();
