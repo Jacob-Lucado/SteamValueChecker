@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.431", date: "2026-12-28", title: "Hometown: proper tunnels down to Undertown", items: [
+        "**The two roads to Undertown have real tunnels now:** a front with a neon sign, walls along the way in, and a lit, lined road all the way down",
+        "Fixed: from up in the air you could see straight through the tunnel mouth to the rooftops underneath",
+        "Undertown isn't drawn while you're up on the surface any more, which should help your frame rate"
+    ] },
     { version: "2026.12.430", date: "2026-12-28", title: "Hometown: outposts, wrecks, storms, and something in the middle", items: [
         "**The Middle.** Every new planet has an old stone ring. Read five and they'll show you the way to the star at the heart of the galaxy, where something's been looking after the last one. Get past it and there's a ship you can't buy",
         "**Outposts.** Put one up next to where you land and it digs while you're away. You can have four, everybody can see them, and any station will fetch what they've dug up",

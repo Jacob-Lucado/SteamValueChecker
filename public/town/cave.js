@@ -1,6 +1,6 @@
 // Draws what's been carved out of the ground: each box of the cave map becomes one smooth piece of rock.
 import * as T from "/activity/three-0.187-full.js";
-import { raw, allChunks } from "./under.js";
+import { raw, allChunks, cAt } from "./under.js";
 import { height } from "./land.js";
 import { caveMat, openGround } from "./ground.js";
 const N = 16, EDGE = [[0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 1], [1, 0, 0, 1, 1, 0], [1, 0, 0, 1, 0, 1], [0, 1, 0, 1, 1, 0], [0, 1, 0, 0, 1, 1], [0, 0, 1, 1, 0, 1], [0, 0, 1, 0, 1, 1], [1, 1, 0, 1, 1, 1], [1, 0, 1, 1, 1, 1], [0, 1, 1, 1, 1, 1]];
@@ -16,8 +16,10 @@ function build(c) {
 export function makeCaves(renderer) {
   const g = new T.Group(), mat = caveMat(renderer), made = new Map(); openGround();
   function redo(c) { const was = made.get(c); if (was) { g.remove(was.o); was.o.geometry.dispose(); } made.delete(c); const top = Math.max(height(c.x * N, c.z * N), height(c.x * N + N, c.z * N), height(c.x * N, c.z * N + N), height(c.x * N + N, c.z * N + N), height(c.x * N + 8, c.z * N + 8)) + 6; if (c.y * N > top) return; const geo = build(c); if (!geo) return made.set(c, { v: c.v, o: new T.Mesh(new T.BufferGeometry(), mat) }); const o = new T.Mesh(geo, mat); o.receiveShadow = true; g.add(o); made.set(c, { v: c.v, o }); }
+  // From high up you can see down into a tunnel's mouth, so the rock round every mouth is there however far off you are. Otherwise you'd look straight through to the city.
+  let mouths = null; const open = () => { const L = [], all = [...allChunks()]; for (const c of all) { let n = 0; for (let j = 0; j < N && n < 6; j += 2) for (let i = 0; i < N && n < 6; i += 2) { const x = c.x * N + i, z = c.z * N + j, h = height(x, z); if (h >= c.y * N && h < c.y * N + N && cAt(x, h - 0.3, z) <= 0) n++; } if (n >= 6) L.push(c); } return new Set(all.filter(c => L.some(q => Math.abs(q.x - c.x) <= 2 && Math.abs(q.z - c.z) <= 2 && c.y - q.y <= 1 && q.y - c.y <= 2))); };
   let at = [1e4, 0, 0];
   /** Builds what's near and out of date. Nearby rock first, a few boxes a frame. */
-  g.userData.near = (x, y, z, budget = 3, reach = 120) => { let list = []; for (const c of allChunks()) { const d = Math.hypot(c.x * N + 8 - x, c.y * N + 8 - y, c.z * N + 8 - z), m = made.get(c); if (d > reach) { if (m) m.o.visible = false; continue; } if (m) m.o.visible = true; if (!m || m.v !== c.v) list.push([d, c]); } list.sort((a, b) => a[0] - b[0]); const jump = Math.hypot(x - at[0], y - at[1], z - at[2]) > 30, t0 = performance.now(); at = [x, y, z]; let n = 0; for (const [d, c] of list) { if (!(jump && d < 74) && n >= budget && (d > 60 || performance.now() - t0 > 5)) break; redo(c); n++; } return list.length; };
+  g.userData.near = (x, y, z, budget = 3, reach = 120) => { mouths ??= open(); let list = []; for (const c of allChunks()) { const d = Math.hypot(c.x * N + 8 - x, c.y * N + 8 - y, c.z * N + 8 - z), m = made.get(c); if (d > (mouths.has(c) ? 620 : reach)) { if (m) m.o.visible = false; continue; } if (m) m.o.visible = true; if (!m || m.v !== c.v) list.push([d, c]); } list.sort((a, b) => a[0] - b[0]); const jump = Math.hypot(x - at[0], y - at[1], z - at[2]) > 30, t0 = performance.now(); at = [x, y, z]; let n = 0; for (const [d, c] of list) { if (!(jump && d < 74) && n >= budget && (d > 60 || performance.now() - t0 > 5)) break; redo(c); n++; } return list.length; };
   g.userData.dug = list => { openGround(list); for (const c of list) redo(c); }; return g;
 }
