@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.441", date: "2026-12-29", title: "Hometown: a submarine", items: [
+        "**The Little Fathom, a submarine for two.** Four of them are tied up by the beach on Leviathan for anybody to take, or buy your own at the garage and call it in any deep water. It has headlights, you can breathe in it, and most bites bounce off the hull",
+        "**Flying and hoverboarding work on other planets.** Your Emberdrake, your gyro and your hoverboard used to throw you back toward the island the moment you set off",
+        "Boats float at the right height on planets with a sea, and you can call yours there",
+        "The page you land on shows Colossus, the Shifts, Leviathan and Port Meridian too",
+    ] },
     { version: "2026.12.440", date: "2026-12-29", title: "Put Hometown on your stream", items: [
         "**New overlay: the Hometown card.** Your level on the island, how many are left in your storm run, and a big moment when you win one, bring down a giant, beat a planet's boss or finish a planet. It's in the overlay studio, with a button to add it to OBS",
         "**Streamify 2.11** can start your actions when you bring down a giant, beat a planet's boss or finish a planet",

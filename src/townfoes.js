@@ -7,6 +7,7 @@ import { WILDS, ALPHA, hpOf, hitOf } from "../public/town/wild.js";
 import { WIRE, inWire, pastWire } from "../public/town/quarplan.js";
 import { DOME_R, DUNE, SUNK, firm } from "../public/town/bigplan.js";
 import { byDim } from "../public/town/planets.js";
+import { VEHICLES } from "../public/town/garage.js";
 import { boxesNear } from "../public/town/solid.js";
 import { inTheWay, reindex } from "../public/town/support.js";
 
@@ -40,7 +41,7 @@ export function makeFoes({ angel = () => null, market = () => null, wild = () =>
   function shoot(T, m, x, y, z, vx, vy, vz, c) { T.bolts ??= []; if (T.bolts.length > 160) return; const b = { i: (T.bid = (T.bid ?? 0) + 1), x, y, z, vx, vy, vz, r: c.r ?? 0.7, dmg: G.MOBS[m.k].dmg * (c.k ?? 1) * (m.el ? 1.3 : 1), end: Date.now() + (c.life ?? 3200), dim: m.dim ?? 0, from: m }; T.bolts.push(b); emit(T, { e: "bolt", i: b.i, x: r1(x), y: r1(y), z: r1(z), vx: r1(vx), vy: r1(vy), vz: r1(vz), c: c.c, r: c.s ?? 0.24, d: b.dim, ...(c.f ? { f: c.f } : {}) }); }
   /** A blow on everybody inside a circle. */
   function slam(T, m, x, z, r, dmg, up) { emit(T, { e: "slam", x: r1(x), y: r1(m.y), z: r1(z), r, d: m.dim ?? 0, c: G.MOBS[m.k].tint[0] }); near(T, { x, z, dim: m.dim }, r + 0.3, p => { if (p.y < m.y + (up ?? 1.6) && p.y > m.y - 3) strike(T, m, p, dmg, { x, z }); }); }
-  function strike(T, m, p, dmg, from = m) { if (calm(p)) return "safe"; if (G.MOBS[m.k].boss && steady(T, p)) dmg *= 0.8; const how = hurt(T, p, dmg * (m.el ? 1.3 : 1) * (m.pow ?? 1), null, G.MOBS[m.k].name, false, from); if (how === "parry" && !G.MOBS[m.k].boss) stagger(T, m, 1500); else if (how === "parry") m.poise -= 120; else if (!G.MOBS[m.k].boss && wild() && random() < 0.2 * wild().power(T, p, "cold")) stagger(T, m, 1300); return how; }
+  function strike(T, m, p, dmg, from = m) { if (calm(p)) return "safe"; /* a hull between you and the teeth */ if (T.rides?.some(r => VEHICLES[r.k]?.dives && (r.by === p.id || r.with === p.id))) dmg *= 0.35; if (G.MOBS[m.k].boss && steady(T, p)) dmg *= 0.8; const how = hurt(T, p, dmg * (m.el ? 1.3 : 1) * (m.pow ?? 1), null, G.MOBS[m.k].name, false, from); if (how === "parry" && !G.MOBS[m.k].boss) stagger(T, m, 1500); else if (how === "parry") m.poise -= 120; else if (!G.MOBS[m.k].boss && wild() && random() < 0.2 * wild().power(T, p, "cold")) stagger(T, m, 1300); return how; }
   const chill = (T, m, ms) => { stagger(T, m, ms); emit(T, { e: "frozen", i: m.i, ms }); };
   function stagger(T, m, ms) { m.st = 6; m.hit = 0; m.busy = Date.now() + ms; m.poise = G.MOBS[m.k].poise ?? 60; emit(T, { e: "stagger", i: m.i }); }
   function wind(T, m, now, ms, act, ring) { m.st = 5; m.act = act; m.hit = now + ms; m.busy = now + ms + 260; if (ring) emit(T, { e: "warn", x: r1(ring.x), y: r1(m.y), z: r1(ring.z), r: ring.r, ms, d: m.dim ?? 0 }); }
