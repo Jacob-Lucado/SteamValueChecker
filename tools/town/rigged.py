@@ -1,5 +1,6 @@
 # Packs a big moving model for the game: a lighter body, and every pose of every move as one turn, one spot and one size per bone.
 # Things that move without bones (the rings of the Ophanim) get a bone of their own.
+# CLIPS="Old name=new,Other=other" keeps only those moves. STAY="walk,run" takes the travelling out of those, so the game can do it.
 # Usage: python3 rigged.py <model.glb> <out.bin> <how much to keep, 0 to 1> <texture size> [part of a name=how much ...]
 import bpy, io, json, struct, sys, tempfile, os, numpy as np
 from PIL import Image
@@ -12,6 +13,10 @@ def glb(f):
         return np.frombuffer(b, t, a["count"] * c, o).reshape(-1, c)
     return j, b, acc
 J, B, A = glb(SRC)
+# older files keep their color under another name
+for m_ in J.get("materials", []):
+    q_ = m_.get("extensions", {}).get("KHR_materials_pbrSpecularGlossiness")
+    if q_: m_["pbrMetallicRoughness"] = {"baseColorFactor": q_.get("diffuseFactor", [1, 1, 1, 1]), "metallicFactor": 0, "roughnessFactor": max(.35, 1 - q_.get("glossinessFactor", 1) * .5), **({"baseColorTexture": q_["diffuseTexture"]} if "diffuseTexture" in q_ else {})}
 # ---- the moves, straight from the file ----
 nodes = J["nodes"]
 for n_ in nodes:  # some files keep a whole matrix where others have a spot, a turn and a size
@@ -28,7 +33,8 @@ def quat(R):
     for i, (m, tr) in enumerate(zip(R, t)):
         K = np.array([[m[0, 0] - m[1, 1] - m[2, 2], 0, 0, 0], [m[0, 1] + m[1, 0], m[1, 1] - m[0, 0] - m[2, 2], 0, 0], [m[0, 2] + m[2, 0], m[1, 2] + m[2, 1], m[2, 2] - m[0, 0] - m[1, 1], 0], [m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1], tr]]); w, v = np.linalg.eigh(K / 3); q[i] = v[:, 3]
     return q
-clips, rows, at, worst = {}, [], 0, 0
+clips, rows, at, worst = {}, [], 0, 0; WANT = dict(q.split("=") for q in os.environ.get("CLIPS", "").split(",") if q); STAY = [q for q in os.environ.get("STAY", "").split(",") if q]
+if WANT: J["animations"] = [{**a, "name": WANT[a["name"].split("|")[-1]]} for a in J["animations"] if a["name"].split("|")[-1] in WANT]; assert len(J["animations"]) == len(WANT), [a["name"] for a in J["animations"]]
 BASE = {}
 for an in J.get("animations") or [{"name": "rest", "samplers": [], "channels": []}]:
     S = an["samplers"]; T_ = max([A(s["input"])[-1, 0] for s in S] or [0.05]); F = max(2, int(round(T_ * FPS)) + 1); ts = np.linspace(0, T_, F); L = {}
@@ -41,6 +47,9 @@ for an in J.get("animations") or [{"name": "rest", "samplers": [], "channels": [
                 if (y[i] * y[i - 1]).sum() < 0: y[i] = -y[i]
         v = np.stack([np.interp(ts, x, y[:, d]) for d in range(y.shape[1])], 1); v = v / np.linalg.norm(v, axis=1, keepdims=True) if k == 1 else v; tr[c["target"]["node"]][k][:] = v
     for i in order: M = mats(tr[i][0], tr[i][1], tr[i][2]); L[i] = L[up[i]] @ M if i in up else M
+    if an["name"] in STAY:
+        C = np.stack([L[i][:, :3, 3] for i in skin["joints"]]).mean(0); D_ = C[-1] - C[0]; D_[1] = 0; print("  took out", D_.round(2))
+        for i in L: L[i] = L[i].copy(); L[i][:, :3, 3] -= np.outer(np.arange(F) / (F - 1), D_)
     BASE[an["name"].split("|")[-1]] = (L, F)
     for f in range(F):
         G = np.stack([L[i][f] for i in joints]) @ inv; sc = np.cbrt(np.abs(np.linalg.det(G[:, :3, :3]))); q = quat(G[:, :3, :3] / sc[:, None, None]); worst = max(worst, np.abs(G[:, :3, 3]).max()); rows.append(np.hstack([q, G[:, :3, 3], sc[:, None]]))
@@ -64,6 +73,33 @@ if EXTRA == "pigman":
     def roar(G, u, P): up = ez(0, .25, u) * (1 - ez(.8, 1, u)); sh = np.sin(u * 60) * 3 * up; turn(G, head, P("head"), "x", -30 * up + sh); turn(G, armR, P("arm.R"), "z", -48 * up); turn(G, armL, P("arm.L"), "z", 48 * up); turn(G, spine, P("spine"), "x", -20 * up + sh * .4)
     def die(G, u, P): a = ez(.1, .62, u); turn(G, head, P("head"), "x", -35 * ez(0, .3, u)); turn(G, armR, P("arm.R"), "z", -60 * a); turn(G, armL, P("arm.L"), "z", 60 * a); h = P("hip"); turn(G, everything, [h[0], h[1] * .14, h[2] - .2], "x", -88 * a)
     make("attack", 1.3, chop); make("spin", 1.6, spin); make("roar", 1.7, roar); make("death", 1.6, die)
+# ---- The big dragon came with ways of getting about and nothing to fight with. Bites, fire, a roar, a stomp, a spin, and somewhere to sleep ----
+if EXTRA == "dragon":
+    who = {n.get("name", ""): i for i, n in enumerate(nodes)}; kids = lambda i: [i] + [k for c in nodes[i].get("children", []) for k in kids(c)]; nm = lambda s: next(i for k, i in who.items() if k.startswith(s)); ez = lambda a, b, v: (lambda k: k * k * (3 - 2 * k))(min(1, max(0, (v - a) / (b - a)))); everything = list(range(len(nodes)))
+    NECK = ["DEF-Spine.004", "DEF-Spine.005", "DEF-neck_", "DEF-neck.001", "DEF-neck.002", "DEF-neck.003"]
+    def turn(G, part, at, ax, deg):
+        a = np.radians(deg); c, s_ = np.cos(a), np.sin(a); R = np.eye(4); R[:3, :3] = {"x": [[1, 0, 0], [0, c, -s_], [0, s_, c]], "y": [[c, 0, s_], [0, 1, 0], [-s_, 0, c]], "z": [[c, -s_, 0], [s_, c, 0], [0, 0, 1]]}[ax]; p = np.eye(4); p[:3, 3] = at; q = np.eye(4); q[:3, 3] = -np.asarray(at); M = p @ R @ q
+        for i in part: G[i] = M @ G[i]
+    def neck(G, P, ax, deg, L=NECK[1:]): [turn(G, kids(nm(k)), P(k), ax, deg / len(L)) for k in L]
+    def head(G, P, deg, ax="x"): turn(G, kids(nm("DEF-neck.004")), P("DEF-neck.004"), ax, deg)
+    def jaw(G, P, deg): turn(G, kids(nm("DEF-Bone_")), P("DEF-Bone_"), "x", deg)
+    def wings(G, P, deg): turn(G, kids(nm("DEF-Wing_Base.L")), P("DEF-Wing_Base.L"), "z", deg); turn(G, kids(nm("DEF-Wing_Base.R")), P("DEF-Wing_Base.R"), "z", -deg)
+    def make(name, secs, fn, base="idle"):
+        global at
+        L, n0 = BASE[base]; F = int(secs * FPS) + 1
+        for f in range(F): G = {i: L[i][f % (n0 - 1)].copy() for i in everything}; fn(G, f / (F - 1), lambda s: G[nm(s)][:3, 3].copy()); Q_ = np.stack([G[i] for i in joints]) @ inv; sc = np.cbrt(np.abs(np.linalg.det(Q_[:, :3, :3]))); rows.append(np.hstack([quat(Q_[:, :3, :3] / sc[:, None, None]), Q_[:, :3, 3], sc[:, None]])); 
+        clips[name] = [at, F, secs]; at += F
+    def bite(G, u, P): up = ez(0, .38, u) * (1 - ez(.42, .54, u)); dn = ez(.42, .56, u) * (1 - ez(.68, 1, u)); neck(G, P, "x", -46 * up + 42 * dn); head(G, P, 14 * up - 12 * dn); jaw(G, P, 34 * ez(.1, .4, u) * (1 - ez(.52, .6, u)))
+    def breath(G, u, P): up = ez(0, .34, u) * (1 - ez(.38, .48, u)); on = ez(.38, .48, u) * (1 - ez(.92, 1, u)); neck(G, P, "x", -44 * up + 20 * on); neck(G, P, "y", 34 * np.sin((u - .42) * 9) * on); head(G, P, 20 * up - 10 * on); jaw(G, P, 10 * up + 34 * on + np.sin(u * 90) * 2 * on); wings(G, P, 16 * up + 8 * on)
+    def roar(G, u, P): up = ez(0, .24, u) * (1 - ez(.82, 1, u)); sh = np.sin(u * 70) * 2.4 * up; neck(G, P, "x", -40 * up + sh); head(G, P, -8 * up); jaw(G, P, 40 * up + sh); wings(G, P, 30 * up + sh)
+    def stomp(G, u, P):
+        up = ez(0, .42, u) * (1 - ez(.48, .6, u)); dn = ez(.5, .62, u) * (1 - ez(.75, 1, u)); turn(G, kids(nm("DEF-Spine_")), P("DEF-Spine_"), "x", -26 * up + 7 * dn); wings(G, P, 34 * up - 12 * dn); neck(G, P, "x", -10 * up + 18 * dn); jaw(G, P, 24 * up)
+        for s_ in "LR": turn(G, kids(nm("DEF-upper_arm." + s_)), P("DEF-upper_arm." + s_), "x", -52 * up)
+    def spin(G, u, P): k = ez(.05, .2, u) * (1 - ez(.85, 1, u)); h = P("DEF-Spine_"); neck(G, P, "x", 14 * k); wings(G, P, 14 * k); turn(G, everything, [h[0], 0, h[2]], "y", 360 * ez(.1, .92, u))
+    def hurt(G, u, P): k = ez(0, .16, u) * (1 - ez(.5, 1, u)); neck(G, P, "x", -30 * k); neck(G, P, "y", 26 * np.sin(u * 20) * k); jaw(G, P, 26 * k); wings(G, P, 16 * k)
+    def die(G, u, P): a = ez(.1, .6, u); jaw(G, P, 34 * ez(0, .2, u) * (1 - .6 * a)); neck(G, P, "x", -34 * ez(0, .25, u) * (1 - a) + 34 * a); wings(G, P, -24 * a); h = P("DEF-Spine_"); turn(G, everything, [h[0], h[1] * .3, h[2]], "z", 78 * a)
+    def sleep(G, u, P): b = np.sin(u * 2 * np.pi); neck(G, P, "x", 66 + 2.4 * b, NECK); neck(G, P, "y", 40); head(G, P, -30); wings(G, P, -6 + 1.6 * b)
+    make("bite", 1.1, bite); make("breath", 2.6, breath); make("roar", 2.2, roar); make("stomp", 1.6, stomp); make("spin", 1.5, spin); make("hurt", .9, hurt); make("death", 2.6, die); make("sleep", 4, sleep, "sit"); clips["hover"] = clips["fly"]
 W = np.stack(rows)  # frames, bones, 8
 for a, n, _ in clips.values():
     for f in range(a + 1, a + n): d = (W[f, :, :4] * W[f - 1, :, :4]).sum(1) < 0; W[f, d, :4] *= -1

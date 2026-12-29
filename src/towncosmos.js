@@ -1,5 +1,6 @@
 // Everything past the four planets: your ship, jumping between stars, landing on worlds nobody's seen, and who found what first.
 import { GOODS, HULLS, ORIGIN, PAINTS, PAY, POST, REACH, RINGS, dugUp, middle, stormAt, SPACE, STARS, START, TOP, UPS, beastAt, board, far, fuel, isSpace, price, starOf, stats, system, upCost, worldOf } from "../public/town/galaxy.js";
+import { YARDS, decode, encode, locked, worth, wrong, KIT } from "../public/town/shipkit.js";
 import { FAR, FAR_X, PLOTS, wildDim, berth, postSpot, byDim, landing, layout, worldIn } from "../public/town/planets.js";
 import { landWorld } from "../public/town/solid.js";
 const { min, max, sin, cos, hypot, floor, round, random, atan2, abs } = Math, r1 = n => Math.round(n * 10) / 10, clean = s => String(s ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 24), wrap = a => atan2(sin(a), cos(a));
@@ -11,7 +12,7 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
   const atlas = T => { const A = T.cosmos ??= { s: {}, w: {}, l: {} }; A.o ??= {}; return A; }, load = c => Object.values(c.hold).reduce((a, n) => a + n, 0), sky = (T, s) => { T.sky_ ??= new Map(); return T.sky_.get(s) ?? T.sky_.set(s, { rocks: new Map(), pir: [], next: Date.now() + 25_000 + random() * 30_000, id: 1 }).get(s); };
   const here = (T, s) => [...T.players.values()].filter(p => p.dim === SPACE + s), all = (T, s, m) => { for (const p of here(T, s)) send(p, m); };
   /** What the ship and the logbook look like to the one flying it. */
-  const mine = P => { const c = book(P); return { dust: c.dust, glass: c.glass, hull: c.hull, own: c.own, paint: c.paint, trim: c.trim, up: c.up, hold: c.hold, free: c.free ? 1 : 0, sys: c.sys, been: c.been, job: c.job ?? null, n: c.n, seen: c.seen ?? 0, worlds: c.worlds ?? 0, rings: c.bc?.length ?? 0, mid: Boolean(c.mid), posts: c.posts ?? [], wr: c.wr ?? [] }; };
+  const mine = P => { const c = book(P); return { dust: c.dust, glass: c.glass, hull: c.hull, own: c.own, paint: c.paint, trim: c.trim, up: c.up, hold: c.hold, free: c.free ? 1 : 0, sys: c.sys, been: c.been, job: c.job ?? null, n: c.n, seen: c.seen ?? 0, worlds: c.worlds ?? 0, rings: c.bc?.length ?? 0, mid: Boolean(c.mid), posts: c.posts ?? [], wr: c.wr ?? [], yard: c.yard ?? [], paid: c.paid ?? 0 }; };
   const tell = (T, p, more = {}) => send(p, { t: "cosmos", me: mine(person(T, p.id)), ...more });
   const known = (T, S) => { const A = atlas(T), w = {}, l = {}; for (const q of S.worlds) { if (A.w[q.id]) w[q.id] = A.w[q.id].slice(0, 3); if (q.wild) for (const k of kinds(q)) if (A.l[`${q.id}:${k}`]) l[`${q.id}:${k}`] = A.l[`${q.id}:${k}`].slice(0, 3); } return { s: A.s[S.s]?.slice(0, 3) ?? null, w, l }; };
   const kinds = W => [...W.fauna.map(a => a.k), ...Object.keys(W.plants).map(k => `p:${k}`)];
@@ -19,6 +20,17 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
   const pay = (T, p, n) => { if (n) send(p, { t: "paid", credits: addCredits(p.id, round(n)) }); }, say = (p, text) => send(p, { t: "toast", text });
   function bump(T, p, on, n = 1) { const c = book(person(T, p.id)), j = c.job; T.dirty = true; if (!j || j.on !== on) return; j.have += n; if (j.have < j.n) return; c.job = null; pay(T, p, j.pay); addXp(T, p, 90); c.glass++; progress(T, p, "cosjobs"); send(p, { t: "cosmos", done: { text: j.text, pay: j.pay } }); }
   const fit = (T, p) => { const s = stats(book(person(T, p.id))); p.sp ??= {}; p.sp.hull = s.hull; p.sp.sh = s.shield; return p.sp; };
+
+  // ----- ships people build themselves -----
+  const got = c => ({ wr: c.wr?.length ?? 0, rings: c.bc?.length ?? 0, mid: c.mid ? 1 : 0 }), atYard = p => { if (isSpace(p.dim)) return Boolean(p.sp?.dock); if (p.dim) return false; const b = berth(null); return hypot(p.x - b[0], p.z - b[2]) < 26 && !p.sp?.to && !p.dead && !p.run && !p.fly; };
+  /** Saves what somebody's built, and flies it if they want to. You pay for a ship worth more than any you've built before, and nothing for moving bits about. */
+  function frame(T, p, d) {
+    if (!atYard(p)) return say(p, "You need to be at the yard for that. It's by your ship on the island, or on any station."); const c = book(person(T, p.id)), Y = c.yard ??= [], i = floor(Number(d.i)); if (!(i >= 0 && i <= Y.length && i < YARDS)) return;
+    if (d.do === "scrapship") { if (!Y[i]) return; if (c.hull === `#${Y[i].c}`) { c.hull = "dart"; fit(T, p); shown(T, p); } Y.splice(i, 1); }
+    else if (d.do === "flyship") { if (!Y[i]) return; c.hull = `#${Y[i].c}`; fit(T, p); shown(T, p); if (load(c) > stats(c).hold) say(p, "You're carrying more than this one holds. Sell some before you pick anything else up."); }
+    else { const L = decode(d.c), no = L ? wrong(L) : ["That doesn't look like a ship"]; if (no.length) return say(p, `${no[0]}.`); const need = locked(L, got(c)); if (need.length) return say(p, `You haven't found the ${KIT[need[0]].name.toLowerCase()} yet. ${KIT[need[0]].need[2]}.`); const v = worth(L), owe = max(0, v - (c.paid ?? 0)); if (owe && credits(p.id) < owe) return say(p, `That needs another ${owe} credits in parts.`); if (owe) { pay(T, p, -owe); c.paid = v; } const was = Y[i]?.c, code = encode(L); Y[i] = { c: code, n: clean(d.n) || "My ship" }; c.hull = `#${code}`; if (was !== code) { if (!was && (c.built ?? 0) < YARDS) addXp(T, p, 80); progress(T, p, "cosbuilt", max(c.built = (c.built ?? 0) + (was ? 0 : 1), 1), true); progress(T, p, "cospieces", max(L.length, c.most ?? 0), true); c.most = max(c.most ?? 0, L.length); } fit(T, p); shown(T, p); if (load(c) > stats(c).hold) say(p, "You're carrying more than this one holds. Sell some before you pick anything else up."); }
+    T.dirty = true; tell(T, p, { ...(isSpace(p.dim) ? { hull: p.sp.hull, sh: p.sp.sh } : {}), built: d.do, slot: i });
+  }
 
   // ----- getting about -----
   function enter(T, p, s, at, yaw) {
@@ -152,7 +164,7 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
     act(T, p, d) {
       const now = Date.now(); if (d.do === "shot") return isSpace(p.dim) && p.sp ? shoot(T, p, d) : null; if (now - (p.lastCos ?? 0) < 90) return; p.lastCos = now; const out = isSpace(p.dim) && p.sp;
       switch (d.do) {
-        case "launch": return launch(T, p); case "scan": return scan(T, p, String(d.k), Number(d.n)); case "mine": return mine_(T, p, floor(Number(d.i))); case "beacon": return beacon(T, p); case "post": return build(T, p); case "collect": { const W = byDim(p.dim); return W?.wild ? empty(T, p, W.id) : null; } case "gather": return out && p.sp.dock ? empty(T, p, String(d.id), true) : null; case "unpost": return pull(T, p, String(d.id)); case "yards": return tell(T, p, yards(T, p)); case "salvage": return out && !p.sp.to ? salvage(T, p) : null; case "name": return rename(T, p, d);
+        case "launch": return launch(T, p); case "frame": case "flyship": case "scrapship": return frame(T, p, d); case "scan": return scan(T, p, String(d.k), Number(d.n)); case "mine": return mine_(T, p, floor(Number(d.i))); case "beacon": return beacon(T, p); case "post": return build(T, p); case "collect": { const W = byDim(p.dim); return W?.wild ? empty(T, p, W.id) : null; } case "gather": return out && p.sp.dock ? empty(T, p, String(d.id), true) : null; case "unpost": return pull(T, p, String(d.id)); case "yards": return tell(T, p, yards(T, p)); case "salvage": return out && !p.sp.to ? salvage(T, p) : null; case "name": return rename(T, p, d);
         case "map": { const A = atlas(T); return send(p, { t: "cosmos", chart: Object.entries(A.s).map(([s, q]) => [Number(s), q[0], q[2]]), folk: [...T.players.values()].filter(q => q !== p && !q.bot && !q.hid && (isSpace(q.dim) || byDim(q.dim)?.wild)).map(q => [isSpace(q.dim) ? starOf(q.dim) : byDim(q.dim).s, q.name]), top: ranking(A) }); }
         case "land": return out && land(T, p, floor(Number(d.i))); case "jump": return out && jump(T, p, d.to); case "zap": return out && all(T, starOf(p.dim), { t: "cosmos", zap: p.id });
         case "dock": { const st = out && system(starOf(p.dim)).station; if (!st || p.sp.to || p.sp.dock || hypot(p.x - ORIGIN.x - st.at[0], p.y - ORIGIN.y - st.at[1], p.z - st.at[2]) > 330) return; if (now - (p.sp.hit ?? 0) < 3000) return say(p, "They won't open the doors while you're being shot at."); p.sp.dock = true; fit(T, p); progress(T, p, "cosdock"); shown(T, p); return tell(T, p, { docked: 1, hull: p.sp.hull, sh: p.sp.sh }); }

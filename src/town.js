@@ -9,6 +9,7 @@ import { makeArena } from "./townarena.js";
 import { ARENA } from "../public/town/arenadata.js";
 import { makeYellow } from "./townyellow.js";
 import { makePlanets } from "./townplanets.js";
+import { REALMS, clues, due, latest, spotAcross, spotOn, whereIs } from "./towncoin.js";
 import { makeWhy } from "./townwhy.js";
 import { raise } from "../public/town/solid.js";
 import { setKits } from "../public/town/kits.js";
@@ -128,7 +129,7 @@ export const QUESTS = [
     { id: "wild5", npc: "fern", title: "Make friends with 5 kinds of wildling", goal: 5, stat: "wilds", pay: 150 },
     { id: "wildhome", npc: "fern", title: "Put a wildling to work at home", goal: 1, stat: "wildjobs", pay: 80 },
     { id: "wild15", npc: "fern", title: "Make friends with 15 kinds", goal: 15, stat: "wilds", pay: 600 },
-    { id: "wild23", npc: "fern", title: "Make friends with all 24 kinds", goal: 24, stat: "wilds", pay: 1200 },
+    { id: "wild23", npc: "fern", title: "Make friends with all 29 kinds", goal: 29, stat: "wilds", pay: 1200 },
     { id: "hatch1", npc: "fern", title: "Take an egg from a nest and hatch it", goal: 1, stat: "hatched", pay: 100 },
     { id: "bred1", npc: "fern", title: "Get an egg from two of your own", goal: 1, stat: "bred", pay: 150 },
     { id: "ranger1", npc: "tully", title: "Beat a ranger in a duel", goal: 1, stat: "rangers", pay: 80 },
@@ -672,7 +673,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         if (by && by !== o && by.safeIn > Date.now()) { by.safeIn = by.safe = 0; send(by, { t: "safe", ms: 0 }); } // hit somebody and you're fair game too
         if (o.dead || o.god || Date.now() < (o.safe ?? 0) || (by && !by.bot && !by.run && !by.pit && T.rules && !T.rules.pvp) || (by && (by.dim ?? 0) !== (o.dim ?? 0))) return;
         if (!pierce && (from || by)) { const now = Date.now(), q = defend(o, dmg, from ?? by, now); if (q.how) { emit(T, { e: "saved", id: o.id, k: q.how }); if (q.how !== "block") { o.slip = now + 2200; return q.how; } dmg = q.dmg; o.blocked = q.how; } }
-        if (!by && DREADS.has(how) && purpose.has(T, o, "hush")) dmg *= 0.5; let d = dmg * (by || pierce ? 1 : market.soft(T, o) * (1 - craft.armor(T, o)) * (o.keep?.soft ?? 1) * (1 - 0.08 * wild.power(T, o, "hide"))); if (by && !by.bot) by.dmg = (by.dmg ?? 0) + dmg; const s = pierce ? 0 : Math.min(o.sh, d); o.sh -= s; d -= s; o.hp -= d; o.hurt = Date.now(); if (o.hp <= 0 && !by && !o.bot && market.saved(T, o)) { o.hp = 25; o.safe = Date.now() + 1500; } if (o.hp > 0) return tell(T, o, by?.id ?? how, dmg); o.hp = 0; o.dead = true; tell(T, o, by?.id ?? how, dmg); leaveRide(T, o);
+        if (!by && DREADS.has(how) && purpose.has(T, o, "hush")) dmg *= 0.5; if (!by && from && purpose.has(T, o, "quar")) dmg *= 0.85; let d = dmg * (by || pierce ? 1 : market.soft(T, o) * (1 - craft.armor(T, o)) * (o.keep?.soft ?? 1) * (1 - 0.08 * wild.power(T, o, "hide"))); if (by && !by.bot) by.dmg = (by.dmg ?? 0) + dmg; const s = pierce ? 0 : Math.min(o.sh, d); o.sh -= s; d -= s; o.hp -= d; o.hurt = Date.now(); if (o.hp <= 0 && !by && !o.bot && market.saved(T, o)) { o.hp = 25; o.safe = Date.now() + 1500; } if (o.hp > 0) return tell(T, o, by?.id ?? how, dmg); o.hp = 0; o.dead = true; tell(T, o, by?.id ?? how, dmg); leaveRide(T, o);
         emit(T, { e: "down", id: o.id, by: by?.id ?? null, how: by ? by.name : how, name: o.name, run: Boolean(o.run) }); if (modes.beaten(T, o, by)) return; if (by) { if (!o.crowd) progress(T, by, "wins"); send(by, { t: "won", over: o.name }); }
         if (o.pit) { const S = T.pit ??= new Map(), row = q => S.get(q.id) ?? S.set(q.id, { name: q.name, k: 0, d: 0, run: 0 }).get(q.id), a = row(o); a.d++; a.run = 0; if (by && by !== o && by.pit) { const b = row(by); b.k++; b.run++; if ([3, 5, 10, 15, 20].includes(b.run)) emit(T, { e: "say", text: `${by.name} has ${b.run} in a row in the build arena` }); by.sh = Math.min(G.SHIELD, by.sh + 50); by.hp = Math.min(G.HP, by.hp + 30); tell(T, by); } pitScore(T); }
         setTimeout(() => { if (T.players.get(o.id) !== o) return; const was = o.dim; if (was === 1) flip(T, o, 0); const [x, y, z] = o.keep ? vaults.spot(T, o) : was === 2 ? yellow.start() : was >= 10 ? cosmos.spawn(was) : was > 2 ? planets.spawn(was) : was ? [G.GATE.x, height(G.GATE.x, G.GATE.z + 9) + 0.6, G.GATE.z + 9] : o.pit ? pitSpot(T, o) : backAt(T, o); Object.assign(o, { x, y, z, hp: G.HP, sh: o.pit ? G.SHIELD : 0, dead: false, lastIn: 0, safe: Date.now() + 4000, going: { x, y, z, until: Date.now() + 2500 } }); emit(T, { e: "up", id: o.id, x, y, z }); tell(T, o); }, o.pit ? 2500 : G.RESPAWN_MS);
@@ -701,29 +702,34 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     /** The coin, as far as one island's concerned: null when it's switched off or doesn't show up there. */
     const coinFor = T => { const q = coinSet(); return !q.on || isHidden(T.gid) || (q.only === "global" && T.gid !== GLOBAL) || (/^\d+$/.test(q.only) && q.only !== T.gid) ? null : coinNow(); };
     const coinForget = () => { for (const T of towns.values()) { T.coinAt = 0; emit(T, { e: "coingone" }); for (const o of T.players.values()) o.coin = null; } };
-    function putCoin(x, y, z) { const v = { id: Date.now(), x: r1(x), y: r1(y), z: r1(z), hid: Date.now(), found: [] }; db.setMeta("towncoin", JSON.stringify(v)); db.setMeta("towncoinwon", ""); coinForget(); return v; }
+    function putCoin(x, y, z, dim = 0) { const v = { id: Date.now(), x: r1(x), y: r1(y), z: r1(z), ...(dim ? { dim } : {}), hid: Date.now(), found: [] }; db.setMeta("towncoin", JSON.stringify(v)); db.setMeta("towncoinwon", ""); coinForget(); return v; }
     function hideCoin(place = null) {
+        { // about half the time it isn't on the island at all
+            const far = place === "across" ? spotAcross(dry) : REALMS.some(q => q[0] === place) ? spotOn(place) : place === "planets" || !place && Math.random() < 0.45 ? spotOn(REALMS[Math.floor(Math.random() * REALMS.length)][0]) : !place && Math.random() < 0.12 ? spotAcross(dry) : null; if (far) return putCoin(far.x, far.y, far.z, far.dim); if (["across", "planets"].includes(place) || REALMS.some(q => q[0] === place)) place = null;
+        }
         const deep = ROOMS.filter(r => r[0] !== "village" && (!place || r[0] === place)), g = place && I.places.find(q => q.id === place); let c = null;
         for (let n = 0; n < 900 && !c; n++) { if (g) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * g.r * 0.95, x = g.x + Math.cos(a) * d, z = g.z + Math.sin(a) * d; if (height(x, z) > (n > 600 ? -7 : 1.5) && !inTheWay(x, z, 2)) c = [x, height(x, z) + 1.35, z]; } else if (deep.length && (place || Math.random() < 0.65)) { const r = deep[Math.floor(Math.random() * deep.length)], a = Math.random() * 6.283, d = 0.35 + Math.random() * 0.45, x = r[2] + Math.cos(a) * r[5] * d, z = r[4] + Math.sin(a) * r[7] * d, y = floorAt(x, z, r[3] + 3); if (cAt(x, y + 1.5, z) < -0.8 && Math.abs(y - r[3]) < 2) c = [x, y + 1.35, z]; } else { const a = Math.random() * 6.283, d = 120 + Math.random() * 300, x = Math.cos(a) * d, z = Math.sin(a) * d; if (dry(x, z) && height(x, z) > 3) c = [x, height(x, z) + 1.35, z]; } }
         return putCoin(...(c ?? [-380, -9.6, 60]));
     }
-    const coinWhere = c => { const u = underAt(c.x, c.y, c.z), g = placeAt(c.x, c.z); return `${u ? u.name : g ? `near ${g.name}` : "out in the wild"} (${Math.round(c.x)}, ${Math.round(c.z)})`; };
+    const coinWhere = whereIs;
     if (!db.getMeta("towncoin") && !db.getMeta("towncoinwon")) { try { hideCoin(); } catch (e) { log("town coin", e?.message ?? e); } }
-    const coinView = () => { const c = coinNow(); return { set: coinSet(), says: COIN_SAYS, at: c ? { x: c.x, y: c.y, z: c.z, where: coinWhere(c), since: c.hid, found: (c.found ?? []).length } : null, wins: meta("towncoinwins", []).slice(-25).reverse(), prizes: prizes?.list() ?? [], canKey: Boolean(prizes) }; };
+    const coinView = () => { const c = coinNow(); return { set: coinSet(), says: COIN_SAYS, at: c ? { x: c.x, y: c.y, z: c.z, dim: c.dim ?? 0, clues: clues(c), told: due(c, Date.now()), where: coinWhere(c), since: c.hid, found: (c.found ?? []).length } : null, wins: meta("towncoinwins", []).slice(-25).reverse(), prizes: prizes?.list() ?? [], canKey: Boolean(prizes) }; };
     /** The coin for the giveaways page: that there's one out, what's in it and which island to go to. Never where it is. */
-    const coinOut = () => { const q = coinSet(), c = coinNow(); if (!q.on || !c || (/^\d+$/.test(q.only) && isHidden(q.only))) return null; const on = /^\d+$/.test(q.only) ? q.only : GLOBAL, win = prizes?.next() ?? null; return { island: on, name: on === GLOBAL ? "the Global island" : townInfo(on)?.name ?? "its island", everywhere: q.only === "all", since: c.hid, left: q.most ? Math.max(1, q.most - (c.found ?? []).length) : null, game: win?.game ?? null, image: win?.image ?? null, credits: q.credits || 0, online: towns.get(on)?.players.size ?? 0 }; };
+    const coinOut = () => { const q = coinSet(), c = coinNow(); if (!q.on || !c || (/^\d+$/.test(q.only) && isHidden(q.only))) return null; const on = /^\d+$/.test(q.only) ? q.only : GLOBAL, win = prizes?.next() ?? null; return { island: on, name: on === GLOBAL ? "the Global island" : townInfo(on)?.name ?? "its island", everywhere: q.only === "all", since: c.hid, left: q.most ? Math.max(1, q.most - (c.found ?? []).length) : null, game: win?.game ?? null, image: win?.image ?? null, credits: q.credits || 0, clue: latest(c, Date.now()), online: towns.get(on)?.players.size ?? 0 }; };
+    /** The next clue goes out to every island the coin's on, once. */
+    function tellClue(c, n) { c.told = n; db.setMeta("towncoin", JSON.stringify(c)); for (const O of towns.values()) { O.coinAt = 0; if (coinFor(O)) emit(O, { e: "shout", name: "A clue about the hidden coin", text: clues(c)[n - 1] }); } }
     /** The owner's coin controls. Returns what happened, or null when there was nothing to do. */
     function coinDo(T, p, d) {
         const save = more => { db.setMeta("towncoinset", JSON.stringify({ ...coinSet(), ...more })); coinForget(); };
         switch (d.k) {
             case "on": save({ on: true }); return "switched the logo coin on"; case "off": save({ on: false }); return "switched the logo coin off";
-            case "random": hideCoin(); return "hid the logo coin somewhere new"; case "here": putCoin(p.x, p.y + 1.35, p.z); return "put the logo coin down";
-            case "place": if (!I.places.some(q => q.id === d.v) && !ROOMS.some(r => r[0] === d.v)) return null; hideCoin(String(d.v)); return "hid the logo coin somewhere new";
+            case "random": hideCoin(); return "hid the logo coin somewhere new"; case "here": putCoin(p.x, p.y + 1.35, p.z, p.dim < 100 && ![2, 40].includes(p.dim) && !(p.dim >= 10 && p.dim < 34) ? p.dim : 0); return "put the logo coin down";
+            case "place": if (!["across", "planets"].includes(d.v) && !REALMS.some(q => q[0] === d.v) && !I.places.some(q => q.id === d.v) && !ROOMS.some(r => r[0] === d.v)) return null; hideCoin(String(d.v)); return "hid the logo coin somewhere new";
             case "spot": { const x = Number(d.x), z = Number(d.z); if (!(Math.abs(x) < 750 && Math.abs(z) < 750)) return null; putCoin(x, floorAt(x, z, 400) + 1.35, z); return "put the logo coin down"; }
             case "remove": db.setMeta("towncoin", ""); db.setMeta("towncoinwon", "1"); coinForget(); return "took the logo coin away";
             case "only": save({ only: d.v === "global" ? "global" : d.v === "here" ? T.gid : "all" }); return "changed where the logo coin shows up"; case "most": save({ most: Math.max(0, Math.min(100, Math.floor(Number(d.v)) || 0)) }); return "changed how many can find the logo coin";
             case "credits": save({ credits: Math.max(0, Math.min(50_000, Math.floor(Number(d.v)) || 0)) }); return "changed what the logo coin pays"; case "text": save({ text: plain(d.v).slice(0, 160) }); return "changed what the logo coin says";
-            case "hint": { const c = coinFor(T); if (!c) return null; const u = underAt(c.x, c.y, c.z), g = placeAt(c.x, c.z); emit(T, { e: "shout", name: "A hint about the hidden coin", text: u ? "It's somewhere under the ground." : height(c.x, c.z) < 0 ? "It's under the water." : g ? `Somebody saw something shiny near ${g.name}.` : `It's out in the wild, ${c.z < -100 ? "up north" : c.z > 100 ? "down south" : "around the middle"}${c.x < -100 ? ", over to the west" : c.x > 100 ? ", over to the east" : ""}.` }); return "gave a hint about the logo coin"; }
+            case "hint": { const c = coinFor(T); if (!c) return null; tellClue(c, Math.min(3, due(c, Date.now()) + 1)); return "gave a hint about the logo coin"; }
             case "prize": { const wrong = prizes ? prizes.add(d) : "Prizes aren't set up here."; send(p, wrong ? { t: "toast", text: wrong } : { t: "prizesaved" }); return wrong ? true : "added a prize to the coin"; }
             case "unprize": return prizes?.remove(String(d.v)) ? "took a prize off the coin" : null; case "reprize": void prizes?.again(String(d.v)).then(ok => send(p, { t: "toast", text: ok ? "Sent. They have the link again." : "That message didn't go through. Their DMs may be closed." })); return "sent a prize link again";
             case "forget": db.setMeta("towncoinwins", "[]"); return "cleared the list of coin finders"; default: return null;
@@ -735,7 +741,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     /** What somebody has won here: games, and coins that paid out or came with a message. */
     const claims = p => [...(prizes?.mine(p.id) ?? []), ...meta("towncoinwins", []).filter(w => w.id === p.id && !w.game).map(w => ({ id: `c${w.at}`, kind: "coin", name: "The hidden coin", at: w.at, credits: w.credits ?? 0, say: w.say ?? "" })).reverse()].sort((a, b) => b.at - a.at).slice(0, 40);
     function grabCoin(T, p) {
-        const c = coinFor(T), Q = coinSet(); if (!c || Math.hypot(p.x - c.x, p.y + 1 - c.y, p.z - c.z) > 4.5) return; c.found ??= []; const mine = ownerId && p.id === String(ownerId); if (!mine && c.found.includes(p.id)) return send(p, { t: "toast", text: "You already found this one. Leave it for somebody else." });
+        const c = coinFor(T), Q = coinSet(); if (!c || (p.dim ?? 0) !== (c.dim ?? 0) || Math.hypot(p.x - c.x, p.y + 1 - c.y, p.z - c.z) > 4.5) return; c.found ??= []; const mine = ownerId && p.id === String(ownerId); if (!mine && c.found.includes(p.id)) return send(p, { t: "toast", text: "You already found this one. Leave it for somebody else." });
         const won = prizes?.award(p); send(p, { t: "coinwon", text: Q.text || (won ? `It was hiding a copy of ${won.game}, and it's yours.` : COIN_SAYS), ...(won ? { prize: won } : {}) });
         if (Q.credits) send(p, { t: "paid", credits: addCredits(p.id, Q.credits) }); const w = { id: p.id, name: p.name, guild: T.gid, town: townInfo(T.gid)?.name ?? T.gid, at: Date.now(), where: coinWhere(c), ...(won ? { game: won.game } : {}), ...(Q.credits ? { credits: Q.credits } : {}), ...(!won && Q.text ? { say: Q.text } : {}) }; c.found.push(p.id); const out = Q.most && c.found.length >= Q.most; if (out) { db.setMeta("towncoin", ""); db.setMeta("towncoinwon", "1"); } else db.setMeta("towncoin", JSON.stringify(c)); db.setMeta("towncoinwins", JSON.stringify([...meta("towncoinwins", []), w].slice(-100)));
         log(`town coin: ${p.name} (${p.id}) found the logo coin in ${w.town} (${T.gid}), ${w.where}`);
@@ -743,13 +749,18 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         send(p, { t: "claims", list: claims(p) }); if (ownerId && !mine) { try { db.addNotification?.(ownerId, { type: "town", title: "Somebody found the logo coin", body: `${p.name} (${p.id}) in ${w.town}, ${w.where}` }); } catch { /* the DM still goes out */ }
             dm?.(ownerId, { embeds: [{ color: 0xffc93c, title: "🪙 Somebody found your logo coin!", description: `<@${p.id}> grabbed the hidden coin in Hometown${won ? ` and won **${won.game}**. They have their claim link` : Q.text ? "" : " and was told to DM you for a prize"}.`, fields: [{ name: "Who", value: `${p.name}\n\`${p.id}\``, inline: true }, { name: "Server", value: `${w.town}\n\`${T.gid}\``, inline: true }, { name: "Where it was", value: w.where, inline: true }], footer: { text: "The shield in the game has a Coin page for hiding the next one." }, timestamp: new Date(w.at).toISOString() }] })?.catch?.(e => log("town coin dm", e?.message ?? e)); }
     }
+    /** The coin once you're close, and a jingle before that. Works wherever you are. */
+    function sniff(T, p, now) {
+        if (now - (p.lastSniff ?? 0) < 900) return; p.lastSniff = now; if ((T.coinAt ?? 0) + 10_000 <= now) { T.coinAt = now; T.coin = coinFor(T); if (T.coin && due(T.coin, now) > (T.coin.told ?? 0)) tellClue(T.coin, due(T.coin, now)); }
+        const c = T.coin, here = c && (p.dim ?? 0) === (c.dim ?? 0); if (!here) { if (p.coin) { p.coin = null; send(p, { e: "coingone" }); } p.warm = 0; return; } const d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z); if (p.coin !== c.id && d < 42) { p.coin = c.id; send(p, { e: "coin", x: c.x, y: c.y, z: c.z }); }
+        const k = d < 42 ? 3 : d < 85 ? 2 : d < 150 ? 1 : 0; if (k !== (p.warm ?? 0)) { const up = k > (p.warm ?? 0); p.warm = k; if (up && k < 3 && now - (p.warmAt ?? 0) > 12_000 && !c.found?.includes(p.id)) { p.warmAt = now; send(p, { e: "warm", k }); } }
+    }
     /** What somebody walks into: places, caverns, and the coin once they're close. */
     function roam(T, p, now) {
         if (now - (p.lastRoam ?? 0) < 900) return; p.lastRoam = now; const P = person(T, p.id), g = placeAt(p.x, p.z), u = underAt(p.x, p.y, p.z);
         if (g && !u && p.y < height(p.x, p.z) + 25) { P.places ??= []; if (!P.places.includes(g.id)) { P.places.push(g.id); T.dirty = true; send(p, { t: "found", kind: "place", id: g.id, credits: addCredits(p.id, 10) }); progress(T, p, "places", P.places.length, true); } }
         if (u) { P.caves ??= []; if (!P.caves.includes(u.id)) { P.caves.push(u.id); T.dirty = true; send(p, { t: "found", kind: "cave", id: u.id, credits: addCredits(p.id, 25) }); progress(T, p, "caves", P.caves.length, true); if (u.id === "village") progress(T, p, "village", 1, true); } }
         if (p.x < -500 && p.z > 400 && p.y > 169.5 && p.y < 173 && Math.hypot(p.x + 630, p.z - 602) < 11) progress(T, p, "topsky", 1, true); if (p.y > 23 && Math.hypot(p.x + 616, p.z + 224) < 6) progress(T, p, "pyramid", 1, true);
-        const c = (T.coinAt ?? 0) + 10_000 > now ? T.coin : (T.coinAt = now, T.coin = coinFor(T)); if (c && p.coin !== c.id && Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) < 42) { p.coin = c.id; send(p, { e: "coin", x: c.x, y: c.y, z: c.z }); }
     }
     const pieceView = q => [q.k, q.x, q.y, q.z, q.r, q.s, q.hp, q.by];
     /** Everything that's happened too long ago: old forts and dug-up ground go back to how they were. */
@@ -900,7 +911,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const cosmos = makeCosmos({ send, emit, flip, put: planets.put, home: planets.home, person, progress, credits, addCredits, addXp: (...a) => modes.addXp(...a), leaveRide: (T, p) => leaveRide(T, p), foul, settle: (...a) => foes.settle(...a), strike: (...a) => hurt(...a), say: (T, text) => emit(T, { e: "say", text }), rank: (T, p) => staff.rank(T, p), why: () => purpose,
         fill: (T, x) => { const L = T.digs.filter(d => Math.abs(d[0] - x) < 390); if (L.length) { T.digs = T.digs.filter(d => !L.includes(d)); T.dirty = true; emit(T, { e: "fill", list: L.map(d => d.slice(0, 4)) }); } } });
     const purpose = makeWhy({ send, emit, person, give: (...a) => give(...a), addCredits, addXp: (...a) => modes.addXp(...a), progress, hurt: (...a) => hurt(...a), tell: (...a) => tell(...a), cosmos, dragon: (T, p) => wild.gift(T, p, "emberdrake"), feed: (T, p) => { person(T, p.id).food = 100; T.dirty = true; send(p, { t: "food", n: 100 }); },
-        spawn: (T, k, x, z, dim, brought) => { if (T.mobs.filter(m => m.brought).length < 60) foes.spawn(T, { i: T.mid++, k, den: 3900 + dim, r: 6, dim, night: false, hx: x, hz: z, hy: null, tint: 0, once: true, brought, until: Date.now() + 90_000 }); } });
+        spawn: (T, k, x, z, dim, brought) => { if (T.mobs.filter(m => m.brought).length < 60) { const m = { i: T.mid++, k, den: 3900 + dim, r: 5, dim, night: false, hx: x, hz: z, hy: null, tint: 0, once: true, brought, until: Date.now() + 90_000 }; foes.spawn(T, m); /* they'll follow you as far as it takes */ if (brought !== "egg") m.r = 150; } } });
     const angel = makeAngel({ emit, send, spawn: (...a) => spawn(...a), bagOf, bagView, bagFor: (T, id) => bag(person(T, id)), addCredits, floorAt, progress });
     const yellow = makeYellow({ emit, send, flip, spawn: (...a) => spawn(...a), progress, addCredits, addXp: (...a) => modes.addXp(...a), floorAt });
     const arena = makeArena({ emit, send, spawn: (...a) => spawn(...a), progress, addCredits, addXp: (...a) => modes.addXp(...a), give, db });
@@ -999,7 +1010,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     if (inLava(p.x, p.y, p.z) && now - (p.lava ?? 0) > 700) { p.lava = now; progress(T, p, "lava", 1, true); hurt(T, p, 16, null, "the lava"); }
                     if (p.dim && p.y < 0.6 && height(p.x, p.z) < 0 && now - (p.lava ?? 0) > 800) { p.lava = now; hurt(T, p, 10, null, "the burning sea"); } { const c = T.chaos?.get("lava"); if (c?.hurts && !p.run && !p.dead && now - (p.lava ?? 0) > 800) { const lv = tideOf(c, now), g = height(p.x, p.z); if (lv > 0.3 && g < lv && p.y < lv + 0.5 && p.y > g - 1.5) { p.lava = now; hurt(T, p, 9, null, "the lava"); } } }
                     if (G.TOOLS[d.h] || G.ITEMS[d.h] || ["hands", "rod", "net", "snow", "build"].includes(d.h)) p.held = d.h;
-                    roam(T, p, now);
+                    roam(T, p, now); sniff(T, p, now);
                     if (Math.hypot(p.x - SNOWMAN[0], p.z - SNOWMAN[2]) < 4) { const PP = person(T, p.id); if (!PP.stats.snowman) progress(T, p, "snowman", 1, true); }
                     return;
                 }

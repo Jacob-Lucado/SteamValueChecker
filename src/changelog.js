@@ -1,5 +1,19 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.435", date: "2026-12-28", title: "Hometown: build your own ship, a zombie planet, better dragons and real animals", items: [
+        "**Build your own ship, a piece at a time.** There's a bench by the landing pad, and a shipyard on every station. 37 pieces, up to 70 on one ship, both sides matched for you, any way round you like. Speed, turning, guns and hold all come from what you put on it. Keep three, swap codes with friends, or press Surprise me and see what falls out. Everybody sees the ship you made",
+        "Rearranging is free. You only pay when a ship's worth more than the last one you built, and three of the pieces can't be bought at all",
+        "**Quarantine,** a whole dead city in space. Every couple of minutes the siren goes and something comes out of it: a horde, the ones that run, a supply drop everybody heard land, somebody alive on the radio, a blackout, or one very big one. Get behind the wire when you need a breather. Hold out for five and you get tougher for good. Patient Zero's up at the crater",
+        "**New dragons.** Redspire, the drakes and the Ashwing are completely different animals now. They bite, roar, stomp, spin, breathe fire and curl up to sleep properly",
+        "**Five real animals on the island:** grizzlies, elk, ash wolves, red foxes and crows. You can tame all of them, and ride the big two",
+        "**Every wildling moves better.** They breathe, look around, wag, and roll through their backs when they run, instead of sliding about like toys",
+        "**More to run into out there:** cinder hounds on Dragonfall and the sun, Longlegs and the Finger Maiden on Hush, and Tin-hats on Rustbucket",
+        "**The hidden coin leaves the island now.** It can turn up on any planet, or on the other side of the gate. A clue comes out by itself after six hours, a day and three days, and you'll hear it jingle when you're close",
+        "**Fixed:** a snack from a shop could jam an island's clock. What gets sent after you on Hush's bad nights follows you now instead of giving up",
+        "**That whistle's gone.** The birds and the night crickets have been made again from scratch, softer, with no single note droning through them",
+        "**Fixed:** you couldn't see the glass on any ship's cockpit from outside",
+        "7 new badges, and thanks to everybody whose models these are. They're all on the credits page"
+    ] },
     { version: "2026.12.434", date: "2026-12-28", title: "Hometown: a sky that moves, and menus that stay put", items: [
         "**The planets go round the sun now,** in space and in the sky over the island. The close ones move faster, they pass each other, and they get bigger as they come near. Each one turns, and the sun lights the side that faces it",
         "**You can tell them apart.** Glimmer's cracked crystal, Sugarfall's striped like candy, Sporeholm's covered in giant caps, Rustbucket's all patched metal, and Hush still has a few lights on",

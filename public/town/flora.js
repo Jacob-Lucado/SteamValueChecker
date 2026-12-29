@@ -101,7 +101,7 @@ const HITS = { oak: 0.55, pine: 0.42, birch: 0.28, cherry: 0.5, palm: 0.3, cactu
 /** Puts the baked trees, bushes and rocks in the world. extra: { kind: geometry } for the ones sculpted elsewhere. */
 export function makeThings(bytes, { phone = false, extra = {}, extraMat = null } = {}) {
   const n = I.count, a = new Int16Array(bytes.buffer, bytes.byteOffset, n * 5), g = new T.Group(), all = [], grid = new Map(), hidden = new Set(); const by = {};
-  for (let i = 0; i < n; i++) { const k = I.kinds[a[i]], x = a[n + i] / 32, z = a[2 * n + i] / 32, s = a[3 * n + i] / 1000, r = (a[4 * n + i] + 32768) / 65535 * 6.283, o = { i, k, x, z, y: height(x, z), s, r, hit: (HITS[k] ?? 0) * s }; all.push(o); (by[k] ??= []).push(o); if (o.hit) { const q = `${x >> 3},${z >> 3}`; (grid.get(q) ?? grid.set(q, []).get(q)).push(o); } }
+  for (let i = 0; i < n; i++) { const k = I.kinds[a[i]], x = a[n + i] / 32, z = a[2 * n + i] / 32, s = a[3 * n + i] / 1000, r = (a[4 * n + i] + 32768) / 65535 * 6.283, o = { i, k, x, z, y: height(x, z), s, r, hit: (HITS[k] ?? 0) * s }; all.push(o); if (!o.hit && (Math.hypot(x + 117, z - 90) < 8.4 || Math.hypot(x + 108.4, z - 86.6) < 2.4)) continue; (by[k] ??= []).push(o); if (o.hit) { const q = `${x >> 3},${z >> 3}`; (grid.get(q) ?? grid.set(q, []).get(q)).push(o); } }
   // what grows on the rocks in the sky
   SKY_PLANTS.forEach(([k, x, z, y, s], n) => { const o = { i: -1 - n, k, x, z, y, s, r: (n * 1.7) % 6.283, hit: (HITS[k] ?? 0) * s, sky: true }; (by[k] ??= []).push(o); if (o.hit) { const q = `${x >> 3},${z >> 3}`; (grid.get(q) ?? grid.set(q, []).get(q)).push(o); } });
   const lm = drift(leafy()), sm = drift(stoneMat()), kinds = [];

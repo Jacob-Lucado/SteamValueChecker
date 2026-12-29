@@ -1,5 +1,6 @@
 // Four more places round our own sun: a haunted one, a scrapyard, one made of lunch, and the sun itself. Where everything stands on them.
 // Shared by the server and the browser. Spots are counted from the middle of the planet, east then south.
+import { QUAR_DENS, quar, quarWorld } from "./quarplan.js";
 const { min, max, sin, cos, hypot, abs, floor, PI } = Math, TAU = PI * 2; const mixer = seed => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }, span = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat().filter(Boolean);
 
 // ---------- Hush ----------
@@ -69,7 +70,7 @@ export const COOL = [[0, 96], [-72, 44], [70, 34], [-94, -38], [88, -52], [-20, 
 function sol() { const L = []; for (const [u, v] of COOL) L.push(["gazebo", u, v, 0, "#7ac8ff", null, 1.25]); return { L, P: [] }; }
 
 const made = {}; /** Everything that's been put up on one of these: L in the same lines as plan.js, P the things from the old house. */
-export const site = id => made[id] ??= ({ hush, scrap, sugar, sol }[id] ?? (() => ({ L: [], P: [] })))();
+export const site = id => made[id] ??= ({ hush, scrap, sugar, sol, quar }[id] ?? (() => ({ L: [], P: [] })))();
 
 /** The planets themselves. k: the noise and the easing planets.js uses. */
 export const MORE = ({ fbm, ease, mix, craters }) => [
@@ -90,23 +91,25 @@ export const MORE = ({ fbm, ease, mix, craters }) => [
     ground: ["#f07a14", "#8a2606", "#ffc050"], fog: "#ff9a34", sun: ["#fff0c0", 4.2, [0.1, 0.9, 0.2]], sky: "#ff9a2a", low: "#ff7a1e", night: 0, lava: 35.2, sees: ["pebble", 0],
     say: ["You're standing on the sun. Take a second.", "Watch your suit. When it's cooked, so are you. The blue roofs are cold, stand under one.", "When it flares, get under a roof. You'll hear it coming.", "It isn't always noon here. No, sorry, it is.", "Bring me ten sparks and I'll show you how to carry one."],
     shape(u, v) { let y = (fbm(u * 0.015, v * 0.015, 901) - 0.47) * 24; const s = 1 - abs(fbm(u * 0.02, v * 0.02, 907) * 2 - 1); y += s ** 5 * 7; for (const [a, b] of COOL) y = mix(y, 1.4, ease(17, 8, hypot(u - a, v - b))); return y; } }
-].map(P => ({ ...P, craters: undefined })).map(P => (void craters, P));
+, quarWorld({ fbm, ease, mix })].map(P => ({ ...P, craters: undefined })).map(P => (void craters, P));
 export const MORE_FLORA = {
+  quar: { gravegrass: [520, 0.8, 1.7, 3, 0, 0, 0.8], boulder: [44, 0.8, 2.4, 9, 0.85, 1.2, 1] },
   hush: { gravegrass: [900, 0.8, 1.9, 3, 0, 0, 0.8], boulder: [70, 0.8, 3, 9, 0.85, 1.2, 1], peeper: [70, 0.9, 1.7, 9, 0.15, 2, 0.5] },
   scrap: { boulder: [40, 0.7, 2.2, 8, 0.85, 1.2, 1], hoodoo: [12, 1, 1.8, 16, 1.3, 6, 0.5], ribs: [8, 1, 2.4, 26, 0, 0, 0.35] },
   sugar: { puffball: [150, 0.7, 1.8, 5, 0, 0, 0.8], fancoral: [120, 0.7, 1.5, 4, 0, 0, 0.8], bloom: [160, 0.7, 1.6, 4, 0, 0, 0.8] },
   sol: { spire: [54, 1.1, 3.2, 9, 0.7, 5, 0.8], columns: [40, 0.9, 2.6, 10, 1.6, 3.6, 0.8], emberthorn: [120, 0.9, 2.2, 4, 0.22, 2, 0.8] }
 };
-export const MORE_BITS = { hush: "Lost tape", scrap: "Brass gear", sugar: "Gold wrapper", sol: "Sunbead" };
-export const MORE_ORE = { hush: ["void", "iron", "stone"], scrap: ["iron", "iron", "gold"], sugar: ["gold", "crystal"], sol: ["gold", "crystal", "gold"] };
+export const MORE_BITS = { hush: "Lost tape", scrap: "Brass gear", sugar: "Gold wrapper", sol: "Sunbead", quar: "Dog tag" };
+export const MORE_ORE = { hush: ["void", "iron", "stone"], scrap: ["iron", "iron", "gold"], sugar: ["gold", "crystal"], sol: ["gold", "crystal", "gold"], quar: ["iron", "stone", "iron"] };
 /** Who lives there: [who, how many, where, how far they roam]. The last line is whoever owns the place. */
 export const MORE_DENS = {
-  hush: [["risen", 5, -34, 60, 40], ["sheet", 4, 40, 90, 40], ["meatghost", 3, 34, 10, 34], ["risen", 6, -215, 120, 34], ["crawler", 4, -230, 160, 26], ["mscry", 1, 215, 128, 10], ["doll", 1, 200, 96, 14], ["meatghost", 2, 226, 92, 18], ["doll", 2, -205, -130, 30], ["risen", 4, -190, -100, 30], ["stray", 6, 205, -150, 50], ["hollowhound", 3, 180, -170, 44], ["flytrap", 4, -40, -128, 18], ["stalker", 3, 0, -200, 24], ["hollowhound", 2, -120, 20, 40], ["landlady", 1, 0, -312, 26]],
-  scrap: [["gnaw", 6, 60, 30, 34], ["mite", 5, -60, 30, 34], ["spitter", 2, 90, -40, 10], ["gnaw", 5, -40, -50, 30], ["compactor", 1, 0, -98, 16]],
+  quar: QUAR_DENS,
+  hush: [["risen", 5, -34, 60, 40], ["sheet", 4, 40, 90, 40], ["meatghost", 3, 34, 10, 34], ["risen", 6, -215, 120, 34], ["crawler", 4, -230, 160, 26], ["mscry", 1, 215, 128, 10], ["doll", 1, 200, 96, 14], ["meatghost", 2, 226, 92, 18], ["doll", 2, -205, -130, 30], ["risen", 4, -190, -100, 30], ["stray", 6, 205, -150, 50], ["hollowhound", 3, 180, -170, 44], ["flytrap", 4, -40, -128, 18], ["stalker", 3, 0, -200, 24], ["hollowhound", 2, -120, 20, 40], ["maiden", 1, -205, 96, 12], ["maiden", 1, 176, -186, 14], ["longlegs", 4, 205, -150, 60], ["longlegs", 3, -118, -30, 26], ["landlady", 1, 0, -312, 26]],
+  scrap: [["oni", 4, 20, 60, 40], ["oni", 4, -90, 10, 36], ["gnaw", 6, 60, 30, 34], ["mite", 5, -60, 30, 34], ["spitter", 2, 90, -40, 10], ["gnaw", 5, -40, -50, 30], ["compactor", 1, 0, -98, 16]],
   sugar: [["candygoob", 6, 60, 20, 36], ["candygoob", 5, -60, 10, 36], ["buzzwing", 4, 20, -50, 30], ["hopper", 4, -30, 50, 30], ["gumdrop", 1, 0, -98, 16]],
-  sol: [["magma", 5, 60, 20, 34], ["magma", 5, -50, 0, 34], ["whelp", 3, 40, -60, 30], ["wisp", 3, -70, -60, 30], ["vulka", 1, 0, -98, 18]]
+  sol: [["magma", 4, 60, 20, 34], ["cinderhound", 4, 30, 10, 40], ["magma", 4, -50, 0, 34], ["cinderhound", 3, -60, -30, 36], ["whelp", 3, 40, -60, 30], ["wisp", 3, -70, -60, 30], ["vulka", 1, 0, -98, 18]]
 };
-export const MORE_BOSS = { hush: "The Landlady", scrap: "The Compactor", sugar: "The Gumdrop", sol: "Vulka" };
+export const MORE_BOSS = { hush: "The Landlady", scrap: "The Compactor", sugar: "The Gumdrop", sol: "Vulka", quar: "Patient Zero" };
 
 // ---------- what Hush does to you ----------
 /** The bad nights, in the order they come round. at: [name, what it says, how long]. */

@@ -1,5 +1,6 @@
 // The galaxy: every star, every planet round it and everything that lives there. All of it grows out of a number, so the server and the game
 // agree on a place neither has ever seen before, and nothing has to be stored until somebody finds it.
+import { kitStats } from "./shipkit.js";
 import { LEVEL, PLANETS, fbm, planetHeight, rng } from "./planets.js";
 const { min, max, sin, cos, hypot, abs, floor, round, sqrt, PI } = Math, TAU = PI * 2, mix = (a, b, k) => a + (b - a) * k, ease = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 export const STARS = 2400, SPACE = 100; /** Out in the open around a star, the world you're in is this much more than its number. */
@@ -117,15 +118,15 @@ export function price(S, g, now) { const out = MARKETS[S.market][1].includes(g),
 // ---------- your ship ----------
 export const HULLS = {
   dart: { name: "Dart", sub: "Small, quick and yours from the start", price: 0, hold: 30, hull: 100, shield: 60, speed: 1, gun: 1, range: 0 },
-  mule: { name: "Mule", sub: "Carries four times as much. Turns like a couch", price: 900, hold: 120, hull: 170, shield: 90, speed: 0.85, gun: 0.9, range: 10 },
-  kestrel: { name: "Kestrel", sub: "Built for a fight, with four guns", price: 1500, hold: 40, hull: 130, shield: 120, speed: 1.15, gun: 1.7, range: 10 },
+  mule: { name: "Mule", sub: "Carries four times as much. Turns like a couch", price: 900, hold: 120, hull: 170, shield: 90, speed: 0.85, gun: 0.9, range: 10, turn: 1.9 },
+  kestrel: { name: "Kestrel", sub: "Built for a fight, with four guns", price: 1500, hold: 40, hull: 130, shield: 120, speed: 1.15, gun: 1.7, range: 10, turn: 3.6 },
   halo: { name: "Halo", sub: "For going where nobody's been. The ring folds space", price: 2400, hold: 60, hull: 110, shield: 110, speed: 1.05, gun: 1.1, range: 70 },
   lantern: { name: "Lantern", sub: "Not for sale. It's what was waiting in the middle", price: null, hold: 90, hull: 200, shield: 200, speed: 1.3, gun: 2.1, range: 90 }
 };
 export const UPS = { engine: ["Engines", "Faster, and faster again when you boost"], warp: ["Warp drive", "Jump to stars further away"], shield: ["Shields", "Take more, and get it back sooner"], gun: ["Guns", "Break rocks and pirates in fewer shots"], hold: ["Hold", "Room for more"], scan: ["Scanner", "Pays more for everything you scan"] }, TOP = 5;
 export const upCost = (lv, pal) => { const k = pal ? 0.75 : 1; return { credits: round(90 * (lv + 1) * k), dust: round(12 * (lv + 1) * k), glass: max(1, round((lv + 1) * k)) }; };
 /** What a ship can do, with everything fitted to it. */
-export const stats = c => { const H = HULLS[c.hull] ?? HULLS.dart, u = k => c.up?.[k] ?? 0; return { hull: H.hull, shield: round(H.shield * (1 + u("shield") * 0.3)), cruise: 78 * H.speed * (1 + u("engine") * 0.09), boost: 330 * H.speed * (1 + u("engine") * 0.13), range: 76 + H.range + u("warp") * 42, gun: round(12 * H.gun * (1 + u("gun") * 0.28)), hold: round(H.hold * (1 + u("hold") * 0.35)), scan: 1 + u("scan") * 0.2 }; };
+export const stats = c => { const H = c.hull?.[0] === "#" ? kitStats(c.hull.slice(1)) : HULLS[c.hull] ?? HULLS.dart, u = k => c.up?.[k] ?? 0; return { hull: H.hull, shield: round(H.shield * (1 + u("shield") * 0.3)), cruise: 78 * H.speed * (1 + u("engine") * 0.09), boost: 330 * H.speed * (1 + u("engine") * 0.13), range: 76 + H.range + u("warp") * 42, gun: round(12 * H.gun * (1 + u("gun") * 0.28)), hold: round(H.hold * (1 + u("hold") * 0.35)), scan: 1 + u("scan") * 0.2, turn: H.turn ?? 3 }; };
 export const PAINTS = ["#f2f4f8", "#e2402f", "#ff9a2e", "#ffd84a", "#5ac86a", "#2aa8d8", "#3a5ae0", "#8a4ae0", "#f07ab8", "#2a2c38"];
 /** Stardust for a jump. Closer is cheaper, and a black hole throws you for nothing. */
 export const fuel = d => max(2, Math.ceil(d / 12));

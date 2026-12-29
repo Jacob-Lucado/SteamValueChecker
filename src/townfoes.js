@@ -4,6 +4,7 @@ import { PLANET_DENS } from "../public/town/planets.js";
 import * as G from "../public/town/gear.js";
 import { height, homeOf, homeSide, I, SAFE, safeAt } from "../public/town/land.js";
 import { WILDS, ALPHA, hpOf, hitOf } from "../public/town/wild.js";
+import { WIRE, inWire, pastWire } from "../public/town/quarplan.js";
 import { inTheWay, reindex } from "../public/town/support.js";
 
 import { Y0, slide, way } from "../public/town/yellow.js";
@@ -18,7 +19,7 @@ export function makeFoes({ angel = () => null, market = () => null, wild = () =>
   /** The lawn of a claimed homestead in the other world: nothing over there comes for you on it. */
   const atHome = (T, p) => { const k = homeOf(p.x, p.z); return k >= 0 && homeSide(k) === 1 && Boolean(T.plots?.[k]); };
   /** Is this in the plaza, where nothing hostile may be? A boxed one is down in the vaults and has its own walls. */
-  const calm = q => !q.dim && !q.box && !q.keep && !q.run && safeAt(q.x, q.y, q.z), edge = (x, z, r = SAFE.r + 0.6) => { const a = atan2(x - SAFE.x, z - SAFE.z); return [SAFE.x + sin(a) * r, SAFE.z + cos(a) * r]; };
+  const calm = q => q.dim === WIRE.dim ? inWire(q.x, q.z) : !q.dim && !q.box && !q.keep && !q.run && safeAt(q.x, q.y, q.z), edge = (x, z, r = SAFE.r + 0.6) => { if (x > 1000) return pastWire(x, z); const a = atan2(x - SAFE.x, z - SAFE.z); return [SAFE.x + sin(a) * r, SAFE.z + cos(a) * r]; };
   const near = (T, m, r, f) => { for (const p of T.players.values()) if ((p.dim ?? 0) === (m.dim ?? 0) && !p.dead && hypot(p.x - m.x, p.z - m.z) < r) f(p); }, away = (a, b) => hypot(a.x - b.x, a.z - b.z), hp0 = m => (G.MOBS[m.k].wild ? hpOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.hp : 1) : (m.second ? G.MOBS[m.k].hp2 : G.MOBS[m.k].hp) * (m.el ? 2.2 : 1)), dm = m => (G.MOBS[m.k].wild ? hitOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.dmg : 0.7) : G.MOBS[m.k].dmg);
   function wake(T) { const put = ([k, n, x, z, y, r, night, lvs, alpha], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), lvs, ...(alpha ? { alpha: true } : {}), hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }; G.DENS.forEach((d, i) => put(d, i, 0)); G.FLIP_DENS.forEach((d, i) => put(d, 1000 + i, 1)); PLANET_DENS.forEach(([dim, d], i) => put(d, 2000 + i, dim)); }
   /** Clears one far world of its monsters and moves the next lot in. */

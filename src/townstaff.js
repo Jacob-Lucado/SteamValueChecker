@@ -139,7 +139,7 @@ export function makeStaff(K) { // K: what the town lends out
     giveall: { need: 3, fn(T, p, d) { const n = Math.max(1, Math.min(10_000, Math.round(Number(d.n)) || 0)); if (!Number(d.n)) return null; for (const o of T.players.values()) { send(o, { t: "paid", credits: K.addCredits(o.id, n) }); send(o, { t: "toast", text: `${p.name} gave everybody ${n} credits!` }); } return [`gave everybody ${n} credits`]; } },
     xp: { need: 3, fn(T, p, d, o) { const n = Math.max(1, Math.min(50_000, Math.round(Number(d.n)) || 0)); if (!Number(d.n)) return null; K.modes.addXp(T, o, n); return [`gave ${n} XP to`]; } },
     banid: { need: 2, fn(T, p, d) { const id = String(d.v ?? "").trim(); if (!/^\d{15,25}$/.test(id) || T.bans[id] || boss(id) || rankId(T, id) >= rank(T, p)) return null; const o = T.players.get(id); return DO.ban.fn(T, p, d, o, id); } },
-    coin: { need: 3, quiet: 1, fn(T, p, d) { if (d.k === "go") { const c = K.coinView().at; if (!c) return null; put(T, p, c.x + 2, c.y - 0.6, c.z + 2); return []; } const r = K.coinDo(T, p, d); return r === true ? [] : r ? [r] : null; } },
+    coin: { need: 3, quiet: 1, fn(T, p, d) { if (d.k === "go") { const c = K.coinView().at; if (!c) return null; put(T, p, c.x + 2, c.y - 0.6, c.z + 2, c.dim ?? 0); return []; } const r = K.coinDo(T, p, d); return r === true ? [] : r ? [r] : null; } },
     items: { need: 3, fn(T, p, d, o) { K.kit(T, o); return ["gave a full kit to"]; } }
   };
   const raised = (T, id, o) => { badge(T, id); if (o) { me(T, o); const r = rank(T, o); send(o, { t: "told", title: r ? `You're ${r === 2 ? "an admin" : "a mod"} here now` : "You're not staff here any more", text: r ? "The shield at the top opens your tools, and /help in chat lists every command." : "Thanks for helping out." }); } };

@@ -136,8 +136,8 @@
       const c = d.coin; if (!c) return null;
       const prize = c.game ? h("b", { class: "gv-coin-win", text: c.game }) : null;
       return h("section", { class: "gv-coin" }, h("div", { class: "gv-coin-face", "aria-hidden": "true" }, h("img", { src: "/creator.png", alt: "" })),
-        h("div", { class: "gv-coin-say" }, h("h2", { text: "There's a coin hidden on the island" }),
-          h("p", {}, prize ? "The first to touch it wins " : c.credits ? `Whoever touches it gets ${c.credits.toLocaleString()} credits. ` : "Find it and there's a prize in it for you. ", prize, prize ? (c.credits ? ` and ${c.credits.toLocaleString()} credits. ` : ". ") : "", "It's somewhere in Hometown, our free 3D island game. It could be up a mountain, down a mine or behind somebody's house. Nothing to install."),
+        h("div", { class: "gv-coin-say" }, h("h2", { text: "There's a coin hidden in Hometown" }),
+          h("p", {}, prize ? "The first to touch it wins " : c.credits ? `Whoever touches it gets ${c.credits.toLocaleString()} credits. ` : "Find it and there's a prize in it for you. ", prize, prize ? (c.credits ? ` and ${c.credits.toLocaleString()} credits. ` : ". ") : "", "It's somewhere in Hometown, our free 3D island game. It could be up a mountain, down a mine, or on another planet altogether. Nothing to install."), c.clue ? h("p", {}, h("b", { text: "Latest clue: " }), c.clue) : null,
           h("div", { class: "gv-coin-go" }, h("a", { class: "btn", href: d.signedIn ? `/town/${c.island}` : `/auth/login?next=town-${c.island}`, text: d.signedIn ? "Join the hunt" : "Sign in and join the hunt" }), h("span", { class: "small", text: `${c.online ? `${c.online} ${c.online === 1 ? "person" : "people"} there now` : "Nobody's looking right now"}, hidden ${since(d.now - c.since)}` }))),
         c.image ? h("img", { class: "gv-coin-game", src: c.image, alt: c.game || "", referrerpolicy: "no-referrer" }) : null);
     }

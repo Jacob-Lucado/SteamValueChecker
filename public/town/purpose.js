@@ -12,6 +12,7 @@ export const WHY = {
   hush: { title: "Stay the night", how: "Something different happens here every couple of minutes. Get through five of them alive.", goal: 5, unit: "bad nights", perk: "Steady nerves", gives: "Anything from a nightmare hits you half as hard" },
   scrap: { title: "One person's rubbish", how: "Pick through the glowing heaps, then feed ten bits of scrap to Odette's machine and see what comes out.", goal: 5, unit: "goes on the machine", perk: "Friends in the trade", gives: "Ship parts cost you a quarter less" },
   sugar: { title: "Eat the scenery", how: "Take a bite out of all eight of the big ones. Each one does something to you for a couple of minutes.", goal: 8, unit: "bites", perk: "A big lunch", gives: "You get hungry half as fast" },
+  quar: { title: "Hold the line", how: "The dead come out of the city every couple of minutes. Be out past the wire for five of them, and still be standing when the siren stops.", goal: 5, unit: "sieges", perk: "Thick skin", gives: "Everything that bites, hits or spits at you does 15% less" },
   sol: { title: "Carry a spark", how: "Gather ten sparks while your suit holds. Cool off under the blue roofs, and be under one when it flares.", goal: 10, unit: "sparks", perk: "Sunheart", gives: "Jumping between stars costs half as much, and you glow in the dark" }
 };
 export const LEAP = 26, CHAIN = 8, PRESS = 10, COOL_MAX = 100;

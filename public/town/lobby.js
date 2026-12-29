@@ -6,7 +6,7 @@ import { newYear, themeOf } from "./seasons.js";
 const { min, max } = Math;
 export async function lobby(app, word) {
   const live = $("div", { class: "art", "aria-hidden": "true" }), dock = $("section", { class: "lbd", "aria-label": "Pick an island" }), place = $("div", { class: "lbp" }), top = $("nav", { class: "lbt", "aria-label": "Links" });
-  app.replaceChildren($("main", { class: "lby" }, live, $("div", { class: "lbs", "aria-hidden": "true" }), $("div", { class: "lbl" }, word(), $("p", { text: "Build it, race it, dig under it, and bring everybody." })), top, place, dock));
+  app.replaceChildren($("main", { class: "lby" }, live, $("div", { class: "lbs", "aria-hidden": "true" }), $("div", { class: "lbl" }, word(), $("p", { text: "Build it, race it, fly off it, and bring everybody." })), top, place, dock));
   if (themeOf(null, Date.now()) === "newyear") { // how long till midnight
     const b = $("b"), n = $("div", { class: "lbny" }, icon("star", 22), $("span", {}, b, $("small", { text: "Fireworks over the plaza at midnight, Eastern" }))), two = x => String(x).padStart(2, "0"), go = () => { const c = newYear(Date.now()), s = Math.ceil(c.left / 1000); b.textContent = s <= 0 ? `Happy New Year ${c.year}!` : `${c.year} in ${s >= 86400 ? `${Math.floor(s / 86400)}d ` : ""}${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; n.hidden = c.left > 6 * 86_400_000; }; go(); setInterval(go, 1000); app.querySelector(".lbl").append(n);
   }
@@ -26,7 +26,7 @@ export async function lobby(app, word) {
   // one island up front: the Global one. Everybody's own servers are a button away.
   const coin = r?.global?.coin, T = [...(r?.towns ?? [])].sort((a, b) => b.online - a.online), on = T.reduce((n, t) => n + (t.online || 0), 0), signed = r?.signedIn === true;
   const open = $("button", { type: "button", class: "lbmore", "aria-haspopup": "dialog", onclick: () => servers() }, icon("users", 26), $("span", {}, $("b", { text: "Server islands" }), $("small", { text: !signed ? "Play on your own Discord server's island" : on ? `${on} ${on === 1 ? "person" : "people"} on your servers now` : T.length ? `${T.length} to pick from` : "Add the bot to get one" })));
-  if (coin) app.querySelector(".lbl").append($("div", { class: "lbny lbcoin" }, $("img", { src: "/creator.png", alt: "" }), $("span", {}, $("b", { text: "There's a coin out there" }), $("small", { text: coin.game ? `The first to find it wins ${coin.game}` : "Find it and win a prize" }))));
+  if (coin) app.querySelector(".lbl").append($("div", { class: "lbny lbcoin" }, $("img", { src: "/creator.png", alt: "" }), $("span", {}, $("b", { text: "There's a coin out there" }), $("small", { text: coin.game ? `The first to find it wins ${coin.game}` : "Find it and win a prize. It might not be on the island" }), coin.clue ? $("small", { text: `Clue: ${coin.clue}` }) : null)));
   dock.append($("div", { class: "lbc" }, $("span", { class: "lbi world" }, icon("sun", 54)), $("div", {}, $("h2", { text: "The Global island" }), $("p", { class: G.online ? "live" : "", text: G.online ? people(G.online) : "Open to everybody" }), signed ? null : $("small", { text: "You'll sign in with Discord first" })), $("a", { class: "btn lbgo", href: signed ? `/town/${G.id}` : `/auth/login?next=town-${G.id}` }, icon("play", 30), "Play")), open);
   function servers() {
     const find = $("input", { type: "search", placeholder: "Find a server", "aria-label": "Find a server" }), list = $("div", { class: "lbgrid" }), last = store.get("lastisle", "");
