@@ -31,6 +31,7 @@ def mats(t, q, s):
 def quat(R):
     q = np.empty((len(R), 4)); t = np.trace(R, axis1=1, axis2=2)
     for i, (m, tr) in enumerate(zip(R, t)):
+        if not np.isfinite(m).all(): m, tr = np.eye(3), 3.0  # shrunk to nothing, so it isn't facing anywhere
         K = np.array([[m[0, 0] - m[1, 1] - m[2, 2], 0, 0, 0], [m[0, 1] + m[1, 0], m[1, 1] - m[0, 0] - m[2, 2], 0, 0], [m[0, 2] + m[2, 0], m[1, 2] + m[2, 1], m[2, 2] - m[0, 0] - m[1, 1], 0], [m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1], tr]]); w, v = np.linalg.eigh(K / 3); q[i] = v[:, 3]
     return q
 clips, rows, at, worst = {}, [], 0, 0; WANT = dict(q.split("=") for q in os.environ.get("CLIPS", "").split(",") if q); STAY = [q for q in os.environ.get("STAY", "").split(",") if q]

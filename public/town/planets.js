@@ -1,6 +1,7 @@
 // The planets you can fly to: where they are, the shape of the ground, how heavy you are and what's lying about. The server and the game both read this.
 // They sit far out past the edge of the sea, each in a world of its own (dim), so nothing on the island ever meets them.
 import { BIG, LOTS } from "./bigplan.js";
+import { WIDE } from "./wideplan.js";
 import { MORE, MORE_BITS, MORE_DENS, MORE_FLORA, site } from "./farplan.js";
 const { min, max, sin, cos, hypot, abs, floor, PI, sqrt } = Math, TAU = PI * 2, mix = (a, b, k) => a + (b - a) * k, ease = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 const h2 = (x, z, s) => { let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -34,9 +35,9 @@ export const PLANETS = [
     say: ["The big caps are springy. That isn't science, I just like it.", "Everything here is edible. Once.", "Grandmother Croak sits at the north end. She's four hundred years old and she's never been in a good mood.", "Some of the plants look at you. They're only curious."],
     shape(u, v) { const n = fbm(u * 0.011, v * 0.011, 131); return (n - 0.45) * 30 + sin(u * 0.05) * cos(v * 0.043) * 2.2 + (fbm(u * 0.06, v * 0.06, 137) - 0.5) * 1.6; } }
 ];
-PLANETS.push(...MORE({ fbm, ease, mix, craters }), ...BIG({ fbm, peaks: (...a) => peaks(...a) }));
+PLANETS.push(...MORE({ fbm, ease, mix, craters }), ...BIG({ fbm, peaks: (...a) => peaks(...a) }), ...WIDE({ fbm, peaks: (...a) => peaks(...a) }));
 // ---------- worlds nobody's named yet: they borrow a place while somebody's on them ----------
-export const FAR = 10, PLOTS = 24, FAR_X = 4800, GAP = 1100, X_MAX = 46600, wildDim = d => d >= FAR && d < FAR + PLOTS; const FAR_END = FAR_X + PLOTS * GAP - GAP / 2, plots = Array(PLOTS).fill(null);
+export const FAR = 10, PLOTS = 24, FAR_X = 4800, GAP = 1100, X_MAX = 53200, wildDim = d => d >= FAR && d < FAR + PLOTS; const FAR_END = FAR_X + PLOTS * GAP - GAP / 2, plots = Array(PLOTS).fill(null);
 /** Puts a world in one of the far plots, and clears out whatever was there. */
 export function setWorld(n, P) { const was = plots[n]; if (was) { tables.delete(was.id); cache.delete(was.id); } plots[n] = P ? { ...P, dim: FAR + n, x: FAR_X + n * GAP } : null; if (P?.plants) { const has = new Set(layout(plots[n]).items.map(o => o[0])); plots[n].plants = Object.fromEntries(Object.entries(P.plants).filter(([k]) => has.has(k))); } return plots[n]; }
 export const worldIn = n => plots[n] ?? null;

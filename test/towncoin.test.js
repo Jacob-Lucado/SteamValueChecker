@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import * as G from "../public/town/gear.js";
 
 test("the coin can go on every planet but the sun, somewhere you can walk to, and never says too much too soon", () => {
-  assert.equal(REALMS.length, PLANETS.filter(P => !P.star).length); for (const [id] of REALMS) for (let i = 0; i < 4; i++) { const c = spotOn(id), P = PLANETS.find(q => q.id === id); assert.ok(c, id); assert.equal(c.dim, P.dim); assert.ok(Math.abs(c.y - 1.35 - planetHeight(c.x, c.z)) < 0.01); const L = clues(c); assert.equal(new Set(L).size, 3); assert.ok(!L[0].includes(P.name)); assert.ok(L[2].includes(P.name)); assert.ok(whereIs(c).includes(P.name)); }
+  assert.equal(REALMS.length, PLANETS.filter(P => !P.star && !P.gate).length); for (const [id] of REALMS) for (let i = 0; i < 4; i++) { const c = spotOn(id), P = PLANETS.find(q => q.id === id); assert.ok(c, id); assert.equal(c.dim, P.dim); assert.ok(Math.abs(c.y - 1.35 - planetHeight(c.x, c.z)) < 0.01); const L = clues(c); assert.equal(new Set(L).size, 3); assert.ok(!L[0].includes(P.name)); assert.ok(L[2].includes(P.name)); assert.ok(whereIs(c).includes(P.name)); }
   const c = { x: 0, y: 5, z: 200, hid: 1000 }, H = 3600_000; assert.equal(latest(c, 2000), null); assert.equal(due(c, 1001 + 7 * H), 1); assert.equal(due(c, 1001 + 80 * H), 3); assert.equal(due({ ...c, told: 2 }, 2000), 2);
 });
 test("planets go round without ever running into each other, and come back to where they were", () => {

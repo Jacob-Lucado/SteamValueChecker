@@ -19,7 +19,7 @@ export function defend(o, dmg, from, now) {
   if ((o.rollEnd ?? 0) > now) return { dmg: 0, how: "dodge" }; if (!o.guard || !from) return { dmg };
   const a = atan2(-(from.x - o.x), -(from.z - o.z)); if (abs(wrap(a - o.yaw)) > ARC) return { dmg }; return now - o.guard < PARRY_MS ? { dmg: 0, how: "parry" } : { dmg: dmg * BLOCK, how: "block" };
 }
-export function makeFoes({ angel = () => null, market = () => null, wild = () => null, findGun = () => {}, hitPiece = () => {}, felled = () => {}, steady = () => false, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes, keep = () => null }) {
+export function makeFoes({ angel = () => null, market = () => null, wild = () => null, findGun = () => {}, hitPiece = () => {}, felled = () => {}, steady = () => false, quiet = () => false, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes, keep = () => null }) {
   /** The lawn of a claimed homestead in the other world: nothing over there comes for you on it. */
   const atHome = (T, p) => { const k = homeOf(p.x, p.z); return k >= 0 && homeSide(k) === 1 && Boolean(T.plots?.[k]); };
   /** Is this in the plaza, where nothing hostile may be? A boxed one is down in the vaults and has its own walls. */
@@ -111,7 +111,7 @@ export function makeFoes({ angel = () => null, market = () => null, wild = () =>
       if (m.st === 8) { if (now < m.busy) continue; m.st = 0; }
       if (abs(m.vx) + abs(m.vz) > 0.4) { walk(m, m.x + m.vx * dt, m.z + m.vz * dt, 1.5); const f = Math.exp(-7 * dt); m.vx *= f; m.vz *= f; }
       let t = m.on ? T.players.get(m.on) : null; if (t && (t.dead || calm(t) || (t.dim ?? 0) !== dim || hypot(t.x - m.hx, t.z - m.hz) > m.r + (K.boss ? 26 : 13) || abs(t.y - m.y) > (K.boss || K.bolt ? 14 : 6))) t = null;
-      if (!t) { let bd = K.sees; for (const p of people) { const d = away(p, m); if ((p.dim ?? 0) === dim && d < bd && !calm(p) && abs(p.y - m.y) < 5 && hypot(p.x - m.hx, p.z - m.hz) < m.r + 9) { bd = d; t = p; } } } m.on = t?.id ?? null; if (!t && K.boss && m.hp < hp0(m) && now - (m.last ?? 0) > 20_000) m.hp = min(hp0(m), m.hp + hp0(m) * 0.02);
+      if (!t) { let bd = K.sees; for (const p of people) { const d = away(p, m) * (K.boss || !quiet(T, p) ? 1 : 1.7); if ((p.dim ?? 0) === dim && d < bd && !calm(p) && abs(p.y - m.y) < 5 && hypot(p.x - m.hx, p.z - m.hz) < m.r + 9) { bd = d; t = p; } } } m.on = t?.id ?? null; if (!t && K.boss && m.hp < hp0(m) && now - (m.last ?? 0) > 20_000) m.hp = min(hp0(m), m.hp + hp0(m) * 0.02);
       if (m.st === 6) { if (now < m.busy) continue; m.st = 0; }
       if (K.wild && WILDS[K.wild].temper === "shy") { // off it goes
         let n = null, bd = t ? 26 : 7.5; for (const p of people) { const d = away(p, m); if (d < bd && (p.dim ?? 0) === dim && abs(p.y - m.y) < 7) { bd = d; n = p; } } if (n) { const a = atan2(m.x - n.x, m.z - n.z) + (m.i % 3 - 1) * 0.5, far = hypot(m.x - m.hx, m.z - m.hz) > m.r + 12, gx = far ? m.hx : m.x + sin(a) * 5, gz = far ? m.hz : m.z + cos(a) * 5, d = hypot(gx - m.x, gz - m.z) || 1, sp = K.speed * (t ? 0.86 : 0.7); m.yaw = atan2(-(gx - m.x), -(gz - m.z)); m.tx = null; if (walk(m, m.x + (gx - m.x) / d * sp * dt, m.z + (gz - m.z) / d * sp * dt, K.float ? 4 : 1.5)) { m.st = 1; continue; } }

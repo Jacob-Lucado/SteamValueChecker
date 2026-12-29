@@ -8,7 +8,7 @@ export function makePlanets({ suited = () => true, send, emit, flip, height, pro
   const view = P => ({ t: "space", got: P.space ?? {}, been: P.planets ?? [] });
   const put = (T, p, at, yaw) => { const [x, y, z] = at; Object.assign(p, { x, y, z, lastIn: 0, still: [x, y, z], going: { x, y, z, until: Date.now() + 2500 } }); send(p, { t: "warp", x, y, z, yaw }); };
   function fly(T, p, to) {
-    const P = byId(to), from = byDim(p.dim), now = Date.now(); if (!P && to !== "home" || p.fly || p.dead || p.run || p.pit || p.heat || p.duel || p.shift || p.keep || p.hunt || p.wob || p.bot || (P ? P === from : !from)) return;
+    const P = byId(to), from = byDim(p.dim), now = Date.now(); if (!P && to !== "home" || P?.gate || p.fly || p.dead || p.run || p.pit || p.heat || p.duel || p.shift || p.keep || p.hunt || p.wob || p.bot || (P ? P === from : !from)) return;
     const [sx, , sz] = from ? shipSpot(from) : [PAD.x, 0, PAD.z]; if (hypot(p.x - sx, p.z - sz) > 13 || !from && p.dim) return; if (now - (p.hurt || 0) < 4000) return send(p, { t: "toast", text: "Not in the middle of a fight." });
     if (P?.suit && !suited(T, p)) return send(p, { t: "toast", text: "You'd be ash before you touched the ground. You need a sunsuit: finish what there is to do on Glimmer, Dragonfall and Rustbucket." }); leaveRide(T, p); p.fly = { to, at: now + UP_MS }; p.safe = Math.max(p.safe ?? 0, now + 26_000); emit(T, { e: "liftoff", id: p.id, from: from?.id ?? "home", to });
   }

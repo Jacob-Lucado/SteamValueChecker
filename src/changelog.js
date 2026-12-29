@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.443", date: "2026-12-29", title: "Hometown: four new planets, and a way between them all", items: [
+        "**Longtooth has dinosaurs.** Nine kinds, from longnecks that shake the ground to packs that hunt in threes. Take a photo of each one for the field guide. The Duchess lives by the lake and doesn't share it",
+        "**Highreach is all sky.** Pillars of rock above the clouds, warm air to carry your glider, rings to fly through, and a storm dragon on the last pillar",
+        "**Ironfall is still at war with nobody.** Climb into a Strider, a walking mech with rockets, and flatten the plants that keep building the machines",
+        "**The gates.** There's one on every planet and one on the island. Finish a planet and its gate lights up, and you can step from any lit gate to any other. Each one has something to say",
+        "**The First Place.** You can't fly there. Light eight gates and the last one opens",
+        "**More to find in space.** Comets with a tail you can ride for stardust, whales that sing, and distress calls. Some of the calls are real",
+        "**Finish a planet, keep something for good:** quiet feet, a longer glide everywhere, a Strider of your own, or every door open from wherever you're standing. Thirteen new badges too",
+        "Submarines waiting by the beach on Leviathan show up right away instead of after somebody climbs in one, and the people at Port Meridian and your planet guides wear their own clothes",
+    ] },
     { version: "2026.12.442", date: "2026-12-29", title: "Your 2027 list", items: [
         "**Pick the games you're finally going to finish.** Up to twelve, on Game Junkies under Your list. Steam ticks them off as you beat them, they show on your page, and there's a poster to share",
         "**Lucado Booster 1.10** puts that list on the Pit board, with a play button on the games you have installed",

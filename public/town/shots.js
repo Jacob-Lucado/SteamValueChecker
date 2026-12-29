@@ -3,6 +3,9 @@
 export const SHOTS = [
   // the ones with still on are places the live island can't show, so they stay a picture
   { name: "Hometown Plaza", pic: "plaza", ic: "home", say: "Where everybody ends up", h: 15.6, a: [-0.8, 16.2, 22.9], b: [1, 16.35, 22.7], look: [0.25, 16.25, 17.4], fov: 46, crew: true },
+  { name: "Longtooth", pic: "saur", ic: "eye", say: "Dinosaurs. Bring a camera and good shoes", still: true },
+  { name: "Ironfall", pic: "iron", ic: "boom", say: "Take a Strider. Flatten a war plant", still: true },
+  { name: "Highreach", pic: "aerie", ic: "up", say: "No ground. Open your glider", still: true },
   { name: "Colossus", pic: "titan", ic: "city", say: "Giants live here. So does everybody else", still: true },
   { name: "Quarantine", pic: "quar", ic: "skull", say: "The zombie planet. Hold the line", still: true },
   { name: "Boardwalk Bay", pic: "bay", ic: "wheel", say: "Sun, sand and a big wheel", h: 20.6, a: [-152, 3.2, 398], b: [-138, 5, 404], look: [-102, 10, 334], fov: 50 },

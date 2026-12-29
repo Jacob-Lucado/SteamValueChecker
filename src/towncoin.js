@@ -5,7 +5,7 @@ import { PLANETS, planetHeight } from "../public/town/planets.js";
 import { boxesNear, groundAt } from "../public/town/solid.js";
 import { inWire } from "../public/town/quarplan.js";
 const { random, hypot, sin, cos, sqrt, abs } = Math, HOUR = 3600_000;
-export const REALMS = PLANETS.filter(P => !P.star).map(P => [P.id, P.name]);
+export const REALMS = PLANETS.filter(P => !P.star && !P.gate).map(P => [P.id, P.name]);
 const wet = P => (P.lava ? P.lava + 0.8 : P.ice ? P.ice + 0.2 : P.sea ? P.sea + 0.3 : -99);
 /** Somewhere on a planet you can walk up to: dry, not too steep, not inside anything, and not right by the ship. */
 export function spotOn(id) {

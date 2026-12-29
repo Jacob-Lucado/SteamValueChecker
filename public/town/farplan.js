@@ -1,5 +1,6 @@
 // Four more places round our own sun: a haunted one, a scrapyard, one made of lunch, and the sun itself. Where everything stands on them.
 // Shared by the server and the browser. Spots are counted from the middle of the planet, east then south.
+import { WIDE_BITS, WIDE_BOSS, WIDE_DENS, WIDE_FLORA, WIDE_ORE } from "./wideplan.js";
 import { QUAR_DENS, quar, quarWorld } from "./quarplan.js";
 const { min, max, sin, cos, hypot, abs, floor, PI } = Math, TAU = PI * 2; const mixer = seed => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }, span = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat().filter(Boolean);
 
@@ -131,3 +132,4 @@ const ease_ = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return
 export const gazeAt = t => { const q = (t - 5) % 9; return t > 5 && q > 4.6 ? 2 : t > 5 && q > 3.2 ? 1 : 0; };
 /** A flare on the sun: 0 nothing, 1 it's coming, 2 it's here. */
 export const flareAt = now => { const t = now / 1000 % 52; return t > 46 ? 2 : t > 38 ? 1 : 0; };
+Object.assign(MORE_FLORA, WIDE_FLORA); Object.assign(MORE_BITS, WIDE_BITS); Object.assign(MORE_ORE, WIDE_ORE); Object.assign(MORE_DENS, WIDE_DENS); Object.assign(MORE_BOSS, WIDE_BOSS);
