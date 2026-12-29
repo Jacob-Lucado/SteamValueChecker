@@ -1026,8 +1026,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                     if (p.going) { const g = p.going; if (g.sky ? besides(g.sky, x, z) < 60 : Math.hypot(x - g.x, z - g.z) < 45) { p.going = null; if (g.sky) { p.lastIn = 0; Object.assign(p, { x, y: g.y, z }); } } else if (now < g.until) return; else { p.going = null; p.lastIn = 0; Object.assign(p, { x: g.x, y: g.y, z: g.z }); return send(p, { t: "warp", x: g.x, y: g.y, z: g.z, ...(g.sky && now < g.sky.at + g.sky.len / g.sky.v * 1000 ? { sky: g.sky } : {}) }); } }
                     if (p.frozen) { const s = p.still; if (Math.hypot(x - s[0], z - s[2]) > 0.6) send(p, { t: "fix", x: s[0], y: s[1], z: s[2] }); return; }
                     const span = Math.max(0.05, (now - (p.lastIn || now - 100)) / 1000);
-                    const quick = flying(T, p) ? 260 : 58, [wx, wz] = p.dim > 2 ? shortWay(byDim(p.dim), x - p.x, z - p.z) : [x - p.x, z - p.z];
-                    if (!loose && p.lastIn && Math.hypot(wx, wz) > quick * span + 3) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });
+                    const up = flying(T, p), quick = up ? 420 : 58, [wx, wz] = p.dim > 2 ? shortWay(byDim(p.dim), x - p.x, z - p.z) : [x - p.x, z - p.z];
+                    if (!loose && p.lastIn && Math.hypot(wx, wz) > quick * span + (up ? 24 : 3)) return send(p, { t: "fix", x: p.x, y: p.y, z: p.z });
                     p.x = Math.max(-900, Math.min(p.dim > 2 ? X_MAX : 900, x)); p.y = Math.max(-70, Math.min(SKY + 60, y)); p.z = Math.max(-HALF, Math.min(HALF, z));
                     p.yaw = Number(d.yaw) || 0; p.anim = Math.max(0, Math.min(63, Math.floor(Number(d.a) || 0))); p.pitch = Math.max(-1.6, Math.min(1.6, Number(d.p) || 0)); p.go = Math.max(0, Math.min(60, Number(d.g) || 0)); p.lastIn = now;
                     if (inLava(p.x, p.y, p.z) && now - (p.lava ?? 0) > 700) { p.lava = now; progress(T, p, "lava", 1, true); hurt(T, p, 16, null, "the lava"); }

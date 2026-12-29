@@ -80,7 +80,7 @@ function world(s, i, r, star, home) {
 }
 const made = new Map(); let titles = null;
 /** Every star's name. When two come out the same, the later one gets something extra so the search always finds the right one. */
-function titleOf(s) { if (!titles) { const seen = new Map(); titles = Array.from({ length: STARS }, (_, i) => { if (!i) return "Homelight"; if (i === middle()) return "The Middle"; const n = word(rng(i * 104729 + 977), 0.6), k = seen.get(n) ?? 0; seen.set(n, k + 1); return k ? `${["New", "Far", "Little", "Old", "Lost"][(k - 1) % 5]} ${n}` : n; }); } return titles[s]; }
+export function titleOf(s) { if (!titles) { const seen = new Map(); titles = Array.from({ length: STARS }, (_, i) => { if (!i) return "Homelight"; if (i === middle()) return "The Middle"; const n = word(rng(i * 104729 + 977), 0.6), k = seen.get(n) ?? 0; seen.set(n, k + 1); return k ? `${["New", "Far", "Little", "Old", "Lost"][(k - 1) % 5]} ${n}` : n; }); } return titles[s]; }
 /** Everything about one star. Asking twice gives back the same thing. */
 export function system(s) {
   if (made.has(s)) return turn(made.get(s)); if (!(s >= 0 && s < STARS) || s % 1) return null; if (made.size > 400) made.delete(made.keys().next().value);

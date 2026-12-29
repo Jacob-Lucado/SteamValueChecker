@@ -22,9 +22,10 @@ export function clean(e) {
 }
 export const okMark = m => typeof m === "string" && m.length < 80 && (/^t:-?\d{1,6}$/.test(m) || /^p:[a-z]{2,12}:\d{1,5}$/.test(m) || /^[a-z0-9_]+\|-?\d+\|-?\d+\|-?\d+$/.test(m));
 /** Puts one change into a set of edits. Returns what really changed. */
+const some = L => (Array.isArray(L) ? L : []);
 export function change(E, op) {
-  const done = { add: [], del: [], hide: [], show: [] }; for (const id of (op.del ?? []).slice(0, MAX_OP)) if (Object.hasOwn(E.a, id)) { delete E.a[id]; done.del.push(id); }
-  let n = Object.keys(E.a).length; for (const q of (op.add ?? []).slice(0, MAX_OP)) { const e = clean(q); if (!e || (!Object.hasOwn(E.a, e[0]) && n >= MAX)) continue; if (!Object.hasOwn(E.a, e[0])) n++; E.a[e[0]] = e; done.add.push(e); }
-  let h = Object.keys(E.h).length; for (const m of (op.hide ?? []).slice(0, MAX_OP)) if (okMark(m) && !Object.hasOwn(E.h, m) && h < MAX_HIDE) { E.h[m] = 1; h++; done.hide.push(m); } for (const m of (op.show ?? []).slice(0, MAX_HIDE)) if (Object.hasOwn(E.h, m)) { delete E.h[m]; done.show.push(m); } return done;
+  const done = { add: [], del: [], hide: [], show: [] }; for (const id of some(op.del).slice(0, MAX_OP)) if (Object.hasOwn(E.a, id)) { delete E.a[id]; done.del.push(id); }
+  let n = Object.keys(E.a).length; for (const q of some(op.add).slice(0, MAX_OP)) { const e = clean(q); if (!e || (!Object.hasOwn(E.a, e[0]) && n >= MAX)) continue; if (!Object.hasOwn(E.a, e[0])) n++; E.a[e[0]] = e; done.add.push(e); }
+  let h = Object.keys(E.h).length; for (const m of some(op.hide).slice(0, MAX_OP)) if (okMark(m) && !Object.hasOwn(E.h, m) && h < MAX_HIDE) { E.h[m] = 1; h++; done.hide.push(m); } for (const m of some(op.show).slice(0, MAX_HIDE)) if (Object.hasOwn(E.h, m)) { delete E.h[m]; done.show.push(m); } return done;
 }
 export const blank = () => ({ a: Object.create(null), h: Object.create(null) }), load = q => ({ a: Object.assign(Object.create(null), q?.a), h: Object.assign(Object.create(null), q?.h) });

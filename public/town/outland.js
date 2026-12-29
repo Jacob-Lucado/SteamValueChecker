@@ -55,6 +55,8 @@ export function makeOutland(P, { phone, mat, shapeOf, far = null }) {
       else for (const c of chunks) if (!c.g && c.d < GROW && max(abs(c.u), abs(c.v)) + SIDE / 2 > R) { plant(c); break; }
       for (const f of finds) { const d = hypot(around_(f.x - x), around_(f.z - z)); if (d < 900 && !f.g && f.K) put(f); else if (d > 1100 && f.g) lift(f); if (!f.g) continue; f.g.position.set(Math.round((u - (f.x - P.x)) / ROUND) * ROUND, 0, Math.round((z - f.z) / ROUND) * ROUND); f.beam.visible = !has?.includes(f.i); f.beam.material.opacity = (0.13 + sin(t * 1.7 + f.i) * 0.04) * (0.12 + 0.88 * ease(16, 90, d)); if (d < 300) for (const m of f.on) m.step(dt); }
     },
+    /** You've gone somewhere else: lets go of everything but the rough shape, so it doesn't pile up. */
+    rest() { for (const c of chunks) { clear(c); if (c.fine) { c.fine.geometry.dispose(); c.fine.removeFromParent(); c.fine = null; c.row = 0; c.rough.visible = true; } } for (const f of finds) if (f.g) lift(f); },
     free() { dead = true; for (const c of chunks) { clear(c); c.fine?.geometry.dispose(); c.rough?.geometry.dispose(); } for (const f of finds) if (f.g) lift(f); H2.dispose(); ground.dispose(); g.removeFromParent(); }
   };
 }

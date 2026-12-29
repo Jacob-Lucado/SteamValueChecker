@@ -1,5 +1,5 @@
 // Everything past the four planets: your ship, jumping between stars, landing on worlds nobody's seen, and who found what first.
-import { GOODS, HULLS, ORIGIN, PAINTS, PAY, POST, REACH, RINGS, dugUp, middle, stormAt, SPACE, STARS, START, TOP, UPS, beastAt, board, far, fuel, isSpace, price, starOf, stats, system, upCost, worldOf } from "../public/town/galaxy.js";
+import { GOODS, HULLS, ORIGIN, PAINTS, PAY, POST, REACH, RINGS, dugUp, middle, stormAt, SPACE, STARS, START, TOP, UPS, beastAt, board, far, fuel, isSpace, price, starOf, stats, system, titleOf, upCost, worldOf } from "../public/town/galaxy.js";
 import { YARDS, decode, encode, locked, worth, wrong, KIT } from "../public/town/shipkit.js";
 import { AIR, CHIPS, LINE, SUIT_COST } from "../public/town/evarules.js";
 import { alike } from "../public/town/showroom.js";
@@ -188,7 +188,7 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
   function command(T, p, text) {
     { const m = /^\/planet(?:\s+(.*))?$/i.exec(text); if (m && rank(T, p) >= 3) { const q = (m[1] ?? "").trim().toLowerCase(), W = q && PLANETS.find(o => o.id === q || o.name.toLowerCase().includes(q)); if (!W) { say(p, `Which one? ${PLANETS.map(o => o.name).join(", ")}.`); return true; } if (p.dead || p.run || p.pit || p.dim === 2) return true; leaveRide(T, p); flip(T, p, W.dim); put(T, p, landing(W), 0); return true; } }
     const m = /^\/(stardust|star)(?:\s+(.*))?$/i.exec(text); if (!m || rank(T, p) < 3) return false; const c = book(person(T, p.id)), q = (m[2] ?? "").trim().toLowerCase(); if (m[1].toLowerCase() === "stardust") { const n = min(9999, floor(Number(q)) || 500); c.dust += n; c.glass += max(5, floor(n / 25)); T.dirty = true; tell(T, p); say(p, `${n} stardust, and some voidglass to go with it.`); return true; }
-    let s = null; for (let i = 0; i < STARS && s === null; i++) if ((atlas(T).s[i]?.[0] ?? system(i).name).toLowerCase().startsWith(q)) s = i; if (s === null || !q) { say(p, "Which star? Any name on the star map works, like /star the middle."); return true; } if (p.dead || p.run || p.pit || p.dim === 2) return true; leaveRide(T, p); enter(T, p, s, system(s).door, system(s).face); return true;
+    let s = null; for (let i = 0; i < STARS && s === null; i++) if ((atlas(T).s[i]?.[0] ?? titleOf(i)).toLowerCase().startsWith(q)) s = i; if (s === null || !q) { say(p, "Which star? Any name on the star map works, like /star the middle."); return true; } if (p.dead || p.run || p.pit || p.dim === 2) return true; leaveRide(T, p); enter(T, p, s, system(s).door, system(s).face); return true;
   }
   return {
     /** Hands over stardust or voidglass, melts some of what's in the hold, and the other favors the planets do you. */

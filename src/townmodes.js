@@ -172,7 +172,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
 
     // ---------- courier jobs ----------
     function job(T, p) {
-        if (p.job) return send(p, { t: "toast", text: "You're already carrying a package." }); if (p.run || p.heat) return; const L = W.STOPS.filter(s => { const d = Math.hypot(s[1] - p.x, s[2] - p.z); return d > 90 && d < 520; }), s = pickOne(L), d = Math.hypot(s[1] - p.x, s[2] - p.z), long = W.jobTime(d); p.job = { s, end: Date.now() + long * 1000, pay: W.jobPay(d), d }; send(p, { t: "job", to: s[0], x: s[1], z: s[2], end: p.job.end, pay: p.job.pay });
+        if (p.job) return send(p, { t: "toast", text: "You're already carrying a package." }); if (p.run || p.heat) return; const L = W.STOPS.filter(s => { const d = Math.hypot(s[1] - p.x, s[2] - p.z); return d > 90 && d < 520; }), s = pickOne(L); if (!s) return send(p, { t: "toast", text: "There's nowhere near here to take a package." }); const d = Math.hypot(s[1] - p.x, s[2] - p.z), long = W.jobTime(d); p.job = { s, end: Date.now() + long * 1000, pay: W.jobPay(d), d }; send(p, { t: "job", to: s[0], x: s[1], z: s[2], end: p.job.end, pay: p.job.pay });
     }
     function jobStep(T, p, now) { const j = p.job; if (!j) return; if (Math.hypot(p.x - j.s[1], p.z - j.s[2]) < 9 && Math.abs(p.y - height(j.s[1], j.s[2])) < 14) { p.job = null; const late = now > j.end, quick = !late && (j.end - now) / 1000 > W.jobTime(j.d) * 0.4, c = late ? Math.ceil(j.pay / 2) : j.pay + (quick ? 8 : 0); send(p, { t: "jobdone", to: j.s[0], pay: c, late, quick, credits: addCredits(p.id, c) }); count(T, p, "couriers"); addXp(T, p, late ? 25 : 55); } else if (now > j.end + 60_000) { p.job = null; send(p, { t: "joblost" }); } }
 
