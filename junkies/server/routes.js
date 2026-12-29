@@ -111,6 +111,26 @@ export function createJunkiesRoutes(ctx) {
             return v;
         });
     }
+    /** Which year the list is for. From the middle of December it's the next one. Eastern time, like everything else. */
+    const LIST_MAX = 12, listYear = () => { const d = new Date(now() - 5 * 3600_000); return d.getUTCFullYear() + (d.getUTCMonth() === 11 && d.getUTCDate() >= 15 ? 1 : 0); };
+    const beat = g => Boolean(g && (g.status === "finished" || g.ach_total > 0 && g.ach_done === g.ach_total));
+    /** Somebody's list. Anything Steam or their library says is finished gets ticked off by itself. */
+    function listOf(who, year, mine = false) {
+        const L = db.gjList(who, year); if (!L.length) return []; const lib = new Map(db.listLibrary(who).filter(g => g.appid).map(g => [g.appid, g])), open = L.filter(g => !g.done && beat(lib.get(g.appid)));
+        for (const g of open) { g.done = now(); db.gjListDone(who, year, g.appid, g.done); ticked(who, year, g, L); if (!mine) continue; notifySocial(who, { title: `Off your ${year} list: ${g.title}`, url: "/junkies/list" }); }
+        return L.map(g => { const q = lib.get(g.appid); return { appid: g.appid, title: g.title, done: g.done ?? null, minutes: q?.minutes ?? null, pct: q?.ach_total > 0 ? Math.round(q.ach_done / q.ach_total * 100) : null }; });
+    }
+    const ticked = (who, year, g, L) => { if (db.gjPerson(who)) db.gjListPost(who, "gjlistdone", `${year}-${g.appid}`, { year, n: L.filter(q => q.done).length, of: L.length }, g); };
+    /** What might belong on it: started and left, then bought and never opened. */
+    const ideasFor = (who, L) => { const has = new Set(L.map(g => g.appid)), lib = db.listLibrary(who).filter(g => g.appid && !has.has(g.appid) && !beat(g) && g.status !== "dropped"), f = l => l.map(g => ({ appid: g.appid, title: g.title, why: g.minutes >= 60 ? `${Math.round(g.minutes / 60)} h in` : g.minutes ? `${g.minutes} min in` : "Never opened" })); return f([...lib.filter(g => g.minutes >= 60 && g.ach_total > 0 && g.ach_done / g.ach_total < 0.9).sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0)).slice(0, 5), ...lib.filter(g => !g.minutes).slice(0, 5)]); };
+    /** The same list for Lucado Booster. */
+    const listFor = who => ({ year: listYear(), games: listOf(who, listYear(), true) });
+    /** Ticking a game off by hand, or putting it back. One that Steam says is finished stays finished. */
+    function tickList(who, appid, done) {
+        const year = listYear(), L = db.gjList(who, year), g = L.find(q => q.appid === appid); if (!g) throw new HttpError(404, "That one isn't on your list.");
+        if (Boolean(g.done) !== done) { g.done = done ? now() : null; db.gjListDone(who, year, appid, g.done); if (done) ticked(who, year, g, L); }
+        return listFor(who);
+    }
     const sweep = setInterval(() => { try { for (const who of new Set(db.gjRunsLive(500).map(r => r.discord_id))) settle(who); db.gjPrune(); db.gjCupsPrune(); } catch (e) { log(`[junkies] ${e.message}`); } }, 60 * 60_000); sweep.unref?.();
 
     // ---- the daily: one game a day, the same for everyone
@@ -173,7 +193,7 @@ export function createJunkiesRoutes(ctx) {
     /** A review's post and the review itself go together. */
     const remove = it => { if (it.kind === "gjreview") db.gjUnrate(it.discord_id, Number(it.ref)); db.deleteItem(it.id); if (settings().featured === it.id) saveSettings({ featured: null }); };
     return {
-        rightNow, squadsOf, shareFromApp, cat, daily, // the page server uses these for the picture of the day and the link previews
+        rightNow, squadsOf, shareFromApp, listFor, tickList, cat, daily, // the page server uses these for the picture of the day and the link previews
         routes: {
             "GET /api/junkies/me": async req => {
                 const s = softSession(req);
@@ -376,7 +396,7 @@ export function createJunkiesRoutes(ctx) {
                 const s = open ? shelfOf(who) : null; if (s && who === me) learn(s.paused);
                 const t = open ? db.gjTrophies(who) : null, pc = open ? db.boosterOf(who) : null;
                 return { now: open ? await nowFor(who, who === me) : null, town: open ? townOf(who) : null, rig: pc?.rig ?? null, session: pc?.last ?? null, by: card(who), mine: who === me, open, bio: db.gjPerson(who)?.bio ?? "", followCount: db.followCounts(who), following: me ? db.isFollowing(me, who) : false, followsYou: me ? db.isFollowing(who, me) : false,
-                    mayDm: me ? db.gjMayDm(me, who) : false, page: pageOf(who, me, open), shared: me && me !== who && open ? (() => { const a = new Set(db.listLibrary(me).map(g => g.appid).filter(Boolean)); return db.listLibrary(who).filter(g => a.has(g.appid)).length; })() : 0, counts: c, level: open ? level(who) : null, playing: s?.playing.slice(0, 6) ?? [], shelves: s ? Object.fromEntries(SHELVES.map(k => [k, s[k].length])) : null, rare: t?.rare.slice(0, 8) ?? [], stickers: open ? stickersOf(c, db.gjExtras(who)).filter(x => x.got) : [], crews: db.gjCrews({ member: who }).filter(k => db.gjCrewRole(k.id, who) !== "asked").map(crewCard), days: open ? db.gjDays(who) : [], since: db.gjPerson(who)?.joined ?? null };
+                    mayDm: me ? db.gjMayDm(me, who) : false, page: pageOf(who, me, open), shared: me && me !== who && open ? (() => { const a = new Set(db.listLibrary(me).map(g => g.appid).filter(Boolean)); return db.listLibrary(who).filter(g => a.has(g.appid)).length; })() : 0, counts: c, level: open ? level(who) : null, playing: s?.playing.slice(0, 6) ?? [], shelves: s ? Object.fromEntries(SHELVES.map(k => [k, s[k].length])) : null, rare: t?.rare.slice(0, 8) ?? [], stickers: open ? stickersOf(c, db.gjExtras(who)).filter(x => x.got) : [], crews: db.gjCrews({ member: who }).filter(k => db.gjCrewRole(k.id, who) !== "asked").map(crewCard), days: open ? db.gjDays(who) : [], since: db.gjPerson(who)?.joined ?? null, list: open ? { year: listYear(), games: listOf(who, listYear(), who === me) } : null };
             },
             "GET /api/junkies/shelf": async (req, _b, url) => {
                 const { who, mine } = owner(req, url.searchParams.get("slug")), s = shelfOf(who); if (mine) learn(s.paused);
@@ -464,6 +484,20 @@ export function createJunkiesRoutes(ctx) {
                 return { games: list.slice(0, 60).map(g => ({ appid: g.appid, title: g.title, minutes: g.minutes, last: g.last_played, done: g.ach_done, total: g.ach_total })), left: list.length, rated: rated.size, mine: db.gjRatings(s.userId), scores: SCORES };
             },
 
+            // ---- the year's list
+            "GET /api/junkies/list": async (req, _b, url) => {
+                const year = listYear(), q = url.searchParams.get("slug"), me = read(req); if (!q && !me) return { year, max: LIST_MAX, by: null, mine: false, games: [], others: db.gjListers(year).map(r => ({ by: card(r.discord_id), n: r.n, done: r.done })) };
+                const { who, mine } = q ? owner(req, q) : { who: me, mine: true }; const games = listOf(who, year, mine);
+                return { year, max: LIST_MAX, by: card(who), mine, games, others: db.gjListers(year).filter(r => r.discord_id !== who).map(r => ({ by: card(r.discord_id), n: r.n, done: r.done })), ideas: mine && games.length < LIST_MAX ? ideasFor(who, games) : [] };
+            },
+            "POST /api/junkies/list": async (req, body) => {
+                const s = write(req), year = listYear(), appid = id(body.appid); if (!appid) throw new HttpError(400, "Which game?"); const L = db.gjList(s.userId, year);
+                if (body.drop) { db.gjListDrop(s.userId, year, appid); return { games: listOf(s.userId, year, true) }; }
+                if (body.done !== undefined) { return { games: tickList(s.userId, appid, body.done === true).games }; }
+                if (L.length >= LIST_MAX) throw new HttpError(400, `Twelve's the limit. That's one a month.`); if (L.some(g => g.appid === appid)) throw new HttpError(400, "That one's on your list already.");
+                const own = rowOf(s.userId, appid), title = own?.title ?? (await cat.game(appid).catch(() => null))?.title; if (!title) throw new HttpError(400, "Couldn't find that game on Steam."); if (beat(own)) throw new HttpError(400, "You've already finished that one.");
+                db.gjListAdd(s.userId, year, { appid, title }); if (L.length + 1 === 3 && db.gjPerson(s.userId)) db.gjListPost(s.userId, "gjlist", String(year), { year }); return { games: listOf(s.userId, year, true) };
+            },
             // ---- runs
             "GET /api/junkies/runs": async req => {
                 const me = read(req), mine = me ? settle(me) : [], libs = new Map();

@@ -33,12 +33,12 @@ export function pointsOf(k, words) {
 export function makeSkyfire({ scene, cam }) {
   const G = new T.BufferGeometry(), F = n => { const a = new T.BufferAttribute(new Float32Array(MAX * n), n); a.setUsage(T.DynamicDrawUsage); return a; }, at = F(3), go = F(3), hue = F(4), life = F(4); G.setAttribute("position", at); G.setAttribute("aGo", go); G.setAttribute("aHue", hue); G.setAttribute("aLife", life); life.array.fill(-99);
   const mat = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uT: { value: 0 }, uPx: { value: 900 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }), pts = new T.Points(G, mat); pts.frustumCulled = false; pts.renderOrder = 9; pts.visible = false; scene.add(pts);
-  const light = new T.PointLight("#ffffff", 0, 300, 1.35); scene.add(light); let head = 0, now = 0, until = 0, lo = MAX, hi = 0; const jobs = [];
+  const light = new T.PointLight("#ffffff", 0, 300, 1.35); scene.add(light); let glow = 0, head = 0, now = 0, until = 0, lo = MAX, hi = 0; const jobs = [];
   function spark(p, v, c, k, { l = 2.6, s = 1.6, drag = 2.6, g = 1, wait = 0 } = {}) { const i = head; head = (head + 1) % MAX; at.setXYZ(i, p.x, p.y, p.z); go.setXYZ(i, v.x, v.y, v.z); hue.setXYZW(i, c.r * k, c.g * k, c.b * k, g); life.setXYZW(i, now + wait, l, s, drag); lo = min(lo, i); hi = max(hi, i); until = max(until, now + wait + l); }
   const v = new T.Vector3(), R = new T.Vector3(), U = new T.Vector3(0, 1, 0);
   /** Opens a firework at p. Shapes face whoever is looking. */
   function open(p, k, { c = "#ffcf4a", c2 = "#ffffff", size = 1, words = "" } = {}) {
-    const A = lin(c), B = lin(c2), far = cam.position.distanceTo(p); light.color.set(c); light.position.copy(p); light.intensity = 26000 * size; for (let i = 0; i < 14; i++) spark(p, v.set((random() - 0.5) * 2, (random() - 0.5) * 2, (random() - 0.5) * 2), B, 2, { l: 0.4, s: 24 * size, drag: 9, g: 0 });
+    const A = lin(c), B = lin(c2), far = cam.position.distanceTo(p); light.color.set(c); light.position.copy(p); glow = min(10000, glow * 0.6 + 7000 * size); for (let i = 0; i < 14; i++) spark(p, v.set((random() - 0.5) * 2, (random() - 0.5) * 2, (random() - 0.5) * 2), B, 2, { l: 0.4, s: 24 * size, drag: 9, g: 0 });
     if (k !== "burst") {
       const L = pointsOf(k, words), tall = (k === "words" || k === "year" ? 15 : 26) * size; R.set(cam.position.z - p.z, 0, -(cam.position.x - p.x)).normalize(); for (const [x, y] of L) for (let j = 0; j < 2; j++) { v.copy(R).multiplyScalar(x * tall).addScaledVector(U, y * tall); v.x += (random() - 0.5) * 0.5; v.y += (random() - 0.5) * 0.5; v.z += (random() - 0.5) * 0.5; spark(p, v, j ? B : A, j ? 0.8 : 1.5, { l: 3.6 + random() * 1.1, s: (j ? 0.7 : 1.25) * size, drag: 3.4, g: 0.55, wait: j * 0.05 }); }
     } else { // a round one: a ring, a willow, two shells in one, or a palm
@@ -52,7 +52,7 @@ export function makeSkyfire({ scene, cam }) {
   return {
     open, send, get busy() { return until > now; },
     step(dt) {
-      now += dt; for (let i = jobs.length; i--;) if (jobs[i](dt)) jobs.splice(i, 1); light.intensity *= Math.exp(-dt * 4.5); pts.visible = until > now; mat.uniforms.uT.value = now; mat.uniforms.uPx.value = innerHeight * min(2, devicePixelRatio || 1) * 0.42; if (hi >= lo && lo < MAX) { for (const a of [at, go, hue, life]) { a.addUpdateRange(lo * a.itemSize, (hi - lo + 1) * a.itemSize); a.needsUpdate = true; } lo = MAX; hi = 0; } void hypot;
+      now += dt; for (let i = jobs.length; i--;) if (jobs[i](dt)) jobs.splice(i, 1); glow *= Math.exp(-dt * 1.7); light.intensity += (glow - light.intensity) * (1 - Math.exp(-dt * 14)); pts.visible = until > now; mat.uniforms.uT.value = now; mat.uniforms.uPx.value = innerHeight * min(2, devicePixelRatio || 1) * 0.42; if (hi >= lo && lo < MAX) { for (const a of [at, go, hue, life]) { a.addUpdateRange(lo * a.itemSize, (hi - lo + 1) * a.itemSize); a.needsUpdate = true; } lo = MAX; hi = 0; } void hypot;
     }
   };
 }

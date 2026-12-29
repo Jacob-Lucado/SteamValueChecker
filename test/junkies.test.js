@@ -71,3 +71,25 @@ test("Game Junkies: joining, posting, privacy, messages, runs and the admin pane
         db.deleteUser(ID(2)); assert.equal((await A(J + "dm?slug=jacob"))[1].messages?.length ?? 0, 0); assert.equal(db.gjPerson(ID(2)), null); assert.equal(db.gjCrew("backlog-boys").members, 1); db.deleteUser(ID(1)); assert.equal(db.gjCrew("backlog-boys"), null);
     } finally { await dash.close(); }
 });
+
+test("Game Junkies: a list for the year", async () => {
+    const db = openDb(":memory:"); let who = 1;
+    const steamFetch = async u => ({ ok: true, status: 200, json: async () => (/GetItems/.test(u) ? { response: { store_items: [{ success: 1, appid: 10, id: 10, name: "Hades", type: 0 }] } } : {}) });
+    const dash = createDashboard({ db, steamFetch, itad: { getGiveawayList: async () => [], lookupShopIds: async () => new Map() }, rest: { authorizeUrl: s => "https://d.example/?state=" + s, login: async () => ({ user: { id: ID(who), username: "u" + who, avatar: null }, guilds: [] }) }, config: { publicUrl: "http://localhost:3000", port: 0, host: "127.0.0.1", clientId: "1", ownerId: ID(1) } });
+    const { port } = await dash.listen(0, "127.0.0.1"), base = `http://127.0.0.1:${port}`;
+    const enter = async n => {
+        who = n; const a = await fetch(base + "/auth/login?next=junkies", { redirect: "manual" }), ck = a.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+        const b = await fetch(`${base}/auth/callback?code=x&state=${new URL(a.headers.get("location")).searchParams.get("state")}`, { redirect: "manual", headers: { Cookie: ck } }); assert.equal(b.headers.get("location"), "/junkies");
+        const Cookie = b.headers.getSetCookie().map(c => c.split(";")[0]).filter(c => !c.endsWith("=")).join("; ");
+        return async (p, body) => { const r = await fetch(base + p, body ? { method: "POST", headers: { Cookie, "Content-Type": "application/json", "X-Requested-With": "dashboard" }, body: JSON.stringify(body) } : { headers: { Cookie } }); return [r.status, await r.json()]; };
+    };
+    try {
+        const A = await enter(1), B = await enter(2), J = "/api/junkies/"; await A(J + "join", { slug: "jacob", open: true }); await B(J + "join", { slug: "moth", open: false });
+        // the year's list: three games make a post, Steam ticks them off, and a closed page keeps its list to itself
+        db.syncSteamGames(ID(1), [1, 2, 3].map(n => ({ itad_id: "g" + n, title: "Game " + n, appid: n, minutes: 90, lastPlayed: 0, recent: 0 })));
+        for (const appid of [1, 2, 3]) assert.equal((await A(J + "list", { appid }))[0], 200); assert.equal((await A(J + "list", { appid: 1 }))[0], 400); assert.equal((await B(J + "list?slug=jacob"))[1].games.length, 3);
+        const L1 = (await A(J + "list", { appid: 2, done: true }))[1].games; assert.ok(L1.find(g => g.appid === 2).done); assert.equal((await A(J + "list", { appid: 2, done: false }))[1].games.filter(g => g.done).length, 0); assert.equal((await A(J + "list", { appid: 3, drop: true }))[1].games.length, 2);
+        assert.equal((await A(J + "list?slug=moth"))[0], 403); assert.ok((await A(J + "timeline"))[1].items.some(i => i.kind === "gjlistdone" && i.appid === 2)); assert.equal((await fetch(base + J + "list")).status, 200);
+    } finally { await dash.close(); }
+});
+

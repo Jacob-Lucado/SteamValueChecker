@@ -56,7 +56,7 @@ export function createLiveNow({ now = () => Date.now() } = {}) {
 }
 
 /** Booster's side of the site: /api/booster/*. */
-export function createBoosterApi({ db, live, login, readJson, json, HttpError, limit, clientIp, people = async () => [], squads = () => [], chatReady = () => false, share = null, freeGames = async () => [], now = () => Date.now() }) {
+export function createBoosterApi({ db, live, login, readJson, json, HttpError, limit, clientIp, people = async () => [], squads = () => [], chatReady = () => false, share = null, list = null, freeGames = async () => [], now = () => Date.now() }) {
     const who = req => { const l = db.boosterBy(/^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1]); if (!l) throw new HttpError(401, "This PC isn't linked anymore. Sign in again in Lucado Booster."); if (!limit.hit("lbo" + l.user_id).ok) throw new HttpError(429, "Slow down a little."); return l.user_id; };
     const twitch = id => (db.allStreamLinks?.() ?? []).find(l => l.platform === "twitch" && l.user_id === id)?.handle ?? null, seen = new Map();
     const alive = id => { if (now() - (seen.get(id) ?? 0) > 5 * 60_000) { seen.set(id, now()); db.boosterSet(id, {}); if (seen.size > 5000) seen.clear(); } };
@@ -90,6 +90,8 @@ export function createBoosterApi({ db, live, login, readJson, json, HttpError, l
                     if (title && minutes) db.boosterSet(id, { last: { title, minutes, appid: num(body.appid, 1e10), fps: num(body.fps, 2000), low: num(body.low, 2000), at: now() } }); json(res, 200, {}); return true;
                 }
                 case "POST share": { const id = who(req); if (!share) throw new HttpError(503, "Posting is off right now."); json(res, 200, share(id, body ?? {})); return true; }
+                case "GET list": { const id = who(req); json(res, 200, list ? list.get(id) : { year: 0, games: [] }); return true; } // the games they mean to finish this year
+                case "POST list": { const id = who(req), appid = num(body?.appid, 1e10); if (!list || !appid) throw new HttpError(400, "Which game?"); json(res, 200, list.tick(id, appid, body.done === true)); return true; }
                 case "POST rig": { // the parts, or nothing to take them off the page
                     const id = who(req), rig = body?.cpu || body?.gpu ? { cpu: line(body.cpu, 80), gpu: line(body.gpu, 80), ramGB: num(body.ramGB, 4096), screen: line(body.screen, 40) } : null;
                     db.boosterSet(id, { rig, ...(body?.clear ? { last: null } : {}) }); if (rig) db.updateUser(id, { pc_specs: JSON.stringify({ cpu: rig.cpu, gpu: rig.gpu, ramGB: rig.ramGB }) }); json(res, 200, {}); return true;

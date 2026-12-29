@@ -70,6 +70,15 @@ CREATE TABLE IF NOT EXISTS gj_runs (
     due        INTEGER NOT NULL,
     done       INTEGER
 );
+CREATE TABLE IF NOT EXISTS gj_list (
+    discord_id TEXT NOT NULL REFERENCES users(discord_id) ON DELETE CASCADE,
+    year       INTEGER NOT NULL,
+    appid      INTEGER NOT NULL,
+    title      TEXT NOT NULL,
+    added      INTEGER NOT NULL,
+    done       INTEGER,
+    PRIMARY KEY (discord_id, year, appid)
+);
 CREATE INDEX IF NOT EXISTS gj_runs_user ON gj_runs (discord_id, done);
 CREATE TABLE IF NOT EXISTS gj_squads (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -358,6 +367,15 @@ export function junkiesStore({ run, get, all, now, clean = x => x, decorateFeed,
     const gjRunEnd = (runId, done) => run("UPDATE gj_runs SET done = ? WHERE id = ?", done, runId);
     const gjRunsLive = (limit = 12) => rows(`SELECT r.* FROM gj_runs r WHERE r.done IS NULL AND r.due > ? AND ${OPEN("r.discord_id")} ORDER BY r.started DESC LIMIT ?`, now(), limit);
 
+    // ---- the year's list: up to twelve games somebody means to finish
+    const gjList = (id, year) => rows("SELECT appid, title, added, done FROM gj_list WHERE discord_id = ? AND year = ? ORDER BY added", id, year);
+    const gjListAdd = (id, year, g) => run("INSERT OR IGNORE INTO gj_list (discord_id, year, appid, title, added) VALUES (?,?,?,?,?)", id, year, g.appid, g.title, now()).changes > 0;
+    const gjListDrop = (id, year, appid) => run("DELETE FROM gj_list WHERE discord_id = ? AND year = ? AND appid = ?", id, year, appid);
+    const gjListDone = (id, year, appid, at) => run("UPDATE gj_list SET done = ? WHERE discord_id = ? AND year = ? AND appid = ?", at, id, year, appid);
+    const gjListPost = (id, kind, ref, data, g = {}) => run("INSERT OR IGNORE INTO feed (discord_id, kind, appid, game, ref, data, at) VALUES (?,?,?,?,?,?,?)", id, kind, g.appid ?? null, g.title ?? null, ref, JSON.stringify(data), now());
+    /** Other people with a list this year, the ones getting on with it first. */
+    const gjListers = (year, limit = 12) => rows(`SELECT l.discord_id, COUNT(*) AS n, COUNT(l.done) AS done FROM gj_list l WHERE l.year = ? AND ${OPEN("l.discord_id")} GROUP BY l.discord_id HAVING n >= 3 ORDER BY done DESC, n DESC LIMIT ?`, year, limit);
+
     // ---- squads: a game, a time and some open spots
     const SQUAD_OPEN = "s.closed = 0 AND s.starts > ?", over = () => now() - 3 * HOUR;
     const gjSquadMembers = sid => all("SELECT discord_id FROM gj_squad_members WHERE squad_id = ? ORDER BY at", sid).map(r => r.discord_id);
@@ -479,13 +497,13 @@ export function junkiesStore({ run, get, all, now, clean = x => x, decorateFeed,
         for (const c of all("SELECT crew_id AS id FROM gj_crew_members WHERE discord_id = ? AND role = 'owner'", id)) { const next = get("SELECT discord_id FROM gj_crew_members WHERE crew_id = ? AND discord_id <> ? AND role <> 'asked' ORDER BY role = 'mod' DESC, at LIMIT 1", c.id, id)?.discord_id; if (next) { run("UPDATE gj_crews SET owner_id = ? WHERE id = ?", next, c.id); gjCrewJoin(c.id, next, "owner"); } else gjCrewDrop(c.id); }
         for (const q of all("SELECT id FROM gj_squads WHERE host_id = ?", id)) { run("DELETE FROM gj_squad_members WHERE squad_id = ?", q.id); run("DELETE FROM gj_squads WHERE id = ?", q.id); }
         run("DELETE FROM gj_squad_members WHERE discord_id = ?", id); run("DELETE FROM gj_crew_members WHERE discord_id = ?", id);
-        for (const t of ["gj_people", "gj_shelf", "gj_ratings", "gj_reposts", "gj_saves", "gj_votes", "gj_runs"]) run(`DELETE FROM ${t} WHERE discord_id = ?`, id);
+        for (const t of ["gj_people", "gj_shelf", "gj_ratings", "gj_reposts", "gj_saves", "gj_votes", "gj_runs", "gj_list"]) run(`DELETE FROM ${t} WHERE discord_id = ?`, id);
         run("DELETE FROM gj_helpful WHERE author_id = ? OR voter_id = ?", id, id);
         run("DELETE FROM gj_dms WHERE from_id = ? OR to_id = ?", id, id); run("DELETE FROM gj_dm_reports WHERE author_id = ? OR reporter_id = ?", id, id);
     }
     const gjExport = id => ({ page: gjPerson(id), shelves: rows("SELECT appid, title, shelf, at FROM gj_shelf WHERE discord_id = ?", id), ratings: gjRatings(id), runs: gjRuns(id), crews: rows("SELECT c.name, m.role, m.at FROM gj_crew_members m JOIN gj_crews c ON c.id = m.crew_id WHERE m.discord_id = ?", id), squads: rows("SELECT s.title, s.starts, s.note FROM gj_squad_members m JOIN gj_squads s ON s.id = m.squad_id WHERE m.discord_id = ?", id), messages: rows("SELECT CASE WHEN from_id = ? THEN 'sent' ELSE 'received' END AS way, body, at FROM gj_dms WHERE from_id = ? OR to_id = ? ORDER BY id", id, id, id), reposts: rows("SELECT feed_id, at FROM gj_reposts WHERE discord_id = ?", id), saved: rows("SELECT feed_id, at FROM gj_saves WHERE discord_id = ?", id) });
     return { gjYear, gjAppPost, gjAround, gjSquad, gjSquads, gjSquadMake, gjSquadJoin, gjSquadLeave, gjSquadClose, gjSquadsSoon, gjSquadRoom, gjSquadPost, gjCrew, gjCrews, gjCrewMake, gjCrewEdit, gjCrewRole, gjCrewJoin, gjCrewLeave, gjCrewPeople, gjCrewDrop, gjCrewPost, gjCrewGames, gjCrewWeek, gjWeek, gjJoined, gjExtras, gjOnline, gjMayDm, gjDmSend, gjDmRecent, gjDmUnread, gjDmList, gjDmThread, gjDmSeen, gjDmLastSeen, gjDmDelete, gjDmReport, gjDmReports, gjDmReportDone, gjSeen, gjBadge, gjAdminStats, gjAdminPeople, gjAdminPosts, gjHide, gjPage, gjSetPage, gjView, gjPerson, gjJoin, gjPin, gjIsOpen, gjCounts, gjItem, gjTimeline, gjHot, gjNewSince, gjSetData, gjReviewPost, gjRunPost, gjRepost, gjSave, gjVote, gjTrends, gjPicks, gjPick, gjRate, gjUnrate, gjRatings, gjRating, gjReviews, gjHelpful,
-        gjGameStats, gjGamePeople, gjPlaying, gjWanted, gjLoved, gjBoard, gjTrophies, gjDays, gjRuns, gjRunStart, gjRunEnd, gjRunsLive, gjGameGet, gjGameSet, gjPrune, gjForget, gjExport };
+        gjGameStats, gjGamePeople, gjPlaying, gjWanted, gjLoved, gjBoard, gjTrophies, gjDays, gjRuns, gjRunStart, gjList, gjListAdd, gjListDrop, gjListDone, gjListPost, gjListers, gjRunEnd, gjRunsLive, gjGameGet, gjGameSet, gjPrune, gjForget, gjExport };
 }
 
 /** Steam's public store data: names, prices, search and charts. Everything is kept a while so a busy page doesn't ask twice. */

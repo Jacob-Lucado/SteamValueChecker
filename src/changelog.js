@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.442", date: "2026-12-29", title: "Your 2027 list", items: [
+        "**Pick the games you're finally going to finish.** Up to twelve, on Game Junkies under Your list. Steam ticks them off as you beat them, they show on your page, and there's a poster to share",
+        "**Lucado Booster 1.10** puts that list on the Pit board, with a play button on the games you have installed",
+        "**Your year on your PC.** Booster's Sessions page looks back at your hours, most played game, biggest day and longest streak, and saves it as a picture",
+        "Hometown's New Year's fireworks light up the plaza without the hard flashing. The ball drops at midnight Eastern on New Year's Eve",
+    ] },
     { version: "2026.12.441", date: "2026-12-29", title: "Hometown: a submarine", items: [
         "**The Little Fathom, a submarine for two.** Four of them are tied up by the beach on Leviathan for anybody to take, or buy your own at the garage and call it in any deep water. It has headlights, you can breathe in it, and most bites bounce off the hull",
         "**Flying and hoverboarding work on other planets.** Your Emberdrake, your gyro and your hoverboard used to throw you back toward the island the moment you set off",
