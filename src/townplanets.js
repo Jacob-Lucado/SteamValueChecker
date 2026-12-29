@@ -1,16 +1,16 @@
 // Flights between the island and the planets, what you bring back, and making sure nobody's left floating.
 import { cosmoAt } from "../public/town/bosses.js";
-import { BITS, EDGE, PAD, PAY, PLANETS, byDim, byId, landing, layout, shipSpot } from "../public/town/planets.js";
+import { BITS, PAD, PAY, PLANETS, byDim, byId, landing, layout, shipSpot, sizeOf } from "../public/town/planets.js";
 const { hypot, floor } = Math, UP_MS = 4300;
 
-export function makePlanets({ send, emit, flip, height, progress, person, addCredits, addXp, leaveRide }) {
+export function makePlanets({ suited = () => true, send, emit, flip, height, progress, person, addCredits, addXp, leaveRide }) {
   const home = () => [PAD.x - 9, height(PAD.x - 9, PAD.z + 6) + 0.6, PAD.z + 6], book = P => (P.space ??= {}), left = (P, q) => layout(q).bits.length - (P.space?.[q.id]?.length ?? 0);
   const view = P => ({ t: "space", got: P.space ?? {}, been: P.planets ?? [] });
   const put = (T, p, at, yaw) => { const [x, y, z] = at; Object.assign(p, { x, y, z, lastIn: 0, still: [x, y, z], going: { x, y, z, until: Date.now() + 2500 } }); send(p, { t: "warp", x, y, z, yaw }); };
   function fly(T, p, to) {
     const P = byId(to), from = byDim(p.dim), now = Date.now(); if (!P && to !== "home" || p.fly || p.dead || p.run || p.pit || p.heat || p.duel || p.shift || p.keep || p.hunt || p.wob || p.bot || (P ? P === from : !from)) return;
     const [sx, , sz] = from ? shipSpot(from) : [PAD.x, 0, PAD.z]; if (hypot(p.x - sx, p.z - sz) > 13 || !from && p.dim) return; if (now - (p.hurt || 0) < 4000) return send(p, { t: "toast", text: "Not in the middle of a fight." });
-    leaveRide(T, p); p.fly = { to, at: now + UP_MS }; p.safe = Math.max(p.safe ?? 0, now + 17_000); emit(T, { e: "liftoff", id: p.id, from: from?.id ?? "home", to });
+    if (P?.suit && !suited(T, p)) return send(p, { t: "toast", text: "You'd be ash before you touched the ground. You need a sunsuit: finish what there is to do on Glimmer, Dragonfall and Rustbucket." }); leaveRide(T, p); p.fly = { to, at: now + UP_MS }; p.safe = Math.max(p.safe ?? 0, now + 26_000); emit(T, { e: "liftoff", id: p.id, from: from?.id ?? "home", to });
   }
   function arrive(T, p) {
     const P = byId(p.fly.to), S = person(T, p.id); p.fly = null; if (p.dead) return; flip(T, p, P ? P.dim : 0); put(T, p, P ? landing(P) : home(), P ? 0 : 1.2); if (!P) return; S.planets ??= []; if (!S.planets.includes(P.id)) { S.planets.push(P.id); T.dirty = true; addXp(T, p, 120); progress(T, p, "planets", S.planets.length, true); } send(p, view(S));
@@ -25,7 +25,7 @@ export function makePlanets({ send, emit, flip, height, progress, person, addCre
     },
     tick(T, now) {
       for (const p of T.players.values()) {
-        if (p.fly && now > p.fly.at) arrive(T, p); const P = byDim(p.dim); if (P ? hypot(p.x - P.x, p.z) > EDGE + 12 || p.y < 18 : p.x > 1000) { if (p.dead) continue; if (P) put(T, p, landing(P), 0); else put(T, p, home(), 0); }
+        if (p.fly && now > p.fly.at) arrive(T, p); const P = byDim(p.dim); if (P ? hypot(p.x - P.x, p.z) > sizeOf(P).edge + 12 || p.y < 18 : p.x > 1000) { if (p.dead) continue; if (P) put(T, p, landing(P), 0); else put(T, p, home(), 0); }
       }
     }
   };

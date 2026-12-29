@@ -2,7 +2,8 @@
 import { I, height, homeAt, HOME_H, odd } from "./land.js";
 let bridgeAt = () => -99; /** The browser knows where the bridges are and says so here. */ export const setBridges = f => { bridgeAt = f; };
 import { cAt, hollow, floorAt } from "./under.js";
-import { PLANETS, berth, setWorld, solids } from "./planets.js";
+import { site, WARD, HUSH } from "./farplan.js";
+import { PLANETS, berth, byId, planetHeight, setWorld, solids } from "./planets.js";
 import { hitsOf, rampAt, fills } from "./homeblocks.js";
 const CELL = 8, grid = new Map(), key = (x, z) => (x >> 3) * 4096 + (z >> 3); let trees = null; export const STEP = 0.58, HOME_DEPTH = 20;
 const homes = new Map(); // homestead -> its blocks, "x,y,z" -> kind, counted from its corner
@@ -67,6 +68,19 @@ export function inside(x, y, z) {
 }
 for (const P of PLANETS) solids(P, o => addSolid(o, o.x0, o.z0, o.x1, o.z1));
 { const [x, y, z] = berth(null); const o = { t: 0, x0: x - 2.1, x1: x + 2.1, z0: z - 2.1, z1: z + 2.1, y0: y - 2, y1: y + 2.6 }; addSolid(o, o.x0, o.z0, o.x1, o.z1); const f = { t: 0, x0: x - 5, x1: x + 5, z0: z - 5, z1: z + 5, y0: y - 3, y1: y + 0.05 }; addSolid(f, f.x0, f.z0, f.x1, f.z1); }
+/** Puts up everything somebody built on the planets nearest home. walls: what stops you about each piece, kits: how big the ones without any are. */
+export function raise(walls, kits = {}) {
+  for (const id of ["hush", "scrap", "sugar", "sol"]) {
+    const P = byId(id), S = site(id), box = (x0, y0, z0, x1, y1, z1) => { const o = { t: 0, x0, x1, z0, z1, y0, y1 }; addSolid(o, x0, z0, x1, z1); };
+    for (const [m, u, v, q = 0, , lift, s = 1] of S.L) { const x = P.x + u, y = siteY(x, v, lift), c = walls[m]; if (c?.b?.length || c?.r?.length) { addBuilding({ b: c.b, r: c.r ?? [] }, x, y, v, q, s); continue; } const k = kits[m]?.s; if (!k || k[1] * s < 0.6) continue; const w = Math.min(k[0], k[2]) * s * 0.36; box(x - w, y, v - w, x + w, y + k[1] * s * 0.94, v + w); }
+    for (const [m, u, v, t = 0, lift = 0, s = 1] of S.P) { const b = FRIGHT[m]; if (!b || s > 2 && ["table", "bed", "rocker"].includes(m)) continue; /* big enough to walk under */ const x = P.x + u, y = planetHeight(x, v) + lift, c = Math.abs(Math.cos(t)), n = Math.abs(Math.sin(t)); if (m.startsWith("room")) { box(x - 5, y, v - 5, x + 5, y + 0.7, v + 5); continue; } const w = (b[0] * c + b[2] * n) * s, d = (b[2] * c + b[0] * n) * s; box(x - w, y, v - d, x + w, y + b[1] * s, v + d); }
+  }
+  { const P = byId("hush"), [u, v] = HUSH.ward, x = P.x + u, y = planetHeight(x, v) + 0.12, box = (x0, y0, z0, x1, y1, z1) => { const o = { t: 0, x0: x + x0, x1: x + x1, z0: v + z0, z1: v + z1, y0: y + y0, y1: y + y1 }; addSolid(o, o.x0, o.z0, o.x1, o.z1); }; box(-WARD.X, -1.4, -WARD.Z, WARD.X, 0, WARD.Z); box(-WARD.X, WARD.high, -WARD.Z, WARD.X, WARD.high + 0.3, WARD.Z); for (const [a, b, c, d] of WARD.W) box(a, 0, b, c, WARD.high, d); for (const [m, a, b, t = 0, lift = 0] of WARD.P) { const q = FRIGHT[m]; if (!q || lift > 1) continue; const c = Math.abs(Math.cos(t)), n = Math.abs(Math.sin(t)), w = q[0] * c + q[2] * n, d = q[2] * c + q[0] * n; box(a - w, lift, b - d, a + w, lift + q[1], b + d); } }
+}
+/** How high something on a planet sits: on the ground, on something else ("+3" up from it), or a little sunk. */
+export const siteY = (x, z, lift) => planetHeight(x, z) + (lift === null || lift === undefined ? 0 : Number(lift));
+/** Half as wide, how tall and half as deep the things from the old house are. A room is a room: you can walk round in it. */
+export const FRIGHT = { rocker: [0.39, 1.1, 0.46], chair: [0.22, 1, 0.3], table: [1.03, 0.8, 0.63], bed: [0.49, 0.6, 1.09], nightstand: [0.3, 0.72, 0.3], cabinet: [0.95, 2.1, 0.31], clock: [0.33, 2.3, 0.22], drawer: [0.79, 1, 0.46], wheels: [0.41, 1.1, 0.54], shelf: [0.7, 2.1, 0.3], tree: [0.55, 6, 0.55], tomb_a: [0.45, 1.5, 0.45], tomb_b: [0.6, 1.3, 0.5], tomb_c: [0.75, 1.4, 0.4], fence: [0.89, 1.7, 0.13], pillar: [0.28, 2.6, 0.23], igor: [0.4, 1.9, 0.4], bones: [0.8, 0.5, 0.8], room_thirst: [5.5, 11, 5.5], room_throne: [5.5, 11, 5.5], room_boss: [5.5, 11, 5.5], room_trap: [5.5, 11, 5.5] };
 const walls = new Map();
 /** Lands a world in a far plot, with everything on it that stops you. */
 export function landWorld(n, P) { for (const o of walls.get(n) ?? []) dropSolid(o); const L = [], W = setWorld(n, P); walls.set(n, L); if (W) solids(W, o => { L.push(o); addSolid(o, o.x0, o.z0, o.x1, o.z1); }); return W; }

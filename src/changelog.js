@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.433", date: "2026-12-28", title: "Hometown: a horror planet, the sun, and a reason to go anywhere", items: [
+        "**Hush,** a horror planet four times the size of the others: a dead city, a graveyard, a ward you can walk through, a fair that never packed up, a black swamp and a house at the far end with somebody very tall in it. Something different goes wrong every couple of minutes, and there are seven of them",
+        "**You can land on the sun.** You need a sunsuit first. It comes in three pieces, from Glimmer, Dragonfall and Rustbucket",
+        "**Two more planets:** Rustbucket, where everything ends up, and Sugarfall, where you're allowed to eat the scenery",
+        "**Every planet's good for something now.** Each one near home has one thing you can only do there, and finishing it gives you something for good, like higher jumps, falls that don't hurt or a dragon of your own. Every kind of world further out has something useful standing on it too",
+        "**Look up:** every planet near home hangs in the sky, and so does the sun. Look at one for a moment and it tells you its name",
+        "**Landings** go all the way down now: hitting the air, breaking through the clouds, the long turn over the ground, the wheels, the dust and the door. You can skip it",
+        "**Fixed:** holes you dig on planets show up, with rock in that planet's own colors inside",
+        "10 new badges"
+    ] },
     { version: "2026.12.432", date: "2026-12-28", title: "Hometown: black screens on planets and the island in space", items: [
         "The island doesn't hang there among the stars anymore when you're out flying",
         "Fixed the screen going black on planets when you turned toward the sun, and made it so a bad light can't do that anywhere again"

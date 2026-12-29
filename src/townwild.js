@@ -122,5 +122,5 @@ export function makeWild({ emit, send, person, give, bagOf, bagView, progress, p
     const swaps = makeSwaps({ emit, send, person, mine, show, out, credits, addCredits, progress, crewed });
     /** Things from the bag that are for them. */
     function use(T, p, what) { const R = mine(T, p.id); if (what === "train") { const q = p.out && find(R, p.out); if (!q) { bagOf(T, p).items.whistle++; return send(p, { t: "toast", text: "Send a wildling out first." }); } grow(T, p, q, ceil(W.needAt(q.lv) * 0.8)); show(T, p); } else if (what === "warm") { if (!R.eggs?.length) { bagOf(T, p).items.warmer++; return send(p, { t: "toast", text: "You're not carrying an egg." }); } for (const g of R.eggs) g.w = min(g.need - 0.5, g.w + 400); T.dirty = true; show(T, p); } }
-    return { use, power, lucky, home, alpha, act, step, beat, farm, hello, cardOf, caught, show, mine, crew };
+    return { /** Somebody's given you one, with nobody to catch. */ gift: (T, p, k) => caught(T, p, k, 5, false), use, power, lucky, home, alpha, act, step, beat, farm, hello, cardOf, caught, show, mine, crew };
 }

@@ -1,0 +1,46 @@
+// Everything that's been built on the nearest planets: Hush's city, its graveyard, its ward and its fair, the scrap on Rustbucket and the food on Sugarfall.
+// The old furniture and the little rooms on Hush come in one file, packed by tools/town/frights.py, and they look the way they came.
+import * as T from "/activity/three-0.187-full.js";
+import { geo, loadSet } from "/activity/stickart.js";
+import { stuff, glass } from "./stuff.js";
+import { KIT, packOf } from "./kits.js";
+import { lin } from "./ground.js";
+import { HUSH, WARD, site } from "./farplan.js";
+import { planetHeight } from "./planets.js";
+import { siteY } from "./solid.js";
+import { makeFire } from "./places.js";
+const { PI, hypot, max, min, sin } = Math, Y = new T.Vector3(0, 1, 0), V = new T.Vector3(), S = new T.Vector3(), Q = new T.Quaternion();
+const abs_ = Math.abs; const put = (x, y, z, turn, s) => new T.Matrix4().compose(V.set(x, y, z), Q.setFromAxisAngle(Y, turn), S.setScalar(s)).clone();
+
+// ---------- the file with the old things in it ----------
+let file = null; const mats = [];
+export const frights = () => file ??= fetch("/town/world/horror.bin", { cache: "no-cache" }).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error("horror")))).then(b => {
+  const n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), D = 4 + n, pics = new Map(); const tex = (at, data, near) => { if (!at) return null; if (pics.has(at[0])) return pics.get(at[0]); const t = new T.Texture(); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (near) { t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; } if (!data) t.colorSpace = T.SRGBColorSpace; pics.set(at[0], t); createImageBitmap(new Blob([new Uint8Array(b, D + at[0], at[1])], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" }).then(i => { t.image = i; t.needsUpdate = true; }); return t; };
+  for (const m of h.mats) { const q = new T.MeshStandardMaterial({ map: tex(m.c, false, m.near), normalMap: tex(m.b, true), roughness: m.near ? 1 : 0.86, color: m.c ? "#ffffff" : "#4a3222", side: T.DoubleSide }); if (m.e) { q.emissive.set("#ff9a3a"); q.emissiveIntensity = 3; } q.name = m.n; mats.push(q); }
+  const items = {}; for (const [k, q] of Object.entries(h.items)) items[k] = q.p.map(([m, v, i, p, u, ix]) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(b.slice(D + p[0], D + p[0] + v * 12)), 3)); g.setAttribute("uv", new T.BufferAttribute(new Float32Array(b.slice(D + u[0], D + u[0] + v * 8)), 2)); g.setIndex(new T.BufferAttribute(v < 65536 ? new Uint16Array(b.slice(D + ix[0], D + ix[0] + i * 2)) : new Uint32Array(b.slice(D + ix[0], D + ix[0] + i * 4)), 1)); const flat = mats[m].map?.magFilter === T.NearestFilter; const o = flat ? g.toNonIndexed() : g; o.computeVertexNormals(); return [mats[m], o]; }); return { items, mat: k => mats.find(m => m.name === k) };
+}).catch(e => { file = null; throw e; });
+
+/** A box with its picture laid on by the meter. */
+function slab(x0, y0, z0, x1, y1, z1, per) { const g = new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { const a = Math.abs(n.getX(i)) > 0.5, b = Math.abs(n.getY(i)) > 0.5; u.setXY(i, (a ? p.getZ(i) : p.getX(i)) / per, (b ? p.getZ(i) : -p.getY(i)) / per); } return g; }
+const join = L => { const g = new T.BufferGeometry(), N = L.reduce((a, q) => a + q.attributes.position.count, 0), ix = []; let at = 0; for (const [k, w] of [["position", 3], ["normal", 3], ["uv", 2]]) { const a = new Float32Array(N * w); let o = 0; for (const q of L) { a.set(q.attributes[k].array, o); o += q.attributes[k].array.length; } g.setAttribute(k, new T.BufferAttribute(a, w)); } for (const q of L) { for (const i of q.index.array) ix.push(i + at); at += q.attributes.position.count; } g.setIndex(ix); return g; };
+
+/** Builds a planet's place on it. What comes back keeps the far things from being drawn, and the lamps lit. */
+export function makeSite(P, g, phone) {
+  const L = site(P.id), sets = [], fires = [], lamps = [], spin = []; let last = [1e9, 0], stop = false; const add = (im, list, end, always = false) => { im.frustumCulled = false; g.add(im); sets.push({ im, list, end, always }); last = [1e9, 0]; };
+  const by = {}; for (const [m, u, v, q = 0, c, lift, s = 1] of L.L) { const x = P.x + u, y = siteY(x, v, lift); (by[m] ??= []).push({ x, y, z: v, m: put(x, y, v, q * PI / 2, s), c: lin(c ?? KIT[m]?.c ?? "#ffffff"), s }); if (/lightpost/.test(m)) lamps.push([x, y + 2.05 * s, v, "#ffb45a", 15]); if (m === "gy_fire_basket") { const f = makeFire(); f.position.set(x, y + 0.7 * s, v); g.add(f); fires.push(f); lamps.push([x, y + 2, v, "#ff7a2a", 18]); } }
+  const packs = new Set(Object.keys(by).map(packOf).filter(Boolean)); Promise.all([...packs].map(k => loadSet(`kit${k}`))).then(() => {
+    const mat = stuff(), gm = glass(); for (const [m, list] of Object.entries(by)) for (const part of [0, 1]) { const src = geo(m, part); if (!src) continue; const ge = src.clone(), im = new T.InstancedMesh(ge, part ? gm : mat, list.length); ge.setAttribute("iPaint", new T.InstancedBufferAttribute(new Float32Array(list.length * 3), 3)); im.castShadow = !part; im.receiveShadow = true; if (part) im.renderOrder = 3; const k = KIT[m]?.s, big = (k ? max(...k) : 6) * list[0].s; add(im, list, big > 9 ? 1e9 : big > 4 ? 230 : phone ? 70 : 120); if (m === "ferriswheel" || m === "carouseltop") spin.push({ im, o: list[0], z: m === "ferriswheel" }); }
+  }).catch(e => console.warn("Site:", e));
+  if (P.id === "hush") frights().then(F => {
+    if (stop) return; const [wu, wv] = HUSH.ward, wx = P.x + wu, wy = planetHeight(wx, wv) + 0.12, by2 = {}; for (const [m, u, v, t = 0, lift = 0, s = 1] of L.P) { const x = P.x + u, y = planetHeight(x, v) + lift; (by2[m] ??= []).push({ x, y, z: v, m: put(x, y, v, t, s) }); if (m === "oillamp") lamps.push([x, y + 0.5 * s, v, "#ff9a4a", 9]); } for (const [m, a, b, t = 0, lift = 0] of WARD.P) { (by2[m] ??= []).push({ x: wx + a, y: wy + lift, z: wv + b, m: put(wx + a, wy + lift, wv + b, t, 1) }); if (m === "oillamp") lamps.push([wx + a, wy + lift + 0.5, wv + b, "#ff9a4a", 9]); }
+    for (const [m, list] of Object.entries(by2)) for (const [mat, ge] of F.items[m] ?? []) { const im = new T.InstancedMesh(ge, mat, list.length); im.castShadow = im.receiveShadow = true; add(im, list, m.startsWith("room") ? 300 : m === "tree" ? (phone ? 70 : 130) : phone ? 45 : 85); }
+    // the ward itself
+    const box = (k, list, dx = 0) => { const m = F.mat(k); if (!m) return; const o = new T.Mesh(join(list), m); o.position.set(wx + dx, wy, wv); o.castShadow = o.receiveShadow = true; g.add(o); }, { X, Z, high } = WARD; box("old_wood_floor", [slab(-X, -1.4, -Z, X, 0, Z, 2.4)]); box("ceiling_interior", [slab(-X - 0.3, high, -Z - 0.3, X + 0.3, high + 0.3, Z + 0.3, 2.6)]); const inner = WARD.W.filter(([a, b, c, d]) => abs_(a + c) < 2 * X - 0.5 && abs_(b + d) < 2 * Z - 0.5), outer = WARD.W.filter(w => !inner.includes(w)); box("decrepit_wallpaper", inner.map(([a, b, c, d]) => slab(a, 0, b, c, high, d, 2.6))); box("peeling_painted_wall", outer.map(([a, b, c, d]) => slab(a, 0, b, c, high, d, 2.8)).concat([-1, 1].map(s => slab(s * X - 0.16, 2.5, -1.3, s * X + 0.16, high, 1.3, 2.8)))); box("rough_pine_door", [-1, 1].map(s => slab(s * X - 0.06 - s * 0.9, 0, s * 1.35, s * X + 0.06 + s * 0.9, 2.45, s * 1.35 + 0.08, 2.45)));
+  }).catch(e => console.warn("Hush:", e));
+  function near(x, z) { if (hypot(x - last[0], z - last[1]) < 9) return; last = [x, z]; for (const s of sets) { let n = 0; const pc = s.im.geometry.attributes.iPaint; for (const o of s.list) { if (s.end < 1e8 && hypot(o.x - x, o.z - z) > s.end) continue; s.im.setMatrixAt(n, o.m); if (pc && o.c) pc.setXYZ(n, o.c.r, o.c.g, o.c.b); n++; } s.im.count = n; s.im.visible = n > 0; s.im.instanceMatrix.needsUpdate = true; if (pc) pc.needsUpdate = true; } }
+  const pts = Array.from({ length: phone ? 2 : 4 }, () => { const l = new T.PointLight("#ffffff", 0, 17, 1.5); g.add(l); return l; });
+  return { lamps, /** dark: how far the lamps are gone, 0 to 1. busy: whether the fair's running. */ step(dt, t, x, y, z, dark = 0, busy = 0) {
+    near(x, z); const top = []; for (const b of lamps) { const d = hypot(b[0] - x, b[1] - y, b[2] - z); if (d < 46) top.push([d, b]); } top.sort((a, b) => a[0] - b[0]); pts.forEach((l, i) => { const q = top[i]; if (!q) { l.intensity = 0; return; } const b = q[1], flick = 0.86 + 0.14 * sin(t * 13 + b[0]) * sin(t * 7.3 + b[2]) - (sin(t * 2.1 + b[0] * 7) > 0.985 ? 0.7 : 0); l.position.set(b[0], b[1], b[2]); l.color.set(b[3]); l.distance = b[4]; l.intensity = 34 * max(0, flick) * (1 - dark) * min(1, (46 - q[0]) / 12); }); for (const f of fires) f.visible = hypot(f.position.x - x, f.position.z - z) < 150 && dark < 0.5;
+    for (const q of spin) { q.a = (q.a ?? 0) + dt * (0.05 + busy * 0.9); const o = q.o; Q.setFromAxisAngle(q.z ? V.set(0, 0, 1) : Y, q.a); o.m.compose(V.set(o.x, o.y, o.z), Q, S.setScalar(o.s)); if (q.im.count) { q.im.setMatrixAt(0, o.m); q.im.instanceMatrix.needsUpdate = true; } }
+  } };
+}
