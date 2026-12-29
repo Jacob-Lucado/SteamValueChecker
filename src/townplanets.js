@@ -18,7 +18,7 @@ export function makePlanets({ send, emit, flip, height, progress, person, addCre
   /** Somebody's shot went past the cosmonaut, or through him. He's fine. */
   function winged(T, p) { const P = byDim(p.dim), s = p.shot, now = Date.now(); if (!P || p.dead || !s || now - s.at > 1500 || now - (p.winged ?? 0) < 1500) return; const c = cosmoAt(P, now); if (hypot(c.x - p.x, c.y - p.y, c.z - p.z) > 210) return; p.winged = now; progress(T, p, "cosmo"); emit(T, { e: "cosmo", d: p.dim, by: p.id }); }
   return {
-    view, spawn: d => landing(byDim(d)), isPlanet: d => Boolean(byDim(d)), home,
+    put, view, spawn: d => landing(byDim(d)), isPlanet: d => Boolean(byDim(d)), home,
     act(T, p, d) {
       if (d.do === "fly") return fly(T, p, String(d.to)); if (d.do === "cosmo") return winged(T, p); if (d.do !== "take" || p.dead) return; const P = byDim(p.dim), i = floor(Number(d.i)), b = P && layout(P).bits[i]; if (!b || hypot(b[1] - p.x, b[3] - p.z) > 5) return; const S = person(T, p.id), got = (book(S)[P.id] ??= []); if (got.includes(i)) return; got.push(i); T.dirty = true;
       const all = !left(S, P); send(p, { t: "paid", credits: addCredits(p.id, PAY.bit + (all ? PAY.all : 0)) }); addXp(T, p, all ? 200 : 20); progress(T, p, "spacebits"); send(p, { ...view(S), new: [P.id, i, BITS[P.id], left(S, P)] }); if (all) { progress(T, p, "spacefull"); emit(T, { e: "say", text: `${p.name} found every ${BITS[P.id].toLowerCase()} on ${P.name}` }); }

@@ -1,5 +1,15 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.429", date: "2026-12-28", title: "Hometown: your own ship, and a whole galaxy to fly it round", items: [
+        "**You've got a spaceship.** It's parked next to the rocket, west of the plaza, and it's yours from the start. Take off, fly it yourself, and land wherever you like",
+        "**2,400 stars and over 8,000 planets.** Meadows, deserts, toxic swamps, oceans, crystal fields, and a few that make no sense at all. Every one has its own ground, sky, gravity, plants and animals, and they're the same for everybody",
+        "**Find it first and you name it.** Scan the animals and plants you come across. Stars, planets and creatures keep the name their finder gives them",
+        "**The star map** shows the whole galaxy. Turn it, zoom it, pick a star and jump. Black holes will throw you somewhere for free",
+        "**Mine and trade.** Break up space rocks for fuel, dig up what each planet's made of, and sell it at the station that wants it most",
+        "**Stations** fix your ship, paint it, upgrade it, sell three more kinds, and have jobs on the board",
+        "**Pirates.** Some stars are full of them. Bring friends: you'll see each other's ships out there",
+        "Eight new badges, and a page in the guide on how it all works"
+    ] },
     { version: "2026.12.428", date: "2026-12-28", title: "Hometown: Dragonfall, a planet full of dragons", items: [
         "**One of the planets belongs to the dragons now.** Take the rocket to Dragonfall: they circle overhead, nest in the rocks and guard piles of gold",
         "**Redspire** sleeps at the far end on everything she's ever stolen. She breathes fire, spins her tail, takes off after you and calls the little ones when she's losing",

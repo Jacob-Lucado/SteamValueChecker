@@ -19,7 +19,7 @@ export function makeSkies(sky) {
     hor, get k() { return max(at[0].w, at[1].w); },
     /** q.pic: a sky that's wanted whatever the time is. sun: which way the light's coming from. */
     step(dt, q, sun) {
-      const [k, w] = q.pic ? [q.pic, 1] : pick(q), rate = q.pic || q.neg ? 2.5 : 0.45; if (k && at[on].k !== k) { if (pic(k).userData.here && at[1 - on].w < 0.02) { on = 1 - on; at[on].k = k; at[on].w = 0; u[on ? "picB" : "picA"].value = pic(k); } }
+      const [k, w] = q.pic === "none" ? [null, 0] : q.pic ? [q.pic, 1] : pick(q), rate = q.pic || q.neg ? 2.5 : 0.45; if (k && at[on].k !== k) { if (pic(k).userData.here && at[1 - on].w < 0.02) { on = 1 - on; at[on].k = k; at[on].w = 0; u[on ? "picB" : "picA"].value = pic(k); } }
       for (let i = 0; i < 2; i++) { const s = at[i], want = i === on && s.k === k ? w : 0, d = want - s.w; s.w += Math.sign(d) * min(Math.abs(d), dt * rate); if (!s.k) continue; const S = SKIES[s.k], dim = s.k === "storm" ? 1 - q.night * 0.8 : s.k === "moor" ? 1 - q.night * 0.7 : 1; if (i === on || s.w > 0) u[i ? "pinB" : "pinA"].value.set(S[0] - (atan2(sun.z, sun.x) / (2 * PI) + 0.5), S[1] * dim, s.w); }
       hor.set(0, 0, 0); const a = at[0].w, b = at[1].w, n = a + b; if (n > 0.001) { for (const s of at) if (s.k && s.w) hor.add(c.set(SKIES[s.k][2]).multiplyScalar(s.w / n * (s.k === "storm" || s.k === "moor" ? 1 - q.night * 0.75 : 1))); } void floor; void turn; return min(1, n);
     }

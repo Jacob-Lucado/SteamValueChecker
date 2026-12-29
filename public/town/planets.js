@@ -3,8 +3,8 @@
 const { min, max, sin, cos, hypot, abs, floor, PI, sqrt } = Math, TAU = PI * 2, mix = (a, b, k) => a + (b - a) * k, ease = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 const h2 = (x, z, s) => { let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const noise = (x, z, s) => { const i = floor(x), j = floor(z), a = x - i, b = z - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return mix(mix(h2(i, j, s), h2(i + 1, j, s), u), mix(h2(i, j + 1, s), h2(i + 1, j + 1, s), u), v); };
-const fbm = (x, z, s) => noise(x, z, s) * 0.52 + noise(x * 2.1, z * 2.1, s + 1) * 0.27 + noise(x * 4.3, z * 4.3, s + 2) * 0.14 + noise(x * 8.7, z * 8.7, s + 3) * 0.07;
-const rng = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+export const fbm = (x, z, s) => noise(x, z, s) * 0.52 + noise(x * 2.1, z * 2.1, s + 1) * 0.27 + noise(x * 4.3, z * 4.3, s + 2) * 0.14 + noise(x * 8.7, z * 8.7, s + 3) * 0.07;
+export const rng = seed => { let s = (seed >>> 0) || 1; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 export const R = 200, EDGE = 176, LEVEL = 40, STEP = 2, N = R * 2 / STEP + 1;
 /** Where the rocket stands on the island: a short walk out of the plaza, on the way to Golden Acres. */
@@ -29,10 +29,15 @@ export const PLANETS = [
     say: ["The big caps are springy. That isn't science, I just like it.", "Everything here is edible. Once.", "Grandmother Croak sits at the north end. She's four hundred years old and she's never been in a good mood.", "Some of the plants look at you. They're only curious."],
     shape(u, v) { const n = fbm(u * 0.011, v * 0.011, 131); return (n - 0.45) * 30 + sin(u * 0.05) * cos(v * 0.043) * 2.2 + (fbm(u * 0.06, v * 0.06, 137) - 0.5) * 1.6; } }
 ];
-export const byId = id => PLANETS.find(p => p.id === id), byDim = d => PLANETS.find(p => p.dim === d), planetAt = x => (x > 1000 ? PLANETS.find(p => abs(x - p.x) < 400) ?? null : null);
+// ---------- worlds nobody's named yet: they borrow a place while somebody's on them ----------
+export const FAR = 10, PLOTS = 12, FAR_X = 4800, X_MAX = FAR_X + PLOTS * 800; const plots = Array(PLOTS).fill(null);
+/** Puts a world in one of the far plots, and clears out whatever was there. */
+export function setWorld(n, P) { const was = plots[n]; if (was) { tables.delete(was.id); cache.delete(was.id); } plots[n] = P ? { ...P, dim: FAR + n, x: FAR_X + n * 800 } : null; return plots[n]; }
+export const worldIn = n => plots[n] ?? null;
+export const byId = id => PLANETS.find(p => p.id === id) ?? plots.find(p => p?.id === id), byDim = d => (d >= FAR ? plots[d - FAR] ?? undefined : PLANETS.find(p => p.dim === d)), planetAt = x => (x > 1000 ? (x >= FAR_X - 400 ? plots[Math.round((x - FAR_X) / 800)] ?? null : PLANETS.find(p => abs(x - p.x) < 400) ?? null) : null);
 const table = P => {
   const T = new Float32Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = i * STEP - R, v = j * STEP - R, d = hypot(u, v); let y = LEVEL + P.shape(u, v); for (const [[a, b], flat, out, lift] of [[SHIP, 13, 30, 1], [DEN, 23, 42, 0]]) { const q = hypot(u - a, v - b); if (q < out) y = mix(y, LEVEL + lift, ease(out, flat, q)); }
-    if (d > 148) y += ease(148, 192, d) * (34 + fbm(u * 0.03, v * 0.03, P.dim) * 26); T[j * N + i] = max(y, 20); } return T;
+    if (d > 148) y += ease(148, 192, d) * (34 + fbm(u * 0.03, v * 0.03, P.dim) * 26); if (P.bed) y = max(y, P.bed + (y < P.bed ? max(-0.5, (y - P.bed) * 0.06) : 0)); T[j * N + i] = max(y, 20); } return T;
 };
 const tables = new Map();
 /** The height of the ground on a planet: the same two triangles a tile is drawn with. */
@@ -43,6 +48,8 @@ export function planetHeight(x, z) {
 export const heavy = x => planetAt(x)?.grav ?? 1, molten = (x, y, z) => { const P = planetAt(x); return Boolean(P?.lava) && y < P.lava + 0.35 && planetHeight(x, z) < P.lava; };
 /** Keeps somebody on the planet: the hills round the edge are as far as it goes. */
 export const fence = (x, z) => { const P = planetAt(x); if (!P) return [x, z]; const u = x - P.x, d = hypot(u, z); return d > EDGE ? [P.x + u / d * EDGE, z / d * EDGE] : [x, z]; };
+/** Where your own ship sits: beside the rocket, or on the landing spot where there isn't one. */
+export const BERTH = { x: -117, y: 10.2, z: 90 }, berth = P => { if (!P) return [BERTH.x, BERTH.y, BERTH.z]; const [x, y, z] = shipSpot(P); return P.wild ? [x, y, z] : [x - 13, planetHeight(x - 13, z + 3), z + 3]; };
 export const landing = P => [P.x + SHIP[0], planetHeight(P.x + SHIP[0], SHIP[1]) + 0.3, SHIP[1] - 8], shipSpot = P => [P.x + SHIP[0], planetHeight(P.x + SHIP[0], SHIP[1]), SHIP[1]], denOf = P => [P.x + DEN[0], DEN[1]];
 
 // ---------- what grows and lies about there: [kind, x, y, z, size, turn] ----------
@@ -56,18 +63,18 @@ export const FLORA = {
 const cache = new Map(), slopeAt = (x, z) => hypot(planetHeight(x + 1.5, z) - planetHeight(x - 1.5, z), planetHeight(x, z + 1.5) - planetHeight(x, z - 1.5)) / 3;
 /** Everything on one planet, worked out once and the same for everybody. */
 export function layout(P) {
-  if (cache.has(P.id)) return cache.get(P.id); const r = rng(P.dim * 9973), floor_ = P.lava ? P.lava + 1.2 : P.ice ? P.ice + 0.3 : 0, spot = (gap, steep, used, far = 150) => { for (let t = 0; t < 60; t++) { const a = r() * TAU, d = sqrt(r()) * far, u = sin(a) * d, v = cos(a) * d, x = P.x + u, y = planetHeight(x, v); if (y < floor_ || hypot(u - SHIP[0], v - SHIP[1]) < 17 || hypot(u - DEN[0], v - DEN[1]) < 27 || slopeAt(x, v) > steep || used.some(q => hypot(q[1] - x, q[3] - v) < gap)) continue; return [x, y, v]; } return null; };
-  const items = [], big = []; const bits = []; for (let i = 0; i < 12; i++) { const s = spot(34 - i, 0.55, bits, 145); if (s) bits.push([i, ...s]); } const ore = []; for (let i = 0; i < 16; i++) { const s = spot(9, 0.6, [...ore, ...bits], 145); if (s) ore.push([0, ...s]); } const chests = []; for (let i = 0; i < 3; i++) { const s = spot(70 - i * 10, 0.3, [...chests, ...bits], 140); if (s) chests.push([0, ...s]); }
+  if (cache.has(P.id)) return cache.get(P.id); const r = rng(P.wild ? P.seed * 31 + 5 : P.dim * 9973), floor_ = P.lava ? P.lava + 1.2 : P.ice ? P.ice + 0.3 : P.sea ? P.sea + 0.25 : 0, spot = (gap, steep, used, far = 150) => { for (let t = 0; t < 60; t++) { const a = r() * TAU, d = sqrt(r()) * far, u = sin(a) * d, v = cos(a) * d, x = P.x + u, y = planetHeight(x, v); if (y < floor_ || hypot(u - SHIP[0], v - SHIP[1]) < 17 || hypot(u - DEN[0], v - DEN[1]) < 27 || slopeAt(x, v) > steep || used.some(q => hypot(q[1] - x, q[3] - v) < gap)) continue; return [x, y, v]; } return null; };
+  const items = [], big = []; const bits = []; for (let i = 0; i < (P.wild ? 0 : 12); i++) { const s = spot(34 - i, 0.55, bits, 145); if (s) bits.push([i, ...s]); } const ore = []; for (let i = 0; i < 16; i++) { const s = spot(9, 0.6, [...ore, ...bits], 145); if (s) ore.push([0, ...s]); } const chests = []; for (let i = 0; i < (P.wild ? 0 : 3); i++) { const s = spot(70 - i * 10, 0.3, [...chests, ...bits], 140); if (s) chests.push([0, ...s]); }
   const vents = []; if (P.id === "cinder") for (let i = 0; i < 9; i++) { const s = spot(30, 0.35, [...vents, ...bits, ...ore, ...chests], 135); if (s) vents.push([i, ...s]); } const keep = [...bits, ...ore, ...chests, ...vents];
-  for (const [k, [n, a, b, gap, wide, tall, steep]] of Object.entries(FLORA[P.id])) for (let i = 0; i < n; i++) { const s = mix(a, b, r() ** 1.6), w = Math.max(gap * s * 0.55, 2.2), at = spot(w, steep, [...big, ...keep], 168); if (!at) continue; const o = [k, at[0], at[1], at[2], s, r() * TAU]; items.push(o); if (wide) big.push([0, at[0], at[1], at[2]]); }
+  for (const [k, [n, a, b, gap, wide, tall, steep]] of Object.entries(P.flora ?? FLORA[P.id])) for (let i = 0; i < n; i++) { const s = mix(a, b, r() ** 1.6), w = Math.max(gap * s * 0.55, 2.2), at = spot(w, steep, [...big, ...keep], 168); if (!at) continue; const o = [k, at[0], at[1], at[2], s, r() * TAU]; items.push(o); if (wide) big.push([0, at[0], at[1], at[2]]); }
   const L = { items, bits, vents, ore: ore.map(q => q.slice(1)), chests: chests.map(q => q.slice(1)) }; cache.set(P.id, L); return L;
 }
 /** The springy tops: [x, y, z, how wide]. */
-export const caps = P => (P.id === "spore" ? layout(P).items.filter(o => o[0] === "bigcap").map(o => [o[1], o[2] + 5.05 * o[4], o[3], 2.5 * o[4]]) : []);
+export const caps = P => (P.id === "spore" || P.flora?.bigcap ? layout(P).items.filter(o => o[0] === "bigcap").map(o => [o[1], o[2] + 5.05 * o[4], o[3], 2.5 * o[4]]) : []);
 /** What stops you there, for whoever keeps the walls. */
 export function solids(P, add) {
-  for (const [k, x, y, z, s] of layout(P).items) { const [, , , , wide, tall] = FLORA[P.id][k]; if (wide) { const w = wide * s * 0.82; add({ t: 0, x0: x - w, x1: x + w, z0: z - w, z1: z + w, y0: y - 1, y1: y + tall * s }); } }
-  for (const [x, y, z, w] of caps(P)) add({ t: 0, x0: x - w * 0.72, x1: x + w * 0.72, z0: z - w * 0.72, z1: z + w * 0.72, y0: y - 0.7, y1: y }); const [a, b, c] = shipSpot(P); add({ t: 0, x0: a - 1.1, x1: a + 1.1, z0: c - 1.1, z1: c + 1.1, y0: b, y1: b + 12 }); add({ t: 0, x0: a - 4.4, x1: a + 4.4, z0: c - 4.4, z1: c + 4.4, y0: b - 1, y1: b + 0.22 });
+  for (const [k, x, y, z, s] of layout(P).items) { const [, , , , wide, tall] = (P.flora ?? FLORA[P.id])[k]; if (wide) { const w = wide * s * 0.82; add({ t: 0, x0: x - w, x1: x + w, z0: z - w, z1: z + w, y0: y - 1, y1: y + tall * s }); } }
+  for (const [x, y, z, w] of caps(P)) add({ t: 0, x0: x - w * 0.72, x1: x + w * 0.72, z0: z - w * 0.72, z1: z + w * 0.72, y0: y - 0.7, y1: y }); const [a, b, c] = shipSpot(P), k = P.wild ? 2.1 : 1.1; add({ t: 0, x0: a - k, x1: a + k, z0: c - k, z1: c + k, y0: b, y1: b + (P.wild ? 2.8 : 12) }); if (!P.wild) { const [u, v, w] = berth(P); add({ t: 0, x0: u - 2.1, x1: u + 2.1, z0: w - 2.1, z1: w + 2.1, y0: v, y1: v + 2.8 }); } add({ t: 0, x0: a - 4.4, x1: a + 4.4, z0: c - 4.4, z1: c + 4.4, y0: b - 1, y1: b + 0.22 });
 }
 /** Pay for each thing you bring back, and for finding all twelve. */
 export const PAY = { bit: 15, all: 250 }, BITS = { pebble: "Moon pearl", cinder: "Dragon egg", glimmer: "Singing shard", spore: "Glow spore" };

@@ -2,7 +2,7 @@
 import { I, height, homeAt, HOME_H, odd } from "./land.js";
 let bridgeAt = () => -99; /** The browser knows where the bridges are and says so here. */ export const setBridges = f => { bridgeAt = f; };
 import { cAt, hollow, floorAt } from "./under.js";
-import { PLANETS, solids } from "./planets.js";
+import { PLANETS, berth, setWorld, solids } from "./planets.js";
 import { hitsOf, rampAt, fills } from "./homeblocks.js";
 const CELL = 8, grid = new Map(), key = (x, z) => (x >> 3) * 4096 + (z >> 3); let trees = null; export const STEP = 0.58, HOME_DEPTH = 20;
 const homes = new Map(); // homestead -> its blocks, "x,y,z" -> kind, counted from its corner
@@ -66,3 +66,7 @@ export function inside(x, y, z) {
   const k = homeNear(x, z, 0); if (k >= 0) { const B = homes.get(k), [ox, oz, oy] = homeAt(k); const u = Math.floor(x - ox), h = Math.floor(y - oy), e = Math.floor(z - oz), v = B?.get(`${u},${h},${e}`); if (v && fills(v, x - ox - u, y - oy - h, z - oz - e)) return true; } const b = bridgeAt(x, z); return b > -90 && y < b && y > b - 0.6;
 }
 for (const P of PLANETS) solids(P, o => addSolid(o, o.x0, o.z0, o.x1, o.z1));
+{ const [x, y, z] = berth(null); const o = { t: 0, x0: x - 2.1, x1: x + 2.1, z0: z - 2.1, z1: z + 2.1, y0: y - 2, y1: y + 2.6 }; addSolid(o, o.x0, o.z0, o.x1, o.z1); const f = { t: 0, x0: x - 5, x1: x + 5, z0: z - 5, z1: z + 5, y0: y - 3, y1: y + 0.05 }; addSolid(f, f.x0, f.z0, f.x1, f.z1); }
+const walls = new Map();
+/** Lands a world in a far plot, with everything on it that stops you. */
+export function landWorld(n, P) { for (const o of walls.get(n) ?? []) dropSolid(o); const L = [], W = setWorld(n, P); walls.set(n, L); if (W) solids(W, o => { L.push(o); addSolid(o, o.x0, o.z0, o.x1, o.z1); }); return W; }
