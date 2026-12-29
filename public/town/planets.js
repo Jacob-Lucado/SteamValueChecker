@@ -30,9 +30,9 @@ export const PLANETS = [
     shape(u, v) { const n = fbm(u * 0.011, v * 0.011, 131); return (n - 0.45) * 30 + sin(u * 0.05) * cos(v * 0.043) * 2.2 + (fbm(u * 0.06, v * 0.06, 137) - 0.5) * 1.6; } }
 ];
 // ---------- worlds nobody's named yet: they borrow a place while somebody's on them ----------
-export const FAR = 10, PLOTS = 12, FAR_X = 4800, X_MAX = FAR_X + PLOTS * 800; const plots = Array(PLOTS).fill(null);
+export const FAR = 10, PLOTS = 24, FAR_X = 4800, X_MAX = FAR_X + PLOTS * 800; const plots = Array(PLOTS).fill(null);
 /** Puts a world in one of the far plots, and clears out whatever was there. */
-export function setWorld(n, P) { const was = plots[n]; if (was) { tables.delete(was.id); cache.delete(was.id); } plots[n] = P ? { ...P, dim: FAR + n, x: FAR_X + n * 800 } : null; return plots[n]; }
+export function setWorld(n, P) { const was = plots[n]; if (was) { tables.delete(was.id); cache.delete(was.id); } plots[n] = P ? { ...P, dim: FAR + n, x: FAR_X + n * 800 } : null; if (P?.plants) { const has = new Set(layout(plots[n]).items.map(o => o[0])); plots[n].plants = Object.fromEntries(Object.entries(P.plants).filter(([k]) => has.has(k))); } return plots[n]; }
 export const worldIn = n => plots[n] ?? null;
 export const byId = id => PLANETS.find(p => p.id === id) ?? plots.find(p => p?.id === id), byDim = d => (d >= FAR ? plots[d - FAR] ?? undefined : PLANETS.find(p => p.dim === d)), planetAt = x => (x > 1000 ? (x >= FAR_X - 400 ? plots[Math.round((x - FAR_X) / 800)] ?? null : PLANETS.find(p => abs(x - p.x) < 400) ?? null) : null);
 const table = P => {
@@ -50,6 +50,8 @@ export const heavy = x => planetAt(x)?.grav ?? 1, molten = (x, y, z) => { const 
 export const fence = (x, z) => { const P = planetAt(x); if (!P) return [x, z]; const u = x - P.x, d = hypot(u, z); return d > EDGE ? [P.x + u / d * EDGE, z / d * EDGE] : [x, z]; };
 /** Where your own ship sits: beside the rocket, or on the landing spot where there isn't one. */
 export const BERTH = { x: -117, y: 10.2, z: 90 }, berth = P => { if (!P) return [BERTH.x, BERTH.y, BERTH.z]; const [x, y, z] = shipSpot(P); return P.wild ? [x, y, z] : [x - 13, planetHeight(x - 13, z + 3), z + 3]; };
+/** The three plots round a landing spot where somebody can put up an outpost: [x, z, which way it faces]. */
+export const postSpot = (P, n) => { const [u, v] = [[-19, 104], [19, 104], [0, 134]][n], x = P.x + u; return [x, Math.max(planetHeight(x, v), planetHeight(x + 3, v), planetHeight(x - 3, v), planetHeight(x, v + 3), planetHeight(x, v - 3), P.sea ?? 0) + 0.12, v, Math.atan2(-u, 112 - v)]; };
 export const landing = P => [P.x + SHIP[0], planetHeight(P.x + SHIP[0], SHIP[1]) + 0.3, SHIP[1] - 8], shipSpot = P => [P.x + SHIP[0], planetHeight(P.x + SHIP[0], SHIP[1]), SHIP[1]], denOf = P => [P.x + DEN[0], DEN[1]];
 
 // ---------- what grows and lies about there: [kind, x, y, z, size, turn] ----------
@@ -63,7 +65,7 @@ export const FLORA = {
 const cache = new Map(), slopeAt = (x, z) => hypot(planetHeight(x + 1.5, z) - planetHeight(x - 1.5, z), planetHeight(x, z + 1.5) - planetHeight(x, z - 1.5)) / 3;
 /** Everything on one planet, worked out once and the same for everybody. */
 export function layout(P) {
-  if (cache.has(P.id)) return cache.get(P.id); const r = rng(P.wild ? P.seed * 31 + 5 : P.dim * 9973), floor_ = P.lava ? P.lava + 1.2 : P.ice ? P.ice + 0.3 : P.sea ? P.sea + 0.25 : 0, spot = (gap, steep, used, far = 150) => { for (let t = 0; t < 60; t++) { const a = r() * TAU, d = sqrt(r()) * far, u = sin(a) * d, v = cos(a) * d, x = P.x + u, y = planetHeight(x, v); if (y < floor_ || hypot(u - SHIP[0], v - SHIP[1]) < 17 || hypot(u - DEN[0], v - DEN[1]) < 27 || slopeAt(x, v) > steep || used.some(q => hypot(q[1] - x, q[3] - v) < gap)) continue; return [x, y, v]; } return null; };
+  if (cache.has(P.id)) return cache.get(P.id); const r = rng(P.wild ? P.seed * 31 + 5 : P.dim * 9973), floor_ = P.lava ? P.lava + 1.2 : P.ice ? P.ice + 0.3 : P.sea ? P.sea + 0.25 : 0, spot = (gap, steep, used, far = 150) => { for (let t = 0; t < 60; t++) { const a = r() * TAU, d = sqrt(r()) * far, u = sin(a) * d, v = cos(a) * d, x = P.x + u, y = planetHeight(x, v); if (y < floor_ || hypot(u - SHIP[0], v - SHIP[1]) < (P.wild ? 27 : 17) || hypot(u - DEN[0], v - DEN[1]) < 27 || slopeAt(x, v) > steep || used.some(q => hypot(q[1] - x, q[3] - v) < gap)) continue; return [x, y, v]; } return null; };
   const items = [], big = []; const bits = []; for (let i = 0; i < (P.wild ? 0 : 12); i++) { const s = spot(34 - i, 0.55, bits, 145); if (s) bits.push([i, ...s]); } const ore = []; for (let i = 0; i < 16; i++) { const s = spot(9, 0.6, [...ore, ...bits], 145); if (s) ore.push([0, ...s]); } const chests = []; for (let i = 0; i < (P.wild ? 0 : 3); i++) { const s = spot(70 - i * 10, 0.3, [...chests, ...bits], 140); if (s) chests.push([0, ...s]); }
   const vents = []; if (P.id === "cinder") for (let i = 0; i < 9; i++) { const s = spot(30, 0.35, [...vents, ...bits, ...ore, ...chests], 135); if (s) vents.push([i, ...s]); } const keep = [...bits, ...ore, ...chests, ...vents];
   for (const [k, [n, a, b, gap, wide, tall, steep]] of Object.entries(P.flora ?? FLORA[P.id])) for (let i = 0; i < n; i++) { const s = mix(a, b, r() ** 1.6), w = Math.max(gap * s * 0.55, 2.2), at = spot(w, steep, [...big, ...keep], 168); if (!at) continue; const o = [k, at[0], at[1], at[2], s, r() * TAU]; items.push(o); if (wide) big.push([0, at[0], at[1], at[2]]); }

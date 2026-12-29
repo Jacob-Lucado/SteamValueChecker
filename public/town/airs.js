@@ -24,7 +24,7 @@ export function makeAirs({ me, view, flip, X }) {
     sound.bed("sea", sea * out * roof * max(0, 1 - high / 45), null, pan); sound.bed("under", wet ? 1 : 0); sound.bed("cave", deep ? 1 : 0); sound.bed("other", odd ? 0.9 : 0);
     const wild = kindAt(me.x, me.z, 0) < 0.5 && me.y > 1.5 && height(me.x, me.z) > 1.5 ? 1 : 0.25, cold = kindAt(me.x, me.z, 2) > 0.5;
     sound.bed("birds", odd || cold ? 0 : day * out * roof * wild * (1 - m.rain * 0.9) * max(0, 1 - high / 60)); sound.bed("crickets", odd || cold ? 0 : m.night * out * roof * wild * (1 - m.rain) * max(0, 1 - high / 40)); sound.bed("leaves", out * roof * wild * 0.9);
-    sound.bed("wind", out * roof * (cold ? 0.55 : 0.16)); sound.bed("gale", out * (air ? 0.8 : min(0.55, max(0, me.y - 40) / 70))); sound.bed("rain", m.rain * (deep || wet ? 0.05 : indoors ? 0.5 : 1));
+    sound.bed("wind", out * roof * (cold ? 0.55 : 0.16)); sound.bed("gale", max((X.gale ?? 0) * 0.9, out * (air ? 0.8 : min(0.55, max(0, me.y - 40) / 70)))); sound.bed("rain", m.rain * (deep || wet ? 0.05 : indoors ? 0.5 : 1));
     if (plaza) sound.bed("town", out * roof * max(0, 1 - hypot(me.x - plaza.x, me.z - plaza.z) / 130) * (odd ? 0 : 1));
     const near = sound.around(spots.filter(s => (s[0] === "fire") || !deep)); for (const n of SPOT) sound.bed(n, (near[n]?.[0] ?? 0) * (wet ? 0.2 : 1), null, near[n]?.[1] ?? 0);
     sound.bed("crowd", fighting ? max(0, 1 - hypot(me.x - ARENA.x, me.z - ARENA.z) / 90) : 0);

@@ -1,5 +1,16 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.430", date: "2026-12-28", title: "Hometown: outposts, wrecks, storms, and something in the middle", items: [
+        "**The Middle.** Every new planet has an old stone ring. Read five and they'll show you the way to the star at the heart of the galaxy, where something's been looking after the last one. Get past it and there's a ship you can't buy",
+        "**Outposts.** Put one up next to where you land and it digs while you're away. You can have four, everybody can see them, and any station will fetch what they've dug up",
+        "**Wrecks** drift around a lot of stars. Search one for parts, and keep an eye out behind you",
+        "**Storms** on the rough planets: ember storms, whiteouts, acid rain. Your ship and any outpost keep you out of it",
+        "**Pirate flagships** turn up where it's dangerous. They're slow, they're loud and they pay",
+        "**Traders** fly between the stations and the planets now, so it feels like somebody lives out there",
+        "**Get around faster.** Boost with nothing nearby and your ship opens right up",
+        "**The star map** shows who's out there right now, takes you to them, and lists the best explorers",
+        "Fixed: over 300 stars shared a name with another one, some animals walked through lava, and monsters could wait right next to where you land"
+    ] },
     { version: "2026.12.429", date: "2026-12-28", title: "Hometown: your own ship, and a whole galaxy to fly it round", items: [
         "**You've got a spaceship.** It's parked next to the rocket, west of the plaza, and it's yours from the start. Take off, fly it yourself, and land wherever you like",
         "**2,400 stars and over 8,000 planets.** Meadows, deserts, toxic swamps, oceans, crystal fields, and a few that make no sense at all. Every one has its own ground, sky, gravity, plants and animals, and they're the same for everybody",

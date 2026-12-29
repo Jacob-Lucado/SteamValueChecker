@@ -174,7 +174,7 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
 
     // ---------- things that happen to the whole island ----------
     function startEvent(T, k, now) {
-        const p = pickOne([...T.players.values()].filter(q => !q.run)); if (!p) return; const id = now, E = { id, k, at: now };
+        const p = pickOne([...T.players.values()].filter(q => !q.run && !q.dim && !q.pit)); if (!p) return; const id = now, E = { id, k, at: now };
         const nearOne = (a, b) => { for (let n = 0; n < 160; n++) { const q = Math.random() * 6.283, d = a + Math.random() * (b - a), x = p.x + Math.cos(q) * d, z = p.z + Math.sin(q) * d; if (clear(x, z) && homeOf(Math.round(x), Math.round(z)) < 0 && height(x, z) < 90 && Math.hypot(x, z - 10) > 78 && [[6, 0], [-6, 0], [0, 6], [0, -6]].every(([i, j]) => Math.abs(height(x + i, z + j) - height(x, z)) < 2.2)) return [Math.round(x), Math.round(z)]; } return openSpot(90, 260); };
         if (k === "meteor") { const c = nearOne(50, 130); E.x = c[0]; E.z = c[1]; E.rocks = []; for (let i = 0; i < 40 && E.rocks.length < 9; i++) { const a = Math.random() * 6.283, d = Math.random() * 42, x = r1(c[0] + Math.cos(a) * d), z = r1(c[1] + Math.sin(a) * d); if (height(x, z) > 1.5 && !hollow(x, z) && !inTheWay(x, z, 3) && homeOf(Math.round(x), Math.round(z)) < 0) E.rocks.push([E.rocks.length, x, z, now + 6000 + E.rocks.length * 1300 + Math.floor(Math.random() * 700)]); } E.hp = E.rocks.map(() => W.ROCK_HP); E.end = now + W.ROCK_MS; }
         else if (k === "drop") { const c = nearOne(70, 170); E.x = c[0]; E.z = c[1]; E.land = now + W.BALLOON_MS; E.end = now + W.BALLOON_MS + 4 * 60_000; E.got = []; }

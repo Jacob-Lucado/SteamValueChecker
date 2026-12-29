@@ -23,7 +23,9 @@ export function places() {
   if (spots.length) return spots; const r = rng(60217); spots.push(HOME); while (spots.length < STARS) { const arm = floor(r() * 4), d = sqrt(r()) * 960 + 26, g = () => (r() + r() + r() - 1.5), core = r() < 0.16, a = arm / 4 * TAU + d * 0.0058 + g() * (0.34 + 40 / d), q = core ? r() ** 0.8 * 170 : d, b = core ? r() * TAU : a; spots.push({ x: sin(b) * q + g() * 26, y: g() * (core ? 60 * (1 - q / 190) + 12 : 22), z: cos(b) * q + g() * 26 }); } return spots;
 }
 export const far = (a, b) => { const P = places(), p = P[a], q = P[b]; return hypot(p.x - q.x, p.y - q.y, p.z - q.z); };
-const kindOf = i => { if (!i) return "gold"; const r = rng(i * 7919 + 13); let n = r() * TOTAL; for (const [k, K] of Object.entries(KINDS)) if ((n -= K.w) < 0) return k; return "gold"; };
+/** The star right in the middle of everything. You can't get there until enough of the old rings have told you how. */
+let mid = 0; export const middle = () => { if (mid) return mid; const P = places(); let best = 1, bd = 1e9; for (let i = 1; i < STARS; i++) { const d = hypot(P[i].x, P[i].y, P[i].z); if (d < bd) { bd = d; best = i; } } return mid = best; }, RINGS = 5;
+const kindOf = i => { if (!i) return "gold"; if (i === middle()) return "hole"; const r = rng(i * 7919 + 13); let n = r() * TOTAL; for (const [k, K] of Object.entries(KINDS)) if ((n -= K.w) < 0) return k; return "gold"; };
 export { kindOf };
 
 // ---------- what you can carry ----------
@@ -71,41 +73,47 @@ function world(s, i, r, star, home) {
   P.radius = round(70 + r() * 95 + (b === "husk" ? -20 : 0)); P.ring = r() < 0.24 ? { a: 1.45 + r() * 0.25, b: 2 + r() * 0.7, tilt: (r() - 0.5) * 1, c: pick(r, ["#e8d0a8", "#a8c8e8", "#d8a8c8", "#c8c8c8"]) } : null; P.clouds = K.bare ? 0 : 0.25 + r() * 0.55; P.spin = (r() - 0.5) * 0.03;
   const all = Object.entries(K.flora), drop = all.length > 4 ? floor(r() * all.length) : -1; P.flora = Object.fromEntries(all.filter((_, j) => j !== drop).map(([k, f]) => [k, [round(f[0] * (1.05 + r() * 0.8)), f[1], f[2] * (0.8 + r() * 0.6), f[3] * 0.82, ...f.slice(4)]])); P.tint = b === "scorch" || b === "husk" ? r() * 0.12 - 0.06 : r();
   const cnt = max(b === "husk" ? 0 : 2, round(K.fauna * (0.6 + r() * 0.6))); P.fauna = Array.from({ length: cnt }, (_, j) => { const body = pick(r, BODY); return { k: `a${j}`, body, seed: floor(r() * 1e6) + 3, size: 0.55 + r() ** 2 * 2.4, n: 2 + floor(r() * 4), hue: (hue + r() * 0.6) % 1, hue2: r(), name: `${pick(r, ADJ)} ${pick(r, NOUN[body])}`, spd: 0.7 + r() * 0.9 }; });
-  P.plants = Object.fromEntries(Object.keys(P.flora).map(k => [k, `${cap(word(r, 0.2).toLowerCase())} ${PLANTS[k]}`])); const m = K.mobs, dens = 2 + floor(r() * 3), angry = r(); P.mood = angry < 0.3 ? "Peaceful" : angry < 0.72 ? "Restless" : "Hostile"; P.dens = P.mood === "Peaceful" ? [] : Array.from({ length: P.mood === "Hostile" ? dens + 2 : dens - 1 }, () => { const a = r() * TAU, d = 46 + r() * 88; return [pick(r, m), 2 + floor(r() * 3), sin(a) * d, cos(a) * d, 26 + r() * 10]; }); P.lifeforms = P.fauna.length + Object.keys(P.plants).length;
+  P.plants = Object.fromEntries(Object.keys(P.flora).map(k => [k, `${cap(word(r, 0.2).toLowerCase())} ${PLANTS[k]}`])); const m = K.mobs, dens = 2 + floor(r() * 3), angry = r(); P.mood = angry < 0.3 ? "Peaceful" : angry < 0.72 ? "Restless" : "Hostile"; P.dens = P.mood === "Peaceful" ? [] : Array.from({ length: P.mood === "Hostile" ? dens + 2 : dens - 1 }, () => { let a = r() * TAU, d = 46 + r() * 88; if (hypot(sin(a) * d, cos(a) * d - 112) < 78) a += PI; return [pick(r, m), 2 + floor(r() * 3), sin(a) * d, cos(a) * d, 26 + r() * 10]; }); P.lifeforms = P.fauna.length + Object.keys(P.plants).length;
   return P;
 }
-const made = new Map();
+const made = new Map(); let titles = null;
+/** Every star's name. When two come out the same, the later one gets something extra so the search always finds the right one. */
+function titleOf(s) { if (!titles) { const seen = new Map(); titles = Array.from({ length: STARS }, (_, i) => { if (!i) return "Homelight"; if (i === middle()) return "The Middle"; const n = word(rng(i * 104729 + 977), 0.6), k = seen.get(n) ?? 0; seen.set(n, k + 1); return k ? `${["New", "Far", "Little", "Old", "Lost"][(k - 1) % 5]} ${n}` : n; }); } return titles[s]; }
 /** Everything about one star. Asking twice gives back the same thing. */
 export function system(s) {
   if (made.has(s)) return made.get(s); if (!(s >= 0 && s < STARS) || s % 1) return null; if (made.size > 400) made.delete(made.keys().next().value);
-  const r = rng(s * 104729 + 977), kind = kindOf(s), K = KINDS[kind], S = { s, name: s ? word(r, 0.6) : "Homelight", kind, size: K.size * (0.85 + r() * 0.3), hue: [r(), r(), r()], pos: places()[s], worlds: [], danger: s ? floor(r() * 4) : 0, market: floor(r() * MARKETS.length), seed: s * 131 + 7 };
+  const r = rng(s * 104729 + 977), kind = kindOf(s), K = KINDS[kind], S = { s, name: (word(r, 0.6), titleOf(s)), kind, size: K.size * (0.85 + r() * 0.3), hue: [r(), r(), r()], pos: places()[s], worlds: [], danger: s ? (floor(r() * 4) * (s === middle() ? 0 : 1)) : 0, market: floor(r() * MARKETS.length), seed: s * 131 + 7 };
   if (!s) S.hue = [0.68, 0.86, 0.55]; const n = s ? (kind === "hole" ? 1 : 2 + floor(r() * 4)) : 5; let a = r() * TAU;
   for (let i = 0; i < n; i++) {
     const d = 1050 + i * (3300 / max(n, 3)) + r() * 220, at = [sin(a) * d, (r() - 0.5) * 420, cos(a) * d]; a += TAU / n * (0.7 + r() * 0.6);
     if (!s) { const H = i ? PLANETS[i - 1] : null; S.worlds.push(i ? { ...H, known: true, at, i, radius: [80, 118, 98, 108][i - 1], ring: i === 3 ? { a: 1.5, b: 2.3, tilt: 0.4, c: "#c8dcff" } : null, clouds: [0, 0.3, 0.5, 0.6][i - 1], spin: 0.012, seed: 40 + i * 9, biome: ["husk", "scorch", "frost", "myco"][i - 1] } : { id: "home", known: true, name: "Hometown", sub: "Where the pizza is", at, i, radius: 125, ring: null, clouds: 0.5, spin: 0.01, seed: 5, biome: "atoll", ground: ["#e8d8a0", "#7a9a5a", "#4aa85a"], sea: 1, seaC: "#1f8fc8", fog: "#bfe4ff", sky: "#6ab8ff" }); continue; }
     const P = world(s, i, r, kind); P.name = r() < 0.5 ? P.name : `${S.name} ${["Prime", "II", "III", "IV", "V", "VI"][i]}`; P.at = at; S.worlds.push(P);
   }
-  { const t = r() * TAU, w = S.worlds[floor(r() * S.worlds.length)].at, q = 1 + 620 / hypot(w[0], w[2]); S.station = s && r() < 0.14 ? null : { at: [w[0] * q + sin(t) * 90, w[1] + 130, w[2] * q + cos(t) * 90], name: `${pick(r, ["Port", "The", "Station", "Old", "Fort", "Little"])} ${word(r, 0.3)}`, look: floor(r() * 3), hue: r() }; if (!s) S.station.name = "Port Pepperoni"; }
+  { const t = r() * TAU, w = S.worlds[floor(r() * S.worlds.length)].at, q = 1 + 620 / hypot(w[0], w[2]); S.station = s && (r() < 0.14 || s === middle()) ? null : { at: [w[0] * q + sin(t) * 90, w[1] + 130, w[2] * q + cos(t) * 90], name: `${pick(r, ["Port", "The", "Station", "Old", "Fort", "Little"])} ${word(r, 0.3)}`, look: floor(r() * 3), hue: r() }; if (!s) S.station.name = "Port Pepperoni"; }
   { // two clouds of rock to dig through
     const R = []; for (let c = 0; c < 2; c++) { const t = r() * TAU, d = 1500 + r() * 2100, cx = sin(t) * d, cz = cos(t) * d, cy = (r() - 0.5) * 300; for (let i = 0; i < 70; i++) { const u = r() + r() - 1, v = r() + r() - 1, w = r() + r() - 1, k = r(); const p = [cx + u * 460, cy + v * 130, cz + w * 460]; if ([...S.worlds.map(q => [q.at, q.radius * 2.6]), [[0, 0, 0], 700], ...(S.station ? [[S.station.at, 260]] : [])].some(([o, g]) => hypot(o[0] - p[0], o[1] - p[1], o[2] - p[2]) < g)) continue; R.push([...p, 5 + r() ** 3 * 26, k < 0.07 ? 2 : k < 0.2 ? 1 : 0, r() * 9]); } } S.rocks = R; } // 0 rock, 1 stardust all the way through, 2 voidglass
   { const e = S.station?.at ?? S.worlds[0].at, l = hypot(e[0], e[2]) || 1; S.door = [e[0] + e[0] / l * 520, e[1] + 90, e[2] + e[2] / l * 520]; S.face = Math.atan2(e[0], e[2]); } // where you come out, looking inward
+  { // somebody else's bad day, still floating there
+    const q = rng(s * 7717 + 41); if (s && s !== middle() && q() < 0.42) for (let t = 0; t < 14 && !S.wreck; t++) { const a = q() * TAU, d = 1500 + q() * 2400, at = [sin(a) * d, (q() - 0.5) * 500, cos(a) * d]; if ([...S.worlds.map(w => [w.at, w.radius * 2.6 + 120]), ...(S.station ? [[S.station.at, 420]] : []), [S.door, 260], ...S.rocks.map(o => [o, o[3] + 34])].some(([o, g]) => hypot(o[0] - at[0], o[1] - at[1], o[2] - at[2]) < g)) continue; S.wreck = { at, name: `${pick(q, ["The Long Goodbye", "Second Wind", "Nobody's Fault", "Lucky Break", "The Early Bird", "Mostly Harmless Fun", "Plan B", "The Quiet Life", "Short Cut", "No Refunds", "Big Tip", "Sunday Driver"])}`, look: floor(q() * 4), turn: [q() * 6, q() * 6, q() * 6], say: floor(q() * WRECKS.length) }; } }
+  if (s === middle()) { const w = S.worlds[0].at, l = hypot(w[0], w[2]); S.gate = [-w[0] / l * 2300, 180, -w[2] / l * 2300]; S.door = [S.gate[0] * 1.75, 260, S.gate[2] * 1.75]; S.face = Math.atan2(S.gate[0], S.gate[2]); S.rocks = S.rocks.filter(o => hypot(o[0] - S.gate[0], o[2] - S.gate[2]) > 900); }
   made.set(s, S); return S;
 }
 export const worldOf = id => { const m = /^w(\d+)_(\d)$/.exec(id); return m ? system(Number(m[1]))?.worlds[Number(m[2])] ?? null : null; };
 /** The nearest planet, star, station or anything else you could want to fly to. */
-export const sights = S => [...S.worlds.map(w => ({ k: "world", i: w.i, name: w.name, at: w.at, r: w.radius })), ...(S.station ? [{ k: "station", name: S.station.name, at: S.station.at, r: 60 }] : []), { k: "star", name: KINDS[S.kind].name, at: [0, 0, 0], r: S.size }];
+export const sights = S => [...S.worlds.map(w => ({ k: "world", i: w.i, name: w.name, at: w.at, r: w.radius })), ...(S.station ? [{ k: "station", name: S.station.name, at: S.station.at, r: 60 }] : []), ...(S.wreck ? [{ k: "wreck", name: "Something drifting", at: S.wreck.at, r: 10 }] : []), ...(S.gate ? [{ k: "gate", name: "The last ring", at: S.gate, r: 160 }] : []), { k: "star", name: KINDS[S.kind].name, at: [0, 0, 0], r: S.size }];
 
 // ---------- what a station pays ----------
 const wave = (n, t) => 0.5 + 0.5 * sin(n * 12.9898 + t * TAU);
 /** What one of something sells and costs for at this station, this hour. */
-export function price(S, g, now) { const out = MARKETS[S.market][1].includes(g), j = Object.keys(GOODS).indexOf(g), k = (out ? 0.62 : 1.12) + (wave(S.s * 3.7 + j * 1.9, now / 86400_000) - 0.5) * 0.5 + ((S.s * 31 + j * 17) % 10) / 10 * (out ? 0.1 : 0.55), b = GOODS[g].base * k; return { sell: max(1, round(b)), buy: out ? max(2, round(b * 1.2)) : null }; }
+export function price(S, g, now) { const out = MARKETS[S.market][1].includes(g), j = Object.keys(GOODS).indexOf(g), k = (out ? 0.62 : 1.12) + (wave(S.s * 3.7 + j * 1.9, now / 86400_000) - 0.5) * 0.5 + ((S.s * 31 + j * 17) % 10) / 10 * (out ? 0.1 : 0.55), b = GOODS[g].base * k; return { sell: max(1, round(b)), buy: out ? max(round(b) + 1, 2, round(b * 1.2)) : null }; }
 
 // ---------- your ship ----------
 export const HULLS = {
   dart: { name: "Dart", sub: "Small, quick and yours from the start", price: 0, hold: 30, hull: 100, shield: 60, speed: 1, gun: 1, range: 0 },
   mule: { name: "Mule", sub: "Carries four times as much. Turns like a couch", price: 900, hold: 120, hull: 170, shield: 90, speed: 0.85, gun: 0.9, range: 10 },
   kestrel: { name: "Kestrel", sub: "Built for a fight, with four guns", price: 1500, hold: 40, hull: 130, shield: 120, speed: 1.15, gun: 1.7, range: 10 },
-  halo: { name: "Halo", sub: "For going where nobody's been. The ring folds space", price: 2400, hold: 60, hull: 110, shield: 110, speed: 1.05, gun: 1.1, range: 70 }
+  halo: { name: "Halo", sub: "For going where nobody's been. The ring folds space", price: 2400, hold: 60, hull: 110, shield: 110, speed: 1.05, gun: 1.1, range: 70 },
+  lantern: { name: "Lantern", sub: "Not for sale. It's what was waiting in the middle", price: null, hold: 90, hull: 200, shield: 200, speed: 1.3, gun: 2.1, range: 90 }
 };
 export const UPS = { engine: ["Engines", "Faster, and faster again when you boost"], warp: ["Warp drive", "Jump to stars further away"], shield: ["Shields", "Take more, and get it back sooner"], gun: ["Guns", "Break rocks and pirates in fewer shots"], hold: ["Hold", "Room for more"], scan: ["Scanner", "Pays more for everything you scan"] }, TOP = 5;
 export const upCost = lv => ({ credits: 90 * (lv + 1), dust: 12 * (lv + 1), glass: lv + 1 });
@@ -116,14 +124,30 @@ export const PAINTS = ["#f2f4f8", "#e2402f", "#ff9a2e", "#ffd84a", "#5ac86a", "#
 export const fuel = d => max(2, Math.ceil(d / 12));
 export const START = { dust: 40, glass: 0 };
 export const PAY = { scan: 6, first: 14, full: 90, star: 25, land: 20, pirate: 18, beacon: 30 };
+/** What's left on a wreck, besides the parts worth having. */
+export const WRECKS = ["The log ends with a shopping list.", "Every clock on board stopped at the same time.", "Somebody left the kettle on. It's still warm.", "The captain's chair has been turned to face the wall.", "There's a birthday cake in the hold. Nobody's touched it.", "The last message says: tell them we liked it here.", "All the escape pods are gone, and one of them left yesterday.", "Somebody's been feeding a plant. It's huge now."];
+export const POST = { credits: 150, glass: 3, goods: 10, max: 4, every: 300_000, cap: 48 };
+/** How much an outpost has dug up since somebody last emptied it. */
+export const dugUp = (q, now) => min(POST.cap, floor((now - q.at) / POST.every));
+// ---------- weather ----------
+const ROUGH = { scorch: "Ember storm", mire: "Acid rain", frost: "Whiteout", dunes: "Sandstorm", husk: "Meteor dust", odd: "Something in the air" };
+/** A storm on a world: how hard it's going (0 to 1), and how long until the next. Meadows and oceans don't get them. */
+export function stormAt(P, now) { const name = ROUGH[P.biome]; if (!P.wild || !name) return { k: 0, name: null, next: 1e9 }; const every = 380 + P.seed % 260, len = 48, t = (now / 1000 + P.seed * 7.3) % every, k = t < len ? ease(0, 7, t) * ease(len, len - 7, t) : 0; return { k, name, next: t < len ? 0 : every - t }; }
+// ---------- everybody else's ships ----------
+export const TRAFFIC = 5;
+/** Traders going back and forth between the station and the planets. Worked out, not sent. */
+export function traderAt(S, n, now, out = {}) { const st = S.station; if (!st) return null; const w = S.worlds[n % S.worlds.length], len = 46 + (S.seed + n * 17) % 30, t = (now / 1000 + n * 13.7 + S.seed) / len, back = floor(t) % 2 === 1, k = t % 1, q = ease(0.06, 0.94, back ? 1 - k : k), a = st.at, b = w.at, l = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1, r0 = 150 / l, r1 = 1 - (w.radius * 1.2) / l, u = mix(r0, r1, q), arc = sin(u * PI) * l * 0.16 * (n % 2 ? 1 : -1), px = -(b[2] - a[2]) / l, pz = (b[0] - a[0]) / l; const at = v => { const s = sin(v * PI) * l * 0.16 * (n % 2 ? 1 : -1); return [a[0] + (b[0] - a[0]) * v + px * s, a[1] + (b[1] - a[1]) * v + sin(v * PI) * 60 * (n % 3 - 1), a[2] + (b[2] - a[2]) * v + pz * s]; }; const p = at(u), f = at(u + (back ? -0.01 : 0.01)); void arc; out.x = p[0]; out.y = p[1]; out.z = p[2]; out.yaw = Math.atan2(-(f[0] - p[0]), -(f[2] - p[2])); out.go = min(1, 6 * min(k, 1 - k) + 0.15); out.hide = k < 0.02 || k > 0.98; return out; }
 export const JOBS = [["bounty", "Shoot down pirates", 4, 130, "kill"], ["survey", "Scan plants and animals", 8, 120, "scan"], ["dig", "Break up space rocks", 14, 90, "rock"], ["visit", "Land on planets you haven't been to", 3, 130, "land"], ["haul", "Dig up deposits on any planet", 8, 100, "mine"]];
 /** Three jobs on the board, changed every hour. */
 export const board = (s, now) => { const h = floor(now / 3600_000), r = rng(s * 53 + h * 7 + 3), L = [...JOBS]; return Array.from({ length: 3 }, (_, i) => { const [k, text, n, pay, on] = L.splice(floor(r() * L.length), 1)[0], m = 0.75 + r() * 0.75; return { id: `${s}.${h}.${i}`, k, text, n: max(2, round(n * m)), pay: round(pay * m / 5) * 5, on }; }); };
 
 // ---------- what lives there ----------
+const dens = new Map();
+/** Somewhere an animal can live: on the planet, and not in the lava. */
+function homeOf(P, A_, n) { const k = `${P.id}|${P.x}|${A_.k}|${n}`; let h = dens.get(k); if (h) return h; if (dens.size > 900) dens.clear(); const r = (A_.seed * 0.618 + n * 0.371) % 1, q = (A_.seed * 0.317 + n * 0.713) % 1, fly = A_.body === "bird" || A_.body === "ray", d = 34 + q * (fly ? 62 : 96); for (let i = 0; i < 16; i++) { const a = (r * 7 + n) * TAU + i * 1.7; h = [sin(a) * d, cos(a) * d, r, q, fly]; if (fly || !P.lava) break; let ok = true; for (let j = 0; j < 9 && ok; j++) ok = planetHeight(P.x + h[0] + (j % 3 - 1) * 11, h[1] + (floor(j / 3) - 1) * 11) > P.lava + 0.6; if (ok) break; } dens.set(k, h); return h; }
 /** Where one animal is right now. Everybody works it out for themselves and gets the same answer. */
 export function beastAt(P, A_, n, now, out = {}) {
-  const r = (A_.seed * 0.618 + n * 0.371) % 1, q = (A_.seed * 0.317 + n * 0.713) % 1, a = (r * 7 + n) * TAU, d = 34 + q * 96, hx = sin(a) * d, hz = cos(a) * d, t = now / 1000 * A_.spd * 0.05 + r * 90, fly = A_.body === "bird" || A_.body === "ray", w = fly ? 34 : 13, st = t + sin(t * 2.3) * 0.42; // they dawdle, then hurry
+  const [hx, hz, r, q, fly] = homeOf(P, A_, n), t = now / 1000 * A_.spd * 0.05 + r * 90, w = fly ? 34 : P.lava ? 8 : 13, st = t + sin(t * 2.3) * 0.42; // they dawdle, then hurry
   const x = hx + sin(st * 1.3 + q * 6) * w + sin(st * 0.7) * w * 0.6, z = hz + cos(st * 1.1 + r * 6) * w + sin(st * 0.53 + 2) * w * 0.6, e = 0.02, s2 = (t + e) + sin((t + e) * 2.3) * 0.42, x2 = hx + sin(s2 * 1.3 + q * 6) * w + sin(s2 * 0.7) * w * 0.6, z2 = hz + cos(s2 * 1.1 + r * 6) * w + sin(s2 * 0.53 + 2) * w * 0.6;
   const g = max(planetHeight(P.x + x, z), P.sea ? P.sea - 0.3 : 0, P.lava ? P.lava + 0.3 : 0, P.ice ?? 0); out.x = P.x + x; out.z = z; out.y = fly ? g + 7 + q * 9 + sin(t * 9) * 1.4 : g; out.yaw = Math.atan2(-(x2 - x), -(z2 - z)); out.go = hypot(x2 - x, z2 - z) / (e / (A_.spd * 0.05)); return out;
 }

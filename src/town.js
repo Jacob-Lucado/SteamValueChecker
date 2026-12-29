@@ -891,7 +891,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const golf = makeGolf({ emit, send, person, addCredits, progress });
     const badges = makeBadges({ db, credits, addCredits, send, emit, ownerId, isSupporter, main: GLOBAL });
     const planets = makePlanets({ send, emit, flip, height, progress, person, addCredits, addXp: (...a) => modes.addXp(...a), leaveRide: (T, p) => leaveRide(T, p) });
-    const cosmos = makeCosmos({ send, emit, flip, put: planets.put, home: planets.home, person, progress, credits, addCredits, addXp: (...a) => modes.addXp(...a), leaveRide: (T, p) => leaveRide(T, p), foul, settle: (...a) => foes.settle(...a) });
+    const cosmos = makeCosmos({ send, emit, flip, put: planets.put, home: planets.home, person, progress, credits, addCredits, addXp: (...a) => modes.addXp(...a), leaveRide: (T, p) => leaveRide(T, p), foul, settle: (...a) => foes.settle(...a), strike: (...a) => hurt(...a), say: (T, text) => emit(T, { e: "say", text }), rank: (T, p) => staff.rank(T, p) });
     const angel = makeAngel({ emit, send, spawn: (...a) => spawn(...a), bagOf, bagView, bagFor: (T, id) => bag(person(T, id)), addCredits, floorAt, progress });
     const yellow = makeYellow({ emit, send, flip, spawn: (...a) => spawn(...a), progress, addCredits, addXp: (...a) => modes.addXp(...a), floorAt });
     const arena = makeArena({ emit, send, spawn: (...a) => spawn(...a), progress, addCredits, addXp: (...a) => modes.addXp(...a), give, db });
@@ -996,7 +996,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 }
                 if (d.t === "chat") {
                     let text = plain(d.text).slice(0, 4000); if (!text || now - p.lastChat < 900) return; if (!linksIn(text).length) text = text.slice(0, CHAT_MAX);
-                    if (text[0] === "/") { const did = staff.command(T, p, text); if (did === "coin") return coinDesk(p, text); if (did) return; }
+                    if (text[0] === "/") { if (cosmos.command(T, p, text)) return; const did = staff.command(T, p, text); if (did === "coin") return coinDesk(p, text); if (did) return; }
                     const [say, why] = staff.chat(T, p, text); if (!say) return send(p, { t: "toast", text: why }); const q = links.swap(say, CHAT_MAX); if (q.why) return send(p, { t: "toast", text: q.why }); const nr = T.sayN = (T.sayN ?? 0) + 1;
                     p.lastChat = now; T.said.push([now, p.id, p.name, say.slice(0, 400)]); if (T.said.length > 120) T.said.shift(); emit(T, { e: "chat", id: p.id, name: p.name, text: q.text, r: p.ghost ? 0 : staff.rank(T, p), ...(q.links.length ? { n: nr, l: q.links } : {}) }); if (q.urls.length) guard("chat links", links.cards)(T, nr, q.urls, q.links, emit); crowd.heard(T, p, q.text); progress(T, p, "chat"); return;
                 }
