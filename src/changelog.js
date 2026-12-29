@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.440", date: "2026-12-29", title: "Put Hometown on your stream", items: [
+        "**New overlay: the Hometown card.** Your level on the island, how many are left in your storm run, and a big moment when you win one, bring down a giant, beat a planet's boss or finish a planet. It's in the overlay studio, with a button to add it to OBS",
+        "**Streamify 2.11** can start your actions when you bring down a giant, beat a planet's boss or finish a planet",
+    ] },
     { version: "2026.12.439", date: "2026-12-29", title: "Hometown: you can bring a giant down", items: [
         "**There are guns in the streets of Colossus.** Stand at one, look at a giant and fire. Enough hits and it topples over, takes a few buildings with it and lies there for a minute and a half. Hits to the head count double",
         "Giants throw chunks of office block at whoever's shooting. When you see the red ring, move. The more people there are, the more it takes, and everybody who helped gets paid",

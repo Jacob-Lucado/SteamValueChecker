@@ -8,7 +8,7 @@ const dayStart = ms => Math.floor(ms / DAY) * DAY;
 
 const MAX_BLOCKED = 200;
 
-export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.now(), latestRelease, readLooks, saveLooks, appLogin = null, page = null, playing = () => false }) {
+export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.now(), latestRelease, readLooks, saveLooks, appLogin = null, page = null, playing = () => false, townKey = () => null }) {
     // viewers kept off the web request page: [{ id, name }]
     const blocked = userId => { try { const v = JSON.parse(db.getMeta(`sfyreqblock:${userId}`) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
     const requestNote = userId => db.getMeta(`sfyreqnote:${userId}`) || "";
@@ -120,6 +120,8 @@ export function createStreamifyRoutes({ db, session, cooldown, now = () => Date.
         /** !song, !lastsong and !queue in the streamer's Twitch chat, answered by the bot from what Streamify reports. */
         // The game card overlay for the studio. Its link belongs to Lucado Booster, so there's one only after signing in there.
         "POST /api/streamify/gamecard": async req => ({ key: db.boosterCard(session(req).userId) }),
+        // The Hometown card works for anybody with an island.
+        "POST /api/streamify/towncard": async req => ({ key: townKey(session(req).userId) }),
         "POST /api/streamify/chat": async (req, body) => {
             const s = session(req);
             db.setMeta(`sfychat:${s.userId}`, body.on ? "1" : "0");

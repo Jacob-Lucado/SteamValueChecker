@@ -53,3 +53,12 @@ test("Booster feeds the game card and the Twitch commands", async () => {
         await new Promise(r => setTimeout(r, 30)); const said = sent.filter(l => l.startsWith("PRIVMSG")); assert.equal(said.length, 2); assert.match(said[0], /RTX 4070 \| Ryzen 7 \| 32 GB RAM/); assert.match(said[1], /Hades, running at 144 FPS/); chat.stop();
     } finally { await dash.close(); }
 });
+
+test("The Hometown card has its own link, and it never says whose it is", async () => {
+    const db = openDb(":memory:"), { dash, base, enter } = await site(db);
+    try {
+        const A = await enter(1), key = (await A("/api/streamify/towncard", {}))[1].key; assert.match(key, /^[\w-]{16}$/); assert.equal((await A("/api/streamify/towncard", {}))[1].key, key);
+        const r = await fetch(base + "/api/public/towncard?k=" + key), c = await r.json(); assert.equal(r.status, 200); assert.deepEqual([c.on, c.level, c.feats], [false, 1, []]); assert.equal(JSON.stringify(c).includes(ID(1)), false);
+        assert.equal((await fetch(base + "/api/public/towncard?k=nope")).status, 404); for (const f of ["", ".js", ".css"]) assert.equal((await fetch(base + "/towncard" + f)).status, 200);
+    } finally { await dash.close(); }
+});

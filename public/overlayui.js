@@ -457,6 +457,19 @@
       gcRow, gcAsk, h("p", { class: "ovp-note", text: "Make the browser source 800 by 220, or 800 by 110 for the slim bar." }));
     gcPaint(); if (!bot) api("/api/streamify/gamecard", {}).then(r => { gcKey = r.key; gcPaint(); }).catch(() => { /* the preview still works */ });
 
+    // the Hometown card: how you're doing on the island
+    const tc = { show: "", color: "ffd23f" }; let tcKey = null; try { Object.assign(tc, JSON.parse(localStorage.getItem(KEY + "_towncard") || "{}")); } catch { /* fresh */ }
+    const tcUrl = kind => { const p = new URLSearchParams(); if (kind === "link") p.set("k", tcKey); else p.set("demo", "1"); if (tc.show) p.set(tc.show, "1"); if (tc.color !== "ffd23f") p.set("color", tc.color); return "/towncard?" + p; };
+    const tcFrame = h("iframe", { class: "ovp-frame", title: "Hometown card preview", loading: "lazy" }), tcLink = h("input", { type: "password", readonly: true, class: "ovp-url", autocomplete: "off", spellcheck: "false", "aria-label": "Link" });
+    const tcRow = h("div", { class: "ovp-row", hidden: true }, tcLink, h("button", { class: "ovp-btn", type: "button", text: "Copy link", onclick: async () => { try { await navigator.clipboard.writeText(tcLink.value); toast("Copied. Add it to OBS as a browser source.", "ok"); } catch { tcLink.type = "text"; tcLink.select(); } } }), SvcObs.button("Add to OBS", "Hometown card", () => (tcKey ? full(tcUrl("link")) : null), toast));
+    const tcPaint = () => { tcFrame.src = tcUrl("demo"); tcRow.hidden = !tcKey; if (tcKey) tcLink.value = full(tcUrl("link")); }, tcKeep = () => { try { localStorage.setItem(KEY + "_towncard", JSON.stringify(tc)); } catch { /* blocked */ } tcPaint(); };
+    const tcShow = h("select"); for (const [v, t] of [["", "The card while I'm on the island"], ["away", "The card all the time"], ["pops", "Just the big moments"]]) tcShow.append(h("option", { value: v, text: t, selected: tc.show === v })); tcShow.addEventListener("change", () => { tc.show = tcShow.value; tcKeep(); });
+    const tcColor = h("input", { type: "color", value: "#" + tc.color }); tcColor.addEventListener("change", () => { tc.color = tcColor.value.slice(1); tcKeep(); });
+    const towncard = bot ? null : h("div", { class: "panel" }, h("h3", { text: "Hometown card" }),
+      h("p", { class: "ovp-note" }, "Your level on the ", h("a", { href: "/town", text: "Hometown" }), " island, how many are left in your storm run, and a big moment when you win one, bring down a giant or finish a planet."),
+      h("div", { class: "ovp-stage ovp-strip", "data-bg": "game" }, tcFrame), h("div", { class: "ovp-grid" }, field("Show", tcShow), field("Color", tcColor)), tcRow, h("p", { class: "ovp-note", text: "Make the browser source 800 by 200." }));
+    tcPaint(); if (!bot) api("/api/streamify/towncard", {}).then(r => { tcKey = r.key; tcPaint(); }).catch(() => { /* the preview still works */ });
+
     // ----- games chat plays, break screens and chat boxes. They only need a channel name, so their links work without the app -----
     const cg = { g: "race", auto: "8", goal: "200", land: "", words: "", mode: "starting", scene: "", min: "5", title: "", sub: "", foot: "", lay: "left", bchat: 1, look: "tags", n: "7", fade: "0", size: "1", side: "left" };
     try { Object.assign(cg, JSON.parse(localStorage.getItem(KEY + "_games") || "{}")); } catch { /* fresh */ }
@@ -567,12 +580,12 @@
       h("div", { class: "ovp-grid" }, field("Shows", sel("vsshow", [["all", "Song videos and !video requests"], ["asked", "Only !video requests"], ["music", "Only song videos"]], vsPaint)), field("Look", sel("vslook", [["frame", "Clean frame"], ["neon", "Neon sign"], ["tv", "Old television"], ["cinema", "Cinema"], ["polaroid", "Photo"], ["arcade", "Arcade machine"], ["glass", "Glass"], ["plain", "Just the video"]], vsPaint)), field("Behind it", sel("vsback", [["0", "Nothing, your scene shows"], ["1", "A glow that fills the screen"]], vsPaint)), field("Comes in", sel("vsin", [["pop", "Pop"], ["drop", "Drop down"], ["slide", "Slide in"], ["flip", "Flip"]], vsPaint)), field("Progress bar", sel("vsbar", [["1", "Show"], ["0", "Hide"]], vsPaint)), field("Colors", sel("vspal", PALS.filter(p => p[0] && p[0] !== "cover"), vsPaint))),
       vsLink.row, h("p", { class: "ovp-note", text: "Add it as a browser source as big as you want the video, like 960 by 640, and put it anywhere." }));
 
-    const el = h("div", null, packs, scene, chatgames, breaks, chatbox, crowd, vscreen, voice, queue, lyrics, viz, pet, hype, vote, alerts, scan, upnext, gamecard, board, cam, wall, credits);
+    const el = h("div", null, packs, scene, chatgames, breaks, chatbox, crowd, vscreen, voice, queue, lyrics, viz, pet, hype, vote, alerts, scan, upnext, gamecard, towncard, board, cam, wall, credits);
     const all = () => { vPaint(); pPaint(); lPaint(); hPaint(); voPaint(); gPaint(); vsPaint(); aPaint(); sPaint(); cPaint(); mPaint(); nPaint(); wPaint(); bPaint(); if (!bot) scPaint(); if (bot) { kPaint(); quPaint(); } };
     all();
     const linked = id => { sid = id || null; all(); };
     // "Put it on my stream" in the app opens this page right at the Crowd stage or the Video screen
-    const goTo = { crowd, chatgames, breaks, chatbox, videoscreen: vscreen, scan, gamecard }[new URLSearchParams(location.search).get("show")];
+    const goTo = { crowd, chatgames, breaks, chatbox, videoscreen: vscreen, scan, gamecard, towncard }[new URLSearchParams(location.search).get("show")];
     if (goTo) { let n = 0; const go = setInterval(() => { if (el.isConnected) goTo.scrollIntoView({ block: "start" }); if (++n > 6) clearInterval(go); }, 400); el.addEventListener("pointerdown", () => clearInterval(go), { once: true }); }
     // any change further down shows up in the scene preview and link
     el.addEventListener("change", e => { if (!scene.contains(e.target)) setTimeout(sPaint, 50); });
