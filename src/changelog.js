@@ -4,6 +4,7 @@ export const CHANGELOG = [
         "**More than 540 houses to walk into, on almost every planet.** Cottages, log lodges, two-story town houses, taverns, glass villas, wizard's towers and castle keeps, all furnished",
         "Everything in them works. Sleep in the beds, cook in the kitchens, sit on the sofas, watch the TV, use the computer",
         "**There's a chest in every house.** Credits and something for your bag, once a day each",
+        "Animals live much closer together, so there's nearly always a herd in sight from where you land",
         "Villages are real villages now, forts have a castle in the middle, and there's somebody's old house in the dead city, the graveyard and the mushroom ring",
     ] },
     { version: "2026.12.454", date: "2026-12-30", title: "Hometown: every planet is alive", items: [
