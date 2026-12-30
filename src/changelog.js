@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.446", date: "2026-12-29", title: "Hometown: a few hundred thousand bots later", items: [
+        "**Sounds that never played now do:** giants stomping about on Colossus, your ship touching down, glass breaking, and a handful of menu clicks",
+        "Ships don't snap back in the middle of a flight when your connection hiccups, however fast yours is",
+        "The game lets go of planets you've left, so a long trip doesn't slow it down as much",
+        "The buttons fit while you're flying on a phone, held either way",
+        "Fixed the yellow door breaking things out in space, and a lot of small stuff",
+    ] },
     { version: "2026.12.445", date: "2026-12-29", title: "Hometown: fly anywhere, land anywhere", items: [
         "**Your ship flies on planets now.** Take off, go where you like, and put it down wherever there's room. It goes where you look, and it won't fly you into a hill. It works over the island too",
         "**No loading screens in between.** Point the nose at the sky and keep going, and you're in space. Fly straight at a planet and you go down through its clouds, over whichever side you came in on",

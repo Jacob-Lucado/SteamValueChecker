@@ -97,3 +97,5 @@
 .callship { margin: 4px 0 2px; padding: 11px 18px; border: 0; border-radius: 13px; background: #ffd23f; color: #1c1636; font: inherit; font-weight: 800; cursor: pointer; } .callship:hover { background: #ffe07a; } .callship:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .inship :is(.curve, .hand, .botm) { display: none !important; } .inship .prompt { bottom: 104px; } .touch.inship .prompt { bottom: 26%; }
 .inship .power { display: none; }
+/* on a phone there isn't room for everything while you're flying */
+.inship .spacebits, .touch.inship .cfield { display: none; } @media (max-width: 760px) and (orientation: portrait) { .touch:is(.inship, .infly) .prompt { top: 44%; bottom: auto; height: auto; } .touch.inship .safein { top: 136px; bottom: auto; } }
