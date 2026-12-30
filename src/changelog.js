@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.449", date: "2026-12-29", title: "Hometown: swinging a sword no longer freezes the game", items: [
+        "Fixed the game freezing the moment you swung an axe, a pickaxe or a sword",
+        "If one part of the game ever breaks again, everything else keeps running",
+    ] },
     { version: "2026.12.448", date: "2026-12-29", title: "Hometown: the icons are back", items: [
         "Fixed the broken pictures all over the menus, the backpack and the staff pages, and the patterns behind profiles",
     ] },

@@ -22,3 +22,8 @@ test("the site hands out every picture and sound in the game's folders", async (
     for (const d of readdirSync(root, { withFileTypes: true })) if (d.isDirectory()) for (const f of readdirSync(new URL(`${d.name}/`, root))) if (/\.(webp|mp3)$/.test(f) && !FILES[`/town/${d.name}/${f}`]) missing.push(`${d.name}/${f}`);
     assert.deepEqual(missing, []);
 });
+test("nothing in the game writes over one of its own parts", () => {
+    const made = new Map(), wrote = [], dir = new URL("../public/town/", import.meta.url);
+    for (const f of readdirSync(dir).filter(q => q.endsWith(".js"))) for (const m of read(`public/town/${f}`).matchAll(/\bX\.([A-Za-z_]+) = (make[A-Z]\w*\()?/g)) { if (m[2]) made.set(m[1], f); else wrote.push([m[1], f]); }
+    assert.ok(made.size > 10); assert.deepEqual(wrote.filter(([k]) => made.has(k)), []);
+});
