@@ -170,7 +170,7 @@ import { createStreamifyRoutes } from "./streamifyroutes.js";
 
 const PUBLIC_DIR = fileURLToPath(new URL("../../public/", import.meta.url));
 const SEO_SRC = fileURLToPath(new URL("../seopages.js", import.meta.url));
-const FILES = {
+export const FILES = {
     "/": ["index.html", "text/html; charset=utf-8"],
     "/app.js": ["app.js", "text/javascript; charset=utf-8"],
     "/theme.js": ["theme.js", "text/javascript; charset=utf-8"],
@@ -497,12 +497,9 @@ const FILES = {
 // Hometown: every script and style in its folder, and the baked island (kept compressed, sent as it is)
 for (const f of readdirSync(join(PUBLIC_DIR, "town"))) if (/^[a-z]+\.(js|css|html)$/.test(f)) FILES[`/town/${f}`] = [`town/${f}`, f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".css") ? "text/css; charset=utf-8" : "text/html; charset=utf-8"];
 for (const f of readdirSync(join(PUBLIC_DIR, "ads"))) FILES[`/ads/${f}`] = [`ads/${f}`, f.endsWith(".js") ? "text/javascript; charset=utf-8" : f.endsWith(".css") ? "text/css; charset=utf-8" : "image/webp"];
-for (const f of readdirSync(join(PUBLIC_DIR, "town/load"))) FILES[`/town/load/${f}`] = [`town/load/${f}`, "image/webp"];
-for (const f of readdirSync(join(PUBLIC_DIR, "town/dirt"))) FILES[`/town/dirt/${f}`] = [`town/dirt/${f}`, "image/webp"];
-for (const f of readdirSync(join(PUBLIC_DIR, "town/sky"))) FILES[`/town/sky/${f}`] = [`town/sky/${f}`, "image/webp"];
-for (const f of readdirSync(join(PUBLIC_DIR, "town/chars"))) FILES[`/town/chars/${f}`] = [`town/chars/${f}`, "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/sfx"))) FILES[`/town/sfx/${f}`] = [`town/sfx/${f}`, "audio/mpeg"];
-for (const f of readdirSync(join(PUBLIC_DIR, "town/shop"))) FILES[`/town/shop/${f}`] = [`town/shop/${f}`, "image/webp"];
+// every folder of pictures in there, so a new one can't be forgotten
+for (const d of readdirSync(join(PUBLIC_DIR, "town"), { withFileTypes: true })) if (d.isDirectory()) for (const f of readdirSync(join(PUBLIC_DIR, "town", d.name))) if (/\.webp$/.test(f)) FILES[`/town/${d.name}/${f}`] = [`town/${d.name}/${f}`, "image/webp"];
 for (const f of readdirSync(join(PUBLIC_DIR, "town/world"))) if (f.endsWith(".json")) FILES[`/town/world/${f}`] = [`town/world/${f}`, "application/json; charset=utf-8"];
 FILES["/studio/fabric.min.js"] = ["studio/fabric.min.js", "text/javascript; charset=utf-8"];
 FILES["/studio/fonts.css"] = ["studio/fonts.css", "text/css; charset=utf-8"];

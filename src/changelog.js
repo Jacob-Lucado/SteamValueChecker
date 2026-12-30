@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.448", date: "2026-12-29", title: "Hometown: the icons are back", items: [
+        "Fixed the broken pictures all over the menus, the backpack and the staff pages, and the patterns behind profiles",
+    ] },
     { version: "2026.12.447", date: "2026-12-29", title: "Hometown: a planet made of cake", items: [
         "**Crumb is a new planet, and you beat it by eating it.** It looks like a quiet little town until you bite something. The houses, the cars, the trees, the cows, the town hall and the ground are all cake, with layers all the way through",
         "**Every bite is a real bite.** It comes out where you took it, and you can tunnel right through a house. Fourteen flavors, and it counts your calories",

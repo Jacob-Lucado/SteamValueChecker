@@ -17,3 +17,8 @@ test("no game file has a name that ad blockers stop", async () => {
     for (const d of ["town", "activity"]) for (const f of readdirSync(new URL(`../public/${d}/`, import.meta.url))) if (/\.(js|css)$/.test(f) && /beacon|track|analytic|advert|banner|sponsor|pixel|metric|telemetry|affiliate|popup|(^|[-_.])ads?[-_.]/i.test(f)) bad.push(`${d}/${f}`);
     assert.deepEqual(bad, []);
 });
+test("the site hands out every picture and sound in the game's folders", async () => {
+    const { FILES } = await import("../src/dashboard/server.js"), root = new URL("../public/town/", import.meta.url), missing = [];
+    for (const d of readdirSync(root, { withFileTypes: true })) if (d.isDirectory()) for (const f of readdirSync(new URL(`${d.name}/`, root))) if (/\.(webp|mp3)$/.test(f) && !FILES[`/town/${d.name}/${f}`]) missing.push(`${d.name}/${f}`);
+    assert.deepEqual(missing, []);
+});
