@@ -1,5 +1,6 @@
 // Which look the island wears, and when. The server and the browser both read this.
-const Z = "America/New_York", D = n => new Intl.DateTimeFormat("en-US", { timeZone: Z, month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(new Date(n)).reduce((o, p) => ({ ...o, [p.type]: Number(p.value) }), {});
+const Z = "America/New_York", clock = new Intl.DateTimeFormat("en-US", { timeZone: Z, month: "numeric", day: "numeric", year: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" });
+let readAt = -1, read = null; /* this gets asked many times a frame, so the answer keeps for the second it's good for */ const D = n => { const s = Math.floor(n / 1000); if (s !== readAt) { read = clock.formatToParts(new Date(n)).reduce((o, p) => ({ ...o, [p.type]: Number(p.value) }), {}); readAt = s; } return read; };
 /** id: [name, first day, last day] as month * 100 + day, or no days for the ones only staff can pick. */
 export const THEMES = {
   newyear: ["New Year's", 1226, 106], love: ["Valentine's", 207, 215], spring: ["Spring", 315, 430], summer: ["Summer", 601, 831], stars: ["Fourth of July", 701, 705], spooky: ["Halloween", 1008, 1101], harvest: ["Harvest", 1102, 1130], winter: ["Christmas", 1201, 1225],

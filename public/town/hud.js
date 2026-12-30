@@ -25,7 +25,7 @@ export function makeHud(X) {
     const mid = innerWidth / 2, box = (el, side) => { let e = side > 0 ? innerWidth : 0; for (const k of el?.classList.contains("away") ? [] : el?.children ?? []) { const r = k.getBoundingClientRect(); if (r.width && r.top < 74) e = side > 0 ? Math.min(e, r.left) : Math.max(e, r.right); } return e; };
     const z = (canvas.getBoundingClientRect().width / (canvas.offsetWidth || 1)) || 1, room = Math.min(box(R, 1) - mid, mid - box(L, -1)) - 14, own = room < 120; c.width = `${Math.round((own ? Math.min(420, innerWidth * 0.46) : Math.min(620 * z, innerWidth * (innerHeight <= 470 ? 0.3 : 0.44), room * 2)) / z)}px`; hud.classList.toggle("lowc", own); c.top = own ? `${Math.round((R?.getBoundingClientRect().bottom ?? 60) / z + 4)}px` : "";
   }
-  function size() { const w = canvas.clientWidth; if (w !== w0) { w0 = w; W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(62 * dpr); } }
+  let look_ = 0; function size() { if (W && look_-- > 0) return; look_ = 30; const w = canvas.clientWidth; if (w !== w0) { w0 = w; W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(62 * dpr); } }
   function compass(yaw) {
     size(); if (!W) return; const h = heading(yaw), k = W / SPAN; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, 62); g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
     const fade = x => Math.min(1, Math.max(0, (W / 2 - Math.abs(x - W / 2)) / (W * 0.16))), say = (t, x, y, c, f) => { g.font = f; g.lineWidth = 4; g.strokeStyle = "rgba(8,14,38,.82)"; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y); };

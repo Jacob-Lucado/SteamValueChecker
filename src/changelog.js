@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.451", date: "2026-12-29", title: "Hometown: more frames a second, and a chat key that works", items: [
+        "**It runs faster on every graphics card.** The game was working out a background blur on every frame that nobody could see",
+        "The frame limit now gives you the number you picked. A limit of 120 on a 165 Hz screen was only ever showing 82",
+        "Press / to chat, and the box says so now. T still works too, and it doesn't leave a stray t in your message anymore",
+    ] },
     { version: "2026.12.450", date: "2026-12-29", title: "Hometown: sharp again, and planets worth exploring", items: [
         "**The picture is sharp again.** The game was quietly turning its own resolution down after a slow moment and never turning it back up. Now it goes back up, and Ultra and Best never drop far enough to look soft",
         "Took out the color fringing around edges and the blur on things in the distance, and fixed the stripe and the smearing in sunset skies",
