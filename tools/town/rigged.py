@@ -166,7 +166,7 @@ for m in J["materials"]:
     for n, t, size in (("tc", pb.get("baseColorTexture"), SIZE), ("tn", m.get("normalTexture"), SIZE), ("tr", pb.get("metallicRoughnessTexture"), SIZE // 2), ("te", m.get("emissiveTexture"), SIZE // 2)):
         if not t: continue
         im = J["textures"][t["index"]]["source"]
-        if (im, size) not in done: v = J["bufferViews"][J["images"][im]["bufferView"]]; pic = Image.open(io.BytesIO(B[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).convert("RGBA" if n == "tc" and "cut" in e else "RGB"); pic.thumbnail((size, size), Image.LANCZOS); pic = bleed(pic, len(mats_), "cut" in e); o = io.BytesIO(); pic.save(o, "WEBP", quality=90, lossless=max(pic.size) <= 128); done[(im, size)] = put(o.getvalue())
+        if (im, size) not in done: v = J["bufferViews"][J["images"][im]["bufferView"]]; pic = Image.open(io.BytesIO(B[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).convert("RGBA" if n == "tc" and "cut" in e else "RGB"); pic.thumbnail((size, size), Image.LANCZOS); pic = pic.convert("RGB").resize((256, 256), Image.NEAREST) if os.environ.get("FLAT") else bleed(pic, len(mats_), "cut" in e); o = io.BytesIO(); pic.save(o, "WEBP", quality=90, lossless=max(pic.size) <= 128); done[(im, size)] = put(o.getvalue())
         e[n] = done[(im, size)]
     mats_.append(e)
 f = Q.reshape(len(Q), -1).astype(np.int32); f = np.diff(np.vstack([np.zeros((1, f.shape[1]), np.int32), f]), axis=0).astype(np.int16)

@@ -22,13 +22,14 @@ export function makeAirs({ me, view, flip, X }) {
   return function tick(dt, { air = false, fighting = false, indoors = false } = {}) {
     const P = me.dim > 2 && me.dim < 100 ? byDim(me.dim) : null, far = P ? AIRS.includes(P.id) ? P.id : { scorch: "cinder", atoll: "deep" }[P.biome] ?? P.biome : null; for (const k of AIRS) { const n = `air_${k}`; if (k === far && !X.hush?.mode) { gone.set(k, 9); const wet = P.sea !== undefined && me.y < P.sea - 1.1; sound.bed(n, (indoors ? 0.35 : 1) * (wet ? 0.3 : 1)); } else if (gone.has(k)) { const s = gone.get(k) - dt; sound.bed(n, 0); if (s < 0) { gone.delete(k); sound.drop(n); } else gone.set(k, s); } }
     if (P) { const O = OVER[P.wild ? P.biome : P.id] ?? {}, wet = P.sea !== undefined && me.y < P.sea - 1.1, storm = P.storm ?? 0; sound.space(indoors ? "in" : "out"); for (const n of HOME) sound.bed(n, (O[n] ?? 0) * (wet ? 0.1 : indoors ? 0.35 : 1) + (n === "gale" ? storm * 0.8 : 0)); sound.bed("under", wet ? 1 : 0); return; }
-    const m = view.mood, deep = m.deep > 0.5, wet = me.mode === "swim" && me.y < -1.1, out = deep || wet ? 0 : 1, roof = indoors ? 0.35 : 1, day = 1 - m.night, high = me.y - max(0, height(me.x, me.z)), odd = flip.on;
+    if (me.dim >= 100) { sound.space("out"); for (const n of HOME) sound.bed(n, 0); sound.bed("under", 0); return; } // no air, no weather. Just the hum of space, and the ship
+    const m = view.mood, deep = m.deep > 0.5, wet = me.mode === "swim" && me.y < -1.1, thin = 1 - min(1, max(0, (me.y - 380) / 320)), out = deep || wet ? 0 : thin, roof = indoors ? 0.35 : 1, day = 1 - m.night, high = me.y - max(0, height(me.x, me.z)), odd = flip.on;
     sound.space(deep ? "cave" : indoors ? "in" : hypot(me.x - ARENA.x, me.z - ARENA.z) < 46 ? "big" : "out");
     const [sea, sx, sz] = high < 45 ? shore() : [0, 0, 0], yaw = me.yaw ?? 0, pan = sea ? max(-0.6, min(0.6, (sx * cos(yaw) - sz * sin(yaw)) / 4)) : 0;
     sound.bed("sea", sea * out * roof * max(0, 1 - high / 45), null, pan); sound.bed("under", wet ? 1 : 0); sound.bed("cave", deep ? 1 : 0); sound.bed("other", odd ? 0.9 : 0);
     const wild = kindAt(me.x, me.z, 0) < 0.5 && me.y > 1.5 && height(me.x, me.z) > 1.5 ? 1 : 0.25, cold = kindAt(me.x, me.z, 2) > 0.5;
     sound.bed("birds", odd || cold ? 0 : day * out * roof * wild * (1 - m.rain * 0.9) * max(0, 1 - high / 60)); sound.bed("crickets", odd || cold ? 0 : m.night * out * roof * wild * (1 - m.rain) * max(0, 1 - high / 40)); sound.bed("leaves", out * roof * wild * 0.9);
-    sound.bed("wind", out * roof * (cold ? 0.55 : 0.16)); sound.bed("gale", max((X.gale ?? 0) * 0.9, out * (air ? 0.8 : min(0.55, max(0, me.y - 40) / 70)))); sound.bed("rain", m.rain * (deep || wet ? 0.05 : indoors ? 0.5 : 1));
+    sound.bed("wind", out * roof * (cold ? 0.55 : 0.16)); sound.bed("gale", thin * max((X.gale ?? 0) * 0.9, out * (air ? 0.8 : min(0.55, max(0, me.y - 40) / 70)))); sound.bed("rain", m.rain * (deep || wet ? 0.05 : indoors ? 0.5 : 1));
     if (plaza) sound.bed("town", out * roof * max(0, 1 - hypot(me.x - plaza.x, me.z - plaza.z) / 130) * (odd ? 0 : 1));
     const near = sound.around(spots.filter(s => (s[0] === "fire") || !deep)); for (const n of SPOT) sound.bed(n, (near[n]?.[0] ?? 0) * (wet ? 0.2 : 1), null, near[n]?.[1] ?? 0);
     sound.bed("crowd", fighting ? max(0, 1 - hypot(me.x - ARENA.x, me.z - ARENA.z) / 90) : 0);

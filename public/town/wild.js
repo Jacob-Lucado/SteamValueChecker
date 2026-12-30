@@ -1,5 +1,6 @@
 // The wildlings: who they are, where they live, what they're good at, and the sums behind catching and raising them.
 // The server and the browser both read this.
+import { KIN } from "./planetkin.js";
 export const ELS = { leaf: ["Leaf", "#5fc443"], fire: ["Fire", "#ff7a2e"], water: ["Water", "#3f9cf0"], spark: ["Spark", "#ffcf1f"], frost: ["Frost", "#7fd4ff"], stone: ["Stone", "#a08a78"], wind: ["Wind", "#58c8c0"], shade: ["Shade", "#8a5cf0"] };
 const STRONG = { leaf: ["water", "stone"], fire: ["leaf", "frost"], water: ["fire", "stone"], spark: ["water", "wind"], frost: ["leaf", "wind"], stone: ["spark", "fire"], wind: ["leaf", "shade"], shade: ["spark", "frost"] };
 /** How well one kind does against another. */
@@ -43,6 +44,8 @@ export const WILDS = {
   emberdrake: W("Emberdrake", "fire", 360, 32, 6.5, "angry", 0.14, "#e0452e", "#3f7ae8", { legs: ["w_drakeleg", 0.28, 0.76, -0.12, 0.6], wing: ["w_drakewing", 0.24, 1.24, 0.05], tall: 2.4, wide: 1, big: true, ride: 22, fly: true, rare: true, jobs: { heat: 4 }, move: "Dragonfire", say: "There's only one. It has been asleep under Ember Isle for longer than the island's been called that." }),
   solstag: W("Solstag", "spark", 320, 30, 9, "calm", 0.15, "#f0a83a", "#c8d8ff", { legs: ["w_stagleg", 0.18, 1.02, -0.26, 0.5], tall: 2.6, wide: 0.8, big: true, ride: 15, rare: true, jobs: { gems: 3, pick: 3 }, move: "Sunrise", say: "There's one on the island at a time. If you see it, don't blink." })
 };
+/** And the ones from other planets. home: which one. */
+for (const [k, home, name, el, hp, dmg, speed, temper, catchy, color, shiny, tall, wide, jobs, move, say, fly, big, ride] of KIN) WILDS[k] = W(name, el, hp, dmg, speed, temper, catchy, color, shiny, { way: "real", rig: k, tall, wide, jobs, move, say, home, ...(fly ? { up: 1 } : {}), ...(big ? { big: true } : {}), ...(ride ? { ride } : {}) });
 export const mobId = k => `w_${k}`, isWild = k => k?.startsWith?.("w_") && Object.hasOwn(WILDS, k.slice(2)), kindOf = k => k.slice(2);
 
 /** Where they live: [kind, how many, x, z, how far they roam, levels from, to, height or null]. */
@@ -79,6 +82,7 @@ export const fullOf = q => Math.round(hpOf(q.k, q.lv) * (has(q, "tough") ? 1.15 
 export const RARITY = { common: ["Common", "#8a96a8"], uncommon: ["Uncommon", "#2fae5a"], rare: ["Rare", "#2f8af0"], epic: ["Epic", "#a24df0"], legendary: ["Legendary", "#f0960a"] };
 const RARE = { common: "sproutle puddlepup gustling bramblecub clampet paddlestar crow", uncommon: "emberkit voltoad snowbun pebblor thornboar fizzbee redfox", rare: "glimmoth finnick quillow hootle lanternix magmole", epic: "mossback elk ashwolf grizzly duskfang frostmane cloudray", legendary: "solstag emberdrake" };
 for (const [r, L] of Object.entries(RARE)) for (const k of L.split(" ")) WILDS[k].rarity = r;
+for (const [k, , , , , , , , , , , , , , , , , big, ride] of KIN) WILDS[k].rarity = ride >= 18 ? "legendary" : big ? "epic" : WILDS[k].catchy < 0.8 ? "rare" : "uncommon";
 const pc = (n, top = 999) => q => `${Math.min(top, Math.round(n * powered(q)))}%`;
 /** The skill each kind has, which works while it's out with you or you're riding it. n(q): the number to show. */
 export const GIFTS = {
@@ -92,6 +96,9 @@ export const GIFTS = {
   bramblecub: ["Berry picker", "berries", "% chance of twice the berries", pc(60)], finnick: ["Strong swimmer", "swim", "% faster in the water", pc(25)], fizzbee: ["Quick wings", "run", "% faster on your feet", pc(6)], quillow: ["Crystal sense", "gems", "% chance of a crystal when you mine or dig deep", pc(7)],
   hootle: ["Lookout", "watch", " meters away, it spots nests, alphas and rare colors", q => String(Math.round(130 * powered(q)))], lanternix: ["Lantern light", "light", " meters of light around you, underground and at night", q => String(Math.round(14 * powered(q)))], frostmane: ["Cold stare", "cold", "% chance that whatever hits you freezes up", pc(20)], emberdrake: ["Inner fire", "fire", "% harder hits from you, and it lights the way", pc(16)]
 };
+/** The ones from other planets are good at what the ones like them are good at, and the big ones are better at the bigger things. */
+const LIKE_ = { leaf: ["bramblecub", "mossback"], fire: ["emberkit", "magmole"], water: ["finnick", "clampet"], spark: ["fizzbee", "solstag"], frost: ["snowbun", "elk"], stone: ["pebblor", "thornboar"], wind: ["gustling", "redfox"], shade: ["lanternix", "duskfang"] };
+for (const q of KIN) GIFTS[q[0]] = GIFTS[LIKE_[q[3]][q[17] ? 1 : 0]];
 /** How strong its skill is: 1 to begin with, twice that at five stars. */
 export const powered = q => 1 + (q.u ?? 0) * 0.2;
 export const giftText = q => { const [, , t, n] = GIFTS[q.k], v = n(q); return t.startsWith("%") ? v + t.slice(1) : v + t; };

@@ -7,10 +7,11 @@ import { SHAPES, worldMat } from "./worldart.js";
 import { shipModel } from "./starart.js";
 import { Rig, RIGS } from "./rigged.js";
 const got = new Map(), ready = new Map(), boxes = new Map(), paints = new Map(); let plant = null;
+/* a few go by another name where they're drawn */ const OLD_ = { waylantern: "lantern", ember: "emberthorn", thorn: "emberthorn", bulbbloom: "bulb" };
 /** [[paint, shape], ...] for one of them, once it's here. Creatures and ships have none: they're whole models. */
 export function parts(k) {
   if (got.has(k)) return got.get(k); const a = assetOf(k); let p; if (!a || a.kind === "live" || a.kind === "ship") p = Promise.resolve(null);
-  else if (a.kind === "art") p = Promise.resolve([[plant ??= worldMat(), SHAPES[a.id](["#8a7a6a", "#5a4a44", "#b8a890"])]]); else p = openBox(a.pack).then(F => (F.items[a.id] ?? []).map(([m, g]) => { if (a.pack !== "wtitan" || !a.id.startsWith("tower")) return [m, g]; const n = Number(a.id.slice(5)); if (!paints.has(n)) paints.set(n, facade(m, n)); return [paints.get(n), g]; }));
+  else if (a.kind === "art") p = Promise.resolve(!(SHAPES[a.id] ?? SHAPES[OLD_[a.id]]) ? [] : [[plant ??= worldMat(), (SHAPES[a.id] ?? SHAPES[OLD_[a.id]])(["#8a7a6a", "#5a4a44", "#b8a890"])]]); else p = openBox(a.pack).then(F => (F.items[a.id] ?? []).map(([m, g]) => { if (a.pack !== "wtitan" || !a.id.startsWith("tower")) return [m, g]; const n = Number(a.id.slice(5)); if (!paints.has(n)) paints.set(n, facade(m, n)); return [paints.get(n), g]; }));
   p = p.then(q => { ready.set(k, q); return q; }).catch(() => { got.delete(k); return null; }); got.set(k, p); return p;
 }
 export const partsNow = k => ready.get(k) ?? null;

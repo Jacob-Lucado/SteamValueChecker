@@ -97,7 +97,7 @@ export function makeCrumb({ scene, cam, me, X, bits, send, wrap, people, you, to
     on_(m) { if (m.t !== "cake") return false; if (!O) { if (m.all) early = []; early.push(m); } else got(m); return true; },
     /** How much quicker you get about when you're that size. */
     get speed() { return on ? 1 + (bigness() - 1) * 0.36 : 1; },
-    around(add) { if (!on || !O || st.back || lastBite) return; add(1, "Click to take a bite", eat, "heart2"); },
+    around(add) { if (!on || !O || st.back || !["foot", "swim"].includes(me.mode)) return; const q = aim(); if (q) add(0.6, q.ground ? "Take a bite of the ground" : `Take a bite of the ${q.o.name}`, eat, "food"); },
     step(dt, t) {
       const here = me.dim === CRUMB; if (here !== on) here ? enter() : leave(); if (!on) return; lens(cam); const now = real(); for (const p of people.values()) { const n = who.get(p.id ?? (p.mine ? you : null)); if (n === undefined) continue; p.fat = n; p.big = n === 6 ? LAST[2] : APPETITE[n][2]; } const self = people.get(you); if (self) spoon(self); if (!O) return; let relay = false;
       for (const o of O) {

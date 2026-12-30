@@ -249,7 +249,7 @@
     if (!deepTried) { deepTried = true; deep = VizGL.create(glEl, { quality: cfg.lite ? 0.5 : 0.85 }); }
     if (!deep || deepDead || (cfg.clear && OURS.includes(id))) return false;
     glEl.hidden = false; // it has to be on the page to know its size
-    if (deep.render(id, { cur, e, bass, beat, a: A, b: B, img: coverImg, clear: cfg.clear })) { cv.hidden = true; return true; }
+    if (deep.render(id, { cur, e, bass, beat, a: A, b: B, img: coverImg, clear: cfg.clear, title: tEl.textContent, drop: performance.now() - dropAt < 200 && dropAt > 0 })) { cv.hidden = true; return true; }
     if (!OURS.includes(id)) deepDead = true; glEl.hidden = true; return false;
   }
   const OURS = VizGL.WORLDS.map(w => w[0]), pool = () => (cfg.mix === "ours" ? OURS : cfg.mix === "deep" ? DEEP : cfg.mix === "flat" ? SCENES : ALL);
@@ -269,9 +269,9 @@
     beat = VizKit.beat(cur) ? 1 : beat * 0.9 ** step; flash *= 0.95 ** step;
     // a drop: the whole mix gets much louder than it's been for the last few seconds
     longAvg += (e - longAvg) * 0.006 * step;
-    const dropped = cfg.drop && e > 0.32 && e > longAvg * 1.9 && now - dropAt > 12000;
-    if (dropped) { dropAt = now; flash = 1; }
-    if (cfg.cycle && (now - sceneAt > cfg.cycle * 1000 || (dropped && now - sceneAt > 8000))) { scene = nextScene(1); sceneAt = now; parts.length = 0; }
+    const dropped = e > 0.32 && e > longAvg * 1.9 && now - dropAt > 12000;
+    if (dropped) { dropAt = now; if (cfg.drop) flash = 1; }
+    if (cfg.cycle && (now - sceneAt > cfg.cycle * 1000 || (cfg.drop && dropped && now - sceneAt > 8000))) { scene = nextScene(1); sceneAt = now; parts.length = 0; }
     if (!isDeep(scene) || !drawDeep(scene, e, bass)) {
       // flat scenes move a little per picture, so a 144 Hz monitor would run them at double speed: 60 a second is the most
       if (now < due - 2) return; due = Math.max(due + 16.667, now);

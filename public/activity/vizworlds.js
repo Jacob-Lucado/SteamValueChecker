@@ -210,7 +210,7 @@ const blockparty = async renderer => {
   }, drop() { for (const m of [caps, soil, lit]) m.dispose(); gfx.destroy(); } };
 };
 
-export const BUILD = { snowchoir: gig(0), mushmosh: gig(1), cinderpit: gig(2), geodenight: gig(3), glitchclub: gig(4), deskrun: drive(0, "nib", 0, 0), rugrun: drive(1, "moss", 2, 4), shelfrun: drive(2, "quill", 1, 1), boardrun: drive(3, "bolt", 4, 6), skyway, keycity, allin, dicebox, shelf, tags, blockparty };
+export const BUILD = { snowchoir: gig(0), mushmosh: gig(1), cinderpit: gig(2), geodenight: gig(3), glitchclub: gig(4), deskrun: drive(0, "nib", 0, 0), rugrun: drive(1, "moss", 2, 4), shelfrun: drive(2, "quill", 1, 1), boardrun: drive(3, "bolt", 4, 6), skyway, keycity, allin, dicebox, shelf, tags, blockparty, ...Object.fromEntries(["ravemaw", "ravefox", "ravedragon", "raveshark", "raveeye", "ravewizard"].map((k, i) => [k, async r => (await import("./vizrave.js")).rave(i, paint)(r)])) };
 
 /** One canvas, one world at a time. `quality` is how sharp, from 0 to 1. */
 export function createWorlds(canvas, { quality = 0.85, max = 2560 } = {}) {

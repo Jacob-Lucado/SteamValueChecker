@@ -1,5 +1,6 @@
 // Flights between the island and the planets, what you bring back, and making sure nobody's left floating.
-import { cosmoAt } from "../public/town/bosses.js";
+import { cosmoFar } from "../public/town/bosses.js";
+import { ORIGIN } from "../public/town/galaxy.js";
 import { HALF, BITS, PAD, PAY, PLANETS, byDim, byId, landing, layout, shipSpot, sizeOf } from "../public/town/planets.js";
 const { hypot, floor, abs } = Math, UP_MS = 4300;
 
@@ -16,7 +17,7 @@ export function makePlanets({ suited = () => true, send, emit, flip, height, pro
     const P = byId(p.fly.to), S = person(T, p.id); p.fly = null; if (p.dead) return; flip(T, p, P ? P.dim : 0); put(T, p, P ? landing(P) : home(), P ? 0 : 1.2); if (!P) return; S.planets ??= []; if (!S.planets.includes(P.id)) { S.planets.push(P.id); T.dirty = true; addXp(T, p, 120); progress(T, p, "planets", S.planets.length, true); } send(p, view(S));
   }
   /** Somebody's shot went past the cosmonaut, or through him. He's fine. */
-  function winged(T, p) { const P = byDim(p.dim), s = p.shot, now = Date.now(); if (!P || p.dead || !s || now - s.at > 1500 || now - (p.winged ?? 0) < 1500) return; const c = cosmoAt(P, now); if (hypot(c.x - p.x, c.y - p.y, c.z - p.z) > 210) return; p.winged = now; progress(T, p, "cosmo"); emit(T, { e: "cosmo", d: p.dim, by: p.id }); }
+  function winged(T, p) { const now = Date.now(); if (p.dim !== 100 || p.dead || now - (p.winged ?? 0) < 1500) return; const c = cosmoFar(now); if (hypot(ORIGIN.x + c.x - p.x, ORIGIN.y + c.y - p.y, ORIGIN.z + c.z - p.z) > 1000) return; p.winged = now; progress(T, p, "cosmo"); emit(T, { e: "cosmo", d: p.dim, by: p.id }); }
   return {
     put, view, spawn: d => landing(byDim(d)), isPlanet: d => Boolean(byDim(d)), home,
     act(T, p, d) {

@@ -22,6 +22,8 @@ export class WildRig {
     const d = this.d = WILDS[k], m = this.mat = stuff({ solo: true }); this.k = k; m.userData.u.uPaint.value.set(shiny ? d.shiny : d.color); this.shiny = shiny; this.root = new T.Group(); this.lean = new T.Group(); this.root.add(this.lean); const add = (id, x, y, z, s = 1) => { const o = new T.Mesh(geo(id), m); o.position.set(x, y, z); o.scale.x = s; o.castShadow = true; this.lean.add(o); return o; };
     this.body = add(`w_${k}`, 0, 0, 0); { const b = this.bodyM = stuff({ solo: true }); b.userData.u.uPaint.value.copy(m.userData.u.uPaint.value); this.body.material = b; this.lim = limber(b, this.body.geometry, d.big ? 0.8 : 1); this.look = [0, 0, 0, 0, 1]; this.vy = 0; } this.legs = d.legs ? [[-1, 0], [1, 0], [-1, 1], [1, 1]].map(([s, b]) => add(d.legs[0], s * d.legs[1], d.legs[2], d.legs[3 + b])) : []; this.wings = d.wing ? [1, -1].map(s => add(d.wing[0], s * d.wing[1], d.wing[2], d.wing[3], s)) : []; this.t = Math.random() * 9; this.go = 0;
   }
+  /** Where its body is right now, for whatever's trying to hit it. */
+  hull() { return this.rig?.hull?.() ?? null; }
   /** go: 0 standing to 1 flat out. up: winding up. bite: 0 to 1 and back through a hit. */
   update(dt, { go = 0, up = 0, bite = 0, daze = 0, air = false } = {}) {
     this.go += (go - this.go) * (1 - Math.exp(-dt * 8)); const g = this.go, d = this.d, big = d.big ? 0.62 : 1; this.t += dt * (0.7 + g * 0.6); const t = this.t, b = this.lean, way = d.way; let y = 0, sq = 1 + sin(t * 2.4) * 0.014, rx = 0, rz = daze;

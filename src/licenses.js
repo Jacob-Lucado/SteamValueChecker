@@ -88,6 +88,7 @@ export const CREDITS = [
     { name: "Mushroom Boss - game ready with animations", by: "iamjohnhult", url: "https://sketchfab.com/3d-models/mushroom-boss-game-ready-with-animations-ee611e4925e94a98baa4cfd3d89d3449", note: "The Capfather in Hometown. CC BY 4.0, made lighter." },
     { name: "Green Alien", by: "Bogdan Streletskiy", url: "https://sketchfab.com/3d-models/green-alien-9096e628a04242708126cf7b7c8008a1", note: "Some of the people at Port Meridian in Hometown. CC BY 4.0, made lighter." },
     { name: "Robot Police Unit (animated)", by: "Jungle Jim", url: "https://sketchfab.com/3d-models/robot-police-unit-animated-36bc284bf5b84a6597db8f6db053c095", note: "Riot units and port patrols in Hometown. CC BY 4.0, made lighter." },
+    { name: "Ultimate Monsters", by: "Quaternius", url: "https://quaternius.com", note: "The wildlings that live on other planets in Hometown. CC0." },
     { name: "Animated Mech Pack and Tank Pack", by: "Quaternius", url: "https://quaternius.com", note: "Lost troopers, captains and tanks on Ironfall in Hometown. CC0." },
     { name: "Animated Argentinosaurus (Free)", by: "Anees Animates", url: "https://sketchfab.com/3d-models/animated-argentinosaurus-free-e5f130a58bb04eb18520bc25f9f01576", note: "Longnecks in Hometown. CC BY 4.0, made lighter." },
     { name: "PBR Stegasaurus (Animated)", by: "Ferocious Industries", url: "https://sketchfab.com/3d-models/pbr-stegasaurus-animated-ec254ea1554941fe8a131f62db0faf3d", note: "Platebacks in Hometown. CC BY 4.0, made lighter." },

@@ -1,5 +1,5 @@
 // Everything past the four planets: your ship, jumping between stars, landing on worlds nobody's seen, and who found what first.
-import { GOODS, HULLS, ORIGIN, PAINTS, PAY, POST, REACH, RINGS, dugUp, middle, stormAt, SPACE, STARS, START, TOP, UPS, beastAt, board, far, fuel, isSpace, price, starOf, stats, system, titleOf, upCost, worldOf } from "../public/town/galaxy.js";
+import { PIES, GOODS, HULLS, ORIGIN, PAINTS, PAY, POST, REACH, RINGS, dugUp, middle, stormAt, SPACE, STARS, START, TOP, UPS, beastAt, board, far, fuel, isSpace, price, starOf, stats, system, titleOf, upCost, worldOf } from "../public/town/galaxy.js";
 import { YARDS, decode, encode, locked, worth, wrong, KIT } from "../public/town/shipkit.js";
 import { AIR, CHIPS, LINE, SUIT_COST } from "../public/town/evarules.js";
 import { alike } from "../public/town/showroom.js";
@@ -12,7 +12,7 @@ import { landWorld } from "../public/town/solid.js";
 const { min, max, sin, cos, hypot, floor, round, random, atan2, abs } = Math, r1 = n => Math.round(n * 10) / 10, clean = s => String(s ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 24), wrap = a => atan2(sin(a), cos(a));
 const UP = 3300, DOWN = 1900, JUMP = 3000, ROCK_BACK = 240_000, DUG_BACK = 600_000;
 
-export function makeCosmos({ send, emit, flip, put, home, person, progress, credits, addCredits, addXp, leaveRide, flying = () => null, takeShip = () => null, shipRoom = () => null, hurtMob = () => {}, foul, settle, strike, say: shout, rank, why = () => null, fill = () => {}, owned = () => new Set(), db = null, towns = () => [], boss = () => false }) {
+export function makeCosmos({ send, emit, flip, put, home, person, progress, credits, addCredits, addXp, leaveRide, flying = () => null, takeShip = () => null, shipRoom = () => null, hurtMob = () => {}, foul, eat = () => {}, settle, strike, say: shout, rank, why = () => null, fill = () => {}, owned = () => new Set(), db = null, towns = () => [], boss = () => false }) {
   const plots = Array.from({ length: PLOTS }, () => ({ id: null, at: 0 })), dug = new Map();
   const book = P => { const c = P.cosmos ??= { ...START, hull: "dart", own: ["dart"], paint: 0, trim: 1, up: {}, hold: {}, been: [0], sc: {}, sys: 0, n: 0 }; return c; };
   const atlas = T => { const A = T.cosmos ??= { s: {}, w: {}, l: {} }; A.o ??= {}; return A; }, load = c => Object.values(c.hold).reduce((a, n) => a + n, 0), sky = (T, s) => { T.sky_ ??= new Map(); return T.sky_.get(s) ?? T.sky_.set(s, { rocks: new Map(), pir: [], next: Date.now() + 25_000 + random() * 30_000, id: 1 }).get(s); };
@@ -28,7 +28,7 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
   const fit = (T, p) => { const s = stats(book(person(T, p.id))); p.sp ??= {}; p.sp.hull = s.hull; p.sp.sh = s.shield; return p.sp; };
 
   // ----- ships people build themselves -----
-  const got = c => ({ wr: c.wr?.length ?? 0, rings: c.bc?.length ?? 0, fd: c.fd ?? {}, mid: c.mid ? 1 : 0 }), atYard = p => { if (isSpace(p.dim)) return Boolean(p.sp?.dock); if (p.dim === PORT) return counter(p); if (p.dim) return false; const b = berth(null); return hypot(p.x - b[0], p.z - b[2]) < 26 && !p.sp?.to && !p.dead && !p.run && !p.fly; };
+  const got = c => ({ wr: c.wr?.length ?? 0, rings: c.bc?.length ?? 0, fd: c.fd ?? {}, mid: c.mid ? 1 : 0 }), atYard = p => { if (isSpace(p.dim)) return Boolean(p.sp?.dock) && starOf(p.dim) > 0; if (p.dim === PORT) return counter(p); if (p.dim) return false; const b = berth(null); return hypot(p.x - b[0], p.z - b[2]) < 26 && !p.sp?.to && !p.dead && !p.run && !p.fly; };
   /** Saves what somebody's built, and flies it if they want to. You pay for a ship worth more than any you've built before, and nothing for moving bits about. */
   function frame(T, p, d) {
     if (!atYard(p)) return say(p, "You need to be at the yard for that. It's by your ship on the island, or on any station."); const c = book(person(T, p.id)), Y = c.yard ??= [], i = floor(Number(d.i)); if (!(i >= 0 && i <= Y.length && i < YARDS)) return;
@@ -50,7 +50,7 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
   /** Outside a planet, with it behind you and the star off to one side. */
   const above = w => { if (w.star) return [[0, 150, w.radius * 1.9 + 160], 0]; const l = hypot(w.at[0], w.at[2]) || 1, d = w.radius * 1.7 + 130, u = w.at[0] / l, v = w.at[2] / l; return [[w.at[0] + v * d, w.at[1] + 50, w.at[2] - u * d], atan2(-v, u)]; };
   /** Which star's prices and jobs you're looking at: the one you're in, or the one whose station you walked in from. */
-  const market = p => (p.dim === PORT ? p.portS ?? 0 : starOf(p.dim)), counter = p => p.dim === PORT ? !p.dead && PORT_.S.some(([, u, v]) => hypot(p.x - byId("port").x - u, p.z - v) < 16) : Boolean(isSpace(p.dim) && p.sp?.dock);
+  const market = p => (p.dim === PORT ? p.portS ?? 0 : starOf(p.dim)), /* the Hot Box over the island only does food and deliveries */ hot = p => isSpace(p.dim) && !starOf(p.dim), counter = p => p.dim === PORT ? !p.dead && PORT_.S.some(([, u, v]) => hypot(p.x - byId("port").x - u, p.z - v) < 16) : Boolean(isSpace(p.dim) && p.sp?.dock);
   function launch(T, p) {
     const c = book(person(T, p.id)), P = byDim(p.dim), now = Date.now(); if (p.dead || p.fly || p.sp?.to || p.run || p.pit || p.heat || p.duel || p.shift || p.keep || p.hunt || p.wob || p.bot || p.dim && !P) return; const at = berth(P); if (hypot(p.x - at[0], p.z - at[2]) > 16) return; if (now - (p.hurt || 0) < 3000 && now - (p.storm ?? 0) > 3000) return say(p, "Not in the middle of a fight.");
     leaveRide(T, p); let s = 0, w = 0; if (P?.wild) { s = P.s; w = P.i; } else if (P) w = system(0).worlds.findIndex(q => q.id === P.id); if (P?.id === "port" && p.portS) { s = p.portS; w = -1; } p.sp ??= {}; p.sp.to = { at: now + UP, go: "up", s, w }; p.safe = max(p.safe ?? 0, now + UP + 4000); emit(T, { e: "cosup", id: p.id, d: p.dim ?? 0, h: c.hull, c: c.paint, k: c.trim });
@@ -91,6 +91,7 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
     const air = go === "in"; const W = system(s).worlds[w], P = person(T, p.id), c = book(P), A = atlas(T), now = Date.now(); if (W.id === "home") { flip(T, p, 0); if (air) { const at = [u * 0.36, SKY - 200, v * 0.36]; put(T, p, at, yaw); takeShip(T, p, paintOf(c), [...at, yaw]); return; } const [x, y, z] = berth(null); return put(T, p, [x + 7, y + 0.5, z + 3], 1.2); }
     const Q = W.wild ? worldIn(n) : byDim(W.dim); if (!Q || W.wild && Q.id !== W.id) return enter(T, p, s, ...above(W)); if (W.wild) plots[n].at = now; flip(T, p, Q.dim); const a = berth(Q), top = [Q.x + (u ?? 0), SKY - 170, v ?? 0]; put(T, p, air ? top : W.wild ? landing(Q) : [a[0], a[1] + 0.4, a[2] - 7], air ? yaw : 0); if (air) takeShip(T, p, paintOf(c), [...top, yaw]);
     if (!W.wild) { P.planets ??= []; if (!P.planets.includes(W.id)) { P.planets.push(W.id); addXp(T, p, 120); progress(T, p, "planets", P.planets.length, true); T.dirty = true; } }
+    { const j = c.job; if (j?.on === "pizza") { j.at ??= []; if (!j.at.includes(W.id)) { j.at.push(W.id); progress(T, p, "pizzarun"); say(p, j.have + 1 < j.n ? `Delivered. ${j.n - j.have - 1} more to go.` : "That's the last box."); bump(T, p, "pizza"); } } }
     if (W.wild) { const new_ = !c.sc[W.id]; if (new_) { c.sc[W.id] = []; const L = Object.keys(c.sc); if (L.length > 240) delete c.sc[L[0]]; c.worlds = (c.worlds ?? 0) + 1; addXp(T, p, 50); progress(T, p, "cosworlds", c.worlds, true); bump(T, p, "land"); } let found = false; if (!A.w[W.id]) { A.w[W.id] = [null, p.id, p.name, now]; found = true; pay(T, p, PAY.land); progress(T, p, "cosfirst"); } T.dirty = true; tell(T, p, { on: { id: W.id, n, found, sc: c.sc[W.id], beacon: Boolean(c.bc?.includes(W.id)), dug: digs(Q, now), posts: posts(T, W.id) }, known: known(T, system(s)) }); }
   }
   /** Outposts on a world, the way everybody sees them: [who, their name, which plot, when it was last emptied]. */
@@ -104,9 +105,11 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
   }
 
   // ----- on the ground -----
-  function scan(T, p, k, n) {
+  /** One of the herd, out in the open country. */
+  const scanned = (T, p, k, at) => scan(T, p, k, 0, at);
+  function scan(T, p, k, n, at_ = null) {
     const W = byDim(p.dim); if (!W?.wild || p.dead) return; const L = kinds(W), at = L.indexOf(k), c = book(person(T, p.id)), got = c.sc[W.id] ??= []; if (at < 0 || got.includes(at)) return;
-    if (k[0] === "a") { const A_ = W.fauna.find(a => a.k === k), b = beastAt(W, A_, max(0, min(A_.n - 1, n | 0)), Date.now()); if (hypot(b.x - p.x, b.z - p.z) > 46) return; } else { const q = k.slice(2); if (!layout(W).items.some(o => o[0] === q && hypot(o[1] - p.x, o[3] - p.z) < 14)) return; }
+    if (k[0] === "a") { const A_ = W.fauna.find(a => a.k === k), b = at_ ?? beastAt(W, A_, max(0, min(A_.n - 1, n | 0)), Date.now()); if (!at_ && hypot(b.x - p.x, b.z - p.z) > 46) return; } else { const q = k.slice(2); if (!layout(W).items.some(o => o[0] === q && hypot(o[1] - p.x, o[3] - p.z) < 14)) return; }
     got.push(at); c.seen = (c.seen ?? 0) + 1; const A = atlas(T), id = `${W.id}:${k}`, first = !A.l[id], full = got.length === L.length, m = stats(c).scan, gain = round((PAY.scan + (first ? PAY.first : 0)) * m + (full ? PAY.full * m : 0)); if (first) A.l[id] = [null, p.id, p.name, Date.now()]; pay(T, p, gain); addXp(T, p, full ? 150 : first ? 18 : 8); progress(T, p, "coslife", c.seen, true); bump(T, p, "scan"); if (full) progress(T, p, "cosfull");
     for (const q of T.players.values()) if (q.dim === p.dim && first) send(q, { t: "cosmos", named: ["l", id, A.l[id].slice(0, 3)] }); tell(T, p, { scanned: { k, first, gain, full, sc: got } });
   }
@@ -143,7 +146,7 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
     if (d.do === "up" && Object.hasOwn(UPS, d.k)) { const lv = c.up[d.k] ?? 0; if (lv >= TOP) return; const q = upCost(lv, why().has(T, p, "scrap")); if (credits(p.id) < q.credits || c.dust < q.dust || c.glass < q.glass) return say(p, `That takes ${q.credits} credits, ${q.dust} stardust and ${q.glass} voidglass.`); pay(T, p, -q.credits); c.dust -= q.dust; c.glass -= q.glass; c.up[d.k] = lv + 1; fit(T, p); progress(T, p, "cosups"); }
     else if (d.do === "hull" && Object.hasOwn(HULLS, d.k)) { if (!c.own.includes(d.k)) { const H = HULLS[d.k]; if (H.price === null) return say(p, "That one isn't for sale. You have to go and get it."); if (credits(p.id) < H.price) return say(p, `The ${H.name} costs ${H.price} credits.`); pay(T, p, -H.price); c.own.push(d.k); progress(T, p, "coshulls", c.own.length, true); } c.hull = d.k; if (load(c) > stats(c).hold) say(p, "You're carrying more than this one holds. Sell some before you pick anything else up."); fit(T, p); shown(T, p); }
     else if (d.do === "paint") { const i = floor(Number(d.i)); if (!(i >= 0 && i < PAINTS.length)) return; c[d.k === "trim" ? "trim" : "paint"] = i; shown(T, p); }
-    else if (d.do === "job") { const j = board(market(p), Date.now()).find(q => q.id === d.id); if (!j || c.job || c.done === j.id) return; c.done = j.id; c.job = { ...j, have: 0 }; } else if (d.do === "drop") c.job = null; else return; T.dirty = true; tell(T, p, { hull: p.sp.hull, sh: p.sp.sh, bought: d.do });
+    else if (d.do === "job") { const j = board(market(p), Date.now()).find(q => q.id === d.id); if (!j || c.job || c.done === j.id) return; c.done = j.id; c.job = { ...j, have: 0, ...(j.on === "pizza" ? { at: [] } : {}) }; } else if (d.do === "drop") c.job = null; else return; T.dirty = true; tell(T, p, { hull: p.sp.hull, sh: p.sp.sh, bought: d.do });
   }
   function rename(T, p, d) {
     const A = atlas(T), L = A[d.w], id = String(d.id), q = ["s", "w", "l"].includes(d.w) && Object.hasOwn(L, id) ? L[id] : null; if (!q || q[1] !== p.id) return say(p, "Only whoever found it first gets to name it."); const text = clean(d.text); if (text && (text.length < 2 || foul(text))) return say(p, "Try a different name."); q[0] = text || null; T.dirty = true; progress(T, p, "cosnamed"); for (const o of T.players.values()) if ((o.dim ?? 0) >= FAR) send(o, { t: "cosmos", named: [d.w, id, q.slice(0, 3)] }); say(p, text ? `It's called ${text} now.` : "It has its old name back.");
@@ -191,6 +194,7 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
     let s = null; for (let i = 0; i < STARS && s === null; i++) if ((atlas(T).s[i]?.[0] ?? titleOf(i)).toLowerCase().startsWith(q)) s = i; if (s === null || !q) { say(p, "Which star? Any name on the star map works, like /star the middle."); return true; } if (p.dead || p.run || p.pit || p.dim === 2) return true; leaveRide(T, p); enter(T, p, s, system(s).door, system(s).face); return true;
   }
   return {
+    scanned,
     /** Hands over stardust or voidglass, melts some of what's in the hold, and the other favors the planets do you. */
     gain(T, p, { dust = 0, glass = 0 }) { const c = book(person(T, p.id)); c.dust += dust; c.glass += glass; T.dirty = true; tell(T, p, { got: { dust, glass } }); }, melt(T, p, g, n) { const c = book(person(T, p.id)); if ((c.hold[g] ?? 0) < n) return 0; c.hold[g] -= n; if (!c.hold[g]) delete c.hold[g]; T.dirty = true; return n; }, free(T, p) { book(person(T, p.id)).free = 1; T.dirty = true; tell(T, p); }, wrecks: (T, p) => book(person(T, p.id)).wr ?? [], double(T, p, win) { const c = book(person(T, p.id)); c.dust = win ? min(9999, c.dust * 2) : floor(c.dust / 2); T.dirty = true; tell(T, p); },
     /** Sends pirates after somebody. With nobody named, says how many are still out there. */
@@ -215,9 +219,10 @@ export function makeCosmos({ send, emit, flip, put, home, person, progress, cred
         case "map": { const A = atlas(T); return send(p, { t: "cosmos", chart: Object.entries(A.s).map(([s, q]) => [Number(s), q[0], q[2]]), folk: [...T.players.values()].filter(q => q !== p && !q.bot && !q.hid && (isSpace(q.dim) || byDim(q.dim)?.wild)).map(q => [isSpace(q.dim) ? starOf(q.dim) : byDim(q.dim).s, q.name]), top: ranking(A) }); }
         case "land": return out && land(T, p, floor(Number(d.i))); case "jump": return out && jump(T, p, d.to); case "zap": return out && all(T, starOf(p.dim), { t: "cosmos", zap: p.id });
         case "dock": { const st = out && system(starOf(p.dim)).station; if (!st || p.sp.to || p.sp.dock || hypot(p.x - ORIGIN.x - st.at[0], p.y - ORIGIN.y - st.at[1], p.z - st.at[2]) > 330) return; if (now - (p.sp.hit ?? 0) < 3000) return say(p, "They won't open the doors while you're being shot at."); p.sp.dock = true; fit(T, p); progress(T, p, "cosdock"); shown(T, p); return tell(T, p, { docked: 1, hull: p.sp.hull, sh: p.sp.sh }); }
-        case "inside": { if (!out || !p.sp.dock) return; const s = starOf(p.dim), W = byId("port"); p.sp.dock = false; shown(T, p); p.portS = s; flip(T, p, PORT); put(T, p, [W.x + 4, planetHeight(W.x + 4, 108) + 0.4, 108], 0); return send(p, { t: "cosmos", docked: 0, port: s }); }
+        case "pie": { const q = Object.hasOwn(PIES, String(d.k)) ? PIES[d.k] : null; if (!q || !out || !p.sp.dock || starOf(p.dim) || now - (p.pieAt ?? 0) < 800) return; if (credits(p.id) < q[2]) return say(p, `That's ${q[2]} credits, and you're a bit short.`); p.pieAt = now; pay(T, p, -q[2]); eat(T, p, q); progress(T, p, "pies"); return; }
+        case "inside": { if (!out || !p.sp.dock || !starOf(p.dim)) return; const s = starOf(p.dim), W = byId("port"); p.sp.dock = false; shown(T, p); p.portS = s; flip(T, p, PORT); put(T, p, [W.x + 4, planetHeight(W.x + 4, 108) + 0.4, 108], 0); return send(p, { t: "cosmos", docked: 0, port: s }); }
         case "undock": if (out && p.sp.dock) { p.sp.dock = false; shown(T, p); send(p, { t: "cosmos", docked: 0 }); } return;
-        case "sell": case "buy": return counter(p) ? trade(T, p, d) : null; default: return counter(p) ? shop(T, p, d) : null;
+        case "sell": case "buy": return counter(p) && !hot(p) ? trade(T, p, d) : null; default: return counter(p) && (!hot(p) || ["job", "drop"].includes(d.do)) ? shop(T, p, d) : null;
       }
     },
     tick(T, now) {

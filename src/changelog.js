@@ -1,5 +1,18 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.450", date: "2026-12-29", title: "Hometown: sharp again, and planets worth exploring", items: [
+        "**The picture is sharp again.** The game was quietly turning its own resolution down after a slow moment and never turning it back up. Now it goes back up, and Ultra and Best never drop far enough to look soft",
+        "Took out the color fringing around edges and the blur on things in the distance, and fixed the stripe and the smearing in sunset skies",
+        "**Bigger planets are full now.** Every one has ruins, camps and places to find, thicker plants, three kinds of animals to study, and its own wildlings to catch. Clear a camp or find them all and you get paid",
+        "**Every planet has its own map.** Open the map while you're there",
+        "**Leviathan is deep, dark and huge.** The sea goes down much further, everything in it is far bigger, and it all stays in the water. You get a bigger air tank there",
+        "**You can hit what you're aiming at.** Every creature's hitbox now follows its body, sandworms included",
+        "The Shifts has more sandworms, and new things living with them: sidewinders, sand crabs, skitters and vultures",
+        "Press E to take a bite on Crumb. Hush is easier to see in. The sunsuit has been redone",
+        "No more wind in space, just the quiet and your ship. The Winged Cosmonaut stays far out in space where he belongs",
+        "The station by the home star is now the Hot Box, a pizza place with its own menu and deliveries to fly. Port Meridian is the only port",
+        "Smaller, simpler prompts for landing and taking off, the sky fades into space on the way up, and the missing pictures are all there",
+    ] },
     { version: "2026.12.449", date: "2026-12-29", title: "Hometown: swinging a sword no longer freezes the game", items: [
         "Fixed the game freezing the moment you swung an axe, a pickaxe or a sword",
         "If one part of the game ever breaks again, everything else keeps running",

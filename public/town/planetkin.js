@@ -1,0 +1,43 @@
+// The wildlings that only live on other planets, two to each. Their shapes and moves are from the Ultimate Monsters pack by Quaternius, which is public domain (CC0).
+/** [key, planet, name, element, health, bite, speed, temper, how easy to catch, color, shiny color, how tall, how wide, jobs, move, what the book says, flies, big, level you can ride it at] */
+export const KIN = [
+  ["lunabun", "pebble", "Lunabun", "frost", 95, 13, 5.4, "shy", 0.8, "#dfe6e2", "#ffb8d8", 1.5, 0.6, { herbs: 2 }, "Carrot swing", "Grew that carrot itself, in moon dust. Will not say how."],
+  ["curlicue", "pebble", "Curlicue", "shade", 80, 12, 4.4, "calm", 1, "#6a2f7a", "#ffd86a", 0.95, 0.5, { gems: 2 }, "Double curl", "Nobody knows what the horns pick up. It nods along to something."],
+  ["cinderpup", "cinder", "Cinderpup", "fire", 90, 14, 5.2, "calm", 0.9, "#c8622a", "#5fb8ff", 1, 0.5, { heat: 2 }, "Hot breath", "Thinks it's a dragon. It's right, it's just early.", 1],
+  ["cinderwyrm", "cinder", "Cinderwyrm", "fire", 300, 30, 7, "angry", 0.25, "#d86a24", "#4fd0c0", 2.4, 0.9, { heat: 4 }, "Wing of embers", "What a Cinderpup is in such a hurry to be.", 1, 1, 18],
+  ["flurrball", "glimmer", "Flurrball", "frost", 100, 11, 3.6, "calm", 1, "#e8f0f4", "#ffc0a0", 0.95, 0.55, { herbs: 1, gems: 1 }, "Snowball", "Rolls downhill for fun and walks back up for more."],
+  ["bigflurr", "glimmer", "Big Flurr", "frost", 320, 28, 5, "calm", 0.28, "#eef4f8", "#ffd0e8", 2.5, 1, { wood: 3, hides: 1 }, "Bear hug", "Leaves enormous footprints and then hides behind small trees.", 0, 1, 16],
+  ["mushbutton", "spore", "Mushbutton", "leaf", 85, 10, 3.6, "calm", 1.1, "#d8b890", "#b0e8ff", 0.95, 0.5, { pick: 2 }, "Spore puff", "Stands very still when you look. You've already seen it, Mushbutton."],
+  ["sirporto", "spore", "Sir Portobello", "leaf", 280, 27, 5.2, "angry", 0.28, "#d0b088", "#ff9ad0", 2.4, 0.9, { pick: 3, wood: 2 }, "Royal thump", "Rules the forest floor. That's a mallet, not a scepter.", 0, 1, 15],
+  ["hushling", "hush", "Hushling", "shade", 100, 16, 5, "shy", 0.7, "#4a2a5a", "#f0e8ff", 1.6, 0.5, { gems: 2 }, "Boo", "It isn't one of the bad ones. It's as scared as you are.", 1],
+  ["hollowhood", "hush", "Hollowhood", "shade", 210, 25, 5.8, "angry", 0.35, "#3a2048", "#c8ffd8", 2, 0.6, { gems: 3, hides: 1 }, "Cold hands", "Walks the wards at night, checking the beds.", 1],
+  ["scrapwing", "scrap", "Scrapwing", "wind", 95, 13, 5.6, "shy", 0.9, "#8aa03a", "#ffa86a", 1, 0.5, { mine: 2 }, "Scrap dive", "Hoards bolts. Sorts them by how they taste.", 1],
+  ["junkgus", "scrap", "Junkyard Gus", "stone", 300, 30, 5, "angry", 0.28, "#8fa83a", "#e88ab0", 2.4, 0.9, { mine: 4 }, "Bent pipe", "He was here before the junk.", 0, 1, 16],
+  ["gumdrip", "sugar", "Gumdrip", "water", 90, 9, 3.6, "calm", 1.2, "#c04a80", "#6ae0c8", 0.95, 0.5, { water: 2 }, "Sticky hug", "You'll be finding bits of it on your shoes for a week."],
+  ["lollywhirl", "sugar", "Lollywhirl", "wind", 180, 20, 5.6, "calm", 0.5, "#b04ac8", "#ffd84a", 1.9, 0.6, { pick: 2, herbs: 1 }, "Sugar spin", "Goes round and round until somebody claps.", 1],
+  ["sunnycroak", "sol", "Sunny Croaker", "spark", 260, 24, 4.8, "calm", 0.35, "#e0a020", "#ff6a8a", 2.2, 1, { heat: 3 }, "Solar croak", "Sits in the flares with its eyes shut, like it's a spa day.", 0, 1, 14],
+  ["scorchard", "sol", "Scorchard", "fire", 310, 31, 6.2, "angry", 0.25, "#c02a2a", "#4a8aff", 2.5, 0.9, { heat: 4 }, "Pitchfork", "Wears the halo as a joke. Nobody's laughed yet.", 0, 1, 18],
+  ["strayby", "quar", "Strayby", "stone", 100, 14, 6, "calm", 1, "#e0a030", "#e8e8f0", 0.95, 0.5, { hides: 2 }, "Good boy", "Got left behind, and guarded the front door the whole time anyway."],
+  ["alleykit", "quar", "Alleykit", "shade", 85, 14, 6.4, "shy", 0.8, "#d88a2a", "#8a8aff", 0.95, 0.5, { gems: 1, hides: 1 }, "Nine lives", "Has used six. Isn't worried."],
+  ["pricklet", "dune", "Pricklet", "leaf", 105, 13, 3.8, "calm", 0.95, "#6a9a2f", "#ff9a6a", 1.15, 0.5, { water: 2 }, "Spike dance", "Dances where the sand's safe. Watch where it won't go."],
+  ["bigprickle", "dune", "Big Prickle", "leaf", 310, 29, 5, "angry", 0.28, "#74a034", "#e8c8ff", 2.6, 0.9, { water: 3, wood: 1 }, "Cactus clap", "The worms leave this one alone. They tried it once.", 0, 1, 16],
+  ["slatewing", "dune", "Slatewing", "stone", 150, 18, 5.8, "shy", 0.6, "#8a8058", "#6ad0ff", 1.3, 0.55, { mine: 3 }, "Rockfall", "Looks like a stone until you try to sit on it.", 1],
+  ["finlet", "deep", "Finlet", "water", 90, 11, 4.4, "shy", 1, "#1a90b0", "#ffb04a", 1.1, 0.5, { water: 2 }, "Fin slap", "Learned to walk to see what everybody was running from."],
+  ["captainfin", "deep", "Captain Fin", "water", 290, 27, 5.6, "calm", 0.3, "#1898b8", "#ff7aa8", 2.6, 0.9, { water: 4 }, "Undertow", "Went down with four ships. Swam back up from all of them.", 0, 1, 15],
+  ["rumblehorn", "titan", "Rumblehorn", "stone", 340, 32, 4.6, "angry", 0.24, "#2f6a80", "#ffc06a", 2.7, 1.1, { mine: 4, wood: 2 }, "Demolition", "Small for around here. Very sensitive about it.", 0, 1, 18],
+  ["duskbell", "titan", "Duskbell", "wind", 110, 15, 5.8, "shy", 0.8, "#5a5470", "#ffe08a", 1.4, 0.5, { herbs: 2 }, "Long echo", "Hangs under broken bridges and hums when the giants walk by.", 1],
+  ["stowaway", "port", "Stowaway", "shade", 95, 15, 6.6, "shy", 0.75, "#33333c", "#ff5a5a", 0.95, 0.5, { gems: 1, hides: 1 }, "Two swords", "Been on eleven ships. Has never bought a ticket."],
+  ["bilgeblob", "port", "Bilgeblob", "water", 120, 12, 3.4, "calm", 1, "#56704a", "#ff9ae0", 0.95, 0.6, { water: 2 }, "Slosh", "Technically it's a health violation. Everybody at the port loves it."],
+  ["hatchlet", "saur", "Hatchlet", "wind", 85, 12, 5.4, "calm", 1.05, "#3a68c0", "#ffcf5a", 1, 0.5, { herbs: 1, pick: 1 }, "Peck", "Hatched this morning. Already has enemies."],
+  ["dinkysaur", "saur", "Dinky", "stone", 300, 29, 5.6, "calm", 0.3, "#b03a70", "#6ae08a", 2.4, 0.9, { wood: 3, hides: 2 }, "Tail end", "Tells everybody it's a Longtooth. The Longtooth has heard.", 0, 1, 15],
+  ["puffgull", "aerie", "Puffgull", "wind", 90, 11, 5.6, "shy", 1, "#6a4ac0", "#ffd0a0", 1, 0.55, { herbs: 2 }, "Belly flop", "Mostly air and feathers. Lands by giving up.", 1],
+  ["stormbirb", "aerie", "Stormbirb", "spark", 280, 28, 6.8, "angry", 0.28, "#3a68c8", "#ffe04a", 2.3, 0.8, { gems: 3 }, "Thunder fist", "Every cliff up here is its cliff.", 0, 1, 17],
+  ["shrapnel", "iron", "Shrapnel", "stone", 130, 18, 4, "angry", 0.7, "#4a6238", "#ffb0b0", 1, 0.6, { mine: 3 }, "Needle burst", "Rolled through the whole war and picked up most of it."],
+  ["sergeantmaul", "iron", "Sergeant Maul", "fire", 330, 32, 5.4, "angry", 0.24, "#8fa040", "#ff8a4a", 2.6, 0.9, { mine: 2, wood: 3 }, "Dig in", "Nobody's told it the war's over. You do it.", 0, 1, 18],
+  ["threshold", "first", "Threshold", "shade", 160, 21, 5, "calm", 0.45, "#4a2f6a", "#8affe0", 1.35, 0.5, { gems: 3 }, "Open door", "The hat's older than the gates."],
+  ["eldercurl", "first", "Elder Curl", "shade", 330, 31, 5.8, "calm", 0.2, "#5a2a70", "#ffe8a0", 2.8, 0.9, { gems: 4 }, "Remember", "Remembers you. Won't say from where.", 0, 1, 20],
+  ["meringue", "crumb", "Meringue", "wind", 90, 10, 5, "calm", 1.1, "#f0ece0", "#ff9ac0", 1.05, 0.5, { pick: 2 }, "Whisk", "Light as anything. Don't squeeze."],
+  ["honeybun", "crumb", "Honeybun", "spark", 100, 13, 5.8, "calm", 0.9, "#f0b830", "#8ae0ff", 1.1, 0.5, { pick: 2, herbs: 1 }, "Sugar sting", "The filling's real honey. It would like you to stop asking.", 1]
+];
+/** Who can turn up on one planet, bigger ones less often. */
+export const kinOf = id => KIN.filter(q => q[1] === id).map(q => [q[0], Boolean(q[17])]);

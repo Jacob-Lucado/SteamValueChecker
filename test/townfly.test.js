@@ -12,8 +12,8 @@ test("the far sides of a planet meet", () => {
   for (const P of PLANETS) for (const v of [-1200, 40, 1700]) { assert.ok(Math.abs(planetHeight(P.x + HALF - 0.01, v) - planetHeight(P.x - HALF, v)) < 0.2, P.id); assert.ok(Math.abs(planetHeight(P.x + v, HALF - 0.01) - planetHeight(P.x + v, -HALF)) < 0.2, P.id); }
   const P = PLANETS[0]; assert.deepEqual(seam(P.x + HALF + 5, -HALF - 5), [P.x - HALF + 5, HALF - 5]); assert.deepEqual(shortWay(P, 3990, -10), [-10, -10]);
 });
-test("everything out there is real, spread out and on dry ground", () => {
-  for (const P of PLANETS) { const L = findsOf(P); assert.ok(L.length >= 12, P.id); for (const f of L) { assert.ok(FINDS[f.k]); assert.ok(f.y > (P.sea ?? P.lava ?? 0)); assert.ok(Math.abs(planetHeight(f.x, f.z) - f.y) < 1.5, `${P.id} ${f.i}`); } if (P.calm) assert.ok(!L.some(f => f.k === "nest")); }
+test("everything out there is real, spread out and where you can get to it", () => {
+  for (const P of PLANETS) { const L = findsOf(P); assert.ok(L.length >= 12, P.id); for (const f of L) { assert.ok(FINDS[f.k]); assert.ok(f.y > (P.deepOut ? 0 : P.sea ?? P.lava ?? 0)); assert.ok(Math.abs(planetHeight(f.x, f.z) - f.y) < 1.5, `${P.id} ${f.i}`); } if (P.calm) assert.ok(!L.some(f => f.k === "nest")); }
   for (const F of Object.values(FINDS)) for (const [k] of F.at) assert.ok(assetOf(k), k);
 });
 test("things saved before the planets grew are carried to where the same ground is now", () => {

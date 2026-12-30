@@ -10,7 +10,7 @@ import { world } from "./ground.js";
 const { sin, cos, PI, min, max, hypot, round } = Math, TAU = PI * 2;
 
 export function makeWhyPlay({ scene, me, send, wrap, toast, banner, bits, X, people, you, real }) {
-  let w = { n: {}, perk: {}, suit: {}, bites: [], gifts: {}, scrap: 0, best: null, all: false }, P = null, g = null, tick = [], hot = [], jump = null, chain = 0, song = null, egg = 0, cool = 100, buffs = new Map(), cold = false, suitOn = null; const back = new Map(), mat = worldMat();
+  let w = { n: {}, perk: {}, suit: {}, bites: [], gifts: {}, scrap: 0, best: null, all: false }, P = null, g = null, tick = [], hot = [], jump = null, chain = 0, song = null, egg = 0, cool = 100, buffs = new Map(), cold = false; const back = new Map(), mat = worldMat();
   const card = $("section", { class: "cfield why", hidden: "", "aria-label": "What this planet's for" }), live = $("div", { class: "whylive", hidden: "" }, $("b"), $("i", {}, $("u")), $("span")); wrap.append(card, live); let tuck = 0; card.onclick = () => { clearTimeout(tuck); card.classList.toggle("open"); }; const glowL = new T.PointLight("#ffc060", 0, 15, 1.4); scene.add(glowL);
   const has = k => Boolean(w.perk[k]);
   function show() {
@@ -44,7 +44,12 @@ export function makeWhyPlay({ scene, me, send, wrap, toast, banner, bits, X, peo
   }
   function strike(i) { const q = stones()[i + 1]; q.lit?.(); sound.play("chime_a", 0.8, { at: { x: q[0], y: q[1] + 2, z: q[2] }, far: 70, rate: 0.7 * 2 ** ([0, 3, 5, 7, 10][i] / 12) }); bits.burst({ x: q[0], y: q[1] + 4, z: q[2] }, [STONE_C[i], "#ffffff"], { n: 14, v: 3, up: 2, s: 0.1, hot: 3, l: 0.8 }); }
   // ----- the sunsuit -----
-  function suit(on) { if (Boolean(suitOn) === on) return; if (!on) { suitOn.removeFromParent(); suitOn = null; return; } const p = people.get(you); if (!p) return; const o = new T.Mesh(new T.SphereGeometry(0.36, 26, 18), new T.MeshPhysicalMaterial({ color: "#ffd27a", roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0.42, depthWrite: false })); suitOn = new T.Group(); const pack = new T.Mesh(build([[at(new T.BoxGeometry(0.44, 0.56, 0.22), 0, 1.12, 0.3), "#e8a83a", "#fff0c0"], [at(new T.CylinderGeometry(0.09, 0.09, 0.5, 12), -0.12, 1.2, 0.44), "#6ac8ff", "#d8f4ff", 0.6, 1.2], [at(new T.CylinderGeometry(0.09, 0.09, 0.5, 12), 0.12, 1.2, 0.44), "#6ac8ff", "#d8f4ff", 0.6, 1.2], [at(new T.TorusGeometry(0.3, 0.05, 8, 26), 0, 1.36, 0, PI / 2), "#c88a2a", "#ffe08a"]]), mat); o.position.y = 1.62; suitOn.add(o, pack); p.body.root.add(suitOn); }
+  /** The sunsuit: a real one, on everybody who's stood on the sun, and their own clothes back when they leave. */
+  const SUN_ = { suit: "astro", suitColor: "#ff8a12", suitColor2: "#fff1d6" }; let suitT = 0;
+  function suit(on, dt = 1) {
+    if (on && (suitT -= dt) > 0) return; suitT = 0.4;
+    for (const p of people.values()) { const there = on && (p.mine || p.id === you || p.dim === 40) && !p.np; if (there && (!p.sunny || p.body.look !== p.sunny)) { p.plain = p.sunny && p.body.look === p.sunny ? p.plain : p.body.look; p.sunny = { ...p.plain, ...SUN_ }; p.body.wear(p.sunny); } else if (!there && p.sunny) { const was = p.sunny; p.sunny = null; if (p.body.look === was) p.body.wear(p.plain); } }
+  }
   return {
     has, get w() { return w; }, get cold() { return cold; }, get buffs() { return buffs; },
     /** What your legs can do right now. */
@@ -74,7 +79,7 @@ export function makeWhyPlay({ scene, me, send, wrap, toast, banner, bits, X, peo
       if (P.id === "spore" && me.on && chain && !X.space.onCap?.()) { if (chain >= 3) toast(`Down after ${chain}.`); chain = 0; }
       if (egg) { const k = (egg - now) / 75_000; meter("Keep it warm", k, `${max(0, round((egg - now) / 1000))} seconds`, k < 0.3 ? "#ff5a4a" : "#ffb03a"); }
       if (song && !song.mine) { song.t -= dt; if (song.t < 0) { song.i++; if (song.i >= song.seq.length) { song.mine = true; toast("Your turn."); } else { strike(song.seq[song.i]); song.t = max(0.38, 0.72 - song.seq.length * 0.04); } } }
-      if (P.id === "sol") { suit(true); cold = COOL.some(([u, v]) => hypot(me.x - P.x - u, me.z - v) < 5); meter(cold ? "Cooling off" : "Suit", cool / 100, cold ? "That's better" : cool < 25 ? "Get under a blue roof" : `${cool}% cool left`, cold ? "#6ac8ff" : cool < 25 ? "#ff5a4a" : "#ffd84a"); }
+      if (P.id === "sol") { suit(true, dt); cold = COOL.some(([u, v]) => hypot(me.x - P.x - u, me.z - v) < 5); meter(cold ? "Cooling off" : "Suit", cool / 100, cold ? "That's better" : cool < 25 ? "Get under a blue roof" : `${cool}% cool left`, cold ? "#6ac8ff" : cool < 25 ? "#ff5a4a" : "#ffd84a"); }
     }
   };
   function play_(n) { sound.play(n, 0.8, { rate: 1.1 }); }
