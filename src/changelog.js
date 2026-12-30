@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.455", date: "2026-12-30", title: "Hometown: go inside", items: [
+        "**More than 540 houses to walk into, on almost every planet.** Cottages, log lodges, two-story town houses, taverns, glass villas, wizard's towers and castle keeps, all furnished",
+        "Everything in them works. Sleep in the beds, cook in the kitchens, sit on the sofas, watch the TV, use the computer",
+        "**There's a chest in every house.** Credits and something for your bag, once a day each",
+        "Villages are real villages now, forts have a castle in the middle, and there's somebody's old house in the dead city, the graveyard and the mushroom ring",
+    ] },
     { version: "2026.12.454", date: "2026-12-30", title: "Hometown: every planet is alive", items: [
         "**Thirty-odd real animals, spread over every planet.** Turtles, orcas, blue whales, mantas and dolphins on Leviathan. Camels, thorn lizards and snakes on The Shifts. Mammoths, polar bears and penguins on Glimmer. Threehorns, platewalkers and thunderfoots on the dinosaur planet. Elephants and rhinos that got out of the zoo. Take notes on all of them",
         "**Seventeen new leviathans,** from 60 to over 200 meters long, all over the planet and not just the middle. Some of them left the water a long time ago, and circle over your head",

@@ -4,7 +4,7 @@ import { MOBS } from "../public/town/gear.js";
 import { kinOf } from "../public/town/planetkin.js";
 import { mobId } from "../public/town/wild.js";
 import { HALF, PLANET_DENS, around_, byDim, denOf, planetHeight, shipSpot, sizeOf } from "../public/town/planets.js";
-import { LAND_PAY, PACK, PACK_IN, PACK_OUT, STUDY_PAY, grazer, herdAt, lifeOf, packAt, sitesOf } from "../public/town/outskirts.js";
+import { LAND_PAY, PACK, PACK_IN, PACK_OUT, STUDY_PAY, grazer, chestsOf, herdAt, lifeOf, packAt, sitesOf } from "../public/town/outskirts.js";
 const { hypot, floor, random, max, min } = Math, MOST = 90, REST = 5 * 60_000, EXTRA = { first: ["wisp", "flitter", "weaver"], dune: ["sandworm", "sidewinder", "sandcrab", "goldworm", "skitter", "vulture"], titan: ["rubbler", "scrapbot"] };
 
 export function makeRoam({ send, emit, person, addCredits, addXp, give, progress, spawn, cosmos = () => null }) {
@@ -40,7 +40,12 @@ export function makeRoam({ send, emit, person, addCredits, addXp, give, progress
       if (T.packRest?.size > 300) for (const [k, t] of T.packRest) if (t < now) T.packRest.delete(k);
     },
     act(T, p, d) {
-      const P = byDim(p.dim), now = Date.now(); if (!P || p.dead || d.do !== "study") return; const [i, j, n] = [d.i, d.j, d.n].map(q => floor(Number(q))); if (![i, j, n].every(q => q >= 0 && q < 40) || now - (p.studyAt ?? 0) < 700) return; p.studyAt = now; const H = herdAt(P, i, j); if (!H || n >= H.n) return; const at = grazer(P, H, n, now); if (hypot(around_(at.x - p.x), around_(at.z - p.z)) > 46) return;
+      const P = byDim(p.dim), now = Date.now(); if (!P || p.dead) return;
+      if (d.do === "open") { // a chest in somebody's house. One go each, every day
+        const S = sitesOf(P)[floor(Number(d.i))], n = floor(Number(d.n)), c = S && chestsOf(S)[n]; if (!c || now - (p.openAt ?? 0) < 500 || hypot(around_(c[0] - p.x), around_(c[2] - p.z)) > 6 || Math.abs(c[1] - p.y) > 5) return; p.openAt = now; const day = floor(now / 86_400_000), M = (T.siteChests ??= new Map()), key = p.id; let had = M.get(key); if (!had || had.day !== day) M.set(key, had = { day, k: new Set() }); const id = `${P.id}:${S.i}:${n}`; if (had.k.has(id)) return send(p, { t: "trek", at: P.id, chest: [S.i, n] }); had.k.add(id); if (M.size > 5000) M.clear();
+        const got = had.k.size <= 40 ? 15 + floor(random() * 26) : 5; pay(T, p, got); addXp(T, p, 20); give(T, p, { [["iron", "crystal", "ember", "essence", "hide"][floor(random() * 5)]]: 2 + floor(random() * 4), ...(random() < 0.3 ? { gold: 1 } : {}), ...(random() < 0.35 ? { bandage: 1 } : {}) }); return send(p, { t: "trek", at: P.id, chest: [S.i, n], pay: got });
+      }
+      if (d.do !== "study") return; const [i, j, n] = [d.i, d.j, d.n].map(q => floor(Number(q))); if (![i, j, n].every(q => q >= 0 && q < 40) || now - (p.studyAt ?? 0) < 700) return; p.studyAt = now; const H = herdAt(P, i, j); if (!H || n >= H.n) return; const at = grazer(P, H, n, now); if (hypot(around_(at.x - p.x), around_(at.z - p.z)) > 46) return;
       if (P.wild) return cosmos()?.scanned(T, p, H.A.k, at); const b = book(T, p, P), k = lifeOf(P).indexOf(H.A); if (b.k.includes(k)) return; b.k.push(k); T.dirty = true; const full = b.k.length === lifeOf(P).length, got = STUDY_PAY.one + (full ? STUDY_PAY.all : 0); pay(T, p, got); addXp(T, p, full ? 160 : 50); progress(T, p, "studied"); if (full) progress(T, p, "studyfull"); view(T, p, P, { kind: k, full, pay: got });
     }
   };
