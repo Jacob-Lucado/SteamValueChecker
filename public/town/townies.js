@@ -5,7 +5,7 @@ import * as T from "/activity/three-0.187-full.js";
 import { sound } from "./kit.js";
 import { height, I } from "./land.js";
 import { groundAt, push } from "./solid.js";
-import { Person } from "./folk.js";
+import { Person, bodySoon } from "./folk.js";
 import { footMap } from "./waypaths.js";
 import { flop, gaze } from "./flop.js";
 import { CITY } from "./undercity.js";
@@ -99,9 +99,9 @@ export function makeTownies({ scene, me, X, F, rides, people, places, phone, rea
     blast(x, y, z, r) { for (const p of bodies) if (p.b?.root.visible && !p.f) { const dx = p.x - x, dz = p.z - z, d = hypot(dx, dz, p.y - y) || 0.1; if (d < r * 1.5) { const k = 11 * (1 - d / (r * 1.7)); over(p, dx / d * k, 3 + k * 0.5, dz / d * k); } } fright(x, z, 34, 1); },
     around(add, near) { if (flip.on) return; for (const p of bodies) if (p.b?.root.visible && p.d < 4 && !p.f && !p.mood) add(near(p.x, p.y, p.z, 2.6) + 0.8, `Talk to ${p.name}`, () => { p.mood = "chat"; p.till = real() + 5200; say(p, random() < 0.4 ? SAY[p.q.id] : SAY.any); sound.play("ui_ask", 0.3); }, "chat"); },
     step(dt) {
-      const now = real(); clock += dt; for (const q of towns) { const d = hypot(me.x - q.x, me.z - q.z); if (d > q.r + 130) continue; if (!q.map) { if (clock < 3) continue; chart(q); break; } if (!q.map.ready) { q.map.scan(phone ? 350 : 900); break; } if (!q.crews) { settle(q); break; } if (q.todo) { plot(q); break; } }
+      const now = real(); clock += dt; for (const q of towns) { const d = hypot(me.x - q.x, me.z - q.z); if (d > q.r + 130) continue; if (!q.map) { if (clock < 3) continue; chart(q); break; } if (!q.map.ready) { { const t = performance.now(); do q.map.scan(40); while (!q.map.ready && performance.now() - t < 2.5); } break; } if (!q.crews) { settle(q); break; } if (q.todo) { plot(q); break; } }
       const shut = flip.on || X.nightmare?.k > 0.35 || Boolean(me.pit), deep = me.y < height(me.x, me.z) - 12, L = []; for (const p of bodies) { const w = p.f ? p : (p.b?.root.visible ? p : (() => { const a = due(p.c, now), s = p.c.L[a.i]; return a.go ? a : s; })()); p.d = hypot(w.x - me.x, w.z - me.z); if (!shut && p.d < 88 && (p.q.y !== undefined) === deep) L.push(p); else if (p.b) { p.b.root.visible = false; p.tag.style.display = "none"; p.set = false; p.f?.stop(); p.f = null; p.mood = null; } }
-      L.sort((a, b) => a.d - b.d); const cap = phone ? 8 : 26; for (let i = 0; i < L.length; i++) { const p = L[i]; if (i >= cap) { if (p.b) { p.b.root.visible = false; p.tag.style.display = "none"; p.set = false; } continue; } if (!p.b) { if (clock - madeAt < 0.22) continue; madeAt = clock; p.b = new Person(lookFor(p.k * 5 + 3)); p.tag = tag("npc", p.name); scene.add(p.b.root); } p.b.root.visible = true; for (const [x, z, r, hard] of frights) if (!p.f && hypot(p.x - x, p.z - z) < r && p.mood !== "run") { p.away = atan2(-(p.x - x), -(p.z - z)) + (random() - 0.5) * 0.9; p.mood = "run"; p.till = now + 3400 + random() * 2400; if (hard && p.d < 14 && random() < 0.3) say(p, FLED); } live(p, dt, now); place(p.tag, p.x, p.y + 2.25, p.z, 11); }
+      L.sort((a, b) => a.d - b.d); let worked = false; const cap = phone ? 8 : 26; for (let i = 0; i < L.length; i++) { const p = L[i]; if (i >= cap) { if (p.b) { p.b.root.visible = false; p.tag.style.display = "none"; p.set = false; } continue; } if (!p.b) { if (clock - madeAt < 0.22 || worked) continue; const look = p.look ??= lookFor(p.k * 5 + 3); worked = true; if (!(p.make ??= bodySoon(look))(2)) continue; madeAt = clock; p.make = null; p.b = new Person(look); p.tag = tag("npc", p.name); scene.add(p.b.root); } p.b.root.visible = true; for (const [x, z, r, hard] of frights) if (!p.f && hypot(p.x - x, p.z - z) < r && p.mood !== "run") { p.away = atan2(-(p.x - x), -(p.z - z)) + (random() - 0.5) * 0.9; p.mood = "run"; p.till = now + 3400 + random() * 2400; if (hard && p.d < 14 && random() < 0.3) say(p, FLED); } live(p, dt, now); place(p.tag, p.x, p.y + 2.25, p.z, 11); }
       frights.length = 0; for (const r of rides) { r.lx0 = r.x; r.lz0 = r.z; } void people;
     }
   };

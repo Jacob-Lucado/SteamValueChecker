@@ -30,7 +30,10 @@ let pieceW = {}, pieceK = {}; function built(P, L = null) { siteWalls(P, (c, x, 
 const near = (x, z) => (x > 1000 && wake(x), grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) ?? []);
 function* around(x, z, r) { if (x > 1000) wake(x); const seen = new Set(); for (const i of new Set([Math.floor((x - r) / CELL), Math.floor((x + r) / CELL)])) for (const j of new Set([Math.floor((z - r) / CELL), Math.floor((z + r) / CELL)])) for (const o of grid.get(i * 4096 + j) ?? []) if (!seen.has(o)) { seen.add(o); yield o; } }
 const S = () => I.homeSize; let hk = -1, hx = 0, hz = 0;
-function homeNear(x, z, r = 0.5) { for (let k = 0; k < I.homes.length; k++) { const [a, b, , side] = I.homes[k]; if (side === 1 && !odd.neg) continue; if (Math.abs(x - a) < S() / 2 + r && Math.abs(z - b) < S() / 2 + r) return k; } return -1; }
+/* Which homes reach into each 32 m square, since this gets asked hundreds of times a frame. */
+let homeCells = null, homeFor = null, homeWide = 0;
+function homesAt(x, z) { if (homeFor !== I.homes || homeWide !== S() || homeCells.n !== I.homes.length) { homeFor = I.homes; homeWide = S(); homeCells = new Map(); homeCells.n = I.homes.length; const w = S() / 2 + 4; I.homes.forEach(([a, b], k) => { for (let i = Math.floor((a - w) / 32); i <= Math.floor((a + w) / 32); i++) for (let j = Math.floor((b - w) / 32); j <= Math.floor((b + w) / 32); j++) { const c = i * 4096 + j; if (!homeCells.has(c)) homeCells.set(c, []); homeCells.get(c).push(k); } }); } return homeCells.get(Math.floor(x / 32) * 4096 + Math.floor(z / 32)); }
+function homeNear(x, z, r = 0.5) { const L = r <= 4 ? homesAt(x, z) : I.homes.keys(); if (!L) return -1; for (const k of L) { const [a, b, , side] = I.homes[k]; if (side === 1 && !odd.neg) continue; if (Math.abs(x - a) < S() / 2 + r && Math.abs(z - b) < S() / 2 + r) return k; } return -1; }
 
 /** Every box and ramp that reaches into this square. */
 export const boxesNear = (x, z, r) => [...around(x, z, r)].filter(o => o.x1 > x - r && o.x0 < x + r && o.z1 > z - r && o.z0 < z + r);

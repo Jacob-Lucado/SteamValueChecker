@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.452", date: "2026-12-29", title: "Hometown: a smoother island", items: [
+        "**The plaza doesn't stutter when you walk in anymore.** Each new face used to stop the game for a moment",
+        "Buildings and props behind you aren't drawn, and walking around no longer sends all of them to your graphics card again",
+        "Hidden things, things too small to see and shadows all take a lot less work, on the island and on every planet",
+    ] },
     { version: "2026.12.451", date: "2026-12-29", title: "Hometown: more frames a second, and a chat key that works", items: [
         "**It runs faster on every graphics card.** The game was working out a background blur on every frame that nobody could see",
         "The frame limit now gives you the number you picked. A limit of 120 on a 165 Hz screen was only ever showing 82",

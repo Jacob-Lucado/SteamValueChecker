@@ -1,5 +1,6 @@
 // The picture: loads the island, lights it for the time of day, and keeps what's near you sharp.
 import * as T from "/activity/three-0.187-full.js";
+import { makeLean } from "./lean.js";
 import { makeSmooth } from "./smooth.js";
 import { makeReal } from "./real.js";
 import { sendPictures } from "./rigged.js";
@@ -44,6 +45,7 @@ export function makeView(canvas, D, { digs = [], phone = false, now = Date.now()
   const smooth = makeSmooth(r, scene, cam), real_ = makeReal(r, cam, g.grade, smooth); sendPictures(smooth.picture);
   scene.fog = new T.Fog("#bfe2ff", 140, 1300); const sun = makeSun(scene, { color: "#ffeec8", power: 3.4, from: [90, 124, 84], size: phone ? 46 : 64, map: phone ? 1536 : 4096, near: 1, far: 420 }), hemi = new T.HemisphereLight("#bcdcff", "#7d9a5a", 0.55), lamp = new T.PointLight("#ffe6c0", 0, 15, 1.4); scene.add(hemi, lamp);
   const beams = [-0.55, 0.55].slice(phone ? 1 : 0).map(x => { const l = new T.SpotLight("#fff0cc", 0, 60, 0.46, 0.65, 1.15); l.userData.x = phone ? 0 : x; scene.add(l, l.target); return l; }), bq = new T.Vector3();
+  const lean = makeLean(r, scene, cam, sun.light);
   const land = makeTerrain(r), roads = makeRoads(), sea = makeSea(g.sky), grass = makeGrass(phone), caves = makeCaves(r); const ways = makeTunnels(); scene.add(land, roads, sea, grass, caves, ways);
   // Out in space nothing from down on the ground gets drawn: it's the same scene, thousands of meters below you, and it would hang there among the stars.
   const veiled = new Map(), doubt = new WeakSet(), mid = new T.Vector3(), oneM = new T.Matrix4(); let shroudT = 0;
@@ -106,7 +108,7 @@ export function makeView(canvas, D, { digs = [], phone = false, now = Date.now()
         if (nr > 0) { G.sat.value = satB * (1 - nr); G.con.value = mix(0.22 * o.pic.contrast, 0.5, nr); shaded = true; } else if (shaded && mk_ <= 0) { shaded = false; if (!dreaded) G.sat.value = satB; G.con.value = 0.22 * o.pic.contrast; scene.background = null; } if (opts.world && !opts.world.space && (opts.weather === "rain" || opts.snow)) { rain.visible = true; RU.a.value = 1; RU.snow.value = opts.snow ? 1 : 0; RU.t.value = t % 1000; RU.eye.value.copy(p); if (opts.snow) { scene.fog.color.lerp(new T.Color("#dfe8f4"), 0.75); scene.fog.far = min(scene.fog.far, 90); scene.fog.near = 4; } }
       }
       { const q = skies.step(dt, { pic: opts.world?.pic, hour, day: Math.floor(real / DAY_MS), wet: wetness * (1 - snowy * 0.5), moor: mood.moor ?? 0, neg: odd.neg, plain: (opts.eclipse ?? 0) + (opts.blood ?? 0) > 0 || (opts.world?.high ?? 0) > 0.3, dread: opts.dread ?? 0, night: opts.world ? opts.world.night ?? 0 : night }, odd.neg || opts.world ? g.sky.dir : byMoon && !(hour > 12 && hour < 20.9 || hour > 4.8 && hour < 9) ? world.moonD : world.sunT); if (!opts.world && q > 0 && deep < 0.9 && !sunk) { const f = q * (1 - deep) * (odd.neg || mood.moor > 0.3 ? 0.35 : 0.75); scene.fog.color.lerp(skies.hor, f); sea.userData.u.fogC.value.copy(scene.fog.color); g.grade.hzC.value.lerp(skies.hor, f * 0.6); } { const F = scene.fog.color; /* the sky meets the sea in the same color */ g.sky.u.rim.value.set(F.r, F.g, F.b, opts.world || deep > 0.4 || sunk ? 0 : 0.9 * (1 - (g.sky.u.high.value ?? 0))); } g.sky.u.disc.value = odd.neg ? 1 : 0; }
-      shroud(Boolean(opts.world?.space)); smooth.step(); if (smooth.loading) return; g.draw({ focus: opts.focus ?? 12, speed: (opts.speed ?? 0) * o.pic.blur, spread: sunk || opts.world?.space ? 0 : (opts.spread ?? 0.35) * o.pic.dof, now: performance.now(), power: opts.world?.space ? 0 : 0.3 * (1 - deep) * o.pic.shafts }); real_.draw(1 - 0.3 * (mood.night ?? 0) * (1 - (opts.inside ? 1 : 0)));
+      shroud(Boolean(opts.world?.space)); smooth.step(); if (smooth.loading) return; lean.step(); g.draw({ focus: opts.focus ?? 12, speed: (opts.speed ?? 0) * o.pic.blur, spread: sunk || opts.world?.space ? 0 : (opts.spread ?? 0.35) * o.pic.dof, now: performance.now(), power: opts.world?.space ? 0 : 0.3 * (1 - deep) * o.pic.shafts }); real_.draw(1 - 0.3 * (mood.night ?? 0) * (1 - (opts.inside ? 1 : 0)));
     }, spotY
   };
 }

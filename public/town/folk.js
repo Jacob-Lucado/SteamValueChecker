@@ -59,7 +59,10 @@ function reshape(P, i, bone, fem, b) {
   P[j] *= kx; P[j + 2] *= kz;
 }
 const made = new Map();
-function bodyOf(look) {
+const bodyOf = look => { const work = buildBody(look); let r; do r = work.next(); while (!r.done); return r.value; };
+/** Makes somebody's body a little at a time, for people who are about to come into view. Call what comes back until it says true. */
+export function bodySoon(look) { const work = buildBody(look); let done = false; return ms => { const t = performance.now(); while (!done && performance.now() - t < ms) done = work.next().done; return done; }; }
+function* buildBody(look) {
   const l = { ...DEFAULT_LOOK, ...look }, key = JSON.stringify([l.skin, l.hair, l.hairColor, l.shirt, l.shirtColor, l.pants, l.pantsColor, l.hat, l.hatColor, l.beard, l.face, l.faceColor, l.shoes, l.shoesColor, l.back, l.backColor, l.suit, l.suitColor, l.eyeColor, l.extra, l.suitColor2, l.frame, l.build, l.shape, l.nose, l.neck, l.neckColor, l.hands, l.handsColor]); if (made.has(key)) { const g = made.get(key); made.delete(key); made.set(key, g); return g; }
   const parts = wearing(l).map(([id, c, squash, part]) => [piece(id), c, part || FACE[id] || 0, squash, l.shape?.some(Boolean) && MORPH.has(id) ? 1 + id.startsWith("brow") : 0]).filter(p => p[0]); let n = 0, m = 0; for (const [g] of parts) { n += g.attributes.position.count; m += g.index.count; }
   const P = new Float32Array(n * 3), N = new Int8Array(n * 4), C = new Uint8Array(n * 4), O = new Uint8Array(n * 4), SI = new Uint8Array(n * 4), SW = new Uint8Array(n * 4), F = new Uint8Array(n), X = new Uint32Array(m); const RE = new Float32Array(n * 3), qA = [0, 0, 0], qB = [0, 0, 0]; let a = 0, b = 0; const fem = l.frame === "b" && !HEROES[l.suit]?.bare, bd = BUILD[l.build] ?? BUILD.fit;
@@ -67,7 +70,7 @@ function bodyOf(look) {
     const hoody = (l.suit === "shark" || l.suit === "dragon") && face === 10;
     const p = g.attributes.position, q = g.attributes.normal, t = g.attributes.tint.array, o = g.attributes.orm.array, u = g.attributes.uv.array, k = c ? lin(c) : null, pc = k ? [k.r, k.g, k.b].map(v => v ** (1 / 2.2)) : [1, 1, 1], cnt = p.count; P.set(p.array, a * 3);
     for (let i = 0; i < cnt; i++) {
-      const j = a + i, w = o[i * 4 + 3] / 255; if (squash) { const y = P[j * 3 + 1], lim = 1.835; if (y > lim) P[j * 3 + 1] = lim + (y - lim) * 0.25; if (y > 1.76) { P[j * 3] *= 0.93; P[j * 3 + 2] = 0.022 + (P[j * 3 + 2] - 0.022) * 0.93; } }
+      if (i % 1500 === 0) yield; const j = a + i, w = o[i * 4 + 3] / 255; if (squash) { const y = P[j * 3 + 1], lim = 1.835; if (y > lim) P[j * 3 + 1] = lim + (y - lim) * 0.25; if (y > 1.76) { P[j * 3] *= 0.93; P[j * 3 + 2] = 0.022 + (P[j * 3 + 2] - 0.022) * 0.93; } }
       N[j * 4] = q.getX(i) * 127; N[j * 4 + 1] = q.getY(i) * 127; N[j * 4 + 2] = q.getZ(i) * 127; for (let h = 0; h < 3; h++) C[j * 4 + h] = t[i * 4 + h] * (1 + (pc[h] - 1) * w); C[j * 4 + 3] = t[i * 4 + 3]; O[j * 4] = o[i * 4]; O[j * 4 + 1] = o[i * 4 + 1]; O[j * 4 + 2] = o[i * 4 + 2]; O[j * 4 + 3] = o[i * 4 + 3]; if (mo) morph(P, j, l.shape, mo > 1); if (hoody && P[j * 3 + 1] > 1.5) { P[j * 3] *= 1.06; P[j * 3 + 1] = 1.72 + (P[j * 3 + 1] - 1.72) * 1.05; P[j * 3 + 2] = 0.02 + (P[j * 3 + 2] - 0.02) * 1.06; }
       const r = u[i * 2], w1 = Math.round(u[i * 2 + 1] / 257); SI[j * 4] = r >> 8; SI[j * 4 + 1] = r & 255; SW[j * 4] = 255 - w1; SW[j * 4 + 1] = w1; F[j] = face === 4.6 ? 6 : face; if (fem || bd !== BUILD.fit) reshape(P, j, w1 > 127 ? r & 255 : r >> 8, fem, bd);
       { const b0 = SI[j * 4]; let b1 = SI[j * 4 + 1], w = SW[j * 4 + 1] / 255; if (b1 === 3 && b0 !== 3) { w = 0; SW[j * 4] = 255; SW[j * 4 + 1] = 0; } const x = P[j * 3], y = P[j * 3 + 1], z = P[j * 3 + 2]; RE[j * 3] = x; RE[j * 3 + 1] = y; RE[j * 3 + 2] = z; onto(b0, x, y, z, qA); if (w > 0 && b1 !== b0) { onto(b1, x, y, z, qB); for (let h = 0; h < 3; h++) qA[h] += (qB[h] - qA[h]) * w; } P[j * 3] = qA[0]; P[j * 3 + 1] = qA[1]; P[j * 3 + 2] = qA[2]; }
