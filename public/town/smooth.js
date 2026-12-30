@@ -15,7 +15,7 @@ export function makeSmooth(r, scene, cam) {
   const pic = t => { if (!t?.isTexture || t.isRenderTargetTexture || sent.has(t) || !t.image || (t.image.width ?? 0) < 128) return; sent.add(t); return new Promise(ok => pics.push([t, ok])); };
   async function get(list, world) {
     const was = r.getRenderTarget(); r.setRenderTarget(into); let p; try { p = r.compileAsync({ traverse(f) { list.forEach(f); }, traverseVisible() {} }, cam, world); } finally { r.setRenderTarget(was); }
-    const L = []; for (const o of list) for (const m of mats(o)) for (const s of SLOTS) { const q = pic(m?.[s]); if (q) L.push(q); } await Promise.race([Promise.all([p, ...L]), new Promise(k => setTimeout(k, 6000))]); list.forEach(learn);
+    const L = []; for (const o of list) for (const m of mats(o)) { for (const s of SLOTS) { const q = pic(m?.[s]); if (q) L.push(q); } for (const t of m?.userData.pics ?? []) L.push(Promise.resolve(t.userData.ready).then(() => pic(t))); } await Promise.race([Promise.all([p, ...L]), new Promise(k => setTimeout(k, 6000))]); list.forEach(learn);
   }
   // Shaders are built for an exact number of lights, so one lamp more or less would mean making them all again.
   // The number never changes: the strongest ones near you are on, and lights that do nothing make up the rest.

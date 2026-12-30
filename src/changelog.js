@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.453", date: "2026-12-30", title: "Hometown: Leviathan's camera, and quicker landings", items: [
+        "**The camera follows you on Leviathan.** In a submarine or walking around a station, it used to stay up at the surface",
+        "Leviathan isn't pitch black at the bottom anymore",
+        "Landing on a planet barely stops the game now. The ground's worked out before you get there",
+    ] },
     { version: "2026.12.452", date: "2026-12-29", title: "Hometown: a smoother island", items: [
         "**The plaza doesn't stutter when you walk in anymore.** Each new face used to stop the game for a moment",
         "Buildings and props behind you aren't drawn, and walking around no longer sends all of them to your graphics card again",

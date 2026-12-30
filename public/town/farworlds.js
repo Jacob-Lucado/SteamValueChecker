@@ -12,7 +12,7 @@ import { DEFAULT_LOOK } from "./wear.js";
 import { makeOutland, wideMap } from "./outland.js";
 import { adSpots, bitsOf, BITS, PAD, PLANETS, clearing, sizeOf, byDim, byId, caps, denOf, seam, SKY, layout, planetHeight, shipSpot } from "./planets.js";
 import { cutFor } from "./fardirt.js";
-import { grass, ground, growth, relief, sea } from "./farland.js";
+import { grass, ground, growth, relief, sea, surveyAhead } from "./farland.js";
 import { WHY } from "./purpose.js";
 import { makeSite } from "./farbuild.js";
 import { MORE_BOSS } from "./farplan.js";
@@ -37,6 +37,7 @@ export function makeFarWorlds({ scene, cam, me, X, F, bits, send, wrap, tag, pla
   /** Puts a whole planet away. It gets built again if somebody goes back. */
   function letGo(k, q) { q.grown?.end(); q.ads?.(); q.out?.free(); q.site?.end?.(); q.guide?.tag.remove(); if (q.ship) { q.ship.g.removeFromParent(); ships.splice(ships.indexOf(q.ship), 1); } q.g.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material?.isShaderMaterial || o.material?.userData?.own) o.material.dispose(); }); q.g.removeFromParent(); made.delete(k); }
   /** Everything on one planet. The heavy half waits a moment so the flight doesn't stutter. */
+  const ALL = PLANETS.filter(P => !P.wild); let known = false, began = null;
   function make(P) {
     if (made.has(P.id)) return made.get(P.id); { /* only the last couple of places stay loaded, or a long trip would fill the whole computer up */ const old = [...made].filter(([, q]) => q !== on); for (const [k, q] of old.slice(0, P.wild ? old.length : max(0, old.length - (phone ? 0 : 1)))) if (!(ride && ride.id === k)) letGo(k, q); } cutFor(P).small.length = 0; const g = new T.Group(), L = layout(P), W = { P, g, bits: [], vents: L.vents, caps: caps(P), t: 0 }; made.set(P.id, W); g.visible = false; if (X.adsUp) W.ads = X.adsUp(g, adSpots(P), P); scene.add(g); g.add(ground(P)); if (P.lava || P.ice) g.add(W.flat = flat(P)); const hm = relief(P), far = wideMap(P); if (P.sea) g.add(W.sea = sea(P, hm, far)); W.out = makeOutland(P, { phone, mat, far, shapeOf: k => { if (!shapes.has(`${P.id}|${k}`)) shapes.set(`${P.id}|${k}`, !SHAPES[k] ? null : !P.wild || ["boulder", "spire", "hoodoo", "floater", "ringstone", "arch", "ribs"].includes(k) ? SHAPES[k](P.ground) : tinted(SHAPES[k](P.ground), P.tint)); return shapes.get(`${P.id}|${k}`); } }); g.add(W.out.g); W.grass = grass(P, hm, phone, far); if (W.grass) g.add(W.grass); W.grown = growth(P, L.items, g, phone);
     const by = new Map(); for (const o of W.grown.left) (by.get(o[0]) ?? by.set(o[0], []).get(o[0])).push(o); const M = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color();
@@ -114,7 +115,7 @@ export function makeFarWorlds({ scene, cam, me, X, F, bits, send, wrap, tag, pla
     /** The camera's ours while the rocket's going. */
     camera(c) { if (D.on) return D.camera(c); if (!ride || !ride.eye) return false; const k = ride.st === "up" ? ease(1.2, 3.5, ride.t) * 0.02 : 0; c.position.copy(ride.cam); const h = ride.st === "up" ? ease(0, 1.2, ride.t) * (1 - ease(2, 3.6, ride.t)) : ease(1.6, 3.2, ride.t) * (1 - ease(3.4, 4.2, ride.t)); c.position.x += sin(ride.t * 61) * (0.05 * h + k); c.position.y += cos(ride.t * 53) * 0.05 * h; c.lookAt(ride.eye); return true; },
     step(dt, t) {
-      cosmo(dt, t); dragons(dt, t); if (ride) flying(dt, t); D.step(dt, t); const now = real(); for (const p of people.values()) if (p.aboard) { if (now > p.aboard) p.aboard = 0; else p.body.root.visible = false; } if (ride && ride.st !== "space" && !D.out) { const p = people.get(you); if (p) p.body.root.visible = false; }
+      if (!phone && !known && t - (began ??= t) > 8) known = surveyAhead(ALL, 1.2); cosmo(dt, t); dragons(dt, t); if (ride) flying(dt, t); D.step(dt, t); const now = real(); for (const p of people.values()) if (p.aboard) { if (now > p.aboard) p.aboard = 0; else p.body.root.visible = false; } if (ride && ride.st !== "space" && !D.out) { const p = people.get(you); if (p) p.body.root.visible = false; }
       for (const s of ships) {
         s.g.visible = s.id === "home" ? !me.dim : on?.P.id === s.id; if (s.st === "land") continue; if (!s.st) { if (s.g.visible) s.burn(0, t); continue; } s.t += dt; const u = s.t; let y = 0, k = 0;
         if (s.st === "up") { k = ease(0.2, 1.3, u); y = max(0, u - 1.3) ** 2.5 * 7; if (u > 4.6) y = 9e3; if (u > 9) { s.st = "down"; s.t = 0; y = 200; } } else { const d = max(0, 3.4 - u); y = d ** 2.2 * 5.5; k = u < 3.4 ? 1 : 1 - ease(3.4, 3.9, u); if (u > 4.4) { s.st = null; y = 0; k = 0; } }
