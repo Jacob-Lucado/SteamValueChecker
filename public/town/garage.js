@@ -9,7 +9,7 @@ export const VEHICLES = {
   gyro: { name: "Gyro", price: 2000, info: "Straight up, then wherever you like.", go: "Fly", cam: 9.5, seats: [[-0.27, 0.6, -0.12], [0.27, 0.6, -0.12]], box: [1, 0.9, 1.8], wheels: [] }
 };
 /** Goes under. On an open sea or a planet that's mostly water, it's the safest seat there is. */
-VEHICLES.sub = { name: "Little Fathom", price: 2400, info: "Goes under and stays under. Teeth mostly bounce off it.", go: "Climb in", water: 1, dives: 1, top: 13, run: 22, acc: 1, steer: 1.3, wide: 1.7, cam: 10.5, seats: [[0, 0.42, -0.35], [0, 0.42, 0.62]], box: [1.5, 1.4, 2.6], wheels: [] };
+VEHICLES.sub = { name: "Atlantic Explorer", price: 2400, info: "A real deep-sea explorer. Glass nose, a cage full of lamps, and room for two.", go: "Climb in", water: 1, dives: 1, top: 13, run: 22, acc: 1, steer: 1.3, wide: 2.2, cam: 17, seats: [[0, 0.75, -2.5], [0, 0.75, -1.2]], box: [1.9, 3.4, 4.4], wheels: [] };
 /** The ones tied up on Leviathan for anybody to use: [kind, x, z, color]. */
 export const DOCKED = [["sub", 0, -46, "#ffcf33"], ["sub", 26, -40, "#ff5a4a"], ["sub", -26, -40, "#25c2b0"], ["sub", 52, -26, "#f7f7f4"]];
 // The showroom in Uptown. These are drawn from the car and boat packs: kit is the model and its size.

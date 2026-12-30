@@ -1,5 +1,14 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.454", date: "2026-12-30", title: "Hometown: every planet is alive", items: [
+        "**Thirty-odd real animals, spread over every planet.** Turtles, orcas, blue whales, mantas and dolphins on Leviathan. Camels, thorn lizards and snakes on The Shifts. Mammoths, polar bears and penguins on Glimmer. Threehorns, platewalkers and thunderfoots on the dinosaur planet. Elephants and rhinos that got out of the zoo. Take notes on all of them",
+        "**Seventeen new leviathans,** from 60 to over 200 meters long, all over the planet and not just the middle. Some of them left the water a long time ago, and circle over your head",
+        "New things that hunt you: glass scorpions, emberback spiders, Subject Seven, the Pale Hart, Blinkers, a stone golem and a hydra with too many opinions",
+        "**New dragons.** Bigger, meaner and properly scaly",
+        "**You can't walk through animals or monsters anymore.** They're solid, and you can stand on the big ones",
+        "The submarine's a real deep-sea explorer now, with a glass nose and room for two",
+        "The game lets go of creatures you've left behind, so a long trip round the planets doesn't fill up your graphics card",
+    ] },
     { version: "2026.12.453", date: "2026-12-30", title: "Hometown: Leviathan's camera, and quicker landings", items: [
         "**The camera follows you on Leviathan.** In a submarine or walking around a station, it used to stay up at the surface",
         "Leviathan isn't pitch black at the bottom anymore",

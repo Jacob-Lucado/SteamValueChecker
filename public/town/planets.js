@@ -3,6 +3,7 @@
 import { BIG, LOTS } from "./bigplan.js";
 import { WIDE } from "./wideplan.js";
 import { crumbWorld } from "./crumbplan.js";
+import { DROWNED_DENS, FIENDS } from "./wildkin.js";
 import { MORE, MORE_BITS, MORE_DENS, MORE_FLORA, site } from "./farplan.js";
 const { min, max, sin, cos, hypot, abs, floor, PI, sqrt, atan2 } = Math, TAU = PI * 2, mix = (a, b, k) => a + (b - a) * k, ease = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 const h2 = (x, z, s) => { let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -145,3 +146,5 @@ export const bitsOf = id => BITS[id].replace(/tooth$/, "teeth").replace(/([^h])$
 export const PAY = { bit: 15, all: 250 }, BITS = { pebble: "Moon pearl", cinder: "Dragon egg", glimmer: "Singing shard", spore: "Glow spore", ...MORE_BITS };
 /** Who lives there: [monster, how many, x, z, y, how far they roam], the way the island's dens are written. */
 export const PLANET_DENS = PLANETS.flatMap(P => { const [dx, dz] = denOf(P), at = (k, n, u, v, r) => [P.dim, [k, n, P.x + u, v, null, r]]; if (MORE_DENS[P.id]) return MORE_DENS[P.id].map(q => at(...q)); return { pebble: [at("moonmite", 5, -70, 20, 34), at("moonmite", 4, 80, -30, 34), at("wisp", 3, 40, 40, 30), at("wisp", 2, -60, -60, 26)], cinder: [at("whelp", 5, 60, 30, 34), at("whelp", 5, -30, 60, 28), at("drake", 1, 88, -40, 26), at("drake", 1, -96, 60, 24), at("ashwing", 1, -62, -58, 24), at("magma", 4, 30, -20, 34), at("cinderhound", 4, -20, -10, 44)], glimmer: [at("frost", 5, 60, 30, 34), at("frost", 4, -70, 10, 34), at("weaver", 3, -40, -50, 28), at("flitter", 3, 70, -50, 34)], spore: [at("hopper", 5, 60, 30, 34), at("buzzwing", 5, -60, 20, 36), at("hisser", 3, 50, -60, 30), at("slime", 5, -20, 50, 34), at("capfather", 1, -210, 130, 40), at("capfather", 1, 240, -160, 40)] }[P.id].concat([[P.dim, [{ pebble: "grumbol", cinder: "redspire", glimmer: "widow", spore: "croak" }[P.id], 1, dx, dz, null, P.id === "cinder" ? 48 : 14]]]); });
+for (const [k, q] of Object.entries(FIENDS)) for (const [id, L] of Object.entries(q.at)) { const P = PLANETS.find(p => p.id === id); for (const [n, u, v, r] of L) PLANET_DENS.push([P.dim, [k, n, P.x + u, v, null, r]]); }
+{ const P = PLANETS.find(p => p.id === "deep"); for (const [k, n, u, v, r] of DROWNED_DENS) PLANET_DENS.push([P.dim, [k, n, P.x + u, v, null, r]]); }

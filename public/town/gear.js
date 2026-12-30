@@ -1,6 +1,8 @@
 // Fighting, gathering and crafting: every number both sides need. The server decides who got hurt, from this list.
 import { PLANETS, layout } from "./planets.js";
 import { MORE_ORE } from "./farplan.js";
+import { GREAT } from "./deepkin.js";
+import { DROWNED, FIENDS } from "./wildkin.js";
 import { FAR_CHESTS, FAR_CARDS, FAR_DENS } from "./far.js";
 import { WILDS, ALPHAS, HOMES, mobId } from "./wild.js";
 export const MATS = { wood: ["Wood", "#c98a4e"], stone: ["Stone", "#a2a9b4"], iron: ["Iron", "#d98e6a"], crystal: ["Crystal", "#5ff2d8"], gold: ["Gold", "#ffc93c"], slime: ["Goo", "#7ddc4a"], bone: ["Bone", "#efe6d0"], ember: ["Ember", "#ff7a2e"], void: ["Void shard", "#b06bff"] };
@@ -184,6 +186,10 @@ MOBS.mothercurrent = Sw("Mother Current", "levia", { hp: 9500, dmg: 60, speed: 1
 MOBS.bigclaw = { name: "Reef crab", model: "rig", rig: "crab", hp: 340, dmg: 20, speed: 5, sees: 24, reach: 3.2, gap: 1700, wind: 520, poise: 170, girth: 1.4, drop: { meat: [2, 4], gold: [0, 2] }, credits: 10, tint: ["#c86a4a"], el: "stone", stat: "deepones", xp: 20 }; MOBS.legshark = { name: "Shark with legs", model: "rig", rig: "mega", hp: 620, dmg: 30, speed: 7.4, sees: 40, reach: 4.6, slam: 5, gap: 2200, wind: 700, ai: "lunge", poise: 260, girth: 1.8, vast: 150, drop: { meat: [4, 7], essence: [1, 2] }, credits: 26, tint: ["#7a90a0"], el: "frost", stat: "deepones", xp: 50 };
 // how thick they are and how far they can get you from, now they're the size they ought to be
 for (const [k, girth, reach, sees, speed, vast] of [["mothercurrent", 15, 62, 260, 19, 640], ["jade", 9, 34, 180, 16, 460], ["bigkraken", 14, 42, 170, 11, 460], ["snatcher", 5.5, 17, 120, 14, 300], ["lurker", 4.5, 14, 90, 10, 260], ["squid", 5, 19, 100, 12, 280], ["plio", 4.6, 16, 100, 14, 280], ["jaw", 2.4, 6, 60, 11, 170], ["ribbon", 2, 6, 55, 10.5, 170], ["lamp", 3, 7, 50, 7.5, 170]]) Object.assign(MOBS[k], { girth, reach, sees, speed, vast });
+// and the giants. How far one can get you from goes with how long it is.
+for (const [k, [name, long, high, wide, hp, how]] of Object.entries(GREAT)) MOBS[k] = Sw(name, k, { hp, dmg: Math.round(22 + long * 0.2), speed: 10 + long * 0.045, sees: how === "calm" ? 0 : Math.round(60 + long * 0.9), reach: Math.round(long * 0.36), wind: 900 + long * 2, gap: 2800, girth: Math.round(long * Math.min(high, 0.42) * 5) / 10, poise: Math.round(hp / 7), vast: Math.round(260 + long * 2.4), credits: Math.round(hp / 28), xp: Math.round(hp / 14), drop: { crystal: [6, 12], essence: [2, 5], void: [3, 8], meat: [6, 12] } });
+for (const [k, [name, long, high, wide, , , hp, dmg]] of Object.entries(DROWNED)) MOBS[k] = Sw(name, k, { hp, dmg, speed: 11, sees: 70, reach: Math.round(long * 0.34), wind: 760, gap: 2300, girth: Math.max(1.6, long * Math.max(high, wide) * 0.5), poise: 300, vast: 190, credits: 34, xp: 70, drop: { meat: [3, 6], essence: [1, 2], crystal: [1, 3] } });
+for (const [k, q] of Object.entries(FIENDS)) MOBS[k] = { name: q.name, model: "rig", rig: k, hp: q.hp, dmg: q.dmg, speed: q.speed, sees: q.vast ? 60 : 34, reach: q.reach, gap: 2100, wind: 640, girth: q.girth, poise: Math.round(q.hp / 5), drop: { hide: [1, 3], bone: [1, 3], essence: [0, 2], ...(q.hp > 1200 ? { void: [1, 3], gold: [1, 2] } : {}) }, credits: Math.round(q.hp / 32), xp: Math.round(q.hp / 14), tint: [q.c], el: q.el, stat: "wildfoes", ...(q.ai ? { ai: q.ai } : {}), ...(q.slam ? { slam: q.slam } : {}), ...(q.vast ? { vast: q.vast } : {}), ...(q.hp > 1200 ? { lone: true } : {}) };
 // what else lives on The Shifts, besides the worms
 MOBS.sidewinder = { ...MOBS.hisser, name: "Sidewinder", hp: 170, dmg: 15, speed: 5.4, sees: 30, gap: 2100, bolt: { speed: 19, n: 3, spread: 0.24, c: "#ffd24a", y: 1.4 }, credits: 6, tint: ["#d8a24a"], el: "stone", xp: 14, like: "hisser" };
 MOBS.sandcrab = { ...MOBS.bigclaw, name: "Sand crab", rig: "sandcrab", hp: 300, dmg: 19, speed: 5.6, tint: ["#d8a860"], stat: undefined, xp: 18 };

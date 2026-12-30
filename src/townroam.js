@@ -9,7 +9,7 @@ const { hypot, floor, random, max, min } = Math, MOST = 90, REST = 5 * 60_000, E
 
 export function makeRoam({ send, emit, person, addCredits, addXp, give, progress, spawn, cosmos = () => null }) {
   /** Who goes about on a planet: the ones already living there, bosses and plants aside. */
-  const kinds = P => P.packs_ ??= (EXTRA[P.id] ?? [...new Set(P.wild ? (P.dens ?? []).map(q => q[0]) : PLANET_DENS.filter(q => q[0] === P.dim).map(q => q[1][0]))]).filter(k => { const K = MOBS[k]; return K && !K.boss && !K.stays && K.ai !== "root" && !(K.ai === "swim" && (K.girth ?? 1) > 5); });
+  const kinds = P => P.packs_ ??= (EXTRA[P.id] ?? [...new Set(P.wild ? (P.dens ?? []).map(q => q[0]) : PLANET_DENS.filter(q => q[0] === P.dim).map(q => q[1][0]))]).filter(k => { const K = MOBS[k]; return K && !K.boss && !K.stays && !K.lone && K.ai !== "root" && !(K.ai === "swim" && (K.girth ?? 1) > 5); });
   /** The wildlings that live here and nowhere else get two squares in five to themselves. */
   const kinHere = (P, i, j) => { const L = kinOf(P.id), h = (i * 73 + j * 151 + P.dim * 31) % 100; return !L.length || h > 44 ? null : L.find(q => q[1] === h < 12) ?? L[h % L.length]; };
   const book = (T, p, P) => { const S = person(T, p.id), o = S.out ??= {}; return o[P.id] ??= { s: [], k: [] }; }, all = T => T.packs ??= new Map();

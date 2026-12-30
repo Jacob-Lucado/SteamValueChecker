@@ -9,7 +9,9 @@ import { assetOf } from "./assets.js";
 import { beast } from "./lifeforms.js";
 import { $, icon, sound } from "./kit.js";
 import { HALF, around_, byDim } from "./planets.js";
-import { HERD, grazer, herdAt, lifeOf, sitesOf } from "./outskirts.js";
+import { HERD, flies, grazer, herdAt, lifeOf, sitesOf } from "./outskirts.js";
+import { RIGS, Rig, WAYS } from "./rigged.js";
+import { KINDS } from "./wildkin.js";
 const { hypot, floor, min, max, atan2, random, PI, sin } = Math, Y = new T.Vector3(0, 1, 0), V = new T.Vector3(), S = new T.Vector3(), Q = new T.Quaternion(), wrapA = a => atan2(sin(a), Math.cos(a));
 
 export function makeOutlife({ scene, me, X, send, phone, wrap, bits, banner }) {
@@ -29,8 +31,12 @@ export function makeOutlife({ scene, me, X, send, phone, wrap, bits, banner }) {
   function take(B) { B.off = true; for (const m of B.live) m.free(); B.g.traverse(o => { if (o.isInstancedMesh) { if (o.own) o.geometry.dispose(); o.dispose(); } }); B.g.removeFromParent(); up.delete(B.s.i); }
 
   // ---------- the animals ----------
-  function herd(i, j) { const H = herdAt(P, i, j), key = `${i}:${j}`; if (!H) return herds.set(key, { none: true, i, j }); const L = Array.from({ length: phone ? min(2, H.n) : H.n }, (_, n) => { const b = beast(H.A), s = H.A.size * (n && n === H.n - 1 ? 0.55 : 0.9 + (n * 0.37) % 0.25); b.g.scale.setScalar(s); G.add(b.g); return { ...b, n, at: {}, d: 1e9 }; }); herds.set(key, { H, L, i, j }); }
-  const loose = q => { for (const b of q.L ?? []) b.g.removeFromParent(); };
+  /** One of the real ones. The further off it is, the fewer times a second it moves. */
+  function real_(A, n) { const r = new Rig(A.rig), W = WAYS[A.rig], q = KINDS[A.rig]; let w = 0, slow = n * 0.02; return { g: r.root, rig: r, A, tall: RIGS[A.rig].high, step(dt, go, near, d = 0) { slow += dt; if (d > 45 && slow < (d > 110 ? 0.09 : 0.045)) return; const e = slow; slow = 0; w += (go - w) * min(1, e * 4); const still = W.idle !== W.walk && w < 0.25; r.play(still ? W.idle : W.walk, e, still ? 1 : q.gait ? max(0.35, min(1.8, w / q.gait)) : 0.7 + min(0.8, w * 0.06)); void near; } }; }
+  /** Everything's in the way: you walk round an animal, not through it. */
+  const solid = b => { if (!X.others) return; const s = b.H_.A.size, L = new Float32Array(4); X.others.add(b.body_ = b.rig ?? { root: b.g, hull() { const p = b.g.position; L[0] = p.x; L[1] = p.y + 0.6 * s; L[2] = p.z; L[3] = 0.62 * s; return L; } }); };
+  function herd(i, j) { const H = herdAt(P, i, j), key = `${i}:${j}`; if (!H) return herds.set(key, { none: true, i, j }); const L = Array.from({ length: phone ? min(2, H.n) : H.n }, (_, n) => { const b = H.A.body === "rig" ? real_(H.A, n) : beast(H.A), s = H.A.size * (n && n === H.n - 1 ? 0.55 : 0.9 + (n * 0.37) % 0.25); b.g.scale.setScalar(s); G.add(b.g); const o = { ...b, n, at: {}, d: 1e9, H_: H }; solid(o); return o; }); herds.set(key, { H, L, i, j }); }
+  const loose = q => { for (const b of q.L ?? []) { if (b.body_) { b.body_.off = true; X.others?.delete(b.body_); } b.rig?.dispose(); b.g.removeFromParent(); } };
   function leave() { for (const B of [...up.values()]) take(B); for (const q of herds.values()) loose(q); herds.clear(); G?.removeFromParent(); G = P = null; }
   const seenKind = A => (P.wild ? X.cosmosMe?.()?.world?.sc?.includes(P.fauna.indexOf(A)) : book.at === P.id && book.k.includes(lifeOf(P).indexOf(A)));
   const unseen = () => (P && book.at === P.id ? sitesOf(P).filter(s => !book.s.includes(s.i)).map(s => ({ s, x: me.x + around_(s.x - me.x), z: me.z + around_(s.z - me.z) })) : []);
@@ -43,10 +49,10 @@ export function makeOutlife({ scene, me, X, send, phone, wrap, bits, banner }) {
         for (const B of up.values()) { B.g.position.set(me.x + around_(B.s.x - me.x), 0, me.z + around_(B.s.z - me.z)); const d = hypot(B.g.position.x - me.x, B.g.position.z - me.z); for (const o of B.small) o.visible = d < SMALL; if (B.close !== d < 150) { B.close = d < 150; for (const o of B.g.children) if (o.isInstancedMesh) o.castShadow = B.close && !o.clear_; } }
         const ci = floor((me.x - P.x + HALF) / HERD), cj = floor((me.z + HALF) / HERD), N = floor(HALF * 2 / HERD); let made = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const i = ci + a, j = cj + b; if (i < 0 || j < 0 || i > N || j > N || herds.has(`${i}:${j}`) || made) continue; made++; herd(i, j); } for (const [k, q] of herds) if (Math.abs(q.i - ci) > 2 || Math.abs(q.j - cj) > 2) { loose(q); herds.delete(k); }
       }
-      const now = X.realNow?.() ?? Date.now(); for (const q of herds.values()) for (const b of q.L ?? []) { grazer(P, q.H, b.n, now, b.at); const d = b.d = hypot(b.at.x - me.x, b.at.z - me.z); b.g.visible = d < (phone ? 110 : 190); if (!b.g.visible) continue; b.g.position.set(b.at.x, b.at.y, b.at.z); b.g.rotation.y = d < 7 && b.at.go < 1.2 ? b.g.rotation.y + wrapA(atan2(-(me.x - b.at.x), -(me.z - b.at.z)) - b.g.rotation.y) * min(1, dt * 3) : b.at.yaw; b.step(dt, b.at.go, d < 10); if (d < 26 && random() < dt * 0.06) sound.beep(180 + 500 / q.H.A.size + (q.H.A.seed % 90), { to: 120 + 380 / q.H.A.size, type: ["triangle", "sine", "square"][q.H.A.seed % 3], vol: 0.07, len: 0.18 + (q.H.A.seed % 5) * 0.07, at: b.at, far: 40 }); }
+      const now = X.realNow?.() ?? Date.now(); for (const q of herds.values()) for (const b of q.L ?? []) { grazer(P, q.H, b.n, now, b.at); const d = b.d = hypot(b.at.x - me.x, b.at.z - me.z); b.g.visible = d < (phone ? 110 : b.rig ? 150 + b.tall * 14 : 190); if (!b.g.visible) continue; b.g.position.set(b.at.x, b.at.y, b.at.z); b.g.rotation.y = !b.rig && d < 7 && b.at.go < 1.2 ? b.g.rotation.y + wrapA(atan2(-(me.x - b.at.x), -(me.z - b.at.z)) - b.g.rotation.y) * min(1, dt * 3) : b.at.yaw; b.step(dt, b.at.go, d < 10, d); if (d < 26 && random() < dt * 0.06) sound.beep(180 + 500 / q.H.A.size + (q.H.A.seed % 90), { to: 120 + 380 / q.H.A.size, type: ["triangle", "sine", "square"][q.H.A.seed % 3], vol: 0.07, len: 0.18 + (q.H.A.seed % 5) * 0.07, at: b.at, far: 40 }); }
       for (const B of up.values()) for (const m of B.live) m.step(dt); void t; void PI; void max;
     },
-    around(add) { if (!P || me.mode !== "foot") return; for (const q of herds.values()) { if (!q.L || seenKind(q.H.A)) continue; const fly = q.H.A.body === "bird" || q.H.A.body === "ray"; for (const b of q.L) if (b.d < 15 && (fly || Math.abs(b.at.y - me.y) < 8)) add(b.d + 2, P.wild ? "Scan this animal" : "Take notes on this animal", () => { bits.burst({ x: b.at.x, y: b.at.y + 1, z: b.at.z }, ["#8affe0", "#ffffff"], { n: 26, v: 3, up: 2, s: 0.08, hot: 2 }); send({ t: "trek", do: "study", i: q.i, j: q.j, n: b.n }); }, "eye"); } },
+    around(add) { if (!P || !["foot", "swim"].includes(me.mode)) return; for (const q of herds.values()) { if (!q.L || seenKind(q.H.A)) continue; const fly = flies(q.H.A); for (const b of q.L) if (b.d < 15 + b.tall && (q.H.A.sea ? Math.abs(b.at.y - me.y) < 18 + b.tall : fly || Math.abs(b.at.y - me.y) < 8)) add(b.d + 2, P.wild ? "Scan this animal" : "Take notes on this animal", () => { bits.burst({ x: b.at.x, y: b.at.y + 1, z: b.at.z }, ["#8affe0", "#ffffff"], { n: 26, v: 3, up: 2, s: 0.08, hot: 2 }); send({ t: "trek", do: "study", i: q.i, j: q.j, n: b.n }); }, "eye"); } },
     on(m) {
       if (m.t !== "trek") return false; if (m.s) book = { at: m.at, s: m.s, k: m.k }; const W = byDim(me.dim); if (!W || W.id !== m.at) return true;
       if (m.new !== undefined) { const s = sitesOf(W)[m.new]; sound.play("chime_a", 0.45); show("map", `You found a ${s.name}`, `${m.pay} credits for turning up.`, W.wild ? null : `${m.n} of ${m.total} places on ${W.name}`); }
