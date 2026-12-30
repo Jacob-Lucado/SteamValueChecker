@@ -48,7 +48,7 @@ export function makeWhyPlay({ scene, me, send, wrap, toast, banner, bits, X, peo
   return {
     has, get w() { return w; }, get cold() { return cold; }, get buffs() { return buffs; },
     /** What your legs can do right now. */
-    legs(q0) { const q = has("aerie") ? { ...q0, glide: (q0?.glide ?? 1) * 0.62 } : q0, run = (buffs.get("You run faster") > real() ? 1.32 : 1) * (has("dune") ? 1.07 : 1), up = (buffs.get("You jump higher") > real() ? 1.4 : 1) * (has("pebble") ? 1.22 : 1); return run === 1 && up === 1 && !has("deep") ? q : { ...q, gills: has("deep"), run: (q?.run ?? 1) * run, jump: (q?.jump ?? 1) * up }; },
+    legs(q0) { const q = has("aerie") ? { ...q0, glide: (q0?.glide ?? 1) * 0.62 } : q0, run = (X.crumb?.speed ?? 1) * (buffs.get("You run faster") > real() ? 1.32 : 1) * (has("dune") ? 1.07 : 1), up = (buffs.get("You jump higher") > real() ? 1.4 : 1) * (has("pebble") ? 1.22 : 1); return run === 1 && up === 1 && !has("deep") ? q : { ...q, gills: has("deep"), run: (q?.run ?? 1) * run, jump: (q?.jump ?? 1) * up }; },
     flare(i) { const q = FLARES[i]; return q && P ? [P.x + q[0], planetHeight(P.x + q[0], q[1]), q[1]] : null; }, get gills() { return has("deep"); },
     get fireproof() { return buffs.get("Nothing burns you") > real(); },
     /** Off a springy cap. */

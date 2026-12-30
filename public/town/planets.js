@@ -2,8 +2,9 @@
 // They sit far out past the edge of the sea, each in a world of its own (dim), so nothing on the island ever meets them.
 import { BIG, LOTS } from "./bigplan.js";
 import { WIDE } from "./wideplan.js";
+import { crumbWorld } from "./crumbplan.js";
 import { MORE, MORE_BITS, MORE_DENS, MORE_FLORA, site } from "./farplan.js";
-const { min, max, sin, cos, hypot, abs, floor, PI, sqrt } = Math, TAU = PI * 2, mix = (a, b, k) => a + (b - a) * k, ease = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+const { min, max, sin, cos, hypot, abs, floor, PI, sqrt, atan2 } = Math, TAU = PI * 2, mix = (a, b, k) => a + (b - a) * k, ease = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 const h2 = (x, z, s) => { let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const noise = (x, z, s) => { const i = floor(x), j = floor(z), a = x - i, b = z - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return mix(mix(h2(i, j, s), h2(i + 1, j, s), u), mix(h2(i, j + 1, s), h2(i + 1, j + 1, s), u), v); };
 export const fbm = (x, z, s) => noise(x, z, s) * 0.52 + noise(x * 2.1, z * 2.1, s + 1) * 0.27 + noise(x * 4.3, z * 4.3, s + 2) * 0.14 + noise(x * 8.7, z * 8.7, s + 3) * 0.07;
@@ -37,11 +38,11 @@ export const PLANETS = [
     say: ["The big caps are springy. That isn't science, I just like it.", "Everything here is edible. Once.", "Grandmother Croak sits at the north end. She's four hundred years old and she's never been in a good mood.", "Some of the plants look at you. They're only curious."],
     shape(u, v) { const n = fbm(u * 0.011, v * 0.011, 131); return (n - 0.45) * 30 + sin(u * 0.05) * cos(v * 0.043) * 2.2 + (fbm(u * 0.06, v * 0.06, 137) - 0.5) * 1.6; } }
 ];
-PLANETS.push(...MORE({ fbm, ease, mix, craters }), ...BIG({ fbm, peaks: (...a) => peaks(...a) }), ...WIDE({ fbm, peaks: (...a) => peaks(...a) }));
+PLANETS.push(...MORE({ fbm, ease, mix, craters }), ...BIG({ fbm, peaks: (...a) => peaks(...a) }), ...WIDE({ fbm, peaks: (...a) => peaks(...a) }), crumbWorld({ fbm, peaks: (...a) => peaks(...a) }));
 // Where each one is. The ones with the most built on them come first, where the numbers are smallest and the drawing's sharpest.
-["port", "titan", "hush", "quar", "saur", "aerie", "iron", "first", "dune", "deep", "pebble", "cinder", "glimmer", "spore", "scrap", "sugar", "sol"].forEach((id, i) => { const P = PLANETS.find(q => q.id === id); P.was = P.x; P.x = 5000 + i * 4200; });
+["port", "titan", "hush", "quar", "saur", "aerie", "iron", "first", "dune", "deep", "pebble", "cinder", "glimmer", "spore", "scrap", "sugar", "sol", "crumb"].forEach((id, i) => { const P = PLANETS.find(q => q.id === id); P.was = P.x; P.x = 5000 + i * 4200; });
 // ---------- worlds nobody's named yet: they borrow a place while somebody's on them ----------
-export const FAR = 10, PLOTS = 12, FAR_X = 76400, GAP = 4200, X_MAX = 124800, wildDim = d => d >= FAR && d < FAR + PLOTS; const FAR_END = FAR_X + PLOTS * GAP - GAP / 2, plots = Array(PLOTS).fill(null);
+export const FAR = 10, PLOTS = 12, FAR_X = 80600, GAP = 4200, X_MAX = 129000, wildDim = d => d >= FAR && d < FAR + PLOTS; const FAR_END = FAR_X + PLOTS * GAP - GAP / 2, plots = Array(PLOTS).fill(null);
 /** Puts a world in one of the far plots, and clears out whatever was there. */
 export function setWorld(n, P) { const was = plots[n]; if (was) { tables.delete(was.id); wide.delete(was.id); cache.delete(was.id); } plots[n] = P ? { ...P, dim: FAR + n, x: FAR_X + n * GAP } : null; if (P?.plants) { const has = new Set(layout(plots[n]).items.map(o => o[0])); plots[n].plants = Object.fromEntries(Object.entries(P.plants).filter(([k]) => has.has(k))); } return plots[n]; }
 export const worldIn = n => plots[n] ?? null;
@@ -121,8 +122,12 @@ export const caps = P => (P.id === "spore" || P.flora?.bigcap ? layout(P).items.
 /** What staff have cleared off a planet: "planet:number", the same numbers the plants and rocks are laid out in. */
 export const cleared = new Set(), wallOf = new Map(); let turn_ = 0; export const clearing = () => turn_;
 export function clearOff(id, i, on) { const k = `${id}:${i}`; on ? cleared.add(k) : cleared.delete(k); const P = PLANETS.find(p => p.id === id), o = P && cache.has(id) ? layout(P).items[i] : null; if (o) o.off = on; turn_++; return wallOf.get(k) ?? null; }
+/** Where the billboards stand: two by the pad and two on the way into the middle, on level ground, turned to face whoever's just landed. [x, y, z, which way] */
+export const adSpots = P => { if (P.ads_) return P.ads_; const L = [], [sx, , sz] = P.wild ? berth(P) : shipSpot(P), cx = sx - P.x, wet = (P.sea ?? P.ice ?? P.lava ?? -99) + 0.6, in_ = hypot(cx, sz) || 1, far = P.wild ? [[0.75, 24], [-0.75, 24]] : [[0.62, 25], [-0.62, 25], [0.3, 62], [-0.34, 88]], home = atan2(-cx, -sz);
+  for (const [turn, d] of far) { let best = null, bs = 1e9; for (let i = 0; i < 60; i++) { const a = home + turn + (i % 2 ? 1 : -1) * floor(i / 2) * 0.09, e = d + (i % 5) * 1.6, u = cx + sin(a) * e, v = sz + cos(a) * e, x = P.x + u, y = planetHeight(x, v); if (y < wet || L.some(q => hypot(q[0] - x, q[2] - v) < 16) || built(P, u, v, 5) || (LOTS[P.id] ?? []).some(([p, q]) => max(abs(p - u), abs(q - v)) < 20) || P.keep_?.(u, v)) continue; let lo = y, hi = y; for (let k = 0; k < 6; k++) { const h = planetHeight(x + sin(k) * 3, v + cos(k) * 3); lo = min(lo, h); hi = max(hi, h); } const s = (hi - lo) * 2 + i * 0.03; if (s < bs) { bs = s; best = [x, lo + 0.1, v, atan2(x - sx, v - sz)]; } } if (best && bs < 7) L.push(best); } void in_; P.ads_ = L; return L; };
 /** What stops you there, for whoever keeps the walls. */
 export function solids(P, add) {
+  for (const [x, y, z, a] of adSpots(P)) { for (const s of [-2.4, 2.4]) add({ t: 0, x0: x + cos(a) * s - 0.3, x1: x + cos(a) * s + 0.3, z0: z - sin(a) * s - 0.3, z1: z - sin(a) * s + 0.3, y0: y - 1, y1: y + 4.4 }); }
   layout(P).items.forEach(([k, x, y, z, s], i) => { const [, , , , wide, tall] = (P.flora ?? FLORA[P.id])[k]; if (!wide) return; const key = `${P.id}:${i}`; if (cleared.has(key)) return; const w = wide * s * 0.82, o = { t: 0, x0: x - w, x1: x + w, z0: z - w, z1: z + w, y0: y - 1, y1: y + tall * s }; add(o); if (!P.wild) wallOf.set(key, o); });
   for (const [x, y, z, w] of caps(P)) add({ t: 0, x0: x - w * 0.72, x1: x + w * 0.72, z0: z - w * 0.72, z1: z + w * 0.72, y0: y - 0.7, y1: y }); const [a, b, c] = shipSpot(P), k = 1.1; if (!P.wild) add({ t: 0, x0: a - k, x1: a + k, z0: c - k, z1: c + k, y0: b, y1: b + 12 }); add({ t: 0, x0: a - 4.4, x1: a + 4.4, z0: c - 4.4, z1: c + 4.4, y0: b - 1, y1: b + 0.22 });
 }

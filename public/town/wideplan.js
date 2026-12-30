@@ -41,6 +41,7 @@ export const LAMPS = [[-120, 40], [120, 40], [-84, -120], [84, -120]], THRONE = 
 export const GATES_NEED = 8;
 /** One line each, in the order they were written. Lighting a gate gives you the next bit of the story. */
 export const WORDS = {
+  crumb: "Somebody was hungry. That is the whole story. We are not proud of it. It was delicious.",
   home: "We were here first. That isn't a boast. It was very quiet.",
   pebble: "We made the first gate on the smallest moon, in case it went wrong. It went wrong. Hence the craters.",
   cinder: "The dragons were already here. We asked nicely. They let us keep one corner.",

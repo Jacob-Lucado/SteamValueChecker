@@ -20,6 +20,7 @@ export const WHY = {
   aerie: { title: "Ride the wind", how: "Fly through ten of the rings hanging out past the edge. Jump, open your glider, and use the warm air to get back up.", goal: 10, unit: "rings", perk: "Long wings", gives: "You glide half as far again, everywhere" },
   iron: { title: "Turn it off", how: "Five plants are still building war machines. Take a Strider, the big walkers parked behind Sergeant Pim, and flatten three of them.", goal: 3, unit: "plants flattened", perk: "A Strider of your own", gives: "Call it on any planet, with the rockets still in it" },
   first: { title: "Who's there?", how: "Beat the keeper by each of the four lamps, light all four, and answer the door.", goal: 1, unit: "Doorkeeper beaten", perk: "Every door", gives: "Step through any lit gate from wherever you're standing" },
+  crumb: { title: "Eat the planet", how: "It's all cake: the houses, the cars, the cows, the ground. Click to take a bite. The more you eat, the bigger you get, and everybody here shares the plate.", goal: 1, unit: "planet eaten", perk: "Hollow legs", gives: "Anything you eat patches you up as well" },
   sol: { title: "Carry a spark", how: "Gather ten sparks while your suit holds. Cool off under the blue roofs, and be under one when it flares.", goal: 10, unit: "sparks", perk: "Sunheart", gives: "Jumping between stars costs half as much, and you glow in the dark" }
 };
 export const LEAP = 26, CHAIN = 8, PRESS = 10, COOL_MAX = 100;

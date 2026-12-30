@@ -72,7 +72,9 @@ export function inside(x, y, z) {
 }
 { const [x, y, z] = berth(null); const f = { t: 0, x0: x - 5, x1: x + 5, z0: z - 5, z1: z + 5, y0: y - 3, y1: y + 0.05 }; addSolid(f, f.x0, f.z0, f.x1, f.z1); }
 /** Puts up everything somebody built on the planets nearest home. walls: what stops you about each piece, kits: how big the ones without any are. */
+let wallsAll = {}; /** What stops you about one kind of building. */ export const wallsOf = m => wallsAll[m];
 export function raise(walls, kits = {}) {
+  wallsAll = walls;
   portWalls(byId("port"), planetHeight, o => addSolid(o, o.x0, o.z0, o.x1, o.z1));
   for (const id of ["hush", "scrap", "sugar", "sol", "quar"]) {
     const P = byId(id), S = site(id), box = (x0, y0, z0, x1, y1, z1) => { const o = { t: 0, x0, x1, z0, z1, y0, y1 }; addSolid(o, x0, z0, x1, z1); };

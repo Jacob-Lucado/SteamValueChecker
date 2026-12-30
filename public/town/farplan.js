@@ -1,5 +1,6 @@
 // Four more places round our own sun: a haunted one, a scrapyard, one made of lunch, and the sun itself. Where everything stands on them.
 // Shared by the server and the browser. Spots are counted from the middle of the planet, east then south.
+import { CRUMB_FLORA } from "./crumbplan.js";
 import { WIDE_BITS, WIDE_BOSS, WIDE_DENS, WIDE_FLORA, WIDE_ORE } from "./wideplan.js";
 import { QUAR_DENS, quar, quarWorld } from "./quarplan.js";
 const { min, max, sin, cos, hypot, abs, floor, PI } = Math, TAU = PI * 2; const mixer = seed => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }, span = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat().filter(Boolean);
@@ -104,14 +105,14 @@ export const MORE_FLORA = {
   sugar: { puffball: [150, 0.7, 1.8, 5, 0, 0, 0.8], fancoral: [120, 0.7, 1.5, 4, 0, 0, 0.8], bloom: [160, 0.7, 1.6, 4, 0, 0, 0.8] },
   sol: { spire: [54, 1.1, 3.2, 9, 0.7, 5, 0.8], columns: [40, 0.9, 2.6, 10, 1.6, 3.6, 0.8], emberthorn: [120, 0.9, 2.2, 4, 0.22, 2, 0.8] }
 };
-export const MORE_BITS = { hush: "Lost tape", scrap: "Brass gear", sugar: "Gold wrapper", sol: "Sunbead", quar: "Dog tag", dune: "Worm tooth", deep: "Black pearl", titan: "Bent sign", port: "Lost suitcase" };
-export const MORE_ORE = { hush: ["void", "iron", "stone"], scrap: ["iron", "iron", "gold"], sugar: ["gold", "crystal"], sol: ["gold", "crystal", "gold"], quar: ["iron", "stone", "iron"], dune: ["gold", "stone", "crystal"], deep: ["crystal", "gold", "iron"], titan: ["iron", "iron", "void"], port: ["iron", "stone"] };
+export const MORE_BITS = { hush: "Lost tape", scrap: "Brass gear", sugar: "Gold wrapper", sol: "Sunbead", quar: "Dog tag", dune: "Worm tooth", deep: "Black pearl", titan: "Bent sign", port: "Lost suitcase", crumb: "Sugar pearl" };
+export const MORE_ORE = { crumb: ["gold", "crystal"], hush: ["void", "iron", "stone"], scrap: ["iron", "iron", "gold"], sugar: ["gold", "crystal"], sol: ["gold", "crystal", "gold"], quar: ["iron", "stone", "iron"], dune: ["gold", "stone", "crystal"], deep: ["crystal", "gold", "iron"], titan: ["iron", "iron", "void"], port: ["iron", "stone"] };
 /** Who lives there: [who, how many, where, how far they roam]. The last line is whoever owns the place. */
 export const MORE_DENS = {
   dune: [["sandworm", 1, 40, 240, 90], ["sandworm", 1, -60, 200, 90], ["goldworm", 2, 80, 90, 110], ["goldworm", 2, -160, 60, 120], ["sandworm", 1, 150, 40, 120], ["sandworm", 1, -120, -40, 130], ["sandworm", 2, 0, -190, 150], ["goldworm", 2, 200, -110, 120], ["sandworm", 1, -330, 40, 140], ["sandworm", 1, 330, 30, 140], ["maw", 1, -200, -240, 130], ["maw", 1, 250, -290, 130], ["sandworm", 2, 260, 270, 150], ["sandworm", 1, -300, 290, 150], ["oldmother", 1, 0, -470, 130]],
   deep: [["jaw", 2, 150, 260, 130], ["ribbon", 2, -150, 240, 130], ["lamp", 2, 60, 80, 120], ["snatcher", 1, 180, 0, 170], ["lurker", 2, -200, -60, 150], ["jade", 1, 220, -240, 240], ["squid", 1, -60, -160, 170], ["plio", 2, 420, 60, 190], ["plio", 1, -420, 60, 190], ["snatcher", 1, -330, -260, 160], ["jade", 1, -480, 260, 230], ["bigkraken", 1, 260, -520, 180], ["jaw", 3, 330, 270, 150], ["lamp", 3, -90, -430, 160], ["ribbon", 2, 120, -400, 150], ["bigclaw", 3, 300, 90, 40], ["bigclaw", 2, 90, -210, 36], ["bigclaw", 2, -210, -330, 40], ["legshark", 2, -290, 150, 46], ["legshark", 2, 430, -330, 40], ["mothercurrent", 1, 0, -10, 420]],
   titan: [["rubbler", 3, 40, 200, 60], ["rubbler", 3, -140, 60, 60], ["scrapbot", 5, 100, 20, 70], ["scrapbot", 5, -60, -120, 70], ["rubbler", 3, 480, -430, 80], ["scrapbot", 5, 540, 250, 80], ["rubbler", 3, -520, 320, 80], ["scrapbot", 4, -470, -420, 80], ["foreman", 1, -20, -900, 34]],
-  port: [],
+  port: [], crumb: [],
   quar: QUAR_DENS,
   hush: [["risen", 5, -34, 60, 40], ["sheet", 4, 40, 90, 40], ["meatghost", 3, 34, 10, 34], ["risen", 6, -215, 120, 34], ["crawler", 4, -230, 160, 26], ["mscry", 1, 215, 128, 10], ["doll", 1, 200, 96, 14], ["meatghost", 2, 226, 92, 18], ["doll", 2, -205, -130, 30], ["risen", 4, -190, -100, 30], ["stray", 6, 205, -150, 50], ["hollowhound", 3, 180, -170, 44], ["flytrap", 4, -40, -128, 18], ["stalker", 3, 0, -200, 24], ["hollowhound", 2, -120, 20, 40], ["maiden", 1, -205, 96, 12], ["maiden", 1, 176, -186, 14], ["longlegs", 4, 205, -150, 60], ["longlegs", 3, -118, -30, 26], ["landlady", 1, 0, -312, 26]],
   scrap: [["oni", 4, 20, 60, 40], ["oni", 4, -90, 10, 36], ["gnaw", 6, 60, 30, 34], ["mite", 5, -60, 30, 34], ["spitter", 2, 90, -40, 10], ["gnaw", 5, -40, -50, 30], ["compactor", 1, 0, -98, 16]],
@@ -132,4 +133,4 @@ const ease_ = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return
 export const gazeAt = t => { const q = (t - 5) % 9; return t > 5 && q > 4.6 ? 2 : t > 5 && q > 3.2 ? 1 : 0; };
 /** A flare on the sun: 0 nothing, 1 it's coming, 2 it's here. */
 export const flareAt = now => { const t = now / 1000 % 52; return t > 46 ? 2 : t > 38 ? 1 : 0; };
-Object.assign(MORE_FLORA, WIDE_FLORA); Object.assign(MORE_BITS, WIDE_BITS); Object.assign(MORE_ORE, WIDE_ORE); Object.assign(MORE_DENS, WIDE_DENS); Object.assign(MORE_BOSS, WIDE_BOSS);
+Object.assign(MORE_FLORA, WIDE_FLORA, { crumb: CRUMB_FLORA }); Object.assign(MORE_BITS, WIDE_BITS); Object.assign(MORE_ORE, WIDE_ORE); Object.assign(MORE_DENS, WIDE_DENS); Object.assign(MORE_BOSS, WIDE_BOSS);

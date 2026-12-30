@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.447", date: "2026-12-29", title: "Hometown: a planet made of cake", items: [
+        "**Crumb is a new planet, and you beat it by eating it.** It looks like a quiet little town until you bite something. The houses, the cars, the trees, the cows, the town hall and the ground are all cake, with layers all the way through",
+        "**Every bite is a real bite.** It comes out where you took it, and you can tunnel right through a house. Fourteen flavors, and it counts your calories",
+        "**You grow.** Start on a mailbox, end up swallowing the fire truck whole",
+        "**Everyone eats from the same town.** When it's all gone, there's one last thing to finish. Then somebody puts another planet in the oven",
+        "Beat it and anything you eat patches you up, for good. Three new badges too",
+        "There are billboards on every planet now",
+    ] },
     { version: "2026.12.446", date: "2026-12-29", title: "Hometown: a few hundred thousand bots later", items: [
         "**Sounds that never played now do:** giants stomping about on Colossus, your ship touching down, glass breaking, and a handful of menu clicks",
         "Ships don't snap back in the middle of a flight when your connection hiccups, however fast yours is",

@@ -114,7 +114,9 @@ def husk(s): s.wind(1., 110, 800, 6, 1.2); s.drone([52, 77.8], .6, .003, .4, 12)
 def myco(s): spore(s); s.drone([87.3, 130.8, 155.6], .4, .008, .3, 6, .9)
 def atoll(s): deep(s)
 def odd(s): s.drone([97, 131, 149.5, 211], .7, .01, .5, 3, .9); s.many(2.2, lambda: s.modal(U(s, 300, 1600), [1, 1.41, 2.24], 1.2)[::-1], .06, 1.); s.many(4, lambda: s.chirp(U(s, 200, 2000), U(s, 200, 2000), U(s, .4, 1.8), .2, 7), .05, 1.); s.put(s.f(s.noise(.6), 300, 3000) * (np.sin(TAU * t / 2.2) > .6) * .10, .8, .8)
-ALL = [pebble, cinder, glimmer, spore, hush, scrap, sugar, sol, quar, dune, deep, titan, port, saur, aerie, iron, first, meadow, dunes, frost, scorch, mire, prism, husk, myco, atoll, odd]
+def crumb(s): # a quiet street: birds, a mower two gardens over, wind chimes, somebody's radio
+    s.wind(.35, 350, 2200, 6, .1, .7); s.many(1.6, lambda: np.concatenate([s.chirp(U(s, 2300, 3600), U(s, 2000, 4000), U(s, .05, .11), .05, 9, .4) for _ in range(s.r.integers(2, 6))]), .045, .8); s.many(7, lambda: s.modal(s.r.choice([1046.5, 1174.7, 1318.5, 1568, 1760]), [1, 2.76, 5.4], 1.6), .022, 1.1); s.put(s.f(s.noise(1), 90, 420) * .06 * (1 + .5 * np.sin(TAU * 27 * t)) * s.slow(9, 0, 1), .5, .5); s.drone([196, 246.9, 293.7], .12, .003, .15, 7, .9)
+ALL = [pebble, cinder, glimmer, spore, hush, scrap, sugar, sol, quar, dune, deep, titan, port, saur, aerie, iron, first, meadow, dunes, frost, scorch, mire, prism, husk, myco, atoll, odd, crumb]
 if __name__ == '__main__':
     out, want = sys.argv[1], sys.argv[2:]
     for i, fn in enumerate(ALL):

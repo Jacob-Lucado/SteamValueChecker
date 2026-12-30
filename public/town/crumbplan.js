@@ -1,0 +1,49 @@
+// Crumb: a quiet little town where everything looks the way it should, and all of it's cake. The server and the game both read this.
+const { min, max, abs, hypot, cbrt, sin, cos, floor, PI } = Math, ease = (a, b, v) => { const k = min(1, max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
+export const CRUMB = 50;
+/** What's inside things: [name, sponge, cream, bits, calories for a mouthful]. */
+export const FLAVORS = [
+  ["Vanilla bean", "#f0cf8a", "#fff6e4", "#6a4a2a", 120], ["Salted caramel", "#9a5a2a", "#f6d9a0", "#e8a040", 170], ["Red velvet", "#a81e2a", "#fff4ee", "#6a0e18", 160], ["Double chocolate", "#3e2014", "#8a5432", "#1c0c08", 190], ["Lemon drizzle", "#f6de62", "#fffbe0", "#d8b020", 110],
+  ["Carrot and walnut", "#c07a34", "#fff2da", "#6a3a18", 140], ["Strawberry shortcake", "#f4d8a4", "#ff9ab0", "#d8283c", 130], ["Pistachio", "#a8b85a", "#f2f4d4", "#5a7a2a", 150], ["Coffee and cream", "#8a5e3a", "#f4e4cc", "#3a2212", 145], ["Blueberry", "#ecd9b4", "#b8a0e8", "#3a3a8a", 125],
+  ["Black forest", "#2e1812", "#fff8f2", "#a01428", 185], ["Matcha", "#7a9a44", "#fbf6e2", "#4a6a24", 115], ["Birthday sprinkles", "#f8e6b4", "#ffffff", "#ff5a9a", 135], ["Coconut", "#f6ecd8", "#ffffff", "#d8c8a8", 128]
+];
+/** Every kind of thing: [the model, how big, how much cake's in it, what it's called, walls?]. */
+export const THINGS_ = {
+  house: ["house", 1, 60, "house", 1], house2: ["house2", 1, 60, "house", 1], cafe: ["cafe", 1, 80, "cafe", 1], diner: ["diner", 1, 90, "diner", 1], pizza: ["pizzeria", 1, 80, "pizza place", 1], hall: ["townhall", 1, 240, "town hall", 1], barn: ["barn", 1, 90, "barn", 1], silo: ["silo", 1, 34, "silo", 1], tank: ["watertower", 1, 40, "water tower", 0.5], games: ["arcade", 1, 90, "arcade", 1],
+  sedan: ["cr_sedan", 1, 9, "car", 1], suv: ["cr_suv", 1, 10, "car", 1], taxi: ["cr_taxi", 1, 9, "taxi", 1], van: ["cr_van", 1, 11, "van", 1], fire: ["cr_firetruck", 1, 16, "fire truck", 1], tractor: ["cr_tractor", 1, 8, "tractor", 1], bus: ["cr_delivery", 1, 14, "delivery truck", 1],
+  tree: ["cs_tree_large", 1, 5, "tree", 0.2], tree2: ["sv_tree", 1.6, 5, "tree", 0.2], autumn: ["sv_tree_autumn", 1.6, 5, "tree", 0.2], lamp: ["lamp", 1, 0.9, "street light", 0.3], bench: ["bench", 1, 0.8, "bench", 1], mail: ["mailbox", 1, 0.4, "mailbox", 1], bin: ["trashcan", 1, 0.5, "trash can", 1], bed: ["flowerbed", 1, 0.8, "flower bed", 0], fountain: ["fountain", 1, 26, "fountain", 1], statue: ["statue", 1, 8, "statue", 0.8], hay: ["haybale", 1, 2, "hay bale", 1], scare: ["scarecrow", 1, 1, "scarecrow", 0.3], gazebo: ["gazebo", 1, 14, "gazebo", 0], stall: ["stall", 1, 4, "market stall", 0.8], crow: ["cn_toilet_a", 1, 3, "porta-potty", 1],
+  cow: ["@cow", 0.95, 3, "cow"], sheep: ["@sheep", 0.8, 2.2, "sheep"], pig: ["@pig", 0.8, 2.2, "pig"], llama: ["@llama", 0.9, 2.6, "llama"], pug: ["@pug", 0.8, 0.7, "pug"], core: ["#core", 1, 2400, "whole planet", 1]
+};
+const row = (k, L) => L.map(q => [k, ...q]);
+/** Everything there: [kind, across, up, which way it faces in quarter turns]. The order matters: that's how bites are kept. */
+export const OBJS = [
+  ["hall", 0, -128, 0], ["fountain", 0, -84, 0], ["statue", -20, -92, 0], ["statue", 20, -92, 0], ["cafe", -30, -62, 1], ["pizza", 30, -62, 3], ["diner", -32, 18, 1], ["games", 32, 18, 3],
+  ...row("house", [[-26, 108, 1], [-26, 60, 1], [26, 84, 3], [84, -46, 0], [130, -46, 0], [-107, -46, 0], [107, 6, 2], [-84, 6, 2], [-130, 6, 2]]), ...row("house2", [[26, 108, 3], [-26, 84, 1], [26, 60, 3], [107, -46, 0], [-84, -46, 0], [-130, -46, 0], [84, 6, 2], [130, 6, 2], [-107, 6, 2]]),
+  ["barn", 98, 92, 3], ["silo", 118, 78, 0], ["silo", 118, 106, 0], ["tank", -72, 58, 0], ["tractor", 78, 70, 1], ["scare", 66, 104, 0], ...row("hay", [[82, 112, 0], [86, 116, 1], [80, 118, 0], [92, 66, 1]]), ["gazebo", -92, 88, 0],
+  ["sedan", -6.2, 96, 0], ["taxi", 6.2, 72, 2], ["suv", -6.2, 44, 0], ["van", 6.2, -48, 2], ["sedan", 70, -23.8, 1], ["suv", 118, -16.4, 3], ["taxi", -64, -16.4, 3], ["bus", -96, -23.8, 1], ["fire", 14, -112, 1], ["sedan", 146, -23.8, 1], ["van", -140, -16.4, 3],
+  ...row("lamp", [...[116, 92, 68, 44, 4, -40, -64].flatMap(v => [[-10.6, v, 1], [10.6, v, 3]]), ...[40, 72, 96, 120, 144].flatMap(u => [[u, -30, 0], [-u, -30, 0]])]), ...row("mail", [[-12, 104, 1], [-12, 80, 1], [-12, 56, 1], [12, 104, 3], [12, 80, 3], [12, 56, 3], [84, -10, 2], [107, -10, 2], [-84, -10, 2], [-107, -10, 2]]),
+  ...row("bench", [[-9, -76, 1], [9, -76, 3], [-9, -94, 1], [9, -94, 3], [-86, 80, 0], [-98, 80, 0], [-12, 28, 1], [12, 28, 3]]), ...row("bin", [[-12, -54, 0], [12, -54, 0], [-12, 10, 0], [12, 10, 0], [60, -30, 0], [-60, -30, 0]]), ...row("bed", [[-13, -84, 0], [13, -84, 0], [0, -98, 0], [-5, -106, 0], [5, -106, 0], [-92, 98, 0]]), ...row("stall", [[-46, -84, 0], [-52, -92, 0], [46, -84, 0], [52, -92, 0]]), ["crow", 148, 28, 0],
+  ...row("tree", [[-40, 98, 0], [-42, 72, 1], [-40, 48, 2], [42, 100, 1], [44, 50, 0], [-60, -72, 0], [62, -72, 1], [-40, -112, 2], [40, -112, 3], [150, -58, 0], [-150, -58, 1], [96, 26, 0], [-120, 26, 2], [-150, 10, 3]]), ...row("tree2", [[-100, 60, 0], [-112, 78, 1], [-108, 98, 0], [-70, 100, 0], [-64, 84, 1], [118, 26, 0], [72, 28, 1], [-96, 28, 0], [-26, -146, 0], [28, -148, 1]]), ...row("autumn", [[-118, -66, 0], [-94, -68, 1], [96, -68, 0], [120, -68, 1], [-54, 36, 0], [56, 36, 1], [138, 60, 0], [140, 100, 1]]),
+  ...row("cow", [[70, 84, 9], [66, 94, 8], [74, 98, 9], [84, 82, 7]]), ...row("sheep", [[108, 126, 9], [100, 132, 9], [114, 134, 8], [92, 128, 8]]), ...row("pig", [[128, 92, 5], [132, 84, 5], [130, 100, 5]]), ["llama", -84, 70, 10], ["llama", -100, 74, 9], ["pug", -20, 34, 7], ["pug", 20, -36, 8], ["pug", 0, 0, 12],
+  ["core", 0, -22, 0]
+];
+export const CORE_I = OBJS.length - 1, ptsOf = i => THINGS_[OBJS[i][0]][2], TOTAL = OBJS.reduce((a, _, i) => a + (i === CORE_I ? 0 : ptsOf(i)), 0), flavorOf = i => FLAVORS[(i * 7 + OBJS[i][0].length * 3) % FLAVORS.length];
+/** Your appetite: how much you've put away to get there, how wide your bite is, and how big you are. */
+export const APPETITE = [[0, 0.5, 1, "Peckish"], [1.6, 0.68, 1.25, "Hungry"], [7, 0.95, 1.6, "Very hungry"], [24, 1.35, 2.1, "Starving"], [80, 1.9, 2.8, "Bottomless"], [260, 2.8, 4, "Unreasonable"]], LAST = [0, 4.6, 6.5, "Planet sized"];
+export const stageOf = pts => { let n = 0; while (n < APPETITE.length - 1 && pts >= APPETITE[n + 1][0]) n++; return n; };
+export const REACH = 3.6, BITE_MS = 330, SHOWN = 24, REBAKE = 50_000;
+/** Puts one more bite in something. Past a couple of dozen, the two closest together turn into one big one. */
+export function addBite(L, b) { L.push(b); if (L.length <= SHOWN) return L; let best = 1e9, at = [0, 1]; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const d = hypot(L[i][0] - L[j][0], L[i][1] - L[j][1], L[i][2] - L[j][2]) / (L[i][3] + L[j][3]); if (d < best) { best = d; at = [i, j]; } } const [a, c] = [L[at[0]], L[at[1]]], wa = a[3] ** 3, wc = c[3] ** 3, k = wc / (wa + wc); L[at[0]] = [mix(a[0], c[0], k), mix(a[1], c[1], k), mix(a[2], c[2], k), cbrt(wa + wc)].map(v => Math.round(v * 100) / 100); L.splice(at[1], 1); return L; }
+/** Where one of the animals has wandered to: the same for everybody, off the clock. */
+export function strollAt(i, now, out = {}) { const [, u, v, r] = OBJS[i], T = 9000, h = (a, b) => { const s = sin(a * 127.1 + b * 311.7) * 43758.5453; return s - floor(s); }, n = floor(now / T + i * 0.37), k0 = (now / T + i * 0.37) % 1, spot = k => { const a = h(i + 1, k % 9973) * 2 * PI, d = Math.sqrt(h(k % 9973, i + 7)) * r; return [u + cos(a) * d, v + sin(a) * d]; }, a = spot(n), b = spot(n + 1), k = min(1, max(0, (k0 - 0.35) / 0.65)); out.u = a[0] + (b[0] - a[0]) * k; out.v = a[1] + (b[1] - a[1]) * k; out.yaw = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])); out.go = k > 0 && k < 1 ? hypot(b[0] - a[0], b[1] - a[1]) / (T * 0.65 / 1000) : 0; return out; }
+const ptsN = k => THINGS_[k][2];
+const road = (u, v) => min(v > -72 && v < 134 ? abs(u) : 99, abs(u) < 158 ? abs(v + 20) : 99, hypot(u, v + 84) < 30 ? max(0, abs(hypot(u, v + 84) - 24) + 1) : 99);
+export const crumbWorld = ({ fbm, peaks }) => ({
+  id: "crumb", name: "Crumb", dim: CRUMB, x: 0, R: 520, EDGE: 485, step: 4, own: true, calm: true, cake: true, core: 300, ship: [0, 160], den: [0, 300], lift: 0.02, grav: 0.9, pic: "none", ball: 1, sub: "Looks normal. Isn't", radius: 150, clouds: 0.4, biome: "meadow", guide: { name: "Dolores", job: "The only one here who isn't cake" },
+  ground: ["#5f9e3c", "#c98a4a", "#8cc456"], fog: "#d4e6ee", sun: ["#fff2d6", 3.5, [0.45, 0.6, 0.35]], sky: "#cdeaff", low: "#8aa86a", night: 0, sees: ["sugar", 0.7],
+  say: ["Morning! Lovely town, isn't it? Don't lean on anything.", "Go on, try the mailbox. Everybody starts with the mailbox.", "You'll find the more you eat the more you want. The last fella finished the fire truck in two bites.", "The cows are carrot and walnut. They don't mind. I asked.", "I've got a sandwich. It's the only sandwich for eleven million miles.", "If you finish the whole town, don't stand still."],
+  keep_: (u, v) => road(u, v) < 13 || OBJS.some(q => hypot(q[1] - u, q[2] - v) < (ptsN(q[0]) > 20 ? 15 : 6)),
+  clear_: (u, v) => max(abs(u) * 0.9, abs(v)) < 160, shape(u, v) { const d = hypot(u, v * 1.02), y = (fbm(u * 0.01, v * 0.01, 520) - 0.45) * 26 + (fbm(u * 0.04, v * 0.04, 521) - 0.5) * 2; return mix(y, 0, ease(214, 168, d)) + peaks(u, v, 524, 170) * ease(190, 330, d); },
+  paint(u, v) { const q = road(u, v); if (q < 5) return ["#4c4c52", 0.95]; if (q < 8.4) return ["#c4beb0", 0.95 * ease(8.8, 8, q)]; if (hypot(u, v + 84) < 24) return ["#c4beb0", 0.9]; return hypot(u, v - 160) < 9 ? ["#c4beb0", 0.9] : null; }
+});
+export const CRUMB_FLORA = { crag: [5, 6, 14, 40, 0.8, 0.9, 0.45], frond: [150, 0.9, 1.7, 8, 0.32, 5, 0.5], bloom: [160, 0.7, 1.4, 4, 0, 0, 0.7], boulder: [20, 0.8, 2.2, 12, 0.85, 1.2, 0.7] };
