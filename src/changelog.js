@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.464", date: "2026-12-31", title: "The map editor runs the whole place", items: [
+        "**People can be moved now:** everybody with a name, the guides on the planets, and whoever's out for a walk. Copy them, make them bigger or take them away, too",
+        "**Edit is a new tool, on N.** Click a person to change their name, job, clothes, what they say and what they do, or put on somebody brand new from the People shelf",
+        "**Monster homes show up as red markers while you're editing.** Move them, swap who lives there, how many, how far they roam and what level they are, or add new ones from the Monster homes shelf",
+        "Parked vehicles can be moved and taken away",
+        "The world is a new shelf: time of day, weather, peace, the people out walking, growing everything back and more, without leaving the editor",
+        "All of it can be undone with Z, works on every planet that stays put, and can go on one island or on all of them",
+    ] },
     { version: "2026.12.463", date: "2026-12-31", title: "The new visualizers, on every screen", items: [
         "**The plaza screen, the stage and the TVs in people's homes play all the visualizers now,** more than a hundred on a computer: the six new acts, our own worlds, the big 3D scenes and the flat ones, with the first seven still in the mix",
         "Everything gets a turn before anything comes round again. In the settings you can pick only the new ones, or one of the first seven",

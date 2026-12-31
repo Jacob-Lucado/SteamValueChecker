@@ -35,10 +35,11 @@ export function makeEditLayer({ view, places, walls, pads = [], people = new Map
   }
   return {
     L, live, marks,
-    set(which, list, hides) { const E = L[which] = blank(); for (const e of list) { E.a[e[0]] = e; put(e); } for (const m of hides) { E.h[m] = 1; hide(m, true); } },
+    set(which, list, hides, who = []) { const had = Object.keys(L[which].w), E = L[which] = blank(); for (const [k, q] of who) E.w[k] = q; this.onWho?.([...new Set([...had, ...Object.keys(E.w)])]); for (const e of list) { E.a[e[0]] = e; put(e); } for (const m of hides) { E.h[m] = 1; hide(m, true); } },
     /** One change, from here or from the server. */
-    apply(which, op) { const E = L[which], r = change(E, op); for (const id of r.del) take(id); for (const e of r.add) put(e); for (const m of r.hide) hide(m, true); for (const m of r.show) if (!L.base.h[m] && !L.own.h[m]) hide(m, false); return r; },
-    wipe(which) { const E = L[which]; for (const id of Object.keys(E.a)) take(id); const h = Object.keys(E.h); L[which] = blank(); for (const m of h) if (!L.base.h[m] && !L.own.h[m]) hide(m, false); },
+    apply(which, op) { const E = L[which], r = change(E, op); for (const id of r.del) take(id); for (const e of r.add) put(e); for (const m of r.hide) hide(m, true); for (const m of r.show) if (!L.base.h[m] && !L.own.h[m]) hide(m, false); if (r.who.length) this.onWho?.(r.who.map(q => q[0])); return r; },
+    /** Told about it when people, monster homes or vehicles change. */ onWho: null,
+    wipe(which) { const E = L[which]; for (const id of Object.keys(E.a)) take(id); const h = Object.keys(E.h), w = Object.keys(E.w); L[which] = blank(); if (w.length) this.onWho?.(w); for (const m of h) if (!L.base.h[m] && !L.own.h[m]) hide(m, false); },
     /** What came with the island and stands close to a line of sight. */
     boxOf: k => { const ge = geo(k) ?? geo(k, 1); if (!ge) return null; if (!ge.boundingBox) ge.computeBoundingBox(); return ge.boundingBox; },
     /** Everything that's been put down, for whoever needs to know what's there now. */

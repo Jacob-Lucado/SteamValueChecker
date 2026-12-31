@@ -1,12 +1,13 @@
 // The monsters' side of things: where they are, what they're up to, how they hit, and what stops them.
 // Everything they do is announced first (a wind-up, a ring on the ground, something in the air), so it can be dodged, blocked or walked out of.
+import { HOMES_, denKey, denWith } from "../public/town/whoplan.js";
 import { HALF, PLANETS, PLANET_DENS } from "../public/town/planets.js";
 import * as G from "../public/town/gear.js";
 import { height, homeOf, homeSide, I, SAFE, safeAt } from "../public/town/land.js";
 import { WILDS, ALPHA, hpOf, hitOf } from "../public/town/wild.js";
 import { WIRE, inWire, pastWire } from "../public/town/quarplan.js";
 import { DOME_R, DUNE, SUNK, firm } from "../public/town/bigplan.js";
-import { byDim } from "../public/town/planets.js";
+import { byDim, planetAt } from "../public/town/planets.js";
 import { VEHICLES } from "../public/town/garage.js";
 import { guards } from "../public/town/finds.js";
 import { boxesNear } from "../public/town/solid.js";
@@ -20,13 +21,22 @@ export function defend(o, dmg, from, now) {
   if ((o.rollEnd ?? 0) > now) return { dmg: 0, how: "dodge" }; if (!o.guard || !from) return { dmg };
   const a = atan2(-(from.x - o.x), -(from.z - o.z)); if (abs(wrap(a - o.yaw)) > ARC) return { dmg }; return now - o.guard < PARRY_MS ? { dmg: 0, how: "parry" } : { dmg: dmg * BLOCK, how: "block" };
 }
-export function makeFoes({ angel = () => null, market = () => null, wild = () => null, findGun = () => {}, hitPiece = () => {}, felled = () => {}, steady = () => false, quiet = () => false, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes, keep = () => null }) {
+const NUMBERS = new Map(); for (const h of HOMES_) NUMBERS.set(denKey(h[1], h[2]), h);
+export function makeFoes({ angel = () => null, market = () => null, wild = () => null, findGun = () => {}, hitPiece = () => {}, felled = () => {}, steady = () => false, quiet = () => false, emit, send, hurt, floorAt, nightAt, give, addCredits, progress, modes, keep = () => null, who = () => null, whos = () => ({}) }) {
   /** The lawn of a claimed homestead in the other world: nothing over there comes for you on it. */
   const atHome = (T, p) => { const k = homeOf(p.x, p.z); return k >= 0 && homeSide(k) === 1 && Boolean(T.plots?.[k]); };
   /** Is this in the plaza, where nothing hostile may be? A boxed one is down in the vaults and has its own walls. */
   const calm = q => byDim(q.dim)?.calm ? true : q.dim === WIRE.dim ? inWire(q.x, q.z) : !q.dim && !q.box && !q.keep && !q.run && safeAt(q.x, q.y, q.z), edge = (x, z, r = SAFE.r + 0.6) => { if (x > 1000) return pastWire(x, z); const a = atan2(x - SAFE.x, z - SAFE.z); return [SAFE.x + sin(a) * r, SAFE.z + cos(a) * r]; };
   const near = (T, m, r, f) => { for (const p of T.players.values()) if ((p.dim ?? 0) === (m.dim ?? 0) && !p.dead && hypot(p.x - m.x, p.z - m.z) < r) f(p); }, away = (a, b) => hypot(a.x - b.x, a.z - b.z), hp0 = m => (G.MOBS[m.k].wild ? hpOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.hp : 1) : (m.second ? G.MOBS[m.k].hp2 : G.MOBS[m.k].hp) * (m.el ? 2.2 : 1)), dm = m => (G.MOBS[m.k].wild ? hitOf(G.MOBS[m.k].wild, m.lv) * (m.alpha ? ALPHA.dmg : 0.7) : G.MOBS[m.k].dmg);
-  function wake(T) { const put = ([k, n, x, z, y, r, night, lvs, alpha], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), lvs, ...(alpha ? { alpha: true } : {}), hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }; G.DENS.forEach((d, i) => put(d, i, 0)); G.FLIP_DENS.forEach((d, i) => put(d, 1000 + i, 1)); PLANET_DENS.forEach(([dim, d], i) => put(d, 2000 + i, dim)); /* and whoever's sitting on the nests out in the open country */ let n = 0; for (const P of PLANETS) if (!P.calm) for (const [k, many, u, v, r] of guards(P, [...new Set(PLANET_DENS.filter(q => q[0] === P.dim && q[1][1] > 2 && !G.MOBS[q[1][0]].boss).map(q => q[1][0]))])) put([k, many, P.x + u, v, null, r], 3000 + n++, P.dim); }
+  /** Moves in whoever lives at one home. */
+  const put = (T, [k, n, x, z, y, r, night, lvs, alpha], den, dim) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den, r, dim, night: Boolean(night), lvs, ...(alpha ? { alpha: true } : {}), hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); };
+  const worldOf = q => (q.x > 900 ? planetAt(q.x)?.dim ?? 0 : q.f ? 1 : 0), under = q => { const g = height(q.x, q.z); return q.x < 900 && q.y !== undefined && q.y < g - 2.5 ? q.y : null; };
+  /** One home, the way staff want it: moved, changed, new, or gone. */
+  function rehome(T, key) {
+    const q = who(T, key); T.dens ??= new Map(); let e = NUMBERS.get(key), den = e?.[0] ?? T.dens.get(key); if (den === undefined) { if (!q) return; T.dens.set(key, den = 7000 + (T.denN = (T.denN ?? 0) + 1)); } T.mobs = T.mobs.filter(m => m.den !== den);
+    if (!q) { if (e) put(T, e[2], den, e[1]); return; } const d = denWith(null, q.off ? q : { ...q, under: under(q) }); if (d) { if (e?.[2][8] && e[2][0] === d[0]) d[8] = true; put(T, d, den, worldOf(q)); }
+  }
+  function wake(T) { for (const [i, dim, d] of HOMES_) if (!who(T, denKey(dim, d))) put(T, d, i, dim); for (const k of Object.keys(whos(T))) if (k[0] === "d" || k[0] === "v") rehome(T, k); /* and whoever's sitting on the nests out in the open country */ let n = 0; for (const P of PLANETS) if (!P.calm) for (const [k, many, u, v, r] of guards(P, [...new Set(PLANET_DENS.filter(q => q[0] === P.dim && q[1][1] > 2 && !G.MOBS[q[1][0]].boss).map(q => q[1][0]))])) put(T, [k, many, P.x + u, v, null, r], 3000 + n++, P.dim); }
   /** Clears one far world of its monsters and moves the next lot in. */
   function settle(T, dim, dens) { for (let i = T.mobs.length; i--;) if (T.mobs[i].dim === dim) T.mobs.splice(i, 1); dens.forEach(([k, n, x, z, y, r], j) => { for (let i = 0; i < n; i++) spawn(T, { i: T.mid++, k, den: 4000 + dim * 20 + j, r, dim, night: false, hx: x, hz: z, hy: y, tint: floor(random() * G.MOBS[k].tint.length) }); }); }
   /** Somewhere a plant could be growing: dry, fairly flat, out in the open, and clear of the roads and the homesteads. */
@@ -178,5 +188,5 @@ export function makeFoes({ angel = () => null, market = () => null, wild = () =>
     };
   }
   const view = (T, p, night) => { const d = p.dim ?? 0; return T.mobs.filter(q => (q.dim ?? 0) === d && abs(q.x - p.x) < (G.MOBS[q.k].vast ?? 95) && abs(q.z - p.z) < (G.MOBS[q.k].vast ?? 95) && abs(q.y - p.y) < (G.MOBS[q.k].vast ? 130 : 55) && !(q.night && !night)).map(q => [q.i, q.k, r1(q.x), r1(q.y), r1(q.z), r1(q.yaw), q.st, max(0, Math.ceil(q.hp)), q.tint, q.el ? 1 : 0, ...(q.lv ? [q.lv, ...(q.alpha ? [1] : [])] : [])]); };
-  return { open, chill, stagger, wake, settle, spawn, step, hurtMob, view, views, fall };
+  return { rehome, open, chill, stagger, wake, settle, spawn, step, hurtMob, view, views, fall };
 }
