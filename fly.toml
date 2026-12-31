@@ -13,6 +13,8 @@ primary_region = 'iad'
   DASHBOARD_HOST = '0.0.0.0'
   DASHBOARD_PORT = '3000'
   DASHBOARD_TRUST_PROXY = '1'
+  MEMORY_TOP_MB = '1700'
+  MEMORY_WARN_MB = '1200'
   DATABASE_PATH = '/data/steamvaluechecker.db'
 
 [[mounts]]

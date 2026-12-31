@@ -5,7 +5,7 @@ import { cAt, hollow, floorAt } from "./under.js";
 import { portWalls } from "./bigplan.js";
 import { site, WARD, HUSH } from "./farplan.js";
 import { HALF, PLANETS, berth, byId, planetHeight, setWorld, sizeOf, solids } from "./planets.js";
-import { siteWalls } from "./outskirts.js";
+import { siteWalls, sitesOf } from "./outskirts.js";
 import { hitsOf, rampAt, fills } from "./homeblocks.js";
 const CELL = 8, grid = new Map(), key = (x, z) => (x >> 3) * 4096 + (z >> 3); let trees = null; export const STEP = 0.58, HOME_DEPTH = 20;
 const homes = new Map(); // homestead -> its blocks, "x,y,z" -> kind, counted from its corner
@@ -24,11 +24,14 @@ export const gone = o => { o.x0 = o.z0 = 1e9; o.x1 = o.z1 = -1e9; };
 export function dropSolid(o) { for (let i = Math.floor(o.x0 / CELL); i <= Math.floor(o.x1 / CELL); i++) for (let j = Math.floor(o.z0 / CELL); j <= Math.floor(o.z1 / CELL); j++) { const L = grid.get(i * 4096 + j), k = L?.indexOf(o) ?? -1; if (k >= 0) L.splice(k, 1); } gone(o); }
 /** A planet's rocks and trees go in the first time anybody comes near it. */
 const waiting = new Set(PLANETS); let lately = null;
-function wake(x) { if (lately && Math.abs(x - lately.x) < 400) return; for (const P of PLANETS) if (Math.abs(x - P.x) < HALF + 40) { if (waiting.delete(P)) { solids(P, o => addSolid(o, o.x0, o.z0, o.x1, o.z1)); built(P); } lately = P; return; } }
+function wake(x) { if (lately && Math.abs(x - lately.x) < 400) return; for (const P of PLANETS) if (Math.abs(x - P.x) < HALF + 40) { if (waiting.delete(P)) { solids(P, o => addSolid(o, o.x0, o.z0, o.x1, o.z1)); } lately = P; return; } }
 /** The walls of everything built out in the country. */
-let pieceW = {}, pieceK = {}; function built(P, L = null) { siteWalls(P, (c, x, y, z, q, s) => { const M = addBuilding(c, x, y, z, q, s); if (L && Array.isArray(M)) L.push(...M); }, (x0, y0, z0, x1, y1, z1) => { const o = { t: 0, x0, x1, z0, z1, y0, y1 }; addSolid(o, x0, z0, x1, z1); L?.push(o); }, pieceW, pieceK); }
-const near = (x, z) => (x > 1000 && wake(x), grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) ?? []);
-function* around(x, z, r) { if (x > 1000) wake(x); const seen = new Set(); for (const i of new Set([Math.floor((x - r) / CELL), Math.floor((x + r) / CELL)])) for (const j of new Set([Math.floor((z - r) / CELL), Math.floor((z + r) / CELL)])) for (const o of grid.get(i * 4096 + j) ?? []) if (!seen.has(o)) { seen.add(o); yield o; } }
+let pieceW = {}, pieceK = {}; function built(P, L = null, only = null) { siteWalls(P, (c, x, y, z, q, s) => { const M = addBuilding(c, x, y, z, q, s); if (L && Array.isArray(M)) L.push(...M); }, (x0, y0, z0, x1, y1, z1) => { const o = { t: 0, x0, x1, z0, z1, y0, y1 }; addSolid(o, x0, z0, x1, z1); L?.push(o); }, pieceW, pieceK, only); }
+/* A place out there only gets its walls once somebody is close. Every house on every planet at once is a hundred megabytes. */
+const looked = new Set(), standing = new Set(), NEAR = 130;
+function visit(x, z) { wake(x); const c = Math.floor(x / 32) * 65536 + Math.floor(z / 32); if (looked.has(c) || !lately || Math.abs(x - lately.x) > HALF + 40) return; looked.add(c); for (const s of sitesOf(lately)) if (!standing.has(s) && Math.abs(s.x - x) < NEAR && Math.abs(s.z - z) < NEAR) { standing.add(s); built(lately, null, s); } }
+const near = (x, z) => (x > 1000 && visit(x, z), grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) ?? []);
+function* around(x, z, r) { if (x > 1000) visit(x, z); const seen = new Set(); for (const i of new Set([Math.floor((x - r) / CELL), Math.floor((x + r) / CELL)])) for (const j of new Set([Math.floor((z - r) / CELL), Math.floor((z + r) / CELL)])) for (const o of grid.get(i * 4096 + j) ?? []) if (!seen.has(o)) { seen.add(o); yield o; } }
 const S = () => I.homeSize; let hk = -1, hx = 0, hz = 0;
 /* Which homes reach into each 32 m square, since this gets asked hundreds of times a frame. */
 let homeCells = null, homeFor = null, homeWide = 0;

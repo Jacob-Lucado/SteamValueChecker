@@ -69,8 +69,8 @@ const low = (m, x, z, s) => { const a = m[0] === "@" ? assetOf(m) : null, w = mi
 /** The chests in the houses there: where each one stands. */
 export const chestsOf = S => S.chests_ ??= S.at.filter(q => q[0] === "sv_chest").map(q => [q[1], q[2], q[3]]);
 /** Their walls, handed to whoever keeps them. house(shape, x, y, z, quarter turns, size) puts up a whole building. */
-export function siteWalls(P, house, box, walls, kits) {
-  for (const S of sitesOf(P)) for (const [m, x, y, z, a, s] of S.at) { const q = round(a / (PI / 2)) & 3, w = m[0] === "@" ? wallsOf(m) : walls[m]; if (w?.b?.length || w?.r?.length) { house({ b: w.b, r: w.r ?? [] }, x, y, z, q, s); continue; } const k = kits[m]?.s; if (!k || k[1] * s < 0.7) continue; const h = min(k[0], k[2]) * s * 0.36; box(x - h, y, z - h, x + h, y + k[1] * s * 0.94, z + h); }
+export function siteWalls(P, house, box, walls, kits, only = null) {
+  for (const S of only ? [only] : sitesOf(P)) for (const [m, x, y, z, a, s] of S.at) { const q = round(a / (PI / 2)) & 3, w = m[0] === "@" ? wallsOf(m) : walls[m]; if (w?.b?.length || w?.r?.length) { house({ b: w.b, r: w.r ?? [] }, x, y, z, q, s); continue; } const k = kits[m]?.s; if (!k || k[1] * s < 0.7) continue; const h = min(k[0], k[2]) * s * 0.36; box(x - h, y, z - h, x + h, y + k[1] * s * 0.94, z + h); }
 }
 
 // ---------- the animals ----------

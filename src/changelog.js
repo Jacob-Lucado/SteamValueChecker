@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.456", date: "2026-12-30", title: "Back up, and staying up", items: [
+        "The site, the bot and Hometown went down for a while tonight when the server ran out of memory. It has twice as much now",
+        "Hometown only loads the houses near somebody, not every house on the planet",
+        "A dropped connection to Discord doesn't restart the bot anymore",
+    ] },
     { version: "2026.12.455", date: "2026-12-30", title: "Hometown: go inside", items: [
         "**More than 540 houses to walk into, on almost every planet.** Cottages, log lodges, two-story town houses, taverns, glass villas, wizard's towers and castle keeps, all furnished",
         "Everything in them works. Sleep in the beds, cook in the kitchens, sit on the sofas, watch the TV, use the computer",

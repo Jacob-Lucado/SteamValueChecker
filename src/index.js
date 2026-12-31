@@ -1578,12 +1578,17 @@ for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { try { music?.sh
 process.on("exit", code => { try { if (code !== 0) console.error(`[exit] bot exited unexpectedly with code ${code}, ${memNote()}`); } catch { /* nothing left to do */ } });
 const memCheck = memoryWatch({ warnMb: Number(process.env.MEMORY_WARN_MB) || undefined });
 setInterval(() => { if (memCheck(process.memoryUsage().rss) !== null) console.error(`[memory] high usage: ${memNote()}`); }, 60_000).unref();
+// Out of memory, the server doesn't stop, it just quits answering, and the host leaves it like that. So start over cleanly before it gets there.
+const memTop = Number(process.env.MEMORY_TOP_MB) || 0;
+if (memTop) setInterval(() => { if (process.memoryUsage().rss > memTop * 1048576) { console.error(`[memory] too high, restarting: ${memNote()}`); process.kill(process.pid, "SIGTERM"); } }, 30_000).unref();
 
 process.on("unhandledRejection", err => console.error(`[unhandledRejection] ${err?.stack ?? err}`));
 // Discord's gateway sits behind Cloudflare, and when that has a bad minute the connection attempt fails with a 5xx. That's their outage, not a bug:
 // keep running and let the library reconnect. If we still aren't connected a couple of minutes later, restart so we never sit there dead.
 let gatewayWatch = null;
-const gatewayBlip = err => /Unexpected server response: 5\d\d|Opening handshake has timed out|disconnected before secure TLS|socket hang up/.test(String(err?.message ?? err)) || /^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)$/.test(err?.code ?? "");
+const gatewayBlip = err => /Unexpected server response: 5\d\d|Opening handshake has timed out|disconnected before secure TLS|socket hang up/.test(String(err?.message ?? err)) || /^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)$/.test(err?.code ?? "")
+    // The same dropped handshake, when the socket library trips over its own cleanup.
+    || /reading 'setHeader'/.test(String(err?.message ?? "")) && /abortHandshake/.test(String(err?.stack ?? ""));
 process.on("uncaughtException", err => {
     if (gatewayBlip(err)) {
         console.error(`[gateway] A connection dropped (${err.message}). Waiting for it to come back.`);

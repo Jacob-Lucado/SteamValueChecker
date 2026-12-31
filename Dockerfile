@@ -11,4 +11,4 @@ RUN apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update && apt-get
 COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev
 COPY . .
-CMD ["node", "--disable-warning=ExperimentalWarning", "--max-old-space-size=700", "src/index.js"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "--max-old-space-size=1300", "src/index.js"]
