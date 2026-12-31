@@ -9,4 +9,4 @@ export const FLAT = [["caps", "Keycaps"], ["stubs", "Price tags"], ["stacks", "C
 export const SCREENS = [...WORLDS, ...DEEP, ...FLAT];
 const at = (n, of) => `${(n % 3) * 50}% ${Math.floor(n / 3) * 100 / (Math.ceil(of / 3) - 1)}%`;
 /** Which bit of which sheet its picture is on, or null when it hasn't got one. */
-export function pictureOf(id) { const all = [...STAGES, ...WORLDS], w = all.findIndex(q => q[0] === id), d = DEEP.findIndex(q => q[0] === id); return w >= 0 ? { url: "/viz-worlds.jpg?v=2", at: at(w, all.length), rows: Math.ceil(all.length / 3) } : d >= 0 ? { url: "/viz-scenes.jpg", at: at(d, DEEP.length), rows: Math.ceil(DEEP.length / 3) } : null; }
+export function pictureOf(id) { const all = [...STAGES, ...WORLDS], w = all.findIndex(q => q[0] === id), rest = [...DEEP, ...FLAT], d = rest.findIndex(q => q[0] === id); return w >= 0 ? { url: "/viz-worlds.jpg?v=2", at: at(w, all.length), rows: Math.ceil(all.length / 3) } : d >= 0 ? { url: "/viz-scenes.jpg?v=5", at: at(d, rest.length), rows: Math.ceil(rest.length / 3) } : null; }

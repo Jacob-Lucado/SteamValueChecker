@@ -194,7 +194,7 @@
     const sceneSel = sel("scene", SCENES, vPaint);
     const scenes = h("div", { class: "ovp-gallery", hidden: true });
     // a page can only run so many 3D scenes at once, so the gallery shows a picture of those and a live preview of the rest
-    const i3 = v => { const w = WORLDS.findIndex(x => x[0] === v), n = w < 0 ? DEEP.findIndex(x => x[0] === v) : w, DEEP_ = w < 0 ? DEEP : WORLDS; if (n < 0) return null; const d = h("div", { class: "ovp-pic" + (w < 0 ? "" : " ours") }); d.style.backgroundPosition = `${(n % 3) * 50}% ${Math.floor(n / 3) * 100 / (Math.ceil(DEEP_.length / 3) - 1)}%`; return d; };
+    const i3 = v => { const w = WORLDS.findIndex(x => x[0] === v), REST = SCENES.slice(WORLDS.length), n = w < 0 ? REST.findIndex(x => x[0] === v) : w, DEEP_ = w < 0 ? REST : WORLDS; if (n < 0) return null; const d = h("div", { class: "ovp-pic" + (w < 0 ? "" : " ours") }); d.style.backgroundPosition = `${(n % 3) * 50}% ${Math.floor(n / 3) * 100 / (Math.ceil(DEEP_.length / 3) - 1)}%`; return d; };
     const browse = h("button", { class: "ovp-mini", type: "button", text: "Browse all scenes", onclick: () => {
       scenes.hidden = !scenes.hidden; browse.textContent = scenes.hidden ? "Browse all scenes" : "Hide the scenes";
       if (scenes.hidden || scenes.childElementCount) return;

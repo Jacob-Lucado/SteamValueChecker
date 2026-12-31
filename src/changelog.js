@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.462", date: "2026-12-31", title: "Visualizers that listen, and dry caves", items: [
+        "**Every visualizer in the map editor has the right picture,** and what you press is what you put down",
+        "All of them move to the music near you now, quiet songs as much as loud ones. The 21 flat ones stayed black before, and with two of our own worlds up only one of them moved",
+        "The arrow keys only raise, lower and turn things while you're editing. They don't walk you around anymore",
+        "Caves that run under a river or a lake stay dry. You don't start swimming down there and pop up at the shore. Found by Tuna, thank you!",
+        "The Overlay studio has a picture for every scene, the flat ones included",
+    ] },
     { version: "2026.12.461", date: "2026-12-31", title: "Maps everywhere, and visualizers you can stand in front of", items: [
         "**Every place has its own map now,** small and big: the Underkeep shows its rooms as you reach them, the yellow rooms fill in as you walk, and the build arena, Wobblewalk, space and the other side of the island have theirs too",
         "**Visualizers in the map editor:** six real stages with somebody on them, giant screens for all the others, or one that swaps through everything. They move to whatever's playing near you",

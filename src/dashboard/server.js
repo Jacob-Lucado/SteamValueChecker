@@ -368,6 +368,7 @@ export const FILES = {
     "/viz-worlds.jpg": ["viz-worlds.jpg", "image/jpeg"],
     "/viz-scenes.jpg": ["viz-scenes.jpg", "image/jpeg"],
     "/vizgl.js": ["vizgl.js", "text/javascript; charset=utf-8"],
+    "/vizflat.js": ["vizflat.js", "text/javascript; charset=utf-8"],
     "/visualizer.js": ["visualizer.js", "text/javascript; charset=utf-8"],
     "/pet": ["pet.html", "text/html; charset=utf-8"],
     "/pet.js": ["pet.js", "text/javascript; charset=utf-8"],
