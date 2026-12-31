@@ -1,5 +1,17 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.466", date: "2026-12-31", title: "Smoother on more PCs", items: [
+        "**Hometown looks at your graphics card first now** and starts on a quality it can handle, not on Best for everybody",
+        "If it still crawls, the quality steps down by itself and tells you. If you picked the quality yourself, it only suggests it",
+        "If your browser isn't using your graphics card at all, or is on the weaker one in a laptop, the game says so and how to fix it",
+        "**A new Your PC section in Settings, Picture**: your graphics card, and live gauges for graphics memory, speed, processor and browser memory",
+        "Press Auto-detect and it picks for you, or run the benchmark: about 20 seconds, it tries every quality and tells you which one runs well",
+        "What slows it down tests the heavy settings one at a time and shows what each one costs you, and settings are marked Heavy, Medium or Light",
+        "**Small warnings before it hurts**: memory nearly full, running on battery, a processor that can't keep up, and what to do about each",
+        "Pick how smooth you want it (30 to 120 frames a second) and how far the picture may drop to hold it. There's a stats readout for the corner, too",
+        "Keep it smooth by itself now works on really slow PCs. Before, it gave up on the ones that needed it most",
+        "**Windows tidied up on every screen size**: the menu pages are back on phones, controller buttons have room for their names, wildling cards keep their words inside, crafting stations fit, and a stray null is gone from the map editor",
+    ] },
     { version: "2026.12.465", date: "2026-12-31", title: "Creatures that get about", items: [
         "**Creatures you put down with the map editor live there now.** Sea life swims laps and keeps out of the shallows, animals wander and stop for a look round, and anything with wings circles if you put it in the air",
         "The ones that were already out there have started moving, too",

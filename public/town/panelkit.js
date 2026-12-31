@@ -4,6 +4,8 @@ import { $, icon } from "./kit.js";
 export function shell({ groups, tab, go, say, body, search = null, head = null, foot = null }) {
   const all = groups.flatMap(g => g[1]), now = all.find(q => q[0] === tab) ?? all[0];
   const side = $("nav", { class: "side pks", "aria-label": "Pages" }, head, groups.map(([t, L]) => $("div", { class: "pkg", role: "group", "aria-label": t }, $("h4", { text: t }), L.map(([k, n, ic, c, count]) => $("button", { type: "button", class: k === tab ? "on" : "", "aria-current": k === tab ? "page" : null, "data-k": k, onclick: () => go(k), vars: { "--c": c } }, $("i", {}, icon(ic, 18)), $("span", { text: n }), count ? $("em", { text: String(count) }) : null)))), foot);
+  // The page you are on is always in sight, along the strip on a phone and down the side elsewhere.
+  requestAnimationFrame(() => { const on = side.querySelector(".on"); if (!on) return; const a = side.getBoundingClientRect(), b = on.getBoundingClientRect(); if (b.right > a.right || b.left < a.left) side.scrollLeft += b.left + b.width / 2 - a.left - a.width / 2; if (b.bottom > a.bottom || b.top < a.top) side.scrollTop += b.top + b.height / 2 - a.top - a.height / 2; });
   return $("div", { class: "set pk" }, side, $("div", { class: "pkm" }, $("header", { class: "pkh", vars: { "--c": now?.[3] ?? "#ffd21f" } }, $("i", {}, icon(now?.[2] ?? "gear", 30)), $("div", {}, $("h3", { text: now?.[1] ?? "" }), say ? $("p", { text: say }) : null), search), body));
 }
 /** A box that finds any setting by its words. pages: () => [[key, name, nodes]]. */

@@ -96,11 +96,11 @@ export function makeGfx(renderer, scene, camera, { ao = { reach: 0.8, power: 1.5
   let step = phone ? 1 : 0, ratio = 0, last = 0; const v = new T.Vector3();
   /** the picture gets a little smaller by itself when a device can't keep up */
   // What the last second or so has been like. One long frame is something loading, and that's no reason to make the picture worse.
-  let even = 16, bad_ = 0, good = 0, rose = -1e9, rest = 5000;
+  let even = 16, bad_ = 0, good = 0, rose = -1e9, rest = 5000, dull = 0;
   function pace(now) {
     const ms = now - last; last = now;
     if (!document.hidden && ms > 0) {
-      if (ms < 90) even += (ms - even) * 0.04; const least = tune?.floor ?? 4; if (ms < 90) { bad_ = even > 25 ? bad_ + ms : Math.max(0, bad_ - ms * 2); good = even < 20.5 ? good + ms : Math.max(0, good - ms * 3); }
+      dull = ms < 90 ? 0 : dull + 1; /* one long picture is something loading, but one after another is a device that can't cope */ const real = ms < 90 || dull > 5 && ms < 4000, aim = 1000 / (tune?.aim ?? 60); if (real) even += (Math.min(ms, 400) - even) * 0.04; const least = tune?.floor ?? 4; if (real) { bad_ = even > aim * 1.5 ? bad_ + ms : Math.max(0, bad_ - ms * 2); good = even < aim * 1.23 ? good + ms : Math.max(0, good - ms * 3); }
       if (tune && !tune.auto) step = bad_ = 0; else if (step > least) { step = least; ratio = 0; }
       if (bad_ > 3500 && step < least) { step++; bad_ = good = 0; ratio = 0; if (now - rose < 12_000) rest = Math.min(90_000, rest * 2); /* that was one too many, so wait longer before the next try */ } else if (step > 0 && good > rest) { step--; good = bad_ = 0; rose = now; ratio = 0; }
     }

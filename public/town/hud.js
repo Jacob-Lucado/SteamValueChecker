@@ -22,7 +22,7 @@ export function makeHud(X) {
   let lastHand = "", lastHp = -1, lastSh = -1, handAt = 0, W = 0, w0 = 0, was = "";
   // The compass takes the room there is between the corners. With too little it goes on a line of its own.
   let fitAt = 0; function fit() {
-    const t = performance.now(); if (t < fitAt) return; fitAt = t + 400; const c = canvas.style, R = hud.querySelector(".topr"), L = hud.querySelector(".topl"); if (innerWidth <= 760 && innerHeight > innerWidth) { c.width = c.top = ""; return; }
+    const t = performance.now(); if (t < fitAt) return; fitAt = t + 400; look_ = 0; const c = canvas.style, R = hud.querySelector(".topr"), L = hud.querySelector(".topl"); if (innerWidth <= 760 && innerHeight > innerWidth) { c.width = c.top = ""; return; }
     const mid = innerWidth / 2, box = (el, side) => { let e = side > 0 ? innerWidth : 0; for (const k of el?.classList.contains("away") ? [] : el?.children ?? []) { if (el.classList.contains("onlymap") && !k.classList.contains("mini")) continue; const r = k.getBoundingClientRect(); if (r.width && r.top < 74) e = side > 0 ? Math.min(e, r.left) : Math.max(e, r.right); } return e; };
     const z = (canvas.getBoundingClientRect().width / (canvas.offsetWidth || 1)) || 1, room = Math.min(box(R, 1) - mid, mid - box(L, -1)) - 14, own = room < 120; c.width = `${Math.round((own ? Math.min(420, innerWidth * 0.46) : Math.min(620 * z, innerWidth * (innerHeight <= 470 ? 0.3 : 0.44), room * 2)) / z)}px`; hud.classList.toggle("lowc", own); c.top = own ? `${Math.round((R?.getBoundingClientRect().bottom ?? 60) / z + 4)}px` : "";
   }
