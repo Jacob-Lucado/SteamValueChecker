@@ -31,7 +31,7 @@ export const ITEMS = {
   bandage: { name: "Bandage", model: "g_bandage", heal: 40, use: 1600, max: 15, make: 2, cost: { slime: 2, wood: 5 }, info: "40 health back." },
   potion: { name: "Shield drink", model: "g_potion", shield: 50, use: 1700, max: 6, make: 1, cost: { crystal: 2, slime: 2 }, info: "50 shield." },
   bomb: { name: "Boom barrel", model: "g_bomb", max: 10, make: 2, cost: { stone: 20, crystal: 1, wood: 6 }, info: "Throw it. Blows a big hole in the ground." },
-  torch: { name: "Torch", model: "g_torch", max: 40, make: 4, cost: { wood: 4 }, info: "Lights up a tunnel. Stays where you put it." },
+  torch: { name: "Torch", model: "g_torch", max: 40, make: 4, cost: { wood: 4 }, off: true, info: "Lights up a tunnel. Put it on a wall and it stays there, or carry it in your other hand." },
   board: { name: "Hoverboard", model: "hover", max: 1, make: 1, cost: { iron: 20, crystal: 10, gold: 3 }, info: "Yours for good. Press H to ride it anywhere." }
 };
 export const HP = 100, SHIELD = 100, RESPAWN_MS = 5000, REGEN_AFTER = 9000;

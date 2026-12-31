@@ -31,7 +31,7 @@ export function makeCrowd({ emit, card, modes, rideView, clock = Date.now, rand 
     function drive(T, b) {
         let id = T.rides.findIndex(q => q.gone); if (id < 0) id = T.rides.length; const r = T.rides[id] = { id, k: "buggy", c: pick(["#ff5a4a", "#ffcf33", "#4da3ff", "#7ccf3f", "#ff6fae"], rand), x: b.x, y: b.y + 0.1, z: b.z, yaw: b.yaw, p: 0, r: 0, by: b.id, with: null, hx: b.x, hz: b.z, left: 0, staff: true }; b.ride = r; emit(T, { e: "ride", r: rideView(r) });
     }
-    const say = (T, b, text) => { T.crowdSaid = clock(); emit(T, { e: "chat", id: b.id, name: b.name, text, r: 0 }); };
+    const say = (T, b, text) => { T.crowdSaid = clock(); emit(T, { e: "chat", d: b.dim ?? 0, id: b.id, name: b.name, text, r: 0 }); };
     /** What to do next, once somebody's got where they were going. */
     function plan(T, b, now) {
         const q = rand(), real = [...T.players.values()].filter(p => !p.dead && (p.dim ?? 0) === (b.dim ?? 0) && !p.ghost && hypot(p.x - b.x, p.z - b.z) < 60);

@@ -10,7 +10,8 @@ export const aside = (b, h) => ((b - h + 540) % 360) - 180;
 export function fitLabels(L, gap = 14) { const out = []; for (const q of [...L].sort((a, b) => a.rank - b.rank)) if (out.every(o => Math.abs(o.at - q.at) > (o.w + q.w) / 2 + gap)) out.push(q); return out; }
 
 export function makeHud(X) {
-  const { $, icon, wrap, el, me, opts, phone, sources } = X, hud = wrap.querySelector(".hud"), stk = {}, up = {}, dpr = Math.min(2, devicePixelRatio || 1);
+  const { $, icon, wrap, el, me, opts, phone, sources } = X, hud = wrap.querySelector(".hud"), stk = {}, up = {};
+  let dpr = 2;
   for (const [k, n] of Object.entries({ place: el.top, map: el.map, quest: el.quest, purse: el.right, you: el.vitals, bar: el.br })) { n.classList.add("stk"); n.dataset.stk = k; stk[k] = n; up[k] = 0; }
   const canvas = $("canvas", { class: "compass", "aria-hidden": "true" }), g = canvas.getContext("2d"), P = "http://www.w3.org/2000/svg", S = (t, a, ...c) => { const e = document.createElementNS(P, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); e.append(...c); return e; };
   const arc = "M12 12Q150 72 288 12", arc2 = "M22 2Q150 54 278 2", bits = { hp: S("path", { d: arc, pathLength: 100, class: "hp" }), was: S("path", { d: arc, pathLength: 100, class: "was" }), sh: S("path", { d: arc2, pathLength: 100, class: "sh" }) }, curve = $("div", { class: "curve", role: "img" }, S("svg", { viewBox: "0 -6 300 62", "aria-hidden": "true" }, S("path", { d: arc, class: "back" }), bits.was, bits.hp, bits.sh));
@@ -22,10 +23,11 @@ export function makeHud(X) {
   // The compass takes the room there is between the corners. With too little it goes on a line of its own.
   let fitAt = 0; function fit() {
     const t = performance.now(); if (t < fitAt) return; fitAt = t + 400; const c = canvas.style, R = hud.querySelector(".topr"), L = hud.querySelector(".topl"); if (innerWidth <= 760 && innerHeight > innerWidth) { c.width = c.top = ""; return; }
-    const mid = innerWidth / 2, box = (el, side) => { let e = side > 0 ? innerWidth : 0; for (const k of el?.classList.contains("away") ? [] : el?.children ?? []) { const r = k.getBoundingClientRect(); if (r.width && r.top < 74) e = side > 0 ? Math.min(e, r.left) : Math.max(e, r.right); } return e; };
+    const mid = innerWidth / 2, box = (el, side) => { let e = side > 0 ? innerWidth : 0; for (const k of el?.classList.contains("away") ? [] : el?.children ?? []) { if (el.classList.contains("onlymap") && !k.classList.contains("mini")) continue; const r = k.getBoundingClientRect(); if (r.width && r.top < 74) e = side > 0 ? Math.min(e, r.left) : Math.max(e, r.right); } return e; };
     const z = (canvas.getBoundingClientRect().width / (canvas.offsetWidth || 1)) || 1, room = Math.min(box(R, 1) - mid, mid - box(L, -1)) - 14, own = room < 120; c.width = `${Math.round((own ? Math.min(420, innerWidth * 0.46) : Math.min(620 * z, innerWidth * (innerHeight <= 470 ? 0.3 : 0.44), room * 2)) / z)}px`; hud.classList.toggle("lowc", own); c.top = own ? `${Math.round((R?.getBoundingClientRect().bottom ?? 60) / z + 4)}px` : "";
   }
-  let look_ = 0; function size() { if (W && look_-- > 0) return; look_ = 30; const w = canvas.clientWidth; if (w !== w0) { w0 = w; W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(62 * dpr); } }
+  // Never fewer dots than the screen has, whatever the browser's zoom was when the game loaded.
+  let look_ = 0; function size() { if (W && look_-- > 0) return; look_ = 30; const w = canvas.clientWidth, d = Math.min(4, Math.max(2, (devicePixelRatio || 1) * (canvas.getBoundingClientRect().width / (w || 1) || 1))); if (w !== w0 || Math.abs(d - dpr) > 0.05) { dpr = d; w0 = w; W = w; canvas.width = Math.round(w * dpr); canvas.height = Math.round(62 * dpr); } }
   function compass(yaw) {
     size(); if (!W) return; const h = heading(yaw), k = W / SPAN; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, 62); g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
     const fade = x => Math.min(1, Math.max(0, (W / 2 - Math.abs(x - W / 2)) / (W * 0.16))), say = (t, x, y, c, f) => { g.font = f; g.lineWidth = 4; g.strokeStyle = "rgba(8,14,38,.82)"; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y); };
@@ -37,7 +39,7 @@ export function makeHud(X) {
   function step(now, { yaw, hp, sh, held, calm, hold, panel, busy }) {
     const every = !calm || hold || phoneUp > now || opts.stickers === "up", fold = !every, cls = `${fold}${panel}${busy}`;
     if (cls !== was) { was = cls; wrap.classList.toggle("folded", fold); wrap.classList.toggle("inmenu", panel); }
-    for (const k in stk) stk[k].classList.toggle("away", panel || !(every || up[k] > now || (k === "bar" && (busy || phone)) || (k === "you" && phone)));
+    const stay = opts.mapStay && opts.showMap && fold && !panel; el.top.classList.toggle("onlymap", stay && up.place <= now); for (const k in stk) stk[k].classList.toggle("away", !(stay && (k === "map" || k === "place")) && ( panel || !(every || up[k] > now || (k === "bar" && (busy || phone)) || (k === "you" && phone))));
     canvas.hidden = !opts.compass || panel; if (!canvas.hidden) { fit(); compass(yaw); }
     if (hp !== lastHp || sh !== lastSh) { bits.hp.setAttribute("stroke-dasharray", `${Math.max(0, hp)} 200`); bits.was.setAttribute("stroke-dasharray", `${Math.max(0, hp)} 200`); bits.sh.setAttribute("stroke-dasharray", `${Math.max(0, sh)} 200`); curve.classList.toggle("low", hp < 30); bits.hp.style.opacity = hp > 0 ? "1" : "0"; bits.sh.style.opacity = sh > 0 ? "1" : "0"; curve.setAttribute("aria-label", `Health ${Math.round(hp)}, shield ${Math.round(sh)}`); if (lastHp >= 0 && hp < lastHp) { curve.classList.remove("ouch"); void curve.offsetWidth; curve.classList.add("ouch"); } lastHp = hp; lastSh = sh; }
     if (now - handAt > 90) { handAt = now; const a = el.ammo.querySelector("b")?.textContent, m = el.ammo.querySelector("small")?.textContent ?? "", key = `${held.icon}|${held.name}|${a}|${held.n}`; if (key !== lastHand) { lastHand = key; hand.replaceChildren($("i", {}, held.face ?? icon(held.icon, 30)), $("span", {}, a !== undefined ? $("b", { text: a }) : null, $("small", { text: a !== undefined ? m : held.n ? `${held.name}, ${held.n}` : held.name }))); } }

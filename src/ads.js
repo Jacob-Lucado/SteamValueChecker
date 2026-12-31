@@ -38,7 +38,7 @@ export function makeAds({ db, now = Date.now, log = () => {} }) {
     /** Puts an ad in front of everybody who's here right now. where: one place or all; screens: also on Hometown's big screens. */
     function play(id, { where = "all", screens = false } = {}) { const a = find(id); if (!a) return null; live = { n: `${now().toString(36)}${n++}`, at: now(), where, ad: show(a) }; for (const f of hooks) { try { f({ ad: show(a), raw: a, where, screens }); } catch (e) { log("ads", e); } } a.last = now(); keep(); return live; }
     return {
-        rules: () => rules, all: () => list, find, open, show, count, play, total, onPlay: f => hooks.push(f),
+        /** Another process changed them: read them again. */ reload() { list = read("ads", null) ?? list; const r = read("adrules", null); if (r) Object.assign(rules, r, { places: { ...RULES.places, ...r.places }, google: { ...RULES.google, ...r.google } }); }, rules: () => rules, all: () => list, find, open, show, count, play, total, onPlay: f => hooks.push(f),
         /** Everything one place may show, for the browser to take turns with. */
         at: place => (rules.on && rules.places[place] ? list.filter(a => open(a, place)).map(show) : []),
         /** For the signs and quiet screens in Hometown: pictures only. */

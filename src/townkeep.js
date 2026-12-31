@@ -50,6 +50,7 @@ export function makeKeep({ emit, send, spawn, stagger = () => {}, progress, addC
         hit(T, p, m, dmg) { const b = p.keep.boons, now = clock(); let crit = false; dmg *= p.keep.dmg; if (b.crit && rand() < 1 - (5 / 6) ** b.crit) { dmg *= 2; crit = true; } if (b.frost && now > (m.iced ?? 0) && rand() < 1 - (7 / 8) ** b.frost) { m.iced = now + 5000; stagger(T, m, 1500); } return [dmg, crit]; },
         tick(T, now = clock()) {
             const K = T.keep; if (!K) return; const L = inside(T); if (!L.length) { clean(T); T.keep = null; return; } for (const p of L) { if (p.dim || p.run) { leave(T, p, false, true); continue; } if (!p.dead && !p.going && (p.y < KEEP.y - 5 || hypot(p.x - KEEP.x, p.z - KEEP.z) > 90)) bring(T, p); } if (T.keep !== K) return;
+            for (const p of L) if (!p.dead && !p.going && K.plan.findIndex(r => inRoom(r, p.x, p.z, 1)) > K.cur + (K.st === "done" ? 1 : 0)) bring(T, p); /* nobody gets ahead of the doors */
             const q = room(K); if (K.st === "fight") { const n = left(T); if (n !== K.was) { K.was = n; if (!n) { if (K.waves.length) { K.next = now + 1200; K.waiting = true; } else return done(T, K); } show(T); } if (K.waiting && now > K.next) { K.waiting = false; send_in(T, K, now); show(T); } return; }
             if (K.st === "open") return void (K.cur === 0 && done(T, K)); if (K.st === "done") { const nx = K.plan[K.cur + 1]; if (nx && L.some(p => !p.dead && inRoom(nx, p.x, p.z, -1.2))) { K.cur++; begin(T, K, now); } return; }
         }

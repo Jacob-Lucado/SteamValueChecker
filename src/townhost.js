@@ -25,6 +25,7 @@ export function hostTowns(server, { local, start, limits = {}, userOf, townInfo,
             if (m.t === "now") return tell(H, { t: "now", L: m.ids.map(id => { let s = null, v = null; try { s = songOf?.(id) ?? null; v = videoOf?.(id) ?? null; } catch { /* nothing playing */ } return [id, s, v]; }) });
             if (m.t === "live") { for (const [id, v] of m.L) lives.set(id, { v, at: Date.now() }); if (lives.size > 3000) lives.clear(); return; }
             if (m.t === "said") { const f = calls.get(m.id); calls.delete(m.id); return f?.(m.v); }
+            if (m.t === "ads") { if (["play", "count", "sweep", "reload"].includes(m.f)) try { ads?.[m.f]?.(...m.a); if (m.f === "reload") for (const o of hosts) if (o !== H) tell(o, { t: "adfresh" }); } catch (e) { log(`[islands] ads: ${e?.message ?? e}`); } return; }
             if (m.t === "ask") return void Promise.resolve().then(() => does[m.what](...m.args)).then(value => tell(H, { t: "answer", id: m.id, value: value === undefined ? null : JSON.parse(JSON.stringify(value)) }), e => tell(H, { t: "answer", id: m.id, error: String(e?.message ?? e).slice(0, 500) }));
         });
         tell(H, { t: "start", o: { ...start, designer: Boolean(designer) } }); log(`[islands] ${name} started`); return H;

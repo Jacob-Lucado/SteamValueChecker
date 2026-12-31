@@ -1,5 +1,6 @@
 // Everything in the game that the map editor can put down, over and above the island's own pieces: whole buildings, rocks, plants, creatures and ships. The server reads this too.
 import { LOT } from "./showroom.js";
+import { SCREENS, STAGES } from "./vizlist.js";
 /** [name, shelf, how big it usually is, half as wide, how tall, half as deep]. The last three are at a size of 1. */
 const PACKS = {
   "wtitan.tower1": ["Tower 1", "City towers", 42, 0.2, 1.0, 0.2],
@@ -143,7 +144,9 @@ for (const k of PLANTS_.split(" ")) if (SHAPE[k]) all.set(`@art.${k}`, { k: `@ar
 for (const [k, v] of Object.entries(LIVE)) all.set(`@live.${k}`, { k: `@live.${k}`, kind: "live", id: k, name: v[0], group: v[1], size: 1, w: v[2], h: v[3], d: v[2] });
 for (const q of [...LOT, ...[["dart", "Dart"], ["mule", "Mule"], ["kestrel", "Kestrel"], ["halo", "Halo"], ["lantern", "Lantern"], ["reaver", "Reaver"]].map(([id, name]) => ({ id, name, hull: id }))]) all.set(`@ship.${q.id}`, { k: `@ship.${q.id}`, kind: "ship", id: q.id, hull: q.hull ?? `#${q.c}`, name: q.name, group: "Ships", size: 1, w: 4, h: 3, d: 5 });
 /** What one is, or nothing if there's no such thing. */
+for (const [id, name] of [["all", "All of them, taking turns"], ...STAGES]) all.set(`@rave.${id}`, { k: `@rave.${id}`, kind: "rave", id, name, group: "On stage, for real", size: 15, w: 0.93, h: 1, d: 0.5 });
+for (const [id, name] of [["all", "All of them, taking turns"], ...SCREENS]) all.set(`@viz.${id}`, { k: `@viz.${id}`, kind: "viz", id, name, group: "Giant screens", size: 9, w: 0.9, h: 1.04, d: 0.05 });
 export const assetOf = k => (typeof k === "string" && k[0] === "@" ? all.get(k) ?? null : null);
 export const ASSETS = [...all.values()];
 /** Walls for one: a box, for anything big enough to bump into. Creatures you can walk through. */
-export const wallsOf = k => { const a = assetOf(k); if (!a || a.kind === "live" || a.h * a.size < 1 || /^(grass|frond|daisy|lily|fern|weed|nettle|reed|ice|sorrel|bush)/.test(a.id) || a.kind === "art" && a.w < 1) return null; const t = /tree|palm|quiver|dead|snag|pine/.test(a.id) ? 0.12 : a.id.startsWith("room") ? 0 : 0.9; return t ? { b: [[-a.w * t, 0, -a.d * t, a.w * t, a.h, a.d * t]], r: [] } : null; };
+export const wallsOf = k => { const a = assetOf(k); if (a?.kind === "rave") return { b: [[-0.93, 0, -0.42, 0.93, 0.045, 0.42], [-0.93, 0, -0.5, 0.93, 1, -0.42], [-0.1, 0.045, -0.09, 0.1, 0.34, 0.09]], r: [] }; if (!a || a.kind === "live" || a.h * a.size < 1 || /^(grass|frond|daisy|lily|fern|weed|nettle|reed|ice|sorrel|bush)/.test(a.id) || a.kind === "art" && a.w < 1) return null; const t = /tree|palm|quiver|dead|snag|pine/.test(a.id) ? 0.12 : a.id.startsWith("room") ? 0 : 0.9; return t ? { b: [[-a.w * t, 0, -a.d * t, a.w * t, a.h, a.d * t]], r: [] } : null; };

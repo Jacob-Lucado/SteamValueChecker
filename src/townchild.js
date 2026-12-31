@@ -16,15 +16,16 @@ async function start(o) {
     const [{ openDb }, { attachTown }, { makeAds }, { createPrizes }, { createVault }, { createShortLinks }, { isSupporter }, { STATIONS }] = await Promise.all([import("./db.js"), import("./town.js"), import("./ads.js"), import("./townprize.js"), import("./vault.js"), import("./dashboard/shortlinks.js"), import("./supporters.js"), import("./stations.js")]);
     connect((what, data) => tell({ t: "bus", what, data }));
     const db = openDb(o.db), hooks = []; let now_ = makeAds({ db }); setInterval(() => { try { now_ = makeAds({ db }); } catch { /* the old ones do */ } }, 60_000).unref();
-    const ads = new Proxy({}, { get: (_, k) => (k === "onPlay" ? f => hooks.push(f) : (...a) => now_[k](...a)) }), dm = (id, m) => ask("dm", [id, m]);
+    const CHANGES = new Set(["save", "remove", "setRules", "restore", "turn"]), ASKS = new Set(["count", "sweep"]); /* the ads belong to the main process: changes go in the database and it reads them again, and playing one is its job */
+    const ads = new Proxy({}, { get: (_, k) => (k === "onPlay" ? f => hooks.push(f) : k === "play" ? (id, how) => (now_.find(id) ?? (now_ = makeAds({ db })).find(id) ? (tell({ t: "ads", f: "play", a: [id, how] }), true) : false) : ASKS.has(k) ? (...a) => { tell({ t: "ads", f: k, a }); } : CHANGES.has(k) ? (...a) => { now_ = makeAds({ db }); const r = now_[k](...a); tell({ t: "ads", f: "reload", a: [] }); return r; } : (...a) => now_[k](...a)) }), dm = (id, m) => ask("dm", [id, m]);
     const links = createShortLinks({ db, session: () => null, send: () => {}, origin: o.origin, shortUrl: o.shortUrl, limiter: { hit: () => ({ ok: true }) }, clientIp: () => "", ownerId: o.ownerId });
     town = attachTown(null, {
-        hosted: true, db, ads, dm, log, ownerId: o.ownerId, townInfo: id => info.get(id) ?? null, stations: STATIONS.filter(q => q.url.startsWith("https://")),
+        hosted: true, photoDir: o.photoDir ?? null, db, ads, dm, log, ownerId: o.ownerId, townInfo: id => info.get(id) ?? null, stations: STATIONS.filter(q => q.url.startsWith("https://")),
         shorten: u => links.shorten(u, { expires: Date.now() + 90 * 86_400_000 }), prizes: createPrizes({ db, vault: o.secret ? createVault(o.secret) : null, dm, publicUrl: o.publicUrl, log }),
         isSupporter: id => isSupporter(db, id), noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== o.ownerId, songOf: id => songs.get(id) ?? null, videoOf: id => videos.get(id) ?? null,
         onFeat: (...a) => tell({ t: "feat", a }), designer: o.designer ? prompt => ask("design", [prompt], 50_000) : null, giveaways: () => ({ enter: (...a) => ask("enter", a) }), onEmpty: gid => tell({ t: "closed", gid })
     });
-    process.on("adplay", x => { for (const f of hooks) f(x); });
+    process.on("adfresh", () => { now_ = makeAds({ db }); }); process.on("adplay", x => { for (const f of hooks) f(x); });
     const lag = monitorEventLoopDelay({ resolution: 50 }); lag.enable(); let last = "";
     const count = () => Object.fromEntries([...town.towns].map(([g, T]) => [g, [...T.players.keys()]]));
     setInterval(() => { const who = count(), s = JSON.stringify(who); tell({ t: "beat", rss: Math.round(process.memoryUsage().rss / 1048576), lag: Math.round(lag.percentile(99) / 1e6), ...(s === last ? {} : { who }) }); last = s; }, 1000);
@@ -43,6 +44,7 @@ process.on("message", (m, socket) => {
     if (m.t === "up") return up(m, socket);
     if (m.t === "answer") { const f = calls.get(m.id); calls.delete(m.id); return f?.(m); }
     if (m.t === "bus") return heard(m.what, m.data);
+    if (m.t === "adfresh") return void process.emit("adfresh");
     if (m.t === "adplay") return void process.emit("adplay", m.x);
     if (m.t === "now") { for (const [id, s, v] of m.L) { s ? songs.set(id, s) : songs.delete(id); v ? videos.set(id, v) : videos.delete(id); } return; }
     if (m.t === "claimed") return town?.claimed(m.q);

@@ -1,5 +1,26 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.461", date: "2026-12-31", title: "Maps everywhere, and visualizers you can stand in front of", items: [
+        "**Every place has its own map now,** small and big: the Underkeep shows its rooms as you reach them, the yellow rooms fill in as you walk, and the build arena, Wobblewalk, space and the other side of the island have theirs too",
+        "**Visualizers in the map editor:** six real stages with somebody on them, giant screens for all the others, or one that swaps through everything. They move to whatever's playing near you",
+        "When music plays near you, a small note says what it is, with a mute that's only for you",
+        "**Passive mode** under Settings: nobody can hurt you on the open island and planets, and you can't hurt them. Where players can fight, there's a health bar over their heads",
+        "Empty hands have their own slot at the front of the hotbar, on 0. Your other hand has one too, on 9: a torch, a lantern or a round shield you can craft",
+        "The small map stays when the rest of the screen tidies itself away. You can turn that off",
+        "The Underkeep sounds like the inside of a dungeon, a different one for each kind of floor, not like the seaside",
+        "The compass at the top is sharp at any browser zoom, and your wildling's card doesn't sit on top of the buttons anymore",
+        "Doors in the Underkeep that were open but wouldn't let you through do now",
+        "Play now in the ads page of the staff panel plays the ad again",
+        "The Overlay studio shows the right picture for each of our own worlds",
+    ] },
+    { version: "2026.12.460", date: "2026-12-30", title: "A proper chat", items: [
+        "Chat is per planet now: you talk to whoever's in the same place as you",
+        "Shift and Enter, or the megaphone, tells everybody on every planet for 50 credits",
+        "Private messages: /w and a name, press a name in the chat, or Message in the people list, on their profile or when you walk up to them. /r answers, and you can block people",
+        "Scroll back through the last 200 messages with the wheel, the arrow keys or your finger",
+        "Take a photo with P and send it to the chat. It shows up small, and a press makes it big",
+        "Pictures that fail to load are asked for again instead of staying broken, and two crafting materials got their own icons",
+    ] },
     { version: "2026.12.459", date: "2026-12-30", title: "The Wildlings window works again", items: [
         "You can scroll, pick other wildlings and press the buttons again. Its picture was stretched over the whole window, invisible, and catching every click",
         "Beaten Rangers sit in the list where they should, and your partner's face is the right size on its card",

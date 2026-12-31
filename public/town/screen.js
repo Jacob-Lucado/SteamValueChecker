@@ -15,7 +15,7 @@ export function makeScreens(scene, wrap, send) {
   { const back = new T.MeshStandardMaterial({ map: backing(), roughness: 0.6 }); for (const s of list) if (s.m === "bigscreen") { const o = new T.Mesh(new T.PlaneGeometry(s.w, s.h), back); o.position.copy(s.C).addScaledVector(s.N, -0.57); o.rotation.y = s.card.rotation.y + Math.PI; o.receiveShadow = true; scene.add(o); } }
   const idle = poster(), box = $("div", { class: "vid", hidden: true }), radio = makeEar(), air = makeEar(), cloud = id => id?.startsWith("sc"); for (const s of list) { s.card.material.map = idle; s.card.material.color.set("#cfd6e6"); s.card.material.needsUpdate = true; } wrap.prepend(box);
   let quiet = 1, own = 1, okay = () => true, tv = null, all = { ch: {} }, key = "plaza", last = "plaza", skew = 0, frame = null, id = null, vol = -1, info = {}, vols = { tv: store.get("tvvol", 0.8), radio: store.get("radiovol", 0.6) }, lastSync = 0, ready = false, station = null, big = false, sets = [], home = null;
-  const dark = new Set(store.get("tvdark", [])); let host = 0, born = 0, knock = 0, hush = false, dead = null, away = store.get("tvmini", true), shut = null, stopped = false, was = "";
+  /** What you've muted for yourself: "tv", "radio" or "home". */ const off = new Set(); let level = 0; const dark = new Set(store.get("tvdark", [])); let host = 0, born = 0, knock = 0, hush = false, dead = null, away = store.get("tvmini", true), shut = null, stopped = false, was = "";
   const mini = $("div", { class: "vmini", hidden: true }, $("b", {}), $("button", { type: "button", title: "Watch it full size", "aria-label": "Watch it full size", onclick: () => full_?.() }, icon("tv", 16)), $("button", { type: "button", title: "Hide", "aria-label": "Hide the small screen", onclick: () => { shut = tv?.now?.id ?? null; say_?.("Hidden for this video. The TV button brings it back."); } }, icon("close", 16))); wrap.append(mini);
   /** A clip of our own plays in a plain video instead of YouTube's player, and answers to the same few words. */
   const clip = (func, args) => { const v = frame; if (func === "mute") v.muted = true; else if (func === "unMute") v.muted = false; else if (func === "setVolume") v.volume = args[0] / 100; else if (func === "seekTo") v.currentTime = args[0]; else if (func === "playVideo") v.play().catch(() => { v.muted = true; hush = true; v.play().catch(() => {}); }); };
@@ -71,7 +71,7 @@ export function makeScreens(scene, wrap, send) {
     /** Every TV in a house, as a list that can change while you play. */
     owned(L) { home = L; },
     set(v) { skew = v.t - Date.now(); all = v; pick(last); },
-    tune(r) { station = r; if (!r || !okay(r)) return radio.stop(); radio.play(r.url); }, ear: radio,
+    tune(r) { station = r; if (!r || !okay(r)) return radio.stop(); radio.play(r.url); }, ear: radio, off, get level() { return level; },
     /** The song or video that's on for you, and where it is right now. */
     playing() { const v = tv?.now; if (!v || !was || v.id === dead) return null; if (v.radio) return { v, key, at: 0, long: 0, el: null, ear: air }; const t = info.playerState === 1 && info.currentTime !== undefined && frame ? info.currentTime + Math.min(3, (performance.now() - (info.seen ?? performance.now())) / 1000) : where(); return { v, key, at: Math.max(0, t), long: info.duration || v.d || 0, el: frame?.tagName === "VIDEO" ? frame : null }; },
     /** The closest TVs in people's houses, for whatever the music puts on them. */
@@ -92,8 +92,8 @@ export function makeScreens(scene, wrap, send) {
         const V = cam.matrixWorldInverse, o = a.copy(best.O).applyMatrix4(V).clone(), u = best.U.clone().transformDirection(V).multiplyScalar(best.w), v = new T.Vector3(0, 1, 0).transformDirection(V).multiplyScalar(best.h), front = p.clone().sub(best.C).dot(best.N) > 0.1, pts = [[0, 1], [1, 1], [1, 0], [0, 0]].map(([i, j]) => o.clone().addScaledVector(u, i).addScaledVector(v, j)); box.hidden = !front || pts.some(q => q.z > -0.15);
         if (!box.hidden) { U.hOn.value = 1; U.hO.value.copy(o); U.hU.value.copy(u); U.hV.value.copy(v); const w = wrap.clientWidth, h = wrap.clientHeight, s = pts.map(q => { q.applyMatrix4(cam.projectionMatrix); return [(q.x * 0.5 + 0.5) * w, (0.5 - q.y * 0.5) * h]; }); box.style.transform = square(s); }
       } else box.hidden = !on || onAir || mode === "heard";
-      const loud = on ? (mode === "big" ? 1 : !by ? 0.55 : Math.max(0, 1 - bd / (by.reach ?? 80)) ** 1.3) * vols.tv * quiet * own : 0, V100 = Math.round(loud * 100); if (frame && ready && !hush && Math.abs(V100 - vol) > 1) { vol = V100; say("unMute"); say("setVolume", V100); } if (onAir) air.volume = Math.min(1, loud); mind(dt);
-      if (station) radio.volume = Math.max(0, Math.min(1, near * vols.radio * quiet * own * (1 - Math.min(1, loud * 1.6) * 0.9)));
+      const loud = on ? (mode === "big" ? 1 : !by ? 0.55 : Math.max(0, 1 - bd / (by.reach ?? 80)) ** 1.3) * vols.tv * quiet * own * (off.has("tv") && mode !== "big" ? 0 : 1) : 0, V100 = Math.round(loud * 100); level = loud; if (frame && ready && !hush && Math.abs(V100 - vol) > 1) { vol = V100; say("unMute"); say("setVolume", V100); } if (onAir) air.volume = Math.min(1, loud); mind(dt);
+      if (station) radio.volume = Math.max(0, Math.min(1, near * vols.radio * quiet * own * (off.has("radio") ? 0 : 1) * (1 - Math.min(1, loud * 1.6) * 0.9)));
     },
     stop() { stopped = true; radio.stop(); air.stop(); load(null); mini.hidden = true; }, tell(f) { say_ = f; }
   };

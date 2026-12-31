@@ -213,7 +213,7 @@ const blockparty = async renderer => {
 export const BUILD = { snowchoir: gig(0), mushmosh: gig(1), cinderpit: gig(2), geodenight: gig(3), glitchclub: gig(4), deskrun: drive(0, "nib", 0, 0), rugrun: drive(1, "moss", 2, 4), shelfrun: drive(2, "quill", 1, 1), boardrun: drive(3, "bolt", 4, 6), skyway, keycity, allin, dicebox, shelf, tags, blockparty, ...Object.fromEntries(["ravemaw", "ravefox", "ravedragon", "raveshark", "raveeye", "ravewizard"].map((k, i) => [k, async r => (await import("./vizrave.js")).rave(i, paint)(r)])) };
 
 /** One canvas, one world at a time. `quality` is how sharp, from 0 to 1. */
-export function createWorlds(canvas, { quality = 0.85, max = 2560 } = {}) {
+export function createWorlds(canvas, { quality = 0.85, max = 2560, steady = false } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" }); renderer.toneMapping = T.NoToneMapping; renderer.outputColorSpace = T.SRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
   let now = null, id = "", coming = "", last = 0, W = 0, H = 0, scale = 1, slow = 0, quick = 0, bad = 0, ahead = 0, dead = false; canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); dead = true; });
   function load(want) {
@@ -223,7 +223,7 @@ export function createWorlds(canvas, { quality = 0.85, max = 2560 } = {}) {
   return { get ready() { return id; }, get scale() { return scale; }, world: () => now,
     /** draws a frame. False means this device can't do it */
     render(want, S) {
-      if (dead || !BUILD[want]) return false; if (want !== coming) load(want); const t0 = performance.now(), dt = last ? Math.min(0.1, (t0 - last) / 1000) : 0.016; if (last && t0 - last < 400) { const ms = t0 - last; if (ms > 26) { slow++; quick = 0; } else { slow = Math.max(0, slow - 0.5); quick = ms < 18.5 ? quick + 1 : 0; } } last = t0; if (!now) return true;
+      if (dead || !BUILD[want]) return false; if (want !== coming) load(want); const t0 = performance.now(), dt = last ? Math.min(0.1, (t0 - last) / 1000) : 0.016; if (!steady && last && t0 - last < 400) { const ms = t0 - last; if (ms > 26) { slow++; quick = 0; } else { slow = Math.max(0, slow - 0.5); quick = ms < 18.5 ? quick + 1 : 0; } } last = t0; if (!now) return true;
       if (slow > 45 && scale > 0.4) { scale = Math.max(0.4, scale * 0.84); slow = 0; W = 0; EASY.on = scale < 0.8; } else if (quick > 1200 && scale < 1) { scale = Math.min(1, scale * 1.12); quick = 0; W = 0; EASY.on = scale < 0.8; }
       const cw = canvas.clientWidth || innerWidth, ch = canvas.clientHeight || innerHeight; if (cw !== W || ch !== H) { W = cw; H = ch; renderer.setPixelRatio(Math.max(0.35, Math.min(window.devicePixelRatio || 1, max / cw) * quality * scale)); renderer.setSize(cw, ch, false); now.camera.aspect = cw / ch; now.camera.updateProjectionMatrix(); }
       ahead += dt; const t = (Date.now() / 1000) % 3600; try { now.update(t, dt, S); } catch (e) { console.error("[worlds]", id, e); if (++bad > 30) dead = true; } return true;

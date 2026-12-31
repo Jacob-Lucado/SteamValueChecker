@@ -27,7 +27,7 @@ export function makeHomeRadio(X, { me, places, screens, send, toast, panels, H, 
     /** How much of the town's radio is left over once the one next to you is playing. */
     step(dt) {
       t -= dt; if (t <= 0) { t = 0.25; let best = null, bd = 17; const s = homeOf(me.x, me.z), r = s >= 0 ? L[s] : null; near = 0; if (r) for (const u of places.use) if (RADIOS.has(u.k) && !u.home && homeOf(u.x, u.z) === s) { const d = hypot(u.x - me.x, (u.y - me.y) * 1.6, u.z - me.z); if (d < bd) { bd = d; best = r; } } if (best && !okay(best)) { ask(best, " here"); best = null; } if (best) near = max(0, 1 - bd / 17); if ((best?.url ?? null) !== (on?.url ?? null)) { on = best; if (on) a.play(on.url); else a.stop(); } }
-      if (on) a.volume = max(0, min(1, near * screens.vols.radio * screens.quiet)); return on ? 1 - min(1, near * 2.5) : 1;
+      if (on) a.volume = max(0, min(1, near * screens.vols.radio * screens.quiet * (screens.off.has("home") ? 0 : 1))); return on ? 1 - min(1, near * 2.5) : 1;
     },
     stop() { a.stop(); }, get playing() { return on && !on.bad ? { ear: a, near: a.on ? near : 0, name: on.name } : null; }
   };

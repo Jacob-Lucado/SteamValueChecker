@@ -1,0 +1,45 @@
+// The music visualizers, standing in the world: a real stage for the ones with somebody on it, and giant screens for the rest.
+import * as T from "/activity/three-0.187-full.js";
+import { SCREENS, STAGES, WORLDS } from "./vizlist.js";
+const { sin, min, max, floor, hypot, random, PI } = Math, HOLD = 26, isWorld = id => WORLDS.some(q => q[0] === id);
+/** What it needs from the game: the beat, where you are, the song's colors, and how much movement you want. */
+export const link = { pulse: null, me: null, opts: {}, colors: null, wrap: null, phone: false };
+const S = { cur: new Float32Array(24), a: "#ff3f8e", b: "#39d5ff", e: 0, bass: 0, beat: 0, title: "", img: null, live: false, drop: false }; let clock = 0, kicked = false;
+/** The beat the way the visualizers want it. With nothing playing they idle along quietly. */
+function listen(dt) {
+  clock += dt; const P = link.pulse, calm = link.opts.calm || link.opts.music === "soft" ? 0.45 : 1; S.live = Boolean(P?.on) && link.opts.music !== "off"; kicked = false;
+  if (S.live) { for (let i = 0; i < 24; i++) S.cur[i] = P.bars[min(31, floor(i * 32 / 24))]; S.e = P.level; S.bass = P.bass; S.beat = P.beat * calm; S.title = P.title ?? ""; kicked = P.kick; const c = link.colors; if (c) { S.a = `#${c[0].getHexString()}`; S.b = `#${c[1].getHexString()}`; } }
+  else { const b = clock * 1.5, f = b - floor(b); for (let i = 0; i < 24; i++) S.cur[i] = 0.16 + 0.12 * sin(clock * 1.3 + i * 0.7) + 0.08 * sin(clock * 2.9 + i * 1.9); const was = S.beat; S.beat = Math.exp(-f * 5) * 0.85 * calm; kicked = S.beat > was + 0.3; S.e = 0.22; S.bass = 0.2 + S.beat * 0.2; S.title = ""; S.a = "#ff3f8e"; S.b = "#39d5ff"; }
+}
+
+// ---------- giant screens ----------
+const W = () => (link.phone ? 640 : 1024), feeds = new Map(); let gl = null, glWait = null, worlds = null, wWait = null, dead = false, noWorlds = false, turn = 0, nowAll = SCREENS[floor(random() * SCREENS.length)][0], paced = 0, next = 0, home = null;
+const hidden = () => { if (!home) { home = document.createElement("div"); Object.assign(home.style, { position: "absolute", left: "-4000px", top: "0", width: `${W()}px`, height: `${W() * 9 / 16}px`, pointerEvents: "none" }); home.setAttribute("aria-hidden", "true"); (link.wrap ?? document.body).append(home); } const c = document.createElement("canvas"); Object.assign(c.style, { position: "absolute", inset: "0", width: "100%", height: "100%" }); home.append(c); return c; };
+/** The full screen scenes all share one canvas, fetched the first time a screen's in sight. */
+function classics() { if (gl || dead) return gl; glWait ??= new Promise((ok, no) => { if (window.VizGL) return ok(); const s = document.createElement("script"); s.src = "/vizgl.js"; s.onload = ok; s.onerror = no; document.head.append(s); }).then(() => { const c = hidden(), v = window.VizGL.create(c, { max: W(), quality: 1, steady: true }); if (v) gl = { v, c }; else dead = true; }).catch(e => { console.error("[visualizer]", e); glWait = null; }); return null; }
+function arcade() { if (worlds || noWorlds) return worlds; wWait ??= import("/activity/vizworlds.js").then(m => { const c = hidden(); worlds = { v: m.createWorlds(c, { quality: 0.8, max: W(), steady: true }), c }; }).catch(e => { console.error("[visualizer]", e); noWorlds = true; }); return null; }
+function feed(id) { let f = feeds.get(id); if (!f) { const c = document.createElement("canvas"); c.width = W(); c.height = W() * 9 / 16; const g = c.getContext("2d", { alpha: false }), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = T.LinearFilter; f = { id, c, g, tex, mat: new T.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false }), n: 0, d: 1e9, seen: 0 }; feeds.set(id, f); } return f; }
+const copy = (f, c) => { f.g.fillStyle = "#000"; f.g.fillRect(0, 0, f.c.width, f.c.height); f.g.drawImage(c, 0, 0, f.c.width, f.c.height); f.tex.needsUpdate = true; };
+/** Draws what the screens near you are showing. The closest few take turns, so three screens cost the same as one. */
+export function tick(dt) {
+  listen(dt); turn += dt; if (turn > HOLD && (kicked || turn > HOLD + 4)) { turn = 0; const L = link.phone || noWorlds ? SCREENS.filter(q => !isWorld(q[0])) : SCREENS; let n; do n = L[floor(random() * L.length)][0]; while (n === nowAll); nowAll = n; }
+  paced += dt; if (paced < 0.031) return; paced = 0; const T0 = performance.now(), near = [...feeds.values()].filter(f => f.n > 0 && T0 - f.seen < 500).sort((a, b) => a.d - b.d).slice(0, 3); for (const f of near) f.d = 1e9; if (!near.length) return; const f = near[next++ % near.length], id = f.id === "all" ? nowAll : f.id;
+  if (isWorld(id)) { const first = near.find(q => isWorld(q.id === "all" ? nowAll : q.id)), w = f === first ? arcade() : null; if (w && w.v.render(id, S) === false) { noWorlds = true; } else if (w && w.v.ready === id) copy(f, w.c); if (!noWorlds || f.id !== "all") return; }
+  const v = classics(); if (!v) return; if (v.v.render(isWorld(id) ? "wormhole" : id, S)) copy(f, v.c);
+}
+const frameM = new T.MeshStandardMaterial({ color: "#17131f", roughness: 0.5, metalness: 0.5 }), frameG = new T.BoxGeometry(1.8, 1.04, 0.07).translate(0, 0.52, -0.012), faceG = new T.PlaneGeometry(1.7778, 1).translate(0, 0.52, 0.026), here = new T.Vector3();
+/** One giant screen, a meter tall until it's made bigger. id: which one, or "all". */
+export function screen(id) {
+  const g = new T.Group(), f = feed(id), b = new T.Mesh(frameG, frameM); b.castShadow = b.receiveShadow = true; g.add(b, new T.Mesh(faceG, f.mat)); f.n++; let off = false;
+  return { g, step() { g.getWorldPosition(here); const m = link.me; f.d = min(f.d, m ? hypot(here.x - m.x, here.z - m.z) : 50); f.seen = performance.now(); }, free() { if (off) return; off = true; f.n--; g.removeFromParent(); if (f.n <= 0) { feeds.delete(id); f.tex.dispose(); f.mat.dispose(); } } };
+}
+
+// ---------- on stage ----------
+/** A stage with somebody on it, one unit tall until it's made bigger. "all" swaps who's on every so often. */
+export function stage(id) {
+  const g = new T.Group(), in_ = new T.Group(); in_.scale.setScalar(1 / 15); g.add(in_); let set = null, coming = null, off = false, n = id === "all" ? floor(random() * STAGES.length) : max(0, STAGES.findIndex(q => q[0] === id)), t = 0;
+  async function load(k) { if (coming) return; coming = true; try { const { raveSet } = await import("/activity/vizrave.js"); if (off) return; const s = raveSet(k, { small: link.phone }); s.g.visible = false; in_.add(s.g); if (!set) { s.g.visible = true; set = s; } await s.ready; if (off) return s.free(); s.g.visible = true; if (set !== s) { set?.free(); set = s; } t = 0; } catch (e) { console.error("[stage]", e); } finally { coming = null; } }
+  void load(n);
+  return { g, step(dt) { if (!set) return; t += dt; if (id === "all" && t > 48 && kicked) { t = -1e9; n = (n + 1 + floor(random() * (STAGES.length - 1))) % STAGES.length; void load(n); } set.update(clock % 3600, min(0.1, dt), S); }, free() { off = true; set?.free(); set = null; g.removeFromParent(); } };
+}
+void PI;

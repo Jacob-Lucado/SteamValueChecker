@@ -116,7 +116,21 @@ def atoll(s): deep(s)
 def odd(s): s.drone([97, 131, 149.5, 211], .7, .01, .5, 3, .9); s.many(2.2, lambda: s.modal(U(s, 300, 1600), [1, 1.41, 2.24], 1.2)[::-1], .06, 1.); s.many(4, lambda: s.chirp(U(s, 200, 2000), U(s, 200, 2000), U(s, .4, 1.8), .2, 7), .05, 1.); s.put(s.f(s.noise(.6), 300, 3000) * (np.sin(TAU * t / 2.2) > .6) * .10, .8, .8)
 def crumb(s): # a quiet street: birds, a mower two gardens over, wind chimes, somebody's radio
     s.wind(.35, 350, 2200, 6, .1, .7); s.many(1.6, lambda: np.concatenate([s.chirp(U(s, 2300, 3600), U(s, 2000, 4000), U(s, .05, .11), .05, 9, .4) for _ in range(s.r.integers(2, 6))]), .045, .8); s.many(7, lambda: s.modal(s.r.choice([1046.5, 1174.7, 1318.5, 1568, 1760]), [1, 2.76, 5.4], 1.6), .022, 1.1); s.put(s.f(s.noise(1), 90, 420) * .06 * (1 + .5 * np.sin(TAU * 27 * t)) * s.slow(9, 0, 1), .5, .5); s.drone([196, 246.9, 293.7], .12, .003, .15, 7, .9)
-ALL = [pebble, cinder, glimmer, spore, hush, scrap, sugar, sol, quar, dune, deep, titan, port, saur, aerie, iron, first, meadow, dunes, frost, scorch, mire, prism, husk, myco, atoll, odd, crumb]
+def drip(s, lo=900, hi=2100): return s.chirp(U(s, lo, hi), U(s, lo * .5, lo * .8), U(s, .05, .1), 0, 1, .35)
+def groan(s, a, b, sec): return s.f(s.r.normal(size=int(SR * sec)), a, b) * np.sin(np.linspace(0, np.pi, int(SR * sec))) ** 2
+def cellar(s): # under the keep: water finding its way down, torches, a chain somewhere, a heavy door a long way off
+    s.put(s.f(s.noise(1.8), None, 85) * .32 * s.slow(9, .5, 1), .8, .5); s.drone([49, 73.5], .6, .004, .25, 12, .9); s.many(1.7, lambda: drip(s), .16, 1.5, .9, .3); s.crackle(9, .22, 600, 5200, .4); s.put(s.f(s.noise(.8), 300, 1500) * .035 * s.slow(.5, .3, 1), .8, .3)
+    s.many(12, lambda: np.concatenate([s.modal(U(s, 900, 1900), [1, 1.51, 2.37, 3.6], .16, .2, .13) for _ in range(s.r.integers(3, 8))]), .07, 1.5); s.many(21, lambda: s.modal(U(s, 52, 70), [1, 1.6, 2.4, 3.9], 1.3, 1.4), .34, 1.6); s.many(17, lambda: groan(s, 90, 330, 3.4), .12, 1.5)
+def roots(s): # something's growing down here: wood creaking, damp earth, little soft clicks, a slow green breath
+    s.put(s.f(s.noise(1.5), 60, 300) * (np.sin(TAU * t / 7.33) * .5 + .5) ** 2 * .3, .8, .5); s.drone([65.4, 98, 130.8], .45, .006, .22, 9, 1.); s.many(1.1, lambda: drip(s, 600, 1500), .10, 1.3); s.many(.33, lambda: s.modal(U(s, 700, 2600), [1, 2.3], .02, .3), .05, .7)
+    s.many(5.5, lambda: s.f(np.sign(np.sin(np.cumsum(np.linspace(U(s, 16, 26), U(s, 34, 60), int(SR * 1.7))) / SR * TAU)) * s.r.uniform(.5, 1, int(SR * 1.7)), 180, 1500) * np.sin(np.linspace(0, np.pi, int(SR * 1.7))) ** .8, .10, 1.2); s.many(9, lambda: s.chirp(U(s, 380, 520), U(s, 300, 360), 1.3, .03, 6, .3, .2), .05, 1.4)
+def kilns(s): # fire in the walls, iron being hit two rooms over, steam letting go
+    s.put(s.f(s.noise(1.7), 35, 190) * .85 * s.slow(4, .55, 1), .9, .3); s.put(s.f(s.noise(1), 240, 1300) * .10 * s.slow(1.2, .4, 1), .8, .3); s.crackle(24, .42, 700, 7000, .3); s.drone([55, 82.4], .4, .003, .4, 8, .7)
+    s.many(4.4, lambda: np.concatenate([s.modal(U(s, 410, 470), [1, 2.76, 5.4, 8.9], .34, 1.2, .55) for _ in range(s.r.integers(1, 4))]), .13, 1.6); s.many(11, lambda: s.f(s.r.normal(size=int(SR * 1.8)), 2200, 9000) * np.exp(-np.linspace(0, 4.5, int(SR * 1.8))) * np.minimum(1, np.linspace(0, 30, int(SR * 1.8))), .14, .9); s.many(16, lambda: groan(s, 60, 200, 2.6), .22, 1.3)
+def abyss(s): # the deep dark: a chord nobody's playing, whispers that stop when you listen, something large turning over
+    s.put(s.f(s.noise(2), None, 60) * .5 * s.slow(11, .4, 1), .9, .4); s.drone([41.2, 61.7, 65.4, 97], .75, .006, .4, 13, 1.4); s.many(3.1, lambda: s.f(s.r.normal(size=int(SR * 1.5)), 1100, 4200) * (np.sin(np.linspace(0, np.pi, int(SR * 1.5))) ** 2) * (.4 + .6 * np.abs(np.sin(np.linspace(0, U(s, 18, 34), int(SR * 1.5))))), .07, 1.6)
+    s.many(14, lambda: groan(s, 34, 130, 4.6), .5, 1.6); s.many(4, lambda: drip(s, 500, 1100), .11, 1.9); s.many(10, lambda: s.modal(s.r.choice([311.1, 369.9, 466.2, 554.4]), [1, 2.01, 2.99], 3.2)[::-1], .045, 1.6)
+ALL = [pebble, cinder, glimmer, spore, hush, scrap, sugar, sol, quar, dune, deep, titan, port, saur, aerie, iron, first, meadow, dunes, frost, scorch, mire, prism, husk, myco, atoll, odd, crumb, cellar, roots, kilns, abyss]
 if __name__ == '__main__':
     out, want = sys.argv[1], sys.argv[2:]
     for i, fn in enumerate(ALL):

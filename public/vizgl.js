@@ -269,7 +269,7 @@ vec3 scene(vec2 u){ vec2 q = u * r.y / r + .5; vec2 f = vec2(fbm(u * 2.6 + vec2(
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
   /** Draws on the canvas it's given, or returns null when the browser can't do WebGL 2 (the caller falls back to a flat scene). */
-  function create(canvas, { quality = 1, max = 1920 } = {}) {
+  function create(canvas, { quality = 1, max = 1920, steady = false } = {}) {
     const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: false, antialias: false, powerPreference: "high-performance" });
     if (!gl) return null;
     const progs = new Map(); let lost = false, scale = Math.min(1, quality), slow = 0, fast = 0, last = 0, ahead = 0, w = 0, h = 0, coverSrc = null, hasCover = 0, fbo = null, prev = "";
@@ -307,7 +307,7 @@ vec3 scene(vec2 u){ vec2 q = u * r.y / r + .5; vec2 f = vec2(fbm(u * 2.6 + vec2(
       const P = prog(id); if (!P) return false;
       const now = performance.now(), dt = last ? now - last : 16; last = now;
       // too slow for half a second: draw fewer pixels. Comfortable for a good while: try a few more.
-      if (dt < 400) { if (dt > 24) { slow++; fast = 0; } else { slow = Math.max(0, slow - .5); fast = dt < 18.5 ? fast + 1 : 0; } }
+      if (!steady && dt < 400) { if (dt > 24) { slow++; fast = 0; } else { slow = Math.max(0, slow - .5); fast = dt < 18.5 ? fast + 1 : 0; } }
       if (slow > 25 && scale > .3) { scale = Math.max(.3, scale * .82); slow = 0; } else if (fast > 900 && scale < quality) { scale = Math.min(quality, scale * 1.12); fast = 0; }
       // The clocks come from the time of day, so the same scene looks the same in OBS and in a browser. Loud parts push the
       // music clock ahead and it eases back, which also brings two copies together whenever each was opened.
