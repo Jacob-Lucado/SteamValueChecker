@@ -1,6 +1,8 @@
 // Everything in the game that the map editor can put down, over and above the island's own pieces: whole buildings, rocks, plants, creatures and ships. The server reads this too.
 import { LOT } from "./showroom.js";
 import { SCREENS, STAGES } from "./vizlist.js";
+import { DROWNED, HOMES, KINDS } from "./wildkin.js";
+import { GREAT } from "./deepkin.js";
 /** [name, shelf, how big it usually is, half as wide, how tall, half as deep]. The last three are at a size of 1. */
 const PACKS = {
   "wtitan.tower1": ["Tower 1", "City towers", 42, 0.2, 1.0, 0.2],
@@ -141,7 +143,9 @@ const LIVE = {
 const cap = s => s[0].toUpperCase() + s.slice(1), all = new Map();
 for (const [k, v] of Object.entries(PACKS)) all.set(`@${k}`, { k: `@${k}`, kind: "pack", pack: k.split(".")[0], id: k.split(".")[1], name: v[0], group: v[1], size: v[2], w: v[3], h: v[4], d: v[5] });
 for (const k of PLANTS_.split(" ")) if (SHAPE[k]) all.set(`@art.${k}`, { k: `@art.${k}`, kind: "art", id: k, name: cap({ moonlily: "moon lily", frostfern: "frost fern", podplant: "pod plant", waylantern: "way lantern", bigcap: "giant mushroom", fancoral: "fan coral", bulbbloom: "bulb flower", grasstuft: "grass tuft" }[k] ?? k), group: "From other planets", size: 1, w: SHAPE[k][0], h: SHAPE[k][1], d: SHAPE[k][0] });
-for (const [k, v] of Object.entries(LIVE)) all.set(`@live.${k}`, { k: `@live.${k}`, kind: "live", id: k, name: v[0], group: v[1], size: 1, w: v[2], h: v[3], d: v[2] });
+for (const [k, v] of Object.entries(LIVE)) all.set(`@live.${k}`, { k: `@live.${k}`, kind: "live", id: k, name: v[0], group: ["turtle", "whale", "squid", "angler", "plio", "jelly", "levia", "kraken", "crab", "starfish"].includes(k) ? "Sea life" : v[1], size: 1, w: v[2], h: v[3], d: v[2] });
+/* everything else that lives somewhere: the animals from the planets, and what's in the deep */
+{ const nm = {}, put = (k, name, group, long, high, wide, size = 1) => all.has(`@live.${k}`) || all.set(`@live.${k}`, { k: `@live.${k}`, kind: "live", id: k, name, group, size, w: Math.max(0.3, long * wide / 2), h: Math.max(0.3, long * high), d: Math.max(0.4, long / 2) }); for (const L of Object.values(HOMES)) for (const e of L) nm[e[0]] ??= e[1]; for (const [k, q] of Object.entries(KINDS)) put(k, nm[k] ?? cap(k), q.sea ? "Sea life" : q.air ? "In the air" : "Wild animals", q.long, q.high, q.wide); for (const [k, q] of Object.entries(DROWNED)) put(k, q[0], "Sea life", q[1], q[2], q[3]); for (const [k, q] of Object.entries(GREAT)) put(k, q[0], "Giants of the deep", q[1], q[2], q[3], Math.min(1, Math.round(4000 / q[1]) / 100)); }
 for (const q of [...LOT, ...[["dart", "Dart"], ["mule", "Mule"], ["kestrel", "Kestrel"], ["halo", "Halo"], ["lantern", "Lantern"], ["reaver", "Reaver"]].map(([id, name]) => ({ id, name, hull: id }))]) all.set(`@ship.${q.id}`, { k: `@ship.${q.id}`, kind: "ship", id: q.id, hull: q.hull ?? `#${q.c}`, name: q.name, group: "Ships", size: 1, w: 4, h: 3, d: 5 });
 /** What one is, or nothing if there's no such thing. */
 for (const [id, name] of [["all", "All of them, taking turns"], ...STAGES]) all.set(`@rave.${id}`, { k: `@rave.${id}`, kind: "rave", id, name, group: "On stage, for real", size: 15, w: 0.93, h: 1, d: 0.5 });

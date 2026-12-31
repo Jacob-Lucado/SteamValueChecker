@@ -1,5 +1,12 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.465", date: "2026-12-31", title: "Creatures that get about", items: [
+        "**Creatures you put down with the map editor live there now.** Sea life swims laps and keeps out of the shallows, animals wander and stop for a look round, and anything with wings circles if you put it in the air",
+        "The ones that were already out there have started moving, too",
+        "Press N and click one to choose how far it goes, from staying put to all over",
+        "Lots more to pick from: orcas, dolphins, manta rays, hammerheads, blue whales, sea dragons, the giants of the deep, and the animals from every planet",
+        "Monster homes work in the sea round the island as well",
+    ] },
     { version: "2026.12.464", date: "2026-12-31", title: "The map editor runs the whole place", items: [
         "**People can be moved now:** everybody with a name, the guides on the planets, and whoever's out for a walk. Copy them, make them bigger or take them away, too",
         "**Edit is a new tool, on N.** Click a person to change their name, job, clothes, what they say and what they do, or put on somebody brand new from the People shelf",

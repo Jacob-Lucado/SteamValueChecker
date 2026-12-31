@@ -287,7 +287,7 @@ function start(ws, H, info, D) {
   /** While you're picking, the camera comes round to look at your face. */
   function wheel(on) { if (!on) return emotes.close(); if (panels.open || !el.wheel.hidden) return; if (me.mode === "foot") { backYaw = lookYaw; showYaw = me.yaw + PI + (phone ? 0 : 0.35); } emotes.open(); }
 
-  const homes_ = makeBuilder({ wrap, view, me, S, send, bits, toast: (t, k) => toast(t, k), phone, X }), layer = X.layer = makeEditLayer({ view, places: P0, walls: D.walls, pads: M.pads, people, me, sound }); X.bits = bits; X.claims = makeClaims(X, { send, toast: (t, k) => toast(t, k) }); X.badgeMenu = n => { for (const b of wrap.querySelectorAll(".topr .ib")) if (/menu/i.test(b.getAttribute("aria-label") ?? b.title ?? "")) n ? b.setAttribute("data-n", n) : b.removeAttribute("data-n"); }; X.solidAt = p => F.solid(p);
+  const homes_ = makeBuilder({ wrap, view, me, S, send, bits, toast: (t, k) => toast(t, k), phone, X }), layer = X.layer = makeEditLayer({ view, places: P0, walls: D.walls, pads: M.pads, people, me, sound, real }); X.bits = bits; X.claims = makeClaims(X, { send, toast: (t, k) => toast(t, k) }); X.badgeMenu = n => { for (const b of wrap.querySelectorAll(".topr .ib")) if (/menu/i.test(b.getAttribute("aria-label") ?? b.title ?? "")) n ? b.setAttribute("data-n", n) : b.removeAttribute("data-n"); }; X.solidAt = p => F.solid(p);
   const mapedit = X.mapedit = makeMapEdit({ wrap, view, places: P0, layer, me, send, toast: (t, k) => toast(t, k), phone, X });
   // Building at home and changing the island share one set of controls: whichever is open gets them.
   const builder = new Proxy(homes_, { get: (o, k) => { const q = mapedit.on && k in mapedit ? mapedit : o, v = q[k]; return v; } }); X.builder = homes_;

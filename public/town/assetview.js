@@ -22,7 +22,7 @@ export function boxGeo(k) { const a = assetOf(k); if (!a) return null; if (!boxe
 export function model(k) {
   const a = assetOf(k), g = new T.Group(); if (!a) return { g, step() {}, free() {} };
   if (a.kind === "viz") return screen(a.id); if (a.kind === "rave") return stage(a.id);
-  if (a.kind === "live") { if (!RIGS[a.id]) return { g, step() {}, free() {} }; const r = new Rig(a.id); g.add(r.root); let n = null; return { g, step(dt) { if (!r.moves.length) return; n ??= r.moves.find(m => /^(idle|motion|stand|breath|hover|fly|swim|float)/i.test(m)) ?? r.moves.find(m => /idle|fly|swim|walk/i.test(m)) ?? r.moves[0]; r.play(n, dt); }, free() { r.off = true; r.dispose?.(); g.removeFromParent(); } }; }
+  if (a.kind === "live") { if (!RIGS[a.id]) return { g, step() {}, free() {} }; const r = new Rig(a.id); g.add(r.root); let n = null; return { g, step(dt, way = null, go = 0) { if (!r.moves.length) return; if (way) { const m = go ? way.walk : way.idle; if (m && r.moves.includes(m)) { r.play(m, dt, way.swims || way.flies ? 0.8 : 1); return; } } n ??= r.moves.find(m => /^(idle|motion|stand|breath|hover|fly|swim|float)/i.test(m)) ?? r.moves.find(m => /idle|fly|swim|walk/i.test(m)) ?? r.moves[0]; r.play(n, dt); }, free() { r.off = true; r.dispose?.(); g.removeFromParent(); } }; }
   if (a.kind === "ship") { const m = shipModel(a.hull, 0, 1); m.g.position.y = 1.4; m.stand?.(true); m.burn(0, 0, 0); g.add(m.g); return { g, step() {}, free() { m.free(); g.removeFromParent(); } }; }
   let off = false; parts(k).then(L => { if (off) return; for (const [m, ge] of L ?? []) { const o = new T.Mesh(ge, m); o.castShadow = o.receiveShadow = true; g.add(o); } }); return { g, step() {}, free() { off = true; g.removeFromParent(); } };
 }
