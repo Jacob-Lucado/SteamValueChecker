@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.458", date: "2026-12-30", title: "The coin's big moment, fixed", items: [
+        "Finding the hidden coin shows a proper card again: the logo doesn't cover the title, you can read all of it, and the button for your key works",
+        "The same fix for the end of a storm run, the message when your connection drops, and putting the map back",
+    ] },
     { version: "2026.12.457", date: "2026-12-30", title: "Room for a crowd", items: [
         "**The Global island holds a hundred players at once** without slowing down. It was tried with two hundred, too",
         "**Every server's island runs on its own now,** with its own memory. A busy one can't slow down the Global island, the bot or the site, and if one goes wrong only that one starts over",

@@ -24,3 +24,7 @@ test("servers' islands run on their own, and one falling over leaves the Global 
     } finally { await town.stop(); server.closeAllConnections?.(); server.close(); db.close?.(); rmSync(dir, { recursive: true, force: true }); }
     assert.ok(said.some(s => s.includes("started")));
 });
+test("the big messages keep a style of their own, and their buttons can be pressed", async () => {
+    const { readFileSync } = await import("node:fs"), read = f => readFileSync(new URL(`../public/town/${f}`, import.meta.url), "utf8"), css = ["town.css", "toy.css", "panel.css"].map(read).join("\n");
+    assert.match(css, /\.bigmsg \{[^}]*pointer-events: auto/); for (const f of ["app.js", "play.js", "mapedit.js"]) assert.ok(!/class: "won[^"]*" \}, \$\("div", \{ class: "wcard"/.test(read(f)), f);
+});
