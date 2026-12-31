@@ -36,7 +36,7 @@ primary_region = 'iad'
 
 [[vm]]
   size = 'shared-cpu-2x'
-  memory = '1024mb'
+  memory = '2048mb'
 
 # A Discord bot must always be running: restart it whenever it stops, whatever the exit code.
 [[restart]]
