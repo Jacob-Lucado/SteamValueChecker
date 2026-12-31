@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.463", date: "2026-12-31", title: "The new visualizers, on every screen", items: [
+        "**The plaza screen, the stage and the TVs in people's homes play all the visualizers now,** more than a hundred on a computer: the six new acts, our own worlds, the big 3D scenes and the flat ones, with the first seven still in the mix",
+        "Everything gets a turn before anything comes round again. In the settings you can pick only the new ones, or one of the first seven",
+    ] },
     { version: "2026.12.462", date: "2026-12-31", title: "Visualizers that listen, and dry caves", items: [
         "**Every visualizer in the map editor has the right picture,** and what you press is what you put down",
         "All of them move to the music near you now, quiet songs as much as loud ones. The 21 flat ones stayed black before, and with two of our own worlds up only one of them moved",
