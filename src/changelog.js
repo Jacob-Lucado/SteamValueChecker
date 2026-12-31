@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.459", date: "2026-12-30", title: "The Wildlings window works again", items: [
+        "You can scroll, pick other wildlings and press the buttons again. Its picture was stretched over the whole window, invisible, and catching every click",
+        "Beaten Rangers sit in the list where they should, and your partner's face is the right size on its card",
+        "Badges and storm keep boons no longer share a look with the big messages",
+    ] },
     { version: "2026.12.458", date: "2026-12-30", title: "The coin's big moment, fixed", items: [
         "Finding the hidden coin shows a proper card again: the logo doesn't cover the title, you can read all of it, and the button for your key works",
         "The same fix for the end of a storm run, the message when your connection drops, and putting the map back",

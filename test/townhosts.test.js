@@ -27,4 +27,5 @@ test("servers' islands run on their own, and one falling over leaves the Global 
 test("the big messages keep a style of their own, and their buttons can be pressed", async () => {
     const { readFileSync } = await import("node:fs"), read = f => readFileSync(new URL(`../public/town/${f}`, import.meta.url), "utf8"), css = ["town.css", "toy.css", "panel.css"].map(read).join("\n");
     assert.match(css, /\.bigmsg \{[^}]*pointer-events: auto/); for (const f of ["app.js", "play.js", "mapedit.js"]) assert.ok(!/class: "won[^"]*" \}, \$\("div", \{ class: "wcard"/.test(read(f)), f);
+    assert.ok(!/\.(wpic|wface|wrow)\b/.test(read("waiting.css"))); assert.ok(!/\.(won|bcard)\b/.test(read("panel.css"))); assert.ok(!/\.bigmsg[^{]*\.bcard/.test(css));
 });

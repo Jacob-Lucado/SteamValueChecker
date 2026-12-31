@@ -46,7 +46,7 @@ export function makeKeep({ scene, me, send, wrap, real, banner, toast, bits, pla
   const open = i => v.cur > i + 1 || (v.cur === i + 1 ? v.st === "done" : v.cur === i && v.st === "done");
   const kinds = { hall: "Get ready", fight: "Fight", traps: "Spikes", runes: "Runes", loot: "Treasure", boss: "The one in charge" };
   function pick() {
-    const key = v?.pick ? `${v.floor}${v.pick}` : ""; if (!key || asked === key) return; asked = key; const go = b => { panels.close(); send({ t: "keep", do: "boon", k: b }); sound.play("coin_collect", 0.5); }; panels.show("boon", "Pick one to take with you", $("div", { class: "boons" }, v.pick.map(b => $("button", { type: "button", class: "bcard", onclick: () => go(b) }, icon(BOONS[b][1], 40), $("b", { text: BOONS[b][0] }), $("small", { text: BOONS[b][2] }), v.boons[b] ? $("em", { text: `You have ${v.boons[b]}` }) : null))), { wide: true });
+    const key = v?.pick ? `${v.floor}${v.pick}` : ""; if (!key || asked === key) return; asked = key; const go = b => { panels.close(); send({ t: "keep", do: "boon", k: b }); sound.play("coin_collect", 0.5); }; panels.show("boon", "Pick one to take with you", $("div", { class: "boons" }, v.pick.map(b => $("button", { type: "button", class: "boonc", onclick: () => go(b) }, icon(BOONS[b][1], 40), $("b", { text: BOONS[b][0] }), $("small", { text: BOONS[b][2] }), v.boons[b] ? $("em", { text: `You have ${v.boons[b]}` }) : null))), { wide: true });
   }
   return {
     get on() { return Boolean(v); }, get look() { return v ? themeOf(v.floor) : null; }, get board() { return board; }, get v() { return v; }, join: () => send({ t: "keep", do: "join" }), pick: () => { asked = ""; pick(); },
