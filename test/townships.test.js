@@ -1,3 +1,5 @@
+import { DROWNED, FIENDS, KINDS } from "../public/town/wildkin.js";
+import { GREAT } from "../public/town/deepkin.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeShips } from "../src/townships.js";
@@ -24,6 +26,6 @@ test("a design sells, the builder gets paid, and you can't sell on what you boug
 });
 const rigs = readFileSync(new URL("../public/town/rigged.js", import.meta.url), "utf8").split("export class Rig")[0];
 test("everything in the map editor's big library is real and can go on a planet", () => {
-    for (const a of ASSETS) { assert.ok(okModel(a.k), a.k); if (a.kind === "live") assert.ok(new RegExp(`[{,\\s]${a.id}: \\{`).test(rigs), a.id); }
+    for (const a of ASSETS) { assert.ok(okModel(a.k), a.k); if (a.kind === "live") assert.ok(a.id in GREAT || a.id in KINDS || a.id in FIENDS || a.id in DROWNED || new RegExp(`[{,\\s]${a.id}: \\{`).test(rigs), a.id); }
     assert.ok(clean(["abcd1234", "@wtitan.tower3", 47000, 40, 50, 0, 40, null])); assert.equal(clean(["abcd1234", "@wtitan.tower3", 1100, 40, 50, 0, 40, null]), null); assert.equal(clean(["abcd1234", "@nope.x", 0, 0, 0, 0, 1, null]), null);
 });
