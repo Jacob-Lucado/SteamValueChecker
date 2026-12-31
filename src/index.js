@@ -669,7 +669,7 @@ const calendar = createCalendarService({ db, discord: gwDiscord, log: m => conso
 const clubUi = createClubHandlers({ db });
 const santaUi = createSantaHandlers({ db, itad, sendDm: (id, p) => discord.sendDm(id, p), nameOf: async id => { const u = await client.users.fetch(id).catch(() => null); return u ? (u.globalName || u.username) : `<@${id}>`; } });
 // Channel trivia feeds Arcade XP and prizes; the Arcade side lives in the dashboard, which is set up further down.
-let arcadeFinish = null; let townBoardOf = null;
+let arcadeFinish = null; let islandsOff = null; let townBoardOf = null;
 const trivia = createTrivia({ db, onFinish: r => arcadeFinish?.(r), sendMessage: (c, p) => botRest.sendMessage(c, p), editMessage: (c, m, p) => botRest.editMessage(c, m, p), log: m => console.log(`[trivia] ${m}`) });
 const hilo = createHilo({ db });
 const hiloUi = createHiloHandlers({ hilo, db });
@@ -1563,8 +1563,8 @@ const dashboard = createDashboard({ squadRooms, crowdGames, crowdSync: () => twi
         const inv = await ch.createInvite({ maxAge: 3600, maxUses: 1, unique: true, reason: "Bot owner asked for an invite from the dashboard" });
         return inv.url;
     },
-    guildList: () => client.guilds.cache.map(g => ({ id: g.id, name: g.name, icon: g.icon ?? null, members: humanCount(g), boosts: g.premiumSubscriptionCount ?? 0 })), lfg, pact, pledge, calendar, community, moderation, automod, membersIntent: () => MEMBERS_INTENT, rt, ai, config: { ...d, steamApiKey: cfg.steamApiKey, backupDir: cfg.backupDir, creator: cfg.creator, clientId: cfg.clientId, ownerId: cfg.ownerId, trustProxy: cfg.trustProxy, twitchChatReady: () => twitchChat.canSay, get aiAvailable() { return Boolean(botKey.key()); }, get aiKey() { return botKey.key(); }, botKey, aiLite: true, aiKeyVault: keyVault, mainGuild, aiCheckKey: (k, o) => ai.checkKey(k, o), aiPhrase: CONTENT_INTENT, aiDailyCap: cfg.aiDailyCap }, log: (m, level = "activity") => (level === "error" ? console.error(`[dashboard] ${m}`) : level === "warn" ? console.warn(`[dashboard] ${m}`) : console.log(`${ACTIVITY}[dashboard] ${m}`)) });
-    arcadeFinish = dashboard.arcadeFinish; townBoardOf = id => dashboard.townBoard(id);
+    guildList: () => client.guilds.cache.map(g => ({ id: g.id, name: g.name, icon: g.icon ?? null, members: humanCount(g), boosts: g.premiumSubscriptionCount ?? 0 })), lfg, pact, pledge, calendar, community, moderation, automod, membersIntent: () => MEMBERS_INTENT, rt, ai, config: { ...d, islands: process.env.ISLAND_HOSTS === "1" ? { db: cfg.dbPath, secret: cfg.keySecret } : null, steamApiKey: cfg.steamApiKey, backupDir: cfg.backupDir, creator: cfg.creator, clientId: cfg.clientId, ownerId: cfg.ownerId, trustProxy: cfg.trustProxy, twitchChatReady: () => twitchChat.canSay, get aiAvailable() { return Boolean(botKey.key()); }, get aiKey() { return botKey.key(); }, botKey, aiLite: true, aiKeyVault: keyVault, mainGuild, aiCheckKey: (k, o) => ai.checkKey(k, o), aiPhrase: CONTENT_INTENT, aiDailyCap: cfg.aiDailyCap }, log: (m, level = "activity") => (level === "error" ? console.error(`[dashboard] ${m}`) : level === "warn" ? console.warn(`[dashboard] ${m}`) : console.log(`${ACTIVITY}[dashboard] ${m}`)) });
+    arcadeFinish = dashboard.arcadeFinish; islandsOff = dashboard.stopIslands; townBoardOf = id => dashboard.townBoard(id);
     dashboard.listen().then(a => { console.log(`Dashboard listening on ${a.address}:${a.port} (public address ${d.publicUrl})`); setTimeout(() => pingIndexNow({ origin: new URL(d.publicUrl).origin, db }), 30_000).unref(); })
         .catch(err => console.error(`[dashboard] could not start: ${err.message}`));
 } else {
@@ -1574,7 +1574,7 @@ const dashboard = createDashboard({ squadRooms, crowdGames, crowdSync: () => twi
 // Breadcrumbs for the Admin log, so a restart is never silent: why it stopped, and how much memory it was using.
 const memNote = () => { const m = process.memoryUsage(); return `rss ${Math.round(m.rss / 1048576)} MB, heap ${Math.round(m.heapUsed / 1048576)} MB`; };
 console.log(`${ACTIVITY}[boot] Bot started, ${memNote()}, heap limit ${Math.round(v8.getHeapStatistics().heap_size_limit / 1048576)} MB`);
-for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { try { music?.shutdown(); } catch { /* */ } try { flushRealms(); } catch { /* */ } console.log(`${ACTIVITY}[restart] Bot stopping: the host sent ${sig} (a deploy or restart). Memory: ${memNote()}`); setTimeout(() => { try { db.close?.(); } catch { /* already closed */ } process.exit(0); }, 300); });
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { try { music?.shutdown(); } catch { /* */ } try { flushRealms(); } catch { /* */ } console.log(`${ACTIVITY}[restart] Bot stopping: the host sent ${sig} (a deploy or restart). Memory: ${memNote()}`); const end = () => { try { db.close?.(); } catch { /* already closed */ } process.exit(0); }; setTimeout(end, 4200); Promise.all([islandsOff?.(), new Promise(r => setTimeout(r, 300))]).then(end, end); });
 process.on("exit", code => { try { if (code !== 0) console.error(`[exit] bot exited unexpectedly with code ${code}, ${memNote()}`); } catch { /* nothing left to do */ } });
 const memCheck = memoryWatch({ warnMb: Number(process.env.MEMORY_WARN_MB) || undefined });
 setInterval(() => { if (memCheck(process.memoryUsage().rss) !== null) console.error(`[memory] high usage: ${memNote()}`); }, 60_000).unref();

@@ -5,6 +5,7 @@
 
 app = 'steamvaluechecker'
 primary_region = 'iad'
+kill_timeout = '10s'
 
 [build]
 
@@ -13,8 +14,9 @@ primary_region = 'iad'
   DASHBOARD_HOST = '0.0.0.0'
   DASHBOARD_PORT = '3000'
   DASHBOARD_TRUST_PROXY = '1'
-  MEMORY_TOP_MB = '1700'
-  MEMORY_WARN_MB = '1200'
+  ISLAND_HOSTS = '1'
+  MEMORY_TOP_MB = '1100'
+  MEMORY_WARN_MB = '900'
   DATABASE_PATH = '/data/steamvaluechecker.db'
 
 [[mounts]]
@@ -37,7 +39,7 @@ primary_region = 'iad'
     timeout = '5s'
 
 [[vm]]
-  size = 'shared-cpu-2x'
+  size = 'shared-cpu-8x'
   memory = '2048mb'
 
 # A Discord bot must always be running: restart it whenever it stops, whatever the exit code.

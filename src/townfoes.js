@@ -103,10 +103,12 @@ export function makeFoes({ angel = () => null, market = () => null, wild = () =>
 
   function step(T, now, dt) {
     here = T; reindex(); if (T.chaos?.has("bloodmoon")) dt *= 1.2;
-    const people = [...T.players.values()].filter(p => !p.dead && !(p.dim === 1 && atHome(T, p)) && !p.run && now - p.seen < 8000), dark = nightAt(now, T); bolts(T, now, dt); if (!people.length || T.still) return;
+    const all = [...T.players.values()].filter(p => !p.dead && !(p.dim === 1 && atHome(T, p)) && !p.run && now - p.seen < 8000), dark = nightAt(now, T); bolts(T, now, dt); if (!all.length || T.still) return;
+    // Who's in each world, and which 80 meter squares have somebody in or next to them. With a hundred people here, most monsters are still nowhere near anyone.
+    const worlds = new Map(), busy = new Map(), NOBODY = [], cell = (d, i, j) => d * 1e8 + (i + 2000) * 2e4 + j + 2000; for (const p of all) { const d = p.dim ?? 0, L = worlds.get(d); if (L) L.push(p); else worlds.set(d, [p]); const i = floor(p.x / 80), j = floor(p.z / 80); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = cell(d, i + a, j + b), S = busy.get(k); if (S) S.push(p); else busy.set(k, [p]); } }
     for (const m of T.mobs) {
-      const K = G.MOBS[m.k], dim = m.dim ?? 0; if (m.st === 3) { if (now > m.back && !m.once) spawn(T, m); continue; } if (m.night && !dark) { m.st = 0; continue; } if (m.due?.length) { const L = m.due.filter(q => q[0] <= now); if (L.length) { m.due = m.due.filter(q => q[0] > now); for (const q of L) q[1](); } } if (asleep(T, m, K, people, dark, now)) continue; if (calm(m) && !byDim(m.dim)?.calm) { [m.x, m.z] = edge(m.x, m.z); m.y = over(m, floorAt(m.x, m.z, 400)); m.leap = 0; if (!m.box && hypot(m.hx - SAFE.x, m.hz - SAFE.z) < SAFE.r + 6) [m.hx, m.hz] = edge(m.hx, m.hz, SAFE.r + 14); }
-      if (!people.some(p => (p.dim ?? 0) === dim && abs(p.x - m.x) < (K.vast ?? 75) && abs(p.z - m.z) < (K.vast ?? 75) && abs(p.y - m.y) < (K.vast ? 90 : 40))) { m.on = null; if (K.stays && m.woke) spawn(T, m); if (m.called) { m.st = 3; m.back = now + 1e9; } continue; }
+      const K = G.MOBS[m.k], dim = m.dim ?? 0, people = (K.vast || K.boss || K.dread || K.sees > 75 ? worlds.get(dim) : busy.get(cell(dim, floor(m.x / 80), floor(m.z / 80)))) ?? NOBODY; if (m.st === 3) { if (now > m.back && !m.once) spawn(T, m); continue; } if (m.night && !dark) { m.st = 0; continue; } if (m.due?.length) { const L = m.due.filter(q => q[0] <= now); if (L.length) { m.due = m.due.filter(q => q[0] > now); for (const q of L) q[1](); } } if (asleep(T, m, K, people, dark, now)) continue; if (calm(m) && !byDim(m.dim)?.calm) { [m.x, m.z] = edge(m.x, m.z); m.y = over(m, floorAt(m.x, m.z, 400)); m.leap = 0; if (!m.box && hypot(m.hx - SAFE.x, m.hz - SAFE.z) < SAFE.r + 6) [m.hx, m.hz] = edge(m.hx, m.hz, SAFE.r + 14); }
+      if (!people.length || !people.some(p => (p.dim ?? 0) === dim && abs(p.x - m.x) < (K.vast ?? 75) && abs(p.z - m.z) < (K.vast ?? 75) && abs(p.y - m.y) < (K.vast ? 90 : 40))) { m.on = null; if (K.stays && m.woke) spawn(T, m); if (m.called) { m.st = 3; m.back = now + 1e9; } continue; }
       if (K.ai === "burrow") { burrow(T, m, K, people, now, dt); continue; } if (K.ai === "swim") { swim(T, m, K, people, now, dt); continue; }
       // shoved about, or in the middle of a leap
       if (m.leap > now) { walk(m, m.x + m.lx * dt, m.z + m.lz * dt, 2.2); near(T, m, K.girth ?? (K.boss ? (K.naps ? 2.4 : 4) : 1.7), p => { if (!m.bit.has(p.id) && abs(p.y - m.y) < 2.6) { m.bit.add(p.id); strike(T, m, p, K.dmg); } }); continue; }
@@ -168,6 +170,13 @@ export function makeFoes({ angel = () => null, market = () => null, wild = () =>
     } m.by = {}; if (K.boss) for (const q of T.mobs) if (q.called === m.i && q.st !== 3) { q.st = 3; q.back = now + 1e9; emit(T, { e: "mobdown", i: q.i, by: null }); }
     if (T.mobs.length > 420) T.mobs = T.mobs.filter(q => !(q.once && q.st === 3));
   }
+  /** What everybody can see of the monsters, as text that's only made once however many people are looking. */
+  function views(T, night) {
+    const worlds = new Map(); return p => {
+      const d = p.dim ?? 0; let L = worlds.get(d); if (!L) worlds.set(d, L = T.mobs.filter(q => (q.dim ?? 0) === d && !(q.night && !night)).map(q => { const K = G.MOBS[q.k]; return { q, r: K.vast ?? 95, h: K.vast ? 130 : 55, s: null }; }));
+      let s = ""; for (const o of L) { const q = o.q; if (abs(q.x - p.x) < o.r && abs(q.z - p.z) < o.r && abs(q.y - p.y) < o.h) s += (s ? "," : "") + (o.s ??= JSON.stringify([q.i, q.k, r1(q.x), r1(q.y), r1(q.z), r1(q.yaw), q.st, max(0, Math.ceil(q.hp)), q.tint, q.el ? 1 : 0, ...(q.lv ? [q.lv, ...(q.alpha ? [1] : [])] : [])])); } return `[${s}]`;
+    };
+  }
   const view = (T, p, night) => { const d = p.dim ?? 0; return T.mobs.filter(q => (q.dim ?? 0) === d && abs(q.x - p.x) < (G.MOBS[q.k].vast ?? 95) && abs(q.z - p.z) < (G.MOBS[q.k].vast ?? 95) && abs(q.y - p.y) < (G.MOBS[q.k].vast ? 130 : 55) && !(q.night && !night)).map(q => [q.i, q.k, r1(q.x), r1(q.y), r1(q.z), r1(q.yaw), q.st, max(0, Math.ceil(q.hp)), q.tint, q.el ? 1 : 0, ...(q.lv ? [q.lv, ...(q.alpha ? [1] : [])] : [])]); };
-  return { open, chill, stagger, wake, settle, spawn, step, hurtMob, view, fall };
+  return { open, chill, stagger, wake, settle, spawn, step, hurtMob, view, views, fall };
 }

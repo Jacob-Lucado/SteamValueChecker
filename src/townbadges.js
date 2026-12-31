@@ -1,10 +1,12 @@
 // Who has which badges. They follow you from island to island; the ones an island makes for itself only show there.
+import { hear, say } from "./townbus.js";
 import { randomBytes } from "node:crypto";
 import { BADGES, SHAPES, FX, SHOWN } from "../public/town/badgelist.js";
 const HEX = /^#[0-9a-f]{6}$/i, words = (v, n) => String(v ?? "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 export function makeBadges({ db, credits, addCredits, send, emit, ownerId, isSupporter = () => false, main }) {
   const read = (k, d) => { try { return JSON.parse(db.getMeta(k) ?? "") ?? d; } catch { return d; } }, bag = id => { const b = read(`townbadges:${id}`, {}); return { own: b.own ?? {}, show: Array.isArray(b.show) ? b.show : [] }; }, save = (id, b) => db.setMeta(`townbadges:${id}`, JSON.stringify(b));
-  let made = read("townbadgesmade", []); const keep = () => db.setMeta("townbadgesmade", JSON.stringify(made)), here = gid => made.filter(b => b.gid === main || b.gid === gid), find = id => (Object.hasOwn(BADGES, id) ? { id, ...BADGES[id] } : made.find(b => b.id === id) ?? null);
+  let made = read("townbadgesmade", []); const keep = () => { db.setMeta("townbadgesmade", JSON.stringify(made)); say("made"); }, here = gid => made.filter(b => b.gid === main || b.gid === gid), find = id => (Object.hasOwn(BADGES, id) ? { id, ...BADGES[id] } : made.find(b => b.id === id) ?? null);
+  hear("made", () => { made = read("townbadgesmade", []); });
   const view = b => ({ id: b.id, name: b.name, text: b.text, how: b.how, price: b.price, shape: b.shape, c1: b.c1, c2: b.c2, icon: b.icon, fx: b.fx, image: b.image, local: b.gid !== main });
   const fits = (id, gid) => Boolean(BADGES[id]) || here(gid).some(b => b.id === id), shown = (id, gid) => bag(id).show.filter(k => fits(k, gid)).slice(0, SHOWN);
   const tell = (T, p) => { const b = bag(p.id); send(p, { t: "badges", own: Object.keys(b.own).filter(k => fits(k, T.gid)), show: shown(p.id, T.gid), made: here(T.gid).map(view) }); }, wear = (T, p) => emit(T, { e: "wearbadge", id: p.id, b: shown(p.id, T.gid) });

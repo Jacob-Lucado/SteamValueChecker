@@ -4,6 +4,7 @@
 // everything that's built or dug, saves each town, and pays out quests.
 import { linksIn, makeLinks } from "./townlinks.js";
 import { careful, guard } from "./careful.js";
+import { hear, say as shareWith } from "./townbus.js";
 import { makeEdit } from "./townedit.js";
 import { makeArena } from "./townarena.js";
 import { ARENA } from "../public/town/arenadata.js";
@@ -281,7 +282,7 @@ const plain = s => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replac
 
 export const BUILD_COST = 60, BUILD_DAILY = 12, BUILD_GAP_MS = 45_000;
 
-export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null, videoOf = () => null, prizes = null, ads = null, shorten = null, noAds = () => false, isSupporter = () => false }) {
+export function attachTown(server, { loose = false, db, userOf, townInfo, designer = null, giveaways = () => null, log = () => {}, dm = null, ownerId = null, stations = [], onFeat = () => {}, songOf = () => null, videoOf = () => null, prizes = null, ads = null, shorten = null, noAds = () => false, isSupporter = () => false, hosted = false, onEmpty = null }) {
     const towns = new Map(); // guild id -> live town
     const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
@@ -320,7 +321,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     }
     function close(T) {
         if (T.players.size) return;
-        save(T).finally(() => { if (T.players.size) return; clearInterval(T.timer); clearInterval(T.saver); clearInterval(T.grower); clearInterval(T.slow); clearInterval(T.crater); towns.delete(T.gid); });
+        save(T).finally(() => { if (T.players.size) return; clearInterval(T.timer); clearInterval(T.saver); clearInterval(T.grower); clearInterval(T.slow); clearInterval(T.crater); towns.delete(T.gid); onEmpty?.(T.gid); });
     }
     // ----- hidden supply crates: a giveaway prize sitting somewhere in town, first to walk into it wins -----
     const snowTime = id => { try { return Number((BigInt(id) >> 22n) + 1420070400000n); } catch { return null; } };
@@ -398,10 +399,12 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     }
 
     /** Write every open town now (the site is about to stop). */
-    function flush() { for (const T of towns.values()) { T.dirty = true; save(T); } }
+    async function flush() { for (let i = 0; i < 40 && [...towns.values()].some(T => T.saving); i++) await new Promise(r => setTimeout(r, 25)); await Promise.all([...towns.values()].map(T => { T.dirty = true; return save(T); })); }
 
-    const send = (p, m) => { if (m.t === "warp" && !p.bot) p.going = { x: m.x, y: m.y, z: m.z, sky: m.sky ?? null, until: Date.now() + (m.sky ? 9000 : 2500) }; try { if (p.sock.readyState === 1) p.sock.send(JSON.stringify(m)); } catch { /* gone */ } };
-    const emit = (T, m, except = null) => { const s = JSON.stringify(m); for (const p of T.players.values()) if (p !== except) { try { if (p.sock.readyState === 1) p.sock.send(s); } catch { /* gone */ } } };
+    /** Everything one person gets sent in the same moment goes out in one piece. A crowd's worth of tiny packets is most of the work otherwise. */
+    const put = (p, s) => { const k = p.sock._socket; if (k?.cork && !p.held_) { p.held_ = true; k.cork(); setImmediate(() => { p.held_ = false; k.uncork(); }); } p.sock.send(s); };
+    const send = (p, m) => { if (m.t === "warp" && !p.bot) p.going = { x: m.x, y: m.y, z: m.z, sky: m.sky ?? null, until: Date.now() + (m.sky ? 9000 : 2500) }; try { if (p.sock.readyState === 1) put(p, JSON.stringify(m)); } catch { /* gone */ } };
+    const emit = (T, m, except = null) => { const s = JSON.stringify(m); for (const p of T.players.values()) if (p !== except) { try { if (p.sock.readyState === 1) put(p, s); } catch { /* gone */ } } };
     const card = (T, p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, y: p.y, z: p.z, yaw: p.yaw, plot: plotOf(T, p.id), hp: p.hp, sh: p.sh, dim: p.dim ?? 0, held: p.held, board: p.board, lv: p.lv ?? 1, bd: p.bot ? [] : badges.shown(p.id, T.gid), pn: p.bot ? null : market.nameOf(T, p), w: p.bot ? null : wild.cardOf(T, p), song: p.song ?? null, ba: !p.bot && bolt.away(T, p.id) ? 1 : 0, pc: p.bot ? null : profiles.color(p.id), bot: p.bot && !p.crowd ? 1 : 0, np: p.crowd ? 1 : 0, vc: p.mic ? { on: true, mute: p.mute || Boolean(staff.muted(T, p.id)) } : null, r: p.bot || p.ghost ? 0 : staff.rank(T, p), trick: p.trick ?? null });
 
     // ----- quests -----
@@ -720,7 +723,8 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const COIN_SAYS = "Congratulations, DM bot owner to claim a prize!", coinSet = () => ({ on: true, only: "all", most: 1, credits: 0, text: "", ...meta("towncoinset", {}) }), coinNow = () => meta("towncoin", null);
     /** The coin, as far as one island's concerned: null when it's switched off or doesn't show up there. */
     const coinFor = T => { const q = coinSet(); return !q.on || isHidden(T.gid) || (q.only === "global" && T.gid !== GLOBAL) || (/^\d+$/.test(q.only) && q.only !== T.gid) ? null : coinNow(); };
-    const coinForget = () => { for (const T of towns.values()) { T.coinAt = 0; emit(T, { e: "coingone" }); for (const o of T.players.values()) o.coin = null; } };
+    const forget_ = () => { for (const T of towns.values()) { T.coinAt = 0; emit(T, { e: "coingone" }); for (const o of T.players.values()) o.coin = null; } }, coinForget = () => { forget_(); shareWith("coin"); };
+    hear("coin", forget_); hear("coinsay", d => { for (const O of towns.values()) { O.coinAt = 0; if (d.on && !coinFor(O)) continue; for (const m of d.m) emit(O, m); } });
     function putCoin(x, y, z, dim = 0) { const v = { id: Date.now(), x: r1(x), y: r1(y), z: r1(z), ...(dim ? { dim } : {}), hid: Date.now(), found: [] }; db.setMeta("towncoin", JSON.stringify(v)); db.setMeta("towncoinwon", ""); coinForget(); return v; }
     function hideCoin(place = null) {
         { // about half the time it isn't on the island at all
@@ -731,13 +735,13 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         return putCoin(...(c ?? [-380, -9.6, 60]));
     }
     const coinWhere = whereIs;
-    { const c = coinNow(), P = c?.x > 1000 ? planetAt(c.x) : null; /* planets have moved about since: if it's out in the dark or under a hill, it goes back on the same one */ if (c?.x > 1000 && (!P || P.dim !== c.dim || Math.abs(height(c.x, c.z) - c.y) > 3)) try { const id = PLANETS.find(q => q.dim === c.dim)?.id; hideCoin(id ?? null); } catch (e) { log("town coin", e?.message ?? e); } }
-    if (!db.getMeta("towncoin") && !db.getMeta("towncoinwon")) { try { hideCoin(); } catch (e) { log("town coin", e?.message ?? e); } }
+    if (!hosted) { const c = coinNow(), P = c?.x > 1000 ? planetAt(c.x) : null; /* planets have moved about since: if it's out in the dark or under a hill, it goes back on the same one */ if (c?.x > 1000 && (!P || P.dim !== c.dim || Math.abs(height(c.x, c.z) - c.y) > 3)) try { const id = PLANETS.find(q => q.dim === c.dim)?.id; hideCoin(id ?? null); } catch (e) { log("town coin", e?.message ?? e); } }
+    if (!hosted && !db.getMeta("towncoin") && !db.getMeta("towncoinwon")) { try { hideCoin(); } catch (e) { log("town coin", e?.message ?? e); } }
     const coinView = () => { const c = coinNow(); return { set: coinSet(), says: COIN_SAYS, at: c ? { x: c.x, y: c.y, z: c.z, dim: c.dim ?? 0, clues: clues(c), told: due(c, Date.now()), where: coinWhere(c), since: c.hid, found: (c.found ?? []).length } : null, wins: meta("towncoinwins", []).slice(-25).reverse(), prizes: prizes?.list() ?? [], canKey: Boolean(prizes) }; };
     /** The coin for the giveaways page: that there's one out, what's in it and which island to go to. Never where it is. */
     const coinOut = () => { const q = coinSet(), c = coinNow(); if (!q.on || !c || (/^\d+$/.test(q.only) && isHidden(q.only))) return null; const on = /^\d+$/.test(q.only) ? q.only : GLOBAL, win = prizes?.next() ?? null; return { island: on, name: on === GLOBAL ? "the Global island" : townInfo(on)?.name ?? "its island", everywhere: q.only === "all", since: c.hid, left: q.most ? Math.max(1, q.most - (c.found ?? []).length) : null, game: win?.game ?? null, image: win?.image ?? null, credits: q.credits || 0, clue: latest(c, Date.now()), online: towns.get(on)?.players.size ?? 0 }; };
     /** The next clue goes out to every island the coin's on, once. */
-    function tellClue(c, n) { c.told = n; db.setMeta("towncoin", JSON.stringify(c)); for (const O of towns.values()) { O.coinAt = 0; if (coinFor(O)) emit(O, { e: "shout", name: "A clue about the hidden coin", text: clues(c)[n - 1] }); } }
+    function tellClue(c, n) { c.told = n; db.setMeta("towncoin", JSON.stringify(c)); for (const O of towns.values()) { O.coinAt = 0; if (coinFor(O)) emit(O, { e: "shout", name: "A clue about the hidden coin", text: clues(c)[n - 1] }); } shareWith("coinsay", { on: true, m: [{ e: "shout", name: "A clue about the hidden coin", text: clues(c)[n - 1] }] }); }
     /** The owner's coin controls. Returns what happened, or null when there was nothing to do. */
     function coinDo(T, p, d) {
         const save = more => { db.setMeta("towncoinset", JSON.stringify({ ...coinSet(), ...more })); coinForget(); };
@@ -766,6 +770,7 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         if (Q.credits) send(p, { t: "paid", credits: addCredits(p.id, Q.credits) }); const w = { id: p.id, name: p.name, guild: T.gid, town: townInfo(T.gid)?.name ?? T.gid, at: Date.now(), where: coinWhere(c), ...(won ? { game: won.game } : {}), ...(Q.credits ? { credits: Q.credits } : {}), ...(!won && Q.text ? { say: Q.text } : {}) }; c.found.push(p.id); const out = Q.most && c.found.length >= Q.most; if (out) { db.setMeta("towncoin", ""); db.setMeta("towncoinwon", "1"); } else db.setMeta("towncoin", JSON.stringify(c)); db.setMeta("towncoinwins", JSON.stringify([...meta("towncoinwins", []), w].slice(-100)));
         log(`town coin: ${p.name} (${p.id}) found the logo coin in ${w.town} (${T.gid}), ${w.where}`);
         for (const O of towns.values()) { O.coinAt = 0; if (out) emit(O, { e: "coingone" }); emit(O, { e: "say", text: `${p.name} found the hidden logo coin!` }); }
+        shareWith("coinsay", { m: [...(out ? [{ e: "coingone" }] : []), { e: "say", text: `${p.name} found the hidden logo coin!` }] });
         send(p, { t: "claims", list: claims(p) }); if (ownerId && !mine) { try { db.addNotification?.(ownerId, { type: "town", title: "Somebody found the logo coin", body: `${p.name} (${p.id}) in ${w.town}, ${w.where}` }); } catch { /* the DM still goes out */ }
             dm?.(ownerId, { embeds: [{ color: 0xffc93c, title: "🪙 Somebody found your logo coin!", description: `<@${p.id}> grabbed the hidden coin in Hometown${won ? ` and won **${won.game}**. They have their claim link` : Q.text ? "" : " and was told to DM you for a prize"}.`, fields: [{ name: "Who", value: `${p.name}\n\`${p.id}\``, inline: true }, { name: "Server", value: `${w.town}\n\`${T.gid}\``, inline: true }, { name: "Where it was", value: w.where, inline: true }], footer: { text: "The shield in the game has a Coin page for hiding the next one." }, timestamp: new Date(w.at).toISOString() }] })?.catch?.(e => log("town coin dm", e?.message ?? e)); }
     }
@@ -972,28 +977,26 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         const landed = Math.hypot(p.x - p.newIn[0], p.z - p.newIn[1]) > 0.6 && p.y - Math.max(height(p.x, p.z), 0) < 40 && ![DIVE, GLIDE].includes(p.anim); p.safe = Math.max(p.safe ?? 0, now + NEW_IN); if (!landed && now - p.came < NEW_WAIT) return;
         p.newIn = null; p.safeIn = p.safe = now + NEW_IN; send(p, { t: "safe", ms: NEW_IN });
     }
+    const far_ = new Float64Array(2048); // how far off everybody is, with who it was tucked in at the end, so it sorts fast
     function tick(T) {
         if (!T.players.size) return;
         const now = Date.now(), dt = Math.min(0.25, (now - (T.last ?? now - TICK_MS)) / 1000); T.late = (T.late ?? 0) * 0.97 + Math.max(0, now - (T.last ?? now) - TICK_MS) * 0.03; T.last = now; T.beat = (T.beat ?? 0) + 1;
         for (const p of T.players.values()) { if (now - p.seen > 30_000) { try { p.sock.close(4001, "idle"); } catch { /* fine */ } } if (!p.dead && p.hp < G.HP && now - p.hurt > G.REGEN_AFTER && T.beat % 12 === 0 && !hungry(T, p)) { p.hp = Math.min(G.HP, p.hp + 4); tell(T, p); } }
         if (T.beat % 3 === 0) for (const p of T.players.values()) if (p.newIn) settleIn(p, now);
         staff.tick(T, now); foes.step(T, now, dt); giants.step(T, now); wide.tick(T, now); if (T.beat % 10 === 7) outback.tick(T, now); if (T.beat % 4 === 3) cake.tick(T, now); if (T.beat % 2) tables.step(T, now); else if (T.beat % 20 === 0) golf.step(T); market.step(T, now); if (T.beat % 10 === 3) city.step(T); hunt.step(T, now); crowd.tick(T, now, dt); vaults.tick(T, now); if (T.beat % 4 === 1) { planets.tick(T, now); angel.tick(T, now); } if (T.beat % 2 === 0) cosmos.tick(T, now); if (T.beat % 5 === 0) purpose.tick(T, now, Math.min(1, (now - (T.whyAt ?? now)) / 1000)), T.whyAt = now; if (T.beat % 25 === 7) bolt.step(T, now); if (T.beat % 4 === 2) wild.step(T, now); if (now > (T.spikeAt ?? 0)) { T.spikeAt = now + 1000; spikes(T); } if (T.beat % 4 === 0) for (const p of T.players.values()) if (!p.dead) pitCheck(T, p); for (const p of T.players.values()) if (p.dim && p.run) flip(T, p, 0); yellow.tick(T, now); T.sandY ??= height(ARENA.x, ARENA.z); arena.tick(T, now); modes.tick(T, now, dt); if (now > (T.songAt ?? 0)) { T.songAt = now + 7000; for (const p of T.players.values()) { let s = null; try { s = songOf(p.id); } catch { /* no music then */ } s = s ? String(s).slice(0, 70) : null; if (s !== (p.song ?? null)) { p.song = s; emit(T, { e: "song", id: p.id, s }); } } }
-        const people = [...T.players.values(), ...modes.bots(T), ...hunt.bots(T), ...crowd.bots(T)].filter(p => !p.ghost && !p.hid).map(p => ({ x: p.x, z: p.z, dim: p.dim ?? 0, id: p.id, s: JSON.stringify([p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held, p.dim ?? 0]) })), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
-        // Who's close comes every time, and who's far away now and then. In a big crowd only the nearest are smooth, so it never grows out of hand.
-        const slow = T.beat % 9 === 0, mid_ = T.beat % 3 === 0, v = moved.length ? `,"v":${JSON.stringify(moved)}` : "", all = people.length <= 24 ? people.map(q => q.s).join() : null;
+        const people = [...T.players.values(), ...modes.bots(T), ...hunt.bots(T), ...crowd.bots(T)].filter(p => !p.ghost && !p.hid).map(p => ({ x: p.x, z: p.z, dim: p.dim ?? 0, id: p.id, p, s: JSON.stringify([p.id, r1(p.x), r1(p.y), r1(p.z), r1(p.yaw), p.anim, r1(p.pitch), Math.round(p.go * 10) / 10, p.held, p.dim ?? 0]) })).map(q => { q.still = q.p.told_ === q.s; q.p.told_ = q.s; return q; }), moved = T.rides.filter(r => r.moved).map(r => { r.moved = false; return [r.id, r1(r.x), r1(r.y), r1(r.z), r1(r.yaw), r1(r.p), r1(r.r)]; });
+        // Who's close comes every time, who's further off every third, and who's far away now and then. Somebody standing still doesn't need saying twice.
+        // In a big crowd only the nearest are smooth, so it never grows out of hand.
+        const slow = T.beat % 9 === 0, mid_ = T.beat % 3 === 0, v = moved.length ? `,"v":${JSON.stringify(moved)}` : "", all = people.length <= 24 ? people.map(q => q.s).join() : null, seen = T.beat % 2 ? null : foes.views(T, nightAt(T.sky?.hour ?? hourAt(now)));
         for (const p of T.players.values()) {
-            if (p.sock.readyState !== 1 || p.sock.bufferedAmount > 400_000) continue; /* a slow line skips a beat instead of piling up */ const m = T.beat % 2 ? null : foes.view(T, p, nightAt(T.sky?.hour ?? hourAt(now))); let who = all;
-            if (who === null) { const dim = p.dim ?? 0, L = []; for (const q of people) { if (q.id === p.id) continue; const d = q.dim === dim && dim >= 100 ? 0 : q.dim === dim ? (q.x - p.x) ** 2 + (q.z - p.z) ** 2 : 1e9; if (d < 57_600 || slow) L.push([d, q.s]); } if (L.length > 48) { L.sort((a, b) => a[0] - b[0]); if (!mid_ && !slow) L.length = 48; } who = L.map(q => q[1]).join(); }
-            try { p.sock.send(`{"t":"s","p":[${who}]${v}${m ? `,"m":${JSON.stringify(m)}` : ""}}`); } catch { /* gone */ }
+            if (p.sock.readyState !== 1 || p.sock.bufferedAmount > 400_000) continue; /* a slow line skips a beat instead of piling up */ const m = seen?.(p); let who = all;
+            if (who === null) { const dim = p.dim ?? 0, L = []; for (const q of people) { if (q.id === p.id || (q.still && !slow)) continue; const d = q.dim === dim && dim >= 100 ? 0 : q.dim === dim ? (q.x - p.x) ** 2 + (q.z - p.z) ** 2 : 1e9; if (d < 10_000 || slow || (mid_ && d < 57_600)) { L.push(q.s); if (!slow && L.length <= 2048) far_[L.length - 1] = Math.floor(d) * 2048 + L.length - 1; } } const top = mid_ ? 64 : 32; who = slow || L.length <= top ? L.join() : Array.from(far_.subarray(0, Math.min(2048, L.length)).sort().subarray(0, top), k => L[k % 2048]).join(); }
+            try { put(p, `{"t":"s","p":[${who}]${v}${m ? `,"m":${m}` : ""}}`); } catch { /* gone */ }
         }
     }
 
-    server.on("upgrade", async (req, socket, head) => {
-        let url; try { url = new URL(req.url, "http://x"); } catch { return; }
-        if (url.pathname !== "/town/live") return;
-        const gid = String(url.searchParams.get("g") ?? "");
-        const user = (() => { try { return userOf(req, gid); } catch { return null; } })();
-        if (!user || !/^\d{5,25}$/.test(gid)) { socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); socket.destroy(); return; }
+    /** Somebody at the door: who they are has been checked, and this is where they come in. */
+    async function enter(req, socket, head, user, gid) {
         const T = await open(gid);
         const no = staff.door(T, user);
         wss.handleUpgrade(req, socket, head, ws => {
@@ -1132,6 +1135,14 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 close(T);
             });
         });
+    }
+    server?.on("upgrade", (req, socket, head) => {
+        let url; try { url = new URL(req.url, "http://x"); } catch { return; }
+        if (url.pathname !== "/town/live") return;
+        const gid = String(url.searchParams.get("g") ?? "");
+        const user = (() => { try { return userOf(req, gid); } catch { return null; } })();
+        if (!user || !/^\d{5,25}$/.test(gid)) { socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); socket.destroy(); return; }
+        void enter(req, socket, head, user, gid);
     });
 
     /** A piece of somebody's voice. It goes to whoever's close enough to hear it, or to the whole island if they're using the town channel. Nothing is kept. */
@@ -1152,5 +1163,5 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     const liveFor = uid => { for (const T of towns.values()) { const p = T.players.get(String(uid)); if (p) return { town: townInfo(T.gid)?.name ?? "Hometown", gid: T.gid, ...modes.liveOf(T, p) }; } return null; };
     /** Somebody really did get their prize: everybody hears about it, wherever they are. */
     const claimed = q => { for (const T of towns.values()) { if (T.players.size) emit(T, { e: "claimed", name: q.name, game: q.game, image: q.image ?? null }); T.said.push([Date.now(), "0", "The island", `${q.name} claimed ${q.game}`]); } };
-    return { claimed, coinOut, linkPic: links.pic, flush, modes, staff, towns, board, liveFor, cardOf: modes.cardOf, lookOf, online: gid => towns.get(String(gid))?.players.size ?? 0 };
+    return { enter, claimed, coinOut, linkPic: links.pic, flush, modes, staff, towns, board, liveFor, cardOf: modes.cardOf, lookOf, online: gid => towns.get(String(gid))?.players.size ?? 0 };
 }

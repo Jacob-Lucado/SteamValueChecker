@@ -1,11 +1,13 @@
 // The ship market: buying one ready built off the lot, and selling your own designs to everybody else who flies. One market for every island.
 import { decode, encode, locked, worth, wrong, KIT } from "../public/town/shipkit.js";
+import { alone, hear, say as share } from "./townbus.js";
 import { CUT, KINDS, LOT, MOST, SLOTS, TOP_PRICE, alike, labor, lot } from "../public/town/showroom.js";
 const { max, min, floor, round } = Math, plain = (s, n) => String(s ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n), WEEK = 7 * 86_400_000, PAGE = 24;
 
 export function makeShips({ db, send, say, credits, addCredits, person, progress, foul, boss, towns, book, tell, fit, shown, atYard, got }) {
   let M = null, late = null; const all = () => (M ??= (() => { let q = null; try { q = JSON.parse(db.getMeta("shipmarket") || "null"); } catch { /* starts again */ } return { n: 1, d: {}, owed: {}, trade: [], ...q }; })());
-  const save = () => { late ??= setTimeout(() => { late = null; db.setMeta("shipmarket", JSON.stringify(M)); }, 1500); late.unref?.(); };
+  hear("ships", () => { if (!late) M = null; });
+  const save = () => { if (!alone()) { db.setMeta("shipmarket", JSON.stringify(M)); share("ships"); return; } late ??= setTimeout(() => { late = null; db.setMeta("shipmarket", JSON.stringify(M)); }, 1500); late.unref?.(); };
   const online = u => { for (const T of towns()) { const p = T.players.get(u); if (p && !p.bot) return [T, p]; } return null; };
   const live = () => Object.values(all().d).filter(q => !q.off), staff = p => boss(p.id);
   /** What somebody still has to pay for the parts. You never pay twice for the same amount of ship. */

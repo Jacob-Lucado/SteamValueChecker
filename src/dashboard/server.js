@@ -161,6 +161,7 @@ import { HELP_GROUPS } from "../streamifyhelp.js";
 import { createRegionShare } from "./regionshare.js";
 import { createShortLinks } from "./shortlinks.js";
 import { attachTown, PLOT_H as TOWN_PLOT_H } from "../town.js";
+import { hostTowns } from "../townhost.js";
 import { createPrizes } from "../townprize.js";
 import { GLOBAL as GLOBAL_ISLAND } from "../townstaff.js";
 import { STATIONS } from "../stations.js";
@@ -2625,11 +2626,14 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         return r.ok ? townParsePlan(r.text) : null;
     } : null;
     const songFor = id => { const n = streamifyApi.npFor(id); return (n?.on && n.playing && n.title && n.artist !== "Live radio" ? n : null) ?? liveNow?.song?.(id) ?? null; };
-    town = attachTown(server, { shorten: u => shortLinks.shorten(u, { expires: now() + 90 * 86400_000 }), prizes, isSupporter: id => isSupporter(db, id), ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
-        onFeat: (id, ref, data) => { if (db.getMeta(`towncard:${id}`)) { if (townRecent.size > 2000) townRecent.clear(); townRecent.set(String(id), [...(townRecent.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.streamifyLink?.(id)) { if (townFeats.size > 2000) townFeats.clear(); townFeats.set(String(id), [...(townFeats.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) });
+    const townParts = { shorten: u => shortLinks.shorten(u, { expires: now() + 90 * 86400_000 }), prizes, isSupporter: id => isSupporter(db, id), ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
+        onFeat: (id, ref, data) => { if (db.getMeta(`towncard:${id}`)) { if (townRecent.size > 2000) townRecent.clear(); townRecent.set(String(id), [...(townRecent.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.streamifyLink?.(id)) { if (townFeats.size > 2000) townFeats.clear(); townFeats.set(String(id), [...(townFeats.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) };
+    // On the real server every island runs in a process of its own. Anywhere else, and in the tests, they're all in this one.
+    town = config.islands ? hostTowns(server, { ...townParts, local: attachTown(null, townParts), start: { ...config.islands, origin, publicUrl: config.publicUrl || origin, shortUrl: config.shortUrl ?? null, ownerId: config.ownerId } }) : attachTown(server, townParts);
 
     return {
         server,
+        stopIslands: () => town.stop?.() ?? town.flush?.(), // saves every island, before a restart
         townBoard: gid => town.board(gid), // who is on a server's island and who holds the records, for Discord
         arcadeFinish: r => arcadeRewards.onFinish(r), // channel trivia reports finished games here
         listen: (port = config.port, host = config.host) => new Promise(resolve => server.listen(port, host, () => resolve(server.address()))),

@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2026.12.457", date: "2026-12-30", title: "Room for a crowd", items: [
+        "**The Global island holds a hundred players at once** without slowing down. It was tried with two hundred, too",
+        "**Every server's island runs on its own now,** with its own memory. A busy one can't slow down the Global island, the bot or the site, and if one goes wrong only that one starts over",
+        "Big crowds are easier on your PC and phone: the people near you move the smoothest",
+        "Islands are saved every time the bot restarts, so nothing from the last half a minute gets lost",
+    ] },
     { version: "2026.12.456", date: "2026-12-30", title: "Back up, and staying up", items: [
         "The site, the bot and Hometown went down for a while tonight when the server ran out of memory. It has twice as much now",
         "Hometown only loads the houses near somebody, not every house on the planet",
