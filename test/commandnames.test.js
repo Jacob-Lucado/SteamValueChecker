@@ -12,7 +12,7 @@ const files = dir => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatM
 test("commands named in the bot, the site and the help pages exist", () => {
     const names = new Set(commandDirectory(hubCommands).map(c => c.cmd)), known = new Set([...names].flatMap(n => n.split(" ").map((_, i, p) => p.slice(0, i + 1).join(" "))));
     assert.ok(names.size > 200);
-    const PAGES = new Set(["/junkies", "/auth"]); // addresses on the site, not commands
+    const PAGES = new Set(["/junkies", "/auth", "/bug"]); // addresses on the site and things typed in the game's chat
     const bad = [];
     for (const f of [...files("src"), ...files("public"), "PRIVACY.md", "TERMS.md"]) {
         if (f.endsWith("changelog.js")) continue; // old news keeps the names of its day

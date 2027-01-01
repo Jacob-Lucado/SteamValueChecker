@@ -8,12 +8,14 @@ import { makeFlames } from "./flame.js";
 const { sin, cos, atan2, min, max, abs, hypot, random, PI } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lin = c => new T.Color(c);
 
 export function makeCombat({ scene, X, S, H, me, F, bits, send, el, place, people, shakeBy, rumble, toastOnce, setCredits }) {
-  const fire = makeFlames(); let stam = 100, tired = 0, guard = false, chainT = 0, swings = 0, swingAt = 0; const bolts = new Map(), rings = [], arcs = [], bars = new Map(), here = d => (d ?? 0) === (X.dimNow?.() ?? (odd.neg ? 1 : 0));
+  const fire = makeFlames(); let stam = 100, spent = false, tired = 0, guard = false, chainT = 0, swings = 0, swingAt = 0; const bolts = new Map(), rings = [], arcs = [], bars = new Map(), here = d => (d ?? 0) === (X.dimNow?.() ?? (odd.neg ? 1 : 0));
   const bar = $("div", { class: "stam", "aria-hidden": "true" }, $("i")), chain = $("div", { class: "chain", hidden: true, "aria-live": "polite" }); el.vitals.append(bar); el.tags.parentNode.append(chain);
   const flat = (r0, r1, c, o) => { const m = new T.Mesh(new T.RingGeometry(r0, r1, 56).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: lin(c), transparent: true, opacity: o, depthWrite: false, depthTest: false, side: T.DoubleSide })); m.renderOrder = 5; scene.add(m); return m; }, ballG = new T.SphereGeometry(1, 14, 10);
   /** A curved streak where the blade went. */
   function arc(p, yaw, big, left, c = "#dff4ff") { const m = new T.Mesh(new T.RingGeometry(big ? 1.5 : 1.25, big ? 2.75 : 2.15, 26, 1, -0.35, big ? 3.8 : 2.5).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: lin(c).multiplyScalar(big ? 2.4 : 1.5), transparent: true, opacity: 0.75, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); m.position.set(p.x, p.y + 1.15, p.z); m.rotation.set(left ? 0.32 : -0.3, yaw, left ? 0.4 : -0.35, "YXZ"); scene.add(m); arcs.push({ m, t: 0, l: big ? 0.24 : 0.17, dir: left ? -1 : 1 }); }
   return {
+    /** Running, swimming hard and jumping use it up. Empty means you're puffed out until you've caught your breath. False when you can't. */
+    effort(n) { if (spent) return false; stam = max(0, stam - n); tired = max(tired, 0.45); if (stam <= 0) { spent = true; bar.classList.add("out"); sound.play("nm_breath", 0.25, { rate: 1.35 }); } return true; }, get spent() { return spent; },
     get guarding() { return guard; }, get stam() { return stam; },
     /** Rolling costs breath. True when you've got enough. */
     roll() { if (stam < 22 || S.hp <= 0) { bar.classList.remove("no"); void bar.offsetWidth; bar.classList.add("no"); return false; } stam -= 24; tired = 0.55; send({ t: "roll" }); sound.play("whoosh_1", 0.4, { rate: 1.25 }); return true; },
@@ -37,7 +39,7 @@ export function makeCombat({ scene, X, S, H, me, F, bits, send, el, place, peopl
     /** You connected: a beat of stillness makes it land. */
     hit(d, crit, melee) { if (melee) X.halt = crit ? 0.085 : 0.045; if (crit) shakeBy(0.09); void d; },
     step(dt, t) {
-      tired -= dt; if (guard) stam = max(0, stam - dt * 5); else if (tired < 0) stam = min(100, stam + dt * 30); if (guard && stam < 4) this.hold(false); bar.firstChild.style.transform = `scaleX(${stam / 100})`; bar.classList.toggle("full", stam > 99); if (chainT > 0 && (chainT -= dt) <= 0) chain.hidden = true;
+      tired -= dt; if (guard) stam = max(0, stam - dt * 5); else if (tired < 0) { const low = min(S.food ?? 100, S.water ?? 100), top = low <= 0 ? 45 : low <= 20 ? 75 : 100; stam = stam > top ? max(top, stam - dt * 8) : min(top, stam + dt * (low > 70 ? 30 : low > 20 ? 22 : 13)); if (spent && stam > 30) { spent = false; bar.classList.remove("out"); } } if (guard && stam < 4) this.hold(false); bar.firstChild.style.transform = `scaleX(${stam / 100})`; bar.classList.toggle("full", stam > 99); if (chainT > 0 && (chainT -= dt) <= 0) chain.hidden = true;
       fire.step(dt, t); for (const [i, b] of bolts) { b.t += dt; const p = b.o.position; p.addScaledVector(b.v, dt); if (b.f) { if (b.t > 1.8) bolts.delete(i); continue; } b.o.scale.setScalar(b.r * (1 + sin(t * 40) * 0.12)); bits.add({ x: p.x, y: p.y, z: p.z, l: 0.32, s0: b.r * 1.5, s1: 0.02, c: b.c, a: 0.8 }); if (b.t > 4.2) { scene.remove(b.o); bolts.delete(i); } }
       for (let i = rings.length; i--;) { const r = rings[i]; r.t += dt; const k = min(1, r.t / r.l); if (r.b) { r.b.scale.setScalar(max(0.01, k)); r.a.material.opacity = 0.6 + 0.4 * sin(r.t * 22); } else { r.a.scale.setScalar(0.4 + r.grow * k); r.a.material.opacity = 0.9 * (1 - k); } if (r.t > r.l + 0.04) { for (const o of [r.a, r.b]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } rings.splice(i, 1); } }
       for (let i = arcs.length; i--;) { const a = arcs[i]; a.t += dt; const k = a.t / a.l; a.m.material.opacity = 0.75 * (1 - k) ** 1.4; a.m.rotateY(a.dir * dt * 9); if (k > 1) { scene.remove(a.m); a.m.geometry.dispose(); a.m.material.dispose(); arcs.splice(i, 1); } }

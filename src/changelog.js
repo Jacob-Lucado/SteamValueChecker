@@ -1,5 +1,16 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2027.01.469", date: "2027-01-01", title: "Survival, dropping and trading", items: [
+        "**Drop things and pick them up:** open your backpack, choose something and press Drop. It sits on the ground for 15 minutes and anybody can take it",
+        "**Trade anything:** trades now take tools, items and materials as well as wildlings and credits. Tools keep their level and charm",
+        "**Stamina:** running, hard swimming and jumping wear you out. Stop for a moment to catch your breath",
+        "**Thirst:** there's a water bar next to your food. Drink from the lake, the river or a fountain",
+        "Well fed and watered, you heal faster. Run out and you get weaker, but it won't kill you anymore",
+        "**Passive mode turns survival off:** no hunger, no thirst and no getting tired",
+        "You sit properly on bikes, boats, horses and wildlings, and in cars",
+        "Fixed the elk and 14 other wildlings disappearing when you rode them",
+        "The dirt bike is slower and easier to handle",
+    ] },
     { version: "2027.01.468", date: "2027-01-01", title: "GIFs in chat", items: [
         "**GIFs work in the chat:** paste a GIPHY or Tenor link and it shows up moving, in whispers too. The GIF button next to the emoji takes links as well",
         "Where staff allow pictures from your own device, you can send your own GIFs up to 4 MB",

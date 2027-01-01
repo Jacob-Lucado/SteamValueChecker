@@ -4,6 +4,10 @@ import { geo } from "/activity/stickart.js";
 import { stuff } from "./stuff.js";
 import { WILDS } from "./wild.js";
 import { Rig } from "./rigged.js";
+import { VEHICLES } from "./garage.js";
+const SADDLED = new Set(), spot = new T.Vector3();
+/** Measures a modeled wildling's back the first time one turns up, so whoever rides it sits on it and not in it. */
+function saddle(k, rig, root) { const V = VEHICLES[`w_${k}`], L = V && rig.hull?.(); if (!V) return void SADDLED.add(k); if (!L) return; let top = -1; root.updateWorldMatrix(true, false); for (let i = 0; i < L.length; i += 4) { spot.set(L[i], L[i + 1], L[i + 2]); root.worldToLocal(spot); if (Math.abs(spot.x) < 0.45 && Math.abs(spot.z - 0.15) < 0.4) top = Math.max(top, spot.y + L[i + 3] * 0.8); } SADDLED.add(k); if (top > 0) { const y = Math.max(0.25, Math.min(WILDS[k].tall * 0.62, top - 0.62)); V.seats = V.seats.map(q => [q[0], y, q[2]]); } }
 const { sin, cos, abs, min, max, PI, sqrt } = Math;
 
 /** Makes a body bend instead of sliding about like a toy: it breathes, looks around, wags what's at the back and rolls through its spine when it runs. */
@@ -35,7 +39,7 @@ export class WildRig {
     if (this.lim) { // where it's looking, what's wagging, and whatever's still catching up with the last hop
       const L = this.look, { uL, uM } = this.lim; if ((L[4] -= dt) < 0) { L[4] = 1.2 + Math.random() * 3.4; L[2] = g > 0.3 ? 0 : (Math.random() - 0.5) * 1.5; L[3] = g > 0.3 ? 0 : (Math.random() - 0.4) * 0.5; } const e = 1 - Math.exp(-dt * 5), v = (y - (this.y0 ?? y)) / max(dt, 0.001); this.y0 = y; this.vy += (max(-3, min(3, v)) - this.vy) * (1 - Math.exp(-dt * 11)); L[0] += (L[2] * (1 - up) - L[0]) * e; L[1] += (L[3] - up * 0.4 + bite * 0.3 - L[1]) * e; uL.value.set(L[0], L[1], 0.55 + g * 0.5, this.vy * 0.5 + g * 0.5); uM.value.set(t, t * 10 * big, g, 0); this.bodyM.emissive.copy(this.mat.emissive); this.bodyM.emissiveIntensity = this.mat.emissiveIntensity;
     }
-    if (this.rig) { this.rig.act(this.m_ = Object.assign(this.m_ ?? {}, { st: up > 0.25 ? 5 : bite > 0.05 ? 2 : 0, bite: bite > 0.05 ? 0.35 : 9 }), dt, g, up); this.rig.flash(this.mat.emissiveIntensity > 0.02 ? 0.8 : 0); if (this.shiny && !this.dyed && this.rig.mats.length) { this.dyed = true; for (const q of this.rig.mats) q.color.set(d.shiny); } b.scale.setScalar(1); }
+    if (this.rig) { this.rig.act(this.m_ = Object.assign(this.m_ ?? {}, { st: up > 0.25 ? 5 : bite > 0.05 ? 2 : 0, bite: bite > 0.05 ? 0.35 : 9 }), dt, g, up); this.rig.flash(this.mat.emissiveIntensity > 0.02 ? 0.8 : 0); if (!SADDLED.has(this.k)) saddle(this.k, this.rig, this.root); if (this.shiny && !this.dyed && this.rig.mats.length) { this.dyed = true; for (const q of this.rig.mats) q.color.set(d.shiny); } b.scale.setScalar(1); }
     if (this.shiny && this.glow) this.glow(this, dt);
   }
   dispose() { this.rig?.dispose(); this.mat.dispose(); this.bodyM?.dispose(); this.root.removeFromParent(); }
