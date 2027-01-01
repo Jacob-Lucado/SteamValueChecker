@@ -5,7 +5,7 @@ import { snap } from "./folk.js";
 import { badge } from "./crew.js";
 import { WILDS } from "./wild.js";
 import { PALNAME, PALS, palLevel } from "./market.js";
-const { min, hypot } = Math, PATS = 16, COLORS = ["#2f55d4", "#4da3ff", "#25c2b0", "#2f9a55", "#7ccf3f", "#ffcf33", "#ff8a2b", "#e8413c", "#ff5f8f", "#d14fd6", "#8a5cf0", "#3b4257"];
+const { abs, min, hypot } = Math, PATS = 16, COLORS = ["#2f55d4", "#4da3ff", "#25c2b0", "#2f9a55", "#7ccf3f", "#ffcf33", "#ff8a2b", "#e8413c", "#ff5f8f", "#d14fd6", "#8a5cf0", "#3b4257"];
 const dark = c => { const n = parseInt((c ?? "#2f55d4").slice(1), 16), f = v => Math.round(v * 0.42); return `rgb(${f(n >> 16)}, ${f((n >> 8) & 255)}, ${f(n & 255)})`; };
 export function makeProfile(X, { people, me, cam, F, send, toast, panels, badgeEl, H }) {
   const v = new T.Vector3(), d = new T.Vector3(); let at = null, t = 0, told = false, last = null, edit = null;
@@ -13,6 +13,13 @@ export function makeProfile(X, { people, me, cam, F, send, toast, panels, badgeE
   function aimed(reach = 42, wide = 0.05) {
     cam.getWorldDirection(d); let best = null, bd = 9; for (const p of people.values()) { if (p.mine || p.bot || p.down || !p.body.root.visible) continue; v.set(p.x, p.y + 1, p.z).sub(cam.position); const l = v.length(), near = hypot(p.x - me.x, p.z - me.z); if (near > reach) continue; const a = v.angleTo(d) - 0.7 / l; if (a < wide && a + l * 0.002 < bd) { bd = a + l * 0.002; best = p; } }
     if (!best) return null; v.set(best.x, best.y + 1.2, best.z).sub(cam.position); const l = v.length(); return F.wallAt(cam.position.clone(), v.normalize().clone(), l - 0.8) < l - 1.2 ? null : best;
+  }
+  /** Whoever's under a spot on the screen, from head to toe. x and y run from -1 to 1, and 0, 0 is the crosshair. */
+  function under(x = 0, y = 0, reach = 24) {
+    let best = null, bl = 1e9; const e = new T.Vector3(), tall = cam.projectionMatrix.elements[5], wide = cam.projectionMatrix.elements[0];
+    for (const p of people.values()) { if (p.mine || p.bot || p.np || !p.body.root.visible || hypot(p.x - me.x, p.z - me.z) > reach) continue; v.set(p.x, p.y + 0.9, p.z); const l = v.distanceTo(cam.position); if (e.copy(v).applyMatrix4(cam.matrixWorldInverse).z > -0.3) continue; v.project(cam); if (abs(x - v.x) > 0.62 * wide / l + 0.02 || abs(y - v.y) > 1.15 * tall / l + 0.02 || l > bl) continue;
+      const seen = [0.9, 1.6].some(h => { e.set(p.x, p.y + h, p.z).sub(cam.position); const L = e.length(); return F.wallAt(cam.position.clone(), e.normalize().clone(), L) > L - 1.3; }); if (seen) { best = p; bl = l; } }
+    return best;
   }
   function step(dt, on) { t -= dt; if (t > 0) return; t = 0.09; const q = on && !panels.open && !X.opts.tags ? aimed() : null; if (q === at) return; if (at?.tag && !X.opts.tags) at.tag.hidden = true; at = q; if (q?.tag) { q.tag.hidden = false; q.tag.classList.remove("seen"); void q.tag.offsetWidth; q.tag.classList.add("seen"); if (!told && !X.phone && hypot(q.x - me.x, q.z - me.z) < 14) { told = true; toast("Right click somebody to see their profile."); } } }
   const open = id => { edit = null; send({ t: "who", id }); }, mine = () => { edit = null; send({ t: "who", id: H.you }); };
@@ -38,7 +45,7 @@ export function makeProfile(X, { people, me, cam, F, send, toast, panels, badgeE
     panels.show("who", "Edit my profile", $("div", { class: "whoc pedit" }, box, field("status", "Status", 48, "Looking for a fishing buddy"), field("bio", "About me", 160, "What do you play? What are you building?", true), field("spot", "Favorite spot on the island", 32, "The lighthouse"), sw, $("h4", { text: "Pattern" }), pat, $("h4", { text: "Keep to myself" }), tick("stats", "Hide my numbers and medals"), tick("junkies", "Hide my Game Junkies page"), $("div", { class: "row" }, $("button", { type: "button", class: "btn", onclick: () => { send({ t: "profile", ...e }); sound.play("xylophone_chime_quick", 0.4); edit = null; } }, icon("check", 18), "Save"), $("button", { type: "button", class: "btn alt", onclick: () => { edit = null; card(c); } }, "Cancel"), $("button", { type: "button", class: "btn alt", onclick: () => X.badgeBook?.() }, icon("star", 18), "Choose badges"))));
   }
 
-  return { step, aimed, open, mine, get at() { return at; }, on(m) { if (m.t === "who") card(m.card); if (m.t === "saved") toast("Saved. Looking good.", "good"); if (m.e === "namecolor") { const p = people.get(m.id); if (p) { p.pc = m.c; tint(p); } } } };
+  return { step, aimed, under, open, mine, get at() { return at; }, on(m) { if (m.t === "who") card(m.card); if (m.t === "saved") toast("Saved. Looking good.", "good"); if (m.e === "namecolor") { const p = people.get(m.id); if (p) { p.pc = m.c; tint(p); } } } };
 }
 /** Names take on the color somebody picked, lightened so it always reads. */
 export function tint(p) { const b = p.tag?.querySelector("b"); if (b) b.style.setProperty("--nc", p.pc ? `color-mix(in srgb, ${p.pc} 45%, white)` : "#fff"); }

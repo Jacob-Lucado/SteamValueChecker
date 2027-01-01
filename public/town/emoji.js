@@ -23,7 +23,7 @@ export function makeEmoji({ say, host }) {
     const fill = () => { const w = find.value.trim().toLowerCase().replace(/:/g, ""); grid.replaceChildren(...(w ? ALL.filter(q => q.n.some(n => n.includes(w))) : T[tab][2]).map(cell)); grid.scrollTop = 0; if (!grid.childElementCount) grid.append($("p", { text: "Nothing by that name." })); };
     const find = $("input", { type: "text", placeholder: "Find an emoji", "aria-label": "Find an emoji", oninput: fill, onkeydown: e => { e.stopPropagation(); if (e.key === "Escape") { shut(); say.focus(); } if (e.key === "Enter") { e.preventDefault(); grid.querySelector("button")?.click(); } } });
     const row = $("div", { class: "emt", role: "tablist" }, T.map(([n, e], i) => $("button", { type: "button", role: "tab", "aria-label": n, title: n, class: i === tab ? "on" : "", onmousedown: q => q.preventDefault(), onclick: () => { tab = i; find.value = ""; for (const [j, c] of [...row.children].entries()) c.className = j === i ? "on" : ""; fill(); } }, e)));
-    box = $("div", { class: "empick" }, find, row, grid); host.append(box); fill();
+    box = $("div", { class: "empick" }, find, row, grid); say.form.append(box); fill();
   }
   host.addEventListener("focusout", () => setTimeout(() => { if (box && !host.contains(document.activeElement)) shut(); }, 0)); return { open, shut };
 }

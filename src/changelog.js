@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2027.01.468", date: "2027-01-01", title: "GIFs in chat", items: [
+        "**GIFs work in the chat:** paste a GIPHY or Tenor link and it shows up moving, in whispers too. The GIF button next to the emoji takes links as well",
+        "Where staff allow pictures from your own device, you can send your own GIFs up to 4 MB",
+        "Staff can turn GIFs off under Rules",
+        "**Holes you dig fit together now.** The rock inside follows the edge of the hole, so there's no more bright gap round the rim, and the pale blotches on the walls are gone",
+        "Bridge posts go all the way down into the river bed",
+        "Right clicking somebody shows their profile again, anywhere on them and with the mouse free too",
+    ] },
     { version: "2027.01.467", date: "2027-01-01", title: "Deep water, smooth roads and a bug button", items: [
         "**Report a bug from anywhere:** press F8 in Hometown, type /bug, or use the menu. On the website it's at the bottom of every dashboard page and on Support",
         "It takes a picture for you, lets you draw on it, and sends what helps fix it. You can see everything before you press Send, and you hear back when it's fixed",

@@ -3,6 +3,7 @@
 // and moves your character; this keeps the live room, decides who got hurt and what was found, runs the monsters, checks
 // everything that's built or dug, saves each town, and pays out quests.
 import { linksIn, makeLinks } from "./townlinks.js";
+import { gifOf, isGifPage, readGif } from "./towngif.js";
 import { makePhotos } from "./townphotos.js";
 import { careful, guard } from "./careful.js";
 import { hear, say as shareWith } from "./townbus.js";
@@ -985,11 +986,11 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
         busy: p => engaged(p) ?? (p.wob ? "Get down from Wobblewalk first." : p.keep ? "Come up from the Underkeep first." : null) });
     const crowd = makeCrowd({ emit, card, modes, rideView }), photos = makePhotos({ dir: photoDir, send, emit, rank: (T, p) => staff.rank(T, p) });
     /** One person to another, wherever they both are on this island and its planets. */
-    function whisper(T, p, d, text, pic, now) {
+    function whisper(T, p, d, text, pic, now, gif = null) {
         const o = T.players.get(String(d.to ?? "")); if (!o || o === p || o.bot || o.np) return send(p, { t: "toast", text: "They're not here anymore." }); if (!linksIn(text).length) text = text.slice(0, CHAT_MAX);
-        const [say, why] = staff.chat(T, p, text, Boolean(pic)); if (say === null) return send(p, { t: "toast", text: why }); if (person(T, p.id).block?.includes(o.id)) return send(p, { t: "toast", text: `You've blocked ${o.name}. Unblock them first.` }); const q = links.swap(say, CHAT_MAX); if (q.why) return send(p, { t: "toast", text: q.why }); p.lastChat = now;
+        const [say, why] = staff.chat(T, p, text, Boolean(pic || gif)); if (say === null) return send(p, { t: "toast", text: why }); if (person(T, p.id).block?.includes(o.id)) return send(p, { t: "toast", text: `You've blocked ${o.name}. Unblock them first.` }); const q = links.swap(say, CHAT_MAX); if (q.why) return send(p, { t: "toast", text: q.why }); p.lastChat = now;
         if (person(T, o.id).block?.includes(p.id)) return send(p, { t: "toast", text: "They aren't taking messages from you." });
-        const nr = T.sayN = (T.sayN ?? 0) + 1, m = { e: "dm", id: p.id, name: p.name, to: o.id, toName: o.name, text: q.text, ...(pic ? { pic } : {}), ...(q.links.length ? { n: nr, l: q.links } : {}) }; (T.dms ??= []).push([now, p.id, o.id, say.slice(0, 400) + (pic ? ` [photo ${pic}]` : "")]); if (T.dms.length > 200) T.dms.shift();
+        const nr = T.sayN = (T.sayN ?? 0) + 1, m = { e: "dm", id: p.id, name: p.name, to: o.id, toName: o.name, text: q.text, ...(pic ? { pic } : {}), ...(gif ? { gif } : {}), ...(q.links.length ? { n: nr, l: q.links } : {}) }; (T.dms ??= []).push([now, p.id, o.id, say.slice(0, 400) + (pic ? ` [photo ${pic}]` : "")]); if (T.dms.length > 200) T.dms.shift();
         send(p, m); send(o, m); if (q.urls.length) guard("chat links", links.cards)(T, nr, q.urls, q.links, (_, c) => { send(p, c); send(o, c); });
     }
     function blockThem(T, p, d) { const P = person(T, p.id), id = String(d.id ?? ""); P.block ??= []; if (/^\d{5,25}$/.test(id) && id !== p.id) { P.block = P.block.filter(v => v !== id); if (d.on) P.block = [...P.block, id].slice(-200); T.dirty = true; } send(p, { t: "blocks", L: P.block }); }
@@ -1075,11 +1076,12 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
                 }
                 if (d.t === "block") return blockThem(T, p, d); if (d.t === "unpic") return photos.drop(T, p, String(d.id ?? ""));
                 if (d.t === "chat" || d.t === "dm") {
-                    let text = plain(d.text).slice(0, 4000); const pic = photos.ok(T, p, d); if (d.pic && !pic) return; if ((!text && !pic) || now - p.lastChat < 900) return; if (d.t === "dm") return whisper(T, p, d, text, pic, now); if (!linksIn(text).length) text = text.slice(0, CHAT_MAX);
+                    let text = plain(d.text).slice(0, 4000), gif = null; if (text[0] !== "/" && (T.rules?.gifs !== false || staff.rank(T, p) > 0)) { const u = linksIn(text).find(q => gifOf(q) || isGifPage(q)); if (u) { const was = p.gifIs?.u === u ? p.gifIs : null; gif = gifOf(u) ?? was?.g ?? null; if (!gif && !was) { /* Tenor's page has to be read first, then the same message comes round again */ if (now - (p.lastGif ?? 0) < 1500) return; p.lastGif = now; void readGif(u).catch(() => null).then(g => { p.gifIs = { u, g }; if (T.players.get(p.id) === p) ws.emit("message", raw, bin); }); return; } if (gif) text = text.replace(u, " ").replace(/\s+/g, " ").trim(); } }
+                    const pic = photos.ok(T, p, d); if (d.pic && !pic) return; if ((!text && !pic && !gif) || now - p.lastChat < 900) return; if (d.t === "dm") return whisper(T, p, d, text, pic, now, gif); if (!linksIn(text).length) text = text.slice(0, CHAT_MAX);
                     if (text[0] === "/") { if (cosmos.command(T, p, text) || purpose.command(T, p, text, staff.rank(T, p))) return; const did = staff.command(T, p, text); if (did === "coin") return coinDesk(p, text); if (did) return; }
                     const all = d.all === true, purse = all ? credits(p.id) : 0; if (all && purse < SHOUT) return send(p, { t: "toast", text: `Telling everyone costs ${SHOUT} credits. You have ${purse}.` });
-                    const [say, why] = staff.chat(T, p, text, Boolean(pic)); if (say === null) return send(p, { t: "toast", text: why }); const q = links.swap(say, CHAT_MAX); if (q.why) return send(p, { t: "toast", text: q.why }); const nr = T.sayN = (T.sayN ?? 0) + 1;
-                    p.lastChat = now; const here_ = p.dim ?? 0, far_ = all ? { all: 1 } : {}; if (all) send(p, { t: "paid", credits: addCredits(p.id, -SHOUT) }); T.said.push([now, p.id, p.name, say.slice(0, 400) + (pic ? ` [photo ${pic}]` : "")]); if (T.said.length > 120) T.said.shift(); emit(T, { e: "chat", d: here_, ...far_, id: p.id, name: p.name, text: q.text, ...(pic ? { pic } : {}), r: p.ghost ? 0 : staff.rank(T, p), ...(q.links.length ? { n: nr, l: q.links } : {}) }); if (q.urls.length) guard("chat links", links.cards)(T, nr, q.urls, q.links, (T_, m) => emit(T_, { ...m, d: here_, ...far_ })); crowd.heard(T, p, q.text); progress(T, p, "chat"); return;
+                    const [say, why] = staff.chat(T, p, text, Boolean(pic || gif)); if (say === null) return send(p, { t: "toast", text: why }); const q = links.swap(say, CHAT_MAX); if (q.why) return send(p, { t: "toast", text: q.why }); const nr = T.sayN = (T.sayN ?? 0) + 1;
+                    p.lastChat = now; const here_ = p.dim ?? 0, far_ = all ? { all: 1 } : {}; if (all) send(p, { t: "paid", credits: addCredits(p.id, -SHOUT) }); T.said.push([now, p.id, p.name, say.slice(0, 400) + (pic ? ` [photo ${pic}]` : gif ? ` [GIF ${gif}]` : "")]); if (T.said.length > 120) T.said.shift(); emit(T, { ...(gif ? { gif } : {}), e: "chat", d: here_, ...far_, id: p.id, name: p.name, text: q.text, ...(pic ? { pic } : {}), r: p.ghost ? 0 : staff.rank(T, p), ...(q.links.length ? { n: nr, l: q.links } : {}) }); if (q.urls.length) guard("chat links", links.cards)(T, nr, q.urls, q.links, (T_, m) => emit(T_, { ...m, d: here_, ...far_ })); crowd.heard(T, p, q.text); progress(T, p, "chat"); return;
                 }
                 if (d.t === "helper") { if (now - (p.lastBolt ?? 0) < 250) return; p.lastBolt = now; return bolt.act(T, p, d); }
                 if (d.t === "who" || d.t === "profile") { if (now - (p.lastWho ?? 0) < 200) return; p.lastWho = now; return d.t === "who" ? profiles.look(T, p, String(d.id)) : profiles.save(T, p, d); }

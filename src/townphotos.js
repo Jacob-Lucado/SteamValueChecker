@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync
 import { join } from "node:path";
 
 const NAME = /^[a-f0-9]{24}$/, WEEK = 7 * 86_400_000, ROOM = 250 * 1024 * 1024, mark = (r, uid) => createHash("sha256").update(`${r}:${uid}`).digest("hex").slice(0, 8);
-export const PHOTO_MAX = 1_000_000;
+export const PHOTO_MAX = 1_000_000, GIF_MAX = 4_000_000;
 const fileOf = (dir, id) => join(dir, `${id}.jpg`);
 /** Whose picture it is, going by its name. */
 export const takenBy = (id, uid) => NAME.test(id) && id.slice(16) === mark(id.slice(0, 16), uid);
@@ -14,8 +14,11 @@ export function jpegSize(b) {
     for (let i = 2; i + 9 < b.length;) { if (b[i] !== 0xff) return null; const k = b[i + 1]; if (k === 0xff) { i++; continue; } if (k >= 0xc0 && k <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(k)) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) }; if (k === 0xda) return null; i += 2 + b.readUInt16BE(i + 2); }
     return null;
 }
+/** The size a GIF says it is, or null when it isn't one. */
+export const gifSize = b => (b.length > 20 && /^GIF8[79]a$/.test(b.toString("latin1", 0, 6)) ? { w: b.readUInt16LE(6), h: b.readUInt16LE(8) } : null);
 /** Saves a picture and gives back its name, or says why not. */
-export function savePhoto(dir, uid, image) {
+export function savePhoto(dir, uid, image, { gif = false } = {}) {
+    const mg = gif && /^data:image\/gif;base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(image ?? "")); if (mg) { const b = Buffer.from(mg[1], "base64"), s = gifSize(b); if (!s || s.w < 8 || s.h < 8 || s.w > 2000 || s.h > 2000) return { why: "That isn't a GIF I can use." }; if (b.length > GIF_MAX) return { why: "That GIF's too big. 4 MB is the most." }; mkdirSync(dir, { recursive: true }); const r = randomBytes(8).toString("hex"), id = r + mark(r, uid); writeFileSync(fileOf(dir, id), b); return { id }; }
     const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(image ?? "")); if (!m) return { why: "That isn't a picture I can use." }; const b = Buffer.from(m[1], "base64"), s = jpegSize(b);
     if (!s || s.w < 8 || s.h < 8 || s.w > 4096 || s.h > 4096) return { why: "That isn't a picture I can use." }; if (b.length > PHOTO_MAX) return { why: "That picture's too big." };
     mkdirSync(dir, { recursive: true }); const r = randomBytes(8).toString("hex"), id = r + mark(r, uid); writeFileSync(fileOf(dir, id), b); return { id };

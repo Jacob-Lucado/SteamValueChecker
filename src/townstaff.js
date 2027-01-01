@@ -21,7 +21,7 @@ import { CHAOS, ONCE, TRICKS, HEIGHTS, PROPS } from "../public/town/chaos.js";
 export const SURE = 80, LATE = 35;
 export const GLOBAL = "100000", FULL = 300, IDLE_HOME = 21 * 86_400_000;
 export const RANKS = ["", "Mod", "Admin", "Owner"];
-const RULES = { chat: true, photos: true, pics: true, voice: true, town: true, tv: true, plaza: false, radio: true, build: true, dig: true, pvp: true, slow: 0, lock: false, links: true, hello: "", theme: "auto", ship: "auto", runship: "auto", hunger: true };
+const RULES = { chat: true, photos: true, pics: true, gifs: true, voice: true, town: true, tv: true, plaza: false, radio: true, build: true, dig: true, pvp: true, slow: 0, lock: false, links: true, hello: "", theme: "auto", ship: "auto", runship: "auto", hunger: true };
 const MIN = 60_000, plain = s => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
 /** How long: 30m, 2h, 7d, or "forever" (0). null when it isn't a length of time. */
 export function span(t) { if (/^(perm|perma|permanent|forever)$/i.test(t ?? "")) return 0; const m = /^(\d{1,4})\s*(m|min|h|d|w)$/i.exec(t ?? ""); return m ? Math.min(365 * 1440, Number(m[1]) * { m: 1, min: 1, h: 60, d: 1440, w: 10_080 }[m[2].toLowerCase()]) * MIN : null; }
