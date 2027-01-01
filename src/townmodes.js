@@ -6,6 +6,7 @@ import { onPlanet } from "../public/town/worldspots.js";
 import { WHY } from "../public/town/purpose.js";
 import { setKits } from "../public/town/kits.js";
 import * as K from "../public/town/homekit.js";
+import { KIT } from "../public/town/kits.js";
 import { across, spotOn, along, shipFor, SKY } from "../public/town/skylist.js";
 import { readFileSync } from "node:fs";
 import { I, height, homeOf, homeAt, placeAt } from "../public/town/land.js";
@@ -239,13 +240,16 @@ export function makeModes({ emit, send, person, addCredits, hurt, tell, bagView,
     function build(T, p, d) {
         const slot = plotOf(T, p.id); if (slot === null) return send(p, { t: "toast", text: "Claim a homestead first. Walk up to any green sign." }); const L = decorOf(T.plots[slot]), at = new Map(L.map(q => [pieceKey(q), q])), size = I.homeSize, free = d.home && Object.hasOwn(K.HOMES, String(d.home)), del = [], add = [], back = new Map();
         for (const k of (Array.isArray(d.del) ? d.del : []).slice(0, 900)) { const q = at.get(String(k)); if (!q) continue; at.delete(String(k)); del.push(String(k)); if (!q[6]) back.set(q[0], (back.get(q[0]) ?? 0) + 1); }
+        // big things like barns have to fit on the land, not just their middle, or they'd stand in the next homestead
+        let spilled = false; const over = ([k, x, , z, q]) => { const b = KIT[k]?.s; if (!b) return false; const w = (q % 2 ? b[2] : b[0]) / 2, l = (q % 2 ? b[0] : b[2]) / 2; return x - w < -1 || z - l < -1 || x + w > size + 1 || z + l > size + 1; };
         let cost = 0; for (const [k, c] of back) cost -= K.priceOf(k) * c;
         for (const q of (Array.isArray(d.add) ? d.add : []).slice(0, 900)) {
             if (!Array.isArray(q) || typeof q[0] !== "string" || !K.okPiece(q[0])) continue; const [x, y, z] = [r2(Number(q[1])), r2(Number(q[2])), r2(Number(q[3]))], t = Number(q[4]); if (![x, y, z, t].every(Number.isFinite) || t < 0 || t > 3 || x < -0.6 || z < -0.6 || x > size + 0.6 || z > size + 0.6 || y < -19 || y > 26) continue;
-            const it = [q[0], x, y, z, Math.floor(t), /^#[0-9a-f]{6}$/i.test(q[5] ?? "") ? q[5].toLowerCase() : null]; if (free || q[6]) it.push(1); const key = pieceKey(it); if (at.has(key)) continue; if (at.size >= K.PIECES_MAX) { send(p, { t: "toast", text: `That's ${K.PIECES_MAX} pieces, a full homestead.` }); break; } at.set(key, it); add.push(it); if (!it[6]) cost += K.priceOf(it[0]);
+            const it = [q[0], x, y, z, Math.floor(t), /^#[0-9a-f]{6}$/i.test(q[5] ?? "") ? q[5].toLowerCase() : null]; if (free || q[6]) it.push(1); if (over(it)) { spilled = true; continue; } const key = pieceKey(it); if (at.has(key)) continue; if (at.size >= K.PIECES_MAX) { send(p, { t: "toast", text: `That's ${K.PIECES_MAX} pieces, a full homestead.` }); break; } at.set(key, it); add.push(it); if (!it[6]) cost += K.priceOf(it[0]);
         }
         if (cost > 0 && (Number(db.getMeta(`towncr:${p.id}`)) || 0) < cost) { send(p, { t: "toast", text: `That costs ${cost} credits. Walls, floors and roofs are free, furniture isn't.` }); return send(p, { t: "decorall", slot, list: L }); }
-        if (!add.length && !del.length) return; T.plots[slot].decor = [...at.values()]; T.dirty = true; if (cost) send(p, { t: "paid", credits: addCredits(p.id, -cost) }); emit(T, { e: "pieces", slot, add, del, by: p.id }); if (add.length) count(T, p, "decor");
+        if (spilled) { send(p, { t: "toast", text: "That hangs over the edge of your land. Move it in a bit." }); if (!add.length) return send(p, { t: "decorall", slot, list: L }); }
+        if (!add.length && !del.length) return; T.plots[slot].decor = [...at.values()]; T.dirty = true; if (cost) send(p, { t: "paid", credits: addCredits(p.id, -cost) }); emit(T, { e: "pieces", slot, add, del, by: p.id }); if (spilled) send(p, { t: "decorall", slot, list: T.plots[slot].decor }); if (add.length) count(T, p, "decor");
     }
     function unfurnish(T, p, i) { const slot = plotOf(T, p.id); if (slot === null) return; const L = decorOf(T.plots[slot]), it = L[i]; if (!it) return; L.splice(i, 1); T.dirty = true; send(p, { t: "paid", credits: addCredits(p.id, Math.floor((W.DECOR[it[0]]?.[1] ?? 0) / 2)) }); emit(T, { e: "decor", slot, list: L }); }
     function like(T, p, slot) { const P = T.plots[slot], me = person(T, p.id), day = today(); if (!P || P.owner === p.id) return; const [x, z] = I.homes[slot]; if (Math.hypot(p.x - x, p.z - z) > 24) return; if (me.liked?.day !== day) me.liked = { day, who: [] }; if (me.liked.who.includes(P.owner)) return send(p, { t: "toast", text: "You already liked this one today." }); if (me.liked.who.length >= 10) return; me.liked.who.push(P.owner); P.likes = (P.likes ?? 0) + 1; T.dirty = true; emit(T, { e: "liked", slot, n: P.likes, id: p.id }); count(T, p, "visits"); const o = T.players.get(P.owner), c = addCredits(P.owner, 3); if (o) { send(o, { t: "paid", credits: c }); send(o, { t: "toast", text: `${p.name} likes your place. That's 3 credits.` }); addXp(T, o, 15); } }

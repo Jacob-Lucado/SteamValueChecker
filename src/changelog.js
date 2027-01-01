@@ -7,6 +7,7 @@ export const CHANGELOG = [
         "**Paint everything at once:** press R while painting to color every wall, or the whole roof, in one click",
         "Press + and - to raise and lower furniture, so you can hang things on walls and stack them",
         "Homesteads hold 1,500 pieces now, up from 900",
+        "Big things like barns can't hang over into the homestead next door anymore",
     ] },
     { version: "2027.01.470", date: "2027-01-01", title: "Survival controls for staff", items: [
         "**A Survival page in the staff panel:** turn hunger, thirst and stamina on or off for the whole island, for staff, or for one person",
