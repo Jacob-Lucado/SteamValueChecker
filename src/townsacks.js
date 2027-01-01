@@ -29,6 +29,7 @@ export function makeSacks({ emit, send, bagOf, bagView, groundAt }) {
                 put(B, { ...s.o, n }); s.o.n -= n; T.dirty = true; if (s.o.n > 0) emit(T, { e: "sack", s: view(s) }); else gone(T, s); send(p, { t: "bag", bag: bagView(B) }); say(p, `${n > 1 ? `${n} ` : ""}${nameOf(s.o.k)} picked up.`);
             }
         },
+        clear(T) { const n = all(T).size; for (const s of [...all(T).values()]) gone(T, s); T.dirty = true; return n; },
         hello(T, p) { send(p, { e: "sacks", L: [...all(T).values()].map(view) }); }, tick(T, now) { for (const s of all(T).values()) if (now - s.at > LAST) gone(T, s); }
     };
 }

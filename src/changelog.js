@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2027.01.470", date: "2027-01-01", title: "Survival controls for staff", items: [
+        "**A Survival page in the staff panel:** turn hunger, thirst and stamina on or off for the whole island, for staff, or for one person",
+        "Pick how fast food and water run down, and whether running out makes you weak",
+        "Turn dropping, trading, or items in trades on and off, for everybody or just one person",
+        "Staff can feed one person or everybody, and clear away dropped bags. /feed name works too",
+        "The staff panel fills the screen now",
+        "Dropped bags stay put when the game restarts",
+    ] },
     { version: "2027.01.469", date: "2027-01-01", title: "Survival, dropping and trading", items: [
         "**Drop things and pick them up:** open your backpack, choose something and press Drop. It sits on the ground for 15 minutes and anybody can take it",
         "**Trade anything:** trades now take tools, items and materials as well as wildlings and credits. Tools keep their level and charm",
