@@ -1,5 +1,13 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2027.01.471", date: "2027-01-01", title: "Bigger, faster building", items: [
+        "**11 ready-made building parts:** castle towers, walls and a gatehouse, a great hall, a greenhouse, a sunroom, a balcony, an extra story and more. They snap onto what you've built, and stack",
+        "**Copy a whole building:** press K, click it, then click wherever you want another",
+        "**Restyle:** press L, pick a look and click a building. Every wall changes and the doors and windows stay put",
+        "**Paint everything at once:** press R while painting to color every wall, or the whole roof, in one click",
+        "Press + and - to raise and lower furniture, so you can hang things on walls and stack them",
+        "Homesteads hold 1,500 pieces now, up from 900",
+    ] },
     { version: "2027.01.470", date: "2027-01-01", title: "Survival controls for staff", items: [
         "**A Survival page in the staff panel:** turn hunger, thirst and stamina on or off for the whole island, for staff, or for one person",
         "Pick how fast food and water run down, and whether running out makes you weak",
