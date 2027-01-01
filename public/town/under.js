@@ -3,9 +3,9 @@
 import { CRYPT } from "./isles.js";
 import { CITY_ROOM, CITY_TUNNELS, CITY_SUB } from "./undercity.js";
 import { OUTER_ROOMS, OUTER_TUNNELS, OUTER_UNDER } from "./outer.js";
-import { I, height, slope, homeOf, smooth } from "./land.js";
+import { I, height, slope, homeOf, smooth, keepShallow } from "./land.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), N = 16, FAR = 1.5;
-export const FLOOR = -30; // nobody digs deeper than this
+export const FLOOR = -50; // nobody digs deeper than this
 /** Caverns: [id, name, x, floor, z, rx, ry, rz]. */
 export const ROOMS = [
   ["village", "Underhaven", -72, -24, 150, 40, 19, 31], ["mine", "Deepvein Mine", 262, -10, 268, 25, 13, 19], ["pit", "The Ore Pit", 222, -21, 292, 21, 14, 16], ["vault", "The Lost Vault", -380, -11, 74, 21, 16, 21],
@@ -19,6 +19,7 @@ export const TUNNELS = [
   [2.8, [[206, null, -226], [214, 4, -238], [228, -8, -242], [240, -18, -238]]], [2.6, [[262, -19, -212], [280, -22, -160], [310, -21, -110], [334, -16, -72]]], [2.6, [[362, null, -110], [346, 1, -106], [332, -7, -90], [334, -14, -72]]], [2.6, [[332, -15, -50], [280, -22, -20], [180, -26, 20], [90, -27, 60], [38, -27, 76]]], [2.4, [[24, -27, 82], [-10, -26, 110], [-36, -24, 138]]],
   [2.6, [[-166, null, -176], [-180, 40, -196], [-174, 27, -222], [-146, 17, -240], [-112, 12.5, -236]]], CRYPT.tunnel, ...OUTER_TUNNELS, ...CITY_TUNNELS
 ];
+keepShallow([...ROOMS.map(r => [r[2], r[4], Math.max(r[5], r[7])]), ...TUNNELS.flatMap(([r, p]) => p.map(q => [q[0], q[2], r + 4]))]);
 export const UNDER = ROOMS.map(([id, name, x, y, z, rx, ry, rz]) => ({ id, name, x, y, z, rx, ry, rz }));
 export const UNDER_SUBS = { village: "A town under the town", mine: "Watch the carts", pit: "Rich rock, bad company", vault: "It was sealed for a reason", glow: "Everything down here hums", hold: "You didn't see anything", pocket: "Somebody lived here once", frost: "Mind the ceiling", crypt: CRYPT.sub, ...OUTER_UNDER, city: CITY_SUB };
 
@@ -30,7 +31,7 @@ function shapes() {
   if (prims) return prims; prims = [];
   for (const [, , x, y, z, rx, ry, rz, hall] of ROOMS) if (hall) prims.push({ x0: x - rx - 3, x1: x + rx + 3, y0: y - 2, y1: y + ry + 3, z0: z - rz - 3, z1: z + rz + 3, d: (px, py, pz) => { // a squared-off hall with a dead level floor, for streets and buildings
     if (py < y - 1.6) return 9; const a = Math.abs((px - x) / rx), c = Math.abs((pz - z) / rz), b = Math.max(0, (py - y) / ry), f = Math.sqrt(Math.sqrt(a * a * a * a + c * c * c * c)), l = Math.sqrt(Math.sqrt(f * f * f * f + b * b * b * b)), v = (l - 1) * Math.min(rx, ry, rz) * 0.9; return Math.max(v > -7 && v < 5 ? v + (noise(px * 0.13, py * 0.16, pz * 0.13) - 0.45) * 6 * smooth(0, 5, py - y) : v, y - py); } }); else prims.push({ x0: x - rx - 3, x1: x + rx + 3, y0: y - 2, y1: y + ry + 3, z0: z - rz - 3, z1: z + rz + 3, d: (px, py, pz) => { const a = (px - x) / rx, b = (py - y) / ry, c = (pz - z) / rz, l = Math.hypot(a, b, c); return Math.max((l - 1) * Math.min(rx, ry, rz) * 0.85 + (noise(px * 0.16, py * 0.2, pz * 0.16) - 0.45) * 5 * smooth(0, 3, py - y), y - py + (noise(px * 0.2, 1, pz * 0.2) - 0.5) * 0.5); } });
-  for (const [r, pts] of TUNNELS) { const P = pts.map(([x, y, z]) => [x, y ?? height(x, z), z]); for (let i = 0; i < P.length - 1; i++) { const [ax, ay, az] = P[i], [bx, by, bz] = P[i + 1], dx = bx - ax, dy = by - ay, dz = bz - az, l2 = dx * dx + dz * dz; prims.push({ x0: Math.min(ax, bx) - r - 2, x1: Math.max(ax, bx) + r + 2, y0: Math.min(ay, by) - 2, y1: Math.max(ay, by) + r * 2 + 2, z0: Math.min(az, bz) - r - 2, z1: Math.max(az, bz) + r + 2, d: (x, y, z) => { const t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), f = ay + dy * t, w = Math.hypot(x - ax - dx * t, z - az - dz * t), q = Math.hypot(w, Math.max(0, y - f - r * 0.55) * 0.95) - r + (noise(x * 0.35, y * 0.35, z * 0.35) - 0.5) * 0.9; return Math.max(q, f - y); } }); } }
+  for (const [r, pts] of TUNNELS) { const P = pts.map(([x, y, z]) => [x, y ?? height(x, z), z]); const on = (k, x, z) => { const [a, b, c] = P[k], [d, e, f] = P[k + 1], u = d - a, v = f - c; return b + (e - b) * clamp(((x - a) * u + (z - c) * v) / (u * u + v * v || 1), 0, 1); }; for (let i = 0; i < P.length - 1; i++) { const [ax, ay, az] = P[i], [bx, by, bz] = P[i + 1], dx = bx - ax, dy = by - ay, dz = bz - az, l2 = dx * dx + dz * dz; prims.push({ x0: Math.min(ax, bx) - r - 2, x1: Math.max(ax, bx) + r + 2, y0: Math.min(ay, by) - 2, y1: Math.max(ay, by) + r * 2 + 2, z0: Math.min(az, bz) - r - 2, z1: Math.max(az, bz) + r + 2, d: (x, y, z) => { const t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), /* past a join the floor is the next piece's, or there would be a step at every one */ f = t === 1 && i < P.length - 2 ? on(i + 1, x, z) : t === 0 && i ? on(i - 1, x, z) : ay + dy * t, w = Math.hypot(x - ax - dx * t, z - az - dz * t), q = Math.hypot(w, Math.max(0, y - f - r * 0.55) * 0.95) - r + (noise(x * 0.35, y * 0.35, z * 0.35) - 0.5) * 0.9; return Math.max(q, f - y); } }); } }
   return prims;
 }
 // ---------- what's carved, kept in boxes of 16 by 16 by 16 ----------

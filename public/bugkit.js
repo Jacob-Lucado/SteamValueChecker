@@ -1,0 +1,67 @@
+// Report a bug: remembers the last few things that went wrong on this page, and opens a small window to send them.
+// Hometown and the website share it. Nothing leaves the page until somebody presses Send.
+(function (root) {
+  "use strict";
+  const KEEP = { log: 120, errors: 12, trail: 60 }, log = [], errors = [], trail = [], born = Date.now(), ears = new Set();
+  const clock = () => new Date().toTimeString().slice(0, 8), put = (L, n, t) => { L.push(t); if (L.length > n) L.shift(); };
+  const clean = s => String(s).replace(/([?&#])[^\s"')]*/g, "$1…"); // links lose everything after the question mark
+  const say = x => { if (x instanceof Error) return x.stack || x.message; if (typeof x === "string") return x; try { return JSON.stringify(x); } catch { return String(x); } };
+  const wrong = (kind, t) => { const s = clean(t).slice(0, 600); if (errors.length && errors[errors.length - 1].slice(9) === `${kind}: ${s}`) return; put(errors, KEEP.errors, `${clock()} ${kind}: ${s}`); put(log, KEEP.log, `${clock()} ${kind}: ${s.slice(0, 380)}`); };
+  const note = (kind, t) => put(trail, KEEP.trail, `${clock()} ${kind}: ${clean(t).slice(0, 160)}`);
+  for (const k of ["error", "warn"]) { const was = console[k]; console[k] = function (...a) { try { const t = a.map(say).join(" "); k === "error" ? wrong("Error", t) : put(log, KEEP.log, `${clock()} Warning: ${clean(t).slice(0, 380)}`); } catch { /* never in the way */ } return was.apply(console, a); }; }
+  addEventListener("error", e => {
+    if (e.target && e.target !== window && e.target.tagName) { const u = e.target.currentSrc || e.target.src || e.target.href; if (u) put(log, KEEP.log, `${clock()} Didn't load: ${clean(u).slice(0, 300)}`); return; }
+    if (!e.message || /^(Script error|ResizeObserver)/.test(e.message)) return; wrong("Crash", e.error ? say(e.error) : `${e.message} at ${e.filename}:${e.lineno}`); if (!e.filename || e.filename.startsWith(location.origin)) for (const f of ears) f(e.message);
+  }, true);
+  addEventListener("unhandledrejection", e => { const r = e.reason; if (r?.name === "AbortError" || r?.name === "NotAllowedError") return; wrong("Crash", r ? say(r) : "a promise nobody caught"); });
+  const real = root.fetch; if (real) root.fetch = function (...a) { const u = clean(typeof a[0] === "string" ? a[0] : a[0]?.url ?? a[0]); return real.apply(this, a).then(r => { if (r.status >= 400) put(log, KEEP.log, `${clock()} ${r.status} from ${u.slice(0, 200)}`); return r; }, e => { if (e?.name !== "AbortError") put(log, KEEP.log, `${clock()} No answer from ${u.slice(0, 200)}`); throw e; }); };
+  addEventListener("click", e => { const b = e.target.closest?.("button, a, [role=button], [role=tab], summary"); if (!b || b.closest(".bk")) return; const t = (b.getAttribute("aria-label") || b.textContent || "").replace(/\s+/g, " ").trim(); if (t) note("Pressed", t.slice(0, 60)); }, true);
+  addEventListener("hashchange", () => note("Went to", location.hash.split("?")[0])); addEventListener("offline", () => note("Connection", "went offline")); addEventListener("online", () => note("Connection", "back online"));
+
+  const h = (tag, p = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (k === "text") e.textContent = v; else if (k === "class") e.className = v; else if (v === true) e.setAttribute(k, ""); else if (v !== false && v != null) e.setAttribute(k, v); e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false)); return e; };
+  function pc() {
+    const L = [["Browser", navigator.userAgent], ["Screen", `${innerWidth}x${innerHeight} at ${Math.round(devicePixelRatio * 100) / 100}x, display ${screen.width}x${screen.height}`], ["Language", navigator.language], ["Touch screen", navigator.maxTouchPoints > 0 ? "Yes" : "No"], ["Processor threads", navigator.hardwareConcurrency], ["Memory", navigator.deviceMemory ? `${navigator.deviceMemory} GB or more` : null], ["Connection", navigator.connection ? `${navigator.connection.effectiveType ?? "?"}, ${navigator.connection.rtt ?? "?"} ms` : null], ["Page open for", `${Math.round((Date.now() - born) / 60000)} min`]];
+    const m = performance.memory; if (m) L.push(["Browser memory", `${Math.round(m.usedJSHeapSize / 1048576)} of ${Math.round(m.jsHeapSizeLimit / 1048576)} MB`]); return L.filter(q => q[1]);
+  }
+  const AREAS = [["stuck", "I'm stuck"], ["looks", "Looks wrong"], ["slow", "Slow"], ["sound", "Sound"], ["controls", "Controls"], ["lost", "Lost something"], ["crash", "Crashed"], ["other", "Something else"]];
+  const MAX = 1_250_000, jpeg = (src, w0, h0) => { const c = document.createElement("canvas"); let k = Math.min(1, 1600 / Math.max(w0, h0)), q = 0.88, d; do { c.width = Math.max(1, w0 * k); c.height = Math.max(1, h0 * k); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height); d = c.toDataURL("image/jpeg", q); q -= 0.12; if (q < 0.35) { q = 0.8; k *= 0.7; } } while (d.length > MAX); return d; };
+  let box = null;
+  /** o: app, place, facts (a list of [name, value]), shot (a canvas), text, area, skin, closed. */
+  function open(o = {}) {
+    if (box) return; const was = document.activeElement, canSee = Boolean(navigator.mediaDevices?.getDisplayMedia) && !/Mobi|Android/i.test(navigator.userAgent); let area = o.area ?? null, busy = false;
+    const pad = h("canvas", { class: "bk-pad", "aria-label": "Your picture. Draw on it to point at the problem." }), g = pad.getContext("2d"); let has = false, base = null, marks = [], pen = null;
+    const redraw = () => { if (!base) return; g.drawImage(base, 0, 0); g.strokeStyle = "#ff2d55"; g.lineWidth = Math.max(4, pad.width / 240); g.lineCap = g.lineJoin = "round"; for (const m of marks) { g.beginPath(); m.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x, y)); if (m.length === 1) g.lineTo(m[0][0] + 0.1, m[0][1]); g.stroke(); } };
+    const take = (src, w, t) => { const k = Math.min(1, 1600 / Math.max(w, t)); base = document.createElement("canvas"); base.width = pad.width = Math.max(1, Math.round(w * k)); base.height = pad.height = Math.max(1, Math.round(t * k)); base.getContext("2d").drawImage(src, 0, 0, pad.width, pad.height); marks = []; has = true; redraw(); drawPic(); };
+    const spot = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * pad.width, (e.clientY - r.top) / r.height * pad.height]; };
+    pad.addEventListener("pointerdown", e => { pen = [spot(e)]; marks.push(pen); pad.setPointerCapture(e.pointerId); redraw(); undo.hidden = false; }); pad.addEventListener("pointermove", e => { if (pen) { pen.push(spot(e)); redraw(); } }); for (const k of ["pointerup", "pointercancel"]) pad.addEventListener(k, () => { pen = null; });
+    const fromFile = f => { if (!f || !/^image\//.test(f.type)) return; createImageBitmap(f).then(b => take(b, b.width, b.height), () => tell("That picture couldn't be read.", true)); };
+    const file = h("input", { type: "file", accept: "image/*", hidden: true, onchange: e => { fromFile(e.target.files[0]); e.target.value = ""; } });
+    async function screenShot() {
+      let st; try { st = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser" }, preferCurrentTab: true, selfBrowserSurface: "include", audio: false }); } catch { return; }
+      box.classList.add("bk-away"); try { const v = document.createElement("video"); v.muted = true; v.srcObject = st; await v.play(); await new Promise(r => setTimeout(r, 450)); take(v, v.videoWidth, v.videoHeight); } catch { tell("That didn't work. You can add a picture from your PC instead.", true); } finally { st.getTracks().forEach(t => t.stop()); box.classList.remove("bk-away"); }
+    }
+    const btn = (text, fn, cls = "") => h("button", { type: "button", class: `bk-b ${cls}`, text, onclick: fn }), undo = btn("Undo drawing", () => { marks.pop(); redraw(); undo.hidden = !marks.length; }), drop = btn("Remove it", () => { has = false; base = null; drawPic(); });
+    const hint = h("small"), pic = h("div", { class: "bk-pic" }), drawPic = () => { pad.hidden = drop.hidden = !has; undo.hidden = !marks.length; hint.textContent = has ? "Draw on it to point at the problem." : "A picture helps a lot. You can paste one in, too."; };
+    pic.append(pad, hint, h("div", { class: "bk-row" }, ...[canSee ? btn(o.shot ? "Grab the whole screen" : "Take a screenshot", screenShot) : null, btn("Pick a picture", () => file.click()), undo, drop].filter(Boolean)), file);
+    const text = h("textarea", { class: "bk-text", rows: "4", maxlength: "1400", placeholder: "What happened, and what did you expect?", "aria-label": "What went wrong" }); text.value = o.text ?? "";
+    const chips = h("div", { class: "bk-row", role: "group", "aria-label": "What kind of problem" }, AREAS.map(([k, n]) => h("button", { type: "button", class: "bk-chip" + (k === area ? " on" : ""), "aria-pressed": String(k === area), text: n, onclick: e => { area = area === k ? null : k; for (const c of chips.children) { const on = c === e.currentTarget && area === k; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); } } })));
+    const facts = [...(o.facts ?? []), ...pc()].filter(q => q[1] !== null && q[1] !== undefined && q[1] !== ""), full = h("input", { type: "checkbox", checked: true }), pre = h("pre", { text: [...facts.map(([k, v]) => `${k}: ${v}`), "", ...(errors.length ? ["Errors", ...errors, ""] : []), "What you pressed", ...trail.slice(-25), "", "Log", ...log.slice(-40)].join("\n") });
+    const msg = h("p", { class: "bk-msg", role: "status" }), tell = (t, bad) => { msg.textContent = t; msg.classList.toggle("bad", Boolean(bad)); }, go = h("button", { type: "submit", class: "bk-b bk-go", text: "Send it" });
+    const form = h("form", { class: "bk-in", onsubmit: async e => {
+      e.preventDefault(); if (busy) return; if (text.value.trim().length < 3) { tell("Say what went wrong first. A few words is enough.", true); text.focus(); return; } busy = go.disabled = true; tell("Sending…");
+      const body = { app: o.app ?? "site", area: area ?? "other", text: text.value, page: location.pathname + location.hash.split("?")[0], up: Date.now() - born, place: o.place ?? null, details: full.checked, shot: has ? jpeg(pad, pad.width, pad.height) : null, ...(full.checked ? { facts, errors, trail, log } : {}) };
+      try { const r = await real("/api/bugs", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "dashboard" }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "It didn't go through. Try again in a moment."); done(j); }
+      catch (x) { tell(x instanceof TypeError ? "There's no connection right now. What you wrote is still here, so try again in a moment." : x.message, true); busy = go.disabled = false; }
+    } }, h("h2", { text: "Report a bug" }), text, chips, pic, h("label", { class: "bk-check" }, full, h("span", { text: "Send the details that help fix it" })), h("details", { class: "bk-more" }, h("summary", { text: "See what gets sent" }), pre), msg, h("div", { class: "bk-row bk-end" }, btn("Cancel", () => shut()), go));
+    const done = j => { form.replaceWith(h("div", { class: "bk-in bk-done" }, h("h2", { text: "Got it, thank you" }), h("p", { text: `That's report #${j.id}. ${j.signedIn ? "You'll get a message on Discord if there's a question, and when it's fixed." : "Sign in next time and you'll hear back when it's fixed."}` }), h("div", { class: "bk-row bk-end" }, j.signedIn ? h("a", { class: "bk-b", href: `/#/support/${j.id}`, target: "_blank", rel: "noopener", text: "Follow it" }) : null, btn("Done", () => shut(), "bk-go")))); box.querySelector(".bk-go")?.focus(); };
+    function shut() { if (!box) return; box.remove(); box = null; removeEventListener("paste", paste, true); was?.focus?.({ preventScroll: true }); o.closed?.(); }
+    const paste = e => { const f = [...(e.clipboardData?.files ?? [])][0]; if (f) { e.preventDefault(); fromFile(f); } }; addEventListener("paste", paste, true);
+    box = h("div", { class: `bk ${o.skin ?? ""}`, role: "dialog", "aria-modal": "true", "aria-label": "Report a bug" }, form);
+    box.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); shut(); } if (e.key === "Tab") { const L = [...box.querySelectorAll("button:not([hidden]):not(:disabled), textarea, input:not([hidden]), summary, a")], i = L.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); L.at(-1)?.focus(); } else if (!e.shiftKey && i === L.length - 1) { e.preventDefault(); L[0]?.focus(); } } });
+    for (const k of ["keyup", "mousedown", "mouseup", "wheel", "touchstart", "pointerup"]) box.addEventListener(k, e => e.stopPropagation(), { passive: true }); box.addEventListener("click", e => { if (e.target === box && !text.value.trim()) shut(); });
+    (o.host ?? document.body).append(box); if (o.shot) take(o.shot, o.shot.width, o.shot.height); else drawPic(); if (o.grab && canSee) void screenShot(); text.focus();
+  }
+  root.BugKit = { open, note, onCrash: f => ears.add(f), get isOpen() { return Boolean(box); } };
+  // anything on the page with data-bug opens it
+  addEventListener("click", e => { const b = e.target.closest?.("[data-bug]"); if (b) { e.preventDefault(); open({ app: b.dataset.bug || "site" }); } });
+})(window);

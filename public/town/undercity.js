@@ -7,7 +7,7 @@ export const CITY_SUB = "Everything they couldn't fit upstairs";
 /** A road that sinks evenly from where it leaves the daylight to the level of the city's streets. y0: the ground at its door. */
 function sink(y0, pts) {
   const Q = []; for (let i = 0; i < pts.length - 1; i++) { const [a, b, c, d] = [-1, 0, 1, 2].map(k => pts[min(pts.length - 1, max(0, i + k))]), n = max(1, round(hypot(c[0] - b[0], c[1] - b[1]) / 9)); for (let j = 0; j < n; j++) { const t = j / n, f = k => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3); Q.push([f(0), f(1)]); } } Q.push(pts.at(-1));
-  const L = [0]; for (let i = 1; i < Q.length; i++) L.push(L[i - 1] + hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1])); const long = L.at(-1), ease = t => (t < 0.04 ? t * t / 0.08 : t > 0.96 ? 0.96 - (1 - t) ** 2 / 0.08 : t - 0.02) / 0.96; return Q.map(([x, z], i) => [x, y0 + (FLOOR - y0) * max(0, min(1, ease(L[i] / long))), z]);
+  const L = [0]; for (let i = 1; i < Q.length; i++) L.push(L[i - 1] + hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1])); const long = L.at(-1), ease = t => (t < 0.04 ? t * t / 0.08 : t > 0.96 ? 0.96 - (1 - t) ** 2 / 0.08 : t - 0.02) / 0.96; return Q.map(([x, z], i) => [x, y0 + (FLOOR - y0) * max(0, min(1, ease(min(1, L[i] / (long - 17))))), z]);
 }
 /** Where the roads go in: off the ring round the plaza, and off the road under Blossom Ridge. */
 export const CITY_WAYS = [

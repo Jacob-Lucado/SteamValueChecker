@@ -155,6 +155,7 @@ If this policy changes, the date above will be updated.
 - Your voice settings (which microphone, volumes, and who you have muted) are kept in your own browser.
 
 ## Support tickets, notifications and language
+- **Bug reports:** when you press Send on the Report a bug window, we store what you wrote, the screenshot if you left one in, and, unless you untick it, details that help fix the problem: your browser and screen, graphics card, what you pressed last, errors on the page, and where you were in the game. You can read all of it before you send it. It's kept as a ticket, and only the bot owner sees the details. Staff of the island you were on in Hometown can see what you wrote, the picture and the place. Screenshots are deleted after 4 months.
 - **Tickets:** what you write in a ticket and the replies are stored with your Discord ID and name. They are visible to you, to the bot owner, and, if you picked a server that set up a ticket channel, to that server's staff. Never put a game key in a ticket; staff cannot see giveaway keys. Closed tickets are deleted after 6 months, and `/me mydata delete` removes yours. `/me mydata export` includes them.
 - **Notification center:** a copy of the title and short text of each alert sent to you, kept 60 days, only visible to you.
 - **Settings:** muted alert types, language and the last "what's new" you saw.

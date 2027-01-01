@@ -22,9 +22,9 @@ export function savePhoto(dir, uid, image) {
 }
 export const photoFile = (dir, id) => (NAME.test(id) && existsSync(fileOf(dir, id)) ? fileOf(dir, id) : null);
 /** Throws out the old ones, and the oldest of the rest once they take up too much room. */
-export function tidyPhotos(dir, now = Date.now()) {
+export function tidyPhotos(dir, now = Date.now(), keep = WEEK, room = ROOM) {
     let L; try { L = readdirSync(dir).filter(f => NAME.test(f.slice(0, -4))).map(f => { const s = statSync(join(dir, f)); return { f, at: s.mtimeMs, n: s.size }; }).sort((a, b) => b.at - a.at); } catch { return 0; }
-    let all = 0, gone = 0; for (const q of L) { all += q.n; if (now - q.at > WEEK || all > ROOM) try { unlinkSync(join(dir, q.f)); gone++; } catch { /* next time */ } } return gone;
+    let all = 0, gone = 0; for (const q of L) { all += q.n; if (now - q.at > keep || all > room) try { unlinkSync(join(dir, q.f)); gone++; } catch { /* next time */ } } return gone;
 }
 /** The island's side of it. */
 export function makePhotos({ dir, send, emit, rank }) {

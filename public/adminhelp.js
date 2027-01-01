@@ -1,7 +1,7 @@
 // The admin panel's Help desk: every bug report, question and idea from Discord, the site and the apps, answered from one place.
 (function (root) {
   const KINDS = { bug: ["Bug", "🐞"], idea: ["Idea", "💡"], help: ["Question", "💬"] };
-  const APPS = { streamify: "Streamify", booster: "Lucado Booster", grabber: "FanaticalGrabber" };
+  const APPS = { hometown: "Hometown", site: "The website", streamify: "Streamify", booster: "Lucado Booster", grabber: "FanaticalGrabber" };
   const kindOf = t => t.tags.includes("bug") ? "bug" : t.tags.includes("idea") ? "idea" : "help";
   const appOf = t => { const a = t.tags.find(x => x.startsWith("app-")); return a ? a.slice(4) : null; };
   const from = t => { const a = appOf(t); return a ? APPS[a] || a : "Discord or site"; };
@@ -20,7 +20,7 @@
     let soon = 0; search.addEventListener("input", () => { clearTimeout(soon); soon = setTimeout(() => { filter.q = search.value.trim(); load().catch(oops); }, 250); });
     const pick = (label, key, opts) => { const s = h("select", { "aria-label": label }, ...opts.map(([v, t]) => h("option", { value: v, text: t }))); s.addEventListener("change", () => { filter[key] = s.value; load().catch(oops); }); return s; };
     const kindSel = pick("What kind", "kind", [["", "Everything"], ["bug", "Bugs"], ["help", "Questions"], ["idea", "Ideas"]]);
-    const srcSel = pick("Where from", "source", [["", "From anywhere"], ["streamify", "Streamify"], ["booster", "Lucado Booster"], ["discord", "Discord or site"]]);
+    const srcSel = pick("Where from", "source", [["", "From anywhere"], ["hometown", "Hometown"], ["site", "The website"], ["streamify", "Streamify"], ["booster", "Lucado Booster"], ["discord", "Discord or site"]]);
 
     function drawTop() {
       const c = data.counts;
@@ -54,7 +54,7 @@
       const send = async done => { const body = box.value.trim(); if (!body) { box.focus(); return; } await api("/api/admin/tickets/reply", { id, body }); drafts[id] = ""; if (done) await api("/api/admin/tickets/status", { id, status: "resolved" }); toast(done ? "Sent and resolved." : "Sent."); await again(); };
       box.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(false).catch(oops); } });
       const tag = (name, text) => btn(t.tags.includes(name) ? `Not ${text}` : `Mark ${text}`, async () => { await api("/api/admin/help/tags", { id, tags: t.tags.includes(name) ? t.tags.filter(x => x !== name) : [...t.tags, name] }); await again(); });
-      const facts = [["App", appOf(t) ? from(t) : null], ["Version", c.version], ["System", c.system], ["Music from", c.player], ["Page they were on", c.page], ["Running for", c.uptime], ["Signed in", c.signedIn]].filter(x => x[1]);
+      const facts = [["App", appOf(t) ? from(t) : null], ["Version", c.version], ["System", c.system], ["Music from", c.player], ["Page they were on", c.page], ["Running for", c.uptime], ["Signed in", c.signedIn], ["Where", c.place ? `${c.place.name} (${c.place.x}, ${c.place.y}, ${c.place.z}), world ${c.place.dim}` : null], ...(c.facts || [])].filter(x => x[1]);
       const lines = (title, arr, open) => arr && arr.length ? h("details", { class: "hd-more", ...(open ? { open: "" } : {}) }, h("summary", { text: `${title} (${arr.length})` }), h("pre", { text: arr.join("\n") }), btn("Copy", async () => { await navigator.clipboard.writeText(arr.join("\n")); toast("Copied."); })) : null;
       const thread = h("div", { class: "hd-thread" }, ...r.messages.map(m => m.role === "system" ? h("p", { class: "hd-sys muted small", text: `${m.body} ${new Date(m.at).toLocaleString()}` })
         : h("div", { class: "hd-msg " + (m.role === "staff" ? "mine" : "") }, h("small", { class: "muted", text: `${m.role === "staff" ? "Support" : t.user_name || "Them"}, ${new Date(m.at).toLocaleString()}` }), h("div", { class: "hd-bubble", text: m.body }))));
@@ -67,12 +67,14 @@
             t.status !== "closed" ? btn("Close", async () => { if (!confirm("Close this for good? They'd have to open a new one to reply.")) return; await api("/api/admin/tickets/status", { id, status: "closed" }); await again(); }) : null,
             tag("urgent", "urgent"), kindOf(t) !== "bug" ? tag("bug", "a bug") : null)),
         r.about ? root.TicketCard.make(h, r.about, { nudge: readOnly ? null : async () => { try { await api("/api/admin/tickets/nudge", { id }); toast("Reminder sent to the host."); return true; } catch (e) { toast(e.message); return false; } }, open: x => show(x).catch(oops) }) : null,
+        c.shot ? h("a", { class: "hd-shot", href: `/town/bug/${c.shot}.jpg`, target: "_blank", rel: "noopener" }, h("img", { src: `/town/bug/${c.shot}.jpg`, alt: "What they saw when they sent it" })) : null,
+        r.same && r.same.length ? h("div", { class: "hd-others" }, h("h4", { text: `The same error, from ${r.same.length} other report${r.same.length === 1 ? "" : "s"}` }), ...r.same.map(o => h("button", { type: "button", class: "hd-link", text: `#${o.id} ${o.subject} (${STATUS[o.status].toLowerCase()})`, onclick: () => show(o.id).catch(oops) }))) : null,
         thread,
         t.status === "closed" ? h("p", { class: "muted", text: "This one's closed. Reopen it to reply." }) : h("div", { class: "hd-reply" },
           r.canned.length ? h("div", { class: "hd-chips" }, ...r.canned.slice(0, 12).map(x => h("button", { type: "button", class: "hd-chip", title: x.body, text: x.title, onclick: () => { box.value = (box.value ? box.value + "\n\n" : "") + x.body.replaceAll("{name}", t.user_name || "there"); drafts[id] = box.value; box.focus(); } }))) : null,
           box, h("div", { class: "hd-acts" }, btn("Send", () => send(false), "blue"), btn("Send and resolve", () => send(true)), h("span", { class: "muted small", text: "Ctrl+Enter sends." }))),
         facts.length ? h("dl", { class: "hd-facts" }, ...facts.flatMap(([k, v]) => [h("dt", { text: k }), h("dd", { text: String(v) })])) : null,
-        lines("What they did before this", c.trail, true), lines("App log", c.log, false),
+        lines("Errors", c.errors, true), lines("What they did before this", c.trail, !c.errors?.length), lines("App log", c.log, false),
         !r.about && r.others.length ? h("div", { class: "hd-others" }, h("h4", { text: "Others from this person" }), ...r.others.map(o => h("button", { type: "button", class: "hd-link", text: `#${o.id} ${o.subject} (${STATUS[o.status].toLowerCase()})`, onclick: () => show(o.id).catch(oops) }))) : null);
       if (readOnly) view.querySelectorAll(".hd-reply, .hd-acts button").forEach(x => { x.hidden = true; });
       if (!keep) view.scrollTop = 0;

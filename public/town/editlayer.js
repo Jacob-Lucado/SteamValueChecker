@@ -12,6 +12,7 @@ import { assetOf, wallsOf } from "./assets.js";
 import { model, parts, partsNow } from "./assetview.js";
 import { clearOff } from "./planets.js";
 import { roam } from "./roam.js";
+import { height } from "./land.js";
 const { PI, sin, cos, max, min, hypot, ceil, abs, round } = Math, Y = new T.Vector3(0, 1, 0);
 /** Walls and floors for something turned any which way: quarter turns are exact, the rest is made of small upright blocks. */
 export function solidsFor(w, x, y, z, deg, s) {
@@ -22,6 +23,9 @@ export function solidsFor(w, x, y, z, deg, s) {
 }
 export function makeEditLayer({ view, places, walls, pads = [], people = new Map(), me = null, sound = null, real = () => Date.now() }) {
   const L = { base: blank(), own: blank() }, live = new Map(), sets = new Map(), stale = new Set(), g = new T.Group(), mat = stuff(), gm = glass(), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Sc = new T.Vector3(); view.scene.add(g); const whole = new Set(), doors = new Set(), gone = new Set(), leafM = new Map(); let at = [1e9, 0], waiting = false; const cut = (A, o) => { const i = A.indexOf(o); if (i >= 0) A.splice(i, 1); };
+  // What lives in the deep water round the island, before anybody adds to it: [creature, x, z, size].
+  const DEEP = [["bluewhale", -500, 660, 1], ["bluewhale", 340, -400, 0.9], ["orca", -440, -200, 1], ["orca", -424, -184, 0.8], ["orca", 420, 420, 1], ["manta", -460, 360, 1], ["manta", -440, 346, 0.8], ["manta", -20, 500, 1], ["hammer", -220, -440, 1], ["hammer", 240, -700, 1], ["hammer", 520, 220, 0.9], ["eagleray", 220, 680, 1], ["eagleray", -520, 80, 1], ["seaturtle", -140, 700, 1], ["seaturtle", 340, -380, 0.9], ["seaturtle", 426, 404, 1], ["flatback", -700, 220, 0.8], ["dolphin", -20, 486, 1], ["dolphin", -10, 494, 0.9], ["dolphin", 420, 440, 1], ["dolphin", -230, -452, 1], ["seadragon", -320, -700, 1.4], ["mythray", 680, -680, 1], ["whale", -660, -600, 1], ["jelly", -40, -680, 1], ["jelly", -700, 0, 1]];
+  if (me) DEEP.forEach(([k, x, z, s], i) => { if (assetOf(`@live.${k}`)) whole.add({ e: [`sea${i}`, `@live.${k}`, x, height(x, z), z, (i * 77) % 360, s], o: {}, solid: [], bulb: null }); });
   const marks = new Map(); for (const list of Object.values(places.live)) if (Array.isArray(list)) for (const o of list) if (o?.k && o.x !== undefined) marks.set(markOf(o.k, o.x, o.y, o.z), o);
   function put(e) { take(e[0]); const [id, k, x, y, z, deg, s, c] = e, o = { k, x, y, z, q: deg / 90, c: c ?? KIT[k]?.c ?? "#ffffff", s, edit: id }, v = { e, o, solid: solidsFor(walls[k] ?? wallsOf(k), x, y, z, deg, s), bulb: null }; live.set(id, v); places.use.push(o); if (o.k === "launchpad" || o.k === "bouncecloud") pads.push(o); const leaf = leafOf(k); if (leaf) { const a = deg / 180 * PI, dx = leaf[1] * s; v.door = { k: leaf[0], x: x + dx * cos(a), y, z: z - dx * sin(a), cx: x, cz: z, a, s, open: 0, o: null, c: k === "hb_m_door" ? "#3b4257" : "#ffffff" }; doors.add(v.door); } L.changed = true; if (LIGHT[k]) { const [h, col, fire] = LIGHT[k]; v.bulb = { x, y: y + h * s, z, c: lin(col), fire: Boolean(fire), low: false }; places.bulbs.push(v.bulb); } stale.add(k); }
   function take(id) { const v = live.get(id); if (!v) return; live.delete(id); v.whole?.free(); v.whole = null; whole.delete(v); v.solid.forEach(dropSolid); cut(places.use, v.o); cut(pads, v.o); if (v.door) { v.door.o?.removeFromParent(); doors.delete(v.door); } gone.delete(id); L.changed = true; if (v.bulb) cut(places.bulbs, v.bulb); stale.add(v.e[1]); }

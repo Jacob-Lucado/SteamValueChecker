@@ -29,7 +29,7 @@ const PATTERN = `
   }\n`;
 /** paint per copy (iPaint), pattern per part. solo: for a single mesh painted with uPaint. */
 export function stuff({ solo = false, block = false } = {}) {
-  const m = new T.MeshStandardMaterial({ roughness: 0.7 }), u = m.userData.u = { uPaint: { value: new T.Color("#ffffff") }, uHot: { value: 1 } };
+  const m = new T.MeshStandardMaterial({ roughness: 0.7, /* roofs and ceilings show from underneath, too */ side: T.DoubleSide, shadowSide: T.BackSide }), u = m.userData.u = { uPaint: { value: new T.Color("#ffffff") }, uHot: { value: 1 } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { uNight: world.night, uWet: world.wet, uSnow: world.snow }); if (!solo) grooves(s);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 tint; attribute vec4 orm; ${solo ? "" : "attribute vec3 iPaint;"} varying vec3 vPaint; varying vec4 vTint; varying vec4 vOrm; varying float vKind; varying vec3 vL; varying vec3 vN; varying vec3 vWn; varying vec3 vW; varying vec3 vSeed; uniform vec3 uPaint; ${solo ? "" : GROOVE}`)

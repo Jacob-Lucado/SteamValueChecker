@@ -165,6 +165,8 @@ import { hostTowns } from "../townhost.js";
 import { createPrizes } from "../townprize.js";
 import { GLOBAL as GLOBAL_ISLAND } from "../townstaff.js";
 import { photoFile, savePhoto, tidyPhotos } from "../townphotos.js";
+import { createBugs } from "../bugs.js";
+import { heard as townHeard } from "../townbus.js";
 import { STATIONS } from "../stations.js";
 import { chat as aiChat, PROVIDERS as AI_PROVIDERS } from "../aiproviders.js";
 import { aiPrompt as townAiPrompt, parsePlan as townParsePlan } from "../townbuild.js";
@@ -182,6 +184,8 @@ export const FILES = {
     "/i18n.js": ["i18n.js", "text/javascript; charset=utf-8"],
     ...Object.fromEntries(I18N_ORDER.map(code => [`/i18n-${code}.js`, [`i18n-${code}.js`, "text/javascript; charset=utf-8"]])),
     "/style.css": ["style.css", "text/css; charset=utf-8"],
+    "/bugkit.css": ["bugkit.css", "text/css; charset=utf-8"],
+    "/bugkit.js": ["bugkit.js", "text/javascript; charset=utf-8"],
     "/logo.png": ["logo.png", "image/png"],
     "/favicon.ico": ["logo.png", "image/png"], // browsers and link previews ask for this by name
     "/creator.png": ["creator.png", "image/png"],
@@ -1182,6 +1186,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
     }
     const ads = makeAds({ db, now, log }), adRoutes = createAdRoutes({ ads, dir: joinPath(dirnameOf(mediaDir), "ads"), session, softSession, isOwner, isSupporter: id => isSupporter(db, id), sniff: sniffMedia, limiter: o => createLimiter({ ...o, now }), clientIp, origins: [origin, adminOrigin] }); googleOn = () => { const g = ads.rules().google; return g.on && Boolean(g.slot); }; setInterval(() => { try { ads.tick(); } catch (e) { log("ads", e); } }, 15_000).unref?.();
     const photoDir = joinPath(dirnameOf(mediaDir), "town-photos"), photoLimit = createLimiter({ windowMs: 60_000, max: 8, now }); setInterval(() => tidyPhotos(photoDir), 3_600_000).unref?.();
+    const bugs = tickets ? createBugs({ db, tickets, dir: dirnameOf(mediaDir), version: () => CHANGELOG[0].version, onNew: q => { if (town?.bugged) town.bugged(q); else townHeard("bug", q); } }) : null, bugLimit = createLimiter({ windowMs: 600_000, max: 8, now }), bugGuest = createLimiter({ windowMs: 3_600_000, max: 4, now });
     const mediaPath = m => joinPath(mediaDir, `${m.id}.${m.ext}`);
     const dropFiles = list => { for (const m of list) { try { unlinkSync(mediaPath(m)); } catch { /* already gone */ } try { db.dropStaffMedia(m.id); } catch { /* best effort */ } } };
     const chatTyping = new Map(); // room -> Map(person key -> when they last typed)
@@ -2043,6 +2048,12 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
             if (req.method === "GET" && /^\/town(\/\d{5,25})?\/?$/.test(url.pathname)) return await serveFile(res, "/town/index.html");
             { const wm = req.method === "GET" && /^\/town\/world\/([a-z][a-z0-9]{1,14})\.bin$/.exec(url.pathname); if (wm) { const body = await loadFile(`town/world/${wm[1]}.bin.br`), etag = cache.get(`town/world/${wm[1]}.bin.br:etag`); if (!body) return send(res, 404, "Not found", { "Content-Type": "text/plain" }); if (req.headers["if-none-match"] === etag) return send(res, 304, "", { ETag: etag }); return send(res, 200, body, { "Content-Type": "application/octet-stream", "Content-Encoding": "br", "Cache-Control": "no-cache", ETag: etag }); } }
             { const ph = req.method === "GET" && /^\/town\/photo\/([a-f0-9]{24})\.jpg$/.exec(url.pathname); if (ph) { const f = photoFile(photoDir, ph[1]); if (!f) return send(res, 404, "", { "Cache-Control": "no-store" }); return send(res, 200, readFileSync(f), { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Content-Security-Policy": "default-src 'none'; sandbox" }); } }
+            { const bs = req.method === "GET" && /^\/town\/bug\/([a-f0-9]{24})\.jpg$/.exec(url.pathname); if (bs) { const f = softSession(req) && bugs?.file(bs[1]); if (!f) return send(res, 404, "", { "Cache-Control": "no-store" }); return send(res, 200, readFileSync(f), { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Content-Security-Policy": "default-src 'none'; sandbox" }); } }
+            if (key === "POST /api/bugs") {
+                checkWrite(req); if (!bugs) throw new HttpError(503, "Reports aren't working right now."); const s = softSession(req), me = s?.userId ? { id: String(s.userId), name: s.globalName || s.username || "Somebody", signedIn: true } : { id: "app:web" + createHash("sha256").update(`bug:${clientIp(req)}`).digest("hex").slice(0, 21), name: "A visitor", signedIn: false };
+                if (me.signedIn && db.isBanned?.(me.id)) throw new HttpError(403, "You can't send reports."); if (!(me.signedIn ? bugLimit.hit(me.id) : bugGuest.hit(clientIp(req))).ok) throw new HttpError(429, "That's a lot of reports in a row. Give it a few minutes.");
+                let q; try { q = await bugs.add(me, await readJson(req, bugs.max)); } catch (e) { throw e instanceof UserError ? new HttpError(400, e.message) : e; } if (q.why) throw new HttpError(400, q.why); return json(res, 200, { id: q.id, signedIn: me.signedIn });
+            }
             if (key === "POST /api/town/photo") { checkWrite(req); const s = townSession(req); if (!s) throw new HttpError(401, "Sign in first."); if (!photoLimit.hit(String(s.userId)).ok) throw new HttpError(429, "That's a lot of pictures. Give it a minute."); const q = savePhoto(photoDir, String(s.userId), (await readJson(req, 1_500_000)).image); if (q.why) throw new HttpError(400, q.why); return json(res, 200, { id: q.id }); }
             if (req.method === "GET" && url.pathname === "/api/towns") return json(res, 200, townList(req));
             { const tm = req.method === "GET" && /^\/api\/town\/(\d{5,25})$/.exec(url.pathname); if (tm) return json(res, 200, townCheck(req, tm[1])); }
@@ -2631,7 +2642,7 @@ export function createDashboard({ squadRooms = null, crowdGames = null, crowdSyn
         return r.ok ? townParsePlan(r.text) : null;
     } : null;
     const songFor = id => { const n = streamifyApi.npFor(id); return (n?.on && n.playing && n.title && n.artist !== "Live radio" ? n : null) ?? liveNow?.song?.(id) ?? null; };
-    const townParts = { photoDir, shorten: u => shortLinks.shorten(u, { expires: now() + 90 * 86400_000 }), prizes, isSupporter: id => isSupporter(db, id), ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
+    const townParts = { bugAct: bugs ? (...a) => bugs.act(...a) : null, photoDir, shorten: u => shortLinks.shorten(u, { expires: now() + 90 * 86400_000 }), prizes, isSupporter: id => isSupporter(db, id), ads, noAds: id => ads.rules().supporters && isSupporter(db, id) && id !== config.ownerId, videoOf: id => streamifyApi.videoFor(id), songOf: id => { const s = db.gjPage?.(id)?.hear ? songFor(id) : null; return s ? [s.title, s.artist].filter(Boolean).join(", ") : null; },
         onFeat: (id, ref, data) => { if (db.getMeta(`towncard:${id}`)) { if (townRecent.size > 2000) townRecent.clear(); townRecent.set(String(id), [...(townRecent.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.streamifyLink?.(id)) { if (townFeats.size > 2000) townFeats.clear(); townFeats.set(String(id), [...(townFeats.get(String(id)) ?? []), { at: now(), ...data }].slice(-5)); } if (db.gjPerson?.(id)) db.addEvent(id, "gjtown", { game: "Hometown", ref, data }); }, db, userOf: townUser, townInfo, designer: townDesigner, giveaways: () => giveaways, log, dm, ownerId: config.ownerId, stations: STATIONS.filter(q => q.url.startsWith("https://")) };
     // On the real server every island runs in a process of its own. Anywhere else, and in the tests, they're all in this one.
     town = config.islands ? hostTowns(server, { ...townParts, local: attachTown(null, townParts), start: { ...config.islands, photoDir, origin, publicUrl: config.publicUrl || origin, shortUrl: config.shortUrl ?? null, ownerId: config.ownerId } }) : attachTown(server, townParts);

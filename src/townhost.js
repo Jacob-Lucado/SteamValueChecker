@@ -6,10 +6,10 @@ import { GLOBAL } from "./townstaff.js";
 /** heap: megabytes of its own data before it has to stop. rss: megabytes all in before it gets restarted. idle: how long an empty one hangs about. The Global one's always up, so nobody waits for it. */
 export const LIMITS = { global: { heap: 450, rss: 750, idle: Infinity }, server: { heap: 260, rss: 450, idle: 3 * 60_000 }, servers: 2, quiet: 25_000, warm: true };
 
-export function hostTowns(server, { local, start, limits = {}, userOf, townInfo, songOf, videoOf, giveaways, designer, dm, onFeat, ads, log = () => {} }) {
+export function hostTowns(server, { local, start, limits = {}, userOf, townInfo, songOf, videoOf, giveaways, designer, dm, onFeat, ads, bugAct = null, log = () => {} }) {
     const L = { ...LIMITS, ...limits, global: { ...LIMITS.global, ...limits.global }, server: { ...LIMITS.server, ...limits.server } };
     const hosts = new Set(), home = new Map(), lives = new Map(), asked = new Map(), calls = new Map(); let n = 0, callId = 0, closing = false;
-    const does = { dm: (id, m) => dm?.(id, m), design: q => designer?.(q), enter: (...a) => { const g = giveaways?.(); if (!g) throw new Error("Giveaways aren't running right now."); return g.enter(...a); } };
+    const does = { dm: (id, m) => dm?.(id, m), design: q => designer?.(q), bug: (...a) => { if (!bugAct) throw new Error("That isn't working right now."); return bugAct(...a); }, enter: (...a) => { const g = giveaways?.(); if (!g) throw new Error("Giveaways aren't running right now."); return g.enter(...a); } };
 
     function open(global) {
         const lim = global ? L.global : L.server, env = Object.fromEntries(["PATH", "HOME", "NODE_ENV", "TZ", "LANG"].filter(k => process.env[k]).map(k => [k, process.env[k]])); env.DATABASE_PATH = start.db;
@@ -64,6 +64,7 @@ export function hostTowns(server, { local, start, limits = {}, userOf, townInfo,
         liveFor: uid => { const id = String(uid); if (!where(id)) return null; if (!asked.has(id)) tell(where(id), { t: "live", ids: [id] }); asked.set(id, Date.now()); return lives.get(id)?.v ?? null; },
         board: async gid => (online(gid) ? await get(home.get(String(gid)), "board", String(gid)) : null) ?? local.board(gid),
         linkPic: async k => { for (const H of hosts) { const q = await get(H, "pic", k); if (q) return { ...q, buf: Buffer.from(q.b64, "base64") }; } return local.linkPic(k); },
+        bugged: q => { for (const H of hosts) tell(H, { t: "bus", what: "bug", data: q }); },
         claimed: q => { for (const H of hosts) tell(H, { t: "claimed", q }); },
         hosts: () => [...hosts].map(H => ({ id: H.id, global: H.global, up: H.up, players: count(H), islands: Object.keys(H.who).length, rss: H.rss, lag: H.lag })),
         /** Everything gets saved, then they all stop. */

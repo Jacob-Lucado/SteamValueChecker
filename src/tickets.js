@@ -80,11 +80,11 @@ export function createTicketService({ db, discord, ownerId = null, publicUrl = n
     }
 
     // ---------- open ----------
-    async function open({ userId, userName = null, guildId = null, subject, body, giveawayId = null, context = null, kind = "help", source = null, tags = [] }) {
+    async function open({ userId, userName = null, guildId = null, subject, body, giveawayId = null, context = null, kind = "help", source = null, tags = [], roomy = false }) {
         const sub = clip(subject, MAX_SUBJECT), text = clip(body, MAX_BODY);
         if (!sub) throw new UserError("Give the ticket a short subject.");
         if (!text) throw new UserError("Describe what you need help with.");
-        if (db.countOpenTickets(userId) >= MAX_OPEN) throw new UserError(`You already have ${MAX_OPEN} open tickets. Close or resolve one first.`);
+        const most = roomy ? 40 : MAX_OPEN; /* playtesters send a lot of bugs, and those shouldn't use up their tickets */ if (db.countOpenTickets(userId) >= most) throw new UserError(`You already have ${most} open tickets. Close or resolve one first.`);
         // A server's own queue only if that server has set one up; otherwise it goes to the bot owner.
         // Bug reports always go to the bot owner (and show on the Admin page), never to a server's own queue.
         const bug = kind === "bug";

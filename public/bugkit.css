@@ -1,0 +1,20 @@
+/* The report a bug window. Hometown gives it the toy look with .bk-toy. */
+.bk { --bk-bg: #17202e; --bk-in: #0e1521; --bk-ink: #eef3fb; --bk-soft: #9fb0c8; --bk-line: #2c3b52; --bk-go: #3b82f6; --bk-go-ink: #fff; --bk-r: 12px; position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: 14px; background: rgba(5, 9, 18, .68); overflow: auto; color: var(--bk-ink); font: 500 15px/1.45 Nunito, "Segoe UI", system-ui, sans-serif; }
+.bk.bk-away { visibility: hidden; }
+.bk * { box-sizing: border-box; }
+.bk [hidden] { display: none !important; }
+.bk-in { display: grid; gap: 12px; width: min(620px, 100%); max-height: calc(100dvh - 28px); overflow: auto; overscroll-behavior: contain; margin: 0; padding: 20px; border-radius: 18px; border: 1px solid var(--bk-line); background: var(--bk-bg); box-shadow: 0 24px 70px rgba(0, 0, 0, .5); }
+.bk h2 { margin: 0; font-size: 24px; line-height: 1.15; color: inherit; } .bk p { margin: 0; }
+.bk-text { width: 100%; min-height: 92px; resize: vertical; padding: 11px 13px; border-radius: var(--bk-r); border: 2px solid var(--bk-line); background: var(--bk-in); color: inherit; font: inherit; font-size: 16px; user-select: text; }
+.bk-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.bk-chip, .bk-b { min-height: 38px; padding: 7px 14px; border-radius: var(--bk-r); border: 2px solid var(--bk-line); background: var(--bk-in); color: inherit; font: inherit; font-weight: 700; font-size: 14px; text-decoration: none; cursor: pointer; }
+.bk-chip.on { background: var(--bk-go); border-color: var(--bk-go); color: var(--bk-go-ink); }
+.bk-b:hover, .bk-chip:not(.on):hover { border-color: var(--bk-soft); } .bk-b.bk-go { background: var(--bk-go); border-color: var(--bk-go); color: var(--bk-go-ink); font-size: 16px; padding: 9px 22px; } .bk-b:disabled { opacity: .6; cursor: default; }
+.bk :is(button, textarea, input, summary, a):focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.bk-pic { display: grid; gap: 8px; justify-items: start; } .bk-pic small { color: var(--bk-soft); font-size: 13.5px; } .bk-pad { display: block; max-width: 100%; max-height: 34vh; border-radius: var(--bk-r); border: 2px solid var(--bk-line); cursor: crosshair; touch-action: none; }
+.bk-check { display: flex; gap: 9px; align-items: center; font-weight: 700; cursor: pointer; } .bk-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--bk-go); }
+.bk-more summary { cursor: pointer; color: var(--bk-soft); font-size: 13.5px; } .bk-more pre { max-height: 190px; overflow: auto; margin: 8px 0 0; padding: 10px; border-radius: var(--bk-r); background: var(--bk-in); font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.bk-msg:empty { display: none; } .bk-msg.bad { color: #ff9aa6; font-weight: 700; } .bk-end { justify-content: flex-end; }
+.bk-toy { --bk-bg: #5b2db0; --bk-in: #47208f; --bk-ink: #fff; --bk-soft: #dccdff; --bk-line: #7d52d0; --bk-go: #ffd21f; --bk-go-ink: #241245; --bk-r: 14px; background: rgba(40, 14, 90, .72); } .bk-toy .bk-in { border: 6px solid #fff; border-radius: 30px; } .bk-toy h2 { font: 400 32px/1.1 var(--display, inherit); text-shadow: 0 3px 0 #241245; }
+@media (max-width: 560px) { .bk { padding: 8px; place-items: end center; } .bk-in { padding: 15px; gap: 10px; max-height: calc(100dvh - 16px); } .bk-toy .bk-in { border-width: 4px; border-radius: 22px; } .bk-pad { max-height: 26vh; } .bk-end > * { flex: 1; text-align: center; } }
+@media (max-height: 520px) { .bk-pad { max-height: 44vh; } .bk-text { min-height: 64px; } }

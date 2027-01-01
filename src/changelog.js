@@ -1,5 +1,18 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2027.01.467", date: "2027-01-01", title: "Deep water, smooth roads and a bug button", items: [
+        "**Report a bug from anywhere:** press F8 in Hometown, type /bug, or use the menu. On the website it's at the bottom of every dashboard page and on Support",
+        "It takes a picture for you, lets you draw on it, and sends what helps fix it. You can see everything before you press Send, and you hear back when it's fixed",
+        "**The sea round the island is properly deep now**, about 50 meters past the shallows, with whales, orcas, mantas, sharks and turtles living out there. A few things far out are less friendly",
+        "**Every road on the island has been laid again.** No more lumps in the turns, roads that meet do it at the same height, and bridges run from the top of one bank to the top of the other",
+        "The ground in between is smoother as well. Cliffs and mountains kept their shape",
+        "**Cars can drive down to Undertown.** Both road tunnels were full of hidden steps, and those are gone",
+        "No more sheet of water across tunnels and holes you dig",
+        "Roofs and ceilings don't vanish when you look up at them",
+        "**Emoji in chat:** a picker with a search, :fire: and friends as you type, and a message that's only emoji shows up big",
+        "The commands window is new: sorted into groups, with a search, and pressing one puts it in the chat box",
+        "Staff panels have a Bugs page with the picture, where it happened and a button to go there",
+    ] },
     { version: "2026.12.466", date: "2026-12-31", title: "Smoother on more PCs", items: [
         "**Hometown looks at your graphics card first now** and starts on a quality it can handle, not on Best for everybody",
         "If it still crawls, the quality steps down by itself and tells you. If you picked the quality yourself, it only suggests it",

@@ -1,5 +1,6 @@
 // The owner admin panel's API: indie review, admin accounts and sign-in, the staff chat and radio, bans and broadcasts, tickets, giveaways and logs.
 // server.js passes in the helpers it already has (ctx) and merges these routes into its table.
+import { sameAs } from "../bugs.js";
 import { splitRegionInput } from "../gwregionlink.js";
 import { parseRegions } from "../gwregion.js";
 import { videoFromBody } from "../gwmedia.js";
@@ -593,7 +594,7 @@ export function createAdminRoutes(ctx) {
             const { t } = ticketAccess(s, url.searchParams.get("id"));
             const others = db.listTickets({ userId: t.user_id, limit: 12 }).filter(x => x.id !== t.id).map(x => ({ id: x.id, subject: x.subject, status: x.status, created_at: x.created_at }));
             const about = await ticketInfo?.about(t, { full: true }).catch(() => null) ?? null; if (about?.person.name) t.user_name = about.person.name;
-            return { about, ticket: t, messages: db.listTicketMessages(t.id), others, canned: db.listCanned("*"), me: s.userId };
+            return { same: sameAs(db, t), about, ticket: t, messages: db.listTicketMessages(t.id), others, canned: db.listCanned("*"), me: s.userId };
         },
         "POST /api/admin/help/tags": async (req, body) => {
             const s = session(req);

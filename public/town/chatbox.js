@@ -1,6 +1,7 @@
 // The chat: who hears you, private messages, pictures, and scrolling back through it.
 import { nameIn, placeCalled } from "./chatplan.js";
 import { $, icon, store } from "./kit.js";
+import { makeEmoji, onlyEmoji, withEmoji } from "./emoji.js";
 const { min } = Math, KEEP = 200, SHOUT = 50;
 export function makeChatBox(X, { el, wrap, H, me, people, phone, send, toast, sound, badge, keyName, photo }) {
   const tabs = new Map(), blocked = new Set(); let cur = null, last = null, stuck = true, fresh = 0;
@@ -8,7 +9,7 @@ export function makeChatBox(X, { el, wrap, H, me, people, phone, send, toast, so
   const pick = $("input", { type: "file", accept: "image/*", hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ""; if (f) file(f); } });
   const shoot = $("button", { type: "button", class: "chic", "aria-label": "Take a photo to share", onclick: () => { el.say.blur(); photo(); } }, icon("camera", 18)), attach = $("button", { type: "button", class: "chic", "aria-label": "Share a picture", hidden: true, onclick: () => pick.click() }, icon("plus", 16));
   const loud = $("button", { type: "button", class: "chic loud", "aria-label": `Tell everyone on every planet, ${SHOUT} credits`, onmousedown: e => e.preventDefault(), onclick: shout }, icon("megaphone", 18), $("small", { text: String(SHOUT) }));
-  el.log.tabIndex = -1; el.chat.prepend(down, row); el.chat.append($("div", { class: "chrow" }, el.say, shoot, loud, attach, pick));
+  el.log.tabIndex = -1; el.chat.prepend(down, row); const emo = makeEmoji({ say: el.say, host: el.bl }), face = $("button", { type: "button", class: "chic", "aria-label": "Emoji", onmousedown: e => e.preventDefault(), onclick: () => emo.open() }, icon("smile", 20)); el.chat.append($("div", { class: "chrow" }, el.say, face, shoot, loud, attach, pick));
   const open = () => el.bl.contains(document.activeElement), bottom = () => { stuck = true; fresh = 0; down.hidden = true; el.log.scrollTop = 1e7; };
   el.log.addEventListener("scroll", () => { stuck = el.log.scrollTop + el.log.clientHeight > el.log.scrollHeight - 26; if (stuck) { fresh = 0; down.hidden = true; } }, { passive: true });
 
@@ -20,7 +21,7 @@ export function makeChatBox(X, { el, wrap, H, me, people, phone, send, toast, so
   }
   const thumb = (id, by) => $("button", { type: "button", class: "chpic", "aria-label": `Picture from ${by.name}. Make it bigger`, onclick: () => big(id, by) }, $("img", { src: `/town/photo/${id}.jpg`, alt: "", loading: "lazy", onload: () => { if (stuck) bottom(); } }));
   const nameB = (id, name) => (id && id !== H.you ? $("button", { type: "button", class: "chname", onclick: () => to(id, name) }, name) : $("b", { text: name }));
-  const words = m => (m.l ? X.cards.words(m.text, m.l) : [m.text]);
+  const words = m => (onlyEmoji(m.text) ? [$("span", { class: "jumbo", text: m.text })] : m.l ? X.cards.words(m.text, m.l) : [m.text]);
   function line(name, text, cls = "", r = 0, L = null, nr = null) { add($("p", { class: cls, ...(nr ? { "data-n": String(nr) } : {}) }, badge(r), name ? $("b", { text: name }) : null, name ? " " : null, ...words({ text, l: L }))); }
   function said(m) {
     if (blocked.has(m.id)) return false; add($("p", { class: (m.id === H.you ? "me" : "") + (m.all ? " all" : "") + (m.r ? ` r${m.r}` : ""), ...(m.n ? { "data-n": String(m.n) } : {}) }, m.all ? $("i", { class: "toall", text: "Everyone" }) : null, badge(m.r), nameB(people.get(m.id)?.bot || people.get(m.id)?.np ? null : m.id, m.name), " ", ...words(m), m.pic ? thumb(m.pic, m) : null)); return true;
@@ -45,6 +46,7 @@ export function makeChatBox(X, { el, wrap, H, me, people, phone, send, toast, so
   function hint() { el.say.placeholder = cur ? `Message ${tabs.get(cur)?.name}` : phone || open() ? `Say something on ${placeCalled(me.dim ?? 0).replace(/^The /, "the ").replace(/^In here$/, "this floor")}` : `Press ${keyName("Slash")} to chat`; }
   /** Sends what was typed. /w and a name whispers, /r answers the last whisper. */
   function submit(text, extra = {}) {
+    const bug = /^\/bug(?:\s+(.*))?$/i.exec(text ?? ""); if (bug) return X.bug({ text: bug[1] ?? "" }); if (text) text = withEmoji(text); emo.shut();
     if (!text && !extra.pic) return; const w = /^\/(?:w|msg|dm|whisper|tell)\s+(.+)$/i.exec(text), r = /^\/r(?:eply)?\s+(.+)$/i.exec(text);
     if (w) { const p = nameIn(w[1], [...people.values()].filter(q => !q.mine && !q.bot && !q.np)); if (!p) return toast("Nobody by that name is here."); const rest = w[1].slice(p.name.length).trim(); tab(p.id, p.name); if (rest) send({ t: "dm", to: p.id, text: rest, ...extra }); else go(p.id); draw(); return; }
     if (r) { if (!last) return toast("Nobody's messaged you yet."); return send({ t: "dm", to: last, text: r[1], ...extra }); }
