@@ -10,6 +10,7 @@ import { makeNearMusic } from "./nearmusic.js";
 import { link as vizLink, tick as vizTick } from "./vizplay.js";
 import { keepPictures } from "./pics.js";
 import { HALF, SKY, byDim } from "./planets.js";
+import { isSpace } from "./galaxy.js";
 import { waiting } from "./waiting.js";
 import { makeCosmos } from "./cosmos.js";
 import { lobby } from "./lobby.js";
@@ -47,7 +48,7 @@ import { makeTips } from "./tips.js";
 import { makeChatCards } from "./chatcards.js";
 import { geo } from "/activity/stickart.js";
 import { $, icon, iconPath, sound, store } from "./kit.js";
-import { I, height, slope, homeAt, homeOf, placeAt, sideOf, waterAt, nightAt, SUBS, HOME_H, tide, odd } from "./land.js";
+import { I, safeAt, height, slope, homeAt, homeOf, placeAt, sideOf, waterAt, nightAt, SUBS, HOME_H, tide, odd } from "./land.js";
 import { underAt, hollow, cAt, mayDig, allDigs, TUNNELS, UNDER_SUBS } from "./under.js";
 import { loadIsland, makeView } from "./view.js";
 import { Person, Pet, fetchHero, LASTS, POSES, isDance, clock, beatAt } from "./folk.js";
@@ -158,7 +159,7 @@ function start(ws, H, info, D) {
   /** The little flower by the name of somebody who's only here to play. */
   function calmly(p, on) { p.pas = on; p.tag?.querySelector(".pasv")?.remove(); if (on) p.tag?.firstChild.append($("i", { class: "pasv", title: "Passive mode" }, icon("flower", 14))); }
   /** Can this one and you hurt each other right now? */
-  const foeOf = p => !p.mine && !p.down && !p.np && (play.inRun() ? true : me.pit ? Boolean(G.pitAt(p.x, p.z, p.y)) : !opts.passive && !p.pas && X.rules?.pvp !== false && !me.dim && Boolean(G.brawlAt(me.x, me.z)) && Boolean(G.brawlAt(p.x, p.z)));
+  const foeOf = p => !p.mine && !p.down && !p.np && (play.inRun() ? true : me.pit ? Boolean(G.pitAt(p.x, p.z, p.y)) : odd.brawl && !isSpace(me.dim) ? (me.dim ?? 0) === (p.dim ?? 0) && (Boolean(me.dim) || !safeAt(me.x, me.y, me.z) && !safeAt(p.x, p.y, p.z)) : !opts.passive && !p.pas && X.rules?.pvp !== false && !me.dim && Boolean(G.brawlAt(me.x, me.z)) && Boolean(G.brawlAt(p.x, p.z)));
   /** Health over their head, only where it matters. */
   function lifeBar(p) { const on = foeOf(p); if (!on) { if (p.hpb) { p.hpb.root.remove(); p.hpb = null; } return; } if (!p.hpb) { const sh = $("u", { class: "s" }), hp = $("u", { class: "h" }), root = $("div", { class: "hpb" }, $("span", {}, sh), $("span", {}, hp)); p.tag.append(root); p.hpb = { root, sh, hp, k: "" }; } const k = `${p.hp}|${p.sh}`; if (k === p.hpb.k) return; p.hpb.k = k; p.hpb.hp.style.width = `${max(0, min(100, p.hp / G.HP * 100))}%`; p.hpb.sh.style.width = `${max(0, min(100, p.sh / G.SHIELD * 100))}%`; p.hpb.root.classList.toggle("low", p.hp < 35); p.hpb.sh.parentElement.hidden = !(p.sh > 0); }
   function addPerson(c, mine = false) { const p = { id: c.id, name: c.name, look: { ...DEFAULT_LOOK, ...c.look }, x: c.x, y: c.y, z: c.z, yaw: c.yaw ?? 0, buf: [], body: new Person({ ...DEFAULT_LOOK, ...c.look }), held: "hands", go: 0, moves: "idle", hp: c.hp ?? 100, sh: c.sh ?? 0, fire: 9, swing: 9, emote: null, mine, board: Boolean(c.board), plot: c.plot, down: c.hp === 0, lv: c.lv ?? 1, bot: c.bot, np: c.np, song: c.song ?? null, vc: c.vc ?? null, r: c.r ?? 0, trick: c.trick ?? null, w: c.w ?? null, pc: c.pc ?? null, ba: c.ba ?? 0 }; people.set(c.id, p); scene.add(p.body.root); dressPet(p); { p.tag = tag(mine ? "me" : "", c.name); if (!c.bot) p.tag.firstChild.prepend($("i", { class: "lv", text: String(p.lv) })); p.tag.firstChild.append($("i", { class: "sp" }, icon("mic", 13))); p.bd = c.bd ?? []; medals(p); if (p.r) p.tag.firstChild.append(badge(p.r)); p.tag.hidden = !mine && !opts.tags; songTag(p); tint(p); if (c.pas) calmly(p, true); } hold_(p, "hands"); if (c.off || mine) queueMicrotask(() => offH?.wear(p, c.off ?? null)); return p; }

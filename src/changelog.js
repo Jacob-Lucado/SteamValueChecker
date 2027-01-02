@@ -1,5 +1,8 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2027.01.474", date: "2027-01-02", title: "Free for all", items: [
+        "**New prank, Free for all:** everybody can fight everybody, anywhere, passive mode or not. The plaza stays safe, and it all goes back to normal when the time's up",
+    ] },
     { version: "2027.01.473", date: "2027-01-02", title: "Smoother monster spawns", items: [
         "**Less stutter when monsters show up:** a wave now loads in a few at a time instead of all at once",
         "Fixed Message not working when you walk up to somebody and open their menu",

@@ -16,6 +16,7 @@ export const CHAOS = {
   groove: ["Everything dances", "note", "Buildings, trees and people move to a song you put in.", 180, { song: true }],
   flip: ["Upside down", "globe", "Everybody sees the world the wrong way up.", 30, {}],
   fog: ["Thick fog", "rain", "You can't see your own hands. Stay close to somebody.", 90, {}],
+  brawl: ["Free for all", "g_sword", "Everybody can hurt everybody, anywhere, even in passive mode. The plaza's the only safe spot.", 120, {}],
   turbo: ["Everybody's fast", "run", "Double speed for everybody, ships too.", 90, {}],
   bouncy: ["Bouncy ground", "smile", "Land on anything and it throws you back up.", 90, {}],
   ghosts: ["Everybody's invisible", "ghost", "All you can see is names. Good luck.", 60, {}],

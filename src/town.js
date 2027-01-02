@@ -33,7 +33,7 @@ import { brotliDecompressSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { WebSocketServer } from "ws";
 import { rasterize, buildOrder, templatePlan } from "./townbuild.js";
-import { I, setIsland, height, homeAt, homeOf, homeSide, sideOf, waterAt, placeAt, starsFor, pearlsFor, rng, hourAt, nightAt } from "../public/town/land.js";
+import { I, setIsland, safeAt, height, homeAt, homeOf, homeSide, sideOf, waterAt, placeAt, starsFor, pearlsFor, rng, hourAt, nightAt } from "../public/town/land.js";
 import { openCaves, floorAt, mayDig, ROOMS, UNDER, underAt, DIG_R, cAt } from "../public/town/under.js";
 import * as G from "../public/town/gear.js";
 import { isDance } from "../public/town/dances.js";
@@ -703,11 +703,13 @@ export function attachTown(server, { loose = false, db, userOf, townInfo, design
     // ----- getting hurt, getting better -----
     const tell = (T, o, by = null, d = 0) => emit(T, { e: "hp", id: o.id, hp: Math.round(o.hp), sh: Math.round(o.sh), by, d: Math.round(d) });
     const DIVE = G.MOVES.indexOf("dive"), GLIDE = G.MOVES.indexOf("glide");
-    const mayFight = (a, b) => (a.dim ?? 0) !== (b.dim ?? 0) ? false : a.pit || b.pit ? Boolean(a.pit && b.pit) : a.run || b.run ? modes.inRun(a, b) : (!a.passive && !b.passive && G.brawlAt(a.x, a.z) && G.brawlAt(b.x, b.z)) || (a.spar && b.spar);
+    /** The free for all prank: everybody's fair game, apart from anybody on the plaza. */
+    const brawling = (T, a, b) => { const c = T?.chaos?.get("brawl"), d = a.dim ?? 0; return Boolean(c) && Date.now() < c.end && (!c.only || (c.d ?? 0) === d) && !a.run && !b.run && !a.pit && !b.pit && (d !== 0 || (!safeAt(a.x, a.y, a.z) && !safeAt(b.x, b.y, b.z))); }, townOf = p => { for (const T of towns.values()) if (T.players.get(p.id) === p) return T; return null; };
+    const mayFight = (a, b) => (a.dim ?? 0) !== (b.dim ?? 0) ? false : a.pit || b.pit ? Boolean(a.pit && b.pit) : a.run || b.run ? modes.inRun(a, b) : (!a.passive && !b.passive && G.brawlAt(a.x, a.z) && G.brawlAt(b.x, b.z)) || (a.spar && b.spar) || brawling(townOf(a) ?? townOf(b), a, b);
     function hurt(T, o, dmg, by, how, pierce = false, from = null) { if ((o.hunt && o.hunt !== "wait") || (o.wob && by !== o)) return;
         if (by && by !== o && !o.dead) o.fought = by.fought = Date.now();
         if (by && by !== o && by.safeIn > Date.now()) { by.safeIn = by.safe = 0; send(by, { t: "safe", ms: 0 }); } // hit somebody and you're fair game too
-        if (o.dead || o.god || Date.now() < (o.safe ?? 0) || (by && !by.bot && !by.run && !by.pit && T.rules && !T.rules.pvp) || (by && (by.dim ?? 0) !== (o.dim ?? 0))) return;
+        if (o.dead || o.god || Date.now() < (o.safe ?? 0) || (by && !by.bot && !by.run && !by.pit && T.rules && !T.rules.pvp && !brawling(T, by, o)) || (by && (by.dim ?? 0) !== (o.dim ?? 0))) return;
         if (!pierce && (from || by)) { const now = Date.now(), q = defend(o, dmg, from ?? by, now); if (q.how) { emit(T, { e: "saved", id: o.id, k: q.how }); if (q.how !== "block") { o.slip = now + 2200; return q.how; } dmg = q.dmg; o.blocked = q.how; } }
         if (!by && DREADS.has(how) && purpose.has(T, o, "hush")) dmg *= 0.5; if (!by && from && purpose.has(T, o, "quar")) dmg *= 0.85; let d = dmg * (by || pierce ? 1 : market.soft(T, o) * (1 - craft.armor(T, o)) * (o.keep?.soft ?? 1) * (1 - 0.08 * wild.power(T, o, "hide"))); if (o.off === "buckler" && !o.kit && (by || from)) d *= 0.85; if (by && !by.bot) by.dmg = (by.dmg ?? 0) + dmg; const s = pierce ? 0 : Math.min(o.sh, d); o.sh -= s; d -= s; o.hp -= d; o.hurt = Date.now(); if (o.hp <= 0 && !by && !o.bot && market.saved(T, o)) { o.hp = 25; o.safe = Date.now() + 1500; } if (o.hp > 0) return tell(T, o, by?.id ?? how, dmg); o.hp = 0; o.dead = true; tell(T, o, by?.id ?? how, dmg); leaveRide(T, o);
         emit(T, { e: "down", id: o.id, by: by?.id ?? null, how: by ? by.name : how, name: o.name, run: Boolean(o.run) }); if (modes.beaten(T, o, by)) return; if (by) { if (!o.crowd) progress(T, by, "wins"); send(by, { t: "won", over: o.name }); }
