@@ -1,5 +1,11 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2027.01.476", date: "2027-01-02", title: "Tunnels, helicopters and flickering floors", items: [
+        "**Bikes and cars keep their wheels down in the tunnels:** they used to skip along the slope, and the throttle does nothing in the air",
+        "**Helicopters come down** when the pilot jumps out, and so does everything else that flies",
+        "**Floors don't flicker anymore** in the houses on the plaza, the town hall, the cafe, the diner and about 20 other buildings",
+        "No more dirt along the edge of the tunnel roads",
+    ] },
     { version: "2027.01.475", date: "2027-01-02", title: "No more closing the tab by accident", items: [
         "**Ctrl and W won't throw you out mid-flight:** in full screen on Chrome, Edge and Opera the game gets those keys. Anywhere else your browser asks before it closes",
         "Bookmark, save, print and other browser shortcuts stay out of the way while you're playing",

@@ -26,6 +26,8 @@ export function makeTunnels() {
     // a stripe of paint and a line of lamps down each side
     for (const s of [-1, 1]) { parts.push([sheet(deep.map(p => [1.15, 1.5].map(y => side(p, s * (HALF - 0.03), y))), s > 0), "#ff9a3a", "#ff9a3a", 0.5, 0.5]); for (let i = 2; i < deep.length - 1; i += 5) { const a = deep[i], b = deep[min(deep.length - 1, i + 2)], x = s * 3.6, y = WALL + ARCH * Math.sqrt(1 - (3.6 / HALF) ** 2) - 0.1; parts.push([sheet([a, b].map(p => [side(p, x - 0.2, y + (s > 0 ? 0.08 : -0.08)), side(p, x + 0.2, y + (s > 0 ? -0.08 : 0.08))]), false), "#fff0c8", "#fff0c8", 3.4, 3.4]); } }
     for (let i = 4; i < deep.length; i += 17) { const l = new T.PointLight("#ffd9a0", 52, 34, 1.5); l.position.set(deep[i][0], deep[i][1] + 6.4, deep[i][2]); G.add(l); }
+    // concrete right across under the road, so no dirt shows between it and the curb
+    parts.push([sheet(deep.map(p => [side(p, -4.45, 0.07), side(p, 4.45, 0.07)]), false), DARK, DARK], [sheet(deep.map(p => [side(p, -4.45, 0.07), side(p, 4.45, 0.07)]), true), DARK, DARK]);
     // a curb and a walkway either side of the road, from the street to the bottom
     for (const s of [-1, 1]) { const all = L.slice(1, end < 0 ? L.length : end); parts.push([sheet(all.map(p => [side(p, s * 4.3, -0.4), side(p, s * 4.3, 0.24), side(p, s * 4.5, 0.27), side(p, s * 5.3, 0.27)]), s > 0), DARK, MID]); }
     // the front
