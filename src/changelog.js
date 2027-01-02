@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2027.01.475", date: "2027-01-02", title: "No more closing the tab by accident", items: [
+        "**Ctrl and W won't throw you out mid-flight:** in full screen on Chrome, Edge and Opera the game gets those keys. Anywhere else your browser asks before it closes",
+        "Bookmark, save, print and other browser shortcuts stay out of the way while you're playing",
+        "C does everything Ctrl does, if you'd rather not risk it",
+    ] },
     { version: "2027.01.474", date: "2027-01-02", title: "Free for all", items: [
         "**New prank, Free for all:** everybody can fight everybody, anywhere, passive mode or not. The plaza stays safe, and it all goes back to normal when the time's up",
     ] },
