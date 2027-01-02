@@ -5,7 +5,7 @@
   const KEEP = { log: 120, errors: 12, trail: 60 }, log = [], errors = [], trail = [], born = Date.now(), ears = new Set();
   const clock = () => new Date().toTimeString().slice(0, 8), put = (L, n, t) => { L.push(t); if (L.length > n) L.shift(); };
   const clean = s => String(s).replace(/([?&#])[^\s"')]*/g, "$1…"); // links lose everything after the question mark
-  const say = x => { if (x instanceof Error) return x.stack || x.message; if (typeof x === "string") return x; try { return JSON.stringify(x); } catch { return String(x); } };
+  const say = x => { if (x instanceof Error) { const s = x.stack || "", m = `${x.name}: ${x.message}`; return s.includes(x.message) ? s : `${m} ${s}`; } if (typeof x === "string") return x; try { return JSON.stringify(x); } catch { return String(x); } };
   const wrong = (kind, t) => { const s = clean(t).slice(0, 600); if (errors.length && errors[errors.length - 1].slice(9) === `${kind}: ${s}`) return; put(errors, KEEP.errors, `${clock()} ${kind}: ${s}`); put(log, KEEP.log, `${clock()} ${kind}: ${s.slice(0, 380)}`); };
   const note = (kind, t) => put(trail, KEEP.trail, `${clock()} ${kind}: ${clean(t).slice(0, 160)}`);
   for (const k of ["error", "warn"]) { const was = console[k]; console[k] = function (...a) { try { const t = a.map(say).join(" "); k === "error" ? wrong("Error", t) : put(log, KEEP.log, `${clock()} Warning: ${clean(t).slice(0, 380)}`); } catch { /* never in the way */ } return was.apply(console, a); }; }

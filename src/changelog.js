@@ -1,5 +1,10 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2027.01.473", date: "2027-01-02", title: "Smoother monster spawns", items: [
+        "**Less stutter when monsters show up:** a wave now loads in a few at a time instead of all at once",
+        "Fixed Message not working when you walk up to somebody and open their menu",
+        "Bug reports show the player's computer and settings properly again for staff",
+    ] },
     { version: "2027.01.472", date: "2027-01-02", title: "Vehicles fixed and real pools", items: [
         "**Fixed getting back into vehicles:** you can hop out and straight back in again, and nobody else can pull you back into a seat you left",
         "**Pools on your land are real pools:** proper sides and water you can swim in. Jump to get in or out",
