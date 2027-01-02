@@ -1,5 +1,9 @@
 // What's new. Newest first. The dashboard shows a banner for the newest entry until it is dismissed, and /bot changelog lists them.
 export const CHANGELOG = [
+    { version: "2027.01.472", date: "2027-01-02", title: "Vehicles fixed and real pools", items: [
+        "**Fixed getting back into vehicles:** you can hop out and straight back in again, and nobody else can pull you back into a seat you left",
+        "**Pools on your land are real pools:** proper sides and water you can swim in. Jump to get in or out",
+    ] },
     { version: "2027.01.471", date: "2027-01-01", title: "Bigger, faster building", items: [
         "**11 ready-made building parts:** castle towers, walls and a gatehouse, a great hall, a greenhouse, a sunroom, a balcony, an extra story and more. They snap onto what you've built, and stack",
         "**Copy a whole building:** press K, click it, then click wherever you want another",
